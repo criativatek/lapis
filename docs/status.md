@@ -7,7 +7,7 @@ Especial e inclusão, articulação entre profissionais — está em
 [product-direction.md](product-direction.md) e condiciona as decisões de
 arquitetura seguintes.
 
-**Revisto a 2026-12-02**, sobre `origin/main` em `bf84ded0`. Este documento é
+**Revisto a 2026-12-02**, sobre `origin/main` em `7a9e9c39` (código da 0.201.1). Este documento é
 uma visão de conjunto: não lista versões nem repete o changelog. O modelo de
 dados está em [domain-model.md](domain-model.md).
 
@@ -195,9 +195,11 @@ seguintes, não trabalho em curso.
 
 ## 6. Trabalho em curso
 
-À data desta revisão [C]: PR #176 (orientação estratégica, só documentação),
-PR #170 («mudar de perfil» na página da turma; o número de versão do título já
-está ocupado), e a correção da issue #76 numa frente própria. As PR #142 e #73
+À data desta revisão [C]: PR #170 («mudar de perfil» na página da turma; o
+número de versão do título já está ocupado), a correção da issue #76 numa
+frente própria, e a orientação sobre continuidade pedagógica e substituição de
+docentes, aprovada e ainda por integrar em
+[product-direction.md](product-direction.md). As PR #142 e #73
 estão abertas sem atividade; a #142 é provavelmente obsoleta [?].
 
 ## 7. Fontes de informação

@@ -714,8 +714,7 @@ titularidade.
 ### 14.2 Orientações aprovadas ainda sem modelo de dados
 
 A orientação estratégica aprovada a 2026-12-02 está em
-[product-direction.md](product-direction.md) (em integração por outra frente à
-data desta revisão). **Nada do que se segue está implementado nem
+[product-direction.md](product-direction.md). **Nada do que se segue está implementado nem
 especificado**, e este documento não o antecipa:
 
 | Orientação | O que existe hoje | O que não existe |
@@ -724,7 +723,7 @@ especificado**, e este documento não o antecipa:
 | Educação Especial e inclusão | Medidas educativas com enquadramento legal versionado; caracterização; turmas de apoio; «Outras atividades» para os tempos de apoio. | Processo individual do aluno; acompanhamento de um aluno fora de uma turma do profissional; profissionais associados a um aluno; qualquer suporte ao Decreto-Lei n.º 208/2026. |
 | Funções profissionais e permissões sobre a informação | Responsável ou membro; titular, coprofessor ou observador. | Funções profissionais acumuláveis; permissões independentes do papel na turma. |
 | Articulação pedagógica | Mensagem para copiar para o Inovar e a declaração «Registado no Inovar». | Notificações transversais, pedidos de colaboração, compromissos, comunicação entre contas. |
-| Continuidade pedagógica e substituição de docentes | Reatribuição definitiva de turmas que ficaram sem professor; exportação e restauro pessoais (por professor, não por turma). | Atribuições de responsabilidade com início e fim; substituição temporária; regresso do titular; transmissão de uma turma entre contas. |
+| Continuidade pedagógica e substituição de docentes (orientação aprovada na mesma data; ainda por integrar em `product-direction.md` à data desta revisão) | Reatribuição definitiva de turmas que ficaram sem professor; exportação e restauro pessoais (por professor, não por turma). | Atribuições de responsabilidade com início e fim; substituição temporária; regresso do titular; transmissão de uma turma entre contas. |
 
 Hoje, **um aluno só é alcançável através de uma inscrição numa turma**, e a
 ligação professor–turma não guarda histórico (não fica registo de quem lecionava
