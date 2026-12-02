@@ -86,6 +86,7 @@ const initial = computed(() => ({
             :school-class="schoolClass"
             :submit-url="`/instruments/${instrument.ulid}`"
             method="put"
+            :already-prepared="instrument.status !== 'draft'"
         />
     </div>
 </template>

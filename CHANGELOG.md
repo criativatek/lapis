@@ -49,6 +49,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   separador e navegação interna). Depois de gravar não pergunta.
 - Depois de guardar um rascunho, as questões e os grupos novos passam a ter o
   identificador do servidor, e a gravação seguinte já não os apaga e recria.
+- Num elemento que já saiu de rascunho, as mesmas regras impedem também «Guardar
+  alterações» (o servidor recusa-o), e a nota diz isso em vez de «guardar continua
+  possível».
+- As mensagens de validação dizem «cotação da questão», «código da questão»… em
+  vez do nome técnico do campo (`items.2.points_possible`).
 - Sem migrations.
 
 ## [0.201.0] — 2026-11-26

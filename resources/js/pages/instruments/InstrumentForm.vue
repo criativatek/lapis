@@ -113,6 +113,11 @@ const props = defineProps<{
     // once editing an existing instrument, whose own period always wins.
     defaultAcademicPeriodId?: number | null;
     defaultCreationMode?: 'quick' | 'detailed';
+    // The element already left draft (prepared, in correction, concluded…). The
+    // server then applies the full structure rules to «Guardar alterações» too
+    // (InstrumentBuilder::guard() only relaxes them for a draft), so what stops
+    // preparing a draft stops SAVING here.
+    alreadyPrepared?: boolean;
 }>();
 
 function pointsFromPercent(pointsPossible: number | null, allocationPercent: number): number {
@@ -974,6 +979,10 @@ const prepareBlockers = computed<string[]>(() => {
 
     return reasons;
 });
+
+// Outside a draft the structure rules are not «only for preparing»: the server
+// refuses the save itself.
+const structureBlocksSave = computed(() => props.alreadyPrepared === true && prepareBlockers.value.length > 0);
 
 const errorMap = computed(() => (form.errors ?? {}) as Record<string, string | undefined>);
 const errorKeys = computed(() => Object.keys(errorMap.value).filter((key) => errorMap.value[key]));
@@ -2072,7 +2081,11 @@ function submit(intent: 'save' | 'prepare'): void {
             </div>
             <div v-if="prepareBlockers.length" class="space-y-1">
                 <p class="font-medium">
-                    {{ saveBlockers.length ? 'E, para preparar a grelha:' : 'Ainda não é possível preparar a grelha (guardar continua possível):' }}
+                    {{
+                        alreadyPrepared
+                            ? (saveBlockers.length ? 'E ainda:' : 'Não é possível guardar as alterações:')
+                            : (saveBlockers.length ? 'E, para preparar a grelha:' : 'Ainda não é possível preparar a grelha (guardar continua possível):')
+                    }}
                 </p>
                 <ul class="list-disc space-y-0.5 pl-5">
                     <li v-for="reason in prepareBlockers" :key="reason">{{ reason }}</li>
@@ -2084,7 +2097,7 @@ function submit(intent: 'save' | 'prepare'): void {
             <Button
                 type="button"
                 variant="outline"
-                :disabled="form.processing || saveBlockers.length > 0"
+                :disabled="form.processing || saveBlockers.length > 0 || structureBlocksSave"
                 @click="submit('save')"
             >
                 {{ method === 'post' ? 'Guardar e continuar depois' : 'Guardar alterações' }}

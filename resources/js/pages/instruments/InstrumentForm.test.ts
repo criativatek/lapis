@@ -769,6 +769,22 @@ describe('InstrumentForm says why the grid cannot be prepared', () => {
         expect(inertia.submit).toHaveBeenCalledTimes(1);
     });
 
+    it('blocks saving too once the element has left draft, and says so', async () => {
+        // Fora do rascunho o servidor aplica as regras de estrutura também ao «Guardar».
+        const wrapper = mountForm({ alreadyPrepared: true });
+        await modeButton(wrapper, 'Criação avançada').trigger('click');
+        await wrapper.get('input[type="number"][step="0.25"]').setValue('80');
+
+        const note = wrapper.get('[data-testid="prepare-blockers"]');
+        expect(note.text()).toContain('Não é possível guardar as alterações:');
+        expect(note.text()).not.toContain('guardar continua possível');
+        expect(note.text()).toContain('faltam 20 pontos');
+
+        const save = wrapper.findAll('button').find((button) => button.text().includes('Guardar e continuar depois'))!;
+        expect(save.attributes('disabled')).toBeDefined();
+        expect(prepareButton(wrapper).attributes('disabled')).toBeDefined();
+    });
+
     it('says a surplus uses «sobram», with decimal comma', async () => {
         const wrapper = mountForm();
         await modeButton(wrapper, 'Criação avançada').trigger('click');
