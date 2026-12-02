@@ -271,4 +271,47 @@ class InstrumentEditTest extends TestCase
                 ->assertRedirect(route('instruments.edit', $instrument->ulid));
         });
     }
+
+    #[Test]
+    public function two_draft_saves_in_a_row_keep_the_ids_of_questions_added_in_the_first(): void
+    {
+        $this->inTenant(function (): void {
+            ['instrument' => $instrument] = $this->scenario();
+            $instrument->update(['status' => 'draft']);
+
+            // First save: the teacher adds a question, which has no ulid yet.
+            $payload = $this->updatePayload($instrument);
+            $payload['submission_intent'] = 'save';
+            $payload['total_points'] = 130;
+            $payload['items'][] = ['code' => 'Q3', 'points_possible' => 30];
+
+            $this->actingAs($this->user)
+                ->put("/instruments/{$instrument->ulid}", $payload)
+                ->assertRedirect(route('instruments.edit', $instrument->ulid));
+
+            $afterFirst = $instrument->items()->orderBy('sequence')->get(['id', 'ulid', 'code']);
+            $this->assertCount(3, $afterFirst);
+
+            // What the edit page hands back to the form: the ulids that now exist.
+            $edit = $this->actingAs($this->user)->get("/instruments/{$instrument->ulid}/edit");
+            $edit->assertOk();
+            $served = collect($edit->viewData('page')['props']['instrument']['items'])->pluck('ulid')->all();
+            $this->assertSame($afterFirst->pluck('ulid')->all(), $served);
+
+            // Second save carries those ulids.
+            $payload['items'] = collect($served)->zip(['Q1', 'Q2', 'Q3'], [60, 40, 30])
+                ->map(fn ($row) => ['ulid' => $row[0], 'code' => $row[1], 'points_possible' => $row[2]])
+                ->all();
+            $payload['title'] = 'Segunda gravação';
+
+            $this->actingAs($this->user)
+                ->put("/instruments/{$instrument->ulid}", $payload)
+                ->assertRedirect(route('instruments.edit', $instrument->ulid));
+
+            $afterSecond = $instrument->items()->orderBy('sequence')->get(['id', 'ulid', 'code']);
+            $this->assertSame($afterFirst->pluck('id')->all(), $afterSecond->pluck('id')->all());
+            $this->assertSame($afterFirst->pluck('ulid')->all(), $afterSecond->pluck('ulid')->all());
+            $this->assertSame('Segunda gravação', $instrument->refresh()->title);
+        });
+    }
 }

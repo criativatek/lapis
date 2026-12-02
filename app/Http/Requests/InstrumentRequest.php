@@ -162,6 +162,34 @@ class InstrumentRequest extends FormRequest
     }
 
     /**
+     * Os nomes que o professor vê nas mensagens: «O campo cotação da questão…»
+     * em vez de «O campo items.2.points_possible…». O formulário já diz de que
+     * questão se trata; aqui diz-se só de que campo.
+     *
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'title' => 'designação',
+            'academic_period_id' => 'período',
+            'instrument_type_id' => 'tipo',
+            'custom_instrument_type_name' => 'designação do tipo',
+            'applied_on' => 'data',
+            'purpose' => 'finalidade',
+            'total_points' => 'cotação total',
+            'groups.*.label' => 'nome do grupo',
+            'items.*.code' => 'código da questão',
+            'items.*.label' => 'enunciado da questão',
+            'items.*.criterion_note' => 'critério / comentário da questão',
+            'items.*.points_possible' => 'cotação da questão',
+            'items.*.domains' => 'domínios da questão',
+            'items.*.domains.*.domain_id' => 'domínio',
+            'items.*.domains.*.allocation_percent' => 'percentagem do domínio',
+        ];
+    }
+
+    /**
      * IDs may belong to the current organization and still be wrong for this
      * class. These checks bind periods to its academic year and domains to its
      * active profile version, for both quick and detailed creation.

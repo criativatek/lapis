@@ -1,11 +1,19 @@
-import { mount } from '@vue/test-utils';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { enableAutoUnmount, mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reactive } from 'vue';
 import InstrumentForm from './InstrumentForm.vue';
 
+// Every mounted form listens on `window`; leaving one behind would answer another test's beforeunload.
+enableAutoUnmount(afterEach);
+
+type BeforeHandler = (event: { detail: { visit: Record<string, unknown> } }) => boolean | void;
+
 const inertia = vi.hoisted(() => ({
     submit: vi.fn(),
+    defaults: vi.fn(),
     payload: null as Record<string, unknown> | null,
+    beforeHandlers: [] as unknown[],
+    stopListening: vi.fn(),
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -20,9 +28,17 @@ vi.mock('@inertiajs/vue3', () => ({
                 return form;
             },
             submit: inertia.submit,
+            defaults: inertia.defaults,
         });
 
         return form;
+    },
+    router: {
+        on: (_event: string, handler: unknown) => {
+            inertia.beforeHandlers.push(handler);
+
+            return inertia.stopListening;
+        },
     },
 }));
 
@@ -48,6 +64,9 @@ function modeButton(wrapper: ReturnType<typeof mountForm>, label: string) {
 describe('InstrumentForm creation modes', () => {
     beforeEach(() => {
         inertia.submit.mockReset();
+        inertia.defaults.mockReset();
+        inertia.stopListening.mockReset();
+        inertia.beforeHandlers.length = 0;
     });
 
     it('returns from simple to advanced and back when the structure remains compatible', async () => {
@@ -201,6 +220,9 @@ describe('InstrumentForm creation modes', () => {
 describe('InstrumentForm diagnostic purpose never counts', () => {
     beforeEach(() => {
         inertia.submit.mockReset();
+        inertia.defaults.mockReset();
+        inertia.stopListening.mockReset();
+        inertia.beforeHandlers.length = 0;
     });
 
     it('hides the "Conta para a classificação" checkbox and shows the message for a diagnostic purpose', async () => {
@@ -310,6 +332,9 @@ describe('InstrumentForm import in simple mode', () => {
 
     beforeEach(() => {
         inertia.submit.mockReset();
+        inertia.defaults.mockReset();
+        inertia.stopListening.mockReset();
+        inertia.beforeHandlers.length = 0;
     });
 
     it('shows the import box in simple mode', () => {
@@ -523,5 +548,536 @@ describe('InstrumentForm import in simple mode', () => {
         await wrapper.get('form').trigger('submit');
 
         expect(formState(wrapper).items[0].label).toBe('Voz');
+    });
+});
+
+type Wrapper = ReturnType<typeof mountForm>;
+
+function formOf(wrapper: Wrapper) {
+    return (wrapper.vm as unknown as { $: { setupState: { form: Record<string, any> } } }).$.setupState.form;
+}
+
+function submitOptions(call = 0): { onSuccess: () => void; onError: () => void; onFinish: () => void } {
+    return inertia.submit.mock.calls[call][2];
+}
+
+function beforeHandler(): BeforeHandler {
+    return inertia.beforeHandlers[inertia.beforeHandlers.length - 1] as BeforeHandler;
+}
+
+function visit(overrides: Record<string, unknown> = {}) {
+    return { detail: { visit: { method: 'get', ...overrides } } };
+}
+
+function prepareButton(wrapper: Wrapper) {
+    return wrapper.get('button[type="submit"]');
+}
+
+describe('InstrumentForm error feedback near the buttons', () => {
+    beforeEach(() => {
+        inertia.submit.mockReset();
+        inertia.beforeHandlers.length = 0;
+    });
+
+    it('shows nothing while there are no errors', () => {
+        const wrapper = mountForm();
+
+        expect(wrapper.find('[data-testid="form-error-summary"]').exists()).toBe(false);
+    });
+
+    it('summarises the server refusal next to the buttons with role alert', async () => {
+        const wrapper = mountForm();
+        formOf(wrapper).errors = {
+            items: 'A soma das cotações (80) tem de igualar a cotação total (100).',
+            'items.0.points_possible': 'A cotação é obrigatória.',
+            title: 'A designação é obrigatória.',
+        };
+        await wrapper.vm.$nextTick();
+
+        const summary = wrapper.get('[data-testid="form-error-summary"]');
+        expect(summary.attributes('role')).toBe('alert');
+        expect(summary.text()).toContain('A soma das cotações (80) tem de igualar a cotação total (100).');
+        expect(summary.text()).toContain('Há 2 campos por corrigir');
+        expect(summary.text()).toContain('Designação: A designação é obrigatória.');
+        expect(summary.text()).toContain('Questão Q1 — Cotação: A cotação é obrigatória.');
+    });
+
+    it('brings the summary into view when the server refuses', async () => {
+        const scrollIntoView = vi.fn();
+        Object.defineProperty(HTMLElement.prototype, 'scrollIntoView', { value: scrollIntoView, configurable: true });
+
+        try {
+            const wrapper = mountForm();
+            await wrapper.get('form').trigger('submit');
+            formOf(wrapper).errors = { items: 'Recusado.' };
+            submitOptions().onError();
+            await new Promise((resolve) => setTimeout(resolve, 0));
+
+            expect(scrollIntoView).toHaveBeenCalled();
+        } finally {
+            delete (HTMLElement.prototype as unknown as Record<string, unknown>).scrollIntoView;
+        }
+    });
+
+    it('does not break where scrollIntoView does not exist', async () => {
+        const wrapper = mountForm();
+        await wrapper.get('form').trigger('submit');
+        formOf(wrapper).errors = { items: 'Recusado.' };
+
+        expect(() => submitOptions().onError()).not.toThrow();
+        await wrapper.vm.$nextTick();
+    });
+
+    it('shows each question error in advanced mode, using the index in form.items', async () => {
+        const wrapper = mountForm();
+        await modeButton(wrapper, 'Criação avançada').trigger('click');
+        formOf(wrapper).errors = {
+            'items.0.code': 'O código já existe.',
+            'items.0.points_possible': 'A cotação deve ser múltipla de 0,25.',
+            'items.0.label': 'O enunciado é demasiado longo.',
+            'items.0.criterion_note': 'O comentário é demasiado longo.',
+            'items.0.ulid': 'A questão não pertence a este elemento.',
+            'items.0.domains': 'Os domínios têm de somar 100%.',
+            'items.0.domains.0.allocation_percent': 'A percentagem é inválida.',
+            'groups.0.ulid': 'O grupo não pertence a esta grelha.',
+            'groups.0.label': 'O nome do grupo é demasiado longo.',
+        };
+        await wrapper.vm.$nextTick();
+
+        const card = wrapper.get('[data-testid="form-error-summary"]').element.parentElement!;
+        const text = card.textContent ?? '';
+
+        for (const message of [
+            'O código já existe.',
+            'A cotação deve ser múltipla de 0,25.',
+            'O enunciado é demasiado longo.',
+            'O comentário é demasiado longo.',
+            'A questão não pertence a este elemento.',
+            'Os domínios têm de somar 100%.',
+            'A percentagem é inválida.',
+            'O grupo não pertence a esta grelha.',
+            'O nome do grupo é demasiado longo.',
+        ]) {
+            expect(text).toContain(message);
+        }
+
+        const itemCard = wrapper.get('input[placeholder="Ex.: Q1"]').element.closest('.space-y-3')!;
+        expect(itemCard.textContent).toContain('O código já existe.');
+        expect(itemCard.textContent).toContain('A percentagem é inválida.');
+        expect(itemCard.textContent).not.toContain('O nome do grupo é demasiado longo.');
+    });
+
+    it('shows a server code error on its question and in the summary', async () => {
+        const wrapper = mountForm();
+        await modeButton(wrapper, 'Criação avançada').trigger('click');
+        await wrapper.get('button[aria-label="Adicionar questão"]').trigger('click');
+        formOf(wrapper).errors = { 'items.1.code': 'O campo código é obrigatório.' };
+        await wrapper.vm.$nextTick();
+
+        const cards = wrapper.findAll('input[placeholder="Ex.: Q1"]').map((input) => input.element.closest('.space-y-3')!.textContent);
+        expect(cards[0]).not.toContain('O campo código é obrigatório.');
+        expect(cards[1]).toContain('O campo código é obrigatório.');
+        expect(wrapper.get('[data-testid="form-error-summary"]').text()).toContain('Questão Q2 — Código: O campo código é obrigatório.');
+    });
+
+    it('does not mix up question 1 with question 10', async () => {
+        const wrapper = mountForm();
+        await modeButton(wrapper, 'Criação avançada').trigger('click');
+        formOf(wrapper).errors = { 'items.10.code': 'Só da décima primeira.' };
+        await wrapper.vm.$nextTick();
+
+        const itemCard = wrapper.get('input[placeholder="Ex.: Q1"]').element.closest('.space-y-3')!;
+        expect(itemCard.textContent).not.toContain('Só da décima primeira.');
+    });
+
+    it('still shows the domain error of a question in simple mode', async () => {
+        const wrapper = mountForm();
+        await wrapper.get('input[type="checkbox"]').setValue(true);
+        formOf(wrapper).errors = { 'items.0.domains': 'Os domínios têm de somar 100%.' };
+        await wrapper.vm.$nextTick();
+
+        const itemCard = wrapper.get('input[aria-label="Conteúdo avaliado em Q1"]').element.closest('div.rounded-md')!;
+        expect(itemCard.textContent).toContain('Os domínios têm de somar 100%.');
+    });
+});
+
+describe('InstrumentForm says why the grid cannot be prepared', () => {
+    beforeEach(() => {
+        inertia.submit.mockReset();
+        inertia.beforeHandlers.length = 0;
+    });
+
+    it('blocks both buttons, with an explanation, when a question has no code', async () => {
+        const wrapper = mountForm();
+        await modeButton(wrapper, 'Criação avançada').trigger('click');
+        const code = wrapper.get('input[placeholder="Ex.: Q1"]');
+        await code.setValue('');
+
+        expect(code.attributes('aria-invalid')).toBe('true');
+        expect(code.classes()).toContain('border-destructive');
+        expect(wrapper.get('[data-testid="item-code-problem"]').text()).toContain(
+            'A 1.ª questão não tem código. Cada questão precisa de um código, por exemplo Q1.',
+        );
+        expect(wrapper.get('[data-testid="save-blockers"]').text()).toContain('A 1.ª questão não tem código.');
+        expect(prepareButton(wrapper).attributes('disabled')).toBeDefined();
+        const save = wrapper.findAll('button').find((button) => button.text().includes('Guardar e continuar depois'))!;
+        expect(save.attributes('disabled')).toBeDefined();
+        expect(code.attributes('maxlength')).toBe('16');
+    });
+
+    it('blocks a code longer than 16 characters', async () => {
+        const wrapper = mountForm();
+        await modeButton(wrapper, 'Criação avançada').trigger('click');
+        await wrapper.get('input[placeholder="Ex.: Q1"]').setValue('ABCDEFGHIJKLMNOPQ');
+
+        expect(wrapper.get('[data-testid="save-blockers"]').text()).toContain('O código «ABCDEFGHIJKLMNOPQ» tem mais de 16 caracteres.');
+        expect(prepareButton(wrapper).attributes('disabled')).toBeDefined();
+    });
+
+    it('separates what blocks saving from what only blocks preparing', async () => {
+        const wrapper = mountForm();
+        await modeButton(wrapper, 'Criação avançada').trigger('click');
+        await wrapper.get('input[type="number"][step="0.25"]').setValue('80');
+
+        expect(wrapper.find('[data-testid="save-blockers"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="prepare-blockers"]').text()).toContain('guardar continua possível');
+
+        await wrapper.get('input[placeholder="Ex.: Q1"]').setValue('');
+        expect(wrapper.get('[data-testid="prepare-blockers"]').text()).toContain('E, para preparar a grelha:');
+    });
+
+    it('stays quiet and enabled for a form that adds up', async () => {
+        const wrapper = mountForm();
+        await modeButton(wrapper, 'Criação avançada').trigger('click');
+
+        expect(wrapper.find('[data-testid="prepare-blockers"]').exists()).toBe(false);
+        expect(prepareButton(wrapper).attributes('disabled')).toBeUndefined();
+    });
+
+    it('explains a total mismatch, disables prepare and leaves save available', async () => {
+        const wrapper = mountForm();
+        await modeButton(wrapper, 'Criação avançada').trigger('click');
+        await wrapper.get('input[type="number"][step="0.25"]').setValue('80');
+
+        const note = wrapper.get('[data-testid="prepare-blockers"]');
+        expect(note.text()).toContain('A soma das cotações é 80 e a cotação total é 100: faltam 20 pontos.');
+        expect(prepareButton(wrapper).attributes('disabled')).toBeDefined();
+
+        const save = wrapper.findAll('button').find((button) => button.text().includes('Guardar e continuar depois'))!;
+        expect(save.attributes('disabled')).toBeUndefined();
+        await save.trigger('click');
+        expect(inertia.submit).toHaveBeenCalledTimes(1);
+    });
+
+    it('blocks saving too once the element has left draft, and says so', async () => {
+        // Fora do rascunho o servidor aplica as regras de estrutura também ao «Guardar».
+        const wrapper = mountForm({ alreadyPrepared: true });
+        await modeButton(wrapper, 'Criação avançada').trigger('click');
+        await wrapper.get('input[type="number"][step="0.25"]').setValue('80');
+
+        const note = wrapper.get('[data-testid="prepare-blockers"]');
+        expect(note.text()).toContain('Não é possível guardar as alterações:');
+        expect(note.text()).not.toContain('guardar continua possível');
+        expect(note.text()).toContain('faltam 20 pontos');
+
+        const save = wrapper.findAll('button').find((button) => button.text().includes('Guardar e continuar depois'))!;
+        expect(save.attributes('disabled')).toBeDefined();
+        expect(prepareButton(wrapper).attributes('disabled')).toBeDefined();
+    });
+
+    it('says a surplus uses «sobram», with decimal comma', async () => {
+        const wrapper = mountForm();
+        await modeButton(wrapper, 'Criação avançada').trigger('click');
+        await wrapper.get('input[type="number"][step="0.25"]').setValue('100.25');
+
+        expect(wrapper.get('[data-testid="prepare-blockers"]').text()).toContain(
+            'A soma das cotações é 100,25 e a cotação total é 100: sobram 0,25 pontos.',
+        );
+    });
+
+    it('does not complain about the total when bonus is allowed', async () => {
+        const wrapper = mountForm();
+        await modeButton(wrapper, 'Criação avançada').trigger('click');
+        await wrapper.get('input[type="number"][step="0.25"]').setValue('80');
+
+        const bonus = wrapper
+            .findAll('input[type="checkbox"]')
+            .find((input) => input.element.closest('label')?.textContent?.includes('Permitir cotações de bónus'))!;
+        await bonus.setValue(true);
+
+        expect(wrapper.find('[data-testid="prepare-blockers"]').exists()).toBe(false);
+    });
+
+    function editWithZeroDomain(domains: { domain_id: number; allocation_percent: number }[]) {
+        return mountForm({
+            // Two domains in play: with a single one the form fills the allocation itself.
+            domains: [{ id: 7, label: 'Conhecimento' }, { id: 8, label: 'Aplicação' }],
+            method: 'put',
+            submitUrl: '/instruments/x',
+            initial: {
+                title: 'Teste',
+                academic_period_id: 3,
+                instrument_type_id: 5,
+                applied_on: '2026-10-01',
+                purpose: 'summative',
+                counts_toward_classification: true,
+                total_points: 10,
+                allow_bonus: false,
+                groups: [{ ulid: 'g1', label: 'III' }],
+                items: [
+                    { ulid: 'i4', group_index: 0, code: '4', label: '', points_possible: 4, is_bonus: false, domains: [{ domain_id: 8, allocation_percent: 100 }] },
+                    { ulid: 'i5', group_index: 0, code: '5', label: '', points_possible: 6, is_bonus: false, domains },
+                ],
+            },
+        });
+    }
+
+    it('explains a question whose domain points are zero, and disables prepare', () => {
+        const wrapper = editWithZeroDomain([{ domain_id: 7, allocation_percent: 0 }]);
+
+        expect(wrapper.get('[data-testid="prepare-blockers"]').text()).toContain(
+            'A questão III-5 tem domínios, mas os pontos distribuídos (0) não somam a cotação (6).',
+        );
+        expect(prepareButton(wrapper).attributes('disabled')).toBeDefined();
+    });
+
+    it('accepts a question with a full distribution and one with no domain at all', () => {
+        const wrapper = editWithZeroDomain([{ domain_id: 7, allocation_percent: 100 }]);
+
+        expect(wrapper.find('[data-testid="prepare-blockers"]').exists()).toBe(false);
+        expect(prepareButton(wrapper).attributes('disabled')).toBeUndefined();
+    });
+});
+
+describe('InstrumentForm warns before leaving with unsaved changes', () => {
+    let confirm: ReturnType<typeof vi.spyOn>;
+
+    beforeEach(() => {
+        inertia.submit.mockReset();
+        inertia.defaults.mockReset();
+        inertia.stopListening.mockReset();
+        inertia.beforeHandlers.length = 0;
+        confirm = vi.spyOn(window, 'confirm');
+    });
+
+    afterEach(() => {
+        confirm.mockRestore();
+    });
+
+    function unload(): Event {
+        const event = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(event);
+
+        return event;
+    }
+
+    it('is silent on a pristine form', () => {
+        const wrapper = mountForm();
+
+        expect(unload().defaultPrevented).toBe(false);
+        expect(beforeHandler()(visit())).toBeUndefined();
+        expect(confirm).not.toHaveBeenCalled();
+        wrapper.unmount();
+    });
+
+    it('is silent on a pristine edit form too', () => {
+        const wrapper = mountForm({
+            method: 'put',
+            submitUrl: '/instruments/x',
+            initial: {
+                title: 'Existente', academic_period_id: 3, instrument_type_id: 5, applied_on: '2026-10-01', purpose: 'summative',
+                counts_toward_classification: true, total_points: 30, allow_bonus: false, groups: [{ ulid: 'g1', label: null }],
+                items: [{ ulid: 'i1', group_index: 0, code: 'Q1', label: '', points_possible: 30, is_bonus: false, domains: [{ domain_id: 7, allocation_percent: 100 }] }],
+            },
+        });
+
+        expect(unload().defaultPrevented).toBe(false);
+        expect(beforeHandler()(visit())).toBeUndefined();
+        wrapper.unmount();
+    });
+
+    it('asks, natively and through Inertia, once something was typed', async () => {
+        const wrapper = mountForm();
+        await wrapper.get('#quick-title').setValue('Ficha');
+
+        expect(unload().defaultPrevented).toBe(true);
+
+        confirm.mockReturnValueOnce(false);
+        expect(beforeHandler()(visit())).toBe(false);
+        expect(confirm).toHaveBeenCalledWith('Tem alterações por guardar neste elemento de avaliação. Sair sem guardar?');
+
+        confirm.mockReturnValueOnce(true);
+        expect(beforeHandler()(visit())).toBeUndefined();
+        wrapper.unmount();
+    });
+
+    it('lets the form\'s own visit, other actions and partial reloads through', async () => {
+        const wrapper = mountForm();
+        await wrapper.get('#quick-title').setValue('Ficha');
+
+        expect(beforeHandler()(visit({ method: 'put' }))).toBeUndefined();
+        expect(beforeHandler()(visit({ prefetch: true }))).toBeUndefined();
+        expect(beforeHandler()(visit({ only: ['instrument'] }))).toBeUndefined();
+
+        await wrapper.get('form').trigger('submit');
+        expect(unload().defaultPrevented).toBe(false);
+        expect(beforeHandler()(visit())).toBeUndefined();
+        expect(confirm).not.toHaveBeenCalled();
+        wrapper.unmount();
+    });
+
+    it('does not ask after an accepted save', async () => {
+        const wrapper = mountForm();
+        await wrapper.get('#quick-title').setValue('Ficha');
+        await wrapper.get('form').trigger('submit');
+        submitOptions().onSuccess();
+        submitOptions().onFinish();
+
+        expect(unload().defaultPrevented).toBe(false);
+        expect(beforeHandler()(visit())).toBeUndefined();
+        expect(confirm).not.toHaveBeenCalled();
+        wrapper.unmount();
+    });
+
+    it('still asks after a refused save', async () => {
+        const wrapper = mountForm();
+        await wrapper.get('#quick-title').setValue('Ficha');
+        await wrapper.get('form').trigger('submit');
+        submitOptions().onError();
+        submitOptions().onFinish();
+
+        expect(unload().defaultPrevented).toBe(true);
+        wrapper.unmount();
+    });
+
+    it('removes its listeners when the form goes away', async () => {
+        const wrapper = mountForm();
+        await wrapper.get('#quick-title').setValue('Ficha');
+        wrapper.unmount();
+
+        expect(inertia.stopListening).toHaveBeenCalledTimes(1);
+        expect(unload().defaultPrevented).toBe(false);
+    });
+});
+
+describe('InstrumentForm re-aligns with the server after an accepted save', () => {
+    function wireInitial(overrides: Record<string, unknown> = {}) {
+        return {
+            title: 'Existente',
+            academic_period_id: 3,
+            instrument_type_id: 5,
+            applied_on: '2026-10-01',
+            purpose: 'summative',
+            counts_toward_classification: true,
+            total_points: 20,
+            allow_bonus: false,
+            groups: [{ ulid: 'g1', label: 'Oralidade' }],
+            items: [
+                { ulid: 'i1', group_index: 0, code: 'A', label: '', points_possible: 10, is_bonus: false, has_scores: false, domains: [] },
+            ],
+            ...overrides,
+        };
+    }
+
+    function serverAfterSave() {
+        return wireInitial({
+            groups: [
+                { ulid: 'g1', label: 'Oralidade' },
+                { ulid: 'g2', label: 'Escrita' },
+            ],
+            items: [
+                { ulid: 'i1', group_index: 0, code: 'A', label: '', points_possible: 10, is_bonus: false, has_scores: false, domains: [] },
+                { ulid: 'i2', group_index: 1, code: 'B', label: '', points_possible: 10, is_bonus: false, has_scores: false, domains: [] },
+            ],
+        });
+    }
+
+    async function editWithNewQuestion() {
+        inertia.submit.mockReset();
+        inertia.defaults.mockReset();
+        inertia.beforeHandlers.length = 0;
+
+        const wrapper = mountForm({ method: 'put', submitUrl: '/instruments/x', initial: wireInitial() });
+        await modeButton(wrapper, 'Adicionar grupo/secção').trigger('click');
+        const form = formOf(wrapper);
+        form.groups[1].label = 'Escrita';
+        await wrapper.vm.$nextTick();
+        await wrapper.findAll('button[aria-label^="Adicionar questão ao grupo Escrita"]')[0].trigger('click');
+        form.items[1].code = 'B';
+        form.items[1].points_possible = 10;
+        await wrapper.vm.$nextTick();
+
+        return { wrapper, form };
+    }
+
+    it('gives new questions and groups the ulids the server created, and clears the dirty state', async () => {
+        const { wrapper, form } = await editWithNewQuestion();
+
+        expect(form.items[1].ulid).toBeUndefined();
+        await wrapper.get('form').trigger('submit');
+        submitOptions().onSuccess();
+        submitOptions().onFinish();
+
+        await wrapper.setProps({ initial: serverAfterSave() as never });
+
+        expect(form.items.map((item: { ulid: string }) => item.ulid)).toEqual(['i1', 'i2']);
+        expect(form.groups.map((group: { ulid: string }) => group.ulid)).toEqual(['g1', 'g2']);
+        expect(inertia.defaults).toHaveBeenCalled();
+        expect(wrapper.find('#title').exists()).toBe(true);
+
+        const event = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(false);
+
+        // The next save carries the identities.
+        await wrapper.get('form').trigger('submit');
+        const sent = (inertia.payload as unknown as { items: { ulid: string }[]; groups: { ulid: string }[] });
+        expect(sent.items.map((item) => item.ulid)).toEqual(['i1', 'i2']);
+        expect(sent.groups.map((group) => group.ulid)).toEqual(['g1', 'g2']);
+        wrapper.unmount();
+    });
+
+    it('syncs whichever of the save confirmation and the new props arrives first', async () => {
+        const { wrapper, form } = await editWithNewQuestion();
+        await wrapper.get('form').trigger('submit');
+
+        await wrapper.setProps({ initial: serverAfterSave() as never });
+        expect(form.items[1].ulid).toBeUndefined();
+
+        submitOptions().onSuccess();
+        expect(form.items[1].ulid).toBe('i2');
+        wrapper.unmount();
+    });
+
+    it('never touches what was typed when the save was refused', async () => {
+        const { wrapper, form } = await editWithNewQuestion();
+        await wrapper.get('form').trigger('submit');
+        form.errors = { items: 'Recusado.' };
+        submitOptions().onError();
+        submitOptions().onFinish();
+
+        await wrapper.setProps({ initial: serverAfterSave() as never });
+
+        expect(form.items[1].ulid).toBeUndefined();
+        expect(form.groups[1].ulid).toBeUndefined();
+        expect(form.items[1].code).toBe('B');
+        wrapper.unmount();
+    });
+
+    it('keeps text typed while the save was in flight and only adopts the new identities', async () => {
+        const { wrapper, form } = await editWithNewQuestion();
+        await wrapper.get('form').trigger('submit');
+        form.items[1].label = 'Escrevi isto entretanto';
+
+        submitOptions().onSuccess();
+        submitOptions().onFinish();
+        await wrapper.setProps({ initial: serverAfterSave() as never });
+
+        expect(form.items[1].ulid).toBe('i2');
+        expect(form.items[1].label).toBe('Escrevi isto entretanto');
+        const event = new Event('beforeunload', { cancelable: true });
+        window.dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(true);
+        wrapper.unmount();
     });
 });

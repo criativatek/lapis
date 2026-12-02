@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { router, useForm } from '@inertiajs/vue3';
 import { ArrowDown, ArrowUp, ChevronRight, Plus, Trash2 } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -113,6 +113,11 @@ const props = defineProps<{
     // once editing an existing instrument, whose own period always wins.
     defaultAcademicPeriodId?: number | null;
     defaultCreationMode?: 'quick' | 'detailed';
+    // The element already left draft (prepared, in correction, concluded…). The
+    // server then applies the full structure rules to «Guardar alterações» too
+    // (InstrumentBuilder::guard() only relaxes them for a draft), so what stops
+    // preparing a draft stops SAVING here.
+    alreadyPrepared?: boolean;
 }>();
 
 function pointsFromPercent(pointsPossible: number | null, allocationPercent: number): number {
@@ -136,21 +141,27 @@ function wireToUiItem(item: WireItemRow): ItemRow {
     };
 }
 
+// Turns what the server sent (`initial`) into the shape this form edits. Used
+// for the first render and again to re-align the form after a save was accepted.
+function uiFromInitial(initial: WireInstrumentData): InstrumentData {
+    return {
+        ...initial,
+        // A backfilled instrument arrives with its single unnamed group.
+        // Defaulting to one keeps a brand-new form on the same footing.
+        groups: initial.groups?.length
+            ? initial.groups.map((group) => ({
+                  ulid: group.ulid,
+                  label: group.label ?? '',
+              }))
+            : [{ label: '' }],
+        items: initial.items.map(wireToUiItem),
+        submission_intent: 'prepare',
+    };
+}
+
 const form = useForm<InstrumentData>(
     props.initial
-        ? {
-              ...props.initial,
-              // A backfilled instrument arrives with its single unnamed group.
-              // Defaulting to one keeps a brand-new form on the same footing.
-              groups: props.initial.groups?.length
-                  ? props.initial.groups.map((group) => ({
-                        ulid: group.ulid,
-                        label: group.label ?? '',
-                    }))
-                  : [{ label: '' }],
-              items: props.initial.items.map(wireToUiItem),
-              submission_intent: 'prepare',
-          }
+        ? uiFromInitial(props.initial)
         : {
               groups: [{ label: '' }],
               title: '',
@@ -859,8 +870,423 @@ const quickStructureValid = computed(() => {
         });
 });
 
+// ------------------------------------------------- what the teacher is told
+
+const numberFormat = new Intl.NumberFormat('pt-PT', { maximumFractionDigits: 4, useGrouping: false });
+
+// Decimal comma, no trailing zeros: 20 → «20», 0.25 → «0,25».
+function formatNumber(value: number): string {
+    return numberFormat.format(Math.round(value * 10000) / 10000);
+}
+
+// «III-5» when the question sits in a named group, otherwise just its code.
+function questionName(index: number): string {
+    const item = form.items[index];
+
+    if (!item) {
+        return String(index + 1);
+    }
+
+    const group = groupsVisible.value ? (form.groups[item.group_index]?.label ?? '').trim() : '';
+    const code = String(item.code ?? '').trim() || String(index + 1);
+
+    return group === '' ? code : `${group}-${code}`;
+}
+
+// Domain points are stored to 2 decimals when loaded from the server's
+// percentages, so a split like 3 × 33,33 % of 10 reads 9,99. Anything inside
+// this margin is that rounding, not a real gap (cotações move in steps of 0,25).
+const DISTRIBUTION_TOLERANCE = 0.05;
+
+/**
+ * Why «Preparar grelha» would be refused, worked out here so the teacher is told
+ * BEFORE submitting. It mirrors InstrumentBuilder::guard() for a non-draft: the
+ * questions must add up to the total (unless bonus is allowed) and a question
+ * with domains must distribute its points across them. A question with no
+ * domain at all is legitimate and never listed.
+ */
+const MAX_CODE_LENGTH = 16;
+
+// Why a question's code is unusable, by position in form.items — the server
+// requires `items.*.code` (required, max:16) for EVERY intent, so these stop
+// «Guardar» as well as «Preparar grelha».
+function codeProblem(index: number): string | null {
+    const code = String(form.items[index]?.code ?? '').trim();
+
+    if (code === '') {
+        return `A ${index + 1}.ª questão não tem código. Cada questão precisa de um código, por exemplo Q${index + 1}.`;
+    }
+
+    if ([...code].length > MAX_CODE_LENGTH) {
+        return `O código «${code}» tem mais de ${MAX_CODE_LENGTH} caracteres.`;
+    }
+
+    return null;
+}
+
+const codeProblems = computed(() => {
+    const problems = new Map<number, string>();
+
+    form.items.forEach((_item, index) => {
+        const problem = codeProblem(index);
+
+        if (problem) {
+            problems.set(index, problem);
+        }
+    });
+
+    return problems;
+});
+
+// What stops saving, whatever the intent.
+const saveBlockers = computed<string[]>(() => Array.from(codeProblems.value.values()));
+
+const prepareBlockers = computed<string[]>(() => {
+    const reasons: string[] = [];
+    const declared = form.total_points;
+
+    if (!form.allow_bonus && declared !== null && String(declared) !== '') {
+        const difference = Math.round((Number(declared) - itemsTotal.value) * 10000) / 10000;
+
+        if (Math.abs(difference) >= 0.0001) {
+            const gap = Math.abs(difference);
+            const missing = difference > 0;
+            const verb = gap === 1 ? (missing ? 'falta' : 'sobra') : missing ? 'faltam' : 'sobram';
+
+            reasons.push(
+                `A soma das cotações é ${formatNumber(itemsTotal.value)} e a cotação total é ${formatNumber(Number(declared))}: ${verb} ${formatNumber(gap)} ${gap === 1 ? 'ponto' : 'pontos'}.`,
+            );
+        }
+    }
+
+    form.items.forEach((item, index) => {
+        if (item.domains.length === 0) {
+            return;
+        }
+
+        const allocated =
+            Math.round(item.domains.reduce((sum, allocation) => sum + (Number(allocation.points) || 0), 0) * 10000) / 10000;
+        const possible = Number(item.points_possible) || 0;
+
+        if (allocated <= 0 && possible <= 0) {
+            reasons.push(`A questão ${questionName(index)} tem domínios, mas não tem pontos para distribuir por eles.`);
+        } else if (allocated <= 0 || Math.abs(allocated - possible) >= DISTRIBUTION_TOLERANCE) {
+            reasons.push(
+                `A questão ${questionName(index)} tem domínios, mas os pontos distribuídos (${formatNumber(allocated)}) não somam a cotação (${formatNumber(possible)}).`,
+            );
+        }
+    });
+
+    return reasons;
+});
+
+// Outside a draft the structure rules are not «only for preparing»: the server
+// refuses the save itself.
+const structureBlocksSave = computed(() => props.alreadyPrepared === true && prepareBlockers.value.length > 0);
+
+const errorMap = computed(() => (form.errors ?? {}) as Record<string, string | undefined>);
+const errorKeys = computed(() => Object.keys(errorMap.value).filter((key) => errorMap.value[key]));
+const hasFormErrors = computed(() => errorKeys.value.length > 0);
+
+const FIELD_LABELS: Record<string, string> = {
+    title: 'Designação',
+    academic_period_id: 'Período',
+    instrument_type_id: 'Tipo',
+    custom_instrument_type_name: 'Designação do tipo',
+    applied_on: 'Data',
+    purpose: 'Finalidade',
+    total_points: 'Cotação total',
+    allow_bonus: 'Bónus',
+    counts_toward_classification: 'Conta para a classificação',
+    submission_intent: 'Pedido',
+    groups: 'Grupos',
+};
+
+const ITEM_FIELD_LABELS: Record<string, string> = {
+    code: 'Código',
+    label: 'Enunciado',
+    criterion_note: 'Critério / comentário',
+    points_possible: 'Cotação',
+    ulid: 'Identificação',
+    is_bonus: 'Bónus',
+    group_index: 'Grupo',
+    domains: 'Domínios',
+};
+
+function describeErrorKey(key: string): string {
+    const item = /^items\.(\d+)\.([^.]+)/.exec(key);
+
+    if (item) {
+        return `Questão ${questionName(Number(item[1]))} — ${ITEM_FIELD_LABELS[item[2]] ?? item[2]}`;
+    }
+
+    const group = /^groups\.(\d+)\.([^.]+)/.exec(key);
+
+    if (group) {
+        return `Grupo ${groupLabelFor(Number(group[1]))} — ${group[2] === 'label' ? 'Nome' : group[2] === 'ulid' ? 'Identificação' : group[2]}`;
+    }
+
+    return FIELD_LABELS[key] ?? key;
+}
+
+// Everything the server reported except the general `items` message, which is
+// shown on its own line.
+const detailedErrors = computed(() =>
+    errorKeys.value
+        .filter((key) => key !== 'items')
+        .map((key) => ({ key, where: describeErrorKey(key), message: errorMap.value[key] as string })),
+);
+
+function errorsUnder(prefix: string): string[] {
+    return Array.from(
+        new Set(
+            errorKeys.value
+                .filter((key) => key.startsWith(prefix))
+                .map((key) => errorMap.value[key] as string),
+        ),
+    );
+}
+
+// `index` is the position in form.items — exactly what the server reports.
+function itemErrors(index: number): string[] {
+    return errorsUnder(`items.${index}.`);
+}
+
+function groupErrors(index: number): string[] {
+    return errorsUnder(`groups.${index}.`);
+}
+
+const errorSummary = ref<HTMLElement | null>(null);
+
+async function revealErrors(): Promise<void> {
+    await nextTick();
+
+    const element = errorSummary.value;
+
+    if (!element) {
+        return;
+    }
+
+    if (typeof element.scrollIntoView === 'function') {
+        element.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+
+    if (typeof element.focus === 'function') {
+        element.focus({ preventScroll: true });
+    }
+}
+
+// ------------------------------------------- unsaved changes and re-aligning
+
+// What the teacher can change, without the transient `submission_intent` and
+// without `has_scores` (server state). Compared as text against `baseline`,
+// instead of leaning on form.isDirty, which `transform` and the intent would
+// muddy.
+function snapshotOf(data: InstrumentData): string {
+    return JSON.stringify({
+        title: data.title,
+        academic_period_id: data.academic_period_id,
+        instrument_type_id: data.instrument_type_id,
+        custom_instrument_type_name: data.custom_instrument_type_name,
+        applied_on: data.applied_on,
+        purpose: data.purpose,
+        counts_toward_classification: data.counts_toward_classification,
+        total_points: data.total_points === null || data.total_points === undefined ? '' : String(data.total_points),
+        allow_bonus: data.allow_bonus,
+        groups: data.groups.map((group) => ({ ulid: group.ulid ?? null, label: group.label })),
+        items: data.items.map((item) => ({
+            ulid: item.ulid ?? null,
+            group_index: item.group_index,
+            code: item.code,
+            label: item.label ?? '',
+            criterion_note: item.criterion_note ?? '',
+            points_possible: item.points_possible,
+            is_bonus: item.is_bonus,
+            domains: item.domains.map((allocation) => ({
+                domain_id: allocation.domain_id,
+                points: Number(allocation.points) || 0,
+            })),
+        })),
+    });
+}
+
+function currentSnapshot(): string {
+    return snapshotOf(form as unknown as InstrumentData);
+}
+
+// Taken once the setup-time watchers above have had their say (the
+// single-domain one fills allocations immediately), so a pristine form is clean.
+const baseline = ref(currentSnapshot());
+const hasUnsavedChanges = computed(() => currentSnapshot() !== baseline.value);
+
+const UNSAVED_MESSAGE = 'Tem alterações por guardar neste elemento de avaliação. Sair sem guardar?';
+
+// True from the moment the teacher submits until that visit finishes: the form's
+// own visit must never trigger the «unsaved changes» question.
+let submitting = false;
+let submittedSnapshot = '';
+// A save was accepted and the page's new `initial` is still on its way (or the
+// other way round): the two arrive in either order.
+let awaitingInitial = false;
+let latestInitial: WireInstrumentData | undefined;
+let initialChanged = false;
+
+function onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (submitting || !hasUnsavedChanges.value) {
+        return;
+    }
+
+    event.preventDefault();
+    event.returnValue = '';
+}
+
+let stopRouterListener: (() => void) | null = null;
+
+onMounted(() => {
+    window.addEventListener('beforeunload', onBeforeUnload);
+    stopRouterListener = router.on('before', (event) => {
+        const visit = event.detail.visit as { method?: string; prefetch?: boolean; only?: string[] };
+
+        // Only a real navigation away: the form's own visit, other actions on the
+        // page (a DELETE, say), prefetches and partial reloads all go through.
+        if (submitting || !hasUnsavedChanges.value) {
+            return;
+        }
+
+        if (visit.method !== 'get' || visit.prefetch || (visit.only?.length ?? 0) > 0) {
+            return;
+        }
+
+        if (!window.confirm(UNSAVED_MESSAGE)) {
+            return false;
+        }
+    });
+});
+
+onBeforeUnmount(() => {
+    window.removeEventListener('beforeunload', onBeforeUnload);
+    stopRouterListener?.();
+    stopRouterListener = null;
+});
+
+function markSaved(snapshot: string): void {
+    baseline.value = snapshot;
+
+    if (typeof form.defaults === 'function') {
+        form.defaults();
+    }
+}
+
+function onSaveAccepted(): void {
+    // Create has no `initial` to wait for: the redirect leaves the page, and what
+    // is on screen is what was saved.
+    if (!props.initial) {
+        markSaved(currentSnapshot());
+
+        return;
+    }
+
+    awaitingInitial = true;
+    syncWithServer();
+}
+
+watch(
+    () => props.initial,
+    (next) => {
+        latestInitial = next;
+        initialChanged = true;
+        syncWithServer();
+    },
+);
+
+/**
+ * After an accepted save the server may have given new identities to questions
+ * and groups that were new in this submit. Inertia keeps this component (and its
+ * state) across that redirect, so without this the next save would send them
+ * without a ulid and the server would delete and re-create them.
+ *
+ * Runs only when BOTH the save was accepted AND the new `initial` arrived — never
+ * after a refusal, so what the teacher typed is never thrown away.
+ */
+function syncWithServer(): void {
+    if (!awaitingInitial || !initialChanged || !latestInitial) {
+        return;
+    }
+
+    awaitingInitial = false;
+    initialChanged = false;
+
+    const server = uiFromInitial(latestInitial);
+    const serverSnapshot = snapshotOf(server);
+
+    if (currentSnapshot() === submittedSnapshot) {
+        // Untouched since the submit: adopt the server's version wholesale.
+        const domainIds = Array.from(
+            new Set(server.items.flatMap((item) => item.domains.map((allocation) => allocation.domain_id))),
+        );
+        const missing = domainIds.filter((id) => !selectedDomainIds.value.includes(id));
+
+        // Moves first, so the quick-mode watcher sees nothing to redistribute.
+        previousSelectedDomainIds = [...selectedDomainIds.value, ...missing];
+
+        form.title = server.title;
+        form.academic_period_id = server.academic_period_id;
+        form.instrument_type_id = server.instrument_type_id;
+        form.custom_instrument_type_name = server.custom_instrument_type_name;
+        form.applied_on = server.applied_on;
+        form.purpose = server.purpose;
+        form.counts_toward_classification = server.counts_toward_classification;
+        form.total_points = server.total_points;
+        form.allow_bonus = server.allow_bonus;
+        form.groups = server.groups;
+        form.items = server.items;
+        expandedQuickAllocations.value = new Set();
+
+        if (missing.length > 0) {
+            selectedDomainIds.value = [...selectedDomainIds.value, ...missing];
+        }
+
+        markSaved(serverSnapshot);
+
+        return;
+    }
+
+    // The teacher kept typing while the save was in flight: keep their text and
+    // only hand over the identities the server created, matched by group and code.
+    server.groups.forEach((serverGroup, index) => {
+        const own = form.groups[index];
+
+        if (own && !own.ulid && own.label.trim() === serverGroup.label.trim()) {
+            own.ulid = serverGroup.ulid;
+        }
+    });
+
+    const serverByKey = new Map(
+        server.items.map((item) => [`${item.group_index}:${String(item.code).trim().toLowerCase()}`, item]),
+    );
+
+    for (const item of form.items) {
+        const match = serverByKey.get(`${item.group_index}:${String(item.code).trim().toLowerCase()}`);
+
+        if (match && !item.ulid) {
+            item.ulid = match.ulid;
+        }
+
+        if (match) {
+            item.has_scores = match.has_scores;
+        }
+    }
+
+    // Still unsaved relative to the server, so the leave warning stays on.
+    baseline.value = serverSnapshot;
+}
+
 function submit(intent: 'save' | 'prepare'): void {
     form.submission_intent = intent;
+    submitting = true;
+    awaitingInitial = false;
+    initialChanged = false;
+    submittedSnapshot = currentSnapshot();
     form.transform((data) => ({
         ...data,
         quick: creationMode.value === 'quick',
@@ -903,7 +1329,18 @@ function submit(intent: 'save' | 'prepare'): void {
                 }),
             };
         }),
-    })).submit(props.method, props.submitUrl, { preserveScroll: true });
+    })).submit(props.method, props.submitUrl, {
+        preserveScroll: true,
+        onSuccess: () => onSaveAccepted(),
+        onError: () => {
+            // Nothing is thrown away: the teacher keeps what was typed, and is
+            // taken to the reason — the buttons live at the bottom of a long form.
+            void revealErrors();
+        },
+        onFinish: () => {
+            submitting = false;
+        },
+    });
 }
 </script>
 
@@ -1107,7 +1544,11 @@ function submit(intent: 'save' | 'prepare'): void {
                                 :selected-domain-ids="selectedDomainIds"
                                 mode="percent"
                             />
-                            <InputError :message="form.errors[`items.${form.items.indexOf(item)}.domains`]" />
+                            <InputError
+                                v-for="message in itemErrors(form.items.indexOf(item))"
+                                :key="message"
+                                :message="message"
+                            />
                         </div>
                     </div>
                 </section>
@@ -1398,6 +1839,12 @@ function submit(intent: 'save' | 'prepare'): void {
                 </div>
             </div>
 
+            <InputError
+                v-for="message in groupErrors(groupIndex)"
+                :key="message"
+                :message="message"
+            />
+
             <InputError v-if="groupIndex === 0" :message="form.errors.items" />
 
             <div
@@ -1413,9 +1860,10 @@ function submit(intent: 'save' | 'prepare'): void {
                         <Input
                             v-model="item.code"
                             placeholder="Ex.: Q1"
-                            :aria-invalid="duplicateCodeIndexes.has(index)"
+                            maxlength="16"
+                            :aria-invalid="duplicateCodeIndexes.has(index) || codeProblems.has(index)"
                             :class="
-                                duplicateCodeIndexes.has(index)
+                                duplicateCodeIndexes.has(index) || codeProblems.has(index)
                                     ? 'border-destructive'
                                     : undefined
                             "
@@ -1454,6 +1902,14 @@ function submit(intent: 'save' | 'prepare'): void {
                         <Trash2 class="size-4" />
                     </Button>
                 </div>
+
+                <p
+                    v-if="codeProblems.has(index)"
+                    class="text-xs text-destructive"
+                    data-testid="item-code-problem"
+                >
+                    {{ codeProblems.get(index) }}
+                </p>
 
                 <p
                     v-if="duplicateCodeIndexes.has(index)"
@@ -1511,6 +1967,12 @@ function submit(intent: 'save' | 'prepare'): void {
                     :item="item"
                     :domains="domains"
                     :selected-domain-ids="selectedDomainIds"
+                />
+
+                <InputError
+                    v-for="message in itemErrors(index)"
+                    :key="message"
+                    :message="message"
                 />
             </div>
         </section>
@@ -1586,11 +2048,64 @@ function submit(intent: 'save' | 'prepare'): void {
             </template>
         </p>
 
+        <div
+            v-if="hasFormErrors"
+            ref="errorSummary"
+            tabindex="-1"
+            role="alert"
+            data-testid="form-error-summary"
+            class="space-y-1.5 rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive focus:outline-none"
+        >
+            <p v-if="errorMap.items" class="font-medium">{{ errorMap.items }}</p>
+            <template v-if="detailedErrors.length">
+                <p class="font-medium">
+                    {{ detailedErrors.length === 1 ? 'Há 1 campo por corrigir:' : `Há ${detailedErrors.length} campos por corrigir:` }}
+                </p>
+                <ul class="list-disc space-y-0.5 pl-5">
+                    <li v-for="entry in detailedErrors" :key="entry.key">{{ entry.where }}: {{ entry.message }}</li>
+                </ul>
+            </template>
+        </div>
+
+        <div
+            v-if="saveBlockers.length || prepareBlockers.length"
+            role="status"
+            data-testid="prepare-blockers"
+            class="space-y-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+        >
+            <div v-if="saveBlockers.length" data-testid="save-blockers" class="space-y-1">
+                <p class="font-medium">Não é possível guardar nem preparar a grelha:</p>
+                <ul class="list-disc space-y-0.5 pl-5">
+                    <li v-for="reason in saveBlockers" :key="reason">{{ reason }}</li>
+                </ul>
+            </div>
+            <div v-if="prepareBlockers.length" class="space-y-1">
+                <p class="font-medium">
+                    {{
+                        alreadyPrepared
+                            ? (saveBlockers.length ? 'E ainda:' : 'Não é possível guardar as alterações:')
+                            : (saveBlockers.length ? 'E, para preparar a grelha:' : 'Ainda não é possível preparar a grelha (guardar continua possível):')
+                    }}
+                </p>
+                <ul class="list-disc space-y-0.5 pl-5">
+                    <li v-for="reason in prepareBlockers" :key="reason">{{ reason }}</li>
+                </ul>
+            </div>
+        </div>
+
         <div class="flex flex-wrap justify-end gap-2">
-            <Button type="button" variant="outline" :disabled="form.processing" @click="submit('save')">
+            <Button
+                type="button"
+                variant="outline"
+                :disabled="form.processing || saveBlockers.length > 0 || structureBlocksSave"
+                @click="submit('save')"
+            >
                 {{ method === 'post' ? 'Guardar e continuar depois' : 'Guardar alterações' }}
             </Button>
-            <Button type="submit" :disabled="form.processing || !canSubmit || !quickStructureValid">
+            <Button
+                type="submit"
+                :disabled="form.processing || !canSubmit || !quickStructureValid || saveBlockers.length > 0 || prepareBlockers.length > 0"
+            >
                 Preparar grelha de correção
             </Button>
         </div>
