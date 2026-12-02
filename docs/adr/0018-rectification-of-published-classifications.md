@@ -4,6 +4,8 @@
 
 Accepted — 2026-10-25. The backup authorship question is closed (see "Historical authorship in a restore").
 
+**Status update (2026-12-02).** Integrated in `main` and released as 0.182.0. Where this ADR says "Backup v20" and "the backup stays at version 20", read it as the version that introduced the rectification chain and that the authorship decision did not change: the current schema version is 23 (`BackupSchemaCompatibility::CURRENT`), and later versions added unrelated collections. The decision itself is unchanged.
+
 ## Context
 
 Publication closed a classification: `ClassificationStatus` said a published decision "only changes by being superseded", and nothing implemented that. A teacher who published a wrong grade had no way to fix it short of editing the database. The schema was ready (`superseded_by_id`, a unique index allowing one live row per cell), the behaviour was not.

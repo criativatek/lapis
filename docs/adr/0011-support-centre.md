@@ -3,6 +3,11 @@
 - **Status:** Accepted — implementado em `feat/central-support-v1`, com a
   release **0.101.0** preparada nessa branch. Ainda **não** integrado em `main`
   e **sem deploy**.
+- **Atualização de estado (2026-12-02):** a linha acima é a da data do ADR e
+  fica como registo. Está integrado em `main` (as tabelas `support_*` e os
+  modelos correspondentes existem em `origin/main`) e consta do changelog desde
+  a 0.101.0. A decisão não foi alterada; o §4 é contrariado, em parte e de
+  propósito, pelo [ADR-0013](0013-issue-export.md).
 - **Date:** 2026-08-30
 - **Não altera:** [ADR-0002](0002-container-resolved-tenancy.md). As tabelas
   novas são lidas entre organizações e não levam o global scope, pela mesma

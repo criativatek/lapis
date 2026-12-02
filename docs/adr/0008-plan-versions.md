@@ -2,6 +2,10 @@
 
 - **Status:** Accepted — implementado em `feat/plan-versions`. Ainda **não**
   integrado em `main`, sem release e sem deploy.
+- **Atualização de estado (2026-12-02):** a linha acima é a da data do ADR e
+  fica como registo. Está integrado em `main` (`plan_versions`,
+  `module_plan_version` e `App\Models\PlanVersion` existem em `origin/main`) e
+  consta do changelog desde a 0.88.0. A decisão não foi alterada.
 - **Date:** 2026-08-29
 - **Toca em:** `App\Support\Entitlements` (Lote 2) e `App\Support\Limits` (Lote 3),
   sem reabrir nenhuma das duas decisões — só a fonte de onde leem.
