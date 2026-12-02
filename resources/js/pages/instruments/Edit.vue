@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import DeleteInstrumentButton from '@/components/instruments/DeleteInstrumentButton.vue';
 import InstrumentForm from './InstrumentForm.vue';
@@ -47,7 +48,10 @@ const props = defineProps<{
     domains: Option[];
 }>();
 
-const initial = {
+// Reactive on purpose: after a save is accepted Inertia keeps this page and
+// hands it fresh props (new question and group identities). The form compares
+// the new `initial` with what it holds and re-aligns itself.
+const initial = computed(() => ({
     title: props.instrument.title,
     academic_period_id: props.instrument.academic_period_id,
     instrument_type_id: props.instrument.instrument_type_id,
@@ -60,7 +64,7 @@ const initial = {
     submission_intent: 'prepare' as const,
     groups: props.instrument.groups,
     items: props.instrument.items,
-};
+}));
 </script>
 
 <template>

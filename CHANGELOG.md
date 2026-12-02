@@ -25,6 +25,32 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.201.1] — 2026-12-02
+
+> **O formulário do elemento de avaliação deixa de falhar em silêncio.** Um
+> professor clicou várias vezes em «Preparar grelha de correção» sem ver nada
+> acontecer: o servidor recusava, mas o motivo aparecia no topo de um formulário
+> longo, fora de vista, e no modo avançado os erros de cada questão nem eram
+> mostrados. Saiu da página e perdeu o que tinha escrito.
+
+### Corrigido
+
+- O motivo da recusa aparece junto aos botões, num resumo com todos os erros, e a
+  página leva-o à vista. Em cada questão e em cada grupo (modo avançado) aparecem
+  os erros do servidor sobre o código, o enunciado, a cotação, o comentário e os
+  domínios.
+- Antes de submeter, uma nota junto aos botões diz porque não dá para preparar a
+  grelha: soma das cotações diferente da cotação total, ou questão com domínios
+  cujos pontos não somam a cotação. O botão «Preparar» fica desativado com essa
+  explicação; «Guardar» continua disponível. Uma questão sem código (a causa do
+  caso) ou com mais de 16 caracteres impede guardar e preparar, e o campo fica
+  assinalado.
+- Sair do formulário com alterações por guardar pede confirmação (fecho do
+  separador e navegação interna). Depois de gravar não pergunta.
+- Depois de guardar um rascunho, as questões e os grupos novos passam a ter o
+  identificador do servidor, e a gravação seguinte já não os apaga e recria.
+- Sem migrations.
+
 ## [0.201.0] — 2026-11-26
 
 > **O comentário de cada questão passa a ser fácil de encontrar e de escrever.**
