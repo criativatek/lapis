@@ -2,6 +2,10 @@
 
 Instantâneo do que está feito, o que está bloqueado e o que falta. Detalhe por
 versão em [CHANGELOG.md](../CHANGELOG.md); o "porquê" das decisões em [docs/adr/](adr/).
+A orientação estratégica aprovada — modelos pessoal e institucional, Educação
+Especial e inclusão, articulação entre profissionais — está em
+[product-direction.md](product-direction.md) e condiciona as decisões de
+arquitetura seguintes.
 
 ## Feito (Fase 0 → Fase 3, versões 0.1 → 0.14)
 
