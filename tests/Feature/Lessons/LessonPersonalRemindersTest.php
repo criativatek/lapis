@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 use Symfony\Component\Finder\Finder;
 use Tests\Feature\Lessons\Concerns\BuildsLessonFixtures;
 use Tests\TestCase;
@@ -420,32 +421,31 @@ class LessonPersonalRemindersTest extends TestCase
     }
 
     #[Test]
-    public function the_migration_rollback_restores_every_text_without_loss(): void
+    public function the_migration_rollback_refuses_to_pour_personal_reminders_back_into_the_shared_column(): void
     {
         $single = $this->legacyLesson($this->schoolClass, '2026-10-08 09:30:00', 'Texto do titular único.');
         $this->migration()->up();
 
-        // Uma aula com dois lembretes (e sem sumário) e uma sem titular.
         $bare = $this->makeLesson(['starts_at' => '2026-10-15 09:30:00']);
         $this->inTenant($this->organization, function () use ($bare): void {
             LessonReminder::create(['lesson_id' => $bare->id, 'user_id' => $this->coTeacher->id, 'body' => 'Do colega.']);
             LessonReminder::create(['lesson_id' => $bare->id, 'user_id' => $this->teacher->id, 'body' => 'Do titular.']);
-            LessonReminder::create(['lesson_id' => $bare->id, 'user_id' => null, 'body' => 'Sem titular.']);
         });
 
-        $this->migration()->down();
+        try {
+            $this->migration()->down();
+            $this->fail('A reversão com lembretes gravados tem de ser recusada.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('lesson-reminders-recovery.md', $exception->getMessage());
+        }
 
-        $this->assertFalse(Schema::hasTable('lesson_reminders'));
-        $this->assertSame('Texto do titular único.', DB::table('lesson_summaries')->where('lesson_id', $single->id)->value('private_notes'));
-
-        $restored = DB::table('lesson_summaries')->where('lesson_id', $bare->id)->first();
-        $this->assertNotNull($restored, 'Cria a linha do sumário quando não existia.');
-        $this->assertSame('', $restored->content);
-        // Os titulares primeiro, por id de utilizador; o sem titular no fim.
-        $expected = $this->teacher->id < $this->coTeacher->id
-            ? "Do titular.\n\nDo colega.\n\nSem titular."
-            : "Do colega.\n\nDo titular.\n\nSem titular.";
-        $this->assertSame($expected, $restored->private_notes);
+        // Nada mudou: a tabela e os três lembretes continuam, cada um com o seu
+        // titular, e a coluna partilhada continua vazia.
+        $this->assertTrue(Schema::hasTable('lesson_reminders'));
+        $this->assertSame(3, DB::table('lesson_reminders')->count());
+        $this->assertSame([$this->teacher->id, 'Texto do titular único.'], $this->reminderOf($single));
+        $this->assertSame(0, DB::table('lesson_summaries')->whereNotNull('private_notes')->count());
+        $this->assertSame(0, DB::table('lesson_summaries')->where('lesson_id', $bare->id)->count());
     }
 
     // --------------------------------------- 9. relatórios e IA nunca a leem

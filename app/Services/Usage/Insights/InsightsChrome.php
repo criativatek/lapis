@@ -153,7 +153,7 @@ final class InsightsChrome
         }
 
         // Uma conta que a agregação ainda não viu não tem estado: não entra na
-        // lista, no ranking nem nos sinais. Diz-se, em vez de a deixar sumir.
+        // lista nem nos sinais. Diz-se, em vez de a deixar sumir.
         $unseen = DB::table('users')
             ->whereNull('anonymized_at')
             ->whereNull('usage_opted_out_at')
@@ -163,8 +163,8 @@ final class InsightsChrome
 
         if ($unseen > 0) {
             $notes[] = $unseen === 1
-                ? '1 conta ainda não foi vista pela agregação (é feita a cada 15 minutos) e por agora não aparece no acompanhamento, no ranking nem nos sinais.'
-                : $unseen.' contas ainda não foram vistas pela agregação (é feita a cada 15 minutos) e por agora não aparecem no acompanhamento, no ranking nem nos sinais.';
+                ? '1 conta ainda não foi vista pela agregação (é feita a cada 15 minutos) e por agora não aparece no acompanhamento nem nos sinais.'
+                : $unseen.' contas ainda não foram vistas pela agregação (é feita a cada 15 minutos) e por agora não aparecem no acompanhamento nem nos sinais.';
         }
 
         // O fim real do último período, e não o corte de uma lacuna.

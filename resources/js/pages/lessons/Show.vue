@@ -1044,9 +1044,10 @@ function goBack(event: MouseEvent): void {
                         <DialogHeader class="space-y-2">
                             <DialogTitle>Eliminar esta aula?</DialogTitle>
                             <DialogDescription>
-                                Os dados associados a esta ocorrência serão eliminados. O
-                                horário recorrente da turma não será alterado, e as
-                                restantes aulas mantêm-se.
+                                Os dados associados a esta ocorrência serão eliminados,
+                                incluindo os lembretes pessoais desta aula. O horário
+                                recorrente da turma não será alterado, e as restantes
+                                aulas mantêm-se.
                             </DialogDescription>
                         </DialogHeader>
                         <DialogFooter class="gap-2">

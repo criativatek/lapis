@@ -2,6 +2,10 @@
 
 - **Status:** Accepted — implementado em `feat/commercial-conditions`. Ainda
   **não** integrado em `main`, sem release e sem deploy.
+- **Atualização de estado (2026-12-02):** a linha acima é a da data do ADR e
+  fica como registo. Está integrado em `main` (`founder_seats` e
+  `App\Models\FounderSeat` existem em `origin/main`) e consta do changelog
+  desde a 0.89.0. A decisão não foi alterada.
 - **Date:** 2026-08-29
 - **Depende de:** [ADR-0008](0008-plan-versions.md) §8, que criou as quatro
   colunas de prova comercial em `organization_subscriptions` e deixou

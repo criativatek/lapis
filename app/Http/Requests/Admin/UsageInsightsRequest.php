@@ -5,7 +5,6 @@ namespace App\Http\Requests\Admin;
 use App\Services\Usage\Insights\FollowUpSignals;
 use App\Services\Usage\Insights\UsageDates;
 use App\Services\Usage\Insights\UsageFilters;
-use App\Services\Usage\Insights\UsageRanking;
 use App\Services\Usage\Insights\UsageUserDirectory;
 use App\Support\Retention\RetentionPolicy;
 use App\Support\Usage\UsageSegment;
@@ -47,7 +46,6 @@ class UsageInsightsRequest extends FormRequest
             'q' => ['nullable', 'string', 'max:100'],
             'signal' => ['nullable', Rule::in(FollowUpSignals::KEYS)],
             'sort' => ['nullable', Rule::in($this->sortValues())],
-            'age' => ['nullable', Rule::in(UsageRanking::AGE_VALUES)],
             'page' => ['nullable', 'integer', 'min:1'],
         ];
     }
@@ -129,7 +127,6 @@ class UsageInsightsRequest extends FormRequest
             search: trim((string) ($this->validated('q') ?? '')),
             signal: $this->validated('signal') ?: null,
             sort: is_string($sort) && in_array($sort, $sorts, true) ? $sort : $sorts[0],
-            age: (string) ($this->validated('age') ?? 'all'),
             page: (int) ($this->validated('page') ?? 1),
         );
     }
@@ -141,9 +138,7 @@ class UsageInsightsRequest extends FormRequest
      */
     private function sortValues(): array
     {
-        return $this->routeIs('admin.usage.ranking')
-            ? UsageRanking::SORT_VALUES
-            : UsageUserDirectory::SORT_VALUES;
+        return UsageUserDirectory::SORT_VALUES;
     }
 
     private function retentionCutoff(): CarbonImmutable

@@ -5,6 +5,16 @@ conservação de dados** do Lapispro: durante quanto tempo cada tipo de dado
 permanece identificável, recuperável, ou é alvo de limpeza técnica — e o que
 está efetivamente implementado versus apenas configurado/documentado.
 
+> **Atualização de 2026-12-02.** As secções escritas nas Fatias 4 e 5 afirmavam
+> que nada era apagado nem anonimizado automaticamente. Deixou de ser verdade:
+> a execução do encerramento de contas pessoais (`retention:execute`), a
+> retenção da Central de Suporte, a eliminação por antiguidade das métricas de
+> utilização e a eliminação definitiva de turmas existem em `main`. O resumo do
+> que corre hoje está em [O que é eliminado ou esvaziado hoje](#o-que-é-eliminado-ou-esvaziado-hoje);
+> as secções antigas foram corrigidas onde contradiziam o código e mantêm o
+> resto do texto original. O que continua **sem** execução automática está dito
+> em cada secção.
+
 O fluxo real de pedido/cancelamento de encerramento (contas pessoais e
 organizações institucionais) está descrito em detalhe em
 [docs/account-closure.md](account-closure.md) — este documento mantém a
@@ -55,18 +65,28 @@ ano com `status = Active` quando existe exatamente um; caso contrário, o mais
 recente por `starts_on`. Nunca é usada para desencadear qualquer ação
 destrutiva — apenas para classificação e apresentação.
 
-**Esta fatia não apaga, não anonimiza e não arquiva nada fora da janela.** O
-classificador devolve `within_retention: true/false` por ano — nunca
-`eligible_for_deletion`. O que fazer com um ano fora da janela (arquivar,
-pseudonimizar, apagar) é uma decisão de produto ainda não tomada.
+**Nenhum processo automático apaga, anonimiza ou arquiva dados pedagógicos por
+estarem fora da janela.** O classificador devolve `within_retention: true/false`
+por ano — nunca `eligible_for_deletion`. O que fazer com um ano fora da janela
+(arquivar, pseudonimizar, apagar) é uma decisão de produto ainda não tomada.
+
+O que existe, e é coisa diferente, é a **eliminação definitiva de uma turma por
+ação do professor titular**: só com a turma arquivada e três anos depois do fim
+do ano letivo a que pertence (`SchoolClass::eligibleForPermanentDeletionAt`), ou
+de imediato quando a turma ainda está em preparação e não tem história
+(`SchoolClassHistory`). É um ato manual, por turma, recusado enquanto houver
+história que a bloqueie; não é uma purga por antiguidade.
 
 ## Conta pessoal encerrada: 60 dias
 
 Quando uma conta pessoal é encerrada, os dados permanecem totalmente
 recuperáveis e exportáveis durante 60 dias
 (`config('retention.personal_account_closure_days')`). A partir do dia 60,
-deixam de estar recuperáveis e a conta passa a **elegível para eliminação**
-(nunca eliminada automaticamente — ver "O que NÃO é apagado" abaixo).
+deixam de estar recuperáveis e a conta passa a **elegível** para a execução do
+encerramento. Essa execução existe desde 2026-08-27: `retention:execute`, todos
+os dias, esvazia a identidade e mantém as linhas — ver
+[account-closure.md](account-closure.md) («Execução do encerramento») e
+[O que é eliminado ou esvaziado hoje](#o-que-é-eliminado-ou-esvaziado-hoje).
 
 `App\Support\Retention\ClosureRetention::isPersonalAccountRecoverable()`
 implementa esta fronteira com precisão: dia 59 ainda é recuperável (`true`);
@@ -91,6 +111,12 @@ mesma fronteira estrita: dia 89 recuperável, dia 90 já não.
 `organizations.closure_requested_at` / `scheduled_deletion_at`, pedido e
 cancelamento restritos ao responsável (owner), em `/team/closure`. Detalhe
 completo em [docs/account-closure.md](account-closure.md).
+
+**Por confirmar (2026-12-02):** `retention:execute` trata contas pessoais e
+nunca toca numa organização institucional. Não foi encontrado, nesta revisão,
+um executor para o fim da janela de 90 dias de uma organização institucional:
+tanto quanto se verificou, ao fim da janela a organização fica elegível e nada
+mais acontece.
 
 ## Logs técnicos: 90 dias / Auditoria de segurança/institucional: 3 anos
 
@@ -154,12 +180,51 @@ As únicas afirmações válidas são "eliminado" (o registo deixou de existir) 
 continuam ligáveis), e só quando forem verdadeiramente verdade. Anonimização
 real fica marcada como dívida técnica explícita, para trabalho futuro.
 
+> **Atualização de 2026-12-02 — o que existe, e o que esta secção continua a
+> dizer.** Depois de este texto ser escrito passaram a existir dois mecanismos
+> a que o código e outros documentos chamam «anonimização»:
+> `AnonymiseClosedAccount` (contas pessoais encerradas: a identidade do
+> professor e as identidades dos alunos são esvaziadas ou eliminadas, e as
+> linhas pedagógicas ficam — [account-closure.md](account-closure.md)) e
+> `AnonymiseSupportRequest` (pedidos de suporte resolvidos há 24 meses —
+> [Central de Suporte](#central-de-suporte-adr-0011)). A frase «não tem nenhum
+> mecanismo» deixou, por isso, de descrever o código.
+>
+> A cautela desta secção **não foi levantada**: nenhum dos dois mecanismos foi
+> objeto de uma verificação de que a reidentificação é impossível (as linhas
+> que ficam continuam ligadas entre si, e pode restar texto livre escrito pelo
+> professor). Se o resultado é «anonimização» em sentido jurídico é uma questão
+> **por validar**, que este documento não resolve; os textos legais públicos
+> não devem assentar nessa qualificação sem essa validação.
+
+## O que é eliminado ou esvaziado hoje
+
+Acrescentado a 2026-12-02. Tudo o que se segue foi lido em `routes/console.php`
+e nas ações correspondentes, em `main`.
+
+| O quê | Quando | Quem executa |
+|---|---|---|
+| Identidade de uma conta pessoal encerrada (professor, identidades e fotografias dos alunos, identidade da escola); as linhas pedagógicas ficam | Fim da janela de 60 dias | `retention:execute`, diariamente às 03:40 → `AnonymiseClosedAccount` |
+| Pedidos de suporte: lembrete aos 23 dias, resolução automática aos 30, esvaziamento aos 24 meses | Ver a matriz da Central de Suporte | `support:retention`, diariamente |
+| Métricas de utilização: eventos (35 dias), agregados (180 dias) | Por antiguidade | `usage:prune`, de hora a hora |
+| Métricas de utilização de quem se opõe ou pede o encerramento | No próprio momento | `ForgetUsageData` |
+| Ficheiros temporários: exportações pessoais, restauros por confirmar, importações de lista de turma e de grelha, exportações para o Inovar | Depois de expirarem | `data-exports:prune`, `data-imports:prune`, `roster-imports:prune`, `correction-imports:prune`, `inovar-exports:prune`, de hora a hora |
+| Uma turma, definitivamente | Por ação do titular, nas condições descritas acima | Ação manual |
+
+**O que continua sem eliminação automática:** os dados pedagógicos fora da
+janela de retenção, os eventos de auditoria (`audit_events`) e os logs técnicos
+da aplicação. O estado de cada um em produção (rotação de logs, rotação de
+cópias) é da operação e não foi verificado para esta atualização.
+
 ## O que NÃO é apagado automaticamente
 
-- Nenhuma fatia até esta apaga dados pedagógicos, de conta, ou institucionais.
-  É arquitetura de classificação, configuração e — desde a Fatia 5 — de
-  pedido/cancelamento de encerramento. Continua sem existir nenhum job de
-  purga, anonimização ou eliminação real de dados.
+> **Nota de 2026-12-02.** O primeiro ponto desta lista, tal como foi escrito na
+> Fatia 5, dizia que não existia «nenhum job de purga, anonimização ou
+> eliminação real de dados». Foi corrigido; a tabela acima diz o que existe.
+
+- Nenhum processo automático apaga dados pedagógicos nem dados de uma
+  organização institucional. A execução do encerramento de uma conta pessoal
+  esvazia a identidade e mantém as linhas (ver a tabela acima).
 - Sair de uma organização ou ser removido de uma turma nunca apaga dados
   pedagógicos — ver [docs/membership-lifecycle.md](membership-lifecycle.md)
   para o que acontece à associação de uma pessoa a uma organização/turma; os
@@ -168,9 +233,10 @@ real fica marcada como dívida técnica explícita, para trabalho futuro.
   institucional (Fatia 5) também não apaga nada — ver
   [docs/account-closure.md](account-closure.md). O único efeito imediato é
   bloquear escrita pedagógica nova; ao fim da janela de recuperação, o registo
-  fica **elegível**, nunca eliminado automaticamente.
-- A única limpeza automática de ficheiros que este produto executa é a de ZIPs
-  de exportação de dados expirados — um artefacto de conveniência gerado
+  fica **elegível**, e é o `retention:execute` do dia seguinte que age sobre uma
+  conta pessoal.
+- A primeira limpeza automática de ficheiros que este produto teve (hoje há
+  outras, na tabela acima) é a de ZIPs de exportação de dados expirados — um artefacto de conveniência gerado
   para o utilizador, nunca o dado de origem. `app/Console/Commands/PruneDataExports.php`
   remove o ficheiro do disco privado depois de `expires_at` e limpa o
   `disk_path` da linha correspondente; `DataExportPolicy` já recusa o

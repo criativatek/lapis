@@ -22,7 +22,8 @@ use Illuminate\Support\Str;
  *
  * A COLUNA `lesson_summaries.private_notes` FICA nesta versão, vazia e
  * obsoleta, para que um rollback só de código não rebente; nenhum código novo a
- * lê nem escreve, e sai numa versão posterior.
+ * lê nem escreve, e sai numa versão posterior. O `down()` nunca a volta a
+ * encher (ver o comentário dele).
  *
  * MIGRAÇÃO DOS DADOS: o titular de um lembrete antigo é o ÚNICO professor
  * `owner` da turma da aula; com zero ou mais de um `owner` não há titular
@@ -60,19 +61,27 @@ return new class extends Migration
             });
     }
 
+    /**
+     * NÃO devolve os textos à coluna partilhada: `lesson_summaries.private_notes`
+     * é lida por todos os professores da turma, e despejar lá os lembretes de
+     * cada um voltaria a mostrá-los a quem não são (issue #76). Com lembretes
+     * gravados a reversão RECUSA-SE — a tabela é a única cópia desses textos.
+     * O rollback desta versão é só de código (docs/lesson-reminders-recovery.md).
+     */
     public function down(): void
     {
-        if (Schema::hasTable('lesson_reminders')) {
-            $lessonIds = DB::table('lesson_reminders')->distinct()->pluck('lesson_id');
-
-            foreach ($lessonIds->chunk(self::CHUNK) as $chunk) {
-                foreach ($chunk as $lessonId) {
-                    $this->restoreIntoSummary((int) $lessonId);
-                }
-            }
+        if (! Schema::hasTable('lesson_reminders')) {
+            return;
         }
 
-        Schema::dropIfExists('lesson_reminders');
+        if (DB::table('lesson_reminders')->exists()) {
+            throw new RuntimeException(
+                'lesson_reminders tem lembretes pessoais: a migration não é reversível com dados. '
+                .'O rollback é só de código — ver docs/lesson-reminders-recovery.md.'
+            );
+        }
+
+        Schema::drop('lesson_reminders');
     }
 
     private function moveToReminder(object $row): void
@@ -112,46 +121,5 @@ return new class extends Migration
         }
 
         DB::table('lesson_summaries')->where('id', $summary['id'])->update(['private_notes' => null]);
-    }
-
-    private function restoreIntoSummary(int $lessonId): void
-    {
-        $reminders = DB::table('lesson_reminders')
-            ->where('lesson_id', $lessonId)
-            // Os titulares primeiro (por id), os sem titular no fim.
-            ->orderByRaw('user_id IS NULL')
-            ->orderBy('user_id')
-            ->orderBy('id')
-            ->get();
-
-        if ($reminders->isEmpty()) {
-            return;
-        }
-
-        $text = $reminders->pluck('body')->implode("\n\n");
-        $found = DB::table('lesson_summaries')->where('lesson_id', $lessonId)->first(['id', 'private_notes']);
-        $summary = $found === null ? null : (array) $found;
-
-        if ($summary === null) {
-            $now = now();
-
-            DB::table('lesson_summaries')->insert([
-                'ulid' => (string) Str::ulid(),
-                'organization_id' => DB::table('lesson_reminders')->where('lesson_id', $lessonId)->value('organization_id'),
-                'lesson_id' => $lessonId,
-                'content' => '',
-                'private_notes' => $text,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
-
-            return;
-        }
-
-        DB::table('lesson_summaries')->where('id', $summary['id'])->update([
-            'private_notes' => $summary['private_notes'] === null || trim((string) $summary['private_notes']) === ''
-                ? $text
-                : $summary['private_notes']."\n\n".$text,
-        ]);
     }
 };

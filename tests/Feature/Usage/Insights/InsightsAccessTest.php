@@ -19,7 +19,6 @@ class InsightsAccessTest extends InsightsTestCase
         return [
             'visão geral' => ['admin.usage.overview'],
             'acompanhamento' => ['admin.usage.users.index'],
-            'ranking' => ['admin.usage.ranking'],
         ];
     }
 
@@ -62,7 +61,7 @@ class InsightsAccessTest extends InsightsTestCase
         $school = Organization::factory()->institutional()->withMember($owner)->create(['owner_id' => $owner->id]);
         $this->assertSame(OrganizationType::Institutional, $school->type);
 
-        foreach (['admin.usage.overview', 'admin.usage.users.index', 'admin.usage.ranking'] as $routeName) {
+        foreach (['admin.usage.overview', 'admin.usage.users.index'] as $routeName) {
             $this->visit($routeName, as: $owner)->assertForbidden();
         }
     }

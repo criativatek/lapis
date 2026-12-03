@@ -2,6 +2,12 @@
 
 - **Status:** Accepted — implementado nesta janela, ainda **não integrado em
   `main`** e **sem deploy**.
+- **Atualização de estado (2026-12-02):** a linha acima é a da data do ADR e
+  fica como registo. Está integrado em `main` (`users.is_support_technician` e
+  a atribuição da auditoria ao técnico existem em `origin/main`) e consta do
+  changelog desde a 0.114.0, com alterações posteriores na 0.165.0, 0.166.0 e
+  0.170.0. A decisão não foi alterada. A composição «13 / 28 / 34» referida
+  abaixo é a da data do ADR; a atual lê-se no `EntitlementsSeeder`.
 - **Date:** 2026-09-03
 - **Não altera:** [ADR-0002](0002-container-resolved-tenancy.md). O gate
   continua inteiramente server-side e nenhuma rota passa a resolver a

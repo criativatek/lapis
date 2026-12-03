@@ -25,7 +25,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
-## [0.202.0] — 2026-12-03
+## [0.203.0] — 2026-12-03
 
 > **As «Notas privadas» das aulas passam a «Lembretes pessoais», um por
 > professor.** Até aqui a nota era uma só por aula, sem titular: numa turma com
@@ -52,6 +52,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - Um lembrete sozinho já não cria um sumário vazio: a aula continua «Por
   preparar».
 - Os lembretes continuam fora dos relatórios e do contexto enviado à IA.
+- A confirmação de «Eliminar aula» passa a dizer que os lembretes pessoais da
+  aula também são eliminados.
 
 ### Dados e migração
 
@@ -60,7 +62,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   exatamente um; quando não há um titular único, o texto é preservado sem
   titular e não é mostrado a ninguém. Nenhum texto é apagado.
 - A coluna `lesson_summaries.private_notes` fica vazia e deixa de ser usada;
-  sai numa versão posterior. Reverter a migration repõe os textos na coluna.
+  sai numa versão posterior.
+- A migration não se reverte com lembretes gravados: devolver os textos à
+  coluna partilhada voltaria a mostrá-los a todos os professores da turma. O
+  rollback é só de código — `docs/lesson-reminders-recovery.md`.
 - Um planeamento pendente antigo com um parágrafo «Notas privadas: …» é
   mostrado sem esse parágrafo.
 
@@ -73,6 +78,34 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   um colega.
 - Backups anteriores continuam a ser aceites: as notas privadas que trazem
   passam a lembretes de quem restaura.
+
+## [0.202.0] — 2026-12-03
+
+> **O painel interno de utilização deixa de ter ranking.** Por decisão de
+> 2026-12-03, `/admin/usage` já não ordena pessoas em posições nem tem nenhum
+> mecanismo de classificação ou comparação competitiva entre utilizadores. Fica
+> a visão geral, a lista de contas com informação factual (ordenável e
+> filtrável), a ficha individual e os sinais de acompanhamento.
+
+### Removido
+
+- A página «Ranking» (`/admin/usage/ranking`, agora 404), o separador, a rota
+  `admin.usage.ranking`, o serviço `UsageRanking` e os tipos e testes
+  correspondentes.
+- O filtro de antiguidade da conta (`age`), que só existia no ranking. A lista já
+  mostra, por pessoa, os dias de observação e a adesão.
+- As ordenações «Semanas com atividade» e «Funcionalidades utilizadas», que só
+  existiam no ranking. A lista continua a ordenar por última atividade, nome,
+  dias ativos e ações; as semanas com atividade continuam na ficha individual.
+- As menções a «ranking» nos textos do painel e em `docs/usage-insights.md` e
+  `docs/backoffice.md`.
+
+### Não mudou
+
+- A recolha, a agregação, a conservação, a oposição e o texto da Política de
+  Privacidade. A classificação das contas (real, teste, interna) é
+  categorização para as estatísticas e mantém-se.
+- Sem migrations.
 
 ## [0.201.1] — 2026-12-02
 

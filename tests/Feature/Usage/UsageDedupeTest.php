@@ -174,7 +174,7 @@ class UsageDedupeTest extends InsightsTestCase
     }
 
     #[Test]
-    public function the_aggregates_and_the_ranking_count_by_the_same_definition(): void
+    public function the_aggregates_and_the_list_count_by_the_same_definition(): void
     {
         $this->act(UsageEventType::ReportCreated, 'report', 5);
         $this->act(UsageEventType::ReportEdited, 'report', 5);
@@ -190,7 +190,7 @@ class UsageDedupeTest extends InsightsTestCase
         $this->assertSame([1, 0], $rollups->pluck('useful_actions')->all());
         $this->assertSame([UsageFeature::Reports, UsageFeature::Reports], $rollups->pluck('feature')->all());
 
-        $row = collect($this->props('admin.usage.ranking', ['sort' => 'actions'])['ranking']['data'])->firstWhere('name', 'Professora');
+        $row = collect($this->props('admin.usage.users.index', ['sort' => 'actions'])['users']['data'])->firstWhere('name', 'Professora');
         $this->assertSame(2, $row['actions']);
         $this->assertSame(2, $row['active_days']);
     }
