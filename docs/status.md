@@ -7,7 +7,7 @@ Especial e inclusão, articulação entre profissionais — está em
 [product-direction.md](product-direction.md) e condiciona as decisões de
 arquitetura seguintes.
 
-**Revisto a 2026-12-02**, sobre `origin/main` em `7a9e9c39` (código da 0.201.1). Este documento é
+**Revisto a 2026-12-02**, sobre `origin/main` em `bfd9e4ce` (código da 0.201.1). Este documento é
 uma visão de conjunto: não lista versões nem repete o changelog. O modelo de
 dados está em [domain-model.md](domain-model.md).
 
@@ -166,8 +166,9 @@ Este documento regista-as; não as resolve.
 
 ## 5. Modelos pessoal e institucional
 
-A orientação aprovada a 2026-12-02 é desenvolver os dois em simultâneo
-([product-direction.md](product-direction.md)). O ponto de partida é este:
+A orientação aprovada a 2026-12-02 é desenvolver os dois em simultâneo, e
+inclui a continuidade pedagógica e a substituição de docentes
+([product-direction.md](product-direction.md), secções 1 e 2). O ponto de partida é este:
 
 | | Pessoal | Institucional |
 |---|---|---|
@@ -193,13 +194,20 @@ regresso do titular; transmissão de uma turma entre contas pessoais.
 Nada disto está especificado. As orientações são princípios para as decisões
 seguintes, não trabalho em curso.
 
+**Pendência futura do modelo institucional — encerramento definitivo da
+organização.** O pedido de encerramento de uma organização institucional abre
+uma janela de recuperação de 90 dias. Falta confirmar o que acontece no fim
+dessa janela e, se for o caso, resolver: `retention:execute` só executa o
+encerramento de contas pessoais, e nesta revisão não foi encontrado executor
+equivalente para a organização ([data-lifecycle.md](data-lifecycle.md),
+«Organização institucional encerrada: 90 dias»). Sem urgência enquanto não
+houver instituições em produção; a tratar antes de as haver.
+
 ## 6. Trabalho em curso
 
 À data desta revisão [C]: PR #170 («mudar de perfil» na página da turma; o
-número de versão do título já está ocupado), a correção da issue #76 numa
-frente própria, e a orientação sobre continuidade pedagógica e substituição de
-docentes, aprovada e ainda por integrar em
-[product-direction.md](product-direction.md). As PR #142 e #73
+número de versão do título já está ocupado) e a correção da issue #76 numa
+frente própria. As PR #142 e #73
 estão abertas sem atividade; a #142 é provavelmente obsoleta [?].
 
 ## 7. Fontes de informação
