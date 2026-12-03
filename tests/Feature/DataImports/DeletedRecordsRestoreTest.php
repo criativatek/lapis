@@ -803,4 +803,123 @@ class DeletedRecordsRestoreTest extends TestCase
 
         $this->confirmPost($import, ['plan_fingerprint' => 'x', 'recover' => ['evidence_records' => [$this->noteA->ulid]]], $other)->assertForbidden();
     }
+
+    /**
+     * Only SOME of the deleted records are chosen: what hangs from a chosen one
+     * comes back with it, what hangs from one left deleted is not written.
+     */
+    #[Test]
+    public function a_partial_selection_only_brings_back_the_dependents_of_what_was_chosen(): void
+    {
+        $file = $this->backupUpload();
+        $firstItem = $this->items[0];
+        $scoresPerItem = count($this->enrollments);
+
+        $this->inTenant(function () use ($firstItem): void {
+            // The element loses one item (and its scores) for good, then is deleted.
+            StudentItemScore::query()->where('instrument_item_id', $firstItem->id)->delete();
+            ItemDomainAllocation::query()->where('instrument_item_id', $firstItem->id)->delete();
+            $firstItem->delete();
+            $this->instrument->fresh()->delete();
+
+            // The strategy loses its review for good, then is deleted too.
+            $this->review->delete();
+            $this->intervention->fresh()->delete();
+
+            $this->noteA->fresh()->delete();
+            $this->noteB->fresh()->delete();
+        });
+
+        $import = $this->upload($file);
+        $base = $this->planFor($import);
+        $selection = ['instruments' => [$this->instrument->ulid], 'evidence_records' => [$this->noteA->ulid]];
+        $chosen = $this->inTenant(fn (): array => app(BuildImportPlan::class)->build($import->canonical_snapshot ?? [], $this->organization, $this->teacher, [], $selection));
+
+        // The plan the teacher confirms: the element's missing item is new again,
+        // the review of the strategy left deleted is not.
+        $this->assertSame('recover', $this->row($chosen, 'instruments', $this->instrument->ulid)['classification']);
+        $this->assertSame('new', $this->row($chosen, 'instrument_items', $firstItem->ulid)['classification']);
+        $this->assertSame('deleted', $this->row($chosen, 'interventions', $this->intervention->ulid)['classification']);
+        $reviewRow = $this->row($chosen, 'intervention_reviews', $this->review->ulid);
+        $this->assertSame('deleted', $reviewRow['classification']);
+        $this->assertTrue($reviewRow['inherited']);
+
+        $done = $this->confirmRecovering($import, $base['fingerprint'], $selection);
+
+        $this->assertSame(1, $done->summary['instruments_recovered']);
+        $this->assertSame(1, $done->summary['evidence_records_recovered']);
+        $this->assertSame(0, $done->summary['interventions_recovered']);
+        $this->assertSame(0, $done->summary['interventions_created']);
+
+        $this->assertFalse($this->trashed(Instrument::class, $this->instrument->ulid));
+        $this->assertFalse($this->trashed(EvidenceRecord::class, $this->noteA->ulid));
+        $this->assertTrue($this->trashed(EvidenceRecord::class, $this->noteB->ulid));
+        $this->assertTrue($this->trashed(Intervention::class, $this->intervention->ulid));
+
+        $this->inTenant(function () use ($firstItem, $scoresPerItem): void {
+            $item = InstrumentItem::where('ulid', $firstItem->ulid)->sole();
+            $this->assertSame($this->instrument->id, $item->instrument_id);
+            $this->assertSame($scoresPerItem, StudentItemScore::where('instrument_item_id', $item->id)->count());
+            $this->assertSame(2, InstrumentItem::where('instrument_id', $this->instrument->id)->count());
+            // Nothing was written under the strategy that stayed deleted.
+            $this->assertSame(0, InterventionReview::where('intervention_id', $this->intervention->id)->count());
+            $this->assertSame(1, Intervention::withTrashed()->count());
+        });
+    }
+
+    /**
+     * Recovery is one more thing a confirmation does, so everything that already
+     * stops a confirmation stops it too: an account winding down, an organization
+     * winding down, and a support session impersonating the teacher.
+     */
+    #[Test]
+    public function a_recovery_is_refused_during_a_closure_and_during_impersonation(): void
+    {
+        $file = $this->backupUpload();
+        $this->inTenant(fn () => $this->noteA->fresh()->delete());
+        $import = $this->upload($file);
+        $payload = ['plan_fingerprint' => $this->planFor($import)['fingerprint'], 'recover' => ['evidence_records' => [$this->noteA->ulid]]];
+
+        $this->actingAs($this->teacher)->withSession(['organization_id' => $this->organization->id, 'impersonator_id' => 999])
+            ->post("/data-imports/{$import->ulid}/confirm", $payload)->assertForbidden();
+
+        $this->teacher->forceFill(['closure_requested_at' => now(), 'scheduled_deletion_at' => now()->addDays(60)])->save();
+        $this->confirmPost($import, $payload)->assertForbidden();
+        $this->teacher->forceFill(['closure_requested_at' => null, 'scheduled_deletion_at' => null])->save();
+
+        $this->organization->forceFill(['closure_requested_at' => now(), 'scheduled_deletion_at' => now()->addDays(90)])->save();
+        $this->confirmPost($import, $payload)->assertForbidden();
+
+        $this->assertSame(DataImportStatus::Validated, $import->fresh()->status);
+        $this->assertTrue($this->trashed(EvidenceRecord::class, $this->noteA->ulid));
+    }
+
+    /**
+     * A student's identity erased from the account is personal data that left on
+     * purpose. Recovering a record about that student puts the RECORD back and
+     * nothing else: the name in the file is neither written back nor shown.
+     */
+    #[Test]
+    public function recovering_a_record_never_brings_back_an_erased_student_identity(): void
+    {
+        $file = $this->backupUpload();
+        $studentId = $this->enrollments[0]->student_id;
+
+        $this->inTenant(function () use ($studentId): void {
+            $this->noteA->fresh()->delete();
+            StudentIdentity::query()->where('student_id', $studentId)->delete();
+        });
+
+        $import = $this->upload($file);
+        $plan = $this->planFor($import);
+        $row = $this->row($plan, 'evidence_records', $this->noteA->ulid);
+        $this->assertTrue($row['recoverable']);
+        $this->assertStringNotContainsString('Aluno Um', $row['recovery_label']);
+        $this->assertStringNotContainsString('Aluno Um', (string) json_encode($plan['rows'], JSON_UNESCAPED_UNICODE));
+
+        $this->confirmRecovering($import, $plan['fingerprint'], ['evidence_records' => [$this->noteA->ulid]]);
+
+        $this->assertFalse($this->trashed(EvidenceRecord::class, $this->noteA->ulid));
+        $this->inTenant(fn () => $this->assertSame(0, StudentIdentity::query()->where('student_id', $studentId)->count()));
+    }
 }
