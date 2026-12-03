@@ -70,12 +70,12 @@ class AssessmentProfileAuditTest extends TestCase
         $this->assertSame($this->user->personalOrganization()->getKey(), $row->organization_id);
         $this->assertSame('AssessmentProfile', $row->subject_type);
         $this->assertSame($profile->ulid, $row->subject_ulid);
-        $this->assertSame([
+        $this->assertSame(self::sortedKeys([
             'academic_year_id' => $this->context['year'],
             'subject_id' => $this->context['subject'],
             'domains_count' => 2,
             'grade_levels_count' => 2,
-        ], $row->properties);
+        ]), self::sortedKeys($row->properties));
         $this->assertAuditRowHasNone($row, ['confidencial', 'secreto', 'Português']);
     }
 
@@ -110,7 +110,7 @@ class AssessmentProfileAuditTest extends TestCase
 
         $row = $this->auditEvent('assessment_profile.deleted');
         $this->assertSame($profile->ulid, $row->subject_ulid);
-        $this->assertSame(['academic_year_id' => $this->context['year'], 'subject_id' => $this->context['subject']], $row->properties);
+        $this->assertSame(self::sortedKeys(['academic_year_id' => $this->context['year'], 'subject_id' => $this->context['subject']]), self::sortedKeys($row->properties));
     }
 
     #[Test]
@@ -130,5 +130,20 @@ class AssessmentProfileAuditTest extends TestCase
             ->assertSessionHasErrors('name');
 
         $this->assertSame(0, AuditEvent::withoutGlobalScope('organization')->where('event', 'like', 'assessment_profile.%')->count());
+    }
+
+    /**
+     * O MySQL devolve as chaves de um JSON noutra ordem; o conteúdo e os tipos
+     * comparam-se à mesma, a ordem das chaves não é parte do contrato.
+     *
+     * @param  array<string, mixed>|null  $properties
+     * @return array<string, mixed>
+     */
+    private static function sortedKeys(?array $properties): array
+    {
+        $properties ??= [];
+        ksort($properties);
+
+        return $properties;
     }
 }
