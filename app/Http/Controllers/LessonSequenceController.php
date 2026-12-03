@@ -17,6 +17,7 @@ use App\Models\LessonSummary;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
+use App\Services\Audit\AuditLog;
 use App\Support\Lessons\LessonSequenceApplicationException;
 use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageRecorder;
@@ -104,12 +105,23 @@ class LessonSequenceController extends Controller implements HasMiddleware
         return to_route('lessons.sequences.index');
     }
 
-    public function destroy(Request $request, LessonSequence $lessonSequence): RedirectResponse
+    public function destroy(Request $request, LessonSequence $lessonSequence, AuditLog $audit): RedirectResponse
     {
         Gate::authorize('delete', $lessonSequence);
         $this->refuseDuringImpersonation($request);
 
+        // Capturado ANTES de apagar; sem o nome da sequência (texto da pessoa).
+        $itemsCount = $lessonSequence->items()->count();
+
         $lessonSequence->delete();
+
+        $audit->record(
+            'lesson_sequence.deleted',
+            $lessonSequence,
+            $this->user($request),
+            'Sequência de aulas eliminada.',
+            ['items_count' => $itemsCount],
+        );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Sequência eliminada.']);
 

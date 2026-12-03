@@ -11,6 +11,7 @@ use App\Models\AcademicCalendarExceptionType;
 use App\Models\AcademicYear;
 use App\Services\AcademicCalendar\Holidays\NationalHolidayProviders;
 use App\Services\AcademicCalendar\MatchAcademicCalendarExceptions;
+use App\Services\Audit\AuditLog;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Collection;
@@ -73,6 +74,7 @@ class NationalHolidaySuggestionController extends Controller
     public function __construct(
         private readonly NationalHolidayProviders $providers,
         private readonly MatchAcademicCalendarExceptions $matcher,
+        private readonly AuditLog $audit,
     ) {}
 
     /**
@@ -221,6 +223,17 @@ class NationalHolidaySuggestionController extends Controller
                 $result['created']++;
             }
         });
+
+        // UM evento agregado, e só se alguma coisa foi criada.
+        if ($result['created'] > 0) {
+            $this->audit->record(
+                'academic_calendar.holidays_added',
+                $academicYear,
+                $request->user(),
+                "Feriados nacionais acrescentados ao calendário — {$academicYear->label}.",
+                ['created_count' => $result['created']],
+            );
+        }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $this->summary($result)]);
 

@@ -536,7 +536,7 @@ class RosterImportController extends Controller
                 $created++;
             }
 
-            if ($created > 0 || $updated > 0) {
+            if ($created > 0 || $updated > 0 || $photosWritten > 0) {
                 $this->audit->record(
                     'roster_import.confirmed',
                     $class,

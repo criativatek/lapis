@@ -3,6 +3,8 @@
 namespace App\Actions\Usage;
 
 use App\Models\User;
+use App\Services\Audit\AuditLog;
+use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,10 +24,22 @@ use Illuminate\Support\Facades\DB;
  * painel mostra o que vem antes como «sem recolha», nunca como zero.
  *
  * Idempotente nos dois sentidos: repetir não muda datas e não deixa restos.
+ *
+ * RASTO, MINIMIZADO. Quando (e só quando) o estado muda, regista-se na mesma
+ * transação `privacy.usage_metrics_opted_out` / `…_opt_out_withdrawn`, com a
+ * própria pessoa como causador e quase sem propriedades. Fica na organização
+ * PESSOAL de quem decidiu — nunca na institucional corrente, onde o proprietário
+ * de uma escola veria quem se opôs — e, sem organização pessoal, na auditoria de
+ * plataforma. É o mesmo padrão de `account.closure_requested`, por isso a
+ * anonimização do encerramento trata estas linhas como trata essas.
  */
 class SetUsageOptOut
 {
-    public function __construct(protected ForgetUsageData $forget) {}
+    public function __construct(
+        protected ForgetUsageData $forget,
+        protected AuditLog $audit,
+        protected CurrentOrganization $currentOrganization,
+    ) {}
 
     /** @return bool se o estado mudou */
     public function optOut(User $user): bool
@@ -40,6 +54,10 @@ class SetUsageOptOut
 
             // Mesmo repetida, apaga: nunca ficam restos.
             $this->forget->forUser($locked);
+
+            if ($changed) {
+                $this->record($locked, 'privacy.usage_metrics_opted_out', 'Opôs-se à recolha de métricas de utilização.', ['metrics_erased' => true]);
+            }
 
             $user->forceFill([
                 'usage_opted_out_at' => $locked->usage_opted_out_at,
@@ -62,6 +80,8 @@ class SetUsageOptOut
 
             $locked->forceFill(['usage_opted_out_at' => null, 'usage_resumed_at' => now()])->save();
 
+            $this->record($locked, 'privacy.usage_metrics_opt_out_withdrawn', 'Retirou a oposição à recolha de métricas de utilização.', []);
+
             $user->forceFill([
                 'usage_opted_out_at' => null,
                 'usage_resumed_at' => $locked->usage_resumed_at,
@@ -69,5 +89,27 @@ class SetUsageOptOut
 
             return true;
         });
+    }
+
+    /**
+     * @param  array<string, mixed>  $properties
+     */
+    protected function record(User $user, string $event, string $summary, array $properties): void
+    {
+        $personalOrganization = $user->personalOrganization();
+
+        if ($personalOrganization === null) {
+            $this->audit->recordPlatform($event, $user, $summary, $properties);
+
+            return;
+        }
+
+        $this->currentOrganization->runFor($personalOrganization, fn () => $this->audit->record(
+            $event,
+            $user,
+            causer: $user,
+            summary: $summary,
+            properties: $properties,
+        ));
     }
 }

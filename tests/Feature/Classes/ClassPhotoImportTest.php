@@ -3,6 +3,7 @@
 namespace Tests\Feature\Classes;
 
 use App\Models\AcademicYear;
+use App\Models\AuditEvent;
 use App\Models\SchoolClass;
 use App\Models\StudentIdentity;
 use App\Models\Subject;
@@ -121,6 +122,13 @@ class ClassPhotoImportTest extends TestCase
             $this->assertNotNull($photoPath);
             Storage::disk('local')->assertExists($photoPath);
         }
+
+        // Uma confirmação só de fotografias deixa UM evento, com as contagens e
+        // sem caminhos nem nomes (E06).
+        $events = AuditEvent::withoutGlobalScope('organization')->where('event', 'roster_import.confirmed')->get();
+        $this->assertCount(1, $events);
+        $this->assertSame(['class_id' => $class->id, 'created' => 0, 'updated' => 2, 'photos_written' => 2], $events->first()->properties);
+        $this->assertStringNotContainsString('student-photos', json_encode($events->first()->properties));
     }
 
     #[Test]

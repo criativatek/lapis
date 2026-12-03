@@ -50,7 +50,20 @@ class GrantUsageInsightsAccess extends Command
             return $this->collectionControl($user, $grant, $audit);
         }
 
+        // Só audita quando o valor muda — o que `collectionControl()` já fazia.
+        $changed = $user->can_view_usage_insights !== $grant;
+
         $user->forceFill(['can_view_usage_insights' => $grant])->save();
+
+        if ($changed) {
+            $audit->recordPlatformWithoutCauser(
+                $grant ? 'admin.usage_insights_granted' : 'admin.usage_insights_revoked',
+                $grant
+                    ? 'Concedida no servidor a autorização de ver as métricas de utilização.'
+                    : 'Retirada no servidor a autorização de ver as métricas de utilização.',
+                ['target_user_id' => $user->id, 'via' => 'console'],
+            );
+        }
 
         $this->info($grant
             ? "{$user->email} pode agora ver as métricas de utilização."

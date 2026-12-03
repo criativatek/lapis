@@ -44,6 +44,37 @@ class AuditLog
     }
 
     /**
+     * Um acto DA ORGANIZAÇÃO cuja origem não é um utilizador autenticado: o
+     * aluno que preenche a autoavaliação na ligação pública, por exemplo.
+     *
+     * NUNCA CONSULTA `auth()` NEM A SESSÃO DE IMPERSONAÇÃO. Um professor com
+     * sessão iniciada no mesmo navegador não é quem praticou o acto, e uma
+     * impersonação a decorrer também não: a ausência de causador é uma
+     * decisão declarada, não um acidente de não haver sessão. A linha fica na
+     * organização corrente (o tenant resolvido pelo chamador).
+     *
+     * @param  array<string, mixed>  $properties  Só ids, contagens e vocabulário
+     *                                            fechado; nunca texto escrito por uma pessoa.
+     */
+    public function recordWithoutCauser(
+        string $event,
+        ?Model $subject = null,
+        ?string $summary = null,
+        array $properties = [],
+    ): AuditEvent {
+        return AuditEvent::create([
+            'causer_id' => null,
+            'event' => $event,
+            'subject_type' => $subject === null ? null : class_basename($subject),
+            'subject_id' => $subject?->getKey(),
+            'subject_ulid' => $this->ulidOf($subject),
+            'summary' => $summary,
+            'properties' => $properties === [] ? null : $properties,
+            'created_at' => now(),
+        ]);
+    }
+
+    /**
      * ADR-0014: durante o acesso técnico, o ator real é o administrador. Um
      * chamador que passa `$this->user()` como causer (o professor representado)
      * seria gravado em nome do professor e sem marca; aqui é tratado exatamente

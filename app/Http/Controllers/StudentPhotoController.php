@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Services\Audit\AuditLog;
 use App\Services\StudentPhotoService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -15,7 +16,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class StudentPhotoController extends Controller
 {
-    public function __construct(protected StudentPhotoService $photoService) {}
+    public function __construct(protected StudentPhotoService $photoService, protected AuditLog $audit) {}
 
     public function show(Student $student): StreamedResponse
     {
@@ -63,7 +64,18 @@ class StudentPhotoController extends Controller
             ]);
         }
 
+        $replaced = $identity->photo_path !== null;
+
         $this->photoService->storeUploaded($identity, $request->file('photo'));
+
+        // Só o facto e a turma: nem caminho, nem nome, nem tipo do ficheiro.
+        $this->audit->record(
+            'student_photo.uploaded',
+            $enrollment,
+            $request->user(),
+            $replaced ? "Fotografia de aluno substituída — {$class->label}." : "Fotografia de aluno associada — {$class->label}.",
+            ['class_id' => $class->id, 'enrollment_id' => $enrollment->id, 'replaced' => $replaced],
+        );
 
         return back();
     }
@@ -71,7 +83,7 @@ class StudentPhotoController extends Controller
     /**
      * Removes the photo and only the photo.
      */
-    public function destroy(SchoolClass $class, Enrollment $enrollment): RedirectResponse
+    public function destroy(Request $request, SchoolClass $class, Enrollment $enrollment): RedirectResponse
     {
         Gate::authorize('update', $class);
 
@@ -79,8 +91,16 @@ class StudentPhotoController extends Controller
 
         $identity = $enrollment->student->identity;
 
-        if ($identity !== null) {
+        if ($identity !== null && $identity->photo_path !== null) {
             $this->photoService->remove($identity);
+
+            $this->audit->record(
+                'student_photo.removed',
+                $enrollment,
+                $request->user(),
+                "Fotografia de aluno removida — {$class->label}.",
+                ['class_id' => $class->id, 'enrollment_id' => $enrollment->id],
+            );
         }
 
         return back();
