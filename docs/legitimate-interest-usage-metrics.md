@@ -1,7 +1,10 @@
-# Avaliação de interesse legítimo — métricas de utilização (proposta)
+# Avaliação de interesse legítimo — métricas de utilização
 
-> **Proposta, para apreciação do responsável pelo produto. Sem validação
-> jurídica.** Nenhuma afirmação deste documento declara conformidade com o RGPD.
+> **Documento interno de referência, adotado pelo responsável pelo produto a
+> 3 de dezembro de 2026, com reserva expressa de validação jurídica — que não
+> ocorreu.** Enquanto essa validação não existir, continua a ser uma proposta
+> do ponto de vista jurídico. Nenhuma afirmação deste documento declara
+> conformidade com o RGPD.
 >
 > **Escrita a 3 de dezembro de 2026, depois da ativação.** A recolha está ligada
 > em produção desde 16 de outubro de 2026. Antes dessa data existia apenas a
@@ -130,8 +133,9 @@ respostas obtêm-se pela lista de contas, com ordenação e filtros sobre factos
 **Foi decidido retirá-lo** (secção 7), juntamente com qualquer pontuação,
 classificação de utilizadores ou comparação competitiva. Ficam a lista factual,
 a ficha de cada conta, os sinais de acompanhamento e os indicadores agregados.
-A remoção faz-se por alteração de código própria; até ser publicada, a página
-continua a existir no painel.
+A página sai do código na versão 0.202.0. **Em produção continua a existir até
+essa versão ser publicada**; esta avaliação descreve o painel sem ela, que é o
+estado decidido.
 
 ## 3. Ponderação
 

@@ -10,6 +10,13 @@ e o que foi preparado para essas decisões. As regras em vigor estão em
 > declara conformidade com o RGPD. A pendência n.º 12 de [legal.md](legal.md)
 > continua aberta.
 
+> **Sobre o «ranking».** As secções 1 a 5 foram escritas quando o painel tinha
+> uma página «Ranking», e mencionam-na: ficam como registo do que foi decidido
+> então. A página **sai do código na 0.202.0** por decisão de 2026-12-03 (§7) e
+> existe em produção até essa versão ser publicada. Depois disso, onde se lê
+> «ranking» leia-se «lista de contas», que continua a ordenar e filtrar por
+> factos.
+
 **Estado em produção (verificado a 2026-12-03): a recolha está LIGADA** desde
 2026-10-16, 22:39:52 (hora de Lisboa) — ver §6. As secções abaixo foram escritas
 antes da ativação; onde dizem «pendente», leia-se o que a §6 regista.
@@ -289,7 +296,8 @@ classificar nem comparar o desempenho dos utilizadores.
 | Decisão | Consequência |
 |---|---|
 | Manter a recolha e os indicadores individuais úteis a essas finalidades | Nada muda na recolha nem na retenção |
-| Dispensar rankings, pontuações, classificações de utilizadores e comparação competitiva | A página «Ranking» sai do painel, por alteração de código própria |
+| Dispensar rankings, pontuações, classificações de utilizadores e comparação competitiva | A página «Ranking» sai do painel na 0.202.0; em produção existe até essa versão ser publicada |
+| Adotar a avaliação de interesse legítimo como documento interno de referência | [legitimate-interest-usage-metrics.md](legitimate-interest-usage-metrics.md), com reserva expressa de validação jurídica |
 | Manter as listas com informação factual, com ordenação e filtragem, e os indicadores agregados | Visão geral, lista de contas, ficha e sinais ficam |
 | Manter as salvaguardas e o direito de oposição | — |
 | Não enviar comunicação extraordinária por email nesta fase | A informação continua a ser a Política e as definições da conta |
@@ -311,8 +319,9 @@ Perguntas para quem fizer a validação, com as fontes oficiais consultadas a
    segundo os três passos que o EDPB descreve (interesse, necessidade,
    ponderação). As orientações do EDPB estão ainda na versão 1.0 de consulta
    pública.
-2. **Definição de perfis.** Os sinais e o ranking avaliam aspetos do
-   comportamento de uma pessoa na aplicação. Saber se isso é «definição de
+2. **Definição de perfis.** Os sinais avaliam aspetos do comportamento de uma
+   pessoa na aplicação (o ranking também o fazia; sai na 0.202.0, e a pergunta
+   mantém-se para o período em que existiu e para os sinais). Saber se isso é «definição de
    perfis» (art. 4.º, ponto 4) e que consequências tem para a informação e para a
    oposição (arts. 13.º e 21.º). Não há decisões automatizadas com efeitos
    jurídicos ou significativos (art. 22.º) — nada no painel produz efeitos na
