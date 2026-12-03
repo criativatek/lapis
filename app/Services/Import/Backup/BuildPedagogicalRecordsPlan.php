@@ -42,6 +42,8 @@ class BuildPedagogicalRecordsPlan
      * @param  Collection<string, array<string, mixed>>  $periodsByUlid
      * @param  Collection<string, array<string, mixed>>  $domainsByUlid
      * @param  Collection<string, array<string, mixed>>  $academicYearsByLabel
+     * @param  list<string>  $recoverEvidence  ulids of the deleted logbook records the teacher chose to recover
+     * @param  list<string>  $recoverInterventions  the same for strategies
      * @return array{rows: array<string, array<int, array<string, mixed>>>}
      */
     public function build(
@@ -57,13 +59,15 @@ class BuildPedagogicalRecordsPlan
         Collection $periodsByUlid,
         Collection $domainsByUlid,
         Collection $academicYearsByLabel,
+        array $recoverEvidence = [],
+        array $recoverInterventions = [],
     ): array {
         $interimRows = $this->classifyInterimAssessments($interimIn, $destination, $classesByUlid, $periodsByUlid, $actor);
         $interimByUlid = collect($interimRows)->keyBy('ulid');
 
-        $evidenceRows = $this->classifyEvidenceRecords($evidenceIn, $destination, $classesByUlid, $enrollmentsByUlid, $periodsByUlid, $domainsByUlid, $actor);
+        $evidenceRows = $this->classifyEvidenceRecords($evidenceIn, $destination, $classesByUlid, $enrollmentsByUlid, $periodsByUlid, $domainsByUlid, $actor, $recoverEvidence);
 
-        $interventionRows = $this->classifyInterventions($interventionsIn, $destination, $classesByUlid, $enrollmentsByUlid, $periodsByUlid, $domainsByUlid, $actor);
+        $interventionRows = $this->classifyInterventions($interventionsIn, $destination, $classesByUlid, $enrollmentsByUlid, $periodsByUlid, $domainsByUlid, $actor, $recoverInterventions);
         $interventionsByUlid = collect($interventionRows)->keyBy('ulid');
 
         $interventionReviewRows = $this->classifyInterventionReviews($interventionReviewsIn, $destination, $interventionsByUlid, $actor);
@@ -148,26 +152,27 @@ class BuildPedagogicalRecordsPlan
      * @param  Collection<string, array<string, mixed>>  $enrollmentsByUlid
      * @param  Collection<string, array<string, mixed>>  $periodsByUlid
      * @param  Collection<string, array<string, mixed>>  $domainsByUlid
+     * @param  array<array-key, string>  $recover  the ulids of the deleted records the teacher chose to recover
      * @return array<int, array<string, mixed>>
      */
-    private function classifyEvidenceRecords(array $recordsIn, Organization $destination, Collection $classesByUlid, Collection $enrollmentsByUlid, Collection $periodsByUlid, Collection $domainsByUlid, User $actor): array
+    private function classifyEvidenceRecords(array $recordsIn, Organization $destination, Collection $classesByUlid, Collection $enrollmentsByUlid, Collection $periodsByUlid, Collection $domainsByUlid, User $actor, array $recover = []): array
     {
         $ulids = collect($recordsIn)->pluck('ulid');
         $lookups = $this->ulidLookups(EvidenceRecord::class, $ulids, $destination);
         // Issue #61: a record the teacher deleted in the destination after the
-        // export is invisible to the lookup above (SoftDeletes scope), was
-        // classified `new`, and its INSERT collided with the unique ulid —
-        // failing the WHOLE restore. Read the deleted ones too: such a row is
-        // a conflict, and the record stays deleted (never resurrected).
-        $deleted = $ulids->isEmpty() ? collect() : EvidenceRecord::onlyTrashed()->where('organization_id', $destination->getKey())->whereIn('ulid', $ulids)->get()->keyBy('ulid');
+        // export is invisible to the lookup above (SoftDeletes scope); it used to be
+        // classified `new` and its INSERT collided with the unique ulid, failing the
+        // WHOLE restore. Read the deleted ones too: such a row is `deleted`, never
+        // written, and only brought back when the teacher chose to.
+        $deleted = $this->trashedByUlid(EvidenceRecord::class, $ulids, $destination);
         $classIds = $classesByUlid->pluck('existing_id')->filter();
-        $candidates = $classIds->isEmpty() ? collect() : EvidenceRecord::query()->where('organization_id', $destination->getKey())->whereIn('class_id', $classIds)->get();
+        $candidates = $classIds->isEmpty() ? collect() : EvidenceRecord::withTrashed()->where('organization_id', $destination->getKey())->whereIn('class_id', $classIds)->get();
 
-        return collect($recordsIn)->map(function (array $row) use ($classesByUlid, $enrollmentsByUlid, $periodsByUlid, $domainsByUlid, $actor, $lookups, $deleted, $candidates): array {
+        return collect($recordsIn)->map(function (array $row) use ($classesByUlid, $enrollmentsByUlid, $periodsByUlid, $domainsByUlid, $actor, $lookups, $deleted, $candidates, $recover, $destination): array {
             $deletedSinceExport = $deleted->get($row['ulid']);
 
             if ($deletedSinceExport !== null) {
-                return ['ulid' => $row['ulid'], 'classification' => 'conflict', 'existing_id' => $deletedSinceExport->getKey(), 'reason' => $this->t('Este registo foi eliminado no destino depois da exportação e não é reposto.')];
+                return $this->deletedRow($deletedSinceExport, $row['ulid'], $recover, $actor, $destination);
             }
 
             $existing = $lookups['existing']->get($row['ulid']);
@@ -194,12 +199,18 @@ class BuildPedagogicalRecordsPlan
                 && ($enrollment === null || $enrollment['classification'] === 'existing')
                 && ($period === null || $period['classification'] === 'existing')
                 && ($domain === null || $domain['classification'] === 'existing')) {
-                $match = $candidates->first(fn (EvidenceRecord $record): bool => $record->class_id === $class['existing_id']
+                $matches = $candidates->filter(fn (EvidenceRecord $record): bool => $record->class_id === $class['existing_id']
                     && $record->enrollment_id === ($enrollment['existing_id'] ?? null)
                     && $record->academic_period_id === ($period['existing_id'] ?? null)
                     && $record->domain_id === ($domain['existing_id'] ?? null)
                     && $record->kind->value === $row['kind'] && $record->occurred_at->toIso8601String() === $row['occurred_at']
                     && $record->description === $row['description']);
+                // A live twin wins over a deleted one.
+                $match = $matches->first(fn (EvidenceRecord $record): bool => ! $record->trashed()) ?? $matches->first();
+
+                if ($match !== null && $match->trashed()) {
+                    return $this->deletedRow($match, $row['ulid'], $recover, $actor, $destination);
+                }
 
                 if ($match !== null) {
                     return ['ulid' => $row['ulid'], 'classification' => $match->description === $row['description'] ? 'existing' : 'conflict', 'reason' => $match->description === $row['description'] ? null : $this->conflictReason(), 'existing_id' => $match->getKey()];
@@ -234,16 +245,24 @@ class BuildPedagogicalRecordsPlan
      * @param  Collection<string, array<string, mixed>>  $enrollmentsByUlid
      * @param  Collection<string, array<string, mixed>>  $periodsByUlid
      * @param  Collection<string, array<string, mixed>>  $domainsByUlid
+     * @param  array<array-key, string>  $recover  the ulids of the deleted records the teacher chose to recover
      * @return array<int, array<string, mixed>>
      */
-    private function classifyInterventions(array $interventionsIn, Organization $destination, Collection $classesByUlid, Collection $enrollmentsByUlid, Collection $periodsByUlid, Collection $domainsByUlid, User $actor): array
+    private function classifyInterventions(array $interventionsIn, Organization $destination, Collection $classesByUlid, Collection $enrollmentsByUlid, Collection $periodsByUlid, Collection $domainsByUlid, User $actor, array $recover = []): array
     {
         $ulids = collect($interventionsIn)->pluck('ulid');
         $lookups = $this->ulidLookups(Intervention::class, $ulids, $destination);
+        $deleted = $this->trashedByUlid(Intervention::class, $ulids, $destination);
         $classIds = $classesByUlid->pluck('existing_id')->filter();
-        $candidates = $classIds->isEmpty() ? collect() : Intervention::query()->where('organization_id', $destination->getKey())->whereIn('class_id', $classIds)->get();
+        $candidates = $classIds->isEmpty() ? collect() : Intervention::withTrashed()->where('organization_id', $destination->getKey())->whereIn('class_id', $classIds)->get();
 
-        return collect($interventionsIn)->map(function (array $row) use ($classesByUlid, $enrollmentsByUlid, $periodsByUlid, $domainsByUlid, $actor, $lookups, $candidates): array {
+        return collect($interventionsIn)->map(function (array $row) use ($classesByUlid, $enrollmentsByUlid, $periodsByUlid, $domainsByUlid, $actor, $lookups, $candidates, $deleted, $recover, $destination): array {
+            $deletedSinceExport = $deleted->get($row['ulid']);
+
+            if ($deletedSinceExport !== null) {
+                return $this->deletedRow($deletedSinceExport, $row['ulid'], $recover, $actor, $destination, ['title' => $row['title']]);
+            }
+
             $existing = $lookups['existing']->get($row['ulid']);
 
             if ($existing !== null) {
@@ -268,12 +287,17 @@ class BuildPedagogicalRecordsPlan
                 && ($enrollment === null || $enrollment['classification'] === 'existing')
                 && ($period === null || $period['classification'] === 'existing')
                 && ($domain === null || $domain['classification'] === 'existing')) {
-                $match = $candidates->first(fn (Intervention $intervention): bool => $intervention->class_id === $class['existing_id']
+                $matches = $candidates->filter(fn (Intervention $intervention): bool => $intervention->class_id === $class['existing_id']
                     && $intervention->enrollment_id === ($enrollment['existing_id'] ?? null)
                     && $intervention->academic_period_id === ($period['existing_id'] ?? null)
                     && $intervention->domain_id === ($domain['existing_id'] ?? null)
                     && $intervention->target_type->value === $row['target_type'] && $intervention->title === $row['title']
                     && $intervention->description === $row['description'] && $intervention->started_on->toDateString() === $row['started_on']);
+                $match = $matches->first(fn (Intervention $intervention): bool => ! $intervention->trashed()) ?? $matches->first();
+
+                if ($match !== null && $match->trashed()) {
+                    return $this->deletedRow($match, $row['ulid'], $recover, $actor, $destination, ['title' => $row['title']]);
+                }
 
                 if ($match !== null) {
                     return ['ulid' => $row['ulid'], 'classification' => $match->title === $row['title'] ? 'existing' : 'conflict', 'reason' => $match->title === $row['title'] ? null : $this->conflictReason(), 'existing_id' => $match->getKey()];
@@ -286,9 +310,11 @@ class BuildPedagogicalRecordsPlan
                     ->filter(fn (string $ulid): bool => in_array($enrollmentsByUlid->get($ulid)['classification'] ?? null, ['new', 'existing'], true))
                     ->values()->all()
                 : [];
+            $notRestorable = (is_array($participantUlids) ? count($participantUlids) : 0) - count($resolvableParticipants);
 
             return [
                 'ulid' => $row['ulid'], 'classification' => 'new', 'reason' => null, 'preserve_ulid' => ! $lookups['elsewhere']->has($row['ulid']), 'class_ulid' => $row['class_ulid'],
+                'warning' => $notRestorable > 0 ? $this->t(':count participante(s) desta estratégia não podem ser associados, porque a inscrição não pode ser restaurada.', ['count' => (string) $notRestorable]) : null,
                 'enrollment_ulid' => $row['enrollment_ulid'], 'participant_enrollment_ulids' => $resolvableParticipants,
                 'academic_period_ulid' => $row['academic_period_ulid'], 'domain_ulid' => $row['domain_ulid'],
                 'target_type' => $row['target_type'], 'intervention_type' => $row['intervention_type'], 'motive_code' => $row['motive_code'],
@@ -327,6 +353,10 @@ class BuildPedagogicalRecordsPlan
         $candidates = $interventionIds->isEmpty() ? collect() : InterventionReview::query()->where('organization_id', $destination->getKey())->whereIn('intervention_id', $interventionIds)->get();
 
         return collect($reviewsIn)->map(function (array $row) use ($interventionsByUlid, $actor, $lookups, $candidates): array {
+            if ($this->isDeleted($interventionsByUlid->get($row['intervention_ulid']))) {
+                return $this->inheritedDeletedRow($row['ulid']);
+            }
+
             $existing = $lookups['existing']->get($row['ulid']);
 
             if ($existing !== null) {

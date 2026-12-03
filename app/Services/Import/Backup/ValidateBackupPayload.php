@@ -256,8 +256,8 @@ class ValidateBackupPayload
             'lessons' => $this->rejectOverlappingManualLessons($this->whitelistRows($decoded, 'lessons', ['ulid', 'class_ulid', 'class_group_ulid', 'recurring_lesson_slot_ulid', 'starts_at', 'ends_at', 'lesson_number', 'lesson_number_end', 'lesson_number_manual', 'lesson_unit_key', 'status', 'outcome', 'outcome_reason', 'outcome_note', 'outcome_cause', 'outcome_teacher_situation', 'outcome_cause_note', 'outcome_recorded_at', 'outcome_recorded_by_email', 'attendance_recorded_at', 'attendance_recorded_by_email', 'created_by_email'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validLessonRow($row, $rowIssues);
             }), $rowIssues),
-            'lesson_summaries' => $this->whitelistRows($decoded, 'lesson_summaries', ['ulid', 'lesson_ulid', 'content', 'private_notes', 'resources', 'homework', 'reviewed_at', 'reviewed_by_email'], function (array $row) use (&$rowIssues): ?array {
-                return $this->validLessonSummaryRow($row, $rowIssues);
+            'lesson_summaries' => $this->whitelistRows($decoded, 'lesson_summaries', ['ulid', 'lesson_ulid', 'content', 'private_notes', 'resources', 'homework', 'reviewed_at', 'reviewed_by_email'], function (array $row) use (&$rowIssues, $decoded): ?array {
+                return $this->validLessonSummaryRow($row, $rowIssues, (int) $decoded['schema_version']);
             }),
             'lesson_plans' => $this->whitelistRows($decoded, 'lesson_plans', ['ulid', 'lesson_ulid', 'planned_summary', 'created_by_email'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validLessonPlanRow($row, $rowIssues);
@@ -1986,23 +1986,33 @@ class ValidateBackupPayload
      * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
      * @return array<string, mixed>|null
      */
-    private function validLessonSummaryRow(array $row, array &$rowIssues): ?array
+    private function validLessonSummaryRow(array $row, array &$rowIssues, int $schemaVersion): ?array
     {
         $ulid = $row['ulid'] ?? null;
         $lessonUlid = $row['lesson_ulid'] ?? null;
+        $content = $row['content'] ?? null;
+        $privateNotes = $row['private_notes'] ?? null;
+
+        // Até à 0.203.0, gravar só a nota privada criava um sumário de
+        // conteúdo vazio: os backups ≤v23 têm essas linhas. Aceitam-se (e só
+        // nesses) quando trazem a nota — saem canónicas com `content` vazio e
+        // `notes_only`, e o plano nunca as trata como sumário (issue #183).
+        $notesOnly = $schemaVersion <= 23
+            && ($content === null || $content === '')
+            && is_string($privateNotes) && trim($privateNotes) !== '';
 
         if (! $this->isUlid($ulid) || ! $this->isUlid($lessonUlid)
-            || ! is_string($row['content'] ?? null) || $row['content'] === ''
+            || (! $notesOnly && (! is_string($content) || $content === ''))
         ) {
             $rowIssues[] = ['domain' => 'lesson_summaries', 'ulid' => is_string($ulid) ? $ulid : null, 'reason' => $this->t('Campos obrigatórios em falta ou inválidos.')];
 
             return null;
         }
 
-        return [
+        $canonical = [
             'ulid' => $ulid,
             'lesson_ulid' => $lessonUlid,
-            'content' => $row['content'],
+            'content' => $notesOnly ? '' : $content,
             // Só um backup ≤v23 a traz (nunca é escrita na coluna morta): o
             // planeamento converte-a num lembrete de quem importa.
             'private_notes' => $this->nullableString($row['private_notes'] ?? null),
@@ -2011,6 +2021,12 @@ class ValidateBackupPayload
             'reviewed_at' => $this->nullableDateTime($row['reviewed_at'] ?? null),
             'reviewed_by_email' => $this->nullableString($row['reviewed_by_email'] ?? null),
         ];
+
+        if ($notesOnly) {
+            $canonical['notes_only'] = true;
+        }
+
+        return $canonical;
     }
 
     /**

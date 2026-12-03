@@ -25,6 +25,62 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.204.0] — 2026-12-03
+
+> **O restauro de um backup fica mais fiável e passa a permitir recuperar, por
+> escolha expressa, o que foi eliminado depois da exportação.** Restaurar para
+> uma conta que já tem as turmas deixa de perder o aluno dos registos; um
+> registo eliminado depois da exportação deixa de fazer falhar a importação
+> inteira; e as notas privadas dos backups antigos deixam de se perder.
+
+### Adicionado
+
+- **Recuperar informação eliminada.** Quando o backup traz registos
+  pedagógicos, estratégias e medidas, elementos de avaliação ou perfis de
+  avaliação que foram eliminados na conta depois da exportação, a
+  pré-visualização lista-os à parte. Por omissão continuam eliminados. Para os
+  recuperar é preciso marcar «Quero recuperar informação eliminada» e escolher
+  os registos, um a um. O registo volta tal como estava quando foi eliminado:
+  nada do ficheiro o substitui, e o que lhe falta e o backup tem é reposto.
+- Não é recuperado, e a pré-visualização diz porquê: um registo de uma turma
+  que quem importa não leciona; um trabalho de casa quando já há uma marcação
+  atual para o mesmo aluno e dia; um perfil de avaliação por quem não é
+  responsável da organização.
+- A pré-visualização distingue «Alterados» (já existem com dados diferentes;
+  fica a versão atual) e «Eliminados», além de novos, existentes, conflitos e
+  inválidos, com uma legenda.
+
+### Corrigido
+
+- **Restauro para turmas e inscrições que já existem (issue #66).**
+  Estratégias e medidas, participantes, relatórios de aluno, pontuações,
+  classificações e autoavaliações ficam ligados ao aluno certo. Antes, a
+  estratégia perdia o aluno e um relatório de aluno fazia falhar a importação.
+- **Registos eliminados depois da exportação (issue #61).** Uma estratégia, um
+  elemento de avaliação ou um perfil eliminado na conta já não faz falhar a
+  importação inteira nem é duplicado: o resto do ficheiro é restaurado.
+- **Backups antigos com sumário só de notas (issue #183).** Num backup até ao
+  esquema v23, um sumário sem conteúdo mas com notas privadas é aceite e as
+  notas passam a lembrete pessoal de quem restaura. Não é criado um sumário
+  vazio.
+- Uma referência a um aluno que não possa ser resolvida interrompe o restauro
+  em vez de gravar o registo sem aluno. Participantes de uma estratégia que não
+  possam ser associados são avisados na pré-visualização.
+
+### Segurança e integridade
+
+- A confirmação verifica que a conta não mudou desde a análise do backup. Se
+  mudou, nada é gravado e pede-se nova revisão da pré-visualização.
+- A recuperação é verificada no servidor, dentro da organização de quem
+  importa, e nunca altera classificações, o seu histórico de retificações, nem
+  versões de perfis.
+
+### Notas técnicas
+
+- O esquema de backup não muda (v24). Os backups anteriores continuam a ser
+  lidos como antes.
+- Sem migrações.
+
 ## [0.203.0] — 2026-12-03
 
 > **As «Notas privadas» das aulas passam a «Lembretes pessoais», um por

@@ -34,6 +34,10 @@ use Illuminate\Support\Collection;
  * is restored as `new` and carries a non-empty text, that text becomes a
  * reminder of the actor on that lesson, with a fresh ulid. A v24 reminder for
  * the same lesson wins over it (the unique index is per lesson and owner).
+ * A ≤v23 summary with an EMPTY `content` and only a note (what saving just the
+ * note used to create, issue #183) never becomes a summary row: the lessons plan
+ * hands its text over as `legacyNotes`, with the same rules and no dependence on
+ * a summary being restored as `new`.
  * Nothing is ever written to the dead `lesson_summaries.private_notes` column.
  */
 class BuildLessonRemindersPlan
@@ -44,9 +48,10 @@ class BuildLessonRemindersPlan
      * @param  array<int, array<string, mixed>>  $remindersIn
      * @param  array<int, array<string, mixed>>  $summaryRows  the classified `lesson_summaries` rows of the lessons plan
      * @param  Collection<string, array<string, mixed>>  $lessonsByUlid
+     * @param  list<array{ulid: string, lesson_ulid: string, body: string}>  $legacyNotes  ≤v23 summaries that carried only a private note (never a summary row)
      * @return array{rows: array{lesson_reminders: array<int, array<string, mixed>>}}
      */
-    public function build(array $remindersIn, array $summaryRows, Organization $destination, User $actor, Collection $lessonsByUlid): array
+    public function build(array $remindersIn, array $summaryRows, Organization $destination, User $actor, Collection $lessonsByUlid, array $legacyNotes = []): array
     {
         $candidates = [];
 
@@ -68,6 +73,18 @@ class BuildLessonRemindersPlan
                 'row' => ['ulid' => $summary['ulid'], 'lesson_ulid' => $summary['lesson_ulid'], 'body' => $notes, 'owner_email' => null, 'created_at' => null, 'updated_at' => null],
             ];
             $coveredLessons[$summary['lesson_ulid']] = true;
+        }
+
+        foreach ($legacyNotes as $note) {
+            if (trim($note['body']) === '' || isset($coveredLessons[$note['lesson_ulid']])) {
+                continue;
+            }
+
+            $candidates[] = [
+                'source' => 'legacy_summary', 'ulid' => $note['ulid'], 'lesson_ulid' => $note['lesson_ulid'],
+                'row' => ['ulid' => $note['ulid'], 'lesson_ulid' => $note['lesson_ulid'], 'body' => $note['body'], 'owner_email' => null, 'created_at' => null, 'updated_at' => null],
+            ];
+            $coveredLessons[$note['lesson_ulid']] = true;
         }
 
         if ($candidates === []) {

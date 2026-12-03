@@ -68,7 +68,7 @@ class BuildLessonsPlan
      * @param  array<int, array<string, mixed>>  $attendancesIn
      * @param  Collection<string, array<string, mixed>>  $classesByUlid
      * @param  Collection<string, array<string, mixed>>  $enrollmentsByUlid
-     * @return array{rows: array<string, array<int, array<string, mixed>>>, blocking: list<string>}
+     * @return array{rows: array<string, array<int, array<string, mixed>>>, blocking: list<string>, legacy_notes: list<array{ulid: string, lesson_ulid: string, body: string}>}
      */
     public function build(
         array $classGroupsIn,
@@ -103,7 +103,23 @@ class BuildLessonsPlan
         // o restauro inteiro (ver FindLessonNumberCollisions).
         $blocking = $this->numberCollisions->find($lessonRows, $classesByUlid, $destination);
 
-        $summaryRows = $this->classifySummaries($summariesIn, $destination, $actor, $lessonsByUlid);
+        // Backup ≤v23 summaries that carry ONLY a private note (empty `content`)
+        // are not summaries: never classified, never written. Their text leaves
+        // as a legacy note the reminders plan turns into a reminder of the actor.
+        $legacyNotes = [];
+        $realSummariesIn = [];
+
+        foreach ($summariesIn as $summaryIn) {
+            if (($summaryIn['notes_only'] ?? false) === true) {
+                $legacyNotes[] = ['ulid' => $summaryIn['ulid'], 'lesson_ulid' => $summaryIn['lesson_ulid'], 'body' => (string) $summaryIn['private_notes']];
+
+                continue;
+            }
+
+            $realSummariesIn[] = $summaryIn;
+        }
+
+        $summaryRows = $this->classifySummaries($realSummariesIn, $destination, $actor, $lessonsByUlid);
         $planRows = $this->classifyPlans($plansIn, $destination, $actor, $lessonsByUlid);
         $attendanceRows = $this->classifyAttendances($attendancesIn, $destination, $actor, $classesByUlid, $lessonsByUlid, $enrollmentsByUlid, $enrollmentRealClassIds);
 
@@ -119,6 +135,7 @@ class BuildLessonsPlan
                 'lesson_attendances' => $attendanceRows,
             ],
             'blocking' => $blocking,
+            'legacy_notes' => $legacyNotes,
         ];
     }
 

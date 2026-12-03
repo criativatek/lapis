@@ -3,9 +3,13 @@
 namespace App\Actions\DataImports;
 
 use App\Actions\DataImports\Concerns\ResolvesWrittenReferences;
+use App\Models\AssessmentProfile;
 use App\Models\DataImport;
 use App\Models\DataImportStatus;
 use App\Models\Enrollment;
+use App\Models\EvidenceRecord;
+use App\Models\Instrument;
+use App\Models\Intervention;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Student;
@@ -16,6 +20,7 @@ use App\Support\Assessment\SelfAssessmentReadOnlyException;
 use App\Support\Assessment\SelfAssessmentWrites;
 use App\Support\Import\Backup\RestoreBlockedException;
 use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -67,7 +72,24 @@ class ExecuteDataImport
         private readonly CurrentOrganization $currentOrganization,
     ) {}
 
-    public function execute(DataImport $import, User $actor): DataImport
+    /**
+     * The domains whose deleted records can be recovered by express choice, and
+     * the model each one restores.
+     *
+     * @var array<string, class-string<Model>>
+     */
+    private const array RECOVERABLE = [
+        'evidence_records' => EvidenceRecord::class,
+        'interventions' => Intervention::class,
+        'instruments' => Instrument::class,
+        'assessment_profiles' => AssessmentProfile::class,
+    ];
+
+    /**
+     * @param  array<string, list<string>>  $recover  the deleted records to bring back, by domain
+     * @param  string|null  $expectedFingerprint  the fingerprint of the preview the teacher confirmed (`BuildImportPlan`); mandatory when $recover is not empty
+     */
+    public function execute(DataImport $import, User $actor, array $recover = [], ?string $expectedFingerprint = null): DataImport
     {
         // A backup restored during a recovery would write self-assessments,
         // templates and answers while the self-assessment is read-only. Refused
@@ -77,7 +99,9 @@ class ExecuteDataImport
             throw SelfAssessmentReadOnlyException::restore();
         }
 
-        return DB::transaction(function () use ($import, $actor): DataImport {
+        $recover = array_filter(array_map(fn (array $ulids): array => array_values(array_unique($ulids)), $recover), fn (array $ulids): bool => $ulids !== []);
+
+        return DB::transaction(function () use ($import, $actor, $recover, $expectedFingerprint): DataImport {
             $lockedImport = DataImport::query()->whereKey($import->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $lockedImport->status->canBeConfirmed()) {
@@ -86,7 +110,25 @@ class ExecuteDataImport
 
             $organization = Organization::query()->whereKey($lockedImport->organization_id)->lockForUpdate()->firstOrFail();
             $canonical = $lockedImport->canonical_snapshot ?? [];
+            // The BASE plan (no selection) is what the teacher's preview showed: if the
+            // destination changed since — something deleted or edited — the choice they
+            // confirmed no longer describes it, and nothing is written.
             $plan = $this->planner->build($canonical, $organization, $actor, []);
+
+            if ($expectedFingerprint !== null && ! hash_equals($plan['fingerprint'], $expectedFingerprint)) {
+                throw RestoreBlockedException::staleAnalysis();
+            }
+
+            if ($recover !== []) {
+                // A selection only means something against the preview it was made on.
+                if ($expectedFingerprint === null) {
+                    throw RestoreBlockedException::staleAnalysis();
+                }
+
+                $plan = $this->planner->build($canonical, $organization, $actor, [], $recover);
+                $this->assertSelectionHonoured($plan['rows'], $recover);
+            }
+
             $rows = $plan['rows'];
 
             // O PLANO TRAZ MOTIVOS BLOQUEANTES (números de lição que colidem com
@@ -97,6 +139,11 @@ class ExecuteDataImport
             if ($plan['blocking'] !== []) {
                 throw new RestoreBlockedException($plan['blocking']);
             }
+
+            // After the blocking check, before any writer: the recovered records are back
+            // by the time their dependents are written, and every writer sees them as
+            // `existing`.
+            $recoveredCounts = $this->restoreRecovered($rows, $organization);
 
             $structure = $this->structureWriter->write(
                 $rows['academic_years'], $rows['subjects'],
@@ -120,36 +167,21 @@ class ExecuteDataImport
             );
             $dataCounts = $dataResult['counts'];
 
-            // Aulas/assiduidade usam o MESMO mapa de inscrições que as
-            // pertenças de grupo e a assiduidade precisam de resolver
-            // (new ∪ existing) — nunca o `$enrollmentSummary['byUlid']` do
-            // writeEnrollments() acima, que só contém as `new` (dívida
-            // pré-existente, deliberadamente não alterada para pontuações,
-            // intercalares e estratégias). Ver BuildLessonsPlan. Desde a
-            // 0.164.0 os registos pedagógicos e o acompanhamento usam-no
-            // também: um registo restaurado numa turma que já existe não
-            // perde o aluno.
-            $enrollmentsForLessons = $enrollmentSummary['byUlid'];
-
-            foreach ($rows['enrollments'] as $enrollmentRow) {
-                if ($enrollmentRow['classification'] === 'existing' && isset($enrollmentRow['existing_id'])) {
-                    $enrollmentsForLessons[$enrollmentRow['ulid']] = (int) $enrollmentRow['existing_id'];
-                }
-            }
-
+            // Todos os escritores recebem o MESMO mapa de inscrições
+            // (new ∪ existing, ver writeEnrollments()): um restauro para uma
+            // turma que já existe não perde o aluno de nada.
             $recordCounts = $this->recordsWriter->write(
                 $rows['interim_assessments'], $rows['evidence_records'], $rows['interventions'],
                 $rows['intervention_reviews'], $rows['reports'], $organization, $classModels['byUlid'],
                 $enrollmentSummary['byUlid'], $structure['periodsByUlid'], $structure['domainsByUlid'],
                 $structure['scalesByRef'], $structure['scaleLevelsByRef'], $structure['academicYearsByUlid'],
-                evidenceEnrollmentsByUlid: $enrollmentsForLessons,
             );
 
             $lessonCounts = $this->lessonsWriter->write(
                 $rows['class_groups'], $rows['class_group_memberships'], $rows['recurring_lesson_slots'],
                 $rows['cancelled_lesson_occurrences'], $rows['lessons'], $rows['lesson_summaries'],
                 $rows['lesson_plans'], $rows['lesson_attendances'], $organization, $classModels['byUlid'],
-                $enrollmentsForLessons,
+                $enrollmentSummary['byUlid'],
             );
 
             // Schema v21 — the history of the corrections of lesson outcomes: only adds
@@ -177,7 +209,7 @@ class ExecuteDataImport
             // Schema v23 — the private comments on a student: AFTER the
             // instruments and the enrolments they point at (new ∪ existing).
             $instrumentStudentCommentsCreated = $this->instrumentStudentCommentsWriter->write(
-                $rows['instrument_student_comments'] ?? [], $dataResult['instrumentsByUlid'], $enrollmentsForLessons,
+                $rows['instrument_student_comments'] ?? [], $dataResult['instrumentsByUlid'], $enrollmentSummary['byUlid'],
             );
 
             // Schema v14 — only needs the classes map (new ∪ existing), already
@@ -204,7 +236,7 @@ class ExecuteDataImport
             // declarations point at. Never runs the alert threshold.
             $followupCounts = $this->recordFollowupsWriter->write(
                 $rows['record_followup_cases'] ?? [], $rows['record_followup_confirmations'] ?? [],
-                $classModels['byUlid'], $enrollmentsForLessons, $structure['periodsByUlid'],
+                $classModels['byUlid'], $enrollmentSummary['byUlid'], $structure['periodsByUlid'],
                 $this->recordsWriter->evidenceRecordUlids,
             );
 
@@ -228,6 +260,10 @@ class ExecuteDataImport
                 'self_assessments_created' => $dataCounts['self_assessments'],
                 'interim_assessments_created' => $recordCounts['interim_assessments'],
                 'evidence_records_created' => $recordCounts['evidence_records'],
+                'evidence_records_recovered' => $recoveredCounts['evidence_records'],
+                'interventions_recovered' => $recoveredCounts['interventions'],
+                'instruments_recovered' => $recoveredCounts['instruments'],
+                'assessment_profiles_recovered' => $recoveredCounts['assessment_profiles'],
                 'interventions_created' => $recordCounts['interventions'],
                 'reports_created' => $recordCounts['reports'],
                 'class_groups_created' => $lessonCounts['class_groups'],
@@ -277,6 +313,7 @@ class ExecuteDataImport
                     'fingerprint' => $lockedImport->file_sha256 !== null ? substr($lockedImport->file_sha256, 0, 12) : null,
                     'source_schema_version' => $lockedImport->source_schema_version,
                     'created_count' => $summary['classes']['created'] + $summary['students']['created'] + $summary['enrollments']['created'],
+                    'recovered_count' => array_sum($recoveredCounts),
                     'skipped_count' => $summary['classes']['skipped'] + $summary['students']['skipped'] + $summary['enrollments']['skipped'],
                     'conflict_count' => ($plan['counts']['classes']['conflict'] ?? 0) + ($plan['counts']['students']['conflict'] ?? 0) + ($plan['counts']['enrollments']['conflict'] ?? 0),
                     'rectifications_without_original_author' => $summary['rectifications_without_original_author'],
@@ -286,6 +323,63 @@ class ExecuteDataImport
 
             return $lockedImport;
         });
+    }
+
+    /**
+     * Every ulid the teacher selected has to come out of the plan as `recover`: a
+     * selection that is no longer valid (the record came back, was blocked, or
+     * never was one of the deleted) is refused, never silently dropped.
+     *
+     * @param  array<string, array<int, array<string, mixed>>>  $rows
+     * @param  array<string, list<string>>  $recover
+     */
+    private function assertSelectionHonoured(array $rows, array $recover): void
+    {
+        foreach ($recover as $domain => $ulids) {
+            $recovering = collect($rows[$domain] ?? [])->where('classification', 'recover')->pluck('ulid')->all();
+
+            if (! array_key_exists($domain, self::RECOVERABLE) || array_diff($ulids, $recovering) !== []) {
+                throw RestoreBlockedException::staleAnalysis();
+            }
+        }
+    }
+
+    /**
+     * Puts each `recover` row's record back AS IT WAS when it was deleted (a plain
+     * `restore()`, nothing from the file overwrites it, the ulid and the author are
+     * kept) and turns the row into `existing`, so every writer treats it like a
+     * record that was always there. Reads the record inside the destination
+     * organization only.
+     *
+     * @param  array<string, array<int, array<string, mixed>>>  $rows
+     * @return array<string, int>
+     */
+    private function restoreRecovered(array &$rows, Organization $organization): array
+    {
+        $counts = array_map(fn (string $modelClass): int => 0, self::RECOVERABLE);
+
+        foreach (self::RECOVERABLE as $domain => $modelClass) {
+            foreach ($rows[$domain] ?? [] as $index => $row) {
+                if (($row['classification'] ?? null) !== 'recover') {
+                    continue;
+                }
+
+                $record = $modelClass::withTrashed()
+                    ->where('organization_id', $organization->getKey())
+                    ->whereKey($row['existing_id'])
+                    ->first();
+
+                if ($record === null || ! $record->trashed()) {
+                    throw RestoreBlockedException::staleAnalysis();
+                }
+
+                $record->restore();
+                $rows[$domain][$index]['classification'] = 'existing';
+                $counts[$domain]++;
+            }
+        }
+
+        return $counts;
     }
 
     /**
@@ -366,6 +460,13 @@ class ExecuteDataImport
     }
 
     /**
+     * The map of enrollments every writer resolves against: `new` ∪ `existing`
+     * (the same shape as `writeClasses()`/`writeStudents()`). A restore into a
+     * class that already exists must find the existing enrollments too, or
+     * whatever hangs from them (strategies, reports, scores, classifications,
+     * self-assessments, lessons) would lose its student. `createdCount` counts
+     * only the ones this run created.
+     *
      * @param  array<int, array<string, mixed>>  $rows
      * @param  array{byUlid: array<string, int>, createdCount: int, needingReassignment: int}  $classModels
      * @param  array{byUlid: array<string, int>, createdCount: int}  $studentModels
@@ -377,6 +478,12 @@ class ExecuteDataImport
         $created = 0;
 
         foreach ($rows as $row) {
+            if ($row['classification'] === 'existing' && isset($row['existing_id'])) {
+                $byUlid[$row['ulid']] = (int) $row['existing_id'];
+
+                continue;
+            }
+
             if ($row['classification'] !== 'new') {
                 continue;
             }

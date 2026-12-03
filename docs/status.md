@@ -19,7 +19,7 @@ Marcas usadas: **[C]** confirmado no código ou no GitHub nesta revisão;
 
 | Item | Valor | Fonte |
 |---|---|---|
-| Versão em `main` | 0.203.0 (2026-12-03) | [C] changelog e Git |
+| Versão em `main` | 0.204.0 (2026-12-03) | [C] changelog e Git |
 | Versão em produção | 0.203.0, instalada a 2026-12-03 em [lapispro.com](https://lapispro.com) | [O] |
 | Esquema da exportação pessoal | v24 | [C] `BackupSchemaCompatibility::CURRENT` |
 | Bases de dados | Produção MySQL 8.0; CI MySQL 9.7; testes locais em SQLite | [O] |
@@ -108,10 +108,10 @@ texto que o professor leva.
 | Problema | Impacto | Estado |
 |---|---|---|
 | **Notas privadas das aulas sem titular** (issue #76). | Era nulo enquanto não houvesse turmas com mais de um professor. | **Resolvida na 0.203.0** [C]: «Lembretes pessoais», um por professor e por aula (`lesson_reminders`; [domain-model.md §10.6](domain-model.md)). Em produção desde 2026-12-03 (66 notas migradas, todas para o titular único da turma); a coluna `lesson_summaries.private_notes` fica vazia e sai numa versão posterior. Rollback: [lesson-reminders-recovery.md](lesson-reminders-recovery.md). |
-| **Backup antigo com sumário só de notas** (para a intervenção E04). Num backup ≤ v23, um sumário com `content` vazio é recusado pelo validador («Campos obrigatórios em falta ou inválidos»), mesmo que traga `private_notes`. | Essas notas não chegam a ser restauradas como lembretes; o resto do ficheiro importa. Preexistente — a 0.203.0 não o criou nem o resolve. | Aberta [C] (issue #183), por tratar na E04. |
-| **Restauro para uma turma que já existe** (issue #66). Medidas perdem o aluno; um relatório de aluno faz falhar a importação inteira em MySQL. | O restauro na própria conta, depois de apagar parte dos dados, falha ou perde ligações. | Aberta [C]. Causa: o mapa de inscrições do restauro só conhece as inscrições novas ([backup-schema.md](backup-schema.md), «O mapa de inscrições»). |
-| **Restauro depois de eliminar dados** (issue #61). | Corrigido para os registos pedagógicos na 0.164.0; medidas, elementos e perfis continuam suspeitos, sem reprodução. | Aberta [C]. |
-| **Ações sem evento de auditoria** (issue #13): fotografias de alunos, perfis e estrutura do ano letivo. | Lacunas no rasto. | Coberta pela E06 [C] (lista em [domain-model.md §10.5](domain-model.md)); versão e fecho da issue por indicar ao integrar. |
+| **Backup antigo com sumário só de notas** (para a intervenção E04). Num backup ≤ v23, um sumário com `content` vazio é recusado pelo validador («Campos obrigatórios em falta ou inválidos»), mesmo que traga `private_notes`. | Essas notas não chegam a ser restauradas como lembretes; o resto do ficheiro importa. Preexistente — a 0.203.0 não o criou nem o resolve. | **Resolvida na 0.204.0** [C] (issue #183): só nos backups ≤ v23, o sumário sem conteúdo com notas é aceite e as notas passam a lembrete pessoal de quem restaura, sem criar sumário vazio. |
+| **Restauro para uma turma que já existe** (issue #66). Medidas perdem o aluno; um relatório de aluno faz falhar a importação inteira em MySQL. | O restauro na própria conta, depois de apagar parte dos dados, falha ou perde ligações. | **Resolvida na 0.204.0** [C]: todos os escritores do restauro usam o mesmo mapa de inscrições, novas e existentes ([backup-schema.md](backup-schema.md)). |
+| **Restauro depois de eliminar dados** (issue #61). | Corrigido para os registos pedagógicos na 0.164.0; medidas, elementos e perfis continuam suspeitos, sem reprodução. | **Resolvida na 0.204.0** [C]: medidas, elementos e perfis eliminados deixam de fazer falhar a importação e ficam eliminados, salvo recuperação expressa na pré-visualização. |
+| **Ações sem evento de auditoria** (issue #13): fotografias de alunos, perfis e estrutura do ano letivo. | Lacunas no rasto. | **Resolvida na 0.205.0** [C]: cobertura completada pela E06 (lista em [domain-model.md §10.5](domain-model.md)). |
 | **`Report::isIntact()` dá falsos negativos.** O MySQL reordena as chaves do JSON assinado, pelo que a verificação falha em todos os relatórios finalizados. | Não serve para detetar adulteração. Não é corrupção de dados. | Por tratar: corrigir o hash invalida os já gravados. |
 | **Retificação aparece no Painel como «publicada hoje»**; o menu «Retificações» é visível a quem não pode usar a página. | Leitura enganadora; 403. | [O], por tratar. |
 | **Testes locais em SQLite escondem restrições** que o MySQL aplica. | Um teste novo pode passar localmente e falhar na CI ou em produção. | Prática: correr os testes novos em MySQL. |
@@ -134,7 +134,11 @@ Nenhuma é uma proposta aprovada.
    encerrado muda quando se corrige um elemento antigo. Persistir resultados
    continua sem decisão.
 4. **Restauro como caminho de recuperação.** Foi pensado para uma conta vazia;
-   para uma conta com dados tem as lacunas das issues #61 e #66.
+   as lacunas das issues #61 e #66 foram fechadas na 0.204.0. Continua por
+   decidir o que fazer a dados de uma inscrição cujo estado mudou desde a
+   exportação (hoje não são restaurados; issue #189) e se os perfis de
+   avaliação que nada utiliza devem passar a ser exportados (hoje não vão no
+   backup, logo não são repostos nem recuperáveis; issue #190).
 5. **Reversibilidade das versões.** Várias publicações não podem ser revertidas
    depois de usadas; a recuperação depende de comandos de verificação e de chaves
    de contenção ([deployment.md](deployment.md) e os documentos `*-recovery.md`).

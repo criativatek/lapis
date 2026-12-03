@@ -268,7 +268,7 @@ class WriteAssessmentData
             }
 
             $itemId = $this->resolveId($row['item_ulid'], $itemsByUlid);
-            $enrollmentId = $this->resolveId($row['enrollment_ulid'], $enrollmentsByUlid);
+            $enrollmentId = $this->resolveRequiredId($row['enrollment_ulid'], $enrollmentsByUlid, 'enrollment');
             $instrumentId = $itemId === null ? null : $itemInstrumentIds->get($itemId);
 
             if ($itemId === null || $enrollmentId === null || $instrumentId === null) {
@@ -391,7 +391,7 @@ class WriteAssessmentData
 
         foreach ($rows as $row) {
             if ($row['classification'] === 'new') {
-                $enrollmentId = $this->resolveId($row['enrollment_ulid'], $enrollmentsByUlid);
+                $enrollmentId = $this->resolveRequiredId($row['enrollment_ulid'], $enrollmentsByUlid, 'enrollment');
                 $periodId = $this->resolveId($row['academic_period_ulid'], $periodsByUlid);
                 $templateId = $this->resolveId($row['template_ulid'], $templatesByUlid);
 

@@ -69,6 +69,14 @@ class DataImportController extends Controller
      */
     public const string VALIDATION_ISSUES_KEY = 'validation_issues';
 
+    /**
+     * The domains whose records, deleted in the destination after the export, may
+     * be brought back by express choice.
+     *
+     * @var list<string>
+     */
+    private const array RECOVERABLE_DOMAINS = ['evidence_records', 'interventions', 'instruments', 'assessment_profiles'];
+
     public function __construct(
         protected DataImportTempStorage $storage,
         protected ReadBackupUpload $reader,
@@ -204,8 +212,24 @@ class DataImportController extends Controller
             return back()->withErrors(['import' => SelfAssessmentWrites::restoreRefusal()]);
         }
 
+        $validated = $request->validate([
+            // The fingerprint of the preview the teacher is confirming, and the deleted
+            // records they chose to bring back (nothing is recovered by omission).
+            'plan_fingerprint' => ['nullable', 'string', 'max:128'],
+            'recover' => ['nullable', 'array:'.implode(',', self::RECOVERABLE_DOMAINS)],
+            'recover.*' => ['array', 'max:2000'],
+            'recover.*.*' => ['string', 'ulid', 'distinct'],
+        ]);
+
+        /** @var array<string, list<string>> $recover */
+        $recover = $validated['recover'] ?? [];
+
+        if (array_sum(array_map('count', $recover)) > 2000) {
+            return back()->withErrors(['recover' => __('Selecionou demasiados registos para recuperar de uma só vez.')]);
+        }
+
         try {
-            $imported = $this->executor->execute($dataImport, $request->user());
+            $imported = $this->executor->execute($dataImport, $request->user(), $recover, $validated['plan_fingerprint'] ?? null);
         } catch (SelfAssessmentReadOnlyException $exception) {
             // The mode was switched on between the check above and the write:
             // the same refusal, and still not a failure.
@@ -272,8 +296,9 @@ class DataImportController extends Controller
     }
 
     /**
-     * O total de linhas que o restauro criou, lido do resumo que o executor
-     * acabou de gravar: os agregados `{created, skipped}` e os `*_created`.
+     * O total de linhas que o restauro criou ou repôs, lido do resumo que o
+     * executor acabou de gravar: os agregados `{created, skipped}`, os `*_created`
+     * e os `*_recovered`.
      *
      * @param  array<string, mixed>  $summary
      */
@@ -284,7 +309,7 @@ class DataImportController extends Controller
         foreach ($summary as $key => $value) {
             if (is_array($value) && is_int($value['created'] ?? null)) {
                 $total += $value['created'];
-            } elseif (is_int($value) && str_ends_with($key, '_created')) {
+            } elseif (is_int($value) && (str_ends_with($key, '_created') || str_ends_with($key, '_recovered'))) {
                 $total += $value;
             }
         }
