@@ -41,6 +41,8 @@ const labels: Record<string, string> = {
     'interim_assessment.created': 'Avaliação intercalar guardada',
     'interim_assessment.updated': 'Avaliação intercalar atualizada',
     'interim_assessment.deleted': 'Avaliação intercalar eliminada',
+    'assessment_moment.consolidated': 'Momento da avaliação consolidado',
+    'assessment_moment.rectified': 'Momento da avaliação retificado',
     'record.created': 'Registo criado',
     'record.updated': 'Registo atualizado',
     'record.deleted': 'Registo eliminado',

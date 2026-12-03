@@ -11,6 +11,7 @@ use App\Http\Controllers\ActivitySessionController;
 use App\Http\Controllers\AssessmentAnalysisController;
 use App\Http\Controllers\AssessmentAnalysisDocumentController;
 use App\Http\Controllers\AssessmentController;
+use App\Http\Controllers\AssessmentMomentController;
 use App\Http\Controllers\AssessmentProfileController;
 use App\Http\Controllers\CalendarEventController;
 use App\Http\Controllers\ChangelogController;
@@ -974,6 +975,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('classes/{class}/pauta-avaliacao/{period}/dominios/{enrollment}/{domain}', [EvaluationSheetDomainDecisionController::class, 'store'])
             ->name('evaluation-sheets.domain-decision');
         Route::get('classes/{class}/pauta-avaliacao/historico', [EvaluationSheetHistoryController::class, 'history'])->name('evaluation-sheets.history');
+        // Retificar um momento histórico: cria a versão seguinte, com motivo, e
+        // preserva a anterior (product-direction §3.4).
+        Route::post('classes/{class}/momentos/{moment}/retificar', [AssessmentMomentController::class, 'rectify'])->name('assessment-moments.rectify');
         // O ficheiro de um registo. Declarada ANTES de `historico/{export}` por
         // higiene, e deliberadamente FORA de `module:inovar_export`: um registo
         // já criado continua a ser da escola, e um plano que muda não pode

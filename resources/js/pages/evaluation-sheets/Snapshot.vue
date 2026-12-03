@@ -2,10 +2,11 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { Printer } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import AssessmentMomentBanner from '@/components/evaluation-sheets/AssessmentMomentBanner.vue';
 import EvaluationSheetTable from '@/components/evaluation-sheets/EvaluationSheetTable.vue';
 import EvaluationSheetViewControls from '@/components/evaluation-sheets/EvaluationSheetViewControls.vue';
 import Heading from '@/components/Heading.vue';
-import type { EvaluationSheetHistoryEntry, EvaluationSheetSnapshot } from '@/types';
+import type { AssessmentMomentBanner as AssessmentMomentBannerData, EvaluationSheetHistoryEntry, EvaluationSheetSnapshot } from '@/types';
 
 /**
  * Uma pauta guardada, tal como estava.
@@ -23,6 +24,8 @@ import type { EvaluationSheetHistoryEntry, EvaluationSheetSnapshot } from '@/typ
 const props = defineProps<{
     schoolClass: { ulid: string; label: string; subject: string };
     entry: EvaluationSheetHistoryEntry;
+    /** O momento a que esta pauta pertence. Null nas guardadas antes da consolidação. */
+    moment?: AssessmentMomentBannerData | null;
     snapshot: EvaluationSheetSnapshot | null;
     integrityFailure: string | null;
 }>();
@@ -112,6 +115,9 @@ function formatDateTime(value: string): string {
                 >. Âmbito: {{ entry.scope_label }}.
             </p>
         </div>
+
+        <!-- O MOMENTO A QUE ESTA PAUTA PERTENCE, a leitura que mostra e a versão. -->
+        <AssessmentMomentBanner v-if="moment" :class-ulid="schoolClass.ulid" :moment="moment" />
 
         <div
             v-if="integrityFailure"

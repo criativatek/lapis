@@ -329,7 +329,7 @@ e a avaliação contínua. Não tem tabela própria.
 | Classificação: proposta registada, decisão, estado | Avaliação contínua, global e por domínio |
 | Fotografia do cálculo, ao confirmar (§7.2) | Proposta de nível enquanto não é registada |
 | Apreciação por domínio alterada pelo professor | Estatística, Quadro Síntese, Análise da Avaliação |
-| Avaliação intercalar e Pauta guardada (§10.8) | Pauta viva |
+| Avaliação intercalar, Pauta guardada e momento de consolidação (§10.8) | Pauta viva |
 | Relatório finalizado (§10.8) | Panorama e contagens de registos e de faltas |
 | Caso de acompanhamento e o alerta que teve | Numeração sugerida das aulas não fixas |
 | Número da lição de uma aula fixa (§10.6) | Documentos gerados na hora (grelhas, Mapa de Medidas) |
@@ -508,6 +508,14 @@ backup deixa um só `data_import.completed`, que desde a 0.205.0 leva também a
 recuperação seletiva de eliminados por domínio (`recovered_by_domain`: quantos,
 nunca quais). Com «reconciliar aulas», a escrita de uma exceção do calendário fica no evento
 `lesson.calendar_reconciled` (que já leva a operação e os ids), sem duplicado.
+Os momentos de consolidação (E08) deixam `assessment_moment.consolidated`
+(`kind`, `origin`, `class_id`, `academic_period_id`, `reference_date`,
+`version`), emitido ao guardar a pauta ou a grelha do Inovar, e
+`assessment_moment.rectified` (`class_id`, `previous_moment_id`, `version`,
+`kind`). Na avaliação intercalar não há segundo evento: o
+`interim_assessment.created` que já existia passa a levar `assessment_moment_id`.
+**O motivo da retificação e os títulos não vão para a auditoria**: vivem no
+momento.
 
 **Auditoria não é histórico pedagógico.** A auditoria responde a «quem fez o
 quê e quando», para segurança e prestação de contas; o histórico pedagógico
@@ -601,12 +609,37 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   hash.
 - **`evaluation_sheet_exports`**: Pauta guardada e exportações da Pauta, com o
   payload congelado e o hash.
+- **`assessment_moments`** (E08, primeira etapa): o **cabeçalho** de um momento
+  histórico da avaliação. **Não guarda resultados**: aponta para o conteúdo
+  congelado que já existe — ou as **duas** pautas guardadas
+  (`period_sheet_id`, leitura circunscrita ao período, e `accumulated_sheet_id`,
+  leitura acumulada do ano) **e nenhuma** intercalar, ou **uma**
+  `interim_assessment_id` e nenhuma pauta (invariante validada no serviço e, em
+  MySQL, por CHECK). Acrescenta o que o conteúdo não diz sozinho: o tipo
+  (`interim`, `period_final`, `year_final` — previsto, sem fluxo que o crie —,
+  `custom`), o título e a data de referência, o intervalo da leitura
+  circunscrita (cópia das datas do período), a origem (`evaluation_sheet`,
+  `inovar_export`, `interim_assessment`: o fluxo que o confirmou) e a
+  **fundamentação** (`basis` + `basis_hash`: versão e nome do perfil, escala,
+  arredondamento, ausências, pesos dos períodos, versão do motor e as versões
+  e hashes dos payloads apontados — só cópias de valores, nunca texto livre).
+  **Versões**: `version`, `root_id`, `rectifies_id` (única), `rectification_reason`
+  (obrigatório numa retificação), `status` (`valid`/`superseded`) e
+  `superseded_at`. Imutável: depois de criado só `status` e `superseded_at`
+  mudam, e só de válido para substituído. Sem eliminação lógica; só se elimina
+  o cabeçalho de uma intercalar sem cadeia de retificação, juntamente com a
+  fotografia. **O que não é:** não fecha a avaliação (a pauta viva, as
+  classificações e os elementos continuam editáveis), não recalcula nada, e
+  não é um módulo novo — nasce de «Guardar» na Pauta, da grelha do Inovar e da
+  avaliação intercalar, sem segunda operação. Os registos anteriores a esta
+  versão ficam sem cabeçalho e continuam a abrir como sempre.
 
 | Guarda fotografia (não muda com a configuração) | Lê sempre o estado de hoje |
 |---|---|
 | Relatório finalizado | Relatório em rascunho |
 | Avaliação intercalar | Pauta viva, Resultados, Estatística, Quadro Síntese |
 | Pauta guardada | Nomes de alunos e turmas em ecrãs não congelados |
+| Momento de consolidação (cabeçalho das duas pautas ou da intercalar, com versões) | |
 | Classificação e a sua fotografia do cálculo | Contagens de registos e de faltas |
 | Sessão de uma «Outra atividade» (cópia do tipo e do título) | |
 | Migração de perfil (impacto previsto) | |

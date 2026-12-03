@@ -6,11 +6,13 @@ use App\Domain\Export\GeneratedExportFile;
 use App\Domain\Export\InovarTemplate;
 use App\Domain\Export\InovarTemplateColumn;
 use App\Models\AcademicPeriod;
+use App\Models\AssessmentMomentOrigin;
 use App\Models\ClassificationScope;
 use App\Models\SchoolClass;
 use App\Models\SheetMomentKind;
 use App\Models\User;
 use App\Services\Assessment\CaptureEvaluationSheet;
+use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
 use App\Services\Audit\AuditLog;
 use App\Services\Export\DecidedLevelValues;
 use App\Services\Export\FillInovarTemplate;
@@ -73,6 +75,7 @@ class EvaluationSheetInovarExportController extends Controller
         protected DecidedLevelValues $levels,
         protected CaptureEvaluationSheet $capture,
         protected AuditLog $audit,
+        protected ConsolidateAssessmentMoment $moments,
     ) {}
 
     public function create(Request $request, SchoolClass $class, AcademicPeriod $period): Response
@@ -362,13 +365,18 @@ class EvaluationSheetInovarExportController extends Controller
         $moment = $context['moment'] ?? SheetMomentKind::Final;
 
         try {
-            $export = $this->capture->capture(
+            // A CONSOLIDAÇÃO ACRESCENTA-SE ONDE O REGISTO NASCE, e não mexe na
+            // ordem ficheiro/base de dados: o ficheiro já está escrito, e se a
+            // pauta, a companheira ou o cabeçalho falharem, o ficheiro sai.
+            [$export] = $this->moments->captureAndConsolidate(
                 $class,
                 $period,
                 self::SCOPE,
                 $this->momentLabel($period, $context['moment_label'] === null ? null : (string) $context['moment_label'], $moment),
                 Carbon::parse($this->capture->defaultEffectiveDate($period)->toDateString()),
                 $this->user(),
+                $moment,
+                AssessmentMomentOrigin::InovarExport,
                 adapter: 'inovar',
                 extraWarnings: $this->exportWarnings(
                     $preview,
@@ -385,12 +393,17 @@ class EvaluationSheetInovarExportController extends Controller
                     checksum: hash('sha256', $contents),
                     extension: $extension,
                 ),
-                moment: $moment,
             );
         } catch (EvaluationSheetException $exception) {
             $this->files->delete($path);
 
             throw ValidationException::withMessages(['template' => $exception->getMessage()]);
+        } catch (\Throwable $exception) {
+            // Uma falha que não é da pauta (a companheira, o cabeçalho, a base
+            // de dados) não pode deixar para trás um ficheiro sem registo.
+            $this->files->delete($path);
+
+            throw $exception;
         }
 
         // Audit (§22.5): who exported what, and how much of it. Never a name,

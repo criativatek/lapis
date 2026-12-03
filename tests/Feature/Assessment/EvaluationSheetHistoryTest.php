@@ -107,6 +107,26 @@ class EvaluationSheetHistoryTest extends TestCase
     }
 
     /**
+     * A linha do histórico de uma pauta guardada, venha das anteriores à
+     * consolidação ou de uma das leituras de um momento.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function historyEntry(string $ulid): ?array
+    {
+        $history = $this->openHistory();
+        $entries = collect($history['entries']);
+
+        foreach ($history['moments'] as $chain) {
+            foreach ($chain['versions'] as $version) {
+                $entries = $entries->merge($version['readings'] ?? []);
+            }
+        }
+
+        return $entries->firstWhere('ulid', $ulid);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function openSnapshot(string $exportUlid): array
@@ -180,17 +200,25 @@ class EvaluationSheetHistoryTest extends TestCase
         $this->save('Semestre — 1.º Semestre', $sameDate)->assertRedirect();
         $this->save('Semestre — 1.º Semestre', $sameDate)->assertRedirect();
 
+        // Cada «Guardar» consolida um momento: a pauta pedida (período) e a sua
+        // companheira (acumulado). As três pautas do período sobrevivem todas.
         $ulids = $this->asTenant(
-            fn (): array => EvaluationSheetExport::query()->orderBy('id')->pluck('ulid')->all(),
+            fn (): array => EvaluationSheetExport::query()->where('scope', 'period')->orderBy('id')->pluck('ulid')->all(),
         );
         $this->assertCount(3, $ulids, 'Nenhuma pauta guardada pode ser substituída por outra.');
+        $this->assertSame(6, $this->asTenant(fn (): int => EvaluationSheetExport::query()->count()));
 
-        $entries = $this->openHistory()['entries'];
-        $this->assertCount(3, $entries);
+        // O histórico lista momentos — três, cada um com as suas duas leituras
+        // —, e nenhuma companheira aparece solta.
+        $history = $this->openHistory();
+        $this->assertSame([], $history['entries']);
+        $moments = $history['moments'];
+        $this->assertCount(3, $moments);
 
         // Mais recente primeiro — e «mais recente» é uma posição na lista, não
         // uma coluna: nada no registo diz que o é.
-        $this->assertSame(array_reverse($ulids), array_column($entries, 'ulid'));
+        $periodReadings = array_map(fn (array $chain): string => $chain['versions'][0]['readings'][0]['ulid'], $moments);
+        $this->assertSame(array_reverse($ulids), $periodReadings);
 
         $this->asTenant(function (): void {
             foreach (EvaluationSheetExport::query()->get() as $export) {
@@ -283,7 +311,7 @@ class EvaluationSheetHistoryTest extends TestCase
             $this->asTenant(fn (): string => AcademicPeriod::query()->whereKey($period->id)->firstOrFail()->label),
         );
 
-        $entry = collect($this->openHistory()['entries'])->firstWhere('ulid', $export->ulid);
+        $entry = $this->historyEntry($export->ulid);
         $this->assertSame('1.º Semestre', $entry['period_label']);
         $this->assertSame('Semestre', $entry['period_kind_label']);
 
@@ -363,7 +391,7 @@ class EvaluationSheetHistoryTest extends TestCase
         $this->assertSame('period', $export->payload['scope']);
         $this->assertSame('7.º A', $export->payload['class']['label']);
 
-        $entry = collect($this->openHistory()['entries'])->firstWhere('ulid', $export->ulid);
+        $entry = $this->historyEntry($export->ulid);
         $this->assertSame('Conselho de Turma — dezembro', $entry['moment_label']);
         $this->assertSame($effectiveAt, $entry['effective_at']);
         $this->assertSame($this->teacher->name, $entry['author']);
@@ -394,7 +422,7 @@ class EvaluationSheetHistoryTest extends TestCase
         $this->assertNull($export->original_extension);
         $this->assertSame('Guardado', $export->statusLabel());
 
-        $entry = collect($this->openHistory()['entries'])->firstWhere('ulid', $export->ulid);
+        $entry = $this->historyEntry($export->ulid);
         $this->assertFalse($entry['has_file']);
         $this->assertSame('Guardado', $entry['status_label']);
 

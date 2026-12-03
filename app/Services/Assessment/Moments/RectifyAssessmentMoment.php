@@ -1,0 +1,182 @@
+<?php
+
+namespace App\Services\Assessment\Moments;
+
+use App\Models\AssessmentMoment;
+use App\Models\AssessmentMomentOrigin;
+use App\Models\AssessmentMomentStatus;
+use App\Models\ClassificationScope;
+use App\Models\EvaluationSheetExport;
+use App\Models\SheetMomentKind;
+use App\Models\User;
+use App\Services\Assessment\CaptureEvaluationSheet;
+use App\Services\Assessment\CaptureInterimAssessment;
+use App\Services\Audit\AuditLog;
+use App\Support\Assessment\AssessmentMomentException;
+use App\Support\Hashing\CanonicalPayload;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Retificar um momento histórico, mediante motivo (product-direction §3.4).
+ *
+ * UMA NOVA VERSÃO, NUNCA UMA EDIÇÃO. Captura-se conteúdo novo a partir do
+ * estado de hoje — pelo mesmo tipo de fonte do original: as duas pautas, ou uma
+ * nova fotografia intercalar com a MESMA data de referência — e cria-se um
+ * cabeçalho `version + 1` que aponta para o anterior. O anterior fica
+ * `superseded`, com o conteúdo intacto e consultável; os resultados históricos
+ * não são recalculados nem substituídos em silêncio (§3.4.3).
+ *
+ * A ORDEM DAS ESCRITAS: o cabeçalho novo entra primeiro (a chave única de
+ * `rectifies_id` recusa um segundo sucessor) e só depois o anterior é marcado
+ * como substituído, tudo numa transação com a linha bloqueada. Dois professores
+ * a retificar ao mesmo tempo: o segundo espera, e encontra a versão já
+ * substituída.
+ *
+ * NADA MUDOU, NADA SE RETIFICA. Se o estado de hoje der exatamente o mesmo
+ * conteúdo, recusa-se em vez de criar uma versão igual. A comparação ignora o
+ * que identifica quem tirou a fotografia e quando — não o que ela diz.
+ */
+class RectifyAssessmentMoment
+{
+    public function __construct(
+        protected CaptureEvaluationSheet $sheets,
+        protected CaptureInterimAssessment $interims,
+        protected AssessmentMomentBasis $basis,
+        protected AuditLog $audit,
+    ) {}
+
+    public function rectify(AssessmentMoment $moment, User $actor, string $reason): AssessmentMoment
+    {
+        $reason = trim($reason);
+
+        return DB::transaction(function () use ($moment, $actor, $reason): AssessmentMoment {
+            /** @var AssessmentMoment $previous */
+            $previous = AssessmentMoment::query()->whereKey($moment->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($previous->status !== AssessmentMomentStatus::Valid) {
+                throw AssessmentMomentException::alreadySuperseded();
+            }
+
+            $class = $previous->schoolClass;
+            $period = $previous->academicPeriod;
+            $referenceDate = Carbon::parse($previous->reference_date->toDateString());
+
+            if ($previous->isInterim()) {
+                $old = $previous->interimAssessment;
+
+                $new = $this->interims->capture($class, $period, $referenceDate, $actor, [
+                    'name' => $old->name,
+                    'note' => $old->note,
+                ]);
+
+                if ($this->fingerprint($new->snapshot, ['captured_at']) === $this->fingerprint($old->snapshot, ['captured_at'])) {
+                    throw AssessmentMomentException::nothingChanged();
+                }
+
+                $content = ['interim_assessment_id' => $new->id];
+                $built = $this->basis->build($class, interim: $new);
+                $origin = AssessmentMomentOrigin::InterimAssessment;
+            } else {
+                $oldPeriod = $previous->periodSheet;
+                $oldAccumulated = $previous->accumulatedSheet;
+                $sheetMoment = SheetMomentKind::fromRequest($oldPeriod->payload['moment']['kind'] ?? null);
+
+                $newPeriod = $this->captureSheet($previous, ClassificationScope::Period, $sheetMoment, $actor, $referenceDate);
+                $newAccumulated = $this->captureSheet($previous, ClassificationScope::Accumulated, $sheetMoment, $actor, $referenceDate);
+
+                if ($this->sameSheet($newPeriod, $oldPeriod) && $this->sameSheet($newAccumulated, $oldAccumulated)) {
+                    throw AssessmentMomentException::nothingChanged();
+                }
+
+                $content = ['period_sheet_id' => $newPeriod->id, 'accumulated_sheet_id' => $newAccumulated->id];
+                $built = $this->basis->build($class, $newPeriod, $newAccumulated);
+                $origin = AssessmentMomentOrigin::EvaluationSheet;
+            }
+
+            $now = now();
+
+            $record = AssessmentMoment::create([
+                'class_id' => $previous->class_id,
+                'academic_period_id' => $previous->academic_period_id,
+                'kind' => $previous->kind,
+                'label' => $previous->label,
+                'reference_date' => $previous->reference_date->toDateString(),
+                // As datas do período como estão agora: é com elas que o
+                // conteúdo novo acabou de ser lido.
+                'interval_starts_on' => $period->starts_on->toDateString(),
+                'interval_ends_on' => $period->ends_on->toDateString(),
+                'origin' => $origin,
+                'period_sheet_id' => null,
+                'accumulated_sheet_id' => null,
+                'interim_assessment_id' => null,
+                ...$content,
+                'assessment_profile_version_id' => $built['profile_version_id'],
+                'basis' => $built['basis'],
+                'basis_hash' => $built['hash'],
+                'version' => $previous->version + 1,
+                'root_id' => $previous->chainRootId(),
+                'rectifies_id' => $previous->id,
+                'rectification_reason' => $reason,
+                'status' => AssessmentMomentStatus::Valid,
+                'confirmed_by' => $actor->id,
+                'confirmed_at' => $now,
+            ]);
+
+            $previous->forceFill([
+                'status' => AssessmentMomentStatus::Superseded,
+                'superseded_at' => $now,
+            ])->save();
+
+            // O MOTIVO NÃO VAI PARA A AUDITORIA: é texto escrito por uma
+            // pessoa e vive no momento (§10.5).
+            $this->audit->record(
+                'assessment_moment.rectified',
+                $record,
+                $actor,
+                "Momento de consolidação retificado — {$class->label}.",
+                [
+                    'class_id' => $class->id,
+                    'previous_moment_id' => $previous->id,
+                    'version' => $record->version,
+                    'kind' => $record->kind->value,
+                ],
+            );
+
+            return $record;
+        });
+    }
+
+    protected function captureSheet(
+        AssessmentMoment $previous,
+        ClassificationScope $scope,
+        SheetMomentKind $moment,
+        User $actor,
+        Carbon $referenceDate,
+    ): EvaluationSheetExport {
+        return $this->sheets->capture(
+            $previous->schoolClass,
+            $previous->academicPeriod,
+            $scope,
+            $previous->label,
+            $referenceDate,
+            $actor,
+            moment: $moment,
+        );
+    }
+
+    protected function sameSheet(EvaluationSheetExport $new, EvaluationSheetExport $old): bool
+    {
+        return $this->fingerprint($new->payload, ['author']) === $this->fingerprint($old->payload, ['author']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @param  list<string>  $ignored  chaves de topo que dizem QUEM e QUANDO, não O QUÊ
+     */
+    protected function fingerprint(array $payload, array $ignored): string
+    {
+        return CanonicalPayload::hash(Arr::except($payload, $ignored));
+    }
+}

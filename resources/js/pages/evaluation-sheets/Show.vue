@@ -673,6 +673,10 @@ function submitSave(): void {
                 Guardar cria uma fotografia imutável desta pauta. O que estiver no ecrã fica registado tal como
                 está agora — alterações posteriores às notas ou às classificações não mexem no que foi guardado.
             </p>
+            <p class="text-sm text-muted-foreground" data-testid="save-consolidates">
+                Guardar consolida este momento e preserva as duas leituras — a do período e a acumulada do ano. Não
+                fecha a avaliação: pode continuar a trabalhar, e retificar o momento mais tarde, com motivo.
+            </p>
 
             <div class="grid gap-3 sm:grid-cols-2">
                 <div class="space-y-1">

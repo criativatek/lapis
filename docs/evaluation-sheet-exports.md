@@ -77,6 +77,38 @@ ficheiro histórico continua a dizer exatamente o que dizia.
 O que é proposta e o que é decisão — no global e por domínio — está em
 [evaluation-sheet-decisions.md](evaluation-sheet-decisions.md).
 
+## Guardar consolida um momento (E08)
+
+**Guardar uma pauta é consolidar um momento** — sem segunda operação
+([product-direction §3.2.5](product-direction.md)). Na mesma transação, o
+Lapispro guarda a pauta no âmbito que o professor escolheu, captura a pauta
+**companheira** no outro âmbito (período ↔ acumulado) com o mesmo título, data
+de referência e autor, e cria o cabeçalho do momento (`assessment_moments`,
+[domain-model.md §10.8](domain-model.md)) que aponta para as duas. A
+companheira é capturada pelo **mesmo** `CaptureEvaluationSheet` (adaptador
+`snapshot`, sem ficheiro): não há um segundo motor nem uma terceira cópia dos
+resultados. Se a companheira falhar, falha tudo e nada fica a meio.
+
+- **A exportação para o Inovar** consolida da mesma maneira (`origin =
+  inovar_export`): a pauta com ficheiro é a do período, a companheira é a
+  acumulada. A ordem ficheiro/base de dados não mudou — o ficheiro é escrito
+  primeiro e removido se o registo, a companheira ou o cabeçalho falharem.
+- **A companheira nunca aparece solta.** O histórico lista momentos; cada um
+  mostra as duas leituras, com as mesmas saídas (CSV, Excel, grelha para
+  imprimir, e o ficheiro do Inovar na leitura que o tem).
+- **O tipo do momento** vem do separador (intercalar) e do título: o título
+  estrutural sugerido para o período é um final de período; um título escrito
+  pelo professor é um momento personalizado.
+- **Não fecha nada.** A pauta atual, as classificações e os elementos continuam
+  editáveis exatamente como antes; o que se guardou não muda.
+- **Retificar** um momento cria a versão seguinte, com motivo (as duas pautas
+  são capturadas de novo a partir do estado de hoje), e deixa a anterior
+  preservada como substituída. Se nada mudou, recusa-se.
+- **Pautas guardadas antes desta versão** não têm cabeçalho: continuam a abrir
+  como sempre e aparecem no histórico como «guardadas antes da consolidação
+  histórica».
+- O que a lista de utilização conta não muda: a companheira não é uma ação nova.
+
 ## A autoavaliação no ficheiro: de que critérios vem
 
 A coluna de autoavaliação (a global e a de cada domínio) escreve o que a célula

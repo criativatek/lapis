@@ -2,11 +2,18 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { Download, History as HistoryIcon, Printer } from '@lucide/vue';
 import EmptyState from '@/components/EmptyState.vue';
+import AssessmentMomentCard from '@/components/evaluation-sheets/AssessmentMomentCard.vue';
 import Heading from '@/components/Heading.vue';
-import type { EvaluationSheetHistoryEntry } from '@/types';
+import type { AssessmentMomentChain, EvaluationSheetHistoryEntry } from '@/types';
 
 /**
- * Pautas guardadas — a lista, por ordem inversa de criação.
+ * Pautas guardadas — os MOMENTOS da avaliação e, a seguir, as pautas guardadas
+ * antes de existirem momentos.
+ *
+ * Cada momento reúne as duas leituras (período e acumulada) e as suas versões:
+ * a válida primeiro, as substituídas por baixo. As pautas anteriores à
+ * consolidação histórica não têm cabeçalho e continuam listadas como sempre,
+ * por ordem inversa de criação.
  *
  * NADA É FUNDIDO. Guardar três vezes o mesmo momento produz três registos, e
  * os três aparecem: uma pauta guardada é a prova do que estava no ecrã naquele
@@ -23,6 +30,9 @@ import type { EvaluationSheetHistoryEntry } from '@/types';
 
 defineProps<{
     schoolClass: { ulid: string; label: string; subject: string };
+    /** Opcional: páginas e testes anteriores à consolidação não o enviam. */
+    moments?: AssessmentMomentChain[];
+    /** SÓ as pautas guardadas antes da consolidação histórica. */
     entries: EvaluationSheetHistoryEntry[];
 }>();
 
@@ -77,13 +87,32 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
         </div>
 
         <EmptyState
-            v-if="entries.length === 0"
+            v-if="entries.length === 0 && !(moments?.length)"
             title="Ainda não há pautas guardadas nesta turma."
             description="Guarde uma pauta a partir do ecrã da pauta atual para começar o histórico."
             :icon="HistoryIcon"
         />
 
-        <ul v-else class="space-y-3">
+        <section v-if="moments?.length" aria-labelledby="moments-heading" class="space-y-3">
+            <h2 id="moments-heading" class="text-sm font-semibold">Momentos da avaliação</h2>
+            <ul class="space-y-3">
+                <AssessmentMomentCard
+                    v-for="chain in moments"
+                    :key="chain.key"
+                    :class-ulid="schoolClass.ulid"
+                    :chain="chain"
+                />
+            </ul>
+        </section>
+
+        <section v-if="entries.length" aria-labelledby="legacy-heading" class="space-y-3">
+        <div>
+            <h2 id="legacy-heading" class="text-sm font-semibold">Guardadas antes da consolidação histórica</h2>
+            <p class="text-xs text-muted-foreground">
+                Pautas guardadas antes de existirem momentos. Abrem como sempre abriram; não têm versões nem retificação.
+            </p>
+        </div>
+        <ul class="space-y-3">
             <li
                 v-for="(entry, index) in entries"
                 :key="entry.ulid"
@@ -192,10 +221,12 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
             </li>
         </ul>
 
+        </section>
+
         <p class="text-xs text-muted-foreground">
             Cada pauta guardada é imutável: mostra os valores tal como estavam no momento em que foi guardada,
-            e nunca é atualizada por alterações posteriores. Várias pautas do mesmo momento aparecem todas —
-            nenhuma substitui outra.
+            e nunca é atualizada por alterações posteriores. Retificar um momento cria uma versão nova, com
+            motivo — a anterior fica preservada e visível.
         </p>
     </div>
 </template>

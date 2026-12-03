@@ -3,12 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\AcademicPeriod;
+use App\Models\AssessmentMoment;
+use App\Models\AssessmentMomentOrigin;
 use App\Models\ClassificationScope;
 use App\Models\EvaluationSheetExport;
 use App\Models\SchoolClass;
 use App\Models\SheetMomentKind;
 use App\Models\User;
 use App\Services\Assessment\CaptureEvaluationSheet;
+use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
+use App\Services\Assessment\Moments\PresentAssessmentMoment;
 use App\Services\Audit\AuditLog;
 use App\Support\Assessment\EvaluationSheetException;
 use App\Support\Usage\UsageEventType;
@@ -43,6 +47,8 @@ class EvaluationSheetHistoryController extends Controller
     public function __construct(
         protected CaptureEvaluationSheet $capture,
         protected AuditLog $audit,
+        protected ConsolidateAssessmentMoment $moments,
+        protected PresentAssessmentMoment $presenter,
     ) {}
 
     public function store(Request $request, SchoolClass $class, AcademicPeriod $period, UsageRecorder $usage): RedirectResponse
@@ -68,14 +74,18 @@ class EvaluationSheetHistoryController extends Controller
         $moment = SheetMomentKind::fromRequest($validated['moment'] ?? null);
 
         try {
-            $export = $this->capture->capture(
+            // GUARDAR É CONSOLIDAR (product-direction §3.2.5): a pauta, a sua
+            // companheira no outro âmbito e o cabeçalho do momento nascem na
+            // mesma transação — se uma falhar, nada fica a meio.
+            [$export] = $this->moments->captureAndConsolidate(
                 $class,
                 $period,
                 $scope,
                 $this->capture->labelFor($validated['moment_label'], $period, $moment),
                 Carbon::parse($validated['effective_at']),
                 $this->user($request),
-                moment: $moment,
+                $moment,
+                AssessmentMomentOrigin::EvaluationSheet,
             );
         } catch (EvaluationSheetException $exception) {
             // The reason names the real boundary — the fix is always a
@@ -122,8 +132,18 @@ class EvaluationSheetHistoryController extends Controller
         // JSON-path select would save bytes at the cost of a driver-specific
         // expression, and a class's history is bounded by how many times a
         // teacher pressed a button.
+        $inMoments = AssessmentMoment::query()
+            ->where('class_id', $class->id)
+            ->get(['period_sheet_id', 'accumulated_sheet_id'])
+            ->flatMap(fn (AssessmentMoment $moment): array => [$moment->period_sheet_id, $moment->accumulated_sheet_id])
+            ->filter()
+            ->all();
+
+        // SÓ AS ANTERIORES À CONSOLIDAÇÃO. Uma pauta que pertence a um momento
+        // (incluindo a companheira) aparece dentro dele e nunca solta.
         $exports = EvaluationSheetExport::query()
             ->where('class_id', $class->id)
+            ->whereNotIn('id', $inMoments)
             ->with('exporter')
             ->orderByDesc('exported_at')
             ->orderByDesc('id')
@@ -135,6 +155,7 @@ class EvaluationSheetHistoryController extends Controller
                 'label' => $class->label,
                 'subject' => $class->subject->name,
             ],
+            'moments' => $this->presenter->chains($class, fn (EvaluationSheetExport $export): array => $this->entry($export)),
             'entries' => $exports->map(fn (EvaluationSheetExport $export): array => $this->entry($export))->all(),
         ]);
     }
@@ -165,6 +186,7 @@ class EvaluationSheetHistoryController extends Controller
                     'subject' => $class->subject->name,
                 ],
                 'entry' => $this->entry($export),
+                'moment' => $this->presenter->bannerForSheet($export),
                 'snapshot' => null,
                 'integrityFailure' => 'Esta pauta guardada já não corresponde ao registo original e por isso não é '
                     .'mostrada. O conteúdo foi alterado fora da aplicação. Guarde uma nova pauta e comunique a '
@@ -179,6 +201,7 @@ class EvaluationSheetHistoryController extends Controller
                 'subject' => $class->subject->name,
             ],
             'entry' => $this->entry($export),
+            'moment' => $this->presenter->bannerForSheet($export),
             // READ, never rebuilt. Nothing on this screen consults
             // BuildEvaluationSheet, the classifications, or today's domains.
             'snapshot' => $export->payload,
