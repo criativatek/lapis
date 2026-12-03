@@ -351,7 +351,8 @@ ponderação em [usage-insights.md](usage-insights.md); desenho técnico em
 - **Agregação a cada 15 minutos** (`usage:aggregate`); o painel diz a hora da
   última. **Conservação proposta:** eventos 35 dias (agregados ou não), agregados
   por pessoa 180 dias (`usage:prune`, de hora a hora).
-- **A recolha nasce desligada** até à decisão de ativação
+- **Em produção a recolha está ligada desde 2026-10-16** (verificado a
+  2026-12-03). Numa instalação nova nasce desligada até à decisão de ativação
   ([usage-insights-decisions.md](usage-insights-decisions.md)); o painel di-lo e
   não há sinais. Liga-se e desliga-se só com
   `php artisan lapis:usage-collection start|stop --operator=<email>` (auditado

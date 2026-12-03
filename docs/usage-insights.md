@@ -209,9 +209,17 @@ passos).
 **A única fonte de verdade é a base de dados**: a recolha está ligada enquanto
 houver um período aberto em `usage_collection_periods`. Não há chave de
 configuração nem variável de ambiente para isto — não há duas fontes que se
-possam contradizer. A migração não abre período nenhum: **a recolha nasce
-desligada** até à decisão de ativação — ver
+possam contradizer. A migração não abre período nenhum: numa instalação nova
+**a recolha nasce desligada** até à decisão de ativação — ver
 [usage-insights-decisions.md](usage-insights-decisions.md).
+
+> **Estado em produção (verificado a 2026-12-03): a recolha está LIGADA.** Foi
+> ativada a 2026-10-16, às 22:39:52 (hora de Lisboa), por decisão do responsável
+> pelo produto, num único período que nunca foi fechado. A ativação fez-se **com
+> a validação jurídica ainda pendente**, o que ficou escrito na nota do próprio
+> evento de auditoria (`admin.usage_collection_started`). A validação continua
+> por fazer. O estado atual lê-se sempre com
+> `php artisan lapis:usage-collection status`; este parágrafo é uma fotografia.
 
 ```bash
 php artisan lapis:usage-collection status                       # só lê
@@ -267,6 +275,10 @@ os processos**, sem passos à parte:
   nota de início da recolha.
 
 ### Publicar com a recolha desligada
+
+> Procedimento da primeira publicação (0.163.0, 2026-10-13), conservado para
+> uma instalação nova. Em produção já não descreve o estado: a recolha foi
+> ligada a 2026-10-16 e a Política passou a incluir a secção das métricas.
 
 O deploy desta versão **não** liga a recolha: as migrações não abrem período
 nenhum, e nada na configuração a liga. Depois do deploy normal (runbook em
@@ -691,6 +703,13 @@ a recolha começa (`App\Support\Legal\PrivacyVersion`). A validação jurídica
 desta ponderação continua pendente — ver
 [usage-insights-decisions.md](usage-insights-decisions.md) e
 [legal.md](legal.md#pontos-que-continuam-a-exigir-validação-jurídica).
+
+Esta secção é a ponderação que existia quando a recolha foi ativada (escrita a
+2026-10-12). Uma avaliação mais desenvolvida, **posterior à ativação e também
+sem validação jurídica**, está proposta em
+[legitimate-interest-usage-metrics.md](legitimate-interest-usage-metrics.md):
+fundamenta em particular a leitura por conta e regista como a informação foi
+efetivamente prestada aos utilizadores.
 
 ## Limitações conhecidas desta versão
 

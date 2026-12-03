@@ -62,7 +62,10 @@ legítimo**. A ponderação, as definições e o que fica de fora estão em
 [usage-insights.md](usage-insights.md); o que falta decidir, em
 [usage-insights-decisions.md](usage-insights-decisions.md).
 
-- **A recolha nasce desligada** e só um `php artisan lapis:usage-collection
+- **Em produção a recolha está ligada desde 2026-10-16, 22:39:52** (verificado a
+  2026-12-03), ativada com a validação jurídica pendente — ver a pendência
+  n.º 12 e [usage-insights-decisions.md](usage-insights-decisions.md#6-ativação--executada-a-2026-10-16).
+- **Numa instalação nova a recolha nasce desligada** e só um `php artisan lapis:usage-collection
   start` explícito e auditado a liga. Enquanto nunca tiver estado ativa, a
   Política fica **exatamente** como estava (versão `2026-09-15`): descrever um
   tratamento que não acontece seria afirmar o que não é verdade.
@@ -74,7 +77,10 @@ legítimo**. A ponderação, as definições e o que fica de fora estão em
   aparecer a quem o tinha fechado antes desse instante — a comparação é de
   instantes, não de dias — e diz que passámos a registar métricas e como se opor.
   Não há nova aceitação. Desligar a recolha **não** retira a secção: as métricas
-  já recolhidas continuam conservadas pelos prazos descritos.
+  já recolhidas continuam conservadas pelos prazos descritos. Na prática, esse
+  aviso esteve ativo de 2026-10-16 a 2026-11-02, quando a versão do serviço
+  letivo lhe substituiu o texto; a data «Em vigor desde» mostra a mais recente
+  das alterações (hoje, 2 de novembro de 2026).
 - **Oposição nas definições da conta** («Não registar a minha utilização»), com
   eliminação imediata e sem efeito no acesso; continua possível por escrito. O
   **pedido de encerramento** elimina as métricas logo, e o cancelamento não as
@@ -88,9 +94,14 @@ legítimo**. A ponderação, as definições e o que fica de fora estão em
   corre de hora a hora e apaga os eventos ao prazo mesmo que a agregação esteja
   parada. Um teste muda os valores e confirma o texto, e o dos eventos nunca é
   publicado maior do que o dos agregados.
-- **Os sinais e o ranking interno** são descritos como indicadores internos,
-  sem efeitos na conta e sem mensagens automáticas; não há decisões
-  automatizadas.
+- **Os sinais e a ordenação interna das contas** são descritos como indicadores
+  internos, sem efeitos na conta e sem mensagens automáticas; não há decisões
+  automatizadas. Quando a Política foi escrita, a «ordenação» era a página
+  «Ranking» do painel. Essa página **sai do código na 0.202.0** (decisão de
+  2026-12-03) e existe em produção até essa versão ser publicada; depois, a
+  frase da Política passa a referir-se apenas à ordenação da lista de contas
+  por factos (por exemplo, dias ativos). O texto público não foi alterado e
+  fica para a próxima revisão da Política.
 - **O Acordo de Tratamento de Dados não muda**: a telemetria não leva dados de
   alunos, e um teste com uma sentinela escrita num sumário, numa entrada do
   caderno e numa intervenção confirma que nada disso chega às tabelas de
@@ -493,10 +504,22 @@ Escritos de forma prudente, e por confirmar:
     na fatia AI-complete» acima; `LegalPagesTest` impede que volte a afirmar o
     contrário. **O que fica por validar é a redação**, como em todo o resto
     desta lista — já não é uma afirmação que se saiba falsa.
-12. **Métricas de utilização, sinais e ranking (0.163.0)** — **por validar, e a
-    recolha está desligada até lá.** O fundamento adotado é o interesse
-    legítimo, com ponderação escrita em
-    [usage-insights.md](usage-insights.md#fundamento-e-ponderação-interesse-legítimo).
+12. **Métricas de utilização e sinais (0.163.0; o ranking sai na 0.202.0)** — **por validar, e a
+    recolha está ligada em produção desde 2026-10-16**, por decisão do
+    responsável pelo produto tomada com esta pendência aberta. O fundamento
+    adotado é o interesse legítimo, com ponderação escrita em
+    [usage-insights.md](usage-insights.md#fundamento-e-ponderação-interesse-legítimo)
+    (2026-10-12) e uma avaliação mais desenvolvida, posterior à ativação, em
+    [legitimate-interest-usage-metrics.md](legitimate-interest-usage-metrics.md)
+    — adotada a 2026-12-03 como documento interno de referência, **com reserva
+    expressa de validação jurídica, que não ocorreu**.
+    Acresce às perguntas abaixo a de saber se a informação prestada no instante
+    da ativação foi suficiente, e que tratamento dar ao período já decorrido.
+    A 2026-12-03 o responsável pelo produto decidiu manter a recolha, retirar o
+    ranking e qualquer classificação de utilizadores, e não enviar comunicação
+    por email nesta fase
+    ([usage-insights-decisions.md](usage-insights-decisions.md#7-decisões-de-2026-12-03));
+    são decisões de produto e não respondem a nenhuma destas perguntas.
     As perguntas abertas — definição de perfis (art. 4.º, ponto 4), prazos (35 e
     180 dias, e as datas de primeiros passos), informação e apresentação do
     direito de oposição (arts. 13.º e 21.º, n.º 4, incluindo o texto do aviso
