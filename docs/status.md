@@ -136,9 +136,10 @@ Nenhuma é uma proposta aprovada.
 4. **Restauro como caminho de recuperação.** Foi pensado para uma conta vazia;
    as lacunas das issues #61 e #66 foram fechadas na 0.204.0. Continua por
    decidir o que fazer a dados de uma inscrição cujo estado mudou desde a
-   exportação (hoje não são restaurados; issue #189) e se os perfis de
-   avaliação que nada utiliza devem passar a ser exportados (hoje não vão no
-   backup, logo não são repostos nem recuperáveis; issue #190).
+   exportação (hoje não são restaurados; issue #189). Os perfis de avaliação
+   que nada utiliza passaram a ir no backup do responsável da organização, e
+   por isso são repostos e recuperáveis (issue #190; sem subir a versão do
+   esquema, ver [backup-schema.md](backup-schema.md#perfis-de-avaliação-ainda-não-utilizados-issue-190)).
 5. **Reversibilidade das versões.** Várias publicações não podem ser revertidas
    depois de usadas; a recuperação depende de comandos de verificação e de chaves
    de contenção ([deployment.md](deployment.md) e os documentos `*-recovery.md`).

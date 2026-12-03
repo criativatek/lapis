@@ -617,7 +617,7 @@ Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
 | Regras de versionamento | [domain-model.md §3.3](domain-model.md) | A turma aponta para uma versão concreta; ativar uma versão nova não muda nenhuma turma; migrar a turma é um ato explícito, com pré-visualização e motivo. São os mecanismos a aproveitar (pontos 1 a 4 de 5.1). |
 | Decisões presas à versão | [domain-model.md §3.3 e §7](domain-model.md) | As decisões confirmadas e publicadas ficam na versão e na escala em que foram tomadas. |
 | Consolidação histórica | Secção 3 deste documento | O ponto 6 de 5.1 é o mesmo princípio do ponto 3 de 3.4. |
-| Exportação dos perfis | Issue #190; [backup-schema.md](backup-schema.md) | Hoje a exportação só inclui perfis ligados a uma versão em uso. |
+| Exportação dos perfis | Issue #190; [backup-schema.md](backup-schema.md) | Estado: o backup do responsável da organização já inclui os perfis ainda não utilizados (a definição de «exportação autorizada» em 5.4 continua por decidir). |
 
 ---
 
