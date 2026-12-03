@@ -97,8 +97,8 @@ legítimo**. A ponderação, as definições e o que fica de fora estão em
 - **Os sinais e a ordenação interna das contas** são descritos como indicadores
   internos, sem efeitos na conta e sem mensagens automáticas; não há decisões
   automatizadas. Quando a Política foi escrita, a «ordenação» era a página
-  «Ranking» do painel. Essa página **sai do código na 0.202.0** (decisão de
-  2026-12-03) e existe em produção até essa versão ser publicada; depois, a
+  «Ranking» do painel. Essa página **saiu do código na 0.202.0** (decisão de
+  2026-12-03) e de produção a 2026-12-03, com a publicação da 0.203.0; a
   frase da Política passa a referir-se apenas à ordenação da lista de contas
   por factos (por exemplo, dias ativos). O texto público não foi alterado e
   fica para a próxima revisão da Política.
@@ -504,7 +504,7 @@ Escritos de forma prudente, e por confirmar:
     na fatia AI-complete» acima; `LegalPagesTest` impede que volte a afirmar o
     contrário. **O que fica por validar é a redação**, como em todo o resto
     desta lista — já não é uma afirmação que se saiba falsa.
-12. **Métricas de utilização e sinais (0.163.0; o ranking sai na 0.202.0)** — **por validar, e a
+12. **Métricas de utilização e sinais (0.163.0; o ranking saiu na 0.202.0)** — **por validar, e a
     recolha está ligada em produção desde 2026-10-16**, por decisão do
     responsável pelo produto tomada com esta pendência aberta. O fundamento
     adotado é o interesse legítimo, com ponderação escrita em

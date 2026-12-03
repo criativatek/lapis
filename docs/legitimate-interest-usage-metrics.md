@@ -133,9 +133,9 @@ respostas obtêm-se pela lista de contas, com ordenação e filtros sobre factos
 **Foi decidido retirá-lo** (secção 7), juntamente com qualquer pontuação,
 classificação de utilizadores ou comparação competitiva. Ficam a lista factual,
 a ficha de cada conta, os sinais de acompanhamento e os indicadores agregados.
-A página sai do código na versão 0.202.0. **Em produção continua a existir até
-essa versão ser publicada**; esta avaliação descreve o painel sem ela, que é o
-estado decidido.
+A página saiu do código na versão 0.202.0 e **deixou de existir em produção a
+2026-12-03**, com a publicação da 0.203.0; esta avaliação descreve o painel sem
+ela, que é o estado atual.
 
 ## 3. Ponderação
 
