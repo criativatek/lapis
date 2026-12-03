@@ -253,6 +253,7 @@ class BuildImportPlan
             $destination,
             $actor,
             collect($lessons['rows']['lessons'])->keyBy('ulid'),
+            $lessons['legacy_notes'],
         );
 
         // Schema v21 — the history of the corrections of the exporter's own lesson outcomes:

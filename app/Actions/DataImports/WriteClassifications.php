@@ -186,11 +186,11 @@ class WriteClassifications
      * @param  array<string, int>  $profileVersionsByUlid
      * @param  array<string, int>  $scalesByRef
      * @param  array<string, int>  $scaleLevelsByRef
-     * @return array<string, mixed>|null null when the enrollment is not one this import placed
+     * @return array<string, mixed>|null null only when the row carries no enrollment; one that does but does not resolve throws
      */
     private function attributes(array $row, array $enrollmentsByUlid, array $periodsByUlid, array $profileVersionsByUlid, array $scalesByRef, array $scaleLevelsByRef): ?array
     {
-        $enrollmentId = $this->resolveId($row['enrollment_ulid'], $enrollmentsByUlid);
+        $enrollmentId = $this->resolveRequiredId($row['enrollment_ulid'], $enrollmentsByUlid, 'enrollment');
 
         if ($enrollmentId === null) {
             return null;

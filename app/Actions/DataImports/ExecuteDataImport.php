@@ -120,36 +120,21 @@ class ExecuteDataImport
             );
             $dataCounts = $dataResult['counts'];
 
-            // Aulas/assiduidade usam o MESMO mapa de inscrições que as
-            // pertenças de grupo e a assiduidade precisam de resolver
-            // (new ∪ existing) — nunca o `$enrollmentSummary['byUlid']` do
-            // writeEnrollments() acima, que só contém as `new` (dívida
-            // pré-existente, deliberadamente não alterada para pontuações,
-            // intercalares e estratégias). Ver BuildLessonsPlan. Desde a
-            // 0.164.0 os registos pedagógicos e o acompanhamento usam-no
-            // também: um registo restaurado numa turma que já existe não
-            // perde o aluno.
-            $enrollmentsForLessons = $enrollmentSummary['byUlid'];
-
-            foreach ($rows['enrollments'] as $enrollmentRow) {
-                if ($enrollmentRow['classification'] === 'existing' && isset($enrollmentRow['existing_id'])) {
-                    $enrollmentsForLessons[$enrollmentRow['ulid']] = (int) $enrollmentRow['existing_id'];
-                }
-            }
-
+            // Todos os escritores recebem o MESMO mapa de inscrições
+            // (new ∪ existing, ver writeEnrollments()): um restauro para uma
+            // turma que já existe não perde o aluno de nada.
             $recordCounts = $this->recordsWriter->write(
                 $rows['interim_assessments'], $rows['evidence_records'], $rows['interventions'],
                 $rows['intervention_reviews'], $rows['reports'], $organization, $classModels['byUlid'],
                 $enrollmentSummary['byUlid'], $structure['periodsByUlid'], $structure['domainsByUlid'],
                 $structure['scalesByRef'], $structure['scaleLevelsByRef'], $structure['academicYearsByUlid'],
-                evidenceEnrollmentsByUlid: $enrollmentsForLessons,
             );
 
             $lessonCounts = $this->lessonsWriter->write(
                 $rows['class_groups'], $rows['class_group_memberships'], $rows['recurring_lesson_slots'],
                 $rows['cancelled_lesson_occurrences'], $rows['lessons'], $rows['lesson_summaries'],
                 $rows['lesson_plans'], $rows['lesson_attendances'], $organization, $classModels['byUlid'],
-                $enrollmentsForLessons,
+                $enrollmentSummary['byUlid'],
             );
 
             // Schema v21 — the history of the corrections of lesson outcomes: only adds
@@ -177,7 +162,7 @@ class ExecuteDataImport
             // Schema v23 — the private comments on a student: AFTER the
             // instruments and the enrolments they point at (new ∪ existing).
             $instrumentStudentCommentsCreated = $this->instrumentStudentCommentsWriter->write(
-                $rows['instrument_student_comments'] ?? [], $dataResult['instrumentsByUlid'], $enrollmentsForLessons,
+                $rows['instrument_student_comments'] ?? [], $dataResult['instrumentsByUlid'], $enrollmentSummary['byUlid'],
             );
 
             // Schema v14 — only needs the classes map (new ∪ existing), already
@@ -204,7 +189,7 @@ class ExecuteDataImport
             // declarations point at. Never runs the alert threshold.
             $followupCounts = $this->recordFollowupsWriter->write(
                 $rows['record_followup_cases'] ?? [], $rows['record_followup_confirmations'] ?? [],
-                $classModels['byUlid'], $enrollmentsForLessons, $structure['periodsByUlid'],
+                $classModels['byUlid'], $enrollmentSummary['byUlid'], $structure['periodsByUlid'],
                 $this->recordsWriter->evidenceRecordUlids,
             );
 
@@ -366,6 +351,13 @@ class ExecuteDataImport
     }
 
     /**
+     * The map of enrollments every writer resolves against: `new` ∪ `existing`
+     * (the same shape as `writeClasses()`/`writeStudents()`). A restore into a
+     * class that already exists must find the existing enrollments too, or
+     * whatever hangs from them (strategies, reports, scores, classifications,
+     * self-assessments, lessons) would lose its student. `createdCount` counts
+     * only the ones this run created.
+     *
      * @param  array<int, array<string, mixed>>  $rows
      * @param  array{byUlid: array<string, int>, createdCount: int, needingReassignment: int}  $classModels
      * @param  array{byUlid: array<string, int>, createdCount: int}  $studentModels
@@ -377,6 +369,12 @@ class ExecuteDataImport
         $created = 0;
 
         foreach ($rows as $row) {
+            if ($row['classification'] === 'existing' && isset($row['existing_id'])) {
+                $byUlid[$row['ulid']] = (int) $row['existing_id'];
+
+                continue;
+            }
+
             if ($row['classification'] !== 'new') {
                 continue;
             }

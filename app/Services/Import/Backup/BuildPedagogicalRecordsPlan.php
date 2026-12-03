@@ -286,9 +286,11 @@ class BuildPedagogicalRecordsPlan
                     ->filter(fn (string $ulid): bool => in_array($enrollmentsByUlid->get($ulid)['classification'] ?? null, ['new', 'existing'], true))
                     ->values()->all()
                 : [];
+            $notRestorable = (is_array($participantUlids) ? count($participantUlids) : 0) - count($resolvableParticipants);
 
             return [
                 'ulid' => $row['ulid'], 'classification' => 'new', 'reason' => null, 'preserve_ulid' => ! $lookups['elsewhere']->has($row['ulid']), 'class_ulid' => $row['class_ulid'],
+                'warning' => $notRestorable > 0 ? $this->t(':count participante(s) desta estratégia não podem ser associados, porque a inscrição não pode ser restaurada.', ['count' => (string) $notRestorable]) : null,
                 'enrollment_ulid' => $row['enrollment_ulid'], 'participant_enrollment_ulids' => $resolvableParticipants,
                 'academic_period_ulid' => $row['academic_period_ulid'], 'domain_ulid' => $row['domain_ulid'],
                 'target_type' => $row['target_type'], 'intervention_type' => $row['intervention_type'], 'motive_code' => $row['motive_code'],
