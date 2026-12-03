@@ -25,6 +25,46 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.207.0] — 2026-12-03
+
+> **Consolidação histórica da avaliação, primeira etapa (E08).** Guardar a
+> Pauta, exportar para o Inovar ou criar uma avaliação intercalar passa a
+> consolidar um momento histórico da avaliação, que preserva a leitura do
+> período e a leitura acumulada e pode ser retificado com indicação do motivo.
+> **Inclui uma migração** (tabela nova `assessment_moments`; não altera dados
+> existentes).
+
+### Adicionado
+
+- **Momentos de consolidação.** Cada momento identifica o tipo (intercalar,
+  final de período ou personalizado), a data de referência, quem confirmou e
+  as regras em vigor (versão do perfil, escala, arredondamento, pesos dos
+  períodos). O conteúdo continua a ser o que já existia: as Pautas guardadas
+  e as avaliações intercalares. Não há uma segunda cópia dos resultados.
+- **As duas leituras ficam sempre guardadas.** Ao guardar a Pauta numa
+  leitura, a outra (período ou acumulada) é guardada com ela.
+- **Sem operações novas.** O momento nasce da confirmação que o professor já
+  fazia: guardar a Pauta, exportar para o Inovar, criar a avaliação
+  intercalar.
+- **Retificação com motivo.** Um momento pode ser retificado a partir do
+  histórico da Pauta. Fica uma versão nova, válida, e a anterior é preservada
+  e continua consultável, marcada como substituída. Se nada mudou desde a
+  consolidação, a retificação é recusada.
+- O histórico da Pauta passa a mostrar os momentos com as suas versões; a
+  Pauta guardada e a avaliação intercalar indicam o momento e a versão a que
+  pertencem.
+
+### Notas
+
+- Consolidar não encerra a avaliação nem impede o professor de continuar a
+  trabalhar: a Pauta, as classificações e os elementos continuam editáveis.
+- As Pautas e avaliações intercalares guardadas antes desta versão continuam
+  a abrir como antes e aparecem à parte no histórico.
+- Uma avaliação intercalar que pertença a uma cadeia de retificação deixa de
+  poder ser eliminada.
+- Ficam para etapas seguintes: sugestão automática dos momentos formais,
+  final do ano letivo, exportação e restauro dos momentos.
+
 ## [0.206.0] — 2026-12-03
 
 > **A exportação de dados passa a incluir os perfis de avaliação ainda não

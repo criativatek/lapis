@@ -447,7 +447,7 @@ Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
 | Análise da avaliação | [advanced-assessment-analysis.md](advanced-assessment-analysis.md) | Evolução e comparação calculadas a partir do estado de hoje; é onde a comparação entre momentos consolidados terá de se articular. |
 | Exportação e restauro | [backup-schema.md](backup-schema.md), [data-import.md](data-import.md) | As avaliações intercalares e as classificações, com as suas retificações, já viajam na exportação pessoal; a fotografia do cálculo não é reconstruída no restauro. |
 
-#### Estado de implementação: primeira etapa na versão por indicar
+#### Estado de implementação: primeira etapa na versão 0.207.0
 
 Implementada a primeira etapa, sem alterar nada do que ficou decidido acima.
 **Feito:** o cabeçalho de um momento (`assessment_moments`, [domain-model.md
