@@ -502,7 +502,11 @@ guardado de uma pauta), `privacy.usage_metrics_opted_out` /
 `privacy.usage_metrics_opt_out_withdrawn` (na organização **pessoal** da pessoa)
 e, na plataforma, `admin.usage_insights_viewed` / `admin.usage_insights_granted`
 / `admin.usage_insights_revoked` (ver [usage-insights.md](usage-insights.md)).
-Com «reconciliar aulas», a escrita de uma exceção do calendário fica no evento
+A oposição executada no servidor a pedido da pessoa (`lapis:usage-opt-out`) fica
+**sem causador** e com `via: console`: não foi ela que agiu. O restauro de um
+backup deixa um só `data_import.completed`, que desde a 0.205.0 leva também a
+recuperação seletiva de eliminados por domínio (`recovered_by_domain`: quantos,
+nunca quais). Com «reconciliar aulas», a escrita de uma exceção do calendário fica no evento
 `lesson.calendar_reconciled` (que já leva a operação e os ids), sem duplicado.
 
 **Auditoria não é histórico pedagógico.** A auditoria responde a «quem fez o

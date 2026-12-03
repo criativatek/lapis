@@ -7,6 +7,7 @@ use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
 use App\Models\AssessmentProfileVersion;
+use App\Models\AuditEvent;
 use App\Models\DataExport;
 use App\Models\DataImport;
 use App\Models\DataImportStatus;
@@ -443,6 +444,54 @@ class DeletedRecordsRestoreTest extends TestCase
         $this->assertSame(0, $replan['counts'][$domain]['new']);
         $this->confirmPlain($again);
         $this->assertSame($before, $this->total($modelClass));
+    }
+
+    #[Test]
+    public function a_recovery_leaves_one_aggregated_audit_event_with_counts_only(): void
+    {
+        $file = $this->backupUpload();
+        $this->inTenant(function (): void {
+            $this->noteA->fresh()->delete();
+            $this->noteB->fresh()->delete();
+        });
+
+        $import = $this->upload($file);
+        $plan = $this->planFor($import);
+        $this->confirmRecovering($import, $plan['fingerprint'], ['evidence_records' => [$this->noteA->ulid]]);
+
+        $events = AuditEvent::withoutGlobalScope('organization')->where('event', 'data_import.completed')->get();
+        $this->assertCount(1, $events, 'Um só evento por restauro, por muitos registos que traga.');
+
+        $event = $events->sole();
+        $this->assertSame($this->organization->id, $event->organization_id);
+        $this->assertSame($this->teacher->id, $event->causer_id);
+        $this->assertSame(1, $event->properties['recovered_count']);
+        $this->assertSame(['evidence_records' => 1], $event->properties['recovered_by_domain']);
+
+        $blob = (string) json_encode([$event->summary, $event->properties], JSON_UNESCAPED_UNICODE);
+        $this->assertStringNotContainsString($this->noteA->ulid, $blob, 'Quantos, nunca quais.');
+        $this->assertStringNotContainsString((string) $this->noteA->description, $blob);
+    }
+
+    #[Test]
+    public function a_refused_recovery_leaves_no_completed_event_and_a_plain_restore_reports_none_recovered(): void
+    {
+        $file = $this->backupUpload();
+        $this->inTenant(fn () => $this->noteA->fresh()->delete());
+        $import = $this->upload($file);
+
+        $this->confirmPost($import, ['plan_fingerprint' => str_repeat('a', 64), 'recover' => ['evidence_records' => [$this->noteA->ulid]]])
+            ->assertSessionHasErrors('import');
+
+        $completed = fn () => AuditEvent::withoutGlobalScope('organization')->where('event', 'data_import.completed')->get();
+        $this->assertCount(0, $completed(), 'Uma recuperação recusada não é um restauro concluído.');
+        $this->assertTrue($this->trashed(EvidenceRecord::class, $this->noteA->ulid));
+
+        $this->confirmPlain($import);
+
+        $event = $completed()->sole();
+        $this->assertSame(0, $event->properties['recovered_count']);
+        $this->assertSame([], $event->properties['recovered_by_domain']);
     }
 
     #[Test]

@@ -212,6 +212,27 @@ class UsageInsightsAuditTest extends InsightsTestCase
     }
 
     #[Test]
+    public function an_objection_executed_on_the_server_is_not_attributed_to_the_person(): void
+    {
+        $teacher = $this->person('Professora');
+
+        $this->artisan('lapis:usage-opt-out', ['email' => $teacher->email])->assertSuccessful();
+        $this->artisan('lapis:usage-opt-out', ['email' => $teacher->email])->assertSuccessful();
+
+        $out = $this->auditEvent('privacy.usage_metrics_opted_out');
+        $this->assertNull($out->causer_id, 'Quem executou foi o operador, na consola: não se atribui à pessoa.');
+        $this->assertSame($teacher->personalOrganization()->getKey(), $out->organization_id);
+        $this->assertSame('console', $out->properties['via']);
+        $this->assertAuditRowHasNone($out, [$teacher->email, $teacher->name]);
+
+        $this->artisan('lapis:usage-opt-out', ['email' => $teacher->email, '--undo' => true])->assertSuccessful();
+
+        $back = $this->auditEvent('privacy.usage_metrics_opt_out_withdrawn');
+        $this->assertNull($back->causer_id);
+        $this->assertSame('console', $back->properties['via']);
+    }
+
+    #[Test]
     public function the_dismissal_of_the_privacy_notice_is_not_a_preference_and_records_nothing(): void
     {
         $teacher = $this->person('Professora');

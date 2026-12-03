@@ -25,6 +25,39 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.205.0] — 2026-12-03
+
+> **O histórico de auditoria passa a cobrir as operações que faltavam (E06,
+> issue #13).** Reutiliza o mecanismo existente: sem módulo novo, sem migração
+> e sem alterações de interface além dos rótulos dos eventos novos.
+
+### Adicionado
+
+- Eventos de auditoria para: carregar e remover a fotografia de um aluno;
+  eliminar uma planificação; criar, alterar e eliminar perfis de avaliação;
+  criar, alterar e eliminar anos letivos e exceções do calendário; feriados
+  sugeridos e importação do calendário da escola (um evento agregado cada);
+  descarregar a exportação de dados e o ficheiro guardado de uma pauta.
+- **Autoavaliação submetida pelo aluno na ligação pública**: fica registada
+  sem autor e com a origem indicada. Nunca é atribuída a um professor, mesmo
+  que haja uma sessão iniciada no mesmo navegador.
+- **Métricas de utilização**: a consulta do painel pela administração fica na
+  auditoria da plataforma (uma linha por pessoa, vista e conta em cada 30
+  minutos), tal como a concessão da autorização de ver feita no servidor. A
+  oposição à recolha e a sua retirada ficam registadas na organização pessoal
+  de quem decide, nunca na da escola; quando é executada no servidor a pedido
+  da pessoa, fica sem autor.
+- O evento do restauro de um backup passa a indicar quantos registos
+  eliminados foram recuperados, por tipo.
+
+### Notas
+
+- Os eventos guardam só referências internas, contagens, tipos e datas: nunca
+  o conteúdo de fotografias, respostas de autoavaliação, texto escrito por
+  pessoas, ligações públicas ou conteúdo de backups.
+- Continuam sem evento, por decisão: reordenar grupos, a materialização
+  automática de aulas e a navegação normal.
+
 ## [0.204.0] — 2026-12-03
 
 > **O restauro de um backup fica mais fiável e passa a permitir recuperar, por

@@ -41,10 +41,15 @@ class SetUsageOptOut
         protected CurrentOrganization $currentOrganization,
     ) {}
 
-    /** @return bool se o estado mudou */
-    public function optOut(User $user): bool
+    /**
+     * @param  bool  $byOperator  a oposição chegou por outro canal e é o operador
+     *                            que a executa no servidor: o rasto fica SEM causador e com `via: console`,
+     *                            porque não foi a pessoa que carregou no botão nem há operador identificado
+     * @return bool se o estado mudou
+     */
+    public function optOut(User $user, bool $byOperator = false): bool
     {
-        return DB::transaction(function () use ($user): bool {
+        return DB::transaction(function () use ($user, $byOperator): bool {
             $locked = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $changed = $locked->usage_opted_out_at === null;
 
@@ -56,7 +61,7 @@ class SetUsageOptOut
             $this->forget->forUser($locked);
 
             if ($changed) {
-                $this->record($locked, 'privacy.usage_metrics_opted_out', 'Opôs-se à recolha de métricas de utilização.', ['metrics_erased' => true]);
+                $this->record($locked, 'privacy.usage_metrics_opted_out', 'Opôs-se à recolha de métricas de utilização.', ['metrics_erased' => true], $byOperator);
             }
 
             $user->forceFill([
@@ -68,10 +73,13 @@ class SetUsageOptOut
         });
     }
 
-    /** @return bool se o estado mudou */
-    public function optIn(User $user): bool
+    /**
+     * @param  bool  $byOperator  ver optOut()
+     * @return bool se o estado mudou
+     */
+    public function optIn(User $user, bool $byOperator = false): bool
     {
-        return DB::transaction(function () use ($user): bool {
+        return DB::transaction(function () use ($user, $byOperator): bool {
             $locked = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
 
             if ($locked->usage_opted_out_at === null) {
@@ -80,7 +88,7 @@ class SetUsageOptOut
 
             $locked->forceFill(['usage_opted_out_at' => null, 'usage_resumed_at' => now()])->save();
 
-            $this->record($locked, 'privacy.usage_metrics_opt_out_withdrawn', 'Retirou a oposição à recolha de métricas de utilização.', []);
+            $this->record($locked, 'privacy.usage_metrics_opt_out_withdrawn', 'Retirou a oposição à recolha de métricas de utilização.', [], $byOperator);
 
             $user->forceFill([
                 'usage_opted_out_at' => null,
@@ -94,9 +102,28 @@ class SetUsageOptOut
     /**
      * @param  array<string, mixed>  $properties
      */
-    protected function record(User $user, string $event, string $summary, array $properties): void
+    protected function record(User $user, string $event, string $summary, array $properties, bool $byOperator = false): void
     {
         $personalOrganization = $user->personalOrganization();
+
+        if ($byOperator) {
+            $properties['via'] = 'console';
+
+            if ($personalOrganization === null) {
+                $this->audit->recordPlatformWithoutCauser($event, $summary, [...$properties, 'target_user_id' => $user->getKey()]);
+
+                return;
+            }
+
+            $this->currentOrganization->runFor($personalOrganization, fn () => $this->audit->recordWithoutCauser(
+                $event,
+                $user,
+                $summary,
+                $properties,
+            ));
+
+            return;
+        }
 
         if ($personalOrganization === null) {
             $this->audit->recordPlatform($event, $user, $summary, $properties);
