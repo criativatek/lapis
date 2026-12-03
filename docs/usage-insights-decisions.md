@@ -10,12 +10,16 @@ e o que foi preparado para essas decisões. As regras em vigor estão em
 > declara conformidade com o RGPD. A pendência n.º 12 de [legal.md](legal.md)
 > continua aberta.
 
-**Estado por omissão desta versão:** a recolha está **desligada**. Não há chave
-de configuração para a ligar: só `php artisan lapis:usage-collection start
---operator=<email>` abre um período de recolha, com auditoria, e a migração não
-abre nenhum. Enquanto estiver desligada, não se grava nenhum evento, a agregação
-não lê dados de pessoas, o painel diz que não há recolha e não gera sinais, e a
-Política de Privacidade não muda.
+**Estado em produção (verificado a 2026-12-03): a recolha está LIGADA** desde
+2026-10-16, 22:39:52 (hora de Lisboa) — ver §6. As secções abaixo foram escritas
+antes da ativação; onde dizem «pendente», leia-se o que a §6 regista.
+
+**Estado por omissão do código:** numa instalação nova a recolha nasce
+**desligada**. Não há chave de configuração para a ligar: só `php artisan
+lapis:usage-collection start --operator=<email>` abre um período de recolha, com
+auditoria, e a migração não abre nenhum. Enquanto estiver desligada, não se grava
+nenhum evento, a agregação não lê dados de pessoas, o painel diz que não há
+recolha e não gera sinais, e a Política de Privacidade não muda.
 
 ## 1. Classificação das organizações para métricas
 
@@ -211,6 +215,22 @@ bloqueante que reaparece no instante da ativação, e (adaptado) nas definiçõe
 - Desligar a recolha **não** retira a secção: as métricas já recolhidas
   continuam conservadas pelos prazos descritos.
 
+### O que aconteceu na prática (verificado a 2026-12-03)
+
+- A Política em vigor até à ativação (versão `2026-09-15`) não descrevia as
+  métricas; a secção passou a constar no instante da ativação, como desenhado.
+- A faixa com o texto das métricas e o aviso de oposição esteve ativa de
+  2026-10-16 a 2026-11-02. Nesse dia a versão do serviço letivo passou a ser a
+  alteração mais recente (`PrivacyVersion::latestChange()`), e a faixa deixou de
+  mencionar as métricas. Quem não a tinha fechado até aí viu só o texto novo.
+- Só o fecho da faixa fica registado. Das 8 contas com métricas que já existiam
+  na ativação, 1 ou 2 fecharam-na com o texto das métricas.
+- Não houve email nem outra comunicação. Nenhuma conta se opôs.
+- A data «Em vigor desde» da Política mostra hoje 2 de novembro de 2026: é a
+  mais recente das três datas, não a da ativação das métricas.
+
+Se isto basta é a pergunta 4 de «Para validação jurídica», abaixo.
+
 ## 5. Quem liga e desliga (decidido e implementado)
 
 Uma autorização **própria**, separada de consultar o painel:
@@ -221,20 +241,65 @@ administrador. Quem só consulta o painel não se pode atribuir. Procedimento da
 primeira concessão em
 [usage-insights.md](usage-insights.md#primeira-concessão).
 
-## 6. Ativação — o que falta decidir
+## 6. Ativação — executada a 2026-10-16
 
-A ativação **não** foi executada em produção, e nenhuma autorização foi
-concedida. Antes de um `start`:
+A ativação **foi executada em produção** por decisão do responsável pelo
+produto. Registo, por ordem (hora de Lisboa):
 
-1. A validação jurídica (abaixo) — **não concluída**.
-2. Classificar as organizações de produção (§1).
-3. Confirmar os prazos de 35/180 dias e o texto do aviso de oposição (§2, §3),
-   depois da validação jurídica.
-4. A primeira concessão da autorização de controlo: o **email exato** da conta
-   administrativa que a recebe (há nomes repetidos em produção, por isso nunca
-   pelo nome).
-5. A data e a hora do `start`, e quem o executa — o procedimento está em
-   [usage-insights.md](usage-insights.md#procedimento-operacional).
+| Quando | O quê | Rasto |
+|---|---|---|
+| 2026-10-16 22:33 | Autorização de ver o painel concedida a uma conta administradora, por consola | Sem evento de auditoria (a concessão por consola da autorização de ver não audita) |
+| 2026-10-16 22:39 | Autorização de controlo da recolha concedida à mesma conta, por consola | `admin.usage_collection_control_granted`, `via: console` |
+| 2026-10-16 22:39:52 | `lapis:usage-collection start` — abre o período 1 | `admin.usage_collection_started`, com nota que regista a pendência jurídica |
+
+Desde então não houve nenhum `stop`: há um único período, aberto. Em produção
+há uma conta com cada autorização.
+
+Dos pontos que este documento pedia antes de um `start`:
+
+1. A validação jurídica (abaixo) — **não concluída. A recolha foi ligada sem
+   ela**, com conhecimento do responsável pelo produto.
+2. Classificar as organizações de produção (§1) — por fazer: desde 2026-11-03
+   todas as contas contam como «Utilização real», incluindo as internas e de
+   teste.
+3. Confirmar os prazos de 35/180 dias e o texto do aviso de oposição (§2, §3) —
+   em vigor como propostos, **por validar**.
+4. A primeira concessão da autorização de controlo — feita (tabela acima).
+5. A data e a hora do `start` — feito (tabela acima).
+
+A avaliação de interesse legítimo proposta depois da ativação está em
+[legitimate-interest-usage-metrics.md](legitimate-interest-usage-metrics.md).
+
+## 7. Decisões de 2026-12-03
+
+Do responsável pelo produto. São decisões de produto; **não são validação
+jurídica**, que continua pendente (abaixo e pendência n.º 12 de
+[legal.md](legal.md)).
+
+**Contexto considerado.** A aplicação está em desenvolvimento e experimentação
+colaborativa, usada regularmente por um número muito reduzido de professores
+próximos do responsável pelo produto. Pesa na proporcionalidade e nas
+expectativas; não dispensa obrigações legais.
+
+**Finalidade.** Conhecer quem usa a aplicação e com que regularidade, avaliar a
+adesão e a utilidade das funcionalidades, identificar dificuldades, recolher
+opinião, prestar apoio e orientar o desenvolvimento. **Não** avaliar,
+classificar nem comparar o desempenho dos utilizadores.
+
+| Decisão | Consequência |
+|---|---|
+| Manter a recolha e os indicadores individuais úteis a essas finalidades | Nada muda na recolha nem na retenção |
+| Dispensar rankings, pontuações, classificações de utilizadores e comparação competitiva | A página «Ranking» sai do painel, por alteração de código própria |
+| Manter as listas com informação factual, com ordenação e filtragem, e os indicadores agregados | Visão geral, lista de contas, ficha e sinais ficam |
+| Manter as salvaguardas e o direito de oposição | — |
+| Não enviar comunicação extraordinária por email nesta fase | A informação continua a ser a Política e as definições da conta |
+| Manter a Política de Privacidade, sem prejuízo de futura revisão | A menção a «ordenação interna das contas» fica para essa revisão |
+
+**Melhorias futuras registadas** (não implementadas):
+
+1. Auditoria do acesso ao painel de métricas, no âmbito da E06.
+2. Registo minimizado do exercício do direito de oposição.
+3. Preservação das preferências de privacidade nos restauros de backups.
 
 ## Para validação jurídica (não respondido aqui)
 
