@@ -8,7 +8,7 @@ import type { UsageFilters } from '@/types/usage';
  * Título, frase de apoio e separadores. Os separadores levam os filtros comuns
  * na query: mudar de página não pode deitar fora o período que se estava a ler.
  */
-const props = defineProps<{ filters: UsageFilters; active: 'overview' | 'users' | 'ranking' }>();
+const props = defineProps<{ filters: UsageFilters; active: 'overview' | 'users' }>();
 
 const tabs = computed(() => {
     const query = commonQuery(props.filters);
@@ -16,7 +16,6 @@ const tabs = computed(() => {
     return [
         { key: 'overview', label: 'Visão geral', href: withQuery('/admin/usage', query) },
         { key: 'users', label: 'Acompanhamento', href: withQuery('/admin/usage/users', query) },
-        { key: 'ranking', label: 'Ranking', href: withQuery('/admin/usage/ranking', query) },
     ];
 });
 </script>

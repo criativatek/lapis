@@ -20,8 +20,8 @@ Desenho técnico: [superpowers/specs/2026-10-11-usage-insights-design.md](superp
    (sinais de acompanhamento).
 
 Nada disto produz efeitos na conta: não há envio automático de emails, de
-notificações nem de contactos, não há decisões automatizadas, e a posição no
-ranking não desencadeia nada.
+notificações nem de contactos, não há decisões automatizadas, e a ordenação da
+lista não desencadeia nada.
 
 ## Quem tem acesso
 
@@ -166,7 +166,7 @@ pedido falhado no mesmo minuto contam uma vez.
 | Importação e exportação | lista de alunos importada (lote) · horário importado (lote) · calendário da escola importado (lote) · cópia de segurança exportada · cópia de segurança restaurada (lote) · exportação INOVAR | — |
 | Calendário | acontecimento criado · acontecimento editado (só se os campos ou as turmas mudaram) | — |
 
-**A identidade de uma ação** é o *tipo de registo* do catálogo (`UsageEventType::record()`) mais o registo, nunca o tipo de evento. Os tipos que atuam sobre o mesmo registo partilham-no — e são só estes: relatório (criado, editado, finalizado), instrumento (criado, editado), medida (criada, editada), entrada do caderno (criada, editada), acontecimento (criado, editado) e o estado da aula (lecionada, resultado registado). Num registo partilhado, a ação do dia fica com o tipo da **primeira** operação; por isso, em cada grupo, só o tipo de criação pode ser «registo útil» ou marco, e uma edição a seguir nunca o apaga (`UsageDedupeTest` fixa os grupos). A identidade é um resumo HMAC na coluna única `dedupe_key`: dois pedidos em paralelo sobre o mesmo registo gravam uma linha, e os agregados e o ranking contam linhas, por isso seguem a mesma definição.
+**A identidade de uma ação** é o *tipo de registo* do catálogo (`UsageEventType::record()`) mais o registo, nunca o tipo de evento. Os tipos que atuam sobre o mesmo registo partilham-no — e são só estes: relatório (criado, editado, finalizado), instrumento (criado, editado), medida (criada, editada), entrada do caderno (criada, editada), acontecimento (criado, editado) e o estado da aula (lecionada, resultado registado). Num registo partilhado, a ação do dia fica com o tipo da **primeira** operação; por isso, em cada grupo, só o tipo de criação pode ser «registo útil» ou marco, e uma edição a seguir nunca o apaga (`UsageDedupeTest` fixa os grupos). A identidade é um resumo HMAC na coluna única `dedupe_key`: dois pedidos em paralelo sobre o mesmo registo gravam uma linha, e os agregados e a lista contam linhas, por isso seguem a mesma definição.
 
 Exemplos de registo: a pauta é a da turma, do período e do âmbito (guardar três versões diferentes no mesmo dia é uma ação); a avaliação intercalar é a da turma no período; cada acompanhamento de uma medida é um registo novo; a exportação INOVAR das classificações e a da pauta são registos diferentes.
 
@@ -485,8 +485,8 @@ acusaria toda a gente de não ter atividade recente — e o painel avisa. O sina
 de falhas técnicas continua: dados atrasados só o podem subcontar.
 
 Contas desativadas ou anonimizadas não geram sinais. **Quem se opôs à recolha
-ou pediu o encerramento da conta não entra em número nenhum** — nem na lista,
-nem no ranking (nem contado como «sem atividade»), nem nos denominadores, nem
+ou pediu o encerramento da conta não entra em número nenhum** — nem na lista
+(nem contado como «sem atividade»), nem nos denominadores, nem
 nos sinais, nem como «por avaliar»: as suas métricas foram eliminadas, e contá-lo
 fá-lo-ia parecer inativo por ter exercido um direito. O painel diz só quantas
 pessoas se opuseram. Uma conta que a agregação ainda não viu (criada há menos de
@@ -499,29 +499,8 @@ de «Falhas técnicas repetidas» diz «desde … (retoma da recolha)».
 
 ## Ranking de utilização
 
-Exclusivamente interno, com as mesmas permissões.
-
-> «Compara a regularidade e as ações concluídas na aplicação. Não avalia a
-> qualidade do trabalho pedagógico.»
-
-Ordenações disponíveis, sempre com as métricas mostradas **separadas** — não há
-pontuação composta:
-
-1. **Dias ativos no período** (inicial);
-2. **Ações concluídas** (com os elementos afetados ao lado, nunca somados);
-3. **Semanas com atividade no período**;
-4. **Funcionalidades utilizadas** — indicador complementar: usar poucas
-   funcionalidades não é pior, quem usa só as de que precisa não é penalizado.
-
-Não entram tempo de sessão, cliques, consultas como pontuação nem número de
-alunos. Empates partilham a posição. Utilizadores sem atividade no período não
-são ordenados (aparecem contados à parte).
-
-Cada linha mostra os **dias de observação** — os dias do período em que havia
-recolha e a conta já existia (ou, para quem retomou a recolha, desde a retoma).
-Uma conta recente aparece como «observação parcial (12 de 30 dias)» e pode ser
-filtrada à parte (antiguidade: com observação completa, menos de 30 dias, 30 a
-90, mais de 90).
+Removido na versão 0.202.0 por decisão de 2026-12-03: o painel não ordena
+contas em posições; a lista permite ordenar e filtrar por factos.
 
 ## Conservação
 
@@ -599,7 +578,7 @@ pessoa já deu o passo, e «Turma sem primeiro registo útil» acusaria de falta
 utilização quem usa o Lapispro há um ano. O sinal só precisa do sim/não.
 
 **Os cálculos que precisam de datas não usam «atingido»:** a atividade num
-intervalo, as semanas, as coortes, o ranking e a última atividade leem os
+intervalo, as semanas, as coortes e a última atividade leem os
 agregados diários, e nenhum lê a data de um primeiro passo. A visão geral conta
 «primeiro registo útil: n de N» como **estado até hoje** das contas criadas no
 período — e uma conta criada no período (no máximo 180 dias) tem ainda a data
@@ -724,7 +703,7 @@ desta ponderação continua pendente — ver
 - Na importação do calendário da escola só se sabem os elementos criados; o
   ecrã mostra só as parcelas conhecidas, nunca «inalterados 0».
 - O plano é o de hoje; não há reconstrução de planos passados.
-- A lista, o ranking e os sinais são calculados no servidor sobre todas as
+- A lista e os sinais são calculados no servidor sobre todas as
   pessoas do âmbito a cada abertura (sobre os agregados, nunca sobre dados
   pedagógicos). É folgado para centenas de contas; com milhares, os sinais e os
   dias não letivos devem passar a ser calculados pela agregação.

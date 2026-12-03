@@ -229,10 +229,6 @@ class UsageFirstStepsRetentionTest extends InsightsTestCase
         $this->assertNull($row['last_activity_on']);
         $this->assertSame('Sem atividade observada no período', $row['status']);
 
-        // Nem no ranking: sem atividade, fica contada à parte, não ordenada.
-        $ranking = $this->props('admin.usage.ranking');
-        $this->assertNotContains('Atingida Sem Data', array_column($ranking['ranking']['data'], 'name'));
-
         // Nem nas coortes (contas criadas no período): esta conta é anterior.
         $this->assertSame([], array_filter($overview['cohorts'], fn (array $cohort): bool => ($cohort['size'] ?? 0) > 1));
     }

@@ -25,6 +25,34 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.202.0] — 2026-12-03
+
+> **O painel interno de utilização deixa de ter ranking.** Por decisão de
+> 2026-12-03, `/admin/usage` já não ordena pessoas em posições nem tem nenhum
+> mecanismo de classificação ou comparação competitiva entre utilizadores. Fica
+> a visão geral, a lista de contas com informação factual (ordenável e
+> filtrável), a ficha individual e os sinais de acompanhamento.
+
+### Removido
+
+- A página «Ranking» (`/admin/usage/ranking`, agora 404), o separador, a rota
+  `admin.usage.ranking`, o serviço `UsageRanking` e os tipos e testes
+  correspondentes.
+- O filtro de antiguidade da conta (`age`), que só existia no ranking. A lista já
+  mostra, por pessoa, os dias de observação e a adesão.
+- As ordenações «Semanas com atividade» e «Funcionalidades utilizadas», que só
+  existiam no ranking. A lista continua a ordenar por última atividade, nome,
+  dias ativos e ações; as semanas com atividade continuam na ficha individual.
+- As menções a «ranking» nos textos do painel e em `docs/usage-insights.md` e
+  `docs/backoffice.md`.
+
+### Não mudou
+
+- A recolha, a agregação, a conservação, a oposição e o texto da Política de
+  Privacidade. A classificação das contas (real, teste, interna) é
+  categorização para as estatísticas e mantém-se.
+- Sem migrations.
+
 ## [0.201.1] — 2026-12-02
 
 > **O formulário do elemento de avaliação deixa de falhar em silêncio.** Um

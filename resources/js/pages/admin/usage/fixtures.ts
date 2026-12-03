@@ -14,7 +14,6 @@ export function common(overrides: Partial<UsageCommonProps> = {}): UsageCommonPr
             q: '',
             signal: null,
             sort: null,
-            age: 'all',
         },
         options: {
             plans: [{ key: 'pro', label: 'Pro' }],

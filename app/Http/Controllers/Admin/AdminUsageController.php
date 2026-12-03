@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UsageInsightsRequest;
 use App\Models\UsageUserState;
 use App\Services\Usage\Insights\UsageOverview;
-use App\Services\Usage\Insights\UsageRanking;
 use App\Services\Usage\Insights\UsageUserDirectory;
 use Carbon\CarbonImmutable;
 use Inertia\Inertia;
@@ -34,10 +33,5 @@ class AdminUsageController extends Controller
     public function user(UsageInsightsRequest $request, UsageUserState $usageUser, UsageUserDirectory $directory): Response
     {
         return Inertia::render('admin/usage/User', $directory->detail($usageUser, $request->filters(), CarbonImmutable::now()));
-    }
-
-    public function ranking(UsageInsightsRequest $request, UsageRanking $ranking): Response
-    {
-        return Inertia::render('admin/usage/Ranking', $ranking->build($request->filters()));
     }
 }

@@ -160,7 +160,6 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
             Route::get('usage', [AdminUsageController::class, 'overview'])->name('usage.overview');
             Route::get('usage/users', [AdminUsageController::class, 'users'])->name('usage.users.index');
             Route::get('usage/users/{usageUser}', [AdminUsageController::class, 'user'])->name('usage.users.show');
-            Route::get('usage/ranking', [AdminUsageController::class, 'ranking'])->name('usage.ranking');
 
             // Conceder ou retirar a mesma autorização ao dono de uma conta.
             Route::post('accounts/{organization}/usage-insights', [AdminUsageAccessController::class, 'update'])->name('accounts.usage-insights');

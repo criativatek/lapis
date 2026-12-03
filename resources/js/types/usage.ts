@@ -13,7 +13,6 @@ export type UsageClassificationKey = 'unclassified' | 'real' | 'test' | 'interna
 
 export type UsagePeriodKey = '7' | '30' | '90' | 'custom';
 
-export type UsageAgeKey = 'all' | 'full' | 'lt30' | '30to90' | 'gt90';
 
 /** Estado de cobertura de uma semana ou de um mês. */
 export type WeekStatus = 'no_coverage' | 'in_progress' | 'partial_period' | 'partial_coverage' | 'complete';
@@ -33,8 +32,6 @@ export type UsageFilters = {
     /** Filtro por sinal (só na lista de utilizadores). */
     signal: string | null;
     sort: string | null;
-    /** Antiguidade da conta (só no ranking). */
-    age: UsageAgeKey;
 };
 
 export type UsageFilterOptions = {
@@ -249,37 +246,4 @@ export type UsageUserDetailProps = UsageCommonProps & {
         items_unchanged: number;
         failures: number;
     }[];
-};
-
-// --- Ranking ---------------------------------------------------------------
-
-export type UsageRankingRow = {
-    position: number;
-    /** Partilha a posição com outra pessoa. */
-    tied: boolean;
-    ulid: string;
-    name: string;
-    email: string;
-    plans: string[];
-    joined_on: string;
-    account_age_days: number;
-    observation_days: number;
-    period_days: number;
-    partial_observation: boolean;
-    active_days: number;
-    actions: number;
-    items: number;
-    active_weeks: number;
-    observed_weeks: number;
-    features: number;
-};
-
-export type UsageRankingProps = UsageCommonProps & {
-    support_text: string;
-    ranking: UsagePaginated<UsageRankingRow>;
-    total_ranked: number;
-    /** Pessoas sem atividade no período, que não são ordenadas. */
-    unranked: number | null;
-    sort_options: { key: string; label: string }[];
-    age_options: { key: UsageAgeKey; label: string }[];
 };

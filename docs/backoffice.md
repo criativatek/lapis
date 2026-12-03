@@ -67,7 +67,7 @@ Lapispro»**, que devolve o operador ao `/dashboard` da aplicação normal.
 | **Nova conta** (`/admin/accounts/create`) | Provisiona professor+organização+plano de uma vez. Email já verificado (contas provisionadas saltam a verificação). Password opcional — em branco gera uma temporária. |
 | **Comercial** (`/admin/commercial`) | Contas, subscrições, condição comercial e **receita real** — ver abaixo. |
 | **Email (SMTP)** (`/admin/settings`) | Configura o email do sistema **e o endereço de contacto público** — ver abaixo. |
-| **Utilização** (`/admin/usage`) | Visão geral da adoção, acompanhamento individual e ranking de utilização. **Só** com a autorização `can_view_usage_insights` — ver abaixo. |
+| **Utilização** (`/admin/usage`) | Visão geral da adoção e acompanhamento individual das contas. **Só** com a autorização `can_view_usage_insights` — ver abaixo. |
 | **Inteligência Artificial** (`/admin/ai`) | Liga/desliga a IA, escolhe fornecedor e modelo, define timeout, teto de tokens de resposta, rate limits e quotas, guarda/substitui a credencial e testa a ligação — ver abaixo. |
 
 **Mudar plano** cria uma **nova subscrição** com `starts_at` mais recente (a antiga fica no
@@ -335,11 +335,10 @@ ponderação em [usage-insights.md](usage-insights.md); desenho técnico em
   a outro admin na ficha da conta, com rasto em `audit_events` de plataforma.
   Revogar o admin revoga também esta autorização. Todas as rotas passam por
   `usage-insights` (`EnsureUsageInsightsAccess`).
-- **Três páginas:** Visão geral (ativos 7/30 dias, novas contas, primeiro registo
+- **Duas páginas:** Visão geral (ativos 7/30 dias, novas contas, primeiro registo
   útil, evolução semanal e mensal, utilização por funcionalidade, sinais,
   regresso por semana de adesão) · Acompanhamento (lista pesquisável e detalhe
-  semanal/por funcionalidade de cada pessoa) · Ranking (dias ativos, ações,
-  semanas, funcionalidades — sem pontuação composta).
+  semanal/por funcionalidade de cada pessoa). Não há ranking.
 - **Segmentos:** quatro, por classificação explícita da organização
   (`usage_classification`: por classificar, real, teste e demonstração, interna),
   independente da marca comercial `is_test_account`, que o painel não lê. «Utilização
