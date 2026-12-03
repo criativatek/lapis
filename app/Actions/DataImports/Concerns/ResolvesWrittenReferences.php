@@ -2,6 +2,8 @@
 
 namespace App\Actions\DataImports\Concerns;
 
+use App\Support\Import\Backup\UnresolvedRestoreReferenceException;
+
 /**
  * The mirror image of `ResolvesBackupReferences` (the plan side): once a
  * row has actually been written, resolving another row's reference to it
@@ -25,6 +27,23 @@ trait ResolvesWrittenReferences
     private function resolveId(?string $ulid, array $byUlid): ?int
     {
         return $ulid === null ? null : ($byUlid[$ulid] ?? null);
+    }
+
+    /**
+     * A reference the plan already vouched for: `null` only when the row has
+     * none. A ulid that is present but absent from the map is never turned
+     * into `null` — the record would lose its student/class in silence — it
+     * aborts the restore (the transaction rolls back).
+     *
+     * @param  array<string, int>  $byUlid
+     */
+    private function resolveRequiredId(?string $ulid, array $byUlid, string $what): ?int
+    {
+        if ($ulid === null) {
+            return null;
+        }
+
+        return $byUlid[$ulid] ?? throw UnresolvedRestoreReferenceException::for($what);
     }
 
     /**

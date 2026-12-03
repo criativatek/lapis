@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogClose,
@@ -13,9 +14,16 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
 
 type RowClassification =
-    'new' | 'existing' | 'conflict' | 'invalid' | 'unsupported';
+    | 'new'
+    | 'existing'
+    | 'conflict'
+    | 'invalid'
+    | 'unsupported'
+    | 'deleted'
+    | 'recover';
 
 type PlanRow = {
     classification: RowClassification;
@@ -42,7 +50,35 @@ type PlanRow = {
     name?: string;
     title?: string;
     pseudonym_code?: string;
+    ulid?: string | null;
+    /**
+     * A conflict whose record already exists in the destination with
+     * different data («alterado»): the current version stays.
+     */
+    changed?: boolean;
+    /** Only on top-level 'deleted' rows: can be recovered by express choice. */
+    recoverable?: boolean;
+    /** Human-readable label of the deleted record. */
+    recovery_label?: string | null;
+    /** Why it cannot be recovered (permissions, an equivalent current record…). */
+    recovery_blocked_reason?: string | null;
+    /** 'deleted' only because it belongs to a deleted record: not selectable. */
+    inherited?: boolean;
 };
+
+type RecoverPayload = {
+    evidence_records: string[];
+    interventions: string[];
+    instruments: string[];
+    assessment_profiles: string[];
+};
+
+const recoverDomains: (keyof RecoverPayload)[] = [
+    'evidence_records',
+    'interventions',
+    'instruments',
+    'assessment_profiles',
+];
 
 type Counts = {
     new: number;
@@ -50,6 +86,10 @@ type Counts = {
     conflict: number;
     invalid: number;
     unsupported: number;
+    deleted?: number;
+    recover?: number;
+    /** Subset of `conflict`. */
+    changed?: number;
 };
 
 type Plan = {
@@ -58,6 +98,8 @@ type Plan = {
     can_confirm: boolean;
     /** Motivos que impedem o restauro inteiro (nada é gravado a meio). */
     blocking?: string[];
+    /** Fingerprint of the analysed plan. */
+    fingerprint?: string;
 };
 
 /**
@@ -165,7 +207,7 @@ const domainGroups: {
 
 const summaryGroups: {
     title: string;
-    items: { key: string; label: string; tally?: boolean }[];
+    items: { key: string; label: string; tally?: boolean; unit?: string }[];
 }[] = [
     {
         title: 'Estrutura',
@@ -272,6 +314,31 @@ const summaryGroups: {
         ],
     },
     {
+        title: 'Informação eliminada recuperada',
+        items: [
+            {
+                key: 'evidence_records_recovered',
+                label: 'Registos pedagógicos',
+                unit: 'recuperados',
+            },
+            {
+                key: 'interventions_recovered',
+                label: 'Estratégias e medidas',
+                unit: 'recuperados',
+            },
+            {
+                key: 'instruments_recovered',
+                label: 'Elementos de avaliação',
+                unit: 'recuperados',
+            },
+            {
+                key: 'assessment_profiles_recovered',
+                label: 'Perfis de avaliação',
+                unit: 'recuperados',
+            },
+        ],
+    },
+    {
         title: 'Autoria',
         items: [
             {
@@ -341,7 +408,9 @@ const visiblePlanGroups = computed(() => {
                         tally.existing > 0 ||
                         tally.conflict > 0 ||
                         tally.invalid > 0 ||
-                        tally.unsupported > 0
+                        tally.unsupported > 0 ||
+                        (tally.deleted ?? 0) > 0 ||
+                        (tally.recover ?? 0) > 0
                     );
                 }),
         );
@@ -513,12 +582,145 @@ const restoreWarnings = computed<{ warning: string; count: number }[]>(() => {
     }));
 });
 
-const confirmForm = useForm({});
+function emptyRecover(): RecoverPayload {
+    return {
+        evidence_records: [],
+        interventions: [],
+        instruments: [],
+        assessment_profiles: [],
+    };
+}
+
+/** Top-level deleted rows, grouped by domain (inherited children are only counted). */
+const recoverableGroups = computed<
+    { domain: string; label: string; rows: PlanRow[] }[]
+>(() => {
+    if (props.plan === null) {
+        return [];
+    }
+
+    return Object.entries(props.plan.rows)
+        .map(([domain, rows]) => ({
+            domain,
+            label: domainLabels.get(domain) ?? domain,
+            rows: rows.filter(
+                (row) =>
+                    (row.classification === 'deleted' ||
+                        row.classification === 'recover') &&
+                    row.inherited !== true,
+            ),
+        }))
+        .filter((group) => group.rows.length > 0);
+});
+
+function isSelectable(row: PlanRow): boolean {
+    return (
+        row.recoverable !== false &&
+        typeof row.ulid === 'string' &&
+        row.ulid.length > 0
+    );
+}
+
+const recoverOptIn = ref(false);
+const recoverSelection = ref<RecoverPayload>(emptyRecover());
+
+function isRecoverDomain(domain: string): domain is keyof RecoverPayload {
+    return (recoverDomains as string[]).includes(domain);
+}
+
+function isSelected(domain: string, ulid: string | null | undefined): boolean {
+    return (
+        ulid != null &&
+        isRecoverDomain(domain) &&
+        recoverSelection.value[domain].includes(ulid)
+    );
+}
+
+function setSelected(domain: string, ulid: string, checked: boolean): void {
+    if (!isRecoverDomain(domain)) {
+        return;
+    }
+
+    const others = recoverSelection.value[domain].filter((u) => u !== ulid);
+
+    recoverSelection.value[domain] = checked ? [...others, ulid] : others;
+}
+
+function selectAllIn(group: { domain: string; rows: PlanRow[] }): void {
+    if (!isRecoverDomain(group.domain)) {
+        return;
+    }
+
+    recoverSelection.value[group.domain] = group.rows
+        .filter(isSelectable)
+        .map((row) => row.ulid as string);
+}
+
+function clearIn(domain: string): void {
+    if (isRecoverDomain(domain)) {
+        recoverSelection.value[domain] = [];
+    }
+}
+
+function onOptIn(checked: boolean | 'indeterminate'): void {
+    recoverOptIn.value = checked === true;
+
+    if (!recoverOptIn.value) {
+        recoverSelection.value = emptyRecover();
+    }
+}
+
+const selectedCount = computed(() =>
+    recoverDomains.reduce(
+        (sum, domain) => sum + recoverSelection.value[domain].length,
+        0,
+    ),
+);
+
+// A refused confirmation comes back with a fresh plan: the choice made on the
+// old one no longer applies.
+watch(
+    () => props.plan?.fingerprint,
+    () => {
+        recoverOptIn.value = false;
+        recoverSelection.value = emptyRecover();
+    },
+);
+
+const canSubmit = computed(
+    () =>
+        (props.plan?.can_confirm === true || selectedCount.value > 0) &&
+        blocking.value.length === 0,
+);
+
+function changedOf(counts: Counts | undefined): number {
+    return counts?.changed ?? 0;
+}
+
+function deletedOf(counts: Counts | undefined): number {
+    return (counts?.deleted ?? 0) + (counts?.recover ?? 0);
+}
+
+function conflictOf(counts: Counts | undefined): number {
+    return Math.max(0, (counts?.conflict ?? 0) - changedOf(counts));
+}
+
+const confirmForm = useForm<{
+    plan_fingerprint: string | null;
+    recover: RecoverPayload;
+}>({ plan_fingerprint: null, recover: emptyRecover() });
 
 // The error a refused confirmation comes back with, under `import`: a failed
 // restore, or restores suspended while the self-assessment is read-only.
 const importError = computed(() => (confirmForm.errors as Record<string, string | undefined> | undefined)?.import ?? null);
 function confirmImport(): void {
+    confirmForm.plan_fingerprint = props.plan?.fingerprint ?? null;
+    confirmForm.recover = {
+        evidence_records: [...recoverSelection.value.evidence_records],
+        interventions: [...recoverSelection.value.interventions],
+        instruments: [...recoverSelection.value.instruments],
+        assessment_profiles: [...recoverSelection.value.assessment_profiles],
+    };
     confirmForm.post(`/data-imports/${props.dataImport.ulid}/confirm`);
 }
 
@@ -591,7 +793,8 @@ const needingReassignment = computed(() => {
                                     ignorados
                                 </template>
                                 <template v-else>
-                                    {{ summaryCountOf(item.key) }} criados
+                                    {{ summaryCountOf(item.key) }}
+                                    {{ item.unit ?? 'criados' }}
                                 </template>
                             </p>
                         </div>
@@ -712,9 +915,10 @@ const needingReassignment = computed(() => {
 
             <div
                 v-if="plan"
-                class="overflow-hidden rounded-lg border border-border"
+                class="space-y-2"
             >
-                <table class="w-full text-sm">
+            <div class="overflow-x-auto rounded-lg border border-border">
+                <table class="w-full min-w-[40rem] text-sm">
                     <thead class="bg-muted/50 text-left text-muted-foreground">
                         <tr>
                             <th class="px-4 py-2.5 font-medium">Tipo</th>
@@ -723,6 +927,12 @@ const needingReassignment = computed(() => {
                             </th>
                             <th class="px-4 py-2.5 text-right font-medium">
                                 Existentes
+                            </th>
+                            <th class="px-4 py-2.5 text-right font-medium">
+                                Alterados
+                            </th>
+                            <th class="px-4 py-2.5 text-right font-medium">
+                                Eliminados
                             </th>
                             <th class="px-4 py-2.5 text-right font-medium">
                                 Conflitos
@@ -742,7 +952,7 @@ const needingReassignment = computed(() => {
                         <tbody class="border-t border-border">
                             <tr>
                                 <td
-                                    colspan="6"
+                                    colspan="8"
                                     class="bg-muted/30 px-4 py-1.5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
                                 >
                                     {{ group.title }}
@@ -768,13 +978,32 @@ const needingReassignment = computed(() => {
                                 <td
                                     class="px-4 py-3 text-right tabular-nums"
                                     :class="
-                                        (plan.counts[domain.key]?.conflict ??
-                                            0) > 0
+                                        changedOf(plan.counts[domain.key]) > 0
                                             ? 'text-amber-600'
                                             : 'text-muted-foreground'
                                     "
                                 >
-                                    {{ plan.counts[domain.key]?.conflict ?? 0 }}
+                                    {{ changedOf(plan.counts[domain.key]) }}
+                                </td>
+                                <td
+                                    class="px-4 py-3 text-right tabular-nums"
+                                    :class="
+                                        deletedOf(plan.counts[domain.key]) > 0
+                                            ? 'text-amber-600'
+                                            : 'text-muted-foreground'
+                                    "
+                                >
+                                    {{ deletedOf(plan.counts[domain.key]) }}
+                                </td>
+                                <td
+                                    class="px-4 py-3 text-right tabular-nums"
+                                    :class="
+                                        conflictOf(plan.counts[domain.key]) > 0
+                                            ? 'text-amber-600'
+                                            : 'text-muted-foreground'
+                                    "
+                                >
+                                    {{ conflictOf(plan.counts[domain.key]) }}
                                 </td>
                                 <td
                                     class="px-4 py-3 text-right tabular-nums"
@@ -799,6 +1028,143 @@ const needingReassignment = computed(() => {
                         </tbody>
                     </template>
                 </table>
+            </div>
+                <ul
+                    class="space-y-0.5 text-xs text-muted-foreground"
+                    data-test="counts-legend"
+                >
+                    <li>
+                        <strong>Novos:</strong> ainda não existem na conta e
+                        serão criados.
+                    </li>
+                    <li>
+                        <strong>Existentes:</strong> já existem na conta,
+                        iguais; nada a fazer.
+                    </li>
+                    <li>
+                        <strong>Alterados:</strong> já existem na conta com
+                        dados diferentes; mantém-se a versão atual.
+                    </li>
+                    <li>
+                        <strong>Eliminados:</strong> foram eliminados na conta
+                        depois da exportação; continuam eliminados, salvo se
+                        escolher recuperá-los abaixo.
+                    </li>
+                    <li>
+                        <strong>Conflitos:</strong> não podem ser importados
+                        sem decisão; ficam de fora.
+                    </li>
+                    <li>
+                        <strong>Inválidos / Não suportados:</strong> não
+                        passaram na validação ou não são suportados nesta
+                        versão; ficam de fora.
+                    </li>
+                </ul>
+            </div>
+
+            <!-- Informação eliminada depois da exportação: só se recupera por
+                 escolha expressa, registo a registo. -->
+            <div
+                v-if="recoverableGroups.length > 0"
+                class="space-y-3 rounded-lg border border-border p-4 text-sm"
+                data-test="restore-deleted"
+            >
+                <h2 class="font-medium">
+                    Informação eliminada depois da exportação
+                </h2>
+                <p class="text-muted-foreground">
+                    Estes registos estavam no backup, mas foram eliminados na
+                    conta depois da exportação. Por omissão continuam
+                    eliminados; só são recuperados os que escolher. A
+                    recuperação repõe o registo tal como estava quando foi
+                    eliminado e não substitui dados atuais. O que foi apagado
+                    definitivamente e não consta do backup não pode ser
+                    recuperado.
+                </p>
+                <div class="flex items-center gap-2">
+                    <Checkbox
+                        id="recover-opt-in"
+                        data-test="recover-opt-in"
+                        :model-value="recoverOptIn"
+                        @update:model-value="onOptIn"
+                    />
+                    <Label for="recover-opt-in"
+                        >Quero recuperar informação eliminada</Label
+                    >
+                </div>
+                <div v-if="recoverOptIn" class="space-y-4">
+                    <div v-for="group in recoverableGroups" :key="group.domain">
+                        <div class="mb-1.5 flex items-center gap-3">
+                            <h3
+                                class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                            >
+                                {{ group.label }}
+                            </h3>
+                            <Button
+                                v-if="group.rows.some(isSelectable)"
+                                type="button"
+                                variant="link"
+                                size="sm"
+                                class="h-auto p-0 text-xs"
+                                @click="selectAllIn(group)"
+                                >Selecionar todos</Button
+                            >
+                            <Button
+                                v-if="group.rows.some(isSelectable)"
+                                type="button"
+                                variant="link"
+                                size="sm"
+                                class="h-auto p-0 text-xs"
+                                @click="clearIn(group.domain)"
+                                >Limpar</Button
+                            >
+                        </div>
+                        <ul class="space-y-1.5">
+                            <li
+                                v-for="(row, index) in group.rows"
+                                :key="row.ulid ?? index"
+                                data-test="recover-row"
+                            >
+                                <div
+                                    v-if="isSelectable(row)"
+                                    class="flex items-center gap-2"
+                                >
+                                    <Checkbox
+                                        :id="`recover-${group.domain}-${row.ulid}`"
+                                        :model-value="
+                                            isSelected(group.domain, row.ulid)
+                                        "
+                                        @update:model-value="
+                                            (checked) =>
+                                                setSelected(
+                                                    group.domain,
+                                                    row.ulid as string,
+                                                    checked === true,
+                                                )
+                                        "
+                                    />
+                                    <Label
+                                        :for="`recover-${group.domain}-${row.ulid}`"
+                                        class="font-normal"
+                                        >{{
+                                            row.recovery_label ?? rowLabel(row)
+                                        }}</Label
+                                    >
+                                </div>
+                                <p v-else class="text-muted-foreground">
+                                    <strong class="text-foreground">{{
+                                        row.recovery_label ?? rowLabel(row)
+                                    }}</strong>
+                                    —
+                                    {{
+                                        row.recovery_blocked_reason ??
+                                        'Não pode ser recuperado.'
+                                    }}
+                                </p>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
             </div>
 
             <div
@@ -887,6 +1253,9 @@ const needingReassignment = computed(() => {
                         :key="index"
                     >
                         <strong>{{ issueLabel(entry) }}</strong> —
+                        <template v-if="entry.row.changed"
+                            >Alterado (fica a versão atual) ·
+                        </template>
                         {{ entry.row.reason }}
                     </li>
                 </ul>
@@ -912,9 +1281,9 @@ const needingReassignment = computed(() => {
             <div class="flex items-center gap-3 border-t border-border pt-5">
                 <Dialog>
                     <DialogTrigger as-child>
-                        <Button :disabled="!plan?.can_confirm">
+                        <Button :disabled="!canSubmit">
                             {{
-                                plan?.can_confirm
+                                canSubmit
                                     ? 'Importar dados'
                                     : blocking.length > 0
                                       ? 'Resolva a numeração das lições'
@@ -926,10 +1295,20 @@ const needingReassignment = computed(() => {
                         <DialogHeader class="space-y-3">
                             <DialogTitle>Importar dados</DialogTitle>
                             <DialogDescription>
-                                Serão criados {{ totalNew }} registo(s) na
-                                organização
-                                <strong>{{ destination.name }}</strong
-                                >. Os dados existentes não serão substituídos.
+                                <template v-if="totalNew > 0 || selectedCount === 0"
+                                    >Serão criados {{ totalNew }} registo(s) na
+                                    organização
+                                    <strong>{{ destination.name }}</strong
+                                    >.
+                                </template>
+                                <template v-if="selectedCount > 0"
+                                    >Serão recuperados
+                                    {{ selectedCount }} registo(s)
+                                    eliminado(s) na organização
+                                    <strong>{{ destination.name }}</strong
+                                    >.
+                                </template>
+                                Os dados existentes não serão substituídos.
                             </DialogDescription>
                         </DialogHeader>
                         <DialogFooter class="gap-2">

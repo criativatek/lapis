@@ -17,9 +17,21 @@ final class RestoreBlockedException extends RuntimeException
     /**
      * @param  list<string>  $reasons  as mensagens do plano, só datas, números e rótulos de turma
      */
-    public function __construct(public readonly array $reasons)
+    public function __construct(public readonly array $reasons, ?string $message = null)
     {
-        parent::__construct(self::summarise($reasons));
+        parent::__construct($message ?? self::summarise($reasons));
+    }
+
+    /**
+     * A recusa de quando a pré-visualização já não descreve o destino: algo foi
+     * eliminado ou alterado depois da análise, ou a seleção de recuperação já não
+     * é válida. Nada foi gravado; a importação continua confirmável.
+     */
+    public static function staleAnalysis(): self
+    {
+        $message = (string) __('Os dados desta conta mudaram desde a análise do backup. Reveja a pré-visualização e confirme de novo.');
+
+        return new self([$message], $message);
     }
 
     /**

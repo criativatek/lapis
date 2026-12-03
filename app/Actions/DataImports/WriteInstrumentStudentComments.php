@@ -34,7 +34,7 @@ class WriteInstrumentStudentComments
             }
 
             $instrumentId = $this->resolveId($row['instrument_ulid'], $instrumentsByUlid);
-            $enrollmentId = $this->resolveId($row['enrollment_ulid'], $enrollmentsByUlid);
+            $enrollmentId = $this->resolveRequiredId($row['enrollment_ulid'], $enrollmentsByUlid, 'enrollment');
 
             if ($instrumentId === null || $enrollmentId === null) {
                 continue;

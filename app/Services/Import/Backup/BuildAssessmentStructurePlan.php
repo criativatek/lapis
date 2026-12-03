@@ -10,6 +10,7 @@ use App\Models\InstrumentType;
 use App\Models\Organization;
 use App\Models\Scale;
 use App\Models\ScaleLevel;
+use App\Models\User;
 use App\Services\Import\Backup\Concerns\ResolvesBackupReferences;
 use Illuminate\Support\Collection;
 
@@ -44,6 +45,7 @@ class BuildAssessmentStructurePlan
      * @param  array<int, array<string, mixed>>  $profileVersionPeriodsIn
      * @param  Collection<string, array<string, mixed>>  $academicYearsByLabel
      * @param  Collection<string, array<string, mixed>>  $subjectsByName
+     * @param  list<string>  $recoverProfiles  ulids of the deleted profiles the teacher chose to recover
      * @return array{rows: array<string, array<int, array<string, mixed>>>, periodsByUlid: Collection<string, array<string, mixed>>, domainsByUlid: Collection<string, array<string, mixed>>, profileVersionsByUlid: Collection<string, array<string, mixed>>, scaleResolution: ScaleResolution, instrumentTypeResolution: InstrumentTypeResolution}
      */
     public function build(
@@ -58,6 +60,8 @@ class BuildAssessmentStructurePlan
         Organization $destination,
         Collection $academicYearsByLabel,
         Collection $subjectsByName,
+        User $actor,
+        array $recoverProfiles = [],
     ): array {
         $periodRows = $this->classifyAcademicPeriods($periodsIn, $destination, $academicYearsByLabel);
         $periodsByUlid = collect($periodRows)->keyBy('ulid');
@@ -70,7 +74,7 @@ class BuildAssessmentStructurePlan
         $domainRows = $domainResolution['rows'];
         $domainsByUlid = collect($domainRows)->keyBy('ulid');
 
-        $profileRows = $this->classifyProfiles($profilesIn, $destination, $academicYearsByLabel, $subjectsByName);
+        $profileRows = $this->classifyProfiles($profilesIn, $destination, $academicYearsByLabel, $subjectsByName, $actor, $recoverProfiles);
         $profilesByUlid = collect($profileRows)->keyBy('ulid');
 
         $profileVersionRows = $this->classifyProfileVersions($profileVersionsIn, $destination, $profilesByUlid, $scaleResolution);
@@ -433,20 +437,31 @@ class BuildAssessmentStructurePlan
      * @param  array<int, array<string, mixed>>  $profilesIn
      * @param  Collection<string, array<string, mixed>>  $academicYearsByLabel
      * @param  Collection<string, array<string, mixed>>  $subjectsByName
+     * @param  array<array-key, string>  $recover  the ulids of the deleted records the teacher chose to recover
      * @return array<int, array<string, mixed>>
      */
-    private function classifyProfiles(array $profilesIn, Organization $destination, Collection $academicYearsByLabel, Collection $subjectsByName): array
+    private function classifyProfiles(array $profilesIn, Organization $destination, Collection $academicYearsByLabel, Collection $subjectsByName, User $actor, array $recover): array
     {
         $ulids = collect($profilesIn)->pluck('ulid');
         $lookups = $this->ulidLookups(AssessmentProfile::class, $ulids, $destination);
-        $byBusinessKey = AssessmentProfile::query()->with('gradeLevels')->where('organization_id', $destination->getKey())->whereIn('name', collect($profilesIn)->pluck('name'))->get()
+        $deleted = $this->trashedByUlid(AssessmentProfile::class, $ulids, $destination);
+        // Deleted profiles count as candidates too (the identity index counts them);
+        // a live twin is keyed last, so it wins over a deleted one.
+        $byBusinessKey = AssessmentProfile::withTrashed()->with('gradeLevels')->where('organization_id', $destination->getKey())->whereIn('name', collect($profilesIn)->pluck('name'))->get()
+            ->sortBy(fn (AssessmentProfile $profile): int => $profile->trashed() ? 0 : 1)
             ->keyBy(function (AssessmentProfile $profile): string {
                 $gradeLevels = $profile->gradeLevels->pluck('grade_level')->sort()->values()->implode(',');
 
                 return ($profile->academic_year_id ?? 'null').':'.($profile->subject_id ?? 'null').":{$gradeLevels}:{$profile->name}";
             });
 
-        return collect($profilesIn)->map(function (array $row) use ($academicYearsByLabel, $subjectsByName, $lookups, $byBusinessKey): array {
+        return collect($profilesIn)->map(function (array $row) use ($academicYearsByLabel, $subjectsByName, $lookups, $byBusinessKey, $deleted, $recover, $actor, $destination): array {
+            $deletedSinceExport = $deleted->get($row['ulid']);
+
+            if ($deletedSinceExport !== null) {
+                return $this->deletedRow($deletedSinceExport, $row['ulid'], $recover, $actor, $destination, ['name' => $row['name']]);
+            }
+
             $existing = $lookups['existing']->get($row['ulid']);
 
             if ($existing !== null) {
@@ -484,10 +499,30 @@ class BuildAssessmentStructurePlan
                 $key = ($academicYearId ?? 'null').':'.($subjectId ?? 'null').":{$rowGradeLevels}:{$row['name']}";
                 $match = (($row['academic_year'] === null || $academicYearId !== null) && ($row['subject'] === null || $subjectId !== null)) ? $byBusinessKey->get($key) : null;
 
+                if ($match !== null && $match->trashed()) {
+                    return $this->deletedRow($match, $row['ulid'], $recover, $actor, $destination, ['name' => $row['name']]);
+                }
+
                 if ($match !== null) {
                     $diverges = $match->name !== $row['name'];
 
                     return ['ulid' => $row['ulid'], 'name' => $row['name'], 'classification' => $diverges ? 'conflict' : 'existing', 'reason' => $diverges ? $this->conflictReason() : null, 'existing_id' => $match->getKey()];
+                }
+            }
+
+            // The unique identity (organization, year, subject, name) also counts the
+            // deleted profiles — in the database's own collation — so a profile with
+            // another ulid but the same identity as a deleted one would collide on
+            // insert. Always checked, not only for a ulid seen elsewhere.
+            $identityYearId = $academicYear['existing_id'] ?? null;
+            $identitySubjectId = $subject['existing_id'] ?? null;
+
+            if ($identityYearId !== null && $identitySubjectId !== null) {
+                $sameIdentity = AssessmentProfile::onlyTrashed()->where('organization_id', $destination->getKey())
+                    ->where('academic_year_id', $identityYearId)->where('subject_id', $identitySubjectId)->where('name', $row['name'])->first();
+
+                if ($sameIdentity !== null) {
+                    return $this->deletedRow($sameIdentity, $row['ulid'], $recover, $actor, $destination, ['name' => $row['name']]);
                 }
             }
 
@@ -516,6 +551,10 @@ class BuildAssessmentStructurePlan
             ->keyBy(fn (AssessmentProfileVersion $version): string => "{$version->assessment_profile_id}:{$version->version_number}");
 
         return collect($versionsIn)->map(function (array $row) use ($profilesByUlid, $scaleResolution, $lookups, $byBusinessKey): array {
+            if ($this->isDeleted($profilesByUlid->get($row['profile_ulid']))) {
+                return $this->inheritedDeletedRow($row['ulid']) + ['is_current' => $row['is_current']];
+            }
+
             $existing = $lookups['existing']->get($row['ulid']);
 
             if ($existing !== null) {
@@ -583,6 +622,11 @@ class BuildAssessmentStructurePlan
     {
         return collect($rowsIn)->map(function (array $row) use ($versionsByUlid, $domainsByUlid): array {
             $version = $versionsByUlid->get($row['version_ulid']);
+
+            if ($this->isDeleted($version)) {
+                return $this->inheritedDeletedRow();
+            }
+
             $domain = $domainsByUlid->get($row['domain_ulid']);
             $versionResolvable = $version !== null && in_array($version['classification'], ['new', 'existing'], true);
             $domainResolvable = $domain !== null && in_array($domain['classification'], ['new', 'existing'], true);
@@ -613,6 +657,11 @@ class BuildAssessmentStructurePlan
     {
         return collect($rowsIn)->map(function (array $row) use ($versionsByUlid, $periodsByUlid): array {
             $version = $versionsByUlid->get($row['version_ulid']);
+
+            if ($this->isDeleted($version)) {
+                return $this->inheritedDeletedRow();
+            }
+
             $period = $periodsByUlid->get($row['academic_period_ulid']);
             $versionResolvable = $version !== null && in_array($version['classification'], ['new', 'existing'], true);
             $periodResolvable = $period !== null && in_array($period['classification'], ['new', 'existing'], true);

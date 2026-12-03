@@ -119,7 +119,7 @@ aqui em vez de repetidos em cada linha da tabela:
 | Coleção | Forma | Notas |
 |---|---|---|
 | `interim_assessments` | `ulid` | Escrito uma só vez, nunca atualizado (o modelo já impõe isto) — o restauro só faz `INSERT` |
-| `evidence_records` | `ulid` | "Registos pedagógicos" — um apontamento de diário, nunca entra no cálculo. Distinto de `student_item_scores`, que É avaliação. Desde a 0.164.0, um registo que o destino tem **eliminado** (o mesmo `ulid`, `deleted_at` preenchido) é `conflict` — nunca reposto, e já não faz falhar a importação inteira (issue #61). A descrição pode vir vazia exatamente onde o formulário o aceita (`homework`, `participation`, `incident` — `EvidenceKind::allowsEmptyDescription()`); antes da 0.164.0 esses registos, todos os TPC da grelha incluídos, eram recusados |
+| `evidence_records` | `ulid` | "Registos pedagógicos" — um apontamento de diário, nunca entra no cálculo. Distinto de `student_item_scores`, que É avaliação. Um registo que o destino tem **eliminado** (o mesmo `ulid`, `deleted_at` preenchido) é `deleted` — nunca reposto por omissão, e já não faz falhar a importação inteira (issue #61); pode ser recuperado por escolha expressa (ver «Registos eliminados no destino e recuperação expressa»). A descrição pode vir vazia exatamente onde o formulário o aceita (`homework`, `participation`, `incident` — `EvidenceKind::allowsEmptyDescription()`); antes da 0.164.0 esses registos, todos os TPC da grelha incluídos, eram recusados |
 | `record_followup_cases`, `record_followup_confirmations` | `ulid` / chave natural | "Acompanhamento dos registos" (v15). Ver [a secção própria](#acompanhamento-dos-registos-schema-v15) |
 | `interventions` (+ participantes), `intervention_reviews` | `ulid` | "Estratégias e Medidas". Participantes ligados pelas inscrições já resolvidas |
 
@@ -197,24 +197,33 @@ Do mesmo modo, uma linha de assiduidade nunca é acrescentada a uma aula já
 `existing` no destino que não tenha essa exata linha — um instantâneo já
 consolidado não ganha linhas que ele próprio nunca escreveu.
 
-### O mapa de inscrições que `writeEnrollments()` não dá
+### O mapa de inscrições de `writeEnrollments()`
 
-`ExecuteDataImport::writeEnrollments()` só popula o seu `byUlid` com
-inscrições `new` (dívida pré-existente e deliberadamente não alterada por
-esta fatia — mudar esse mapa mudaria o comportamento de pontuações/
-evidências já escritas por outras camadas). As aulas e as pertenças a grupo
-precisam de resolver TAMBÉM as inscrições `existing` (o caso comum de um
-restauro para uma turma que já existe no destino), por isso
-`ExecuteDataImport` constrói, só para esta fatia, um mapa próprio —
-`new ∪ existing`, lido de `$rows['enrollments']` depois de `writeEnrollments`
-correr.
+`ExecuteDataImport::writeEnrollments()` devolve `new ∪ existing` (as `existing`
+com o `existing_id`, tal como `writeClasses()`/`writeStudents()`), e esse é o
+único mapa que TODOS os escritores recebem — estratégias, relatórios, registos,
+pontuações, classificações, autoavaliações, comentários, aulas, pertenças a
+grupo, assiduidade e acompanhamento. `createdCount` continua a contar só as
+inscrições criadas neste restauro.
 
-Desde a 0.164.0 os **registos pedagógicos** (`evidence_records`) usam esse
-mesmo mapa. Até aí, um registo restaurado para uma turma que já existia no
-destino perdia o aluno sem aviso e ficava como registo da turma inteira — e o
-acompanhamento dos registos (v15) nunca o contaria. As estratégias e medidas
-e os relatórios continuam no mapa antigo (ver
-[Dívida futura](#dívida-futura-fora-do-âmbito-desta-fatia-de-propósito)).
+Antes desta correção o mapa só trazia as `new`: um restauro para uma turma que já
+existia deixava as estratégias sem aluno nem participantes, gravava relatórios
+de aluno com `enrollment_id = null` (em MySQL isso viola o CHECK
+`reports_scope_matches_type_check` e a importação inteira falhava) e saltava em
+silêncio as pontuações, classificações e autoavaliações dessas inscrições
+(issues #66 e #183).
+
+**Referências que o plano já garantiu nunca viram `null` em silêncio.** Os
+escritores resolvem a inscrição (e a turma e a avaliação intercalar dos
+relatórios) com `resolveRequiredId()`: devolve `null` só se a linha não tem
+referência; se tem e ela não resolve, lança
+`UnresolvedRestoreReferenceException`, a transação reverte e a importação falha
+de forma visível em vez de gravar um registo que perdeu o aluno.
+
+**Participantes de uma estratégia** cuja inscrição não é restaurável (`invalid`,
+`conflict`…) são deixados de fora no plano, e a linha `new` da estratégia leva
+um `warning` («Restauro incompleto» na pré-visualização). A estratégia é
+restaurada com os restantes participantes.
 
 ## Autoria
 
@@ -489,8 +498,20 @@ mesmo `ulid`, ou para a mesma aula, no mesmo ficheiro: fica a primeira.
 não está vazio passa a lembrete da conta que importa nessa aula (ulid novo), com
 as mesmas regras de `existing`/`conflict`. Se o mesmo ficheiro trouxer também um
 lembrete v24 para essa aula, esse prevalece. A coluna obsoleta nunca é escrita.
-Um sumário com `content` vazio continua a ser recusado pelo validador, como
-antes da v24 (e, com ele, as notas que levasse).
+Um sumário com `content` vazio e SEM nota continua a ser recusado pelo validador.
+
+**Só a nota (≤v23)**: até à 0.203.0, gravar só a nota privada criava um sumário
+de `content` vazio, por isso esses ficheiros existem. Num backup `schema_version ≤ 23`
+uma linha de `lesson_summaries` com `content` vazio ou ausente e `private_notes`
+não vazia (depois de `trim`) é aceite e sai canónica com `content => ''` e
+`notes_only => true`. Essa linha NUNCA é um sumário: não entra em
+`rows['lesson_summaries']`, não conta como nova/existente/inválida e nunca cria
+um sumário vazio. O plano das aulas entrega o texto à lista `legacy_notes`, e o
+plano dos lembretes trata-o como qualquer nota legada (titular = quem importa,
+ulid novo, um lembrete v24 da mesma aula ganha, a aula tem de ser `new` ou
+`existing` de uma turma que a conta leciona, mesmo texto ⇒ `existing`, texto
+diferente ⇒ `conflict`) — sem depender de haver um sumário `new`. Num backup v24
+o sumário de `content` vazio continua recusado.
 
 ## Caderno da turma (schema v14)
 
@@ -835,18 +856,60 @@ são todas `RESTRICT`), e os ecrãs, relatórios e a Folha de Avaliação já le
 vigente. Os ficheiros legíveis (Excel) levam a classificação vigente, uma linha
 por célula; o histórico só vive no backup.
 
+## Registos eliminados no destino e recuperação expressa
+
+Um registo que o destino **eliminou depois da exportação** (eliminação lógica)
+nunca é `new`: o `ulid` é único na tabela inteira, eliminados incluídos, e um
+`INSERT` com ele fazia falhar a importação toda (issue #61). Vale para
+`evidence_records`, `interventions`, `instruments` e `assessment_profiles` (os
+modelos com `SoftDeletes` no âmbito; o Caderno da turma já o tratava). O plano lê
+também os eliminados da organização de destino — e só dessa —, por `ulid` e,
+quando o `ulid` vem de outra organização, pela chave de negócio (um gémeo vivo
+ganha ao eliminado). Num perfil de avaliação a identidade (ano, disciplina, nome)
+verifica-se sempre, porque o índice único também conta os eliminados.
+
+| Classificação | Significado |
+|---|---|
+| `deleted` | Eliminado no destino; continua eliminado. Linha de topo: `recoverable`, `recovery_label`, `recovery_blocked_reason`. Linha herdada (`inherited: true`): filha de um registo eliminado — grupos, itens, alocações, pontuações, observações e comentários de um elemento; revisões de uma estratégia; versões e pesos de um perfil. |
+| `recover` | Eliminado e escolhido para recuperar, e recuperável. Conta como presente no destino para tudo o que depende dele. |
+
+**A recuperação é opção expressa, desligada por omissão.** Recuperar é repor o
+registo **tal como estava quando foi eliminado** (`restore()`): nada do ficheiro
+se sobrepõe, não se cria duplicado, o `ulid` e o autor mantêm-se. As filhas
+comportam-se como as de um pai que já existia: as que lá estão ficam
+`existing`/`conflict`; as que faltam e o ficheiro tem voltam como `new`. Não toca
+em classificações, no histórico de retificações nem em versões de perfil.
+
+Só se recupera o que se podia eliminar e voltar a ter. Bloqueado ⇒
+`recoverable: false` com o motivo, e nunca se executa:
+
+- registo pedagógico, estratégia e elemento: o ator leciona a turma (a mesma
+  autorização de editar a turma), a turma existe e, se há inscrição, também;
+- trabalho de casa: não pode haver já uma marcação atual do mesmo aluno nesse dia;
+- perfil de avaliação: o ator é o responsável da organização de destino e não
+  existe um perfil atual com a mesma identidade.
+
+O rótulo de um registo pedagógico («tipo · data · turma · aluno») lê-se do registo
+**no destino**, só a quem leciona a turma; a outros sai neutro, sem conteúdo.
+Nunca a descrição livre.
+
+**Coerência entre pré-visualização e execução.** O plano devolve um `fingerprint`
+(sha256 do plano base — por domínio e linha: `ulid`, classificação,
+`recoverable` — sem as linhas de validação). `POST data-imports/{ulid}/confirm`
+aceita `plan_fingerprint` e `recover` (`evidence_records`, `interventions`,
+`instruments`, `assessment_profiles`: listas de `ulid`). O executor volta a
+construir o plano base dentro da transação e dos bloqueios: se o fingerprint já
+não coincide, ou se algum `ulid` escolhido já não sai `recover`, recusa
+(«Os dados desta conta mudaram desde a análise do backup…»), não grava nada e a
+importação continua confirmável. Com seleção, o fingerprint é obrigatório; sem
+seleção nem fingerprint o comportamento é o de sempre. O resumo ganha
+`evidence_records_recovered`, `interventions_recovered`, `instruments_recovered`
+e `assessment_profiles_recovered`. Uma linha `conflict` cujo registo existe com
+dados diferentes leva `changed: true` (subconjunto de `conflict`). A versão do
+esquema não muda: nada disto altera o ficheiro exportado.
+
 ## Dívida futura (fora do âmbito desta fatia, de propósito)
 
-- **Registos eliminados nas outras coleções** — a issue #61 confirmou que
-  restaurar o próprio backup depois de eliminar um `evidence_records` que ele
-  contém fazia falhar a importação inteira. Corrigido na 0.164.0 para os
-  registos pedagógicos (`conflict`, nunca reposto). `interventions`,
-  `instruments` e `assessment_profiles` continuam suspeitas por reproduzir. O
-  Caderno da turma (v14) já procurava incluindo os eliminados.
-- **Estratégias e medidas e relatórios restaurados para uma turma que já
-  existe** usam ainda o mapa de inscrições só com as `new` (ver
-  [O mapa de inscrições](#o-mapa-de-inscrições-que-writeenrollments-não-dá));
-  os registos pedagógicos deixaram de o usar na 0.164.0.
 - Restauro de `ReportTemplate`/`ReportLibraryEntry` — hoje um relatório
   finalizado é autossuficiente (`template_snapshot`), pelo que isto só
   importaria para permitir gerar **novos** relatórios a partir de um modelo

@@ -51,7 +51,6 @@ class WritePedagogicalRecords
      * @param  array<string, int>  $scalesByRef
      * @param  array<string, int>  $scaleLevelsByRef
      * @param  array<string, int>  $academicYearsByUlid
-     * @param  array<string, int>|null  $evidenceEnrollmentsByUlid  new ∪ existing enrollments, for the logbook records only
      * @return array<string, int>
      */
     public function write(
@@ -68,15 +67,13 @@ class WritePedagogicalRecords
         array $scalesByRef,
         array $scaleLevelsByRef,
         array $academicYearsByUlid,
-        ?array $evidenceEnrollmentsByUlid = null,
     ): array {
         ['byUlid' => $interimByUlid, 'created' => $interimCreated] = $this->writeInterimAssessments($interimRows, $classesByUlid, $periodsByUlid);
-        // A record restored into a class that already exists keeps its
-        // student: the enrollment map for records includes the enrollments
-        // that already existed (0.164.0). Until then only the `new` ones were
-        // in it, and such a record silently became a whole-class record —
-        // which the follow-up would never count.
-        $evidenceCreated = $this->writeEvidenceRecords($evidenceRows, $classesByUlid, $evidenceEnrollmentsByUlid ?? $enrollmentsByUlid, $periodsByUlid, $domainsByUlid, $scalesByRef, $scaleLevelsByRef);
+        // The enrollment map is new ∪ existing: whatever is restored into a
+        // class that already exists keeps its student. An enrollment the plan
+        // vouched for that does not resolve aborts the restore
+        // (resolveRequiredId) instead of leaving a record without its student.
+        $evidenceCreated = $this->writeEvidenceRecords($evidenceRows, $classesByUlid, $enrollmentsByUlid, $periodsByUlid, $domainsByUlid, $scalesByRef, $scaleLevelsByRef);
         ['byUlid' => $interventionsByUlid, 'created' => $interventionsCreated] = $this->writeInterventions($interventionRows, $classesByUlid, $enrollmentsByUlid, $periodsByUlid, $domainsByUlid);
         $reviewsCreated = $this->writeInterventionReviews($interventionReviewRows, $interventionsByUlid);
         $reportsCreated = $this->writeReports($reportRows, $classesByUlid, $enrollmentsByUlid, $periodsByUlid, $interimByUlid, $academicYearsByUlid);
@@ -155,7 +152,7 @@ class WritePedagogicalRecords
 
             $record = new EvidenceRecord;
             $record->forceFill([
-                'ulid' => $this->writableUlid($row), 'class_id' => $classId, 'enrollment_id' => $this->resolveId($row['enrollment_ulid'], $enrollmentsByUlid),
+                'ulid' => $this->writableUlid($row), 'class_id' => $classId, 'enrollment_id' => $this->resolveRequiredId($row['enrollment_ulid'], $enrollmentsByUlid, 'enrollment'),
                 'academic_period_id' => $this->resolveId($row['academic_period_ulid'], $periodsByUlid),
                 'domain_id' => $this->resolveId($row['domain_ulid'], $domainsByUlid),
                 'quick_rating_scale_level_id' => $this->resolveScaleLevelId($row['quick_rating_scale_level'], $scalesByRef, $scaleLevelsByRef),
@@ -195,7 +192,7 @@ class WritePedagogicalRecords
 
                 $intervention = new Intervention;
                 $intervention->forceFill([
-                    'ulid' => $this->writableUlid($row), 'created_batch_ulid' => $row['created_batch_ulid'] ?? null, 'class_id' => $classId, 'enrollment_id' => $this->resolveId($row['enrollment_ulid'], $enrollmentsByUlid),
+                    'ulid' => $this->writableUlid($row), 'created_batch_ulid' => $row['created_batch_ulid'] ?? null, 'class_id' => $classId, 'enrollment_id' => $this->resolveRequiredId($row['enrollment_ulid'], $enrollmentsByUlid, 'enrollment'),
                     'academic_period_id' => $this->resolveId($row['academic_period_ulid'], $periodsByUlid),
                     'domain_id' => $this->resolveId($row['domain_ulid'], $domainsByUlid), 'target_type' => $row['target_type'],
                     'intervention_type' => $row['intervention_type'], 'motive_code' => $row['motive_code'], 'motive_label' => $row['motive_label'],
@@ -211,10 +208,10 @@ class WritePedagogicalRecords
                 ]);
                 $intervention->save();
 
-                $participantIds = array_filter(array_map(
-                    fn (string $ulid): ?int => $this->resolveId($ulid, $enrollmentsByUlid),
+                $participantIds = array_map(
+                    fn (string $ulid): int => (int) $this->resolveRequiredId($ulid, $enrollmentsByUlid, 'participant_enrollment'),
                     $row['participant_enrollment_ulids'],
-                ));
+                );
 
                 if ($participantIds !== []) {
                     $intervention->participants()->attach($participantIds);
@@ -299,10 +296,10 @@ class WritePedagogicalRecords
             $report = new Report;
             $report->forceFill([
                 'ulid' => $this->writableUlid($row), 'type' => $row['type'], 'status' => 'finalized', 'title' => $row['title'], 'tone' => $row['tone'],
-                'class_id' => $this->resolveId($row['class_ulid'], $classesByUlid), 'enrollment_id' => $this->resolveId($row['enrollment_ulid'], $enrollmentsByUlid),
+                'class_id' => $this->resolveRequiredId($row['class_ulid'], $classesByUlid, 'class'), 'enrollment_id' => $this->resolveRequiredId($row['enrollment_ulid'], $enrollmentsByUlid, 'enrollment'),
                 'academic_year_id' => $row['academic_year_id'] ?? $this->resolveId($row['academic_year_ulid'] ?? null, $academicYearsByUlid),
                 'academic_period_id' => $this->resolveId($row['academic_period_ulid'], $periodsByUlid),
-                'interim_assessment_id' => $this->resolveId($row['interim_assessment_ulid'], $interimByUlid),
+                'interim_assessment_id' => $this->resolveRequiredId($row['interim_assessment_ulid'], $interimByUlid, 'interim_assessment'),
                 'scope_kind' => $row['scope_kind'], 'starts_on' => $row['starts_on'], 'ends_on' => $row['ends_on'],
                 'scope_label' => $row['scope_label'], 'document' => $row['document'], 'document_version' => $row['document_version'],
                 'document_hash' => $row['document_hash'], 'finalized_at' => $row['finalized_at'] ?? now(),
