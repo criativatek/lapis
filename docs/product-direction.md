@@ -310,3 +310,411 @@ Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
 | Partilha de configuração | «Partilhar / Importar configuração» (Pro) | Precedente de um pacote transmitido entre contas, limitado a configuração e sem dados de alunos. |
 | Documentos da turma | [reports-class-documents.md](reports-class-documents.md), «Preparar reunião» | Material de consulta já gerável por turma; ponto de partida para a síntese de transição. |
 | Autoria no restauro | [adr/0018-rectification-of-published-classifications.md](adr/0018-rectification-of-published-classifications.md) | Regra já assumida: a autoria nunca passa para quem importa. |
+
+---
+
+## 3. Consolidação histórica da avaliação
+
+**Aprovado a 2026-12-03.** Aplica-se aos dois modelos. Parte do que a aplicação
+já faz — fotografias do cálculo, avaliações intercalares, Pautas guardadas,
+versões de perfis e retificação de classificações — e orienta a sua evolução
+para um histórico coerente da avaliação.
+
+### 3.1 Decisão estratégica — Decidido
+
+> O Lapispro permite a coexistência de duas perspetivas: a avaliação dinâmica,
+> que reflete os dados e os resultados atuais, e a avaliação histórica, que
+> preserva a situação da avaliação num determinado momento, independentemente
+> das alterações posteriores.
+
+Contexto que torna a decisão necessária: hoje um período já decorrido é
+recalculado cada vez que se abre e reflete as correções feitas depois; só uma
+classificação confirmada, uma fotografia guardada ou um relatório finalizado
+fixam o passado ([domain-model.md §6.8](domain-model.md)). A decisão confirma
+que as duas leituras são para existir lado a lado e que nenhuma substitui a
+outra.
+
+### 3.2 Momentos de consolidação — Decidido
+
+1. **Momentos formais de consolidação:**
+   - avaliações intercalares;
+   - finais de período;
+   - finais de semestre;
+   - final do ano letivo.
+2. **A aplicação identifica e sugere automaticamente os momentos formais**,
+   respeitando a organização do calendário escolar.
+3. **A consolidação depende da confirmação do professor.** A aplicação sugere;
+   não consolida sozinha.
+4. **O professor pode criar momentos personalizados**, além dos formais.
+5. **Sem operações em duplicado.** Sempre que uma confirmação já feita num fluxo
+   existente — por exemplo, numa avaliação intercalar — seja suficiente para
+   consolidar a informação, não se exige uma segunda operação.
+
+### 3.3 Perspetivas da avaliação preservadas — Decidido
+
+Cada momento preserva duas leituras:
+
+1. **A avaliação acumulada** desde o início do ano letivo até ao momento de
+   referência, respeitando o perfil de avaliação e as regras aplicáveis.
+2. **A avaliação circunscrita** ao período ou ao intervalo temporal considerado.
+
+A avaliação circunscrita é também um instrumento de acompanhamento pedagógico:
+não implica necessariamente uma proposta de classificação oficial.
+
+### 3.4 Retificação e encerramento — Decidido
+
+1. **Um momento histórico pode ser retificado, mediante indicação do motivo.**
+2. **Preservam-se a versão original e as versões retificadas**, com
+   identificação clara da versão válida.
+3. **Os resultados históricos não são recalculados nem substituídos
+   silenciosamente** em consequência de alterações posteriores.
+4. **Consolidação histórica e encerramento formal da avaliação são coisas
+   distintas.**
+5. **A consolidação não impede, por si só, o professor de continuar a
+   trabalhar.**
+
+### 3.5 Integração transversal — Decidido
+
+O histórico da avaliação **não é um novo módulo autónomo no menu principal**.
+Enriquece progressivamente as funcionalidades existentes, nomeadamente:
+
+- Pautas;
+- avaliações intercalares;
+- análise de resultados;
+- ficha do aluno;
+- relatórios;
+- acompanhamento pedagógico;
+- estratégias e medidas;
+- Educação Especial e inclusão (secção 1);
+- continuidade pedagógica e substituição de docentes (secção 2).
+
+As integrações futuras respeitam as regras de autoria, acesso e partilha da
+informação (princípio 7 de 1.2; categorias de informação de 2.1).
+
+### 3.6 O que esta orientação não é — Decidido
+
+Não se pretende, nesta fase, implementar funcionalidades, criar migrations,
+alterar o modelo de dados nem iniciar uma auditoria geral. As orientações de 3.7
+não são uma decisão antecipada sobre tabelas novas nem sobre mecanismos
+específicos de armazenamento.
+
+### 3.7 Orientações estruturais — Proposto
+
+Orientações para a futura especificação. Indicam o que privilegiar; não fixam
+uma solução técnica.
+
+- **Reutilizar o motor de cálculo existente.**
+- **Aproveitar o que já fixa o passado:** fotografias de cálculo, avaliações
+  intercalares, Pautas guardadas, versões de perfis e mecanismos de retificação
+  já implementados.
+- **Sem fontes históricas redundantes ou contraditórias.** Um mesmo momento não
+  deve poder ser lido de dois sítios com resultados diferentes.
+- **Preservar a fundamentação dos resultados históricos:** o que entrou no
+  cálculo e com que regras, e não só o valor final.
+- **Identificar as alterações de critérios, ponderações ou perfis** que
+  condicionem a comparação entre momentos.
+- **Compatibilidade futura com exportação e restauro.**
+- **Simplicidade dos fluxos de trabalho.**
+
+### 3.8 Questões para futura especificação — Por decidir
+
+Matérias a aprofundar durante a preparação da implementação.
+
+- **Conteúdo de cada fotografia histórica:** que informação concreta é
+  necessária.
+- **Intervalos da avaliação circunscrita:** como se definem.
+- **Articulação com os mecanismos históricos existentes** (3.9).
+- **Comparação da evolução** individual e coletiva.
+- **Alterações de perfis de avaliação:** como se tratam.
+- **Apresentação dos momentos e das respetivas versões.**
+- **Permissões de consulta e de retificação.**
+- **Exportação e restauro** da informação histórica.
+
+### 3.9 Ligações ao que já existe
+
+Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
+
+| Tema | Onde está hoje | Relevância |
+|---|---|---|
+| O que é persistido e o que é calculado | [domain-model.md §6.8](domain-model.md) | Descreve o ponto de partida: os resultados de um período são calculados sempre que são pedidos e refletem correções posteriores. |
+| Momentos e fotografias | [domain-model.md §6.5](domain-model.md) | Cada unidade temporal já tem um momento intercalar, lido só da fotografia guardada, e um momento final, lido do estado de hoje. Uma fotografia nunca é recalculada. |
+| As duas leituras do ano | [domain-model.md §6.4](domain-model.md), [adr/0004-pedagogical-calculation-rules.md](adr/0004-pedagogical-calculation-rules.md) | Avaliação contínua (formal) e desempenho acumulado (analítico) já coexistem; são a base das perspetivas acumulada e circunscrita de 3.3. |
+| Fotografia do cálculo | [domain-model.md §7.2](domain-model.md) | Existe e documenta a proposta em que uma decisão assentou. É escrita só quando o professor confirma uma classificação; o fecho de período e o fecho de ano estão previstos e não escrevem fotografias. |
+| Avaliações intercalares e Pautas guardadas | [domain-model.md §10.8](domain-model.md), [evaluation-sheet-exports.md](evaluation-sheet-exports.md) | Já são fotografias com conteúdo congelado e hash, confirmadas pelo professor: precedente direto do ponto 5 de 3.2. |
+| Versões de perfis | [domain-model.md §3](domain-model.md) | Cada classificação guarda a versão do perfil em que foi tomada; é o que permite identificar alterações de regras entre momentos. |
+| Retificação | [adr/0018-rectification-of-published-classifications.md](adr/0018-rectification-of-published-classifications.md) | Uma classificação publicada não se edita, substitui-se, com motivo, autor, data e uma só versão válida: o mesmo princípio de 3.4, hoje limitado às classificações. |
+| Relatórios finalizados | [adr/0005-reports-are-documents-not-downloads.md](adr/0005-reports-are-documents-not-downloads.md) | Um relatório finalizado guarda o documento inteiro e não recalcula. |
+| Análise da avaliação | [advanced-assessment-analysis.md](advanced-assessment-analysis.md) | Evolução e comparação calculadas a partir do estado de hoje; é onde a comparação entre momentos consolidados terá de se articular. |
+| Exportação e restauro | [backup-schema.md](backup-schema.md), [data-import.md](data-import.md) | As avaliações intercalares e as classificações, com as suas retificações, já viajam na exportação pessoal; a fotografia do cálculo não é reconstruída no restauro. |
+
+---
+
+## 4. Organização, autoria, titularidade e partilha da informação pedagógica
+
+**Aprovado a 2026-12-03.** Aplica-se aos dois modelos. Desenvolve o princípio 7
+de 1.2 e as quatro categorias de informação de 2.1, e fixa as regras a que as
+decisões seguintes sobre acesso, saída de profissionais, saída de alunos e
+restauro têm de obedecer.
+
+### 4.1 Autoria, titularidade e acesso — Decidido
+
+1. **Quatro conceitos que não se confundem:**
+   - autoria (quem produziu a informação);
+   - titularidade (a quem pertence);
+   - permissão de consulta;
+   - permissão de edição.
+2. **A autoria original é preservada**, independentemente da mudança dos
+   profissionais responsáveis.
+3. **A visibilidade define-se por tipo de informação.** As regras são da
+   aplicação, para cada tipo de dado, e evitam configurações manuais
+   repetitivas.
+4. **Quatro naturezas de informação**, distinguidas claramente:
+   - privada;
+   - partilhada;
+   - institucional;
+   - especialmente sensível.
+5. **O acesso depende das funções efetivamente desempenhadas** e da relação do
+   profissional com o aluno ou com a turma.
+6. **Um profissional pode acumular funções diferentes.**
+
+### 4.2 Saída de profissionais e de alunos — Decidido
+
+1. **A informação pedagógica institucional é preservada** quando um professor
+   deixa a organização.
+2. **A informação estritamente privada é protegida**, incluindo nessa situação.
+3. **O histórico pedagógico é preservado** quando um aluno é transferido ou
+   deixa de frequentar a turma.
+4. **Três coisas distintas**, que o desenho não funde:
+   - o estado da inscrição;
+   - a preservação do histórico;
+   - as permissões de acesso.
+5. **A informação histórica pode ser recuperada através de backups sem alterar
+   automaticamente o estado atual da inscrição** (issue #189).
+
+### 4.3 Autorizações excecionais — Decidido
+
+1. **Admitem-se autorizações excecionais, justificadas e rastreáveis**,
+   incluindo:
+   - a introdução de avaliações após a saída do aluno;
+   - a reativação expressa de inscrições.
+2. **No contexto pessoal**, admite-se a confirmação expressa pelo professor,
+   quando autorizado.
+3. **No contexto institucional**, a exceção depende da intervenção de um
+   responsável competente.
+4. **As exceções nunca podem contornar obrigações legais, a privacidade ou a
+   integridade dos dados.**
+
+### 4.4 O que esta orientação não é — Decidido
+
+Não se pretende, nesta fase, implementar funcionalidades, criar papéis ou
+permissões, alterar o modelo de dados nem iniciar uma auditoria geral. A
+orientação não resolve, por si, as issues nela referidas: fixa o princípio a
+que a respetiva resolução deve obedecer.
+
+### 4.5 Orientações complementares — Proposto
+
+Não foram aprovadas orientações complementares para esta secção.
+
+### 4.6 Questões para futura especificação — Por decidir
+
+- **Classificação de cada tipo de dado existente** nas quatro naturezas de 4.1,
+  e a sua relação com as quatro categorias de 2.1. Continua aberta a pergunta
+  correspondente de 2.4.
+- **Regra de consulta e de edição por tipo de informação:** quem lê e quem
+  altera, em cada função e em cada relação com o aluno ou a turma.
+- **Funções profissionais:** quais existem e como se acumulam (pergunta já
+  aberta em 1.7).
+- **Fronteira entre informação institucional e estritamente privada** quando um
+  professor deixa a organização, e quem passa a aceder à primeira.
+- **Acesso ao histórico de um aluno que saiu:** quem o consulta, durante quanto
+  tempo e com que limites.
+- **Restauro sobre uma inscrição cujo estado mudou** (issue #189): em que
+  estados a inscrição atual pode servir de âncora para repor o que falta, e
+  como isso é apresentado na pré-visualização.
+- **Autorizações excecionais:** que exceções existem além das duas indicadas,
+  que justificação é exigida, onde fica o registo e quem o consulta.
+- **«Quando autorizado», no contexto pessoal:** o que autoriza o professor a
+  confirmar uma exceção.
+- **«Responsável competente», no contexto institucional:** quem é, dado que
+  hoje a pertença à organização só distingue responsável e membro.
+- **Limites legais das exceções.** Requer validação jurídica.
+
+### 4.7 Ligações ao que já existe
+
+Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
+
+| Tema | Onde está hoje | Relevância |
+|---|---|---|
+| Camadas de acesso e titularidade de cada dado | [domain-model.md §12](domain-model.md) | Descreve o ponto de partida: dados da organização, da turma e só do autor. As quatro naturezas de 4.1 ainda não estão atribuídas a esses dados. |
+| Autoria no restauro | [domain-model.md §12.2](domain-model.md), [adr/0018-rectification-of-published-classifications.md](adr/0018-rectification-of-published-classifications.md) | A autoria nunca passa para quem importa: aplicação já existente do ponto 2 de 4.1. |
+| Saída de um professor | [membership-lifecycle.md](membership-lifecycle.md), secção 2 deste documento | A reatribuição de turmas sem professor já existe; a continuidade pedagógica está orientada na secção 2. |
+| Estado da inscrição e histórico | [domain-model.md §2.2 e §11](domain-model.md) | A saída de um aluno é um estado da inscrição, e é à inscrição que se liga a história. Os estados de saída só são escritos pela importação da lista de turma. |
+| Restauro e estado da inscrição | Issue #189; [data-import.md](data-import.md) | Hoje, o que no backup depende de uma inscrição cujo estado mudou não é restaurado. O ponto 5 de 4.2 é o princípio para a decisão. |
+| Dados especialmente sensíveis | Princípio 11 de 1.2; [legal.md](legal.md) | A inclusão, a partilha e o tratamento por IA dependem de validação jurídica. |
+
+---
+
+## 5. Perfis de avaliação e versionamento
+
+**Aprovado a 2026-12-03.** Aplica-se aos dois modelos. Confirma como princípio
+o comportamento que o versionamento dos perfis já tem e orienta a sua
+consolidação.
+
+### 5.1 Orientação — Decidido
+
+1. **Aproveitar e consolidar os mecanismos de versionamento existentes.**
+2. **Criar uma versão nova nunca altera automaticamente as turmas** que
+   utilizam versões anteriores.
+3. **Aplicar uma versão nova depende de decisão expressa** do professor ou de
+   um responsável autorizado.
+4. **O impacto é apresentado antes.** Quem decide vê previamente o efeito da
+   alteração do perfil nos resultados atuais.
+5. **As pontuações e a informação histórica são preservadas** quando são
+   alterados ou eliminados domínios.
+6. **Os momentos históricos consolidados nunca são modificados
+   retroativamente** (secção 3).
+7. **Os backups incluem todos os perfis cuja exportação esteja autorizada**,
+   mesmo os ainda não utilizados (issue #190).
+
+### 5.2 O que esta orientação não é — Decidido
+
+Não se pretende, nesta fase, implementar funcionalidades, alterar o modelo de
+dados nem o esquema de backup. A orientação não resolve, por si, a issue #190:
+fixa o princípio a que a respetiva resolução deve obedecer.
+
+### 5.3 Orientações complementares — Proposto
+
+Nenhuma está especificada nem aprovada.
+
+- **Distinção entre rascunho, disponível e arquivado.**
+- **Duplicação de perfis.**
+- **Comparação de versões.**
+- **Reutilização entre anos letivos.**
+
+### 5.4 Questões para futura especificação — Por decidir
+
+- **Quem é o «responsável autorizado»** a aplicar uma versão nova, em cada
+  modelo.
+- **Domínios alterados ou eliminados:** como se preservam e como se apresentam
+  as pontuações que deles dependem.
+- **Articulação com a consolidação histórica:** pergunta já aberta em 3.8
+  («Alterações de perfis de avaliação»).
+- **Exportação «autorizada»:** o que determina que um perfil pode ser
+  exportado, e o que a inclusão dos perfis não utilizados implica para o
+  esquema de backup e para o restauro (issue #190).
+- **Rascunho, disponível e arquivado:** como se relacionam com os estados que
+  as versões já têm.
+- **Reutilização entre anos letivos:** o que acompanha o perfil e o que é
+  refeito. Liga-se à transição entre anos letivos de 7.1.
+
+### 5.5 Ligações ao que já existe
+
+Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
+
+| Tema | Onde está hoje | Relevância |
+|---|---|---|
+| Perfis e versões | [domain-model.md §3](domain-model.md) | O perfil é a identidade estável e a versão é a regra, com estados próprios. |
+| Regras de versionamento | [domain-model.md §3.3](domain-model.md) | A turma aponta para uma versão concreta; ativar uma versão nova não muda nenhuma turma; migrar a turma é um ato explícito, com pré-visualização e motivo. São os mecanismos a aproveitar (pontos 1 a 4 de 5.1). |
+| Decisões presas à versão | [domain-model.md §3.3 e §7](domain-model.md) | As decisões confirmadas e publicadas ficam na versão e na escala em que foram tomadas. |
+| Consolidação histórica | Secção 3 deste documento | O ponto 6 de 5.1 é o mesmo princípio do ponto 3 de 3.4. |
+| Exportação dos perfis | Issue #190; [backup-schema.md](backup-schema.md) | Hoje a exportação só inclui perfis ligados a uma versão em uso. |
+
+---
+
+## 6. Navegação e coerência funcional
+
+**Aprovado a 2026-12-03.** Aplica-se aos dois modelos e a todos os
+desenvolvimentos de interface.
+
+### 6.1 Orientação — Decidido
+
+1. **Preservar o contexto selecionado** — turma, aluno e ano letivo — quando
+   adequado.
+2. **Acessos diretos entre funcionalidades relacionadas.**
+3. **Padrões uniformes** de interação, filtros, tabelas, botões e formulários.
+4. **Agrupar as funcionalidades relacionadas** e evitar redundâncias nos menus.
+5. **Adaptar a apresentação às responsabilidades e às permissões** do
+   profissional.
+6. **Privilegiar percursos orientados para as tarefas reais** dos professores.
+7. **Aumentar as capacidades da aplicação sem aumentar desnecessariamente a sua
+   complexidade.**
+
+### 6.2 O que esta orientação não é — Decidido
+
+Não se antecipa uma reorganização concreta dos menus: qualquer proposta parte
+da interface existente. Não se pretende, nesta fase, alterar a interface nem
+iniciar uma auditoria geral.
+
+### 6.3 Orientações complementares — Proposto
+
+Não foram aprovadas orientações complementares para esta secção.
+
+### 6.4 Questões para futura especificação — Por decidir
+
+- **Quando é adequado preservar o contexto** e quando deve ser reposto.
+- **Que funcionalidades se consideram relacionadas**, para os acessos diretos
+  e para o agrupamento nos menus.
+- **Quais são os padrões de referência** de filtros, tabelas, botões e
+  formulários, e como se aplicam ao que já existe.
+- **Como a apresentação se adapta** a funções e permissões ainda por definir
+  (1.7 e 4.6).
+
+### 6.5 Ligações ao que já existe
+
+Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
+
+| Tema | Onde está hoje | Relevância |
+|---|---|---|
+| Contexto de trabalho | [academic-structure.md](academic-structure.md) | Descreve onde se escolhe hoje o contexto de trabalho. |
+| Integração sem módulos novos | 3.5 deste documento; princípio 8 de 1.2 | Precedentes do ponto 7 de 6.1: enriquecer o que existe em vez de acrescentar entradas no menu ou duplicar módulos. |
+| Visibilidade por módulos | [adr/0008-plan-versions.md](adr/0008-plan-versions.md) | A apresentação já depende dos direitos funcionais; o ponto 5 de 6.1 acrescenta as responsabilidades e as permissões do profissional. |
+
+---
+
+## 7. Configuração inicial e adesão
+
+**Aprovado a 2026-12-03.** Aplica-se aos dois modelos.
+
+### 7.1 Orientação — Decidido
+
+1. **Configuração inicial progressiva.**
+2. **Começar a avaliar depois de configurar apenas os elementos essenciais.**
+3. **Facilitar a criação ou a importação de turmas e alunos.**
+4. **Facilitar a seleção, a criação e a reutilização de perfis de avaliação.**
+5. **Ajuda contextual.**
+6. **A configuração inicial pode ser interrompida e retomada.**
+7. **Facilitar a transição entre anos letivos** e a reutilização das
+   configurações anteriores.
+8. **Não obrigar à configuração prévia de funcionalidades complementares.**
+
+### 7.2 O que esta orientação não é — Decidido
+
+Não se pretende, nesta fase, implementar funcionalidades, alterar os fluxos
+existentes nem iniciar uma auditoria geral.
+
+### 7.3 Orientações complementares — Proposto
+
+Não foram aprovadas orientações complementares para esta secção.
+
+### 7.4 Questões para futura especificação — Por decidir
+
+- **Quais são os elementos essenciais** para começar a avaliar, e quais as
+  funcionalidades complementares.
+- **Como se guarda e se apresenta o progresso** de uma configuração
+  interrompida.
+- **Transição entre anos letivos:** o que é reutilizado e o que tem de ser
+  refeito. Liga-se à reutilização de perfis entre anos letivos de 5.3.
+- **Forma e âmbito da ajuda contextual.**
+- **Diferenças entre os modelos pessoal e institucional** na configuração
+  inicial.
+
+### 7.5 Ligações ao que já existe
+
+Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
+
+| Tema | Onde está hoje | Relevância |
+|---|---|---|
+| Importação de turmas e alunos | [roster-import.md](roster-import.md), [data-import.md](data-import.md) | Mecanismos existentes de importação, ponto de partida do ponto 3 de 7.1. |
+| Estrutura académica | [academic-structure.md](academic-structure.md), [domain-model.md §2.2](domain-model.md) | Anos letivos, períodos, disciplinas e turmas: o que hoje tem de existir antes de avaliar. |
+| Perfis de avaliação | [domain-model.md §3](domain-model.md), secção 5 deste documento | A reutilização de perfis articula-se com o versionamento. |
+| Partilha de configuração | «Partilhar / Importar configuração» (Pro), referida em 2.5 | Precedente de reutilização de configuração entre contas. |
