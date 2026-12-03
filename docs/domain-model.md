@@ -483,7 +483,38 @@ inscrições. O formato do ficheiro de exportação está em
 **`audit_events`**: registo imutável de quem fez o quê, por organização, com o
 utilizador causador. Em acesso técnico, o que o técnico faz fica em seu nome, com
 o professor representado ([ADR-0014](adr/0014-technical-support-access.md)).
-Lacunas conhecidas: issue #13.
+
+**Cobertura (E06, issue #13).** Cada ação que muda dados, ou que entrega dados
+de alunos, deixa um evento nomeado (`dominio.acao`) emitido pelo serviço ou pelo
+controlador que a concretiza — dentro da mesma transação da escrita ou logo
+depois do sucesso, nunca num pedido recusado ou revertido. Uma operação em lote
+deixa **um** evento agregado, com contagens. As propriedades levam só ids,
+contagens, tipos e datas de calendário: nunca texto escrito por pessoas, nomes
+de alunos, nomes ou caminhos de ficheiros, respostas, tokens ou URLs assinados.
+Acrescentados pela E06: `self_assessment.submitted_by_student` (sem causador, de
+propósito: o aluno da ligação pública não tem conta — `AuditLog::recordWithoutCauser()`),
+`student_photo.uploaded` / `.removed`, `lesson_sequence.deleted`,
+`assessment_profile.created` / `.updated` / `.deleted`, `academic_year.created` /
+`.updated` / `.deleted`, `academic_calendar_exception.created` / `.updated` /
+`.deleted`, `academic_calendar.holidays_added`, `academic_calendar.imported`,
+`data_export.downloaded`, `report.exported` (também ao descarregar o ficheiro
+guardado de uma pauta), `privacy.usage_metrics_opted_out` /
+`privacy.usage_metrics_opt_out_withdrawn` (na organização **pessoal** da pessoa)
+e, na plataforma, `admin.usage_insights_viewed` / `admin.usage_insights_granted`
+/ `admin.usage_insights_revoked` (ver [usage-insights.md](usage-insights.md)).
+Com «reconciliar aulas», a escrita de uma exceção do calendário fica no evento
+`lesson.calendar_reconciled` (que já leva a operação e os ids), sem duplicado.
+
+**Auditoria não é histórico pedagógico.** A auditoria responde a «quem fez o
+quê e quando», para segurança e prestação de contas; o histórico pedagógico
+(retificações, versões, pautas guardadas) é conteúdo do trabalho do professor e
+tem as suas próprias regras. Uma coisa não substitui a outra.
+
+**Sem evento, de propósito:** a navegação e a leitura normais; reordenar grupos;
+a materialização automática de aulas; fechar o aviso de privacidade (não é uma
+preferência). As autorizações excecionais previstas em
+[product-direction.md](product-direction.md) (E08, E09 e E10) serão auditadas
+quando existirem; nada disso está implementado.
 
 ### 10.6 Horário, aulas e sumários
 

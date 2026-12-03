@@ -233,15 +233,17 @@ Todas implementadas e a manter.
 
 Não são salvaguardas em falta por lapso; são limites atuais.
 
-**Registadas como melhorias futuras** (decisão de 3 de dezembro de 2026; nenhuma
-está implementada):
+**Registadas como melhorias futuras** (decisão de 3 de dezembro de 2026; as
+duas primeiras foram implementadas pela E06):
 
-1. **Auditoria do acesso ao painel de métricas**, no âmbito da E06. Hoje,
-   consultar o painel ou a ficha de uma conta não deixa rasto, e a concessão da
-   autorização de ver, quando feita por consola, não é auditada.
-2. **Registo minimizado do exercício do direito de oposição.** Hoje a oposição
-   e a sua retirada deixam apenas a data na conta; não há registo que permita
-   demonstrar que o pedido foi cumprido sem guardar mais do que o necessário.
+1. **Auditoria do acesso ao painel de métricas** — *implementada.* Consultar o
+   painel ou a ficha de uma conta grava `admin.usage_insights_viewed` (sem
+   filtros nem conteúdo, com janela de 30 minutos contra repetições), e a
+   concessão ou retirada da autorização de ver por consola grava
+   `admin.usage_insights_granted` / `…_revoked`.
+2. **Registo minimizado do exercício do direito de oposição** — *implementada.*
+   A oposição e a sua retirada deixam um evento sem propriedades além de
+   `metrics_erased`, na organização pessoal da própria pessoa.
 3. **Preservação das preferências de privacidade nos restauros de backups.**
    Repor um backup anterior a uma oposição não deve reativar a recolha nem
    repor as métricas de quem se opôs.

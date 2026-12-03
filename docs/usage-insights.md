@@ -31,13 +31,25 @@ plataforma (`is_platform_admin`) **e** ter a autorização própria
 autorização não é concedida por omissão.
 
 - Primeira concessão, no servidor: `php artisan lapis:grant-usage-insights <email>`
-  (revogar: `--revoke`). Só aceita quem já é administrador da plataforma.
+  (revogar: `--revoke`). Só aceita quem já é administrador da plataforma. Quando
+  o valor muda, fica na auditoria da plataforma sem causador (é a consola) e com
+  quem a recebeu (`admin.usage_insights_granted` / `…_revoked`, `via: console`);
+  repetir o comando sem efeito não grava nada.
 - Depois, no backoffice, quem já tem a autorização pode concedê-la ou revogá-la
   a outro administrador na ficha da conta. Fica na auditoria da plataforma
   (`admin.usage_insights_granted` / `admin.usage_insights_revoked`).
 - Revogar o estatuto de administrador revoga também esta autorização.
 - A autorização é verificada **no servidor em todas as rotas** (`usage-insights`
   → `EnsureUsageInsightsAccess`). Esconder a entrada de menu é apresentação.
+- **Consultar o painel deixa rasto.** Cada vista (visão geral, lista de contas,
+  ficha de uma conta) grava `admin.usage_insights_viewed` na auditoria da
+  plataforma, com o administrador como causador, a vista (`overview`,
+  `accounts`, `account`) e, na ficha, o `target_user_id`. Nada sobre filtros nem
+  sobre o que foi mostrado. O mesmo administrador não volta a gravar a mesma
+  vista (e o mesmo alvo) nos 30 minutos seguintes
+  (`AdminUsageController::VIEW_DEDUP_MINUTES`), para filtros, ordenações e
+  recarregamentos não encherem a auditoria; um 403 ou um pedido recusado por
+  validação não gravam nada.
 
 **Ligar e desligar a recolha é outra autorização**, separada de consultar o
 painel: `can_control_usage_collection`, também só com o estatuto de
@@ -682,6 +694,15 @@ retomada a …» e os sinais que precisariam do passado ficam por avaliar.
 Uma oposição recebida por outro canal (email para o contacto de privacidade)
 executa-se com `php artisan lapis:usage-opt-out <email>` (`--undo` para
 retomar), que usa a mesma ação.
+
+**Rasto da oposição, minimizado.** Quando (e só quando) o estado muda, grava-se
+na mesma transação `privacy.usage_metrics_opted_out` (com `metrics_erased: true`)
+ou `privacy.usage_metrics_opt_out_withdrawn`, com a própria pessoa como causador
+e mais nenhuma propriedade. Fica na organização **pessoal** da pessoa — nunca na
+institucional em que esteja a trabalhar, para que o proprietário de uma escola
+não veja quem se opôs — e, sem organização pessoal, na auditoria da plataforma.
+Segue o mesmo caminho de `account.closure_requested`, por isso a anonimização do
+encerramento trata estas linhas como trata essas. Repetir o pedido não grava nada.
 
 **Encerramento da conta.** O pedido de encerramento pára a recolha e elimina de
 imediato as métricas da pessoa (`RequestPersonalAccountClosure`), não no dia 60.
