@@ -82,10 +82,7 @@ class StudentPhotoAuditTest extends TestCase
         $this->assertSame($this->user->personalOrganization()->getKey(), $row->organization_id);
         $this->assertSame('Enrollment', $row->subject_type);
         $this->assertSame($this->enrollment->ulid, $row->subject_ulid);
-        $this->assertSame(
-            ['class_id' => $this->class->id, 'enrollment_id' => $this->enrollment->id, 'replaced' => false],
-            $row->properties,
-        );
+        $this->assertSame(self::sortedKeys(['class_id' => $this->class->id, 'enrollment_id' => $this->enrollment->id, 'replaced' => false]), self::sortedKeys($row->properties));
 
         $path = StudentIdentity::withoutGlobalScopes()->where('student_id', $this->enrollment->student_id)->firstOrFail()->photo_path;
         $this->assertAuditRowHasNone($row, ['ficheiro-privado', 'jpg', 'student-photos', (string) $path, 'Nome Do Aluno']);
@@ -112,7 +109,7 @@ class StudentPhotoAuditTest extends TestCase
         $row = $this->auditEvent('student_photo.removed');
 
         $this->assertSame($this->user->getKey(), $row->causer_id);
-        $this->assertSame(['class_id' => $this->class->id, 'enrollment_id' => $this->enrollment->id], $row->properties);
+        $this->assertSame(self::sortedKeys(['class_id' => $this->class->id, 'enrollment_id' => $this->enrollment->id]), self::sortedKeys($row->properties));
         $this->assertAuditRowHasNone($row, ['student-photos', '.jpg', 'Nome Do Aluno']);
     }
 
@@ -138,5 +135,20 @@ class StudentPhotoAuditTest extends TestCase
             ->assertSessionHasErrors('photo');
 
         $this->assertSame(0, AuditEvent::withoutGlobalScope('organization')->where('event', 'like', 'student_photo.%')->count());
+    }
+
+    /**
+     * O MySQL devolve as chaves de um JSON noutra ordem; o conteúdo e os tipos
+     * comparam-se à mesma, a ordem das chaves não é parte do contrato.
+     *
+     * @param  array<string, mixed>|null  $properties
+     * @return array<string, mixed>
+     */
+    private static function sortedKeys(?array $properties): array
+    {
+        $properties ??= [];
+        ksort($properties);
+
+        return $properties;
     }
 }
