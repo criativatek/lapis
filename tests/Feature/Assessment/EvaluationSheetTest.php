@@ -55,16 +55,40 @@ class EvaluationSheetTest extends TestCase
         });
     }
 
+    /** Por ordem de criação: o que tem de ser desfeito antes da tabela das Pautas guardadas. */
+    private const array MIGRATIONS_DEPENDING_ON_THE_EXPORTS = [
+        '2026_12_03_000100_create_assessment_moments_table.php',
+        '2026_12_03_000200_allow_classification_publish_moment_origin.php',
+    ];
+
     #[Test]
     public function its_migration_runs_on_sqlite_and_is_reversible(): void
     {
         $this->assertTrue(Schema::hasTable('evaluation_sheet_exports'));
+
+        // Os momentos de consolidação (E08) apontam para as Pautas guardadas. Um
+        // rollback real desfaz primeiro o que depende da tabela, pela ordem
+        // inversa; em MySQL a chave estrangeira recusa outra ordem.
+        $dependents = array_map(
+            fn (string $file) => require base_path("database/migrations/{$file}"),
+            self::MIGRATIONS_DEPENDING_ON_THE_EXPORTS,
+        );
+
+        foreach (array_reverse($dependents) as $dependent) {
+            $dependent->down();
+        }
 
         $migration = require base_path('database/migrations/2026_10_01_000100_create_evaluation_sheet_exports_table.php');
         $migration->down();
         $this->assertFalse(Schema::hasTable('evaluation_sheet_exports'));
 
         $migration->up();
+
+        foreach ($dependents as $dependent) {
+            $dependent->up();
+        }
+
+        $this->assertTrue(Schema::hasTable('assessment_moments'));
         $this->assertTrue(Schema::hasColumns('evaluation_sheet_exports', [
             'ulid', 'organization_id', 'class_id', 'academic_period_id', 'scope',
             'interim_assessment_id', 'payload', 'payload_hash', 'file_checksum', 'exported_at',

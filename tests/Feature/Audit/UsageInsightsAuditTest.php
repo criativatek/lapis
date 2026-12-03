@@ -115,7 +115,7 @@ class UsageInsightsAuditTest extends InsightsTestCase
         $granted = $this->auditEvent('admin.usage_insights_granted');
         $this->assertNull($granted->organization_id);
         $this->assertNull($granted->causer_id);
-        $this->assertSame(['target_user_id' => $admin->getKey(), 'via' => 'console'], $granted->properties);
+        $this->assertSame(self::sortedKeys(['target_user_id' => $admin->getKey(), 'via' => 'console']), self::sortedKeys($granted->properties));
 
         $this->artisan('lapis:grant-usage-insights', ['email' => $admin->email, '--revoke' => true])->assertSuccessful();
         $this->artisan('lapis:grant-usage-insights', ['email' => $admin->email, '--revoke' => true])->assertSuccessful();
@@ -243,5 +243,20 @@ class UsageInsightsAuditTest extends InsightsTestCase
             ->assertRedirect();
 
         $this->assertSame(0, AuditEvent::withoutGlobalScope('organization')->where('event', 'like', 'privacy.%')->count());
+    }
+
+    /**
+     * O MySQL devolve as chaves de um JSON noutra ordem; o conteúdo e os tipos
+     * comparam-se à mesma, a ordem das chaves não é parte do contrato.
+     *
+     * @param  array<string, mixed>|null  $properties
+     * @return array<string, mixed>
+     */
+    private static function sortedKeys(?array $properties): array
+    {
+        $properties ??= [];
+        ksort($properties);
+
+        return $properties;
     }
 }

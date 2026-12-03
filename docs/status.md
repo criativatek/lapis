@@ -19,8 +19,8 @@ Marcas usadas: **[C]** confirmado no código ou no GitHub nesta revisão;
 
 | Item | Valor | Fonte |
 |---|---|---|
-| Versão em `main` | 0.204.0 (2026-12-03) | [C] changelog e Git |
-| Versão em produção | 0.203.0, instalada a 2026-12-03 em [lapispro.com](https://lapispro.com) | [O] |
+| Versão em `main` | 0.207.0 (2026-12-03) | [C] changelog e Git |
+| Versão em produção | 0.204.0, instalada a 2026-12-03 em [lapispro.com](https://lapispro.com) | [O] |
 | Esquema da exportação pessoal | v24 | [C] `BackupSchemaCompatibility::CURRENT` |
 | Bases de dados | Produção MySQL 8.0; CI MySQL 9.7; testes locais em SQLite | [O] |
 | Planos | Base (8 turmas e 300 alunos ativos), Pro e Institucional (sem limites) | [C] `EntitlementsSeeder` |
@@ -136,9 +136,10 @@ Nenhuma é uma proposta aprovada.
 4. **Restauro como caminho de recuperação.** Foi pensado para uma conta vazia;
    as lacunas das issues #61 e #66 foram fechadas na 0.204.0. Continua por
    decidir o que fazer a dados de uma inscrição cujo estado mudou desde a
-   exportação (hoje não são restaurados; issue #189) e se os perfis de
-   avaliação que nada utiliza devem passar a ser exportados (hoje não vão no
-   backup, logo não são repostos nem recuperáveis; issue #190).
+   exportação (hoje não são restaurados; issue #189). Os perfis de avaliação
+   que nada utiliza passaram a ir no backup do responsável da organização, e
+   por isso são repostos e recuperáveis (issue #190; sem subir a versão do
+   esquema, ver [backup-schema.md](backup-schema.md#perfis-de-avaliação-ainda-não-utilizados-issue-190)).
 5. **Reversibilidade das versões.** Várias publicações não podem ser revertidas
    depois de usadas; a recuperação depende de comandos de verificação e de chaves
    de contenção ([deployment.md](deployment.md) e os documentos `*-recovery.md`).
