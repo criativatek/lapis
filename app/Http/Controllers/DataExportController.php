@@ -6,6 +6,7 @@ use App\Actions\DataExports\GenerateDataExport;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\DataExport;
 use App\Models\User;
+use App\Services\Audit\AuditLog;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageEventType;
@@ -49,6 +50,7 @@ class DataExportController extends Controller
         protected CurrentOrganization $currentOrganization,
         protected GenerateDataExport $generateDataExport,
         protected Entitlements $entitlements,
+        protected AuditLog $audit,
     ) {}
 
     public function index(): Response
@@ -114,6 +116,17 @@ class DataExportController extends Controller
 
         $organizationSlug = str($dataExport->organization->name)->slug()->limit(40, '')->value();
         $filename = 'Lapispro-exportacao-'.$organizationSlug.'-'.$dataExport->created_at->toDateString().'.zip';
+
+        // Só quando o ficheiro vai mesmo ser servido: depois da autorização, da
+        // validade e da existência. Sem token, sem caminho e sem nome de ficheiro.
+        if (Storage::disk('local')->exists((string) $dataExport->disk_path)) {
+            $this->audit->record(
+                'data_export.downloaded',
+                $dataExport,
+                $this->user(),
+                'Exportação de dados descarregada.',
+            );
+        }
 
         return Storage::disk('local')->download($dataExport->disk_path, $filename);
     }

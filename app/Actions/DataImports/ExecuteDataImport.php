@@ -314,6 +314,9 @@ class ExecuteDataImport
                     'source_schema_version' => $lockedImport->source_schema_version,
                     'created_count' => $summary['classes']['created'] + $summary['students']['created'] + $summary['enrollments']['created'],
                     'recovered_count' => array_sum($recoveredCounts),
+                    // E06: a recuperação seletiva num só evento agregado — quantos
+                    // por domínio, nunca quais nem o seu conteúdo.
+                    'recovered_by_domain' => array_filter($recoveredCounts),
                     'skipped_count' => $summary['classes']['skipped'] + $summary['students']['skipped'] + $summary['enrollments']['skipped'],
                     'conflict_count' => ($plan['counts']['classes']['conflict'] ?? 0) + ($plan['counts']['students']['conflict'] ?? 0) + ($plan['counts']['enrollments']['conflict'] ?? 0),
                     'rectifications_without_original_author' => $summary['rectifications_without_original_author'],

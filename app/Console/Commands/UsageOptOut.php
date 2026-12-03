@@ -30,13 +30,13 @@ class UsageOptOut extends Command
         }
 
         if ($this->option('undo')) {
-            $optOut->optIn($user);
+            $optOut->optIn($user, byOperator: true);
             $this->info("A recolha de métricas de utilização voltou a valer para {$user->email}, a partir de agora e sem histórico.");
 
             return self::SUCCESS;
         }
 
-        $optOut->optOut($user);
+        $optOut->optOut($user, byOperator: true);
 
         $this->info("{$user->email} opôs-se à recolha: dados de utilização eliminados e recolha desligada para esta pessoa.");
 

@@ -8,6 +8,7 @@ use App\Models\SchoolClass;
 use App\Models\SelfAssessmentFilledBy;
 use App\Services\Assessment\SelfAssessmentRecorder;
 use App\Services\Assessment\SelfAssessmentTemplateProvider;
+use App\Services\Audit\AuditLog;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\RedirectResponse;
@@ -25,7 +26,11 @@ use Inertia\Response;
  */
 class PublicSelfAssessmentController extends Controller
 {
-    public function __construct(protected SelfAssessmentRecorder $recorder, protected SelfAssessmentTemplateProvider $templates) {}
+    public function __construct(
+        protected SelfAssessmentRecorder $recorder,
+        protected SelfAssessmentTemplateProvider $templates,
+        protected AuditLog $audit,
+    ) {}
 
     public function edit(Request $request, string $classUlid, string $periodUlid, string $enrollmentUlid): Response
     {
@@ -65,6 +70,22 @@ class PublicSelfAssessmentController extends Controller
 
         return $this->withResolvedContext($classUlid, $periodUlid, $enrollmentUlid, function ($class, $period, $enrollment) use ($request, $validated) {
             $this->recorder->save($class, $period, $enrollment, $validated, SelfAssessmentFilledBy::Student);
+
+            // SEM CAUSADOR, DE PROPÓSITO: quem preenche é o aluno, que não tem
+            // conta. Um professor com sessão no mesmo navegador não é quem agiu,
+            // por isso `recordWithoutCauser()` nunca olha para `auth()`. Nem
+            // respostas, nem o URL assinado: só ids e a origem.
+            $this->audit->recordWithoutCauser(
+                'self_assessment.submitted_by_student',
+                $enrollment,
+                "Autoavaliação submetida pelo aluno na ligação pública — {$class->label}.",
+                [
+                    'class_id' => $class->id,
+                    'academic_period_id' => $period->id,
+                    'enrollment_id' => $enrollment->id,
+                    'origin' => 'student_public_link',
+                ],
+            );
 
             Inertia::flash('toast', ['type' => 'success', 'message' => __('Autoavaliação guardada.')]);
 

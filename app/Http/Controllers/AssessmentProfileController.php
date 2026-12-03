@@ -31,7 +31,7 @@ use JsonException;
 
 class AssessmentProfileController extends Controller
 {
-    public function __construct(protected ProfileBuilder $builder, protected HelpCenter $helpCenter) {}
+    public function __construct(protected ProfileBuilder $builder, protected HelpCenter $helpCenter, protected AuditLog $audit) {}
 
     public function index(): Response
     {
@@ -86,11 +86,22 @@ class AssessmentProfileController extends Controller
     {
         Gate::authorize('create', AssessmentProfile::class);
 
-        $this->builder->create(
+        // O evento nasce AQUI e não no ProfileBuilder: o construtor também serve a
+        // importação de configuração e o restauro, que não ganham um evento por
+        // perfil (têm o seu próprio, agregado). Só depois de a transação fechar.
+        $profile = $this->builder->create(
             $request->safe()->only(['name', 'academic_year_id', 'subject_id', 'description']),
             (int) $request->validated('scale_id'),
             $request->validated('domains'),
             $request->validated('grade_levels', []),
+        );
+
+        $this->audit->record(
+            'assessment_profile.created',
+            $profile,
+            $this->requestUser(),
+            'Perfil de avaliação criado.',
+            $this->profileProperties($profile, count($request->validated('domains')), count($request->validated('grade_levels', []))),
         );
 
         return to_route('assessment-profiles.index');
@@ -130,12 +141,23 @@ class AssessmentProfileController extends Controller
     {
         Gate::authorize('update', $assessmentProfile);
 
-        $this->builder->update(
+        $profile = $this->builder->update(
             $assessmentProfile,
             $request->safe()->only(['name', 'academic_year_id', 'subject_id', 'description']),
             (int) $request->validated('scale_id'),
             $request->validated('domains'),
             $request->validated('grade_levels', []),
+        );
+
+        $this->audit->record(
+            'assessment_profile.updated',
+            $profile,
+            $this->requestUser(),
+            'Perfil de avaliação alterado.',
+            [
+                ...$this->profileProperties($profile, count($request->validated('domains')), count($request->validated('grade_levels', []))),
+                'profile_version_id' => $profile->draftVersion()?->id,
+            ],
         );
 
         return to_route('assessment-profiles.index');
@@ -256,7 +278,33 @@ class AssessmentProfileController extends Controller
 
         $assessmentProfile->delete();
 
+        $this->audit->record(
+            'assessment_profile.deleted',
+            $assessmentProfile,
+            $this->requestUser(),
+            'Perfil de avaliação eliminado.',
+            [
+                'academic_year_id' => $assessmentProfile->academic_year_id,
+                'subject_id' => $assessmentProfile->subject_id,
+            ],
+        );
+
         return to_route('assessment-profiles.index');
+    }
+
+    /**
+     * Só ids e contagens: nunca o nome, a descrição nem os nomes dos domínios.
+     *
+     * @return array<string, int|null>
+     */
+    protected function profileProperties(AssessmentProfile $profile, int $domainsCount, int $gradeLevelsCount): array
+    {
+        return [
+            'academic_year_id' => $profile->academic_year_id,
+            'subject_id' => $profile->subject_id,
+            'domains_count' => $domainsCount,
+            'grade_levels_count' => $gradeLevelsCount,
+        ];
     }
 
     /**

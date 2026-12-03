@@ -9,6 +9,7 @@ use App\Models\SchoolClass;
 use App\Models\SheetMomentKind;
 use App\Models\User;
 use App\Services\Assessment\CaptureEvaluationSheet;
+use App\Services\Audit\AuditLog;
 use App\Support\Assessment\EvaluationSheetException;
 use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageRecorder;
@@ -41,6 +42,7 @@ class EvaluationSheetHistoryController extends Controller
 {
     public function __construct(
         protected CaptureEvaluationSheet $capture,
+        protected AuditLog $audit,
     ) {}
 
     public function store(Request $request, SchoolClass $class, AcademicPeriod $period, UsageRecorder $usage): RedirectResponse
@@ -210,7 +212,24 @@ class EvaluationSheetHistoryController extends Controller
 
         abort_unless($disk->exists($export->file_path), 404);
 
-        return $disk->download($export->file_path, $this->downloadName($export));
+        $name = $this->downloadName($export);
+
+        // O ficheiro guardado tem as classificações dos alunos: descarregá-lo é
+        // uma exportação, no mesmo padrão das pautas exportadas. Sem nomes.
+        $this->audit->record(
+            'report.exported',
+            $class,
+            auth()->user(),
+            "Pauta guardada de {$class->label} descarregada.",
+            [
+                'format' => strtolower(pathinfo($name, PATHINFO_EXTENSION)),
+                'source' => 'evaluation_sheet_file',
+                'evaluation_sheet_export_ulid' => $export->ulid,
+                'scope' => $export->scope->value,
+            ],
+        );
+
+        return $disk->download($export->file_path, $name);
     }
 
     /** «INOVAR_7A_Portugues_1Semestre.xls», from the frozen document itself. */

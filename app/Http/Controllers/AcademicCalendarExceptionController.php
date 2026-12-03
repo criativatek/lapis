@@ -14,6 +14,7 @@ use App\Models\AcademicCalendarException;
 use App\Models\AcademicCalendarExceptionSource;
 use App\Models\AcademicYear;
 use App\Models\User;
+use App\Services\Audit\AuditLog;
 use App\Services\Lessons\CalendarReconciliationPresenter;
 use App\Support\Entitlements\Entitlements;
 use Illuminate\Foundation\Http\FormRequest;
@@ -62,6 +63,7 @@ class AcademicCalendarExceptionController extends Controller
         protected ReconcileLessonsWithCalendarExceptions $reconcile,
         protected CalendarReconciliationPresenter $presenter,
         protected Entitlements $entitlements,
+        protected AuditLog $audit,
     ) {}
 
     /**
@@ -114,13 +116,15 @@ class AcademicCalendarExceptionController extends Controller
             );
         }
 
-        $academicYear->exceptions()->create([
+        $created = $academicYear->exceptions()->create([
             ...$request->safe()->only(['type', 'title', 'starts_on', 'ends_on', 'note']),
             // Uma exceção escrita aqui nasce «manual» — a única proveniência que
             // este caminho escreve. `Suggested` e `Imported` têm os seus próprios
             // caminhos e nunca vêm do cliente.
             'source' => AcademicCalendarExceptionSource::Manual->value,
         ]);
+
+        $this->recordException('academic_calendar_exception.created', 'Exceção do calendário letivo criada.', $created, $request);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Adicionado ao calendário do ano letivo.']);
 
@@ -151,6 +155,8 @@ class AcademicCalendarExceptionController extends Controller
         $exception->fill($request->safe()->only(['type', 'title', 'starts_on', 'ends_on', 'note']));
         $exception->save();
 
+        $this->recordException('academic_calendar_exception.updated', 'Exceção do calendário letivo alterada.', $exception, $request);
+
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Alterações guardadas.']);
 
         return back();
@@ -179,6 +185,8 @@ class AcademicCalendarExceptionController extends Controller
         }
 
         $exception->delete();
+
+        $this->recordException('academic_calendar_exception.deleted', 'Exceção do calendário letivo eliminada.', $exception, $request);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Eliminado do calendário do ano letivo.']);
 
@@ -278,6 +286,24 @@ class AcademicCalendarExceptionController extends Controller
     private function lessonsWritable(): bool
     {
         return $this->entitlements->accessState('lessons')->permitsWrite();
+    }
+
+    /**
+     * SÓ NO CAMINHO SEM «reconcile». Com `reconcile`, a exceção é escrita dentro
+     * de `ReconcileLessonsWithCalendarExceptions`, que já deixa
+     * `lesson.calendar_reconciled` com a operação e os ids das exceções: um
+     * segundo evento aqui seria um duplicado.
+     *
+     * Sem título nem nota (texto da pessoa): só ids, o tipo e as datas.
+     */
+    private function recordException(string $event, string $summary, AcademicCalendarException $exception, Request $request): void
+    {
+        $this->audit->record($event, $exception, $this->user($request), $summary, [
+            'academic_year_id' => $exception->academic_year_id,
+            'type' => $exception->type->value,
+            'starts_on' => $exception->starts_on->toDateString(),
+            'ends_on' => $exception->ends_on->toDateString(),
+        ]);
     }
 
     private function user(Request $request): User

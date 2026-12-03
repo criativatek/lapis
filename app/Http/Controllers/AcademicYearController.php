@@ -8,15 +8,17 @@ use App\Models\AcademicPeriodKind;
 use App\Models\AcademicYear;
 use App\Models\AcademicYearStatus;
 use App\Services\AcademicYearService;
+use App\Services\Audit\AuditLog;
 use App\Support\AcademicYears\AcademicYearValidationException;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class AcademicYearController extends Controller
 {
-    public function __construct(protected AcademicYearService $service) {}
+    public function __construct(protected AcademicYearService $service, protected AuditLog $audit) {}
 
     public function index(): Response
     {
@@ -63,9 +65,17 @@ class AcademicYearController extends Controller
     {
         Gate::authorize('create', AcademicYear::class);
 
-        $this->service->create(
+        $year = $this->service->create(
             $request->safe()->except(['periods']),
             $request->validated('periods'),
+        );
+
+        $this->audit->record(
+            'academic_year.created',
+            $year,
+            $request->user(),
+            "Ano letivo criado — {$year->label}.",
+            $this->yearProperties($year, count($request->validated('periods'))),
         );
 
         return to_route('academic-years.index');
@@ -137,7 +147,7 @@ class AcademicYearController extends Controller
         Gate::authorize('update', $academicYear);
 
         try {
-            $this->service->update(
+            $year = $this->service->update(
                 $academicYear,
                 $request->safe()->except(['periods']),
                 $request->validated('periods'),
@@ -146,21 +156,53 @@ class AcademicYearController extends Controller
             return back()->withErrors(['periods' => $exception->getMessage()])->withInput();
         }
 
+        $this->audit->record(
+            'academic_year.updated',
+            $year,
+            $request->user(),
+            "Ano letivo alterado — {$year->label}.",
+            $this->yearProperties($year, count($request->validated('periods'))),
+        );
+
         return to_route('academic-years.index');
     }
 
-    public function destroy(AcademicYear $academicYear): RedirectResponse
+    public function destroy(Request $request, AcademicYear $academicYear): RedirectResponse
     {
         Gate::authorize('delete', $academicYear);
 
         // As exceções letivas têm a MESMA chave estrangeira RESTRICT que os
         // períodos, e por isso a mesma remoção explícita: um ano nunca leva
         // consigo, por arrasto e em silêncio, a estrutura que dependia dele.
+        $periodsCount = $academicYear->periods()->count();
+
         $academicYear->exceptions()->delete();
         $academicYear->periods()->delete();
         $academicYear->delete();
 
+        $this->audit->record(
+            'academic_year.deleted',
+            $academicYear,
+            $request->user(),
+            "Ano letivo eliminado — {$academicYear->label}.",
+            $this->yearProperties($academicYear, $periodsCount),
+        );
+
         return to_route('academic-years.index');
+    }
+
+    /**
+     * Contagens e datas de calendário; nunca texto livre.
+     *
+     * @return array<string, mixed>
+     */
+    protected function yearProperties(AcademicYear $year, int $periodsCount): array
+    {
+        return [
+            'periods_count' => $periodsCount,
+            'starts_on' => $year->starts_on->toDateString(),
+            'ends_on' => $year->ends_on->toDateString(),
+        ];
     }
 
     /**

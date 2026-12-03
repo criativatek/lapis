@@ -770,6 +770,38 @@ class EvaluationSheetInovarExportTest extends TestCase
         });
     }
 
+    #[Test]
+    public function downloading_the_kept_file_leaves_one_report_exported_event_per_download(): void
+    {
+        $this->decideLevels('4');
+        $grid = $this->gridWithALevelColumn();
+
+        $this->confirm($this->token($this->upload($grid['path'])), ['include_level' => false])->assertRedirect();
+        $export = $this->latestExport();
+        $url = "/classes/{$this->schoolClass()->ulid}/pauta-avaliacao/historico/{$export->ulid}/ficheiro";
+
+        $this->asTenant(fn () => $this->assertSame(0, AuditEvent::where('event', 'report.exported')->count()));
+
+        $this->actingAs($this->teacher)->get($url)->assertOk();
+
+        $this->asTenant(function () use ($export): void {
+            $event = AuditEvent::where('event', 'report.exported')->sole();
+
+            $this->assertSame($this->teacher->getKey(), $event->causer_id);
+            $this->assertSame('evaluation_sheet_file', $event->properties['source']);
+            $this->assertSame($export->ulid, $event->properties['evaluation_sheet_export_ulid']);
+            $this->assertSame('xls', $event->properties['format']);
+            $this->assertStringNotContainsString((string) $export->file_path, json_encode($event->properties));
+        });
+
+        $this->actingAs($this->teacher)->get($url)->assertOk();
+        $this->asTenant(fn () => $this->assertSame(2, AuditEvent::where('event', 'report.exported')->count()));
+
+        // Recusado (outra organização): nada novo.
+        $this->actingAs(User::factory()->create())->get($url)->assertNotFound();
+        $this->asTenant(fn () => $this->assertSame(2, AuditEvent::where('event', 'report.exported')->count()));
+    }
+
     // ======================================================== F · segurança
 
     #[Test]

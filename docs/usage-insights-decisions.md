@@ -303,11 +303,15 @@ classificar nem comparar o desempenho dos utilizadores.
 | Não enviar comunicação extraordinária por email nesta fase | A informação continua a ser a Política e as definições da conta |
 | Manter a Política de Privacidade, sem prejuízo de futura revisão | A menção a «ordenação interna das contas» fica para essa revisão |
 
-**Melhorias futuras registadas** (não implementadas):
+**Melhorias futuras registadas:**
 
-1. Auditoria do acesso ao painel de métricas, no âmbito da E06.
-2. Registo minimizado do exercício do direito de oposição.
-3. Preservação das preferências de privacidade nos restauros de backups.
+1. ~~Auditoria do acesso ao painel de métricas, no âmbito da E06.~~
+   **Implementada (E06):** `admin.usage_insights_viewed` e, por consola,
+   `admin.usage_insights_granted` / `…_revoked`.
+2. ~~Registo minimizado do exercício do direito de oposição.~~ **Implementada
+   (E06):** `privacy.usage_metrics_opted_out` / `…_opt_out_withdrawn`.
+3. Preservação das preferências de privacidade nos restauros de backups (por
+   fazer).
 
 ## Para validação jurídica (não respondido aqui)
 

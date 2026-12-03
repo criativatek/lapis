@@ -15,6 +15,7 @@ use App\Models\CalendarEvent;
 use App\Models\User;
 use App\Services\AcademicCalendar\MatchAcademicCalendarExceptions;
 use App\Services\AcademicYearService;
+use App\Services\Audit\AuditLog;
 use App\Services\Import\AcademicCalendar\AcademicCalendarFileException;
 use App\Services\Import\AcademicCalendar\AcademicCalendarParser;
 use App\Services\Import\AcademicCalendar\BuildAcademicCalendarImportPreview;
@@ -77,6 +78,7 @@ class AcademicCalendarImportController extends Controller implements HasMiddlewa
         // A MESMA REGRA que a pré-visualização usou para desenhar o ecrã, corrida
         // outra vez aqui contra a base de dados — e não uma segunda escrita dela.
         private readonly MatchAcademicCalendarExceptions $matcher,
+        private readonly AuditLog $audit,
     ) {}
 
     /**
@@ -220,6 +222,20 @@ class AcademicCalendarImportController extends Controller implements HasMiddlewa
         // Elementos = períodos, interrupções e acontecimentos CRIADOS. Sem token
         // nesta importação, a identidade da ação é o calendário do ano letivo.
         $createdElements = $result['periods_created'] + $result['exceptions_created'] + $result['events_created'];
+
+        // UM evento agregado por confirmação, só com contagens, e só se algo foi
+        // escrito (criado, alterado ou renomeado): saltar tudo não é importar.
+        $written = $createdElements + $result['periods_updated'] + $result['exceptions_retitled'];
+
+        if ($written > 0) {
+            $this->audit->record(
+                'academic_calendar.imported',
+                $academicYear,
+                $request->user(),
+                "Calendário escolar importado — {$academicYear->label}.",
+                $result,
+            );
+        }
 
         if ($createdElements > 0) {
             $usage->action(UsageEventType::CalendarImported, 'calendar:'.$academicYear->getKey(), created: $createdElements);

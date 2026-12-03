@@ -3,6 +3,7 @@
 namespace Tests\Feature\Classes;
 
 use App\Models\AcademicYear;
+use App\Models\AuditEvent;
 use App\Models\SchoolClass;
 use App\Models\StudentIdentity;
 use App\Models\Subject;
@@ -121,6 +122,13 @@ class ClassPhotoImportTest extends TestCase
             $this->assertNotNull($photoPath);
             Storage::disk('local')->assertExists($photoPath);
         }
+
+        // Uma confirmação só de fotografias deixa UM evento, com as contagens e
+        // sem caminhos nem nomes (E06).
+        $events = AuditEvent::withoutGlobalScope('organization')->where('event', 'roster_import.confirmed')->get();
+        $this->assertCount(1, $events);
+        $this->assertSame(self::sortedKeys(['class_id' => $class->id, 'created' => 0, 'updated' => 2, 'photos_written' => 2]), self::sortedKeys($events->first()->properties));
+        $this->assertStringNotContainsString('student-photos', json_encode($events->first()->properties));
     }
 
     #[Test]
@@ -202,5 +210,20 @@ class ClassPhotoImportTest extends TestCase
             ->actingAs($colleague)
             ->post("/classes/{$class->ulid}/photos", ['photos' => $photos])
             ->assertForbidden();
+    }
+
+    /**
+     * O MySQL devolve as chaves de um JSON noutra ordem; o conteúdo e os tipos
+     * comparam-se à mesma, a ordem das chaves não é parte do contrato.
+     *
+     * @param  array<string, mixed>|null  $properties
+     * @return array<string, mixed>
+     */
+    private static function sortedKeys(?array $properties): array
+    {
+        $properties ??= [];
+        ksort($properties);
+
+        return $properties;
     }
 }
