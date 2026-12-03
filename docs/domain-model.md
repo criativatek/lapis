@@ -512,7 +512,10 @@ Os momentos de consolidação (E08) deixam `assessment_moment.consolidated`
 (`kind`, `origin`, `class_id`, `academic_period_id`, `reference_date`,
 `version`), emitido ao guardar a pauta ou a grelha do Inovar, e
 `assessment_moment.rectified` (`class_id`, `previous_moment_id`, `version`,
-`kind`). Na avaliação intercalar não há segundo evento: o
+`kind`). Ao publicar as classificações de um período o evento é o mesmo, com
+`origin: classification_publish`: a publicação (`classification.published`) e o
+momento são dois factos distintos, cada um com o seu evento, e nenhum se
+duplica. Na avaliação intercalar não há segundo evento: o
 `interim_assessment.created` que já existia passa a levar `assessment_moment_id`.
 **O motivo da retificação e os títulos não vão para a auditoria**: vivem no
 momento.
@@ -616,10 +619,10 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   leitura acumulada do ano) **e nenhuma** intercalar, ou **uma**
   `interim_assessment_id` e nenhuma pauta (invariante validada no serviço e, em
   MySQL, por CHECK). Acrescenta o que o conteúdo não diz sozinho: o tipo
-  (`interim`, `period_final`, `year_final` — previsto, sem fluxo que o crie —,
-  `custom`), o título e a data de referência, o intervalo da leitura
-  circunscrita (cópia das datas do período), a origem (`evaluation_sheet`,
-  `inovar_export`, `interim_assessment`: o fluxo que o confirmou) e a
+  (`interim`, `period_final`, `year_final`, `custom`), o título e a data de
+  referência, o intervalo da leitura circunscrita (cópia das datas do
+  período), a origem (`evaluation_sheet`, `inovar_export`,
+  `interim_assessment`, `classification_publish`: o fluxo que o confirmou) e a
   **fundamentação** (`basis` + `basis_hash`: versão e nome do perfil, escala,
   arredondamento, ausências, pesos dos períodos, versão do motor e as versões
   e hashes dos payloads apontados — só cópias de valores, nunca texto livre).
@@ -631,8 +634,35 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   fotografia. **O que não é:** não fecha a avaliação (a pauta viva, as
   classificações e os elementos continuam editáveis), não recalcula nada, e
   não é um módulo novo — nasce de «Guardar» na Pauta, da grelha do Inovar e da
-  avaliação intercalar, sem segunda operação. Os registos anteriores a esta
-  versão ficam sem cabeçalho e continuam a abrir como sempre.
+  avaliação intercalar e da publicação das classificações, sem segunda
+  operação. Os registos anteriores a esta versão ficam sem cabeçalho e
+  continuam a abrir como sempre.
+  **Final do ano letivo** (`year_final`): consolida-se na Pauta da **última**
+  unidade temporal do ano (a de maior `sequence`) quando o título é o
+  estrutural do final de ano — «Final do ano letivo» + o rótulo do ano letivo,
+  derivado da configuração; noutra unidade é um título personalizado. Guarda as
+  mesmas duas leituras dessa unidade (a acumulada cobre o ano até à data de
+  referência; a do período é a circunscrita à última unidade) e não lê o Quadro
+  Síntese nem a avaliação contínua.
+  **Ao publicar classificações**: confirmada a publicação, e se não existir um
+  momento **válido** `period_final` para a turma e o período, consolida-o na
+  operação seguinte à publicação (título estrutural, data de referência por
+  omissão, autor quem publica). Fica **fora** da transação da publicação, com a
+  sua própria: se a captura não for possível (data fora do período, turma sem
+  perfil, falha inesperada), a publicação segue intacta e não se cria momento.
+  Publicar os dois âmbitos cria um só.
+  **Sugestão dos momentos formais** (leitura, nada se guarda): para cada unidade
+  temporal, o final (por consolidar quando a unidade fechou segundo
+  `SheetMomentKind::closes` e não há momento válido) e o intercalar (por
+  consolidar enquanto a unidade decorre na fase intercalar, «não realizado»
+  quando fechou sem ele); depois da última, o final do ano. Só conta a versão
+  **válida** de cada cadeia. Sem sugestões para turmas sem perfil, arquivadas
+  ou sem resultados avaliados. A aplicação sugere; nunca consolida por causa do
+  calendário.
+  **Consulta e versões**: as leituras analíticas (linha temporal da análise
+  avançada, Quadro Síntese, percurso do aluno, comparação, listas para escolher
+  uma intercalar) usam só a versão **em vigor**; uma substituída continua a
+  abrir-se, marcada, e nada do que ficou guardado se reescreve.
 
 | Guarda fotografia (não muda com a configuração) | Lê sempre o estado de hoje |
 |---|---|
