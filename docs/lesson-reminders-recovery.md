@@ -59,9 +59,18 @@ SELECT COUNT(*) FROM lesson_summaries WHERE private_notes IS NOT NULL;
   texto ao fim; esvazia a coluna. É uma operação de dados em produção e precisa
   de autorização expressa e de cópia de segurança prévia.
 
-## Antes de instalar em produção
+## Instalação em produção (2026-12-03)
 
-Contagem de 2026-12-03 (só leitura, produção em 0.201.1): 66 sumários com notas,
-em 8 turmas de 2 organizações; **66 em turmas com titular único**, 0 sem titular,
-0 com vários titulares; nenhuma turma com mais de um professor. Repetir a
-contagem na véspera do deploy.
+A 0.203.0 foi instalada a 2026-12-03 (manutenção 10:23:31–10:24:08 CET), a
+partir da 0.201.1. Só números, sem ler texto:
+
+- Antes: 66 sumários com notas, em 8 turmas de 2 organizações, todas com
+  titular único; nenhuma turma com mais de um professor.
+- Depois: 66 lembretes, todos com titular, e o titular é o `owner` da turma da
+  aula; 0 sem titular; coluna antiga com 0 valores não nulos. O número de
+  linhas, a soma dos comprimentos e a soma dos CRC32 dos textos coincidem antes
+  e depois.
+- Cópia da base de dados imediatamente anterior à migração:
+  `lapis-daily-20261203-102344.sql.gz` (no servidor).
+- Reposição de código, se for precisa: `update-0.201.1.tgz` — só código, nunca
+  `migrate:rollback`.

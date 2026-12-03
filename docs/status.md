@@ -20,8 +20,8 @@ Marcas usadas: **[C]** confirmado no código ou no GitHub nesta revisão;
 | Item | Valor | Fonte |
 |---|---|---|
 | Versão em `main` | 0.203.0 (2026-12-03) | [C] changelog e Git |
-| Versão em produção | 0.201.1, instalada a 2026-12-02 em [lapispro.com](https://lapispro.com) | [O] |
-| Esquema da exportação pessoal | v24 em `main` (v23 em produção, até a 0.203.0 ser instalada) | [C] `BackupSchemaCompatibility::CURRENT` |
+| Versão em produção | 0.203.0, instalada a 2026-12-03 em [lapispro.com](https://lapispro.com) | [O] |
+| Esquema da exportação pessoal | v24 | [C] `BackupSchemaCompatibility::CURRENT` |
 | Bases de dados | Produção MySQL 8.0; CI MySQL 9.7; testes locais em SQLite | [O] |
 | Planos | Base (8 turmas e 300 alunos ativos), Pro e Institucional (sem limites) | [C] `EntitlementsSeeder` |
 
@@ -107,7 +107,7 @@ texto que o professor leva.
 
 | Problema | Impacto | Estado |
 |---|---|---|
-| **Notas privadas das aulas sem titular** (issue #76). | Era nulo enquanto não houvesse turmas com mais de um professor. | **Resolvida na 0.203.0** [C]: «Lembretes pessoais», um por professor e por aula (`lesson_reminders`; [domain-model.md §10.6](domain-model.md)). Por instalar em produção; a coluna `lesson_summaries.private_notes` fica vazia e sai numa versão posterior. Rollback: [lesson-reminders-recovery.md](lesson-reminders-recovery.md). |
+| **Notas privadas das aulas sem titular** (issue #76). | Era nulo enquanto não houvesse turmas com mais de um professor. | **Resolvida na 0.203.0** [C]: «Lembretes pessoais», um por professor e por aula (`lesson_reminders`; [domain-model.md §10.6](domain-model.md)). Em produção desde 2026-12-03 (66 notas migradas, todas para o titular único da turma); a coluna `lesson_summaries.private_notes` fica vazia e sai numa versão posterior. Rollback: [lesson-reminders-recovery.md](lesson-reminders-recovery.md). |
 | **Backup antigo com sumário só de notas** (para a intervenção E04). Num backup ≤ v23, um sumário com `content` vazio é recusado pelo validador («Campos obrigatórios em falta ou inválidos»), mesmo que traga `private_notes`. | Essas notas não chegam a ser restauradas como lembretes; o resto do ficheiro importa. Preexistente — a 0.203.0 não o criou nem o resolve. | Aberta [C] (issue #183), por tratar na E04. |
 | **Restauro para uma turma que já existe** (issue #66). Medidas perdem o aluno; um relatório de aluno faz falhar a importação inteira em MySQL. | O restauro na própria conta, depois de apagar parte dos dados, falha ou perde ligações. | Aberta [C]. Causa: o mapa de inscrições do restauro só conhece as inscrições novas ([backup-schema.md](backup-schema.md), «O mapa de inscrições»). |
 | **Restauro depois de eliminar dados** (issue #61). | Corrigido para os registos pedagógicos na 0.164.0; medidas, elementos e perfis continuam suspeitos, sem reprodução. | Aberta [C]. |
