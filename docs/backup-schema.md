@@ -119,7 +119,7 @@ aqui em vez de repetidos em cada linha da tabela:
 | Coleção | Forma | Notas |
 |---|---|---|
 | `interim_assessments` | `ulid` | Escrito uma só vez, nunca atualizado (o modelo já impõe isto) — o restauro só faz `INSERT` |
-| `evidence_records` | `ulid` | "Registos pedagógicos" — um apontamento de diário, nunca entra no cálculo. Distinto de `student_item_scores`, que É avaliação. Desde a 0.164.0, um registo que o destino tem **eliminado** (o mesmo `ulid`, `deleted_at` preenchido) é `conflict` — nunca reposto, e já não faz falhar a importação inteira (issue #61). A descrição pode vir vazia exatamente onde o formulário o aceita (`homework`, `participation`, `incident` — `EvidenceKind::allowsEmptyDescription()`); antes da 0.164.0 esses registos, todos os TPC da grelha incluídos, eram recusados |
+| `evidence_records` | `ulid` | "Registos pedagógicos" — um apontamento de diário, nunca entra no cálculo. Distinto de `student_item_scores`, que É avaliação. Um registo que o destino tem **eliminado** (o mesmo `ulid`, `deleted_at` preenchido) é `deleted` — nunca reposto por omissão, e já não faz falhar a importação inteira (issue #61); pode ser recuperado por escolha expressa (ver «Registos eliminados no destino e recuperação expressa»). A descrição pode vir vazia exatamente onde o formulário o aceita (`homework`, `participation`, `incident` — `EvidenceKind::allowsEmptyDescription()`); antes da 0.164.0 esses registos, todos os TPC da grelha incluídos, eram recusados |
 | `record_followup_cases`, `record_followup_confirmations` | `ulid` / chave natural | "Acompanhamento dos registos" (v15). Ver [a secção própria](#acompanhamento-dos-registos-schema-v15) |
 | `interventions` (+ participantes), `intervention_reviews` | `ulid` | "Estratégias e Medidas". Participantes ligados pelas inscrições já resolvidas |
 
@@ -856,14 +856,60 @@ são todas `RESTRICT`), e os ecrãs, relatórios e a Folha de Avaliação já le
 vigente. Os ficheiros legíveis (Excel) levam a classificação vigente, uma linha
 por célula; o histórico só vive no backup.
 
+## Registos eliminados no destino e recuperação expressa
+
+Um registo que o destino **eliminou depois da exportação** (eliminação lógica)
+nunca é `new`: o `ulid` é único na tabela inteira, eliminados incluídos, e um
+`INSERT` com ele fazia falhar a importação toda (issue #61). Vale para
+`evidence_records`, `interventions`, `instruments` e `assessment_profiles` (os
+modelos com `SoftDeletes` no âmbito; o Caderno da turma já o tratava). O plano lê
+também os eliminados da organização de destino — e só dessa —, por `ulid` e,
+quando o `ulid` vem de outra organização, pela chave de negócio (um gémeo vivo
+ganha ao eliminado). Num perfil de avaliação a identidade (ano, disciplina, nome)
+verifica-se sempre, porque o índice único também conta os eliminados.
+
+| Classificação | Significado |
+|---|---|
+| `deleted` | Eliminado no destino; continua eliminado. Linha de topo: `recoverable`, `recovery_label`, `recovery_blocked_reason`. Linha herdada (`inherited: true`): filha de um registo eliminado — grupos, itens, alocações, pontuações, observações e comentários de um elemento; revisões de uma estratégia; versões e pesos de um perfil. |
+| `recover` | Eliminado e escolhido para recuperar, e recuperável. Conta como presente no destino para tudo o que depende dele. |
+
+**A recuperação é opção expressa, desligada por omissão.** Recuperar é repor o
+registo **tal como estava quando foi eliminado** (`restore()`): nada do ficheiro
+se sobrepõe, não se cria duplicado, o `ulid` e o autor mantêm-se. As filhas
+comportam-se como as de um pai que já existia: as que lá estão ficam
+`existing`/`conflict`; as que faltam e o ficheiro tem voltam como `new`. Não toca
+em classificações, no histórico de retificações nem em versões de perfil.
+
+Só se recupera o que se podia eliminar e voltar a ter. Bloqueado ⇒
+`recoverable: false` com o motivo, e nunca se executa:
+
+- registo pedagógico, estratégia e elemento: o ator leciona a turma (a mesma
+  autorização de editar a turma), a turma existe e, se há inscrição, também;
+- trabalho de casa: não pode haver já uma marcação atual do mesmo aluno nesse dia;
+- perfil de avaliação: o ator é o responsável da organização de destino e não
+  existe um perfil atual com a mesma identidade.
+
+O rótulo de um registo pedagógico («tipo · data · turma · aluno») lê-se do registo
+**no destino**, só a quem leciona a turma; a outros sai neutro, sem conteúdo.
+Nunca a descrição livre.
+
+**Coerência entre pré-visualização e execução.** O plano devolve um `fingerprint`
+(sha256 do plano base — por domínio e linha: `ulid`, classificação,
+`recoverable` — sem as linhas de validação). `POST data-imports/{ulid}/confirm`
+aceita `plan_fingerprint` e `recover` (`evidence_records`, `interventions`,
+`instruments`, `assessment_profiles`: listas de `ulid`). O executor volta a
+construir o plano base dentro da transação e dos bloqueios: se o fingerprint já
+não coincide, ou se algum `ulid` escolhido já não sai `recover`, recusa
+(«Os dados desta conta mudaram desde a análise do backup…»), não grava nada e a
+importação continua confirmável. Com seleção, o fingerprint é obrigatório; sem
+seleção nem fingerprint o comportamento é o de sempre. O resumo ganha
+`evidence_records_recovered`, `interventions_recovered`, `instruments_recovered`
+e `assessment_profiles_recovered`. Uma linha `conflict` cujo registo existe com
+dados diferentes leva `changed: true` (subconjunto de `conflict`). A versão do
+esquema não muda: nada disto altera o ficheiro exportado.
+
 ## Dívida futura (fora do âmbito desta fatia, de propósito)
 
-- **Registos eliminados nas outras coleções** — a issue #61 confirmou que
-  restaurar o próprio backup depois de eliminar um `evidence_records` que ele
-  contém fazia falhar a importação inteira. Corrigido na 0.164.0 para os
-  registos pedagógicos (`conflict`, nunca reposto). `interventions`,
-  `instruments` e `assessment_profiles` continuam suspeitas por reproduzir. O
-  Caderno da turma (v14) já procurava incluindo os eliminados.
 - Restauro de `ReportTemplate`/`ReportLibraryEntry` — hoje um relatório
   finalizado é autossuficiente (`template_snapshot`), pelo que isto só
   importaria para permitir gerar **novos** relatórios a partir de um modelo

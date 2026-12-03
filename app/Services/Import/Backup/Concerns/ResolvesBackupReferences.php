@@ -4,7 +4,9 @@ namespace App\Services\Import\Backup\Concerns;
 
 use App\Models\Organization;
 use App\Models\User;
+use App\Services\Import\Backup\DeletedRecordRecovery;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Illuminate\Support\Collection;
 
 /**
@@ -48,6 +50,89 @@ trait ResolvesBackupReferences
     private function elsewhereReason(): string
     {
         return $this->t('Este registo pertence a outra organização e não pode ser restaurado aqui.');
+    }
+
+    private function deletedReason(): string
+    {
+        return $this->t('Foi eliminado nesta conta depois da exportação. Continua eliminado, salvo se escolher recuperá-lo.');
+    }
+
+    private function inheritedDeletedReason(): string
+    {
+        return $this->t('Pertence a um registo eliminado nesta conta depois da exportação.');
+    }
+
+    /**
+     * Whether a parent row is a record deleted in the destination (and not
+     * recovered): its children stay out, with their own reason, instead of an
+     * `invalid` that would blame the file.
+     *
+     * @param  array<string, mixed>|null  $parentRow
+     */
+    private function isDeleted(?array $parentRow): bool
+    {
+        return $parentRow !== null && ($parentRow['classification'] ?? null) === 'deleted';
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function inheritedDeletedRow(?string $ulid = null): array
+    {
+        return ($ulid !== null ? ['ulid' => $ulid] : [])
+            + ['classification' => 'deleted', 'inherited' => true, 'reason' => $this->inheritedDeletedReason()];
+    }
+
+    /**
+     * The destination holds this record, but deleted after the export. It is
+     * never `new` (the ulid, or the identity, would collide on insert and fail
+     * the whole restore) and never brought back by omission.
+     *
+     * Not selected, or not recoverable: a `deleted` row. Selected AND
+     * recoverable: it is returned as `existing` carrying `recover => true`, so
+     * every child classifier treats it like a parent that is already there;
+     * `BuildImportPlan` turns it into `recover` at the end.
+     *
+     * @param  array<array-key, string>  $selected  the ulids the teacher chose to recover
+     * @param  array<string, mixed>  $extra  fields the preview labels the row by (`title`, `name`)
+     * @return array<string, mixed>
+     */
+    private function deletedRow(Model $trashed, string $ulid, array $selected, User $actor, Organization $destination, array $extra = []): array
+    {
+        $assessment = app(DeletedRecordRecovery::class)->assess($trashed, $actor, $destination);
+
+        if ($assessment['recoverable'] && in_array($ulid, $selected, true)) {
+            return $extra + [
+                'ulid' => $ulid, 'classification' => 'existing', 'recover' => true, 'existing_id' => $trashed->getKey(),
+                'recovery_label' => $assessment['label'], 'reason' => null,
+            ];
+        }
+
+        return $extra + [
+            'ulid' => $ulid, 'classification' => 'deleted', 'existing_id' => $trashed->getKey(), 'reason' => $this->deletedReason(),
+            'recoverable' => $assessment['recoverable'], 'recovery_label' => $assessment['label'],
+            'recovery_blocked_reason' => $assessment['blocked_reason'],
+        ];
+    }
+
+    /**
+     * Records of this organization deleted (soft) after the export, by ulid.
+     * Explicitly the destination's: another organization's deleted record is
+     * never read.
+     *
+     * @param  class-string<Model>  $modelClass
+     * @param  Collection<int, string>  $ulids
+     * @return Collection<string, Model>
+     */
+    private function trashedByUlid(string $modelClass, Collection $ulids, Organization $destination): Collection
+    {
+        if ($ulids->isEmpty()) {
+            return collect();
+        }
+
+        /** @var Collection<string, Model> */
+        return $modelClass::query()->withoutGlobalScope(SoftDeletingScope::class)->whereNotNull('deleted_at')
+            ->where('organization_id', $destination->getKey())->whereIn('ulid', $ulids)->get()->keyBy('ulid');
     }
 
     /**

@@ -103,9 +103,10 @@ class BuildImportPlan
     /**
      * @param  array<string, mixed>  $canonical
      * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
-     * @return array{rows: array<string, array<int, array<string, mixed>>>, counts: array<string, array<string, int>>, can_confirm: bool, blocking: list<string>}
+     * @param  array<string, list<string>>  $recover  the deleted records the teacher chose to bring back, by domain (`evidence_records`, `interventions`, `instruments`, `assessment_profiles`); nothing is recovered by omission
+     * @return array{rows: array<string, array<int, array<string, mixed>>>, counts: array<string, array<string, int>>, can_confirm: bool, blocking: list<string>, fingerprint: string}
      */
-    public function build(array $canonical, Organization $destination, User $actor, array $rowIssues): array
+    public function build(array $canonical, Organization $destination, User $actor, array $rowIssues, array $recover = []): array
     {
         $classesIn = $canonical['classes'] ?? [];
         $studentsIn = $canonical['students'] ?? [];
@@ -133,6 +134,8 @@ class BuildImportPlan
             $destination,
             $academicYears['byLabel'],
             $subjects['byName'],
+            $actor,
+            $recover['assessment_profiles'] ?? [],
         );
 
         $classRows = $this->classifyClasses($classesIn, $destination, $academicYears['byLabel'], $subjects['byName'], $structure['profileVersionsByUlid']);
@@ -193,6 +196,7 @@ class BuildImportPlan
             $structure['profileVersionsByUlid'],
             $structure['scaleResolution'],
             $structure['instrumentTypeResolution'],
+            $recover['instruments'] ?? [],
         );
 
         $records = $this->recordsPlan->build(
@@ -208,6 +212,8 @@ class BuildImportPlan
             $structure['periodsByUlid'],
             $structure['domainsByUlid'],
             $academicYears['byLabel'],
+            $recover['evidence_records'] ?? [],
+            $recover['interventions'] ?? [],
         );
 
         $instrumentsByUlid = collect($data['rows']['instruments'])->keyBy('ulid');
@@ -280,8 +286,6 @@ class BuildImportPlan
             $records['rows']['evidence_records'] ?? [],
         );
 
-        $issuesByDomain = collect($rowIssues)->groupBy('domain');
-
         $rows = array_merge(
             [
                 'academic_years' => $academicYears['rows'],
@@ -304,6 +308,13 @@ class BuildImportPlan
             $recordFollowups['rows'],
         );
 
+        $rows = $this->markRecoveredAndChanged($rows);
+
+        // Computed BEFORE the validation issues join the rows: the executor never
+        // gets them, and the two plans must hash the same thing.
+        $fingerprint = $this->fingerprint($rows);
+        $issuesByDomain = collect($rowIssues)->groupBy('domain');
+
         // Every domain, child rows included: a refused row of a flat child
         // domain (score, allocation, weight, response, cancelled occurrence)
         // is a descriptor like any other and must reach "Pontos a rever".
@@ -315,16 +326,27 @@ class BuildImportPlan
 
         $counts = [];
         $hasNew = false;
+        $hasRecover = false;
 
         foreach ($rows as $domain => $domainRows) {
-            $tally = ['new' => 0, 'existing' => 0, 'conflict' => 0, 'invalid' => 0, 'unsupported' => 0];
+            // `changed` is a SUBSET of `conflict` (an existing record whose data differs
+            // from the file); `recover` is never counted as `new`.
+            $tally = ['new' => 0, 'existing' => 0, 'conflict' => 0, 'invalid' => 0, 'unsupported' => 0, 'deleted' => 0, 'recover' => 0, 'changed' => 0];
 
             foreach ($domainRows as $row) {
                 $classification = (string) $row['classification'];
                 $tally[$classification] = ($tally[$classification] ?? 0) + 1;
 
+                if ($classification === 'conflict' && ($row['changed'] ?? false) === true) {
+                    $tally['changed']++;
+                }
+
                 if ($classification === 'new') {
                     $hasNew = true;
+                }
+
+                if ($classification === 'recover') {
+                    $hasRecover = true;
                 }
             }
 
@@ -337,8 +359,64 @@ class BuildImportPlan
             // `blocking`: motivos que impedem o restauro INTEIRO (nada é gravado a
             // meio). Hoje, números de lição que colidem com aulas do destino.
             'blocking' => $lessons['blocking'],
-            'can_confirm' => $hasNew && $lessons['blocking'] === [],
+            'can_confirm' => ($hasNew || $hasRecover) && $lessons['blocking'] === [],
+            'fingerprint' => $fingerprint,
         ];
+    }
+
+    /**
+     * The rows the child classifiers saw as `existing` + `recover` (a deleted
+     * record the teacher chose to bring back) become `recover` rows only now,
+     * after every dependent has treated them like a parent that is already there.
+     * A `conflict` row that differs from the file because the destination's own
+     * data differs gets `changed`, set in ONE place: every such row carries the
+     * same reason.
+     *
+     * @param  array<string, array<int, array<string, mixed>>>  $rows
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    private function markRecoveredAndChanged(array $rows): array
+    {
+        // Every «same identity, different data» reason — records, classes, students
+        // and enrolments alike — ends the same way.
+        $differsSuffix = $this->t('mas os dados diferem.');
+
+        foreach ($rows as $domain => $domainRows) {
+            foreach ($domainRows as $index => $row) {
+                if (($row['recover'] ?? false) === true) {
+                    $rows[$domain][$index] = array_filter([
+                        'ulid' => $row['ulid'], 'classification' => 'recover', 'existing_id' => $row['existing_id'],
+                        'recovery_label' => $row['recovery_label'] ?? null, 'reason' => null,
+                        'title' => $row['title'] ?? null, 'name' => $row['name'] ?? null,
+                    ], fn (mixed $value, string $key): bool => $value !== null || $key === 'reason' || $key === 'recovery_label', ARRAY_FILTER_USE_BOTH);
+                } elseif (($row['classification'] ?? null) === 'conflict' && isset($row['existing_id']) && str_ends_with((string) ($row['reason'] ?? ''), $differsSuffix)) {
+                    $rows[$domain][$index]['changed'] = true;
+                }
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * What the teacher sees, and nothing else: per domain and row, the identity
+     * (the ulid, or the position for the rows that have none), the
+     * classification and whether it can be recovered. Free text never enters.
+     *
+     * @param  array<string, array<int, array<string, mixed>>>  $rows
+     */
+    private function fingerprint(array $rows): string
+    {
+        ksort($rows);
+        $shape = [];
+
+        foreach ($rows as $domain => $domainRows) {
+            foreach (array_values($domainRows) as $index => $row) {
+                $shape[$domain][] = [$row['ulid'] ?? $index, $row['classification'], $row['recoverable'] ?? null];
+            }
+        }
+
+        return hash('sha256', (string) json_encode($shape));
     }
 
     /**

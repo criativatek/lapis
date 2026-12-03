@@ -51,6 +51,11 @@ class BuildResultsAnalysisNotesPlan
 
         $rows = collect($notesIn)->map(function (array $row) use ($instrumentsByUlid, $lookups, $byBusinessKey, $actor): array {
             $instrument = $instrumentsByUlid->get($row['instrument_ulid']);
+
+            if ($this->isDeleted($instrument)) {
+                return $this->inheritedDeletedRow($row['ulid']);
+            }
+
             $instrumentResolvable = $instrument !== null && in_array($instrument['classification'], ['new', 'existing'], true);
             $instrumentRealId = ($instrument !== null && $instrument['classification'] === 'existing' && isset($instrument['existing_id']))
                 ? (int) $instrument['existing_id']

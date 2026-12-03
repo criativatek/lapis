@@ -355,7 +355,11 @@ final class BuildRecordFollowupPlan
         $inDestination = $destinationRecords->get($recordUlid);
 
         if ($inDestination !== null) {
-            if ($inDestination->trashed() || $expectedClassId === null || $expectedEnrollmentId === null) {
+            // A deleted record the teacher chose to recover is back by the time the
+            // declaration is written: it counts as present, like any live one.
+            $recovered = $inDestination->trashed() && ($evidenceByUlid->get($recordUlid)['recover'] ?? false) === true;
+
+            if (($inDestination->trashed() && ! $recovered) || $expectedClassId === null || $expectedEnrollmentId === null) {
                 return null;
             }
 

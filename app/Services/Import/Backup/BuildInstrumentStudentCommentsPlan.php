@@ -49,6 +49,11 @@ class BuildInstrumentStudentCommentsPlan
 
         $rows = collect($commentsIn)->map(function (array $row) use ($instrumentsByUlid, $enrollmentsByUlid, $lookups, $byBusinessKey, $actor): array {
             $instrument = $instrumentsByUlid->get($row['instrument_ulid']);
+
+            if ($this->isDeleted($instrument)) {
+                return $this->inheritedDeletedRow($row['ulid']);
+            }
+
             $enrollment = $enrollmentsByUlid->get($row['enrollment_ulid']);
 
             $instrumentResolvable = $instrument !== null && in_array($instrument['classification'], ['new', 'existing'], true);

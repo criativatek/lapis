@@ -5,7 +5,10 @@ import { defineComponent, h, reactive } from 'vue';
 import Preview from './Preview.vue';
 
 // The errors a confirmation comes back with — set per test, cleared after.
-const { formErrors } = vi.hoisted(() => ({ formErrors: {} as Record<string, string> }));
+const { formErrors, forms } = vi.hoisted(() => ({
+    formErrors: {} as Record<string, string>,
+    forms: [] as Record<string, unknown>[],
+}));
 
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({
@@ -21,14 +24,19 @@ vi.mock('@inertiajs/vue3', () => ({
             () =>
                 h('a', { 'data-href': props.href }, slots.default?.()),
     }),
-    useForm: (data: Record<string, unknown>) =>
-        reactive({
+    useForm: (data: Record<string, unknown>) => {
+        const form = reactive({
             ...data,
             processing: false,
             errors: formErrors,
             post: vi.fn(),
             delete: vi.fn(),
-        }),
+        });
+
+        forms.push(form);
+
+        return form;
+    },
 }));
 
 const wrappers: VueWrapper[] = [];
@@ -100,6 +108,7 @@ function mountPreview() {
 
 afterEach(() => {
     wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
+    forms.splice(0);
     Object.keys(formErrors).forEach((key) => delete formErrors[key]);
 });
 
@@ -313,5 +322,171 @@ describe('imports/data/Preview — numeração das lições em conflito com o de
 
         expect(wrapper.find('[data-test="restore-blocking"]').exists()).toBe(false);
         expect(wrapper.text()).toContain('Importar dados');
+    });
+});
+
+describe('imports/data/Preview — recuperação de informação eliminada', () => {
+    type PlanProp = NonNullable<InstanceType<typeof Preview>['$props']['plan']>;
+    type Row = PlanProp['rows'][string][number];
+    type CountsProp = PlanProp['counts'][string];
+
+    function mountPlan(
+        rows: Record<string, Row[]>,
+        counts: Record<string, CountsProp>,
+        extra: Record<string, unknown> = {},
+        summary: Record<string, unknown> | null = null,
+    ) {
+        const wrapper = mount(Preview, {
+            attachTo: document.body,
+            props: {
+                dataImport: {
+                    ulid: '01J0000000000000000000000D',
+                    status: summary === null ? 'pending' : 'imported',
+                    status_label: summary === null ? 'Por confirmar' : 'Importado',
+                    original_filename: 'backup.zip',
+                    source_schema_version: 22,
+                    source_app_version: '0.204.0',
+                    source_generated_at: null,
+                    source_organization: null,
+                    summary,
+                    failure_reason: null,
+                },
+                destination: { name: 'Org fictícia', type: 'personal' },
+                plan: { rows, counts, can_confirm: false, ...extra } as never,
+            },
+        });
+        wrappers.push(wrapper);
+
+        return wrapper;
+    }
+
+    const deletedRows: Record<string, Row[]> = {
+        evidence_records: [
+            { classification: 'deleted', reason: null, ulid: 'U1', recoverable: true, recovery_label: 'Registo A · 7.º Z' },
+            { classification: 'deleted', reason: null, ulid: 'U2', recoverable: false, recovery_label: 'Registo B', recovery_blocked_reason: 'Já existe um registo atual equivalente.' },
+            { classification: 'deleted', reason: 'filha', ulid: 'U3', inherited: true },
+        ],
+        interventions: [
+            { classification: 'deleted', reason: null, ulid: 'U4', recoverable: true, recovery_label: 'Medida C' },
+        ],
+    };
+    const deletedCounts = {
+        evidence_records: tally({ deleted: 3, existing: 1 }),
+        interventions: tally({ deleted: 1 }),
+    };
+
+    function plan(extra: Record<string, unknown> = {}) {
+        return mountPlan(deletedRows, deletedCounts, { fingerprint: 'fp-1', ...extra });
+    }
+
+    it('um plano antigo, sem campos novos, renderiza como antes', () => {
+        const wrapper = mountPreview();
+
+        expect(wrapper.find('[data-test="restore-deleted"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain('Pontos a rever');
+        expect(wrapper.text()).toContain('Importar dados');
+    });
+
+    it('distingue Alterados, Eliminados e Conflitos, subtraindo os alterados dos conflitos', () => {
+        const wrapper = mountPlan(
+            { classifications: [] },
+            { classifications: tally({ new: 2, existing: 4, conflict: 5, changed: 3, deleted: 2, recover: 1 }) },
+        );
+        const headers = wrapper.findAll('th').map((th) => th.text());
+        const cells = wrapper.findAll('tbody tr').find((tr) => tr.text().startsWith('Classificações'))!.findAll('td').map((td) => td.text());
+
+        expect(headers).toEqual(['Tipo', 'Novos', 'Existentes', 'Alterados', 'Eliminados', 'Conflitos', 'Inválidos', 'Não suportados']);
+        expect(cells).toEqual(['Classificações', '2', '4', '3', '3', '2', '0', '0']);
+        expect(wrapper.get('[data-test="counts-legend"]').text()).toContain('mantém-se a versão atual');
+    });
+
+    it('um domínio só com eliminados aparece na tabela', () => {
+        const wrapper = mountPlan({ interventions: [] }, { interventions: tally({ deleted: 2 }) });
+
+        expect(wrapper.text()).toContain('Estratégias e medidas');
+    });
+
+    it('sem linhas eliminadas não mostra a secção', () => {
+        expect(mountPlan({ lessons: [] }, { lessons: tally({ new: 1 }) }).find('[data-test="restore-deleted"]').exists()).toBe(false);
+    });
+
+    it('a opção de recuperar começa desmarcada e a lista escondida', () => {
+        const wrapper = plan();
+
+        expect(wrapper.find('[data-test="restore-deleted"]').exists()).toBe(true);
+        expect(wrapper.get('[data-test="recover-opt-in"]').attributes('aria-checked')).toBe('false');
+        expect(wrapper.findAll('[data-test="recover-row"]')).toHaveLength(0);
+    });
+
+    it('depois do opt-in lista as recuperáveis com checkbox desmarcada e as bloqueadas com motivo, sem checkbox; as herdadas não aparecem', async () => {
+        const wrapper = plan();
+
+        await wrapper.get('[data-test="recover-opt-in"]').trigger('click');
+
+        const rows = wrapper.findAll('[data-test="recover-row"]');
+        expect(rows).toHaveLength(3);
+        expect(rows[0].text()).toContain('Registo A · 7.º Z');
+        expect(rows[0].get('[role="checkbox"]').attributes('aria-checked')).toBe('false');
+        expect(rows[1].text()).toContain('Já existe um registo atual equivalente.');
+        expect(rows[1].find('[role="checkbox"]').exists()).toBe(false);
+        expect(wrapper.get('[data-test="restore-deleted"]').text()).not.toContain('filha');
+    });
+
+    it('os eliminados não entram em «Pontos a rever»', () => {
+        expect(plan().text()).not.toContain('Pontos a rever');
+    });
+
+    it('selecionar uma linha ativa o botão mesmo com can_confirm falso, e o POST leva a impressão digital e os ulids', async () => {
+        const wrapper = plan();
+
+        expect(wrapper.get('button[disabled]').text()).toContain('Nada novo para importar');
+
+        await wrapper.get('[data-test="recover-opt-in"]').trigger('click');
+        await wrapper.findAll('[data-test="recover-row"]')[0].get('[role="checkbox"]').trigger('click');
+
+        expect(wrapper.text()).toContain('Importar dados');
+        expect(wrapper.text()).not.toContain('Nada novo para importar');
+
+        (wrapper.vm as unknown as { confirmImport: () => void }).confirmImport();
+
+        const form = forms.find((f) => 'recover' in f)!;
+        expect(form.plan_fingerprint).toBe('fp-1');
+        expect(form.recover).toEqual({ evidence_records: ['U1'], interventions: [], instruments: [], assessment_profiles: [] });
+        expect(form.post).toHaveBeenCalledWith('/data-imports/01J0000000000000000000000D/confirm');
+    });
+
+    it('«Selecionar todos» marca só as recuperáveis do grupo e desmarcar o opt-in limpa a seleção', async () => {
+        const wrapper = plan();
+
+        await wrapper.get('[data-test="recover-opt-in"]').trigger('click');
+        const selectAll = wrapper.findAll('button').filter((b) => b.text() === 'Selecionar todos');
+        await selectAll[0].trigger('click');
+
+        const vm = wrapper.vm as unknown as { confirmImport: () => void };
+        vm.confirmImport();
+        const form = forms.find((f) => 'recover' in f)!;
+        expect(form.recover).toMatchObject({ evidence_records: ['U1'] });
+
+        await wrapper.get('[data-test="recover-opt-in"]').trigger('click');
+        vm.confirmImport();
+        expect(form.recover).toEqual({ evidence_records: [], interventions: [], instruments: [], assessment_profiles: [] });
+    });
+
+    it('uma linha alterada diz que fica a versão atual', () => {
+        const wrapper = mountPlan(
+            { instruments: [{ classification: 'conflict', changed: true, reason: 'Os dados diferem.', label: 'Teste 1' }] },
+            { instruments: tally({ conflict: 1, changed: 1 }) },
+        );
+
+        expect(wrapper.text()).toContain('Alterado (fica a versão atual)');
+        expect(wrapper.text()).toContain('Os dados diferem.');
+    });
+
+    it('o resumo mostra o que foi recuperado', () => {
+        const text = mountPlan({}, {}, {}, { evidence_records_recovered: 2, interventions_recovered: 0, instruments_recovered: 1 }).text();
+
+        expect(text).toContain('Informação eliminada recuperada');
+        expect(text).toContain('2 recuperados');
+        expect(text).toContain('1 recuperados');
     });
 });

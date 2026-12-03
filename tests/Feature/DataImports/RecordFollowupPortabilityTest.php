@@ -422,8 +422,8 @@ class RecordFollowupPortabilityTest extends TestCase
 
         $import = $this->uploadInto($file, $this->teacher, $this->organization);
         $plan = $this->planFor($import, $this->teacher, $this->organization);
-        $this->assertSame(['new' => 0, 'existing' => 2, 'conflict' => 0, 'invalid' => 0, 'unsupported' => 0], $plan['counts']['record_followup_cases']);
-        $this->assertSame(['new' => 0, 'existing' => 3, 'conflict' => 0, 'invalid' => 0, 'unsupported' => 0], $plan['counts']['record_followup_confirmations']);
+        $this->assertSame(['new' => 0, 'existing' => 2, 'conflict' => 0, 'invalid' => 0, 'unsupported' => 0, 'deleted' => 0, 'recover' => 0, 'changed' => 0], $plan['counts']['record_followup_cases']);
+        $this->assertSame(['new' => 0, 'existing' => 3, 'conflict' => 0, 'invalid' => 0, 'unsupported' => 0, 'deleted' => 0, 'recover' => 0, 'changed' => 0], $plan['counts']['record_followup_confirmations']);
 
         $this->forgetFollowups($this->organization);
         $first = $this->confirm($this->uploadInto($file, $this->teacher, $this->organization), $this->teacher, $this->organization);
@@ -572,8 +572,8 @@ class RecordFollowupPortabilityTest extends TestCase
 
         // Issue #61: the deleted record is a conflict, not a failed restore.
         $record = $this->planRow($plan, 'evidence_records', $this->anaLateness[3]->ulid);
-        $this->assertSame('conflict', $record['classification']);
-        $this->assertStringContainsString('eliminado no destino', $record['reason']);
+        $this->assertSame('deleted', $record['classification']);
+        $this->assertStringContainsString('Continua eliminado', $record['reason']);
 
         $confirmation = $this->planRow($plan, 'record_followup_confirmations', $this->inForce->ulid);
         $this->assertSame('new', $confirmation['classification']);

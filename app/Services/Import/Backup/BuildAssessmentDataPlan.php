@@ -53,6 +53,7 @@ class BuildAssessmentDataPlan
      * @param  Collection<string, array<string, mixed>>  $profileVersionsByUlid
      * @param  ScaleResolution  $scaleResolution
      * @param  InstrumentTypeResolution  $instrumentTypeResolution
+     * @param  list<string>  $recoverInstruments  ulids of the deleted elements the teacher chose to recover
      * @return array{rows: array<string, array<int, array<string, mixed>>>}
      */
     public function build(
@@ -75,8 +76,9 @@ class BuildAssessmentDataPlan
         Collection $profileVersionsByUlid,
         array $scaleResolution,
         array $instrumentTypeResolution,
+        array $recoverInstruments = [],
     ): array {
-        $instrumentRows = $this->classifyInstruments($instrumentsIn, $destination, $classesByUlid, $periodsByUlid, $instrumentTypeResolution, $scaleResolution);
+        $instrumentRows = $this->classifyInstruments($instrumentsIn, $destination, $classesByUlid, $periodsByUlid, $instrumentTypeResolution, $scaleResolution, $actor, $recoverInstruments);
         $instrumentsByUlid = collect($instrumentRows)->keyBy('ulid');
 
         $instrumentGroupRows = $this->classifyInstrumentGroups($instrumentGroupsIn, $destination, $instrumentsByUlid);
@@ -123,17 +125,26 @@ class BuildAssessmentDataPlan
      * @param  Collection<string, array<string, mixed>>  $periodsByUlid
      * @param  InstrumentTypeResolution  $instrumentTypeResolution
      * @param  ScaleResolution  $scaleResolution
+     * @param  array<array-key, string>  $recover  the ulids of the deleted records the teacher chose to recover
      * @return array<int, array<string, mixed>>
      */
-    private function classifyInstruments(array $instrumentsIn, Organization $destination, Collection $classesByUlid, Collection $periodsByUlid, array $instrumentTypeResolution, array $scaleResolution): array
+    private function classifyInstruments(array $instrumentsIn, Organization $destination, Collection $classesByUlid, Collection $periodsByUlid, array $instrumentTypeResolution, array $scaleResolution, User $actor, array $recover): array
     {
         $ulids = collect($instrumentsIn)->pluck('ulid');
         $lookups = $this->ulidLookups(Instrument::class, $ulids, $destination);
+        $deleted = $this->trashedByUlid(Instrument::class, $ulids, $destination);
         $classIds = $classesByUlid->pluck('existing_id')->filter();
-        $byBusinessKey = $classIds->isEmpty() ? collect() : Instrument::query()->where('organization_id', $destination->getKey())->whereIn('class_id', $classIds)->get()
+        $byBusinessKey = $classIds->isEmpty() ? collect() : Instrument::withTrashed()->where('organization_id', $destination->getKey())->whereIn('class_id', $classIds)->get()
+            ->sortBy(fn (Instrument $instrument): int => $instrument->trashed() ? 0 : 1)
             ->keyBy(fn (Instrument $instrument): string => "{$instrument->class_id}:".($instrument->academic_period_id ?? 'null').":{$instrument->title}:".$instrument->applied_on->toDateString());
 
-        return collect($instrumentsIn)->map(function (array $row) use ($classesByUlid, $periodsByUlid, $instrumentTypeResolution, $scaleResolution, $lookups, $byBusinessKey): array {
+        return collect($instrumentsIn)->map(function (array $row) use ($classesByUlid, $periodsByUlid, $instrumentTypeResolution, $scaleResolution, $lookups, $byBusinessKey, $deleted, $recover, $actor, $destination): array {
+            $deletedSinceExport = $deleted->get($row['ulid']);
+
+            if ($deletedSinceExport !== null) {
+                return $this->deletedRow($deletedSinceExport, $row['ulid'], $recover, $actor, $destination, ['title' => $row['title']]);
+            }
+
             $existing = $lookups['existing']->get($row['ulid']);
 
             if ($existing !== null) {
@@ -168,6 +179,10 @@ class BuildAssessmentDataPlan
             if ($lookups['elsewhere']->has($row['ulid']) && $class['classification'] === 'existing' && ($period === null || $period['classification'] === 'existing')) {
                 $match = $byBusinessKey->get("{$class['existing_id']}:".($period['existing_id'] ?? 'null').":{$row['title']}:{$row['applied_on']}");
 
+                if ($match !== null && $match->trashed()) {
+                    return $this->deletedRow($match, $row['ulid'], $recover, $actor, $destination, ['title' => $row['title']]);
+                }
+
                 if ($match !== null) {
                     $diverges = $match->title !== $row['title'] || $match->status->value !== $row['status'];
 
@@ -200,6 +215,10 @@ class BuildAssessmentDataPlan
             ->keyBy(fn (InstrumentGroup $group): string => "{$group->instrument_id}:{$group->sequence}");
 
         return collect($groupsIn)->map(function (array $row) use ($instrumentsByUlid, $lookups, $byBusinessKey): array {
+            if ($this->isDeleted($instrumentsByUlid->get($row['instrument_ulid']))) {
+                return $this->inheritedDeletedRow($row['ulid']);
+            }
+
             $existing = $lookups['existing']->get($row['ulid']);
 
             if ($existing !== null) {
@@ -244,6 +263,10 @@ class BuildAssessmentDataPlan
             ->keyBy(fn (InstrumentItem $item): string => "{$item->instrument_id}:{$item->code}");
 
         return collect($itemsIn)->map(function (array $row) use ($instrumentsByUlid, $groupsByUlid, $scaleResolution, $lookups, $byBusinessKey): array {
+            if ($this->isDeleted($instrumentsByUlid->get($row['instrument_ulid']))) {
+                return $this->inheritedDeletedRow($row['ulid']);
+            }
+
             $existing = $lookups['existing']->get($row['ulid']);
 
             if ($existing !== null) {
@@ -292,6 +315,11 @@ class BuildAssessmentDataPlan
     {
         return collect($rowsIn)->map(function (array $row) use ($itemsByUlid, $domainsByUlid): array {
             $item = $itemsByUlid->get($row['item_ulid']);
+
+            if ($this->isDeleted($item)) {
+                return $this->inheritedDeletedRow();
+            }
+
             $domain = $domainsByUlid->get($row['domain_ulid']);
             $itemResolvable = $item !== null && in_array($item['classification'], ['new', 'existing'], true);
             $domainResolvable = $domain !== null && in_array($domain['classification'], ['new', 'existing'], true);
@@ -328,6 +356,11 @@ class BuildAssessmentDataPlan
 
         return collect($scoresIn)->map(function (array $row) use ($itemsByUlid, $enrollmentsByUlid, $scaleResolution, $actor, $existing): array {
             $item = $itemsByUlid->get($row['item_ulid']);
+
+            if ($this->isDeleted($item)) {
+                return $this->inheritedDeletedRow();
+            }
+
             $enrollment = $enrollmentsByUlid->get($row['enrollment_ulid']);
             $itemResolvable = $item !== null && in_array($item['classification'], ['new', 'existing'], true);
             $enrollmentResolvable = $enrollment !== null && in_array($enrollment['classification'], ['new', 'existing'], true);
