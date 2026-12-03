@@ -321,7 +321,11 @@ class BuildAssessmentTimeline
      */
     protected function keptMoments(SchoolClass $class, array $periods, array &$domains, array $students): array
     {
+        // SÓ A VERSÃO EM VIGOR de cada momento: uma pauta que pertence a uma
+        // versão substituída por retificação não é um ponto da linha — seria
+        // ler duas fontes contraditórias do mesmo momento (E08, §3.4.2).
         $exports = EvaluationSheetExport::query()
+            ->notSuperseded()
             ->where('class_id', $class->getKey())
             ->where('adapter', 'snapshot')
             ->whereIn('academic_period_id', array_keys($periods))

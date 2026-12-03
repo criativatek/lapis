@@ -19,6 +19,8 @@ use App\Services\Audit\AuditLog;
 use App\Support\Assessment\AssessmentMomentException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Faz de um fluxo de confirmação que já existe um MOMENTO de consolidação.
@@ -131,6 +133,68 @@ class ConsolidateAssessmentMoment
         });
     }
 
+    /**
+     * PUBLICAR AS CLASSIFICAÇÕES de um período é uma confirmação formal do
+     * professor (§3.2.5): se o final desse período ainda não está consolidado,
+     * consolida-se aqui, sem segunda operação.
+     *
+     * Título estrutural do período, data de referência por omissão, âmbito do
+     * período como pauta pedida e a acumulada como companheira. Se já existe um
+     * momento VÁLIDO de final de período para a turma e o período, não faz
+     * nada: o professor retifica quando quiser.
+     *
+     * NUNCA IMPEDE NEM REVERTE A PUBLICAÇÃO. Chama-se DEPOIS de a transação da
+     * publicação ter sido confirmada, tem a sua própria transação (a captura das
+     * duas pautas e o cabeçalho nascem juntos ou não nascem) e engole qualquer
+     * falha — uma data que não cabe no período, uma turma sem perfil, um erro
+     * inesperado —, que fica só no registo técnico. O professor publicou; o
+     * momento fica por consolidar e continua a ser sugerido.
+     *
+     * @return AssessmentMoment|null o momento criado; null se já havia um válido ou não foi possível
+     */
+    public function onClassificationsPublished(SchoolClass $class, AcademicPeriod $period, User $author): ?AssessmentMoment
+    {
+        try {
+            if ($class->assessment_profile_version_id === null) {
+                return null;
+            }
+
+            $already = AssessmentMoment::query()
+                ->where('class_id', $class->id)
+                ->where('academic_period_id', $period->id)
+                ->where('kind', AssessmentMomentKind::PeriodFinal)
+                ->where('status', AssessmentMomentStatus::Valid)
+                ->exists();
+
+            if ($already) {
+                return null;
+            }
+
+            [, $moment] = $this->captureAndConsolidate(
+                $class,
+                $period,
+                ClassificationScope::Period,
+                $this->sheets->suggestedLabel($period, SheetMomentKind::Final),
+                Carbon::parse($this->sheets->defaultEffectiveDate($period)->toDateString()),
+                $author,
+                SheetMomentKind::Final,
+                AssessmentMomentOrigin::ClassificationPublish,
+            );
+
+            return $moment;
+        } catch (Throwable $exception) {
+            // Sem nomes nem dados de alunos: só onde e porquê.
+            Log::warning('O momento final não foi consolidado ao publicar as classificações.', [
+                'class_id' => (int) $class->id,
+                'academic_period_id' => (int) $period->id,
+                'exception' => $exception::class,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return null;
+        }
+    }
+
     protected function otherScope(ClassificationScope $scope): ClassificationScope
     {
         return $scope === ClassificationScope::Period ? ClassificationScope::Accumulated : ClassificationScope::Period;
@@ -237,8 +301,9 @@ class ConsolidateAssessmentMoment
      * nunca de ler palavras no título.
      *
      * Intercalar se o separador era o intercalar. Senão, final de período
-     * quando o título é o estrutural que a lista sugere para este período, e
-     * personalizado quando o professor escreveu o seu (§3.2.4). A comparação é
+     * quando o título é o estrutural que a lista sugere para este período,
+     * final do ano letivo quando é o estrutural do ano e a unidade é a última,
+     * e personalizado quando o professor escreveu o seu (§3.2.4). A comparação é
      * com a MESMA função que gera a sugestão, para as duas nunca divergirem.
      */
     protected function kindFor(SheetMomentKind $moment, EvaluationSheetExport $primary): AssessmentMomentKind
@@ -247,10 +312,19 @@ class ConsolidateAssessmentMoment
             return AssessmentMomentKind::Interim;
         }
 
-        $structural = $this->sheets->suggestedLabel($primary->academicPeriod, SheetMomentKind::Final);
+        $period = $primary->academicPeriod;
 
-        return $primary->moment_label === $structural
-            ? AssessmentMomentKind::PeriodFinal
-            : AssessmentMomentKind::Custom;
+        if ($primary->moment_label === $this->sheets->suggestedLabel($period, SheetMomentKind::Final)) {
+            return AssessmentMomentKind::PeriodFinal;
+        }
+
+        // O final do ano letivo: o título estrutural do ano, e só na ÚLTIMA
+        // unidade temporal. Noutra unidade é um título personalizado qualquer.
+        if ($this->sheets->closesTheYear($period)
+            && $primary->moment_label === $this->sheets->yearFinalTitle($primary->schoolClass->academicYear)) {
+            return AssessmentMomentKind::YearFinal;
+        }
+
+        return AssessmentMomentKind::Custom;
     }
 }

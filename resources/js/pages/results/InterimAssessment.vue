@@ -294,7 +294,10 @@ function print(): void {
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
+                <!-- Só a versão em vigor se compara e se exporta: uma fotografia
+                     substituída por retificação fica só para consulta (E08). -->
                 <Link
+                    v-if="!moment || moment.is_valid"
                     :href="`/classes/${schoolClass.ulid}/avaliacoes-intercalares/${interim.ulid}/comparar`"
                     class="rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90"
                 >
@@ -303,7 +306,7 @@ function print(): void {
                 <!-- Only where the capability is there: a school that never
                      uses INOVAR never meets this. -->
                 <Link
-                    v-if="canExportToInovar"
+                    v-if="canExportToInovar && (!moment || moment.is_valid)"
                     :href="`/classes/${schoolClass.ulid}/exports/inovar/${periodUlid}?intercalar=${interim.ulid}`"
                     class="rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:bg-muted/40"
                 >

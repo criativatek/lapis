@@ -5,8 +5,9 @@ namespace App\Models;
 /**
  * QUE MOMENTO DA AVALIAÇÃO um momento de consolidação identifica.
  *
- * `YearFinal` está previsto aqui e no CHECK da tabela, mas nenhum fluxo o cria
- * nesta versão. O «final de semestre» NÃO é um tipo à parte: é um
+ * `YearFinal` nasce quando o professor guarda a Pauta da ÚLTIMA unidade temporal
+ * do ano com o título estrutural do final de ano (ConsolidateAssessmentMoment::kindFor).
+ * O «final de semestre» NÃO é um tipo à parte: é um
  * `PeriodFinal` cujo período é um semestre — o rótulo deriva do período a que
  * o momento pertence (`displayLabel`), nunca de uma palavra escrita aqui (§6).
  */

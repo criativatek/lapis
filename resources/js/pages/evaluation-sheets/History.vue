@@ -3,8 +3,9 @@ import { Head, Link } from '@inertiajs/vue3';
 import { Download, History as HistoryIcon, Printer } from '@lucide/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import AssessmentMomentCard from '@/components/evaluation-sheets/AssessmentMomentCard.vue';
+import FormalMomentsList from '@/components/evaluation-sheets/FormalMomentsList.vue';
 import Heading from '@/components/Heading.vue';
-import type { AssessmentMomentChain, EvaluationSheetHistoryEntry } from '@/types';
+import type { AssessmentMomentChain, EvaluationSheetHistoryEntry, FormalMoment } from '@/types';
 
 /**
  * Pautas guardadas — os MOMENTOS da avaliação e, a seguir, as pautas guardadas
@@ -32,6 +33,8 @@ defineProps<{
     schoolClass: { ulid: string; label: string; subject: string };
     /** Opcional: páginas e testes anteriores à consolidação não o enviam. */
     moments?: AssessmentMomentChain[];
+    /** Os momentos formais do ano e o estado de cada um. Opcional pela mesma razão. */
+    formalMoments?: FormalMoment[];
     /** SÓ as pautas guardadas antes da consolidação histórica. */
     entries: EvaluationSheetHistoryEntry[];
 }>();
@@ -85,6 +88,8 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
                 ← Voltar à pauta atual
             </Link>
         </div>
+
+        <FormalMomentsList v-if="formalMoments?.length" :moments="formalMoments" />
 
         <EmptyState
             v-if="entries.length === 0 && !(moments?.length)"

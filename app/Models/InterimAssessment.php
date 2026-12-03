@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToOrganization;
 use App\Support\Hashing\CanonicalPayload;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -140,6 +141,26 @@ class InterimAssessment extends Model
     public static function hashFor(array $snapshot): string
     {
         return CanonicalPayload::hash($snapshot);
+    }
+
+    /**
+     * SÓ AS QUE NÃO FORAM SUBSTITUÍDAS por uma retificação do seu momento
+     * (E08): leituras analíticas e listas de escolha usam isto, para uma versão
+     * substituída nunca ser lida como a que está em vigor. As anteriores à
+     * consolidação histórica não têm momento e entram sempre. Abrir uma
+     * substituída continua possível — é história, e diz que foi substituída.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeNotSuperseded(Builder $query): Builder
+    {
+        return $query->whereNotExists(function ($sub): void {
+            $sub->selectRaw('1')
+                ->from('assessment_moments')
+                ->whereColumn('assessment_moments.interim_assessment_id', 'interim_assessments.id')
+                ->where('assessment_moments.status', AssessmentMomentStatus::Superseded->value);
+        });
     }
 
     /**

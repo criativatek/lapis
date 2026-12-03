@@ -1,7 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
-import type { AssessmentMomentChain, AssessmentMomentVersion, EvaluationSheetHistoryEntry } from '@/types';
+import type { AssessmentMomentChain, AssessmentMomentVersion, EvaluationSheetHistoryEntry, FormalMoment } from '@/types';
 import History from './History.vue';
 
 const mocks = vi.hoisted(() => ({ post: vi.fn() }));
@@ -93,11 +93,12 @@ function chain(): AssessmentMomentChain {
 
 const wrappers: ReturnType<typeof mount>[] = [];
 
-function mountHistory(props: { moments?: AssessmentMomentChain[]; entries?: EvaluationSheetHistoryEntry[] } = {}) {
+function mountHistory(props: { moments?: AssessmentMomentChain[]; entries?: EvaluationSheetHistoryEntry[]; formalMoments?: FormalMoment[] } = {}) {
     const wrapper = mount(History, {
         props: {
             schoolClass: { ulid: 'c1', label: '7.º A', subject: 'Português' },
             moments: props.moments ?? [],
+            formalMoments: props.formalMoments,
             entries: props.entries ?? [],
         },
     });
@@ -201,5 +202,38 @@ describe('History — momentos', () => {
         await flushPromises();
 
         expect(wrapper.text()).toContain('Nada mudou desde a consolidação');
+    });
+});
+
+describe('History — momentos formais', () => {
+    const formal: FormalMoment = {
+        key: 'period_final:p1',
+        type: 'period_final',
+        type_label: 'Final de período',
+        moment: 'final',
+        period_ulid: 'p1',
+        unit_label: '1.º Semestre',
+        title: '1.º Semestre',
+        state: 'to_consolidate',
+        state_label: 'Por consolidar',
+        moment_ulid: null,
+        href: '/classes/c1/pauta-avaliacao/p1?consolidar=period_final',
+        starts_on: '2026-09-14',
+        ends_on: '2027-01-29',
+    };
+
+    it('mostra o bloco «Momentos formais» com a ligação à Pauta certa', () => {
+        const wrapper = mountHistory({ formalMoments: [formal] });
+        const block = wrapper.find('[data-testid="formal-moments"]');
+
+        expect(block.text()).toContain('Momentos formais');
+        expect(block.text()).toContain('Por consolidar');
+        expect(block.find('a').attributes('href')).toBe('/classes/c1/pauta-avaliacao/p1?consolidar=period_final');
+    });
+
+    it('sem a prop (páginas anteriores) não desenha o bloco', () => {
+        const wrapper = mountHistory();
+
+        expect(wrapper.find('[data-testid="formal-moments"]').exists()).toBe(false);
     });
 });

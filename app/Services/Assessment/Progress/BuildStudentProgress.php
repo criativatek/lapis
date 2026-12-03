@@ -425,7 +425,10 @@ class BuildStudentProgress
      */
     protected function interimsOf(SchoolClass $class, Enrollment $enrollment): Collection
     {
+        // Só as que estão em vigor: uma intercalar substituída por
+        // retificação do seu momento não entra no percurso do aluno (E08).
         return InterimAssessment::query()
+            ->notSuperseded()
             ->where('class_id', $class->getKey())
             ->orderBy('reference_date')
             ->get();

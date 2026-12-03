@@ -207,6 +207,11 @@ class InterimAssessmentController extends Controller
         Gate::authorize('view', $class);
         abort_unless((int) $interimAssessment->class_id === (int) $class->id, 404);
 
+        // Comparar é uma leitura analítica: só da versão em vigor. Uma
+        // fotografia substituída por retificação continua a abrir-se (história),
+        // mas não se compara como se fosse a que vale (E08, §3.4.2).
+        abort_unless(InterimAssessment::query()->notSuperseded()->whereKey($interimAssessment->id)->exists(), 404);
+
         return Inertia::render('results/InterimComparison', [
             'schoolClass' => [
                 'ulid' => $class->ulid,

@@ -142,7 +142,10 @@ class ClassStatisticsController extends Controller
                 : $this->capture->suggestedName($class, $selectedPeriod),
             // What has already been kept, oldest first: a class's own timeline
             // of moments, which Relatórios will later read as one (§28).
+            // Só as que estão em vigor: uma substituída por retificação não se
+            // oferece (E08). Continua a abrir-se pela sua própria página.
             'interimAssessments' => InterimAssessment::query()
+                ->notSuperseded()
                 ->where('class_id', $class->id)
                 ->with('academicPeriod')
                 ->orderBy('reference_date')

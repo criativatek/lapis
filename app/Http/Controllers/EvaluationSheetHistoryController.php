@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Assessment\CaptureEvaluationSheet;
 use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
 use App\Services\Assessment\Moments\PresentAssessmentMoment;
+use App\Services\Assessment\Moments\SuggestFormalMoments;
 use App\Services\Audit\AuditLog;
 use App\Support\Assessment\EvaluationSheetException;
 use App\Support\Usage\UsageEventType;
@@ -49,6 +50,7 @@ class EvaluationSheetHistoryController extends Controller
         protected AuditLog $audit,
         protected ConsolidateAssessmentMoment $moments,
         protected PresentAssessmentMoment $presenter,
+        protected SuggestFormalMoments $formalMoments,
     ) {}
 
     public function store(Request $request, SchoolClass $class, AcademicPeriod $period, UsageRecorder $usage): RedirectResponse
@@ -155,6 +157,9 @@ class EvaluationSheetHistoryController extends Controller
                 'label' => $class->label,
                 'subject' => $class->subject->name,
             ],
+            // OS MOMENTOS FORMAIS DO ANO e o estado de cada um — uma leitura
+            // do calendário e dos momentos válidos; nada se cria por abrir esta página.
+            'formalMoments' => $this->formalMoments->for($class, now()),
             'moments' => $this->presenter->chains($class, fn (EvaluationSheetExport $export): array => $this->entry($export)),
             'entries' => $exports->map(fn (EvaluationSheetExport $export): array => $this->entry($export))->all(),
         ]);
