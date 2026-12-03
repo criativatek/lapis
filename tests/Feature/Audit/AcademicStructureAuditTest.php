@@ -90,10 +90,7 @@ class AcademicStructureAuditTest extends TestCase
         $this->assertSame($this->organization->getKey(), $created->organization_id);
         $this->assertSame('AcademicYear', $created->subject_type);
         $this->assertSame($year->ulid, $created->subject_ulid);
-        $this->assertSame(
-            ['periods_count' => 2, 'starts_on' => '2026-09-01', 'ends_on' => '2027-08-31'],
-            $created->properties,
-        );
+        $this->assertSame(self::sortedKeys(['periods_count' => 2, 'starts_on' => '2026-09-01', 'ends_on' => '2027-08-31']), self::sortedKeys($created->properties));
 
         $existing = $year->periods()->orderBy('sequence')->get();
         $this->actingAs($this->owner)->put("/academic-years/{$year->ulid}", $this->yearPayload([
@@ -104,7 +101,7 @@ class AcademicStructureAuditTest extends TestCase
         ]))->assertSessionHasNoErrors();
 
         $updated = $this->auditEvent('academic_year.updated');
-        $this->assertSame(['periods_count' => 1, 'starts_on' => '2026-09-01', 'ends_on' => '2027-09-15'], $updated->properties);
+        $this->assertSame(self::sortedKeys(['periods_count' => 1, 'starts_on' => '2026-09-01', 'ends_on' => '2027-09-15']), self::sortedKeys($updated->properties));
 
         $this->actingAs($this->owner)->delete("/academic-years/{$year->ulid}")->assertRedirect();
 
@@ -147,10 +144,7 @@ class AcademicStructureAuditTest extends TestCase
         $created = $this->auditEvent('academic_calendar_exception.created');
         $this->assertSame($this->owner->getKey(), $created->causer_id);
         $this->assertSame($exception->ulid, $created->subject_ulid);
-        $this->assertSame(
-            ['academic_year_id' => $year->id, 'type' => 'holiday', 'starts_on' => '2026-10-05', 'ends_on' => '2026-10-05'],
-            $created->properties,
-        );
+        $this->assertSame(self::sortedKeys(['academic_year_id' => $year->id, 'type' => 'holiday', 'starts_on' => '2026-10-05', 'ends_on' => '2026-10-05']), self::sortedKeys($created->properties));
         $this->assertAuditRowHasNone($created, ['privado', 'Nota']);
 
         $this->actingAs($this->owner)->put("/academic-years/{$year->ulid}/exceptions/{$exception->ulid}", [
@@ -273,5 +267,20 @@ class AcademicStructureAuditTest extends TestCase
         );
 
         $this->assertSame(0, $seen);
+    }
+
+    /**
+     * O MySQL devolve as chaves de um JSON noutra ordem; o conteúdo e os tipos
+     * comparam-se à mesma, a ordem das chaves não é parte do contrato.
+     *
+     * @param  array<string, mixed>|null  $properties
+     * @return array<string, mixed>
+     */
+    private static function sortedKeys(?array $properties): array
+    {
+        $properties ??= [];
+        ksort($properties);
+
+        return $properties;
     }
 }
