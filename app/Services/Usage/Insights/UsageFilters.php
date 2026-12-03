@@ -34,7 +34,6 @@ final readonly class UsageFilters
         public string $search = '',
         public ?string $signal = null,
         public ?string $sort = null,
-        public string $age = 'all',
         public int $page = 1,
     ) {}
 
@@ -85,7 +84,6 @@ final readonly class UsageFilters
             'q' => $this->search,
             'signal' => $this->signal,
             'sort' => $this->sort,
-            'age' => $this->age,
         ];
     }
 }

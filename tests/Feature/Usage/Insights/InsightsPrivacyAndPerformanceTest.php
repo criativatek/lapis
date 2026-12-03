@@ -17,7 +17,7 @@ class InsightsPrivacyAndPerformanceTest extends InsightsTestCase
     ];
 
     #[Test]
-    public function opening_the_four_pages_never_reads_raw_events_or_pedagogical_tables(): void
+    public function opening_the_pages_never_reads_raw_events_or_pedagogical_tables(): void
     {
         $user = $this->person('Pessoa Ativa', '2026-08-01 10:00:00');
         $this->state($user, ['class_available_since' => '2026-08-02 10:00:00']);
@@ -29,7 +29,6 @@ class InsightsPrivacyAndPerformanceTest extends InsightsTestCase
             $this->get(route('admin.usage.overview'))->assertOk();
             $this->get(route('admin.usage.users.index'))->assertOk();
             $this->get(route('admin.usage.users.show', $state))->assertOk();
-            $this->get(route('admin.usage.ranking'))->assertOk();
         });
 
         $this->assertNotEmpty($queries);
@@ -53,7 +52,6 @@ class InsightsPrivacyAndPerformanceTest extends InsightsTestCase
         $queries = $this->queriesDuring(function (): void {
             $this->actingAs($this->operator);
             $this->get(route('admin.usage.overview'))->assertOk();
-            $this->get(route('admin.usage.ranking'))->assertOk();
         });
 
         $rollupQueries = array_filter($queries, fn (string $query): bool => str_contains($query, 'usage_daily_rollups'));
@@ -71,7 +69,6 @@ class InsightsPrivacyAndPerformanceTest extends InsightsTestCase
         $count = fn (): int => count($this->queriesDuring(function (): void {
             $this->actingAs($this->operator);
             $this->get(route('admin.usage.users.index'))->assertOk();
-            $this->get(route('admin.usage.ranking'))->assertOk();
         }));
 
         foreach (range(1, 3) as $number) {

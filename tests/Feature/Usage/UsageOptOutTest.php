@@ -209,7 +209,6 @@ class UsageOptOutTest extends InsightsTestCase
         $this->state($active);
         $this->rollup($active, '2026-10-08', UsageFeature::Lessons, actions: 1);
         $without = collect($this->props('admin.usage.overview')['signals'])->map(fn (array $signal): array => [$signal['count'], $signal['not_evaluated']])->all();
-        $withoutRanking = $this->props('admin.usage.ranking');
 
         // Uma pessoa com uma turma desde setembro e sem atividade recente —
         // que, sem a oposição, daria sinais — opõe-se.
@@ -219,10 +218,6 @@ class UsageOptOutTest extends InsightsTestCase
 
         $users = $this->props('admin.usage.users.index')['users']['data'];
         $this->assertSame(['Ativa'], array_column($users, 'name'));
-
-        $ranking = $this->props('admin.usage.ranking');
-        $this->assertSame(['Ativa'], array_column($ranking['ranking']['data'], 'name'));
-        $this->assertSame($withoutRanking['unranked'], $ranking['unranked'], 'Quem se opôs foi contado como «sem atividade».');
 
         $overview = $this->props('admin.usage.overview');
         $this->assertSame($without, collect($overview['signals'])->map(fn (array $signal): array => [$signal['count'], $signal['not_evaluated']])->all());
@@ -269,9 +264,6 @@ class UsageOptOutTest extends InsightsTestCase
         $this->assertSame('no_coverage', $weeks['2026-09-28']['status'], 'Uma semana antes da retoma aparece como observada.');
         $this->assertNull($weeks['2026-09-28']['active_days']);
         $this->assertSame('partial_coverage', $weeks['2026-10-05']['status']);
-
-        $ranking = collect($this->props('admin.usage.ranking')['ranking']['data'])->firstWhere('name', 'Professora');
-        $this->assertTrue($ranking === null || $ranking['partial_observation'] === true);
     }
 
     // --- Encerramento -------------------------------------------------------
