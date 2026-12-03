@@ -3,6 +3,10 @@
 - **Status:** Accepted — implementado em `feat/calendar-dated-events`, com a
   release **0.102.0** preparada nessa branch. Ainda **não** integrado em `main`
   e **sem deploy**.
+- **Atualização de estado (2026-12-02):** a linha acima é a da data do ADR e
+  fica como registo. Está integrado em `main` (`calendar_events`,
+  `academic_calendar_exceptions` e os modelos correspondentes existem em
+  `origin/main`). A decisão não foi alterada.
 - **Date:** 2026-08-31
 - **Não altera:** o modelo da Fase 5.4. `academic_calendar_exceptions` e
   `calendar_events` continuam a ser duas tabelas, com os mesmos enums e a mesma
