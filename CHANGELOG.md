@@ -25,6 +25,55 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.202.0] — 2026-12-03
+
+> **As «Notas privadas» das aulas passam a «Lembretes pessoais», um por
+> professor.** Até aqui a nota era uma só por aula, sem titular: numa turma com
+> mais de um professor, todos a recebiam e qualquer um a podia substituir
+> (issue #76). Agora cada professor tem o seu lembrete em cada aula, e só ele o
+> lê e altera.
+
+### Alterado
+
+- Na página da aula, o campo chama-se «Lembretes pessoais», com a explicação:
+  «Notas de trabalho privadas. Não são partilhadas com outros professores nem
+  incluídas nos relatórios pedagógicos.» A mesma designação nas sequências e nos
+  diálogos de adiamento.
+- Cada professor tem os seus lembretes numa aula, independentes dos de qualquer
+  colega. Um coprofessor, um observador ou o responsável da organização não
+  recebem os lembretes de outro professor em nenhuma resposta do servidor, e
+  gravar o sumário nunca altera os lembretes de outra pessoa.
+- Reatribuir a turma não transfere nem altera os lembretes: ficam com quem os
+  escreveu.
+- «Basear no sumário anterior» traz só o lembrete do próprio. Quando uma aula
+  não se realiza, os lembretes descem com o planeamento para a aula seguinte,
+  cada um com o seu titular; sem aula seguinte, ficam na última aula como
+  lembretes (deixam de ser escritos no texto do planeamento pendente).
+- Um lembrete sozinho já não cria um sumário vazio: a aula continua «Por
+  preparar».
+- Os lembretes continuam fora dos relatórios e do contexto enviado à IA.
+
+### Dados e migração
+
+- Tabela nova `lesson_reminders` (aula, professor, texto). Uma migration move
+  para lá as notas existentes: ficam com o professor titular da turma quando há
+  exatamente um; quando não há um titular único, o texto é preservado sem
+  titular e não é mostrado a ninguém. Nenhum texto é apagado.
+- A coluna `lesson_summaries.private_notes` fica vazia e deixa de ser usada;
+  sai numa versão posterior. Reverter a migration repõe os textos na coluna.
+- Um planeamento pendente antigo com um parágrafo «Notas privadas: …» é
+  mostrado sem esse parágrafo.
+
+### Exportação e restauro
+
+- Backup **v24**: a exportação pessoal leva os lembretes do próprio (coleção
+  `lesson_reminders`) e nunca os de outros professores. O restauro preserva o
+  texto e entrega-o a quem restaura — o email do titular que vem no ficheiro é
+  só informativo, para um ficheiro editado não poder plantar texto na conta de
+  um colega.
+- Backups anteriores continuam a ser aceites: as notas privadas que trazem
+  passam a lembretes de quem restaura.
+
 ## [0.201.1] — 2026-12-02
 
 > **O formulário do elemento de avaliação deixa de falhar em silêncio.** Um

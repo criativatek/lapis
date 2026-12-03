@@ -3,6 +3,7 @@
 namespace Tests\Feature\Lessons;
 
 use App\Models\LessonOutcome;
+use App\Models\LessonReminder;
 use App\Models\LessonStatus;
 use App\Models\TeacherAbsenceReason;
 use App\Models\User;
@@ -76,15 +77,15 @@ class ClearLessonSummaryTest extends TestCase
      * e o TPC são campos com significado próprio e ninguém pediu que fossem.
      */
     #[Test]
-    public function clearing_preserves_notes_resources_and_homework(): void
+    public function clearing_preserves_resources_and_homework_and_the_personal_reminder(): void
     {
         $lesson = $this->makeLesson(['status' => LessonStatus::Prepared]);
         $this->inTenant($this->organization, fn () => $lesson->summary()->create([
             'content' => 'Sumário errado.',
-            'private_notes' => 'Falar com o encarregado.',
             'resources' => 'Manual, p. 42',
             'homework' => 'Exercícios 1 a 5.',
         ]));
+        $this->inTenant($this->organization, fn () => LessonReminder::create(['lesson_id' => $lesson->id, 'user_id' => $this->teacher->id, 'body' => 'Falar com o encarregado.']));
 
         $this->asTeacher()->delete("/lessons/{$lesson->ulid}/summary", ['summary_version' => $this->summaryVersion($lesson)])->assertRedirect();
 
@@ -92,7 +93,7 @@ class ClearLessonSummaryTest extends TestCase
             $summary = $lesson->refresh()->summary;
             $this->assertNotNull($summary);
             $this->assertSame('', $summary->content);
-            $this->assertSame('Falar com o encarregado.', $summary->private_notes);
+            $this->assertSame('Falar com o encarregado.', LessonReminder::query()->where('lesson_id', $lesson->id)->sole()->body);
             $this->assertSame('Manual, p. 42', $summary->resources);
             $this->assertSame('Exercícios 1 a 5.', $summary->homework);
             $this->assertSame(LessonStatus::Preparation, $lesson->status);

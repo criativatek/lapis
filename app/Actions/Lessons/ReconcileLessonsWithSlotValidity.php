@@ -96,7 +96,7 @@ class ReconcileLessonsWithSlotValidity
                             $query->orWhere('starts_at', '>=', CarbonImmutable::parse($slot->ends_on->toDateString(), self::TIMEZONE)->startOfDay()->addDay());
                         }
                     })
-                    ->withExists(['summary', 'plan', 'attendances'])
+                    ->withExists(['summary', 'plan', 'attendances', 'reminders'])
                     ->lockForUpdate()
                     ->get();
 
@@ -138,7 +138,7 @@ class ReconcileLessonsWithSlotValidity
                 ->whereNull('recurring_lesson_slot_id')
                 ->where('origin', LessonOrigin::Schedule)
                 ->where('starts_at', '>=', CarbonImmutable::now(self::TIMEZONE))
-                ->withExists(['summary', 'plan', 'attendances'])
+                ->withExists(['summary', 'plan', 'attendances', 'reminders'])
                 ->lockForUpdate()
                 ->get();
 
@@ -184,13 +184,14 @@ class ReconcileLessonsWithSlotValidity
      * UPDATE (a aula já está presa: a mesma ordem aula → filhos de
      * SaveLessonSummary), veem o que foi gravado.
      *
-     * Sem concorrência dá a mesma resposta que `carriesContent()`; custa três
+     * Sem concorrência dá a mesma resposta que `carriesContent()`; custa quatro
      * leituras por aula a apagar, e as aulas apagadas aqui são raras.
      */
     private function carriesContentNow(Lesson $lesson): bool
     {
         return $lesson->summary()->select('id')->lockForUpdate()->first() !== null
             || $lesson->plan()->select('id')->lockForUpdate()->first() !== null
-            || $lesson->attendances()->select('id')->lockForUpdate()->first() !== null;
+            || $lesson->attendances()->select('id')->lockForUpdate()->first() !== null
+            || $lesson->reminders()->select('id')->lockForUpdate()->first() !== null;
     }
 }

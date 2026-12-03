@@ -42,8 +42,13 @@ use Illuminate\Validation\ValidationException;
  */
 final class AnnulTaughtLesson
 {
-    /** Os campos do sumário que vão para o histórico quando o texto não pode descer. */
-    private const array SUMMARY_FIELDS = ['content', 'resources', 'homework', 'private_notes'];
+    /**
+     * Os campos do sumário que vão para o histórico quando o texto não pode
+     * descer. SEM lembretes pessoais (issue #76): não são do sumário — quando o
+     * sumário vai para o histórico ficam na aula, de cada titular; quando desce,
+     * descem pelo ShiftLessonPlanning. As linhas antigas do histórico não se mexem.
+     */
+    private const array SUMMARY_FIELDS = ['content', 'resources', 'homework'];
 
     public function __construct(
         protected RecordLessonOutcome $recorder,

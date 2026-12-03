@@ -114,6 +114,18 @@ class UsageHooksTest extends TestCase
     }
 
     #[Test]
+    public function changing_only_the_personal_reminder_on_another_day_still_counts_as_a_change(): void
+    {
+        $lesson = $this->makeLesson();
+        $this->saveSummary($lesson->ulid, $this->summaryVersion($lesson), 'Mesmo texto.');
+
+        $this->travelTo(Carbon::parse('2026-10-13 10:00:00', 'Europe/Lisbon'));
+        $this->saveSummary($lesson->ulid, $this->summaryVersion($lesson), 'Mesmo texto.', ['private_notes' => 'Só o lembrete mudou.']);
+
+        $this->assertSame(2, $this->eventsOf(UsageEventType::LessonSummarySaved));
+    }
+
+    #[Test]
     public function changing_the_summary_on_another_day_is_a_new_action(): void
     {
         $lesson = $this->makeLesson();

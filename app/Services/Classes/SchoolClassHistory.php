@@ -142,7 +142,7 @@ class SchoolClassHistory
      * exportações da pauta, migrações de perfil) e ainda:
      *   - uma inscrição com história (EnrollmentHistory::RELATIONS);
      *   - uma aula que já não é só uma ocorrência do horário — lecionada,
-     *     preparada, ou com sumário ou planificação escritos.
+     *     preparada, ou com sumário, planificação ou lembretes escritos.
      *
      * «Nunca ativada» é o próprio estado: não existe caminho de «Ativa» de
      * volta a «Em preparação» (ClassController::activate só avança, e o
@@ -238,7 +238,9 @@ class SchoolClassHistory
             ->where(fn (Builder $query) => $query
                 ->where('status', '!=', LessonStatus::Preparation->value)
                 ->orWhereExists(fn (Builder $summaries) => $summaries->from('lesson_summaries')->whereColumn('lesson_summaries.lesson_id', 'lessons.id'))
-                ->orWhereExists(fn (Builder $plans) => $plans->from('lesson_plans')->whereColumn('lesson_plans.lesson_id', 'lessons.id')));
+                ->orWhereExists(fn (Builder $plans) => $plans->from('lesson_plans')->whereColumn('lesson_plans.lesson_id', 'lessons.id'))
+                // Lembretes pessoais de alguém (issue #76): apagam-se em cascata com a aula.
+                ->orWhereExists(fn (Builder $reminders) => $reminders->from('lesson_reminders')->whereColumn('lesson_reminders.lesson_id', 'lessons.id')));
     }
 
     /**

@@ -168,6 +168,16 @@ class Lesson extends Model
     }
 
     /**
+     * Os lembretes pessoais (de TODOS os professores): só `LessonReminders` os lê.
+     *
+     * @return HasMany<LessonReminder, $this>
+     */
+    public function reminders(): HasMany
+    {
+        return $this->hasMany(LessonReminder::class);
+    }
+
+    /**
      * @return HasOne<LessonSummary, $this>
      */
     public function summary(): HasOne
@@ -233,7 +243,10 @@ class Lesson extends Model
      * A definição que ReconcileLessonsWithSlotValidity sempre usou, extraída
      * para aqui para que a reconciliação com o calendário a reutilize em vez de
      * a duplicar. LÊ OS ATRIBUTOS `*_exists`: quem chama carrega a aula com
-     * `withExists(['summary', 'plan', 'attendances'])`.
+     * `withExists(['summary', 'plan', 'attendances', 'reminders'])`. Os lembretes pessoais
+     * de QUALQUER professor contam (issue #76): a aula é apagada em cascata com
+     * eles, por isso uma aula só com lembretes nunca é «vazia». Só a existência
+     * — o texto não sai daqui.
      */
     public function carriesContent(): bool
     {
@@ -243,7 +256,8 @@ class Lesson extends Model
             || $this->attendance_recorded_at !== null
             || (bool) $this->getAttribute('summary_exists')
             || (bool) $this->getAttribute('plan_exists')
-            || (bool) $this->getAttribute('attendances_exists');
+            || (bool) $this->getAttribute('attendances_exists')
+            || (bool) $this->getAttribute('reminders_exists');
     }
 
     /**

@@ -655,7 +655,7 @@ function applyAfterSave(): void {
                             </div>
 
                             <details :open="item.private_notes !== ''" class="group rounded-lg border">
-                                <summary class="cursor-pointer px-3 py-2 text-sm font-medium">Notas do professor</summary>
+                                <summary class="cursor-pointer px-3 py-2 text-sm font-medium">Lembretes pessoais</summary>
                                 <div class="border-t p-3">
                                     <textarea v-model="item.private_notes" rows="2" maxlength="16000" class="w-full resize-y rounded-lg border border-input bg-background px-3 py-2 text-sm leading-relaxed" />
                                 </div>
@@ -748,7 +748,7 @@ function applyAfterSave(): void {
                         </label>
                         <label class="flex min-h-11 items-center gap-3 text-sm">
                             <input v-model="applyOptions.private_notes" type="checkbox" class="size-5" />
-                            <span>Notas do professor</span>
+                            <span>Lembretes pessoais</span>
                         </label>
                     </fieldset>
 

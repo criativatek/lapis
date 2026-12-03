@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Collection;
  *
  * Quando uma ocorrência fecha sem desenvolver a disciplina (professor ausente,
  * turma noutra atividade letiva), o planeamento que ela levava — o sumário
- * previsto, os recursos, o TPC e as notas — não se perde nem se duplica: desce
+ * previsto, os recursos, o TPC e os lembretes pessoais — não se perde nem se duplica: desce
  * UMA posição na sequência daquele público (turma inteira, ou aquele grupo).
  *
  *   A (fechada) → B → C → …
@@ -47,14 +47,20 @@ final class ShiftLessonPlanning
     private const TIMEZONE = 'Europe/Lisbon';
 
     /**
-     * O rótulo com que `keepAsPending` escreve as notas privadas no plano
-     * pendente. Partilhado com `LessonPreparationContext`, que corta o plano a
-     * partir daí para nunca mostrar notas privadas a quem prepara a aula
-     * seguinte: se o rótulo mudar aqui, muda lá.
+     * O rótulo com que `keepAsPending` escrevia as notas privadas no plano
+     * pendente, ANTES dos lembretes pessoais (issue #76). Já não escreve nada
+     * com ele — os lembretes descem como linhas de `lesson_reminders`, cada um
+     * com o seu titular —, mas os planos LEGADOS ainda o podem ter, e
+     * `LessonPreparationContext::publicPlan()` corta o plano a partir daí para
+     * nunca o mostrar a ninguém: se o rótulo mudar, muda lá.
      */
     public const PRIVATE_NOTES_LABEL = 'Notas privadas';
 
-    private const FIELDS = ['content', 'resources', 'homework', 'private_notes'];
+    /**
+     * Os campos PARTILHADOS do sumário. Os lembretes pessoais não são campos do
+     * sumário: descem à parte, no `reminders` do carry (ver `takeFrom`).
+     */
+    private const FIELDS = ['content', 'resources', 'homework'];
 
     /**
      * De onde veio o conteúdo (ApplyLessonSequence). Desce com ele: o texto
@@ -67,6 +73,7 @@ final class ShiftLessonPlanning
     public function __construct(
         private readonly ScheduleOccurrences $occurrences,
         private readonly MaterializeLessonsForRange $materialize,
+        private readonly LessonReminders $reminders,
     ) {}
 
     /**
@@ -187,7 +194,7 @@ final class ShiftLessonPlanning
         foreach (($following ?? $this->openLessonsAfter($closed)) as $lesson) {
             $displaced = $this->takeFrom($lesson);
             $this->writeInto($lesson, $carry);
-            $moves[] = ['from' => $last, 'to' => $lesson, 'materialized' => false, 'values' => $carry];
+            $moves[] = ['from' => $last, 'to' => $lesson, 'materialized' => false, 'values' => $this->traceValues($carry, $actor)];
             $shifted++;
             $last = $lesson;
 
@@ -202,14 +209,14 @@ final class ShiftLessonPlanning
 
         if ($next !== null) {
             $this->writeInto($next, $carry);
-            $moves[] = ['from' => $last, 'to' => $next, 'materialized' => true, 'values' => $carry];
+            $moves[] = ['from' => $last, 'to' => $next, 'materialized' => true, 'values' => $this->traceValues($carry, $actor)];
 
             return ['shifted' => $shifted + 1, 'materialized' => true, 'pending' => false, 'moves' => $moves, 'pending_on' => null, 'pending_values' => null];
         }
 
         $this->keepAsPending($last, $carry, $actor, $prependPending);
 
-        return ['shifted' => $shifted, 'materialized' => false, 'pending' => true, 'moves' => $moves, 'pending_on' => $last, 'pending_values' => $carry];
+        return ['shifted' => $shifted, 'materialized' => false, 'pending' => true, 'moves' => $moves, 'pending_on' => $last, 'pending_values' => $this->traceValues($carry, $actor)];
     }
 
     /**
@@ -325,7 +332,13 @@ final class ShiftLessonPlanning
     /**
      * Retira o planeamento da aula e devolve-o. NULL quando não havia nada.
      *
-     * @return array<string, string|int|null>|null
+     * O planeamento são os campos partilhados do sumário (com a proveniência) E
+     * os lembretes pessoais de TODOS os professores — cada um viaja com o seu
+     * titular e nunca aparece no traço senão para o próprio (`traceValues`).
+     * Uma aula só com lembretes conta como planeamento: sem isso o lembrete
+     * ficava para trás, ou era apagado em cascata com a aula.
+     *
+     * @return array{content: string|null, resources: string|null, homework: string|null, lesson_sequence_id: int|null, lesson_sequence_item_id: int|null, sequence_content_hash: string|null, reminders: list<array{ulid: string, organization_id: int, user_id: int|null, body: string, created_at: mixed, updated_at: mixed}>}|null
      */
     private function takeFrom(Lesson $lesson): ?array
     {
@@ -335,60 +348,106 @@ final class ShiftLessonPlanning
         /** @var LessonSummary|null $summary */
         $summary = $lesson->summary()->lockForUpdate()->first();
 
-        if ($summary === null) {
+        $values = ['content' => null, 'resources' => null, 'homework' => null];
+
+        foreach (self::FIELDS as $field) {
+            $value = $summary?->getAttribute($field);
+            $values[$field] = is_string($value) && trim($value) !== '' ? $value : null;
+        }
+
+        $hasFields = array_filter($values) !== [];
+        $reminders = $this->reminders->take($lesson);
+
+        if (! $hasFields && $reminders === []) {
             return null;
+        }
+
+        $provenance = ['lesson_sequence_id' => null, 'lesson_sequence_item_id' => null, 'sequence_content_hash' => null];
+
+        if ($hasFields && $summary !== null) {
+            foreach (self::PROVENANCE as $field) {
+                $provenance[$field] = $summary->getAttribute($field);
+            }
+
+            // A linha sai inteira: o sumário de uma ocorrência que não aconteceu
+            // não fica a dizer que aconteceu, e a seguinte recebe-o sem cópia.
+            $summary->delete();
+        }
+
+        return $values + $provenance + ['reminders' => $reminders];
+    }
+
+    /**
+     * Os valores do traço (`moves[].values`, `pending_values`): os campos do
+     * sumário e a proveniência, mais `private_notes` = APENAS o lembrete de
+     * QUEM está a agir. Os lembretes dos outros viajam no carry mas nunca
+     * entram em valores, pré-visualizações nem excertos.
+     *
+     * @param  array<string, mixed>  $carry
+     * @return array<string, string|int|null>
+     */
+    private function traceValues(array $carry, User $actor): array
+    {
+        $own = null;
+
+        /** @var list<array{user_id: int|null, body: string}> $reminders */
+        $reminders = $carry['reminders'] ?? [];
+
+        foreach ($reminders as $reminder) {
+            if ($reminder['user_id'] !== null && $reminder['user_id'] === (int) $actor->getKey() && trim($reminder['body']) !== '') {
+                $own = $reminder['body'];
+            }
         }
 
         $values = [];
 
-        foreach (self::FIELDS as $field) {
-            $value = $summary->getAttribute($field);
-            $values[$field] = is_string($value) && trim($value) !== '' ? $value : null;
+        foreach ([...self::FIELDS, ...self::PROVENANCE] as $field) {
+            $values[$field] = $carry[$field] ?? null;
         }
 
-        if (array_filter($values) === []) {
-            return null;
-        }
-
-        foreach (self::PROVENANCE as $field) {
-            $values[$field] = $summary->getAttribute($field);
-        }
-
-        // A linha sai inteira: o sumário de uma ocorrência que não aconteceu
-        // não fica a dizer que aconteceu, e a seguinte recebe-o sem cópia.
-        $summary->delete();
-
-        return $values;
+        return $values + ['private_notes' => $own];
     }
 
     /**
-     * @param  array<string, string|int|null>  $values
+     * @param  array<string, mixed>  $carry
      */
-    private function writeInto(Lesson $lesson, array $values): void
+    private function writeInto(Lesson $lesson, array $carry): void
     {
-        // A proveniência é escrita SEMPRE, também quando é nula: uma linha
-        // pré-existente na aula de destino não pode ficar com a origem antiga
-        // a descrever um conteúdo que já não é o dela.
-        $provenance = [];
+        $wroteSummary = false;
 
-        foreach (self::PROVENANCE as $field) {
-            $provenance[$field] = $values[$field] ?? null;
+        // Só se escreve o sumário quando há campos partilhados: um lembrete
+        // sozinho não cria linha de sumário (e `content` é NOT NULL).
+        if (array_filter(array_intersect_key($carry, array_flip(self::FIELDS))) !== []) {
+            // A proveniência é escrita SEMPRE, também quando é nula: uma linha
+            // pré-existente na aula de destino não pode ficar com a origem antiga
+            // a descrever um conteúdo que já não é o dela.
+            $provenance = [];
+
+            foreach (self::PROVENANCE as $field) {
+                $provenance[$field] = $carry[$field] ?? null;
+            }
+
+            $attributes = ['content' => $carry['content'] ?? ''] + array_intersect_key($carry, array_flip(['resources', 'homework'])) + $provenance;
+
+            // O mesmo que `updateOrCreate`, mas com a linha existente lida COM
+            // BLOQUEIO (ver `takeFrom`).
+            /** @var LessonSummary|null $existing */
+            $existing = LessonSummary::query()->where('lesson_id', $lesson->getKey())->lockForUpdate()->first();
+
+            if ($existing === null) {
+                LessonSummary::query()->create(['lesson_id' => $lesson->getKey()] + $attributes);
+            } else {
+                $existing->fill($attributes)->save();
+            }
+
+            $wroteSummary = true;
         }
 
-        $attributes = ['content' => $values['content'] ?? ''] + array_intersect_key($values, array_flip(['resources', 'homework', 'private_notes'])) + $provenance;
+        /** @var list<array{ulid: string, organization_id: int, user_id: int|null, body: string, created_at: mixed, updated_at: mixed}> $reminders */
+        $reminders = $carry['reminders'] ?? [];
+        $this->reminders->put($lesson, $reminders);
 
-        // O mesmo que `updateOrCreate`, mas com a linha existente lida COM
-        // BLOQUEIO (ver `takeFrom`).
-        /** @var LessonSummary|null $existing */
-        $existing = LessonSummary::query()->where('lesson_id', $lesson->getKey())->lockForUpdate()->first();
-
-        if ($existing === null) {
-            LessonSummary::query()->create(['lesson_id' => $lesson->getKey()] + $attributes);
-        } else {
-            $existing->fill($attributes)->save();
-        }
-
-        if ($lesson->status === LessonStatus::Preparation) {
+        if ($wroteSummary && $lesson->status === LessonStatus::Preparation) {
             $lesson->status = LessonStatus::Prepared;
             $lesson->save();
         }
@@ -472,7 +531,7 @@ final class ShiftLessonPlanning
                 continue;
             }
 
-            if ($lesson->summary()->exists()) {
+            if ($lesson->summary()->exists() || $this->reminders->lessonHasAny($lesson)) {
                 // Não deveria acontecer — uma aula que só agora nasceu não tem
                 // planeamento —, mas se tiver não pode ser apagado em silêncio.
                 continue;
@@ -485,15 +544,22 @@ final class ShiftLessonPlanning
     }
 
     /**
-     * @param  array<string, string|int|null>  $values
+     * Os lembretes pessoais NÃO vão para o texto do plano (issue #76): ficam
+     * como linhas de `lesson_reminders` na aula pendente, cada um com o seu
+     * titular. Um plano só se cria/altera quando há texto partilhado.
+     *
+     * @param  array<string, mixed>  $values
      */
     private function keepAsPending(Lesson $lesson, array $values, User $actor, bool $prepend = false): void
     {
+        /** @var list<array{ulid: string, organization_id: int, user_id: int|null, body: string, created_at: mixed, updated_at: mixed}> $reminders */
+        $reminders = $values['reminders'] ?? [];
+        $this->reminders->put($lesson, $reminders);
+
         $labels = [
             'content' => null,
             'resources' => 'Recursos',
             'homework' => 'Trabalho de casa',
-            'private_notes' => self::PRIVATE_NOTES_LABEL,
         ];
 
         $parts = [];
@@ -505,6 +571,10 @@ final class ShiftLessonPlanning
         }
 
         $text = implode("\n\n", $parts);
+
+        if ($text === '') {
+            return;
+        }
 
         /** @var LessonPlan|null $plan */
         $plan = LessonPlan::query()->where('lesson_id', $lesson->getKey())->lockForUpdate()->first();

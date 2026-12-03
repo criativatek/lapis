@@ -8,6 +8,7 @@ use App\Models\LessonStatus;
 use App\Models\LessonSummary;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
+use App\Services\Lessons\LessonReminders;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -16,6 +17,7 @@ class SaveLessonSummary
     public function __construct(
         protected AuditLog $audit,
         protected SaveLessonAttendanceDraft $saveAttendanceDraft,
+        protected LessonReminders $reminders,
     ) {}
 
     /**
@@ -32,6 +34,12 @@ class SaveLessonSummary
      * sai (a linha some, se mais nada lá estiver), a aula volta a «Por
      * preparar» e a auditoria diz `lesson.summary_cleared`, como no botão
      * «Limpar sumário». Numa aula lecionada o sumário continua obrigatório.
+     *
+     * `private_notes` NÃO é um campo do sumário (issue #76): continua a ser o
+     * nome da chave no pedido e nas sequências, mas o seu significado é «o
+     * lembrete pessoal do ATOR». Sai dos detalhes antes de qualquer escrita no
+     * sumário e vai para `LessonReminders::save()`; chave ausente = não tocar.
+     * Um lembrete sozinho nunca cria linha de sumário.
      *
      * @param  array{content?: string, private_notes?: string|null, resources?: string|null, homework?: string|null}  $details
      * @param  list<string>|null  $absentStudentUlids  o rascunho de faltas, gravado na MESMA transação do sumário quando vem — nunca quando a assiduidade já está consolidada, ver SaveLessonAttendanceDraft::apply()
@@ -71,12 +79,29 @@ class SaveLessonSummary
                 $this->saveAttendanceDraft->apply($lockedLesson, $absentStudentUlids, $actor);
             }
 
+            $givesReminder = array_key_exists('private_notes', $details);
+            $reminder = $givesReminder ? $details['private_notes'] : null;
+            unset($details['private_notes']);
+
             if (array_key_exists('content', $details) && trim((string) $details['content']) === '') {
                 if ($lockedLesson->isTaught()) {
                     throw self::summaryRequired();
                 }
 
+                if ($givesReminder) {
+                    $this->reminders->save($lockedLesson, $actor, $reminder);
+                }
+
                 return $this->clearContent($lockedLesson, $details, $actor);
+            }
+
+            if ($givesReminder) {
+                $this->reminders->save($lockedLesson, $actor, $reminder);
+            }
+
+            // Só havia o lembrete: o sumário, o estado e a auditoria não mudam.
+            if ($details === []) {
+                return $lockedLesson->summary()->first();
             }
 
             $summary = $lockedLesson->summary()->first();
@@ -145,19 +170,20 @@ class SaveLessonSummary
     }
 
     /**
-     * A caixa vazia numa aula ainda não lecionada: o texto sai; as notas, os
+     * A caixa vazia numa aula ainda não lecionada: o texto sai; os
      * recursos e o TPC que vierem no mesmo pedido ficam (a linha mantém-se com
-     * `content` vazio, como ClearLessonSummary); sem nada para manter, a linha
+     * `content` vazio, como ClearLessonSummary); o lembrete pessoal já foi
+     * gravado à parte e nunca mantém a linha; sem nada para manter, a linha
      * some. «Preparada» volta a «Por preparar». Sem linha antes nem depois,
      * não há nada a registar.
      *
-     * @param  array{content?: string, private_notes?: string|null, resources?: string|null, homework?: string|null}  $details
+     * @param  array{content?: string, resources?: string|null, homework?: string|null}  $details
      */
     private function clearContent(Lesson $lockedLesson, array $details, User $actor): ?LessonSummary
     {
         /** @var LessonSummary|null $summary */
         $summary = $lockedLesson->summary()->first();
-        $optional = array_intersect_key($details, array_flip(['private_notes', 'resources', 'homework']));
+        $optional = array_intersect_key($details, array_flip(['resources', 'homework']));
         $optionalGiven = array_filter($optional, fn (?string $value): bool => trim((string) $value) !== '') !== [];
 
         if ($summary === null) {
@@ -169,8 +195,7 @@ class SaveLessonSummary
         } else {
             $summary->fill(['content' => ''] + $optional);
 
-            $keepsOtherContent = trim((string) $summary->private_notes) !== ''
-                || trim((string) $summary->resources) !== ''
+            $keepsOtherContent = trim((string) $summary->resources) !== ''
                 || trim((string) $summary->homework) !== '';
 
             if ($keepsOtherContent) {

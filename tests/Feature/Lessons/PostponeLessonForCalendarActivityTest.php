@@ -10,6 +10,7 @@ use App\Models\Lesson;
 use App\Models\LessonAttendance;
 use App\Models\LessonOutcome;
 use App\Models\LessonPlan;
+use App\Models\LessonReminder;
 use App\Models\LessonSequence;
 use App\Models\LessonSummary;
 use App\Models\Module;
@@ -203,7 +204,7 @@ class PostponeLessonForCalendarActivityTest extends TestCase
                 ->where('lesson.summary.content', $content)
                 ->where('lesson.summary.resources', 'Manual p. 12')
                 ->where('lesson.summary.homework', 'Ficha 2')
-                ->where('lesson.summary.private_notes', 'Só minha'));
+                ->where('lesson.personal_reminder', 'Só minha'));
 
         // As notas do calendário não entram no registo da aula.
         $this->inTenant($this->organization, fn () => $this->assertStringNotContainsString('João', (string) $original->refresh()->outcome_note));
@@ -535,7 +536,17 @@ class PostponeLessonForCalendarActivityTest extends TestCase
      */
     private function summary(Lesson $lesson, string $content, array $extra = []): void
     {
-        $this->inTenant($this->organization, fn () => LessonSummary::query()->create(['lesson_id' => $lesson->id, 'content' => $content] + $extra));
+        // `private_notes` é o lembrete pessoal do professor (issue #76), não uma coluna do sumário.
+        $reminder = $extra['private_notes'] ?? null;
+        unset($extra['private_notes']);
+
+        $this->inTenant($this->organization, function () use ($lesson, $content, $extra, $reminder): void {
+            LessonSummary::query()->create(['lesson_id' => $lesson->id, 'content' => $content] + $extra);
+
+            if ($reminder !== null) {
+                LessonReminder::query()->create(['lesson_id' => $lesson->id, 'user_id' => $this->teacher->id, 'body' => $reminder]);
+            }
+        });
     }
 
     /**

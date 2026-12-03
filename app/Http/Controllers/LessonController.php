@@ -32,6 +32,7 @@ use App\Services\Lessons\CalendarReconciliationPresenter;
 use App\Services\Lessons\LessonAttendanceRoster;
 use App\Services\Lessons\LessonDayEvents;
 use App\Services\Lessons\LessonPreparationContext;
+use App\Services\Lessons\LessonReminders;
 use App\Services\Lessons\NonTeachingDayConflicts;
 use App\Services\Lessons\ShiftLessonPlanning;
 use App\Support\Entitlements\Entitlements;
@@ -76,6 +77,7 @@ class LessonController extends Controller implements HasMiddleware
         protected SetLessonNumber $setLessonNumber,
         protected NonTeachingDayConflicts $calendarConflicts,
         protected CalendarReconciliationPresenter $calendarPresenter,
+        protected LessonReminders $reminders,
     ) {}
 
     /**
@@ -152,7 +154,12 @@ class LessonController extends Controller implements HasMiddleware
                 'annul_taught' => $this->annulTaughtProps($request, $lesson),
                 // Planeamento que desceu até aqui e já não coube em nenhuma
                 // ocorrência até ao fim do ano (ShiftLessonPlanning).
-                'pending_plan' => $lesson->plan?->planned_summary,
+                // Sem o parágrafo «Notas privadas: …» que um plano LEGADO possa ter
+                // (issue #76): para TODOS os leitores, o titular incluído — o lembrete
+                // dele vem em `personal_reminder`.
+                'pending_plan' => LessonPreparationContext::publicPlan($lesson->plan?->planned_summary) ?: null,
+                // O lembrete pessoal de QUEM VÊ, e só esse (LessonReminders é a única porta).
+                'personal_reminder' => $this->reminders->for($lesson, $this->user($request)),
                 // As duas ações destrutivas desta página decidem-se no
                 // servidor e chegam ao ecrã já decididas: esconder um botão é
                 // apresentação, e a recusa real vive em DeleteLesson e em
@@ -172,7 +179,6 @@ class LessonController extends Controller implements HasMiddleware
                 ],
                 'summary' => $lesson->summary === null ? null : [
                     'content' => $lesson->summary->content,
-                    'private_notes' => $lesson->summary->private_notes,
                     'resources' => $lesson->summary->resources,
                     'homework' => $lesson->summary->homework,
                     'reviewed_at' => $lesson->summary->reviewed_at?->toIso8601String(),
@@ -260,7 +266,7 @@ class LessonController extends Controller implements HasMiddleware
     ): RedirectResponse {
         $this->refuseDuringImpersonation($request);
 
-        $before = $this->summaryFingerprint($lesson);
+        $before = $this->summaryFingerprint($lesson, $this->user($request));
 
         $plan = $this->saveSummaryAndNumber(
             $request,
@@ -279,14 +285,14 @@ class LessonController extends Controller implements HasMiddleware
             ),
         );
 
-        $this->recordSummarySaved($lesson, $before);
+        $this->recordSummarySaved($lesson, $this->user($request), $before);
 
         return $this->summarySavedResponse($plan, $this->summaryWasCleared($request));
     }
 
     /**
      * Grava SÓ o texto do sumário: a ação recebe a chave `content` e nenhuma
-     * outra, para que as notas privadas, os recursos e o TPC fiquem como
+     * outra, para que o lembrete pessoal, os recursos e o TPC fiquem como
      * estavam, byte a byte.
      */
     public function updateSummaryContent(
@@ -295,7 +301,7 @@ class LessonController extends Controller implements HasMiddleware
     ): RedirectResponse {
         $this->refuseDuringImpersonation($request);
 
-        $before = $this->summaryFingerprint($lesson);
+        $before = $this->summaryFingerprint($lesson, $this->user($request));
 
         $plan = $this->saveSummaryAndNumber(
             $request,
@@ -309,7 +315,7 @@ class LessonController extends Controller implements HasMiddleware
             ),
         );
 
-        $this->recordSummarySaved($lesson, $before);
+        $this->recordSummarySaved($lesson, $this->user($request), $before);
 
         return $this->summarySavedResponse($plan, $this->summaryWasCleared($request));
     }
@@ -395,31 +401,36 @@ class LessonController extends Controller implements HasMiddleware
     }
 
     /**
-     * Impressão digital do sumário (os quatro campos) e do estado da aula, lida
+     * Impressão digital do sumário (os quatro campos, com o lembrete pessoal de
+     * QUEM GRAVA no lugar das antigas notas privadas) e do estado da aula, lida
      * com uma consulta NOVA: carregar a relação `summary` no modelo vindo do
-     * route binding mudaria o que a resposta devolve a seguir.
+     * route binding mudaria o que a resposta devolve a seguir. O texto do
+     * lembrete só entra no hash, nunca em registo nenhum.
      */
-    private function summaryFingerprint(Lesson $lesson): ?string
+    private function summaryFingerprint(Lesson $lesson, User $actor): ?string
     {
         // Protegida: uma leitura que falhasse aqui, antes da gravação, não pode
         // impedir o professor de guardar o sumário (UsageRecorder::attempt).
-        return $this->usage->attempt(function () use ($lesson): ?string {
+        return $this->usage->attempt(function () use ($actor, $lesson): ?string {
             $summary = LessonSummary::query()->where('lesson_id', $lesson->getKey())->first();
 
-            return $this->usage->fingerprint($summary, [
-                'content',
-                'private_notes',
-                'resources',
-                'homework',
+            // Sem linha de sumário o modelo é a própria aula: todas as chaves
+            // abaixo trazem valor, por isso nada é lido dela.
+            return $this->usage->fingerprint($summary ?? $lesson, [
+                'summary_exists' => $summary !== null,
+                'content' => $summary?->content,
+                'resources' => $summary?->resources,
+                'homework' => $summary?->homework,
+                'personal_reminder' => $this->reminders->for($lesson, $actor),
                 'lesson_status' => Lesson::query()->whereKey($lesson->getKey())->value('status'),
             ]);
         }, self::FINGERPRINT_UNAVAILABLE);
     }
 
     /** Só conta uma gravação que mudou alguma coisa (docs/usage-insights.md). */
-    private function recordSummarySaved(Lesson $lesson, ?string $before): void
+    private function recordSummarySaved(Lesson $lesson, User $actor, ?string $before): void
     {
-        $after = $this->summaryFingerprint($lesson);
+        $after = $this->summaryFingerprint($lesson, $actor);
 
         // Sem impressão digital de um dos lados não se sabe se mudou: não conta.
         if ($before === self::FINGERPRINT_UNAVAILABLE || $after === self::FINGERPRINT_UNAVAILABLE) {
@@ -458,7 +469,7 @@ class LessonController extends Controller implements HasMiddleware
      * não com o do tempo do horário que a gerou: é o grupo que a aula teve, e
      * é esse que continua verdadeiro depois de o horário ser revisto.
      */
-    public function previousSummary(Lesson $lesson): JsonResponse
+    public function previousSummary(Request $request, Lesson $lesson): JsonResponse
     {
         Gate::authorize('view', $lesson);
 
@@ -473,9 +484,9 @@ class LessonController extends Controller implements HasMiddleware
 
         return response()->json([
             'content' => $found['entry']['content'],
-            // Continuam a vir: o «Basear» copia-as para o formulário do
-            // próprio professor (comportamento de sempre).
-            'private_notes' => $found['lesson']->summary?->private_notes,
+            // O lembrete do PRÓPRIO nessa aula, e de mais ninguém: o «Basear»
+            // copia-o para o formulário do próprio professor.
+            'private_notes' => $this->reminders->for($found['lesson'], $this->user($request)),
             'resources' => $found['entry']['resources'],
             'homework' => $found['entry']['homework'],
             'starts_at' => $found['entry']['starts_at'],

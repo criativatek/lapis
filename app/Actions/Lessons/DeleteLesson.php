@@ -93,6 +93,8 @@ class DeleteLesson
                     'lesson_number_end' => $locked->lesson_number_end,
                     'had_summary' => $locked->summary()->exists(),
                     'had_plan' => $locked->plan()->exists(),
+                    // Os lembretes pessoais saem em cascata com a aula (só a existência, nunca o texto).
+                    'had_reminders' => $locked->reminders()->exists(),
                 ],
             );
 
@@ -117,6 +119,7 @@ class DeleteLesson
 
             $locked->summary()->delete();
             $locked->plan()->delete();
+            $locked->reminders()->delete();
             $locked->delete();
 
             // Fecha o buraco que a eliminação deixou. Recusa-se por inteiro se

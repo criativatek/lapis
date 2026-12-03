@@ -104,6 +104,7 @@ class AnonymiseClosedAccount
             'usage_events' => 0,
             'timetable_activity_sessions' => 0,
             'timetable_activities' => 0,
+            'lesson_reminders' => 0,
         ];
 
         // ---- Files first: their paths are attributes of rows about to go. ----
@@ -158,6 +159,14 @@ class AnonymiseClosedAccount
             // (0.168.0), sem história a proteger: saem com a identidade, em vez
             // de ficarem penduradas numa conta anonimizada.
             $removed['timetable_activities'] = DB::table('timetable_activities')
+                ->where('user_id', $user->getKey())
+                ->delete();
+
+            // Os lembretes pessoais das aulas (issue #76) são notas de trabalho
+            // que só o próprio lia: saem com a identidade, em TODAS as
+            // organizações (uma conta anonimizada não fica com texto que mais
+            // ninguém pode ver).
+            $removed['lesson_reminders'] = DB::table('lesson_reminders')
                 ->where('user_id', $user->getKey())
                 ->delete();
 

@@ -7,6 +7,7 @@ use App\Models\AuditEvent;
 use App\Models\Lesson;
 use App\Models\LessonNotHeldCause;
 use App\Models\LessonOutcome;
+use App\Models\LessonReminder;
 use App\Models\LessonStatus;
 use App\Models\LessonSummary;
 use App\Models\Organization;
@@ -115,7 +116,8 @@ class LessonSummaryTest extends TestCase
             $this->asTeacher()->get("/lessons/{$lesson->ulid}")
                 ->assertOk()
                 ->assertInertia(fn (Assert $page): Assert => $page
-                    ->where("lesson.summary.{$field}", $value));
+                    // O lembrete pessoal já não é um campo do sumário (issue #76).
+                    ->where($field === 'private_notes' ? 'lesson.personal_reminder' : "lesson.summary.{$field}", $value));
         }
     }
 
@@ -133,7 +135,7 @@ class LessonSummaryTest extends TestCase
 
         $this->inTenant($this->organization, function () use ($lesson): void {
             $summary = $lesson->summary()->sole();
-            $this->assertNull($summary->private_notes);
+            $this->assertSame(0, LessonReminder::query()->where('lesson_id', $lesson->id)->count());
             $this->assertNull($summary->resources);
             $this->assertNull($summary->homework);
         });
@@ -223,7 +225,7 @@ class LessonSummaryTest extends TestCase
         $this->inTenant($this->organization, function () use ($lesson): void {
             $summary = $lesson->refresh()->summary()->sole();
             $this->assertSame('', $summary->content);
-            $this->assertSame('Levar o material.', $summary->private_notes);
+            $this->assertSame('Levar o material.', LessonReminder::query()->where('lesson_id', $lesson->id)->sole()->body);
             $this->assertSame('Exercícios 1 a 3.', $summary->homework);
             $this->assertSame(LessonStatus::Preparation, $lesson->status);
         });
@@ -314,10 +316,10 @@ class LessonSummaryTest extends TestCase
         $this->inTenant($this->organization, fn (): LessonSummary => LessonSummary::create([
             'lesson_id' => $lesson->id,
             'content' => 'Texto anterior confidencial.',
-            'private_notes' => 'Nota anterior confidencial.',
             'resources' => 'Recurso anterior confidencial.',
             'homework' => 'TPC anterior confidencial.',
         ]));
+        $this->inTenant($this->organization, fn () => LessonReminder::create(['lesson_id' => $lesson->id, 'user_id' => $this->teacher->id, 'body' => 'Nota anterior confidencial.']));
         Carbon::setTestNow('2026-10-08 12:30:00');
 
         $this->asTeacher()->put("/lessons/{$lesson->ulid}/summary", [

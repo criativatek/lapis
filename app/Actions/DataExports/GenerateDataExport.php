@@ -31,6 +31,7 @@ use App\Models\Lesson;
 use App\Models\LessonAttendance;
 use App\Models\LessonOutcomeRectification;
 use App\Models\LessonPlan;
+use App\Models\LessonReminder;
 use App\Models\LessonSummary;
 use App\Models\Organization;
 use App\Models\ProfileVersionDomain;
@@ -57,6 +58,7 @@ use App\Services\Assessment\BuildResultsProgression;
 use App\Services\Assessment\ScaleProposalResolver;
 use App\Services\Audit\AuditLog;
 use App\Services\Evidence\Followup\RecordFollowupExport;
+use App\Services\Lessons\LessonPreparationContext;
 use App\Services\Reporting\Export\PdfRenderer;
 use App\Services\Reporting\Export\ReportDocumentBuilder;
 use App\Services\Timetable\ActivitySessionsXlsxWriter;
@@ -344,7 +346,23 @@ class GenerateDataExport
         $cancelledLessonOccurrences = CancelledLessonOccurrence::query()->whereIn('class_id', $classIds)->get();
         $lessons = Lesson::query()->whereIn('class_id', $classIds)->get();
         $lessonSummaries = LessonSummary::query()->whereIn('lesson_id', $lessons->pluck('id'))->get();
-        $lessonPlans = LessonPlan::query()->whereIn('lesson_id', $lessons->pluck('id'))->get();
+        // Um plano legado que era SÓ notas privadas fica vazio depois do corte
+        // (ver `lessonPlanRow`): não se exporta.
+        $lessonPlans = LessonPlan::query()->whereIn('lesson_id', $lessons->pluck('id'))->get()
+            ->filter(fn (LessonPlan $plan): bool => LessonPreparationContext::publicPlan($plan->planned_summary) !== '')
+            ->values();
+
+        // Schema v24 — os lembretes pessoais do PRÓPRIO exportador (issue #76), e só
+        // esses: o filtro por `user_id` é a regra, não um detalhe. Nunca os de outro
+        // professor da turma, nem os legados sem titular (`user_id` NULL). Vão só no
+        // backup técnico; nenhuma folha legível os mostra.
+        $lessonReminders = LessonReminder::query()
+            ->where('user_id', $user->getKey())
+            ->whereIn('lesson_id', $lessons->pluck('id'))
+            ->orderBy('id')
+            ->get()
+            ->filter(fn (LessonReminder $reminder): bool => trim($reminder->body) !== '')
+            ->values();
         $lessonAttendances = LessonAttendance::query()->whereIn('lesson_id', $lessons->pluck('id'))->with('enrollment')->get();
 
         $authors = $this->loadReferencedAuthors(
@@ -499,6 +517,7 @@ class GenerateDataExport
             $timetableActivitySessions,
             $followupBackupRows,
             $instrumentStudentComments,
+            $lessonReminders,
         ));
         $zip->addFromString('README.txt', $this->readme($organization));
 
@@ -2414,11 +2433,30 @@ class GenerateDataExport
             'ulid' => $summary->ulid,
             'lesson_ulid' => $this->lessonUlidRef($summary->lesson_id, $refs),
             'content' => $summary->content,
-            'private_notes' => $summary->private_notes,
             'resources' => $summary->resources,
             'homework' => $summary->homework,
             'reviewed_at' => $summary->reviewed_at?->toIso8601String(),
             'reviewed_by_email' => $this->authorEmail($summary->reviewed_by, $refs),
+        ];
+    }
+
+    /**
+     * Schema v24 — o lembrete pessoal do exportador numa aula. `owner_email` é o
+     * do exportador (o ficheiro é a exportação pessoal dele); o restauro atribui
+     * sempre o lembrete a quem importa.
+     *
+     * @param  BackupRefs  $refs
+     * @return array<string, mixed>
+     */
+    protected function lessonReminderRow(LessonReminder $reminder, User $owner, array $refs): array
+    {
+        return [
+            'ulid' => $reminder->ulid,
+            'lesson_ulid' => $this->lessonUlidRef($reminder->lesson_id, $refs),
+            'body' => $reminder->body,
+            'owner_email' => $owner->email,
+            'created_at' => $reminder->created_at?->toIso8601String(),
+            'updated_at' => $reminder->updated_at?->toIso8601String(),
         ];
     }
 
@@ -2431,7 +2469,9 @@ class GenerateDataExport
         return [
             'ulid' => $plan->ulid,
             'lesson_ulid' => $this->lessonUlidRef($plan->lesson_id, $refs),
-            'planned_summary' => $plan->planned_summary,
+            // Sem o parágrafo «Notas privadas: …» que um plano LEGADO possa ter
+            // (issue #76): era texto sem titular, e não viaja no ficheiro de ninguém.
+            'planned_summary' => LessonPreparationContext::publicPlan($plan->planned_summary),
             'created_by_email' => $this->authorEmail($plan->created_by, $refs),
         ];
     }
@@ -2510,6 +2550,7 @@ class GenerateDataExport
      * @param  Collection<int, TimetableActivitySession>  $timetableActivitySessions
      * @param  array{record_followup_cases: list<array<string, mixed>>, record_followup_confirmations: list<array<string, mixed>>}  $followupRows
      * @param  Collection<int, InstrumentStudentComment>|null  $instrumentStudentComments
+     * @param  Collection<int, LessonReminder>|null  $lessonReminders
      */
     protected function technicalBackup(
         Organization $organization,
@@ -2554,8 +2595,10 @@ class GenerateDataExport
         Collection $timetableActivitySessions,
         array $followupRows = ['record_followup_cases' => [], 'record_followup_confirmations' => []],
         ?Collection $instrumentStudentComments = null,
+        ?Collection $lessonReminders = null,
     ): string {
         $instrumentStudentComments ??= new Collection;
+        $lessonReminders ??= new Collection;
 
         $refs = $this->buildBackupRefs(
             $classes, $academicPeriods, $domains, $scales, $profiles, $profileVersions,
@@ -2583,7 +2626,7 @@ class GenerateDataExport
                 'self_assessment_responses', 'interim_assessments', 'evidence_records', 'interventions',
                 'intervention_reviews', 'reports',
                 'class_groups', 'class_group_memberships', 'recurring_lesson_slots', 'cancelled_lesson_occurrences',
-                'lessons', 'lesson_summaries', 'lesson_plans', 'lesson_attendances', 'lesson_outcome_rectifications',
+                'lessons', 'lesson_summaries', 'lesson_plans', 'lesson_attendances', 'lesson_outcome_rectifications', 'lesson_reminders',
                 'results_analysis_notes',
                 'instrument_student_comments',
                 'class_notebook_entries',
@@ -2658,6 +2701,8 @@ class GenerateDataExport
             'lesson_outcome_rectifications' => $this->lessonOutcomeRectificationRows($lessons, $refs, $user),
             'lesson_summaries' => $lessonSummaries->map(fn (LessonSummary $summary): array => $this->lessonSummaryRow($summary, $refs))->values(),
             'lesson_plans' => $lessonPlans->map(fn (LessonPlan $plan): array => $this->lessonPlanRow($plan, $refs))->values(),
+            // Schema v24 — só os lembretes pessoais do exportador.
+            'lesson_reminders' => $lessonReminders->map(fn (LessonReminder $reminder): array => $this->lessonReminderRow($reminder, $user, $refs))->values(),
             'lesson_attendances' => $lessonAttendances->map(fn (LessonAttendance $attendance): array => $this->lessonAttendanceRow($attendance, $refs))->values(),
 
             'results_analysis_notes' => $resultsAnalysisNotes->map(fn (ResultsAnalysisNote $note): array => $this->resultsAnalysisNoteRow($note, $refs))->values(),

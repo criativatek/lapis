@@ -7,6 +7,7 @@ use App\Models\CalendarEvent;
 use App\Models\CalendarEventType;
 use App\Models\Lesson;
 use App\Models\LessonAttendance;
+use App\Models\LessonReminder;
 use App\Models\LessonStatus;
 use App\Models\LessonSummary;
 use App\Models\Module;
@@ -147,9 +148,9 @@ class WeekRowAndClassViewTest extends TestCase
         $content = str_repeat('Texto longo do sumário. ', 20);
         $this->inTenant($this->organization, fn () => $lesson->summary()->create([
             'content' => "  {$content}  ",
-            'private_notes' => 'Nunca viaja na linha.',
             'reviewed_at' => '2026-10-08 12:00:00',
         ]));
+        $this->inTenant($this->organization, fn () => LessonReminder::create(['lesson_id' => $lesson->id, 'user_id' => $this->teacher->id, 'body' => 'Nunca viaja na linha.']));
         $this->event($this->schoolClass, ['title' => 'Visita de estudo', 'starts_at' => '10:00', 'ends_at' => '12:00']);
 
         $row = $this->week('2026-10-05')['lessons'][0];

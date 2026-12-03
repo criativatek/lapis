@@ -4,6 +4,7 @@ namespace Tests\Feature\Lessons;
 
 use App\Models\AcademicYear;
 use App\Models\Lesson;
+use App\Models\LessonReminder;
 use App\Models\LessonStatus;
 use App\Models\LessonSummary;
 use App\Models\Organization;
@@ -47,10 +48,10 @@ class PreviousLessonSummaryTest extends TestCase
         $schoolClass = $this->schoolClassFor($this->teacher);
         $this->summarizedLesson($schoolClass, '2026-10-01 09:00:00', 'Sumário antigo.');
         $recent = $this->summarizedLesson($schoolClass, '2026-10-08 09:00:00', 'Sumário mais recente.', [
-            'private_notes' => 'Nota.',
             'resources' => 'Recurso.',
             'homework' => 'TPC.',
         ]);
+        $this->inTenant($this->organization, fn () => LessonReminder::create(['lesson_id' => $recent->id, 'user_id' => $this->teacher->id, 'body' => 'Nota.']));
         $current = $this->lessonFor($schoolClass, '2026-10-15 09:00:00');
 
         $this->assertDatabaseCount('lesson_summaries', 2);

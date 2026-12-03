@@ -411,7 +411,7 @@ class WriteLessons
             $summary = new LessonSummary;
             $summary->forceFill([
                 'ulid' => $this->writableUlid($row), 'lesson_id' => $lessonId, 'content' => $row['content'],
-                'private_notes' => $row['private_notes'], 'resources' => $row['resources'], 'homework' => $row['homework'],
+                'resources' => $row['resources'], 'homework' => $row['homework'],
                 'reviewed_at' => $row['reviewed_at'], 'reviewed_by' => $row['reviewed_by'],
             ]);
             $summary->save();

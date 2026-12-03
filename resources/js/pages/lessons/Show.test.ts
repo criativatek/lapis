@@ -105,7 +105,8 @@ function mountPage(
         can_record_outcome?: boolean;
         context_label?: string;
         class_group_label?: string | null;
-        summary?: { content: string; private_notes: string | null; resources: string | null; homework: string | null; reviewed_at: string | null } | null;
+        personal_reminder?: string | null;
+        summary?: { content: string; resources: string | null; homework: string | null; reviewed_at: string | null } | null;
         summary_version?: number;
         lesson_number?: number | null;
         lesson_number_end?: number | null;
@@ -136,6 +137,7 @@ function mountPage(
                 can_record_outcome: true,
                 absence_reasons: [{ value: 'training', label: 'Formação' }],
                 pending_plan: null,
+                personal_reminder: null,
                 can_delete: true,
                 can_clear_summary: false,
                 school_class: { ulid: 'class-a', label: '7.º A', subject: 'Matemática' },
@@ -677,7 +679,6 @@ describe('lessons/Show — acontecimentos do dia', () => {
     };
     const existingSummary = {
         content: 'Leitura do capítulo 3.',
-        private_notes: null,
         resources: null,
         homework: null,
         reviewed_at: null,
@@ -739,7 +740,7 @@ describe('lessons/Show — versão do sumário e gravações concorrentes (0.158
     it('shows the stored text next to the draft when the save is refused by a newer version', async () => {
         const wrapper = mountPage({
             summary_version: 5,
-            summary: { content: 'Gravado noutra janela.', private_notes: null, resources: null, homework: null, reviewed_at: null },
+            summary: { content: 'Gravado noutra janela.', resources: null, homework: null, reviewed_at: null },
         });
         summaryForm().content = 'O meu rascunho.';
         (summaryForm().errors as Record<string, string>).summary_version = 'O sumário desta aula foi alterado noutra janela depois de o abrires.';
@@ -756,7 +757,7 @@ describe('lessons/Show — versão do sumário e gravações concorrentes (0.158
     it('«Combinar no editor» keeps the draft, adds the stored lines and adopts the version just seen', async () => {
         const wrapper = mountPage({
             summary_version: 5,
-            summary: { content: 'Linha gravada.', private_notes: null, resources: null, homework: null, reviewed_at: null },
+            summary: { content: 'Linha gravada.', resources: null, homework: null, reviewed_at: null },
         });
         summaryForm().content = 'O meu rascunho.';
         (summaryForm().errors as Record<string, string>).summary_version = 'alterado';
@@ -1032,7 +1033,7 @@ describe('lessons/Show — gravação confirmada e falhas (0.158.1)', () => {
         onNetworkError: () => boolean | void;
     };
 
-    const saved = { content: 'Texto gravado.', private_notes: null, resources: null, homework: null, reviewed_at: null };
+    const saved = { content: 'Texto gravado.', resources: null, homework: null, reviewed_at: null };
 
     async function submit(wrapper: VueWrapper): Promise<PutOptions> {
         await wrapper.get('form').trigger('submit');
@@ -1277,7 +1278,7 @@ describe('lessons/Show — atividade do calendário que coincide (0.171.0)', () 
     });
 
     it('«Incluir no sumário» acrescenta uma só vez, sem gravar, e depois diz «Já no sumário»', async () => {
-        const wrapper = mountPage({ summary: { content: 'Plano.', private_notes: null, resources: null, homework: null, reviewed_at: null } }, {}, [partial]);
+        const wrapper = mountPage({ summary: { content: 'Plano.', resources: null, homework: null, reviewed_at: null } }, {}, [partial]);
 
         await wrapper.get('[data-testid="include-in-summary"]').trigger('click');
         await wrapper.get('[data-testid="include-in-summary"]').trigger('click');
@@ -1340,15 +1341,26 @@ describe('lessons/Show — «Não houve aula» com texto por guardar e formulár
         expect(summaryForm().put).toHaveBeenCalled();
     });
 
+    it('«Lembretes pessoais»: o rótulo, o texto de ajuda e o valor inicial vêm do lembrete do próprio', () => {
+        const wrapper = mountPage({ personal_reminder: 'Pedir as fichas.' });
+
+        expect(wrapper.text()).toContain('Lembretes pessoais');
+        expect(wrapper.text()).not.toContain('Notas do professor');
+        expect(wrapper.text()).toContain('Notas de trabalho privadas. Não são partilhadas com outros professores nem incluídas nos relatórios pedagógicos.');
+        expect(summaryForm().private_notes).toBe('Pedir as fichas.');
+        expect(wrapper.get('details:has(#lesson-private-notes)').attributes('open')).toBeDefined();
+    });
+
     it('quando o resultado passa de nulo a um valor o formulário refaz-se a partir das props frescas', async () => {
         const wrapper = mountPage({
-            summary: { content: 'Plano 2', private_notes: 'Nota', resources: null, homework: null, reviewed_at: null },
+            personal_reminder: 'Nota',
+            summary: { content: 'Plano 2', resources: null, homework: null, reviewed_at: null },
             summary_version: 4,
         });
         const lesson = wrapper.props('lesson');
 
         await wrapper.setProps({
-            lesson: { ...lesson, outcome: 'class_external_activity', outcome_label: 'Turma em outras atividades letivas', can_record_outcome: false, summary: null, summary_version: 9 },
+            lesson: { ...lesson, outcome: 'class_external_activity', outcome_label: 'Turma em outras atividades letivas', can_record_outcome: false, personal_reminder: null, summary: null, summary_version: 9 },
         });
 
         const form = summaryForm();
@@ -1464,11 +1476,19 @@ describe('lessons/Show — aula que não se realizou', () => {
         expect(wrapper.find('[data-testid="summary-stray"]').exists()).toBe(false);
     });
 
+    it('mostra o lembrete pessoal que ficou numa aula fechada, só em leitura', () => {
+        const wrapper = mountPage({ outcome: 'not_held', outcome_label: 'Aula não realizada', personal_reminder: 'Levar o projetor.' });
+
+        const reminder = wrapper.get('[data-testid="personal-reminder-readonly"]');
+        expect(reminder.text()).toContain('Levar o projetor.');
+        expect(reminder.find('textarea').exists()).toBe(false);
+    });
+
     it('mostra um sumário gravado por engano só para leitura', () => {
         const wrapper = mountPage({
             outcome: 'teacher_absent',
             outcome_label: 'Professor ausente',
-            summary: { content: 'Conclusão da correção dos testes.', private_notes: null, resources: null, homework: null, reviewed_at: null },
+            summary: { content: 'Conclusão da correção dos testes.', resources: null, homework: null, reviewed_at: null },
         });
 
         expect(wrapper.find('#lesson-summary').exists()).toBe(false);
