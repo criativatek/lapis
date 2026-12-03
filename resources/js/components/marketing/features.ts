@@ -275,7 +275,7 @@ export const FEATURES: readonly Feature[] = [
             {
                 icon: NotebookPen,
                 title: 'Aulas e sumários',
-                body: 'Cada aula com o seu sumário, notas privadas, recursos e trabalho de casa. O que é para os alunos e o que é só seu ficam separados.',
+                body: 'Cada aula com o seu sumário, lembretes pessoais, recursos e trabalho de casa. O que é para os alunos e o que é só seu ficam separados.',
             },
             {
                 icon: BookOpen,

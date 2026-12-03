@@ -23,6 +23,7 @@ use App\Models\InterventionTargetType;
 use App\Models\LessonNotHeldCause;
 use App\Models\LessonOutcome;
 use App\Models\LessonOutcomeRectification;
+use App\Models\LessonReminder;
 use App\Models\LessonStatus;
 use App\Models\ParticipationLevel;
 use App\Models\ProfileVersionStatus;
@@ -261,6 +262,7 @@ class ValidateBackupPayload
             'lesson_plans' => $this->whitelistRows($decoded, 'lesson_plans', ['ulid', 'lesson_ulid', 'planned_summary', 'created_by_email'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validLessonPlanRow($row, $rowIssues);
             }),
+            'lesson_reminders' => $this->validLessonReminderRows($decoded, $rowIssues),
             'lesson_attendances' => $this->whitelistRows($decoded, 'lesson_attendances', ['ulid', 'lesson_ulid', 'enrollment_ulid', 'status', 'updated_by_email'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validLessonAttendanceRow($row, $rowIssues);
             }),
@@ -2001,6 +2003,8 @@ class ValidateBackupPayload
             'ulid' => $ulid,
             'lesson_ulid' => $lessonUlid,
             'content' => $row['content'],
+            // Só um backup ≤v23 a traz (nunca é escrita na coluna morta): o
+            // planeamento converte-a num lembrete de quem importa.
             'private_notes' => $this->nullableString($row['private_notes'] ?? null),
             'resources' => $this->nullableString($row['resources'] ?? null),
             'homework' => $this->nullableString($row['homework'] ?? null),
@@ -2183,6 +2187,112 @@ class ValidateBackupPayload
             'updated_at' => $updatedAt['value'],
             'created_by_email' => $this->nullableString($row['created_by_email'] ?? null),
             'updated_by_email' => $this->nullableString($row['updated_by_email'] ?? null),
+        ];
+    }
+
+    /**
+     * Schema v24 — the exporter's personal reminders on a lesson (`LessonReminder`,
+     * issue #76). Absent in a backup ≤23: `?? []`, zero reminders, never an error.
+     * The whitelist is exactly the keys the export writes; `id`, `organization_id`,
+     * `user_id` and the numeric ids are dropped even if a hand-edited file carries
+     * them — the owner is decided at restore, never read from the file.
+     *
+     * Every reason is a fixed sentence and NEVER repeats the text: the issue lands
+     * in the preview's "Pontos a rever" list, and a reminder is private writing.
+     * A second row with the same `ulid` or for the same lesson in the same file is
+     * reported and dropped: the first is kept (the destination's unique index is
+     * per lesson and owner, and the owner is always the same one here).
+     *
+     * @param  array<string, mixed>  $decoded
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return list<array<string, mixed>>
+     */
+    private function validLessonReminderRows(array $decoded, array &$rowIssues): array
+    {
+        $rowsIn = $decoded['lesson_reminders'] ?? [];
+
+        if (! is_array($rowsIn)) {
+            return [];
+        }
+
+        $allowedKeys = ['ulid', 'lesson_ulid', 'body', 'owner_email', 'created_at', 'updated_at'];
+        $seenUlids = [];
+        $seenLessons = [];
+        $validated = [];
+
+        foreach ($rowsIn as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $result = $this->validLessonReminderRow(array_intersect_key($row, array_flip($allowedKeys)), $rowIssues);
+
+            if ($result === null) {
+                continue;
+            }
+
+            $resultUlid = (string) $result['ulid'];
+            $resultLesson = (string) $result['lesson_ulid'];
+
+            if (isset($seenUlids[$resultUlid]) || isset($seenLessons[$resultLesson])) {
+                $rowIssues[] = ['domain' => 'lesson_reminders', 'ulid' => $resultUlid, 'reason' => $this->t('Lembrete duplicado neste ficheiro.')];
+
+                continue;
+            }
+
+            $seenUlids[$resultUlid] = true;
+            $seenLessons[$resultLesson] = true;
+            $validated[] = $result;
+        }
+
+        return $validated;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return array<string, mixed>|null
+     */
+    private function validLessonReminderRow(array $row, array &$rowIssues): ?array
+    {
+        $ulid = $row['ulid'] ?? null;
+        $body = $row['body'] ?? null;
+
+        $issue = function (string $reason) use ($ulid, &$rowIssues): null {
+            $rowIssues[] = ['domain' => 'lesson_reminders', 'ulid' => $this->isUlid($ulid) ? $ulid : null, 'reason' => $this->t($reason)];
+
+            return null;
+        };
+
+        if (! $this->isUlid($ulid) || ! $this->isUlid($row['lesson_ulid'] ?? null)) {
+            return $issue('Lembrete com identificação ou aula em falta ou inválidas.');
+        }
+
+        if (! is_string($body) || trim($body) === '') {
+            return $issue('Lembrete sem texto.');
+        }
+
+        // The same two limits as the form (characters AND bytes — the column is
+        // TEXT): a body past either would fail the INSERT inside the import
+        // transaction and lose the whole file.
+        if (mb_strlen($body, 'UTF-8') > LessonReminder::BODY_MAX_LENGTH || strlen($body) > LessonReminder::BODY_MAX_BYTES) {
+            return $issue('O texto deste lembrete ultrapassa o limite de 16 000 caracteres ou o espaço máximo de armazenamento.');
+        }
+
+        $createdAt = $this->optionalDateTimeOrInvalidate($row['created_at'] ?? null);
+        $updatedAt = $this->optionalDateTimeOrInvalidate($row['updated_at'] ?? null);
+
+        if (! $createdAt['ok'] || ! $updatedAt['ok']) {
+            return $issue('Lembrete com data de criação ou de alteração inválida.');
+        }
+
+        return [
+            'ulid' => $ulid,
+            'lesson_ulid' => $row['lesson_ulid'],
+            'body' => $body,
+            'owner_email' => $this->nullableString($row['owner_email'] ?? null),
+            'created_at' => $createdAt['value'],
+            'updated_at' => $updatedAt['value'],
         ];
     }
 

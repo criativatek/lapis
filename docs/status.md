@@ -19,9 +19,9 @@ Marcas usadas: **[C]** confirmado no código ou no GitHub nesta revisão;
 
 | Item | Valor | Fonte |
 |---|---|---|
-| Versão em `main` | 0.201.1 (2026-12-02) | [C] changelog e Git |
+| Versão em `main` | 0.203.0 (2026-12-03) | [C] changelog e Git |
 | Versão em produção | 0.201.1, instalada a 2026-12-02 em [lapispro.com](https://lapispro.com) | [O] |
-| Esquema da exportação pessoal | v23 | [C] `BackupSchemaCompatibility::CURRENT` |
+| Esquema da exportação pessoal | v24 em `main` (v23 em produção, até a 0.203.0 ser instalada) | [C] `BackupSchemaCompatibility::CURRENT` |
 | Bases de dados | Produção MySQL 8.0; CI MySQL 9.7; testes locais em SQLite | [O] |
 | Planos | Base (8 turmas e 300 alunos ativos), Pro e Institucional (sem limites) | [C] `EntitlementsSeeder` |
 
@@ -96,7 +96,7 @@ texto que o professor leva.
 - **A impressão fiável é o PDF do servidor**; a do browser varia.
 - **A correção administrativa do resultado de uma aula não tem ecrã** quando o
   titular já saiu da turma.
-- **Seis sítios para texto livre do professor** (notas privadas da aula, caderno
+- **Seis sítios para texto livre do professor** (lembretes pessoais da aula, caderno
   da turma, registos, observação dos resultados, comentário por questão,
   comentário por aluno), com regras diferentes de privacidade, de exportação e de
   envio à IA.
@@ -107,7 +107,8 @@ texto que o professor leva.
 
 | Problema | Impacto | Estado |
 |---|---|---|
-| **Notas privadas das aulas sem titular** (issue #76). `lesson_summaries.private_notes` não tem autor: qualquer professor da turma as recebe e pode substituí-las. | Nulo enquanto não houver turmas com mais de um professor; imediato quando houver. | Aberta [C]. Correção em curso noutra frente. |
+| **Notas privadas das aulas sem titular** (issue #76). | Era nulo enquanto não houvesse turmas com mais de um professor. | **Resolvida na 0.203.0** [C]: «Lembretes pessoais», um por professor e por aula (`lesson_reminders`; [domain-model.md §10.6](domain-model.md)). Por instalar em produção; a coluna `lesson_summaries.private_notes` fica vazia e sai numa versão posterior. Rollback: [lesson-reminders-recovery.md](lesson-reminders-recovery.md). |
+| **Backup antigo com sumário só de notas** (para a intervenção E04). Num backup ≤ v23, um sumário com `content` vazio é recusado pelo validador («Campos obrigatórios em falta ou inválidos»), mesmo que traga `private_notes`. | Essas notas não chegam a ser restauradas como lembretes; o resto do ficheiro importa. Preexistente — a 0.203.0 não o criou nem o resolve. | Aberta [C] (issue #183), por tratar na E04. |
 | **Restauro para uma turma que já existe** (issue #66). Medidas perdem o aluno; um relatório de aluno faz falhar a importação inteira em MySQL. | O restauro na própria conta, depois de apagar parte dos dados, falha ou perde ligações. | Aberta [C]. Causa: o mapa de inscrições do restauro só conhece as inscrições novas ([backup-schema.md](backup-schema.md), «O mapa de inscrições»). |
 | **Restauro depois de eliminar dados** (issue #61). | Corrigido para os registos pedagógicos na 0.164.0; medidas, elementos e perfis continuam suspeitos, sem reprodução. | Aberta [C]. |
 | **Ações sem evento de auditoria** (issue #13): fotografias de alunos, perfis e estrutura do ano letivo. | Lacunas no rasto. | Aberta [C]; decisão de produto pendente. |
@@ -123,9 +124,9 @@ organizações.
 
 Nenhuma é uma proposta aprovada.
 
-1. **Titularidade do texto livre.** A issue #76 obriga a decidir um modelo de
-   autor para as notas das aulas; os seis sítios de texto livre têm regras
-   diferentes.
+1. **Titularidade do texto livre.** A issue #76 decidiu-a para as notas das
+   aulas (lembretes pessoais do autor, 0.203.0); os restantes sítios de texto
+   livre continuam com regras diferentes.
 2. **Pertença sem papéis.** Na organização há responsável e membros; os papéis
    só existem na turma. A retificação e a reatribuição já atribuem competências
    ao responsável que, numa escola, são de funções diferentes.
@@ -176,7 +177,7 @@ inclui a continuidade pedagógica e a substituição de docentes
 | Esquema de dados | O mesmo para os dois [C]. | O mesmo para os dois [C]. |
 | Uso real | Todas as contas em produção (changelog 0.190.0) [O]. | Nenhum conhecido [O]. |
 | Coberto por testes | Sim. | Sim: isolamento, «só as minhas turmas», papéis na turma, reatribuição, retificação pelo responsável. |
-| Exercitado por utilizadores | Sim. | Não. A issue #76 é um defeito de partilha que o uso real teria mostrado. |
+| Exercitado por utilizadores | Sim. | Não. A issue #76 (corrigida na 0.203.0) era um defeito de partilha que o uso real teria mostrado. |
 
 **O que o institucional já tem** [C]: convites e gestão de membros, saída e
 remoção, transferência de responsabilidade, turmas a reatribuir, papéis na turma
@@ -206,8 +207,8 @@ houver instituições em produção; a tratar antes de as haver.
 ## 6. Trabalho em curso
 
 À data desta revisão [C]: PR #170 («mudar de perfil» na página da turma; o
-número de versão do título já está ocupado) e a correção da issue #76 numa
-frente própria. As PR #142 e #73
+número de versão do título já está ocupado). A correção da issue #76 foi
+integrada na 0.203.0 (PR #181). As PR #142 e #73
 estão abertas sem atividade; a #142 é provavelmente obsoleta [?].
 
 ## 7. Fontes de informação

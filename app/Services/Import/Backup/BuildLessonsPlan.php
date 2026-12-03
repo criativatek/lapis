@@ -636,7 +636,9 @@ class BuildLessonsPlan
                 'ulid' => $row['ulid'], 'classification' => 'new', 'reason' => null,
                 'preserve_ulid' => ! $lookups['elsewhere']->has($row['ulid']),
                 'lesson_ulid' => $row['lesson_ulid'], 'content' => $row['content'],
-                'private_notes' => $row['private_notes'], 'resources' => $row['resources'], 'homework' => $row['homework'],
+                // Só para o planeamento dos lembretes (BuildLessonRemindersPlan): o
+                // `private_notes` de um backup ≤v23 NUNCA é escrito na coluna morta.
+                'legacy_private_notes' => $row['private_notes'], 'resources' => $row['resources'], 'homework' => $row['homework'],
                 'reviewed_at' => $row['reviewed_at'], 'reviewed_by' => $reviewerId,
             ];
         })->values()->all();

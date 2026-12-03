@@ -17,12 +17,13 @@ use Illuminate\Validation\ValidationException;
  * turma, grupo, tempo do horário, número da lição — e devolve-a ao estado de
  * quem ainda não a preparou.
  *
- * O QUE É APAGADO É O `content`, E SÓ ELE. `private_notes`, `resources` e
- * `homework` são campos separados da mesma linha, com significados próprios, e
- * o professor que pede «limpar sumário» não está a pedir que as notas e o TPC
- * desapareçam com ele. Como `content` é NOT NULL na tabela, a linha inteira só
- * é removida quando mais nada lá vive; havendo notas, recursos ou TPC, o
- * `content` fica vazio e o resto permanece.
+ * O QUE É APAGADO É O `content`, E SÓ ELE. `resources` e `homework` são campos
+ * separados da mesma linha, com significados próprios, e o professor que pede
+ * «limpar sumário» não está a pedir que o TPC desapareça com ele. Como
+ * `content` é NOT NULL na tabela, a linha inteira só é removida quando mais
+ * nada lá vive; havendo recursos ou TPC, o `content` fica vazio e o resto
+ * permanece. Os lembretes pessoais não vivem nesta linha (issue #76) e não são
+ * tocados.
  *
  * O ESTADO REGRESSA A «Por preparar» porque é exatamente a transição inversa
  * da que SaveLessonSummary faz ao gravar (preparation → prepared). O estado
@@ -69,8 +70,7 @@ class ClearLessonSummary
                 return;
             }
 
-            $keepsOtherContent = ($summary->private_notes ?? '') !== ''
-                || ($summary->resources ?? '') !== ''
+            $keepsOtherContent = ($summary->resources ?? '') !== ''
                 || ($summary->homework ?? '') !== '';
 
             if ($keepsOtherContent) {

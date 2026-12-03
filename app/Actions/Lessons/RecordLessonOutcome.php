@@ -13,6 +13,7 @@ use App\Models\TeacherStrikeSituation;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Services\Lessons\LessonNumbering;
+use App\Services\Lessons\LessonReminders;
 use App\Services\Lessons\ShiftLessonPlanning;
 use App\Support\Lessons\LessonNumberingFreeze;
 use Illuminate\Support\Carbon;
@@ -47,6 +48,7 @@ class RecordLessonOutcome
         protected AuditLog $audit,
         protected LessonNumbering $numbering,
         protected ShiftLessonPlanning $planning,
+        protected LessonReminders $reminders,
     ) {}
 
     public function execute(
@@ -390,8 +392,11 @@ class RecordLessonOutcome
         /** @var LessonSummary|null $summary */
         $summary = ($lock ? $locked->summary()->lockForUpdate() : $locked->summary())->first();
 
-        if ($summary !== null && collect(['content', 'resources', 'homework', 'private_notes'])
+        if ($summary !== null && collect(['content', 'resources', 'homework'])
             ->contains(fn (string $field): bool => is_string($summary->getAttribute($field)) && trim((string) $summary->getAttribute($field)) !== '')) {
+            $reasons[] = __('tem sumário ou preparação escritos');
+        } elseif ($this->reminders->lessonHasAny($locked)) {
+            // Lembretes pessoais de alguém (issue #76): só a existência conta.
             $reasons[] = __('tem sumário ou preparação escritos');
         }
 

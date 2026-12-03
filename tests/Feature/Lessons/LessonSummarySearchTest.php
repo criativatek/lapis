@@ -5,6 +5,7 @@ namespace Tests\Feature\Lessons;
 use App\Models\AcademicYear;
 use App\Models\Lesson;
 use App\Models\LessonOutcome;
+use App\Models\LessonReminder;
 use App\Models\LessonStatus;
 use App\Models\LessonSummary;
 use App\Models\OrganizationSubscription;
@@ -322,8 +323,8 @@ class LessonSummarySearchTest extends TestCase
     public function only_the_summary_content_is_searched(): void
     {
         $lesson = $this->makeLesson(['starts_at' => '2026-10-08 09:30:00', 'outcome' => LessonOutcome::Taught]);
+        $this->inTenant($this->organization, fn () => LessonReminder::create(['lesson_id' => $lesson->id, 'user_id' => $this->teacher->id, 'body' => 'A palavra secreta está nas notas.']));
         $this->summarize($lesson, 'Sumário sem o termo.', [
-            'private_notes' => 'A palavra secreta está nas notas.',
             'resources' => 'A palavra secreta está nos recursos.',
             'homework' => 'A palavra secreta está nos trabalhos de casa.',
         ]);

@@ -7,7 +7,18 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (23) is what GenerateDataExport writes today. Version 23 adds the
+ * CURRENT (24) is what GenerateDataExport writes today. Version 24 adds the
+ * `lesson_reminders` collection — the teacher's personal reminders on a lesson
+ * (`LessonReminder`, issue #76): `ulid`, `lesson_ulid`, `body`, `owner_email`
+ * and the two dates. Only the exporter's own reminders travel, never a
+ * colleague's nor a legacy one without an owner; and `lesson_summaries[]` no
+ * longer carries `private_notes`. On restore the owner is always the account
+ * that imports (the file is that teacher's personal export). A backup ≤23 that
+ * still carries `lesson_summaries[].private_notes` is read as a reminder of the
+ * account that imports, on a lesson whose summary is restored as new. Absent in
+ * a backup ≤23 (read as an empty list). A backup v24 is refused by earlier code
+ * (unsupported newer): it would otherwise drop the reminders silently.
+ * Version 23 adds the
  * `instrument_student_comments` collection — the teacher's private comment on a
  * student in an element of assessment (`InstrumentStudentComment`): `ulid`,
  * `instrument_ulid`, `enrollment_ulid`, `body` (up to 2000 characters), the two
@@ -140,7 +151,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 23;
+    public const int CURRENT = 24;
 
     public const int MINIMUM_SUPPORTED = 2;
 

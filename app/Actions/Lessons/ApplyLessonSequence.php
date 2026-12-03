@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Services\Classes\ClassArchivalWindow;
 use App\Services\Lessons\LessonDayEvents;
+use App\Services\Lessons\LessonReminders;
 use App\Services\Lessons\LessonSequencePlan;
 use App\Services\Lessons\LessonSequencePlanStep;
 use App\Services\Lessons\LessonSequenceStepKind;
@@ -68,6 +69,7 @@ class ApplyLessonSequence
         protected AuditLog $audit,
         protected LessonDayEvents $dayEvents,
         protected Entitlements $entitlements,
+        protected LessonReminders $reminders,
     ) {}
 
     /**
@@ -328,7 +330,7 @@ class ApplyLessonSequence
                 $cursor = $blockEnd->addDay();
             }
 
-            $plan = $this->buildPlan($sequence, $lockedClass, $classGroupId, $from, $boundary, $options, $replaceLessonUlids, $items, $existingIds);
+            $plan = $this->buildPlan($sequence, $lockedClass, $classGroupId, $from, $boundary, $options, $replaceLessonUlids, $items, $existingIds, $actor);
         } while (! $plan->complete() && $cursor->lessThanOrEqualTo($limit));
 
         return $plan;
@@ -341,6 +343,7 @@ class ApplyLessonSequence
      * @param  list<string>  $replaceLessonUlids
      * @param  list<LessonSequenceItem>  $items
      * @param  array<int, int>  $existingIds
+     * @param  User  $actor  o dono da sequência: é o lembrete DELE que a sequência escreve e compara
      */
     private function buildPlan(
         LessonSequence $sequence,
@@ -352,6 +355,7 @@ class ApplyLessonSequence
         array $replaceLessonUlids,
         array $items,
         array $existingIds,
+        User $actor,
     ): LessonSequencePlan {
         // Uma aula de hoje que já começou pode ter sido dada sem estar
         // marcada: o início efetivo nunca é anterior a agora.
@@ -411,6 +415,13 @@ class ApplyLessonSequence
             }
         }
 
+        // Os lembretes pessoais (issue #76): os do ATOR por aula (para a
+        // impressão digital da proveniência) e QUAIS aulas têm lembretes de
+        // alguém (só a existência — uma aula com lembretes nunca é «vazia»).
+        $candidateIds = $candidates->map(fn (Lesson $lesson): int => (int) $lesson->getKey())->all();
+        $ownReminders = $this->reminders->forMany($candidateIds, $actor);
+        $withReminders = array_flip($this->reminders->lessonIdsWithAny($candidateIds));
+
         $queue = array_values(array_filter($items, fn (LessonSequenceItem $item): bool => ! isset($placed[(int) $item->getKey()])));
         $next = 0;
         $steps = [];
@@ -442,9 +453,10 @@ class ApplyLessonSequence
             }
 
             $summary = $lesson->summary;
-            $isBlank = $this->summaryIsBlank($summary);
+            $lessonId = (int) $lesson->getKey();
+            $isBlank = $this->summaryIsBlank($summary) && ! isset($withReminders[$lessonId]);
             $isOwn = $summary !== null && (int) $summary->lesson_sequence_id === (int) $sequence->getKey();
-            $isOwnUnchanged = $summary !== null && $isOwn && $summary->sequence_content_hash === $summary->contentFingerprint();
+            $isOwnUnchanged = $summary !== null && $isOwn && $summary->sequence_content_hash === $summary->contentFingerprint($ownReminders[$lessonId] ?? '');
 
             if (! $remaining) {
                 // Fila esgotada. O que a sequência pôs numa aula e o professor
@@ -471,7 +483,7 @@ class ApplyLessonSequence
 
             if ($summary !== null && $isOwnUnchanged) {
                 $details = $this->updateDetails($item, $options);
-                $kind = $this->sameValues($details, $summary)
+                $kind = $this->sameValues($details, $summary, $ownReminders[$lessonId] ?? '')
                     ? LessonSequenceStepKind::Unchanged
                     : LessonSequenceStepKind::Update;
 
@@ -527,13 +539,16 @@ class ApplyLessonSequence
             : $query->where('class_group_id', $classGroupId);
     }
 
+    /**
+     * Os campos PARTILHADOS do sumário estão vazios? Os lembretes pessoais não
+     * contam aqui — quem chama junta-lhes a existência de lembretes de alguém.
+     */
     private function summaryIsBlank(?LessonSummary $summary): bool
     {
         return $summary === null
             || (trim((string) $summary->content) === ''
                 && trim((string) $summary->resources) === ''
-                && trim((string) $summary->homework) === ''
-                && trim((string) $summary->private_notes) === '');
+                && trim((string) $summary->homework) === '');
     }
 
     /**
@@ -587,8 +602,8 @@ class ApplyLessonSequence
     /**
      * SUBSTITUIÇÃO confirmada: os campos selecionados passam a ter o valor do
      * elemento (vazio na origem ⇒ `null`, e `content` ⇒ `''`); os não
-     * selecionados ficam como estão — as notas privadas do professor
-     * sobrevivem por omissão.
+     * selecionados ficam como estão — o lembrete pessoal do professor
+     * sobrevive por omissão.
      *
      * @return array<string, string|null>
      */
@@ -621,14 +636,17 @@ class ApplyLessonSequence
     }
 
     /**
-     * O resultado seria byte a byte o que lá está?
+     * O resultado seria byte a byte o que lá está? `private_notes` compara-se
+     * com o lembrete do ator, não com uma coluna do sumário.
      *
      * @param  array<string, string|null>  $details
      */
-    private function sameValues(array $details, LessonSummary $existing): bool
+    private function sameValues(array $details, LessonSummary $existing, string $ownReminder): bool
     {
         foreach ($details as $key => $value) {
-            if ((string) $existing->getAttribute($key) !== (string) $value) {
+            $current = $key === 'private_notes' ? $ownReminder : $existing->getAttribute($key);
+
+            if ((string) $current !== (string) $value) {
                 return false;
             }
         }
@@ -659,7 +677,7 @@ class ApplyLessonSequence
         $summary->forceFill([
             'lesson_sequence_id' => $sequence->getKey(),
             'lesson_sequence_item_id' => $step->item?->getKey(),
-            'sequence_content_hash' => $summary->contentFingerprint(),
+            'sequence_content_hash' => $summary->contentFingerprint($this->reminders->for($step->lesson, $actor) ?? ''),
         ])->saveQuietly();
 
         return $step->lesson->ulid;

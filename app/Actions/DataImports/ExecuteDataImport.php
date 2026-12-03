@@ -58,6 +58,7 @@ class ExecuteDataImport
         private readonly WriteLessonOutcomeRectifications $lessonOutcomeRectificationsWriter,
         private readonly WriteResultsAnalysisNotes $resultsAnalysisNotesWriter,
         private readonly WriteInstrumentStudentComments $instrumentStudentCommentsWriter,
+        private readonly WriteLessonReminders $lessonRemindersWriter,
         private readonly WriteClassNotebookEntries $classNotebookEntriesWriter,
         private readonly WriteTimetableActivities $timetableActivitiesWriter,
         private readonly WriteTimetableActivitySessions $timetableActivitySessionsWriter,
@@ -157,6 +158,12 @@ class ExecuteDataImport
                 $rows['lesson_outcome_rectifications'] ?? [], $this->lessonsWriter->lessonIdsByUlid,
             );
 
+            // Schema v24 — the actor's personal lesson reminders, after the lessons
+            // they point at (new ∪ existing). Their owner was fixed in the plan.
+            $lessonRemindersCreated = $this->lessonRemindersWriter->write(
+                $rows['lesson_reminders'] ?? [], $this->lessonsWriter->lessonIdsByUlid, (int) $organization->getKey(),
+            );
+
             // Schema v13 — depends on the instrument map `writeInstruments()`
             // has just built (new ∪ existing ∪ conflict). A `conflict`
             // instrument is in that map for its other children, but the plan
@@ -232,6 +239,7 @@ class ExecuteDataImport
                 'lesson_plans_created' => $lessonCounts['lesson_plans'],
                 'lesson_attendances_created' => $lessonCounts['lesson_attendances'],
                 'lesson_outcome_rectifications_created' => $lessonOutcomeRectificationsCreated,
+                'lesson_reminders_created' => $lessonRemindersCreated,
                 'results_analysis_notes_created' => $resultsAnalysisNotesCreated,
                 'instrument_student_comments_created' => $instrumentStudentCommentsCreated,
                 'class_notebook_entries_created' => $classNotebookEntriesCreated,

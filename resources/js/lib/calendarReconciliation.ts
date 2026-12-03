@@ -5,7 +5,7 @@
  * regularização).
  *
  * SÓ FACTOS, NUNCA CONTEÚDO: o servidor não devolve texto de sumários, de
- * planeamentos nem de notas privadas — apenas datas, turmas, contagens e os
+ * planeamentos nem de lembretes pessoais — apenas datas, turmas, contagens e os
  * NOMES dos campos que viajam. Nada aqui o pede nem o mostra.
  */
 

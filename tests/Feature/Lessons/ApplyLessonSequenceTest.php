@@ -5,6 +5,7 @@ namespace Tests\Feature\Lessons;
 use App\Models\AcademicYear;
 use App\Models\AuditEvent;
 use App\Models\Lesson;
+use App\Models\LessonReminder;
 use App\Models\LessonSequence;
 use App\Models\LessonStatus;
 use App\Models\LessonSummary;
@@ -76,13 +77,14 @@ class ApplyLessonSequenceTest extends TestCase
 
             $summaryOne = $lessonOne->refresh()->summary()->sole();
             $this->assertSame('Sumário 1.', $summaryOne->content);
-            $this->assertSame('Nota 1.', $summaryOne->private_notes);
+            // O lembrete é do ATOR (issue #76), uma linha de `lesson_reminders`, e não uma coluna do sumário.
+            $this->assertSame('Nota 1.', LessonReminder::query()->where('lesson_id', $lessonOne->id)->where('user_id', $this->teacher->id)->sole()->body);
             $this->assertSame('Recurso 1.', $summaryOne->resources);
             $this->assertSame('TPC 1.', $summaryOne->homework);
             $this->assertSame(LessonStatus::Prepared, $lessonOne->status);
             $this->assertSame($sequence->id, $summaryOne->lesson_sequence_id);
             $this->assertSame($sequence->items()->orderBy('position')->first()->id, $summaryOne->lesson_sequence_item_id);
-            $this->assertSame($summaryOne->contentFingerprint(), $summaryOne->sequence_content_hash);
+            $this->assertSame($summaryOne->contentFingerprint('Nota 1.'), $summaryOne->sequence_content_hash);
 
             $summaryTwo = $lessonTwo->refresh()->summary()->sole();
             $this->assertSame('Sumário 2.', $summaryTwo->content);
@@ -101,6 +103,63 @@ class ApplyLessonSequenceTest extends TestCase
     }
 
     /**
+     * Issue #76: a sequência é pessoal do dono, por isso «copiar lembretes» escreve
+     * o lembrete do ATOR e de mais ninguém; o lembrete de um colega numa aula
+     * livre nunca é tocado — e a aula que o tem conta como preparada (não consome
+     * o elemento).
+     */
+    #[Test]
+    public function copying_reminders_writes_only_the_actors_and_never_touches_a_colleagues(): void
+    {
+        $schoolClass = $this->schoolClassFor($this->teacher);
+        $colleague = User::factory()->create();
+        $this->organization->members()->attach($colleague, ['joined_at' => now()]);
+        $this->inTenant($this->organization, fn () => $schoolClass->teachers()->attach($colleague, ['role' => 'co_teacher']));
+        $withColleagueReminder = $this->lessonFor($schoolClass, '2026-10-06 09:00:00');
+        $freeOne = $this->lessonFor($schoolClass, '2026-10-07 09:00:00');
+        $freeTwo = $this->lessonFor($schoolClass, '2026-10-08 09:00:00');
+        $this->inTenant($this->organization, fn () => LessonReminder::create(['lesson_id' => $withColleagueReminder->id, 'user_id' => $colleague->id, 'body' => 'LEMBRETE-DO-COLEGA']));
+
+        $sequence = $this->sequenceFor([
+            ['summary' => 'Sumário 1.', 'private_notes' => 'LEMBRETE-DO-DONO-1'],
+            ['summary' => 'Sumário 2.', 'private_notes' => 'LEMBRETE-DO-DONO-2'],
+        ]);
+
+        $this->applyWithPreview($sequence, $this->applyPayload($schoolClass))->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->inTenant($this->organization, function () use ($withColleagueReminder, $freeOne, $freeTwo, $colleague): void {
+            $this->assertNull($withColleagueReminder->summary()->first());
+            $this->assertSame(['LEMBRETE-DO-COLEGA'], LessonReminder::query()->where('lesson_id', $withColleagueReminder->id)->pluck('body')->all());
+            $this->assertSame($colleague->id, LessonReminder::query()->where('lesson_id', $withColleagueReminder->id)->sole()->user_id);
+
+            $this->assertSame('LEMBRETE-DO-DONO-1', LessonReminder::query()->where('lesson_id', $freeOne->id)->sole()->body);
+            $this->assertSame($this->teacher->id, LessonReminder::query()->where('lesson_id', $freeOne->id)->sole()->user_id);
+            $this->assertSame('LEMBRETE-DO-DONO-2', LessonReminder::query()->where('lesson_id', $freeTwo->id)->sole()->body);
+        });
+    }
+
+    #[Test]
+    public function reapplying_recognises_an_unchanged_lesson_and_a_teacher_edit_of_the_reminder_protects_it(): void
+    {
+        $schoolClass = $this->schoolClassFor($this->teacher);
+        $lesson = $this->lessonFor($schoolClass, '2026-10-06 09:00:00');
+        $sequence = $this->sequenceFor([['summary' => 'Sumário 1.', 'private_notes' => 'Lembrete 1.']]);
+
+        $this->applyWithPreview($sequence, $this->applyPayload($schoolClass))->assertRedirect()->assertSessionHasNoErrors();
+
+        // Nada mudou: a reaplicação reconhece a aula como a da sequência e não escreve nada de novo.
+        $payload = $this->applyPayload($schoolClass);
+        $preview = $this->asTeacher()->postJson("/lessons/sequences/{$sequence->ulid}/preview", $payload)->assertOk();
+        $this->assertSame(['unchanged'], array_column($preview->json('steps'), 'kind'));
+
+        // O professor altera o SEU lembrete: deixa de ser «inalterada», e fica preservada.
+        $this->inTenant($this->organization, fn () => LessonReminder::query()->where('lesson_id', $lesson->id)->sole()->forceFill(['body' => 'Lembrete do professor.'])->save());
+        $preview = $this->asTeacher()->postJson("/lessons/sequences/{$sequence->ulid}/preview", $payload)->assertOk();
+        $this->assertNotContains('unchanged', array_column($preview->json('steps'), 'kind'));
+        $this->assertNotContains('update', array_column($preview->json('steps'), 'kind'));
+    }
+
+    /**
      * Mudou de propósito: antes, uma aula com conteúdo recebia só os campos em
      * branco e CONSUMIA o elemento. Agora uma aula preparada é preservada
      * intacta (seja qual for o campo escrito pelo professor) e o horário é
@@ -115,9 +174,17 @@ class ApplyLessonSequenceTest extends TestCase
         $schoolClass = $this->schoolClassFor($this->teacher);
         $prepared = $this->lessonFor($schoolClass, '2026-10-06 09:00:00');
         $free = $this->lessonFor($schoolClass, '2026-10-07 09:00:00');
-        $this->inTenant($this->organization, fn () => LessonSummary::create(
-            array_merge(['lesson_id' => $prepared->id, 'content' => ''], [$field => 'Texto do professor.']),
-        ));
+        $this->inTenant($this->organization, function () use ($field, $prepared): void {
+            // `private_notes` é o lembrete pessoal do professor (issue #76): outra tabela.
+            if ($field === 'private_notes') {
+                LessonSummary::create(['lesson_id' => $prepared->id, 'content' => '']);
+                LessonReminder::create(['lesson_id' => $prepared->id, 'user_id' => $this->teacher->id, 'body' => 'Texto do professor.']);
+
+                return;
+            }
+
+            LessonSummary::create(array_merge(['lesson_id' => $prepared->id, 'content' => ''], [$field => 'Texto do professor.']));
+        });
         $before = $this->inTenant($this->organization, fn () => $prepared->summary()->sole()->only(['content', 'resources', 'homework', 'private_notes']));
 
         $sequence = $this->sequenceFor([['summary' => 'Item único.']]);
@@ -166,7 +233,7 @@ class ApplyLessonSequenceTest extends TestCase
             $this->assertSame('', $summary->content);
             $this->assertSame('Recurso do item.', $summary->resources);
             $this->assertNull($summary->homework);
-            $this->assertNull($summary->private_notes);
+            $this->assertSame(0, LessonReminder::query()->where('lesson_id', $summary->lesson_id)->count());
         });
     }
 
@@ -216,7 +283,7 @@ class ApplyLessonSequenceTest extends TestCase
             $this->assertSame('', $summary->content);
             $this->assertNull($summary->resources);
             $this->assertNull($summary->homework);
-            $this->assertNull($summary->private_notes);
+            $this->assertSame(0, LessonReminder::query()->where('lesson_id', $summary->lesson_id)->count());
             // Nada foi escrito, por isso nunca «Preparada» sem sumário.
             $this->assertSame(LessonStatus::Preparation, $lesson->refresh()->status);
             $this->assertDatabaseCount('lesson_summaries', 1);
@@ -237,7 +304,7 @@ class ApplyLessonSequenceTest extends TestCase
         $this->inTenant($this->organization, function () use ($lesson): void {
             $summary = $lesson->summary()->sole();
             $this->assertSame('Novo conteúdo.', $summary->content);
-            $this->assertNull($summary->private_notes);
+            $this->assertSame(0, LessonReminder::query()->where('lesson_id', $summary->lesson_id)->count());
         });
     }
 

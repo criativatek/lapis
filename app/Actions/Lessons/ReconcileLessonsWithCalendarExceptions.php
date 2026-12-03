@@ -985,12 +985,15 @@ class ReconcileLessonsWithCalendarExceptions
         /** @var LessonPlan|null $plan */
         $plan = $lesson->plan()->lockForUpdate()->first();
         $hasAttendances = $lesson->attendances()->select('id')->lockForUpdate()->first() !== null;
+        // Os lembretes pessoais de QUALQUER professor (issue #76): a aula apaga-os em cascata.
+        $hasReminders = $lesson->reminders()->select('id')->lockForUpdate()->first() !== null;
 
         if ($lesson->isClosed()
             || $lesson->lesson_number_manual
             || $lesson->lesson_number_end !== null
             || $lesson->attendance_recorded_at !== null
             || $hasAttendances
+            || $hasReminders
             || ($plan !== null && trim((string) $plan->planned_summary) !== '')
             || ($summary !== null && $this->summaryCarries($summary))) {
             return false;
@@ -1007,7 +1010,7 @@ class ReconcileLessonsWithCalendarExceptions
 
     private function summaryCarries(LessonSummary $summary): bool
     {
-        foreach (['content', 'resources', 'homework', 'private_notes'] as $field) {
+        foreach (['content', 'resources', 'homework'] as $field) {
             $value = $summary->getAttribute($field);
 
             if (is_string($value) && trim($value) !== '') {
@@ -1263,7 +1266,9 @@ class ReconcileLessonsWithCalendarExceptions
             $lesson->summary_version,
             $lesson->attendance_recorded_at?->toJSON(),
             (bool) $lesson->getAttribute('attendances_exists'),
-            $summary === null ? null : hash('sha256', (string) json_encode($summary->only(['content', 'resources', 'homework', 'private_notes', 'lesson_sequence_id', 'lesson_sequence_item_id', 'sequence_content_hash', 'reviewed_at', 'reviewed_by']))),
+            // Só a existência: o texto de um lembrete nunca entra num token.
+            (bool) $lesson->getAttribute('reminders_exists'),
+            $summary === null ? null : hash('sha256', (string) json_encode($summary->only(['content', 'resources', 'homework', 'lesson_sequence_id', 'lesson_sequence_item_id', 'sequence_content_hash', 'reviewed_at', 'reviewed_by']))),
             $plan === null ? null : hash('sha256', (string) $plan->planned_summary),
         ];
     }

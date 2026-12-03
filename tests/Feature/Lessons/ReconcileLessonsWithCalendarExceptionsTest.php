@@ -22,6 +22,7 @@ use App\Models\LessonAttendance;
 use App\Models\LessonOrigin;
 use App\Models\LessonOutcome;
 use App\Models\LessonPlan;
+use App\Models\LessonReminder;
 use App\Models\LessonStatus;
 use App\Models\LessonSummary;
 use App\Models\RecurringLessonSlot;
@@ -186,7 +187,10 @@ class ReconcileLessonsWithCalendarExceptionsTest extends TestCase
         // Nada se perdeu: o mesmo conjunto de conteúdos, e os outros campos viajaram.
         $this->assertEqualsCanonicalizing($before, $this->contents());
         $first = $this->summaryRow('2026-11-05');
-        $this->assertSame(['R1', 'TPC1', 'NP1'], [$first->resources, $first->homework, $first->private_notes]);
+        $this->assertSame(['R1', 'TPC1'], [$first->resources, $first->homework]);
+        // O lembrete pessoal desceu com o planeamento, com o seu titular.
+        $reminder = LessonReminder::withoutGlobalScopes()->where('lesson_id', $first->lesson_id)->sole();
+        $this->assertSame(['NP1', $this->teacher->id], [$reminder->body, $reminder->user_id]);
         $this->assertSame(0, LessonPlan::withoutGlobalScopes()->count());
         $this->assertSame([1, 2, 3, 4, 5, 6], $this->numbers());
         $this->assertSame(0, $this->marksCount());
@@ -1975,8 +1979,17 @@ class ReconcileLessonsWithCalendarExceptionsTest extends TestCase
     private function summaryAt(string $startsAt, string $content, array $extra = []): LessonSummary
     {
         $lesson = $this->lessonAtTime($startsAt);
+        // `private_notes` é o lembrete pessoal do professor (issue #76), não uma coluna do sumário.
+        $reminder = $extra['private_notes'] ?? null;
+        unset($extra['private_notes']);
 
-        return $this->inTenant($this->organization, fn (): LessonSummary => LessonSummary::create(['lesson_id' => $lesson->id, 'content' => $content] + $extra));
+        return $this->inTenant($this->organization, function () use ($lesson, $content, $extra, $reminder): LessonSummary {
+            if ($reminder !== null) {
+                LessonReminder::create(['lesson_id' => $lesson->id, 'user_id' => $this->teacher->id, 'body' => $reminder]);
+            }
+
+            return LessonSummary::create(['lesson_id' => $lesson->id, 'content' => $content] + $extra);
+        });
     }
 
     private function lessonAt(string $day): Lesson

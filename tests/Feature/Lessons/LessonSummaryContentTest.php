@@ -8,6 +8,7 @@ use App\Models\AuditEvent;
 use App\Models\Lesson;
 use App\Models\LessonAttendance;
 use App\Models\LessonOutcome;
+use App\Models\LessonReminder;
 use App\Models\LessonSequence;
 use App\Models\LessonStatus;
 use App\Models\LessonSummary;
@@ -595,7 +596,22 @@ class LessonSummaryContentTest extends TestCase
      */
     private function seedSummary(Lesson $lesson, array $attributes): void
     {
-        $this->inTenant($this->organization, fn () => LessonSummary::create(['lesson_id' => $lesson->id] + $attributes));
+        // `private_notes` já não é uma coluna do sumário (issue #76): é o lembrete pessoal do professor.
+        $reminder = $attributes['private_notes'] ?? null;
+        unset($attributes['private_notes']);
+
+        $this->inTenant($this->organization, function () use ($lesson, $attributes, $reminder): void {
+            LessonSummary::create(['lesson_id' => $lesson->id] + $attributes);
+
+            if ($reminder !== null) {
+                LessonReminder::create(['lesson_id' => $lesson->id, 'user_id' => $this->teacher->id, 'body' => $reminder]);
+            }
+        });
+    }
+
+    private function reminderBody(Lesson $lesson): ?string
+    {
+        return LessonReminder::withoutGlobalScopes()->where('lesson_id', $lesson->id)->where('user_id', $this->teacher->id)->value('body');
     }
 
     /**
@@ -603,7 +619,8 @@ class LessonSummaryContentTest extends TestCase
      */
     private function summaryRow(Lesson $lesson): array
     {
-        return LessonSummary::withoutGlobalScopes()->where('lesson_id', $lesson->id)->firstOrFail()->only(['content', 'private_notes', 'resources', 'homework']);
+        return LessonSummary::withoutGlobalScopes()->where('lesson_id', $lesson->id)->firstOrFail()->only(['content', 'resources', 'homework'])
+            + ['private_notes' => $this->reminderBody($lesson)];
     }
 
     /**
@@ -617,7 +634,8 @@ class LessonSummaryContentTest extends TestCase
         $fresh = Lesson::withoutGlobalScopes()->find($lesson->id);
 
         return [
-            'summary' => $summary?->only(['content', 'private_notes', 'resources', 'homework', 'reviewed_at']),
+            'summary' => $summary?->only(['content', 'resources', 'homework', 'reviewed_at']),
+            'reminder' => $this->reminderBody($lesson),
             'version' => $fresh->summary_version,
             'status' => $fresh->status->value,
         ];

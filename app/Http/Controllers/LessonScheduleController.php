@@ -15,6 +15,7 @@ use App\Models\RecurringLessonSlot;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Lessons\LessonNumbering;
+use App\Services\Lessons\LessonReminders;
 use App\Services\Lessons\ScheduleChangeNotice;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
@@ -39,6 +40,7 @@ class LessonScheduleController extends Controller implements HasMiddleware
         protected ReconcileLessonsWithSlotValidity $reconcileLessons,
         protected LessonNumbering $numbering,
         protected CurrentOrganization $currentOrganization,
+        protected LessonReminders $reminders,
     ) {}
 
     /**
@@ -266,6 +268,7 @@ class LessonScheduleController extends Controller implements HasMiddleware
                 ->where('lesson_number_manual', false)
                 ->whereDoesntHave('summary')
                 ->whereDoesntHave('plan')
+                ->whereDoesntHave('reminders')
                 ->update(['class_group_id' => $locked->class_group_id]);
         }
 
@@ -303,6 +306,7 @@ class LessonScheduleController extends Controller implements HasMiddleware
             ->whereDoesntHave('summary')
             ->whereDoesntHave('plan')
             ->whereDoesntHave('attendances')
+            ->whereDoesntHave('reminders')
             ->lockForUpdate()
             ->get()
             ->each(function (Lesson $lesson) use (&$removed, $onlyMismatched, $slot): void {
@@ -374,11 +378,16 @@ class LessonScheduleController extends Controller implements HasMiddleware
             return 0;
         }
 
+        // Texto em qualquer dos campos do sumário, ou lembretes pessoais de alguém
+        // (issue #76: só a existência, nunca o texto).
         return LessonSummary::query()
             ->whereIn('lesson_id', array_keys($renumbered))
             ->get()
-            ->filter(fn (LessonSummary $summary): bool => collect([$summary->content, $summary->private_notes, $summary->resources, $summary->homework])
+            ->filter(fn (LessonSummary $summary): bool => collect([$summary->content, $summary->resources, $summary->homework])
                 ->contains(fn (?string $value): bool => $value !== null && trim($value) !== ''))
+            ->pluck('lesson_id')
+            ->merge($this->reminders->lessonIdsWithAny(array_map('intval', array_keys($renumbered))))
+            ->unique()
             ->count();
     }
 

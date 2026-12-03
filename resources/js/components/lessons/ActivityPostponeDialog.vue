@@ -59,7 +59,7 @@ export type PostponePreview = {
 const FIELD_LABELS: Record<string, string> = {
     resources: 'recursos',
     homework: 'TPC',
-    private_notes: 'notas do professor',
+    private_notes: 'lembretes pessoais',
 };
 
 /**

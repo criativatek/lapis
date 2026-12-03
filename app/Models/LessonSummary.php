@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $organization_id
  * @property int $lesson_id
  * @property string $content
- * @property string|null $private_notes
+ * @property string|null $private_notes LEGADO (issue #76): vazia desde a migração de `lesson_reminders`, nenhum código a lê nem escreve; a coluna sai numa versão posterior
  * @property string|null $resources
  * @property string|null $homework
  * @property CarbonImmutable|null $reviewed_at
@@ -24,7 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int|null $lesson_sequence_item_id proveniência: o elemento da sequência que está nesta aula
  * @property string|null $sequence_content_hash impressão digital do conteúdo quando a sequência o escreveu
  */
-#[Fillable(['lesson_id', 'content', 'private_notes', 'resources', 'homework', 'reviewed_at', 'reviewed_by', 'lesson_sequence_id', 'lesson_sequence_item_id', 'sequence_content_hash'])]
+#[Fillable(['lesson_id', 'content', 'resources', 'homework', 'reviewed_at', 'reviewed_by', 'lesson_sequence_id', 'lesson_sequence_item_id', 'sequence_content_hash'])]
 class LessonSummary extends Model
 {
     use BelongsToOrganization, HasUlids;
@@ -102,14 +102,19 @@ class LessonSummary extends Model
      * campos de texto, aparados. É a única definição: quem grava a proveniência
      * e quem compara («o professor mexeu-lhe?») usam este método, e por isso
      * nunca divergem.
+     *
+     * O QUARTO CAMPO É O LEMBRETE PESSOAL DE QUEM COMPARA (issue #76): o
+     * sumário já não o guarda, e quem chama passa o do ator. O formato de
+     * quatro elementos mantém-se, para os hashes de proveniência já gravados
+     * continuarem a bater em sumários sem lembrete.
      */
-    public function contentFingerprint(): string
+    public function contentFingerprint(string $reminder = ''): string
     {
         return hash('sha256', (string) json_encode([
             trim((string) $this->content),
             trim((string) $this->resources),
             trim((string) $this->homework),
-            trim((string) $this->private_notes),
+            trim($reminder),
         ]));
     }
 

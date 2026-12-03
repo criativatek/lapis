@@ -91,6 +91,7 @@ class BuildImportPlan
         private readonly BuildPedagogicalRecordsPlan $recordsPlan,
         private readonly BuildLessonsPlan $lessonsPlan,
         private readonly BuildLessonOutcomeRectificationsPlan $lessonOutcomeRectificationsPlan,
+        private readonly BuildLessonRemindersPlan $lessonRemindersPlan,
         private readonly BuildResultsAnalysisNotesPlan $resultsAnalysisNotesPlan,
         private readonly BuildInstrumentStudentCommentsPlan $instrumentStudentCommentsPlan,
         private readonly BuildClassNotebookEntriesPlan $classNotebookEntriesPlan,
@@ -243,6 +244,17 @@ class BuildImportPlan
             $enrollmentsByUlid,
         );
 
+        // Schema v24 — the exporter's personal lesson reminders (and, for a backup
+        // ≤v23, the `private_notes` of the summaries restored as new): needs the
+        // lessons and the summaries classified above. The owner is the actor.
+        $lessonReminders = $this->lessonRemindersPlan->build(
+            $canonical['lesson_reminders'] ?? [],
+            $lessons['rows']['lesson_summaries'],
+            $destination,
+            $actor,
+            collect($lessons['rows']['lessons'])->keyBy('ulid'),
+        );
+
         // Schema v21 — the history of the corrections of the exporter's own lesson outcomes:
         // needs the lessons plan, because a correction is only restored with its lesson.
         $lessonOutcomeRectifications = $this->lessonOutcomeRectificationsPlan->build(
@@ -282,6 +294,7 @@ class BuildImportPlan
             $records['rows'],
             $lessons['rows'],
             $lessonOutcomeRectifications['rows'],
+            $lessonReminders['rows'],
             $resultsAnalysisNotes['rows'],
             $instrumentStudentComments['rows'],
             $classNotebookEntries['rows'],

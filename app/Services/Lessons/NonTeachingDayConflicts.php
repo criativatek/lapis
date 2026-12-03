@@ -112,12 +112,13 @@ final class NonTeachingDayConflicts
 
     private const TIMEZONE = 'Europe/Lisbon';
 
-    private const FIELDS = ['content', 'resources', 'homework', 'private_notes'];
+    private const FIELDS = ['content', 'resources', 'homework'];
 
     public function __construct(
         private readonly ScheduleOccurrences $occurrences,
         private readonly ShiftLessonPlanning $planning,
         private readonly LessonConflicts $lessonConflicts,
+        private readonly LessonReminders $reminders,
     ) {}
 
     /**
@@ -157,7 +158,7 @@ final class NonTeachingDayConflicts
                 }
             })
             ->with(['summary', 'plan'])
-            ->withExists(['summary', 'plan', 'attendances'])
+            ->withExists(['summary', 'plan', 'attendances', 'reminders'])
             ->orderBy('starts_at')
             ->orderBy('id')
             ->get()
@@ -412,20 +413,28 @@ final class NonTeachingDayConflicts
         /** @var LessonSummary|null $summary */
         $summary = $lesson->summary;
 
-        if ($summary === null) {
+        // Os lembretes pessoais (de qualquer professor) descem com o planeamento:
+        // uma aula só com lembretes é planeamento, nunca «vazia» (issue #76).
+        $hasReminders = array_key_exists('reminders_exists', $lesson->getAttributes())
+            ? (bool) $lesson->getAttribute('reminders_exists')
+            : $this->reminders->lessonHasAny($lesson);
+
+        if ($summary === null && ! $hasReminders) {
             return [self::RETIRABLE, []];
         }
 
-        // Vestígios que o deslocamento NÃO leva consigo: a revisão do sumário.
-        // Retirar a aula apagá-los-ia em silêncio, por isso a aula não é tocada.
-        if ($summary->reviewed_at !== null || $summary->reviewed_by !== null) {
-            return [self::REVIEW, ['reviewed_summary']];
-        }
+        if ($summary !== null) {
+            // Vestígios que o deslocamento NÃO leva consigo: a revisão do sumário.
+            // Retirar a aula apagá-los-ia em silêncio, por isso a aula não é tocada.
+            if ($summary->reviewed_at !== null || $summary->reviewed_by !== null) {
+                return [self::REVIEW, ['reviewed_summary']];
+            }
 
-        if (! $this->summaryHasText($summary)) {
-            // Linha vazia, sem texto: só vale a pena protegê-la se tiver
-            // proveniência de sequência (a sequência aplicada reconhece-a).
-            return $this->hasProvenance($summary) ? [self::REVIEW, ['sequence_provenance']] : [self::RETIRABLE, []];
+            if (! $this->summaryHasText($summary) && ! $hasReminders) {
+                // Linha vazia, sem texto: só vale a pena protegê-la se tiver
+                // proveniência de sequência (a sequência aplicada reconhece-a).
+                return $this->hasProvenance($summary) ? [self::REVIEW, ['sequence_provenance']] : [self::RETIRABLE, []];
+            }
         }
 
         if ($this->planning->closedLessonAfter($lesson) !== null) {

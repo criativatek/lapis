@@ -14,6 +14,7 @@ use App\Models\Lesson;
 use App\Models\LessonAttendance;
 use App\Models\LessonOutcome;
 use App\Models\LessonPlan;
+use App\Models\LessonReminder;
 use App\Models\LessonStatus;
 use App\Models\LessonSummary;
 use App\Models\OrganizationSubscription;
@@ -595,7 +596,8 @@ class CalendarConflictsHttpTest extends TestCase
         $a = $this->colleagueLessonAt($theirs, '2026-10-15');
         $this->inTenant($this->organization, function () use ($c, $b): void {
             Lesson::query()->whereKey($c->id)->update(['status' => LessonStatus::Taught->value, 'outcome' => LessonOutcome::Taught->value]);
-            LessonSummary::create(['lesson_id' => $c->id, 'content' => 'SENTINELA-SUMARIO', 'private_notes' => 'SENTINELA-NOTAS']);
+            LessonSummary::create(['lesson_id' => $c->id, 'content' => 'SENTINELA-SUMARIO']);
+            LessonReminder::create(['lesson_id' => $c->id, 'user_id' => $this->teacher->id, 'body' => 'SENTINELA-NOTAS']);
             LessonSummary::create(['lesson_id' => $b->id, 'content' => 'SENTINELA-B']);
         });
 
@@ -1041,7 +1043,8 @@ class CalendarConflictsHttpTest extends TestCase
         $c = $this->lessonAt('2026-10-08');
         $this->inTenant($this->organization, function () use ($c): void {
             Lesson::query()->whereKey($c->id)->update(['status' => LessonStatus::Taught->value, 'outcome' => LessonOutcome::Taught->value]);
-            LessonSummary::create(['lesson_id' => $c->id, 'content' => 'SENTINELA-SUMARIO', 'private_notes' => 'SENTINELA-NOTAS']);
+            LessonSummary::create(['lesson_id' => $c->id, 'content' => 'SENTINELA-SUMARIO']);
+            LessonReminder::create(['lesson_id' => $c->id, 'user_id' => $this->teacher->id, 'body' => 'SENTINELA-NOTAS']);
             LessonPlan::create(['lesson_id' => $c->id, 'planned_summary' => 'SENTINELA-PLANO', 'created_by' => $this->teacher->id]);
         });
 

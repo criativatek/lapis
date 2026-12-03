@@ -91,6 +91,8 @@ type Lesson = {
     /** Anular um «Lecionada» (0.194.0) — ver LessonController::annulTaughtProps(). */
     annul_taught?: AnnulTaught | null;
     pending_plan: string | null;
+    /** O lembrete pessoal de QUEM VÊ (issue #76) — nunca o de outro professor. */
+    personal_reminder: string | null;
     /** Decididos no servidor — ver LessonController::show(). */
     can_delete: boolean;
     can_clear_summary: boolean;
@@ -104,7 +106,6 @@ type Lesson = {
     };
     summary: {
         content: string;
-        private_notes: string | null;
         resources: string | null;
         homework: string | null;
         reviewed_at: string | null;
@@ -208,7 +209,7 @@ const initialAbsent = props.attendance.students
 
 const summaryForm = useForm({
     content: props.lesson.summary?.content ?? '',
-    private_notes: props.lesson.summary?.private_notes ?? '',
+    private_notes: props.lesson.personal_reminder ?? '',
     resources: props.lesson.summary?.resources ?? '',
     homework: props.lesson.summary?.homework ?? '',
     absent: initialAbsent,
@@ -318,7 +319,7 @@ watch(
 
         const fresh = {
             content: props.lesson.summary?.content ?? '',
-            private_notes: props.lesson.summary?.private_notes ?? '',
+            private_notes: props.lesson.personal_reminder ?? '',
             resources: props.lesson.summary?.resources ?? '',
             homework: props.lesson.summary?.homework ?? '',
             absent: [] as string[],
@@ -845,6 +846,13 @@ function goBack(event: MouseEvent): void {
             <p class="text-sm text-muted-foreground" data-testid="lesson-number-absent">
                 {{ lesson.outcome_label ?? 'Aula não realizada' }}: esta aula não tem número de lição.
             </p>
+            <!-- O lembrete pessoal que ficou nesta aula (um planeamento pendente que
+                 desceu até aqui): só de quem o escreveu, em leitura. -->
+            <div v-if="lesson.personal_reminder" class="space-y-2" data-testid="personal-reminder-readonly">
+                <p class="text-sm font-medium">Lembretes pessoais</p>
+                <p class="rounded-lg border bg-background px-3 py-2 text-sm whitespace-pre-line">{{ lesson.personal_reminder }}</p>
+                <p class="text-xs text-muted-foreground">Notas de trabalho privadas. Não são partilhadas com outros professores nem incluídas nos relatórios pedagógicos.</p>
+            </div>
             <div v-if="strayStoredSummary" class="space-y-2" data-testid="summary-stray">
                 <p class="text-sm font-medium">Ficou um sumário gravado nesta aula, provavelmente por engano:</p>
                 <p class="rounded-lg border bg-background px-3 py-2 text-sm whitespace-pre-line">{{ strayStoredSummary }}</p>
@@ -933,10 +941,10 @@ function goBack(event: MouseEvent): void {
                 @record="recordAttendance"
             />
 
-            <details :open="Boolean(lesson.summary?.private_notes)" class="group rounded-xl border bg-card">
-                <summary class="cursor-pointer px-4 py-3 font-semibold focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:px-5">Notas do professor</summary>
+            <details :open="Boolean(lesson.personal_reminder)" class="group rounded-xl border bg-card">
+                <summary class="cursor-pointer px-4 py-3 font-semibold focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 sm:px-5">Lembretes pessoais</summary>
                 <div class="grid gap-2 border-t px-4 py-4 sm:px-5">
-                    <p id="private-notes-help" class="text-sm text-muted-foreground">Notas privadas, visíveis apenas para o professor e nunca mostradas aos alunos.</p>
+                    <p id="private-notes-help" class="text-sm text-muted-foreground">Notas de trabalho privadas. Não são partilhadas com outros professores nem incluídas nos relatórios pedagógicos.</p>
                     <textarea id="lesson-private-notes" v-model="summaryForm.private_notes" name="private_notes" rows="5" maxlength="16000" class="min-h-32 w-full resize-y rounded-xl border border-input bg-background px-4 py-3 leading-relaxed" :disabled="summaryForm.processing" aria-describedby="private-notes-help private-notes-error" />
                     <InputError id="private-notes-error" :message="summaryForm.errors.private_notes" />
                 </div>
@@ -1036,9 +1044,10 @@ function goBack(event: MouseEvent): void {
                         <DialogHeader class="space-y-2">
                             <DialogTitle>Eliminar esta aula?</DialogTitle>
                             <DialogDescription>
-                                Os dados associados a esta ocorrência serão eliminados. O
-                                horário recorrente da turma não será alterado, e as
-                                restantes aulas mantêm-se.
+                                Os dados associados a esta ocorrência serão eliminados,
+                                incluindo os lembretes pessoais desta aula. O horário
+                                recorrente da turma não será alterado, e as restantes
+                                aulas mantêm-se.
                             </DialogDescription>
                         </DialogHeader>
                         <DialogFooter class="gap-2">

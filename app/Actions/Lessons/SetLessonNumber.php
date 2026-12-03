@@ -8,6 +8,7 @@ use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Services\Lessons\LessonNumbering;
+use App\Services\Lessons\LessonReminders;
 use App\Support\Lessons\LessonNumberingFreeze;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -57,6 +58,7 @@ class SetLessonNumber
     public function __construct(
         protected AuditLog $audit,
         protected LessonNumbering $numbering,
+        protected LessonReminders $reminders,
     ) {}
 
     /**
@@ -288,13 +290,15 @@ class SetLessonNumber
             return [];
         }
 
-        // Um sumário com texto em qualquer um dos quatro campos conta como registo.
+        // Um sumário com texto em qualquer dos campos, ou lembretes pessoais de
+        // alguém (issue #76: só a existência), conta como registo.
         $withText = LessonSummary::query()
             ->whereIn('lesson_id', array_keys($others))
             ->get()
-            ->filter(fn (LessonSummary $summary): bool => collect([$summary->content, $summary->private_notes, $summary->resources, $summary->homework])
+            ->filter(fn (LessonSummary $summary): bool => collect([$summary->content, $summary->resources, $summary->homework])
                 ->contains(fn (?string $value): bool => $value !== null && trim($value) !== ''))
             ->pluck('lesson_id')
+            ->merge($this->reminders->lessonIdsWithAny(array_map('intval', array_keys($others))))
             ->flip();
 
         $effects = [];

@@ -7,6 +7,7 @@ use App\Models\ClassGroup;
 use App\Models\Lesson;
 use App\Models\LessonOutcome;
 use App\Models\LessonPlan;
+use App\Models\LessonReminder;
 use App\Models\LessonStatus;
 use App\Models\LessonSummary;
 use App\Models\Organization;
@@ -462,14 +463,18 @@ class LessonPreparationContextTest extends TestCase
                 'created_by' => $this->teacher->id,
             ]);
 
-            if ($content !== null || $resources !== null || $homework !== null || $privateNotes !== null) {
+            if ($content !== null || $resources !== null || $homework !== null) {
                 LessonSummary::create([
                     'lesson_id' => $lesson->id,
                     'content' => $content ?? '',
                     'resources' => $resources,
                     'homework' => $homework,
-                    'private_notes' => $privateNotes,
                 ]);
+            }
+
+            // Um lembrete pessoal do professor desta aula (issue #76).
+            if ($privateNotes !== null) {
+                LessonReminder::create(['lesson_id' => $lesson->id, 'user_id' => $this->teacher->id, 'body' => $privateNotes]);
             }
 
             if ($plan !== null) {

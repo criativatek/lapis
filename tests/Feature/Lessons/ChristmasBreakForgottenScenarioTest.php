@@ -13,6 +13,7 @@ use App\Models\Lesson;
 use App\Models\LessonAttendance;
 use App\Models\LessonOutcome;
 use App\Models\LessonPlan;
+use App\Models\LessonReminder;
 use App\Models\LessonSequence;
 use App\Models\LessonStatus;
 use App\Models\LessonSummary;
@@ -98,7 +99,7 @@ class ChristmasBreakForgottenScenarioTest extends TestCase
         $contentsBefore = $this->contentMultiset();
         $oldMarks = $this->marks();
         $this->assertCount(1, $oldMarks);
-        $this->assertSame(5, count($this->contentMultiset()), 'P1, P2, U1, Q e N1.');
+        $this->assertSame(6, count($this->contentMultiset()), 'P1, P2, U1, Q, N1 e o lembrete pessoal.');
 
         // ------------------------------------------------------------------
         // (1) O responsável pré-visualiza: nada é escrito
@@ -184,7 +185,7 @@ class ChristmasBreakForgottenScenarioTest extends TestCase
         // A proveniência da sequência viajou com o P1.
         $moved = LessonSummary::withoutGlobalScopes()->where('lesson_id', $this->lesson($this->schoolClass, '2027-01-04 09:30')->id)->firstOrFail();
         $this->assertNotNull($moved->lesson_sequence_id);
-        $this->assertSame($moved->contentFingerprint(), $moved->sequence_content_hash);
+        $this->assertSame($moved->contentFingerprint('SENTINELA-NP1'), $moved->sequence_content_hash);
         // Nada se perdeu: o mesmo multiset de conteúdos (texto, recursos, TPC e notas).
         $this->assertSame($contentsBefore, $this->contentMultiset());
         $this->assertSame(0, LessonPlan::withoutGlobalScopes()->count());
@@ -372,11 +373,12 @@ class ChristmasBreakForgottenScenarioTest extends TestCase
 
             return $sequence;
         });
-        $summary = $this->prepare($this->schoolClass, '2026-12-21 09:30', 'SENTINELA-P1', ['resources' => 'SENTINELA-R1', 'homework' => 'SENTINELA-TPC1', 'private_notes' => 'SENTINELA-NP1']);
+        $summary = $this->prepare($this->schoolClass, '2026-12-21 09:30', 'SENTINELA-P1', ['resources' => 'SENTINELA-R1', 'homework' => 'SENTINELA-TPC1']);
+        $this->inTenant($this->organization, fn () => LessonReminder::create(['lesson_id' => $summary->lesson_id, 'user_id' => $this->teacher->id, 'body' => 'SENTINELA-NP1']));
         $this->inTenant($this->organization, fn () => $summary->forceFill([
             'lesson_sequence_id' => $sequence->id,
             'lesson_sequence_item_id' => $sequence->items()->firstOrFail()->id,
-            'sequence_content_hash' => $summary->contentFingerprint(),
+            'sequence_content_hash' => $summary->contentFingerprint('SENTINELA-NP1'),
         ])->save());
         $this->prepare($this->schoolClass, '2026-12-28 09:30', 'SENTINELA-P2');
         $this->prepare($this->schoolClass, '2026-12-29 09:30', 'SENTINELA-U1');
@@ -640,8 +642,12 @@ class ChristmasBreakForgottenScenarioTest extends TestCase
     private function contentMultiset(): array
     {
         $rows = LessonSummary::withoutGlobalScopes()->get()->map(
-            fn (LessonSummary $summary): string => (string) json_encode([$summary->content, $summary->resources, $summary->homework, $summary->private_notes]),
+            fn (LessonSummary $summary): string => (string) json_encode([$summary->content, $summary->resources, $summary->homework]),
         )->all();
+        // Os lembretes pessoais (issue #76) também não se perdem nem se multiplicam.
+        $rows = array_merge($rows, LessonReminder::withoutGlobalScopes()->get()->map(
+            fn (LessonReminder $reminder): string => (string) json_encode(['lembrete', $reminder->user_id, $reminder->body]),
+        )->all());
         sort($rows);
 
         return $rows;

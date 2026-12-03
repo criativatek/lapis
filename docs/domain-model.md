@@ -495,8 +495,11 @@ Lacunas conhecidas: issue #13.
   `teacher_absent`, `class_external_activity`, `not_held`), com a causa quando
   não se realizou. Guarda também o número da lição, `lesson_number_manual`,
   `summary_version` e as marcas da assiduidade.
-- **`lesson_summaries`**: um por aula, com o sumário, as notas privadas, os
-  recursos e o TPC, e a proveniência quando veio de uma sequência.
+- **`lesson_summaries`**: um por aula, com o sumário, os recursos e o TPC, e a
+  proveniência quando veio de uma sequência. A coluna `private_notes` está
+  vazia e obsoleta desde a 0.203.0 (sai numa versão posterior).
+- **`lesson_reminders`**: os «Lembretes pessoais» — um por aula e por professor
+  (`lesson_id`, `user_id`, `body`), privados do titular.
 - **`lesson_plans`**: o texto planeado para uma aula, à parte do sumário; é
   onde fica a preparação deslocada de outra aula (ausência, adiamento).
 - **`lesson_attendances`**: presença ou falta por aula e inscrição.
@@ -520,11 +523,23 @@ Regras:
 - As aulas nascem do horário quando a semana é aberta (materialização), fora
   dos feriados e das interrupções do ano letivo.
 
-**Problema estrutural em aberto (issue #76):** `lesson_summaries.private_notes`
-é uma coluna do sumário, **sem autor**. Qualquer professor da turma a recebe e
-pode substituí-la. A especificação de agosto previa notas por autor; não foi
-assim que ficou. Há uma correção em curso noutra frente; até ser integrada, o
-modelo é o descrito aqui.
+**Lembretes pessoais (issue #76, resolvida na 0.203.0).** Até à 0.202.0 a nota
+privada era a coluna `lesson_summaries.private_notes`, sem autor: qualquer
+professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
+
+- Cada professor tem o seu lembrete em cada aula. Só o titular o lê e altera;
+  coprofessor, observador e responsável da organização nunca recebem o de
+  outro. Toda a leitura e escrita passa por `App\Services\Lessons\LessonReminders`.
+- Reatribuir a turma não muda a titularidade. Não há partilha voluntária.
+- Quando uma aula não se realiza, os lembretes descem com o planeamento para a
+  aula seguinte, cada um com o seu titular.
+- Não entram em relatórios nem no contexto enviado à IA. Na exportação pessoal
+  só saem os do próprio (backup v24); no restauro ficam de quem restaura.
+- Eliminar a aula apaga os lembretes de todos os professores nessa aula;
+  encerrar a conta apaga os lembretes dessa conta.
+- `user_id` nulo é um lembrete legado da migração, numa turma que não tinha um
+  titular único: o texto está preservado e não é servido a ninguém.
+- Reverter para código anterior: [lesson-reminders-recovery.md](lesson-reminders-recovery.md).
 
 ### 10.7 Caracterização e caderno da turma
 
@@ -653,8 +668,7 @@ Regras por entidade:
 |---|---|
 | **Da organização**, visíveis a todos os membros | Anos letivos, períodos, feriados, disciplinas, domínios, escalas, perfis de avaliação, identidade da escola. |
 | **Da turma**, visíveis a quem a leciona | Inscrições, elementos e pontuações, classificações, aulas, sumários, assiduidade, registos pedagógicos, medidas, caracterização, relatórios da turma. A causa de uma aula não realizada também é da turma. |
-| **Só do autor** | Caderno da turma (`author_id`), outras atividades e as suas sessões (`user_id`), sequências de aulas (`user_id`), acontecimentos do calendário (`user_id`), modelos de relatório pessoais, e a especificação da greve e o motivo de uma ausência (só os lê quem os registou). |
-| **Sem titular (problema)** | Notas privadas das aulas: `lesson_summaries.private_notes` (issue #76, §10.6). |
+| **Só do autor** | Caderno da turma (`author_id`), lembretes pessoais das aulas (`lesson_reminders.user_id`, §10.6), outras atividades e as suas sessões (`user_id`), sequências de aulas (`user_id`), acontecimentos do calendário (`user_id`), modelos de relatório pessoais, e a especificação da greve e o motivo de uma ausência (só os lê quem os registou). |
 
 Os comentários nos elementos de avaliação (`criterion_note`, comentário por
 aluno, observação dos resultados) têm autor registado, não entram em cálculos nem
@@ -676,8 +690,8 @@ original não identificado».
 Em produção só existem contas pessoais, em que organização e professor coincidem
 (changelog 0.190.0; não reverificado para esta revisão). As regras de partilha
 entre professores estão implementadas e cobertas por testes, mas não têm uso
-real. A issue #76 é o primeiro caso em que isso deixou passar um defeito de
-titularidade.
+real. A issue #76 foi o primeiro caso em que isso deixou passar um defeito de
+titularidade (corrigido na 0.203.0, §10.6).
 
 ---
 
@@ -708,7 +722,7 @@ titularidade.
 | `instrument_student_results`, `student_domain_results`, `student_overall_results` | Não existem. Os resultados são calculados em memória (§6). Persisti-los continua a ser uma hipótese de desempenho, sem decisão. |
 | `import_jobs`, `import_row_errors` | Não existem. Cada importação tem a sua tabela (§10.4). |
 | `evidence_participants` | Não existe. Um registo liga-se a uma inscrição. |
-| Notas privadas da aula por autor | Não existe como entidade; é uma coluna sem autor (issue #76). |
+| Notas privadas da aula por autor | Existe desde a 0.203.0: `lesson_reminders` (§10.6, issue #76). |
 | Fluxo de encerramento de período com fotografias | Não existe. O estado `closed` existe; nada é congelado ao fechar. |
 
 ### 14.2 Orientações aprovadas ainda sem modelo de dados

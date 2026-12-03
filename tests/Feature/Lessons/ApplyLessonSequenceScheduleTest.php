@@ -9,6 +9,7 @@ use App\Models\AcademicCalendarExceptionType;
 use App\Models\AuditEvent;
 use App\Models\Lesson;
 use App\Models\LessonOutcome;
+use App\Models\LessonReminder;
 use App\Models\LessonSequence;
 use App\Models\LessonStatus;
 use App\Models\LessonSummary;
@@ -16,6 +17,7 @@ use App\Models\RecurringLessonSlot;
 use App\Models\TeacherAbsenceReason;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
+use App\Services\Lessons\LessonReminders;
 use App\Services\Lessons\ShiftLessonPlanning;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -110,7 +112,7 @@ class ApplyLessonSequenceScheduleTest extends TestCase
         $this->inTenant($this->organization, function () use ($prepared): void {
             $summary = $prepared->summary()->sole();
             $this->assertSame('B', $summary->content);
-            $this->assertSame('Nota privada minha.', $summary->private_notes);
+            $this->assertSame('Nota privada minha.', LessonReminder::query()->where('lesson_id', $prepared->id)->where('user_id', $this->teacher->id)->sole()->body);
             $this->assertNotNull($summary->lesson_sequence_item_id);
         });
         $this->assertSame('A', $this->contentByDay()['2026-10-01']);
@@ -317,7 +319,7 @@ class ApplyLessonSequenceScheduleTest extends TestCase
         $sequence = $this->sequence(['A', 'B', 'C']);
         $token = $this->preview($sequence, ['from' => '2026-10-01'])->json('plan_token');
 
-        $this->app->bind(SaveLessonSummary::class, fn () => new class(app(AuditLog::class), app(SaveLessonAttendanceDraft::class)) extends SaveLessonSummary
+        $this->app->bind(SaveLessonSummary::class, fn () => new class(app(AuditLog::class), app(SaveLessonAttendanceDraft::class), app(LessonReminders::class)) extends SaveLessonSummary
         {
             private int $calls = 0;
 
@@ -570,7 +572,17 @@ class ApplyLessonSequenceScheduleTest extends TestCase
     private function preparedOn(RecurringLessonSlot $slot, string $date, string $content, array $extra = [], LessonStatus $status = LessonStatus::Prepared): Lesson
     {
         $lesson = $this->lessonOn($slot, $date, ['status' => $status]);
-        $this->inTenant($this->organization, fn () => LessonSummary::create(['lesson_id' => $lesson->id, 'content' => $content] + $extra));
+        // `private_notes` é o lembrete pessoal do professor (issue #76), não uma coluna do sumário.
+        $reminder = $extra['private_notes'] ?? null;
+        unset($extra['private_notes']);
+
+        $this->inTenant($this->organization, function () use ($lesson, $content, $extra, $reminder): void {
+            LessonSummary::create(['lesson_id' => $lesson->id, 'content' => $content] + $extra);
+
+            if ($reminder !== null) {
+                LessonReminder::create(['lesson_id' => $lesson->id, 'user_id' => $this->teacher->id, 'body' => $reminder]);
+            }
+        });
 
         return $lesson;
     }

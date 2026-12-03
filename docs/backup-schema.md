@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 23 (atual) | `Supported` | Como a v22, acrescentando `instrument_student_comments` (0.200.0): o **comentário privado do professor sobre um aluno num elemento de avaliação** («Apanhado a copiar na Q2»). Uma linha por (elemento, inscrição), texto até 2000 carateres; um comentário vazio nunca existe, logo nunca é exportado. Só saem os dos elementos das turmas que a exportação já inclui. **Não viaja na importação de uma grelha para outra turma** — só no backup, que restaura a mesma turma. Ausente num backup v≤22 ⇒ zero comentários restaurados, nunca um erro, e nada é apagado no destino. Um backup v23 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os comentários em silêncio. Ver [Comentários sobre alunos (schema v23)](#coment%C3%A1rios-sobre-alunos-schema-v23) |
+| 24 (atual) | `Supported` | Como a v23, acrescentando `lesson_reminders` (issue #76): o **lembrete pessoal do professor numa aula** (`ulid`, `lesson_ulid`, `body`, `owner_email`, `created_at`, `updated_at`). Só saem os lembretes de QUEM EXPORTA — nunca os de um colega da turma nem os legados sem titular — e `lesson_summaries[].private_notes` deixa de existir no ficheiro. Ausente num backup v≤23 ⇒ zero lembretes. Um backup v24 é recusado por código anterior (`UnsupportedNewer`). Ver [Lembretes pessoais das aulas (schema v24)](#lembretes-pessoais-das-aulas-schema-v24) |
+| 23 | `LegacyCompatible` | Como a v22, acrescentando `instrument_student_comments` (0.200.0): o **comentário privado do professor sobre um aluno num elemento de avaliação** («Apanhado a copiar na Q2»). Uma linha por (elemento, inscrição), texto até 2000 carateres; um comentário vazio nunca existe, logo nunca é exportado. Só saem os dos elementos das turmas que a exportação já inclui. **Não viaja na importação de uma grelha para outra turma** — só no backup, que restaura a mesma turma. Ausente num backup v≤22 ⇒ zero comentários restaurados, nunca um erro, e nada é apagado no destino. Um backup v23 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os comentários em silêncio. Ver [Comentários sobre alunos (schema v23)](#coment%C3%A1rios-sobre-alunos-schema-v23) |
 | 22 | `LegacyCompatible` | Como a v21, acrescentando o **comentário privado do professor sobre uma questão/critério** de um elemento de avaliação: `instrument_items[].criterion_note` (texto até 2000 carateres, ou `null`). É metadado pedagógico da grelha — nunca uma nota nem um comentário de um aluno — e acompanha a grelha quando esta é copiada para outra. Ausente num backup v≤21 ⇒ `null`, e nada mais muda. Um backup v22 é recusado por código anterior (`UnsupportedNewer`): senão descartaria a coluna em silêncio. Restauro de um backup v21 num código v22: todos os comentários ficam nulos. |
 | 21 | `LegacyCompatible` | Como a v20, acrescentando a **causa de uma aula prevista e não realizada** (`lessons[].outcome = not_held`): `outcome_cause` (`strike`, `school_not_operating`, `weather_closure`, `facilities_problem`, `organizational`, `other`), `outcome_teacher_situation` (`adhered` = «Greve do professor», `school_closed` = «Greve — escola encerrada», e os legados `not_adhered` e `not_informed`; só com `strike`; **facultativa**: `null` é «Greve» sem especificação, distinto de `not_informed`, que só vem de registos anteriores; `school_closed` descreve a escola, não é uma declaração individual e **viaja inteira** na exportação de um colega, ao contrário de `adhered`, que viaja reduzida) e `outcome_cause_note` (até 160 carateres; só e obrigatória com `other`). Uma `not_held` não numera nem tem lição: `lesson_number`, `lesson_number_end`, `lesson_unit_key` e a marca manual restauram-se sempre nulos. Ausentes num backup v≤20 ⇒ tudo nulo, e nada mais muda. Uma linha que quebre a coerência (causa sem `not_held`, `not_held` sem causa, situação sem `strike`, `other` sem descrição, assiduidade consolidada) fica **inválida** — a linha, nunca o ficheiro. Um backup v21 é recusado por código anterior (`UnsupportedNewer`): senão descartaria as colunas novas em silêncio e leria `not_held` como um resultado desconhecido. A causa («Greve») é da turma e viaja sempre. **Este ficheiro é a exportação PESSOAL restaurável, não um backup integral** (o manifesto leva `scope: personal` e `reduced_lessons`, as aulas cujo dado reservado viajou reduzido; ausentes num ficheiro anterior). Leva inteiro o que o utilizador que exporta registou (`outcome_recorded_by`), mas o que um colega registou e lhe está reservado viaja no valor válido menos específico — `outcome_reason` de uma ausência passa a `other`, `outcome_teacher_situation` a `null`, e a descrição de `other` a «Reservado» — para a linha continuar restaurável sem entregar o dado (regra única: `LessonOutcomeDetails::mayRead`). A especificação facultativa da greve distingue **`null`** («só Greve», o professor não especificou) de **`not_informed`** (situação desconhecida, só em registos anteriores à especificação facultativa); nenhum se converte no outro, na exportação nem no restauro. Uma `adhered` restaura-se como está, mesmo com a chave `lapis.strike_adhesion_recording` desligada (a chave governa o que se oferece, não o que se guarda). Restauro de um backup v20 num código v21: todos os campos novos ficam nulos. Rollback de código para antes da v21: ver `docs/lesson-outcome-recovery.md`. A recuperação INTEGRAL — com o dado reservado de todos, byte a byte — é a cópia diária da base de dados (`scripts/backup-database.sh`), só da operação; nenhum professor nem dono de organização a obtém por esta via, e não se criou nenhuma permissão nova para isso. **Histórico das correções (`lesson_outcome_rectifications`, coleção opcional da v21):** cada correção do resultado de uma aula (`ulid`, `lesson_ulid`, `rectified_by_email`, `rectified_at`, `kind` = `outcome`|`details`, `previous` e `current` com os seis campos do resultado, `motive` de 3 a 200 carateres). Só viaja o histórico das aulas que **quem exporta pode ler** (as suas, `LessonOutcomeDetails::mayRead`): o de um colega não sai, nem reduzido; o email do autor só vai se for o de quem exporta. **Compatibilidade:** quando a coleção foi acrescentada a v21 ainda não tinha sido publicada (`main` estava na v20), por isso entrou na v21 como chave **opcional e aditiva** — um ficheiro v21 sem ela é válido e restaura-se como antes, e um v≤20 trata-a como lista vazia; não há conversão silenciosa. Restauro: acrescenta-se, nunca sobrescreve; a aula de cada correção tem de ser restaurada (senão a linha fica inválida, nunca o ficheiro); o autor só é reclamado pela conta que o fez (`rectified_by_email` = conta que confirma), caso contrário fica vazio; **reimportar não duplica** (reconhecida pelo `ulid` ou, com ulids novos, pela aula do destino + momento + motivo). Linhas inválidas (motivo curto, resultado `taught`, valores fora dos enums, duplicadas no ficheiro) ficam de fora com uma frase fixa. Recuperação: `lapis:lesson-outcome-recovery-check` |
 | 20 | `LegacyCompatible` | Como a v19, acrescentando a **cadeia de retificações** das classificações: `classifications[].rectifies_ulid`, `rectification_reason`, `rectification_note`, `rectified_by_email` e `rectified_at`. Uma decisão publicada que foi corrigida não se edita — outra linha substitui-a e a antiga fica como história (`status = superseded`, com `superseded_by_ulid`). Restaura-se a cadeia **inteira**, da mais antiga à mais recente, ou nenhuma linha dela. Ausentes num backup v≤19 ⇒ nenhuma retificação, e as classificações leem-se exatamente como antes. Um backup v20 é recusado por código anterior (`UnsupportedNewer`). Ver [Retificações de classificações (schema v20)](#retificações-de-classificações-schema-v20) |
@@ -455,6 +456,41 @@ marcar «Incluir comentários».
 **Limitações**: tal como as observações, o texto fica em
 `data_imports.canonical_snapshot` até a importação ser podada, e cada recusa
 leva um motivo fixo, sem repetir o texto.
+
+## Lembretes pessoais das aulas (schema v24)
+
+O lembrete pessoal de UM professor numa aula (`App\Models\LessonReminder`,
+issue #76) é exportado e restaurado desde a v24. Substitui a antiga coluna
+`lesson_summaries.private_notes`, que era partilhada por todos os professores da
+turma e fica vazia e obsoleta.
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `ulid` | ULID | identidade do lembrete |
+| `lesson_ulid` | ULID | obrigatório; a aula tem de ser restaurável NESTE MESMO backup |
+| `body` | texto | não vazio; até 16 000 carateres e 65 535 bytes |
+| `owner_email` | email ou `null` | o do exportador; informativo — nunca escolhe outra conta |
+| `created_at` / `updated_at` | ISO 8601 ou `null` | como em `results_analysis_notes` |
+
+**Âmbito**: só os lembretes de quem exporta, nas aulas que a exportação já
+inclui. Nunca os de outro professor, nem os legados sem titular. Não aparecem em
+nenhuma folha legível. **Titular no restauro**: sempre a conta que importa
+(o ficheiro é a exportação pessoal dela); um email do ficheiro nunca
+seleciona outra conta, para que um JSON editado não escreva texto privado em nome
+de um colega. Nunca há `user_id` NULL num restauro.
+
+**Conflito**: já existe um lembrete DESSA conta nessa aula com o mesmo texto ⇒
+`existing`; com texto diferente ⇒ `conflict` (nunca substitui). Um ulid que o
+destino já tem para outra aula ou outra conta ⇒ `conflict` (motivo fixo, sem o
+texto). Um lembrete cuja aula não é restaurável é `invalid`. Duas linhas com o
+mesmo `ulid`, ou para a mesma aula, no mesmo ficheiro: fica a primeira.
+
+**Backups ≤v23**: o `private_notes` de um sumário que é restaurado como `new` e
+não está vazio passa a lembrete da conta que importa nessa aula (ulid novo), com
+as mesmas regras de `existing`/`conflict`. Se o mesmo ficheiro trouxer também um
+lembrete v24 para essa aula, esse prevalece. A coluna obsoleta nunca é escrita.
+Um sumário com `content` vazio continua a ser recusado pelo validador, como
+antes da v24 (e, com ele, as notas que levasse).
 
 ## Caderno da turma (schema v14)
 
