@@ -310,3 +310,139 @@ Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
 | Partilha de configuração | «Partilhar / Importar configuração» (Pro) | Precedente de um pacote transmitido entre contas, limitado a configuração e sem dados de alunos. |
 | Documentos da turma | [reports-class-documents.md](reports-class-documents.md), «Preparar reunião» | Material de consulta já gerável por turma; ponto de partida para a síntese de transição. |
 | Autoria no restauro | [adr/0018-rectification-of-published-classifications.md](adr/0018-rectification-of-published-classifications.md) | Regra já assumida: a autoria nunca passa para quem importa. |
+
+---
+
+## 3. Consolidação histórica da avaliação
+
+**Aprovado a 2026-12-03.** Aplica-se aos dois modelos. Parte do que a aplicação
+já faz — fotografias do cálculo, avaliações intercalares, Pautas guardadas,
+versões de perfis e retificação de classificações — e orienta a sua evolução
+para um histórico coerente da avaliação.
+
+### 3.1 Decisão estratégica — Decidido
+
+> O Lapispro permite a coexistência de duas perspetivas: a avaliação dinâmica,
+> que reflete os dados e os resultados atuais, e a avaliação histórica, que
+> preserva a situação da avaliação num determinado momento, independentemente
+> das alterações posteriores.
+
+Contexto que torna a decisão necessária: hoje um período já decorrido é
+recalculado cada vez que se abre e reflete as correções feitas depois; só uma
+classificação confirmada, uma fotografia guardada ou um relatório finalizado
+fixam o passado ([domain-model.md §6.8](domain-model.md)). A decisão confirma
+que as duas leituras são para existir lado a lado e que nenhuma substitui a
+outra.
+
+### 3.2 Momentos de consolidação — Decidido
+
+1. **Momentos formais de consolidação:**
+   - avaliações intercalares;
+   - finais de período;
+   - finais de semestre;
+   - final do ano letivo.
+2. **A aplicação identifica e sugere automaticamente os momentos formais**,
+   respeitando a organização do calendário escolar.
+3. **A consolidação depende da confirmação do professor.** A aplicação sugere;
+   não consolida sozinha.
+4. **O professor pode criar momentos personalizados**, além dos formais.
+5. **Sem operações em duplicado.** Sempre que uma confirmação já feita num fluxo
+   existente — por exemplo, numa avaliação intercalar — seja suficiente para
+   consolidar a informação, não se exige uma segunda operação.
+
+### 3.3 Perspetivas da avaliação preservadas — Decidido
+
+Cada momento preserva duas leituras:
+
+1. **A avaliação acumulada** desde o início do ano letivo até ao momento de
+   referência, respeitando o perfil de avaliação e as regras aplicáveis.
+2. **A avaliação circunscrita** ao período ou ao intervalo temporal considerado.
+
+A avaliação circunscrita é também um instrumento de acompanhamento pedagógico:
+não implica necessariamente uma proposta de classificação oficial.
+
+### 3.4 Retificação e encerramento — Decidido
+
+1. **Um momento histórico pode ser retificado, mediante indicação do motivo.**
+2. **Preservam-se a versão original e as versões retificadas**, com
+   identificação clara da versão válida.
+3. **Os resultados históricos não são recalculados nem substituídos
+   silenciosamente** em consequência de alterações posteriores.
+4. **Consolidação histórica e encerramento formal da avaliação são coisas
+   distintas.**
+5. **A consolidação não impede, por si só, o professor de continuar a
+   trabalhar.**
+
+### 3.5 Integração transversal — Decidido
+
+O histórico da avaliação **não é um novo módulo autónomo no menu principal**.
+Enriquece progressivamente as funcionalidades existentes, nomeadamente:
+
+- Pautas;
+- avaliações intercalares;
+- análise de resultados;
+- ficha do aluno;
+- relatórios;
+- acompanhamento pedagógico;
+- estratégias e medidas;
+- Educação Especial e inclusão (secção 1);
+- continuidade pedagógica e substituição de docentes (secção 2).
+
+As integrações futuras respeitam as regras de autoria, acesso e partilha da
+informação (princípio 7 de 1.2; categorias de informação de 2.1).
+
+### 3.6 O que esta orientação não é — Decidido
+
+Não se pretende, nesta fase, implementar funcionalidades, criar migrations,
+alterar o modelo de dados nem iniciar uma auditoria geral. As orientações de 3.7
+não são uma decisão antecipada sobre tabelas novas nem sobre mecanismos
+específicos de armazenamento.
+
+### 3.7 Orientações estruturais — Proposto
+
+Orientações para a futura especificação. Indicam o que privilegiar; não fixam
+uma solução técnica.
+
+- **Reutilizar o motor de cálculo existente.**
+- **Aproveitar o que já fixa o passado:** fotografias de cálculo, avaliações
+  intercalares, Pautas guardadas, versões de perfis e mecanismos de retificação
+  já implementados.
+- **Sem fontes históricas redundantes ou contraditórias.** Um mesmo momento não
+  deve poder ser lido de dois sítios com resultados diferentes.
+- **Preservar a fundamentação dos resultados históricos:** o que entrou no
+  cálculo e com que regras, e não só o valor final.
+- **Identificar as alterações de critérios, ponderações ou perfis** que
+  condicionem a comparação entre momentos.
+- **Compatibilidade futura com exportação e restauro.**
+- **Simplicidade dos fluxos de trabalho.**
+
+### 3.8 Questões para futura especificação — Por decidir
+
+Matérias a aprofundar durante a preparação da implementação.
+
+- **Conteúdo de cada fotografia histórica:** que informação concreta é
+  necessária.
+- **Intervalos da avaliação circunscrita:** como se definem.
+- **Articulação com os mecanismos históricos existentes** (3.9).
+- **Comparação da evolução** individual e coletiva.
+- **Alterações de perfis de avaliação:** como se tratam.
+- **Apresentação dos momentos e das respetivas versões.**
+- **Permissões de consulta e de retificação.**
+- **Exportação e restauro** da informação histórica.
+
+### 3.9 Ligações ao que já existe
+
+Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
+
+| Tema | Onde está hoje | Relevância |
+|---|---|---|
+| O que é persistido e o que é calculado | [domain-model.md §6.8](domain-model.md) | Descreve o ponto de partida: os resultados de um período são calculados sempre que são pedidos e refletem correções posteriores. |
+| Momentos e fotografias | [domain-model.md §6.5](domain-model.md) | Cada unidade temporal já tem um momento intercalar, lido só da fotografia guardada, e um momento final, lido do estado de hoje. Uma fotografia nunca é recalculada. |
+| As duas leituras do ano | [domain-model.md §6.4](domain-model.md), [adr/0004-pedagogical-calculation-rules.md](adr/0004-pedagogical-calculation-rules.md) | Avaliação contínua (formal) e desempenho acumulado (analítico) já coexistem; são a base das perspetivas acumulada e circunscrita de 3.3. |
+| Fotografia do cálculo | [domain-model.md §7.2](domain-model.md) | Existe e documenta a proposta em que uma decisão assentou. É escrita só quando o professor confirma uma classificação; o fecho de período e o fecho de ano estão previstos e não escrevem fotografias. |
+| Avaliações intercalares e Pautas guardadas | [domain-model.md §10.8](domain-model.md), [evaluation-sheet-exports.md](evaluation-sheet-exports.md) | Já são fotografias com conteúdo congelado e hash, confirmadas pelo professor: precedente direto do ponto 5 de 3.2. |
+| Versões de perfis | [domain-model.md §3](domain-model.md) | Cada classificação guarda a versão do perfil em que foi tomada; é o que permite identificar alterações de regras entre momentos. |
+| Retificação | [adr/0018-rectification-of-published-classifications.md](adr/0018-rectification-of-published-classifications.md) | Uma classificação publicada não se edita, substitui-se, com motivo, autor, data e uma só versão válida: o mesmo princípio de 3.4, hoje limitado às classificações. |
+| Relatórios finalizados | [adr/0005-reports-are-documents-not-downloads.md](adr/0005-reports-are-documents-not-downloads.md) | Um relatório finalizado guarda o documento inteiro e não recalcula. |
+| Análise da avaliação | [advanced-assessment-analysis.md](advanced-assessment-analysis.md) | Evolução e comparação calculadas a partir do estado de hoje; é onde a comparação entre momentos consolidados terá de se articular. |
+| Exportação e restauro | [backup-schema.md](backup-schema.md), [data-import.md](data-import.md) | As avaliações intercalares e as classificações, com as suas retificações, já viajam na exportação pessoal; a fotografia do cálculo não é reconstruída no restauro. |
