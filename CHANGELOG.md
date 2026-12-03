@@ -25,6 +25,30 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.206.0] — 2026-12-03
+
+> **A exportação de dados passa a incluir os perfis de avaliação ainda não
+> utilizados (E10, issue #190).**
+
+### Alterado
+
+- Quando quem exporta é o responsável da organização (o que inclui todas as
+  contas pessoais), o ficheiro leva todos os perfis de avaliação da
+  organização, com todas as suas versões, mesmo os que nenhuma turma usa. Um
+  restauro numa conta vazia repõe-os, e um perfil não utilizado eliminado
+  depois da exportação passa a aparecer para recuperação expressa.
+- Um membro que não é responsável continua a exportar só os perfis em uso no
+  que lhe pertence. Perfis eliminados continuam a não ser exportados.
+- O formato do ficheiro não muda (esquema de backup v24) e os backups
+  anteriores importam como antes. Restaurar nunca muda a versão do perfil de
+  uma turma.
+
+### Testes
+
+- Regressão para os princípios do versionamento: criar e ativar uma versão
+  nova não altera as turmas, e alterar domínios preserva pontuações e
+  resultados da versão anterior.
+
 ## [0.205.0] — 2026-12-03
 
 > **O histórico de auditoria passa a cobrir as operações que faltavam (E06,
