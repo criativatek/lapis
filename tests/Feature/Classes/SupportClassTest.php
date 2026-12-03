@@ -37,6 +37,9 @@ class SupportClassTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** O «hoje» de todos os testes desta classe, em Europe/Lisbon. */
+    private const string TODAY = '2026-12-03';
+
     protected User $teacher;
 
     protected Organization $organization;
@@ -44,6 +47,13 @@ class SupportClassTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // O RELÓGIO PÁRA ANTES DE EXISTIREM DADOS. A subscrição da organização
+        // pessoal nasce com `starts_at = now()`; recuar o relógio depois de
+        // criar o professor deixava-a «no futuro» e a rota respondia 403 — o
+        // que só se via a partir do instante real em que o teste fixava a hora.
+        // Um dia dentro de 2026/2027, o ano letivo que estes testes usam.
+        $this->travelTo(Carbon::parse(self::TODAY.' 10:00', 'Europe/Lisbon'));
 
         $this->teacher = User::factory()->create();
         $this->organization = $this->teacher->personalOrganization();
@@ -451,15 +461,14 @@ class SupportClassTest extends TestCase
     #[Test]
     public function the_support_enrollment_starts_today_not_at_the_start_of_the_year(): void
     {
-        $this->travelTo(Carbon::parse('2026-12-03 10:00', 'Europe/Lisbon'));
-
+        // «Hoje» é o dia fixado no setUp, e não o início do ano (14 de setembro).
         $support = $this->makeClass('Apoio', support: true);
         $student = $this->studentOf($this->enrol($this->makeClass('8.º F'), 'João Silva'));
 
-        $this->addExisting($support, $student->ulid)->assertSessionHasNoErrors();
+        $this->addExisting($support, $student->ulid)->assertRedirect()->assertSessionHasNoErrors();
 
         $enrollment = Enrollment::withoutGlobalScope('organization')->where('class_id', $support->id)->firstOrFail();
-        $this->assertSame('2026-12-03', $enrollment->enrolled_on->toDateString());
+        $this->assertSame(self::TODAY, $enrollment->enrolled_on->toDateString());
         $this->assertTrue($enrollment->is_late_entry);
     }
 
