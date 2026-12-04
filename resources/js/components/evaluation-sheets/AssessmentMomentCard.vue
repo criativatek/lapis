@@ -12,7 +12,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import type { AssessmentMomentChain, AssessmentMomentVersion } from '@/types';
+import type { AssessmentMomentChain, AssessmentMomentVersion, EvaluationSheetHistoryEntry } from '@/types';
 
 /**
  * UM MOMENTO DA AVALIAÇÃO e as suas versões.
@@ -63,6 +63,11 @@ function formatDate(value: string): string {
 
 function formatDateTime(value: string): string {
     return dateTimeFormatter.format(new Date(value));
+}
+
+/** Num momento de intervalo próprio a leitura diz-se como o servidor a escreveu. */
+function readingName(reading: EvaluationSheetHistoryEntry): string {
+    return reading.has_custom_interval && reading.reading_label ? reading.reading_label : reading.scope_label;
 }
 
 function versionLabel(version: AssessmentMomentVersion): string {
@@ -161,6 +166,10 @@ function submit(): void {
                         <dd class="font-medium text-foreground">{{ valid.origin_label }}</dd>
                     </div>
                 </dl>
+                <p v-if="valid.has_custom_interval" class="text-xs text-muted-foreground" data-testid="moment-interval">
+                    Intervalo personalizado:
+                    <span class="font-medium text-foreground">{{ valid.interval_label }}</span>
+                </p>
                 <p v-if="valid.rectified_at || valid.rectification_reason" class="text-xs text-muted-foreground" data-testid="moment-rectified">
                     Retificado por
                     <span class="font-medium text-foreground">{{ valid.rectified_by ?? UNIDENTIFIED_AUTHOR }}</span>
@@ -224,11 +233,11 @@ function submit(): void {
                     <Link
                         :href="`/classes/${classUlid}/pauta-avaliacao/historico/${reading.ulid}`"
                         class="font-medium hover:underline"
-                        :aria-label="`Abrir ${valid.title} — ${reading.scope_label}`"
+                        :aria-label="`Abrir ${valid.title} — ${readingName(reading)}`"
                     >
-                        {{ reading.scope_label }}
+                        {{ readingName(reading) }}
                     </Link>
-                    <span class="ml-2 text-xs text-muted-foreground">
+                    <span v-if="!reading.has_custom_interval" class="ml-2 text-xs text-muted-foreground">
                         {{ reading.scope === 'period' ? 'Só o período' : 'O ano até esta data' }}
                     </span>
                     <span v-if="reading.warning_count > 0" class="ml-2 text-[11px] text-amber-800">
@@ -288,9 +297,9 @@ function submit(): void {
                                 :key="reading.ulid"
                                 :href="`/classes/${classUlid}/pauta-avaliacao/historico/${reading.ulid}`"
                                 class="text-xs font-medium hover:underline"
-                                :aria-label="`Abrir a versão ${version.version} — ${reading.scope_label}`"
+                                :aria-label="`Abrir a versão ${version.version} — ${readingName(reading)}`"
                             >
-                                {{ reading.scope_label }}
+                                {{ readingName(reading) }}
                             </Link>
                         </template>
                         <Link

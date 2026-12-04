@@ -143,4 +143,30 @@ describe('AssessmentMomentBanner', () => {
         expect(wrapper.text()).toContain('Momento · Versão 1 — substituída');
         expect(wrapper.find('a[href="/classes/c1/avaliacoes-intercalares/int-2"]').exists()).toBe(true);
     });
+
+    it('num momento de intervalo próprio diz o intervalo e a leitura com as datas', () => {
+        const wrapper = mount(AssessmentMomentBanner, {
+            props: {
+                classUlid: 'c1',
+                moment: banner({
+                    kind: 'custom',
+                    kind_label: 'Personalizado',
+                    title: 'Revisão de dezembro',
+                    has_custom_interval: true,
+                    interval_label: '3 nov – 12 dez 2026',
+                    reading: 'accumulated',
+                    reading_label: 'Leitura acumulada do ano (até 12 dez 2026)',
+                }),
+            },
+        });
+
+        expect(wrapper.find('[data-testid="moment-interval"]').text()).toBe('Intervalo personalizado: 3 nov – 12 dez 2026');
+        expect(wrapper.text()).toContain('leitura acumulada do ano (até 12 dez 2026)');
+    });
+
+    it('sem intervalo próprio não diz nada dele', () => {
+        const wrapper = mount(AssessmentMomentBanner, { props: { classUlid: 'c1', moment: banner() } });
+
+        expect(wrapper.find('[data-testid="moment-interval"]').exists()).toBe(false);
+    });
 });

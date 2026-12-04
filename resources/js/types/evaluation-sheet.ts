@@ -342,6 +342,9 @@ export type EvaluationSheetSaveDefaults = {
     effective_at: string;
     starts_on: string;
     ends_on: string;
+    /** Os limites do intervalo próprio de um momento personalizado: o ano letivo da turma. */
+    year_starts_on?: string;
+    year_ends_on?: string;
 };
 
 /**
@@ -394,6 +397,14 @@ export type EvaluationSheetHistoryEntry = {
     has_file: boolean;
     /** Exportada para o Inovar, mas a folha Excel de então já não existe (não viaja no backup). */
     inovar_file_unavailable?: boolean;
+    /** Só na leitura de um intervalo personalizado (E08): as datas e os rótulos vêm escritos pelo servidor. */
+    has_custom_interval?: boolean;
+    interval_starts_on?: string;
+    interval_ends_on?: string;
+    /** «3 nov – 12 dez 2026». */
+    interval_label?: string;
+    /** «Leitura circunscrita ao intervalo» / «Leitura acumulada do ano (até 12 dez 2026)». */
+    reading_label?: string;
     warning_count: number;
     warnings: string[];
 };
@@ -558,6 +569,16 @@ export type AssessmentMomentSummary = {
     reference_date: string;
     interval_starts_on: string;
     interval_ends_on: string;
+    /**
+     * Um momento personalizado com intervalo próprio. O servidor di-lo — os
+     * ecrãs nunca comparam datas — e escreve os rótulos (sempre enviados; opcionais só para
+     * os dados de teste anteriores): «3 nov – 12 dez 2026»,
+     * «Leitura circunscrita ao intervalo», «Leitura acumulada do ano (até 12 dez 2026)».
+     */
+    has_custom_interval?: boolean;
+    interval_label?: string | null;
+    circumscribed_reading_label?: string | null;
+    accumulated_reading_label?: string | null;
     confirmed_at: string;
     /** Quem criou ESTA versão: o autor original na versão 1, quem retificou nas seguintes. */
     confirmed_by: string | null;
