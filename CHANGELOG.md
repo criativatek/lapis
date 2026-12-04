@@ -25,6 +25,35 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.210.1] — 2026-12-05
+
+> **Backup e restauro: quatro limitações verificadas e resolvidas.** Uma
+> migração (`data_exports.evaluation_sheets_omitted`, só alarga). O esquema do
+> backup não muda.
+
+### Corrigido
+
+- **Perfil eliminado com uma versão em uso.** Uma turma só pode ser criada com
+  uma versão ativa de um perfil existente, e um perfil com turmas associadas a
+  qualquer das suas versões já não se pode eliminar. A exportação deixou de
+  falhar se esse estado já existir: a versão de um perfil eliminado não viaja.
+- **Exportação sem o histórico das pautas.** Quando o ficheiro deixa de fora as
+  pautas guardadas e os momentos de consolidação por exceder os limites do
+  restauro, isso é dito ao gerar, na lista de exportações e no fim do restauro
+  — nunca é apresentado como cópia integral.
+- **Pauta exportada para o Inovar e restaurada.** A folha Excel gerada na
+  altura não viaja no backup e não pode ser regenerada fielmente; o histórico e
+  a pauta aberta dizem-no, e nada é gerado a partir dos resultados atuais. As
+  exportações em CSV e Excel do Lapispro continuam disponíveis.
+
+### Adicionado
+
+- **Oposição às métricas de utilização preservada nas reposições.** Cada
+  oposição ou retoma fica também registada fora da base de dados (só o
+  identificador, o tipo e a data), e `lapis:usage:reconcile-opt-outs` volta a
+  aplicar as oposições depois de se repor uma cópia da base de dados. Nunca
+  desfaz uma oposição.
+
 ## [0.210.0] — 2026-12-05
 
 > **Consolidação histórica da avaliação, conclusão da E08: quem retifica,

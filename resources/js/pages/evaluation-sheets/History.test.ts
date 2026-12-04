@@ -370,4 +370,35 @@ describe('History — momentos formais', () => {
 
         expect(wrapper.find('[data-testid="formal-moments"]').exists()).toBe(false);
     });
+
+    describe('Pauta do Inovar restaurada sem a folha Excel', () => {
+        const restored = { ...entry('inovar-1', 'period'), adapter: 'inovar', status_label: 'Exportada para o Inovar', inovar_file_unavailable: true };
+
+        it('diz que a folha não está disponível, nas pautas anteriores à consolidação, e não oferece a grelha do Inovar', () => {
+            const wrapper = mountHistory({ entries: [restored] });
+            const note = wrapper.find('[data-test="inovar-file-unavailable"]');
+
+            expect(note.text()).toContain('Exportada para o Inovar. A folha Excel gerada na altura não está disponível');
+            expect(note.text()).toContain('podem ser exportados em Excel do Lapispro');
+            expect(wrapper.text()).not.toContain('Grelha do Inovar');
+            // O Excel do Lapispro, lido do payload, continua à mão.
+            expect(wrapper.find('a[href$="/inovar-1/xlsx"]').exists()).toBe(true);
+        });
+
+        it('diz o mesmo nas leituras de um momento', () => {
+            const wrapper = mountHistory({
+                moments: [{ key: 'm1', versions: [version({ ulid: 'm1', version: 1, readings: [restored] })] }],
+            });
+
+            expect(wrapper.find('[data-test="inovar-file-unavailable"]').exists()).toBe(true);
+            expect(wrapper.text()).not.toContain('Grelha do Inovar');
+        });
+
+        it('uma pauta apenas guardada, ou com ficheiro, não leva o aviso', () => {
+            const wrapper = mountHistory({ entries: [entry('a', 'period'), { ...entry('b', 'period'), adapter: 'inovar', has_file: true, inovar_file_unavailable: false }] });
+
+            expect(wrapper.find('[data-test="inovar-file-unavailable"]').exists()).toBe(false);
+            expect(wrapper.text()).toContain('Grelha do Inovar');
+        });
+    });
 });

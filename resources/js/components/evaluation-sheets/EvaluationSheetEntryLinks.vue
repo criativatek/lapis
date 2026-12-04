@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { Download, Printer } from '@lucide/vue';
+import InovarFileUnavailableNote from '@/components/evaluation-sheets/InovarFileUnavailableNote.vue';
 import type { EvaluationSheetHistoryEntry } from '@/types';
 
 /**
@@ -22,6 +23,8 @@ defineProps<{
              deita fora tudo o resto, e o botão pareceria não fazer nada. O
              ficheiro vive em disco privado e esta rota é a única porta:
              autoriza a turma e confirma que o registo é dela. -->
+        <InovarFileUnavailableNote v-if="entry.inovar_file_unavailable" />
+
         <a
             v-if="entry.has_file"
             :href="`/classes/${classUlid}/pauta-avaliacao/historico/${entry.ulid}/ficheiro`"

@@ -312,7 +312,7 @@ class ClassReportSource implements ReportSource
             'grade_level' => $class->grade_level,
             'subject' => $class->subject->name,
             'academic_year' => $class->academicYear->label,
-            'profile_version' => $class->profileVersion?->profile->name,
+            'profile_version' => $class->profileVersion?->profile?->name,
         ];
     }
 

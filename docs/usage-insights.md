@@ -704,6 +704,38 @@ não veja quem se opôs — e, sem organização pessoal, na auditoria da plataf
 Segue o mesmo caminho de `account.closure_requested`, por isso a anonimização do
 encerramento trata estas linhas como trata essas. Repetir o pedido não grava nada.
 
+**Registo fora da base de dados.** Cada alteração da preferência (oposição ou
+retoma, por `SetUsageOptOut`, seja pelas definições seja por
+`lapis:usage-opt-out`) acrescenta também UMA linha ao ficheiro
+`privacy/usage-opt-outs.jsonl` do disco privado da aplicação (`OptOutLedger`, em `app/Support/Usage`):
+só `user_id`, `kind` (`opt_out` / `resume`) e `at` (UTC) — nunca nome nem email.
+É só de acrescentar e não tem prazo de eliminação: contém identificadores e datas,
+nada que identifique a pessoa sem a base. Uma falha a escrevê-lo não impede a
+oposição (fica `usage.opt_out_ledger_failed` no log técnico, só com a classe da
+exceção). O restauro pessoal («Importar dados») não toca na oposição nem volta a
+registar métricas.
+
+### Repor uma cópia da base de dados
+
+Repor uma cópia INTEGRAL da base de dados anterior a uma oposição devolve a
+recolha e as métricas a quem já se tinha oposto. Por isso, **depois de repor uma
+cópia da base de dados**, corre-se:
+
+```
+php artisan lapis:usage:reconcile-opt-outs --dry-run   # só diz o que faria
+php artisan lapis:usage:reconcile-opt-outs
+```
+
+Para cada pessoa cuja ÚLTIMA alteração no registo é uma oposição e que a base já
+não mostra oposta, repõe `usage_opted_out_at` (com o instante original) e elimina
+as suas métricas pela mesma ação das definições da conta, deixando o rasto de
+auditoria como `via: console`. **Nunca desfaz uma oposição** (quem a base já mostra
+oposta fica assim, mesmo que o registo tenha uma retoma posterior: a pessoa retoma
+outra vez nas definições) e **respeita uma retoma posterior** (não repõe a oposição
+de quem retomou). É idempotente: uma segunda passagem não encontra nada. O ficheiro
+tem de sobreviver à reposição da base (vive no disco privado da aplicação, fora
+dela); a agregação e `usage:prune` continuam a apagar os restos de quem se opôs.
+
 **Encerramento da conta.** O pedido de encerramento pára a recolha e elimina de
 imediato as métricas da pessoa (`RequestPersonalAccountClosure`), não no dia 60.
 Cancelar o pedido não as recupera; a recolha recomeça a partir do cancelamento,

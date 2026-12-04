@@ -813,6 +813,16 @@ const needingReassignment = computed(() => {
                     </div>
                 </div>
             </div>
+            <p
+                v-if="dataImport.evaluation_sheets_omitted"
+                class="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200"
+                data-test="sheets-omitted-done"
+            >
+                O ficheiro importado não trazia o histórico das pautas
+                guardadas nem dos momentos de consolidação, por isso estes não
+                foram restaurados. Se precisar deles, estão na conta de onde o
+                ficheiro foi exportado.
+            </p>
             <p v-if="needingReassignment > 0" class="text-sm">
                 {{ needingReassignment }} turma(s) necessitam de reatribuição.
                 <Link

@@ -386,6 +386,8 @@ export type EvaluationSheetHistoryEntry = {
     /** What produced the record: 'snapshot' when it was merely kept, 'inovar' when a grid was generated. */
     adapter: string;
     has_file: boolean;
+    /** Exportada para o Inovar, mas a folha Excel de então já não existe (não viaja no backup). */
+    inovar_file_unavailable?: boolean;
     warning_count: number;
     warnings: string[];
 };

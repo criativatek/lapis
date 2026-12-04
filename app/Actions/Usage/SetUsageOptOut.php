@@ -5,6 +5,8 @@ namespace App\Actions\Usage;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Tenancy\CurrentOrganization;
+use App\Support\Usage\OptOutLedger;
+use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -25,6 +27,11 @@ use Illuminate\Support\Facades\DB;
  *
  * Idempotente nos dois sentidos: repetir não muda datas e não deixa restos.
  *
+ * REGISTO FORA DA BASE DE DADOS. Cada alteração fica também numa linha do
+ * `OptOutLedger` (identificador, tipo e instante, no disco privado), para que
+ * repor uma cópia da base anterior à oposição não a perca
+ * (`lapis:usage:reconcile-opt-outs`). Uma falha a escrevê-lo não impede nada.
+ *
  * RASTO, MINIMIZADO. Quando (e só quando) o estado muda, regista-se na mesma
  * transação `privacy.usage_metrics_opted_out` / `…_opt_out_withdrawn`, com a
  * própria pessoa como causador e quase sem propriedades. Fica na organização
@@ -39,22 +46,31 @@ class SetUsageOptOut
         protected ForgetUsageData $forget,
         protected AuditLog $audit,
         protected CurrentOrganization $currentOrganization,
+        protected OptOutLedger $ledger,
     ) {}
 
     /**
      * @param  bool  $byOperator  a oposição chegou por outro canal e é o operador
      *                            que a executa no servidor: o rasto fica SEM causador e com `via: console`,
      *                            porque não foi a pessoa que carregou no botão nem há operador identificado
+     * @param  CarbonInterface|null  $at  só para voltar a aplicar uma oposição já registada no `OptOutLedger`
+     *                                    (reposição de uma cópia da base de dados): mantém o instante original e
+     *                                    não acrescenta uma linha nova ao registo
      * @return bool se o estado mudou
      */
-    public function optOut(User $user, bool $byOperator = false): bool
+    public function optOut(User $user, bool $byOperator = false, ?CarbonInterface $at = null): bool
     {
-        return DB::transaction(function () use ($user, $byOperator): bool {
+        return DB::transaction(function () use ($user, $byOperator, $at): bool {
             $locked = User::query()->whereKey($user->getKey())->lockForUpdate()->firstOrFail();
             $changed = $locked->usage_opted_out_at === null;
 
             if ($changed) {
-                $locked->forceFill(['usage_opted_out_at' => now(), 'usage_resumed_at' => null])->save();
+                $instant = $at ?? now();
+                $locked->forceFill(['usage_opted_out_at' => $instant, 'usage_resumed_at' => null])->save();
+
+                if ($at === null) {
+                    $this->ledger->record((int) $locked->getKey(), OptOutLedger::OPT_OUT, $instant);
+                }
             }
 
             // Mesmo repetida, apaga: nunca ficam restos.
@@ -86,7 +102,9 @@ class SetUsageOptOut
                 return false;
             }
 
-            $locked->forceFill(['usage_opted_out_at' => null, 'usage_resumed_at' => now()])->save();
+            $resumedAt = now();
+            $locked->forceFill(['usage_opted_out_at' => null, 'usage_resumed_at' => $resumedAt])->save();
+            $this->ledger->record((int) $locked->getKey(), OptOutLedger::RESUME, $resumedAt);
 
             $this->record($locked, 'privacy.usage_metrics_opt_out_withdrawn', 'Retirou a oposição à recolha de métricas de utilização.', [], $byOperator);
 
