@@ -25,6 +25,53 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.210.0] — 2026-12-05
+
+> **Consolidação histórica da avaliação, conclusão da E08: quem retifica,
+> anular em vez de eliminar, e o que mudou nos critérios de uma retificação.**
+> O esquema de backup sobe para a **v26**. **Inclui uma migração** (o estado
+> «anulado» e os três dados da anulação em `assessment_moments`).
+
+### Adicionado
+
+- **Anular um momento consolidado.** A versão em vigor de um momento pode ser
+  anulada, com motivo obrigatório (10 a 1000 caracteres). Nada se apaga: o
+  momento, as versões anteriores e as pautas ou a fotografia continuam
+  consultáveis, marcados como anulados, com quem anulou, quando e porquê. Um
+  momento anulado deixa de contar como consolidado — o momento formal volta a
+  ficar por consolidar — e não se retifica; uma versão já substituída não se
+  anula. Não há «desanular»: para voltar a consolidar, guarda-se a pauta de
+  novo. A ação «Anular» está ao lado de «Retificar» no histórico da Pauta e na
+  página da avaliação intercalar, e a faixa de cada pauta guardada diz que o
+  momento foi anulado.
+- **Critérios de uma retificação.** Ao retificar, a fundamentação da versão nova
+  regista o que mudou nos critérios em relação à anterior (versão do perfil,
+  escala, arredondamento, ausências, modos de cálculo, pesos dos períodos,
+  domínios e ponderações). Se algo mudou, o cartão do momento avisa que os
+  resultados das duas versões não são diretamente comparáveis.
+
+### Alterado
+
+- **Quem pode retificar e anular** é o professor responsável pela avaliação —
+  quem leciona a turma —, e não apenas quem consolidou o momento. A autoria
+  original fica sempre visível («Consolidado por …») e, em cada versão
+  retificada, quem retificou e quando («Retificado por … — motivo»).
+- **Os momentos formais já não se eliminam.** Uma avaliação intercalar que tem
+  momento deixa de poder ser eliminada: anula-se, com motivo. Só as guardadas
+  antes da consolidação, que não têm momento, continuam a poder eliminar-se.
+- As leituras da análise, do Quadro Síntese, do percurso do aluno, da
+  estatística, dos relatórios e do Inovar ignoram o conteúdo de um momento
+  anulado, como já ignoravam o de uma versão substituída.
+
+### Notas
+
+- O backup passa a levar o estado «anulado» e os dados da anulação; a autoria de
+  quem anulou resolve-se como a de quem consolidou e nunca é atribuída a quem
+  restaura. Um backup v25 importa como antes; um backup v26 não é lido por
+  versões anteriores da aplicação.
+- Reverter a migração recusa-se, sem alterar nada, enquanto existir um momento
+  anulado.
+
 ## [0.209.0] — 2026-12-04
 
 > **Consolidação histórica da avaliação, terceira etapa (E08): os momentos e

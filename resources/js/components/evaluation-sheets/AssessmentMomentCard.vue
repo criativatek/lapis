@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import AnnulMomentDialog from '@/components/evaluation-sheets/AnnulMomentDialog.vue';
 import EvaluationSheetEntryLinks from '@/components/evaluation-sheets/EvaluationSheetEntryLinks.vue';
 import InputError from '@/components/InputError.vue';
 import {
@@ -16,13 +17,19 @@ import type { AssessmentMomentChain, AssessmentMomentVersion } from '@/types';
 /**
  * UM MOMENTO DA AVALIAÇÃO e as suas versões.
  *
- * A versão válida vem primeiro e as substituídas ficam por baixo, visíveis e
- * marcadas como tal: uma retificação não apaga o que antes estava válido, e
- * quem o consultar tem de o poder fazer (product-direction §3.4). Tudo o que
- * se lê aqui vem do que ficou guardado — nenhuma leitura é recalculada.
+ * A versão em vigor (ou a anulada, se a cadeia foi anulada) vem primeiro e as
+ * substituídas ficam por baixo, visíveis e marcadas como tal: uma retificação
+ * não apaga o que antes estava válido, e quem o consultar tem de o poder fazer
+ * (product-direction §3.4). Tudo o que se lê aqui vem do que ficou guardado —
+ * nenhuma leitura é recalculada.
+ *
+ * DUAS AUTORIAS, SEMPRE DISTINTAS: «Consolidado por» é quem confirmou a versão
+ * 1 e nunca muda; «Retificado por» é quem criou cada versão seguinte.
  *
  * «RETIFICAR» CRIA A VERSÃO SEGUINTE e pede o motivo. Não fecha nada nem
  * altera a pauta viva: só guarda de novo o estado de hoje como versão válida.
+ * «ANULAR» não apaga nada: o momento deixa de contar como consolidado, com
+ * motivo, e continua consultável.
  */
 const props = withDefaults(defineProps<{
     classUlid: string;
@@ -38,6 +45,7 @@ const props = withDefaults(defineProps<{
 const UNIDENTIFIED_AUTHOR = 'Autor original não identificado';
 
 const valid = computed(() => props.chain.versions.find((version) => version.is_valid) ?? props.chain.versions[0]);
+const annulled = computed(() => valid.value.is_annulled);
 const superseded = computed(() => props.chain.versions.filter((version) => version.ulid !== valid.value.ulid));
 
 const dateFormatter = new Intl.DateTimeFormat('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -60,6 +68,17 @@ function formatDateTime(value: string): string {
 function versionLabel(version: AssessmentMomentVersion): string {
     return `Versão ${version.version} — ${version.status_label}`;
 }
+
+function criteriaText(version: AssessmentMomentVersion): string | null {
+    if (version.criteria_comparable !== false) {
+        return null;
+    }
+
+    return `Critérios diferentes dos da versão anterior: ${version.criteria_changes.map((change) => change.label).join(', ')}. Os resultados das duas versões não são diretamente comparáveis.`;
+}
+
+// ------------------------------------------------------------------ anulação
+const annulOpen = ref(false);
 
 // ------------------------------------------------------------- retificação
 const open = ref(false);
@@ -100,7 +119,11 @@ function submit(): void {
 </script>
 
 <template>
-    <li class="rounded-lg border border-border bg-background p-4" data-testid="moment-card">
+    <li
+        class="rounded-lg border p-4"
+        :class="annulled ? 'border-red-300 bg-red-50/40' : 'border-border bg-background'"
+        data-testid="moment-card"
+    >
         <div class="flex flex-wrap items-start justify-between gap-3">
             <div class="space-y-1">
                 <div class="flex flex-wrap items-center gap-2">
@@ -113,7 +136,9 @@ function submit(): void {
                         :class="
                             valid.is_valid
                                 ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
-                                : 'border-border bg-muted/40 text-muted-foreground'
+                                : annulled
+                                  ? 'border-red-300 bg-red-50 text-red-900'
+                                  : 'border-border bg-muted/40 text-muted-foreground'
                         "
                         data-testid="moment-version"
                     >
@@ -126,33 +151,66 @@ function submit(): void {
                         <dd class="font-medium text-foreground">{{ formatDate(valid.reference_date) }}</dd>
                     </div>
                     <div class="flex gap-1">
-                        <dt>Confirmado em:</dt>
-                        <dd class="font-medium text-foreground">{{ formatDateTime(valid.confirmed_at) }}</dd>
-                    </div>
-                    <div class="flex gap-1">
-                        <dt>Por:</dt>
-                        <dd class="font-medium text-foreground">{{ valid.confirmed_by ?? UNIDENTIFIED_AUTHOR }}</dd>
+                        <dt>Consolidado por:</dt>
+                        <dd class="font-medium text-foreground" data-testid="moment-original-author">
+                            {{ valid.original_author ?? UNIDENTIFIED_AUTHOR }}
+                        </dd>
                     </div>
                     <div class="flex gap-1">
                         <dt>Origem:</dt>
                         <dd class="font-medium text-foreground">{{ valid.origin_label }}</dd>
                     </div>
                 </dl>
-                <p v-if="valid.rectification_reason" class="text-xs text-muted-foreground" data-testid="moment-reason">
-                    Motivo da retificação: <span class="text-foreground">{{ valid.rectification_reason }}</span>
+                <p v-if="valid.rectified_at || valid.rectification_reason" class="text-xs text-muted-foreground" data-testid="moment-rectified">
+                    Retificado por
+                    <span class="font-medium text-foreground">{{ valid.rectified_by ?? UNIDENTIFIED_AUTHOR }}</span>
+                    <template v-if="valid.rectified_at"> em {{ formatDateTime(valid.rectified_at) }}</template>
+                    <template v-if="valid.rectification_reason">
+                        — <span data-testid="moment-reason" class="text-foreground">{{ valid.rectification_reason }}</span>
+                    </template>
+                </p>
+                <p v-else class="text-xs text-muted-foreground">
+                    Confirmado em {{ formatDateTime(valid.confirmed_at) }}
+                </p>
+                <p
+                    v-if="criteriaText(valid)"
+                    class="rounded-md border border-amber-300 bg-amber-50 px-2 py-1 text-xs text-amber-900"
+                    data-testid="moment-criteria"
+                >
+                    {{ criteriaText(valid) }}
+                </p>
+                <p
+                    v-if="annulled"
+                    class="rounded-md border border-red-300 bg-red-50 px-2 py-1 text-xs text-red-900"
+                    data-testid="moment-annulled"
+                >
+                    Anulado por {{ valid.annulled_by ?? UNIDENTIFIED_AUTHOR }}
+                    <template v-if="valid.annulled_at">em {{ formatDateTime(valid.annulled_at) }}</template>
+                    — {{ valid.annulment_reason }}. Nada foi apagado e o conteúdo continua consultável, mas já não conta
+                    como momento consolidado.
                 </p>
             </div>
 
-            <button
-                v-if="canRectify && valid.is_valid"
-                type="button"
-                class="min-h-11 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40 md:min-h-9"
-                data-testid="moment-rectify-button"
-                :aria-label="`Retificar ${valid.title}`"
-                @click="open = true"
-            >
-                Retificar
-            </button>
+            <div v-if="canRectify && valid.is_valid" class="flex flex-wrap gap-2">
+                <button
+                    type="button"
+                    class="min-h-11 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40 md:min-h-9"
+                    data-testid="moment-rectify-button"
+                    :aria-label="`Retificar ${valid.title}`"
+                    @click="open = true"
+                >
+                    Retificar
+                </button>
+                <button
+                    type="button"
+                    class="min-h-11 rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-900 hover:bg-red-50 md:min-h-9"
+                    data-testid="moment-annul-button"
+                    :aria-label="`Anular ${valid.title}`"
+                    @click="annulOpen = true"
+                >
+                    Anular
+                </button>
+            </div>
         </div>
 
         <!-- AS DUAS LEITURAS do mesmo momento — nunca entradas soltas. -->
@@ -204,7 +262,12 @@ function submit(): void {
                             {{ versionLabel(version) }}
                         </span>
                         <span class="text-xs text-muted-foreground">
-                            confirmada em {{ formatDateTime(version.confirmed_at) }} por {{ version.confirmed_by ?? UNIDENTIFIED_AUTHOR }}
+                            <template v-if="version.rectified_at">
+                                retificada por {{ version.rectified_by ?? UNIDENTIFIED_AUTHOR }} em {{ formatDateTime(version.rectified_at) }}
+                            </template>
+                            <template v-else>
+                                consolidada por {{ version.original_author ?? UNIDENTIFIED_AUTHOR }} em {{ formatDateTime(version.confirmed_at) }}
+                            </template>
                         </span>
                         <template v-if="version.readings">
                             <Link
@@ -228,9 +291,18 @@ function submit(): void {
                     <p v-if="version.rectification_reason" class="mt-1 text-xs text-muted-foreground">
                         Motivo da retificação: <span class="text-foreground">{{ version.rectification_reason }}</span>
                     </p>
+                    <p v-if="criteriaText(version)" class="mt-1 text-xs text-amber-900">{{ criteriaText(version) }}</p>
                 </li>
             </ul>
         </div>
+
+        <AnnulMomentDialog
+            v-if="valid.is_valid"
+            v-model:open="annulOpen"
+            :class-ulid="classUlid"
+            :moment-ulid="valid.ulid"
+            :description="`${valid.title} · ${versionLabel(valid)}`"
+        />
 
         <Dialog v-model:open="open">
             <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
