@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToOrganization;
 use App\Support\Hashing\CanonicalPayload;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -118,6 +119,29 @@ class EvaluationSheetExport extends Model
     public function isIntact(): bool
     {
         return $this->payload_hash === CanonicalPayload::hash($this->payload);
+    }
+
+    /**
+     * SÓ AS PAUTAS QUE NÃO PERTENCEM A UMA VERSÃO SUBSTITUÍDA de um momento
+     * (E08), nas duas leituras. Uma pauta guardada antes da consolidação, ou que
+     * pertence à versão válida, entra; a que pertence a uma versão anterior à
+     * retificação, não. Para leituras que tratam as pautas como a história em
+     * vigor — abrir uma substituída continua possível e diz que o foi.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeNotSuperseded(Builder $query): Builder
+    {
+        return $query->whereNotExists(function ($sub): void {
+            $sub->selectRaw('1')
+                ->from('assessment_moments')
+                ->where('assessment_moments.status', AssessmentMomentStatus::Superseded->value)
+                ->where(function ($either): void {
+                    $either->whereColumn('assessment_moments.period_sheet_id', 'evaluation_sheet_exports.id')
+                        ->orWhereColumn('assessment_moments.accumulated_sheet_id', 'evaluation_sheet_exports.id');
+                });
+        });
     }
 
     /**

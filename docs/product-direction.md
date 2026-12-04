@@ -447,26 +447,38 @@ Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
 | Análise da avaliação | [advanced-assessment-analysis.md](advanced-assessment-analysis.md) | Evolução e comparação calculadas a partir do estado de hoje; é onde a comparação entre momentos consolidados terá de se articular. |
 | Exportação e restauro | [backup-schema.md](backup-schema.md), [data-import.md](data-import.md) | As avaliações intercalares e as classificações, com as suas retificações, já viajam na exportação pessoal; a fotografia do cálculo não é reconstruída no restauro. |
 
-#### Estado de implementação: primeira etapa na versão 0.207.0
+#### Estado de implementação: primeira etapa na 0.207.0, segunda na 0.208.0
 
-Implementada a primeira etapa, sem alterar nada do que ficou decidido acima.
-**Feito:** o cabeçalho de um momento (`assessment_moments`, [domain-model.md
-§10.8](domain-model.md)) que aponta para o conteúdo congelado que já existia —
-as duas Pautas guardadas (período e acumulado) ou a fotografia intercalar — com
-a fundamentação, a versão e a autoria; ligado aos fluxos de confirmação
-existentes (guardar a pauta, grelha do Inovar, avaliação intercalar), sem
-segunda operação (3.2.5); retificação com motivo e versões preservadas (3.4);
-consulta dentro do histórico da Pauta e das páginas existentes, sem entrada de
-menu nova (3.5). **Não fecha a avaliação** (3.4.4–3.4.5).
+Implementadas duas etapas, sem alterar nada do que ficou decidido acima.
+**Primeira etapa — feito:** o cabeçalho de um momento (`assessment_moments`,
+[domain-model.md §10.8](domain-model.md)) que aponta para o conteúdo congelado
+que já existia — as duas Pautas guardadas (período e acumulado) ou a fotografia
+intercalar — com a fundamentação, a versão e a autoria; ligado aos fluxos de
+confirmação existentes (guardar a pauta, grelha do Inovar, avaliação
+intercalar), sem segunda operação (3.2.5); retificação com motivo e versões
+preservadas (3.4); consulta dentro do histórico da Pauta e das páginas
+existentes, sem entrada de menu nova (3.5). **Não fecha a avaliação**
+(3.4.4–3.4.5).
 
-**Por fazer:** sugestão automática dos momentos formais a partir do calendário
-(3.2.2); momentos de final de ano; intervalos personalizados; consolidação ao
-publicar classificações; exportação e restauro dos momentos; comparação entre
-momentos na análise de resultados e na ficha do aluno; relatórios. **Por decidir
-(3.8):** o intervalo da leitura circunscrita para além do período; o tratamento
-das alterações de perfil entre momentos (a fundamentação regista-as, mas nada as
-compara); as permissões de consulta e de retificação (hoje, as de quem escreve
-na turma); e a política de eliminação de momentos e das pautas que apontam.
+**Segunda etapa — feito:** sugestão dos momentos formais a partir do calendário
+do ano letivo (3.2.2 e 3.2.3): final de cada unidade, intercalar de cada
+unidade e final do ano, com estado derivado (consolidado, por consolidar, ainda
+não chegou, não realizado), na Pauta (aviso discreto com a ação «Consolidar») e
+no histórico («Momentos formais»), sem notificações, sem preferências novas e
+sem criar nada por leitura; momento de final de ano (`year_final`), na última
+unidade, com o título estrutural do ano; consolidação ao publicar as
+classificações de um período (origem `classification_publish`), sem segunda
+operação e sem nunca impedir a publicação; e a consulta histórica (linha
+temporal, Quadro Síntese, percurso do aluno, comparação, listas para escolher)
+a ler só a versão em vigor de cada momento (3.4.2).
+
+**Por fazer:** intervalos personalizados; exportação e restauro dos momentos;
+comparação entre momentos na análise de resultados e na ficha do aluno;
+relatórios. **Por decidir (3.8):** o intervalo da leitura circunscrita para além
+do período; o tratamento das alterações de perfil entre momentos (a
+fundamentação regista-as, mas nada as compara); as permissões de consulta e de
+retificação (hoje, as de quem escreve na turma); e a política de eliminação de
+momentos e das pautas que apontam.
 
 ---
 

@@ -220,7 +220,10 @@ class InovarExportController extends Controller
             return null;
         }
 
+        // Uma fotografia substituída por retificação não é a que está em vigor:
+        // não se exporta uma grelha nova a partir dela (E08).
         return InterimAssessment::query()
+            ->notSuperseded()
             ->where('class_id', $class->id)
             ->where('ulid', $ulid)
             ->firstOrFail();

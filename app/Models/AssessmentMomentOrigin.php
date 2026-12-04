@@ -11,6 +11,7 @@ enum AssessmentMomentOrigin: string
     case EvaluationSheet = 'evaluation_sheet';
     case InovarExport = 'inovar_export';
     case InterimAssessment = 'interim_assessment';
+    case ClassificationPublish = 'classification_publish';
 
     public function label(): string
     {
@@ -18,6 +19,7 @@ enum AssessmentMomentOrigin: string
             self::EvaluationSheet => 'Pauta guardada',
             self::InovarExport => 'Grelha do Inovar',
             self::InterimAssessment => 'Avaliação intercalar',
+            self::ClassificationPublish => 'Classificações publicadas',
         };
     }
 }

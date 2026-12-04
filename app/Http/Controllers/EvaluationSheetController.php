@@ -3,12 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\AcademicPeriod;
+use App\Models\AssessmentMomentKind;
+use App\Models\FormalMomentState;
 use App\Models\SchoolClass;
 use App\Models\SheetMomentKind;
 use App\Models\User;
 use App\Services\Assessment\BuildEvaluationSheet;
 use App\Services\Assessment\CaptureEvaluationSheet;
 use App\Services\Assessment\EvaluationSheetReadiness;
+use App\Services\Assessment\Moments\SuggestFormalMoments;
 use App\Support\Assessment\DecisionScale;
 use App\Support\Assessment\DomainColorPalette;
 use App\Support\Assessment\SheetAddressing;
@@ -38,6 +41,7 @@ class EvaluationSheetController extends Controller
         protected BuildEvaluationSheet $builder,
         protected CaptureEvaluationSheet $capture,
         protected EvaluationSheetReadiness $readiness,
+        protected SuggestFormalMoments $formalMoments,
     ) {}
 
     public function index(): Response
@@ -76,6 +80,22 @@ class EvaluationSheetController extends Controller
         // preparar. Sem indicação nenhuma, é o final: é o momento por omissão,
         // e é o que qualquer ligação antiga para esta pauta continua a abrir.
         $moment = SheetMomentKind::fromRequest($request->query('momento') === null ? null : (string) $request->query('momento'));
+
+        // «CONSOLIDAR» a partir de uma sugestão: a ligação traz o título
+        // estrutural que se quer guardar, e o diálogo «Guardar» abre nele. O
+        // final de ano só vale na última unidade; noutra, é ignorado.
+        $consolidating = AssessmentMomentKind::tryFrom((string) $request->query('consolidar'));
+        $consolidating = match (true) {
+            $selected === null => null,
+            $consolidating === AssessmentMomentKind::PeriodFinal => $consolidating,
+            $consolidating === AssessmentMomentKind::YearFinal && $this->capture->closesTheYear($selected) => $consolidating,
+            default => null,
+        };
+
+        if ($consolidating !== null) {
+            // Ambos se consolidam no separador do momento final.
+            $moment = SheetMomentKind::Final;
+        }
 
         $sheet = $selected !== null
             // A pauta viva leva a origem de cada quantitativo (os instrumentos);
@@ -183,13 +203,26 @@ class EvaluationSheetController extends Controller
                 // «Intercalar 1.º Semestre», «1.º Semestre» —, construído a
                 // partir da configuração do próprio período. Continua a ser
                 // editável: é uma sugestão.
-                'moment_label' => $this->capture->suggestedLabel($selected, $moment),
+                'moment_label' => $consolidating === AssessmentMomentKind::YearFinal
+                    ? $this->capture->yearFinalTitle($class->academicYear)
+                    : $this->capture->suggestedLabel($selected, $moment),
                 // OS TÍTULOS ESTRUTURAIS DO ANO INTEIRO, para o campo deixar de
                 // ser uma caixa em branco e passar a ser uma escolha (§20). O
                 // valor por omissão acima é um destes, e é por isso que a lista
                 // abre no momento em que o professor está (§21) sem que nada
                 // tenha de comparar textos para o descobrir.
-                'moment_titles' => $this->capture->structuralTitles($periods),
+                // Na ÚLTIMA unidade do ano, a lista acrescenta o título
+                // estrutural do final do ano letivo (E08): é o que faz da
+                // pauta guardada o momento final do ano.
+                'moment_titles' => [
+                    ...$this->capture->structuralTitles($periods),
+                    ...($this->capture->closesTheYear($selected) ? [$this->capture->yearFinalTitle($class->academicYear)] : []),
+                ],
+                'year_final_title' => $this->capture->closesTheYear($selected)
+                    ? $this->capture->yearFinalTitle($class->academicYear)
+                    : null,
+                // Que consolidação a ligação pediu; null no uso normal.
+                'consolidating' => $consolidating?->value,
                 'effective_at' => $this->capture->defaultEffectiveDate($selected)->toDateString(),
                 'starts_on' => $selected->starts_on->toDateString(),
                 'ends_on' => $selected->ends_on->toDateString(),
@@ -200,6 +233,16 @@ class EvaluationSheetController extends Controller
             // 403 (§8.2).
             'canExportToInovar' => $canExportToInovar,
             'readiness' => $readiness,
+            // OS MOMENTOS FORMAIS por consolidar relativos à unidade aberta —
+            // só os finais, que são os que «terminaram». Informação derivada
+            // do calendário e dos momentos válidos: nada se guarda, nada se
+            // cria por abrir a página, e nada se dispensa.
+            'formalMoments' => $selected === null ? [] : collect($this->formalMoments->for($class, now()))
+                ->filter(fn (array $item): bool => $item['period_ulid'] === $selected->ulid
+                    && $item['state'] === FormalMomentState::ToConsolidate->value
+                    && $item['type'] !== AssessmentMomentKind::Interim->value)
+                ->values()
+                ->all(),
         ]);
     }
 

@@ -6,6 +6,7 @@ decision.levels[].id
 decision.levels[].label
 decision.max_value
 decision.min_value
+formalMoments = []
 moment
 periods[].kind_label
 periods[].label
@@ -34,12 +35,14 @@ readiness.summary.notice_count
 readiness.summary.students_ready
 readiness.summary.students_total
 readiness.summary.students_with_notes
+saveDefaults.consolidating
 saveDefaults.effective_at
 saveDefaults.ends_on
 saveDefaults.moment_label
 saveDefaults.moment_titles[]
 saveDefaults.period_ulid
 saveDefaults.starts_on
+saveDefaults.year_final_title
 scaleBands[].code
 scaleBands[].is_negative
 scaleBands[].label

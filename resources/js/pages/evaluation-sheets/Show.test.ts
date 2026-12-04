@@ -1612,3 +1612,86 @@ describe('evaluation-sheets/Show — escala sem menções', () => {
     });
 });
 
+
+/**
+ * Os momentos formais por consolidar (E08): um aviso discreto derivado do
+ * servidor, e a ação «Consolidar» que abre o diálogo «Guardar» já preenchido.
+ */
+describe('evaluation-sheets/Show — momentos formais por consolidar', () => {
+    const formal = {
+        key: 'period_final:period-1',
+        type: 'period_final' as const,
+        type_label: 'Final de período',
+        moment: 'final' as const,
+        period_ulid: 'period-1',
+        unit_label: '1.º Semestre',
+        title: '1.º Semestre',
+        state: 'to_consolidate' as const,
+        state_label: 'Por consolidar',
+        moment_ulid: null,
+        href: '/classes/class-1/pauta-avaliacao/period-1?consolidar=period_final',
+        starts_on: '2026-09-14',
+        ends_on: '2027-01-29',
+    };
+
+    function propsWith(overrides: Record<string, unknown>) {
+        return {
+            ...baseProps(),
+            saveDefaults: {
+                period_ulid: 'period-1',
+                moment_label: '1.º Semestre',
+                moment_titles: ['Intercalar 1.º Semestre', '1.º Semestre'],
+                effective_at: '2027-01-29',
+                starts_on: '2026-09-14',
+                ends_on: '2027-01-29',
+            },
+            ...overrides,
+        };
+    }
+
+    it('não mostra nada quando não há nada por consolidar', () => {
+        const wrapper = mount(Show, { props: propsWith({ formalMoments: [] }) });
+
+        expect(wrapper.find('[data-testid="formal-moment-notice"]').exists()).toBe(false);
+    });
+
+    it('avisa que a unidade terminou e liga a «Consolidar»', () => {
+        const wrapper = mount(Show, { props: propsWith({ formalMoments: [formal] }) });
+        const notice = wrapper.find('[data-testid="formal-moment-notice"]');
+
+        expect(notice.text()).toContain('O 1.º Semestre terminou e o momento final ainda não foi consolidado.');
+        expect(notice.find('a').attributes('href')).toBe(formal.href);
+        expect(notice.classes()).toContain('print-hide');
+    });
+
+    it('para o final do ano diz-o, e o diálogo abre já aberto no título estrutural do ano', () => {
+        const title = 'Final do ano letivo 2026/2027';
+        const wrapper = mount(Show, {
+            props: propsWith({
+                formalMoments: [{ ...formal, key: 'year_final:period-1', type: 'year_final', type_label: 'Final do ano letivo', title }],
+                saveDefaults: {
+                    period_ulid: 'period-1',
+                    moment_label: title,
+                    moment_titles: ['Intercalar 1.º Semestre', '1.º Semestre', title],
+                    year_final_title: title,
+                    consolidating: 'year_final',
+                    effective_at: '2027-01-29',
+                    starts_on: '2026-09-14',
+                    ends_on: '2027-01-29',
+                },
+            }),
+        });
+
+        expect(wrapper.find('[data-testid="formal-moment-notice"]').text()).toContain(
+            'O ano letivo terminou e o momento final do ano ainda não foi consolidado.',
+        );
+        expect((wrapper.find('#moment-title').element as HTMLSelectElement).value).toBe(title);
+        expect(wrapper.find('#effective-at').exists()).toBe(true);
+    });
+
+    it('sem pedido de consolidação o diálogo continua fechado', () => {
+        const wrapper = mount(Show, { props: propsWith({ formalMoments: [formal] }) });
+
+        expect(wrapper.find('#moment-title').exists()).toBe(false);
+    });
+});

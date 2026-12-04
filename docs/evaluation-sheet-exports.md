@@ -108,6 +108,21 @@ resultados. Se a companheira falhar, falha tudo e nada fica a meio.
   como sempre e aparecem no histórico como «guardadas antes da consolidação
   histórica».
 - O que a lista de utilização conta não muda: a companheira não é uma ação nova.
+- **Final do ano letivo.** Guardar a pauta da **última** unidade temporal com o
+  título estrutural do final de ano («Final do ano letivo» + o rótulo do ano
+  letivo, que a lista oferece só nessa unidade) consolida um momento
+  `year_final` com as mesmas duas leituras dessa unidade. Noutra unidade esse
+  título é apenas um título personalizado.
+- **Publicar classificações** consolida o final do período, se ainda não houver
+  um válido (origem `classification_publish`), sem pedir mais nada ao professor;
+  se a captura não for possível a publicação segue e o momento continua a
+  sugerir-se na Pauta e no histórico.
+- **Sugestões.** A Pauta avisa, discretamente, quando o final da unidade aberta
+  (ou do ano) terminou sem ser consolidado, e o histórico lista os momentos
+  formais do ano com o seu estado. É uma leitura do calendário e dos momentos
+  válidos: nada é criado por abrir uma página.
+- **Versões substituídas** não entram em leituras analíticas nem em listas para
+  escolher; continuam a abrir-se e nada se reescreve.
 
 ## A autoavaliação no ficheiro: de que critérios vem
 

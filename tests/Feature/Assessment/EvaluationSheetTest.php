@@ -58,6 +58,7 @@ class EvaluationSheetTest extends TestCase
     /** Por ordem de criação: o que tem de ser desfeito antes da tabela das Pautas guardadas. */
     private const array MIGRATIONS_DEPENDING_ON_THE_EXPORTS = [
         '2026_12_03_000100_create_assessment_moments_table.php',
+        '2026_12_03_000200_allow_classification_publish_moment_origin.php',
     ];
 
     #[Test]

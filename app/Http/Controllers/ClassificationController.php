@@ -17,6 +17,7 @@ use App\Services\Assessment\ClassCohort;
 use App\Services\Assessment\ConfirmClassification;
 use App\Services\Assessment\DecisionScaleReader;
 use App\Services\Assessment\ExternalCommunicationNotice;
+use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
 use App\Services\Assessment\OpenClassification;
 use App\Services\Assessment\ProposeClassifications;
 use App\Services\Assessment\PublishClassifications;
@@ -50,6 +51,7 @@ class ClassificationController extends Controller
         protected BuildResultsProgression $progression,
         protected OpenClassification $opener,
         protected DecisionScaleReader $decisionScales,
+        protected ConsolidateAssessmentMoment $moments,
     ) {}
 
     public function show(Request $request, SchoolClass $class, ?string $period = null): Response
@@ -259,12 +261,21 @@ class ClassificationController extends Controller
             $usage->action(UsageEventType::ClassificationsPublished, 'publish:'.$class->getKey().':'.$selected->getKey(), $counts['published']);
         }
 
+        // PUBLICAR TAMBÉM CONSOLIDA o final do período (E08, §3.2.5), sem
+        // segunda operação. Só depois de a publicação estar confirmada e fora
+        // da sua transação: se a consolidação não for possível, a publicação
+        // fica como está e o professor nem dá por isso (o momento continua a
+        // ser sugerido na Pauta).
+        $consolidated = $counts['published'] > 0
+            ? $this->moments->onClassificationsPublished($class, $selected, $this->user())
+            : null;
+
         Inertia::flash('toast', [
             'type' => $counts['blocked_under_review'] > 0 ? 'warning' : 'success',
             'message' => __(
                 ':published classificações publicadas, :blocked retidas por elemento em revisão.',
                 ['published' => $counts['published'], 'blocked' => $counts['blocked_under_review']],
-            ),
+            ).($consolidated === null ? '' : ' '.__('O momento final do período ficou consolidado.')),
         ]);
 
         return back();

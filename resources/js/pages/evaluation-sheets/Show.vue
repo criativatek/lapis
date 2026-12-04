@@ -9,6 +9,7 @@ import EvaluationSheetDomainDecisionDialog from '@/components/evaluation-sheets/
 import EvaluationSheetReadinessPanel from '@/components/evaluation-sheets/EvaluationSheetReadinessPanel.vue';
 import EvaluationSheetTable from '@/components/evaluation-sheets/EvaluationSheetTable.vue';
 import EvaluationSheetViewControls from '@/components/evaluation-sheets/EvaluationSheetViewControls.vue';
+import FormalMomentNotice from '@/components/evaluation-sheets/FormalMomentNotice.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
@@ -21,6 +22,7 @@ import type {
     EvaluationSheetReadiness,
     EvaluationSheetSaveDefaults,
     EvaluationSheetStudent,
+    FormalMoment,
     SheetMomentKind,
 } from '@/types';
 
@@ -76,6 +78,8 @@ const props = defineProps<{
     canExportToInovar?: boolean;
     /** «Preparar fecho» — a leitura de preparação sobre esta mesma pauta. Null sem pauta ou sem alunos. */
     readiness?: EvaluationSheetReadiness | null;
+    /** Os momentos finais por consolidar relativos à unidade aberta; derivado, nunca guardado. */
+    formalMoments?: FormalMoment[];
 }>();
 
 const page = usePage();
@@ -415,7 +419,8 @@ function print(): void {
 // `starts_on`/`ends_on` do período, e os limites são mostrados aqui para que o
 // professor não seja recusado só depois de carregar no botão.
 
-const showSaveForm = ref(false);
+// Abre já aberto quando a ligação «Consolidar» de um aviso ou do Histórico o pediu.
+const showSaveForm = ref(props.saveDefaults?.consolidating != null);
 
 const saveForm = useForm({
     moment_label: props.saveDefaults?.moment_label ?? '',
@@ -464,6 +469,23 @@ function chooseTitle(value: string): void {
     // guardar exatamente isso, que é o oposto de ter escolhido «Outro…».
     saveForm.moment_label = value === OTHER ? '' : value;
 }
+
+// A ligação «Consolidar» navega para esta mesma página (outra unidade, outro
+// separador, outro título): o formulário acompanha o que o servidor sugere em
+// vez de ficar com os valores da visita anterior.
+watch(
+    () => [props.saveDefaults?.period_ulid, props.saveDefaults?.moment_label, props.moment, props.saveDefaults?.consolidating],
+    () => {
+        saveForm.moment_label = props.saveDefaults?.moment_label ?? '';
+        saveForm.effective_at = props.saveDefaults?.effective_at ?? '';
+        saveForm.moment = props.moment ?? 'final';
+        titleChoice.value = structuralTitles.value.includes(saveForm.moment_label) ? saveForm.moment_label : OTHER;
+
+        if (props.saveDefaults?.consolidating) {
+            showSaveForm.value = true;
+        }
+    },
+);
 
 const canSave = computed(() => props.saveDefaults !== null && props.saveDefaults !== undefined && props.sheet !== null);
 
@@ -663,6 +685,10 @@ function submitSave(): void {
                 Histórico
             </Link>
         </div>
+
+        <!-- OS MOMENTOS FORMAIS por consolidar desta unidade: só informação,
+             derivada do calendário. Nada se cria por abrir a pauta. -->
+        <FormalMomentNotice v-if="formalMoments?.length" :moments="formalMoments" />
 
         <form
             v-if="canSave && showSaveForm"

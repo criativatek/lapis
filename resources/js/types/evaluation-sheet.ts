@@ -329,6 +329,10 @@ export type EvaluationSheetSaveDefaults = {
      * que o professor está (§21).
      */
     moment_titles: string[];
+    /** O título estrutural do final do ano letivo; só na última unidade temporal. */
+    year_final_title?: string | null;
+    /** Que consolidação a ligação «Consolidar» pediu; null no uso normal. */
+    consolidating?: 'period_final' | 'year_final' | null;
     effective_at: string;
     starts_on: string;
     ends_on: string;
@@ -499,10 +503,38 @@ export type InovarExportPreparation = {
 };
 
 /**
- * O tipo de um momento de consolidação.
- * `year_final` está previsto no servidor e nenhum fluxo o cria ainda.
+ * O tipo de um momento de consolidação. `year_final` nasce ao guardar a Pauta
+ * da última unidade temporal com o título estrutural do final do ano letivo.
  */
 export type AssessmentMomentKind = 'interim' | 'period_final' | 'year_final' | 'custom';
+
+/** O estado de um momento formal do ano letivo — derivado, nunca guardado. */
+export type FormalMomentState = 'consolidated' | 'to_consolidate' | 'not_yet' | 'not_done';
+
+/**
+ * Um momento formal do ano letivo (final de cada unidade, intercalar de cada
+ * unidade, final do ano) e o seu estado. A aplicação sugere; nunca consolida
+ * sozinha.
+ */
+export type FormalMoment = {
+    key: string;
+    type: Exclude<AssessmentMomentKind, 'custom'>;
+    type_label: string;
+    /** O separador da Pauta onde se consolida. */
+    moment: SheetMomentKind;
+    period_ulid: string;
+    unit_label: string;
+    /** O título estrutural com que se consolida. */
+    title: string;
+    state: FormalMomentState;
+    state_label: string;
+    /** O momento válido, quando está consolidado. */
+    moment_ulid: string | null;
+    /** A Pauta certa, no separador certo, com o diálogo «Guardar» aberto; só quando está por consolidar. */
+    href: string | null;
+    starts_on: string;
+    ends_on: string;
+};
 
 /**
  * O que qualquer ecrã diz de um momento. Os rótulos temporais vêm do conteúdo

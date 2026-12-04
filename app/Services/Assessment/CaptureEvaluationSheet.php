@@ -4,6 +4,8 @@ namespace App\Services\Assessment;
 
 use App\Domain\Export\GeneratedExportFile;
 use App\Models\AcademicPeriod;
+use App\Models\AcademicYear;
+use App\Models\AssessmentMomentKind;
 use App\Models\ClassificationScope;
 use App\Models\EvaluationSheetExport;
 use App\Models\SchoolClass;
@@ -233,6 +235,33 @@ class CaptureEvaluationSheet
         }
 
         return $titles;
+    }
+
+    /**
+     * O TÍTULO ESTRUTURAL DO FINAL DO ANO LETIVO — «Final do ano letivo
+     * 2026/2027» —, derivado do rótulo que a escola deu ao ano (§6).
+     *
+     * É o único sítio que o escreve: a lista de títulos oferecida na última
+     * unidade e a decisão de que uma pauta guardada é `year_final` comparam com
+     * esta mesma função, para nunca divergirem.
+     */
+    public function yearFinalTitle(AcademicYear $year): string
+    {
+        return AssessmentMomentKind::YearFinal->label().' '.$year->label;
+    }
+
+    /**
+     * Se esta unidade temporal é a ÚLTIMA do ano (a de maior `sequence`).
+     *
+     * O final do ano letivo só se consolida nela: noutra unidade o título do
+     * final de ano é apenas um título personalizado.
+     */
+    public function closesTheYear(AcademicPeriod $period): bool
+    {
+        return ! AcademicPeriod::query()
+            ->where('academic_year_id', $period->academic_year_id)
+            ->where('sequence', '>', $period->sequence)
+            ->exists();
     }
 
     /** What the teacher typed, tidied — never silently replaced. */

@@ -248,7 +248,11 @@ class ReportController extends Controller
                 ->all(),
             // §30: a report may be built ON a photograph rather than on live
             // data, and then it never reconstructs it.
+            // Só as que estão em vigor: as substituídas por retificação não se
+            // oferecem para um relatório novo (E08). Os relatórios já feitos
+            // sobre elas guardam a sua própria cópia e abrem como estavam.
             'interimAssessments' => InterimAssessment::query()
+                ->notSuperseded()
                 ->where('class_id', $class->id)
                 ->orderByDesc('reference_date')
                 ->get()
