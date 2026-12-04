@@ -25,6 +25,37 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.208.0] — 2026-12-04
+
+> **Consolidação histórica da avaliação, segunda etapa (E08).** A aplicação
+> passa a identificar e a sugerir os momentos formais a partir do calendário
+> do ano letivo, a consolidar o final do ano letivo e a consolidar o final do
+> período quando as classificações são publicadas. **Inclui uma migração**
+> (alarga os valores aceites na origem de um momento).
+
+### Adicionado
+
+- **Momentos formais sugeridos.** Para cada unidade temporal do ano letivo
+  (semestre, período ou módulo), a aplicação sabe se o momento intercalar e o
+  momento final estão consolidados, por consolidar, ainda por chegar ou não
+  realizados, e o mesmo para o final do ano letivo. A Pauta mostra um aviso
+  discreto quando o final da unidade aberta está por consolidar, com a ação
+  «Consolidar»; o histórico da Pauta lista os momentos formais do ano. A
+  aplicação sugere e nunca consolida sozinha.
+- **Final do ano letivo.** Consolida-se na Pauta da última unidade do ano,
+  com o título do final do ano: a leitura acumulada cobre o ano inteiro e a
+  do período fica circunscrita à última unidade.
+- **Publicar classificações consolida o final do período**, se ainda não
+  houver um momento final válido. Não é uma segunda operação e nunca impede
+  nem reverte a publicação.
+
+### Alterado
+
+- A linha temporal da análise, o Quadro Síntese, o percurso do aluno e as
+  listas para escolher uma avaliação intercalar leem só a versão em vigor de
+  cada momento. Uma versão substituída continua a abrir, marcada como tal, e
+  os relatórios e ficheiros já feitos não mudam.
+
 ## [0.207.0] — 2026-12-03
 
 > **Consolidação histórica da avaliação, primeira etapa (E08).** Guardar a
