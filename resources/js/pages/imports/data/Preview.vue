@@ -159,6 +159,8 @@ const domainGroups: {
         title: 'Acompanhamento',
         domains: [
             { key: 'interim_assessments', label: 'Avaliações intercalares' },
+            { key: 'evaluation_sheet_exports', label: 'Pautas guardadas' },
+            { key: 'assessment_moments', label: 'Momentos da avaliação' },
             { key: 'evidence_records', label: 'Registos pedagógicos' },
             { key: 'interventions', label: 'Estratégias e medidas' },
             { key: 'intervention_reviews', label: 'Revisões de estratégias' },
@@ -253,6 +255,14 @@ const summaryGroups: {
             {
                 key: 'interim_assessments_created',
                 label: 'Avaliações intercalares',
+            },
+            {
+                key: 'evaluation_sheet_exports_created',
+                label: 'Pautas guardadas',
+            },
+            {
+                key: 'assessment_moments_created',
+                label: 'Momentos da avaliação',
             },
             { key: 'evidence_records_created', label: 'Registos pedagógicos' },
             { key: 'interventions_created', label: 'Estratégias e medidas' },

@@ -1,0 +1,535 @@
+<?php
+
+namespace App\Services\Import\Backup;
+
+use App\Models\AssessmentMomentKind;
+use App\Models\AssessmentMomentOrigin;
+use App\Models\AssessmentMomentStatus;
+use App\Models\ClassificationScope;
+use App\Support\Hashing\CanonicalPayload;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Str;
+use Throwable;
+
+/**
+ * Schema v25 (E08) — the two collections that carry the history of the Pauta:
+ * `evaluation_sheet_exports` (the saved Pautas, with their frozen payload and
+ * hash) and `assessment_moments` (the header that groups two Pautas, or one
+ * interim assessment, into a consolidation moment, and chains its versions).
+ * Absent in a backup ≤24: `?? []`, zero rows, never an error, and nothing in
+ * the destination is touched because of it (docs/backup-schema.md).
+ *
+ * Its own class rather than more methods on ValidateBackupPayload, for the same
+ * reason the plan is split: a file that size strains PHPStan.
+ *
+ * WHAT IS CHECKED HERE is what the file says about itself, before the
+ * destination is looked at:
+ *
+ *  - every row on its own: a whitelist of keys (`id`, `organization_id`, the
+ *    numeric foreign keys and `file_*` are dropped even if a hand-edited file
+ *    carries them), the enums, the dates, and THE HASH — a payload or a basis
+ *    that no longer matches its own hash is not evidence of anything and is not
+ *    restored, like every other document with a hash;
+ *  - the chains of versions as a whole (`validateChains()`): linear, one valid
+ *    version per chain, versions in sequence, one content per moment. A chain
+ *    that cannot be trusted is refused WHOLE — a restored chain with a link
+ *    missing is a history with a hole, and one without a valid version is a
+ *    moment that nothing stands behind.
+ *
+ * Every refusal is a fixed sentence with the row's ulid, never its content: the
+ * title and the rectification reason are text the teacher wrote.
+ */
+final class ValidateAssessmentMomentRows
+{
+    private const array SHEET_KEYS = [
+        'ulid', 'class_ulid', 'academic_period_ulid', 'scope', 'interim_assessment_ulid', 'adapter',
+        'moment_label', 'effective_at', 'payload', 'payload_hash', 'exported_with_warnings', 'warning_count',
+        'exported_by_email', 'exported_at',
+    ];
+
+    private const array MOMENT_KEYS = [
+        'ulid', 'class_ulid', 'academic_period_ulid', 'kind', 'label', 'reference_date', 'interval_starts_on',
+        'interval_ends_on', 'origin', 'period_sheet_ulid', 'accumulated_sheet_ulid', 'interim_assessment_ulid',
+        'assessment_profile_version_ulid', 'basis', 'basis_hash', 'version', 'root_ulid', 'rectifies_ulid',
+        'rectification_reason', 'status', 'superseded_at', 'confirmed_by_email', 'confirmed_at',
+    ];
+
+    /** The column is TEXT. */
+    private const int REASON_MAX_BYTES = 65535;
+
+    /**
+     * @param  array<string, mixed>  $decoded
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return array{sheets: list<array<string, mixed>>, moments: list<array<string, mixed>>}
+     */
+    public function validate(array $decoded, array &$rowIssues): array
+    {
+        // `use (&$rowIssues)`, never an arrow function: `fn` captures by value, and a
+        // refusal recorded on the copy never reaches «Pontos a rever».
+        $sheets = $this->rows($decoded['evaluation_sheet_exports'] ?? [], self::SHEET_KEYS, function (array $row) use (&$rowIssues): ?array {
+            return $this->sheetRow($row, $rowIssues);
+        });
+        $moments = $this->rows($decoded['assessment_moments'] ?? [], self::MOMENT_KEYS, function (array $row) use (&$rowIssues): ?array {
+            return $this->momentRow($row, $rowIssues);
+        });
+
+        foreach (['evaluation_sheet_exports' => $sheets, 'assessment_moments' => $moments] as $domain => $result) {
+            foreach ($result['duplicates'] as $ulid) {
+                $rowIssues[] = ['domain' => $domain, 'ulid' => $ulid, 'reason' => $this->t('Linha duplicada neste ficheiro.')];
+            }
+        }
+
+        return ['sheets' => $sheets['valid'], 'moments' => $this->validateChains($moments['valid'], $rowIssues)];
+    }
+
+    /**
+     * The valid rows (the first of each ulid is kept) and the ulids seen twice.
+     *
+     * @param  list<string>  $allowed
+     * @param  callable(array<string, mixed>): ?array<string, mixed>  $validate
+     * @return array{valid: list<array<string, mixed>>, duplicates: list<string>}
+     */
+    private function rows(mixed $rowsIn, array $allowed, callable $validate): array
+    {
+        $seen = [];
+        $valid = [];
+        $duplicates = [];
+
+        if (! is_array($rowsIn)) {
+            return ['valid' => [], 'duplicates' => []];
+        }
+
+        foreach ($rowsIn as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $result = $validate(array_intersect_key($row, array_flip($allowed)));
+
+            if ($result === null) {
+                continue;
+            }
+
+            $ulid = (string) $result['ulid'];
+
+            if (isset($seen[$ulid])) {
+                $duplicates[] = $ulid;
+
+                continue;
+            }
+
+            $seen[$ulid] = true;
+            $valid[] = $result;
+        }
+
+        return ['valid' => $valid, 'duplicates' => $duplicates];
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return array<string, mixed>|null
+     */
+    private function sheetRow(array $row, array &$rowIssues): ?array
+    {
+        $ulid = $row['ulid'] ?? null;
+
+        $issue = function (string $reason) use ($ulid, &$rowIssues): null {
+            $rowIssues[] = ['domain' => 'evaluation_sheet_exports', 'ulid' => $this->isUlid($ulid) ? $ulid : null, 'reason' => $this->t($reason)];
+
+            return null;
+        };
+
+        if (! $this->isUlid($ulid) || ! $this->isUlid($row['class_ulid'] ?? null) || ! $this->isUlid($row['academic_period_ulid'] ?? null)) {
+            return $issue('Pauta guardada sem identificação, turma ou período válidos.');
+        }
+
+        $scope = ClassificationScope::tryFrom((string) ($row['scope'] ?? ''));
+        $interim = $this->optionalUlid($row['interim_assessment_ulid'] ?? null);
+        $adapter = $row['adapter'] ?? null;
+        $label = $row['moment_label'] ?? null;
+        $effectiveAt = $row['effective_at'] ?? null;
+
+        if ($scope === null || ! $interim['ok']
+            || ! is_string($adapter) || $adapter === '' || mb_strlen($adapter) > 32
+            || ! is_string($label) || trim($label) === '' || mb_strlen($label) > 200
+            || ($effectiveAt !== null && ! $this->isDate($effectiveAt))
+            || ! is_bool($row['exported_with_warnings'] ?? null)
+            || ! is_int($row['warning_count'] ?? null) || $row['warning_count'] < 0 || $row['warning_count'] > 65535
+        ) {
+            return $issue('Pauta guardada com campos obrigatórios em falta ou inválidos.');
+        }
+
+        $payload = $row['payload'] ?? null;
+        $hash = $row['payload_hash'] ?? null;
+
+        if (! is_array($payload) || $payload === [] || ! $this->isHash($hash)) {
+            return $issue('Pauta guardada sem conteúdo ou sem impressão digital válidos.');
+        }
+
+        // A payload that no longer matches its own hash is not evidence of anything.
+        if (! hash_equals((string) $hash, CanonicalPayload::hash($payload))) {
+            return $issue('O conteúdo desta pauta guardada não corresponde à sua impressão digital e não é restaurado.');
+        }
+
+        $exportedAt = $this->requiredDateTime($row['exported_at'] ?? null);
+
+        if ($exportedAt === null) {
+            return $issue('Pauta guardada sem data de criação válida.');
+        }
+
+        return [
+            'ulid' => $ulid,
+            'class_ulid' => $row['class_ulid'],
+            'academic_period_ulid' => $row['academic_period_ulid'],
+            'scope' => $scope->value,
+            'interim_assessment_ulid' => $interim['value'],
+            'adapter' => $adapter,
+            'moment_label' => $label,
+            'effective_at' => $effectiveAt,
+            'payload' => $payload,
+            'payload_hash' => (string) $hash,
+            'exported_with_warnings' => $row['exported_with_warnings'],
+            'warning_count' => $row['warning_count'],
+            'exported_by_email' => $this->nullableString($row['exported_by_email'] ?? null),
+            'exported_at' => $exportedAt,
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return array<string, mixed>|null
+     */
+    private function momentRow(array $row, array &$rowIssues): ?array
+    {
+        $ulid = $row['ulid'] ?? null;
+
+        $issue = function (string $reason) use ($ulid, &$rowIssues): null {
+            $rowIssues[] = ['domain' => 'assessment_moments', 'ulid' => $this->isUlid($ulid) ? $ulid : null, 'reason' => $this->t($reason)];
+
+            return null;
+        };
+
+        if (! $this->isUlid($ulid) || ! $this->isUlid($row['class_ulid'] ?? null)) {
+            return $issue('Momento sem identificação ou turma válidas.');
+        }
+
+        $period = $this->optionalUlid($row['academic_period_ulid'] ?? null);
+        $periodSheet = $this->optionalUlid($row['period_sheet_ulid'] ?? null);
+        $accumulatedSheet = $this->optionalUlid($row['accumulated_sheet_ulid'] ?? null);
+        $interim = $this->optionalUlid($row['interim_assessment_ulid'] ?? null);
+        $profileVersion = $this->optionalUlid($row['assessment_profile_version_ulid'] ?? null);
+        $root = $this->optionalUlid($row['root_ulid'] ?? null);
+        $rectifies = $this->optionalUlid($row['rectifies_ulid'] ?? null);
+        $kind = AssessmentMomentKind::tryFrom((string) ($row['kind'] ?? ''));
+        $origin = AssessmentMomentOrigin::tryFrom((string) ($row['origin'] ?? ''));
+        $status = AssessmentMomentStatus::tryFrom((string) ($row['status'] ?? ''));
+        $label = $row['label'] ?? null;
+
+        if (! $period['ok'] || ! $periodSheet['ok'] || ! $accumulatedSheet['ok'] || ! $interim['ok']
+            || ! $profileVersion['ok'] || ! $root['ok'] || ! $rectifies['ok']
+            || $kind === null || $origin === null || $status === null
+            || ! is_string($label) || trim($label) === '' || mb_strlen($label) > 200
+        ) {
+            return $issue('Momento com campos obrigatórios em falta ou inválidos.');
+        }
+
+        $reference = $row['reference_date'] ?? null;
+        $starts = $row['interval_starts_on'] ?? null;
+        $ends = $row['interval_ends_on'] ?? null;
+
+        if (! $this->isDate($reference) || ! $this->isDate($starts) || ! $this->isDate($ends) || $starts > $ends) {
+            return $issue('Momento com datas inválidas.');
+        }
+
+        // The content: the two Pautas and no interim assessment, or the interim assessment and no Pauta
+        // (the table's own CHECK) — and the origin says which.
+        $withSheets = $periodSheet['value'] !== null && $accumulatedSheet['value'] !== null && $interim['value'] === null;
+        $withInterim = $periodSheet['value'] === null && $accumulatedSheet['value'] === null && $interim['value'] !== null;
+
+        if (! $withSheets && ! $withInterim) {
+            return $issue('Momento sem o conteúdo que o define (as duas pautas, ou uma avaliação intercalar).');
+        }
+
+        if ($withInterim !== ($origin === AssessmentMomentOrigin::InterimAssessment)) {
+            return $issue('Momento cuja origem não corresponde ao seu conteúdo.');
+        }
+
+        $basis = $row['basis'] ?? null;
+        $basisHash = $row['basis_hash'] ?? null;
+
+        if (! is_array($basis) || $basis === [] || ! $this->isHash($basisHash)) {
+            return $issue('Momento sem fundamentação ou sem impressão digital válidas.');
+        }
+
+        // A basis that no longer matches its own hash is not evidence of anything.
+        if (! hash_equals((string) $basisHash, CanonicalPayload::hash($basis))) {
+            return $issue('A fundamentação deste momento não corresponde à sua impressão digital e não é restaurada.');
+        }
+
+        // The version and the chain on their own (what the table's CHECK also says).
+        $version = $row['version'] ?? null;
+        $reason = $row['rectification_reason'] ?? null;
+
+        if (! is_int($version) || $version < 1 || $version > 65535) {
+            return $issue('Momento com número de versão inválido.');
+        }
+
+        $isRectification = $rectifies['value'] !== null;
+
+        if ($isRectification) {
+            if ($root['value'] === null || $version < 2 || ! is_string($reason) || trim($reason) === '' || strlen($reason) > self::REASON_MAX_BYTES) {
+                return $issue('Momento retificado sem motivo, versão ou raiz da cadeia válidos.');
+            }
+        } elseif ($root['value'] !== null || $version !== 1 || $reason !== null) {
+            return $issue('Momento inicial com dados de retificação.');
+        }
+
+        $supersededAt = $this->optionalDateTime($row['superseded_at'] ?? null);
+
+        if (! $supersededAt['ok'] || ($status === AssessmentMomentStatus::Valid) !== ($supersededAt['value'] === null)) {
+            return $issue('Momento cujo estado não corresponde à data de substituição.');
+        }
+
+        $confirmedAt = $this->requiredDateTime($row['confirmed_at'] ?? null);
+
+        if ($confirmedAt === null) {
+            return $issue('Momento sem data de confirmação válida.');
+        }
+
+        return [
+            'ulid' => $ulid,
+            'class_ulid' => $row['class_ulid'],
+            'academic_period_ulid' => $period['value'],
+            'kind' => $kind->value,
+            'label' => $label,
+            'reference_date' => $reference,
+            'interval_starts_on' => $starts,
+            'interval_ends_on' => $ends,
+            'origin' => $origin->value,
+            'period_sheet_ulid' => $periodSheet['value'],
+            'accumulated_sheet_ulid' => $accumulatedSheet['value'],
+            'interim_assessment_ulid' => $interim['value'],
+            'assessment_profile_version_ulid' => $profileVersion['value'],
+            'basis' => $basis,
+            'basis_hash' => (string) $basisHash,
+            'version' => $version,
+            'root_ulid' => $root['value'],
+            'rectifies_ulid' => $rectifies['value'],
+            'rectification_reason' => $isRectification ? trim((string) $reason) : null,
+            'status' => $status->value,
+            'superseded_at' => $supersededAt['value'],
+            'confirmed_by_email' => $this->nullableString($row['confirmed_by_email'] ?? null),
+            'confirmed_at' => $confirmedAt,
+        ];
+    }
+
+    /**
+     * The chains of versions, judged as a whole once every row is valid on its own.
+     * A chain that cannot be trusted is refused WHOLE: the offending row says why,
+     * the others of its chain say they went with it.
+     *
+     * - a rectification points at a row of the same file, of the same class, period and kind,
+     *   which is exactly one version before it, and carries the chain's root;
+     * - each row has at most one successor; a superseded row has one;
+     * - one valid version per chain;
+     * - a Pauta or an interim assessment belongs to one moment only.
+     *
+     * @param  list<array<string, mixed>>  $moments
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return list<array<string, mixed>>
+     */
+    private function validateChains(array $moments, array &$rowIssues): array
+    {
+        /** @var array<string, array<string, mixed>> $byUlid */
+        $byUlid = [];
+
+        foreach ($moments as $moment) {
+            $byUlid[(string) $moment['ulid']] = $moment;
+        }
+
+        $rootOf = fn (array $moment): string => (string) ($moment['root_ulid'] ?? $moment['ulid']);
+
+        /** @var array<string, array<string, string>> $problems chain => row ulid => reason */
+        $problems = [];
+        $note = function (array $moment, string $reason) use (&$problems, $rootOf): void {
+            $problems[$rootOf($moment)][(string) $moment['ulid']] ??= $reason;
+        };
+
+        $successors = [];
+        $contentOwner = [];
+
+        foreach ($moments as $moment) {
+            $ulid = (string) $moment['ulid'];
+
+            if ($moment['rectifies_ulid'] !== null) {
+                $previous = $byUlid[(string) $moment['rectifies_ulid']] ?? null;
+
+                if ($previous === null) {
+                    $note($moment, 'A versão que este momento retifica não consta do ficheiro.');
+                } elseif ($previous['class_ulid'] !== $moment['class_ulid']
+                    || $previous['academic_period_ulid'] !== $moment['academic_period_ulid']
+                    || $previous['kind'] !== $moment['kind']) {
+                    $note($moment, 'A cadeia de versões mistura momentos de turmas, períodos ou tipos diferentes.');
+                } elseif ((int) $moment['version'] !== (int) $previous['version'] + 1 || $rootOf($previous) !== (string) $moment['root_ulid']) {
+                    $note($moment, 'A cadeia de versões não é uma sequência contínua a partir da raiz.');
+                } elseif ($previous['status'] !== AssessmentMomentStatus::Superseded->value) {
+                    $note($moment, 'A versão anterior de uma retificação tem de constar como substituída.');
+                }
+
+                $successors[(string) $moment['rectifies_ulid']][] = $ulid;
+            }
+
+            foreach (['period_sheet_ulid', 'accumulated_sheet_ulid', 'interim_assessment_ulid'] as $key) {
+                $content = $moment[$key];
+
+                if ($content === null) {
+                    continue;
+                }
+
+                if (isset($contentOwner[$content]) && $contentOwner[$content] !== $ulid) {
+                    $note($moment, 'O conteúdo deste momento já pertence a outro momento do ficheiro.');
+                }
+
+                $contentOwner[$content] ??= $ulid;
+            }
+        }
+
+        foreach ($moments as $moment) {
+            $ulid = (string) $moment['ulid'];
+            $next = $successors[$ulid] ?? [];
+
+            if (count($next) > 1) {
+                $note($moment, 'Esta versão tem mais de uma retificação no ficheiro.');
+            }
+
+            if ($moment['status'] === AssessmentMomentStatus::Superseded->value && $next === []) {
+                $note($moment, 'Esta versão consta como substituída mas a versão que a substitui não consta do ficheiro.');
+            }
+
+            if ($moment['status'] === AssessmentMomentStatus::Valid->value && $next !== []) {
+                $note($moment, 'Esta versão consta como válida mas tem uma retificação.');
+            }
+        }
+
+        // One valid version per chain.
+        $valid = [];
+
+        foreach ($moments as $moment) {
+            if ($moment['status'] === AssessmentMomentStatus::Valid->value) {
+                $valid[$rootOf($moment)][] = (string) $moment['ulid'];
+            }
+        }
+
+        foreach ($moments as $moment) {
+            $count = count($valid[$rootOf($moment)] ?? []);
+
+            if ($count !== 1) {
+                $note($moment, $count === 0
+                    ? 'A cadeia de versões não tem nenhuma versão válida.'
+                    : 'A cadeia de versões tem mais de uma versão válida.');
+            }
+        }
+
+        $kept = [];
+
+        foreach ($moments as $moment) {
+            $chain = $rootOf($moment);
+
+            if (! isset($problems[$chain])) {
+                $kept[] = $moment;
+
+                continue;
+            }
+
+            $rowIssues[] = [
+                'domain' => 'assessment_moments',
+                'ulid' => (string) $moment['ulid'],
+                'reason' => $this->t($problems[$chain][(string) $moment['ulid']] ?? 'A cadeia de versões deste momento não pode ser restaurada por inteiro.'),
+            ];
+        }
+
+        return $kept;
+    }
+
+    /**
+     * @param  array<string, string>  $replace
+     */
+    private function t(string $key, array $replace = []): string
+    {
+        return (string) __($key, $replace);
+    }
+
+    private function isUlid(mixed $value): bool
+    {
+        return is_string($value) && Str::isUlid($value);
+    }
+
+    /**
+     * Absent or `null` is "there is none"; a value that is present and is not a ulid is
+     * never read as "none" — it would turn a reference that cannot be read into one that
+     * does not exist.
+     *
+     * @return array{ok: bool, value: string|null}
+     */
+    private function optionalUlid(mixed $value): array
+    {
+        if ($value === null) {
+            return ['ok' => true, 'value' => null];
+        }
+
+        return $this->isUlid($value) ? ['ok' => true, 'value' => (string) $value] : ['ok' => false, 'value' => null];
+    }
+
+    private function isHash(mixed $value): bool
+    {
+        return is_string($value) && preg_match('/^[0-9a-f]{64}$/', $value) === 1;
+    }
+
+    private function isDate(mixed $value): bool
+    {
+        if (! is_string($value) || preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $parts) !== 1) {
+            return false;
+        }
+
+        return checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1]);
+    }
+
+    private function nullableString(mixed $value): ?string
+    {
+        return is_string($value) && trim($value) !== '' ? trim($value) : null;
+    }
+
+    private function requiredDateTime(mixed $value): ?string
+    {
+        $parsed = $this->optionalDateTime($value);
+
+        return $parsed['ok'] ? $parsed['value'] : null;
+    }
+
+    /**
+     * ISO 8601, normalised to the application's time zone so the writer stores the same
+     * instant the export described, whatever offset the file carried.
+     *
+     * @return array{ok: bool, value: string|null}
+     */
+    private function optionalDateTime(mixed $value): array
+    {
+        if ($value === null) {
+            return ['ok' => true, 'value' => null];
+        }
+
+        if (! is_string($value) || preg_match('/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/', $value) !== 1) {
+            return ['ok' => false, 'value' => null];
+        }
+
+        try {
+            $parsed = Carbon::parse($value);
+        } catch (Throwable) {
+            return ['ok' => false, 'value' => null];
+        }
+
+        return ['ok' => true, 'value' => $parsed->setTimezone((string) config('app.timezone'))->toIso8601String()];
+    }
+}

@@ -4,6 +4,7 @@ namespace App\Actions\DataExports;
 
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
+use App\Models\AssessmentMoment;
 use App\Models\AssessmentProfile;
 use App\Models\AssessmentProfileVersion;
 use App\Models\AuditEvent;
@@ -16,6 +17,7 @@ use App\Models\ClassNotebookEntry;
 use App\Models\DataExport;
 use App\Models\Domain;
 use App\Models\Enrollment;
+use App\Models\EvaluationSheetExport;
 use App\Models\EvidenceRecord;
 use App\Models\Instrument;
 use App\Models\InstrumentGroup;
@@ -292,9 +294,19 @@ class GenerateDataExport
         // organization's configuration (§83 data minimization).
         $academicPeriods = AcademicPeriod::query()->whereIn('academic_year_id', $classes->pluck('academic_year_id')->unique())->get();
 
+        // Schema v25 (E08) — the saved Pautas and the consolidation moments of these
+        // same classes: the whole history of the Pauta, not only what a moment points at
+        // (a Pauta kept before the moments existed is part of it). Both are immutable
+        // documents with a hash; the file travels with neither (the Excel of an export
+        // is not part of the backup).
+        $evaluationSheetExports = EvaluationSheetExport::query()->whereIn('class_id', $classIds)->orderBy('id')->get();
+        $assessmentMoments = AssessmentMoment::query()->whereIn('class_id', $classIds)->orderBy('id')->get();
+
         $profileVersionIds = $classes->pluck('assessment_profile_version_id')
             ->merge($classifications->pluck('assessment_profile_version_id'))
             ->merge($selfAssessmentTemplates->pluck('assessment_profile_version_id'))
+            // The version a moment was consolidated under may no longer be the class's current one.
+            ->merge($assessmentMoments->pluck('assessment_profile_version_id'))
             ->filter()->unique();
         $profileVersions = AssessmentProfileVersion::query()->whereIn('id', $profileVersionIds)
             ->with(['domains.domain', 'periods.academicPeriod'])
@@ -369,7 +381,7 @@ class GenerateDataExport
             $instruments, $itemScores, $classifications, $selfAssessments, $evidenceRecords, $interventions,
             $interventionReviews, $interimAssessments, $reports, $lessons, $lessonPlans,
             $cancelledLessonOccurrences, $lessonSummaries, $lessonAttendances, $resultsAnalysisNotes, $classNotebookEntries,
-            $instrumentStudentComments,
+            $instrumentStudentComments, $evaluationSheetExports, $assessmentMoments,
         );
 
         // Who confirmed or undid a declaration travels as an email, like every
@@ -518,6 +530,8 @@ class GenerateDataExport
             $followupBackupRows,
             $instrumentStudentComments,
             $lessonReminders,
+            $evaluationSheetExports,
+            $assessmentMoments,
         ));
         $zip->addFromString('README.txt', $this->readme($organization));
 
@@ -1322,6 +1336,8 @@ class GenerateDataExport
      * @param  Collection<int, ResultsAnalysisNote>  $resultsAnalysisNotes
      * @param  Collection<int, ClassNotebookEntry>  $classNotebookEntries
      * @param  Collection<int, InstrumentStudentComment>  $instrumentStudentComments
+     * @param  Collection<int, EvaluationSheetExport>  $evaluationSheetExports
+     * @param  Collection<int, AssessmentMoment>  $assessmentMoments
      * @return Collection<int, User>
      */
     protected function loadReferencedAuthors(
@@ -1342,6 +1358,8 @@ class GenerateDataExport
         Collection $resultsAnalysisNotes,
         Collection $classNotebookEntries,
         Collection $instrumentStudentComments,
+        Collection $evaluationSheetExports,
+        Collection $assessmentMoments,
     ): Collection {
         $ids = $instruments->pluck('completed_by')
             ->merge($instruments->pluck('cancelled_by'))
@@ -1367,6 +1385,8 @@ class GenerateDataExport
             ->merge($classNotebookEntries->pluck('author_id'))
             ->merge($instrumentStudentComments->pluck('created_by'))
             ->merge($instrumentStudentComments->pluck('updated_by'))
+            ->merge($evaluationSheetExports->pluck('exported_by'))
+            ->merge($assessmentMoments->pluck('confirmed_by'))
             ->filter()->unique();
 
         return User::query()->withoutGlobalScopes()->whereIn('id', $ids)->get();
@@ -2123,6 +2143,76 @@ class GenerateDataExport
     }
 
     /**
+     * Schema v25 — a saved Pauta. The payload and its hash travel exactly as stored: the
+     * restore verifies the hash and never rebuilds the sheet. The Excel of an export
+     * (`file_*`) does not travel: only the record does.
+     *
+     * @param  array{sheets: Collection<int, string>, interims: Collection<int, string>, moments: Collection<int, string>}  $momentRefs
+     * @param  BackupRefs  $refs
+     * @return array<string, mixed>
+     */
+    protected function evaluationSheetExportRow(EvaluationSheetExport $sheet, array $momentRefs, array $refs): array
+    {
+        return [
+            'ulid' => $sheet->ulid,
+            'class_ulid' => $this->classUlidRef($sheet->class_id, $refs),
+            'academic_period_ulid' => $this->periodUlid($sheet->academic_period_id, $refs),
+            'scope' => $sheet->scope->value,
+            'interim_assessment_ulid' => $sheet->interim_assessment_id === null ? null : $momentRefs['interims']->get($sheet->interim_assessment_id),
+            'adapter' => $sheet->adapter,
+            'moment_label' => $sheet->moment_label,
+            'effective_at' => $sheet->effective_at?->toDateString(),
+            'payload' => $sheet->payload,
+            'payload_hash' => $sheet->payload_hash,
+            'exported_with_warnings' => (bool) $sheet->exported_with_warnings,
+            'warning_count' => (int) $sheet->warning_count,
+            'exported_by_email' => $this->authorEmail($sheet->exported_by, $refs),
+            'exported_at' => $sheet->exported_at->toIso8601String(),
+        ];
+    }
+
+    /**
+     * Schema v25 — a consolidation moment: the header of a saved reading (two Pautas, or one
+     * interim assessment), its basis and its place in a chain of versions. The rectification
+     * reason is the teacher's own text and travels like the reasons of the classification
+     * rectifications. Nothing here is a result.
+     *
+     * @param  array{sheets: Collection<int, string>, interims: Collection<int, string>, moments: Collection<int, string>}  $momentRefs
+     * @param  BackupRefs  $refs
+     * @return array<string, mixed>
+     */
+    protected function assessmentMomentRow(AssessmentMoment $moment, array $momentRefs, array $refs): array
+    {
+        return [
+            'ulid' => $moment->ulid,
+            'class_ulid' => $this->classUlidRef($moment->class_id, $refs),
+            'academic_period_ulid' => $this->periodUlid($moment->academic_period_id, $refs),
+            'kind' => $moment->kind->value,
+            'label' => $moment->label,
+            'reference_date' => $moment->reference_date->toDateString(),
+            'interval_starts_on' => $moment->interval_starts_on->toDateString(),
+            'interval_ends_on' => $moment->interval_ends_on->toDateString(),
+            'origin' => $moment->origin->value,
+            'period_sheet_ulid' => $moment->period_sheet_id === null ? null : $momentRefs['sheets']->get($moment->period_sheet_id),
+            'accumulated_sheet_ulid' => $moment->accumulated_sheet_id === null ? null : $momentRefs['sheets']->get($moment->accumulated_sheet_id),
+            'interim_assessment_ulid' => $moment->interim_assessment_id === null ? null : $momentRefs['interims']->get($moment->interim_assessment_id),
+            'assessment_profile_version_ulid' => $moment->assessment_profile_version_id === null
+                ? null
+                : $refs['profileVersionsById']->get($moment->assessment_profile_version_id)?->ulid,
+            'basis' => $moment->basis,
+            'basis_hash' => $moment->basis_hash,
+            'version' => (int) $moment->version,
+            'root_ulid' => $moment->root_id === null ? null : $momentRefs['moments']->get($moment->root_id),
+            'rectifies_ulid' => $moment->rectifies_id === null ? null : $momentRefs['moments']->get($moment->rectifies_id),
+            'rectification_reason' => $moment->rectification_reason,
+            'status' => $moment->status->value,
+            'superseded_at' => $moment->superseded_at?->toIso8601String(),
+            'confirmed_by_email' => $this->authorEmail($moment->confirmed_by, $refs),
+            'confirmed_at' => $moment->confirmed_at->toIso8601String(),
+        ];
+    }
+
+    /**
      * @param  BackupRefs  $refs
      * @return array<string, mixed>
      */
@@ -2551,6 +2641,8 @@ class GenerateDataExport
      * @param  array{record_followup_cases: list<array<string, mixed>>, record_followup_confirmations: list<array<string, mixed>>}  $followupRows
      * @param  Collection<int, InstrumentStudentComment>|null  $instrumentStudentComments
      * @param  Collection<int, LessonReminder>|null  $lessonReminders
+     * @param  Collection<int, EvaluationSheetExport>|null  $evaluationSheetExports
+     * @param  Collection<int, AssessmentMoment>|null  $assessmentMoments
      */
     protected function technicalBackup(
         Organization $organization,
@@ -2596,9 +2688,20 @@ class GenerateDataExport
         array $followupRows = ['record_followup_cases' => [], 'record_followup_confirmations' => []],
         ?Collection $instrumentStudentComments = null,
         ?Collection $lessonReminders = null,
+        ?Collection $evaluationSheetExports = null,
+        ?Collection $assessmentMoments = null,
     ): string {
         $instrumentStudentComments ??= new Collection;
         $lessonReminders ??= new Collection;
+        $evaluationSheetExports ??= new Collection;
+        $assessmentMoments ??= new Collection;
+
+        // The moments point at their content by ulid; every one of these is in the file.
+        $momentRefs = [
+            'sheets' => $evaluationSheetExports->pluck('ulid', 'id'),
+            'interims' => $interimAssessments->pluck('ulid', 'id'),
+            'moments' => $assessmentMoments->pluck('ulid', 'id'),
+        ];
 
         $refs = $this->buildBackupRefs(
             $classes, $academicPeriods, $domains, $scales, $profiles, $profileVersions,
@@ -2628,6 +2731,7 @@ class GenerateDataExport
                 'class_groups', 'class_group_memberships', 'recurring_lesson_slots', 'cancelled_lesson_occurrences',
                 'lessons', 'lesson_summaries', 'lesson_plans', 'lesson_attendances', 'lesson_outcome_rectifications', 'lesson_reminders',
                 'results_analysis_notes',
+                'evaluation_sheet_exports', 'assessment_moments',
                 'instrument_student_comments',
                 'class_notebook_entries',
                 'record_followup_cases', 'record_followup_confirmations',
@@ -2676,6 +2780,10 @@ class GenerateDataExport
             'self_assessment_responses' => $selfAssessmentResponses->map(fn (SelfAssessmentResponse $response): array => $this->selfAssessmentResponseRow($response, $refs))->values(),
 
             'interim_assessments' => $interimAssessments->map(fn (InterimAssessment $interim): array => $this->interimAssessmentRow($interim, $refs))->values(),
+            // Schema v25 (E08) — the saved Pautas, then the moments that point at them (and at the
+            // interim assessments above). Facts only: every payload and hash is copied as stored.
+            'evaluation_sheet_exports' => $evaluationSheetExports->map(fn (EvaluationSheetExport $sheet): array => $this->evaluationSheetExportRow($sheet, $momentRefs, $refs))->values(),
+            'assessment_moments' => $assessmentMoments->map(fn (AssessmentMoment $moment): array => $this->assessmentMomentRow($moment, $momentRefs, $refs))->values(),
             'evidence_records' => $evidenceRecords->map(fn (EvidenceRecord $record): array => $this->evidenceRecordRow($record, $refs))->values(),
 
             'interventions' => $interventions->map(fn (Intervention $intervention): array => $this->interventionRow($intervention, $refs))->values(),

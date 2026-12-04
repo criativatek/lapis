@@ -7,7 +7,15 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (24) is what GenerateDataExport writes today. Version 24 adds the
+ * CURRENT (25) is what GenerateDataExport writes today. Version 25 (E08) adds two
+ * collections: `evaluation_sheet_exports` (the saved Pautas, with their frozen payload
+ * and hash — the Excel of an export never travels) and `assessment_moments` (the header
+ * of a consolidation moment: type, title, dates, content by ulid, basis and its hash, the
+ * chain of versions with the teacher's rectification reason, status and who confirmed).
+ * Facts only; nothing is recalculated, consolidated or rectified by a restore, and the
+ * author is never the account that imports. Absent in a backup ≤24 (read as empty lists).
+ * A backup v25 is refused by earlier code (unsupported newer): it would otherwise leave
+ * the Pautas without their header. Version 24 adds the
  * `lesson_reminders` collection — the teacher's personal reminders on a lesson
  * (`LessonReminder`, issue #76): `ulid`, `lesson_ulid`, `body`, `owner_email`
  * and the two dates. Only the exporter's own reminders travel, never a
@@ -151,7 +159,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 24;
+    public const int CURRENT = 25;
 
     public const int MINIMUM_SUPPORTED = 2;
 

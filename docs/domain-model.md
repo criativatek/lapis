@@ -631,7 +631,12 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   `superseded_at`. Imutável: depois de criado só `status` e `superseded_at`
   mudam, e só de válido para substituído. Sem eliminação lógica; só se elimina
   o cabeçalho de uma intercalar sem cadeia de retificação, juntamente com a
-  fotografia. **O que não é:** não fecha a avaliação (a pauta viva, as
+  fotografia. **Exportação e restauro** (v25, [backup-schema.md](backup-schema.md)): os
+  momentos e as Pautas guardadas viajam no backup pessoal com os hashes; o
+  restauro só insere, sem recalcular, sem consolidar nem retificar, mantém a
+  cadeia e a invariante de uma só versão válida e deixa `confirmed_by` (e
+  `exported_by` da Pauta) nulo quando a autoria original não se associa a uma
+  conta. **O que não é:** não fecha a avaliação (a pauta viva, as
   classificações e os elementos continuam editáveis), não recalcula nada, e
   não é um módulo novo — nasce de «Guardar» na Pauta, da grelha do Inovar e da
   avaliação intercalar e da publicação das classificações, sem segunda

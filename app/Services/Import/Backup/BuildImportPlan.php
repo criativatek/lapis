@@ -89,6 +89,7 @@ class BuildImportPlan
         private readonly BuildAssessmentStructurePlan $structurePlan,
         private readonly BuildAssessmentDataPlan $dataPlan,
         private readonly BuildPedagogicalRecordsPlan $recordsPlan,
+        private readonly BuildAssessmentMomentsPlan $assessmentMomentsPlan,
         private readonly BuildLessonsPlan $lessonsPlan,
         private readonly BuildLessonOutcomeRectificationsPlan $lessonOutcomeRectificationsPlan,
         private readonly BuildLessonRemindersPlan $lessonRemindersPlan,
@@ -216,6 +217,19 @@ class BuildImportPlan
             $recover['interventions'] ?? [],
         );
 
+        // Schema v25 (E08) — the saved Pautas and the consolidation moments: after the interim
+        // assessments they may point at, the classes, the periods and the profile versions.
+        $assessmentMoments = $this->assessmentMomentsPlan->build(
+            $canonical['evaluation_sheet_exports'] ?? [],
+            $canonical['assessment_moments'] ?? [],
+            $destination,
+            $actor,
+            $classesByUlid,
+            $structure['periodsByUlid'],
+            $structure['profileVersionsByUlid'],
+            collect($records['rows']['interim_assessments'])->keyBy('ulid'),
+        );
+
         $instrumentsByUlid = collect($data['rows']['instruments'])->keyBy('ulid');
 
         $resultsAnalysisNotes = $this->resultsAnalysisNotesPlan->build(
@@ -297,6 +311,7 @@ class BuildImportPlan
             $structure['rows'],
             $data['rows'],
             $records['rows'],
+            $assessmentMoments['rows'],
             $lessons['rows'],
             $lessonOutcomeRectifications['rows'],
             $lessonReminders['rows'],

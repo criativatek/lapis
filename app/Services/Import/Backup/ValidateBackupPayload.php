@@ -85,6 +85,7 @@ class ValidateBackupPayload
         private readonly SecretScanner $secretScanner,
         private readonly ValidateRecordFollowupRows $followupRows,
         private readonly ValidateClassificationChains $classificationChains,
+        private readonly ValidateAssessmentMomentRows $assessmentMomentRows,
     ) {}
 
     /**
@@ -296,6 +297,12 @@ class ValidateBackupPayload
         // Schema v21 — the history of the corrections of the exporter's own lesson outcomes.
         // Absent in a backup ≤20: `?? []`, zero rows, never an error.
         $canonical['lesson_outcome_rectifications'] = $this->validLessonOutcomeRectificationRows($decoded, $rowIssues);
+
+        // Schema v25 — the saved Pautas and the consolidation moments that group them
+        // (ValidateAssessmentMomentRows). Absent in a backup ≤24: `?? []`, zero rows, never an error.
+        $moments = $this->assessmentMomentRows->validate($decoded, $rowIssues);
+        $canonical['evaluation_sheet_exports'] = $moments['sheets'];
+        $canonical['assessment_moments'] = $moments['moments'];
 
         return ['canonical' => $canonical, 'schemaCompatibility' => $compatibility, 'rowIssues' => $rowIssues];
     }

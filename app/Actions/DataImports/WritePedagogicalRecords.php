@@ -39,6 +39,15 @@ class WritePedagogicalRecords
     public array $evidenceRecordUlids = [];
 
     /**
+     * Source ulid → id of every interim assessment the destination has after the last
+     * `write()` (`new` ∪ `existing` ∪ `conflict`, as `writeInterimAssessments()` maps them).
+     * The saved Pautas and the consolidation moments (schema v25) point at them.
+     *
+     * @var array<string, int>
+     */
+    public array $interimIds = [];
+
+    /**
      * @param  array<int, array<string, mixed>>  $interimRows
      * @param  array<int, array<string, mixed>>  $evidenceRows
      * @param  array<int, array<string, mixed>>  $interventionRows
@@ -69,6 +78,7 @@ class WritePedagogicalRecords
         array $academicYearsByUlid,
     ): array {
         ['byUlid' => $interimByUlid, 'created' => $interimCreated] = $this->writeInterimAssessments($interimRows, $classesByUlid, $periodsByUlid);
+        $this->interimIds = $interimByUlid;
         // The enrollment map is new ∪ existing: whatever is restored into a
         // class that already exists keeps its student. An enrollment the plan
         // vouched for that does not resolve aborts the restore

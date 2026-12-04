@@ -59,6 +59,8 @@ class ExecuteDataImport
         private readonly WriteAssessmentStructure $structureWriter,
         private readonly WriteAssessmentData $dataWriter,
         private readonly WritePedagogicalRecords $recordsWriter,
+        private readonly WriteEvaluationSheetExports $evaluationSheetExportsWriter,
+        private readonly WriteAssessmentMoments $assessmentMomentsWriter,
         private readonly WriteLessons $lessonsWriter,
         private readonly WriteLessonOutcomeRectifications $lessonOutcomeRectificationsWriter,
         private readonly WriteResultsAnalysisNotes $resultsAnalysisNotesWriter,
@@ -177,6 +179,19 @@ class ExecuteDataImport
                 $structure['scalesByRef'], $structure['scaleLevelsByRef'], $structure['academicYearsByUlid'],
             );
 
+            // Schema v25 (E08) — the saved Pautas, then the moments that group them: AFTER the
+            // interim assessments they may point at, root first within each chain. Insert-only: a
+            // restore never consolidates, rectifies or recalculates, and writes no event per moment.
+            $evaluationSheetExportsCreated = $this->evaluationSheetExportsWriter->write(
+                $rows['evaluation_sheet_exports'] ?? [], $classModels['byUlid'], $structure['periodsByUlid'],
+                $this->recordsWriter->interimIds, (int) $organization->getKey(),
+            );
+            $assessmentMomentsCreated = $this->assessmentMomentsWriter->write(
+                $rows['assessment_moments'] ?? [], $classModels['byUlid'], $structure['periodsByUlid'],
+                $this->evaluationSheetExportsWriter->idsByUlid, $this->recordsWriter->interimIds,
+                $structure['profileVersionsByUlid'], (int) $organization->getKey(),
+            );
+
             $lessonCounts = $this->lessonsWriter->write(
                 $rows['class_groups'], $rows['class_group_memberships'], $rows['recurring_lesson_slots'],
                 $rows['cancelled_lesson_occurrences'], $rows['lessons'], $rows['lesson_summaries'],
@@ -259,6 +274,8 @@ class ExecuteDataImport
                 'classifications_created' => $dataCounts['classifications'],
                 'self_assessments_created' => $dataCounts['self_assessments'],
                 'interim_assessments_created' => $recordCounts['interim_assessments'],
+                'evaluation_sheet_exports_created' => $evaluationSheetExportsCreated,
+                'assessment_moments_created' => $assessmentMomentsCreated,
                 'evidence_records_created' => $recordCounts['evidence_records'],
                 'evidence_records_recovered' => $recoveredCounts['evidence_records'],
                 'interventions_recovered' => $recoveredCounts['interventions'],
@@ -287,7 +304,7 @@ class ExecuteDataImport
                 'records_without_original_author' => $this->countUnresolvedAuthors($rows, [
                     'interim_assessments', 'evidence_records', 'interventions', 'intervention_reviews', 'reports',
                     'lessons', 'lesson_plans', 'cancelled_lesson_occurrences', 'results_analysis_notes', 'instrument_student_comments',
-                    'record_followup_confirmations',
+                    'record_followup_confirmations', 'evaluation_sheet_exports', 'assessment_moments',
                 ]),
                 'classifications_left_unconfirmed' => $this->countUnresolvedAuthors($rows, ['classifications']),
                 // Rectifications whose author could not be mapped: restored with
@@ -314,6 +331,9 @@ class ExecuteDataImport
                     'source_schema_version' => $lockedImport->source_schema_version,
                     'created_count' => $summary['classes']['created'] + $summary['students']['created'] + $summary['enrollments']['created'],
                     'recovered_count' => array_sum($recoveredCounts),
+                    // E08: quantos momentos o restauro criou — só a contagem, nunca um evento por
+                    // momento, nem títulos nem motivos.
+                    'assessment_moments_created' => $summary['assessment_moments_created'],
                     // E06: a recuperação seletiva num só evento agregado — quantos
                     // por domínio, nunca quais nem o seu conteúdo.
                     'recovered_by_domain' => array_filter($recoveredCounts),
