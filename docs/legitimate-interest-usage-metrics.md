@@ -244,9 +244,13 @@ duas primeiras foram implementadas pela E06):
 2. **Registo minimizado do exercício do direito de oposição** — *implementada.*
    A oposição e a sua retirada deixam um evento sem propriedades além de
    `metrics_erased`, na organização pessoal da própria pessoa.
-3. **Preservação das preferências de privacidade nos restauros de backups.**
-   Repor um backup anterior a uma oposição não deve reativar a recolha nem
-   repor as métricas de quem se opôs.
+3. **Preservação das preferências de privacidade nos restauros de backups** —
+   *implementada.* Repor um backup anterior a uma oposição não reativa a
+   recolha nem repõe as métricas de quem se opôs: cada oposição e retoma fica
+   também num registo fora da base de dados (identificador, tipo e data) e, depois
+   de repor uma cópia da base, `php artisan lapis:usage:reconcile-opt-outs`
+   volta a aplicá-las (ver [usage-insights.md](usage-insights.md#repor-uma-cópia-da-base-de-dados)).
+   O restauro pessoal («Importar dados») nunca toca na oposição.
 
 **Outros limites, sem decisão:**
 

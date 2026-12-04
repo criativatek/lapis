@@ -149,10 +149,11 @@ class GenerateDataExport
 
             Storage::disk('local')->makeDirectory("data-exports/{$token}");
 
-            $this->buildZip($absolutePath, $organization, $user);
+            $sheetsOmitted = $this->buildZip($absolutePath, $organization, $user);
 
             $export->update([
                 'status' => 'ready',
+                'evaluation_sheets_omitted' => $sheetsOmitted,
                 'disk_path' => $relativePath,
                 'byte_size' => filesize($absolutePath) ?: null,
                 'failed_reason' => null,
@@ -173,7 +174,10 @@ class GenerateDataExport
         return $export->fresh();
     }
 
-    protected function buildZip(string $absolutePath, Organization $organization, User $user): void
+    /**
+     * @return bool whether the saved Pautas and the moments were left out of the file (size)
+     */
+    protected function buildZip(string $absolutePath, Organization $organization, User $user): bool
     {
         $classes = SchoolClass::query()
             ->whereHas('teachers', fn ($query) => $query->whereKey($user->getKey()))
@@ -324,6 +328,10 @@ class GenerateDataExport
                     );
                 }
             })
+            // A version of a profile deleted afterwards never travels (a draft can
+            // still be assigned to a class by a crafted request): its class goes
+            // out without a profile, exactly like the profile itself.
+            ->whereHas('profile')
             ->with(['domains.domain', 'periods.academicPeriod'])
             ->get();
         // The periods of the classes' years, plus any a profile version weighs
@@ -585,6 +593,8 @@ class GenerateDataExport
         $zip->addFromString('README.txt', $this->readme($organization, $omitSheets));
 
         $zip->close();
+
+        return $omitSheets;
     }
 
     // ------------------------------------------------------------- XLSX sheets

@@ -310,8 +310,10 @@ classificar nem comparar o desempenho dos utilizadores.
    `admin.usage_insights_granted` / `…_revoked`.
 2. ~~Registo minimizado do exercício do direito de oposição.~~ **Implementada
    (E06):** `privacy.usage_metrics_opted_out` / `…_opt_out_withdrawn`.
-3. Preservação das preferências de privacidade nos restauros de backups (por
-   fazer).
+3. ~~Preservação das preferências de privacidade nos restauros de backups.~~
+   **Implementada:** registo de oposições fora da base de dados e
+   `lapis:usage:reconcile-opt-outs` (ver
+   [usage-insights.md](usage-insights.md#repor-uma-cópia-da-base-de-dados)).
 
 ## Para validação jurídica (não respondido aqui)
 

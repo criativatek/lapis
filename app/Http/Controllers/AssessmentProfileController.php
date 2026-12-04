@@ -11,6 +11,7 @@ use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
 use App\Models\Organization;
 use App\Models\Scale;
+use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Assessment\ActivateProfileVersion;
@@ -275,6 +276,14 @@ class AssessmentProfileController extends Controller
     public function destroy(AssessmentProfile $assessmentProfile): RedirectResponse
     {
         Gate::authorize('delete', $assessmentProfile);
+
+        // Not even a draft version may be in use: a class that points at a version
+        // of a deleted profile could no longer name it nor be exported with it.
+        if (SchoolClass::query()->whereIn('assessment_profile_version_id', $assessmentProfile->versions()->select('id'))->exists()) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Este perfil não pode ser eliminado: há turmas associadas a uma das suas versões. Troque o perfil dessas turmas primeiro.')]);
+
+            return back();
+        }
 
         $assessmentProfile->delete();
 

@@ -201,6 +201,20 @@ A **coluna do nível** é outra coisa e continua a seguir a sua regra: leva o
 `code` da escala («3», «4», «5»), que é o vocabulário dessa coluna, e só quando
 o professor escolhe a coluna — nunca «a coluna a seguir aos domínios».
 
+## Depois de um restauro, a folha do Inovar não volta
+
+O ficheiro Excel de uma exportação para o Inovar **não viaja no backup**
+(`file_path` fica nulo). Não se regenera, e não por falta de vontade: a grelha
+do Inovar precisa da grelha que a escola forneceu, da correspondência das linhas,
+dos códigos Inovar e das escolhas do professor, que não estão no payload
+congelado — e a geração lê sempre os resultados atuais, por isso uma folha
+«refeita» não seria a daquele momento. Uma Pauta guardada com `adapter = inovar`
+e sem ficheiro diz-o no histórico, nas leituras do momento e na Pauta aberta
+(«Exportada para o Inovar. A folha Excel gerada na altura não está disponível…»),
+passa a «Exportada para o Inovar» em vez de «Guardado» e nenhuma ação desses
+ecrãs gera uma grelha do Inovar. O CSV e o Excel do Lapispro, lidos do payload,
+continuam disponíveis.
+
 ## O Excel é do Lapispro, não é a grelha do Inovar
 
 Servem coisas diferentes. A grelha do Inovar preenche o ficheiro que a escola

@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import AssessmentMomentBanner from '@/components/evaluation-sheets/AssessmentMomentBanner.vue';
 import EvaluationSheetTable from '@/components/evaluation-sheets/EvaluationSheetTable.vue';
 import EvaluationSheetViewControls from '@/components/evaluation-sheets/EvaluationSheetViewControls.vue';
+import InovarFileUnavailableNote from '@/components/evaluation-sheets/InovarFileUnavailableNote.vue';
 import Heading from '@/components/Heading.vue';
 import type { AssessmentMomentBanner as AssessmentMomentBannerData, EvaluationSheetHistoryEntry, EvaluationSheetSnapshot } from '@/types';
 
@@ -115,6 +116,8 @@ function formatDateTime(value: string): string {
                 >. Âmbito: {{ entry.scope_label }}.
             </p>
         </div>
+
+        <InovarFileUnavailableNote v-if="entry.inovar_file_unavailable" />
 
         <!-- O MOMENTO A QUE ESTA PAUTA PERTENCE, a leitura que mostra e a versão. -->
         <AssessmentMomentBanner v-if="moment" :class-ulid="schoolClass.ulid" :moment="moment" />

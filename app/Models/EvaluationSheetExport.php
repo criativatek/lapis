@@ -111,11 +111,26 @@ class EvaluationSheetExport extends Model
      */
     public function statusLabel(): string
     {
+        if ($this->inovarFileUnavailable()) {
+            return 'Exportada para o Inovar';
+        }
+
         if ($this->file_path === null) {
             return 'Guardado';
         }
 
         return $this->exported_with_warnings ? 'Exportado com avisos' : 'Exportado';
+    }
+
+    /**
+     * A Pauta guardada ao exportar para o Inovar, mas cuja folha Excel já não existe
+     * (o ficheiro não viaja no backup: depois de um restauro `file_path` é nulo).
+     * A grelha do Inovar não se refaz a partir dos resultados de hoje — não seria
+     * a daquele momento — por isso o que fica é dizê-lo.
+     */
+    public function inovarFileUnavailable(): bool
+    {
+        return $this->adapter === 'inovar' && $this->file_path === null;
     }
 
     public function isIntact(): bool

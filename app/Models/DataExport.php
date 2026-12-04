@@ -23,10 +23,11 @@ use Illuminate\Support\Carbon;
  * @property string|null $disk_path
  * @property int|null $byte_size
  * @property string|null $failed_reason
+ * @property bool $evaluation_sheets_omitted the file does NOT carry the saved Pautas and the consolidation moments (size)
  * @property Carbon|null $expires_at
  * @property Carbon|null $downloaded_at
  */
-#[Fillable(['requested_by', 'status', 'disk_path', 'byte_size', 'failed_reason', 'expires_at', 'downloaded_at'])]
+#[Fillable(['requested_by', 'status', 'disk_path', 'byte_size', 'failed_reason', 'evaluation_sheets_omitted', 'expires_at', 'downloaded_at'])]
 class DataExport extends Model
 {
     use BelongsToOrganization, HasUlids;
@@ -47,6 +48,7 @@ class DataExport extends Model
     protected function casts(): array
     {
         return [
+            'evaluation_sheets_omitted' => 'boolean',
             'expires_at' => 'datetime',
             'downloaded_at' => 'datetime',
         ];

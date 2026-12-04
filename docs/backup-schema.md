@@ -896,7 +896,20 @@ dos momentos (`basis`, pequena).
 
 **Nunca transportado**: `id`, `organization_id`, os ids numéricos e o ficheiro
 (`file_*`): o Excel de uma exportação não faz parte do backup, por isso uma Pauta
-restaurada fica «Guardada», sem ficheiro para descarregar.
+restaurada fica sem ficheiro para descarregar.
+
+**Pauta exportada para o Inovar (`adapter = inovar`) restaurada.** Perde a folha
+Excel gerada na altura e **não se regenera**: a grelha do Inovar depende da grelha
+que a escola forneceu, da correspondência de linhas (alunos), dos códigos Inovar e
+das escolhas do professor naquele momento, e nada disto está no payload congelado;
+além disso a geração lê sempre os resultados ATUAIS, pelo que uma folha refeita hoje
+não seria a daquele momento. O que fica é a verdade dita: o histórico e a Pauta
+aberta mostram «Exportada para o Inovar. A folha Excel gerada na altura não está
+disponível (não é incluída no backup). Os resultados guardados continuam
+consultáveis e podem ser exportados em Excel do Lapispro.»; o estado passa a
+«Exportada para o Inovar» (não «Guardado»), o botão «Grelha do Inovar» não aparece e
+o download do ficheiro dá 404. As exportações CSV/Excel do Lapispro, lidas do payload,
+continuam disponíveis.
 
 `assessment_moments`:
 
@@ -974,6 +987,13 @@ pautas guardadas e dos momentos de consolidação não vinha neste ficheiro». E
 (6 turmas × 3 unidades × 4 gravações × 2 pautas = 144 pautas de 28 alunos): ~10 MB
 compactos, em 2 blocos, contra ~19 MB com `JSON_PRETTY_PRINT` e tudo no mesmo ficheiro.
 O limite de 20 MB do ficheiro **carregado** (comprimido) não é afetado.
+
+**A omissão nunca passa por cópia integral.** Fica registada no próprio pedido
+(`data_exports.evaluation_sheets_omitted`, `false` por omissão): o aviso ao gerar
+(«este ficheiro NÃO inclui o histórico das pautas guardadas nem dos momentos de
+consolidação…»), a lista de exportações (junto do ficheiro em causa), o `README.txt`,
+a pré-visualização do restauro e o ecrã de «Importação concluída» dizem-no. Esses
+dados continuam na conta de origem.
 
 **Rollback.** Ver [assessment-moments-recovery.md](assessment-moments-recovery.md).
 
@@ -1078,9 +1098,11 @@ Regra de seleção, em `GenerateDataExport`:
 - **Quem exporta é um membro que não é responsável** de uma organização
   institucional: como antes, só os perfis em uso no que lhe pertence.
 - **Os perfis eliminados não passam a viajar por esta regra**: um perfil
-  eliminado e nunca utilizado é lixo que o professor deitou fora. O
-  comportamento para perfis eliminados de que uma turma ainda usa uma versão
-  não muda. Nunca viajam perfis de outra organização.
+  eliminado e nunca utilizado é lixo que o professor deitou fora. Um perfil
+  eliminado de que uma turma ainda usa uma versão (rascunho; só um pedido forjado
+  o consegue, e já não se cria nem se elimina assim) também não viaja: a turma sai
+  sem perfil, e a exportação nunca falha por isso. Nunca viajam perfis de outra
+  organização.
 
 **A versão do esquema não sobe (continua v24).** São mais linhas das coleções que
 já existem, no mesmo formato (`assessment_profiles`, `assessment_profile_versions`,

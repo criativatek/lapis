@@ -4,10 +4,12 @@ namespace App\Http\Requests;
 
 use App\Models\AcademicYear;
 use App\Models\AssessmentProfileVersion;
+use App\Models\ProfileVersionStatus;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Rules\BelongsToCurrentOrganization;
 use App\Support\Tenancy\CurrentOrganization;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -51,7 +53,20 @@ class ClassRequest extends FormRequest
             'is_support_class' => ['sometimes', 'boolean'],
             // The active profile version this class is assessed by. Optional at
             // creation; a class can be set up before its profile is chosen.
-            'assessment_profile_version_id' => ['nullable', new BelongsToCurrentOrganization(AssessmentProfileVersion::class)],
+            // Same rule as updateProfile(): only an active version of a live
+            // profile can be assigned. A draft (or a version of a deleted profile)
+            // would leave the class pointing at something that cannot be assessed.
+            'assessment_profile_version_id' => [
+                'nullable',
+                new BelongsToCurrentOrganization(AssessmentProfileVersion::class),
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    $version = AssessmentProfileVersion::query()->whereKey($value)->first();
+
+                    if ($version !== null && ($version->status !== ProfileVersionStatus::Active || $version->profile === null)) {
+                        $fail(__('Só um perfil ativo pode ser associado a uma turma.'));
+                    }
+                },
+            ],
         ];
     }
 }
