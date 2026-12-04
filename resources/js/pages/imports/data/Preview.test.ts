@@ -527,4 +527,40 @@ describe('imports/data/Preview — pautas guardadas omitidas por tamanho (v25)',
     it('sem a marca não diz nada', () => {
         expect(mountOmitted(false).find('[data-test="sheets-omitted"]').exists()).toBe(false);
     });
+
+    function mountImported(omitted: boolean) {
+        const wrapper = mount(Preview, {
+            props: {
+                dataImport: {
+                    ulid: '01J0000000000000000000000E',
+                    status: 'imported',
+                    status_label: 'Importado',
+                    original_filename: 'backup.zip',
+                    source_schema_version: 25,
+                    source_app_version: '0.207.0',
+                    source_generated_at: null,
+                    source_organization: null,
+                    evaluation_sheets_omitted: omitted,
+                    summary: null,
+                    failure_reason: null,
+                },
+                destination: { name: 'Org fictícia', type: 'personal' },
+                plan: null,
+            },
+        });
+        wrappers.push(wrapper);
+
+        return wrapper;
+    }
+
+    it('no ecrã de importação concluída repete que o ficheiro vinha sem o histórico das pautas', () => {
+        const note = mountImported(true).find('[data-test="sheets-omitted-done"]');
+
+        expect(note.text()).toContain('não trazia o histórico das pautas guardadas');
+        expect(note.text()).toContain('não foram restaurados');
+    });
+
+    it('no ecrã de importação concluída, sem a marca, não diz nada', () => {
+        expect(mountImported(false).find('[data-test="sheets-omitted-done"]').exists()).toBe(false);
+    });
 });

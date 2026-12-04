@@ -71,6 +71,7 @@ class DataExportController extends Controller
                     'created_at' => $export->created_at?->toDateTimeString(),
                     'expires_at' => $export->expires_at?->toDateTimeString(),
                     'ready' => $export->isReady() && ! $export->isExpired(),
+                    'evaluation_sheets_omitted' => $export->evaluation_sheets_omitted,
                 ])
                 // Without the backup capability this is not a history, it is
                 // the download link for what was just asked for: everything
@@ -101,7 +102,11 @@ class DataExportController extends Controller
 
         $usage->action(UsageEventType::BackupExported);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Exportação gerada. O transferível fica disponível durante 24 horas.')]);
+        // An export that left the saved Pautas out is never presented as a whole
+        // copy: the toast says what the file does not carry.
+        Inertia::flash('toast', $export->evaluation_sheets_omitted
+            ? ['type' => 'warning', 'message' => __('Exportação gerada, mas este ficheiro NÃO inclui o histórico das pautas guardadas nem dos momentos de consolidação: não cabia no tamanho que o restauro lê. Esses dados continuam na sua conta e o resto restaura-se normalmente.')]
+            : ['type' => 'success', 'message' => __('Exportação gerada. O transferível fica disponível durante 24 horas.')]);
 
         return to_route('data-exports.index');
     }
