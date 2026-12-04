@@ -97,7 +97,7 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
             <Link
                 v-if="comparable"
                 :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/comparar`"
-                class="ml-4 text-sm text-primary hover:underline"
+                class="ml-4 inline-flex min-h-11 items-center text-sm text-primary hover:underline md:min-h-0"
                 data-test="compare-moments-link"
             >
                 Comparar momentos →

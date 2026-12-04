@@ -767,6 +767,7 @@ class AssessmentMomentTest extends TestCase
         $this->assertFalse($banner['is_valid']);
         $this->assertSame('period', $banner['reading']);
         $this->assertSame($firstAccumulatedUlid, $banner['other_reading']['ulid']);
+        $this->assertSame('Leitura acumulada do ano', $banner['other_reading']['reading_label']);
         $this->assertSame($second->periodSheet->ulid, $banner['valid_version']['sheet_ulid']);
         $this->assertSame('Corrigi a classificação da Carolina.', $banner['superseded_by']['reason']);
 

@@ -2,6 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
+import { pct } from '@/lib/results';
 import type { AssessmentMomentSummary, YearSynthesisDocument, YearSynthesisReading } from '@/types';
 
 /**
@@ -33,12 +34,25 @@ const formula = computed(() => {
     }
 
     return props.synthesis?.weights_declared
-        ? `Média ponderada: ${units.map((unit) => `${unit.label} × ${percent(unit.weight_percent)}`).join(' + ')}.`
-        : `Média entre ${units.map((unit) => unit.label).join(' e ')}.`;
+        ? `Média ponderada: ${units.map((unit) => `${unit.label} × ${weightText(unit.weight_percent)}`).join(' + ')}.`
+        : `Média com peso igual: ${units.map((unit) => unit.label).join(' e ')}.`;
 });
 
-function percent(value: string | null): string {
-    return value === null ? '—' : `${String(Number(value)).replace('.', ',')}%`;
+/**
+ * A MESMA FORMATAÇÃO DO QUADRO SÍNTESE VIVO (`pct`: uma casa decimal). O
+ * documento congelado guarda o valor exato; só a apresentação o arredonda.
+ */
+const percent = pct;
+
+/** Sem zeros à direita: «13.000» lê-se «13». */
+function plainNumber(value: string): string {
+    const number = Number(value);
+
+    return Number.isFinite(number) ? String(number).replace('.', ',') : value;
+}
+
+function weightText(weight: string | null): string {
+    return weight === null ? '—' : `${plainNumber(weight)} %`;
 }
 
 function reading(value: YearSynthesisReading): string {
@@ -51,8 +65,17 @@ function domainReading(student: YearSynthesisDocument['students'][number], name:
     return found === undefined ? '—' : reading(found);
 }
 
+/**
+ * A PROPOSTA como o Quadro vivo a mostra: o nível quando a escala os tem, e o
+ * valor proposto quando é numérica (0–20). Os documentos sem proposta ficam
+ * sem nada.
+ */
 function levelText(value: YearSynthesisReading): string {
-    return value.level === null ? '' : `${value.level.code} — ${value.level.label}`;
+    if (value.level !== null) {
+        return `${value.level.code} — ${value.level.label}`;
+    }
+
+    return value.proposal === null || value.proposal === undefined ? '' : plainNumber(value.proposal);
 }
 
 function decisionText(value: YearSynthesisReading): string {
@@ -62,7 +85,11 @@ function decisionText(value: YearSynthesisReading): string {
         return '—';
     }
 
-    return decision.level !== null ? decision.level.code : (decision.value ?? '—');
+    if (decision.level !== null) {
+        return decision.level.code;
+    }
+
+    return decision.value === null ? '—' : plainNumber(decision.value);
 }
 
 function unitCell(value: YearSynthesisReading, index: number): string {
@@ -121,7 +148,9 @@ const hasDomains = computed(() => (props.synthesis?.domains.length ?? 0) > 0);
                             <th class="px-3 py-2 font-medium">Aluno</th>
                             <th v-for="unit in synthesis.units" :key="unit.label" class="px-3 py-2 text-right font-medium">
                                 {{ unit.label }}
-                                <span class="block font-normal text-muted-foreground">peso {{ percent(unit.weight_percent) }}</span>
+                                <span class="block font-normal text-muted-foreground">
+                                    {{ synthesis.weights_declared ? `peso ${weightText(unit.weight_percent)}` : 'pesos iguais' }}
+                                </span>
                             </th>
                             <th class="px-3 py-2 text-right font-medium">Avaliação contínua</th>
                             <th class="px-3 py-2 font-medium">Nível proposto</th>

@@ -339,6 +339,15 @@ export type EvaluationSheetSaveDefaults = {
     companion_titles?: Record<string, string>;
     /** Que consolidação a ligação «Consolidar» pediu; null no uso normal. */
     consolidating?: 'period_final' | 'year_final' | null;
+    /** Os títulos de finais estruturais que já têm momento consolidado nativo (retifica-se no histórico). */
+    consolidated_titles?: string[];
+    /** O título do final desta unidade, e se ela já está na fase final. */
+    final_title?: string;
+    final_closes?: boolean;
+    /** Falso numa unidade que ainda não começou: não há nada para guardar. */
+    unit_started?: boolean;
+    /** O limite do «Até» de um intervalo próprio: o menor entre hoje e o fim do ano. */
+    interval_max_ends_on?: string;
     effective_at: string;
     starts_on: string;
     ends_on: string;
@@ -661,7 +670,7 @@ export type AssessmentMomentBanner = AssessmentMomentSummary & {
     /** Só nas pautas: qual das duas leituras se está a ver. */
     reading?: string;
     reading_label?: string;
-    other_reading?: { ulid: string; scope_label: string } | null;
+    other_reading?: { ulid: string; scope_label: string; reading_label?: string } | null;
     valid_version: AssessmentMomentValidLink | null;
     superseded_by: AssessmentMomentSupersededBy | null;
     /** Numa versão substituída cuja cadeia acabou anulada. */

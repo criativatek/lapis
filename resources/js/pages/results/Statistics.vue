@@ -1473,7 +1473,7 @@ const studentRows = computed(() => {
                     <Link
                         v-if="canCompareMoments"
                         :href="`/classes/${schoolClass.ulid}/analise-avaliacao`"
-                        class="text-primary hover:underline"
+                        class="inline-flex min-h-11 items-center text-primary hover:underline md:min-h-0"
                     >
                         Comparar momentos →
                     </Link>

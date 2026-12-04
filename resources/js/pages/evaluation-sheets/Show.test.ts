@@ -1851,3 +1851,78 @@ describe('guardar a pauta — consolidar também o outro final', () => {
         expect(formTransform.mock.calls[0][0]).not.toHaveProperty('consolidate_also');
     });
 });
+
+describe('guardar a pauta — final já consolidado, unidade por terminar e unidade por começar', () => {
+    function propsWith(defaults: Record<string, unknown>) {
+        return {
+            ...baseProps(),
+            moment: 'final' as const,
+            saveDefaults: {
+                period_ulid: 'period-1',
+                moment_label: '1.º Semestre',
+                moment_titles: ['Intercalar 1.º Semestre', '1.º Semestre'],
+                final_title: '1.º Semestre',
+                effective_at: '2026-12-04',
+                starts_on: '2026-09-14',
+                ends_on: '2027-01-29',
+                ...defaults,
+            },
+        };
+    }
+
+    async function openSaveForm(props: ReturnType<typeof propsWith>) {
+        const wrapper = mount(Show, { props });
+        await wrapper.findAll('button').find((candidate) => candidate.text().includes('Guardar esta pauta'))!.trigger('click');
+
+        return wrapper;
+    }
+
+    it('avisa, com ligação ao histórico, quando o título escolhido já está consolidado', async () => {
+        const wrapper = await openSaveForm(propsWith({ consolidated_titles: ['1.º Semestre'], final_closes: true }));
+        const notice = wrapper.get('[data-testid="already-consolidated"]');
+
+        expect(notice.text()).toContain('Este momento já está consolidado. Para o atualizar, retifique-o no histórico da pauta.');
+        expect(notice.get('a').attributes('href')).toBe('/classes/class-1/pauta-avaliacao/historico');
+
+        // Escolher outro título (a intercalar) tira o aviso.
+        await wrapper.get('#moment-title').setValue('Intercalar 1.º Semestre');
+        expect(wrapper.find('[data-testid="already-consolidated"]').exists()).toBe(false);
+    });
+
+    it('não avisa quando o título não está consolidado', async () => {
+        const wrapper = await openSaveForm(propsWith({ consolidated_titles: [], final_closes: true }));
+
+        expect(wrapper.find('[data-testid="already-consolidated"]').exists()).toBe(false);
+    });
+
+    it('numa unidade que ainda não terminou diz que consolida antecipadamente, sem bloquear', async () => {
+        const wrapper = await openSaveForm(propsWith({ final_closes: false }));
+
+        expect(wrapper.get('[data-testid="closing-early"]').text()).toContain(
+            'A unidade ainda não terminou: está a consolidar o momento final antecipadamente.',
+        );
+        expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined();
+    });
+
+    it('numa unidade já terminada não mostra a nota de antecipação', async () => {
+        const wrapper = await openSaveForm(propsWith({ final_closes: true }));
+
+        expect(wrapper.find('[data-testid="closing-early"]').exists()).toBe(false);
+    });
+
+    it('uma unidade que ainda não começou não oferece o formulário, só a nota', () => {
+        const wrapper = mount(Show, { props: propsWith({ unit_started: false }) });
+
+        expect(wrapper.findAll('button').some((candidate) => candidate.text().includes('Guardar esta pauta'))).toBe(false);
+        expect(wrapper.get('[data-testid="unit-not-started"]').text()).toBe('Esta unidade ainda não começou; não há nada para guardar.');
+        expect(wrapper.find('form').exists()).toBe(false);
+    });
+
+    it('os botões do formulário têm alvos de 44 px', async () => {
+        const wrapper = await openSaveForm(propsWith({ final_closes: true }));
+
+        for (const button of wrapper.get('form').findAll('button')) {
+            expect(button.classes()).toContain('min-h-11');
+        }
+    });
+});

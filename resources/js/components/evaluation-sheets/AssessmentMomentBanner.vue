@@ -128,7 +128,7 @@ const validHref = computed(() => {
                 :href="`/classes/${classUlid}/pauta-avaliacao/historico/${moment.other_reading.ulid}`"
                 class="font-medium underline-offset-2 hover:underline"
             >
-                Ver a leitura {{ moment.other_reading.scope_label.toLowerCase() }}
+                Ver a {{ (moment.other_reading.reading_label ?? `leitura ${moment.other_reading.scope_label}`).toLowerCase() }}
             </Link>
         </p>
         <p v-if="moment.rectification_reason" class="mt-1">

@@ -229,12 +229,23 @@ class EvaluationSheetController extends Controller
                 'companion_titles' => $this->companionTitles($class, $selected),
                 // Que consolidação a ligação pediu; null no uso normal.
                 'consolidating' => $consolidating?->value,
+                // Os finais estruturais já consolidados (nativos): o formulário avisa
+                // antes de submeter e remete para o histórico, onde se retifica.
+                'consolidated_titles' => $this->moments->consolidatedTitles($class, $periods),
+                // Para a nota «a unidade ainda não terminou»: o título do final desta
+                // unidade e se ela já está na fase final. Guardar continua permitido.
+                'final_title' => $this->capture->suggestedLabel($selected, SheetMomentKind::Final),
+                'final_closes' => SheetMomentKind::Final->closes($selected, now()),
+                // Uma unidade que ainda não começou não tem nada para guardar.
+                'unit_started' => ! now()->startOfDay()->lessThan($selected->starts_on->copy()->startOfDay()),
                 'effective_at' => $this->capture->defaultEffectiveDate($selected)->toDateString(),
                 'starts_on' => $selected->starts_on->toDateString(),
                 'ends_on' => $selected->ends_on->toDateString(),
                 // Os limites do intervalo próprio de um momento personalizado: o ano letivo.
                 'year_starts_on' => $class->academicYear->starts_on->toDateString(),
                 'year_ends_on' => $class->academicYear->ends_on->toDateString(),
+                // O fim do intervalo próprio nunca é futuro: o limite é o menor entre hoje e o fim do ano.
+                'interval_max_ends_on' => min(now()->toDateString(), $class->academicYear->ends_on->toDateString()),
             ],
             // PRESENTATION ONLY. Hiding the action is not access control — the
             // route itself sits behind `module:inovar_export` and refuses on

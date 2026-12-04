@@ -282,7 +282,7 @@ class ConvertLegacyAssessmentRecordsTest extends TestCase
     }
 
     #[Test]
-    public function only_the_most_recent_record_of_a_unit_keeps_the_formal_kind(): void
+    public function the_kind_comes_only_from_the_record_so_several_records_of_a_unit_all_keep_it(): void
     {
         $older = $this->legacySheet();
         $this->travelTo(Carbon::parse('2026-12-11 09:00:00'));
@@ -294,41 +294,39 @@ class ConvertLegacyAssessmentRecordsTest extends TestCase
 
         $counts = $this->convert();
 
-        $this->assertSame(AssessmentMomentKind::Custom, $this->momentOf($older)->kind);
+        // Nenhum é despromovido por causa de outro: uma intercalar é sempre intercalar.
+        $this->assertSame(AssessmentMomentKind::PeriodFinal, $this->momentOf($older)->kind);
         $this->assertSame(AssessmentMomentKind::PeriodFinal, $this->momentOf($newer)->kind);
-        $this->assertSame(AssessmentMomentKind::Custom, $this->momentOf($olderInterim)->kind);
+        $this->assertSame(AssessmentMomentKind::Interim, $this->momentOf($olderInterim)->kind);
         $this->assertSame(AssessmentMomentKind::Interim, $this->momentOf($newerInterim)->kind);
-        $this->assertSame(['interim' => 1, 'period_final' => 1, 'custom' => 2], $counts['converted']);
+        $this->assertSame(['interim' => 2, 'period_final' => 2, 'custom' => 0], $counts['converted']);
+        $this->assertArrayNotHasKey('formal_kind_not_assigned', $this->momentOf($older)->basis['derivation']);
 
-        // O que diz o porquê.
-        $this->assertSame('more_recent_record_for_the_unit', $this->momentOf($older)->basis['derivation']['formal_kind_not_assigned']);
-
-        // E o que lê «tipo:período» continua coerente: um só momento formal por unidade.
+        // E o que lê «tipo:período» fica com o mais recente de cada tipo.
         [$class] = $this->context();
-        $items = collect($this->asTenant(fn (): array => app(SuggestFormalMoments::class)->for($class, now())))->keyBy('key');
+        $items = collect($this->asTenant(fn (): array => app(SuggestFormalMoments::class)->for($class, now())));
         $this->assertSame($this->momentOf($newer)->ulid, $items->first(fn (array $item): bool => $item['type'] === 'period_final' && $item['moment_ulid'] !== null)['moment_ulid']);
+        $this->assertSame($this->momentOf($newerInterim)->ulid, $items->first(fn (array $item): bool => $item['type'] === 'interim' && $item['moment_ulid'] !== null)['moment_ulid']);
     }
 
     #[Test]
-    public function a_valid_native_moment_of_the_unit_keeps_the_formal_kind_and_the_old_record_becomes_custom(): void
+    public function saving_the_sheet_next_to_a_converted_final_creates_the_native_moment(): void
     {
         $old = $this->legacySheet();
+        $this->convert();
         $this->travelTo(Carbon::parse('2026-12-14 09:00:00'));
         [$class, $period] = $this->context();
+
+        // Só há um convertido: é história, e guardar cria o momento nativo (sem recusa).
         $this->act()->post("/classes/{$class->ulid}/pauta-avaliacao/{$period->ulid}/guardar", [
             'moment_label' => $this->structuralFinalTitle(),
             'effective_at' => $period->starts_on->copy()->addDays(40)->toDateString(),
             'scope' => 'period',
-        ])->assertRedirect();
+        ])->assertSessionHasNoErrors()->assertRedirect();
 
-        $this->convert();
-
-        $this->assertSame(AssessmentMomentKind::Custom, $this->momentOf($old)->kind);
-        $this->assertSame(
-            'unit_already_consolidated',
-            $this->momentOf($old)->basis['derivation']['formal_kind_not_assigned'],
-        );
-        $this->assertSame(1, $this->asTenant(fn (): int => AssessmentMoment::query()->where('kind', 'period_final')->count()));
+        $this->assertSame(AssessmentMomentKind::PeriodFinal, $this->momentOf($old)->kind);
+        $this->assertSame(2, $this->asTenant(fn (): int => AssessmentMoment::query()->where('kind', 'period_final')->count()));
+        $this->assertSame(1, $this->asTenant(fn (): int => AssessmentMoment::query()->where('kind', 'period_final')->where('origin', 'evaluation_sheet')->count()));
     }
 
     #[Test]

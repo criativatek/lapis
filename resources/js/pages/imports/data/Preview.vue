@@ -800,13 +800,13 @@ const needingReassignment = computed(() => {
                             <p class="font-medium">
                                 <template v-if="item.tally">
                                     {{ summaryTallyOf(item.key).created }}
-                                    criados ·
+                                    {{ summaryTallyOf(item.key).created === 1 ? 'criado' : 'criados' }} ·
                                     {{ summaryTallyOf(item.key).skipped }}
                                     ignorados
                                 </template>
                                 <template v-else>
                                     {{ summaryCountOf(item.key) }}
-                                    {{ item.unit ?? 'criados' }}
+                                    {{ item.unit ?? (summaryCountOf(item.key) === 1 ? 'criado' : 'criados') }}
                                 </template>
                             </p>
                         </div>

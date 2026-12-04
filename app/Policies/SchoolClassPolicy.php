@@ -47,12 +47,12 @@ class SchoolClassPolicy
      */
     public function rectifyAssessmentMoments(User $user, SchoolClass $class): bool
     {
-        // Um observador acompanha a turma mas não responde pela avaliação —
-        // a mesma fronteira das aulas (LessonPolicy).
-        return $class->teachers()
-            ->whereKey($user->getKey())
-            ->wherePivot('role', '!=', 'observer')
-            ->exists();
+        // IGUAL A `update`, DE PROPÓSITO: guardar a pauta, criar intercalares e
+        // publicar classificações (que consolidam momentos) são autorizados por
+        // `update`, que inclui os observadores. Retificar e anular não podem ser
+        // mais estreitos do que consolidar. A distinção entre os papéis da turma
+        // na avaliação fica para a E09, que a faz aqui, de forma coerente.
+        return $this->teaches($user, $class);
     }
 
     public function create(User $user): bool

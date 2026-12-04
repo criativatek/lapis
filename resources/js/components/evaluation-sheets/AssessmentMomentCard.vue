@@ -46,6 +46,8 @@ const UNIDENTIFIED_AUTHOR = 'Autor original não identificado';
 
 const valid = computed(() => props.chain.versions.find((version) => version.is_valid) ?? props.chain.versions[0]);
 const annulled = computed(() => valid.value.is_annulled);
+/** O motivo já pode acabar em ponto: sem ele a frase não fica com «..». */
+const annulmentReason = computed(() => (valid.value.annulment_reason ?? '').trim().replace(/[.\s]+$/u, ''));
 const superseded = computed(() => props.chain.versions.filter((version) => version.ulid !== valid.value.ulid));
 
 const dateFormatter = new Intl.DateTimeFormat('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -205,7 +207,7 @@ function submit(): void {
                 >
                     Anulado por {{ valid.annulled_by ?? UNIDENTIFIED_AUTHOR }}
                     <template v-if="valid.annulled_at">em {{ formatDateTime(valid.annulled_at) }}</template>
-                    — {{ valid.annulment_reason }}. Nada foi apagado e o conteúdo continua consultável, mas já não conta
+                    — {{ annulmentReason }}. Nada foi apagado e o conteúdo continua consultável, mas já não conta
                     como momento consolidado.
                 </p>
             </div>
@@ -242,7 +244,7 @@ function submit(): void {
                 <div class="text-sm">
                     <Link
                         :href="`/classes/${classUlid}/pauta-avaliacao/historico/${reading.ulid}`"
-                        class="font-medium hover:underline"
+                        class="inline-flex min-h-11 items-center font-medium hover:underline md:min-h-0"
                         :aria-label="`Abrir ${valid.title} — ${readingName(reading)}`"
                     >
                         {{ readingName(reading) }}
@@ -261,7 +263,7 @@ function submit(): void {
         <p v-if="valid.has_synthesis" class="mt-2 text-sm">
             <Link
                 :href="`/classes/${classUlid}/momentos/${valid.ulid}/avaliacao-continua`"
-                class="font-medium hover:underline"
+                class="inline-flex min-h-11 items-center font-medium hover:underline md:min-h-0"
                 data-testid="moment-synthesis-link"
             >
                 Avaliação contínua (Quadro Síntese)
@@ -274,7 +276,7 @@ function submit(): void {
         <p v-if="!valid.readings && valid.interim" class="mt-3 text-sm">
             <Link
                 :href="`/classes/${classUlid}/avaliacoes-intercalares/${valid.interim.ulid}`"
-                class="font-medium hover:underline"
+                class="inline-flex min-h-11 items-center font-medium hover:underline md:min-h-0"
             >
                 Abrir a avaliação intercalar
             </Link>
@@ -292,6 +294,13 @@ function submit(): void {
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                             {{ versionLabel(version) }}
+                        </span>
+                        <span
+                            v-if="version.is_legacy"
+                            class="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900"
+                            data-testid="version-legacy-badge"
+                        >
+                            Histórico anterior à consolidação
                         </span>
                         <span class="text-xs text-muted-foreground">
                             <template v-if="version.rectified_at">

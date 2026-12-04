@@ -102,6 +102,16 @@ class EvaluationSheetHistoryController extends Controller
 
         $label = $this->capture->labelFor($validated['moment_label'], $period, $moment);
 
+        // NÃO DUPLICAR EM SILÊNCIO: o final (da unidade ou do ano) que já está
+        // consolidado retifica-se no histórico. Só vale para a Pauta — a grelha
+        // do Inovar não passa por aqui — e nunca para intercalares, títulos
+        // personalizados ou intervalos próprios.
+        if ($interval === null && $this->moments->alreadyConsolidated($class, $period, $label, $moment)) {
+            throw ValidationException::withMessages([
+                'moment_label' => 'Este momento já está consolidado. Para o atualizar, retifique-o no histórico da pauta.',
+            ]);
+        }
+
         // Fora das condições (última unidade, um dos dois títulos estruturais,
         // o outro sem momento válido) o pedido é ignorado. Nunca com intervalo
         // próprio: é sempre um momento personalizado.
@@ -163,9 +173,9 @@ class EvaluationSheetHistoryController extends Controller
             }
         });
 
-        return redirect()
-            ->route('evaluation-sheets.history', [$class->ulid])
-            ->with('success', $alsoLabel === null ? 'Pauta guardada no histórico.' : 'Pautas guardadas no histórico.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => $alsoLabel === null ? 'Pauta guardada no histórico.' : 'Pautas guardadas no histórico.']);
+
+        return redirect()->route('evaluation-sheets.history', [$class->ulid]);
     }
 
     public function history(SchoolClass $class): Response

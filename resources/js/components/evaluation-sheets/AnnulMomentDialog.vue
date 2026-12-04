@@ -20,6 +20,8 @@ import {
  * cartão do histórico da Pauta e a página de uma avaliação intercalar.
  */
 const props = defineProps<{
+    /** Numa avaliação intercalar, voltar a consolidar é criar outra, e não guardar a pauta. */
+    interim?: boolean;
     classUlid: string;
     /** O momento VÁLIDO que se anula. */
     momentUlid: string;
@@ -77,7 +79,8 @@ function submit(): void {
                 <p class="text-sm text-muted-foreground">
                     Anular não apaga nada: o momento, as versões anteriores e as pautas guardadas continuam consultáveis,
                     marcados como anulados. Deixa de contar como momento consolidado e o momento volta a ficar por
-                    consolidar. Não se desfaz — para voltar a consolidar, guarde a pauta de novo.
+                    consolidar. Não se desfaz — para voltar a consolidar,
+                    {{ interim ? 'pode criar uma nova avaliação intercalar.' : 'guarde a pauta de novo.' }}
                 </p>
 
                 <div class="space-y-1">

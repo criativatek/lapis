@@ -247,17 +247,27 @@ class PresentAssessmentMoment
         return [
             ...$this->summary($moment),
             'reading' => $export->scope->value,
-            'reading_label' => $moment->periodSheet?->hasCustomInterval() === true
-                ? ($isPeriod ? 'Leitura circunscrita ao intervalo' : AssessmentInterval::accumulatedReadingLabel($moment->interval_ends_on))
-                : ($isPeriod ? 'Leitura circunscrita ao período' : 'Leitura acumulada do ano'),
+            'reading_label' => $this->readingLabel($moment, $isPeriod),
             'other_reading' => $other === null ? null : [
                 'ulid' => $other->ulid,
                 'scope_label' => $other->scope->label(),
+                // Como o texto da ligação diz a outra leitura («Ver a leitura acumulada do ano»).
+                'reading_label' => $this->readingLabel($moment, ! $isPeriod),
             ],
             'valid_version' => $this->validVersionLink($moment, $valid, $validSheet?->ulid, null),
             'superseded_by' => $this->supersededBy($moment),
             'chain_annulment' => $this->chainAnnulment($moment),
         ];
+    }
+
+    /** A leitura circunscrita ou acumulada de um momento, dita pelo que ele é. */
+    protected function readingLabel(AssessmentMoment $moment, bool $circumscribed): string
+    {
+        if ($moment->periodSheet?->hasCustomInterval() === true) {
+            return $circumscribed ? 'Leitura circunscrita ao intervalo' : AssessmentInterval::accumulatedReadingLabel($moment->interval_ends_on);
+        }
+
+        return $circumscribed ? 'Leitura circunscrita ao período' : 'Leitura acumulada do ano';
     }
 
     /**

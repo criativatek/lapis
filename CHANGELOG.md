@@ -49,8 +49,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   que o registo diz: `interim` se for uma intercalar ou o payload disser intercalar; `period_final`
   se o payload disser final e o título guardado for o título estrutural do final, construído com
   o rótulo do período congelado no payload; `custom` em todos os outros casos (incluindo um
-  payload que não diz o momento). Nunca `year_final`. Só um registo por unidade e tipo formal fica
-  formal (o mais recente, e nenhum se já existe um momento válido); os outros ficam `custom`.
+  payload que não diz o momento). Nunca `year_final`. O tipo vem só do próprio registo: não há
+  regra de «um formal por unidade», e nenhum registo é despromovido por causa de outro.
 - **Fundamentação honesta.** `legacy: true`, `unrecorded` (perfil e regras da altura, a outra
   leitura, o intervalo), `derivation` (de onde veio cada campo do cabeçalho) e `profile: null`; o
   perfil de hoje nunca se copia. Compara-se como «fundamentação não registada».
@@ -76,6 +76,40 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   intervalo».
 - A linha temporal só trata como «companheira» a leitura acumulada de um momento que tem as duas
   leituras: um registo convertido continua a ler-se exatamente como antes.
+
+### Corrigido
+
+Encontrado na validação no browser da candidata.
+
+- **Retificar e anular passam a ter a mesma permissão de consolidar.** A 0.210.0 excluía os
+  observadores de `rectifyAssessmentMoments`, mas guardar a Pauta, criar intercalares e publicar
+  classificações continuam autorizados por `update`, que os inclui: um observador consolidava um
+  momento e depois não o podia retificar nem anular. A habilidade volta a ser «leciona a turma»
+  (igual a `update`) e mantém-se como porta própria para a E09 distinguir os papéis.
+- **Confirmação visível** ao guardar a Pauta, retificar, anular e guardar, renomear ou eliminar
+  uma intercalar (a mensagem ia em `with('success')`, que nenhum ecrã lê; passa a toast). O texto
+  do motivo de uma anulação deixa de sair com ponto duplo.
+- **Quadro Síntese guardado** apresenta os valores como o Quadro vivo (uma casa decimal; o documento
+  continua a guardar o valor exato), diz «pesos iguais» quando os pesos não foram declarados e
+  mostra a proposta e a decisão numa escala numérica. O documento congelado não muda.
+- **Um final já consolidado não se duplica em silêncio.** Guardar a Pauta com o título de um final
+  (da unidade ou do ano) que já tem momento válido nativo é recusado — «Este momento já está
+  consolidado. Para o atualizar, retifique-o no histórico da pauta.» — e o formulário avisa antes de
+  submeter, com ligação ao histórico. Não se aplica às intercalares, aos personalizados, à grelha do
+  Inovar, nem a um final que só existe convertido (aí guardar cria o momento nativo). Quando o final
+  é de uma unidade que ainda não terminou, o formulário avisa que está a consolidar antecipadamente.
+  Publicar classificações trata os convertidos da mesma forma (não contam como já consolidado).
+- **Unidade que ainda não começou:** em vez do formulário de guardar a Pauta, uma nota.
+- **Conversão dos registos antigos:** o tipo vem só do próprio registo. Uma intercalar é sempre
+  `interim` (deixa de aparecer como «Personalizado»), e já não se despromove um registo por haver
+  outro mais recente na unidade. `formal_kind_not_assigned` deixa de se escrever (a leitura tolera-o
+  nos registos já existentes). Uma versão convertida substituída por uma retificação continua a
+  mostrar «Histórico anterior à consolidação».
+- **Textos e alvos tácteis:** «Ver a leitura acumulada / circunscrita …» na faixa da pauta; a pauta de
+  intervalo diz «Leitura circunscrita ao intervalo» em vez de «Âmbito: Período»; o diálogo de anular
+  da intercalar deixa de falar em «guarde a pauta de novo»; singular/plural no resumo do restauro; os
+  avisos de comparabilidade identificam os momentos pelo título e pela data; alvos de 44 px nas ações
+  novas; o «Até» do intervalo não aceita datas futuras.
 
 ### Notas
 

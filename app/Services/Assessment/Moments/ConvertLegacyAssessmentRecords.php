@@ -35,16 +35,16 @@ use Illuminate\Support\Facades\DB;
  * não diz fica dito na fundamentação (`legacy`, `unrecorded`, `derivation`), e o
  * perfil e as regras da altura NÃO se copiam do estado de hoje.
  *
- * O TIPO. Uma intercalar é `interim`. Uma pauta é `interim` se o payload o diz;
+ * O TIPO VEM SÓ DO PRÓPRIO REGISTO. Uma intercalar é sempre `interim`. Uma pauta é `interim` se o payload o diz;
  * `period_final` se o payload diz `final` E o título guardado é o estrutural do
  * final construído com o rótulo do período CONGELADO no payload (a mesma função
  * que gera os títulos); `custom` em todos os outros casos, incluindo um payload
  * que não diz o momento. Nunca `year_final`.
  *
- * UM MOMENTO FORMAL POR UNIDADE. Se a turma já tem um momento válido do mesmo tipo
- * formal e unidade, ou vários registos antigos concorrem, só o mais recente (pelo
- * instante original, depois pelo id) fica com o tipo formal: os outros convertem-se
- * como `custom`. As leituras que fazem `keyBy(tipo:período)` continuam coerentes.
+ * VÁRIOS VÁLIDOS DO MESMO TIPO E UNIDADE são possíveis (a história de uma unidade
+ * pode ter mais do que um registo): nenhum é despromovido para `personalizado` por
+ * causa dos outros. As leituras que fazem `keyBy(tipo:período)` ficam com o mais
+ * recente, e guardar a Pauta cria o momento nativo ao lado dos convertidos.
  *
  * SÓ O QUE PASSA A INTEGRIDADE. Um registo cujo conteúdo já não bate com o seu hash
  * não se converte: fica como está e é contado. Nunca se converte um registo que já
@@ -157,13 +157,6 @@ class ConvertLegacyAssessmentRecords
         $ownedSheets = $moments->flatMap(fn (AssessmentMoment $moment): array => [$moment->period_sheet_id, $moment->accumulated_sheet_id])->filter()->values()->all();
         $ownedInterims = $moments->pluck('interim_assessment_id')->filter()->values()->all();
 
-        // Os momentos formais já válidos (nativos ou convertidos): só um por unidade e tipo.
-        $taken = $moments
-            ->filter(fn (AssessmentMoment $moment): bool => $moment->status === AssessmentMomentStatus::Valid
-                && in_array($moment->kind, [AssessmentMomentKind::Interim, AssessmentMomentKind::PeriodFinal], true))
-            ->mapWithKeys(fn (AssessmentMoment $moment): array => [$moment->kind->value.':'.$moment->academic_period_id => true])
-            ->all();
-
         $candidates = [];
 
         foreach (EvaluationSheetExport::query()->where('class_id', $class->id)->whereNotIn('id', $ownedSheets)->orderBy('exported_at')->orderBy('id')->get() as $sheet) {
@@ -197,8 +190,6 @@ class ConvertLegacyAssessmentRecords
         }
 
         usort($candidates, fn (array $a, array $b): int => [$a['at']->getTimestamp(), $a['type'], $a['id']] <=> [$b['at']->getTimestamp(), $b['type'], $b['id']]);
-
-        $candidates = $this->withOneFormalMomentPerUnit($candidates, $taken);
 
         foreach ($candidates as $candidate) {
             $result['converted'][$candidate['kind']->value]++;
@@ -248,55 +239,6 @@ class ConvertLegacyAssessmentRecords
     }
 
     /**
-     * Só um registo por unidade e tipo formal fica formal: o mais recente. Se a turma já tem um
-     * momento formal válido nessa unidade, nenhum registo antigo o disputa.
-     *
-     * @param  list<array<string, mixed>>  $candidates  por ordem cronológica
-     * @param  array<string, true>  $taken  `tipo:período` dos momentos formais válidos
-     * @return list<array<string, mixed>>
-     */
-    protected function withOneFormalMomentPerUnit(array $candidates, array $taken): array
-    {
-        $latest = [];
-
-        foreach ($candidates as $index => $candidate) {
-            if (in_array($candidate['kind'], [AssessmentMomentKind::Interim, AssessmentMomentKind::PeriodFinal], true)) {
-                $latest[$this->formalKey($candidate)] = $index;
-            }
-        }
-
-        foreach ($candidates as $index => $candidate) {
-            if (! in_array($candidate['kind'], [AssessmentMomentKind::Interim, AssessmentMomentKind::PeriodFinal], true)) {
-                continue;
-            }
-
-            $key = $this->formalKey($candidate);
-
-            if (isset($taken[$key])) {
-                $candidates[$index]['demoted'] = 'unit_already_consolidated';
-            } elseif ($latest[$key] !== $index) {
-                $candidates[$index]['demoted'] = 'more_recent_record_for_the_unit';
-            } else {
-                continue;
-            }
-
-            $candidates[$index]['kind'] = AssessmentMomentKind::Custom;
-        }
-
-        return $candidates;
-    }
-
-    /**
-     * @param  array<string, mixed>  $candidate
-     */
-    protected function formalKey(array $candidate): string
-    {
-        $record = $candidate['sheet'] ?? $candidate['interim'];
-
-        return $candidate['kind']->value.':'.$record->academic_period_id;
-    }
-
-    /**
      * O cabeçalho. Nenhum byte do conteúdo é tocado.
      *
      * @param  array<string, mixed>  $candidate
@@ -315,10 +257,6 @@ class ConvertLegacyAssessmentRecords
         $period = $record->academicPeriod;
 
         $derivation = ['kind' => (string) $candidate['kind_source']];
-
-        if (isset($candidate['demoted'])) {
-            $derivation['formal_kind_not_assigned'] = (string) $candidate['demoted'];
-        }
 
         if ($sheet !== null) {
             $label = $sheet->moment_label;

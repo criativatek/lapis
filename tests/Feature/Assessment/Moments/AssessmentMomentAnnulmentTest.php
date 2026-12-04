@@ -157,7 +157,11 @@ class AssessmentMomentAnnulmentTest extends TestCase
         $first = $this->moment();
         $this->correctAScore();
 
-        $this->rectify($first, $this->colleague, 'Corrigi uma nota lançada pela colega.')->assertSessionHasNoErrors()->assertRedirect();
+        $this->rectify($first, $this->colleague, 'Corrigi uma nota lançada pela colega.')
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('inertia.flash_data', fn ($flash) => $flash['toast']['type'] === 'success'
+                && str_contains($flash['toast']['message'], 'Momento retificado'))
+            ->assertRedirect();
 
         $this->asTenant(function () use ($first): void {
             $one = AssessmentMoment::query()->findOrFail($first->id);
@@ -212,10 +216,12 @@ class AssessmentMomentAnnulmentTest extends TestCase
         $this->assertTrue($this->colleague->can('rectifyAssessmentMoments', $class));
         $this->assertFalse(User::factory()->create()->can('rectifyAssessmentMoments', $class));
 
-        // Um observador acompanha a turma, mas não responde pela avaliação.
+        // Igual a consolidar (`update`): um observador que pode consolidar
+        // também pode retificar e anular; a distinção fica para a E09.
         $observer = User::factory()->create();
         $this->asTenant(fn () => $class->teachers()->attach($observer, ['role' => 'observer']));
-        $this->assertFalse($observer->can('rectifyAssessmentMoments', $class));
+        $this->assertTrue($observer->can('rectifyAssessmentMoments', $class));
+        $this->assertSame($observer->can('update', $class), $observer->can('rectifyAssessmentMoments', $class));
     }
 
     // ------------------------------------------------------------- 2. anular
@@ -228,7 +234,11 @@ class AssessmentMomentAnnulmentTest extends TestCase
         $hashes = $this->asTenant(fn () => EvaluationSheetExport::query()->orderBy('id')->pluck('payload_hash', 'id')->all());
 
         $this->travelTo(Carbon::parse('2026-12-16 11:30:00'));
-        $this->annul($moment)->assertSessionHasNoErrors()->assertRedirect();
+        $this->annul($moment)
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('inertia.flash_data', fn ($flash) => $flash['toast']['type'] === 'success'
+                && str_contains($flash['toast']['message'], 'Momento anulado'))
+            ->assertRedirect();
 
         $this->asTenant(function () use ($moment, $hashes): void {
             $fresh = AssessmentMoment::query()->findOrFail($moment->id);

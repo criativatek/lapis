@@ -79,7 +79,10 @@ describe('MomentSynthesis', () => {
         expect(table.text()).toContain('Carolina Nunes');
         expect(table.text()).toContain('4 — Bom');
         expect(table.text()).toContain('65,5%');
-        expect(wrapper.text()).toContain('Média ponderada: 1.º Semestre × 40% + 2.º Semestre × 60%.');
+        expect(table.text()).toContain('70,0%');
+        expect(table.text()).not.toContain('70.000000');
+        expect(wrapper.text()).toContain('Média ponderada: 1.º Semestre × 40 % + 2.º Semestre × 60 %.');
+        expect(table.text()).toContain('peso 40 %');
     });
 
     it('uma unidade que não contou ou um aluno sem resultado lê-se «—», nunca 0', () => {
@@ -91,10 +94,39 @@ describe('MomentSynthesis', () => {
         expect(rows[1].text()).toContain('—');
     });
 
-    it('sem pesos declarados diz «Média entre»', () => {
-        const wrapper = mountPage({ synthesis: { ...synthesis, weights_declared: false } });
+    it('sem pesos declarados diz «pesos iguais» e nunca «peso 1%»', () => {
+        const wrapper = mountPage({
+            synthesis: {
+                ...synthesis,
+                weights_declared: false,
+                units: synthesis.units.map((unit) => ({ ...unit, weight_percent: '1' })),
+            },
+        });
 
-        expect(wrapper.text()).toContain('Média entre 1.º Semestre e 2.º Semestre.');
+        expect(wrapper.text()).toContain('Média com peso igual: 1.º Semestre e 2.º Semestre.');
+        expect(wrapper.get('[data-testid="synthesis-table"]').text()).toContain('pesos iguais');
+        expect(wrapper.text()).not.toContain('peso 1');
+    });
+
+    it('numa escala numérica mostra a proposta e a decisão guardadas, sem zeros à direita', () => {
+        const numeric = {
+            ...synthesis,
+            students: [
+                {
+                    enrollment_id: 1,
+                    class_number: 3,
+                    name: 'Carolina Nunes',
+                    ...reading('65.000000', null),
+                    proposal: '13',
+                    decision: { status: 'decided', level: null, value: '13.000' },
+                    domains: [],
+                },
+            ],
+        } as YearSynthesisDocument;
+        const text = mountPage({ synthesis: numeric }).get('tbody tr').text();
+
+        expect(text).toContain('13');
+        expect(text).not.toContain('13.000');
     });
 
     it('falha fechada: sem documento mostra só o aviso de integridade', () => {

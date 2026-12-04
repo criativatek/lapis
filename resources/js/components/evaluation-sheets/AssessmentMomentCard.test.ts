@@ -76,6 +76,33 @@ function chain(version: Partial<AssessmentMomentVersion>): AssessmentMomentChain
 }
 
 describe('AssessmentMomentCard', () => {
+    it('uma versão convertida substituída por uma retificação continua a dizer «Histórico anterior à consolidação»', () => {
+        const base = chain({ readings: [reading({ ulid: 'p2' })], version: 2, ulid: 'm2', rectified_by: 'Ana Martins', rectified_at: '2026-12-20T10:00:00+00:00' });
+        const wrapper = mount(AssessmentMomentCard, {
+            props: {
+                classUlid: 'c1',
+                chain: {
+                    key: 'm1',
+                    versions: [
+                        base.versions[0],
+                        { ...chain({ readings: [reading({ ulid: 'p1' })], status: 'superseded', is_valid: false, is_legacy: true }).versions[0], ulid: 'm1', status_label: 'substituída' },
+                    ],
+                },
+            },
+        });
+
+        expect(wrapper.get('[data-testid="moment-superseded"]').text()).toContain('Histórico anterior à consolidação');
+        expect(wrapper.find('[data-testid="moment-legacy-badge"]').exists()).toBe(false);
+    });
+
+    it('as ligações das leituras têm alvos de 44 px', () => {
+        const wrapper = mount(AssessmentMomentCard, {
+            props: { classUlid: 'c1', chain: chain({ readings: [reading({ ulid: 'p1' })] }) },
+        });
+
+        expect(wrapper.get('ul a').classes()).toContain('min-h-11');
+    });
+
     it('num momento de intervalo próprio diz o intervalo e nomeia as duas leituras', () => {
         const wrapper = mount(AssessmentMomentCard, {
             props: {

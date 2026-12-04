@@ -644,7 +644,7 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   versões preservadas. `confirmed_by` é sempre quem criou **essa** versão: o
   autor original na versão 1, quem retificou nas seguintes; quem pode retificar
   ou anular decide-se numa só habilidade, `SchoolClassPolicy::rectifyAssessmentMoments`
-  (hoje, quem leciona a turma). **Não se elimina nenhum momento formal**: uma
+  (hoje, quem leciona a turma, observadores incluídos — igual a consolidar; a E09 distinguirá os papéis). **Não se elimina nenhum momento formal**: uma
   avaliação intercalar com momento anula-se; só as anteriores à consolidação
   (sem cabeçalho) se eliminam. As leituras «em vigor» (`inForce()` nas pautas e
   nas intercalares) excluem o conteúdo de momentos substituídos e anulados.
@@ -698,10 +698,12 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   fundamentação di-lo. O tipo: `interim` se o registo é uma intercalar ou o payload
   diz intercalar; `period_final` se o payload diz final e o título é o estrutural
   construído com o rótulo do período **congelado**; `custom` nos outros casos
-  (incluindo payload que não diz o momento); nunca `year_final`. Só um momento
-  formal por turma, unidade e tipo: o mais recente fica formal, e nenhum se já há um
-  válido; os outros ficam `custom`, e as leituras `tipo:período` continuam
-  coerentes. A fundamentação leva `legacy: true`, `profile: null` (o perfil de hoje
+  (incluindo payload que não diz o momento); nunca `year_final`. O tipo vem só do
+  próprio registo: pode haver vários momentos válidos do mesmo tipo e unidade, e
+  as leituras `tipo:período` ficam com o mais recente. Guardar a Pauta (ou publicar
+  classificações) ao lado de um convertido cria o momento nativo; um final já
+  consolidado de forma nativa não se duplica em silêncio (recusa-se, e retifica-se).
+  A fundamentação leva `legacy: true`, `profile: null` (o perfil de hoje
   nunca se copia), `unrecorded` e `derivation`. Só se converte o que passa a
   integridade, nunca o que já pertence a um momento (em qualquer estado) nem a leitura
   de um intervalo. Retificar um convertido cria uma versão nativa com as duas

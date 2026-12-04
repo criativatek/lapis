@@ -1062,7 +1062,7 @@ conteúdo próprio, e o restauro **só insere** e valida, sem recalcular nem con
 - **fundamentação** (`basis`, com o hash verificado como sempre): `legacy: true`, `profile: null`,
   `unrecorded` (códigos do que não ficou registado: `profile_and_rules`, `accumulated_reading` ou
   `period_reading`, `interval`) e `derivation` (de onde veio o que o registo não dizia: `kind`,
-  `reference_date`, `interval` e, se aplicável, `formal_kind_not_assigned`). O `content` leva o ulid, a versão e
+  `reference_date`, `interval`; um registo guardado antes da 0.214.0 pode ainda trazer `formal_kind_not_assigned`, que a leitura tolera). O `content` leva o ulid, a versão e
   o hash do conteúdo como nos momentos nativos;
 - **autoria e instante** são os do registo original (`exported_by` / `exported_at` da pauta, `created_by` /
   `created_at` da intercalar); a autoria segue a regra de todas as coleções (nunca quem importa).
