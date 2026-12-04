@@ -150,8 +150,10 @@ class FirstStepsTest extends TestCase
                 'academic_year_id' => $year->id,
                 'subject_id' => $subject->id,
             ]);
+            // Só uma versão ativa pode ser atribuída a uma turma ao criá-la.
             $version = AssessmentProfileVersion::factory()->recycle($this->organization)->create([
                 'assessment_profile_id' => $profile->id,
+                'status' => 'active',
             ]);
             $version->domains()->create(['domain_id' => $domain->id, 'weight_percent' => 100, 'sequence' => 1]);
             $type = InstrumentType::where('code', 'TEST')->firstOrFail();
