@@ -5,10 +5,12 @@ import type { RectificationState } from '@/lib/rectification';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
 import Show from './Show.vue';
 
+const routerPost = vi.hoisted(() => vi.fn());
+
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
     Link: defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()) }),
-    router: { get: vi.fn(), post: vi.fn() },
+    router: { get: vi.fn(), post: routerPost },
     usePage: () => ({ props: { errors: {} } }),
     useForm: (data: Record<string, unknown>) =>
         reactive({
@@ -230,5 +232,79 @@ describe('classifications/Show — retificar uma classificação publicada', () 
 
     it('um payload sem «rectification» (servidor antigo) não desenha o botão', () => {
         expect(mountPublished(null).find('[data-testid="rectify-button"]').exists()).toBe(false);
+    });
+});
+
+describe('classifications/Show — publicar e o momento final', () => {
+    function mountConfirmed(finalMoment: { state: 'consolidated' | 'automatic' | 'optional'; unit_label: string } | null | undefined) {
+        return mount(Show, {
+            props: {
+                schoolClass: { ulid: 'cls-1', label: '7.º A', subject: 'Português', has_profile: true, scale_name: 'Escala 1 a 5', decision_label: 'Nível atribuído', classifies_by_level: true, levels: [{ id: 4, code: '4', label: 'Bom' }], min_value: null, max_value: null },
+                periods: [{ ulid: 'per-1', label: '1.º Semestre', selected: true }],
+                finalMoment,
+                rows: [
+                    {
+                        enrollment_ulid: 'enr-1',
+                        name: 'Carolina Nunes',
+                        photo_url: null,
+                        class_number: 1,
+                        weighted_average: '78.000000',
+                        self_assessment: null,
+                        classification: {
+                            ulid: 'cla-1',
+                            status: 'confirmed',
+                            status_label: 'Confirmada',
+                            proposal: { value: '4', state: 'resolved', is_percentage: false },
+                            proposed_scale_level_id: 4,
+                            decision: { code: '4', label: 'Bom', scale_level_id: 4, is_percentage: false, scale_name: null },
+                            overridden: false,
+                            observation: null,
+                            can_confirm: false,
+                            can_change: true,
+                            is_published: false,
+                        },
+                    },
+                ],
+            },
+        });
+    }
+
+    function publishButton(wrapper: ReturnType<typeof mountConfirmed>) {
+        return wrapper.findAll('button').find((button) => button.text().includes('Publicar confirmadas'))!;
+    }
+
+    it('a meio da unidade oferece a caixa, desmarcada, com o texto claro', () => {
+        const wrapper = mountConfirmed({ state: 'optional', unit_label: '1.º Semestre' });
+        const box = wrapper.get('[data-testid="consolidate-final"]');
+
+        expect((box.element as HTMLInputElement).checked).toBe(false);
+        expect(wrapper.text()).toContain('Consolidar já o momento final de «1.º Semestre»');
+        expect(wrapper.text()).toContain('A unidade ainda não terminou.');
+    });
+
+    it('só envia o pedido de consolidação quando a caixa está marcada', async () => {
+        routerPost.mockReset();
+        const wrapper = mountConfirmed({ state: 'optional', unit_label: '1.º Semestre' });
+
+        await publishButton(wrapper).trigger('click');
+        expect(routerPost.mock.calls[0][1]).toEqual({});
+
+        await wrapper.get('[data-testid="consolidate-final"]').setValue(true);
+        await publishButton(wrapper).trigger('click');
+        expect(routerPost.mock.calls[1][1]).toEqual({ consolidate_final: true });
+    });
+
+    it.each(['automatic', 'consolidated'] as const)('com o estado «%s» não há caixa nem pedido extra', async (state) => {
+        routerPost.mockReset();
+        const wrapper = mountConfirmed({ state, unit_label: '1.º Semestre' });
+
+        expect(wrapper.find('[data-testid="consolidate-final"]').exists()).toBe(false);
+
+        await publishButton(wrapper).trigger('click');
+        expect(routerPost.mock.calls[0][1]).toEqual({});
+    });
+
+    it('sem a prop (servidor antigo) não há caixa', () => {
+        expect(mountConfirmed(undefined).find('[data-testid="consolidate-final"]').exists()).toBe(false);
     });
 });

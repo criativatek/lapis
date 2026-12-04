@@ -7,7 +7,13 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (26) is what GenerateDataExport writes today. Version 26 (E08) adds the
+ * CURRENT (27) is what GenerateDataExport writes today. Version 27 (E08) adds, to a
+ * year-final `assessment_moments` row, the frozen continuous assessment of the Quadro Síntese:
+ * `synthesis` (a self-contained, versioned document) and `synthesis_hash` — both or neither, only
+ * on a `year_final`, and the hash must match the content as read back (restore only inserts, never
+ * recomputes). They travel with the moments, so when the Pautas and moments are left out for size
+ * they go too (all or nothing). A backup v25/v26 restores as before (read as no synthesis) and v27
+ * is refused by earlier code (unsupported newer). Version 26 (E08) adds the
  * ANNULLED state to `assessment_moments` (a third status next to valid and superseded) and its
  * three facts — `annulled_at`, `annulled_by_email` (resolved exactly like `confirmed_by_email`,
  * never the account that imports) and `annulment_reason` (the teacher's own text) — and accepts
@@ -165,7 +171,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 26;
+    public const int CURRENT = 27;
 
     public const int MINIMUM_SUPPORTED = 2;
 

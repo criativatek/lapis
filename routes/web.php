@@ -981,6 +981,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // Anular a versão em vigor, com motivo: nada se apaga, e o momento deixa
         // de contar como consolidado.
         Route::post('classes/{class}/momentos/{moment}/anular', [AssessmentMomentController::class, 'annul'])->name('assessment-moments.annul');
+        // A avaliação contínua do Quadro Síntese preservada num final do ano:
+        // leitura do documento congelado, dentro do histórico da Pauta.
+        Route::get('classes/{class}/momentos/{moment}/avaliacao-continua', [EvaluationSheetHistoryController::class, 'synthesis'])->name('assessment-moments.synthesis');
         // O ficheiro de um registo. Declarada ANTES de `historico/{export}` por
         // higiene, e deliberadamente FORA de `module:inovar_export`: um registo
         // já criado continua a ser da escola, e um plano que muda não pode

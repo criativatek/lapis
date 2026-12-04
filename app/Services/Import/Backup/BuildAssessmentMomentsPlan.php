@@ -396,6 +396,7 @@ class BuildAssessmentMomentsPlan
             'assessment_profile_version_ulid' => $versionUlid,
             'assessment_profile_version_id' => $versionId === null ? null : (int) $versionId,
             'basis' => $row['basis'], 'basis_hash' => $row['basis_hash'],
+            'synthesis' => $row['synthesis'], 'synthesis_hash' => $row['synthesis_hash'],
             'version' => $row['version'], 'root_ulid' => $row['root_ulid'], 'rectifies_ulid' => $row['rectifies_ulid'],
             'rectification_reason' => $row['rectification_reason'],
             'status' => $row['status'], 'superseded_at' => $row['superseded_at'],

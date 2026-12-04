@@ -177,12 +177,15 @@ class FormalMomentsTest extends TestCase
         });
     }
 
-    private function publish(ClassificationScope $scope = ClassificationScope::Period): TestResponse
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    private function publish(ClassificationScope $scope = ClassificationScope::Period, array $extra = []): TestResponse
     {
         $class = $this->class();
         $period = $this->period(1);
 
-        return $this->actingAs($this->teacher)->post("/classes/{$class->ulid}/classifications/{$period->ulid}/publish", ['scope' => $scope->value]);
+        return $this->actingAs($this->teacher)->post("/classes/{$class->ulid}/classifications/{$period->ulid}/publish", ['scope' => $scope->value, ...$extra]);
     }
 
     private function subscribe(string $plan): void
@@ -536,6 +539,8 @@ class FormalMomentsTest extends TestCase
     #[Test]
     public function publishing_consolidates_the_period_final_once_in_the_same_operation(): void
     {
+        // A unidade já terminou (29/01/2027): publicar consolida sem passo extra.
+        $this->travelTo(Carbon::parse('2027-02-10 10:00:00'));
         $this->confirmCarolina();
 
         $response = $this->publish();
@@ -573,6 +578,7 @@ class FormalMomentsTest extends TestCase
     #[Test]
     public function publishing_both_scopes_creates_a_single_moment(): void
     {
+        $this->travelTo(Carbon::parse('2027-02-10 10:00:00'));
         $this->confirmCarolina(ClassificationScope::Period);
         $this->confirmCarolina(ClassificationScope::Accumulated);
 
@@ -618,7 +624,7 @@ class FormalMomentsTest extends TestCase
         // seria futura, e a captura recusa-a (recusa esperada, não um erro).
         $this->asTenant(fn () => $this->period(1)->forceFill(['starts_on' => '2027-01-01'])->saveQuietly());
 
-        $response = $this->publish();
+        $response = $this->publish(extra: ['consolidate_final' => true]);
         $response->assertRedirect();
         $response->assertSessionHasNoErrors();
         $response->assertSessionHas('inertia.flash_data', fn ($flash) => $flash['toast']['type'] === 'success'
@@ -662,7 +668,7 @@ class FormalMomentsTest extends TestCase
 
         $this->confirmCarolina();
 
-        $this->publish()->assertRedirect();
+        $this->publish(extra: ['consolidate_final' => true])->assertRedirect();
 
         $this->assertSame(0, $this->momentCount());
         $this->asTenant(function (): void {

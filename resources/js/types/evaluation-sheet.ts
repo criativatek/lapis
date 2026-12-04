@@ -331,6 +331,12 @@ export type EvaluationSheetSaveDefaults = {
     moment_titles: string[];
     /** O título estrutural do final do ano letivo; só na última unidade temporal. */
     year_final_title?: string | null;
+    /**
+     * «Consolidar também»: título estrutural guardado → título do OUTRO final
+     * (do ano / da última unidade) que ainda não tem momento válido. Decidido
+     * pelo servidor; vazio fora da última unidade.
+     */
+    companion_titles?: Record<string, string>;
     /** Que consolidação a ligação «Consolidar» pediu; null no uso normal. */
     consolidating?: 'period_final' | 'year_final' | null;
     effective_at: string;
@@ -561,6 +567,8 @@ export type AssessmentMomentSummary = {
     is_valid: boolean;
     /** Anulado: nada se apagou, mas já não conta como momento consolidado. */
     is_annulled: boolean;
+    /** Preservou a avaliação contínua do Quadro Síntese (só o final do ano, quando foi possível). */
+    has_synthesis?: boolean;
     superseded_at: string | null;
     /** O motivo com que ESTA versão retificou a anterior. Null na primeira. */
     rectification_reason: string | null;
@@ -628,4 +636,32 @@ export type AssessmentMomentBanner = AssessmentMomentSummary & {
     superseded_by: AssessmentMomentSupersededBy | null;
     /** Numa versão substituída cuja cadeia acabou anulada. */
     chain_annulment?: AssessmentMomentChainAnnulment | null;
+};
+
+/**
+ * O documento da avaliação contínua congelada num final do ano
+ * (`CaptureYearSynthesis`, versão 1). Cópias literais: nada se lê do Quadro vivo.
+ */
+export type YearSynthesisLevel = { code: string; label: string };
+
+export type YearSynthesisReading = {
+    /** Percentagem normalizada da média contínua; null sem resultados. */
+    value: string | null;
+    proposal: string | null;
+    level: YearSynthesisLevel | null;
+    decision: { status: string; level: YearSynthesisLevel | null; value: string | null } | null;
+    units: { label: string; weight_percent: string | null; value: string | null; counted: boolean }[];
+};
+
+export type YearSynthesisDocument = {
+    version: number;
+    weights_declared: boolean;
+    units: { label: string; weight_percent: string | null }[];
+    domains: { name: string }[];
+    students: (YearSynthesisReading & {
+        enrollment_id: number;
+        class_number: number | null;
+        name: string;
+        domains: (YearSynthesisReading & { name: string })[];
+    })[];
 };

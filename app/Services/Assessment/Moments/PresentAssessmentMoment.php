@@ -117,6 +117,9 @@ class PresentAssessmentMoment
             'status_label' => $moment->status->label(),
             'is_valid' => $moment->isValid(),
             'is_annulled' => $moment->isAnnulled(),
+            // Se este momento preservou a avaliação contínua do Quadro
+            // Síntese (só o final do ano, e só quando pôde ser construída).
+            'has_synthesis' => $moment->hasSynthesis(),
             'superseded_at' => $moment->superseded_at?->toIso8601String(),
             'rectification_reason' => $moment->rectification_reason,
             // A AUTORIA ORIGINAL: quem confirmou a versão 1 da cadeia. Null só

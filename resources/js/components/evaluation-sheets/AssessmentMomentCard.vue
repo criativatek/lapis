@@ -239,7 +239,20 @@ function submit(): void {
             </li>
         </ul>
 
-        <p v-else-if="valid.interim" class="mt-3 text-sm">
+        <p v-if="valid.has_synthesis" class="mt-2 text-sm">
+            <Link
+                :href="`/classes/${classUlid}/momentos/${valid.ulid}/avaliacao-continua`"
+                class="font-medium hover:underline"
+                data-testid="moment-synthesis-link"
+            >
+                Avaliação contínua (Quadro Síntese)
+            </Link>
+        </p>
+        <p v-else-if="valid.kind === 'year_final'" class="mt-2 text-xs text-muted-foreground" data-testid="moment-no-synthesis">
+            A avaliação contínua não ficou registada neste momento.
+        </p>
+
+        <p v-if="!valid.readings && valid.interim" class="mt-3 text-sm">
             <Link
                 :href="`/classes/${classUlid}/avaliacoes-intercalares/${valid.interim.ulid}`"
                 class="font-medium hover:underline"
@@ -281,7 +294,15 @@ function submit(): void {
                             </Link>
                         </template>
                         <Link
-                            v-else-if="version.interim"
+                            v-if="version.has_synthesis"
+                            :href="`/classes/${classUlid}/momentos/${version.ulid}/avaliacao-continua`"
+                            class="text-xs font-medium hover:underline"
+                            :aria-label="`Abrir a avaliação contínua da versão ${version.version}`"
+                        >
+                            Avaliação contínua
+                        </Link>
+                        <Link
+                            v-if="!version.readings && version.interim"
                             :href="`/classes/${classUlid}/avaliacoes-intercalares/${version.interim.ulid}`"
                             class="text-xs font-medium hover:underline"
                         >

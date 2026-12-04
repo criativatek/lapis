@@ -371,3 +371,49 @@ describe('History — momentos formais', () => {
         expect(wrapper.find('[data-testid="formal-moments"]').exists()).toBe(false);
     });
 });
+
+describe('History — avaliação contínua do final do ano', () => {
+    it('um final do ano com síntese liga à página de consulta', () => {
+        const year = version({
+            ulid: 'my',
+            version: 1,
+            kind: 'year_final',
+            kind_label: 'Final do ano letivo',
+            has_synthesis: true,
+            is_valid: false,
+        });
+        const wrapper = mountHistory({ moments: [{ key: 'my', versions: [{ ...year, is_valid: true, status: 'valid', status_label: 'válida' }] }] });
+
+        const link = wrapper.get('[data-testid="moment-synthesis-link"]');
+
+        expect(link.text()).toContain('Avaliação contínua (Quadro Síntese)');
+        expect(link.attributes('href')).toBe('/classes/c1/momentos/my/avaliacao-continua');
+        expect(wrapper.find('[data-testid="moment-no-synthesis"]').exists()).toBe(false);
+    });
+
+    it('um final do ano sem síntese diz que a avaliação contínua não ficou registada, sem ligação', () => {
+        const year = version({ ulid: 'my', version: 1, kind: 'year_final', kind_label: 'Final do ano letivo', has_synthesis: false });
+        const wrapper = mountHistory({ moments: [{ key: 'my', versions: [year] }] });
+
+        expect(wrapper.find('[data-testid="moment-synthesis-link"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="moment-no-synthesis"]').text()).toContain('não ficou registada');
+    });
+
+    it('os outros tipos de momento não dizem nada da síntese', () => {
+        const wrapper = mountHistory({ moments: [chain()] });
+
+        expect(wrapper.find('[data-testid="moment-synthesis-link"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="moment-no-synthesis"]').exists()).toBe(false);
+    });
+
+    it('uma versão substituída com síntese continua consultável', () => {
+        const old = version({ ulid: 'my1', version: 1, kind: 'year_final', is_valid: false, has_synthesis: true });
+        const current = version({ ulid: 'my2', version: 2, kind: 'year_final', has_synthesis: true });
+        const wrapper = mountHistory({ moments: [{ key: 'my2', versions: [current, old] }] });
+
+        const hrefs = wrapper.findAll('a').map((link) => link.attributes('href'));
+
+        expect(hrefs).toContain('/classes/c1/momentos/my2/avaliacao-continua');
+        expect(hrefs).toContain('/classes/c1/momentos/my1/avaliacao-continua');
+    });
+});
