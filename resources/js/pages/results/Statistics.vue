@@ -217,12 +217,14 @@ type Statistics = {
     students: Student[];
 };
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
     schoolClass: { ulid: string; label: string; subject: string; has_profile: boolean; scale_name: string | null };
     decision: { label: string; classifies_by_level: boolean };
     cutoff: { date: string | null; label: string | null; is_open: boolean };
     /** As duas opções do radio group «Universo da análise» (req 8), com as palavras que `CohortUniverse::label()` já decide. */
     universeOptions: { value: 'attending_only' | 'all_class_students'; label: string }[];
+    /** Guardar uma intercalar consolida um momento: decidido pelo servidor (os observadores só consultam). */
+    canManageMoments?: boolean;
     suggestedInterimName: string | null;
     interimAssessments: {
         ulid: string; name: string; reference_date: string; reference_date_label: string;
@@ -252,7 +254,7 @@ const props = defineProps<{
         summary: string; patterns: string[]; cautions: string[]; suggestions: string[];
     } | null;
     aiAnalysisError?: { message: string } | null;
-}>();
+}>(), { canManageMoments: true });
 
 // «Comparar momentos»: a entrada para a Análise da Avaliação (Pro). Só existe
 // quando o módulo está disponível para ESCREVER leituras novas — uma assinatura
@@ -1576,7 +1578,7 @@ const studentRows = computed(() => {
                 </p>
 
                 <button
-                    v-if="!cutoff.is_open"
+                    v-if="!cutoff.is_open && canManageMoments !== false"
                     type="button"
                     class="rounded-md border border-primary bg-primary px-3 py-1 text-sm font-medium text-primary-foreground transition-opacity hover:opacity-90 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                     @click="openInterimForm"

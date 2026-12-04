@@ -207,21 +207,21 @@ class AssessmentMomentAnnulmentTest extends TestCase
     }
 
     #[Test]
-    public function the_ability_is_the_single_door_and_today_it_is_teaching_the_class(): void
+    public function the_ability_is_the_single_door_and_it_excludes_observers(): void
     {
         $this->colleagueIn(teaches: true);
         [$class] = $this->context();
 
-        $this->assertTrue($this->teacher->can('rectifyAssessmentMoments', $class));
-        $this->assertTrue($this->colleague->can('rectifyAssessmentMoments', $class));
-        $this->assertFalse(User::factory()->create()->can('rectifyAssessmentMoments', $class));
+        $this->assertTrue($this->teacher->can('manageAssessmentMoments', $class));
+        $this->assertTrue($this->colleague->can('manageAssessmentMoments', $class));
+        $this->assertFalse(User::factory()->create()->can('manageAssessmentMoments', $class));
 
-        // Igual a consolidar (`update`): um observador que pode consolidar
-        // também pode retificar e anular; a distinção fica para a E09.
+        // Um observador consulta e compara, mas não consolida, retifica nem
+        // anula (0.214.1); a regra fina de «autorização de avaliação» é da E09.
         $observer = User::factory()->create();
         $this->asTenant(fn () => $class->teachers()->attach($observer, ['role' => 'observer']));
-        $this->assertTrue($observer->can('rectifyAssessmentMoments', $class));
-        $this->assertSame($observer->can('update', $class), $observer->can('rectifyAssessmentMoments', $class));
+        $this->assertFalse($observer->can('manageAssessmentMoments', $class));
+        $this->assertTrue($observer->can('update', $class));
     }
 
     // ------------------------------------------------------------- 2. anular

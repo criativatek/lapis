@@ -3,6 +3,7 @@
 namespace Tests\Feature\Export;
 
 use App\Models\AcademicPeriod;
+use App\Models\AssessmentMoment;
 use App\Models\AuditEvent;
 use App\Models\Classification;
 use App\Models\Domain;
@@ -1196,5 +1197,46 @@ class EvaluationSheetInovarExportTest extends TestCase
 
         @unlink($path);
         @unlink($grid['path']);
+    }
+
+    // ------------------------------------------- observadores (0.214.1)
+
+    private function asObserver(): User
+    {
+        $observer = User::factory()->create();
+        $this->teacher->personalOrganization()->members()->attach($observer, ['joined_at' => now()]);
+        $this->asTenant(fn () => $this->schoolClass()->teachers()->attach($observer, ['role' => 'observer']));
+
+        return $observer;
+    }
+
+    #[Test]
+    public function an_observer_reviews_the_grid_but_cannot_confirm_the_export_that_consolidates(): void
+    {
+        $observer = $this->asObserver();
+        $grid = $this->grid();
+        $organizationId = $this->teacher->personalOrganization()->id;
+
+        // A revisão (consulta e pré-visualização) continua aberta, e diz que o passo de confirmar não é dele.
+        $response = $this->actingAs($observer)->withSession(['organization_id' => $organizationId])->post($this->base(), [
+            'template' => UploadedFile::fake()->createWithContent('grelha.xls', (string) file_get_contents($grid['path'])),
+        ]);
+        $response->assertOk();
+        $this->assertFalse($response->viewData('page')['props']['canConsolidate']);
+        $token = $this->token($response);
+
+        $this->actingAs($observer)->withSession(['organization_id' => $organizationId])
+            ->post("{$this->base()}/{$token}", ['include_level' => false])->assertForbidden();
+
+        $this->asTenant(function (): void {
+            $this->assertSame(0, EvaluationSheetExport::query()->count());
+            $this->assertSame(0, AssessmentMoment::query()->count());
+        });
+
+        // O titular confirma como sempre, e a página dele traz a permissão.
+        $owner = $this->upload($grid['path']);
+        $this->assertTrue($owner->viewData('page')['props']['canConsolidate']);
+        $this->confirm($this->token($owner))->assertRedirect();
+        $this->asTenant(fn () => $this->assertSame(1, AssessmentMoment::query()->count()));
     }
 }

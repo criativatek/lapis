@@ -130,7 +130,11 @@ class ClassificationController extends Controller
             'scope' => $scope->value,
             // O que publicar faz ao momento final desta unidade (calculado
             // aqui): `consolidated`, `automatic` ou `optional`.
-            'finalMoment' => $selected === null ? null : $this->moments->finalOnPublish($class, $selected),
+            // Um observador publica (outra permissão), mas não consolida: para
+            // ele a publicação não oferece nem faz nada ao momento final.
+            'finalMoment' => $selected === null || ! Gate::allows('manageAssessmentMoments', $class)
+                ? null
+                : $this->moments->finalOnPublish($class, $selected),
             'rectificationReasons' => RectificationReason::options(),
             'periods' => $periods->map(fn (AcademicPeriod $academicPeriod) => [
                 'ulid' => $academicPeriod->ulid,
@@ -276,7 +280,8 @@ class ClassificationController extends Controller
         // da sua transação: se a consolidação não for possível, a publicação
         // fica como está e o professor nem dá por isso (o momento continua a
         // ser sugerido na Pauta).
-        $consolidated = $counts['published'] > 0
+        // Um observador publica mas nunca consolida (nem sozinho, nem a pedido).
+        $consolidated = $counts['published'] > 0 && Gate::allows('manageAssessmentMoments', $class)
             ? $this->moments->onClassificationsPublished($class, $selected, $this->user(), $consolidateFinal)
             : null;
 

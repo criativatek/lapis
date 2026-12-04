@@ -185,7 +185,9 @@ class EvaluationSheetInovarExportController extends Controller
      */
     public function confirm(Request $request, SchoolClass $class, AcademicPeriod $period, string $token, UsageRecorder $usage): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        // Este é o passo que guarda a pauta e consolida o momento: os
+        // observadores podem rever a grelha (passos anteriores), não confirmá-la.
+        Gate::authorize('manageAssessmentMoments', $class);
         $this->guardPeriod($class, $period);
 
         $data = $request->validate([
@@ -732,6 +734,9 @@ class EvaluationSheetInovarExportController extends Controller
         SheetMomentKind $moment = SheetMomentKind::Final,
     ): array {
         return [
+            // Só quem pode consolidar vê o passo de confirmar (os observadores
+            // revêem a grelha, mas não consolidam).
+            'canConsolidate' => Gate::allows('manageAssessmentMoments', $class),
             'schoolClass' => [
                 'ulid' => $class->ulid,
                 'label' => $class->label,

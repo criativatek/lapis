@@ -10,7 +10,7 @@ import type { FormalMoment, FormalMomentState } from '@/types';
  * SÓ LEITURA. «Não realizado» é um intercalar que passou sem ser guardado:
  * informa, não alarma.
  */
-defineProps<{ moments: FormalMoment[] }>();
+withDefaults(defineProps<{ moments: FormalMoment[]; canConsolidate?: boolean }>(), { canConsolidate: true });
 
 function stateClasses(state: FormalMomentState): string {
     switch (state) {
@@ -44,7 +44,7 @@ function stateClasses(state: FormalMomentState): string {
                 </span>
                 <span class="flex items-center gap-3">
                     <Link
-                        v-if="moment.state === 'to_consolidate' && moment.href"
+                        v-if="canConsolidate && moment.state === 'to_consolidate' && moment.href"
                         :href="moment.href"
                         class="inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-2 hover:no-underline md:min-h-0"
                         :aria-label="`Consolidar: ${moment.title}`"

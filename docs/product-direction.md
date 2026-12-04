@@ -481,7 +481,7 @@ consolidar e sem retificar, e sem atribuir a autoria a quem importa
 **Quarta etapa — feito (0.210.0, decisões da issue #199):**
 *quem retifica* — o professor responsável pela avaliação (quem leciona a
 turma), não apenas o autor original, através de uma só habilidade
-(`rectifyAssessmentMoments`) que a E09 poderá alargar sem tocar nos
+(`manageAssessmentMoments`, antes `rectifyAssessmentMoments`) que a E09 poderá alargar sem tocar nos
 controladores; a autoria original e quem retificou ficam sempre distintas e
 visíveis. *Anulação em vez de eliminação* — o estado `annulled`, com motivo,
 sem apagar o momento, as versões nem o conteúdo; o anulado deixa de contar como
@@ -536,6 +536,13 @@ que nunca foram guardados, não se copiam do estado de hoje, e a comparação l�
 como «fundamentação não registada». O que não passa a verificação de integridade
 fica como registo original, identificado como histórico anterior à
 consolidação. Esquema de backup v29 ([domain-model.md §10.8](domain-model.md)).
+
+**Observadores (0.214.1):** os observadores de uma turma podem consultar e comparar
+momentos consolidados, dentro do seu âmbito de acesso, mas não podem consolidar,
+retificar ou anular momentos de avaliação (reservado ao professor titular e aos
+coprofessores); a «autorização de avaliação» fina fica para a E09. O histórico passa
+a apresentar os momentos pela data de referência da avaliação, da mais recente para a
+mais antiga.
 
 **Por fazer / Por decidir.** As dez decisões da issue #199 estão todas
 implementadas (quarta a oitava etapas). O que fica: a **integração em relatórios**

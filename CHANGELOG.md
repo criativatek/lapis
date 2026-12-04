@@ -25,6 +25,34 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.214.1] — 2026-12-08
+
+> **Observadores e ordem do histórico (E08).** Dois ajustes finais antes da publicação, sem
+> migrações e sem alterar o esquema de backup (continua v29).
+
+### Alterado
+
+- **Os observadores de uma turma consultam e comparam momentos consolidados, mas já não os
+  consolidam, retificam nem anulam.** Estas operações ficam reservadas ao professor titular e aos
+  coprofessores (`SchoolClassPolicy::manageAssessmentMoments`, que substitui
+  `rectifyAssessmentMoments`; a regra fina de «autorização de avaliação» fica para a E09).
+  Aplica-se, no servidor, a todas as portas que consolidam: guardar a Pauta (incluindo intervalo
+  próprio e «consolidar também»), criar uma avaliação intercalar, confirmar a exportação para o
+  Inovar, retificar e anular. **Publicar classificações** continua a ser permitido ao observador
+  (é outra permissão), mas a publicação já não consolida o momento final nem lho oferece. Todas as
+  leituras (histórico, pauta guardada, intercalar, comparação, CSV/Excel) ficam como estavam; as
+  restantes permissões (cotações, classificações, aulas, renomear ou eliminar uma intercalar
+  anterior à consolidação) não mudam.
+- **Interface.** As permissões vêm do servidor (`canConsolidate` na Pauta e no Inovar,
+  `canManageMoments` no histórico, na intercalar e na Estatística; na página das classificações,
+  `finalMoment` é nulo para o observador). Sem «Guardar esta pauta», «Consolidar», «Retificar»,
+  «Anular», «Guardar como avaliação intercalar» nem a caixa de consolidar o final; a Pauta explica
+  porquê.
+- **O histórico ordena os momentos pela data de referência da avaliação**, da mais recente para a
+  mais antiga, e não pelo instante da gravação (desempate: instante de confirmação e `id`).
+  Retificar um momento antigo já não o faz saltar para o topo; dentro de cada momento mantém-se a
+  versão em vigor primeiro e as anteriores da mais recente para a mais antiga.
+
 ## [0.214.0] — 2026-12-08
 
 > **Histórico anterior à consolidação (E08, decisão do ponto 9 da issue #199 — última etapa).**

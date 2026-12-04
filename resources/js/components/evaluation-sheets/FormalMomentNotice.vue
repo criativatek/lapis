@@ -11,7 +11,7 @@ import type { FormalMoment } from '@/types';
  * não guarda nenhuma preferência, não notifica ninguém, e não consolida nada —
  * consolidar é o professor a guardar a Pauta.
  */
-defineProps<{ moments: FormalMoment[] }>();
+withDefaults(defineProps<{ moments: FormalMoment[]; canConsolidate?: boolean }>(), { canConsolidate: true });
 
 function sentence(moment: FormalMoment): string {
     return moment.type === 'year_final'
@@ -29,7 +29,7 @@ function sentence(moment: FormalMoment): string {
         >
             <span>{{ sentence(moment) }}</span>
             <Link
-                v-if="moment.href"
+                v-if="moment.href && canConsolidate"
                 :href="moment.href"
                 preserve-scroll
                 class="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2 hover:no-underline md:min-h-0"

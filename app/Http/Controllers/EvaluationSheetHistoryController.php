@@ -56,7 +56,8 @@ class EvaluationSheetHistoryController extends Controller
 
     public function store(Request $request, SchoolClass $class, AcademicPeriod $period, UsageRecorder $usage): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        // Guardar a pauta é consolidar um momento: não é para observadores.
+        Gate::authorize('manageAssessmentMoments', $class);
 
         $validated = $request->validate([
             // The column is 200; validating to the same number means the
@@ -217,6 +218,9 @@ class EvaluationSheetHistoryController extends Controller
             // OS MOMENTOS FORMAIS DO ANO e o estado de cada um — uma leitura
             // do calendário e dos momentos válidos; nada se cria por abrir esta página.
             'formalMoments' => $this->formalMoments->for($class, now()),
+            // Retificar, anular e consolidar: o servidor diz quem pode (os
+            // observadores só consultam).
+            'canManageMoments' => Gate::allows('manageAssessmentMoments', $class),
             'moments' => $this->presenter->chains($class, fn (EvaluationSheetExport $export): array => $this->entry($export)),
             'entries' => $exports->map(fn (EvaluationSheetExport $export): array => $this->entry($export))->all(),
         ]);

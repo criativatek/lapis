@@ -136,6 +136,9 @@ class ClassStatisticsController extends Controller
                 'label' => $cutoff->label(),
                 'is_open' => $cutoff->isOpen(),
             ],
+            // Guardar uma avaliação intercalar é consolidar um momento: os
+            // observadores consultam, não guardam. Decidido no servidor.
+            'canManageMoments' => Gate::allows('manageAssessmentMoments', $class),
             // Offered in the form, never applied behind the teacher's back.
             'suggestedInterimName' => $selectedPeriod === null
                 ? null

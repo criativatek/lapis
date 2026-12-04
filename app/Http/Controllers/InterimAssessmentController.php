@@ -46,7 +46,8 @@ class InterimAssessmentController extends Controller
 
     public function store(Request $request, SchoolClass $class, UsageRecorder $usage): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        // Criar uma avaliação intercalar É consolidar um momento intercalar.
+        Gate::authorize('manageAssessmentMoments', $class);
 
         $validated = $request->validate([
             // The period must be one of THIS organization's, and the rule that
@@ -138,6 +139,8 @@ class InterimAssessmentController extends Controller
             // Presentation only: the export route is gated by the same
             // capability, and hiding a link is never what keeps anybody out.
             'canExportToInovar' => app(Entitlements::class)->allows('inovar_export'),
+            // Anular o momento: os observadores só consultam.
+            'canManageMoments' => Gate::allows('manageAssessmentMoments', $class),
             'periodUlid' => $interimAssessment->academicPeriod->ulid,
             'moment' => $this->presenter->bannerForInterim($interimAssessment),
             'interim' => [

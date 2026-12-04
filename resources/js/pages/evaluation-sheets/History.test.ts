@@ -448,3 +448,53 @@ describe('History — avaliação contínua do final do ano', () => {
         expect(hrefs).toContain('/classes/c1/momentos/my1/avaliacao-continua');
     });
 });
+
+describe('History — observadores', () => {
+    it('com canManageMoments a falso não há «Retificar», «Anular» nem «Consolidar», mas o histórico lê-se', () => {
+        const toConsolidate: FormalMoment = {
+            key: 'period_final:p2',
+            type: 'period_final',
+            type_label: 'Final de período',
+            moment: 'final',
+            period_ulid: 'p2',
+            unit_label: '2.º Semestre',
+            title: '2.º Semestre',
+            state: 'to_consolidate',
+            state_label: 'Por consolidar',
+            moment_ulid: null,
+            href: '/classes/c1/pauta-avaliacao/p2?consolidar=period_final',
+            starts_on: '2027-02-01',
+            ends_on: '2027-06-16',
+        };
+        const wrapper = mount(History, {
+            props: {
+                schoolClass: { ulid: 'c1', label: '7.º A', subject: 'Português' },
+                moments: [chain()],
+                formalMoments: [toConsolidate],
+                entries: [],
+                canManageMoments: false,
+            },
+        });
+        wrappers.push(wrapper);
+
+        expect(wrapper.find('[data-testid="moment-rectify-button"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="moment-annul-button"]').exists()).toBe(false);
+        expect(wrapper.findAll('a').some((link) => link.text() === 'Consolidar')).toBe(false);
+        expect(wrapper.text()).toContain('Versão 2 — válida');
+    });
+
+    it('com canManageMoments a verdadeiro mantém as ações', () => {
+        const wrapper = mount(History, {
+            props: {
+                schoolClass: { ulid: 'c1', label: '7.º A', subject: 'Português' },
+                moments: [chain()],
+                entries: [],
+                canManageMoments: true,
+            },
+        });
+        wrappers.push(wrapper);
+
+        expect(wrapper.find('[data-testid="moment-rectify-button"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="moment-annul-button"]').exists()).toBe(true);
+    });
+});
