@@ -365,10 +365,11 @@ class CustomIntervalTest extends TestCase
         $moment = $this->moment();
 
         $this->assertSame(CaptureEvaluationSheet::INTERVAL_VERSION, $moment->periodSheet->payload['version']);
-        $this->assertSame(
-            ['starts_on' => '2026-12-01', 'ends_on' => '2026-12-20', 'reading' => 'circumscribed', 'crosses_units' => false],
-            $moment->periodSheet->payload['interval'],
-        );
+        // O MySQL reordena as chaves de uma coluna JSON: comparam-se uma a uma, nunca o array inteiro.
+        foreach (['starts_on' => '2026-12-01', 'ends_on' => '2026-12-20', 'reading' => 'circumscribed', 'crosses_units' => false] as $key => $value) {
+            $this->assertSame($value, $moment->periodSheet->payload['interval'][$key]);
+        }
+        $this->assertCount(4, $moment->periodSheet->payload['interval']);
         $this->assertSame('accumulated', $moment->accumulatedSheet->payload['interval']['reading']);
         $this->assertSame('2026-12-01', $moment->periodSheet->interval_starts_on->toDateString());
         $this->assertSame('2026-12-20', $moment->periodSheet->interval_ends_on->toDateString());

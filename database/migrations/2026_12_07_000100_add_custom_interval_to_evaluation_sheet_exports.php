@@ -29,8 +29,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('evaluation_sheet_exports', function (Blueprint $table): void {
-            $table->date('interval_starts_on')->nullable()->after('effective_at');
-            $table->date('interval_ends_on')->nullable()->after('interval_starts_on');
+            $table->date('interval_starts_on')->nullable();
+            $table->date('interval_ends_on')->nullable();
         });
 
         if (in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
