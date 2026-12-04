@@ -293,8 +293,6 @@ class GenerateDataExport
         // second copy of the results themselves). Loaded here, once, from
         // exactly what the teacher's own classes reference — never the whole
         // organization's configuration (§83 data minimization).
-        $academicPeriods = AcademicPeriod::query()->whereIn('academic_year_id', $classes->pluck('academic_year_id')->unique())->get();
-
         // Schema v25 (E08) — the saved Pautas and the consolidation moments of these
         // same classes: the whole history of the Pauta, not only what a moment points at
         // (a Pauta kept before the moments existed is part of it). Both are immutable
@@ -309,8 +307,31 @@ class GenerateDataExport
             // The version a moment was consolidated under may no longer be the class's current one.
             ->merge($assessmentMoments->pluck('assessment_profile_version_id'))
             ->filter()->unique();
-        $profileVersions = AssessmentProfileVersion::query()->whereIn('id', $profileVersionIds)
+        // Issue #190 (E10) — the organization's responsible carries EVERY live
+        // profile of the organization with all its versions, used or not, so a
+        // restore into an empty account gets the profiles still never assigned.
+        // Anyone else (a member of an institutional organization) keeps the
+        // profiles in use by what is theirs. Deleted profiles never travel.
+        $carriesAllProfiles = $user->owns($organization);
+        $profileVersions = AssessmentProfileVersion::query()
+            ->where(function ($query) use ($profileVersionIds, $carriesAllProfiles, $organization): void {
+                $query->whereIn('id', $profileVersionIds);
+
+                if ($carriesAllProfiles) {
+                    $query->orWhereIn(
+                        'assessment_profile_id',
+                        AssessmentProfile::query()->where('organization_id', $organization->getKey())->select('id'),
+                    );
+                }
+            })
             ->with(['domains.domain', 'periods.academicPeriod'])
+            ->get();
+        // The periods of the classes' years, plus any a profile version weighs
+        // (an unused profile may belong to a year no class of this export has).
+        $academicPeriods = AcademicPeriod::query()
+            ->where(fn ($query) => $query
+                ->whereIn('academic_year_id', $classes->pluck('academic_year_id')->unique())
+                ->orWhereIn('id', $profileVersions->flatMap(fn (AssessmentProfileVersion $version) => $version->periods->pluck('academic_period_id'))->unique()))
             ->get();
         $profiles = AssessmentProfile::query()->whereIn('id', $profileVersions->pluck('assessment_profile_id')->unique())
             ->with(['academicYear', 'subject', 'gradeLevels'])

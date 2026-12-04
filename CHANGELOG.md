@@ -25,6 +25,134 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.209.0] — 2026-12-04
+
+> **Consolidação histórica da avaliação, terceira etapa (E08): os momentos e
+> as Pautas guardadas passam a viajar na exportação de dados e a ser repostos
+> no restauro.** O esquema de backup sobe para a **v25**. **Inclui uma
+> migração** (o autor de uma Pauta guardada e de um momento passa a poder
+> ficar por identificar, como nas outras coleções restauradas).
+
+### Adicionado
+
+- **Exportação.** O ficheiro leva as Pautas guardadas das turmas exportadas e
+  os momentos de consolidação, com as versões, o motivo das retificações e a
+  fundamentação. O conteúdo das Pautas viaja em entradas próprias do ficheiro,
+  compactas. A folha Excel de uma exportação para o Inovar não viaja.
+- **Restauro.** Os momentos são repostos tal como foram consolidados: nada é
+  recalculado, os conteúdos são conferidos pela sua assinatura e uma cadeia de
+  versões restaura-se inteira ou não se restaura. Uma conta que já tem um
+  momento fica sempre com a sua versão; nunca passa a haver duas versões
+  válidas. Restaurar duas vezes não duplica.
+- A pré-visualização do restauro mostra «Pautas guardadas» e «Momentos da
+  avaliação».
+
+### Notas
+
+- A autoria só se mantém quando quem restaura é quem tinha confirmado; nos
+  outros casos fica «Autor original não identificado».
+- Se o histórico das Pautas não couber no tamanho que o restauro lê, a
+  exportação não falha: omite essas duas coleções por inteiro, di-lo no
+  ficheiro e a pré-visualização do restauro avisa. O resto restaura-se
+  normalmente.
+- Um backup anterior (até à v24) importa como antes. Um backup v25 não é
+  lido por versões anteriores da aplicação.
+
+## [0.208.0] — 2026-12-04
+
+> **Consolidação histórica da avaliação, segunda etapa (E08).** A aplicação
+> passa a identificar e a sugerir os momentos formais a partir do calendário
+> do ano letivo, a consolidar o final do ano letivo e a consolidar o final do
+> período quando as classificações são publicadas. **Inclui uma migração**
+> (alarga os valores aceites na origem de um momento).
+
+### Adicionado
+
+- **Momentos formais sugeridos.** Para cada unidade temporal do ano letivo
+  (semestre, período ou módulo), a aplicação sabe se o momento intercalar e o
+  momento final estão consolidados, por consolidar, ainda por chegar ou não
+  realizados, e o mesmo para o final do ano letivo. A Pauta mostra um aviso
+  discreto quando o final da unidade aberta está por consolidar, com a ação
+  «Consolidar»; o histórico da Pauta lista os momentos formais do ano. A
+  aplicação sugere e nunca consolida sozinha.
+- **Final do ano letivo.** Consolida-se na Pauta da última unidade do ano,
+  com o título do final do ano: a leitura acumulada cobre o ano inteiro e a
+  do período fica circunscrita à última unidade.
+- **Publicar classificações consolida o final do período**, se ainda não
+  houver um momento final válido. Não é uma segunda operação e nunca impede
+  nem reverte a publicação.
+
+### Alterado
+
+- A linha temporal da análise, o Quadro Síntese, o percurso do aluno e as
+  listas para escolher uma avaliação intercalar leem só a versão em vigor de
+  cada momento. Uma versão substituída continua a abrir, marcada como tal, e
+  os relatórios e ficheiros já feitos não mudam.
+
+## [0.207.0] — 2026-12-03
+
+> **Consolidação histórica da avaliação, primeira etapa (E08).** Guardar a
+> Pauta, exportar para o Inovar ou criar uma avaliação intercalar passa a
+> consolidar um momento histórico da avaliação, que preserva a leitura do
+> período e a leitura acumulada e pode ser retificado com indicação do motivo.
+> **Inclui uma migração** (tabela nova `assessment_moments`; não altera dados
+> existentes).
+
+### Adicionado
+
+- **Momentos de consolidação.** Cada momento identifica o tipo (intercalar,
+  final de período ou personalizado), a data de referência, quem confirmou e
+  as regras em vigor (versão do perfil, escala, arredondamento, pesos dos
+  períodos). O conteúdo continua a ser o que já existia: as Pautas guardadas
+  e as avaliações intercalares. Não há uma segunda cópia dos resultados.
+- **As duas leituras ficam sempre guardadas.** Ao guardar a Pauta numa
+  leitura, a outra (período ou acumulada) é guardada com ela.
+- **Sem operações novas.** O momento nasce da confirmação que o professor já
+  fazia: guardar a Pauta, exportar para o Inovar, criar a avaliação
+  intercalar.
+- **Retificação com motivo.** Um momento pode ser retificado a partir do
+  histórico da Pauta. Fica uma versão nova, válida, e a anterior é preservada
+  e continua consultável, marcada como substituída. Se nada mudou desde a
+  consolidação, a retificação é recusada.
+- O histórico da Pauta passa a mostrar os momentos com as suas versões; a
+  Pauta guardada e a avaliação intercalar indicam o momento e a versão a que
+  pertencem.
+
+### Notas
+
+- Consolidar não encerra a avaliação nem impede o professor de continuar a
+  trabalhar: a Pauta, as classificações e os elementos continuam editáveis.
+- As Pautas e avaliações intercalares guardadas antes desta versão continuam
+  a abrir como antes e aparecem à parte no histórico.
+- Uma avaliação intercalar que pertença a uma cadeia de retificação deixa de
+  poder ser eliminada.
+- Ficam para etapas seguintes: sugestão automática dos momentos formais,
+  final do ano letivo, exportação e restauro dos momentos.
+
+## [0.206.0] — 2026-12-03
+
+> **A exportação de dados passa a incluir os perfis de avaliação ainda não
+> utilizados (E10, issue #190).**
+
+### Alterado
+
+- Quando quem exporta é o responsável da organização (o que inclui todas as
+  contas pessoais), o ficheiro leva todos os perfis de avaliação da
+  organização, com todas as suas versões, mesmo os que nenhuma turma usa. Um
+  restauro numa conta vazia repõe-os, e um perfil não utilizado eliminado
+  depois da exportação passa a aparecer para recuperação expressa.
+- Um membro que não é responsável continua a exportar só os perfis em uso no
+  que lhe pertence. Perfis eliminados continuam a não ser exportados.
+- O formato do ficheiro não muda (esquema de backup v24) e os backups
+  anteriores importam como antes. Restaurar nunca muda a versão do perfil de
+  uma turma.
+
+### Testes
+
+- Regressão para os princípios do versionamento: criar e ativar uma versão
+  nova não altera as turmas, e alterar domínios preserva pontuações e
+  resultados da versão anterior.
+
 ## [0.205.0] — 2026-12-03
 
 > **O histórico de auditoria passa a cobrir as operações que faltavam (E06,

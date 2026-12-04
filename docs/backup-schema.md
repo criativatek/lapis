@@ -100,7 +100,7 @@ aqui em vez de repetidos em cada linha da tabela:
 | `scales` (+ `levels` aninhados) | Sistema: nome · Custom: `ulid` | Uma escala de sistema (`kind = level`, `organization_id` nulo) nunca é criada, só correspondida; uma escala customizada e os seus níveis são restaurados por inteiro |
 | `instrument_types` | Sistema: código · Custom: `ulid` | Mesmo padrão das escalas |
 | `domains` | `ulid` | `parent_domain_ulid` ligado em duas passagens — só se o pai também resolver nesta mesma execução |
-| `assessment_profiles` | `ulid` | |
+| `assessment_profiles` | `ulid` | Quais entram depende de quem exporta: ver [Perfis de avaliação ainda não utilizados](#perfis-de-avaliação-ainda-não-utilizados-issue-190) |
 | `assessment_profile_versions` | `ulid` | Referencia a escala pelo objeto `{ulid, name, is_system}`, nunca por id — um id de destino não existe ainda em tempo de plano se a escala for `new` no mesmo backup |
 | `profile_version_domains`, `profile_version_periods` | Linha filha | Os pesos de domínio e de período de uma versão |
 
@@ -1023,6 +1023,46 @@ seleção nem fingerprint o comportamento é o de sempre. O resumo ganha
 e `assessment_profiles_recovered`. Uma linha `conflict` cujo registo existe com
 dados diferentes leva `changed: true` (subconjunto de `conflict`). A versão do
 esquema não muda: nada disto altera o ficheiro exportado.
+
+## Perfis de avaliação ainda não utilizados (issue #190)
+
+Até à 0.205.0 só viajavam os perfis ligados a uma versão **em uso** (turma,
+classificação ou modelo de autoavaliação do exportador). Um perfil que nenhuma
+turma usava ficava fora do ficheiro: um restauro numa conta vazia não o
+repunha e, se fosse eliminado, nunca aparecia para recuperar.
+
+Regra de seleção, em `GenerateDataExport`:
+
+- **Quem exporta é o responsável da organização** (`User::owns()`, o que inclui
+  todas as contas pessoais): entram **todos os perfis atuais da organização**,
+  utilizados ou não, com **todas** as versões (rascunho, ativa, substituída,
+  retirada) e tudo o que as versões referenciam — pesos de domínio, períodos
+  (mesmo de um ano letivo sem turmas no ficheiro), escala e níveis, domínios,
+  disciplina e ano letivo. É a mesma pessoa que cria e altera perfis e a única
+  que os recupera (0.204.0). A definição final de «exportação autorizada»
+  continua por decidir (product-direction §5.4); esta é a leitura conservadora.
+- **Quem exporta é um membro que não é responsável** de uma organização
+  institucional: como antes, só os perfis em uso no que lhe pertence.
+- **Os perfis eliminados não passam a viajar por esta regra**: um perfil
+  eliminado e nunca utilizado é lixo que o professor deitou fora. O
+  comportamento para perfis eliminados de que uma turma ainda usa uma versão
+  não muda. Nunca viajam perfis de outra organização.
+
+**A versão do esquema não sobe (continua v24).** São mais linhas das coleções que
+já existem, no mesmo formato (`assessment_profiles`, `assessment_profile_versions`,
+`profile_version_domains`, `profile_version_periods` e as referências que já
+levavam); nenhum campo novo e nenhuma semântica que um leitor v24 interpretasse
+mal — já aceitava versões e perfis sem turmas. Um backup anterior, sem estes
+perfis, importa exatamente como antes.
+
+No restauro um perfil não utilizado comporta-se como qualquer outro: numa conta
+vazia é criado, com as versões e os estados como factos (`is_current` só se
+repõe num perfil criado); já existente ⇒ `existing`/`conflict` pelas regras de
+sempre, sem duplicar perfis nem versões (identidade por `ulid` e, em
+alternativa, ano, disciplina, escalões e nome); eliminado depois da exportação ⇒
+`deleted`, recuperável só por escolha expressa do responsável. **Restaurar nunca
+aplica uma versão a uma turma nem ativa nada**: nenhuma turma muda de versão por
+causa de um restauro.
 
 ## Dívida futura (fora do âmbito desta fatia, de propósito)
 
