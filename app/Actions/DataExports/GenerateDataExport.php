@@ -1440,6 +1440,7 @@ class GenerateDataExport
             ->merge($instrumentStudentComments->pluck('updated_by'))
             ->merge($evaluationSheetExports->pluck('exported_by'))
             ->merge($assessmentMoments->pluck('confirmed_by'))
+            ->merge($assessmentMoments->pluck('annulled_by'))
             ->filter()->unique();
 
         return User::query()->withoutGlobalScopes()->whereIn('id', $ids)->get();
@@ -2228,8 +2229,8 @@ class GenerateDataExport
     /**
      * Schema v25 — a consolidation moment: the header of a saved reading (two Pautas, or one
      * interim assessment), its basis and its place in a chain of versions. The rectification
-     * reason is the teacher's own text and travels like the reasons of the classification
-     * rectifications. Nothing here is a result.
+     * reason (and, from v26, the annulment reason) is the teacher's own text and travels like the
+     * reasons of the classification rectifications. Nothing here is a result.
      *
      * @param  array{sheets: Collection<int, string>, interims: Collection<int, string>, moments: Collection<int, string>, blocks: array<string, string>}  $momentRefs
      * @param  BackupRefs  $refs
@@ -2261,6 +2262,10 @@ class GenerateDataExport
             'rectification_reason' => $moment->rectification_reason,
             'status' => $moment->status->value,
             'superseded_at' => $moment->superseded_at?->toIso8601String(),
+            // Schema v26 — the annulment: when, by whom (an email, like `confirmed_by_email`) and why.
+            'annulled_at' => $moment->annulled_at?->toIso8601String(),
+            'annulled_by_email' => $this->authorEmail($moment->annulled_by, $refs),
+            'annulment_reason' => $moment->annulment_reason,
             'confirmed_by_email' => $this->authorEmail($moment->confirmed_by, $refs),
             'confirmed_at' => $moment->confirmed_at->toIso8601String(),
         ];

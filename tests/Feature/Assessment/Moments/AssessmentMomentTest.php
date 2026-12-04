@@ -353,12 +353,34 @@ class AssessmentMomentTest extends TestCase
     }
 
     #[Test]
-    public function deleting_an_interim_without_a_chain_removes_header_and_photograph(): void
+    public function an_interim_with_a_moment_is_never_deleted_it_is_annulled(): void
     {
         $this->saveInterim()->assertRedirect();
 
         [$class] = $this->context();
         $interim = $this->asTenant(fn (): InterimAssessment => InterimAssessment::query()->firstOrFail());
+
+        $this->actingAs($this->teacher)
+            ->from("/classes/{$class->ulid}/avaliacoes-intercalares/{$interim->ulid}")
+            ->delete("/classes/{$class->ulid}/avaliacoes-intercalares/{$interim->ulid}")
+            ->assertSessionHasErrors('delete');
+
+        $this->asTenant(function (): void {
+            $this->assertSame(1, InterimAssessment::query()->count());
+            $this->assertSame(1, AssessmentMoment::query()->count());
+        });
+        $this->assertSame(0, AuditEvent::query()->where('event', 'interim_assessment.deleted')->count());
+    }
+
+    #[Test]
+    public function an_interim_kept_before_the_consolidation_has_no_moment_and_can_still_be_deleted(): void
+    {
+        $this->saveInterim()->assertRedirect();
+
+        [$class] = $this->context();
+        $interim = $this->asTenant(fn (): InterimAssessment => InterimAssessment::query()->firstOrFail());
+        // Uma fotografia anterior à consolidação histórica: sem cabeçalho.
+        $this->asTenant(fn (): mixed => AssessmentMoment::query()->delete());
 
         $this->actingAs($this->teacher)
             ->delete("/classes/{$class->ulid}/avaliacoes-intercalares/{$interim->ulid}")

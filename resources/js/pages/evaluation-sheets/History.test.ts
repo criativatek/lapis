@@ -73,6 +73,15 @@ function version(overrides: Partial<AssessmentMomentVersion> & Pick<AssessmentMo
         status: valid ? 'valid' : 'superseded',
         status_label: valid ? 'válida' : 'substituída',
         is_valid: valid,
+        is_annulled: false,
+        original_author: 'Ana Martins',
+        rectified_by: null,
+        rectified_at: null,
+        annulled_at: null,
+        annulled_by: null,
+        annulment_reason: null,
+        criteria_changes: [],
+        criteria_comparable: null,
         superseded_at: valid ? null : '2026-12-16T10:00:00+00:00',
         rectification_reason: null,
         readings: [entry(`${overrides.ulid}-p`, 'period'), entry(`${overrides.ulid}-a`, 'accumulated')],
@@ -85,7 +94,13 @@ function chain(): AssessmentMomentChain {
     return {
         key: 'm2',
         versions: [
-            version({ ulid: 'm2', version: 2, rectification_reason: 'Corrigi a classificação da Carolina.' }),
+            version({
+                ulid: 'm2',
+                version: 2,
+                rectified_by: 'Ana Martins',
+                rectified_at: '2026-12-16T10:00:00+00:00',
+                rectification_reason: 'Corrigi a classificação da Carolina.',
+            }),
             version({ ulid: 'm1', version: 1, is_valid: false }),
         ],
     };
@@ -122,7 +137,8 @@ describe('History — momentos', () => {
         expect(text).toContain('Versão 1 — substituída');
         expect(text.indexOf('Versão 2 — válida')).toBeLessThan(text.indexOf('Versão 1 — substituída'));
         expect(text).toContain('Final — 1.º Semestre');
-        expect(text).toContain('Motivo da retificação: Corrigi a classificação da Carolina.');
+        expect(text).toContain('Retificado por Ana Martins em');
+        expect(text).toContain('Corrigi a classificação da Carolina.');
         expect(wrapper.find('[data-testid="moment-superseded"]').text()).toContain('Versões anteriores');
     });
 
@@ -202,6 +218,124 @@ describe('History — momentos', () => {
         await flushPromises();
 
         expect(wrapper.text()).toContain('Nada mudou desde a consolidação');
+    });
+});
+
+describe('History — autoria, critérios e anulação', () => {
+    function rectifiedChain(): AssessmentMomentChain {
+        return {
+            key: 'm2',
+            versions: [
+                version({
+                    ulid: 'm2',
+                    version: 2,
+                    confirmed_by: 'Rui Pinto',
+                    rectified_by: 'Rui Pinto',
+                    rectified_at: '2026-12-16T10:00:00+00:00',
+                    rectification_reason: 'Corrigi uma nota lançada pela colega.',
+                    criteria_comparable: false,
+                    criteria_changes: [
+                        { code: 'rounding', label: 'arredondamento' },
+                        { code: 'absences', label: 'tratamento de ausências' },
+                    ],
+                }),
+                version({ ulid: 'm1', version: 1, is_valid: false }),
+            ],
+        };
+    }
+
+    it('diz o autor original e quem retificou, e o motivo', () => {
+        const wrapper = mountHistory({ moments: [rectifiedChain()] });
+
+        expect(wrapper.find('[data-testid="moment-original-author"]').text()).toBe('Ana Martins');
+        expect(wrapper.find('[data-testid="moment-rectified"]').text()).toContain('Retificado por Rui Pinto em');
+        expect(wrapper.find('[data-testid="moment-rectified"]').text()).toContain('Corrigi uma nota lançada pela colega.');
+        // A versão 1 continua a dizer quem a consolidou.
+        expect(wrapper.find('[data-testid="moment-superseded"]').text()).toContain('consolidada por Ana Martins');
+    });
+
+    it('sem autor original (restauro) diz «Autor original não identificado»', () => {
+        const orphan = version({ ulid: 'm1', version: 1, confirmed_by: null, original_author: null });
+        const wrapper = mountHistory({ moments: [{ key: 'm1', versions: [orphan] }] });
+
+        expect(wrapper.find('[data-testid="moment-original-author"]').text()).toBe('Autor original não identificado');
+    });
+
+    it('avisa que os critérios mudaram e que os resultados não são diretamente comparáveis', () => {
+        const wrapper = mountHistory({ moments: [rectifiedChain()] });
+
+        expect(wrapper.find('[data-testid="moment-criteria"]').text()).toBe(
+            'Critérios diferentes dos da versão anterior: arredondamento, tratamento de ausências. Os resultados das duas versões não são diretamente comparáveis.',
+        );
+    });
+
+    it('com os mesmos critérios (ou sem registo deles) não avisa', () => {
+        const same = { key: 'm2', versions: [version({ ulid: 'm2', version: 2, criteria_comparable: true })] };
+        const unknown = { key: 'm3', versions: [version({ ulid: 'm3', version: 2, criteria_comparable: null })] };
+
+        expect(mountHistory({ moments: [same] }).find('[data-testid="moment-criteria"]').exists()).toBe(false);
+        expect(mountHistory({ moments: [unknown] }).find('[data-testid="moment-criteria"]').exists()).toBe(false);
+    });
+
+    it('anular pede o motivo e só envia com pelo menos 10 caracteres, para a versão válida', async () => {
+        const wrapper = mountHistory({ moments: [chain()] });
+
+        expect(wrapper.find('[data-testid="moment-annul-button"]').classes()).toContain('min-h-11');
+
+        await wrapper.find('[data-testid="moment-annul-button"]').trigger('click');
+        await flushPromises();
+
+        expect(wrapper.find('[data-testid="moment-annul-submit"]').attributes('disabled')).toBeDefined();
+
+        await wrapper.find('[data-testid="moment-annul-reason"]').setValue('curto');
+        expect(wrapper.find('[data-testid="moment-annul-submit"]').attributes('disabled')).toBeDefined();
+
+        await wrapper.find('[data-testid="moment-annul-reason"]').setValue('Guardado por engano, não vale.');
+        expect(wrapper.find('[data-testid="moment-annul-submit"]').attributes('disabled')).toBeUndefined();
+
+        await wrapper.find('form').trigger('submit');
+
+        expect(mocks.post).toHaveBeenCalledTimes(1);
+        expect(mocks.post.mock.calls[0][0]).toBe('/classes/c1/momentos/m2/anular');
+        expect(mocks.post.mock.calls[0][1]).toEqual({ reason: 'Guardado por engano, não vale.' });
+
+        const options = mocks.post.mock.calls[0][2] as { onError: (errors: Record<string, string>) => void };
+        options.onError({ reason: 'Este momento já foi anulado.' });
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('Este momento já foi anulado.');
+    });
+
+    it('um momento anulado distingue-se, diz quem, quando e porquê, mantém as versões e já não se retifica nem se anula', () => {
+        const annulled = version({
+            ulid: 'm2',
+            version: 2,
+            is_valid: false,
+            is_annulled: true,
+            status: 'annulled',
+            status_label: 'anulada',
+            superseded_at: null,
+            rectified_by: 'Rui Pinto',
+            rectified_at: '2026-12-16T10:00:00+00:00',
+            rectification_reason: 'Corrigi uma nota.',
+            annulled_at: '2026-12-17T10:00:00+00:00',
+            annulled_by: 'Ana Martins',
+            annulment_reason: 'Guardado por engano, não vale',
+        });
+        const wrapper = mountHistory({ moments: [{ key: 'm2', versions: [annulled, version({ ulid: 'm1', version: 1, is_valid: false })] }] });
+
+        expect(wrapper.text()).toContain('Versão 2 — anulada');
+        expect(wrapper.find('[data-testid="moment-annulled"]').text()).toContain('Anulado por Ana Martins');
+        expect(wrapper.find('[data-testid="moment-annulled"]').text()).toContain('Guardado por engano, não vale');
+        expect(wrapper.find('[data-testid="moment-annulled"]').text()).toContain('continua consultável');
+        expect(wrapper.find('[data-testid="moment-card"]').classes()).toContain('border-red-300');
+        // Conteúdo e versões anteriores preservados e consultáveis.
+        expect(wrapper.find('a[href="/classes/c1/pauta-avaliacao/historico/m2-p"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/classes/c1/pauta-avaliacao/historico/m1-p"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="moment-superseded"]').text()).toContain('Versão 1 — substituída');
+        // Sem ações.
+        expect(wrapper.find('[data-testid="moment-rectify-button"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="moment-annul-button"]').exists()).toBe(false);
     });
 });
 

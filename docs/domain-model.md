@@ -512,13 +512,13 @@ Os momentos de consolidação (E08) deixam `assessment_moment.consolidated`
 (`kind`, `origin`, `class_id`, `academic_period_id`, `reference_date`,
 `version`), emitido ao guardar a pauta ou a grelha do Inovar, e
 `assessment_moment.rectified` (`class_id`, `previous_moment_id`, `version`,
-`kind`). Ao publicar as classificações de um período o evento é o mesmo, com
+`kind`) e `assessment_moment.annulled` (`class_id`, `version`, `kind`). Ao publicar as classificações de um período o evento é o mesmo, com
 `origin: classification_publish`: a publicação (`classification.published`) e o
 momento são dois factos distintos, cada um com o seu evento, e nenhum se
 duplica. Na avaliação intercalar não há segundo evento: o
 `interim_assessment.created` que já existia passa a levar `assessment_moment_id`.
-**O motivo da retificação e os títulos não vão para a auditoria**: vivem no
-momento.
+**O motivo da retificação ou da anulação e os títulos não vão para a
+auditoria**: vivem no momento.
 
 **Auditoria não é histórico pedagógico.** A auditoria responde a «quem fez o
 quê e quando», para segurança e prestação de contas; o histórico pedagógico
@@ -627,14 +627,32 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   arredondamento, ausências, pesos dos períodos, versão do motor e as versões
   e hashes dos payloads apontados — só cópias de valores, nunca texto livre).
   **Versões**: `version`, `root_id`, `rectifies_id` (única), `rectification_reason`
-  (obrigatório numa retificação), `status` (`valid`/`superseded`) e
-  `superseded_at`. Imutável: depois de criado só `status` e `superseded_at`
-  mudam, e só de válido para substituído. Sem eliminação lógica; só se elimina
-  o cabeçalho de uma intercalar sem cadeia de retificação, juntamente com a
-  fotografia. **Exportação e restauro** (v25, [backup-schema.md](backup-schema.md)): os
-  momentos e as Pautas guardadas viajam no backup pessoal com os hashes; o
-  restauro só insere, sem recalcular, sem consolidar nem retificar, mantém a
-  cadeia e a invariante de uma só versão válida e deixa `confirmed_by` (e
+  (obrigatório numa retificação), `status` (`valid`/`superseded`/`annulled`),
+  `superseded_at` e, na anulação, `annulled_at`, `annulled_by` e
+  `annulment_reason` (obrigatórios no estado anulado, nulos nos outros; CHECK em
+  MySQL). Imutável: depois de criado só mudam o estado e as colunas que lhe
+  correspondem, e só de válido para substituído (retificação) ou de válido para
+  anulado (anulação, sempre da versão em vigor; não há «desanular» e um
+  anulado não se retifica). Uma cadeia anulada fica sem versão válida, com as
+  versões preservadas. `confirmed_by` é sempre quem criou **essa** versão: o
+  autor original na versão 1, quem retificou nas seguintes; quem pode retificar
+  ou anular decide-se numa só habilidade, `SchoolClassPolicy::rectifyAssessmentMoments`
+  (hoje, quem leciona a turma). **Não se elimina nenhum momento formal**: uma
+  avaliação intercalar com momento anula-se; só as anteriores à consolidação
+  (sem cabeçalho) se eliminam. As leituras «em vigor» (`inForce()` nas pautas e
+  nas intercalares) excluem o conteúdo de momentos substituídos e anulados.
+  **Fundamentação v2**: a fundamentação de uma versão retificada leva um bloco
+  `rectification` — o hash da fundamentação anterior e a lista de fatores que
+  mudaram, por código (`profile_version`, `scale`, `rounding`, `absences`,
+  `domain_mode`, `period_mode`, `accumulated_mode`, `period_weights`, `domains`,
+  `domain_weights`, `previous_basis_unrecorded`) — e por isso entra no hash; a da
+  versão original não se toca, e as v1 (sem o bloco) continuam a ler-se. Na
+  fotografia intercalar só se compara o que ela guarda (não tem pesos de
+  domínios). **Exportação e restauro** (v25 e v26, [backup-schema.md](backup-schema.md)): os
+  momentos e as Pautas guardadas viajam no backup pessoal com os hashes, o estado
+  anulado incluído; o restauro só insere, sem recalcular, sem consolidar,
+  retificar nem anular, mantém a cadeia e a invariante de uma só versão válida
+  (ou, numa cadeia anulada, de uma só versão anulada, a última) e deixa `confirmed_by` (e
   `exported_by` da Pauta) nulo quando a autoria original não se associa a uma
   conta. **O que não é:** não fecha a avaliação (a pauta viva, as
   classificações e os elementos continuam editáveis), não recalcula nada, e

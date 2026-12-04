@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 25 (atual) | `Supported` | Como a v24, acrescentando `evaluation_sheet_exports` (as **Pautas guardadas**, com o conteúdo congelado e o hash) e `assessment_moments` (os **momentos de consolidação** que as agrupam, com a cadeia de versões, a fundamentação e o motivo das retificações) — E08, terceira etapa. Ausentes num backup v≤24 ⇒ nenhum momento, e tudo o resto importa como antes. Um backup v25 é recusado por código anterior (`UnsupportedNewer`). Ver [Momentos de consolidação e Pautas guardadas (schema v25)](#momentos-de-consolida%C3%A7%C3%A3o-e-pautas-guardadas-schema-v25) |
+| 26 (atual) | `Supported` | Como a v25, acrescentando o estado **anulado** aos momentos de consolidação (`assessment_moments[].status = annulled`) e os seus três dados — `annulled_at`, `annulled_by_email` e `annulment_reason` — e aceitando fundamentações v2 (com o bloco `rectification`) — E08, conclusão. Um backup v25 (sem esses campos) restaura como antes. Um backup v26 é recusado por código anterior (`UnsupportedNewer`). Ver [Momentos anulados (schema v26)](#momentos-anulados-schema-v26) |
+| 25 | `LegacyCompatible` | Como a v24, acrescentando `evaluation_sheet_exports` (as **Pautas guardadas**, com o conteúdo congelado e o hash) e `assessment_moments` (os **momentos de consolidação** que as agrupam, com a cadeia de versões, a fundamentação e o motivo das retificações) — E08, terceira etapa. Ausentes num backup v≤24 ⇒ nenhum momento, e tudo o resto importa como antes. Um backup v25 é recusado por código anterior (`UnsupportedNewer`). Ver [Momentos de consolidação e Pautas guardadas (schema v25)](#momentos-de-consolida%C3%A7%C3%A3o-e-pautas-guardadas-schema-v25) |
 | 24 | `LegacyCompatible` | Como a v23, acrescentando `lesson_reminders` (issue #76): o **lembrete pessoal do professor numa aula** (`ulid`, `lesson_ulid`, `body`, `owner_email`, `created_at`, `updated_at`). Só saem os lembretes de QUEM EXPORTA — nunca os de um colega da turma nem os legados sem titular — e `lesson_summaries[].private_notes` deixa de existir no ficheiro. Ausente num backup v≤23 ⇒ zero lembretes. Um backup v24 é recusado por código anterior (`UnsupportedNewer`). Ver [Lembretes pessoais das aulas (schema v24)](#lembretes-pessoais-das-aulas-schema-v24) |
 | 23 | `LegacyCompatible` | Como a v22, acrescentando `instrument_student_comments` (0.200.0): o **comentário privado do professor sobre um aluno num elemento de avaliação** («Apanhado a copiar na Q2»). Uma linha por (elemento, inscrição), texto até 2000 carateres; um comentário vazio nunca existe, logo nunca é exportado. Só saem os dos elementos das turmas que a exportação já inclui. **Não viaja na importação de uma grelha para outra turma** — só no backup, que restaura a mesma turma. Ausente num backup v≤22 ⇒ zero comentários restaurados, nunca um erro, e nada é apagado no destino. Um backup v23 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os comentários em silêncio. Ver [Comentários sobre alunos (schema v23)](#coment%C3%A1rios-sobre-alunos-schema-v23) |
 | 22 | `LegacyCompatible` | Como a v21, acrescentando o **comentário privado do professor sobre uma questão/critério** de um elemento de avaliação: `instrument_items[].criterion_note` (texto até 2000 carateres, ou `null`). É metadado pedagógico da grelha — nunca uma nota nem um comentário de um aluno — e acompanha a grelha quando esta é copiada para outra. Ausente num backup v≤21 ⇒ `null`, e nada mais muda. Um backup v22 é recusado por código anterior (`UnsupportedNewer`): senão descartaria a coluna em silêncio. Restauro de um backup v21 num código v22: todos os comentários ficam nulos. |
@@ -54,10 +55,10 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 | 3 | `LegacyCompatible` | Só turmas/alunos/inscrições com `enrolled_on`; elementos de avaliação e classificações não existiam ainda no formato — linhas que os precisassem seriam `unsupported` |
 | 2 | `LegacyCompatible` | Como a 3, mas sem `enrollments[].enrolled_on` — uma inscrição sem essa data não pode ser **criada** em segurança |
 | < 2 | `Invalid` | Ficheiro recusado por inteiro |
-| > 25 | `UnsupportedNewer` | Ficheiro recusado por inteiro — backup de uma versão do Lapispro mais recente do que este código entende |
+| > 26 | `UnsupportedNewer` | Ficheiro recusado por inteiro — backup de uma versão do Lapispro mais recente do que este código entende |
 
 `App\Support\Import\Backup\BackupSchemaCompatibility` é a única fonte desta
-tabela em código (`CURRENT = 25`, `MINIMUM_SUPPORTED = 2`). Não existe
+tabela em código (`CURRENT = 26`, `MINIMUM_SUPPORTED = 2`). Não existe
 ramificação em nenhum ponto do pipeline com base em `schema_version` — cada
 coleção nova simplesmente está ausente (`?? []`) num backup mais antigo, e o
 pipeline trata "ausente" e "vazio" da mesma forma. Um backup v2 ou v3 continua
@@ -921,7 +922,8 @@ continuam disponíveis.
 | `basis`, `basis_hash` | objeto, sha256 | a fundamentação. **Hash verificado** como o das pautas |
 | `version`, `root_ulid`, `rectifies_ulid` | inteiro, ULID/`null` | a cadeia |
 | `rectification_reason` | texto ou `null` | texto do professor: viaja, como os motivos das retificações de classificações; nunca aparece nas razões da pré-visualização nem na auditoria |
-| `status`, `superseded_at` | `valid`/`superseded`, ISO 8601 ou `null` | coerentes entre si |
+| `status`, `superseded_at` | `valid`/`superseded`/`annulled`, ISO 8601 ou `null` | coerentes entre si (`superseded_at` só no substituído) |
+| `annulled_at`, `annulled_by_email`, `annulment_reason` | ISO 8601 ou `null`, email ou `null`, texto ou `null` | **v26.** Só no estado `annulled` (data e motivo obrigatórios; o autor resolve-se como `confirmed_by_email`); ausentes num backup v25 |
 | `confirmed_by_email`, `confirmed_at` | email ou `null`, ISO 8601 | autoria |
 
 **Validação** (`ValidateAssessmentMomentRows`). Cada linha é recusada por si
@@ -930,7 +932,8 @@ repetir texto do professor. As cadeias são julgadas **por inteiro** e recusadas
 **por inteiro**: uma retificação aponta para a versão imediatamente anterior, do
 mesmo ficheiro, da mesma turma, período e tipo, que consta como substituída; cada
 versão tem no máximo um sucessor; uma substituída tem sucessor; **exatamente uma
-versão válida por cadeia**; e uma pauta ou intercalar pertence a um só momento.
+versão válida por cadeia** — ou, numa cadeia anulada, **uma só versão anulada, que é a
+última, e nenhuma válida**; e uma pauta ou intercalar pertence a um só momento.
 
 **Restauro** (`BuildAssessmentMomentsPlan`, `WriteEvaluationSheetExports`,
 `WriteAssessmentMoments`): só `INSERT`, na transação do restauro, depois das
@@ -991,6 +994,19 @@ a pré-visualização do restauro e o ecrã de «Importação concluída» dizem
 dados continuam na conta de origem.
 
 **Rollback.** Ver [assessment-moments-recovery.md](assessment-moments-recovery.md).
+
+### Momentos anulados (schema v26)
+
+A v26 leva o estado `annulled` dos momentos (ver [domain-model.md §10.8](domain-model.md)):
+`annulled_at`, `annulled_by_email` e `annulment_reason`, o texto escrito pelo professor
+(viaja como o motivo de uma retificação e nunca aparece na auditoria nem nas razões da
+pré-visualização). Uma cadeia anulada restaura-se **inteira**, com as versões substituídas
+e a anulada, e **sem nenhuma versão válida**; a invariante verificada depois de escrever
+passa a ser «uma versão válida, ou uma só anulada». **Autoria**: `annulled_by` resolve-se
+exatamente como `confirmed_by` — só fica preenchido quando o email é o de quem confirma a
+importação; senão fica vazio e a interface não nomeia ninguém. As fundamentações v2 (bloco
+`rectification`) restauram-se como qualquer outra: o hash verifica-as, e as v1 continuam a
+aceitar-se. Um backup v25 não tem estes campos: lê-se como «sem anulações».
 
 ## Registos eliminados no destino e recuperação expressa
 

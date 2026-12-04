@@ -553,16 +553,34 @@ export type AssessmentMomentSummary = {
     interval_starts_on: string;
     interval_ends_on: string;
     confirmed_at: string;
+    /** Quem criou ESTA versão: o autor original na versão 1, quem retificou nas seguintes. */
     confirmed_by: string | null;
     origin: string;
     origin_label: string;
     version: number;
-    status: 'valid' | 'superseded';
+    status: 'valid' | 'superseded' | 'annulled';
     status_label: string;
     is_valid: boolean;
+    /** Anulado: nada se apagou, mas já não conta como momento consolidado. */
+    is_annulled: boolean;
     superseded_at: string | null;
     /** O motivo com que ESTA versão retificou a anterior. Null na primeira. */
     rectification_reason: string | null;
+    /**
+     * Quem confirmou a versão 1 da cadeia — nunca muda. Null só num momento restaurado
+     * cuja autoria não foi possível associar («Autor original não identificado»).
+     */
+    original_author: string | null;
+    /** Quem retificou (cria) esta versão e quando. Null na versão original. */
+    rectified_by: string | null;
+    rectified_at: string | null;
+    annulled_at: string | null;
+    annulled_by: string | null;
+    annulment_reason: string | null;
+    /** O que mudou nos critérios em relação à versão anterior, por código estável. */
+    criteria_changes: { code: string; label: string }[];
+    /** Null quando não se sabe (versão original, ou retificação anterior ao registo dos critérios). */
+    criteria_comparable: boolean | null;
 };
 
 /** Uma versão de um momento, no histórico da Pauta. */
@@ -594,6 +612,14 @@ export type AssessmentMomentSupersededBy = {
     confirmed_by: string | null;
 };
 
+/** A anulação de uma cadeia, vista de uma versão substituída dela. */
+export type AssessmentMomentChainAnnulment = {
+    version: number;
+    reason: string | null;
+    annulled_at: string | null;
+    annulled_by: string | null;
+};
+
 /** A faixa de uma pauta guardada aberta, ou a etiqueta de uma avaliação intercalar. */
 export type AssessmentMomentBanner = AssessmentMomentSummary & {
     /** Só nas pautas: qual das duas leituras se está a ver. */
@@ -602,4 +628,6 @@ export type AssessmentMomentBanner = AssessmentMomentSummary & {
     other_reading?: { ulid: string; scope_label: string } | null;
     valid_version: AssessmentMomentValidLink | null;
     superseded_by: AssessmentMomentSupersededBy | null;
+    /** Numa versão substituída cuja cadeia acabou anulada. */
+    chain_annulment?: AssessmentMomentChainAnnulment | null;
 };

@@ -363,6 +363,9 @@ class BuildAssessmentMomentsPlan
     private function newRow(array $row, Organization $destination, User $actor, bool $ulidTakenElsewhere, Collection $classesByUlid, Collection $profileVersionsByUlid): array
     {
         $authorId = $this->resolveAuthor($row['confirmed_by_email'], $actor);
+        // The annulling account is resolved exactly like the confirming one: by email, never the
+        // account that imports, and null when it cannot be told.
+        $annulledBy = $row['status'] === 'annulled' ? $this->resolveAuthor($row['annulled_by_email'], $actor) : null;
 
         // The profile version the moment was consolidated under: a file's own (new or already
         // there), else one the destination has by ulid, else none — the column is nullable and
@@ -396,9 +399,10 @@ class BuildAssessmentMomentsPlan
             'version' => $row['version'], 'root_ulid' => $row['root_ulid'], 'rectifies_ulid' => $row['rectifies_ulid'],
             'rectification_reason' => $row['rectification_reason'],
             'status' => $row['status'], 'superseded_at' => $row['superseded_at'],
+            'annulled_at' => $row['annulled_at'], 'annulled_by' => $annulledBy, 'annulment_reason' => $row['annulment_reason'],
             'confirmed_by' => $authorId, 'confirmed_at' => $row['confirmed_at'],
-            'author_unresolved' => $authorId === null,
-            'notice' => $authorId === null ? $this->unresolvedAuthorNotice('deste momento') : null,
+            'author_unresolved' => $authorId === null || ($row['status'] === 'annulled' && $annulledBy === null),
+            'notice' => $authorId === null || ($row['status'] === 'annulled' && $annulledBy === null) ? $this->unresolvedAuthorNotice('deste momento') : null,
         ];
     }
 

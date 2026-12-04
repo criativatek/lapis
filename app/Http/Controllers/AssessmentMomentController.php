@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AssessmentMoment;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Services\Assessment\Moments\AnnulAssessmentMoment;
 use App\Services\Assessment\Moments\RectifyAssessmentMoment;
 use App\Support\Assessment\AssessmentMomentException;
 use App\Support\Assessment\EvaluationSheetException;
@@ -15,20 +16,26 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Retificar um momento histórico da avaliação.
+ * Retificar ou anular um momento histórico da avaliação.
  *
  * Só escreve: a consulta dos momentos vive no histórico da Pauta e nas páginas
  * das avaliações intercalares, e não há aqui nenhum ecrã novo (product-direction
  * §3.5). A retificação nunca edita nada — cria a versão seguinte
- * (RectifyAssessmentMoment).
+ * (RectifyAssessmentMoment); a anulação não apaga nada (AnnulAssessmentMoment).
+ *
+ * QUEM PODE: o professor responsável pela avaliação — quem leciona a turma —,
+ * e não necessariamente quem a consolidou (`rectifyAssessmentMoments`).
  */
 class AssessmentMomentController extends Controller
 {
-    public function __construct(protected RectifyAssessmentMoment $rectifier) {}
+    public function __construct(
+        protected RectifyAssessmentMoment $rectifier,
+        protected AnnulAssessmentMoment $annuller,
+    ) {}
 
     public function rectify(Request $request, SchoolClass $class, AssessmentMoment $moment): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('rectifyAssessmentMoments', $class);
 
         // Um momento de outra turma não é desta, mesmo dentro da mesma
         // organização: sem isto o ulid do URL é um IDOR entre colegas.
@@ -48,6 +55,25 @@ class AssessmentMomentController extends Controller
         }
 
         return back()->with('success', 'Momento retificado. A versão anterior foi preservada.');
+    }
+
+    public function annul(Request $request, SchoolClass $class, AssessmentMoment $moment): RedirectResponse
+    {
+        Gate::authorize('rectifyAssessmentMoments', $class);
+
+        abort_unless((int) $moment->class_id === (int) $class->id, 404);
+
+        $validated = $request->validate([
+            'reason' => ['required', 'string', 'min:10', 'max:1000'],
+        ], [], ['reason' => 'motivo da anulação']);
+
+        try {
+            $this->annuller->annul($moment, $this->user($request), $validated['reason']);
+        } catch (AssessmentMomentException $exception) {
+            throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
+        }
+
+        return back()->with('success', 'Momento anulado. Nada foi apagado: continua consultável.');
     }
 
     protected function user(Request $request): User

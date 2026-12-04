@@ -714,7 +714,7 @@ class FormalMomentsTest extends TestCase
         $this->rectify($first)->assertSessionHasNoErrors();
 
         $this->asTenant(function () use ($first, $hashBefore): void {
-            $inForce = EvaluationSheetExport::query()->notSuperseded()->pluck('id')->all();
+            $inForce = EvaluationSheetExport::query()->inForce()->pluck('id')->all();
 
             $this->assertNotContains($first->period_sheet_id, $inForce);
             $this->assertNotContains($first->accumulated_sheet_id, $inForce);
@@ -772,7 +772,7 @@ class FormalMomentsTest extends TestCase
         $current = $this->asTenant(fn (): InterimAssessment => InterimAssessment::query()->findOrFail($this->moment()->interim_assessment_id));
 
         $this->asTenant(function () use ($old, $current): void {
-            $this->assertSame([$current->id], InterimAssessment::query()->notSuperseded()->pluck('id')->all());
+            $this->assertSame([$current->id], InterimAssessment::query()->inForce()->pluck('id')->all());
             $this->assertContains($old->id, InterimAssessment::query()->pluck('id')->all());
         });
 

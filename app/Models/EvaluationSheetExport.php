@@ -139,21 +139,21 @@ class EvaluationSheetExport extends Model
     }
 
     /**
-     * SÓ AS PAUTAS QUE NÃO PERTENCEM A UMA VERSÃO SUBSTITUÍDA de um momento
-     * (E08), nas duas leituras. Uma pauta guardada antes da consolidação, ou que
-     * pertence à versão válida, entra; a que pertence a uma versão anterior à
-     * retificação, não. Para leituras que tratam as pautas como a história em
-     * vigor — abrir uma substituída continua possível e diz que o foi.
+     * SÓ AS PAUTAS EM VIGOR (E08), nas duas leituras: uma pauta guardada antes
+     * da consolidação, ou que pertence à versão válida de um momento, entra; a
+     * que pertence a uma versão substituída por retificação ou a um momento
+     * ANULADO, não. Para leituras que tratam as pautas como a história em
+     * vigor — abrir uma substituída ou anulada continua possível e diz que o foi.
      *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
-    public function scopeNotSuperseded(Builder $query): Builder
+    public function scopeInForce(Builder $query): Builder
     {
         return $query->whereNotExists(function ($sub): void {
             $sub->selectRaw('1')
                 ->from('assessment_moments')
-                ->where('assessment_moments.status', AssessmentMomentStatus::Superseded->value)
+                ->whereIn('assessment_moments.status', [AssessmentMomentStatus::Superseded->value, AssessmentMomentStatus::Annulled->value])
                 ->where(function ($either): void {
                     $either->whereColumn('assessment_moments.period_sheet_id', 'evaluation_sheet_exports.id')
                         ->orWhereColumn('assessment_moments.accumulated_sheet_id', 'evaluation_sheet_exports.id');

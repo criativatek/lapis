@@ -252,7 +252,7 @@ class ReportController extends Controller
             // oferecem para um relatório novo (E08). Os relatórios já feitos
             // sobre elas guardam a sua própria cópia e abrem como estavam.
             'interimAssessments' => InterimAssessment::query()
-                ->notSuperseded()
+                ->inForce()
                 ->where('class_id', $class->id)
                 ->orderByDesc('reference_date')
                 ->get()

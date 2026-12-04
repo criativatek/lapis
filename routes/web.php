@@ -978,6 +978,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // Retificar um momento histórico: cria a versão seguinte, com motivo, e
         // preserva a anterior (product-direction §3.4).
         Route::post('classes/{class}/momentos/{moment}/retificar', [AssessmentMomentController::class, 'rectify'])->name('assessment-moments.rectify');
+        // Anular a versão em vigor, com motivo: nada se apaga, e o momento deixa
+        // de contar como consolidado.
+        Route::post('classes/{class}/momentos/{moment}/anular', [AssessmentMomentController::class, 'annul'])->name('assessment-moments.annul');
         // O ficheiro de um registo. Declarada ANTES de `historico/{export}` por
         // higiene, e deliberadamente FORA de `module:inovar_export`: um registo
         // já criado continua a ser da escola, e um plano que muda não pode

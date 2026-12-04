@@ -210,7 +210,7 @@ class InterimAssessmentController extends Controller
         // Comparar é uma leitura analítica: só da versão em vigor. Uma
         // fotografia substituída por retificação continua a abrir-se (história),
         // mas não se compara como se fosse a que vale (E08, §3.4.2).
-        abort_unless(InterimAssessment::query()->notSuperseded()->whereKey($interimAssessment->id)->exists(), 404);
+        abort_unless(InterimAssessment::query()->inForce()->whereKey($interimAssessment->id)->exists(), 404);
 
         return Inertia::render('results/InterimComparison', [
             'schoolClass' => [
@@ -227,23 +227,24 @@ class InterimAssessmentController extends Controller
         Gate::authorize('update', $class);
         abort_unless((int) $interimAssessment->class_id === (int) $class->id, 404);
 
-        // AS VERSÕES PRESERVAM-SE (product-direction §3.4.2). Uma fotografia
-        // cujo momento foi retificado, ou que é ela própria uma retificação,
-        // é conteúdo de uma cadeia e não se elimina; as outras continuam a
-        // poder ser eliminadas, e levam o cabeçalho com elas.
+        // OS MOMENTOS FORMAIS NÃO SE ELIMINAM DEFINITIVAMENTE (product-direction
+        // §3.4). Uma fotografia que tem momento — em qualquer estado, e em
+        // qualquer versão da cadeia — anula-se, com motivo; só as anteriores à
+        // consolidação, que não têm momento, continuam a poder eliminar-se.
         $moment = AssessmentMoment::query()->where('interim_assessment_id', $interimAssessment->id)->first();
 
-        if ($moment !== null && $moment->isInRectificationChain()) {
-            throw ValidationException::withMessages(['delete' => AssessmentMomentException::inRectificationChain()->getMessage()]);
+        if ($moment !== null) {
+            throw ValidationException::withMessages([
+                'delete' => $moment->isInRectificationChain()
+                    ? AssessmentMomentException::inRectificationChain()->getMessage()
+                    : AssessmentMomentException::hasMoment()->getMessage(),
+            ]);
         }
 
         $interimAssessmentId = $interimAssessment->id;
         $name = $interimAssessment->name;
 
-        DB::transaction(function () use ($moment, $interimAssessment): void {
-            $moment?->delete();
-            $interimAssessment->delete();
-        });
+        $interimAssessment->delete();
 
         $this->audit->record(
             'interim_assessment.deleted',

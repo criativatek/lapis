@@ -3,6 +3,7 @@
 namespace App\Services\Assessment\Moments;
 
 use App\Models\AssessmentMoment;
+use App\Models\AssessmentMomentStatus;
 use App\Models\EvaluationSheetExport;
 use App\Models\InterimAssessment;
 use App\Models\SchoolClass;
@@ -14,6 +15,10 @@ use Illuminate\Support\Collection;
  * Os rótulos temporais vêm dos payloads congelados e nunca do período como
  * está configurado hoje: renomear «1.º Semestre» em fevereiro não reescreve o
  * que o histórico diz de dezembro.
+ *
+ * DUAS AUTORIAS, SEMPRE DISTINTAS. O AUTOR ORIGINAL é quem confirmou a versão 1
+ * da cadeia e nunca muda; QUEM RETIFICOU é quem criou cada versão seguinte.
+ * Uma versão anulada diz também quem a anulou, quando e porquê.
  */
 class PresentAssessmentMoment
 {
@@ -28,7 +33,7 @@ class PresentAssessmentMoment
     {
         $moments = AssessmentMoment::query()
             ->where('class_id', $class->id)
-            ->with(['periodSheet.exporter', 'accumulatedSheet.exporter', 'interimAssessment', 'confirmer'])
+            ->with(['periodSheet.exporter', 'accumulatedSheet.exporter', 'interimAssessment', 'confirmer', 'annuller', 'root.confirmer'])
             ->orderByDesc('version')
             ->get();
 
@@ -36,11 +41,15 @@ class PresentAssessmentMoment
             ->groupBy(fn (AssessmentMoment $moment): int => $moment->chainRootId())
             ->map(function (Collection $versions) use ($class, $sheetEntry): array {
                 $versions = $versions->sortByDesc('version')->values();
-                $valid = $versions->first(fn (AssessmentMoment $moment): bool => $moment->isValid()) ?? $versions->first();
+                // A versão em vigor, ou — se a cadeia foi anulada — a anulada,
+                // que é sempre a última; nunca uma substituída ao acaso.
+                $valid = $versions->first(fn (AssessmentMoment $moment): bool => $moment->isValid())
+                    ?? $versions->first(fn (AssessmentMoment $moment): bool => $moment->isAnnulled())
+                    ?? $versions->first();
 
                 return [
                     'key' => $valid->ulid,
-                    'versions' => $versions->sortBy(fn (AssessmentMoment $moment): int => $moment->isValid() ? 0 : 1)
+                    'versions' => $versions->sortBy(fn (AssessmentMoment $moment): int => $moment->status === AssessmentMomentStatus::Superseded ? 1 : 0)
                         ->values()
                         ->map(fn (AssessmentMoment $moment): array => $this->version($class, $moment, $sheetEntry))
                         ->all(),
@@ -107,9 +116,55 @@ class PresentAssessmentMoment
             'status' => $moment->status->value,
             'status_label' => $moment->status->label(),
             'is_valid' => $moment->isValid(),
+            'is_annulled' => $moment->isAnnulled(),
             'superseded_at' => $moment->superseded_at?->toIso8601String(),
             'rectification_reason' => $moment->rectification_reason,
+            // A AUTORIA ORIGINAL: quem confirmou a versão 1 da cadeia. Null só
+            // num momento restaurado cuja autoria não foi possível associar.
+            'original_author' => $this->originalAuthor($moment),
+            // QUEM RETIFICOU esta versão (as retificações são versões ≥ 2) e
+            // quando. Null na versão original.
+            'rectified_by' => $moment->rectifies_id === null ? null : $moment->confirmer?->name,
+            'rectified_at' => $moment->rectifies_id === null ? null : $moment->confirmed_at->toIso8601String(),
+            'annulled_at' => $moment->annulled_at?->toIso8601String(),
+            'annulled_by' => $moment->annuller?->name,
+            'annulment_reason' => $moment->annulment_reason,
+            ...$this->criteria($moment),
         ];
+    }
+
+    protected function originalAuthor(AssessmentMoment $moment): ?string
+    {
+        if ($moment->root_id === null) {
+            return $moment->confirmer?->name;
+        }
+
+        return $moment->root?->confirmer?->name;
+    }
+
+    /**
+     * O que mudou nos CRITÉRIOS desta versão em relação à anterior, tal como a
+     * fundamentação o registou ao retificar. Só as retificações a partir da
+     * fundamentação v2 o dizem; nas outras `criteria_comparable` é null («não
+     * sabemos»), e nunca «sim» por omissão.
+     *
+     * @return array{criteria_changes: list<array{code: string, label: string}>, criteria_comparable: bool|null}
+     */
+    protected function criteria(AssessmentMoment $moment): array
+    {
+        $block = $moment->basis['rectification'] ?? null;
+
+        if ($moment->rectifies_id === null || ! is_array($block) || ! is_array($block['changed'] ?? null)) {
+            return ['criteria_changes' => [], 'criteria_comparable' => null];
+        }
+
+        $changes = [];
+
+        foreach ($block['changed'] as $code) {
+            $changes[] = ['code' => (string) $code, 'label' => AssessmentMomentBasis::changeLabel((string) $code)];
+        }
+
+        return ['criteria_changes' => $changes, 'criteria_comparable' => $changes === []];
     }
 
     /**
@@ -122,7 +177,7 @@ class PresentAssessmentMoment
     {
         $moment = AssessmentMoment::query()
             ->where(fn ($query) => $query->where('period_sheet_id', $export->id)->orWhere('accumulated_sheet_id', $export->id))
-            ->with(['periodSheet', 'accumulatedSheet', 'confirmer'])
+            ->with(['periodSheet', 'accumulatedSheet', 'confirmer', 'annuller', 'root.confirmer'])
             ->first();
 
         if ($moment === null) {
@@ -145,6 +200,7 @@ class PresentAssessmentMoment
             ],
             'valid_version' => $this->validVersionLink($moment, $valid, $validSheet?->ulid, null),
             'superseded_by' => $this->supersededBy($moment),
+            'chain_annulment' => $this->chainAnnulment($moment),
         ];
     }
 
@@ -157,7 +213,7 @@ class PresentAssessmentMoment
     {
         $moment = AssessmentMoment::query()
             ->where('interim_assessment_id', $interim->id)
-            ->with(['confirmer'])
+            ->with(['confirmer', 'annuller', 'root.confirmer'])
             ->first();
 
         if ($moment === null) {
@@ -170,6 +226,7 @@ class PresentAssessmentMoment
             ...$this->summary($moment),
             'valid_version' => $this->validVersionLink($moment, $valid, null, $valid?->interimAssessment?->ulid),
             'superseded_by' => $this->supersededBy($moment),
+            'chain_annulment' => $this->chainAnnulment($moment),
         ];
     }
 
@@ -177,7 +234,7 @@ class PresentAssessmentMoment
     {
         return AssessmentMoment::query()
             ->inChainOf($moment)
-            ->where('status', 'valid')
+            ->where('status', AssessmentMomentStatus::Valid->value)
             ->with(['periodSheet', 'accumulatedSheet', 'interimAssessment'])
             ->first();
     }
@@ -198,6 +255,33 @@ class PresentAssessmentMoment
             'version' => $valid->version,
             'sheet_ulid' => $sheetUlid,
             'interim_ulid' => $interimUlid,
+        ];
+    }
+
+    /**
+     * Numa versão SUBSTITUÍDA cuja cadeia acabou anulada: a anulação, para a
+     * faixa dizer que o momento deixou de valer. Null na própria versão anulada
+     * (já o diz) e quando a cadeia não foi anulada.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function chainAnnulment(AssessmentMoment $moment): ?array
+    {
+        if ($moment->isAnnulled() || $moment->isValid()) {
+            return null;
+        }
+
+        $annulled = AssessmentMoment::query()
+            ->inChainOf($moment)
+            ->where('status', AssessmentMomentStatus::Annulled->value)
+            ->with('annuller')
+            ->first();
+
+        return $annulled === null ? null : [
+            'version' => $annulled->version,
+            'reason' => $annulled->annulment_reason,
+            'annulled_at' => $annulled->annulled_at?->toIso8601String(),
+            'annulled_by' => $annulled->annuller?->name,
         ];
     }
 
