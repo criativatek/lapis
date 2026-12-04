@@ -684,7 +684,7 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   avaliação intercalar e da publicação das classificações, sem segunda
   operação. Os registos anteriores a esta versão ficam sem cabeçalho e
   continuam a abrir como sempre.
-  **Intervalo personalizado** (0.212.0, esquema v28): um momento `custom` pode ter
+  **Intervalo personalizado** (0.213.0, esquema v28): um momento `custom` pode ter
   o seu intervalo `[início, fim]` (`interval_starts_on` / `interval_ends_on` do
   momento e das duas pautas), dentro do ano letivo da turma, com início ≤ fim e fim
   não futuro. `reference_date` é a data final e `academic_period_id` a unidade que
@@ -738,6 +738,16 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   avançada, Quadro Síntese, percurso do aluno, comparação, listas para escolher
   uma intercalar) usam só a versão **em vigor**; uma substituída continua a
   abrir-se, marcada, e nada do que ficou guardado se reescreve.
+  **Comparação entre momentos** (só leitura, sem migração nem cópia): a página
+  `evaluation-sheets/Compare` (`CompareAssessmentMoments`) põe lado a lado, para a
+  turma, os domínios e cada aluno, o conteúdo congelado dos momentos **em vigor**
+  (`status = valid`), identificando os alunos pela matrícula guardada no payload;
+  um conteúdo que falha o hash fica de fora e é assinalado. Entre cada par de
+  momentos consecutivos compara os fatores da fundamentação (`BasisFactors`, os
+  mesmos que a retificação regista) e os conteúdos: com algum fator diferente o par
+  é «não diretamente comparável»; sem fundamentação registada, «desconhecida». Em
+  ambos os casos não se calcula variação. Pormenor em
+  [advanced-assessment-analysis.md](advanced-assessment-analysis.md).
 
 | Guarda fotografia (não muda com a configuração) | Lê sempre o estado de hoje |
 |---|---|

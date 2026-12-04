@@ -19,7 +19,7 @@ Marcas usadas: **[C]** confirmado no código ou no GitHub nesta revisão;
 
 | Item | Valor | Fonte |
 |---|---|---|
-| Versão em `main` | 0.212.0 (2026-12-07) | [C] changelog e Git |
+| Versão em `main` | 0.213.0 (2026-12-07) | [C] changelog e Git |
 | Versão em produção | 0.204.0, instalada a 2026-12-03 em [lapispro.com](https://lapispro.com) | [O] |
 | Esquema da exportação pessoal | v28 (momentos e Pautas guardadas, com o estado anulado, a avaliação contínua do final do ano e o intervalo dos momentos personalizados, E08) | [C] `BackupSchemaCompatibility::CURRENT` |
 | Bases de dados | Produção MySQL 8.0; CI MySQL 9.7; testes locais em SQLite | [O] |

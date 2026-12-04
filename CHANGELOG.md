@@ -25,7 +25,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
-## [0.212.0] — 2026-12-07
+## [0.213.0] — 2026-12-07
 
 > **Momentos personalizados com intervalo de datas (E08, decisão do ponto 7 da
 > issue #199).** O esquema de backup sobe para a **v28**. **Inclui uma
@@ -80,6 +80,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   é lido por versões anteriores da aplicação.
 - Reverter a migração recusa-se, sem alterar nada, enquanto existir uma pauta de
   intervalo.
+## [0.212.0] — 2026-12-06
+
+> **Consolidação histórica da avaliação, conclusão da E08 (parte C): comparar
+> momentos consolidados.** Só leitura: sem migrações e sem alterações ao
+> backup.
+
+### Adicionado
+
+- **Comparar momentos consolidados.** Nova vista só de leitura que põe lado a
+  lado, para a turma, por domínio e por aluno, os momentos em vigor (nunca os
+  substituídos nem os anulados), na leitura acumulada ou na circunscrita. Lê
+  apenas o que ficou guardado em cada momento; um conteúdo cuja integridade
+  falha fica de fora e é assinalado.
+- **Comparabilidade assinalada.** Quando os critérios mudaram entre dois
+  momentos (versão do perfil, escala, arredondamento, ausências, modos, pesos
+  ou domínios), ou a fundamentação não ficou registada, os valores mostram-se
+  lado a lado, o par aparece como «não diretamente comparável» com a lista do
+  que mudou, e não se calcula variação.
+- **Sem menu novo.** Acessível a partir das pautas guardadas, da Análise da
+  Avaliação e da ficha do aluno.
 
 ## [0.211.0] — 2026-12-06
 

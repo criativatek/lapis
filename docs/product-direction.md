@@ -503,7 +503,7 @@ do ano preserva a avaliação contínua, com a fundamentação, num documento
 congelado e com impressão digital, consultável numa página só de leitura dentro
 do histórico da Pauta. Exportação e restauro no esquema v27.
 
-**Sexta etapa — feito (0.212.0, decisão da issue #199, ponto 7):** *momentos
+**Sexta etapa — feito (0.213.0, decisão da issue #199, ponto 7):** *momentos
 personalizados com intervalo de datas* — um momento personalizado pode ter o seu
 intervalo `[início, fim]`, dentro do ano letivo da turma, com fim não futuro e
 podendo atravessar unidades. Reutiliza o motor de cálculo, sem cálculo novo: a
