@@ -77,3 +77,18 @@ reverter, e o rollback é, portanto, da base de dados inteira (cópia diária).
 ## Recuperação integral
 
 É a cópia diária da base de dados, que inclui as duas tabelas sem alteração ao script.
+
+**Repor uma cópia anterior à atualização.** Uma cópia feita antes das migrações
+não conhece as tabelas criadas depois (`assessment_moments`). Carregá-la por cima
+de uma base já migrada repõe as tabelas que a cópia traz e **deixa ficar as
+novas**: o registo das migrações volta ao estado antigo, e a migração seguinte
+falha ao tentar criar uma tabela que já existe. Por isso a reposição faz-se sobre
+uma base vazia — elimina-se primeiro a base (ou as tabelas que a cópia não traz)
+e só depois se carrega a cópia. Ensaiado em MySQL 8.0 com dados fictícios, desde
+a 0.204.0 até à 0.214.0: depois de repor assim, os dados ficam idênticos aos de
+antes da atualização e o código anterior lê-os normalmente.
+
+**Voltar só o código.** O código da 0.204.0 lê uma base já migrada, enquanto não
+existirem momentos anulados, pautas de intervalo personalizado nem momentos
+convertidos (os estados que o código anterior não conhece). Depois de existirem,
+a recuperação é a reposição integral descrita acima.
