@@ -683,7 +683,30 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   não é um módulo novo — nasce de «Guardar» na Pauta, da grelha do Inovar e da
   avaliação intercalar e da publicação das classificações, sem segunda
   operação. Os registos anteriores a esta versão ficam sem cabeçalho e
-  continuam a abrir como sempre.
+  continuam a abrir como sempre — até serem integrados (parágrafo seguinte).
+  **Histórico anterior à consolidação** (0.214.0, esquema v29;
+  `ConvertLegacyAssessmentRecords`, comando
+  `lapis:assessment-moments:convert-legacy`): uma Pauta guardada ou uma avaliação
+  intercalar sem momento pode ganhar um cabeçalho de origem `legacy_conversion`
+  que só aponta para o conteúdo existente — nem um byte do payload, da fotografia
+  ou do hash muda, e nada se captura de novo. Uma pauta é UMA só leitura (a do seu
+  âmbito, na coluna respetiva; a outra nunca existiu e não se reconstrói com o
+  estado de hoje nem se emparelha por heurística). O que se escreve vem só do que o
+  registo diz: título, data de referência (`effective_at`, ou a do dia em que foi
+  guardada, dito na fundamentação), autoria e instante originais (a autoria pode ser
+  nula); as datas do período são as de hoje, porque nenhum registo as guarda, e a
+  fundamentação di-lo. O tipo: `interim` se o registo é uma intercalar ou o payload
+  diz intercalar; `period_final` se o payload diz final e o título é o estrutural
+  construído com o rótulo do período **congelado**; `custom` nos outros casos
+  (incluindo payload que não diz o momento); nunca `year_final`. Só um momento
+  formal por turma, unidade e tipo: o mais recente fica formal, e nenhum se já há um
+  válido; os outros ficam `custom`, e as leituras `tipo:período` continuam
+  coerentes. A fundamentação leva `legacy: true`, `profile: null` (o perfil de hoje
+  nunca se copia), `unrecorded` e `derivation`. Só se converte o que passa a
+  integridade, nunca o que já pertence a um momento (em qualquer estado) nem a leitura
+  de um intervalo. Retificar um convertido cria uma versão nativa com as duas
+  leituras; anular funciona como nos outros; as leituras «em vigor» dão o mesmo
+  resultado antes e depois.
   **Intervalo personalizado** (0.213.0, esquema v28): um momento `custom` pode ter
   o seu intervalo `[início, fim]` (`interval_starts_on` / `interval_ends_on` do
   momento e das duas pautas), dentro do ano letivo da turma, com início ≤ fim e fim

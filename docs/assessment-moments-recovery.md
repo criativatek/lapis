@@ -23,6 +23,15 @@ de hoje ficam com as duas a `null`, que é «não é de um intervalo». A valida
 aceita, em momentos `custom`, um intervalo que não é o do período, desde que as duas pautas, o
 payload e o momento digam o mesmo ([backup-schema.md](backup-schema.md#intervalo-personalizado-schema-v28)).
 
+A v29 (histórico anterior à consolidação) acrescenta a origem `legacy_conversion` aos momentos
+e alarga o CHECK do conteúdo, pela migração
+`2026_12_08_000100_allow_legacy_conversion_moment_origin`. Não há colunas novas: um momento
+convertido é só um cabeçalho que aponta para uma pauta (na coluna da sua leitura, a outra nula)
+ou para uma avaliação intercalar já existentes, sem lhes tocar. O comando
+`php artisan lapis:assessment-moments:convert-legacy [--dry-run] [--organization=] [--class=]`
+cria-os, é idempotente e opcional, e corre também no fim de um restauro bem-sucedido
+([backup-schema.md](backup-schema.md#hist%C3%B3rico-anterior-%C3%A0-consolida%C3%A7%C3%A3o-schema-v29)).
+
 ## Regra
 
 O rollback é **de código**. O `down()` da migração só repõe `NOT NULL` se nenhuma linha tiver
@@ -31,7 +40,12 @@ O `down()` da migração da v26 recusa-se, sem alterar nada, enquanto existir um
 anulado: reescrever-lhe o estado seria falsificar o registo. O da v27 recusa-se enquanto
 existir um momento com síntese: apagá-la seria destruir história. O da v28 recusa-se enquanto
 existir uma pauta de intervalo: perder-lhe as datas transformaria a leitura de um troço do
-tempo, em silêncio, numa «pauta da unidade».
+tempo, em silêncio, numa «pauta da unidade». O da v29 recusa-se enquanto existir um momento
+convertido: reescrever-lhe a origem ou o conteúdo seria falsificar o registo. O rollback **de
+código** para a 0.213.0 sobre uma base com momentos convertidos rebenta ao ler a origem nova
+(`AssessmentMomentOrigin::from`): é uma recuperação da base de dados inteira (cópia diária) ou
+avançar para a frente; por isso o comando só se corre depois de o deploy estar estável. Antes de
+o correr, o rollback de código é completo (nada na base mudou).
 
 ## Teste em MySQL
 
@@ -39,7 +53,9 @@ tempo, em silêncio, numa «pauta da unidade».
 retificações; a CI liga-o) prova numa base real a ida e volta de uma cadeia com versão
 substituída e válida, os hashes depois de reler o JSON do MySQL (decimais incluídos), os
 CHECKs (incluindo os do estado anulado) e a migração da nulidade, e a ida e volta de uma cadeia
-anulada, com a migração da v26 a recusar-se a reverter sobre ela, a ida e volta de um final do ano
+anulada, com a migração da v26 a recusar-se a reverter sobre ela, os CHECKs da v29 (uma só pauta,
+ou a intercalar, só com a origem convertida; as outras origens continuam a exigir as duas) e a
+migração da v29 a recusar-se a reverter, a ida e volta de um final do ano
 com a sua síntese (o hash depois de reler a coluna JSON), o CHECK da síntese e a migração da v27
 a recusar-se a reverter. O mesmo mundo corre em SQLite em
 `AssessmentMomentsRoundTripTest`.

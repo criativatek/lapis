@@ -447,9 +447,9 @@ Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
 | Análise da avaliação | [advanced-assessment-analysis.md](advanced-assessment-analysis.md) | Evolução e comparação calculadas a partir do estado de hoje; é onde a comparação entre momentos consolidados terá de se articular. |
 | Exportação e restauro | [backup-schema.md](backup-schema.md), [data-import.md](data-import.md) | As avaliações intercalares e as classificações, com as suas retificações, já viajam na exportação pessoal; a fotografia do cálculo não é reconstruída no restauro. |
 
-#### Estado de implementação: primeira etapa na 0.207.0, segunda na 0.208.0
+#### Estado de implementação: da 0.207.0 à 0.214.0
 
-Implementadas duas etapas, sem alterar nada do que ficou decidido acima.
+Implementadas oito etapas, sem alterar nada do que ficou decidido acima.
 **Primeira etapa — feito:** o cabeçalho de um momento (`assessment_moments`,
 [domain-model.md §10.8](domain-model.md)) que aponta para o conteúdo congelado
 que já existia — as duas Pautas guardadas (período e acumulado) ou a fotografia
@@ -517,9 +517,32 @@ tipo de um momento com intervalo é sempre personalizado e nunca conta como
 momento formal. Retificação e anulação funcionam; esquema de backup v28
 ([domain-model.md §10.8](domain-model.md)).
 
-**Por fazer:** comparação entre momentos na análise de resultados e na ficha do
-aluno; relatórios. **Por decidir (3.8):** as permissões de consulta e de retificação para além de quem
-leciona a turma (E09).
+**Sétima etapa — feito (0.212.0, decisão da issue #199, ponto 8):** *comparação
+entre momentos.* Os momentos consolidados em vigor podem ser comparados numa
+vista só de leitura (por turma, por domínio e por aluno) que lê apenas o
+conteúdo congelado e não apresenta como diretamente comparáveis os resultados
+cuja fundamentação sofreu alterações relevantes ou não ficou registada: mostra
+os valores lado a lado, com os fatores que mudaram, e não calcula variação nem
+tendência.
+
+**Oitava etapa — feito (0.214.0, decisão da issue #199, ponto 9):** *histórico
+anterior à consolidação.* As Pautas guardadas e as avaliações intercalares
+anteriores aos momentos podem integrar o histórico consolidado, sempre que a
+informação existente o permita (`php artisan lapis:assessment-moments:convert-legacy`,
+idempotente e opcional). Um momento convertido é só um cabeçalho que aponta
+para o conteúdo congelado que já existia, sem lhe tocar; uma Pauta fica com a
+única leitura que tem e a outra não se inventa; o perfil e as regras da altura,
+que nunca foram guardados, não se copiam do estado de hoje, e a comparação lê-os
+como «fundamentação não registada». O que não passa a verificação de integridade
+fica como registo original, identificado como histórico anterior à
+consolidação. Esquema de backup v29 ([domain-model.md §10.8](domain-model.md)).
+
+**Por fazer / Por decidir.** As dez decisões da issue #199 estão todas
+implementadas (quarta a oitava etapas). O que fica: a **integração em relatórios**
+(os momentos consolidados ainda não alimentam os relatórios finalizáveis) e **nas
+áreas de 3.5 ainda não cobertas** (as que não têm ainda entrada própria para o
+histórico consolidado); e as **permissões de consulta e de retificação para além
+de quem leciona a turma**, que dependem da E09 (3.8).
 
 ---
 
@@ -675,7 +698,10 @@ Nenhuma está especificada nem aprovada.
   («Alterações de perfis de avaliação»).
 - **Exportação «autorizada»:** o que determina que um perfil pode ser
   exportado, e o que a inclusão dos perfis não utilizados implica para o
-  esquema de backup e para o restauro (issue #190).
+  esquema de backup e para o restauro (issue #190). *Confirmado em 0.214.0, sem
+  alterar código (0.206.0):* o responsável da organização exporta todos os
+  perfis, utilizados ou não; os restantes membros exportam apenas os do seu
+  contexto autorizado (os que as suas turmas e decisões usam).
 - **Rascunho, disponível e arquivado:** como se relacionam com os estados que
   as versões já têm.
 - **Reutilização entre anos letivos:** o que acompanha o perfil e o que é
@@ -691,7 +717,7 @@ Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
 | Regras de versionamento | [domain-model.md §3.3](domain-model.md) | A turma aponta para uma versão concreta; ativar uma versão nova não muda nenhuma turma; migrar a turma é um ato explícito, com pré-visualização e motivo. São os mecanismos a aproveitar (pontos 1 a 4 de 5.1). |
 | Decisões presas à versão | [domain-model.md §3.3 e §7](domain-model.md) | As decisões confirmadas e publicadas ficam na versão e na escala em que foram tomadas. |
 | Consolidação histórica | Secção 3 deste documento | O ponto 6 de 5.1 é o mesmo princípio do ponto 3 de 3.4. |
-| Exportação dos perfis | Issue #190; [backup-schema.md](backup-schema.md) | Estado: o backup do responsável da organização já inclui os perfis ainda não utilizados (a definição de «exportação autorizada» em 5.4 continua por decidir). |
+| Exportação dos perfis | Issue #190; [backup-schema.md](backup-schema.md) | Estado: o backup do responsável da organização já inclui todos os perfis, mesmo os ainda não utilizados; os restantes membros exportam só os do seu contexto autorizado (confirmado em 0.214.0, sem alterar código). |
 
 ---
 

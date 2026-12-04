@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 28 (atual) | `Supported` | Como a v27, acrescentando às **pautas guardadas** o intervalo de um momento personalizado: `evaluation_sheet_exports[].interval_starts_on` e `interval_ends_on` — E08, conclusão (intervalos personalizados). Ambas nulas ou ambas datas com início ≤ fim; coerentes com `payload.interval` e com o momento que as guarda (`custom`, o mesmo intervalo, data de referência = data final). Um backup v25 a v27 (sem esses campos) restaura como antes. Um backup v28 é recusado por código anterior (`UnsupportedNewer`). Ver [Intervalo personalizado (schema v28)](#intervalo-personalizado-schema-v28) |
+| 29 (atual) | `Supported` | Como a v28, acrescentando a **origem `legacy_conversion`** aos momentos de consolidação (`assessment_moments[].origin`): o cabeçalho que integra uma Pauta guardada ou uma avaliação intercalar anteriores à consolidação, sem tocar no conteúdo — E08, conclusão (histórico anterior). Não há campos novos. Um momento convertido tem **exatamente uma pauta** (em `period_sheet_ulid` ou `accumulated_sheet_ulid`, conforme a leitura, a outra nula) **ou** a intercalar, versão 1, nunca `year_final` nem retificação; a fundamentação diz `legacy: true`. Um backup v≤28 restaura como antes (e, no fim, a conversão integra as Pautas e intercalares soltas que trouxe). Um backup v29 é recusado por código anterior (`UnsupportedNewer`). Ver [Histórico anterior à consolidação (schema v29)](#hist%C3%B3rico-anterior-%C3%A0-consolida%C3%A7%C3%A3o-schema-v29) |
+| 28 | `LegacyCompatible` | Como a v27, acrescentando às **pautas guardadas** o intervalo de um momento personalizado: `evaluation_sheet_exports[].interval_starts_on` e `interval_ends_on` — E08, conclusão (intervalos personalizados). Ambas nulas ou ambas datas com início ≤ fim; coerentes com `payload.interval` e com o momento que as guarda (`custom`, o mesmo intervalo, data de referência = data final). Um backup v25 a v27 (sem esses campos) restaura como antes. Um backup v28 é recusado por código anterior (`UnsupportedNewer`). Ver [Intervalo personalizado (schema v28)](#intervalo-personalizado-schema-v28) |
 | 27 | `LegacyCompatible` | Como a v26, acrescentando aos momentos de **final do ano** a **avaliação contínua do Quadro Síntese** congelada: `assessment_moments[].synthesis` (documento autossuficiente) e `synthesis_hash` — E08, conclusão (parte B). Ambos ou nenhum, só em `year_final`. Um backup v25 ou v26 (sem esses campos) restaura como antes. Um backup v27 é recusado por código anterior (`UnsupportedNewer`). Ver [Avaliação contínua do final do ano (schema v27)](#avalia%C3%A7%C3%A3o-cont%C3%ADnua-do-final-do-ano-schema-v27) |
 | 26 | `LegacyCompatible` | Como a v25, acrescentando o estado **anulado** aos momentos de consolidação (`assessment_moments[].status = annulled`) e os seus três dados — `annulled_at`, `annulled_by_email` e `annulment_reason` — e aceitando fundamentações v2 (com o bloco `rectification`) — E08, conclusão. Um backup v25 (sem esses campos) restaura como antes. Um backup v26 é recusado por código anterior (`UnsupportedNewer`). Ver [Momentos anulados (schema v26)](#momentos-anulados-schema-v26) |
 | 25 | `LegacyCompatible` | Como a v24, acrescentando `evaluation_sheet_exports` (as **Pautas guardadas**, com o conteúdo congelado e o hash) e `assessment_moments` (os **momentos de consolidação** que as agrupam, com a cadeia de versões, a fundamentação e o motivo das retificações) — E08, terceira etapa. Ausentes num backup v≤24 ⇒ nenhum momento, e tudo o resto importa como antes. Um backup v25 é recusado por código anterior (`UnsupportedNewer`). Ver [Momentos de consolidação e Pautas guardadas (schema v25)](#momentos-de-consolida%C3%A7%C3%A3o-e-pautas-guardadas-schema-v25) |
@@ -1045,6 +1046,32 @@ A validação que sempre houve das datas do intervalo do momento (início ≤ fi
 passa a aceitar intervalos que não são o do período, mas só em momentos `custom` com
 pautas de intervalo. As pautas e os momentos que não são de um intervalo restauram-se como
 sempre.
+
+### Histórico anterior à consolidação (schema v29)
+
+A v29 aceita, em `assessment_moments[].origin`, o valor `legacy_conversion` (rótulo «Histórico anterior à
+consolidação»). Um momento assim **só existe como cabeçalho** de um registo que já existia — não leva
+conteúdo próprio, e o restauro **só insere** e valida, sem recalcular nem converter:
+
+- **conteúdo:** exatamente uma pauta e nenhuma intercalar, ou só a intercalar. Nunca as duas pautas, e
+  a pauta consta na coluna da sua leitura (`period_sheet_ulid` se o âmbito é o período, `accumulated_sheet_ulid`
+  se é o acumulado; a outra é nula e nunca se captura depois). As outras origens continuam a exigir as duas
+  pautas, ou a intercalar (`assessment_moments_content_check`);
+- **versão e tipo:** versão 1, sem retificação, nunca `year_final`; uma retificação de um momento convertido é
+  um momento novo de origem `evaluation_sheet` ou `interim_assessment`;
+- **fundamentação** (`basis`, com o hash verificado como sempre): `legacy: true`, `profile: null`,
+  `unrecorded` (códigos do que não ficou registado: `profile_and_rules`, `accumulated_reading` ou
+  `period_reading`, `interval`) e `derivation` (de onde veio o que o registo não dizia: `kind`,
+  `reference_date`, `interval` e, se aplicável, `formal_kind_not_assigned`). O `content` leva o ulid, a versão e
+  o hash do conteúdo como nos momentos nativos;
+- **autoria e instante** são os do registo original (`exported_by` / `exported_at` da pauta, `created_by` /
+  `created_at` da intercalar); a autoria segue a regra de todas as coleções (nunca quem importa).
+
+Depois de um restauro bem-sucedido, a aplicação corre a conversão sobre a organização de destino: as Pautas e
+intercalares soltas que o ficheiro trouxe (um backup ≤ v28 não tem momentos) ficam integradas como
+`legacy_conversion`, e um registo que já pertence a um momento (também um que veio no mesmo ficheiro) nunca se
+converte outra vez — restaurar de novo não duplica nada. Uma falha da conversão não falha o restauro; corre-se
+depois com `php artisan lapis:assessment-moments:convert-legacy`.
 
 ## Registos eliminados no destino e recuperação expressa
 
