@@ -20,6 +20,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\BuildsRectificationChainBackups;
 use Tests\Concerns\SubscribesOrganizations;
@@ -154,7 +155,7 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $out = [];
 
         foreach ($value as $key => $item) {
-            if (in_array($key, ['ulid', 'key', 'sheet_ulid', 'interim_ulid', 'confirmed_by', 'author'], true)) {
+            if (in_array($key, ['ulid', 'key', 'sheet_ulid', 'interim_ulid', 'confirmed_by', 'original_author', 'rectified_by', 'annulled_by', 'author'], true)) {
                 continue;
             }
 
@@ -230,8 +231,8 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $file = $this->exportBackup($this->teacher, $this->org($this->teacher));
         $json = $this->backupJson($file);
 
-        $this->assertSame(25, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(25, $json['schema_version']);
+        $this->assertSame(26, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(26, $json['schema_version']);
         $this->assertContains('assessment_moments', $json['capabilities']);
 
         // v1 (2 pautas) + v2 (2 pautas) + a solta.
@@ -622,6 +623,158 @@ class AssessmentMomentsPortabilityTest extends TestCase
 
         $this->assertSame(0, $this->counts($this->other)['moments']);
         $this->assertSame(0, $this->counts($this->other)['sheets']);
+    }
+
+    // -------------------------------------------------- v26: the annulled state
+
+    /** Anula a versão válida da cadeia, com motivo, como o professor da fonte. */
+    private function annulLatest(string $reason = 'Pauta guardada por engano.'): void
+    {
+        $class = $this->sourceClass();
+        $moment = $this->inTenant($this->org($this->teacher), fn (): AssessmentMoment => AssessmentMoment::query()->where('status', 'valid')->orderByDesc('id')->firstOrFail());
+
+        $this->actingAs($this->teacher)->post("/classes/{$class->ulid}/momentos/{$moment->ulid}/anular", ['reason' => $reason])
+            ->assertSessionHasNoErrors()->assertRedirect();
+    }
+
+    #[Test]
+    public function the_backup_carries_the_annulment_and_a_restore_keeps_it_without_naming_the_importer(): void
+    {
+        $this->sourceWorld();
+        $this->annulLatest('Pauta guardada por engano.');
+        $before = $this->history($this->teacher);
+        $json = $this->sourceJson();
+
+        $this->assertSame(26, $json['schema_version']);
+        $annulled = array_values(array_filter($json['assessment_moments'], fn (array $row): bool => $row['status'] === 'annulled'));
+        $this->assertCount(1, $annulled);
+        $this->assertSame('Pauta guardada por engano.', $annulled[0]['annulment_reason']);
+        $this->assertSame($this->teacher->email, $annulled[0]['annulled_by_email']);
+        $this->assertNotNull($annulled[0]['annulled_at']);
+        $this->assertSame(2, $annulled[0]['version']);
+
+        $this->restore($this->fileOf($json), $this->other);
+
+        // The same history, content and annulment included; no one is named as the annuller.
+        $this->assertSame($before, $this->history($this->other));
+        $this->inTenant($this->org($this->other), function (): void {
+            $moments = AssessmentMoment::query()->orderBy('version')->get();
+            $this->assertSame([AssessmentMomentStatus::Superseded, AssessmentMomentStatus::Annulled], $moments->map->status->all());
+            $this->assertSame('Pauta guardada por engano.', $moments[1]->annulment_reason);
+            $this->assertNotNull($moments[1]->annulled_at);
+            $this->assertNull($moments[1]->annulled_by);
+            $this->assertNull($moments[1]->confirmed_by);
+        });
+    }
+
+    #[Test]
+    public function the_annuller_is_kept_only_when_the_email_is_the_importing_accounts(): void
+    {
+        $this->sourceWorld();
+        $this->annulLatest();
+        $json = $this->sourceJson();
+
+        foreach ($json['assessment_moments'] as $i => $row) {
+            if ($row['status'] === 'annulled') {
+                $json['assessment_moments'][$i]['annulled_by_email'] = strtoupper($this->other->email);
+            }
+        }
+
+        $this->restore($this->fileOf($json), $this->other);
+
+        $this->inTenant($this->org($this->other), function (): void {
+            $this->assertSame($this->other->id, AssessmentMoment::query()->where('status', 'annulled')->firstOrFail()->annulled_by);
+        });
+    }
+
+    #[Test]
+    public function a_v25_file_without_the_annulment_keys_still_restores(): void
+    {
+        $this->sourceWorld();
+        $json = $this->sourceJson();
+        $json['schema_version'] = 25;
+
+        foreach ($json['assessment_moments'] as $i => $row) {
+            unset($json['assessment_moments'][$i]['annulled_at'], $json['assessment_moments'][$i]['annulled_by_email'], $json['assessment_moments'][$i]['annulment_reason']);
+        }
+
+        $import = $this->restore($this->fileOf($json), $this->other);
+
+        $this->assertSame(25, $import->source_schema_version);
+        $this->assertSame(2, $this->counts($this->other)['moments']);
+        $this->assertSame(1, $this->counts($this->other)['valid']);
+    }
+
+    #[Test]
+    public function a_basis_v1_without_the_rectification_block_restores(): void
+    {
+        $this->sourceWorld();
+        $json = $this->sourceJson();
+
+        foreach ($json['assessment_moments'] as $i => $row) {
+            $basis = $row['basis'];
+            unset($basis['rectification']);
+            $basis['version'] = 1;
+            $json['assessment_moments'][$i]['basis'] = $basis;
+            $json['assessment_moments'][$i]['basis_hash'] = CanonicalPayload::hash($basis);
+        }
+
+        $this->restore($this->fileOf($json), $this->other);
+
+        $this->assertSame(2, $this->counts($this->other)['moments']);
+    }
+
+    /**
+     * @return iterable<string, array{0: callable(array<int, array<string, mixed>>): array<int, array<string, mixed>>}>
+     */
+    public static function brokenAnnulledChains(): iterable
+    {
+        $annulled = fn (array $row): array => [...$row, 'status' => 'annulled', 'superseded_at' => null,
+            'annulled_at' => '2026-12-17T10:00:00+00:00', 'annulled_by_email' => null, 'annulment_reason' => 'Anulado.'];
+
+        yield 'an annulled version beside a valid one' => [function (array $rows) use ($annulled): array {
+            // v1 (superseded) becomes annulled while v2 stays valid.
+            $rows[0] = $annulled($rows[0]);
+
+            return $rows;
+        }];
+
+        yield 'an annulled version that is not the last' => [function (array $rows) use ($annulled): array {
+            $rows[0] = $annulled($rows[0]);
+            $rows[1] = $annulled($rows[1]);
+
+            return $rows;
+        }];
+
+        yield 'an annulled version without a reason' => [function (array $rows): array {
+            $rows[1] = [...$rows[1], 'status' => 'annulled', 'superseded_at' => null, 'annulled_at' => '2026-12-17T10:00:00+00:00', 'annulment_reason' => null];
+
+            return $rows;
+        }];
+
+        yield 'a valid version carrying an annulment' => [function (array $rows): array {
+            $rows[1] = [...$rows[1], 'annulled_at' => '2026-12-17T10:00:00+00:00', 'annulment_reason' => 'Anulado.'];
+
+            return $rows;
+        }];
+    }
+
+    /**
+     * @param  callable(array<int, array<string, mixed>>): array<int, array<string, mixed>>  $break
+     */
+    #[Test]
+    #[DataProvider('brokenAnnulledChains')]
+    public function an_incoherent_annulled_chain_is_refused_whole(callable $break): void
+    {
+        $this->sourceWorld();
+        $json = $this->sourceJson();
+        $rows = array_values($json['assessment_moments']);
+        usort($rows, fn (array $a, array $b): int => $a['version'] <=> $b['version']);
+        $json['assessment_moments'] = $break($rows);
+
+        $this->restore($this->fileOf($json), $this->other);
+
+        $this->assertSame(0, $this->counts($this->other)['moments']);
     }
 
     #[Test]

@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\DataImports;
 
+use App\Models\AssessmentMoment;
 use App\Models\User;
+use App\Services\Assessment\Moments\AnnulAssessmentMoment;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
@@ -50,5 +52,30 @@ class AssessmentMomentsRoundTripTest extends TestCase
         $this->assertSame([null], $restored['authors']);
         $this->assertSame([1, 2], array_column($restored['moments'], 'version'));
         $this->assertSame([null, 1], array_column($restored['moments'], 'rectifies_version'));
+    }
+
+    #[Test]
+    public function an_annulled_chain_round_trips_with_the_annulment_and_no_valid_version(): void
+    {
+        $this->momentWorld($this->teacher);
+        $organization = $this->teacher->personalOrganization();
+        $this->inTenant($organization, function (): void {
+            $valid = AssessmentMoment::query()->where('status', 'valid')->orderByDesc('id')->firstOrFail();
+            app(AnnulAssessmentMoment::class)->annul($valid, $this->teacher, 'Guardado por engano, não vale.');
+        });
+        $origin = $this->momentsOf($organization);
+
+        $this->assertSame(['superseded', 'annulled'], array_column($origin['moments'], 'status'));
+
+        $other = User::factory()->create();
+        $destination = $other->personalOrganization();
+        $this->confirmImport($this->uploadInto($this->exportBackup($this->teacher, $organization), $other, $destination), $other, $destination);
+
+        $restored = $this->momentsOf($destination);
+
+        $this->assertSame($origin['moments'], $restored['moments']);
+        $this->assertSame('Guardado por engano, não vale.', $restored['moments'][1]['annulment_reason']);
+        $this->assertTrue($restored['intact']);
+        $this->assertSame(0, $this->inTenant($destination, fn (): int => AssessmentMoment::query()->where('status', 'valid')->count()));
     }
 }

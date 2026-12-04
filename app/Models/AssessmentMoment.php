@@ -24,11 +24,13 @@ use LogicException;
  * continuam editáveis (product-direction §3.4). Este registo só diz «isto foi
  * confirmado, assim, a esta data».
  *
- * IMUTÁVEL, COM UMA ÚNICA EXCEÇÃO. Depois de criado só `status` e
- * `superseded_at` podem mudar, e só de `valid` para `superseded` — é assim que
- * uma retificação deixa a versão anterior preservada e claramente substituída.
- * Corrigir o conteúdo é criar uma versão nova a seguir (RectifyAssessmentMoment).
- * Sem `updated_at` e sem eliminação lógica.
+ * IMUTÁVEL, COM DUAS EXCEÇÕES. Depois de criado, `status` só passa de `valid`
+ * a `superseded` (com `superseded_at`) — é assim que uma retificação deixa a
+ * versão anterior preservada e claramente substituída — ou de `valid` a
+ * `annulled` (com `annulled_at`, `annulled_by` e `annulment_reason`), quando a
+ * versão em vigor é anulada. Corrigir o conteúdo é criar uma versão nova a
+ * seguir (RectifyAssessmentMoment); anular não apaga nem substitui nada
+ * (AnnulAssessmentMoment). Sem `updated_at` e sem eliminação lógica.
  *
  * `confirmed_by` é nulo só num momento RESTAURADO de um backup cuja autoria
  * original não foi possível associar a uma conta desta instalação (nunca é
@@ -57,6 +59,9 @@ use LogicException;
  * @property string|null $rectification_reason
  * @property AssessmentMomentStatus $status
  * @property Carbon|null $superseded_at
+ * @property Carbon|null $annulled_at
+ * @property int|null $annulled_by
+ * @property string|null $annulment_reason
  * @property int|null $confirmed_by
  * @property Carbon $confirmed_at
  */
@@ -64,7 +69,8 @@ use LogicException;
     'class_id', 'academic_period_id', 'kind', 'label', 'reference_date', 'interval_starts_on',
     'interval_ends_on', 'origin', 'period_sheet_id', 'accumulated_sheet_id', 'interim_assessment_id',
     'assessment_profile_version_id', 'basis', 'basis_hash', 'version', 'root_id', 'rectifies_id',
-    'rectification_reason', 'status', 'superseded_at', 'confirmed_by', 'confirmed_at',
+    'rectification_reason', 'status', 'superseded_at', 'annulled_at', 'annulled_by', 'annulment_reason',
+    'confirmed_by', 'confirmed_at',
 ])]
 class AssessmentMoment extends Model
 {
@@ -75,7 +81,9 @@ class AssessmentMoment extends Model
     protected static function booted(): void
     {
         static::updating(function (self $moment): void {
-            $frozen = array_diff(array_keys($moment->getDirty()), ['status', 'superseded_at']);
+            $frozen = array_diff(array_keys($moment->getDirty()), [
+                'status', 'superseded_at', 'annulled_at', 'annulled_by', 'annulment_reason',
+            ]);
 
             if ($frozen !== []) {
                 throw new LogicException(
@@ -86,8 +94,24 @@ class AssessmentMoment extends Model
 
             if ($moment->isDirty('status')
                 && ($moment->getRawOriginal('status') !== AssessmentMomentStatus::Valid->value
-                    || $moment->status !== AssessmentMomentStatus::Superseded)) {
-                throw new LogicException('Um momento de consolidação só pode passar de válido a substituído.');
+                    || ! in_array($moment->status, [AssessmentMomentStatus::Superseded, AssessmentMomentStatus::Annulled], true))) {
+                throw new LogicException('Um momento de consolidação só pode passar de válido a substituído ou a anulado.');
+            }
+
+            // Cada transição escreve exatamente as suas colunas.
+            $touched = array_values(array_intersect(array_keys($moment->getDirty()), [
+                'superseded_at', 'annulled_at', 'annulled_by', 'annulment_reason',
+            ]));
+            sort($touched);
+
+            $expected = match ($moment->status) {
+                AssessmentMomentStatus::Superseded => ['superseded_at'],
+                AssessmentMomentStatus::Annulled => ['annulled_at', 'annulled_by', 'annulment_reason'],
+                default => [],
+            };
+
+            if ($moment->isDirty('status') && $touched !== $expected) {
+                throw new LogicException('A transição de estado de um momento de consolidação escreve apenas as colunas que lhe correspondem.');
             }
         });
     }
@@ -117,6 +141,7 @@ class AssessmentMoment extends Model
             'basis' => 'array',
             'version' => 'integer',
             'superseded_at' => 'datetime',
+            'annulled_at' => 'datetime',
             'confirmed_at' => 'datetime',
         ];
     }
@@ -124,6 +149,11 @@ class AssessmentMoment extends Model
     public function isValid(): bool
     {
         return $this->status === AssessmentMomentStatus::Valid;
+    }
+
+    public function isAnnulled(): bool
+    {
+        return $this->status === AssessmentMomentStatus::Annulled;
     }
 
     /** Se o conteúdo é uma fotografia intercalar (e não as duas pautas). */
@@ -209,11 +239,29 @@ class AssessmentMoment extends Model
     }
 
     /**
+     * A primeira versão da cadeia (null nela própria).
+     *
+     * @return BelongsTo<self, $this>
+     */
+    public function root(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'root_id');
+    }
+
+    /**
      * @return BelongsTo<self, $this>
      */
     public function rectifies(): BelongsTo
     {
         return $this->belongsTo(self::class, 'rectifies_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function annuller(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'annulled_by');
     }
 
     /**

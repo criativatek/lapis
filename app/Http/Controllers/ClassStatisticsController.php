@@ -145,7 +145,7 @@ class ClassStatisticsController extends Controller
             // Só as que estão em vigor: uma substituída por retificação não se
             // oferece (E08). Continua a abrir-se pela sua própria página.
             'interimAssessments' => InterimAssessment::query()
-                ->notSuperseded()
+                ->inForce()
                 ->where('class_id', $class->id)
                 ->with('academicPeriod')
                 ->orderBy('reference_date')

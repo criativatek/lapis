@@ -231,7 +231,7 @@ class BuildClassSynopsis
     {
         $exports = EvaluationSheetExport::query()
             // Nunca uma pauta de uma versão substituída por retificação (E08).
-            ->notSuperseded()
+            ->inForce()
             ->where('class_id', $class->getKey())
             ->whereIn('academic_period_id', $periods->pluck('id'))
             ->where('adapter', 'snapshot')

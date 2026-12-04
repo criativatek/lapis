@@ -34,6 +34,16 @@ use Illuminate\Support\Facades\DB;
  * a retificar ao mesmo tempo: o segundo espera, e encontra a versão já
  * substituída.
  *
+ * OS CRITÉRIOS QUE MUDARAM FICAM DITOS. A fundamentação da versão nova diz, por
+ * códigos estáveis, o que mudou nos critérios em relação à anterior (perfil,
+ * escala, arredondamento, ausências, modos, pesos, domínios), de modo que duas
+ * versões nunca se leiam como comparáveis quando não o são
+ * (AssessmentMomentBasis).
+ *
+ * AUTORIA. A versão 1 conserva quem a confirmou; quem retifica fica na versão
+ * nova (`confirmed_by`) e no evento de auditoria. Quem pode retificar é o
+ * professor responsável pela avaliação, não só o autor original.
+ *
  * NADA MUDOU, NADA SE RETIFICA. Se o estado de hoje der exatamente o mesmo
  * conteúdo, recusa-se em vez de criar uma versão igual. A comparação ignora o
  * que identifica quem tirou a fotografia e quando — não o que ela diz.
@@ -54,6 +64,10 @@ class RectifyAssessmentMoment
         return DB::transaction(function () use ($moment, $actor, $reason): AssessmentMoment {
             /** @var AssessmentMoment $previous */
             $previous = AssessmentMoment::query()->whereKey($moment->getKey())->lockForUpdate()->firstOrFail();
+
+            if ($previous->status === AssessmentMomentStatus::Annulled) {
+                throw AssessmentMomentException::annulled();
+            }
 
             if ($previous->status !== AssessmentMomentStatus::Valid) {
                 throw AssessmentMomentException::alreadySuperseded();
@@ -76,7 +90,7 @@ class RectifyAssessmentMoment
                 }
 
                 $content = ['interim_assessment_id' => $new->id];
-                $built = $this->basis->build($class, interim: $new);
+                $built = $this->basis->build($class, interim: $new, rectifying: $previous);
                 $origin = AssessmentMomentOrigin::InterimAssessment;
             } else {
                 $oldPeriod = $previous->periodSheet;
@@ -91,7 +105,7 @@ class RectifyAssessmentMoment
                 }
 
                 $content = ['period_sheet_id' => $newPeriod->id, 'accumulated_sheet_id' => $newAccumulated->id];
-                $built = $this->basis->build($class, $newPeriod, $newAccumulated);
+                $built = $this->basis->build($class, $newPeriod, $newAccumulated, rectifying: $previous);
                 $origin = AssessmentMomentOrigin::EvaluationSheet;
             }
 

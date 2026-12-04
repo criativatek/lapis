@@ -428,7 +428,7 @@ class BuildStudentProgress
         // Só as que estão em vigor: uma intercalar substituída por
         // retificação do seu momento não entra no percurso do aluno (E08).
         return InterimAssessment::query()
-            ->notSuperseded()
+            ->inForce()
             ->where('class_id', $class->getKey())
             ->orderBy('reference_date')
             ->get();

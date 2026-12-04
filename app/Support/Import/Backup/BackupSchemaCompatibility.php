@@ -7,7 +7,13 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (25) is what GenerateDataExport writes today. Version 25 (E08) adds two
+ * CURRENT (26) is what GenerateDataExport writes today. Version 26 (E08) adds the
+ * ANNULLED state to `assessment_moments` (a third status next to valid and superseded) and its
+ * three facts — `annulled_at`, `annulled_by_email` (resolved exactly like `confirmed_by_email`,
+ * never the account that imports) and `annulment_reason` (the teacher's own text) — and accepts
+ * a basis v2, which carries the rectification block (what changed in the criteria). A chain has
+ * at most one annulled version, always its last, and then no valid one. A backup v25 restores
+ * as before and is refused by earlier code (unsupported newer). Version 25 (E08) adds two
  * collections: `evaluation_sheet_exports` (the saved Pautas, with their frozen payload
  * and hash — the Excel of an export never travels) and `assessment_moments` (the header
  * of a consolidation moment: type, title, dates, content by ulid, basis and its hash, the
@@ -159,7 +165,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 25;
+    public const int CURRENT = 26;
 
     public const int MINIMUM_SUPPORTED = 2;
 

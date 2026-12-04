@@ -97,6 +97,9 @@ class WriteAssessmentMoments
                 'rectification_reason' => $row['rectification_reason'],
                 'status' => $row['status'],
                 'superseded_at' => $row['superseded_at'] === null ? null : $this->databaseDateTime($row['superseded_at']),
+                'annulled_at' => ($row['annulled_at'] ?? null) === null ? null : $this->databaseDateTime($row['annulled_at']),
+                'annulled_by' => $row['annulled_by'] ?? null,
+                'annulment_reason' => $row['annulment_reason'] ?? null,
                 'confirmed_by' => $row['confirmed_by'],
                 'confirmed_at' => $this->databaseDateTime($row['confirmed_at']),
             ]);
@@ -118,13 +121,18 @@ class WriteAssessmentMoments
     private function assertOneValidVersionPerChain(array $roots): void
     {
         foreach ($roots as $root) {
-            $valid = AssessmentMoment::query()
+            $statuses = AssessmentMoment::query()
                 ->where(fn ($query) => $query->where('id', $root)->orWhere('root_id', $root))
-                ->where('status', AssessmentMomentStatus::Valid->value)
-                ->count();
+                ->whereIn('status', [AssessmentMomentStatus::Valid->value, AssessmentMomentStatus::Annulled->value])
+                ->pluck('status')
+                ->map(fn ($status): string => $status instanceof AssessmentMomentStatus ? $status->value : (string) $status);
 
-            if ($valid !== 1) {
-                throw new RuntimeException('Cadeia de momentos restaurada sem exatamente uma versão válida; o restauro foi revertido.');
+            $valid = $statuses->filter(fn (string $status): bool => $status === AssessmentMomentStatus::Valid->value)->count();
+            $annulled = $statuses->count() - $valid;
+
+            // Exactly one version in force, or an annulled chain: one annulled version and none valid.
+            if (! (($valid === 1 && $annulled === 0) || ($valid === 0 && $annulled === 1))) {
+                throw new RuntimeException('Cadeia de momentos restaurada sem exatamente uma versão válida (ou uma só anulada); o restauro foi revertido.');
             }
         }
     }

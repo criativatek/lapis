@@ -60,6 +60,7 @@ class EvaluationSheetTest extends TestCase
         '2026_12_03_000100_create_assessment_moments_table.php',
         '2026_12_03_000200_allow_classification_publish_moment_origin.php',
         '2026_12_04_000100_let_a_restored_sheet_or_moment_keep_an_unresolved_author.php',
+        '2026_12_05_000100_allow_annulling_an_assessment_moment.php',
     ];
 
     #[Test]
