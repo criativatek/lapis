@@ -146,6 +146,7 @@ class BuildAssessmentMomentsPlan
                 'class_ulid' => $row['class_ulid'], 'academic_period_ulid' => $row['academic_period_ulid'],
                 'scope' => $row['scope'], 'interim_assessment_ulid' => $row['interim_assessment_ulid'],
                 'adapter' => $row['adapter'], 'moment_label' => $row['moment_label'], 'effective_at' => $row['effective_at'],
+                'interval_starts_on' => $row['interval_starts_on'] ?? null, 'interval_ends_on' => $row['interval_ends_on'] ?? null,
                 'payload' => $row['payload'], 'payload_hash' => $row['payload_hash'],
                 'exported_with_warnings' => $row['exported_with_warnings'], 'warning_count' => $row['warning_count'],
                 'exported_by' => $authorId, 'exported_at' => $row['exported_at'],

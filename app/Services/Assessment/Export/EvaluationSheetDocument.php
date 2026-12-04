@@ -7,6 +7,7 @@ use App\Models\ClassificationScope;
 use App\Models\EvaluationSheetExport;
 use App\Models\SchoolClass;
 use App\Models\SheetMomentKind;
+use App\Support\Assessment\AssessmentInterval;
 use Illuminate\Support\Str;
 
 /**
@@ -94,13 +95,36 @@ final readonly class EvaluationSheetDocument
             // ser um facto sobre o passado, não sobre hoje.
             keptAt: $export->exported_at->toIso8601String(),
             authorName: isset($author['name']) ? (string) $author['name'] : null,
-            scopeLabel: $export->scope->label(),
+            scopeLabel: self::snapshotScopeLabel($export, $payload),
             domains: array_values($domains),
             students: array_values($students),
             warnings: array_values($warnings),
             isHistorical: true,
             scale: $scale,
         );
+    }
+
+    /**
+     * O âmbito, dito como a fotografia o diz. Na leitura de um INTERVALO
+     * personalizado é onde o documento identifica o seu período: «Intervalo
+     * personalizado: 3 nov – 12 dez 2026 · Leitura circunscrita ao intervalo».
+     * Lê-se do payload congelado; as outras pautas dizem o que sempre disseram.
+     *
+     * @param  array<string, mixed>  $payload
+     */
+    private static function snapshotScopeLabel(EvaluationSheetExport $export, array $payload): string
+    {
+        $interval = $payload['interval'] ?? null;
+
+        if (! is_array($interval) || ! isset($interval['starts_on'], $interval['ends_on'])) {
+            return $export->scope->label();
+        }
+
+        $reading = ($interval['reading'] ?? null) === 'accumulated'
+            ? AssessmentInterval::accumulatedReadingLabel((string) $interval['ends_on'])
+            : 'Leitura circunscrita ao intervalo';
+
+        return 'Intervalo personalizado: '.AssessmentInterval::label((string) $interval['starts_on'], (string) $interval['ends_on']).' · '.$reading;
     }
 
     /**

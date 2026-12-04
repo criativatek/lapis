@@ -232,6 +232,9 @@ class EvaluationSheetController extends Controller
                 'effective_at' => $this->capture->defaultEffectiveDate($selected)->toDateString(),
                 'starts_on' => $selected->starts_on->toDateString(),
                 'ends_on' => $selected->ends_on->toDateString(),
+                // Os limites do intervalo próprio de um momento personalizado: o ano letivo.
+                'year_starts_on' => $class->academicYear->starts_on->toDateString(),
+                'year_ends_on' => $class->academicYear->ends_on->toDateString(),
             ],
             // PRESENTATION ONLY. Hiding the action is not access control — the
             // route itself sits behind `module:inovar_export` and refuses on

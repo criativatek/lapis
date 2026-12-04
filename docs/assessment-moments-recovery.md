@@ -15,13 +15,23 @@ A v27 (conclusão da E08, parte B) acrescenta `assessment_moments.synthesis` (JS
 MySQL (os dois nulos ou os dois preenchidos), pela migração
 `2026_12_06_000100_add_year_synthesis_to_assessment_moments`.
 
+A v28 (intervalos personalizados) acrescenta `evaluation_sheet_exports.interval_starts_on` e
+`interval_ends_on` (datas anuláveis), com um CHECK em MySQL (as duas nulas, ou as duas
+preenchidas com início ≤ fim), pela migração
+`2026_12_07_000100_add_custom_interval_to_evaluation_sheet_exports`. Só alarga: todas as pautas
+de hoje ficam com as duas a `null`, que é «não é de um intervalo». A validação do restauro
+aceita, em momentos `custom`, um intervalo que não é o do período, desde que as duas pautas, o
+payload e o momento digam o mesmo ([backup-schema.md](backup-schema.md#intervalo-personalizado-schema-v28)).
+
 ## Regra
 
 O rollback é **de código**. O `down()` da migração só repõe `NOT NULL` se nenhuma linha tiver
 autor nulo; senão recusa-se, sem alterar nada. Não se apaga nenhum momento para o conseguir.
 O `down()` da migração da v26 recusa-se, sem alterar nada, enquanto existir um momento
 anulado: reescrever-lhe o estado seria falsificar o registo. O da v27 recusa-se enquanto
-existir um momento com síntese: apagá-la seria destruir história.
+existir um momento com síntese: apagá-la seria destruir história. O da v28 recusa-se enquanto
+existir uma pauta de intervalo: perder-lhe as datas transformaria a leitura de um troço do
+tempo, em silêncio, numa «pauta da unidade».
 
 ## Teste em MySQL
 
@@ -40,7 +50,10 @@ Funciona: ignora a possibilidade de autor nulo, e um momento restaurado sem auto
 «—» no lugar de quem confirmou. Um backup **v25** é recusado pelo código anterior
 (`UnsupportedNewer`), como o v26; os exportados antes são v≤24 e restauram sem momentos. Um
 backup v25 restaura sem anulações e um v26 sem avaliação contínua guardada; um backup v27 também
-é recusado pelo código anterior. Código anterior à v26 sobre uma base que já tenha momentos
+é recusado pelo código anterior. Código anterior à v28 sobre uma base que já tenha pautas de intervalo: ignora as colunas e lê-as
+como pautas da unidade (Quadro Síntese, linha temporal), o que as confunde com a intercalar ou o
+final — o rollback de código só é seguro enquanto nenhum momento tenha intervalo próprio. Código
+anterior à v26 sobre uma base que já tenha momentos
 anulados: um estado que desconhece (`annulled`) rebenta ao ler o momento — o rollback de código
 só é seguro enquanto nenhum momento tenha sido anulado, ou com a migração a recusar-se a
 reverter, e o rollback é, portanto, da base de dados inteira (cópia diária).

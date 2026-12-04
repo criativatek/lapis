@@ -115,6 +115,10 @@ function formatDateTime(value: string): string {
                 Unidade temporal registada: <strong>{{ snapshot.period.kind_label }} — {{ snapshot.period.label }}</strong
                 >. Âmbito: {{ entry.scope_label }}.
             </p>
+            <p v-if="entry.has_custom_interval" class="mt-1" data-testid="snapshot-interval">
+                Intervalo personalizado: <strong>{{ entry.interval_label }}</strong
+                >. {{ entry.reading_label }}.
+            </p>
         </div>
 
         <InovarFileUnavailableNote v-if="entry.inovar_file_unavailable" />

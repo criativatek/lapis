@@ -99,6 +99,16 @@ resultados. Se a companheira falhar, falha tudo e nada fica a meio.
 - **O tipo do momento** vem do separador (intercalar) e do título: o título
   estrutural sugerido para o período é um final de período; um título escrito
   pelo professor é um momento personalizado.
+- **Intervalo personalizado (E08, v28).** Com um título «Outro…», «Definir
+  intervalo de datas» dá ao momento o seu `[De, Até]`, e a data de referência é a
+  data final. A leitura circunscrita conta só os elementos aplicados entre as duas
+  datas (no âmbito do período, se cabe numa unidade; com as regras do acumulado até
+  à unidade da data final, se atravessa); a acumulada vai do início do ano até à data
+  final. As duas pautas levam `payload.interval` (v4) e as colunas
+  `interval_starts_on`/`interval_ends_on`, **não trazem classificação nem decisão**
+  e nunca contam como a pauta da unidade: o CSV, o Excel e a grelha dizem, onde
+  identificam o âmbito, «Intervalo personalizado: 3 nov – 12 dez 2026 · Leitura
+  circunscrita ao intervalo» (ou «… · Leitura acumulada do ano (até 12 dez 2026)»).
 - **Não fecha nada.** A pauta atual, as classificações e os elementos continuam
   editáveis exatamente como antes; o que se guardou não muda.
 - **Retificar** um momento cria a versão seguinte, com motivo (as duas pautas

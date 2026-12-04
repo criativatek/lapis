@@ -43,7 +43,9 @@ saveDefaults.moment_label
 saveDefaults.moment_titles[]
 saveDefaults.period_ulid
 saveDefaults.starts_on
+saveDefaults.year_ends_on
 saveDefaults.year_final_title
+saveDefaults.year_starts_on
 scaleBands[].code
 scaleBands[].is_negative
 scaleBands[].label

@@ -11,6 +11,7 @@ use App\Models\EvaluationSheetExport;
 use App\Models\SchoolClass;
 use App\Models\SheetMomentKind;
 use App\Models\User;
+use App\Support\Assessment\AssessmentInterval;
 use App\Support\Assessment\CoverageWording;
 use App\Support\Assessment\DomainColorPalette;
 use App\Support\Assessment\EvaluationSheetException;
@@ -61,6 +62,16 @@ class CaptureEvaluationSheet
      */
     public const CURRENT_VERSION = 3;
 
+    /**
+     * v3 → v4, SÓ PARA A LEITURA DE UM INTERVALO PERSONALIZADO: o payload ganha
+     * a chave `interval` (as datas literais, qual das duas leituras é e se
+     * atravessa unidades) e a versão passa a 4. As pautas da unidade continuam
+     * a sair exatamente como saíam — versão 3, sem a chave —, para que nenhuma
+     * fotografia, existente ou futura, mude de hash por este acrescento. Quem
+     * lê trata a ausência de `interval` como «não é de um intervalo».
+     */
+    public const INTERVAL_VERSION = 4;
+
     public function __construct(
         protected BuildEvaluationSheet $builder,
     ) {}
@@ -93,8 +104,37 @@ class CaptureEvaluationSheet
         array $extraWarnings = [],
         ?GeneratedExportFile $file = null,
         SheetMomentKind $moment = SheetMomentKind::Final,
+        ?AssessmentInterval $interval = null,
     ): EvaluationSheetExport {
-        $this->guardTheDate($class, $period, $effectiveAt);
+        // O INTERVALO PRÓPRIO manda: a unidade é a que contém a data final, e a
+        // data de referência é a data final. O que o chamador passou para estes
+        // dois não conta.
+        $engineScope = $scope;
+        $cutoff = null;
+        $crossesUnits = false;
+
+        if ($interval !== null) {
+            $this->guardTheInterval($class, $interval);
+            [$period, $crossesUnits] = $this->intervalUnit($class, $interval);
+            $effectiveAt = Carbon::parse($interval->endsOn->toDateString());
+
+            // A REGRA DAS DUAS LEITURAS (documentada em docs/domain-model.md §10.8):
+            //  - acumulada: do início do ano até à data final — o âmbito
+            //    acumulado da unidade que a contém, com corte superior nela;
+            //  - circunscrita: só os elementos aplicados entre as duas datas. Se
+            //    o intervalo cabe numa unidade lê-se no âmbito do PERÍODO dessa
+            //    unidade; se atravessa unidades, com as regras do ACUMULADO do
+            //    perfil até à unidade da data final — limitado à janela.
+            if ($scope === ClassificationScope::Accumulated) {
+                $engineScope = ClassificationScope::Accumulated;
+                $cutoff = $interval->upTo();
+            } else {
+                $engineScope = $crossesUnits ? ClassificationScope::Accumulated : ClassificationScope::Period;
+                $cutoff = $interval->window();
+            }
+        } else {
+            $this->guardTheDate($class, $period, $effectiveAt);
+        }
 
         // ONE build, exactly as the screen does it, with the colour resolved
         // through the single seam both sides share.
@@ -106,7 +146,10 @@ class CaptureEvaluationSheet
         // cotação corrigida a seguir tornava-a falsa sem ninguém dar por isso.
         // O que a fotografia guarda é o que estava escrito naquele momento: a
         // proposta e a decisão.
-        $sheet = $this->builder->for($class, $period, $scope, withProposalBasis: false);
+        $sheet = $interval === null
+            ? $this->builder->for($class, $period, $scope, withProposalBasis: false)
+            // Acompanhamento, não a pauta oficial da unidade: sem classificação.
+            : $this->builder->for($class, $period, $engineScope, withProposalBasis: false, cutoff: $cutoff, official: false);
         $domains = DomainColorPalette::decorate($sheet['domains']);
         $students = $sheet['students'];
 
@@ -114,12 +157,12 @@ class CaptureEvaluationSheet
         // added. Deduplicated because the two can land on the same sentence and
         // a teacher reading the same line twice learns nothing the second time.
         $warnings = array_values(array_unique([
-            ...$this->warnings($domains, $students),
+            ...$this->warnings($domains, $students, official: $interval === null),
             ...$extraWarnings,
         ]));
 
         $payload = [
-            'version' => self::CURRENT_VERSION,
+            'version' => $interval === null ? self::CURRENT_VERSION : self::INTERVAL_VERSION,
             'scope' => $scope->value,
             'class' => [
                 'label' => (string) $class->label,
@@ -148,6 +191,14 @@ class CaptureEvaluationSheet
             'warnings' => $warnings,
         ];
 
+        if ($interval !== null) {
+            $payload['interval'] = [
+                ...$interval->toPayload(),
+                'reading' => $scope === ClassificationScope::Accumulated ? 'accumulated' : 'circumscribed',
+                'crosses_units' => $crossesUnits,
+            ];
+        }
+
         return EvaluationSheetExport::create([
             'class_id' => $class->id,
             'academic_period_id' => $period->id,
@@ -157,6 +208,8 @@ class CaptureEvaluationSheet
             'adapter' => $adapter,
             'moment_label' => $momentLabel,
             'effective_at' => $effectiveAt->toDateString(),
+            'interval_starts_on' => $interval?->startsOn->toDateString(),
+            'interval_ends_on' => $interval?->endsOn->toDateString(),
             'payload' => $payload,
             'payload_hash' => CanonicalPayload::hash($payload),
             'warning_count' => count($warnings),
@@ -302,6 +355,66 @@ class CaptureEvaluationSheet
     }
 
     /**
+     * A unidade temporal que responde por um intervalo — a que CONTÉM a data
+     * final — e se o intervalo atravessa unidades (a data inicial cai noutra).
+     *
+     * Lê as datas do próprio calendário da turma, nunca o nome das unidades
+     * (§6). Uma data que cai num intervalo entre duas unidades (férias) pertence
+     * à última que já tinha começado; antes da primeira, à primeira.
+     *
+     * @return array{0: AcademicPeriod, 1: bool}
+     */
+    public function intervalUnit(SchoolClass $class, AssessmentInterval $interval): array
+    {
+        /** @var Collection<int, AcademicPeriod> $periods */
+        $periods = AcademicPeriod::query()
+            ->where('academic_year_id', $class->academic_year_id)
+            ->orderBy('sequence')
+            ->get();
+
+        $first = $periods->first();
+
+        if ($first === null) {
+            throw EvaluationSheetException::periodOutsideClass();
+        }
+
+        $unitOf = function (CarbonInterface $day) use ($periods, $first): AcademicPeriod {
+            $unit = $periods->last(fn (AcademicPeriod $period): bool => $period->starts_on->copy()->startOfDay()->lessThanOrEqualTo($day));
+
+            return $unit ?? $first;
+        };
+
+        $end = $unitOf($interval->endsOn);
+
+        return [$end, $unitOf($interval->startsOn)->id !== $end->id];
+    }
+
+    /**
+     * O intervalo tem de caber no ano letivo da turma, ter início ≤ fim e fim
+     * não futuro. As datas são as do ano, e nunca inferidas de nomes (§6).
+     */
+    public function guardTheInterval(SchoolClass $class, AssessmentInterval $interval): void
+    {
+        if ($interval->startsOn->greaterThan($interval->endsOn)) {
+            throw EvaluationSheetException::intervalInverted();
+        }
+
+        $year = $class->academicYear;
+
+        if ($interval->startsOn->lessThan($year->starts_on->copy()->startOfDay())) {
+            throw EvaluationSheetException::intervalOutsideYear($year, 'interval_starts_on');
+        }
+
+        if ($interval->endsOn->greaterThan($year->ends_on->copy()->endOfDay())) {
+            throw EvaluationSheetException::intervalOutsideYear($year, 'interval_ends_on');
+        }
+
+        if ($interval->endsOn->greaterThan(now()->endOfDay())) {
+            throw EvaluationSheetException::intervalInTheFuture();
+        }
+    }
+
+    /**
      * The date has to be a date this period actually contains.
      *
      * READ FROM THE PERIOD'S OWN starts_on/ends_on, never inferred from its
@@ -344,7 +457,7 @@ class CaptureEvaluationSheet
      * @param  list<array<string, mixed>>  $students
      * @return list<string>
      */
-    protected function warnings(array $domains, array $students): array
+    protected function warnings(array $domains, array $students, bool $official = true): array
     {
         $warnings = [];
 
@@ -378,6 +491,13 @@ class CaptureEvaluationSheet
                 } else {
                     $warnings[] = "{$name}: ".lcfirst(CoverageWording::none('overall'));
                 }
+            }
+
+            // A leitura de um intervalo não carrega classificação (§3.3): dizer
+            // «sem classificação registada» seria acusar a falta de algo que
+            // ela nunca teve por missão trazer. Os avisos de cobertura ficam.
+            if (! $official) {
+                continue;
             }
 
             $classification = $student['classification'];

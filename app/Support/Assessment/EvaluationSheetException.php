@@ -3,6 +3,7 @@
 namespace App\Support\Assessment;
 
 use App\Models\AcademicPeriod;
+use App\Models\AcademicYear;
 use RuntimeException;
 
 /**
@@ -37,5 +38,36 @@ class EvaluationSheetException extends RuntimeException
     public static function inTheFuture(): self
     {
         return new self('Não é possível guardar uma pauta com uma data de referência futura.');
+    }
+
+    /** O campo do formulário a que a recusa diz respeito, quando não é a data de referência. */
+    public ?string $field = null;
+
+    public function onField(string $field): self
+    {
+        $this->field = $field;
+
+        return $this;
+    }
+
+    public static function intervalInverted(): self
+    {
+        return (new self('A data inicial do intervalo não pode ser posterior à data final.'))->onField('interval_starts_on');
+    }
+
+    public static function intervalOutsideYear(AcademicYear $year, string $field): self
+    {
+        return (new self('As datas do intervalo têm de estar dentro do ano letivo «'.$year->label.'», de '
+            .$year->starts_on->format('d/m/Y').' a '.$year->ends_on->format('d/m/Y').'.'))->onField($field);
+    }
+
+    public static function intervalInTheFuture(): self
+    {
+        return (new self('A data final do intervalo não pode ser futura: não é possível guardar uma leitura de um momento que ainda não chegou.'))->onField('interval_ends_on');
+    }
+
+    public static function intervalIncomplete(): self
+    {
+        return (new self('Indique a data inicial e a data final do intervalo.'))->onField('interval_starts_on');
     }
 }

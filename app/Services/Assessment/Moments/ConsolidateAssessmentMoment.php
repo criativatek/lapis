@@ -16,6 +16,7 @@ use App\Models\SheetMomentKind;
 use App\Models\User;
 use App\Services\Assessment\CaptureEvaluationSheet;
 use App\Services\Audit\AuditLog;
+use App\Support\Assessment\AssessmentInterval;
 use App\Support\Assessment\AssessmentMomentException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -80,12 +81,14 @@ class ConsolidateAssessmentMoment
         array $extraWarnings = [],
         ?GeneratedExportFile $file = null,
         ?string $alsoLabel = null,
+        ?AssessmentInterval $interval = null,
     ): array {
-        return DB::transaction(function () use ($class, $period, $scope, $momentLabel, $effectiveAt, $author, $moment, $origin, $adapter, $extraWarnings, $file, $alsoLabel): array {
+        return DB::transaction(function () use ($class, $period, $scope, $momentLabel, $effectiveAt, $author, $moment, $origin, $adapter, $extraWarnings, $file, $alsoLabel, $interval): array {
             // OPERAÇÃO ÚNICA (final do ano + final da última unidade): o outro
             // momento nasce primeiro, com o seu título estrutural, a mesma data,
             // autor e origem. A pauta pedida continua a ser a de `id` mais alto.
-            if ($alsoLabel !== null) {
+            // Um intervalo personalizado nunca é um final: não há «outro» a consolidar.
+            if ($alsoLabel !== null && $interval === null) {
                 $alsoCompanion = $this->sheets->capture($class, $period, $this->otherScope($scope), $alsoLabel, $effectiveAt, $author, moment: $moment);
                 $alsoPrimary = $this->sheets->capture($class, $period, $scope, $alsoLabel, $effectiveAt, $author, moment: $moment);
                 $this->header($alsoPrimary, $alsoCompanion, $moment, $origin, $author);
@@ -99,6 +102,7 @@ class ConsolidateAssessmentMoment
                 $effectiveAt,
                 $author,
                 moment: $moment,
+                interval: $interval,
             );
 
             $primary = $this->sheets->capture(
@@ -112,6 +116,7 @@ class ConsolidateAssessmentMoment
                 extraWarnings: $extraWarnings,
                 file: $file,
                 moment: $moment,
+                interval: $interval,
             );
 
             return [$primary, $this->header($primary, $companion, $moment, $origin, $author)];
@@ -301,7 +306,13 @@ class ConsolidateAssessmentMoment
             : [$companion, $primary];
 
         $built = $this->basis->build($class, $periodSheet, $accumulatedSheet);
-        $kind = $this->kindFor($moment, $primary);
+        // UM MOMENTO COM INTERVALO PRÓPRIO É SEMPRE PERSONALIZADO, mesmo que o
+        // título coincida com um título estrutural: nunca conta como momento
+        // formal consolidado (SuggestFormalMoments só lê os outros tipos).
+        $interval = $primary->interval_starts_on !== null && $primary->interval_ends_on !== null
+            ? [$primary->interval_starts_on->toDateString(), $primary->interval_ends_on->toDateString()]
+            : null;
+        $kind = $interval !== null ? AssessmentMomentKind::Custom : $this->kindFor($moment, $primary);
 
         // O final do ano preserva também a avaliação contínua do Quadro
         // Síntese; os outros tipos ficam sem síntese. Se não puder ser
@@ -314,8 +325,8 @@ class ConsolidateAssessmentMoment
             'kind' => $kind,
             'label' => $primary->moment_label,
             'reference_date' => $primary->effective_at->toDateString(),
-            'interval_starts_on' => $period->starts_on->toDateString(),
-            'interval_ends_on' => $period->ends_on->toDateString(),
+            'interval_starts_on' => $interval[0] ?? $period->starts_on->toDateString(),
+            'interval_ends_on' => $interval[1] ?? $period->ends_on->toDateString(),
             'origin' => $origin,
             'period_sheet_id' => $periodSheet->id,
             'accumulated_sheet_id' => $accumulatedSheet->id,

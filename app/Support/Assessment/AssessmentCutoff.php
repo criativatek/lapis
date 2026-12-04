@@ -30,7 +30,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
  */
 final readonly class AssessmentCutoff
 {
-    private function __construct(public ?CarbonImmutable $date) {}
+    private function __construct(public ?CarbonImmutable $date, public ?CarbonImmutable $from = null) {}
 
     /** No cutoff: everything counts, exactly as before. */
     public static function none(): self
@@ -53,9 +53,27 @@ final readonly class AssessmentCutoff
         return new self(CarbonImmutable::parse($date)->startOfDay());
     }
 
+    /**
+     * A WINDOW: from the first day up to AND INCLUDING the last, both ends
+     * inclusive. It is the cutoff with a lower bound — the same date
+     * (`applied_on`), the same places, the same engine — used by a custom
+     * moment with its own interval. `on()` is untouched: a window is the only
+     * thing that ever has a `from`.
+     */
+    public static function between(DateTimeInterface|string $from, DateTimeInterface|string $to): self
+    {
+        return new self(CarbonImmutable::parse($to)->startOfDay(), CarbonImmutable::parse($from)->startOfDay());
+    }
+
     public function isOpen(): bool
     {
-        return $this->date === null;
+        return $this->date === null && $this->from === null;
+    }
+
+    /** «2026-11-03», the first day that counts; null when there is no lower bound. */
+    public function fromIso(): ?string
+    {
+        return $this->from?->toDateString();
     }
 
     /** The last instant that still counts — 23:59:59.999999 of the cutoff day. */
@@ -84,7 +102,15 @@ final readonly class AssessmentCutoff
             return;
         }
 
-        $query->where($column, '<=', $this->endOfDay());
+        // The lower bound is a DATE, not an instant: a `date` column holds
+        // «2026-11-03» and must compare as ≥ «2026-11-03» on every driver.
+        if ($this->from !== null) {
+            $query->where($column, '>=', $this->from->toDateString());
+        }
+
+        if ($this->date !== null) {
+            $query->where($column, '<=', $this->endOfDay());
+        }
     }
 
     /** Whether a single date falls inside the cutoff. */
@@ -98,7 +124,13 @@ final readonly class AssessmentCutoff
             return false;
         }
 
-        return CarbonImmutable::parse($date)->lessThanOrEqualTo($this->endOfDay());
+        $day = CarbonImmutable::parse($date);
+
+        if ($this->from !== null && $day->startOfDay()->lessThan($this->from)) {
+            return false;
+        }
+
+        return $this->date === null || $day->lessThanOrEqualTo($this->endOfDay());
     }
 
     /** «15/11/2026», for a screen. Null when there is nothing to say. */

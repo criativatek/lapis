@@ -114,6 +114,9 @@ const validHref = computed(() => {
         <p class="font-medium">
             Momento: {{ moment.title }} · {{ moment.kind_label }} · {{ versionText }}
         </p>
+        <p v-if="moment.has_custom_interval" class="mt-1" data-testid="moment-interval">
+            Intervalo personalizado: <strong>{{ moment.interval_label }}</strong>
+        </p>
         <p v-if="moment.reading_label" class="mt-1">
             Está a ver a <strong>{{ moment.reading_label.toLowerCase() }}</strong>.
             <Link

@@ -431,7 +431,14 @@ const saveForm = useForm({
     moment: props.moment ?? 'final',
     // «Consolidar também» o outro final; só viaja quando a caixa é oferecida.
     consolidate_also: true,
+    // O INTERVALO PRÓPRIO de um momento personalizado; só viaja quando «Definir
+    // intervalo de datas» está marcado.
+    interval_starts_on: '',
+    interval_ends_on: '',
 });
+
+/** Se o momento personalizado leva as suas próprias datas (só com «Outro…»). */
+const useInterval = ref(false);
 
 /** O título do outro final a consolidar na mesma operação; null quando o servidor não o oferece. */
 const companionTitle = computed<string | null>(() =>
@@ -471,6 +478,11 @@ const usesCustomTitle = computed(() => titleChoice.value === OTHER);
 function chooseTitle(value: string): void {
     titleChoice.value = value;
 
+    // O intervalo é só de um título personalizado: sai com a escolha de um estrutural.
+    if (value !== OTHER) {
+        useInterval.value = false;
+    }
+
     // Ao escolher «Outro…» o campo abre VAZIO em vez de trazer o título
     // estrutural anterior: um campo pré-preenchido com «1.º Semestre» convida a
     // guardar exatamente isso, que é o oposto de ter escolhido «Outro…».
@@ -487,6 +499,9 @@ watch(
         saveForm.effective_at = props.saveDefaults?.effective_at ?? '';
         saveForm.moment = props.moment ?? 'final';
         saveForm.consolidate_also = true;
+        saveForm.interval_starts_on = '';
+        saveForm.interval_ends_on = '';
+        useInterval.value = false;
         titleChoice.value = structuralTitles.value.includes(saveForm.moment_label) ? saveForm.moment_label : OTHER;
 
         if (props.saveDefaults?.consolidating) {
@@ -504,7 +519,12 @@ function submitSave(): void {
 
     saveForm
         .transform((data) => {
-            const { consolidate_also: also, ...rest } = data;
+            const { consolidate_also: also, interval_starts_on: from, interval_ends_on: until, ...rest } = data;
+
+            // Com intervalo, a data de referência é a data final e não se envia em duplicado.
+            if (useInterval.value && usesCustomTitle.value) {
+                return { moment_label: rest.moment_label, moment: rest.moment, interval_starts_on: from, interval_ends_on: until };
+            }
 
             return companionTitle.value !== null && also ? { ...rest, consolidate_also: true } : rest;
         })
@@ -751,7 +771,7 @@ function submitSave(): void {
                     <InputError :message="saveForm.errors.moment_label" />
                 </div>
 
-                <div class="space-y-1">
+                <div v-if="!(useInterval && usesCustomTitle)" class="space-y-1">
                     <label for="effective-at" class="text-sm font-medium">Data de referência</label>
                     <input
                         id="effective-at"
@@ -766,6 +786,54 @@ function submitSave(): void {
                         Entre {{ saveDefaults.starts_on }} e {{ saveDefaults.ends_on }}.
                     </p>
                     <InputError :message="saveForm.errors.effective_at" />
+                </div>
+            </div>
+
+            <!-- O INTERVALO PRÓPRIO: só um momento personalizado o tem. Sem ele, usa a
+                 unidade em que é guardado, como sempre. -->
+            <div v-if="usesCustomTitle" class="space-y-2" data-testid="custom-interval">
+                <label class="flex min-h-11 items-center gap-2 text-sm md:min-h-0">
+                    <input v-model="useInterval" type="checkbox" class="size-4" data-testid="custom-interval-toggle" />
+                    <span>Definir intervalo de datas</span>
+                </label>
+
+                <div v-if="useInterval" class="space-y-2">
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <div class="space-y-1">
+                            <label for="interval-starts-on" class="text-sm font-medium">De</label>
+                            <input
+                                id="interval-starts-on"
+                                v-model="saveForm.interval_starts_on"
+                                type="date"
+                                required
+                                :min="saveDefaults?.year_starts_on"
+                                :max="saveDefaults?.year_ends_on"
+                                class="min-h-11 w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm md:min-h-9"
+                            />
+                            <InputError :message="saveForm.errors.interval_starts_on" />
+                        </div>
+                        <div class="space-y-1">
+                            <label for="interval-ends-on" class="text-sm font-medium">Até</label>
+                            <input
+                                id="interval-ends-on"
+                                v-model="saveForm.interval_ends_on"
+                                type="date"
+                                required
+                                :min="saveForm.interval_starts_on || saveDefaults?.year_starts_on"
+                                :max="saveDefaults?.year_ends_on"
+                                class="min-h-11 w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm md:min-h-9"
+                            />
+                            <InputError :message="saveForm.errors.interval_ends_on" />
+                        </div>
+                    </div>
+                    <p class="text-xs text-muted-foreground" data-testid="custom-interval-help">
+                        A leitura circunscrita considera só os elementos aplicados entre estas datas. A leitura acumulada
+                        vai do início do ano até à data final.
+                    </p>
+                    <p class="text-xs text-muted-foreground">
+                        A data de referência passa a ser a data final. Este momento é sempre personalizado: não substitui
+                        o intercalar nem o final de nenhuma unidade.
+                    </p>
                 </div>
             </div>
 

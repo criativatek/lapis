@@ -1,0 +1,124 @@
+import { mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { defineComponent, h } from 'vue';
+import type { AssessmentMomentChain, AssessmentMomentVersion, EvaluationSheetHistoryEntry } from '@/types';
+import AssessmentMomentCard from './AssessmentMomentCard.vue';
+
+vi.mock('@inertiajs/vue3', () => ({
+    Link: defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()) }),
+    router: { post: vi.fn() },
+}));
+
+/**
+ * O cartão de um momento: num momento de intervalo próprio diz o intervalo e
+ * chama às duas leituras o que elas são — nunca «período» e «acumulado».
+ */
+
+function reading(overrides: Partial<EvaluationSheetHistoryEntry>): EvaluationSheetHistoryEntry {
+    return {
+        ulid: 'r1',
+        moment_label: 'Revisão de dezembro',
+        period_label: '1.º Semestre',
+        period_kind_label: 'Semestre',
+        scope: 'period',
+        scope_label: 'Período',
+        effective_at: '2026-12-12',
+        exported_at: '2026-12-15T10:00:00+00:00',
+        author: 'Ana Martins',
+        status_label: 'Guardado',
+        adapter: 'snapshot',
+        has_file: false,
+        warning_count: 0,
+        warnings: [],
+        ...overrides,
+    };
+}
+
+function chain(version: Partial<AssessmentMomentVersion>): AssessmentMomentChain {
+    return {
+        key: 'm1',
+        versions: [
+            {
+                ulid: 'm1',
+                kind: 'custom',
+                kind_label: 'Personalizado',
+                title: 'Revisão de dezembro',
+                period_label: '1.º Semestre',
+                reference_date: '2026-12-12',
+                interval_starts_on: '2026-11-03',
+                interval_ends_on: '2026-12-12',
+                confirmed_at: '2026-12-15T10:00:00+00:00',
+                confirmed_by: 'Ana Martins',
+                origin: 'evaluation_sheet',
+                origin_label: 'Pauta guardada',
+                version: 1,
+                status: 'valid',
+                status_label: 'válida',
+                is_valid: true,
+                is_annulled: false,
+                has_synthesis: false,
+                original_author: 'Ana Martins',
+                rectified_by: null,
+                rectified_at: null,
+                annulled_at: null,
+                annulled_by: null,
+                annulment_reason: null,
+                criteria_changes: [],
+                criteria_comparable: null,
+                superseded_at: null,
+                rectification_reason: null,
+                readings: [],
+                interim: null,
+                ...version,
+            },
+        ],
+    };
+}
+
+describe('AssessmentMomentCard', () => {
+    it('num momento de intervalo próprio diz o intervalo e nomeia as duas leituras', () => {
+        const wrapper = mount(AssessmentMomentCard, {
+            props: {
+                classUlid: 'c1',
+                chain: chain({
+                    has_custom_interval: true,
+                    interval_label: '3 nov – 12 dez 2026',
+                    readings: [
+                        reading({ ulid: 'p1', has_custom_interval: true, reading_label: 'Leitura circunscrita ao intervalo' }),
+                        reading({
+                            ulid: 'a1',
+                            scope: 'accumulated',
+                            scope_label: 'Acumulado',
+                            has_custom_interval: true,
+                            reading_label: 'Leitura acumulada do ano (até 12 dez 2026)',
+                        }),
+                    ],
+                }),
+            },
+        });
+
+        expect(wrapper.find('[data-testid="moment-interval"]').text()).toBe('Intervalo personalizado: 3 nov – 12 dez 2026');
+        const links = wrapper.findAll('a[href^="/classes/c1/pauta-avaliacao/historico/"]').map((link) => link.text());
+        expect(links).toContain('Leitura circunscrita ao intervalo');
+        expect(links).toContain('Leitura acumulada do ano (até 12 dez 2026)');
+        expect(wrapper.text()).not.toContain('Só o período');
+    });
+
+    it('num momento da unidade nada muda: as leituras continuam «Período» e «Acumulado»', () => {
+        const wrapper = mount(AssessmentMomentCard, {
+            props: {
+                classUlid: 'c1',
+                chain: chain({
+                    kind: 'period_final',
+                    kind_label: 'Final — 1.º Semestre',
+                    readings: [reading({ ulid: 'p1' }), reading({ ulid: 'a1', scope: 'accumulated', scope_label: 'Acumulado' })],
+                }),
+            },
+        });
+
+        expect(wrapper.find('[data-testid="moment-interval"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain('Período');
+        expect(wrapper.text()).toContain('Só o período');
+        expect(wrapper.text()).toContain('O ano até esta data');
+    });
+});

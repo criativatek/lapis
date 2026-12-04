@@ -395,4 +395,36 @@ class AssessmentCutoffTest extends TestCase
             ->get("/classes/{$class->ulid}/results/estatistica?ate=15-11-2026")
             ->assertSessionHasErrors('ate');
     }
+
+    #[Test]
+    public function a_window_has_a_lower_bound_inclusive_on_both_ends(): void
+    {
+        $class = $this->schoolClass();
+        $instrument = $this->asTenant(fn (): Instrument => Instrument::query()->where('class_id', $class->id)->orderBy('applied_on')->firstOrFail());
+        $day = $instrument->applied_on->toDateString();
+        $before = $instrument->applied_on->copy()->subDay()->toDateString();
+        $after = $instrument->applied_on->copy()->addDay()->toDateString();
+        $count = fn (AssessmentCutoff $cutoff): int => $this->asTenant(function () use ($cutoff): int {
+            $query = Instrument::query();
+            $cutoff->applyTo($query, 'applied_on');
+
+            return $query->count();
+        });
+
+        $this->assertSame(1, $count(AssessmentCutoff::between($day, $day)));
+        $this->assertSame(1, $count(AssessmentCutoff::between($before, $after)));
+        $this->assertSame(0, $count(AssessmentCutoff::between($after, $after)));
+        $this->assertSame(0, $count(AssessmentCutoff::between($before, $before)));
+
+        $window = AssessmentCutoff::between($day, $after);
+        $this->assertFalse($window->isOpen());
+        $this->assertSame($day, $window->fromIso());
+        $this->assertTrue($window->covers($day));
+        $this->assertTrue($window->covers($after));
+        $this->assertFalse($window->covers($before));
+
+        // O corte só com limite superior é o de sempre: sem limite inferior.
+        $this->assertNull(AssessmentCutoff::on($day)->fromIso());
+        $this->assertTrue(AssessmentCutoff::on($before)->covers('2000-01-01'));
+    }
 }

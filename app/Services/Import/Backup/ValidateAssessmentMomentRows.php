@@ -43,8 +43,8 @@ final class ValidateAssessmentMomentRows
 {
     private const array SHEET_KEYS = [
         'ulid', 'class_ulid', 'academic_period_ulid', 'scope', 'interim_assessment_ulid', 'adapter',
-        'moment_label', 'effective_at', 'payload', 'payload_hash', 'exported_with_warnings', 'warning_count',
-        'exported_by_email', 'exported_at',
+        'moment_label', 'effective_at', 'interval_starts_on', 'interval_ends_on', 'payload', 'payload_hash',
+        'exported_with_warnings', 'warning_count', 'exported_by_email', 'exported_at',
     ];
 
     private const array MOMENT_KEYS = [
@@ -80,7 +80,7 @@ final class ValidateAssessmentMomentRows
             }
         }
 
-        $keptMoments = $this->validateChains($moments['valid'], $rowIssues);
+        $keptMoments = $this->validateChains($moments['valid'], $sheets['valid'], $rowIssues);
 
         return ['sheets' => $this->withoutSheetsOfRefusedMoments($sheets['valid'], $decoded['assessment_moments'] ?? [], $keptMoments, $rowIssues), 'moments' => $keptMoments];
     }
@@ -232,6 +232,27 @@ final class ValidateAssessmentMomentRows
             return $issue('Pauta guardada sem data de criação válida.');
         }
 
+        // Schema v28 — the interval of a custom moment's reading: both or neither, start ≤ end, and
+        // the frozen payload says the same (`payload.interval`). Absent in a backup ≤27: no interval.
+        $intervalStarts = $row['interval_starts_on'] ?? null;
+        $intervalEnds = $row['interval_ends_on'] ?? null;
+
+        if (($intervalStarts === null) !== ($intervalEnds === null)
+            || ($intervalStarts !== null && (! $this->isDate($intervalStarts) || ! $this->isDate($intervalEnds) || $intervalStarts > $intervalEnds))
+        ) {
+            return $issue('Pauta guardada com um intervalo de datas inválido (as duas datas vão sempre juntas, com início não posterior ao fim).');
+        }
+
+        $payloadInterval = $payload['interval'] ?? null;
+
+        if ($intervalStarts === null ? $payloadInterval !== null
+            : (! is_array($payloadInterval)
+                || ($payloadInterval['starts_on'] ?? null) !== $intervalStarts
+                || ($payloadInterval['ends_on'] ?? null) !== $intervalEnds)
+        ) {
+            return $issue('O intervalo de datas desta pauta guardada não corresponde ao seu conteúdo e não é restaurada.');
+        }
+
         return [
             'ulid' => $ulid,
             'class_ulid' => $row['class_ulid'],
@@ -241,6 +262,8 @@ final class ValidateAssessmentMomentRows
             'adapter' => $adapter,
             'moment_label' => $label,
             'effective_at' => $effectiveAt,
+            'interval_starts_on' => $intervalStarts,
+            'interval_ends_on' => $intervalEnds,
             'payload' => $payload,
             'payload_hash' => (string) $hash,
             'exported_with_warnings' => $row['exported_with_warnings'],
@@ -430,11 +453,18 @@ final class ValidateAssessmentMomentRows
      * - a Pauta or an interim assessment belongs to one moment only.
      *
      * @param  list<array<string, mixed>>  $moments
+     * @param  list<array<string, mixed>>  $sheets  the valid Pautas of the file
      * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
      * @return list<array<string, mixed>>
      */
-    private function validateChains(array $moments, array &$rowIssues): array
+    private function validateChains(array $moments, array $sheets, array &$rowIssues): array
     {
+        $sheetsByUlid = [];
+
+        foreach ($sheets as $sheet) {
+            $sheetsByUlid[(string) $sheet['ulid']] = $sheet;
+        }
+
         /** @var array<string, array<string, mixed>> $byUlid */
         $byUlid = [];
 
@@ -455,6 +485,12 @@ final class ValidateAssessmentMomentRows
 
         foreach ($moments as $moment) {
             $ulid = (string) $moment['ulid'];
+
+            $incoherent = $this->intervalIncoherence($moment, $sheetsByUlid);
+
+            if ($incoherent !== null) {
+                $note($moment, $incoherent);
+            }
 
             if ($moment['rectifies_ulid'] !== null) {
                 $previous = $byUlid[(string) $moment['rectifies_ulid']] ?? null;
@@ -560,6 +596,55 @@ final class ValidateAssessmentMomentRows
         }
 
         return $kept;
+    }
+
+    /**
+     * Schema v28 — the interval of a moment against the interval of its Pautas, as the file says
+     * both. A moment whose Pautas are the reading of an interval is `custom`, carries exactly that
+     * interval, takes its reference date from the end of it, and both Pautas agree. A Pauta of the
+     * moment that the file does not carry (refused on its own) leaves nothing to compare.
+     *
+     * @param  array<string, mixed>  $moment
+     * @param  array<string, array<string, mixed>>  $sheetsByUlid
+     */
+    private function intervalIncoherence(array $moment, array $sheetsByUlid): ?string
+    {
+        $intervals = [];
+
+        foreach (['period_sheet_ulid', 'accumulated_sheet_ulid'] as $key) {
+            $sheet = $moment[$key] === null ? null : ($sheetsByUlid[(string) $moment[$key]] ?? null);
+
+            if ($sheet !== null) {
+                $intervals[] = $sheet['interval_starts_on'] === null ? null : [$sheet['interval_starts_on'], $sheet['interval_ends_on']];
+            }
+        }
+
+        if ($intervals === []) {
+            return null;
+        }
+
+        $keys = array_map(fn (?array $interval): string => $interval === null ? '' : implode('|', $interval), $intervals);
+
+        if (count(array_unique($keys)) !== 1) {
+            return 'As duas pautas deste momento não têm o mesmo intervalo de datas.';
+        }
+
+        if ($intervals[0] === null) {
+            return null;
+        }
+
+        /** @var array{0: string, 1: string} $interval */
+        $interval = $intervals[0];
+
+        if ($moment['kind'] !== AssessmentMomentKind::Custom->value) {
+            return 'Um momento com intervalo de datas próprio só pode ser personalizado.';
+        }
+
+        if ($moment['interval_starts_on'] !== $interval[0] || $moment['interval_ends_on'] !== $interval[1] || $moment['reference_date'] !== $interval[1]) {
+            return 'O intervalo deste momento não corresponde ao das suas pautas.';
+        }
+
+        return null;
     }
 
     /**

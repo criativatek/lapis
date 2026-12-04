@@ -1126,6 +1126,85 @@ describe('o título do momento ao guardar a pauta', () => {
 
         expect(wrapper.text()).toContain('Não altera o momento que está a ser guardado');
     });
+
+    // ---------------------------------------------- o intervalo próprio (E08)
+
+    function propsWithYear() {
+        const props = propsWithSave();
+
+        return { ...props, saveDefaults: { ...props.saveDefaults, year_starts_on: '2026-09-14', year_ends_on: '2027-06-30' } };
+    }
+
+    it('só oferece «Definir intervalo de datas» a um título personalizado', async () => {
+        const wrapper = await openSaveForm(propsWithYear());
+
+        expect(wrapper.find('[data-testid="custom-interval"]').exists()).toBe(false);
+
+        await wrapper.find('#moment-title').setValue('__other__');
+
+        expect(wrapper.find('[data-testid="custom-interval"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="custom-interval"]').text()).toContain('Definir intervalo de datas');
+        // Desligado: nem «De» nem «Até», e a data de referência pede-se como sempre.
+        expect(wrapper.find('#interval-starts-on').exists()).toBe(false);
+        expect(wrapper.find('#effective-at').exists()).toBe(true);
+    });
+
+    it('revela «De» e «Até» limitados ao ano letivo, explica as duas leituras e deixa de pedir a data duas vezes', async () => {
+        const wrapper = await openSaveForm(propsWithYear());
+        await wrapper.find('#moment-title').setValue('__other__');
+        await wrapper.find('[data-testid="custom-interval-toggle"]').setValue(true);
+
+        const from = wrapper.find('#interval-starts-on');
+        const until = wrapper.find('#interval-ends-on');
+
+        expect(from.exists()).toBe(true);
+        expect(until.exists()).toBe(true);
+        expect(from.attributes('min')).toBe('2026-09-14');
+        expect(from.attributes('max')).toBe('2027-06-30');
+        expect(until.attributes('max')).toBe('2027-06-30');
+        expect(wrapper.find('[data-testid="custom-interval-help"]').text()).toBe(
+            'A leitura circunscrita considera só os elementos aplicados entre estas datas. A leitura acumulada vai do início do ano até à data final.',
+        );
+        // A data de referência passa a ser a data final: o campo deixa de existir.
+        expect(wrapper.find('#effective-at').exists()).toBe(false);
+    });
+
+    it('envia as duas datas e não a data de referência; sem intervalo envia só a data de referência', async () => {
+        const wrapper = await openSaveForm(propsWithYear());
+        await wrapper.find('#moment-title').setValue('__other__');
+        await wrapper.find('#moment-label').setValue('Revisão de dezembro');
+        await wrapper.find('[data-testid="custom-interval-toggle"]').setValue(true);
+        await wrapper.find('#interval-starts-on').setValue('2026-11-03');
+        await wrapper.find('#interval-ends-on').setValue('2026-12-12');
+
+        formTransform.mockReset();
+        await wrapper.find('form').trigger('submit');
+
+        const sent = formTransform.mock.calls[0][0] as Record<string, unknown>;
+        expect(sent).toMatchObject({ moment_label: 'Revisão de dezembro', interval_starts_on: '2026-11-03', interval_ends_on: '2026-12-12' });
+        expect(sent).not.toHaveProperty('effective_at');
+        expect(sent).not.toHaveProperty('consolidate_also');
+
+        // Desmarcar volta ao comportamento de sempre.
+        await wrapper.find('[data-testid="custom-interval-toggle"]').setValue(false);
+        formTransform.mockReset();
+        await wrapper.find('form').trigger('submit');
+
+        const plain = formTransform.mock.calls[0][0] as Record<string, unknown>;
+        expect(plain).toHaveProperty('effective_at');
+        expect(plain).not.toHaveProperty('interval_starts_on');
+        expect(plain).not.toHaveProperty('interval_ends_on');
+    });
+
+    it('escolher um título estrutural recolhe o intervalo', async () => {
+        const wrapper = await openSaveForm(propsWithYear());
+        await wrapper.find('#moment-title').setValue('__other__');
+        await wrapper.find('[data-testid="custom-interval-toggle"]').setValue(true);
+        await wrapper.find('#moment-title').setValue('1.º Semestre');
+
+        expect(wrapper.find('[data-testid="custom-interval"]').exists()).toBe(false);
+        expect(wrapper.find('#effective-at').exists()).toBe(true);
+    });
 });
 
 /**

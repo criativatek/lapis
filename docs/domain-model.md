@@ -611,7 +611,14 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
 - **`interim_assessments`**: avaliação intercalar, guardada como fotografia com
   hash.
 - **`evaluation_sheet_exports`**: Pauta guardada e exportações da Pauta, com o
-  payload congelado e o hash.
+  payload congelado e o hash. `interval_starts_on` e `interval_ends_on`
+  (anuláveis; ambas nulas ou ambas preenchidas com início ≤ fim, CHECK em MySQL)
+  dizem que a pauta é a **leitura de um intervalo personalizado** (E08): as
+  leituras que tomam a pauta guardada por «a pauta da unidade» excluem-nas por
+  consulta (`EvaluationSheetExport::withoutCustomInterval()`). `payload.interval`
+  leva as mesmas datas, qual das duas leituras é (`circumscribed` ou
+  `accumulated`) e se atravessa unidades; o payload passa a v4 (as pautas da
+  unidade continuam em v3, sem a chave).
 - **`assessment_moments`** (E08, primeira etapa): o **cabeçalho** de um momento
   histórico da avaliação. **Não guarda resultados**: aponta para o conteúdo
   congelado que já existe — ou as **duas** pautas guardadas
@@ -677,6 +684,34 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   avaliação intercalar e da publicação das classificações, sem segunda
   operação. Os registos anteriores a esta versão ficam sem cabeçalho e
   continuam a abrir como sempre.
+  **Intervalo personalizado** (0.213.0, esquema v28): um momento `custom` pode ter
+  o seu intervalo `[início, fim]` (`interval_starts_on` / `interval_ends_on` do
+  momento e das duas pautas), dentro do ano letivo da turma, com início ≤ fim e fim
+  não futuro. `reference_date` é a data final e `academic_period_id` a unidade que
+  **contém a data final** (uma data entre duas unidades pertence à última que já
+  começou). **As duas leituras, pelo mesmo motor e pelo corte por data
+  (`AssessmentCutoff`, que ganhou um limite inferior opcional — `between()` —
+  aplicado onde sempre foi: `instruments.applied_on`, em
+  `ClassResultsCalculator::instrumentsInScope`):** a **leitura circunscrita** conta só
+  os elementos aplicados entre as duas datas, inclusive. Se o intervalo cabe numa
+  só unidade lê-se no âmbito do **período** dessa unidade; se atravessa unidades,
+  com as regras do **acumulado** do perfil (`contributes_to_accumulated` incluído)
+  até à unidade que contém a data final, **limitado ao intervalo**. A **leitura
+  acumulada** é o âmbito acumulado dessa unidade com corte superior na data final
+  (do início do ano até lá). É acompanhamento (§3.3 do product-direction): as duas
+  pautas **não trazem classificação nem decisão por domínio** (`classification`
+  nula, `decided_*` nulos), e os avisos não dizem «sem classificação registada» nem
+  «ainda não decidida»; os de cobertura ficam. O tipo é **sempre `custom`**, mesmo
+  que o título coincida com um estrutural, e nunca conta como momento formal; não
+  há «consolidar também». Retificar volta a ler as duas com o **mesmo** intervalo.
+  **Uma pauta de intervalo nunca é lida como a da unidade:** `withoutCustomInterval()`
+  em `BuildClassSynopsis` (pautas estruturais), `BuildAssessmentTimeline` (pontos
+  guardados), `ExternalCommunicationNotice`, `EvaluationSheetReadiness` (última
+  exportação Inovar) e na «pauta anterior» do registo de utilização;
+  `SuggestFormalMoments` só lê os tipos formais. O apresentador expõe
+  `has_custom_interval` e escreve os rótulos («Intervalo personalizado: 3 nov – 12
+  dez 2026», «Leitura circunscrita ao intervalo», «Leitura acumulada do ano (até 12
+  dez 2026)»).
   **Final do ano letivo** (`year_final`): consolida-se na Pauta da **última**
   unidade temporal do ano (a de maior `sequence`) quando o título é o
   estrutural do final de ano — «Final do ano letivo» + o rótulo do ano letivo,

@@ -7,6 +7,7 @@ use App\Models\AssessmentMomentStatus;
 use App\Models\EvaluationSheetExport;
 use App\Models\InterimAssessment;
 use App\Models\SchoolClass;
+use App\Support\Assessment\AssessmentInterval;
 use Illuminate\Support\Collection;
 
 /**
@@ -108,6 +109,7 @@ class PresentAssessmentMoment
             'reference_date' => $moment->reference_date->toDateString(),
             'interval_starts_on' => $moment->interval_starts_on->toDateString(),
             'interval_ends_on' => $moment->interval_ends_on->toDateString(),
+            ...$this->customInterval($moment),
             'confirmed_at' => $moment->confirmed_at->toIso8601String(),
             'confirmed_by' => $moment->confirmer?->name,
             'origin' => $moment->origin->value,
@@ -133,6 +135,33 @@ class PresentAssessmentMoment
             'annulled_by' => $moment->annuller?->name,
             'annulment_reason' => $moment->annulment_reason,
             ...$this->criteria($moment),
+        ];
+    }
+
+    /**
+     * O INTERVALO PRÓPRIO, dito pelo servidor para os ecrãs nunca compararem
+     * datas: `has_custom_interval` é a pergunta, e os rótulos já vêm escritos.
+     * Lê-se da pauta congelada — é ela que diz que foi lida por um intervalo —
+     * e nunca do período de hoje.
+     *
+     * @return array{has_custom_interval: bool, interval_label: string|null, circumscribed_reading_label: string|null, accumulated_reading_label: string|null}
+     */
+    protected function customInterval(AssessmentMoment $moment): array
+    {
+        if ($moment->periodSheet?->hasCustomInterval() !== true) {
+            return [
+                'has_custom_interval' => false,
+                'interval_label' => null,
+                'circumscribed_reading_label' => null,
+                'accumulated_reading_label' => null,
+            ];
+        }
+
+        return [
+            'has_custom_interval' => true,
+            'interval_label' => AssessmentInterval::label($moment->interval_starts_on, $moment->interval_ends_on),
+            'circumscribed_reading_label' => 'Leitura circunscrita ao intervalo',
+            'accumulated_reading_label' => AssessmentInterval::accumulatedReadingLabel($moment->interval_ends_on),
         ];
     }
 
@@ -196,7 +225,9 @@ class PresentAssessmentMoment
         return [
             ...$this->summary($moment),
             'reading' => $export->scope->value,
-            'reading_label' => $isPeriod ? 'Leitura circunscrita ao período' : 'Leitura acumulada do ano',
+            'reading_label' => $moment->periodSheet?->hasCustomInterval() === true
+                ? ($isPeriod ? 'Leitura circunscrita ao intervalo' : AssessmentInterval::accumulatedReadingLabel($moment->interval_ends_on))
+                : ($isPeriod ? 'Leitura circunscrita ao período' : 'Leitura acumulada do ano'),
             'other_reading' => $other === null ? null : [
                 'ulid' => $other->ulid,
                 'scope_label' => $other->scope->label(),

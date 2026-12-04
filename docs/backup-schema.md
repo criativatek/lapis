@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 27 (atual) | `Supported` | Como a v26, acrescentando aos momentos de **final do ano** a **avaliação contínua do Quadro Síntese** congelada: `assessment_moments[].synthesis` (documento autossuficiente) e `synthesis_hash` — E08, conclusão (parte B). Ambos ou nenhum, só em `year_final`. Um backup v25 ou v26 (sem esses campos) restaura como antes. Um backup v27 é recusado por código anterior (`UnsupportedNewer`). Ver [Avaliação contínua do final do ano (schema v27)](#avalia%C3%A7%C3%A3o-cont%C3%ADnua-do-final-do-ano-schema-v27) |
+| 28 (atual) | `Supported` | Como a v27, acrescentando às **pautas guardadas** o intervalo de um momento personalizado: `evaluation_sheet_exports[].interval_starts_on` e `interval_ends_on` — E08, conclusão (intervalos personalizados). Ambas nulas ou ambas datas com início ≤ fim; coerentes com `payload.interval` e com o momento que as guarda (`custom`, o mesmo intervalo, data de referência = data final). Um backup v25 a v27 (sem esses campos) restaura como antes. Um backup v28 é recusado por código anterior (`UnsupportedNewer`). Ver [Intervalo personalizado (schema v28)](#intervalo-personalizado-schema-v28) |
+| 27 | `LegacyCompatible` | Como a v26, acrescentando aos momentos de **final do ano** a **avaliação contínua do Quadro Síntese** congelada: `assessment_moments[].synthesis` (documento autossuficiente) e `synthesis_hash` — E08, conclusão (parte B). Ambos ou nenhum, só em `year_final`. Um backup v25 ou v26 (sem esses campos) restaura como antes. Um backup v27 é recusado por código anterior (`UnsupportedNewer`). Ver [Avaliação contínua do final do ano (schema v27)](#avalia%C3%A7%C3%A3o-cont%C3%ADnua-do-final-do-ano-schema-v27) |
 | 26 | `LegacyCompatible` | Como a v25, acrescentando o estado **anulado** aos momentos de consolidação (`assessment_moments[].status = annulled`) e os seus três dados — `annulled_at`, `annulled_by_email` e `annulment_reason` — e aceitando fundamentações v2 (com o bloco `rectification`) — E08, conclusão. Um backup v25 (sem esses campos) restaura como antes. Um backup v26 é recusado por código anterior (`UnsupportedNewer`). Ver [Momentos anulados (schema v26)](#momentos-anulados-schema-v26) |
 | 25 | `LegacyCompatible` | Como a v24, acrescentando `evaluation_sheet_exports` (as **Pautas guardadas**, com o conteúdo congelado e o hash) e `assessment_moments` (os **momentos de consolidação** que as agrupam, com a cadeia de versões, a fundamentação e o motivo das retificações) — E08, terceira etapa. Ausentes num backup v≤24 ⇒ nenhum momento, e tudo o resto importa como antes. Um backup v25 é recusado por código anterior (`UnsupportedNewer`). Ver [Momentos de consolidação e Pautas guardadas (schema v25)](#momentos-de-consolida%C3%A7%C3%A3o-e-pautas-guardadas-schema-v25) |
 | 24 | `LegacyCompatible` | Como a v23, acrescentando `lesson_reminders` (issue #76): o **lembrete pessoal do professor numa aula** (`ulid`, `lesson_ulid`, `body`, `owner_email`, `created_at`, `updated_at`). Só saem os lembretes de QUEM EXPORTA — nunca os de um colega da turma nem os legados sem titular — e `lesson_summaries[].private_notes` deixa de existir no ficheiro. Ausente num backup v≤23 ⇒ zero lembretes. Um backup v24 é recusado por código anterior (`UnsupportedNewer`). Ver [Lembretes pessoais das aulas (schema v24)](#lembretes-pessoais-das-aulas-schema-v24) |
@@ -878,6 +879,7 @@ anteriores a eles) — todas as das turmas que a exportação já abrange:
 | `scope` | `period`, `accumulated` | a leitura |
 | `interim_assessment_ulid` | ULID ou `null` | tem de constar de `interim_assessments` |
 | `adapter`, `moment_label`, `effective_at` | texto, texto, data ou `null` | o título e a data de referência são os do momento |
+| `interval_starts_on`, `interval_ends_on` | data, data (ou `null` as duas) | **v28.** O intervalo da leitura de um momento personalizado; as duas juntas, início ≤ fim, e iguais ao `payload.interval`. `null` nas pautas que não são de um intervalo e em todas as de um backup v≤27 |
 | `payload_block`, `payload_hash` | texto, sha256 | **o payload NÃO vai nesta linha**: vai numa entrada própria do zip (ver «Onde viaja o payload»), e a linha diz qual. O documento congelado é lido dali, tal como está, e **o hash é verificado** (`CanonicalPayload`, estável face à reordenação do JSON do MySQL): se não coincide, ou o bloco falta, a linha é recusada |
 | `exported_with_warnings`, `warning_count` | booleano, inteiro | |
 | `exported_by_email`, `exported_at` | email ou `null`, ISO 8601 | autoria |
@@ -1025,6 +1027,24 @@ relido; senão o momento (e a sua cadeia) não se restaura, com a razão na
 pré-visualização. A síntese viaja com os momentos: se estes forem omitidos por
 tamanho, vai com eles (tudo ou nada). Um backup v26 não a tem e lê-se como «sem
 avaliação contínua guardada».
+
+### Intervalo personalizado (schema v28)
+
+A v28 leva, em cada pauta guardada, `interval_starts_on` e `interval_ends_on` (datas
+`Y-m-d`, ou `null` as duas nas pautas que não são de um intervalo — todas as das v≤27). O
+restauro **só insere** e valida, sem recalcular:
+
+- as duas datas vêm juntas, com início ≤ fim, e **dizem o mesmo que o conteúdo
+  congelado** (`payload.interval.starts_on` / `ends_on`); um payload que diz intervalo
+  com as colunas vazias, ou o inverso, recusa a pauta (e, com ela, o momento);
+- um momento cujas pautas são de um intervalo é `custom`, tem **o mesmo intervalo** que
+  elas (as duas pautas coincidem entre si), e a data de referência é a data final; se
+  não, a **cadeia** do momento não se restaura, com a razão na pré-visualização.
+
+A validação que sempre houve das datas do intervalo do momento (início ≤ fim) mantém-se e
+passa a aceitar intervalos que não são o do período, mas só em momentos `custom` com
+pautas de intervalo. As pautas e os momentos que não são de um intervalo restauram-se como
+sempre.
 
 ## Registos eliminados no destino e recuperação expressa
 
