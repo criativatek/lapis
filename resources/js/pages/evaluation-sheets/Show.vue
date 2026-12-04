@@ -531,6 +531,7 @@ const closingEarly = computed(
     () =>
         saveForm.moment === 'final' &&
         !isOwnInterval.value &&
+        !alreadyConsolidated.value &&
         props.saveDefaults?.final_closes === false &&
         [props.saveDefaults.final_title, props.saveDefaults.year_final_title].includes(saveForm.moment_label),
 );
@@ -892,7 +893,7 @@ function submitSave(): void {
             <div class="flex gap-2">
                 <button
                     type="submit"
-                    :disabled="saveForm.processing"
+                    :disabled="saveForm.processing || alreadyConsolidated"
                     class="inline-flex min-h-11 items-center rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-60 md:min-h-9"
                 >
                     {{ saveForm.processing ? 'A guardar…' : 'Guardar' }}
