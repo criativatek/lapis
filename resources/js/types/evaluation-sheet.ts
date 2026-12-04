@@ -606,6 +606,13 @@ export type AssessmentMomentSummary = {
     annulled_at: string | null;
     annulled_by: string | null;
     annulment_reason: string | null;
+    /**
+     * Um registo anterior à consolidação histórica, ao qual só se acrescentou o cabeçalho (uma só
+     * leitura, sem os critérios da altura). O servidor só envia as duas chaves nesse caso.
+     */
+    is_legacy?: boolean;
+    /** O que esse registo não tem, dito pelo servidor. Só vem junto com `is_legacy`. */
+    legacy_note?: string | null;
     /** O que mudou nos critérios em relação à versão anterior, por código estável. */
     criteria_changes: { code: string; label: string }[];
     /** Null quando não se sabe (versão original, ou retificação anterior ao registo dos critérios). */

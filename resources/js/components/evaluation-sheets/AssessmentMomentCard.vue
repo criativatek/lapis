@@ -137,6 +137,13 @@ function submit(): void {
                         {{ valid.kind_label }}
                     </span>
                     <span
+                        v-if="valid.is_legacy"
+                        class="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900"
+                        data-testid="moment-legacy-badge"
+                    >
+                        Histórico anterior à consolidação
+                    </span>
+                    <span
                         class="rounded-full border px-2 py-0.5 text-[11px] font-medium"
                         :class="
                             valid.is_valid
@@ -166,6 +173,9 @@ function submit(): void {
                         <dd class="font-medium text-foreground">{{ valid.origin_label }}</dd>
                     </div>
                 </dl>
+                <p v-if="valid.is_legacy && valid.legacy_note" class="text-xs text-muted-foreground" data-testid="moment-legacy-note">
+                    {{ valid.legacy_note }}
+                </p>
                 <p v-if="valid.has_custom_interval" class="text-xs text-muted-foreground" data-testid="moment-interval">
                     Intervalo personalizado:
                     <span class="font-medium text-foreground">{{ valid.interval_label }}</span>
@@ -348,6 +358,10 @@ function submit(): void {
                         Retificar guarda de novo o estado de hoje como uma nova versão deste momento, com a mesma data de
                         referência. A versão atual não se perde: fica preservada como substituída. Não altera a pauta nem
                         as classificações em curso.
+                    </p>
+                    <p v-if="valid.is_legacy" class="text-sm text-muted-foreground" data-testid="moment-rectify-legacy-note">
+                        Este momento foi guardado antes da consolidação histórica. A versão nova guarda as duas leituras do
+                        estado de hoje, com os critérios de hoje.
                     </p>
 
                     <div class="space-y-1">

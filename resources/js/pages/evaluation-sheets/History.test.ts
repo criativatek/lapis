@@ -174,7 +174,7 @@ describe('History — momentos', () => {
     it('as pautas anteriores à consolidação ficam numa secção própria e continuam listadas', () => {
         const wrapper = mountHistory({ moments: [chain()], entries: [entry('old-1', 'period')] });
 
-        expect(wrapper.text()).toContain('Guardadas antes da consolidação histórica');
+        expect(wrapper.text()).toContain('Histórico anterior à consolidação — registos originais');
         expect(wrapper.find('a[href="/classes/c1/pauta-avaliacao/historico/old-1"]').exists()).toBe(true);
     });
 
