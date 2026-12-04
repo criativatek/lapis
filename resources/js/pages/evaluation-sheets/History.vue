@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { Download, History as HistoryIcon, Printer } from '@lucide/vue';
+import { computed } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import AssessmentMomentCard from '@/components/evaluation-sheets/AssessmentMomentCard.vue';
 import FormalMomentsList from '@/components/evaluation-sheets/FormalMomentsList.vue';
@@ -30,7 +31,7 @@ import type { AssessmentMomentChain, EvaluationSheetHistoryEntry, FormalMoment }
  * história diz sobre o passado.
  */
 
-defineProps<{
+const props = defineProps<{
     schoolClass: { ulid: string; label: string; subject: string };
     /** Opcional: páginas e testes anteriores à consolidação não o enviam. */
     moments?: AssessmentMomentChain[];
@@ -39,6 +40,11 @@ defineProps<{
     /** SÓ as pautas guardadas antes da consolidação histórica. */
     entries: EvaluationSheetHistoryEntry[];
 }>();
+
+/** «Comparar momentos» só faz sentido com pelo menos dois momentos em vigor (nem substituídos nem anulados). */
+const comparable = computed(
+    () => (props.moments ?? []).filter((chain) => chain.versions.some((version) => version.is_valid)).length >= 2,
+);
 
 const dateFormatter = new Intl.DateTimeFormat('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const dateTimeFormatter = new Intl.DateTimeFormat('pt-PT', {
@@ -87,6 +93,14 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
                 class="text-sm text-muted-foreground hover:underline"
             >
                 ← Voltar à pauta atual
+            </Link>
+            <Link
+                v-if="comparable"
+                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/comparar`"
+                class="ml-4 text-sm text-primary hover:underline"
+                data-test="compare-moments-link"
+            >
+                Comparar momentos →
             </Link>
         </div>
 

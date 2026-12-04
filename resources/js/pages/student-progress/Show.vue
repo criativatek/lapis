@@ -930,6 +930,14 @@ const PURPOSE_LABEL: Record<string, string> = {
                     Outro aluno da turma
                 </Link>
 
+                <Link
+                    :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/comparar?aluno=${student.ulid}`"
+                    class="rounded-full border border-border px-3 py-1 hover:bg-muted/40"
+                    data-test="compare-moments-link"
+                >
+                    Comparar momentos
+                </Link>
+
                 <!-- A discreet action, never a document engine of its own —
                      opens the print route in a new tab, with no interactive
                      chrome expected to end up on the printed page (§5, §6). -->

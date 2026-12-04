@@ -115,81 +115,14 @@ class AssessmentMomentBasis
         $oldProfile = is_array($old['profile'] ?? null) ? $old['profile'] : null;
         $newProfile = is_array($new['profile'] ?? null) ? $new['profile'] : null;
 
-        $changed = [];
-
-        if ($oldProfile === null) {
-            $changed[] = 'previous_basis_unrecorded';
-        } elseif ($newProfile !== null) {
-            // `!=` entre arrays ignora a ordem das chaves, que o MySQL reordena nas colunas JSON.
-            $differs = function (array $keys) use ($oldProfile, $newProfile): bool {
-                foreach ($keys as $key) {
-                    if (($oldProfile[$key] ?? null) != ($newProfile[$key] ?? null)) {
-                        return true;
-                    }
-                }
-
-                return false;
-            };
-
-            if ($differs(['version_ulid', 'version_number'])) {
-                $changed[] = 'profile_version';
-            }
-
-            $oldScale = $this->scaleOf($previous);
-            $newScale = $this->scaleOf(null, $periodSheet, $interim);
-
-            if ($differs(['scale']) || ($oldScale !== null && $newScale !== null && $oldScale != $newScale)) {
-                $changed[] = 'scale';
-            }
-
-            if ($differs(['rounding_mode', 'rounding_scale', 'rounding_stage'])) {
-                $changed[] = 'rounding';
-            }
-
-            if ($differs(['absence_mode'])) {
-                $changed[] = 'absences';
-            }
-
-            if ($differs(['domain_weight_mode'])) {
-                $changed[] = 'domain_mode';
-            }
-
-            if ($differs(['period_result_mode'])) {
-                $changed[] = 'period_mode';
-            }
-
-            if ($differs(['accumulated_mode'])) {
-                $changed[] = 'accumulated_mode';
-            }
-
-            if ($differs(['period_weights'])) {
-                $changed[] = 'period_weights';
-            }
-        }
-
-        $before = $this->domainsOf($previous->periodSheet, $previous->interimAssessment);
-        $after = $this->domainsOf($periodSheet, $interim);
-
-        if ($before !== null && $after !== null) {
-            if (array_keys($before) !== array_keys($after)) {
-                $changed[] = 'domains';
-            }
-
-            // Só os pesos que as duas leituras dizem, dos domínios que as duas têm.
-            $weighed = array_filter(
-                array_intersect_key($before, $after),
-                fn ($weight, $id): bool => $weight !== null && ($after[$id] ?? null) !== null,
-                ARRAY_FILTER_USE_BOTH,
-            );
-
-            foreach (array_keys($weighed) as $id) {
-                if ((float) $before[$id] !== (float) $after[$id]) {
-                    $changed[] = 'domain_weights';
-
-                    break;
-                }
-            }
-        }
+        $changed = BasisFactors::changed(
+            $oldProfile,
+            $newProfile,
+            $this->scaleOf($previous),
+            $this->scaleOf(null, $periodSheet, $interim),
+            $this->domainsOf($previous->periodSheet, $previous->interimAssessment),
+            $this->domainsOf($periodSheet, $interim),
+        );
 
         return ['previous_basis_hash' => $previous->basis_hash, 'changed' => $changed];
     }
