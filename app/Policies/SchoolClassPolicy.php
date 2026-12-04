@@ -38,6 +38,23 @@ class SchoolClassPolicy
             && $user->owns($organization);
     }
 
+    /**
+     * Retificar ou anular um momento histórico da avaliação (E08): o professor
+     * responsável pela avaliação — quem leciona a turma —, e não necessariamente
+     * quem o consolidou. É a ÚNICA porta para estas duas ações: quando houver
+     * outros profissionais expressamente autorizados (E09), alarga-se aqui e os
+     * controladores não mudam.
+     */
+    public function rectifyAssessmentMoments(User $user, SchoolClass $class): bool
+    {
+        // Um observador acompanha a turma mas não responde pela avaliação —
+        // a mesma fronteira das aulas (LessonPolicy).
+        return $class->teachers()
+            ->whereKey($user->getKey())
+            ->wherePivot('role', '!=', 'observer')
+            ->exists();
+    }
+
     public function create(User $user): bool
     {
         return true;

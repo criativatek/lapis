@@ -32,6 +32,15 @@ function banner(overrides: Partial<Banner> = {}): Banner {
         status: 'valid',
         status_label: 'válida',
         is_valid: true,
+        is_annulled: false,
+        original_author: 'Ana Martins',
+        rectified_by: null,
+        rectified_at: null,
+        annulled_at: null,
+        annulled_by: null,
+        annulment_reason: null,
+        criteria_changes: [],
+        criteria_comparable: null,
         superseded_at: null,
         rectification_reason: null,
         reading: 'period',
@@ -71,6 +80,48 @@ describe('AssessmentMomentBanner', () => {
         expect(wrapper.text()).toContain('Esta versão foi substituída');
         expect(wrapper.text()).toContain('Motivo: Corrigi uma nota.');
         expect(wrapper.find('a[href="/classes/c1/pauta-avaliacao/historico/per-2"]').text()).toContain('versão 2 (válida)');
+    });
+
+    it('um momento anulado di-lo, com quem, quando e porquê, e que continua consultável', () => {
+        const annulled = banner({
+            version: 2,
+            status: 'annulled',
+            status_label: 'anulada',
+            is_valid: false,
+            is_annulled: true,
+            annulled_at: '2026-12-17T10:00:00+00:00',
+            annulled_by: 'Ana Martins',
+            annulment_reason: 'Guardado por engano, não vale.',
+        });
+        const wrapper = mount(AssessmentMomentBanner, { props: { classUlid: 'c1', moment: annulled } });
+
+        expect(wrapper.text()).toContain('Versão 2 — anulada');
+        expect(wrapper.find('[data-testid="moment-annulled-text"]').text()).toContain('anulado por Ana Martins');
+        expect(wrapper.find('[data-testid="moment-annulled-text"]').text()).toContain('Motivo: Guardado por engano, não vale.');
+        expect(wrapper.find('[data-testid="moment-annulled-text"]').text()).toContain('continua consultável');
+        expect(wrapper.find('[data-testid="moment-banner"]').classes()).toContain('border-red-300');
+        expect(wrapper.text()).not.toContain('(válida)');
+
+        const tag = mount(AssessmentMomentBanner, { props: { classUlid: 'c1', variant: 'tag', moment: annulled } });
+        expect(tag.find('[data-testid="moment-tag"]').text()).toContain('Anulado por Ana Martins');
+    });
+
+    it('numa versão substituída de uma cadeia anulada di-lo e não liga a nenhuma versão válida', () => {
+        const wrapper = mount(AssessmentMomentBanner, {
+            props: {
+                classUlid: 'c1',
+                moment: banner({
+                    status: 'superseded',
+                    status_label: 'substituída',
+                    is_valid: false,
+                    chain_annulment: { version: 2, reason: 'Guardado por engano.', annulled_at: '2026-12-17T10:00:00+00:00', annulled_by: 'Ana Martins' },
+                }),
+            },
+        });
+
+        expect(wrapper.find('[data-testid="moment-chain-annulled-text"]').text()).toContain('o momento foi depois anulado');
+        expect(wrapper.find('[data-testid="moment-chain-annulled-text"]').text()).toContain('Guardado por engano.');
+        expect(wrapper.text()).not.toContain('(válida)');
     });
 
     it('na intercalar é uma etiqueta discreta, com ligação à intercalar válida', () => {

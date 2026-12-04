@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { Camera, CircleAlert, Printer } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import PrintableDocument from '@/components/documents/PrintableDocument.vue';
+import AnnulMomentDialog from '@/components/evaluation-sheets/AnnulMomentDialog.vue';
 import AssessmentMomentBanner from '@/components/evaluation-sheets/AssessmentMomentBanner.vue';
 import Heading from '@/components/Heading.vue';
 import DistributionBands from '@/components/infographic/DistributionBands.vue';
@@ -108,6 +109,12 @@ const distributionBands = computed<DistributionBand[]>(() => props.snapshot.dist
 const placed = computed(() => props.snapshot.distribution.reduce((total, band) => total + band.count, 0));
 
 const deleteError = ref<string | null>(null);
+const annulOpen = ref(false);
+
+// UM MOMENTO FORMAL NÃO SE ELIMINA: anula-se, com motivo, e continua consultável.
+// Só as fotografias anteriores à consolidação (sem momento) se eliminam.
+const canAnnul = computed(() => props.moment?.is_valid === true);
+const canDelete = computed(() => !props.moment);
 
 function remove(): void {
     if (! window.confirm('Eliminar esta avaliação intercalar? A fotografia perde-se.')) {
@@ -320,11 +327,21 @@ function print(): void {
                     <Printer class="size-4" /> Imprimir
                 </button>
                 <button
+                    v-if="canDelete"
                     type="button"
                     class="rounded-md border border-border px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
                     @click="remove"
                 >
                     Eliminar
+                </button>
+                <button
+                    v-else-if="canAnnul"
+                    type="button"
+                    class="min-h-11 rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-900 transition-colors hover:bg-red-50 md:min-h-9"
+                    data-testid="interim-annul-button"
+                    @click="annulOpen = true"
+                >
+                    Anular
                 </button>
                 <p v-if="notice" data-fit-notice class="basis-full text-xs text-muted-foreground" role="status">{{ notice }}</p>
             </div>
@@ -345,6 +362,14 @@ function print(): void {
         </div>
 
         <AssessmentMomentBanner v-if="moment" :class-ulid="schoolClass.ulid" :moment="moment" variant="tag" />
+
+        <AnnulMomentDialog
+            v-if="moment && canAnnul"
+            v-model:open="annulOpen"
+            :class-ulid="schoolClass.ulid"
+            :moment-ulid="moment.ulid"
+            :description="`${interim.name} · Versão ${moment.version}`"
+        />
 
         <p v-if="deleteError" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">
             {{ deleteError }}

@@ -478,12 +478,23 @@ fundamentação e o motivo das retificações; só inserção, sem recalcular, s
 consolidar e sem retificar, e sem atribuir a autoria a quem importa
 ([backup-schema.md](backup-schema.md)).
 
+**Quarta etapa — feito (0.210.0, decisões da issue #199):**
+*quem retifica* — o professor responsável pela avaliação (quem leciona a
+turma), não apenas o autor original, através de uma só habilidade
+(`rectifyAssessmentMoments`) que a E09 poderá alargar sem tocar nos
+controladores; a autoria original e quem retificou ficam sempre distintas e
+visíveis. *Anulação em vez de eliminação* — o estado `annulled`, com motivo,
+sem apagar o momento, as versões nem o conteúdo; o anulado deixa de contar como
+consolidado e de entrar nas leituras «em vigor»; uma avaliação intercalar que
+tem momento deixa de se eliminar. *Alterações de perfil numa retificação* — a
+fundamentação da versão nova diz, por códigos estáveis, o que mudou nos
+critérios em relação à anterior, e o cartão avisa quando os resultados das duas
+versões não são diretamente comparáveis. Exportação e restauro no esquema v26.
+
 **Por fazer:** intervalos personalizados; comparação entre momentos na análise de resultados e na ficha do aluno;
 relatórios. **Por decidir (3.8):** o intervalo da leitura circunscrita para além
-do período; o tratamento das alterações de perfil entre momentos (a
-fundamentação regista-as, mas nada as compara); as permissões de consulta e de
-retificação (hoje, as de quem escreve na turma); e a política de eliminação de
-momentos e das pautas que apontam.
+do período; e as permissões de consulta e de retificação para além de quem
+leciona a turma (E09).
 
 ---
 

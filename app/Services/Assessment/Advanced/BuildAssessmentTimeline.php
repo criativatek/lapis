@@ -325,7 +325,7 @@ class BuildAssessmentTimeline
         // versão substituída por retificação não é um ponto da linha — seria
         // ler duas fontes contraditórias do mesmo momento (E08, §3.4.2).
         $exports = EvaluationSheetExport::query()
-            ->notSuperseded()
+            ->inForce()
             ->where('class_id', $class->getKey())
             ->where('adapter', 'snapshot')
             ->whereIn('academic_period_id', array_keys($periods))

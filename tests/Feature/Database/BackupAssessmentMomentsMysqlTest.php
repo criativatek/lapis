@@ -2,12 +2,15 @@
 
 namespace Tests\Feature\Database;
 
+use App\Models\AssessmentMoment;
 use App\Models\AuditEvent;
 use App\Models\DataImportStatus;
 use App\Models\EvaluationSheetExport;
 use App\Models\User;
+use App\Services\Assessment\Moments\AnnulAssessmentMoment;
 use Database\Seeders\ReferenceDataSeeder;
 use Illuminate\Database\Connection;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +23,7 @@ use Tests\Concerns\SubscribesOrganizations;
 use Tests\TestCase;
 
 /**
- * THE BACKUP AND THE RESTORE OF THE CONSOLIDATION MOMENTS, ON A REAL MYSQL (E08, schema v25).
+ * THE BACKUP AND THE RESTORE OF THE CONSOLIDATION MOMENTS, ON A REAL MYSQL (E08, schema v25 and v26).
  *
  * What only a real server decides:
  *
@@ -78,7 +81,7 @@ class BackupAssessmentMomentsMysqlTest extends TestCase
         $names = $this->scratch()->table('information_schema.CHECK_CONSTRAINTS')
             ->where('CONSTRAINT_SCHEMA', self::DATABASE)->pluck('CONSTRAINT_NAME')->all();
 
-        foreach (['assessment_moments_content_check', 'assessment_moments_rectification_check', 'assessment_moments_superseded_check'] as $check) {
+        foreach (['assessment_moments_content_check', 'assessment_moments_rectification_check', 'assessment_moments_superseded_check', 'assessment_moments_status_check'] as $check) {
             $this->assertContains($check, $names);
         }
 
@@ -89,6 +92,71 @@ class BackupAssessmentMomentsMysqlTest extends TestCase
             $this->assertSame('YES', $this->scratch()->table('information_schema.COLUMNS')
                 ->where('TABLE_SCHEMA', self::DATABASE)->where('TABLE_NAME', $table)->where('COLUMN_NAME', $column)->value('IS_NULLABLE'));
         }
+    }
+
+    #[Test]
+    public function the_status_and_the_dates_checks_accept_the_three_states_and_refuse_incoherent_rows(): void
+    {
+        $this->momentWorld($this->teacher);
+        $valid = $this->scratch()->table('assessment_moments')->where('status', 'valid')->orderByDesc('id')->first();
+        $this->assertNotNull($valid);
+        $table = fn () => $this->scratch()->table('assessment_moments')->where('id', $valid->id);
+
+        // Annulled without its date, reason or with a supersession date: refused by the table itself.
+        foreach ([
+            ['status' => 'annulled'],
+            ['status' => 'annulled', 'annulled_at' => '2026-12-17 10:00:00'],
+            ['status' => 'annulled', 'annulled_at' => '2026-12-17 10:00:00', 'annulment_reason' => 'Motivo.', 'superseded_at' => '2026-12-17 10:00:00'],
+            ['status' => 'valid', 'annulled_at' => '2026-12-17 10:00:00'],
+            ['status' => 'superseded', 'superseded_at' => '2026-12-17 10:00:00', 'annulment_reason' => 'Motivo.'],
+            ['status' => 'other'],
+        ] as $attempt) {
+            try {
+                $table()->update($attempt);
+                $this->fail('O CHECK devia recusar '.json_encode($attempt));
+            } catch (QueryException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+
+        $table()->update(['status' => 'annulled', 'annulled_at' => '2026-12-17 10:00:00', 'annulment_reason' => 'Motivo.']);
+        $this->assertSame('annulled', $table()->value('status'));
+        $table()->update(['status' => 'valid', 'annulled_at' => null, 'annulment_reason' => null]);
+        $this->assertSame('valid', $table()->value('status'));
+    }
+
+    #[Test]
+    public function an_annulled_chain_round_trips_and_the_migration_will_not_go_back_over_it(): void
+    {
+        $this->momentWorld($this->teacher);
+        $organization = $this->teacher->personalOrganization();
+        $this->inTenant($organization, function (): void {
+            $valid = AssessmentMoment::query()->where('status', 'valid')->orderByDesc('id')->firstOrFail();
+            app(AnnulAssessmentMoment::class)->annul($valid, $this->teacher, 'Guardado por engano, não vale.');
+        });
+        $origin = $this->momentsOf($organization);
+        $this->assertSame(['superseded', 'annulled'], array_column($origin['moments'], 'status'));
+
+        $other = User::factory()->create();
+        $destination = $other->personalOrganization();
+        $this->confirmImport($this->uploadInto($this->exportBackup($this->teacher, $organization), $other, $destination), $other, $destination);
+
+        $restored = $this->momentsOf($destination);
+        $this->assertSame($origin['moments'], $restored['moments']);
+        $this->assertTrue($restored['intact']);
+        $this->assertSame(0, (int) $this->scratch()->table('assessment_moments')->where('organization_id', $destination->id)->where('status', 'valid')->count());
+        $this->assertSame(1, (int) $this->scratch()->table('assessment_moments')->where('organization_id', $destination->id)->where('status', 'annulled')->count());
+
+        $migration = require base_path('database/migrations/2026_12_05_000100_allow_annulling_an_assessment_moment.php');
+
+        try {
+            $migration->down();
+            $this->fail('A migração devia recusar-se a reverter.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('anulados', $exception->getMessage());
+        }
+
+        $this->assertTrue($this->scratch()->getSchemaBuilder()->hasColumn('assessment_moments', 'annulled_at'));
     }
 
     #[Test]
@@ -198,6 +266,7 @@ class BackupAssessmentMomentsMysqlTest extends TestCase
 
         $ready = $schema->hasTable('assessment_moments')
             && $schema->hasColumn('assessment_moments', 'confirmed_by')
+            && $schema->hasColumn('assessment_moments', 'annulled_at')
             && $this->scratch()->table('scales')->exists()
             && $this->scratch()->table('information_schema.COLUMNS')
                 ->where('TABLE_SCHEMA', self::DATABASE)->where('TABLE_NAME', 'assessment_moments')->where('COLUMN_NAME', 'confirmed_by')

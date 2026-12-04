@@ -9,7 +9,8 @@ import type { AssessmentMomentBanner } from '@/types';
  * Duas apresentações do mesmo facto: a faixa de uma pauta guardada aberta
  * (diz a leitura que se vê e liga à outra) e a etiqueta discreta de uma
  * avaliação intercalar. Em ambas, uma versão substituída diz-o, mostra o
- * motivo com que foi substituída e liga à versão válida.
+ * motivo com que foi substituída e liga à versão válida; um momento ANULADO
+ * di-lo, com quem, quando e porquê, e que o conteúdo continua consultável.
  *
  * SÓ LEITURA do que o servidor enviou: nenhum controlo escreve aqui.
  */
@@ -29,6 +30,22 @@ const dateTimeFormatter = new Intl.DateTimeFormat('pt-PT', {
 });
 
 const versionText = computed(() => `Versão ${props.moment.version} — ${props.moment.status_label}`);
+
+const annulmentDate = computed(() =>
+    props.moment.annulled_at ? dateTimeFormatter.format(new Date(props.moment.annulled_at)) : null,
+);
+
+const chainAnnulmentDate = computed(() =>
+    props.moment.chain_annulment?.annulled_at ? dateTimeFormatter.format(new Date(props.moment.chain_annulment.annulled_at)) : null,
+);
+
+const tone = computed(() => {
+    if (props.moment.is_valid) {
+        return 'valid';
+    }
+
+    return props.moment.is_annulled || props.moment.chain_annulment ? 'annulled' : 'superseded';
+});
 
 const validHref = computed(() => {
     const link = props.moment.valid_version;
@@ -53,11 +70,25 @@ const validHref = computed(() => {
     >
         <span
             class="rounded-full border px-2 py-0.5 font-medium"
-            :class="moment.is_valid ? 'border-border bg-muted/40' : 'border-amber-300 bg-amber-50 text-amber-900'"
+            :class="
+                tone === 'valid'
+                    ? 'border-border bg-muted/40'
+                    : tone === 'annulled'
+                      ? 'border-red-300 bg-red-50 text-red-900'
+                      : 'border-amber-300 bg-amber-50 text-amber-900'
+            "
         >
             Momento · {{ versionText }}
         </span>
-        <template v-if="!moment.is_valid">
+        <span v-if="moment.is_annulled" data-testid="moment-annulled-text">
+            Anulado<template v-if="moment.annulled_by"> por {{ moment.annulled_by }}</template
+            ><template v-if="annulmentDate"> em {{ annulmentDate }}</template>. Motivo: {{ moment.annulment_reason }}. Continua
+            consultável, mas já não conta como momento consolidado.
+        </span>
+        <span v-else-if="moment.chain_annulment" data-testid="moment-chain-annulled-text">
+            Substituída por uma retificação, e o momento foi depois anulado. Motivo: {{ moment.chain_annulment.reason }}.
+        </span>
+        <template v-else-if="!moment.is_valid">
             <span v-if="moment.superseded_by?.reason">
                 Substituída por uma retificação. Motivo: {{ moment.superseded_by.reason }}
             </span>
@@ -71,7 +102,13 @@ const validHref = computed(() => {
     <div
         v-else
         class="rounded-lg border px-4 py-3 text-sm"
-        :class="moment.is_valid ? 'border-border bg-muted/20' : 'border-amber-300 bg-amber-50 text-amber-900'"
+        :class="
+            tone === 'valid'
+                ? 'border-border bg-muted/20'
+                : tone === 'annulled'
+                  ? 'border-red-300 bg-red-50 text-red-900'
+                  : 'border-amber-300 bg-amber-50 text-amber-900'
+        "
         data-testid="moment-banner"
     >
         <p class="font-medium">
@@ -90,7 +127,17 @@ const validHref = computed(() => {
         <p v-if="moment.rectification_reason" class="mt-1">
             Motivo da retificação que criou esta versão: {{ moment.rectification_reason }}
         </p>
-        <template v-if="!moment.is_valid">
+        <p v-if="moment.is_annulled" class="mt-1" data-testid="moment-annulled-text">
+            Este momento foi anulado<template v-if="moment.annulled_by"> por {{ moment.annulled_by }}</template
+            ><template v-if="annulmentDate"> em {{ annulmentDate }}</template>. Motivo: {{ moment.annulment_reason }}. Nada
+            foi apagado e o conteúdo continua consultável, mas já não conta como momento consolidado.
+        </p>
+        <p v-else-if="moment.chain_annulment" class="mt-1" data-testid="moment-chain-annulled-text">
+            Esta versão foi substituída por uma retificação e o momento foi depois anulado<template v-if="chainAnnulmentDate">
+                em {{ chainAnnulmentDate }}</template
+            >. Motivo: {{ moment.chain_annulment.reason }}. Preserva-se como estava e já não conta como momento consolidado.
+        </p>
+        <template v-else-if="!moment.is_valid">
             <p class="mt-1">
                 Esta versão foi substituída
                 <template v-if="moment.superseded_by">

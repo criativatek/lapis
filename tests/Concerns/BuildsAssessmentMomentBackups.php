@@ -78,7 +78,7 @@ trait BuildsAssessmentMomentBackups
             return [
                 'moments' => $moments->map(fn (AssessmentMoment $moment): array => [
                     'version' => $moment->version, 'status' => $moment->status->value, 'kind' => $moment->kind->value,
-                    'label' => $moment->label, 'reason' => $moment->rectification_reason, 'basis_hash' => $moment->basis_hash,
+                    'label' => $moment->label, 'reason' => $moment->rectification_reason, 'annulment_reason' => $moment->annulment_reason, 'basis_hash' => $moment->basis_hash,
                     'reference_date' => $moment->reference_date->toDateString(),
                     'rectifies_version' => $moment->rectifies_id === null ? null : $moments->firstWhere('id', $moment->rectifies_id)?->version,
                 ])->all(),

@@ -240,6 +240,15 @@ describe('results/InterimAssessment — momento de consolidação', () => {
         status: 'superseded' as const,
         status_label: 'substituída',
         is_valid: false,
+        is_annulled: false,
+        original_author: 'Ana Martins',
+        rectified_by: null,
+        rectified_at: null,
+        annulled_at: null,
+        annulled_by: null,
+        annulment_reason: null,
+        criteria_changes: [],
+        criteria_comparable: null,
         superseded_at: '2026-11-07T10:00:00+00:00',
         rectification_reason: null,
         valid_version: { ulid: 'm2', version: 2, sheet_ulid: null, interim_ulid: 'interim-2' },
@@ -259,6 +268,36 @@ describe('results/InterimAssessment — momento de consolidação', () => {
         expect(tag.text()).toContain('Versão 1 — substituída');
         expect(tag.text()).toContain('Motivo: Nota corrigida depois.');
         expect(tag.find('a').attributes('href')).toBe('/classes/class-1/avaliacoes-intercalares/interim-2');
+    });
+
+    it('com momento válido a ação é «Anular», com motivo, e não «Eliminar»', async () => {
+        const { router } = await import('@inertiajs/vue3');
+        const valid = { ...moment, status: 'valid' as const, status_label: 'válida', is_valid: true, valid_version: null, superseded_by: null };
+        const wrapper = mount(InterimAssessment, { props: { ...props(), moment: valid }, attachTo: document.body });
+
+        expect(wrapper.findAll('button').some((candidate) => candidate.text() === 'Eliminar')).toBe(false);
+
+        await wrapper.find('[data-testid="interim-annul-button"]').trigger('click');
+        await nextTick();
+
+        const reason = document.body.querySelector('[data-testid="moment-annul-reason"]') as HTMLTextAreaElement;
+        expect(reason).not.toBeNull();
+        reason.value = 'Guardada por engano, não vale.';
+        reason.dispatchEvent(new Event('input'));
+        await nextTick();
+        (document.body.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+        await nextTick();
+
+        expect(vi.mocked(router.post).mock.calls.at(-1)?.[0]).toBe('/classes/class-1/momentos/m1/anular');
+        expect(vi.mocked(router.post).mock.calls.at(-1)?.[1]).toEqual({ reason: 'Guardada por engano, não vale.' });
+
+        wrapper.unmount();
+    });
+
+    it('um momento substituído ou anulado não tem nem «Eliminar» nem «Anular»', () => {
+        const wrapper = mount(InterimAssessment, { props: { ...props(), moment } });
+
+        expect(wrapper.findAll('button').some((candidate) => ['Eliminar', 'Anular'].includes(candidate.text()))).toBe(false);
     });
 
     it('mostra a recusa do servidor quando a fotografia pertence a uma cadeia de retificação', async () => {

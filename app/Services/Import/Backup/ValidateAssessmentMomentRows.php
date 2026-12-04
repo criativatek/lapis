@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Schema v25 (E08) — the two collections that carry the history of the Pauta:
+ * Schema v25 (E08; v26 adds the annulled state) — the two collections that carry the history of the Pauta:
  * `evaluation_sheet_exports` (the saved Pautas, with their frozen payload and
  * hash) and `assessment_moments` (the header that groups two Pautas, or one
  * interim assessment, into a consolidation moment, and chains its versions).
@@ -51,7 +51,8 @@ final class ValidateAssessmentMomentRows
         'ulid', 'class_ulid', 'academic_period_ulid', 'kind', 'label', 'reference_date', 'interval_starts_on',
         'interval_ends_on', 'origin', 'period_sheet_ulid', 'accumulated_sheet_ulid', 'interim_assessment_ulid',
         'assessment_profile_version_ulid', 'basis', 'basis_hash', 'version', 'root_ulid', 'rectifies_ulid',
-        'rectification_reason', 'status', 'superseded_at', 'confirmed_by_email', 'confirmed_at',
+        'rectification_reason', 'status', 'superseded_at', 'annulled_at', 'annulled_by_email', 'annulment_reason',
+        'confirmed_by_email', 'confirmed_at',
     ];
 
     /** The column is TEXT. */
@@ -340,9 +341,23 @@ final class ValidateAssessmentMomentRows
         }
 
         $supersededAt = $this->optionalDateTime($row['superseded_at'] ?? null);
+        $annulledAt = $this->optionalDateTime($row['annulled_at'] ?? null);
+        $annulmentReason = $row['annulment_reason'] ?? null;
 
-        if (! $supersededAt['ok'] || ($status === AssessmentMomentStatus::Valid) !== ($supersededAt['value'] === null)) {
+        // The table's own CHECK: valid has no dates; superseded has `superseded_at` and no annulment;
+        // annulled has `annulled_at` and a reason, and was never superseded.
+        if (! $supersededAt['ok'] || ! $annulledAt['ok']
+            || ($status === AssessmentMomentStatus::Superseded) !== ($supersededAt['value'] !== null)) {
             return $issue('Momento cujo estado não corresponde à data de substituição.');
+        }
+
+        $annulled = $status === AssessmentMomentStatus::Annulled;
+
+        if ($annulled !== ($annulledAt['value'] !== null)
+            || $annulled !== ($annulmentReason !== null)
+            || ($annulled && (! is_string($annulmentReason) || trim($annulmentReason) === '' || strlen($annulmentReason) > self::REASON_MAX_BYTES))
+        ) {
+            return $issue('Momento cujo estado não corresponde aos dados da anulação.');
         }
 
         $confirmedAt = $this->requiredDateTime($row['confirmed_at'] ?? null);
@@ -373,6 +388,9 @@ final class ValidateAssessmentMomentRows
             'rectification_reason' => $isRectification ? trim((string) $reason) : null,
             'status' => $status->value,
             'superseded_at' => $supersededAt['value'],
+            'annulled_at' => $annulledAt['value'],
+            'annulled_by_email' => $this->nullableString($row['annulled_by_email'] ?? null),
+            'annulment_reason' => $annulled ? trim((string) $annulmentReason) : null,
             'confirmed_by_email' => $this->nullableString($row['confirmed_by_email'] ?? null),
             'confirmed_at' => $confirmedAt,
         ];
@@ -386,7 +404,7 @@ final class ValidateAssessmentMomentRows
      * - a rectification points at a row of the same file, of the same class, period and kind,
      *   which is exactly one version before it, and carries the chain's root;
      * - each row has at most one successor; a superseded row has one;
-     * - one valid version per chain;
+     * - one valid version per chain (or, when annulled, one annulled version, the last, and no valid one);
      * - a Pauta or an interim assessment belongs to one moment only.
      *
      * @param  list<array<string, mixed>>  $moments
@@ -464,22 +482,38 @@ final class ValidateAssessmentMomentRows
             if ($moment['status'] === AssessmentMomentStatus::Valid->value && $next !== []) {
                 $note($moment, 'Esta versão consta como válida mas tem uma retificação.');
             }
+
+            // An annulled version is the LAST of its chain: nothing follows it.
+            if ($moment['status'] === AssessmentMomentStatus::Annulled->value && $next !== []) {
+                $note($moment, 'Esta versão consta como anulada mas tem uma retificação.');
+            }
         }
 
-        // One valid version per chain.
+        // One valid version per chain — or, when the chain was annulled, exactly one annulled
+        // version (its last) and no valid one.
         $valid = [];
+        $annulled = [];
 
         foreach ($moments as $moment) {
             if ($moment['status'] === AssessmentMomentStatus::Valid->value) {
                 $valid[$rootOf($moment)][] = (string) $moment['ulid'];
             }
+
+            if ($moment['status'] === AssessmentMomentStatus::Annulled->value) {
+                $annulled[$rootOf($moment)][] = (string) $moment['ulid'];
+            }
         }
 
         foreach ($moments as $moment) {
-            $count = count($valid[$rootOf($moment)] ?? []);
+            $validCount = count($valid[$rootOf($moment)] ?? []);
+            $annulledCount = count($annulled[$rootOf($moment)] ?? []);
 
-            if ($count !== 1) {
-                $note($moment, $count === 0
+            if ($annulledCount > 1) {
+                $note($moment, 'A cadeia de versões tem mais de uma versão anulada.');
+            } elseif ($annulledCount === 1 && $validCount > 0) {
+                $note($moment, 'A cadeia de versões foi anulada mas ainda tem uma versão válida.');
+            } elseif ($annulledCount === 0 && $validCount !== 1) {
+                $note($moment, $validCount === 0
                     ? 'A cadeia de versões não tem nenhuma versão válida.'
                     : 'A cadeia de versões tem mais de uma versão válida.');
             }
