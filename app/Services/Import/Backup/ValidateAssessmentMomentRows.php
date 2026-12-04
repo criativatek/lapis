@@ -79,7 +79,60 @@ final class ValidateAssessmentMomentRows
             }
         }
 
-        return ['sheets' => $sheets['valid'], 'moments' => $this->validateChains($moments['valid'], $rowIssues)];
+        $keptMoments = $this->validateChains($moments['valid'], $rowIssues);
+
+        return ['sheets' => $this->withoutSheetsOfRefusedMoments($sheets['valid'], $decoded['assessment_moments'] ?? [], $keptMoments, $rowIssues), 'moments' => $keptMoments];
+    }
+
+    /**
+     * A Pauta that a moment of the file points at is restored only WITH that moment. When the
+     * moment is in the file but was refused (a basis that does not match its hash, a broken
+     * chain, …) its Pautas are refused too: restoring them would leave loose entries, in a
+     * history whose header the file does have. A Pauta no moment of the file points at (those kept
+     * before the moments existed) is restored loose.
+     *
+     * @param  list<array<string, mixed>>  $sheets
+     * @param  list<array<string, mixed>>  $kept
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return list<array<string, mixed>>
+     */
+    private function withoutSheetsOfRefusedMoments(array $sheets, mixed $rawMoments, array $kept, array &$rowIssues): array
+    {
+        $claimed = [];
+
+        foreach (is_array($rawMoments) ? $rawMoments : [] as $row) {
+            foreach (['period_sheet_ulid', 'accumulated_sheet_ulid'] as $key) {
+                if (is_array($row) && $this->isUlid($row[$key] ?? null)) {
+                    $claimed[(string) $row[$key]] = true;
+                }
+            }
+        }
+
+        $referenced = [];
+
+        foreach ($kept as $moment) {
+            foreach (['period_sheet_ulid', 'accumulated_sheet_ulid'] as $key) {
+                if ($moment[$key] !== null) {
+                    $referenced[(string) $moment[$key]] = true;
+                }
+            }
+        }
+
+        $result = [];
+
+        foreach ($sheets as $sheet) {
+            $ulid = (string) $sheet['ulid'];
+
+            if (isset($claimed[$ulid]) && ! isset($referenced[$ulid])) {
+                $rowIssues[] = ['domain' => 'evaluation_sheet_exports', 'ulid' => $ulid, 'reason' => $this->t('Esta pauta pertence a um momento que o ficheiro traz mas não pôde ser restaurado; só se restaura com ele.')];
+
+                continue;
+            }
+
+            $result[] = $sheet;
+        }
+
+        return $result;
     }
 
     /**

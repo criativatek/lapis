@@ -490,3 +490,41 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
         expect(text).toContain('1 recuperados');
     });
 });
+
+describe('imports/data/Preview — pautas guardadas omitidas por tamanho (v25)', () => {
+    function mountOmitted(omitted: boolean) {
+        const wrapper = mount(Preview, {
+            props: {
+                dataImport: {
+                    ulid: '01J0000000000000000000000D',
+                    status: 'pending',
+                    status_label: 'Por confirmar',
+                    original_filename: 'backup.zip',
+                    source_schema_version: 25,
+                    source_app_version: '0.207.0',
+                    source_generated_at: null,
+                    source_organization: null,
+                    evaluation_sheets_omitted: omitted,
+                    summary: null,
+                    failure_reason: null,
+                },
+                destination: { name: 'Org fictícia', type: 'personal' },
+                plan: { rows: {}, counts: {}, can_confirm: true },
+            },
+        });
+        wrappers.push(wrapper);
+
+        return wrapper;
+    }
+
+    it('diz que o histórico das pautas não vinha no ficheiro, sem ser um erro', () => {
+        const wrapper = mountOmitted(true);
+
+        expect(wrapper.find('[data-test="sheets-omitted"]').text()).toContain('não vinha neste ficheiro');
+        expect(wrapper.find('[role="alert"]').exists()).toBe(false);
+    });
+
+    it('sem a marca não diz nada', () => {
+        expect(mountOmitted(false).find('[data-test="sheets-omitted"]').exists()).toBe(false);
+    });
+});

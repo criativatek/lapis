@@ -60,6 +60,7 @@ use App\Services\Assessment\BuildResultsProgression;
 use App\Services\Assessment\ScaleProposalResolver;
 use App\Services\Audit\AuditLog;
 use App\Services\Evidence\Followup\RecordFollowupExport;
+use App\Services\Import\Backup\ReadBackupUpload;
 use App\Services\Lessons\LessonPreparationContext;
 use App\Services\Reporting\Export\PdfRenderer;
 use App\Services\Reporting\Export\ReportDocumentBuilder;
@@ -486,7 +487,20 @@ class GenerateDataExport
         }
 
         $zip->addFromString('Exportacao-Lapispro.xlsx', $xlsxBytes);
-        $zip->addFromString('backup-lapis.json', $this->technicalBackup(
+
+        if ($user->owns($organization)) {
+            $this->addInstitutionalExtras($zip, $organization);
+        }
+
+        $this->addReportPdfs($zip, $reports, $user);
+
+        // Schema v25 (E08) — the payloads of the saved Pautas travel in blocks of their own, in
+        // compact JSON, and NEVER in a file the importer would refuse: if everything together would
+        // pass what ReadBackupUpload accepts, the two collections (Pautas and moments) are left out
+        // WHOLE and the manifest and the README say so. All or nothing: never half a chain, never
+        // Pautas without their moments.
+        [$sheetBlocks, $blockOf] = $this->packSheetBlocks($evaluationSheetExports);
+        $backupArguments = [
             $organization,
             $user,
             $classes,
@@ -532,14 +546,22 @@ class GenerateDataExport
             $lessonReminders,
             $evaluationSheetExports,
             $assessmentMoments,
-        ));
-        $zip->addFromString('README.txt', $this->readme($organization));
+        ];
+        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false);
+        $omitSheets = $this->sheetsExceedTheReaderLimits($zip, $backupJson, $sheetBlocks, $this->readme($organization, true));
 
-        if ($user->owns($organization)) {
-            $this->addInstitutionalExtras($zip, $organization);
+        if ($omitSheets) {
+            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true);
+            $sheetBlocks = [];
         }
 
-        $this->addReportPdfs($zip, $reports, $user);
+        $zip->addFromString('backup-lapis.json', $backupJson);
+
+        foreach ($sheetBlocks as $name => $bytes) {
+            $zip->addFromString($name, $bytes);
+        }
+
+        $zip->addFromString('README.txt', $this->readme($organization, $omitSheets));
 
         $zip->close();
     }
@@ -2147,7 +2169,7 @@ class GenerateDataExport
      * restore verifies the hash and never rebuilds the sheet. The Excel of an export
      * (`file_*`) does not travel: only the record does.
      *
-     * @param  array{sheets: Collection<int, string>, interims: Collection<int, string>, moments: Collection<int, string>}  $momentRefs
+     * @param  array{sheets: Collection<int, string>, interims: Collection<int, string>, moments: Collection<int, string>, blocks: array<string, string>}  $momentRefs
      * @param  BackupRefs  $refs
      * @return array<string, mixed>
      */
@@ -2162,7 +2184,8 @@ class GenerateDataExport
             'adapter' => $sheet->adapter,
             'moment_label' => $sheet->moment_label,
             'effective_at' => $sheet->effective_at?->toDateString(),
-            'payload' => $sheet->payload,
+            // The payload travels in its own block of the zip (`packSheetBlocks`); the row says where.
+            'payload_block' => $momentRefs['blocks'][$sheet->ulid] ?? null,
             'payload_hash' => $sheet->payload_hash,
             'exported_with_warnings' => (bool) $sheet->exported_with_warnings,
             'warning_count' => (int) $sheet->warning_count,
@@ -2177,7 +2200,7 @@ class GenerateDataExport
      * reason is the teacher's own text and travels like the reasons of the classification
      * rectifications. Nothing here is a result.
      *
-     * @param  array{sheets: Collection<int, string>, interims: Collection<int, string>, moments: Collection<int, string>}  $momentRefs
+     * @param  array{sheets: Collection<int, string>, interims: Collection<int, string>, moments: Collection<int, string>, blocks: array<string, string>}  $momentRefs
      * @param  BackupRefs  $refs
      * @return array<string, mixed>
      */
@@ -2643,6 +2666,8 @@ class GenerateDataExport
      * @param  Collection<int, LessonReminder>|null  $lessonReminders
      * @param  Collection<int, EvaluationSheetExport>|null  $evaluationSheetExports
      * @param  Collection<int, AssessmentMoment>|null  $assessmentMoments
+     * @param  array<string, string>  $sheetBlockOf  Pauta ulid => the zip entry that holds its payload
+     * @param  bool  $omitSheets  leave out the Pautas and the moments, whole (they did not fit)
      */
     protected function technicalBackup(
         Organization $organization,
@@ -2690,6 +2715,8 @@ class GenerateDataExport
         ?Collection $lessonReminders = null,
         ?Collection $evaluationSheetExports = null,
         ?Collection $assessmentMoments = null,
+        array $sheetBlockOf = [],
+        bool $omitSheets = false,
     ): string {
         $instrumentStudentComments ??= new Collection;
         $lessonReminders ??= new Collection;
@@ -2701,6 +2728,7 @@ class GenerateDataExport
             'sheets' => $evaluationSheetExports->pluck('ulid', 'id'),
             'interims' => $interimAssessments->pluck('ulid', 'id'),
             'moments' => $assessmentMoments->pluck('ulid', 'id'),
+            'blocks' => $sheetBlockOf,
         ];
 
         $refs = $this->buildBackupRefs(
@@ -2720,6 +2748,10 @@ class GenerateDataExport
             // aulas cujo dado reservado de um colega viaja reduzido («Outro», sem especificação,
             // «Reservado»): quem restaura sabe que esse detalhe não está no ficheiro.
             'scope' => 'personal',
+            // Schema v25 — explicit, so a reader can tell «no Pautas» from «the Pautas did not fit»: the
+            // two collections are then absent, whole (docs/backup-schema.md).
+            'evaluation_sheets_omitted' => $omitSheets,
+            'evaluation_sheets_omitted_reason' => $omitSheets ? 'size' : null,
             'reduced_lessons' => $lessons->filter(fn (Lesson $lesson): bool => $this->lessonDetailsReduced($lesson, $refs, $user))->count(),
             'capabilities' => [
                 'classes', 'students', 'enrollments', 'academic_years', 'subjects', 'academic_periods', 'scales', 'instrument_types', 'domains',
@@ -2731,12 +2763,12 @@ class GenerateDataExport
                 'class_groups', 'class_group_memberships', 'recurring_lesson_slots', 'cancelled_lesson_occurrences',
                 'lessons', 'lesson_summaries', 'lesson_plans', 'lesson_attendances', 'lesson_outcome_rectifications', 'lesson_reminders',
                 'results_analysis_notes',
-                'evaluation_sheet_exports', 'assessment_moments',
                 'instrument_student_comments',
                 'class_notebook_entries',
                 'record_followup_cases', 'record_followup_confirmations',
                 'timetable_activities',
                 'timetable_activity_occurrences',
+                ...($omitSheets ? [] : ['evaluation_sheet_exports', 'assessment_moments']),
             ],
 
             'academic_years' => $academicYears->map(fn (AcademicYear $year): array => $this->academicYearRow($year))->values(),
@@ -2782,8 +2814,10 @@ class GenerateDataExport
             'interim_assessments' => $interimAssessments->map(fn (InterimAssessment $interim): array => $this->interimAssessmentRow($interim, $refs))->values(),
             // Schema v25 (E08) — the saved Pautas, then the moments that point at them (and at the
             // interim assessments above). Facts only: every payload and hash is copied as stored.
-            'evaluation_sheet_exports' => $evaluationSheetExports->map(fn (EvaluationSheetExport $sheet): array => $this->evaluationSheetExportRow($sheet, $momentRefs, $refs))->values(),
-            'assessment_moments' => $assessmentMoments->map(fn (AssessmentMoment $moment): array => $this->assessmentMomentRow($moment, $momentRefs, $refs))->values(),
+            ...($omitSheets ? [] : [
+                'evaluation_sheet_exports' => $evaluationSheetExports->map(fn (EvaluationSheetExport $sheet): array => $this->evaluationSheetExportRow($sheet, $momentRefs, $refs))->values(),
+                'assessment_moments' => $assessmentMoments->map(fn (AssessmentMoment $moment): array => $this->assessmentMomentRow($moment, $momentRefs, $refs))->values(),
+            ]),
             'evidence_records' => $evidenceRecords->map(fn (EvidenceRecord $record): array => $this->evidenceRecordRow($record, $refs))->values(),
 
             'interventions' => $interventions->map(fn (Intervention $intervention): array => $this->interventionRow($intervention, $refs))->values(),
@@ -2834,9 +2868,106 @@ class GenerateDataExport
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) ?: '{}';
     }
 
-    protected function readme(Organization $organization): string
+    /**
+     * The payloads of the saved Pautas, in compact JSON, grouped in numbered blocks
+     * (`pautas-guardadas/001.json`, …) each an object `ulid => payload` and each well below the
+     * reader's limit per entry. A single payload larger than a block goes alone in its own.
+     *
+     * @param  Collection<int, EvaluationSheetExport>  $sheets
+     * @return array{0: array<string, string>, 1: array<string, string>} the blocks (name => bytes) and where each Pauta is (ulid => name)
+     */
+    protected function packSheetBlocks(Collection $sheets): array
+    {
+        $cap = (int) (config('lapis.backup.sheet_block_bytes') ?: 8 * 1024 * 1024);
+        $cap = min($cap, ReadBackupUpload::MAX_ENTRY_UNCOMPRESSED_BYTES);
+
+        /** @var array<string, string> $blocks */
+        $blocks = [];
+        /** @var array<string, string> $blockOf */
+        $blockOf = [];
+        /** @var list<string> $fragments */
+        $fragments = [];
+        $size = 2;
+        $number = 1;
+
+        $flush = function () use (&$blocks, &$fragments, &$size, &$number): void {
+            if ($fragments === []) {
+                return;
+            }
+
+            $blocks[sprintf('%s%03d.json', ReadBackupUpload::SHEET_BLOCK_DIRECTORY, $number)] = '{'.implode(',', $fragments).'}';
+            $fragments = [];
+            $size = 2;
+            $number++;
+        };
+
+        foreach ($sheets as $sheet) {
+            $fragment = json_encode((string) $sheet->ulid).':'.json_encode($sheet->payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+            if ($fragments !== [] && $size + strlen($fragment) + 1 > $cap) {
+                $flush();
+            }
+
+            $fragments[] = $fragment;
+            $size += strlen($fragment) + 1;
+            $blockOf[(string) $sheet->ulid] = sprintf('%s%03d.json', ReadBackupUpload::SHEET_BLOCK_DIRECTORY, $number);
+        }
+
+        $flush();
+
+        return [$blocks, $blockOf];
+    }
+
+    /**
+     * Whether adding the Pauta blocks would make the zip something `ReadBackupUpload` refuses:
+     * the total of the uncompressed sizes, the size of one entry or the number of entries.
+     * The limits are the reader's own constants (`config('lapis.backup.max_uncompressed_bytes')`
+     * can only lower the total, for tests). Computed on the entries already in the zip plus the
+     * ones about to be added.
+     *
+     * @param  array<string, string>  $blocks
+     */
+    protected function sheetsExceedTheReaderLimits(ZipArchive $zip, string $backupJson, array $blocks, string $readme): bool
+    {
+        if ($blocks === []) {
+            return false;
+        }
+
+        $totalLimit = ReadBackupUpload::MAX_TOTAL_UNCOMPRESSED_BYTES;
+        $override = config('lapis.backup.max_uncompressed_bytes');
+
+        if (is_int($override) && $override > 0) {
+            $totalLimit = min($totalLimit, $override);
+        }
+
+        $total = strlen($backupJson) + strlen($readme);
+        $largest = strlen($backupJson);
+
+        for ($index = 0; $index < $zip->numFiles; $index++) {
+            $size = (int) ($zip->statIndex($index)['size'] ?? 0);
+            $total += $size;
+            $largest = max($largest, $size);
+        }
+
+        foreach ($blocks as $bytes) {
+            $total += strlen($bytes);
+            $largest = max($largest, strlen($bytes));
+        }
+
+        return $total > $totalLimit
+            || $largest > ReadBackupUpload::MAX_ENTRY_UNCOMPRESSED_BYTES
+            || $zip->numFiles + 2 + count($blocks) > ReadBackupUpload::MAX_ENTRIES;
+    }
+
+    /**
+     * @param  bool  $omittedSheets  the Pautas and the moments did not fit in what the importer reads
+     */
+    protected function readme(Organization $organization, bool $omittedSheets = false): string
     {
         $hours = $this->retentionPolicy->dataExportAvailabilityHours();
+        $omission = $omittedSheets
+            ? "\nAs pautas guardadas e os momentos de consolidação não foram incluídos em\nbackup-lapis.json: com eles o ficheiro ultrapassaria o tamanho que o restauro\naceita. Continuam na sua conta.\n"
+            : '';
 
         return <<<TXT
         Lapispro — exportação de dados
@@ -2863,6 +2994,7 @@ class GenerateDataExport
 
         Este ficheiro fica disponível durante {$hours} horas e é depois
         removido automaticamente — não é um backup técnico da plataforma.
+        {$omission}
         TXT;
     }
 

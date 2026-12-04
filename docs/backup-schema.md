@@ -876,9 +876,21 @@ anteriores a eles) — todas as das turmas que a exportação já abrange:
 | `scope` | `period`, `accumulated` | a leitura |
 | `interim_assessment_ulid` | ULID ou `null` | tem de constar de `interim_assessments` |
 | `adapter`, `moment_label`, `effective_at` | texto, texto, data ou `null` | o título e a data de referência são os do momento |
-| `payload`, `payload_hash` | objeto, sha256 | o documento congelado, tal como está. **O hash é verificado** (`CanonicalPayload`, estável face à reordenação do JSON do MySQL): se não coincide a linha é recusada |
+| `payload_block`, `payload_hash` | texto, sha256 | **o payload NÃO vai nesta linha**: vai numa entrada própria do zip (ver «Onde viaja o payload»), e a linha diz qual. O documento congelado é lido dali, tal como está, e **o hash é verificado** (`CanonicalPayload`, estável face à reordenação do JSON do MySQL): se não coincide, ou o bloco falta, a linha é recusada |
 | `exported_with_warnings`, `warning_count` | booleano, inteiro | |
 | `exported_by_email`, `exported_at` | email ou `null`, ISO 8601 | autoria |
+
+**Onde viaja o payload.** Cada payload tem dezenas de KB (medido: ~17 KB compacto e ~35 KB
+com `JSON_PRETTY_PRINT` para 6 alunos e 5 domínios; ~69 KB e ~135 KB estimados para 28
+alunos) e é a coleção que mais pesa. Por isso viaja **fora** de `backup-lapis.json`, em
+entradas do zip `pautas-guardadas/001.json`, `002.json`, … em JSON **compacto**: cada
+entrada é um objeto `{"<ulid da pauta>": <payload>, …}` e fecha antes de 8 MB (um payload
+maior que isso fica sozinho). O leitor (`ReadBackupUpload`) aceita nesse diretório
+**só** nomes do padrão fechado `pautas-guardadas/NNN.json` (qualquer outro recusa o
+ficheiro), aplica os limites de sempre (entradas, tamanho por entrada, total) e abre
+apenas os blocos que as linhas nomeiam. Um ficheiro JSON solto (sem zip) não tem blocos:
+as Pautas ficam recusadas. `backup-lapis.json` mantém os metadados, o hash e a fundamentação
+dos momentos (`basis`, pequena).
 
 **Nunca transportado**: `id`, `organization_id`, os ids numéricos e o ficheiro
 (`file_*`): o Excel de uma exportação não faz parte do backup, por isso uma Pauta
@@ -921,12 +933,15 @@ avaliações intercalares, da raiz para as retificações.
 | `ulid` de outra organização | clone com `ulid` novo; reimportar reconhece-o pela turma, fundamentação e versão |
 
 Uma Pauta de um momento só se restaura com ele (senão ficava uma entrada solta
-num histórico que tem o cabeçalho). As soltas restauram-se sempre que a turma e o
-período resolvem. Depois de escrever, confirma-se que cada cadeia criada tem
+num histórico que tem o cabeçalho). **Vale também quando o momento vem no ficheiro
+mas é recusado** (fundamentação adulterada, cadeia partida…): as suas Pautas ficam
+`invalid`. Só entra solta uma Pauta a que nenhum momento do ficheiro aponta (as
+anteriores aos momentos). Num restauro cuja conta já tem o momento, as Pautas novas
+do ficheiro que lhe pertencem também não entram. Depois de escrever, confirma-se que cada cadeia criada tem
 exatamente uma versão válida; se não, a transação desfaz-se. A versão do perfil
 resolve-se por `ulid` (a do ficheiro ou uma que a conta tenha); se não existir fica
 `null` — a coluna é anulável e `basis` guarda a identificação textual.
-`calculation_snapshot_id`-style referências não existem aqui. Os momentos não têm
+Os momentos não têm
 eliminação lógica e não entram nos domínios recuperáveis.
 
 **Autoria.** Segue a regra geral ([Autoria](#autoria)): `exported_by` e
@@ -940,9 +955,20 @@ os torna anuláveis; `down()` recusa-se enquanto houver nulos) e a interface diz
 **Auditoria.** Um só `data_import.completed`, que ganha `assessment_moments_created`
 (a contagem). Nenhum evento por momento.
 
-**Dimensão.** A Pauta guardada é um documento inteiro (todos os alunos): é a
-coleção que mais pesa no ficheiro (`backup-lapis.json` tem o limite de 20 MB
-descomprimido). Não há limite próprio por coleção.
+**Dimensão e omissão por tamanho.** A exportação **nunca gera um ficheiro que o
+importador recuse**. Antes de fechar o zip soma o tamanho descomprimido de tudo
+(com os blocos) e confronta-o com os limites do próprio leitor (as constantes
+públicas de `ReadBackupUpload`: 50 MB no total, 20 MB por entrada, 500 entradas;
+`lapis.backup.*` só os pode baixar, para os testes). Se passassem, **omite as duas
+coleções por inteiro** (Pautas guardadas e momentos: nunca meia cadeia, nunca pautas
+sem momento), não grava os blocos, marca-o no manifesto — `evaluation_sheets_omitted:
+true` e `evaluation_sheets_omitted_reason: "size"`; ausentes/`false` caso contrário —,
+deixa de listar as duas capacidades e di-lo numa frase do `README.txt`. O importador lê
+o ficheiro sem erro, restaura tudo o resto e a pré-visualização diz que «o histórico das
+pautas guardadas e dos momentos de consolidação não vinha neste ficheiro». Estimativa
+(6 turmas × 3 unidades × 4 gravações × 2 pautas = 144 pautas de 28 alunos): ~10 MB
+compactos, em 2 blocos, contra ~19 MB com `JSON_PRETTY_PRINT` e tudo no mesmo ficheiro.
+O limite de 20 MB do ficheiro **carregado** (comprimido) não é afetado.
 
 **Rollback.** Ver [assessment-moments-recovery.md](assessment-moments-recovery.md).
 

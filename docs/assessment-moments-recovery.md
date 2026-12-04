@@ -11,6 +11,14 @@ torna anuláveis `evaluation_sheet_exports.exported_by` e `assessment_moments.co
 O rollback é **de código**. O `down()` da migração só repõe `NOT NULL` se nenhuma linha tiver
 autor nulo; senão recusa-se, sem alterar nada. Não se apaga nenhum momento para o conseguir.
 
+## Teste em MySQL
+
+`BackupAssessmentMomentsMysqlTest` (opt-in com `RECTIFICATION_MYSQL_SCRATCH=1`, como o das
+retificações; a CI liga-o) prova numa base real a ida e volta de uma cadeia com versão
+substituída e válida, os hashes depois de reler o JSON do MySQL (decimais incluídos), os
+CHECKs e a migração da nulidade. O mesmo mundo corre em SQLite em
+`AssessmentMomentsRoundTripTest`.
+
 ## Código anterior (v24) sobre o esquema novo
 
 Funciona: ignora a possibilidade de autor nulo, e um momento restaurado sem autor aparece com

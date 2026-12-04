@@ -128,6 +128,9 @@ class ValidateBackupPayload
             'app_version' => is_string($decoded['app_version'] ?? null) ? $decoded['app_version'] : null,
             'generated_at' => is_string($decoded['generated_at'] ?? null) ? $decoded['generated_at'] : null,
             'organization' => $organization,
+            // Schema v25 — the export left the saved Pautas and the moments out, whole, because they
+            // did not fit in what this importer reads. The preview says so; it is not an error.
+            'evaluation_sheets_omitted' => ($decoded['evaluation_sheets_omitted'] ?? false) === true,
 
             'academic_years' => $this->whitelistRows($decoded, 'academic_years', ['ulid', 'label', 'starts_on', 'ends_on', 'status', 'country_code', 'region_code'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validAcademicYearRow($row, $rowIssues);

@@ -1,0 +1,213 @@
+<?php
+
+namespace Tests\Feature\Database;
+
+use App\Models\AuditEvent;
+use App\Models\DataImportStatus;
+use App\Models\EvaluationSheetExport;
+use App\Models\User;
+use Database\Seeders\ReferenceDataSeeder;
+use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Config;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
+use Tests\Concerns\BuildsAssessmentMomentBackups;
+use Tests\Concerns\ConnectsToMysqlServer;
+use Tests\Concerns\SubscribesOrganizations;
+use Tests\TestCase;
+
+/**
+ * THE BACKUP AND THE RESTORE OF THE CONSOLIDATION MOMENTS, ON A REAL MYSQL (E08, schema v25).
+ *
+ * What only a real server decides:
+ *
+ *  - the JSON column REORDERS the keys of a payload and re-reads its numbers, so a hash computed
+ *    before storing has to survive the round trip (`CanonicalPayload`) — for the Pautas, for the
+ *    basis of a moment, and for the loose Pauta whose payload carries decimals;
+ *  - the CHECKs of `assessment_moments` (content, rectification, status) and its unique
+ *    `rectifies_id` accept a restored chain (superseded version and valid version, root first);
+ *  - the migration that makes the author nullable is applied, and refuses to go back while a
+ *    restored row has none.
+ *
+ * Nothing is mocked: the world is built with the services, exported, uploaded and confirmed
+ * through the routes a teacher uses. The same world and round trip run on SQLite in
+ * AssessmentMomentsRoundTripTest.
+ *
+ * OPT-IN, like BackupRectificationChainMysqlTest and with the same switch (the CI sets it):
+ *
+ *     RECTIFICATION_MYSQL_SCRATCH=1 DB_HOST=127.0.0.1 DB_PORT=3341 DB_USERNAME=root \
+ *         php artisan test --filter=BackupAssessmentMomentsMysqlTest
+ *
+ * The database `lapis_backup_moments_scratch` is created and migrated once and reused.
+ */
+class BackupAssessmentMomentsMysqlTest extends TestCase
+{
+    use BuildsAssessmentMomentBackups;
+    use ConnectsToMysqlServer;
+    use SubscribesOrganizations;
+
+    private const DATABASE = 'lapis_backup_moments_scratch';
+
+    private const CONNECTION = 'backup_moments_scratch';
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (env('RECTIFICATION_MYSQL_SCRATCH') !== '1') {
+            $this->markTestSkipped('Defina RECTIFICATION_MYSQL_SCRATCH=1 para provar os momentos de consolidação em MySQL.');
+        }
+
+        if (! $this->mysqlIsListening()) {
+            $this->markTestSkipped('Não há MySQL à escuta em '.$this->host().':'.$this->port().'.');
+        }
+
+        $this->useScratchAsTheDefaultConnection();
+        $this->ensureSchema();
+
+        Storage::fake('local');
+        $this->teacher = User::factory()->create();
+    }
+
+    #[Test]
+    public function the_checks_the_unique_index_and_the_nullable_author_this_test_depends_on_are_really_there(): void
+    {
+        $names = $this->scratch()->table('information_schema.CHECK_CONSTRAINTS')
+            ->where('CONSTRAINT_SCHEMA', self::DATABASE)->pluck('CONSTRAINT_NAME')->all();
+
+        foreach (['assessment_moments_content_check', 'assessment_moments_rectification_check', 'assessment_moments_superseded_check'] as $check) {
+            $this->assertContains($check, $names);
+        }
+
+        $this->assertTrue($this->scratch()->table('information_schema.STATISTICS')
+            ->where('TABLE_SCHEMA', self::DATABASE)->where('INDEX_NAME', 'assessment_moments_rectifies_unique')->where('NON_UNIQUE', 0)->exists());
+
+        foreach (['evaluation_sheet_exports' => 'exported_by', 'assessment_moments' => 'confirmed_by'] as $table => $column) {
+            $this->assertSame('YES', $this->scratch()->table('information_schema.COLUMNS')
+                ->where('TABLE_SCHEMA', self::DATABASE)->where('TABLE_NAME', $table)->where('COLUMN_NAME', $column)->value('IS_NULLABLE'));
+        }
+    }
+
+    #[Test]
+    public function the_hashes_hold_after_the_json_column_has_reordered_and_reread_them(): void
+    {
+        $this->momentWorld($this->teacher);
+        $origin = $this->momentsOf($this->teacher->personalOrganization());
+
+        // Reread from the real column: payloads (with their decimals) and bases.
+        $this->assertTrue($origin['intact']);
+        $this->assertCount(5, $origin['sheets']);
+        $this->assertSame(['superseded', 'valid'], array_column($origin['moments'], 'status'));
+
+        $stored = $this->scratch()->table('evaluation_sheet_exports')->where('moment_label', 'Pauta antiga')->value('payload');
+        $this->assertStringContainsString('1.23456789012345', (string) $stored);
+    }
+
+    #[Test]
+    public function a_chain_with_a_superseded_and_a_valid_version_round_trips_into_another_account(): void
+    {
+        $this->momentWorld($this->teacher);
+        $origin = $this->momentsOf($this->teacher->personalOrganization());
+        $file = $this->exportBackup($this->teacher, $this->teacher->personalOrganization());
+
+        $other = User::factory()->create();
+        $destination = $other->personalOrganization();
+        $import = $this->uploadInto($file, $other, $destination);
+        $this->confirmImport($import, $other, $destination);
+
+        $restored = $this->momentsOf($destination);
+
+        $this->assertSame(DataImportStatus::Imported, $import->fresh()->status);
+        $this->assertSame($origin['moments'], $restored['moments']);
+        $this->assertSame($origin['sheets'], $restored['sheets']);
+        $this->assertTrue($restored['intact'], 'a restored payload no longer matches its hash');
+        $this->assertSame([null], $restored['authors']);
+        $this->assertSame(1, (int) $this->scratch()->table('assessment_moments')->where('organization_id', $destination->id)->where('status', 'valid')->count());
+        $this->assertSame(2, $import->fresh()->summary['assessment_moments_created']);
+
+        $event = AuditEvent::withoutGlobalScopes()->where('event', 'data_import.completed')->latest('id')->firstOrFail();
+        $this->assertSame(2, $event->properties['assessment_moments_created']);
+        $this->assertSame(0, AuditEvent::withoutGlobalScopes()->where('organization_id', $destination->id)->where('event', 'like', 'assessment_moment.%')->count());
+
+        // And again: nothing is added.
+        $again = $this->uploadInto($file, $other, $destination);
+        $this->confirmImport($again, $other, $destination);
+        $this->assertSame($restored, $this->momentsOf($destination));
+    }
+
+    #[Test]
+    public function the_migration_will_not_go_back_while_a_restored_row_has_no_author(): void
+    {
+        $this->momentWorld($this->teacher);
+        $other = User::factory()->create();
+        $destination = $other->personalOrganization();
+        $this->confirmImport($this->uploadInto($this->exportBackup($this->teacher, $this->teacher->personalOrganization()), $other, $destination), $other, $destination);
+
+        $migration = require base_path('database/migrations/2026_12_04_000100_let_a_restored_sheet_or_moment_keep_an_unresolved_author.php');
+
+        try {
+            $migration->down();
+            $this->fail('A migração devia recusar-se a reverter.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('autoria', $exception->getMessage());
+        }
+
+        $this->assertSame('YES', $this->scratch()->table('information_schema.COLUMNS')
+            ->where('TABLE_SCHEMA', self::DATABASE)->where('TABLE_NAME', 'assessment_moments')->where('COLUMN_NAME', 'confirmed_by')->value('IS_NULLABLE'));
+        $this->assertGreaterThan(0, EvaluationSheetExport::withoutGlobalScopes()->whereNull('exported_by')->count());
+    }
+
+    // -------------------------------------------------------------- helpers
+
+    private function scratch(): Connection
+    {
+        return DB::connection(self::CONNECTION);
+    }
+
+    private function useScratchAsTheDefaultConnection(): void
+    {
+        $this->serverPdo()->exec('CREATE DATABASE IF NOT EXISTS `'.self::DATABASE.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+
+        Config::set('database.connections.'.self::CONNECTION, [
+            'driver' => 'mysql',
+            'host' => $this->host(),
+            'port' => $this->port(),
+            'database' => self::DATABASE,
+            'username' => (string) env('DB_USERNAME', 'root'),
+            'password' => (string) env('DB_PASSWORD', ''),
+            'charset' => 'utf8mb4',
+            'collation' => 'utf8mb4_unicode_ci',
+            'prefix' => '',
+            'strict' => true,
+            'engine' => null,
+        ]);
+        // The application's own models and services use the DEFAULT connection:
+        // pointing it here is what makes this the real restore on the real schema.
+        Config::set('database.default', self::CONNECTION);
+
+        DB::purge(self::CONNECTION);
+    }
+
+    /** Migrated once and reused; a run that died halfway starts the schema again. */
+    private function ensureSchema(): void
+    {
+        $schema = $this->scratch()->getSchemaBuilder();
+
+        $ready = $schema->hasTable('assessment_moments')
+            && $schema->hasColumn('assessment_moments', 'confirmed_by')
+            && $this->scratch()->table('scales')->exists()
+            && $this->scratch()->table('information_schema.COLUMNS')
+                ->where('TABLE_SCHEMA', self::DATABASE)->where('TABLE_NAME', 'assessment_moments')->where('COLUMN_NAME', 'confirmed_by')
+                ->value('IS_NULLABLE') === 'YES';
+
+        if ($ready) {
+            return;
+        }
+
+        $this->assertSame(0, Artisan::call('migrate:fresh', ['--database' => self::CONNECTION, '--force' => true]), Artisan::output());
+        $this->seed(ReferenceDataSeeder::class);
+    }
+}

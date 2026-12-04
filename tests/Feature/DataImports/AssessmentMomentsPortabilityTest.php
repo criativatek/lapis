@@ -17,12 +17,14 @@ use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\BuildsRectificationChainBackups;
 use Tests\Concerns\SubscribesOrganizations;
 use Tests\TestCase;
+use ZipArchive;
 
 /**
  * Schema v25 (E08, terceira etapa) — os momentos de consolidação e as Pautas guardadas
@@ -162,6 +164,53 @@ class AssessmentMomentsPortabilityTest extends TestCase
         return $out;
     }
 
+    /**
+     * The blocks of Pauta payloads of a backup zip: entry name => (ulid => payload).
+     *
+     * @return array<string, array<string, array<string, mixed>>>
+     */
+    private function blocksOf(UploadedFile $file): array
+    {
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($file->getPathname()));
+        $blocks = [];
+
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = (string) $zip->getNameIndex($i);
+
+            if (str_starts_with($name, 'pautas-guardadas/')) {
+                $raw = (string) $zip->getFromIndex($i);
+                $this->assertStringNotContainsString("\n", $raw, 'a block is compact JSON');
+                $blocks[$name] = json_decode($raw, true);
+            }
+        }
+
+        $zip->close();
+
+        return $blocks;
+    }
+
+    /**
+     * A copy of the zip with entries changed: name => bytes, or null to remove it.
+     *
+     * @param  array<string, string|null>  $changes
+     */
+    private function withEntries(UploadedFile $file, array $changes): UploadedFile
+    {
+        $copy = tempnam(sys_get_temp_dir(), 'lapis-moments-').'.zip';
+        copy($file->getPathname(), $copy);
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($copy));
+
+        foreach ($changes as $name => $bytes) {
+            $bytes === null ? $zip->deleteName($name) : $zip->addFromString($name, $bytes);
+        }
+
+        $zip->close();
+
+        return new UploadedFile($copy, 'backup.zip', 'application/zip', null, true);
+    }
+
     /** @return array<string, int> */
     private function counts(User $user): array
     {
@@ -178,7 +227,8 @@ class AssessmentMomentsPortabilityTest extends TestCase
     public function the_backup_carries_the_pautas_and_the_chain_of_moments(): void
     {
         $this->sourceWorld();
-        $json = $this->sourceJson();
+        $file = $this->exportBackup($this->teacher, $this->org($this->teacher));
+        $json = $this->backupJson($file);
 
         $this->assertSame(25, BackupSchemaCompatibility::CURRENT);
         $this->assertSame(25, $json['schema_version']);
@@ -204,10 +254,18 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $this->assertContains($second['period_sheet_ulid'], $sheetUlids);
         $this->assertContains($second['accumulated_sheet_ulid'], $sheetUlids);
 
+        // The payloads are not in the main file: each Pauta names the block that holds it.
+        $blocks = $this->blocksOf($file);
+
         foreach ($json['evaluation_sheet_exports'] as $sheet) {
             $this->assertArrayNotHasKey('file_path', $sheet);
-            $this->assertSame(CanonicalPayload::hash($sheet['payload']), $sheet['payload_hash']);
+            $this->assertArrayNotHasKey('payload', $sheet);
+            $this->assertMatchesRegularExpression('#^pautas-guardadas/\d{3}\.json$#', $sheet['payload_block']);
+            $this->assertSame(CanonicalPayload::hash($blocks[$sheet['payload_block']][$sheet['ulid']]), $sheet['payload_hash']);
         }
+
+        $this->assertFalse($json['evaluation_sheets_omitted']);
+        $this->assertNull($json['evaluation_sheets_omitted_reason']);
     }
 
     // ------------------------------------------------------------- the restore
@@ -370,15 +428,22 @@ class AssessmentMomentsPortabilityTest extends TestCase
 
         $this->restore($this->fileOf($json), $this->other);
         $this->assertSame(0, $this->counts($this->other)['moments']);
-        // The Pautas themselves are intact (hash verified one by one): they restore as entries of the
-        // history; only a moment the file still carries as valid takes its Pautas with it or not at all.
-        $this->assertSame(3, $this->counts($this->other)['sheets']);
+        // The Pautas of a moment the file carries but that was refused never restore without it:
+        // only the loose one (no moment points at it) comes.
+        $this->assertSame(1, $this->counts($this->other)['sheets']);
 
-        $json = $this->sourceJson();
-        $json['evaluation_sheet_exports'][0]['payload']['warnings'][] = 'adulterado';
+        // A payload altered INSIDE its block no longer matches its hash: the Pauta is refused, and
+        // with it the moment that needs it.
+        $file = $this->exportBackup($this->teacher, $this->org($this->teacher));
+        $blocks = $this->blocksOf($file);
+        $name = array_key_first($blocks);
+        $ulid = $this->backupJson($file)['assessment_moments'][0]['period_sheet_ulid'];
+        $blocks[$name][$ulid]['warnings'][] = 'adulterado';
+        $tampered = $this->withEntries($file, [$name => (string) json_encode($blocks[$name])]);
         $third = User::factory()->create();
-        $this->restore($this->fileOf($json), $third);
+        $this->restore($tampered, $third);
         $this->assertSame(0, $this->counts($third)['moments']);
+        $this->assertSame(1, $this->counts($third)['sheets']);
     }
 
     #[Test]
@@ -463,5 +528,117 @@ class AssessmentMomentsPortabilityTest extends TestCase
         // The source ulid belongs to another organization: the clone has its own.
         $this->assertSame([], array_intersect($theirs, $mine));
         $this->assertCount(1, $mine);
+    }
+    // ------------------------------------------------------------- the blocks and the size
+
+    #[Test]
+    public function the_payloads_split_into_several_compact_blocks_and_restore_the_same_history(): void
+    {
+        config(['lapis.backup.sheet_block_bytes' => 40000]);
+        $this->sourceWorld();
+        $before = $this->history($this->teacher);
+        $file = $this->exportBackup($this->teacher, $this->org($this->teacher));
+
+        $blocks = $this->blocksOf($file);
+        $this->assertGreaterThan(1, count($blocks));
+        $this->assertSame(array_map(fn (int $n): string => sprintf('pautas-guardadas/%03d.json', $n), range(1, count($blocks))), array_keys($blocks));
+        $this->assertSame(5, array_sum(array_map('count', $blocks)));
+
+        $this->restore($file, $this->other);
+
+        $this->assertSame($before, $this->history($this->other));
+        $this->assertSame(5, $this->counts($this->other)['sheets']);
+    }
+
+    #[Test]
+    public function a_file_that_would_pass_the_readers_limit_leaves_the_two_collections_out_whole_and_says_so(): void
+    {
+        config(['lapis.backup.max_uncompressed_bytes' => 1000]);
+        $this->sourceWorld();
+        $file = $this->exportBackup($this->teacher, $this->org($this->teacher));
+        $json = $this->backupJson($file);
+
+        $this->assertTrue($json['evaluation_sheets_omitted']);
+        $this->assertSame('size', $json['evaluation_sheets_omitted_reason']);
+        $this->assertArrayNotHasKey('evaluation_sheet_exports', $json);
+        $this->assertArrayNotHasKey('assessment_moments', $json);
+        $this->assertNotContains('evaluation_sheet_exports', $json['capabilities']);
+        $this->assertNotContains('assessment_moments', $json['capabilities']);
+        $this->assertSame([], $this->blocksOf($file));
+
+        $zip = new ZipArchive;
+        $zip->open($file->getPathname());
+        $this->assertStringContainsString('não foram incluídos', (string) $zip->getFromName('README.txt'));
+        $zip->close();
+
+        // The importer reads it without error, restores the rest and says what did not come.
+        $import = $this->restore($file, $this->other);
+        $this->assertSame(0, $this->counts($this->other)['moments']);
+        $this->assertSame(0, $this->counts($this->other)['sheets']);
+        $this->assertTrue($import->canonical_snapshot['evaluation_sheets_omitted']);
+        $this->assertGreaterThan(0, $this->inTenant($this->org($this->other), fn (): int => SchoolClass::query()->count()));
+
+        $page = $this->actingAs($this->other)->withSession(['organization_id' => $this->org($this->other)->id])
+            ->get("/data-imports/{$import->ulid}")->viewData('page');
+        $this->assertTrue($page['props']['dataImport']['evaluation_sheets_omitted']);
+    }
+
+    #[Test]
+    public function a_file_within_the_limit_keeps_the_pautas_and_the_flag_is_false(): void
+    {
+        config(['lapis.backup.max_uncompressed_bytes' => 50 * 1024 * 1024]);
+        $this->sourceWorld();
+
+        $json = $this->sourceJson();
+
+        $this->assertFalse($json['evaluation_sheets_omitted']);
+        $this->assertCount(2, $json['assessment_moments']);
+    }
+
+    #[Test]
+    public function an_entry_under_the_pauta_directory_with_an_unexpected_name_is_refused(): void
+    {
+        $this->sourceWorld(rectify: false);
+        $file = $this->exportBackup($this->teacher, $this->org($this->teacher));
+
+        foreach (['pautas-guardadas/evil.json', 'pautas-guardadas/1.json', 'pautas-guardadas/001.json.php', 'pautas-guardadas/sub/001.json'] as $name) {
+            $this->subscribeOrganizationTo($this->org($this->other), 'pro');
+
+            $this->actingAs($this->other)->withSession(['organization_id' => $this->org($this->other)->id])
+                ->post('/data-imports', ['file' => $this->withEntries($file, [$name => '{}'])])
+                ->assertSessionHasErrors('file');
+        }
+
+        $this->assertSame(0, DataImport::withoutGlobalScope('organization')->where('requested_by', $this->other->id)->count());
+    }
+
+    #[Test]
+    public function a_pauta_whose_block_is_missing_is_refused_and_so_is_its_moment(): void
+    {
+        $this->sourceWorld(rectify: false);
+        $file = $this->withEntries($this->exportBackup($this->teacher, $this->org($this->teacher)), ['pautas-guardadas/001.json' => null]);
+
+        $this->restore($file, $this->other);
+
+        $this->assertSame(0, $this->counts($this->other)['moments']);
+        $this->assertSame(0, $this->counts($this->other)['sheets']);
+    }
+
+    #[Test]
+    public function the_author_migration_goes_down_and_up_again_when_no_row_is_without_an_author(): void
+    {
+        $migration = require base_path('database/migrations/2026_12_04_000100_let_a_restored_sheet_or_moment_keep_an_unresolved_author.php');
+
+        $migration->down();
+
+        foreach (['evaluation_sheet_exports' => 'exported_by', 'assessment_moments' => 'confirmed_by'] as $table => $column) {
+            $this->assertFalse(collect(Schema::getColumns($table))->firstWhere('name', $column)['nullable']);
+        }
+
+        $migration->up();
+
+        foreach (['evaluation_sheet_exports' => 'exported_by', 'assessment_moments' => 'confirmed_by'] as $table => $column) {
+            $this->assertTrue(collect(Schema::getColumns($table))->firstWhere('name', $column)['nullable']);
+        }
     }
 }

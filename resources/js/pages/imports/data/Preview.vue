@@ -376,6 +376,8 @@ const props = defineProps<{
         source_schema_version: number | null;
         source_app_version: string | null;
         source_generated_at: string | null;
+        /** O backup não trouxe as pautas guardadas nem os momentos: não cabiam no tamanho que o restauro lê. */
+        evaluation_sheets_omitted?: boolean;
         source_organization: {
             ulid: string;
             name: string;
@@ -1204,6 +1206,16 @@ const needingReassignment = computed(() => {
                     </li>
                 </ul>
             </div>
+
+            <p
+                v-if="dataImport.evaluation_sheets_omitted"
+                class="rounded-lg border border-border bg-muted/30 p-4 text-sm text-foreground"
+                data-test="sheets-omitted"
+            >
+                O histórico das pautas guardadas e dos momentos de consolidação
+                não vinha neste ficheiro: não cabia no tamanho que o restauro
+                lê. O resto dos dados restaura-se normalmente.
+            </p>
 
             <!-- Números de lição que colidem com aulas que o destino já tem:
                  o restauro inteiro fica por fazer até serem corrigidos. -->
