@@ -79,7 +79,7 @@ class AssessmentMomentAnnulmentTest extends TestCase
 
         if ($teaches) {
             [$class] = $this->context();
-            $this->asTenant(fn () => $class->teachers()->attach($this->colleague, ['role' => 'teacher']));
+            $this->asTenant(fn () => $class->teachers()->attach($this->colleague, ['role' => 'co_teacher']));
         }
     }
 
@@ -209,6 +209,11 @@ class AssessmentMomentAnnulmentTest extends TestCase
         $this->assertTrue($this->teacher->can('rectifyAssessmentMoments', $class));
         $this->assertTrue($this->colleague->can('rectifyAssessmentMoments', $class));
         $this->assertFalse(User::factory()->create()->can('rectifyAssessmentMoments', $class));
+
+        // Um observador acompanha a turma, mas não responde pela avaliação.
+        $observer = User::factory()->create();
+        $this->asTenant(fn () => $class->teachers()->attach($observer, ['role' => 'observer']));
+        $this->assertFalse($observer->can('rectifyAssessmentMoments', $class));
     }
 
     // ------------------------------------------------------------- 2. anular

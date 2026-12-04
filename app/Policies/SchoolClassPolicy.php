@@ -47,7 +47,12 @@ class SchoolClassPolicy
      */
     public function rectifyAssessmentMoments(User $user, SchoolClass $class): bool
     {
-        return $this->teaches($user, $class);
+        // Um observador acompanha a turma mas não responde pela avaliação —
+        // a mesma fronteira das aulas (LessonPolicy).
+        return $class->teachers()
+            ->whereKey($user->getKey())
+            ->wherePivot('role', '!=', 'observer')
+            ->exists();
     }
 
     public function create(User $user): bool
