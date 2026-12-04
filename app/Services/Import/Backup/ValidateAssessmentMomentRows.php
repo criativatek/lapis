@@ -321,16 +321,29 @@ final class ValidateAssessmentMomentRows
         }
 
         // The content: the two Pautas and no interim assessment, or the interim assessment and no Pauta
-        // (the table's own CHECK) — and the origin says which.
+        // (the table's own CHECK) — and the origin says which. Schema v29: a moment converted from
+        // the history before the consolidation (`legacy_conversion`) carries exactly ONE Pauta, or
+        // the interim assessment; never the two Pautas, and never a year-final.
         $withSheets = $periodSheet['value'] !== null && $accumulatedSheet['value'] !== null && $interim['value'] === null;
+        $withOneSheet = ($periodSheet['value'] === null) !== ($accumulatedSheet['value'] === null) && $interim['value'] === null;
         $withInterim = $periodSheet['value'] === null && $accumulatedSheet['value'] === null && $interim['value'] !== null;
 
-        if (! $withSheets && ! $withInterim) {
-            return $issue('Momento sem o conteúdo que o define (as duas pautas, ou uma avaliação intercalar).');
-        }
+        if ($origin === AssessmentMomentOrigin::LegacyConversion) {
+            if (! $withOneSheet && ! $withInterim) {
+                return $issue('Momento convertido do histórico anterior sem uma só pauta ou uma avaliação intercalar.');
+            }
 
-        if ($withInterim !== ($origin === AssessmentMomentOrigin::InterimAssessment)) {
-            return $issue('Momento cuja origem não corresponde ao seu conteúdo.');
+            if ($kind === AssessmentMomentKind::YearFinal || ($row['rectifies_ulid'] ?? null) !== null) {
+                return $issue('Momento convertido do histórico anterior com tipo ou versão que não lhe cabem.');
+            }
+        } else {
+            if (! $withSheets && ! $withInterim) {
+                return $issue('Momento sem o conteúdo que o define (as duas pautas, ou uma avaliação intercalar).');
+            }
+
+            if ($withInterim !== ($origin === AssessmentMomentOrigin::InterimAssessment)) {
+                return $issue('Momento cuja origem não corresponde ao seu conteúdo.');
+            }
         }
 
         $basis = $row['basis'] ?? null;
@@ -508,6 +521,17 @@ final class ValidateAssessmentMomentRows
                 }
 
                 $successors[(string) $moment['rectifies_ulid']][] = $ulid;
+            }
+
+            // A converted moment's only Pauta is in the column of its own reading.
+            if ($moment['origin'] === AssessmentMomentOrigin::LegacyConversion->value) {
+                foreach (['period_sheet_ulid' => 'period', 'accumulated_sheet_ulid' => 'accumulated'] as $key => $scope) {
+                    $sheet = $moment[$key] === null ? null : ($sheetsByUlid[(string) $moment[$key]] ?? null);
+
+                    if ($sheet !== null && $sheet['scope'] !== $scope) {
+                        $note($moment, 'A pauta deste momento não corresponde à leitura em que consta.');
+                    }
+                }
             }
 
             foreach (['period_sheet_ulid', 'accumulated_sheet_ulid', 'interim_assessment_ulid'] as $key) {

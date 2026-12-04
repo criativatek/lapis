@@ -8,6 +8,7 @@ use App\Models\AssessmentMomentStatus;
 use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Services\Assessment\BuildResultsProgression;
+use App\Support\Assessment\AssessmentInterval;
 
 /**
  * A COMPARAÇÃO ENTRE MOMENTOS CONSOLIDADOS — só LEITURA do que ficou guardado.
@@ -158,21 +159,34 @@ class CompareAssessmentMoments
         $sheet = $reading === self::PERIOD ? $moment->periodSheet : $moment->accumulatedSheet;
 
         if ($sheet === null) {
-            return 'content_missing';
+            // Um momento convertido do histórico anterior só tem UMA leitura; a outra nunca
+            // foi guardada e não se inventa.
+            return $moment->isLegacy() ? 'legacy_no_reading' : 'content_missing';
         }
 
         if (! $sheet->isIntact()) {
             return 'integrity';
         }
 
-        return $this->fromSheet((array) $sheet->payload, $reading);
+        $content = $this->fromSheet((array) $sheet->payload, $reading);
+
+        // A leitura de um intervalo personalizado diz-se «ao intervalo», nunca «ao período».
+        if ($sheet->hasCustomInterval()) {
+            $content['reading_label'] = $reading === self::PERIOD
+                ? 'Leitura circunscrita ao intervalo'
+                : AssessmentInterval::accumulatedReadingLabel($moment->interval_ends_on);
+        }
+
+        return $content;
     }
 
     protected function exclusionLabel(string $reason): string
     {
-        return $reason === 'integrity'
-            ? 'O conteúdo guardado já não corresponde ao registo original e por isso não é mostrado.'
-            : 'O conteúdo guardado desta leitura não está disponível.';
+        return match ($reason) {
+            'integrity' => 'O conteúdo guardado já não corresponde ao registo original e por isso não é mostrado.',
+            'legacy_no_reading' => 'Sem leitura: este momento foi guardado antes da consolidação histórica e só tem a outra leitura.',
+            default => 'O conteúdo guardado desta leitura não está disponível.',
+        };
     }
 
     /**

@@ -14,6 +14,7 @@ use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Assessment\Moments\ConvertLegacyAssessmentRecords;
 use App\Services\Audit\AuditLog;
 use App\Services\Import\Backup\BuildImportPlan;
 use App\Support\Assessment\SelfAssessmentReadOnlyException;
@@ -22,7 +23,9 @@ use App\Support\Import\Backup\RestoreBlockedException;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use RuntimeException;
+use Throwable;
 
 /**
  * Writes a validated backup into the destination organization — the one
@@ -72,6 +75,7 @@ class ExecuteDataImport
         private readonly WriteRecordFollowups $recordFollowupsWriter,
         private readonly AuditLog $audit,
         private readonly CurrentOrganization $currentOrganization,
+        private readonly ConvertLegacyAssessmentRecords $legacyConversion,
     ) {}
 
     /**
@@ -103,7 +107,7 @@ class ExecuteDataImport
 
         $recover = array_filter(array_map(fn (array $ulids): array => array_values(array_unique($ulids)), $recover), fn (array $ulids): bool => $ulids !== []);
 
-        return DB::transaction(function () use ($import, $actor, $recover, $expectedFingerprint): DataImport {
+        $finished = DB::transaction(function () use ($import, $actor, $recover, $expectedFingerprint): DataImport {
             $lockedImport = DataImport::query()->whereKey($import->getKey())->lockForUpdate()->firstOrFail();
 
             if (! $lockedImport->status->canBeConfirmed()) {
@@ -346,6 +350,36 @@ class ExecuteDataImport
 
             return $lockedImport;
         });
+
+        $this->integrateLegacyAssessmentRecords($finished);
+
+        return $finished;
+    }
+
+    /**
+     * Um backup antigo (≤ v28) traz Pautas e avaliações intercalares sem momento: depois de um
+     * restauro bem-sucedido ficam integradas no histórico como as da própria instalação
+     * (ConvertLegacyAssessmentRecords), sem atribuir autoria a quem importa — cada cabeçalho
+     * leva a autoria e o instante originais do registo, ou nenhuma.
+     *
+     * NUNCA FALHA O RESTAURO: já está confirmado e escrito; a conversão é idempotente e pode
+     * correr-se depois com o comando próprio. Uma falha fica só no registo técnico.
+     */
+    private function integrateLegacyAssessmentRecords(DataImport $import): void
+    {
+        try {
+            $organization = Organization::query()->find($import->organization_id);
+
+            if ($organization !== null) {
+                $this->legacyConversion->convertOrganization($organization);
+            }
+        } catch (Throwable $exception) {
+            Log::warning('Os registos anteriores à consolidação não foram integrados após o restauro.', [
+                'organization_id' => (int) $import->organization_id,
+                'exception' => $exception::class,
+                'message' => $exception->getMessage(),
+            ]);
+        }
     }
 
     /**
