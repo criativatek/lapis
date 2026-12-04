@@ -30,6 +30,10 @@ use LogicException;
  * Corrigir o conteúdo é criar uma versão nova a seguir (RectifyAssessmentMoment).
  * Sem `updated_at` e sem eliminação lógica.
  *
+ * `confirmed_by` é nulo só num momento RESTAURADO de um backup cuja autoria
+ * original não foi possível associar a uma conta desta instalação (nunca é
+ * atribuída a quem importa); a interface diz «Autor original não identificado».
+ *
  * @property int $id
  * @property string $ulid
  * @property int $organization_id
@@ -53,7 +57,7 @@ use LogicException;
  * @property string|null $rectification_reason
  * @property AssessmentMomentStatus $status
  * @property Carbon|null $superseded_at
- * @property int $confirmed_by
+ * @property int|null $confirmed_by
  * @property Carbon $confirmed_at
  */
 #[Fillable([

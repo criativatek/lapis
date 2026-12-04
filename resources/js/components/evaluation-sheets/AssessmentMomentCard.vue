@@ -31,6 +31,12 @@ const props = withDefaults(defineProps<{
     canRectify?: boolean;
 }>(), { canRectify: true });
 
+/**
+ * Sem confirmador quando o momento foi restaurado de um backup cuja autoria original não
+ * foi possível associar: nunca se atribui a quem importou (docs/backup-schema.md, «Autoria»).
+ */
+const UNIDENTIFIED_AUTHOR = 'Autor original não identificado';
+
 const valid = computed(() => props.chain.versions.find((version) => version.is_valid) ?? props.chain.versions[0]);
 const superseded = computed(() => props.chain.versions.filter((version) => version.ulid !== valid.value.ulid));
 
@@ -125,7 +131,7 @@ function submit(): void {
                     </div>
                     <div class="flex gap-1">
                         <dt>Por:</dt>
-                        <dd class="font-medium text-foreground">{{ valid.confirmed_by ?? '—' }}</dd>
+                        <dd class="font-medium text-foreground">{{ valid.confirmed_by ?? UNIDENTIFIED_AUTHOR }}</dd>
                     </div>
                     <div class="flex gap-1">
                         <dt>Origem:</dt>
@@ -198,7 +204,7 @@ function submit(): void {
                             {{ versionLabel(version) }}
                         </span>
                         <span class="text-xs text-muted-foreground">
-                            confirmada em {{ formatDateTime(version.confirmed_at) }} por {{ version.confirmed_by ?? '—' }}
+                            confirmada em {{ formatDateTime(version.confirmed_at) }} por {{ version.confirmed_by ?? UNIDENTIFIED_AUTHOR }}
                         </span>
                         <template v-if="version.readings">
                             <Link

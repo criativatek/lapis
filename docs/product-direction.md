@@ -472,8 +472,13 @@ operação e sem nunca impedir a publicação; e a consulta histórica (linha
 temporal, Quadro Síntese, percurso do aluno, comparação, listas para escolher)
 a ler só a versão em vigor de cada momento (3.4.2).
 
-**Por fazer:** intervalos personalizados; exportação e restauro dos momentos;
-comparação entre momentos na análise de resultados e na ficha do aluno;
+**Terceira etapa — feito:** exportação e restauro dos momentos e das Pautas
+guardadas no backup pessoal (esquema v25), com a cadeia de versões, a
+fundamentação e o motivo das retificações; só inserção, sem recalcular, sem
+consolidar e sem retificar, e sem atribuir a autoria a quem importa
+([backup-schema.md](backup-schema.md)).
+
+**Por fazer:** intervalos personalizados; comparação entre momentos na análise de resultados e na ficha do aluno;
 relatórios. **Por decidir (3.8):** o intervalo da leitura circunscrita para além
 do período; o tratamento das alterações de perfil entre momentos (a
 fundamentação regista-as, mas nada as compara); as permissões de consulta e de

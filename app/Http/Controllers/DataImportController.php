@@ -191,6 +191,7 @@ class DataImportController extends Controller
                 'source_app_version' => $dataImport->source_app_version,
                 'source_generated_at' => $dataImport->source_generated_at?->toIso8601String(),
                 'source_organization' => $dataImport->source_organization,
+                'evaluation_sheets_omitted' => ($dataImport->canonical_snapshot['evaluation_sheets_omitted'] ?? false) === true,
                 'summary' => $dataImport->summary,
                 'failure_reason' => $dataImport->failure_reason,
             ],

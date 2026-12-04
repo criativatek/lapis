@@ -221,6 +221,14 @@ return [
 
     ],
 
+    // Exportação de dados — limites SÓ PARA TESTES. Ambos `null` em produção. Um valor só
+    // pode DIMINUIR os limites do leitor do restauro (`ReadBackupUpload`), nunca os aumenta:
+    // serve para provar a omissão por tamanho e os vários blocos sem gerar dezenas de MB.
+    'backup' => [
+        'max_uncompressed_bytes' => null,
+        'sheet_block_bytes' => null,
+    ],
+
     // Local e demonstração apenas: de quem é a conta que o `DemoDataSeeder`
     // enche. É um parâmetro porque a conta que precisa de dados para
     // experimentar nem sempre é a da professora fictícia — e vive aqui

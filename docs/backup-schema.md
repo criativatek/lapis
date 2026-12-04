@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 24 (atual) | `Supported` | Como a v23, acrescentando `lesson_reminders` (issue #76): o **lembrete pessoal do professor numa aula** (`ulid`, `lesson_ulid`, `body`, `owner_email`, `created_at`, `updated_at`). Só saem os lembretes de QUEM EXPORTA — nunca os de um colega da turma nem os legados sem titular — e `lesson_summaries[].private_notes` deixa de existir no ficheiro. Ausente num backup v≤23 ⇒ zero lembretes. Um backup v24 é recusado por código anterior (`UnsupportedNewer`). Ver [Lembretes pessoais das aulas (schema v24)](#lembretes-pessoais-das-aulas-schema-v24) |
+| 25 (atual) | `Supported` | Como a v24, acrescentando `evaluation_sheet_exports` (as **Pautas guardadas**, com o conteúdo congelado e o hash) e `assessment_moments` (os **momentos de consolidação** que as agrupam, com a cadeia de versões, a fundamentação e o motivo das retificações) — E08, terceira etapa. Ausentes num backup v≤24 ⇒ nenhum momento, e tudo o resto importa como antes. Um backup v25 é recusado por código anterior (`UnsupportedNewer`). Ver [Momentos de consolidação e Pautas guardadas (schema v25)](#momentos-de-consolida%C3%A7%C3%A3o-e-pautas-guardadas-schema-v25) |
+| 24 | `LegacyCompatible` | Como a v23, acrescentando `lesson_reminders` (issue #76): o **lembrete pessoal do professor numa aula** (`ulid`, `lesson_ulid`, `body`, `owner_email`, `created_at`, `updated_at`). Só saem os lembretes de QUEM EXPORTA — nunca os de um colega da turma nem os legados sem titular — e `lesson_summaries[].private_notes` deixa de existir no ficheiro. Ausente num backup v≤23 ⇒ zero lembretes. Um backup v24 é recusado por código anterior (`UnsupportedNewer`). Ver [Lembretes pessoais das aulas (schema v24)](#lembretes-pessoais-das-aulas-schema-v24) |
 | 23 | `LegacyCompatible` | Como a v22, acrescentando `instrument_student_comments` (0.200.0): o **comentário privado do professor sobre um aluno num elemento de avaliação** («Apanhado a copiar na Q2»). Uma linha por (elemento, inscrição), texto até 2000 carateres; um comentário vazio nunca existe, logo nunca é exportado. Só saem os dos elementos das turmas que a exportação já inclui. **Não viaja na importação de uma grelha para outra turma** — só no backup, que restaura a mesma turma. Ausente num backup v≤22 ⇒ zero comentários restaurados, nunca um erro, e nada é apagado no destino. Um backup v23 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os comentários em silêncio. Ver [Comentários sobre alunos (schema v23)](#coment%C3%A1rios-sobre-alunos-schema-v23) |
 | 22 | `LegacyCompatible` | Como a v21, acrescentando o **comentário privado do professor sobre uma questão/critério** de um elemento de avaliação: `instrument_items[].criterion_note` (texto até 2000 carateres, ou `null`). É metadado pedagógico da grelha — nunca uma nota nem um comentário de um aluno — e acompanha a grelha quando esta é copiada para outra. Ausente num backup v≤21 ⇒ `null`, e nada mais muda. Um backup v22 é recusado por código anterior (`UnsupportedNewer`): senão descartaria a coluna em silêncio. Restauro de um backup v21 num código v22: todos os comentários ficam nulos. |
 | 21 | `LegacyCompatible` | Como a v20, acrescentando a **causa de uma aula prevista e não realizada** (`lessons[].outcome = not_held`): `outcome_cause` (`strike`, `school_not_operating`, `weather_closure`, `facilities_problem`, `organizational`, `other`), `outcome_teacher_situation` (`adhered` = «Greve do professor», `school_closed` = «Greve — escola encerrada», e os legados `not_adhered` e `not_informed`; só com `strike`; **facultativa**: `null` é «Greve» sem especificação, distinto de `not_informed`, que só vem de registos anteriores; `school_closed` descreve a escola, não é uma declaração individual e **viaja inteira** na exportação de um colega, ao contrário de `adhered`, que viaja reduzida) e `outcome_cause_note` (até 160 carateres; só e obrigatória com `other`). Uma `not_held` não numera nem tem lição: `lesson_number`, `lesson_number_end`, `lesson_unit_key` e a marca manual restauram-se sempre nulos. Ausentes num backup v≤20 ⇒ tudo nulo, e nada mais muda. Uma linha que quebre a coerência (causa sem `not_held`, `not_held` sem causa, situação sem `strike`, `other` sem descrição, assiduidade consolidada) fica **inválida** — a linha, nunca o ficheiro. Um backup v21 é recusado por código anterior (`UnsupportedNewer`): senão descartaria as colunas novas em silêncio e leria `not_held` como um resultado desconhecido. A causa («Greve») é da turma e viaja sempre. **Este ficheiro é a exportação PESSOAL restaurável, não um backup integral** (o manifesto leva `scope: personal` e `reduced_lessons`, as aulas cujo dado reservado viajou reduzido; ausentes num ficheiro anterior). Leva inteiro o que o utilizador que exporta registou (`outcome_recorded_by`), mas o que um colega registou e lhe está reservado viaja no valor válido menos específico — `outcome_reason` de uma ausência passa a `other`, `outcome_teacher_situation` a `null`, e a descrição de `other` a «Reservado» — para a linha continuar restaurável sem entregar o dado (regra única: `LessonOutcomeDetails::mayRead`). A especificação facultativa da greve distingue **`null`** («só Greve», o professor não especificou) de **`not_informed`** (situação desconhecida, só em registos anteriores à especificação facultativa); nenhum se converte no outro, na exportação nem no restauro. Uma `adhered` restaura-se como está, mesmo com a chave `lapis.strike_adhesion_recording` desligada (a chave governa o que se oferece, não o que se guarda). Restauro de um backup v20 num código v21: todos os campos novos ficam nulos. Rollback de código para antes da v21: ver `docs/lesson-outcome-recovery.md`. A recuperação INTEGRAL — com o dado reservado de todos, byte a byte — é a cópia diária da base de dados (`scripts/backup-database.sh`), só da operação; nenhum professor nem dono de organização a obtém por esta via, e não se criou nenhuma permissão nova para isso. **Histórico das correções (`lesson_outcome_rectifications`, coleção opcional da v21):** cada correção do resultado de uma aula (`ulid`, `lesson_ulid`, `rectified_by_email`, `rectified_at`, `kind` = `outcome`|`details`, `previous` e `current` com os seis campos do resultado, `motive` de 3 a 200 carateres). Só viaja o histórico das aulas que **quem exporta pode ler** (as suas, `LessonOutcomeDetails::mayRead`): o de um colega não sai, nem reduzido; o email do autor só vai se for o de quem exporta. **Compatibilidade:** quando a coleção foi acrescentada a v21 ainda não tinha sido publicada (`main` estava na v20), por isso entrou na v21 como chave **opcional e aditiva** — um ficheiro v21 sem ela é válido e restaura-se como antes, e um v≤20 trata-a como lista vazia; não há conversão silenciosa. Restauro: acrescenta-se, nunca sobrescreve; a aula de cada correção tem de ser restaurada (senão a linha fica inválida, nunca o ficheiro); o autor só é reclamado pela conta que o fez (`rectified_by_email` = conta que confirma), caso contrário fica vazio; **reimportar não duplica** (reconhecida pelo `ulid` ou, com ulids novos, pela aula do destino + momento + motivo). Linhas inválidas (motivo curto, resultado `taught`, valores fora dos enums, duplicadas no ficheiro) ficam de fora com uma frase fixa. Recuperação: `lapis:lesson-outcome-recovery-check` |
@@ -53,10 +54,10 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 | 3 | `LegacyCompatible` | Só turmas/alunos/inscrições com `enrolled_on`; elementos de avaliação e classificações não existiam ainda no formato — linhas que os precisassem seriam `unsupported` |
 | 2 | `LegacyCompatible` | Como a 3, mas sem `enrollments[].enrolled_on` — uma inscrição sem essa data não pode ser **criada** em segurança |
 | < 2 | `Invalid` | Ficheiro recusado por inteiro |
-| > 23 | `UnsupportedNewer` | Ficheiro recusado por inteiro — backup de uma versão do Lapispro mais recente do que este código entende |
+| > 25 | `UnsupportedNewer` | Ficheiro recusado por inteiro — backup de uma versão do Lapispro mais recente do que este código entende |
 
 `App\Support\Import\Backup\BackupSchemaCompatibility` é a única fonte desta
-tabela em código (`CURRENT = 23`, `MINIMUM_SUPPORTED = 2`). Não existe
+tabela em código (`CURRENT = 25`, `MINIMUM_SUPPORTED = 2`). Não existe
 ramificação em nenhum ponto do pipeline com base em `schema_version` — cada
 coleção nova simplesmente está ausente (`?? []`) num backup mais antigo, e o
 pipeline trata "ausente" e "vazio" da mesma forma. Um backup v2 ou v3 continua
@@ -119,6 +120,7 @@ aqui em vez de repetidos em cada linha da tabela:
 | Coleção | Forma | Notas |
 |---|---|---|
 | `interim_assessments` | `ulid` | Escrito uma só vez, nunca atualizado (o modelo já impõe isto) — o restauro só faz `INSERT` |
+| `evaluation_sheet_exports`, `assessment_moments` | `ulid` | **Novo na v25.** As Pautas guardadas e os momentos de consolidação. Só `INSERT`, nunca recalculados. Ver [a secção própria](#momentos-de-consolida%C3%A7%C3%A3o-e-pautas-guardadas-schema-v25) |
 | `evidence_records` | `ulid` | "Registos pedagógicos" — um apontamento de diário, nunca entra no cálculo. Distinto de `student_item_scores`, que É avaliação. Um registo que o destino tem **eliminado** (o mesmo `ulid`, `deleted_at` preenchido) é `deleted` — nunca reposto por omissão, e já não faz falhar a importação inteira (issue #61); pode ser recuperado por escolha expressa (ver «Registos eliminados no destino e recuperação expressa»). A descrição pode vir vazia exatamente onde o formulário o aceita (`homework`, `participation`, `incident` — `EvidenceKind::allowsEmptyDescription()`); antes da 0.164.0 esses registos, todos os TPC da grelha incluídos, eram recusados |
 | `record_followup_cases`, `record_followup_confirmations` | `ulid` / chave natural | "Acompanhamento dos registos" (v15). Ver [a secção própria](#acompanhamento-dos-registos-schema-v15) |
 | `interventions` (+ participantes), `intervention_reviews` | `ulid` | "Estratégias e Medidas". Participantes ligados pelas inscrições já resolvidas |
@@ -855,6 +857,120 @@ backup não duplica nada.
 são todas `RESTRICT`), e os ecrãs, relatórios e a Folha de Avaliação já leem só a
 vigente. Os ficheiros legíveis (Excel) levam a classificação vigente, uma linha
 por célula; o histórico só vive no backup.
+
+## Momentos de consolidação e Pautas guardadas (schema v25)
+
+Antes da v25 as Pautas guardadas e os momentos (`assessment_moments`, E08) não
+viajavam: num restauro o histórico da Pauta perdia o tipo do momento, a cadeia de
+versões, o motivo das retificações e a fundamentação, e as leituras de cada momento
+apareciam como entradas soltas. A v25 leva as duas coleções. **São factos: nada é
+recalculado, consolidado ou retificado pelo restauro** (ver o princípio no topo).
+
+`evaluation_sheet_exports` (as Pautas guardadas, as de cada momento e as soltas
+anteriores a eles) — todas as das turmas que a exportação já abrange:
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `ulid` | ULID | identidade |
+| `class_ulid`, `academic_period_ulid` | ULID | a turma e o período, que têm de vir neste backup |
+| `scope` | `period`, `accumulated` | a leitura |
+| `interim_assessment_ulid` | ULID ou `null` | tem de constar de `interim_assessments` |
+| `adapter`, `moment_label`, `effective_at` | texto, texto, data ou `null` | o título e a data de referência são os do momento |
+| `payload_block`, `payload_hash` | texto, sha256 | **o payload NÃO vai nesta linha**: vai numa entrada própria do zip (ver «Onde viaja o payload»), e a linha diz qual. O documento congelado é lido dali, tal como está, e **o hash é verificado** (`CanonicalPayload`, estável face à reordenação do JSON do MySQL): se não coincide, ou o bloco falta, a linha é recusada |
+| `exported_with_warnings`, `warning_count` | booleano, inteiro | |
+| `exported_by_email`, `exported_at` | email ou `null`, ISO 8601 | autoria |
+
+**Onde viaja o payload.** Cada payload tem dezenas de KB (medido: ~17 KB compacto e ~35 KB
+com `JSON_PRETTY_PRINT` para 6 alunos e 5 domínios; ~69 KB e ~135 KB estimados para 28
+alunos) e é a coleção que mais pesa. Por isso viaja **fora** de `backup-lapis.json`, em
+entradas do zip `pautas-guardadas/001.json`, `002.json`, … em JSON **compacto**: cada
+entrada é um objeto `{"<ulid da pauta>": <payload>, …}` e fecha antes de 8 MB (um payload
+maior que isso fica sozinho). O leitor (`ReadBackupUpload`) aceita nesse diretório
+**só** nomes do padrão fechado `pautas-guardadas/NNN.json` (qualquer outro recusa o
+ficheiro), aplica os limites de sempre (entradas, tamanho por entrada, total) e abre
+apenas os blocos que as linhas nomeiam. Um ficheiro JSON solto (sem zip) não tem blocos:
+as Pautas ficam recusadas. `backup-lapis.json` mantém os metadados, o hash e a fundamentação
+dos momentos (`basis`, pequena).
+
+**Nunca transportado**: `id`, `organization_id`, os ids numéricos e o ficheiro
+(`file_*`): o Excel de uma exportação não faz parte do backup, por isso uma Pauta
+restaurada fica «Guardada», sem ficheiro para descarregar.
+
+`assessment_moments`:
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `ulid`, `class_ulid`, `academic_period_ulid` | ULID | o período pode ser `null` |
+| `kind`, `origin` | enums | `interim`, `period_final`, `year_final`, `custom`; `evaluation_sheet`, `inovar_export`, `interim_assessment`, `classification_publish` |
+| `label`, `reference_date`, `interval_starts_on`, `interval_ends_on` | texto até 200, datas | |
+| `period_sheet_ulid`, `accumulated_sheet_ulid`, `interim_assessment_ulid` | ULID ou `null` | **ou** as duas pautas e nenhuma intercalar, **ou** a intercalar e nenhuma pauta; a origem `interim_assessment` ⇔ intercalar. Têm de constar do mesmo ficheiro |
+| `assessment_profile_version_ulid` | ULID ou `null` | a versão do perfil. Entra na exportação mesmo que já não seja a atual da turma |
+| `basis`, `basis_hash` | objeto, sha256 | a fundamentação. **Hash verificado** como o das pautas |
+| `version`, `root_ulid`, `rectifies_ulid` | inteiro, ULID/`null` | a cadeia |
+| `rectification_reason` | texto ou `null` | texto do professor: viaja, como os motivos das retificações de classificações; nunca aparece nas razões da pré-visualização nem na auditoria |
+| `status`, `superseded_at` | `valid`/`superseded`, ISO 8601 ou `null` | coerentes entre si |
+| `confirmed_by_email`, `confirmed_at` | email ou `null`, ISO 8601 | autoria |
+
+**Validação** (`ValidateAssessmentMomentRows`). Cada linha é recusada por si
+(chaves em falta, enums, datas, hash que não coincide), com uma frase fixa e sem
+repetir texto do professor. As cadeias são julgadas **por inteiro** e recusadas
+**por inteiro**: uma retificação aponta para a versão imediatamente anterior, do
+mesmo ficheiro, da mesma turma, período e tipo, que consta como substituída; cada
+versão tem no máximo um sucessor; uma substituída tem sucessor; **exatamente uma
+versão válida por cadeia**; e uma pauta ou intercalar pertence a um só momento.
+
+**Restauro** (`BuildAssessmentMomentsPlan`, `WriteEvaluationSheetExports`,
+`WriteAssessmentMoments`): só `INSERT`, na transação do restauro, depois das
+avaliações intercalares, da raiz para as retificações.
+
+| Situação | Classificação |
+|---|---|
+| Mesmo `ulid` na conta e mesma fundamentação | `existing`. **Nada é reescrito, mesmo que o estado seja outro** (válido no ficheiro e substituído na conta porque foi retificado depois da exportação): fica a versão da conta. Nunca se ressuscita uma versão substituída nem se cria uma segunda versão válida |
+| Mesmo `ulid`, outra fundamentação ou outra turma | `conflict` |
+| Turma, período, pauta ou intercalar que não são restauráveis, ou que já pertencem a outro momento da conta | `invalid` (ou `conflict`), e **toda a cadeia** com ele |
+| Cadeia de que a conta já tem alguma versão | as que a conta não tem são `conflict`: a cadeia da conta nunca é completada a partir de um ficheiro |
+| Cadeia que a conta não tem, completa | `new`, com os estados do ficheiro |
+| `ulid` de outra organização | clone com `ulid` novo; reimportar reconhece-o pela turma, fundamentação e versão |
+
+Uma Pauta de um momento só se restaura com ele (senão ficava uma entrada solta
+num histórico que tem o cabeçalho). **Vale também quando o momento vem no ficheiro
+mas é recusado** (fundamentação adulterada, cadeia partida…): as suas Pautas ficam
+`invalid`. Só entra solta uma Pauta a que nenhum momento do ficheiro aponta (as
+anteriores aos momentos). Num restauro cuja conta já tem o momento, as Pautas novas
+do ficheiro que lhe pertencem também não entram. Depois de escrever, confirma-se que cada cadeia criada tem
+exatamente uma versão válida; se não, a transação desfaz-se. A versão do perfil
+resolve-se por `ulid` (a do ficheiro ou uma que a conta tenha); se não existir fica
+`null` — a coluna é anulável e `basis` guarda a identificação textual.
+Os momentos não têm
+eliminação lógica e não entram nos domínios recuperáveis.
+
+**Autoria.** Segue a regra geral ([Autoria](#autoria)): `exported_by` e
+`confirmed_by` só ficam preenchidos quando o email é o de quem confirma a
+importação. Caso contrário **ficam vazios** (migração
+`2026_12_04_000100_let_a_restored_sheet_or_moment_keep_an_unresolved_author`, que
+os torna anuláveis; `down()` recusa-se enquanto houver nulos) e a interface diz
+«Autor original não identificado» onde dizia quem confirmou. O resumo conta-os em
+`records_without_original_author`.
+
+**Auditoria.** Um só `data_import.completed`, que ganha `assessment_moments_created`
+(a contagem). Nenhum evento por momento.
+
+**Dimensão e omissão por tamanho.** A exportação **nunca gera um ficheiro que o
+importador recuse**. Antes de fechar o zip soma o tamanho descomprimido de tudo
+(com os blocos) e confronta-o com os limites do próprio leitor (as constantes
+públicas de `ReadBackupUpload`: 50 MB no total, 20 MB por entrada, 500 entradas;
+`lapis.backup.*` só os pode baixar, para os testes). Se passassem, **omite as duas
+coleções por inteiro** (Pautas guardadas e momentos: nunca meia cadeia, nunca pautas
+sem momento), não grava os blocos, marca-o no manifesto — `evaluation_sheets_omitted:
+true` e `evaluation_sheets_omitted_reason: "size"`; ausentes/`false` caso contrário —,
+deixa de listar as duas capacidades e di-lo numa frase do `README.txt`. O importador lê
+o ficheiro sem erro, restaura tudo o resto e a pré-visualização diz que «o histórico das
+pautas guardadas e dos momentos de consolidação não vinha neste ficheiro». Estimativa
+(6 turmas × 3 unidades × 4 gravações × 2 pautas = 144 pautas de 28 alunos): ~10 MB
+compactos, em 2 blocos, contra ~19 MB com `JSON_PRETTY_PRINT` e tudo no mesmo ficheiro.
+O limite de 20 MB do ficheiro **carregado** (comprimido) não é afetado.
+
+**Rollback.** Ver [assessment-moments-recovery.md](assessment-moments-recovery.md).
 
 ## Registos eliminados no destino e recuperação expressa
 

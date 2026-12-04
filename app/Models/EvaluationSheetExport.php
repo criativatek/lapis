@@ -24,7 +24,9 @@ use LogicException;
  * of creating the record, whatever produced it:
  *
  * - `exported_at`  — WHEN the record was created (a plain "guardar" counts).
- * - `exported_by`  — WHO created it.
+ * - `exported_by`  — WHO created it. Null só num registo restaurado de um backup
+ *   cuja autoria original não foi possível associar (E08): nunca atribuída a
+ *   quem importa.
  * - `exported_with_warnings` — whether the kept document carried warnings.
  * - `file_path` / `file_checksum` / `original_extension` — null whenever no
  *   file was produced. A sheet kept without an Excel is a first-class record,
@@ -53,7 +55,7 @@ use LogicException;
  * @property string|null $original_extension
  * @property bool $exported_with_warnings
  * @property int $warning_count
- * @property int $exported_by
+ * @property int|null $exported_by
  * @property Carbon $exported_at
  */
 #[Fillable([

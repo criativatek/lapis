@@ -19,11 +19,20 @@ class ReadBackupUpload
 {
     protected const string BACKUP_ENTRY_NAME = 'backup-lapis.json';
 
-    protected const int MAX_ENTRIES = 500;
+    /*
+     * PUBLIC: the export reads the SAME limits to guarantee it never writes a file this reader
+     * would refuse (GenerateDataExport). One source, never a copy.
+     */
+    public const int MAX_ENTRIES = 500;
 
-    protected const int MAX_ENTRY_UNCOMPRESSED_BYTES = 20 * 1024 * 1024;
+    public const int MAX_ENTRY_UNCOMPRESSED_BYTES = 20 * 1024 * 1024;
 
-    protected const int MAX_TOTAL_UNCOMPRESSED_BYTES = 50 * 1024 * 1024;
+    public const int MAX_TOTAL_UNCOMPRESSED_BYTES = 50 * 1024 * 1024;
+
+    /** The only names the saved-Pauta blocks may have (schema v25): a closed pattern. */
+    public const string SHEET_BLOCK_DIRECTORY = 'pautas-guardadas/';
+
+    public const string SHEET_BLOCK_PATTERN = '#^pautas-guardadas/\d{3}\.json$#';
 
     /**
      * @return string the raw JSON text of backup-lapis.json
@@ -84,6 +93,11 @@ class ReadBackupUpload
                 throw BackupValidationException::unsafeZipEntry();
             }
 
+            // Anything under the Pauta directory has to be a block with a name of the closed pattern.
+            if (str_starts_with($name, self::SHEET_BLOCK_DIRECTORY) && preg_match(self::SHEET_BLOCK_PATTERN, $name) !== 1) {
+                throw BackupValidationException::unsafeZipEntry();
+            }
+
             if ($size > self::MAX_ENTRY_UNCOMPRESSED_BYTES) {
                 throw BackupValidationException::tooLarge();
             }
@@ -109,6 +123,56 @@ class ReadBackupUpload
             throw BackupValidationException::corruptZip();
         }
 
-        return $json;
+        return $this->withSheetPayloads($zip, $json);
+    }
+
+    /**
+     * Schema v25 — the payloads of the saved Pautas travel in numbered blocks of their own
+     * (`pautas-guardadas/001.json`, compact JSON, an object `ulid => payload`), so the main
+     * file stays small. They are read here, block by block and only the blocks the rows name
+     * (a name outside the closed pattern is never opened), and put back into their rows; the
+     * validator then checks every payload against its canonical hash exactly as it did when
+     * the payload was inline. A row whose block or entry is missing keeps no payload and is
+     * refused by the validator, never read as empty.
+     */
+    protected function withSheetPayloads(ZipArchive $zip, string $json): string
+    {
+        $decoded = json_decode($json, true);
+
+        if (! is_array($decoded) || ! is_array($decoded['evaluation_sheet_exports'] ?? null)) {
+            return $json;
+        }
+
+        /** @var array<string, array<string, mixed>> $blocks */
+        $blocks = [];
+
+        foreach ($decoded['evaluation_sheet_exports'] as $index => $row) {
+            if (! is_array($row) || ! array_key_exists('payload_block', $row)) {
+                continue;
+            }
+
+            $name = $row['payload_block'];
+            unset($decoded['evaluation_sheet_exports'][$index]['payload_block']);
+
+            if (! is_string($name) || preg_match(self::SHEET_BLOCK_PATTERN, $name) !== 1) {
+                continue;
+            }
+
+            if (! array_key_exists($name, $blocks)) {
+                $raw = $zip->getFromName($name);
+                $parsed = $raw === false ? null : json_decode($raw, true);
+                $blocks[$name] = is_array($parsed) ? $parsed : [];
+            }
+
+            $ulid = $row['ulid'] ?? null;
+
+            if (is_string($ulid) && is_array($blocks[$name][$ulid] ?? null)) {
+                $decoded['evaluation_sheet_exports'][$index]['payload'] = $blocks[$name][$ulid];
+            }
+        }
+
+        $merged = json_encode($decoded, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION);
+
+        return $merged === false ? $json : $merged;
     }
 }

@@ -25,6 +25,39 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.209.0] — 2026-12-04
+
+> **Consolidação histórica da avaliação, terceira etapa (E08): os momentos e
+> as Pautas guardadas passam a viajar na exportação de dados e a ser repostos
+> no restauro.** O esquema de backup sobe para a **v25**. **Inclui uma
+> migração** (o autor de uma Pauta guardada e de um momento passa a poder
+> ficar por identificar, como nas outras coleções restauradas).
+
+### Adicionado
+
+- **Exportação.** O ficheiro leva as Pautas guardadas das turmas exportadas e
+  os momentos de consolidação, com as versões, o motivo das retificações e a
+  fundamentação. O conteúdo das Pautas viaja em entradas próprias do ficheiro,
+  compactas. A folha Excel de uma exportação para o Inovar não viaja.
+- **Restauro.** Os momentos são repostos tal como foram consolidados: nada é
+  recalculado, os conteúdos são conferidos pela sua assinatura e uma cadeia de
+  versões restaura-se inteira ou não se restaura. Uma conta que já tem um
+  momento fica sempre com a sua versão; nunca passa a haver duas versões
+  válidas. Restaurar duas vezes não duplica.
+- A pré-visualização do restauro mostra «Pautas guardadas» e «Momentos da
+  avaliação».
+
+### Notas
+
+- A autoria só se mantém quando quem restaura é quem tinha confirmado; nos
+  outros casos fica «Autor original não identificado».
+- Se o histórico das Pautas não couber no tamanho que o restauro lê, a
+  exportação não falha: omite essas duas coleções por inteiro, di-lo no
+  ficheiro e a pré-visualização do restauro avisa. O resto restaura-se
+  normalmente.
+- Um backup anterior (até à v24) importa como antes. Um backup v25 não é
+  lido por versões anteriores da aplicação.
+
 ## [0.208.0] — 2026-12-04
 
 > **Consolidação histórica da avaliação, segunda etapa (E08).** A aplicação
