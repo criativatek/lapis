@@ -4,6 +4,7 @@ import { Download, History as HistoryIcon, Printer } from '@lucide/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import AssessmentMomentCard from '@/components/evaluation-sheets/AssessmentMomentCard.vue';
 import FormalMomentsList from '@/components/evaluation-sheets/FormalMomentsList.vue';
+import InovarFileUnavailableNote from '@/components/evaluation-sheets/InovarFileUnavailableNote.vue';
 import Heading from '@/components/Heading.vue';
 import type { AssessmentMomentChain, EvaluationSheetHistoryEntry, FormalMoment } from '@/types';
 
@@ -180,6 +181,7 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
                              O ficheiro vive em disco privado e esta rota é a
                              única porta: autoriza a turma e confirma que o
                              registo é dela. -->
+                        <InovarFileUnavailableNote v-if="entry.inovar_file_unavailable" />
                         <a
                             v-if="entry.has_file"
                             :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/${entry.ulid}/ficheiro`"

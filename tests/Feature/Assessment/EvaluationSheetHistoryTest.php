@@ -470,4 +470,47 @@ class EvaluationSheetHistoryTest extends TestCase
         $this->assertNull($props['snapshot']);
         $this->assertNotNull($props['integrityFailure']);
     }
+
+    // -------------------------------------------------------------------- H
+
+    #[Test]
+    public function an_inovar_sheet_restored_without_its_excel_says_so_and_never_regenerates_the_grid(): void
+    {
+        $this->save()->assertRedirect();
+
+        $restored = $this->asTenant(function (): EvaluationSheetExport {
+            $source = EvaluationSheetExport::query()->latest('id')->firstOrFail();
+
+            // O que um restauro deixa: a Pauta do Inovar sem o ficheiro (`file_*` nulos).
+            return EvaluationSheetExport::create([
+                'class_id' => $source->class_id, 'academic_period_id' => $source->academic_period_id,
+                'scope' => $source->scope, 'adapter' => 'inovar', 'moment_label' => 'Exportada para o Inovar',
+                'effective_at' => $source->effective_at, 'payload' => $source->payload, 'payload_hash' => $source->payload_hash,
+                'warning_count' => 0, 'exported_with_warnings' => false, 'file_disk' => 'local',
+                'exported_by' => $this->teacher->id, 'exported_at' => $source->exported_at,
+            ]);
+        });
+
+        $this->assertSame('Exportada para o Inovar', $restored->statusLabel());
+
+        $entry = $this->historyEntry($restored->ulid);
+        $this->assertFalse($entry['has_file']);
+        $this->assertTrue($entry['inovar_file_unavailable']);
+        $this->assertSame('Exportada para o Inovar', $entry['status_label']);
+
+        // Uma Pauta apenas guardada continua «Guardado» e sem aviso.
+        $plain = $this->asTenant(fn () => EvaluationSheetExport::query()->where('adapter', 'snapshot')->firstOrFail());
+        $this->assertArrayNotHasKey('inovar_file_unavailable', $this->historyEntry($plain->ulid));
+        $this->assertSame('Guardado', $plain->statusLabel());
+
+        // A Pauta aberta recebe o mesmo facto e continua consultável, do payload.
+        $props = $this->openSnapshot($restored->ulid);
+        $this->assertTrue($props['entry']['inovar_file_unavailable']);
+        $this->assertNotNull($props['snapshot']);
+
+        // Nenhuma saída gera a grelha do Inovar: o ficheiro dá 404 e o Excel do Lapispro continua.
+        [$class] = $this->context();
+        $this->actingAs($this->teacher)->get("/classes/{$class->ulid}/pauta-avaliacao/historico/{$restored->ulid}/ficheiro")->assertNotFound();
+        $this->actingAs($this->teacher)->get("/classes/{$class->ulid}/pauta-avaliacao/historico/{$restored->ulid}/xlsx")->assertOk();
+    }
 }

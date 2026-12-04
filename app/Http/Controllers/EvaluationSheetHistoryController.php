@@ -324,6 +324,8 @@ class EvaluationSheetHistoryController extends Controller
             // the pauta, «inovar» when a grid was generated from it.
             'adapter' => $export->adapter,
             'has_file' => $export->file_path !== null,
+            // Só quando é verdade: as pautas que nunca estiveram nesse caso respondem exatamente o que sempre responderam.
+            ...($export->inovarFileUnavailable() ? ['inovar_file_unavailable' => true] : []),
             'warning_count' => (int) $export->warning_count,
             'warnings' => array_values($warnings),
         ];
