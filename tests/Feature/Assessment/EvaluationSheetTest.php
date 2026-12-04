@@ -62,6 +62,7 @@ class EvaluationSheetTest extends TestCase
         '2026_12_04_000100_let_a_restored_sheet_or_moment_keep_an_unresolved_author.php',
         '2026_12_05_000100_allow_annulling_an_assessment_moment.php',
         '2026_12_06_000100_add_year_synthesis_to_assessment_moments.php',
+        '2026_12_07_000100_add_custom_interval_to_evaluation_sheet_exports.php',
     ];
 
     #[Test]

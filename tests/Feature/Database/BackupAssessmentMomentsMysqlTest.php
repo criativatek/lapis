@@ -8,12 +8,14 @@ use App\Models\AuditEvent;
 use App\Models\ClassificationScope;
 use App\Models\DataImportStatus;
 use App\Models\EvaluationSheetExport;
+use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\SheetMomentKind;
 use App\Models\User;
 use App\Services\Assessment\CaptureEvaluationSheet;
 use App\Services\Assessment\Moments\AnnulAssessmentMoment;
 use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
+use App\Support\Assessment\AssessmentInterval;
 use Database\Seeders\ReferenceDataSeeder;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
@@ -30,7 +32,7 @@ use Tests\Concerns\SubscribesOrganizations;
 use Tests\TestCase;
 
 /**
- * THE BACKUP AND THE RESTORE OF THE CONSOLIDATION MOMENTS, ON A REAL MYSQL (E08, schema v25, v26 and v27).
+ * THE BACKUP AND THE RESTORE OF THE CONSOLIDATION MOMENTS, ON A REAL MYSQL (E08, schema v25 to v28).
  *
  * What only a real server decides:
  *
@@ -234,6 +236,86 @@ class BackupAssessmentMomentsMysqlTest extends TestCase
     }
 
     #[Test]
+    public function the_interval_check_is_there_and_refuses_one_sided_or_inverted_rows(): void
+    {
+        $names = $this->scratch()->table('information_schema.CHECK_CONSTRAINTS')
+            ->where('CONSTRAINT_SCHEMA', self::DATABASE)->pluck('CONSTRAINT_NAME')->all();
+        $this->assertContains('evaluation_sheet_exports_interval_check', $names);
+
+        $this->momentWorld($this->teacher);
+        $row = $this->scratch()->table('evaluation_sheet_exports')->orderByDesc('id')->first();
+        $table = fn () => $this->scratch()->table('evaluation_sheet_exports')->where('id', $row->id);
+
+        foreach ([
+            ['interval_starts_on' => '2025-11-01'],
+            ['interval_ends_on' => '2025-11-30'],
+            ['interval_starts_on' => '2025-11-30', 'interval_ends_on' => '2025-11-01'],
+        ] as $attempt) {
+            try {
+                $table()->update($attempt);
+                $this->fail('O CHECK devia recusar '.json_encode($attempt));
+            } catch (QueryException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+
+        $table()->update(['interval_starts_on' => '2025-11-01', 'interval_ends_on' => '2025-11-30']);
+        $table()->update(['interval_starts_on' => '2025-11-30', 'interval_ends_on' => '2025-11-30']);
+        $table()->update(['interval_starts_on' => null, 'interval_ends_on' => null]);
+        $this->assertNull($table()->value('interval_starts_on'));
+    }
+
+    #[Test]
+    public function a_custom_interval_moment_round_trips_and_the_migration_will_not_go_back_over_it(): void
+    {
+        $this->momentWorld($this->teacher);
+        $organization = $this->teacher->personalOrganization();
+
+        $this->inTenant($organization, function (): void {
+            $class = SchoolClass::query()->firstOrFail();
+            $period = $class->academicYear->periods()->orderBy('sequence')->firstOrFail();
+
+            app(ConsolidateAssessmentMoment::class)->captureAndConsolidate(
+                $class, $period, ClassificationScope::Period, 'Revisão do início do ano', Carbon::parse('2025-12-15'),
+                $this->teacher, SheetMomentKind::Final, AssessmentMomentOrigin::EvaluationSheet,
+                interval: new AssessmentInterval($period->starts_on->toDateString(), '2025-12-10'),
+            );
+        });
+
+        $intervalRows = fn (Organization $org): array => $this->inTenant($org, fn (): array => EvaluationSheetExport::query()
+            ->whereNotNull('interval_starts_on')->orderBy('scope')->get()
+            ->map(fn (EvaluationSheetExport $sheet): array => [
+                'scope' => $sheet->scope->value, 'from' => $sheet->interval_starts_on?->toDateString(), 'to' => $sheet->interval_ends_on?->toDateString(),
+                'hash' => $sheet->payload_hash, 'intact' => $sheet->isIntact(), 'payload_interval' => $sheet->payload['interval']['ends_on'] ?? null,
+            ])->all());
+
+        $origin = $this->momentsOf($organization);
+        $this->assertTrue($origin['intact'], 'o hash devia aguentar a coluna JSON do MySQL');
+        $this->assertCount(2, $intervalRows($organization));
+        $custom = collect($origin['moments'])->firstWhere('label', 'Revisão do início do ano');
+        $this->assertSame('custom', $custom['kind']);
+        $this->assertSame('2025-12-10', $custom['reference_date']);
+
+        $other = User::factory()->create();
+        $destination = $other->personalOrganization();
+        $this->confirmImport($this->uploadInto($this->exportBackup($this->teacher, $organization), $other, $destination), $other, $destination);
+
+        $this->assertSame($intervalRows($organization), $intervalRows($destination));
+        $this->assertSame($origin['moments'], $this->momentsOf($destination)['moments']);
+
+        $migration = require base_path('database/migrations/2026_12_07_000100_add_custom_interval_to_evaluation_sheet_exports.php');
+
+        try {
+            $migration->down();
+            $this->fail('A migração devia recusar-se a reverter.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('intervalo de datas', $exception->getMessage());
+        }
+
+        $this->assertTrue($this->scratch()->getSchemaBuilder()->hasColumn('evaluation_sheet_exports', 'interval_starts_on'));
+    }
+
+    #[Test]
     public function the_hashes_hold_after_the_json_column_has_reordered_and_reread_them(): void
     {
         $this->momentWorld($this->teacher);
@@ -342,6 +424,7 @@ class BackupAssessmentMomentsMysqlTest extends TestCase
             && $schema->hasColumn('assessment_moments', 'confirmed_by')
             && $schema->hasColumn('assessment_moments', 'annulled_at')
             && $schema->hasColumn('assessment_moments', 'synthesis')
+            && $schema->hasColumn('evaluation_sheet_exports', 'interval_starts_on')
             && $this->scratch()->table('scales')->exists()
             && $this->scratch()->table('information_schema.COLUMNS')
                 ->where('TABLE_SCHEMA', self::DATABASE)->where('TABLE_NAME', 'assessment_moments')->where('COLUMN_NAME', 'confirmed_by')

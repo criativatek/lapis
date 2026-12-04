@@ -22,6 +22,7 @@ use App\Services\Assessment\ConfirmClassification;
 use App\Services\Assessment\Moments\CaptureYearSynthesis;
 use App\Services\Assessment\Moments\SuggestFormalMoments;
 use App\Services\Assessment\ProposeClassifications;
+use App\Support\Assessment\AssessmentInterval;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -353,8 +354,9 @@ class ClosingFinalsTest extends TestCase
                     array $extraWarnings = [],
                     ?GeneratedExportFile $file = null,
                     SheetMomentKind $moment = SheetMomentKind::Final,
+                    ?AssessmentInterval $interval = null,
                 ): EvaluationSheetExport {
-                    $export = parent::capture($class, $period, $scope, $momentLabel, $effectiveAt, $author, $adapter, $extraWarnings, $file, $moment);
+                    $export = parent::capture($class, $period, $scope, $momentLabel, $effectiveAt, $author, $adapter, $extraWarnings, $file, $moment, $interval);
                     ($this->onCapture)();
 
                     return $export;

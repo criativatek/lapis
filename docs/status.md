@@ -19,9 +19,9 @@ Marcas usadas: **[C]** confirmado no código ou no GitHub nesta revisão;
 
 | Item | Valor | Fonte |
 |---|---|---|
-| Versão em `main` | 0.211.0 (2026-12-06) | [C] changelog e Git |
+| Versão em `main` | 0.212.0 (2026-12-07) | [C] changelog e Git |
 | Versão em produção | 0.204.0, instalada a 2026-12-03 em [lapispro.com](https://lapispro.com) | [O] |
-| Esquema da exportação pessoal | v27 (momentos e Pautas guardadas, com o estado anulado e a avaliação contínua do final do ano, E08) | [C] `BackupSchemaCompatibility::CURRENT` |
+| Esquema da exportação pessoal | v28 (momentos e Pautas guardadas, com o estado anulado, a avaliação contínua do final do ano e o intervalo dos momentos personalizados, E08) | [C] `BackupSchemaCompatibility::CURRENT` |
 | Bases de dados | Produção MySQL 8.0; CI MySQL 9.7; testes locais em SQLite | [O] |
 | Planos | Base (8 turmas e 300 alunos ativos), Pro e Institucional (sem limites) | [C] `EntitlementsSeeder` |
 
@@ -47,7 +47,7 @@ Tudo o que se segue está em `main` [C]. A coluna «Plano» é o plano mínimo.
 | Turmas, alunos e inscrições | Turmas, turmas de apoio, grupos (T1/T2), fotografias, importação da lista do Inovar, participação por disciplina, diretório de alunos. | Base | [domain-model.md §2.2](domain-model.md), [roster-import.md](roster-import.md) |
 | Elementos de avaliação e grelha | Estrutura, cotações e domínios; grelha de correção com teclado e gravação automática; comentários privados; importação do Intuitivo por pergunta; exportação Excel; grelha imprimível. | Base (importações: Pro) | [domain-model.md §4](domain-model.md), [reports-class-documents.md](reports-class-documents.md) |
 | Cálculo | Um só motor, aritmética exata, um ponto de arredondamento. Avaliação contínua (formal) e desempenho acumulado (analítico). | Base | [ADR-0004](adr/0004-pedagogical-calculation-rules.md), [domain-model.md §6](domain-model.md) |
-| Pauta e classificações | Proposta, nível atribuído, confirmar, publicar; apreciação por domínio; «Preparar fecho»; momentos guardados e consolidados com versões, retificados por quem leciona a turma e anulados (nunca eliminados) com motivo (E08); exportação para o Inovar; retificação de classificações publicadas; pacote de reunião. | Base (Inovar: Pro) | [evaluation-sheet-decisions.md](evaluation-sheet-decisions.md), [evaluation-sheet-exports.md](evaluation-sheet-exports.md), [ADR-0018](adr/0018-rectification-of-published-classifications.md) |
+| Pauta e classificações | Proposta, nível atribuído, confirmar, publicar; apreciação por domínio; «Preparar fecho»; momentos guardados e consolidados com versões, retificados por quem leciona a turma e anulados (nunca eliminados) com motivo, incluindo momentos personalizados com intervalo de datas (E08); exportação para o Inovar; retificação de classificações publicadas; pacote de reunião. | Base (Inovar: Pro) | [evaluation-sheet-decisions.md](evaluation-sheet-decisions.md), [evaluation-sheet-exports.md](evaluation-sheet-exports.md), [ADR-0018](adr/0018-rectification-of-published-classifications.md) |
 | Acompanhamento | Resultados, Estatística, Quadro Síntese, avaliações intercalares, Evolução do Aluno. | Base | [domain-model.md §6](domain-model.md) |
 | Análise avançada | Comparação de momentos, pontos fortes e dificuldades, tendências. | Pro | [advanced-assessment-analysis.md](advanced-assessment-analysis.md) |
 | Autoavaliação | Modelos e respostas por domínio, herdados da versão do perfil; ligações para os alunos responderem. | Base (ligações: Pro) | [self-assessment-recovery.md](self-assessment-recovery.md) |

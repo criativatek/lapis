@@ -25,6 +25,62 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.212.0] — 2026-12-07
+
+> **Momentos personalizados com intervalo de datas (E08, decisão do ponto 7 da
+> issue #199).** O esquema de backup sobe para a **v28**. **Inclui uma
+> migração** (`interval_starts_on` e `interval_ends_on` em
+> `evaluation_sheet_exports`, só alargamento).
+
+### Adicionado
+
+- **Intervalo próprio num momento personalizado.** Ao guardar a Pauta com um
+  título «Outro…», «Definir intervalo de datas» revela «De» e «Até» (limites: o
+  ano letivo da turma; início ≤ fim; fim não futuro). A data de referência passa
+  a ser a data final e deixa de se pedir em duplicado. Sem intervalo, um momento
+  personalizado continua exatamente como era.
+- **As duas leituras, pelo mesmo motor.** A leitura circunscrita ao intervalo
+  conta só os elementos aplicados entre as duas datas (inclusive); a leitura
+  acumulada vai do início do ano até à data final. A unidade do momento é a que
+  contém a data final. Se o intervalo cabe numa unidade, a circunscrita lê-se no
+  âmbito do período dessa unidade; se atravessa unidades, com as regras do
+  acumulado do perfil até à unidade da data final, limitado ao intervalo. O corte
+  por data (`AssessmentCutoff`) ganhou um limite inferior opcional
+  (`AssessmentCutoff::between()`), aplicado no mesmo ponto onde sempre foi
+  aplicado (`applied_on` dos elementos); sem ele, nada muda.
+- **Acompanhamento, não a pauta oficial.** Uma leitura por intervalo não traz
+  classificação nem decisão por domínio, e os avisos não dizem «sem
+  classificação registada» nem «ainda não decidida»; os avisos de cobertura
+  ficam.
+- **Ecrãs e documentos.** O histórico, o cartão, a faixa, a pauta guardada aberta
+  e os documentos (CSV, Excel e grelha) dizem «Intervalo personalizado: 3 nov –
+  12 dez 2026», e as leituras chamam-se «Leitura circunscrita ao intervalo» e
+  «Leitura acumulada do ano (até 12 dez 2026)». O apresentador expõe
+  `has_custom_interval`.
+- **Retificação e anulação** funcionam nos momentos de intervalo: a retificação
+  volta a ler as duas leituras com o mesmo intervalo.
+
+### Alterado
+
+- **Uma pauta de intervalo nunca é lida como a pauta da unidade.** O Quadro
+  Síntese, a linha temporal, a «pauta anterior» do registo de utilização, o aviso
+  de comunicação externa e a prontidão do Inovar passam a excluí-las
+  (`EvaluationSheetExport::withoutCustomInterval()`). O tipo de um momento com
+  intervalo é sempre «personalizado», mesmo que o título coincida com um título
+  estrutural, e nunca conta como momento formal consolidado.
+
+### Notas
+
+- O payload de uma pauta de intervalo é v4 e leva `interval` (datas literais,
+  qual das duas leituras é e se atravessa unidades). As pautas da unidade
+  continuam em v3, sem a chave: nenhuma fotografia existente muda de hash.
+- O backup leva as duas colunas novas das pautas guardadas, coerentes com o
+  payload e com o momento (`custom`, com o mesmo intervalo e a data final como
+  data de referência). Um backup v25 a v27 importa como antes; um backup v28 não
+  é lido por versões anteriores da aplicação.
+- Reverter a migração recusa-se, sem alterar nada, enquanto existir uma pauta de
+  intervalo.
+
 ## [0.211.0] — 2026-12-06
 
 > **Consolidação histórica da avaliação, conclusão da E08 (parte B): publicar

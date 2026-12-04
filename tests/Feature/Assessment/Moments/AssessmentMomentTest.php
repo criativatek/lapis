@@ -22,6 +22,7 @@ use App\Services\Assessment\CaptureEvaluationSheet;
 use App\Services\Assessment\ConfirmClassification;
 use App\Services\Assessment\Moments\AssessmentMomentBasis;
 use App\Services\Assessment\ProposeClassifications;
+use App\Support\Assessment\AssessmentInterval;
 use App\Support\Hashing\CanonicalPayload;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
@@ -277,8 +278,9 @@ class AssessmentMomentTest extends TestCase
                 array $extraWarnings = [],
                 ?GeneratedExportFile $file = null,
                 SheetMomentKind $moment = SheetMomentKind::Final,
+                ?AssessmentInterval $interval = null,
             ): EvaluationSheetExport {
-                $export = parent::capture($class, $period, $scope, $momentLabel, $effectiveAt, $author, $adapter, $extraWarnings, $file, $moment);
+                $export = parent::capture($class, $period, $scope, $momentLabel, $effectiveAt, $author, $adapter, $extraWarnings, $file, $moment, $interval);
 
                 if ($scope === ClassificationScope::Period) {
                     throw new RuntimeException('a segunda captura falhou');

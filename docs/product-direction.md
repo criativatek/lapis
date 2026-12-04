@@ -503,9 +503,22 @@ do ano preserva a avaliação contínua, com a fundamentação, num documento
 congelado e com impressão digital, consultável numa página só de leitura dentro
 do histórico da Pauta. Exportação e restauro no esquema v27.
 
-**Por fazer:** intervalos personalizados; comparação entre momentos na análise de resultados e na ficha do aluno;
-relatórios. **Por decidir (3.8):** o intervalo da leitura circunscrita para além
-do período; e as permissões de consulta e de retificação para além de quem
+**Sexta etapa — feito (0.212.0, decisão da issue #199, ponto 7):** *momentos
+personalizados com intervalo de datas* — um momento personalizado pode ter o seu
+intervalo `[início, fim]`, dentro do ano letivo da turma, com fim não futuro e
+podendo atravessar unidades. Reutiliza o motor de cálculo, sem cálculo novo: a
+**leitura circunscrita** conta só os elementos aplicados entre as duas datas
+(inclusive) e a **leitura acumulada** vai do início do ano até à data final; a
+unidade do momento é a que contém a data final. É acompanhamento (3.3), por isso
+não traz classificação nem decisão oficial do período, e **nunca é lida como a
+pauta da unidade** (Quadro Síntese, linha temporal, «pauta anterior» do registo
+de utilização, aviso de comunicação externa e prontidão do Inovar excluem-na). O
+tipo de um momento com intervalo é sempre personalizado e nunca conta como
+momento formal. Retificação e anulação funcionam; esquema de backup v28
+([domain-model.md §10.8](domain-model.md)).
+
+**Por fazer:** comparação entre momentos na análise de resultados e na ficha do
+aluno; relatórios. **Por decidir (3.8):** as permissões de consulta e de retificação para além de quem
 leciona a turma (E09).
 
 ---

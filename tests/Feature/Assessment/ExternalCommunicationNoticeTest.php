@@ -135,6 +135,15 @@ class ExternalCommunicationNoticeTest extends TestCase
     }
 
     #[Test]
+    public function the_reading_of_a_custom_interval_does_not_count(): void
+    {
+        // Mesmo que traga a aluna e seja posterior à publicação: é acompanhamento, não comunica classificações.
+        $this->export(['interval_starts_on' => '2026-12-01', 'interval_ends_on' => '2026-12-15']);
+
+        $this->assertNull($this->notice()['export']);
+    }
+
+    #[Test]
     public function an_export_before_the_publication_does_not_count(): void
     {
         $this->export(minutes: -1);
