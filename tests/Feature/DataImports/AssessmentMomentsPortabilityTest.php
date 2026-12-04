@@ -11,6 +11,7 @@ use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
 use App\Models\User;
+use App\Services\Assessment\CaptureEvaluationSheet;
 use App\Support\Hashing\CanonicalPayload;
 use App\Support\Import\Backup\BackupSchemaCompatibility;
 use Database\Seeders\DemoDataSeeder;
@@ -231,8 +232,8 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $file = $this->exportBackup($this->teacher, $this->org($this->teacher));
         $json = $this->backupJson($file);
 
-        $this->assertSame(26, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(26, $json['schema_version']);
+        $this->assertSame(27, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(27, $json['schema_version']);
         $this->assertContains('assessment_moments', $json['capabilities']);
 
         // v1 (2 pautas) + v2 (2 pautas) + a solta.
@@ -625,6 +626,127 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $this->assertSame(0, $this->counts($this->other)['sheets']);
     }
 
+    // ------------------------------------- v27: the year-final's continuous assessment
+
+    /** Guarda o final do ano (com a sua avaliação contínua) na última unidade, já depois do fim do ano. */
+    private function yearFinalWorld(): void
+    {
+        $this->travelTo(Carbon::parse('2027-06-20 10:00:00'));
+        $class = $this->sourceClass();
+        $last = $this->inTenant($this->org($this->teacher), fn () => $class->academicYear->periods()->where('sequence', 2)->firstOrFail());
+        $title = $this->inTenant($this->org($this->teacher), fn (): string => app(CaptureEvaluationSheet::class)->yearFinalTitle($class->academicYear));
+
+        $this->actingAs($this->teacher)->post("/classes/{$class->ulid}/pauta-avaliacao/{$last->ulid}/guardar", [
+            'moment_label' => $title, 'effective_at' => '2027-06-16',
+        ])->assertSessionHasNoErrors()->assertRedirect();
+    }
+
+    /** @return array<string, mixed> */
+    private function yearFinalRow(array $json): array
+    {
+        return array_values(array_filter($json['assessment_moments'], fn (array $row): bool => $row['kind'] === 'year_final'))[0];
+    }
+
+    #[Test]
+    public function the_backup_carries_the_synthesis_only_of_the_year_final_and_a_restore_keeps_it_as_is(): void
+    {
+        $this->sourceWorld();
+        $this->yearFinalWorld();
+        $json = $this->sourceJson();
+
+        $this->assertSame(27, $json['schema_version']);
+        $row = $this->yearFinalRow($json);
+        $this->assertNotNull($row['synthesis']);
+        $this->assertSame(CanonicalPayload::hash($row['synthesis']), $row['synthesis_hash']);
+
+        foreach ($json['assessment_moments'] as $other) {
+            if ($other['kind'] !== 'year_final') {
+                $this->assertNull($other['synthesis']);
+                $this->assertNull($other['synthesis_hash']);
+            }
+        }
+
+        $this->restore($this->fileOf($json), $this->other);
+
+        $this->inTenant($this->org($this->other), function () use ($row): void {
+            $moment = AssessmentMoment::query()->where('kind', 'year_final')->firstOrFail();
+            $this->assertSame($row['synthesis_hash'], $moment->synthesis_hash);
+            $this->assertTrue($moment->synthesisIsIntact());
+            $this->assertSame($row['synthesis']['students'], $moment->synthesis['students']);
+        });
+    }
+
+    #[Test]
+    public function a_v26_file_without_the_synthesis_keys_still_restores(): void
+    {
+        $this->sourceWorld();
+        $this->yearFinalWorld();
+        $json = $this->sourceJson();
+        $json['schema_version'] = 26;
+
+        foreach ($json['assessment_moments'] as $i => $row) {
+            unset($json['assessment_moments'][$i]['synthesis'], $json['assessment_moments'][$i]['synthesis_hash']);
+        }
+
+        $import = $this->restore($this->fileOf($json), $this->other);
+
+        $this->assertSame(26, $import->source_schema_version);
+        $this->assertSame(3, $this->counts($this->other)['moments']);
+        $this->inTenant($this->org($this->other), function (): void {
+            $this->assertNull(AssessmentMoment::query()->where('kind', 'year_final')->firstOrFail()->synthesis);
+        });
+    }
+
+    #[Test]
+    public function a_synthesis_that_does_not_match_its_hash_is_refused_with_its_moment(): void
+    {
+        $this->sourceWorld();
+        $this->yearFinalWorld();
+        $json = $this->sourceJson();
+        $i = array_search('year_final', array_column($json['assessment_moments'], 'kind'), true);
+        $json['assessment_moments'][$i]['synthesis']['students'][0]['name'] = 'Outro nome';
+
+        $this->restore($this->fileOf($json), $this->other);
+
+        $this->assertSame(2, $this->counts($this->other)['moments']);
+        $this->assertSame(0, $this->inTenant($this->org($this->other), fn (): int => AssessmentMoment::query()->where('kind', 'year_final')->count()));
+    }
+
+    #[Test]
+    public function a_synthesis_without_its_hash_is_refused_with_its_moment(): void
+    {
+        $this->sourceWorld();
+        $this->yearFinalWorld();
+        $json = $this->sourceJson();
+        $i = array_search('year_final', array_column($json['assessment_moments'], 'kind'), true);
+        $json['assessment_moments'][$i]['synthesis_hash'] = null;
+
+        $this->restore($this->fileOf($json), $this->other);
+
+        $this->assertSame(2, $this->counts($this->other)['moments']);
+    }
+
+    #[Test]
+    public function a_synthesis_on_a_moment_that_is_not_a_year_final_is_refused(): void
+    {
+        $this->sourceWorld();
+        $this->yearFinalWorld();
+        $json = $this->sourceJson();
+        $year = $this->yearFinalRow($json);
+
+        foreach ($json['assessment_moments'] as $i => $row) {
+            if ($row['kind'] !== 'year_final') {
+                $json['assessment_moments'][$i]['synthesis'] = $year['synthesis'];
+                $json['assessment_moments'][$i]['synthesis_hash'] = $year['synthesis_hash'];
+            }
+        }
+
+        $this->restore($this->fileOf($json), $this->other);
+
+        // A cadeia do final de período só se restaura por inteira: fica de fora; o final do ano entra.
+        $this->assertSame(1, $this->counts($this->other)['moments']);
+    }
+
     // -------------------------------------------------- v26: the annulled state
 
     /** Anula a versão válida da cadeia, com motivo, como o professor da fonte. */
@@ -645,7 +767,7 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $before = $this->history($this->teacher);
         $json = $this->sourceJson();
 
-        $this->assertSame(26, $json['schema_version']);
+        $this->assertSame(27, $json['schema_version']);
         $annulled = array_values(array_filter($json['assessment_moments'], fn (array $row): bool => $row['status'] === 'annulled'));
         $this->assertCount(1, $annulled);
         $this->assertSame('Pauta guardada por engano.', $annulled[0]['annulment_reason']);

@@ -429,7 +429,14 @@ const saveForm = useForm({
     // o título é editável e pode acabar a dizer qualquer coisa; a identidade
     // pedagógica do momento não muda por alguém a reescrever (§21).
     moment: props.moment ?? 'final',
+    // «Consolidar também» o outro final; só viaja quando a caixa é oferecida.
+    consolidate_also: true,
 });
+
+/** O título do outro final a consolidar na mesma operação; null quando o servidor não o oferece. */
+const companionTitle = computed<string | null>(() =>
+    saveForm.moment === 'final' ? (props.saveDefaults?.companion_titles?.[saveForm.moment_label] ?? null) : null,
+);
 
 // ---------------------------------------------------- o título é uma escolha
 //
@@ -479,6 +486,7 @@ watch(
         saveForm.moment_label = props.saveDefaults?.moment_label ?? '';
         saveForm.effective_at = props.saveDefaults?.effective_at ?? '';
         saveForm.moment = props.moment ?? 'final';
+        saveForm.consolidate_also = true;
         titleChoice.value = structuralTitles.value.includes(saveForm.moment_label) ? saveForm.moment_label : OTHER;
 
         if (props.saveDefaults?.consolidating) {
@@ -494,9 +502,15 @@ function submitSave(): void {
         return;
     }
 
-    saveForm.post(`/classes/${props.schoolClass.ulid}/pauta-avaliacao/${props.saveDefaults.period_ulid}/guardar`, {
-        preserveScroll: true,
-    });
+    saveForm
+        .transform((data) => {
+            const { consolidate_also: also, ...rest } = data;
+
+            return companionTitle.value !== null && also ? { ...rest, consolidate_also: true } : rest;
+        })
+        .post(`/classes/${props.schoolClass.ulid}/pauta-avaliacao/${props.saveDefaults.period_ulid}/guardar`, {
+            preserveScroll: true,
+        });
 }
 </script>
 
@@ -754,6 +768,16 @@ function submitSave(): void {
                     <InputError :message="saveForm.errors.effective_at" />
                 </div>
             </div>
+
+            <label v-if="companionTitle" class="flex items-start gap-2 text-sm" data-testid="consolidate-also">
+                <input v-model="saveForm.consolidate_also" type="checkbox" class="mt-1 size-4" />
+                <span>
+                    Consolidar também «{{ companionTitle }}»
+                    <span class="block text-xs text-muted-foreground">
+                        São dois momentos distintos, cada um com as suas duas pautas, guardados na mesma operação.
+                    </span>
+                </span>
+            </label>
 
             <div class="flex gap-2">
                 <button

@@ -3,14 +3,21 @@
 namespace Tests\Feature\Database;
 
 use App\Models\AssessmentMoment;
+use App\Models\AssessmentMomentOrigin;
 use App\Models\AuditEvent;
+use App\Models\ClassificationScope;
 use App\Models\DataImportStatus;
 use App\Models\EvaluationSheetExport;
+use App\Models\SchoolClass;
+use App\Models\SheetMomentKind;
 use App\Models\User;
+use App\Services\Assessment\CaptureEvaluationSheet;
 use App\Services\Assessment\Moments\AnnulAssessmentMoment;
+use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
 use Database\Seeders\ReferenceDataSeeder;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
@@ -23,7 +30,7 @@ use Tests\Concerns\SubscribesOrganizations;
 use Tests\TestCase;
 
 /**
- * THE BACKUP AND THE RESTORE OF THE CONSOLIDATION MOMENTS, ON A REAL MYSQL (E08, schema v25 and v26).
+ * THE BACKUP AND THE RESTORE OF THE CONSOLIDATION MOMENTS, ON A REAL MYSQL (E08, schema v25, v26 and v27).
  *
  * What only a real server decides:
  *
@@ -160,6 +167,73 @@ class BackupAssessmentMomentsMysqlTest extends TestCase
     }
 
     #[Test]
+    public function the_synthesis_check_is_there_and_refuses_one_sided_rows(): void
+    {
+        $names = $this->scratch()->table('information_schema.CHECK_CONSTRAINTS')
+            ->where('CONSTRAINT_SCHEMA', self::DATABASE)->pluck('CONSTRAINT_NAME')->all();
+        $this->assertContains('assessment_moments_synthesis_check', $names);
+
+        $this->momentWorld($this->teacher);
+        $row = $this->scratch()->table('assessment_moments')->orderByDesc('id')->first();
+        $table = fn () => $this->scratch()->table('assessment_moments')->where('id', $row->id);
+
+        foreach ([['synthesis' => '{"version":1}'], ['synthesis_hash' => str_repeat('a', 64)]] as $attempt) {
+            try {
+                $table()->update($attempt);
+                $this->fail('O CHECK devia recusar '.json_encode($attempt));
+            } catch (QueryException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+
+        $table()->update(['synthesis' => '{"version":1}', 'synthesis_hash' => str_repeat('a', 64)]);
+        $table()->update(['synthesis' => null, 'synthesis_hash' => null]);
+        $this->assertNull($table()->value('synthesis'));
+    }
+
+    #[Test]
+    public function a_year_final_with_its_synthesis_round_trips_and_the_hash_holds_after_the_json_column(): void
+    {
+        $this->momentWorld($this->teacher);
+        $organization = $this->teacher->personalOrganization();
+
+        $this->inTenant($organization, function (): void {
+            $class = SchoolClass::query()->firstOrFail();
+            $period = $class->academicYear->periods()->orderByDesc('sequence')->firstOrFail();
+
+            app(ConsolidateAssessmentMoment::class)->captureAndConsolidate(
+                $class, $period, ClassificationScope::Period,
+                app(CaptureEvaluationSheet::class)->yearFinalTitle($class->academicYear), Carbon::parse('2025-12-16'),
+                $this->teacher, SheetMomentKind::Final, AssessmentMomentOrigin::EvaluationSheet,
+            );
+        });
+
+        $origin = $this->momentsOf($organization);
+        $year = collect($origin['moments'])->firstWhere('kind', 'year_final');
+        $this->assertNotNull($year['synthesis_hash'], 'o final do ano devia ter a avaliação contínua');
+        $this->assertTrue($year['synthesis_intact'], 'o hash devia aguentar a coluna JSON do MySQL');
+        $this->assertNull(collect($origin['moments'])->firstWhere('kind', '!=', 'year_final')['synthesis_hash']);
+
+        $other = User::factory()->create();
+        $destination = $other->personalOrganization();
+        $this->confirmImport($this->uploadInto($this->exportBackup($this->teacher, $organization), $other, $destination), $other, $destination);
+
+        $restored = $this->momentsOf($destination);
+        $this->assertSame($origin['moments'], $restored['moments']);
+
+        $migration = require base_path('database/migrations/2026_12_06_000100_add_year_synthesis_to_assessment_moments.php');
+
+        try {
+            $migration->down();
+            $this->fail('A migração devia recusar-se a reverter.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('avaliação contínua', $exception->getMessage());
+        }
+
+        $this->assertTrue($this->scratch()->getSchemaBuilder()->hasColumn('assessment_moments', 'synthesis'));
+    }
+
+    #[Test]
     public function the_hashes_hold_after_the_json_column_has_reordered_and_reread_them(): void
     {
         $this->momentWorld($this->teacher);
@@ -267,6 +341,7 @@ class BackupAssessmentMomentsMysqlTest extends TestCase
         $ready = $schema->hasTable('assessment_moments')
             && $schema->hasColumn('assessment_moments', 'confirmed_by')
             && $schema->hasColumn('assessment_moments', 'annulled_at')
+            && $schema->hasColumn('assessment_moments', 'synthesis')
             && $this->scratch()->table('scales')->exists()
             && $this->scratch()->table('information_schema.COLUMNS')
                 ->where('TABLE_SCHEMA', self::DATABASE)->where('TABLE_NAME', 'assessment_moments')->where('COLUMN_NAME', 'confirmed_by')

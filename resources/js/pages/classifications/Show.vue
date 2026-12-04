@@ -76,6 +76,8 @@ const props = defineProps<{
     };
     periods: { ulid: string; label: string; selected: boolean }[];
     rows: Row[];
+    /** O que publicar faz ao momento final da unidade; null sem perfil ou sem unidade. */
+    finalMoment?: { state: 'consolidated' | 'automatic' | 'optional'; unit_label: string } | null;
     rectificationReasons?: RectificationReasonOption[];
 }>();
 
@@ -163,11 +165,15 @@ function rectificationUrl(classification: Classification): string {
 }
 
 function selectPeriod(ulid: string): void {
+    consolidateFinal.value = false;
     router.get(basePath(ulid), {}, { preserveScroll: true });
 }
 
 const proposing = ref(false);
 const publishing = ref(false);
+/** A consolidação antecipada do momento final: desmarcada por omissão, nunca sugerida por si. */
+const consolidateFinal = ref(false);
+const offersEarlyFinal = computed(() => props.finalMoment?.state === 'optional');
 
 function propose(): void {
     if (selectedPeriod.value === null) {
@@ -195,11 +201,14 @@ function publish(): void {
 
     router.post(
         `${basePath()}/publish`,
-        {},
+        offersEarlyFinal.value && consolidateFinal.value ? { consolidate_final: true } : {},
         {
             preserveScroll: true,
             onStart: () => (publishing.value = true),
-            onFinish: () => (publishing.value = false),
+            onFinish: () => {
+                publishing.value = false;
+                consolidateFinal.value = false;
+            },
         },
     );
 }
@@ -346,7 +355,16 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                     O sistema propõe; o professor confirma.
                     {{ pending }} por confirmar.
                 </p>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap items-start gap-2">
+                    <label v-if="confirmedCount > 0 && offersEarlyFinal" class="flex max-w-sm items-start gap-2 text-sm">
+                        <input v-model="consolidateFinal" type="checkbox" class="mt-1 size-4" data-testid="consolidate-final" />
+                        <span>
+                            Consolidar já o momento final de «{{ finalMoment?.unit_label }}»
+                            <span class="block text-xs text-muted-foreground">
+                                A unidade ainda não terminou. Sem esta opção, as classificações são publicadas e o momento final fica por consolidar.
+                            </span>
+                        </span>
+                    </label>
                     <button
                         v-if="confirmedCount > 0"
                         type="button"

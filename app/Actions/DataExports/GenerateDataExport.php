@@ -2256,6 +2256,9 @@ class GenerateDataExport
                 : $refs['profileVersionsById']->get($moment->assessment_profile_version_id)?->ulid,
             'basis' => $moment->basis,
             'basis_hash' => $moment->basis_hash,
+            // Schema v27 — the year-final's continuous assessment (Quadro Síntese), frozen; null elsewhere.
+            'synthesis' => $moment->synthesis,
+            'synthesis_hash' => $moment->synthesis_hash,
             'version' => (int) $moment->version,
             'root_ulid' => $moment->root_id === null ? null : $momentRefs['moments']->get($moment->root_id),
             'rectifies_ulid' => $moment->rectifies_id === null ? null : $momentRefs['moments']->get($moment->rectifies_id),

@@ -10,12 +10,18 @@ A v26 (conclusão da E08) acrescenta o estado `annulled` e as colunas `annulled_
 `annulled_by` e `annulment_reason`, e substitui os CHECKs do estado e das datas de
 `assessment_moments`, pela migração `2026_12_05_000100_allow_annulling_an_assessment_moment`.
 
+A v27 (conclusão da E08, parte B) acrescenta `assessment_moments.synthesis` (JSON) e
+`synthesis_hash` (a avaliação contínua do Quadro Síntese no final do ano), com um CHECK em
+MySQL (os dois nulos ou os dois preenchidos), pela migração
+`2026_12_06_000100_add_year_synthesis_to_assessment_moments`.
+
 ## Regra
 
 O rollback é **de código**. O `down()` da migração só repõe `NOT NULL` se nenhuma linha tiver
 autor nulo; senão recusa-se, sem alterar nada. Não se apaga nenhum momento para o conseguir.
 O `down()` da migração da v26 recusa-se, sem alterar nada, enquanto existir um momento
-anulado: reescrever-lhe o estado seria falsificar o registo.
+anulado: reescrever-lhe o estado seria falsificar o registo. O da v27 recusa-se enquanto
+existir um momento com síntese: apagá-la seria destruir história.
 
 ## Teste em MySQL
 
@@ -23,7 +29,9 @@ anulado: reescrever-lhe o estado seria falsificar o registo.
 retificações; a CI liga-o) prova numa base real a ida e volta de uma cadeia com versão
 substituída e válida, os hashes depois de reler o JSON do MySQL (decimais incluídos), os
 CHECKs (incluindo os do estado anulado) e a migração da nulidade, e a ida e volta de uma cadeia
-anulada, com a migração da v26 a recusar-se a reverter sobre ela. O mesmo mundo corre em SQLite em
+anulada, com a migração da v26 a recusar-se a reverter sobre ela, a ida e volta de um final do ano
+com a sua síntese (o hash depois de reler a coluna JSON), o CHECK da síntese e a migração da v27
+a recusar-se a reverter. O mesmo mundo corre em SQLite em
 `AssessmentMomentsRoundTripTest`.
 
 ## Código anterior (v24) sobre o esquema novo
@@ -31,7 +39,8 @@ anulada, com a migração da v26 a recusar-se a reverter sobre ela. O mesmo mund
 Funciona: ignora a possibilidade de autor nulo, e um momento restaurado sem autor aparece com
 «—» no lugar de quem confirmou. Um backup **v25** é recusado pelo código anterior
 (`UnsupportedNewer`), como o v26; os exportados antes são v≤24 e restauram sem momentos. Um
-backup v25 restaura sem anulações. Código anterior à v26 sobre uma base que já tenha momentos
+backup v25 restaura sem anulações e um v26 sem avaliação contínua guardada; um backup v27 também
+é recusado pelo código anterior. Código anterior à v26 sobre uma base que já tenha momentos
 anulados: um estado que desconhece (`annulled`) rebenta ao ler o momento — o rollback de código
 só é seguro enquanto nenhum momento tenha sido anulado, ou com a migração a recusar-se a
 reverter, e o rollback é, portanto, da base de dados inteira (cópia diária).

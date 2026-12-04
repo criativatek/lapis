@@ -3,6 +3,7 @@
 namespace App\Services\Assessment\Moments;
 
 use App\Models\AssessmentMoment;
+use App\Models\AssessmentMomentKind;
 use App\Models\AssessmentMomentOrigin;
 use App\Models\AssessmentMomentStatus;
 use App\Models\ClassificationScope;
@@ -55,6 +56,7 @@ class RectifyAssessmentMoment
         protected CaptureInterimAssessment $interims,
         protected AssessmentMomentBasis $basis,
         protected AuditLog $audit,
+        protected CaptureYearSynthesis $synthesis,
     ) {}
 
     public function rectify(AssessmentMoment $moment, User $actor, string $reason): AssessmentMoment
@@ -75,6 +77,7 @@ class RectifyAssessmentMoment
 
             $class = $previous->schoolClass;
             $period = $previous->academicPeriod;
+            $synthesis = null;
             $referenceDate = Carbon::parse($previous->reference_date->toDateString());
 
             if ($previous->isInterim()) {
@@ -100,7 +103,13 @@ class RectifyAssessmentMoment
                 $newPeriod = $this->captureSheet($previous, ClassificationScope::Period, $sheetMoment, $actor, $referenceDate);
                 $newAccumulated = $this->captureSheet($previous, ClassificationScope::Accumulated, $sheetMoment, $actor, $referenceDate);
 
-                if ($this->sameSheet($newPeriod, $oldPeriod) && $this->sameSheet($newAccumulated, $oldAccumulated)) {
+                // A VERSÃO NOVA DE UM FINAL DO ANO captura uma síntese nova, e
+                // «nada mudou» conta também a avaliação contínua.
+                $synthesis = $previous->kind === AssessmentMomentKind::YearFinal ? $this->synthesis->capture($class) : null;
+
+                if ($this->sameSheet($newPeriod, $oldPeriod)
+                    && $this->sameSheet($newAccumulated, $oldAccumulated)
+                    && ($synthesis['hash'] ?? null) === $previous->synthesis_hash) {
                     throw AssessmentMomentException::nothingChanged();
                 }
 
@@ -129,6 +138,8 @@ class RectifyAssessmentMoment
                 'assessment_profile_version_id' => $built['profile_version_id'],
                 'basis' => $built['basis'],
                 'basis_hash' => $built['hash'],
+                'synthesis' => $synthesis['synthesis'] ?? null,
+                'synthesis_hash' => $synthesis['hash'] ?? null,
                 'version' => $previous->version + 1,
                 'root_id' => $previous->chainRootId(),
                 'rectifies_id' => $previous->id,

@@ -128,6 +128,9 @@ class ClassificationController extends Controller
                 'max_value' => $scale === null ? null : (string) $scale->max_value,
             ],
             'scope' => $scope->value,
+            // O que publicar faz ao momento final desta unidade (calculado
+            // aqui): `consolidated`, `automatic` ou `optional`.
+            'finalMoment' => $selected === null ? null : $this->moments->finalOnPublish($class, $selected),
             'rectificationReasons' => RectificationReason::options(),
             'periods' => $periods->map(fn (AcademicPeriod $academicPeriod) => [
                 'ulid' => $academicPeriod->ulid,
@@ -252,6 +255,12 @@ class ClassificationController extends Controller
 
         $scope = ClassificationScope::tryFrom((string) $request->input('scope')) ?? ClassificationScope::Period;
 
+        // A confirmação expressa de consolidar já o final, para quando a
+        // unidade ainda não terminou. O servidor nunca confia só nisto: com a
+        // unidade fechada consolida sempre; sem terminar, só com este pedido.
+        $validated = $request->validate(['consolidate_final' => ['nullable', 'boolean']]);
+        $consolidateFinal = (bool) ($validated['consolidate_final'] ?? false);
+
         $selected = AcademicPeriod::where('academic_year_id', $class->academic_year_id)
             ->where('ulid', $period)->firstOrFail();
 
@@ -261,13 +270,14 @@ class ClassificationController extends Controller
             $usage->action(UsageEventType::ClassificationsPublished, 'publish:'.$class->getKey().':'.$selected->getKey(), $counts['published']);
         }
 
-        // PUBLICAR TAMBÉM CONSOLIDA o final do período (E08, §3.2.5), sem
-        // segunda operação. Só depois de a publicação estar confirmada e fora
+        // PUBLICAR CONSOLIDA o final do período quando a unidade já está na
+        // fase final (E08, §3.2.5), sem segunda operação; a meio da unidade só
+        // a pedido expresso (`consolidate_final`). Só depois de a publicação estar confirmada e fora
         // da sua transação: se a consolidação não for possível, a publicação
         // fica como está e o professor nem dá por isso (o momento continua a
         // ser sugerido na Pauta).
         $consolidated = $counts['published'] > 0
-            ? $this->moments->onClassificationsPublished($class, $selected, $this->user())
+            ? $this->moments->onClassificationsPublished($class, $selected, $this->user(), $consolidateFinal)
             : null;
 
         Inertia::flash('toast', [

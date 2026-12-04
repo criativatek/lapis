@@ -91,6 +91,8 @@ class WriteAssessmentMoments
                 'assessment_profile_version_id' => $row['assessment_profile_version_id'] ?? $this->resolveId($row['assessment_profile_version_ulid'], $profileVersionsByUlid),
                 'basis' => $row['basis'],
                 'basis_hash' => $row['basis_hash'],
+                'synthesis' => $row['synthesis'] ?? null,
+                'synthesis_hash' => $row['synthesis_hash'] ?? null,
                 'version' => $row['version'],
                 'root_id' => $this->resolveRequiredId($row['root_ulid'], $this->idsByUlid, 'assessment_moment'),
                 'rectifies_id' => $this->resolveRequiredId($row['rectifies_ulid'], $this->idsByUlid, 'assessment_moment'),

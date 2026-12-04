@@ -67,6 +67,9 @@ class EvaluationSheetHistoryController extends Controller
             // significa o final — o momento por omissão, e aquilo que toda a
             // pauta guardada até aqui foi.
             'moment' => ['nullable', 'string', 'in:interim,final'],
+            // Consolidar também o OUTRO final (do ano / da última unidade) na
+            // mesma operação. É só um pedido: o servidor decide se cabe.
+            'consolidate_also' => ['nullable', 'boolean'],
         ], [], [
             'moment_label' => 'título do momento',
             'effective_at' => 'data de referência',
@@ -74,6 +77,13 @@ class EvaluationSheetHistoryController extends Controller
 
         $scope = ClassificationScope::from($validated['scope'] ?? ClassificationScope::Period->value);
         $moment = SheetMomentKind::fromRequest($validated['moment'] ?? null);
+        $label = $this->capture->labelFor($validated['moment_label'], $period, $moment);
+
+        // Fora das condições (última unidade, um dos dois títulos estruturais,
+        // o outro sem momento válido) o pedido é ignorado.
+        $alsoLabel = ($validated['consolidate_also'] ?? false)
+            ? $this->moments->companionFinalLabel($class, $period, $label, $moment)
+            : null;
 
         try {
             // GUARDAR É CONSOLIDAR (product-direction §3.2.5): a pauta, a sua
@@ -83,11 +93,12 @@ class EvaluationSheetHistoryController extends Controller
                 $class,
                 $period,
                 $scope,
-                $this->capture->labelFor($validated['moment_label'], $period, $moment),
+                $label,
                 Carbon::parse($validated['effective_at']),
                 $this->user($request),
                 $moment,
                 AssessmentMomentOrigin::EvaluationSheet,
+                alsoLabel: $alsoLabel,
             );
         } catch (EvaluationSheetException $exception) {
             // The reason names the real boundary — the fix is always a
@@ -118,7 +129,7 @@ class EvaluationSheetHistoryController extends Controller
 
         return redirect()
             ->route('evaluation-sheets.history', [$class->ulid])
-            ->with('success', 'Pauta guardada no histórico.');
+            ->with('success', $alsoLabel === null ? 'Pauta guardada no histórico.' : 'Pautas guardadas no histórico.');
     }
 
     public function history(SchoolClass $class): Response
@@ -162,6 +173,46 @@ class EvaluationSheetHistoryController extends Controller
             'formalMoments' => $this->formalMoments->for($class, now()),
             'moments' => $this->presenter->chains($class, fn (EvaluationSheetExport $export): array => $this->entry($export)),
             'entries' => $exports->map(fn (EvaluationSheetExport $export): array => $this->entry($export))->all(),
+        ]);
+    }
+
+    /**
+     * A AVALIAÇÃO CONTÍNUA (Quadro Síntese) preservada num momento de final do
+     * ano. Só leitura, e só do documento congelado: nada aqui lê o Quadro vivo
+     * nem o recalcula, e esta classe nem sequer o tem à mão.
+     */
+    public function synthesis(SchoolClass $class, AssessmentMoment $moment): Response
+    {
+        Gate::authorize('view', $class);
+
+        // Um momento de outra turma não é desta, mesmo dentro da mesma
+        // organização: sem isto o ulid do URL é um IDOR entre colegas.
+        abort_unless((int) $moment->class_id === (int) $class->id, 404);
+        abort_unless($moment->hasSynthesis(), 404);
+
+        $moment->loadMissing(['confirmer', 'annuller', 'root.confirmer', 'academicPeriod']);
+
+        $intact = $moment->synthesisIsIntact();
+
+        if (! $intact) {
+            Log::warning('Moment synthesis failed its integrity check.', [
+                'assessment_moment_ulid' => $moment->ulid,
+                'class_id' => (int) $moment->class_id,
+            ]);
+        }
+
+        return Inertia::render('evaluation-sheets/MomentSynthesis', [
+            'schoolClass' => [
+                'ulid' => $class->ulid,
+                'label' => $class->label,
+                'subject' => $class->subject->name,
+            ],
+            'moment' => $this->presenter->summary($moment),
+            // FALHA FECHADA: um documento que já não bate com o seu hash não é
+            // prova de nada e não se mostra.
+            'synthesis' => $intact ? $moment->synthesis : null,
+            'integrityFailure' => $intact ? null : 'A avaliação contínua guardada neste momento já não corresponde ao registo '
+                .'original e por isso não é mostrada. O conteúdo foi alterado fora da aplicação. Comunique a ocorrência ao suporte.',
         ]);
     }
 

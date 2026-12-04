@@ -491,6 +491,18 @@ fundamentação da versão nova diz, por códigos estáveis, o que mudou nos
 critérios em relação à anterior, e o cartão avisa quando os resultados das duas
 versões não são diretamente comparáveis. Exportação e restauro no esquema v26.
 
+**Quinta etapa — feito (0.211.0, decisões da issue #199, pontos 3, 4 e 5):**
+*publicar a meio da unidade* — publicar classificações só consolida o final do
+período se a unidade já está na fase final; antes disso, só a pedido expresso
+(caixa junto de «Publicar confirmadas», desmarcada por omissão), decidido no
+servidor e sem nunca impedir a publicação. *Final do ano e final da última
+unidade numa só operação* — continuam a ser dois momentos, mas guarda-se a Pauta
+uma vez e consolidam-se os dois na mesma transação («Consolidar também…»), sem
+duplicar o que já existe. *Quadro Síntese no final do ano* — o momento do final
+do ano preserva a avaliação contínua, com a fundamentação, num documento
+congelado e com impressão digital, consultável numa página só de leitura dentro
+do histórico da Pauta. Exportação e restauro no esquema v27.
+
 **Por fazer:** intervalos personalizados; comparação entre momentos na análise de resultados e na ficha do aluno;
 relatórios. **Por decidir (3.8):** o intervalo da leitura circunscrita para além
 do período; e as permissões de consulta e de retificação para além de quem
