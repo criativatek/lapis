@@ -66,6 +66,8 @@ class WriteEvaluationSheetExports
                 'adapter' => $row['adapter'],
                 'moment_label' => $row['moment_label'],
                 'effective_at' => $row['effective_at'],
+                'interval_starts_on' => $row['interval_starts_on'] ?? null,
+                'interval_ends_on' => $row['interval_ends_on'] ?? null,
                 'payload' => $row['payload'],
                 'payload_hash' => $row['payload_hash'],
                 'file_disk' => 'local',

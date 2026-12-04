@@ -656,6 +656,7 @@ class EvaluationSheetReadiness
     protected function lastInovarExport(SchoolClass $class, AcademicPeriod $period, ClassificationScope $scope): ?EvaluationSheetExport
     {
         return EvaluationSheetExport::query()
+            ->withoutCustomInterval()
             ->where('class_id', $class->getKey())
             ->where('academic_period_id', $period->getKey())
             ->where('scope', $scope)

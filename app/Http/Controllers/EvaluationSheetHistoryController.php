@@ -15,6 +15,7 @@ use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
 use App\Services\Assessment\Moments\PresentAssessmentMoment;
 use App\Services\Assessment\Moments\SuggestFormalMoments;
 use App\Services\Audit\AuditLog;
+use App\Support\Assessment\AssessmentInterval;
 use App\Support\Assessment\EvaluationSheetException;
 use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageRecorder;
@@ -61,7 +62,13 @@ class EvaluationSheetHistoryController extends Controller
             // The column is 200; validating to the same number means the
             // teacher is told, rather than the database truncating in silence.
             'moment_label' => ['required', 'string', 'max:200'],
-            'effective_at' => ['required', 'date_format:Y-m-d'],
+            // Com intervalo próprio a data de referência é a data final, e não
+            // se pede em duplicado.
+            'effective_at' => ['required_without:interval_ends_on', 'nullable', 'date_format:Y-m-d'],
+            // UM MOMENTO PERSONALIZADO PODE TER UM INTERVALO PRÓPRIO. As duas
+            // datas vão juntas; só uma delas é um erro junto do campo que falta.
+            'interval_starts_on' => ['nullable', 'required_with:interval_ends_on', 'date_format:Y-m-d'],
+            'interval_ends_on' => ['nullable', 'required_with:interval_starts_on', 'date_format:Y-m-d'],
             'scope' => ['nullable', 'string', 'in:period,accumulated'],
             // QUAL DOS DOIS MOMENTOS ESTRUTURAIS está a ser guardado. Ausente
             // significa o final — o momento por omissão, e aquilo que toda a
@@ -73,15 +80,32 @@ class EvaluationSheetHistoryController extends Controller
         ], [], [
             'moment_label' => 'título do momento',
             'effective_at' => 'data de referência',
+            'interval_starts_on' => 'data inicial do intervalo',
+            'interval_ends_on' => 'data final do intervalo',
         ]);
 
         $scope = ClassificationScope::from($validated['scope'] ?? ClassificationScope::Period->value);
         $moment = SheetMomentKind::fromRequest($validated['moment'] ?? null);
+        $interval = AssessmentInterval::maybe($validated['interval_starts_on'] ?? null, $validated['interval_ends_on'] ?? null);
+
+        // A UNIDADE DE UM INTERVALO é a que contém a data final, seja qual for
+        // a aberta no ecrã; a data de referência é a data final.
+        if ($interval !== null) {
+            try {
+                $this->capture->guardTheInterval($class, $interval);
+            } catch (EvaluationSheetException $exception) {
+                throw ValidationException::withMessages([($exception->field ?? 'interval_ends_on') => $exception->getMessage()]);
+            }
+
+            [$period] = $this->capture->intervalUnit($class, $interval);
+        }
+
         $label = $this->capture->labelFor($validated['moment_label'], $period, $moment);
 
         // Fora das condições (última unidade, um dos dois títulos estruturais,
-        // o outro sem momento válido) o pedido é ignorado.
-        $alsoLabel = ($validated['consolidate_also'] ?? false)
+        // o outro sem momento válido) o pedido é ignorado. Nunca com intervalo
+        // próprio: é sempre um momento personalizado.
+        $alsoLabel = ($validated['consolidate_also'] ?? false) && $interval === null
             ? $this->moments->companionFinalLabel($class, $period, $label, $moment)
             : null;
 
@@ -94,28 +118,39 @@ class EvaluationSheetHistoryController extends Controller
                 $period,
                 $scope,
                 $label,
-                Carbon::parse($validated['effective_at']),
+                Carbon::parse($interval?->endsOn->toDateString() ?? $validated['effective_at']),
                 $this->user($request),
                 $moment,
                 AssessmentMomentOrigin::EvaluationSheet,
                 alsoLabel: $alsoLabel,
+                interval: $interval,
             );
         } catch (EvaluationSheetException $exception) {
             // The reason names the real boundary — the fix is always a
             // different date, and the teacher needs to know which one.
-            throw ValidationException::withMessages(['effective_at' => $exception->getMessage()]);
+            throw ValidationException::withMessages([($exception->field ?? 'effective_at') => $exception->getMessage()]);
         }
 
         // Só conta uma pauta que difere da guardada antes para a mesma turma,
         // período e âmbito: guardar duas vezes o mesmo conteúdo não é trabalho novo.
         // Protegida: a pauta já está guardada, e uma falha desta leitura não pode
         // transformar isso num erro para o professor.
-        $usage->attempt(function () use ($class, $period, $scope, $export, $usage): void {
+        $usage->attempt(function () use ($class, $scope, $export, $usage): void {
+            // A «PAUTA ANTERIOR» É SEMPRE DO MESMO GÉNERO: a da unidade compara-se
+            // com a da unidade (nunca com a leitura de um intervalo), e a de um
+            // intervalo só com a do mesmo intervalo.
             $previous = EvaluationSheetExport::query()
                 ->where('class_id', $class->getKey())
-                ->where('academic_period_id', $period->getKey())
+                ->where('academic_period_id', $export->academic_period_id)
                 ->where('scope', $scope->value)
                 ->whereKeyNot($export->getKey())
+                ->when(
+                    $export->hasCustomInterval(),
+                    fn ($query) => $query
+                        ->whereDate('interval_starts_on', $export->interval_starts_on)
+                        ->whereDate('interval_ends_on', $export->interval_ends_on),
+                    fn ($query) => $query->withoutCustomInterval(),
+                )
                 ->orderByDesc('id')
                 ->first();
 
@@ -123,7 +158,8 @@ class EvaluationSheetHistoryController extends Controller
             // versão guardada: guardar três versões diferentes no mesmo dia é
             // uma ação.
             if ($previous === null || $previous->payload_hash !== $export->payload_hash) {
-                $usage->action(UsageEventType::EvaluationSheetSaved, $class->getKey().':'.$period->getKey().':'.$scope->value);
+                $usage->action(UsageEventType::EvaluationSheetSaved, $class->getKey().':'.$export->academic_period_id.':'.$scope->value
+                    .($export->hasCustomInterval() ? ':'.$export->interval_starts_on?->toDateString().':'.$export->interval_ends_on?->toDateString() : ''));
             }
         });
 
@@ -377,8 +413,29 @@ class EvaluationSheetHistoryController extends Controller
             'has_file' => $export->file_path !== null,
             // Só quando é verdade: as pautas que nunca estiveram nesse caso respondem exatamente o que sempre responderam.
             ...($export->inovarFileUnavailable() ? ['inovar_file_unavailable' => true] : []),
+            // Só na leitura de um intervalo personalizado: as outras respondem o que sempre responderam.
+            ...($export->hasCustomInterval() ? $this->intervalEntry($export) : []),
             'warning_count' => (int) $export->warning_count,
             'warnings' => array_values($warnings),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function intervalEntry(EvaluationSheetExport $export): array
+    {
+        $starts = (string) $export->interval_starts_on?->toDateString();
+        $ends = (string) $export->interval_ends_on?->toDateString();
+
+        return [
+            'has_custom_interval' => true,
+            'interval_starts_on' => $starts,
+            'interval_ends_on' => $ends,
+            'interval_label' => AssessmentInterval::label($starts, $ends),
+            'reading_label' => $export->scope === ClassificationScope::Accumulated
+                ? AssessmentInterval::accumulatedReadingLabel($ends)
+                : 'Leitura circunscrita ao intervalo',
         ];
     }
 

@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Assessment\CaptureEvaluationSheet;
 use App\Services\Assessment\CaptureInterimAssessment;
 use App\Services\Audit\AuditLog;
+use App\Support\Assessment\AssessmentInterval;
 use App\Support\Assessment\AssessmentMomentException;
 use App\Support\Hashing\CanonicalPayload;
 use Illuminate\Support\Arr;
@@ -79,6 +80,8 @@ class RectifyAssessmentMoment
             $period = $previous->academicPeriod;
             $synthesis = null;
             $referenceDate = Carbon::parse($previous->reference_date->toDateString());
+            $intervalDates = null;
+            $academicPeriodId = $previous->academic_period_id;
 
             if ($previous->isInterim()) {
                 $old = $previous->interimAssessment;
@@ -100,8 +103,12 @@ class RectifyAssessmentMoment
                 $oldAccumulated = $previous->accumulatedSheet;
                 $sheetMoment = SheetMomentKind::fromRequest($oldPeriod->payload['moment']['kind'] ?? null);
 
-                $newPeriod = $this->captureSheet($previous, ClassificationScope::Period, $sheetMoment, $actor, $referenceDate);
-                $newAccumulated = $this->captureSheet($previous, ClassificationScope::Accumulated, $sheetMoment, $actor, $referenceDate);
+                // UM MOMENTO DE INTERVALO volta a ser lido com o MESMO intervalo
+                // (as datas literais do original), nas duas leituras.
+                $interval = AssessmentInterval::maybe($oldPeriod->interval_starts_on, $oldPeriod->interval_ends_on);
+
+                $newPeriod = $this->captureSheet($previous, ClassificationScope::Period, $sheetMoment, $actor, $referenceDate, $interval);
+                $newAccumulated = $this->captureSheet($previous, ClassificationScope::Accumulated, $sheetMoment, $actor, $referenceDate, $interval);
 
                 // A VERSÃO NOVA DE UM FINAL DO ANO captura uma síntese nova, e
                 // «nada mudou» conta também a avaliação contínua.
@@ -114,6 +121,11 @@ class RectifyAssessmentMoment
                 }
 
                 $content = ['period_sheet_id' => $newPeriod->id, 'accumulated_sheet_id' => $newAccumulated->id];
+                if ($interval !== null) {
+                    $intervalDates = ['interval_starts_on' => $interval->startsOn->toDateString(), 'interval_ends_on' => $interval->endsOn->toDateString()];
+                    // A unidade da data final, como o calendário a diz agora.
+                    $academicPeriodId = (int) $newPeriod->academic_period_id;
+                }
                 $built = $this->basis->build($class, $newPeriod, $newAccumulated, rectifying: $previous);
                 $origin = AssessmentMomentOrigin::EvaluationSheet;
             }
@@ -122,14 +134,15 @@ class RectifyAssessmentMoment
 
             $record = AssessmentMoment::create([
                 'class_id' => $previous->class_id,
-                'academic_period_id' => $previous->academic_period_id,
+                'academic_period_id' => $academicPeriodId,
                 'kind' => $previous->kind,
                 'label' => $previous->label,
                 'reference_date' => $previous->reference_date->toDateString(),
                 // As datas do período como estão agora: é com elas que o
-                // conteúdo novo acabou de ser lido.
-                'interval_starts_on' => $period->starts_on->toDateString(),
-                'interval_ends_on' => $period->ends_on->toDateString(),
+                // conteúdo novo acabou de ser lido. Num momento de intervalo
+                // próprio, as datas escolhidas.
+                'interval_starts_on' => $intervalDates['interval_starts_on'] ?? $period->starts_on->toDateString(),
+                'interval_ends_on' => $intervalDates['interval_ends_on'] ?? $period->ends_on->toDateString(),
                 'origin' => $origin,
                 'period_sheet_id' => null,
                 'accumulated_sheet_id' => null,
@@ -179,6 +192,7 @@ class RectifyAssessmentMoment
         SheetMomentKind $moment,
         User $actor,
         Carbon $referenceDate,
+        ?AssessmentInterval $interval = null,
     ): EvaluationSheetExport {
         return $this->sheets->capture(
             $previous->schoolClass,
@@ -188,6 +202,7 @@ class RectifyAssessmentMoment
             $referenceDate,
             $actor,
             moment: $moment,
+            interval: $interval,
         );
     }
 

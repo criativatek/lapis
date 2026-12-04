@@ -47,6 +47,8 @@ use LogicException;
  * @property string $adapter
  * @property string $moment_label
  * @property Carbon|null $effective_at
+ * @property Carbon|null $interval_starts_on
+ * @property Carbon|null $interval_ends_on
  * @property array<string, mixed> $payload
  * @property string $payload_hash
  * @property string $file_disk
@@ -60,7 +62,7 @@ use LogicException;
  */
 #[Fillable([
     'class_id', 'academic_period_id', 'scope', 'interim_assessment_id', 'adapter',
-    'moment_label', 'effective_at', 'payload', 'payload_hash', 'file_disk', 'file_path',
+    'moment_label', 'effective_at', 'interval_starts_on', 'interval_ends_on', 'payload', 'payload_hash', 'file_disk', 'file_path',
     'file_checksum', 'original_extension', 'exported_with_warnings',
     'warning_count', 'exported_by', 'exported_at',
 ])]
@@ -95,6 +97,8 @@ class EvaluationSheetExport extends Model
         return [
             'scope' => ClassificationScope::class,
             'effective_at' => 'date',
+            'interval_starts_on' => 'date',
+            'interval_ends_on' => 'date',
             'payload' => 'array',
             'exported_with_warnings' => 'boolean',
             'warning_count' => 'integer',
@@ -159,6 +163,30 @@ class EvaluationSheetExport extends Model
                         ->orWhereColumn('assessment_moments.accumulated_sheet_id', 'evaluation_sheet_exports.id');
                 });
         });
+    }
+
+    /**
+     * SÓ AS PAUTAS DA UNIDADE, nunca a leitura de um intervalo personalizado.
+     *
+     * Uma pauta de intervalo é acompanhamento (§3.3): lê só um troço do tempo e
+     * não traz a classificação do período. Toda a leitura que toma uma pauta
+     * guardada por «a pauta desta unidade» — o Quadro Síntese, a linha
+     * temporal, a «pauta anterior» do registo de utilização, o aviso de
+     * comunicação externa — passa por aqui, para que nenhuma a confunda com a
+     * intercalar ou o final.
+     *
+     * @param  Builder<self>  $query
+     * @return Builder<self>
+     */
+    public function scopeWithoutCustomInterval(Builder $query): Builder
+    {
+        return $query->whereNull('evaluation_sheet_exports.interval_starts_on');
+    }
+
+    /** Se esta pauta é a leitura de um intervalo personalizado. */
+    public function hasCustomInterval(): bool
+    {
+        return $this->interval_starts_on !== null;
     }
 
     /**

@@ -326,6 +326,9 @@ class BuildAssessmentTimeline
         // ler duas fontes contraditórias do mesmo momento (E08, §3.4.2).
         $exports = EvaluationSheetExport::query()
             ->inForce()
+            // A leitura de um intervalo personalizado cobre só um troço do
+            // tempo: não é um ponto da linha dos momentos da unidade.
+            ->withoutCustomInterval()
             ->where('class_id', $class->getKey())
             ->where('adapter', 'snapshot')
             ->whereIn('academic_period_id', array_keys($periods))

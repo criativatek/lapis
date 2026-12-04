@@ -13,6 +13,7 @@ use App\Models\ProfileVersionDomain;
 use App\Models\Scale;
 use App\Models\SchoolClass;
 use App\Models\SelfAssessment;
+use App\Support\Assessment\AssessmentCutoff;
 use App\Support\Assessment\ScaleSummary;
 use Illuminate\Support\Collection;
 
@@ -65,6 +66,8 @@ class BuildEvaluationSheet
     /**
      * @param  bool  $withProposalBasis  se a leitura traz a proposta de HOJE ao lado da guardada e o aviso de desatualizada. Na unidade que fecha o ano isso obriga a apurar os resultados das outras unidades, e quem não vai ler esses campos não tem por que os pagar — é o caso do Quadro Síntese, que abre a pauta de cada unidade e faz a sua própria leitura do ano.
      * @param  bool  $withElements  se cada domínio de cada aluno traz `elements`, a lista dos instrumentos que entraram (ou ficaram de fora) do quantitativo. É leitura do ecrã VIVO: a fotografia não o leva, para o payload v3 ficar intacto e porque a origem de um número já guardado seria uma segunda verdade a manter. Para o histórico fica como trabalho futuro. Sem este parâmetro a chave `elements` não existe.
+     * @param  AssessmentCutoff|null  $cutoff  limita os elementos à data (ou à janela de datas) em que foram aplicados. Null é o comportamento de sempre, byte a byte.
+     * @param  bool  $official  false numa leitura por intervalo de um momento personalizado: sem classificação nem decisão por domínio (acompanhamento, não a pauta da unidade).
      * @return array{class_id: int, academic_period_id: int, scope: string, domains: list<array<string, mixed>>, students: list<array<string, mixed>>, scale: array{name: string, kind: string, levels: list<array{code: string, label: string, sequence: int, is_negative: bool}>}|null}
      */
     public function for(
@@ -73,9 +76,11 @@ class BuildEvaluationSheet
         ClassificationScope|string $scope = ClassificationScope::Period,
         bool $withProposalBasis = true,
         bool $withElements = false,
+        ?AssessmentCutoff $cutoff = null,
+        bool $official = true,
     ): array {
         $resolvedScope = is_string($scope) ? ClassificationScope::from($scope) : $scope;
-        $results = $this->calculator->forScope($schoolClass, $academicPeriod, $resolvedScope);
+        $results = $this->calculator->forScope($schoolClass, $academicPeriod, $resolvedScope, cutoff: $cutoff);
         $coverage = $this->coverage->forResults($results);
         $elements = $withElements ? $this->elements->forResults($results) : null;
         $profileDomains = $this->profileDomains($schoolClass);
@@ -83,7 +88,10 @@ class BuildEvaluationSheet
         $scale = $profileVersion?->scale()->with('levels')->first();
         $roundingMode = $profileVersion === null ? 'half_up' : $profileVersion->rounding_mode;
         $roundingScale = $profileVersion === null ? 0 : $profileVersion->rounding_scale;
-        $classifications = $this->classifications($results, $academicPeriod, $resolvedScope);
+        // UMA LEITURA POR INTERVALO NÃO É A PAUTA OFICIAL DA UNIDADE (§3.3):
+        // não traz classificação nem decisão por domínio, que pertencem ao
+        // período e não a um troço dele. Com `$official` (por omissão) nada muda.
+        $classifications = $official ? $this->classifications($results, $academicPeriod, $resolvedScope) : [];
 
         // Uma consulta para a turma inteira, não uma por aluno (§24). A
         // autoavaliação é sempre a DESTE período — mesmo num âmbito acumulado,
@@ -94,11 +102,11 @@ class BuildEvaluationSheet
         // As decisões do professor por domínio, também numa única consulta para
         // a turma inteira. Vazio é o estado normal: a esmagadora maioria dos
         // domínios fica na proposta, e é isso que a ausência de linha diz.
-        $decisions = $this->domainDecisions->for(
+        $decisions = $official ? $this->domainDecisions->for(
             array_map(fn (array $result): int => (int) $result['enrollment']->getKey(), $results),
             (int) $academicPeriod->getKey(),
             $resolvedScope,
-        );
+        ) : [];
 
         // DE QUE NÚMERO NASCE A PROPOSTA DESTA UNIDADE — o resultado dela a meio
         // do ano, a avaliação contínua final na unidade que o fecha. A pauta
@@ -112,7 +120,7 @@ class BuildEvaluationSheet
         // unidades uma vez para a turma inteira.
         $basisByEnrollment = [];
 
-        if ($withProposalBasis) {
+        if ($withProposalBasis && $official) {
             foreach ($this->basis->forRows($schoolClass, $academicPeriod, $resolvedScope, $results) as $row) {
                 $basisByEnrollment[(int) $row['enrollment']->getKey()] = $row['outcome'];
             }

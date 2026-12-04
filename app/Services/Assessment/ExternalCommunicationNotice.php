@@ -55,6 +55,8 @@ class ExternalCommunicationNotice
         }
 
         $candidates = EvaluationSheetExport::query()->withoutGlobalScope('organization')
+            // A leitura de um intervalo não comunica classificações.
+            ->withoutCustomInterval()
             ->where('organization_id', $classification->organization_id)
             ->where('class_id', $classId)
             ->where('academic_period_id', $classification->academic_period_id)

@@ -2216,6 +2216,9 @@ class GenerateDataExport
             'adapter' => $sheet->adapter,
             'moment_label' => $sheet->moment_label,
             'effective_at' => $sheet->effective_at?->toDateString(),
+            // Schema v28 — the interval of a custom moment's reading; both null on every other Pauta.
+            'interval_starts_on' => $sheet->interval_starts_on?->toDateString(),
+            'interval_ends_on' => $sheet->interval_ends_on?->toDateString(),
             // The payload travels in its own block of the zip (`packSheetBlocks`); the row says where.
             'payload_block' => $momentRefs['blocks'][$sheet->ulid] ?? null,
             'payload_hash' => $sheet->payload_hash,

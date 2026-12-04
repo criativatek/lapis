@@ -7,7 +7,13 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (27) is what GenerateDataExport writes today. Version 27 (E08) adds, to a
+ * CURRENT (28) is what GenerateDataExport writes today. Version 28 (E08) adds, to an
+ * `evaluation_sheet_exports` row, `interval_starts_on` and `interval_ends_on` — the interval of a
+ * custom moment's reading — both null or both a date with start ≤ end, and coherent with the
+ * frozen payload (`payload.interval`) and with the moment that holds the Pauta (a `custom` moment
+ * with the same interval). A backup ≤27 reads them as null and restores as before; v28 is refused by
+ * earlier code (unsupported newer): it would otherwise restore an interval's Pauta as the unit's.
+ * Version 27 (E08) adds, to a
  * year-final `assessment_moments` row, the frozen continuous assessment of the Quadro Síntese:
  * `synthesis` (a self-contained, versioned document) and `synthesis_hash` — both or neither, only
  * on a `year_final`, and the hash must match the content as read back (restore only inserts, never
@@ -171,7 +177,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 27;
+    public const int CURRENT = 28;
 
     public const int MINIMUM_SUPPORTED = 2;
 
