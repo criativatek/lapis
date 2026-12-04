@@ -33,7 +33,7 @@ import type {
  * ou exportar na mesma. Só o que é tecnicamente impossível bloqueia (§8).
  */
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
     schoolClass: { ulid: string; label: string; subject: string };
     period: {
         ulid: string;
@@ -46,7 +46,9 @@ const props = defineProps<{
     };
     token: string | null;
     preparation: InovarExportPreparation | null;
-}>();
+    /** Quem consolida momentos; vem do servidor. Os observadores revêem a grelha mas não confirmam. */
+    canConsolidate?: boolean;
+}>(), { canConsolidate: true });
 
 const page = usePage();
 
@@ -489,7 +491,16 @@ function sampleLine(samples: string[]): string {
             <section class="space-y-3 rounded-lg border border-border p-4">
                 <h2 class="text-sm font-semibold">4 · Confirmar</h2>
 
-                <div class="space-y-1">
+                <p
+                    v-if="canConsolidate === false"
+                    class="text-sm text-muted-foreground"
+                    data-testid="observer-cannot-confirm"
+                >
+                    Como observador desta turma pode rever a grelha, mas não confirmar a exportação: confirmar guarda a
+                    pauta e consolida o momento.
+                </p>
+
+                <div v-if="canConsolidate !== false" class="space-y-1">
                     <label for="moment-label" class="text-sm font-medium">Título do momento no histórico</label>
                     <input
                         id="moment-label"
@@ -501,7 +512,7 @@ function sampleLine(samples: string[]): string {
                     <InputError :message="confirmation.errors.moment_label" />
                 </div>
 
-                <p class="text-sm text-muted-foreground">
+                <p v-if="canConsolidate !== false" class="text-sm text-muted-foreground">
                     Ao confirmar, o Lapispro guarda o ficheiro e uma fotografia imutável desta pauta no histórico.
                     Exportar outra vez o mesmo momento cria sempre um registo novo — nenhum substitui o anterior.
                 </p>
@@ -514,6 +525,7 @@ function sampleLine(samples: string[]): string {
                         Voltar e completar
                     </Link>
                     <button
+                        v-if="canConsolidate !== false"
                         type="button"
                         class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
                         :disabled="blocked || needsColumn || linesNeedingTeacher.length > 0 || confirmation.processing"

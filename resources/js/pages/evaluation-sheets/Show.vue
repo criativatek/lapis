@@ -45,7 +45,7 @@ import type {
  * Resultados usam — um serviço, uma validação, um rasto (§3.3).
  */
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
     schoolClass: {
         ulid: string;
         label: string;
@@ -76,11 +76,13 @@ const props = defineProps<{
     saveDefaults?: EvaluationSheetSaveDefaults | null;
     /** Apresentação apenas: a rota está atrás de `module:inovar_export` no servidor. */
     canExportToInovar?: boolean;
+    /** Quem consolida momentos; vem do servidor. Os observadores consultam a pauta, mas não a guardam. */
+    canConsolidate?: boolean;
     /** «Preparar fecho» — a leitura de preparação sobre esta mesma pauta. Null sem pauta ou sem alunos. */
     readiness?: EvaluationSheetReadiness | null;
     /** Os momentos finais por consolidar relativos à unidade aberta; derivado, nunca guardado. */
     formalMoments?: FormalMoment[];
-}>();
+}>(), { canConsolidate: true });
 
 const page = usePage();
 
@@ -510,7 +512,12 @@ watch(
     },
 );
 
-const canSave = computed(() => props.saveDefaults !== null && props.saveDefaults !== undefined && props.sheet !== null);
+const canSave = computed(
+    () => props.canConsolidate !== false && props.saveDefaults !== null && props.saveDefaults !== undefined && props.sheet !== null,
+);
+
+/** Um observador vê a pauta, mas não a guarda: em vez do botão, uma nota. */
+const observerOnly = computed(() => props.canConsolidate === false && props.sheet !== null);
 
 /** Uma unidade que ainda não começou não tem nada para guardar: em vez do formulário, uma nota. */
 const unitStarted = computed(() => props.saveDefaults?.unit_started !== false);
@@ -622,6 +629,9 @@ function submitSave(): void {
             >
                 Guardar esta pauta
             </button>
+            <p v-else-if="observerOnly" class="text-sm text-muted-foreground" data-testid="observer-cannot-consolidate">
+                Como observador desta turma pode consultar, mas não consolidar momentos de avaliação.
+            </p>
             <p v-else-if="canSave" class="text-sm text-muted-foreground" data-testid="unit-not-started">
                 Esta unidade ainda não começou; não há nada para guardar.
             </p>
@@ -749,7 +759,7 @@ function submitSave(): void {
 
         <!-- OS MOMENTOS FORMAIS por consolidar desta unidade: só informação,
              derivada do calendário. Nada se cria por abrir a pauta. -->
-        <FormalMomentNotice v-if="formalMoments?.length" :moments="formalMoments" />
+        <FormalMomentNotice v-if="formalMoments?.length" :moments="formalMoments" :can-consolidate="canConsolidate !== false" />
 
         <form
             v-if="canSave && unitStarted && showSaveForm"

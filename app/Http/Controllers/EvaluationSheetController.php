@@ -252,6 +252,9 @@ class EvaluationSheetController extends Controller
             // the server. This just spares a teacher a door that opens onto a
             // 403 (§8.2).
             'canExportToInovar' => $canExportToInovar,
+            // Guardar a pauta consolida um momento: os observadores da turma
+            // consultam, não consolidam. Decidido no servidor.
+            'canConsolidate' => Gate::allows('manageAssessmentMoments', $class),
             'readiness' => $readiness,
             // OS MOMENTOS FORMAIS por consolidar relativos à unidade aberta —
             // só os finais, que são os que «terminaram». Informação derivada

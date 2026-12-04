@@ -282,6 +282,13 @@ describe('classifications/Show — publicar e o momento final', () => {
         expect(wrapper.text()).toContain('A unidade ainda não terminou.');
     });
 
+    it('um observador (finalMoment nulo) não vê a caixa nem o texto de consolidar', () => {
+        const wrapper = mountConfirmed(null);
+
+        expect(wrapper.find('[data-testid="consolidate-final"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('Consolidar já o momento final');
+    });
+
     it('só envia o pedido de consolidação quando a caixa está marcada', async () => {
         routerPost.mockReset();
         const wrapper = mountConfirmed({ state: 'optional', unit_label: '1.º Semestre' });

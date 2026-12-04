@@ -1910,6 +1910,39 @@ describe('guardar a pauta — final já consolidado, unidade por terminar e unid
         expect(wrapper.find('[data-testid="closing-early"]').exists()).toBe(false);
     });
 
+    it('um observador (canConsolidate a falso) não vê «Guardar esta pauta» nem o formulário, só a nota', () => {
+        const wrapper = mount(Show, { props: { ...propsWith({}), canConsolidate: false } });
+
+        expect(wrapper.findAll('button').some((candidate) => candidate.text().includes('Guardar esta pauta'))).toBe(false);
+        expect(wrapper.find('form').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="observer-cannot-consolidate"]').text()).toBe(
+            'Como observador desta turma pode consultar, mas não consolidar momentos de avaliação.',
+        );
+    });
+
+    it('um observador não vê a ação «Consolidar» dos avisos de momentos formais', () => {
+        const formal = {
+            key: 'period_final:p1',
+            type: 'period_final',
+            type_label: 'Final de período',
+            moment: 'final',
+            period_ulid: 'p1',
+            unit_label: '1.º Semestre',
+            title: '1.º Semestre',
+            state: 'to_consolidate',
+            state_label: 'Por consolidar',
+            moment_ulid: null,
+            href: '/classes/class-1/pauta-avaliacao/p1?consolidar=period_final',
+            starts_on: '2026-09-14',
+            ends_on: '2027-01-29',
+        };
+        const asTeacher = mount(Show, { props: { ...propsWith({}), formalMoments: [formal], canConsolidate: true } as never });
+        const asObserver = mount(Show, { props: { ...propsWith({}), formalMoments: [formal], canConsolidate: false } as never });
+
+        expect(asTeacher.get('[data-testid="formal-moment-notice"]').text()).toContain('Consolidar');
+        expect(asObserver.get('[data-testid="formal-moment-notice"]').text()).not.toContain('Consolidar');
+    });
+
     it('uma unidade que ainda não começou não oferece o formulário, só a nota', () => {
         const wrapper = mount(Show, { props: propsWith({ unit_started: false }) });
 

@@ -25,7 +25,7 @@ use Inertia\Inertia;
  * (RectifyAssessmentMoment); a anulação não apaga nada (AnnulAssessmentMoment).
  *
  * QUEM PODE: o professor responsável pela avaliação — quem leciona a turma —,
- * e não necessariamente quem a consolidou (`rectifyAssessmentMoments`).
+ * e não necessariamente quem a consolidou, mas nunca um observador (`manageAssessmentMoments`).
  */
 class AssessmentMomentController extends Controller
 {
@@ -36,7 +36,7 @@ class AssessmentMomentController extends Controller
 
     public function rectify(Request $request, SchoolClass $class, AssessmentMoment $moment): RedirectResponse
     {
-        Gate::authorize('rectifyAssessmentMoments', $class);
+        Gate::authorize('manageAssessmentMoments', $class);
 
         // Um momento de outra turma não é desta, mesmo dentro da mesma
         // organização: sem isto o ulid do URL é um IDOR entre colegas.
@@ -62,7 +62,7 @@ class AssessmentMomentController extends Controller
 
     public function annul(Request $request, SchoolClass $class, AssessmentMoment $moment): RedirectResponse
     {
-        Gate::authorize('rectifyAssessmentMoments', $class);
+        Gate::authorize('manageAssessmentMoments', $class);
 
         abort_unless((int) $moment->class_id === (int) $class->id, 404);
 

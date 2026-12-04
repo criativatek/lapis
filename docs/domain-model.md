@@ -642,9 +642,15 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   anulado (anulação, sempre da versão em vigor; não há «desanular» e um
   anulado não se retifica). Uma cadeia anulada fica sem versão válida, com as
   versões preservadas. `confirmed_by` é sempre quem criou **essa** versão: o
-  autor original na versão 1, quem retificou nas seguintes; quem pode retificar
-  ou anular decide-se numa só habilidade, `SchoolClassPolicy::rectifyAssessmentMoments`
-  (hoje, quem leciona a turma, observadores incluídos — igual a consolidar; a E09 distinguirá os papéis). **Não se elimina nenhum momento formal**: uma
+  autor original na versão 1, quem retificou nas seguintes; quem pode consolidar,
+  retificar ou anular decide-se numa só habilidade, `SchoolClassPolicy::manageAssessmentMoments`
+  (0.214.1: o professor titular e os coprofessores; os observadores da turma consultam
+  e comparam, mas não consolidam, retificam nem anulam; publicar classificações continua a
+  ser permitido ao observador, sem consolidar o final; a «autorização de avaliação» mais fina é da E09).
+  **Ordem do histórico** (0.214.1): as cadeias apresentam-se pela data de referência da
+  versão em vigor (numa cadeia anulada, a da versão anulada), da mais recente para a mais
+  antiga, com desempate pelo instante de confirmação dessa versão e pelo `id`; dentro de
+  cada cadeia a versão em vigor vem primeiro e as anteriores a seguir, da mais recente para a mais antiga. **Não se elimina nenhum momento formal**: uma
   avaliação intercalar com momento anula-se; só as anteriores à consolidação
   (sem cabeçalho) se eliminam. As leituras «em vigor» (`inForce()` nas pautas e
   nas intercalares) excluem o conteúdo de momentos substituídos e anulados.

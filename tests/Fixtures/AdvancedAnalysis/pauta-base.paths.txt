@@ -1,3 +1,4 @@
+canConsolidate
 canExportToInovar
 decision.classifies_by_level
 decision.label

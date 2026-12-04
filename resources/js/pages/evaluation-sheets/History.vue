@@ -31,7 +31,7 @@ import type { AssessmentMomentChain, EvaluationSheetHistoryEntry, FormalMoment }
  * história diz sobre o passado.
  */
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
     schoolClass: { ulid: string; label: string; subject: string };
     /** Opcional: páginas e testes anteriores à consolidação não o enviam. */
     moments?: AssessmentMomentChain[];
@@ -39,7 +39,9 @@ const props = defineProps<{
     formalMoments?: FormalMoment[];
     /** SÓ as pautas guardadas antes da consolidação histórica. */
     entries: EvaluationSheetHistoryEntry[];
-}>();
+    /** Retificar, anular e consolidar: decidido pelo servidor (os observadores só consultam). */
+    canManageMoments?: boolean;
+}>(), { canManageMoments: true });
 
 /** «Comparar momentos» só faz sentido com pelo menos dois momentos em vigor (nem substituídos nem anulados). */
 const comparable = computed(
@@ -104,7 +106,7 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
             </Link>
         </div>
 
-        <FormalMomentsList v-if="formalMoments?.length" :moments="formalMoments" />
+        <FormalMomentsList v-if="formalMoments?.length" :moments="formalMoments" :can-consolidate="canManageMoments !== false" />
 
         <EmptyState
             v-if="entries.length === 0 && !(moments?.length)"
@@ -121,6 +123,7 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
                     :key="chain.key"
                     :class-ulid="schoolClass.ulid"
                     :chain="chain"
+                    :can-rectify="canManageMoments !== false"
                 />
             </ul>
         </section>

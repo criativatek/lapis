@@ -294,6 +294,14 @@ describe('results/InterimAssessment — momento de consolidação', () => {
         wrapper.unmount();
     });
 
+    it('um observador (canManageMoments a falso) não vê «Anular», mas continua a ver a fotografia', () => {
+        const valid = { ...moment, status: 'valid' as const, status_label: 'válida', is_valid: true, valid_version: null, superseded_by: null };
+        const wrapper = mount(InterimAssessment, { props: { ...props(), moment: valid, canManageMoments: false } });
+
+        expect(wrapper.find('[data-testid="interim-annul-button"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain('Avaliação intercalar');
+    });
+
     it('um momento substituído ou anulado não tem nem «Eliminar» nem «Anular»', () => {
         const wrapper = mount(InterimAssessment, { props: { ...props(), moment } });
 

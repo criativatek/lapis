@@ -39,20 +39,19 @@ class SchoolClassPolicy
     }
 
     /**
-     * Retificar ou anular um momento histórico da avaliação (E08): o professor
-     * responsável pela avaliação — quem leciona a turma —, e não necessariamente
-     * quem o consolidou. É a ÚNICA porta para estas duas ações: quando houver
-     * outros profissionais expressamente autorizados (E09), alarga-se aqui e os
-     * controladores não mudam.
+     * Consolidar, retificar ou anular um momento histórico da avaliação (E08):
+     * o professor titular e os coprofessores. Os observadores da turma consultam
+     * e comparam momentos, mas não os criam nem os alteram. É a ÚNICA porta para
+     * as três ações (mesmo padrão de `LessonPolicy`): a regra fina de
+     * «autorização de avaliação» — quem, entre os coprofessores, pode avaliar —
+     * fica para a E09 e faz-se aqui, sem mexer nos controladores.
      */
-    public function rectifyAssessmentMoments(User $user, SchoolClass $class): bool
+    public function manageAssessmentMoments(User $user, SchoolClass $class): bool
     {
-        // IGUAL A `update`, DE PROPÓSITO: guardar a pauta, criar intercalares e
-        // publicar classificações (que consolidam momentos) são autorizados por
-        // `update`, que inclui os observadores. Retificar e anular não podem ser
-        // mais estreitos do que consolidar. A distinção entre os papéis da turma
-        // na avaliação fica para a E09, que a faz aqui, de forma coerente.
-        return $this->teaches($user, $class);
+        return $class->teachers()
+            ->whereKey($user->getKey())
+            ->wherePivot('role', '!=', 'observer')
+            ->exists();
     }
 
     public function create(User $user): bool

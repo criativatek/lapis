@@ -192,6 +192,19 @@ function leavesThePaper(element: Element): boolean {
     return element.closest('.print\\:hidden') !== null;
 }
 
+describe('Estatística: guardar como avaliação intercalar', () => {
+    const open = { cutoff: { date: '2026-12-15', label: '15/12/2026', is_open: false } };
+    const hasSaveButton = (page: ReturnType<typeof mountPage>) => page.findAll('button').some((button) => button.text().includes('Guardar como avaliação intercalar'));
+
+    it('oferece o botão a quem pode consolidar', () => {
+        expect(hasSaveButton(mountPage({ ...open, canManageMoments: true }))).toBe(true);
+    });
+
+    it('um observador (canManageMoments a falso) não o vê', () => {
+        expect(hasSaveButton(mountPage({ ...open, canManageMoments: false }))).toBe(false);
+    });
+});
+
 describe('Estatística: Imprimir / PDF', () => {
     it('shows the print button, outside the paper, and prints the page itself', async () => {
         const print = vi.fn();

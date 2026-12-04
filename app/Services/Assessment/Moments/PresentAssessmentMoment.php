@@ -27,6 +27,12 @@ class PresentAssessmentMoment
      * As cadeias da turma, com a versão válida primeiro e as substituídas a
      * seguir, da mais recente para a mais antiga.
      *
+     * AS CADEIAS ORDENAM-SE PELA DATA DE REFERÊNCIA da avaliação (a da versão
+     * em vigor; numa cadeia anulada, a da versão anulada), da mais recente para
+     * a mais antiga — e não pelo instante da gravação: retificar um momento
+     * antigo não o faz saltar para o topo. Desempate determinístico: instante
+     * de confirmação dessa versão e, por fim, o `id`, ambos descendentes.
+     *
      * @param  callable(EvaluationSheetExport): array<string, mixed>  $sheetEntry  a linha de uma pauta, como o histórico a diz
      * @return array<int, array<string, mixed>>
      */
@@ -54,10 +60,10 @@ class PresentAssessmentMoment
                         ->values()
                         ->map(fn (AssessmentMoment $moment): array => $this->version($class, $moment, $sheetEntry))
                         ->all(),
-                    'sort' => $valid->confirmed_at->getTimestamp() * 100000 + $valid->id,
+                    'sort' => [$valid->reference_date->toDateString(), $valid->confirmed_at->getTimestamp(), $valid->id],
                 ];
             })
-            ->sortByDesc('sort')
+            ->sort(fn (array $a, array $b): int => $b['sort'] <=> $a['sort'])
             ->map(fn (array $chain): array => ['key' => $chain['key'], 'versions' => $chain['versions']])
             ->values()
             ->all();

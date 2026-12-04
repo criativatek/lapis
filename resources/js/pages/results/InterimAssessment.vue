@@ -61,10 +61,12 @@ type Snapshot = {
     }[];
 };
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
     schoolClass: { ulid: string; label: string; subject: string };
     decision: { label: string; classifies_by_level: boolean };
     canExportToInovar: boolean;
+    /** Anular o momento: decidido pelo servidor (os observadores só consultam). */
+    canManageMoments?: boolean;
     periodUlid: string;
     /** O momento de consolidação desta fotografia. Null nas anteriores à consolidação. */
     moment?: AssessmentMomentBannerData | null;
@@ -73,7 +75,7 @@ const props = defineProps<{
         note: string | null; created_at: string; snapshot_version: number; is_intact: boolean;
     };
     snapshot: Snapshot;
-}>();
+}>(), { canManageMoments: true });
 
 const bands = computed(() => props.snapshot.scale?.bands.map((band) => ({
     sequence: band.sequence,
@@ -113,7 +115,7 @@ const annulOpen = ref(false);
 
 // UM MOMENTO FORMAL NÃO SE ELIMINA: anula-se, com motivo, e continua consultável.
 // Só as fotografias anteriores à consolidação (sem momento) se eliminam.
-const canAnnul = computed(() => props.moment?.is_valid === true);
+const canAnnul = computed(() => props.canManageMoments !== false && props.moment?.is_valid === true);
 const canDelete = computed(() => !props.moment);
 
 function remove(): void {
