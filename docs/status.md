@@ -19,9 +19,9 @@ Marcas usadas: **[C]** confirmado no código ou no GitHub nesta revisão;
 
 | Item | Valor | Fonte |
 |---|---|---|
-| Versão em `main` | 0.210.1 (2026-12-05) | [C] changelog e Git |
+| Versão em `main` | 0.211.0 (2026-12-06) | [C] changelog e Git |
 | Versão em produção | 0.204.0, instalada a 2026-12-03 em [lapispro.com](https://lapispro.com) | [O] |
-| Esquema da exportação pessoal | v26 (momentos e Pautas guardadas, com o estado anulado, E08) | [C] `BackupSchemaCompatibility::CURRENT` |
+| Esquema da exportação pessoal | v27 (momentos e Pautas guardadas, com o estado anulado e a avaliação contínua do final do ano, E08) | [C] `BackupSchemaCompatibility::CURRENT` |
 | Bases de dados | Produção MySQL 8.0; CI MySQL 9.7; testes locais em SQLite | [O] |
 | Planos | Base (8 turmas e 300 alunos ativos), Pro e Institucional (sem limites) | [C] `EntitlementsSeeder` |
 

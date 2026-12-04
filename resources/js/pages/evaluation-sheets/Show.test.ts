@@ -5,12 +5,28 @@ import type { EvaluationSheet, EvaluationSheetDecisionScale, EvaluationSheetRead
 import Show from './Show.vue';
 
 const routerPost = vi.fn();
+const formPost = vi.hoisted(() => vi.fn());
+const formTransform = vi.hoisted(() => vi.fn());
 
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
     Link: defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()) }),
     router: { get: vi.fn(), post: (...args: unknown[]) => routerPost(...args) },
-    useForm: (fields: Record<string, unknown>) => reactive({ ...fields, errors: {}, processing: false, post: vi.fn() }),
+    useForm: (fields: Record<string, unknown>) => {
+        const form = reactive({
+            ...fields,
+            errors: {},
+            processing: false,
+            post: (...args: unknown[]) => formPost(...args),
+            transform: (callback: (data: Record<string, unknown>) => unknown) => {
+                formTransform(callback({ ...fields, ...form }));
+
+                return form;
+            },
+        });
+
+        return form;
+    },
     usePage: () => ({ props: { errors: {} } }),
 }));
 
@@ -1693,5 +1709,66 @@ describe('evaluation-sheets/Show — momentos formais por consolidar', () => {
         const wrapper = mount(Show, { props: propsWith({ formalMoments: [formal] }) });
 
         expect(wrapper.find('#moment-title').exists()).toBe(false);
+    });
+});
+
+describe('guardar a pauta — consolidar também o outro final', () => {
+    function propsLastUnit(companion: Record<string, string>) {
+        return {
+            ...baseProps(),
+            moment: 'final' as const,
+            saveDefaults: {
+                period_ulid: 'period-2',
+                moment_label: 'Final do ano letivo 2026/2027',
+                moment_titles: ['2.º Semestre', 'Final do ano letivo 2026/2027'],
+                companion_titles: companion,
+                effective_at: '2027-06-16',
+                starts_on: '2027-02-01',
+                ends_on: '2027-06-16',
+            },
+        };
+    }
+
+    async function openSaveForm(props: ReturnType<typeof propsLastUnit>) {
+        const wrapper = mount(Show, { props });
+        await wrapper.findAll('button').find((candidate) => candidate.text().includes('Guardar esta pauta'))!.trigger('click');
+
+        return wrapper;
+    }
+
+    it('oferece a caixa, marcada por omissão, com o título do outro momento', async () => {
+        const wrapper = await openSaveForm(propsLastUnit({ 'Final do ano letivo 2026/2027': '2.º Semestre' }));
+        const box = wrapper.get('[data-testid="consolidate-also"]');
+
+        expect(box.text()).toContain('Consolidar também «2.º Semestre»');
+        expect((box.get('input').element as HTMLInputElement).checked).toBe(true);
+    });
+
+    it('não oferece a caixa quando o servidor não encontra um outro momento por consolidar', async () => {
+        const wrapper = await openSaveForm(propsLastUnit({}));
+
+        expect(wrapper.find('[data-testid="consolidate-also"]').exists()).toBe(false);
+    });
+
+    it('envia o pedido só enquanto a caixa está oferecida e marcada', async () => {
+        formPost.mockReset();
+        formTransform.mockReset();
+        const wrapper = await openSaveForm(propsLastUnit({ 'Final do ano letivo 2026/2027': '2.º Semestre' }));
+
+        await wrapper.get('form').trigger('submit');
+        expect(formTransform.mock.calls[0][0]).toMatchObject({ consolidate_also: true });
+
+        await wrapper.get('[data-testid="consolidate-also"] input').setValue(false);
+        await wrapper.get('form').trigger('submit');
+        expect(formTransform.mock.calls[1][0]).not.toHaveProperty('consolidate_also');
+    });
+
+    it('sem caixa oferecida o pedido não leva o booleano', async () => {
+        formTransform.mockReset();
+        const wrapper = await openSaveForm(propsLastUnit({}));
+
+        await wrapper.get('form').trigger('submit');
+
+        expect(formTransform.mock.calls[0][0]).not.toHaveProperty('consolidate_also');
     });
 });

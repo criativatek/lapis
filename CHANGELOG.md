@@ -25,6 +25,53 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.211.0] — 2026-12-06
+
+> **Consolidação histórica da avaliação, conclusão da E08 (parte B): publicar
+> a meio da unidade, final do ano e final da última unidade numa só operação, e
+> o Quadro Síntese no final do ano.** O esquema de backup sobe para a **v27**.
+> **Inclui uma migração** (`synthesis` e `synthesis_hash` em
+> `assessment_moments`).
+
+### Alterado
+
+- **Publicar classificações a meio da unidade já não consolida o momento final.**
+  Quando a unidade já está na fase final (a mesma regra que sugere os momentos),
+  publicar continua a consolidar o final do período, sem passo extra. Antes disso,
+  as classificações publicam-se e o momento final fica por consolidar; o
+  professor pode pedir a consolidação antecipada numa caixa junto de «Publicar
+  confirmadas» («Consolidar já o momento final de «…»»), desmarcada por omissão e
+  só visível enquanto a unidade não terminou e não há um final válido. O servidor
+  decide: a unidade fechada consolida sempre, a não fechada só com o pedido.
+  A publicação nunca é impedida nem revertida por causa da consolidação.
+
+### Adicionado
+
+- **Final do ano e final da última unidade numa só operação.** Continuam a ser
+  dois momentos distintos, cada um com as suas duas pautas. Ao guardar a Pauta
+  na última unidade com o título de um dos dois, se o outro ainda não tem
+  momento válido, o formulário oferece «Consolidar também «…»», marcada por
+  omissão: os dois momentos (quatro pautas, a mesma data e autor) nascem na
+  mesma transação, ou nenhum. Nunca se duplica um momento que já existe, e o
+  servidor ignora o pedido fora destas condições.
+- **Avaliação contínua do Quadro Síntese no final do ano.** O momento do final
+  do ano preserva, congelada e com impressão digital, a avaliação contínua que o
+  Quadro Síntese mostra (resultado global e por domínio, com a contribuição de
+  cada unidade), em cópias literais. No cartão do momento, a ligação
+  «Avaliação contínua (Quadro Síntese)» abre uma página só de leitura, lida
+  apenas do documento guardado, que diz o momento, a versão e o estado. Uma
+  retificação do final do ano guarda uma síntese nova (e «nada mudou» conta
+  também a avaliação contínua). Se a síntese não puder ser construída, o momento
+  cria-se na mesma e o cartão diz que a avaliação contínua não ficou registada.
+
+### Notas
+
+- O backup passa a levar `synthesis` e `synthesis_hash` nos momentos de final do
+  ano, com o hash conferido ao restaurar; omitem-se com os momentos se estes
+  forem omitidos por tamanho. Um backup v25 ou v26 importa como antes; um backup
+  v27 não é lido por versões anteriores da aplicação.
+- Reverter a migração recusa-se, sem alterar nada, enquanto existir um momento
+  com avaliação contínua guardada.
 ## [0.210.1] — 2026-12-05
 
 > **Backup e restauro: quatro limitações verificadas e resolvidas.** Uma

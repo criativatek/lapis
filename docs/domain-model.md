@@ -641,6 +641,23 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   avaliação intercalar com momento anula-se; só as anteriores à consolidação
   (sem cabeçalho) se eliminam. As leituras «em vigor» (`inForce()` nas pautas e
   nas intercalares) excluem o conteúdo de momentos substituídos e anulados.
+  **Avaliação contínua no final do ano** (0.211.0): o momento `year_final` leva
+  também `synthesis` (JSON) e `synthesis_hash` (CHECK em MySQL: os dois nulos ou
+  os dois preenchidos) — a avaliação contínua do Quadro Síntese congelada
+  (`CaptureYearSynthesis`, lida de `BuildClassSynopsis`, sem cálculo novo): um
+  documento autossuficiente e versionado (`version: 1`) com unidades, domínios e,
+  por aluno, o resultado contínuo global e por domínio com a contribuição de cada
+  unidade, em cópias literais. É escrito na criação de qualquer `year_final`
+  (guardar a pauta, a operação única com o final da última unidade, uma
+  retificação — que captura uma síntese nova); os outros tipos ficam com `null`,
+  tal como um final do ano cuja síntese não pôde ser construída. Imutável como o
+  resto do momento; verificada ao abrir (falha fechada) numa página só de
+  leitura, `assessment-moments.synthesis`, dentro do histórico da Pauta.
+  **Publicar e consolidar** (0.211.0): publicar classificações consolida o
+  final do período se a unidade já está na fase final; a meio da unidade só a
+  pedido expresso (`consolidate_final`). Guardar a pauta na última unidade pode
+  consolidar numa só operação o final do ano e o final da unidade (`consolidate_also`),
+  sempre como dois momentos distintos, na mesma transação.
   **Fundamentação v2**: a fundamentação de uma versão retificada leva um bloco
   `rectification` — o hash da fundamentação anterior e a lista de fatores que
   mudaram, por código (`profile_version`, `scale`, `rounding`, `absences`,

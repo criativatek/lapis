@@ -50,7 +50,7 @@ final class ValidateAssessmentMomentRows
     private const array MOMENT_KEYS = [
         'ulid', 'class_ulid', 'academic_period_ulid', 'kind', 'label', 'reference_date', 'interval_starts_on',
         'interval_ends_on', 'origin', 'period_sheet_ulid', 'accumulated_sheet_ulid', 'interim_assessment_ulid',
-        'assessment_profile_version_ulid', 'basis', 'basis_hash', 'version', 'root_ulid', 'rectifies_ulid',
+        'assessment_profile_version_ulid', 'basis', 'basis_hash', 'synthesis', 'synthesis_hash', 'version', 'root_ulid', 'rectifies_ulid',
         'rectification_reason', 'status', 'superseded_at', 'annulled_at', 'annulled_by_email', 'annulment_reason',
         'confirmed_by_email', 'confirmed_at',
     ];
@@ -322,6 +322,26 @@ final class ValidateAssessmentMomentRows
             return $issue('A fundamentação deste momento não corresponde à sua impressão digital e não é restaurada.');
         }
 
+        // Schema v27 — the year-final's frozen continuous assessment: both or none, only on a
+        // year-final, and its hash must match the content as read back (never recomputed).
+        $synthesis = $row['synthesis'] ?? null;
+        $synthesisHash = $row['synthesis_hash'] ?? null;
+
+        if (($synthesis === null) !== ($synthesisHash === null)) {
+            return $issue('Momento com a avaliação contínua incompleta (conteúdo e impressão digital vão sempre juntos).');
+        }
+
+        if ($synthesis !== null) {
+            if ($kind !== AssessmentMomentKind::YearFinal) {
+                return $issue('Momento que não é o final do ano com avaliação contínua do Quadro Síntese.');
+            }
+
+            if (! is_array($synthesis) || $synthesis === [] || ! $this->isHash($synthesisHash)
+                || ! hash_equals((string) $synthesisHash, CanonicalPayload::hash($synthesis))) {
+                return $issue('A avaliação contínua deste momento não corresponde à sua impressão digital e não é restaurada.');
+            }
+        }
+
         // The version and the chain on their own (what the table's CHECK also says).
         $version = $row['version'] ?? null;
         $reason = $row['rectification_reason'] ?? null;
@@ -382,6 +402,8 @@ final class ValidateAssessmentMomentRows
             'assessment_profile_version_ulid' => $profileVersion['value'],
             'basis' => $basis,
             'basis_hash' => (string) $basisHash,
+            'synthesis' => $synthesis,
+            'synthesis_hash' => $synthesis === null ? null : (string) $synthesisHash,
             'version' => $version,
             'root_ulid' => $root['value'],
             'rectifies_ulid' => $rectifies['value'],

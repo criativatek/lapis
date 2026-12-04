@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Assessment\BuildEvaluationSheet;
 use App\Services\Assessment\CaptureEvaluationSheet;
 use App\Services\Assessment\EvaluationSheetReadiness;
+use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
 use App\Services\Assessment\Moments\SuggestFormalMoments;
 use App\Support\Assessment\DecisionScale;
 use App\Support\Assessment\DomainColorPalette;
@@ -42,6 +43,7 @@ class EvaluationSheetController extends Controller
         protected CaptureEvaluationSheet $capture,
         protected EvaluationSheetReadiness $readiness,
         protected SuggestFormalMoments $formalMoments,
+        protected ConsolidateAssessmentMoment $moments,
     ) {}
 
     public function index(): Response
@@ -221,6 +223,10 @@ class EvaluationSheetController extends Controller
                 'year_final_title' => $this->capture->closesTheYear($selected)
                     ? $this->capture->yearFinalTitle($class->academicYear)
                     : null,
+                // «Consolidar também»: para cada título estrutural da última
+                // unidade, o título do OUTRO final, só enquanto esse não tem
+                // momento válido. Decidido aqui; vazio fora da última unidade.
+                'companion_titles' => $this->companionTitles($class, $selected),
                 // Que consolidação a ligação pediu; null no uso normal.
                 'consolidating' => $consolidating?->value,
                 'effective_at' => $this->capture->defaultEffectiveDate($selected)->toDateString(),
@@ -244,6 +250,27 @@ class EvaluationSheetController extends Controller
                 ->values()
                 ->all(),
         ]);
+    }
+
+    /**
+     * @return array<string, string> título guardado → título do outro final a consolidar também
+     */
+    protected function companionTitles(SchoolClass $class, AcademicPeriod $period): array
+    {
+        $titles = [];
+
+        foreach ([
+            $this->capture->suggestedLabel($period, SheetMomentKind::Final),
+            $this->capture->yearFinalTitle($class->academicYear),
+        ] as $title) {
+            $other = $this->moments->companionFinalLabel($class, $period, $title, SheetMomentKind::Final);
+
+            if ($other !== null) {
+                $titles[$title] = $other;
+            }
+        }
+
+        return $titles;
     }
 
     protected function user(): User

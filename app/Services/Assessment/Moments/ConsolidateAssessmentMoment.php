@@ -47,6 +47,7 @@ class ConsolidateAssessmentMoment
         protected CaptureEvaluationSheet $sheets,
         protected AssessmentMomentBasis $basis,
         protected AuditLog $audit,
+        protected CaptureYearSynthesis $synthesis,
     ) {}
 
     /**
@@ -63,6 +64,7 @@ class ConsolidateAssessmentMoment
      * ocasião acrescenta (a grelha do Inovar).
      *
      * @param  list<string>  $extraWarnings
+     * @param  string|null  $alsoLabel  título estrutural do OUTRO final a consolidar na mesma transação
      * @return array{0: EvaluationSheetExport, 1: AssessmentMoment} a pauta pedida e o momento
      */
     public function captureAndConsolidate(
@@ -77,8 +79,18 @@ class ConsolidateAssessmentMoment
         string $adapter = 'snapshot',
         array $extraWarnings = [],
         ?GeneratedExportFile $file = null,
+        ?string $alsoLabel = null,
     ): array {
-        return DB::transaction(function () use ($class, $period, $scope, $momentLabel, $effectiveAt, $author, $moment, $origin, $adapter, $extraWarnings, $file): array {
+        return DB::transaction(function () use ($class, $period, $scope, $momentLabel, $effectiveAt, $author, $moment, $origin, $adapter, $extraWarnings, $file, $alsoLabel): array {
+            // OPERAÇÃO ÚNICA (final do ano + final da última unidade): o outro
+            // momento nasce primeiro, com o seu título estrutural, a mesma data,
+            // autor e origem. A pauta pedida continua a ser a de `id` mais alto.
+            if ($alsoLabel !== null) {
+                $alsoCompanion = $this->sheets->capture($class, $period, $this->otherScope($scope), $alsoLabel, $effectiveAt, $author, moment: $moment);
+                $alsoPrimary = $this->sheets->capture($class, $period, $scope, $alsoLabel, $effectiveAt, $author, moment: $moment);
+                $this->header($alsoPrimary, $alsoCompanion, $moment, $origin, $author);
+            }
+
             $companion = $this->sheets->capture(
                 $class,
                 $period,
@@ -135,8 +147,14 @@ class ConsolidateAssessmentMoment
 
     /**
      * PUBLICAR AS CLASSIFICAÇÕES de um período é uma confirmação formal do
-     * professor (§3.2.5): se o final desse período ainda não está consolidado,
-     * consolida-se aqui, sem segunda operação.
+     * professor (§3.2.5): se a unidade já está na fase final e o seu final
+     * ainda não está consolidado, consolida-se aqui, sem segunda operação.
+     *
+     * A MEIO DA UNIDADE NÃO. Publicar classificações antes de a unidade chegar
+     * à fase final (a mesma regra de `SuggestFormalMoments`) não é, por si, dar
+     * o final por consolidado: só consolida quando o professor o pede
+     * expressamente (`$confirmedEarly`). O servidor decide: unidade fechada
+     * consolida sempre; não fechada só com a confirmação.
      *
      * Título estrutural do período, data de referência por omissão, âmbito do
      * período como pauta pedida e a acumulada como companheira. Se já existe um
@@ -150,23 +168,16 @@ class ConsolidateAssessmentMoment
      * inesperado —, que fica só no registo técnico. O professor publicou; o
      * momento fica por consolidar e continua a ser sugerido.
      *
-     * @return AssessmentMoment|null o momento criado; null se já havia um válido ou não foi possível
+     * @return AssessmentMoment|null o momento criado; null se já havia um válido, não era caso disso ou não foi possível
      */
-    public function onClassificationsPublished(SchoolClass $class, AcademicPeriod $period, User $author): ?AssessmentMoment
+    public function onClassificationsPublished(SchoolClass $class, AcademicPeriod $period, User $author, bool $confirmedEarly = false): ?AssessmentMoment
     {
         try {
-            if ($class->assessment_profile_version_id === null) {
+            if (! in_array($this->finalOnPublish($class, $period)['state'] ?? null, ['automatic', 'optional'], true)) {
                 return null;
             }
 
-            $already = AssessmentMoment::query()
-                ->where('class_id', $class->id)
-                ->where('academic_period_id', $period->id)
-                ->where('kind', AssessmentMomentKind::PeriodFinal)
-                ->where('status', AssessmentMomentStatus::Valid)
-                ->exists();
-
-            if ($already) {
+            if (! SheetMomentKind::Final->closes($period, now()) && ! $confirmedEarly) {
                 return null;
             }
 
@@ -193,6 +204,74 @@ class ConsolidateAssessmentMoment
 
             return null;
         }
+    }
+
+    /**
+     * O que publicar as classificações deste período faz ao momento final,
+     * calculado no servidor: `consolidated` (já há um válido), `automatic` (a
+     * unidade está na fase final: publicar consolida) ou `optional` (ainda não
+     * está: só se o professor o pedir). Null sem perfil de avaliação.
+     *
+     * @return array{state: string, unit_label: string}|null
+     */
+    public function finalOnPublish(SchoolClass $class, AcademicPeriod $period): ?array
+    {
+        if ($class->assessment_profile_version_id === null) {
+            return null;
+        }
+
+        $already = AssessmentMoment::query()
+            ->where('class_id', $class->id)
+            ->where('academic_period_id', $period->id)
+            ->where('kind', AssessmentMomentKind::PeriodFinal)
+            ->where('status', AssessmentMomentStatus::Valid)
+            ->exists();
+
+        return [
+            'state' => match (true) {
+                $already => 'consolidated',
+                SheetMomentKind::Final->closes($period, now()) => 'automatic',
+                default => 'optional',
+            },
+            'unit_label' => (string) $period->label,
+        ];
+    }
+
+    /**
+     * O TÍTULO DO OUTRO MOMENTO FINAL, quando guardar este também o consolida.
+     *
+     * Na última unidade o final do ano e o final dessa unidade são dois
+     * momentos distintos. Se o título que se guarda é um dos dois estruturais
+     * e o outro ainda não tem momento válido, devolve o título do outro; senão
+     * null. É o servidor quem decide: o pedido só diz que o professor quer.
+     */
+    public function companionFinalLabel(SchoolClass $class, AcademicPeriod $period, string $label, SheetMomentKind $moment): ?string
+    {
+        if ($moment !== SheetMomentKind::Final || ! $this->sheets->closesTheYear($period)) {
+            return null;
+        }
+
+        $periodTitle = $this->sheets->suggestedLabel($period, SheetMomentKind::Final);
+        $yearTitle = $this->sheets->yearFinalTitle($class->academicYear);
+
+        [$other, $otherKind] = match ($label) {
+            $periodTitle => [$yearTitle, AssessmentMomentKind::YearFinal],
+            $yearTitle => [$periodTitle, AssessmentMomentKind::PeriodFinal],
+            default => [null, null],
+        };
+
+        if ($other === null || $periodTitle === $yearTitle) {
+            return null;
+        }
+
+        $exists = AssessmentMoment::query()
+            ->where('class_id', $class->id)
+            ->where('kind', $otherKind)
+            ->when($otherKind === AssessmentMomentKind::PeriodFinal, fn ($query) => $query->where('academic_period_id', $period->id))
+            ->where('status', AssessmentMomentStatus::Valid)
+            ->exists();
+
+        return $exists ? null : $other;
     }
 
     protected function otherScope(ClassificationScope $scope): ClassificationScope
@@ -222,11 +301,17 @@ class ConsolidateAssessmentMoment
             : [$companion, $primary];
 
         $built = $this->basis->build($class, $periodSheet, $accumulatedSheet);
+        $kind = $this->kindFor($moment, $primary);
+
+        // O final do ano preserva também a avaliação contínua do Quadro
+        // Síntese; os outros tipos ficam sem síntese. Se não puder ser
+        // construída, o momento cria-se na mesma, sem ela (nunca se inventa).
+        $synthesis = $kind === AssessmentMomentKind::YearFinal ? $this->synthesis->capture($class) : null;
 
         $record = AssessmentMoment::create([
             'class_id' => $class->id,
             'academic_period_id' => $period->id,
-            'kind' => $this->kindFor($moment, $primary),
+            'kind' => $kind,
             'label' => $primary->moment_label,
             'reference_date' => $primary->effective_at->toDateString(),
             'interval_starts_on' => $period->starts_on->toDateString(),
@@ -238,6 +323,8 @@ class ConsolidateAssessmentMoment
             'assessment_profile_version_id' => $built['profile_version_id'],
             'basis' => $built['basis'],
             'basis_hash' => $built['hash'],
+            'synthesis' => $synthesis['synthesis'] ?? null,
+            'synthesis_hash' => $synthesis['hash'] ?? null,
             'version' => 1,
             'status' => AssessmentMomentStatus::Valid,
             'confirmed_by' => $author->id,

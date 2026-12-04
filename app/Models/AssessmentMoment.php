@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use App\Support\Hashing\CanonicalPayload;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
@@ -53,6 +54,8 @@ use LogicException;
  * @property int|null $assessment_profile_version_id
  * @property array<string, mixed> $basis
  * @property string $basis_hash
+ * @property array<string, mixed>|null $synthesis
+ * @property string|null $synthesis_hash
  * @property int $version
  * @property int|null $root_id
  * @property int|null $rectifies_id
@@ -68,7 +71,7 @@ use LogicException;
 #[Fillable([
     'class_id', 'academic_period_id', 'kind', 'label', 'reference_date', 'interval_starts_on',
     'interval_ends_on', 'origin', 'period_sheet_id', 'accumulated_sheet_id', 'interim_assessment_id',
-    'assessment_profile_version_id', 'basis', 'basis_hash', 'version', 'root_id', 'rectifies_id',
+    'assessment_profile_version_id', 'basis', 'basis_hash', 'synthesis', 'synthesis_hash', 'version', 'root_id', 'rectifies_id',
     'rectification_reason', 'status', 'superseded_at', 'annulled_at', 'annulled_by', 'annulment_reason',
     'confirmed_by', 'confirmed_at',
 ])]
@@ -139,11 +142,25 @@ class AssessmentMoment extends Model
             'interval_starts_on' => 'date',
             'interval_ends_on' => 'date',
             'basis' => 'array',
+            'synthesis' => 'array',
             'version' => 'integer',
             'superseded_at' => 'datetime',
             'annulled_at' => 'datetime',
             'confirmed_at' => 'datetime',
         ];
+    }
+
+    /** Se este momento preservou a avaliação contínua do Quadro Síntese. */
+    public function hasSynthesis(): bool
+    {
+        return $this->synthesis_hash !== null;
+    }
+
+    /** O documento congelado ainda corresponde ao seu hash (falha fechada ao abrir). */
+    public function synthesisIsIntact(): bool
+    {
+        return $this->synthesis !== null
+            && $this->synthesis_hash === CanonicalPayload::hash($this->synthesis);
     }
 
     public function isValid(): bool

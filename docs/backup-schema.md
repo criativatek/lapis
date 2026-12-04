@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 26 (atual) | `Supported` | Como a v25, acrescentando o estado **anulado** aos momentos de consolidação (`assessment_moments[].status = annulled`) e os seus três dados — `annulled_at`, `annulled_by_email` e `annulment_reason` — e aceitando fundamentações v2 (com o bloco `rectification`) — E08, conclusão. Um backup v25 (sem esses campos) restaura como antes. Um backup v26 é recusado por código anterior (`UnsupportedNewer`). Ver [Momentos anulados (schema v26)](#momentos-anulados-schema-v26) |
+| 27 (atual) | `Supported` | Como a v26, acrescentando aos momentos de **final do ano** a **avaliação contínua do Quadro Síntese** congelada: `assessment_moments[].synthesis` (documento autossuficiente) e `synthesis_hash` — E08, conclusão (parte B). Ambos ou nenhum, só em `year_final`. Um backup v25 ou v26 (sem esses campos) restaura como antes. Um backup v27 é recusado por código anterior (`UnsupportedNewer`). Ver [Avaliação contínua do final do ano (schema v27)](#avalia%C3%A7%C3%A3o-cont%C3%ADnua-do-final-do-ano-schema-v27) |
+| 26 | `LegacyCompatible` | Como a v25, acrescentando o estado **anulado** aos momentos de consolidação (`assessment_moments[].status = annulled`) e os seus três dados — `annulled_at`, `annulled_by_email` e `annulment_reason` — e aceitando fundamentações v2 (com o bloco `rectification`) — E08, conclusão. Um backup v25 (sem esses campos) restaura como antes. Um backup v26 é recusado por código anterior (`UnsupportedNewer`). Ver [Momentos anulados (schema v26)](#momentos-anulados-schema-v26) |
 | 25 | `LegacyCompatible` | Como a v24, acrescentando `evaluation_sheet_exports` (as **Pautas guardadas**, com o conteúdo congelado e o hash) e `assessment_moments` (os **momentos de consolidação** que as agrupam, com a cadeia de versões, a fundamentação e o motivo das retificações) — E08, terceira etapa. Ausentes num backup v≤24 ⇒ nenhum momento, e tudo o resto importa como antes. Um backup v25 é recusado por código anterior (`UnsupportedNewer`). Ver [Momentos de consolidação e Pautas guardadas (schema v25)](#momentos-de-consolida%C3%A7%C3%A3o-e-pautas-guardadas-schema-v25) |
 | 24 | `LegacyCompatible` | Como a v23, acrescentando `lesson_reminders` (issue #76): o **lembrete pessoal do professor numa aula** (`ulid`, `lesson_ulid`, `body`, `owner_email`, `created_at`, `updated_at`). Só saem os lembretes de QUEM EXPORTA — nunca os de um colega da turma nem os legados sem titular — e `lesson_summaries[].private_notes` deixa de existir no ficheiro. Ausente num backup v≤23 ⇒ zero lembretes. Um backup v24 é recusado por código anterior (`UnsupportedNewer`). Ver [Lembretes pessoais das aulas (schema v24)](#lembretes-pessoais-das-aulas-schema-v24) |
 | 23 | `LegacyCompatible` | Como a v22, acrescentando `instrument_student_comments` (0.200.0): o **comentário privado do professor sobre um aluno num elemento de avaliação** («Apanhado a copiar na Q2»). Uma linha por (elemento, inscrição), texto até 2000 carateres; um comentário vazio nunca existe, logo nunca é exportado. Só saem os dos elementos das turmas que a exportação já inclui. **Não viaja na importação de uma grelha para outra turma** — só no backup, que restaura a mesma turma. Ausente num backup v≤22 ⇒ zero comentários restaurados, nunca um erro, e nada é apagado no destino. Um backup v23 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os comentários em silêncio. Ver [Comentários sobre alunos (schema v23)](#coment%C3%A1rios-sobre-alunos-schema-v23) |
@@ -924,6 +925,7 @@ continuam disponíveis.
 | `rectification_reason` | texto ou `null` | texto do professor: viaja, como os motivos das retificações de classificações; nunca aparece nas razões da pré-visualização nem na auditoria |
 | `status`, `superseded_at` | `valid`/`superseded`/`annulled`, ISO 8601 ou `null` | coerentes entre si (`superseded_at` só no substituído) |
 | `annulled_at`, `annulled_by_email`, `annulment_reason` | ISO 8601 ou `null`, email ou `null`, texto ou `null` | **v26.** Só no estado `annulled` (data e motivo obrigatórios; o autor resolve-se como `confirmed_by_email`); ausentes num backup v25 |
+| `synthesis`, `synthesis_hash` | objeto, sha256 (ou `null` os dois) | **v27.** A avaliação contínua do Quadro Síntese congelada no final do ano. Ambos ou nenhum; só em `year_final`; **hash verificado** sobre o conteúdo relido (nada se recalcula); ausentes num backup v≤26 |
 | `confirmed_by_email`, `confirmed_at` | email ou `null`, ISO 8601 | autoria |
 
 **Validação** (`ValidateAssessmentMomentRows`). Cada linha é recusada por si
@@ -1007,6 +1009,22 @@ exatamente como `confirmed_by` — só fica preenchido quando o email é o de qu
 importação; senão fica vazio e a interface não nomeia ninguém. As fundamentações v2 (bloco
 `rectification`) restauram-se como qualquer outra: o hash verifica-as, e as v1 continuam a
 aceitar-se. Um backup v25 não tem estes campos: lê-se como «sem anulações».
+
+### Avaliação contínua do final do ano (schema v27)
+
+A v27 leva, em cada momento `year_final` que a tem, `synthesis` e `synthesis_hash`
+(ver [domain-model.md §10.8](domain-model.md)). O documento é versionado
+(`version: 1`) e só tem cópias literais: `weights_declared`; `units[]`
+(`label`, `weight_percent`); `domains[]` (`name`); e `students[]` com
+`enrollment_id`, `class_number`, `name`, a leitura global — `value`, `proposal`,
+`level` (`code`, `label`), `decision` (`status`, `level`, `value`) e `units[]`
+(`label`, `weight_percent`, `value`, `counted`) — e `domains[]` com a mesma
+leitura por domínio. O restauro **só insere**: valida que os dois campos vêm
+juntos, que o momento é um final do ano e que o hash confere com o conteúdo
+relido; senão o momento (e a sua cadeia) não se restaura, com a razão na
+pré-visualização. A síntese viaja com os momentos: se estes forem omitidos por
+tamanho, vai com eles (tudo ou nada). Um backup v26 não a tem e lê-se como «sem
+avaliação contínua guardada».
 
 ## Registos eliminados no destino e recuperação expressa
 

@@ -35,6 +35,7 @@ readiness.summary.notice_count
 readiness.summary.students_ready
 readiness.summary.students_total
 readiness.summary.students_with_notes
+saveDefaults.companion_titles = []
 saveDefaults.consolidating
 saveDefaults.effective_at
 saveDefaults.ends_on
