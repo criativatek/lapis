@@ -113,9 +113,9 @@ class InterimAssessmentController extends Controller
             }
         });
 
-        return redirect()
-            ->route('interim-assessments.show', [$class->ulid, $interim->ulid])
-            ->with('success', 'Avaliação intercalar guardada.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Avaliação intercalar guardada.']);
+
+        return redirect()->route('interim-assessments.show', [$class->ulid, $interim->ulid]);
     }
 
     public function show(SchoolClass $class, InterimAssessment $interimAssessment): Response
@@ -189,7 +189,9 @@ class InterimAssessmentController extends Controller
             ['class_id' => $class->id, 'interim_assessment_id' => $interimAssessment->id],
         );
 
-        return back()->with('success', 'Nome atualizado. A fotografia não mudou.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Nome atualizado. A fotografia não mudou.']);
+
+        return back();
     }
 
     /**
@@ -254,8 +256,8 @@ class InterimAssessmentController extends Controller
             ['class_id' => $class->id, 'interim_assessment_id' => $interimAssessmentId],
         );
 
-        return redirect()
-            ->route('results.statistics', [$class->ulid])
-            ->with('success', 'Avaliação intercalar eliminada.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Avaliação intercalar eliminada.']);
+
+        return redirect()->route('results.statistics', [$class->ulid]);
     }
 }

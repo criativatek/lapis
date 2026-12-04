@@ -121,6 +121,17 @@ php artisan config:cache && php artisan route:cache && php artisan view:cache
 php artisan up
 EOF
 
+# 5a. 0.214.0 em diante, DEPOIS da migração e com a aplicação já no ar (passo
+#     opcional, a pedido): integrar no histórico consolidado as Pautas guardadas e
+#     as avaliações intercalares anteriores aos momentos. É IDEMPOTENTE e
+#     OPCIONAL para o funcionamento — sem ele os registos antigos continuam
+#     visíveis como antes. Primeiro a simulação (só contagens, não escreve nada),
+#     depois, se fizerem sentido, o mesmo sem --dry-run:
+#       php artisan lapis:assessment-moments:convert-legacy --dry-run
+#       php artisan lapis:assessment-moments:convert-legacy
+#     Aceita --organization=<id|ulid> e --class=<ulid>. Ver
+#     docs/assessment-moments-recovery.md.
+
 # 5b. Reiniciar o render no servidor — tem o bundle em memória e continuaria a
 #     servir o da release anterior.
 ssh lapis-prod 'sudo systemctl restart lapis-ssr'

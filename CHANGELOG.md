@@ -25,6 +25,99 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.214.0] — 2026-12-08
+
+> **Histórico anterior à consolidação (E08, decisão do ponto 9 da issue #199 — última etapa).**
+> As Pautas guardadas e as avaliações intercalares anteriores aos momentos passam a poder
+> integrar o histórico consolidado, sem tocar no conteúdo e sem reconstruir o passado. O esquema
+> de backup sobe para a **v29**. **Inclui uma migração** (`legacy_conversion` na origem dos
+> momentos e CHECK do conteúdo alargado; só alargamento). A conversão em si é um comando,
+> **opcional**: sem ele os registos antigos continuam visíveis como antes.
+
+### Adicionado
+
+- **`php artisan lapis:assessment-moments:convert-legacy [--dry-run] [--organization=] [--class=]`.**
+  Idempotente, por organização e em transação por turma. Um momento convertido é só um
+  cabeçalho: aponta para o payload ou a fotografia que já existem (nem um byte, nem o hash,
+  muda) e não captura nada de novo. Uma intercalar dá um momento `interim`; uma Pauta guardada
+  dá um momento com UMA só leitura (a do período ou a acumulada, conforme o âmbito), porque a
+  outra nunca foi capturada. Só se convertem registos cujo conteúdo passa a verificação de
+  integridade; os restantes ficam como estão e são contados. A saída tem contagens, nunca nomes;
+  um evento de auditoria por organização, sem causador.
+- **Origem `legacy_conversion`** («Histórico anterior à consolidação»). Autor e instante são os
+  originais do registo (o autor pode ser nulo), nunca de quem corre a conversão. O tipo vem só do
+  que o registo diz: `interim` se for uma intercalar ou o payload disser intercalar; `period_final`
+  se o payload disser final e o título guardado for o título estrutural do final, construído com
+  o rótulo do período congelado no payload; `custom` em todos os outros casos (incluindo um
+  payload que não diz o momento). Nunca `year_final`. O tipo vem só do próprio registo: não há
+  regra de «um formal por unidade», e nenhum registo é despromovido por causa de outro.
+- **Fundamentação honesta.** `legacy: true`, `unrecorded` (perfil e regras da altura, a outra
+  leitura, o intervalo), `derivation` (de onde veio cada campo do cabeçalho) e `profile: null`; o
+  perfil de hoje nunca se copia. Compara-se como «fundamentação não registada».
+- **Ao fim de um restauro bem-sucedido** a conversão corre para a organização em causa, para que
+  um backup antigo (sem momentos) fique integrado da mesma forma. Uma falha dela nunca falha o
+  restauro.
+- **Ecrãs.** O histórico lista-os com a etiqueta «Histórico anterior à consolidação» e a nota do
+  que não ficou registado; as faixas da pauta e da intercalar dizem o mesmo e não partem sem a
+  outra leitura. O apresentador expõe `is_legacy` e `legacy_note`. A secção das pautas soltas
+  passa a chamar-se «Histórico anterior à consolidação — registos originais» e só tem o que não
+  se pôde converter.
+- **Backup v29.** Os momentos convertidos viajam (origem nova, uma só pauta na coluna da sua
+  leitura); a validação só os aceita assim. Um backup v28 ou anterior restaura como antes.
+
+### Alterado
+
+- **Retificar um momento convertido** cria uma versão nativa com as duas leituras do estado de
+  hoje; a original fica preservada como substituída e a fundamentação regista «fundamentação
+  anterior não registada». Anular funciona como nos outros; eliminar uma intercalar convertida
+  continua recusado.
+- **Comparação de momentos.** Os convertidos entram com a leitura que têm; na que não têm ficam
+  «sem leitura». Nos momentos com intervalo personalizado a leitura diz-se «circunscrita ao
+  intervalo».
+- A linha temporal só trata como «companheira» a leitura acumulada de um momento que tem as duas
+  leituras: um registo convertido continua a ler-se exatamente como antes.
+
+### Corrigido
+
+Encontrado na validação no browser da candidata.
+
+- **Retificar e anular passam a ter a mesma permissão de consolidar.** A 0.210.0 excluía os
+  observadores de `rectifyAssessmentMoments`, mas guardar a Pauta, criar intercalares e publicar
+  classificações continuam autorizados por `update`, que os inclui: um observador consolidava um
+  momento e depois não o podia retificar nem anular. A habilidade volta a ser «leciona a turma»
+  (igual a `update`) e mantém-se como porta própria para a E09 distinguir os papéis.
+- **Confirmação visível** ao guardar a Pauta, retificar, anular e guardar, renomear ou eliminar
+  uma intercalar (a mensagem ia em `with('success')`, que nenhum ecrã lê; passa a toast). O texto
+  do motivo de uma anulação deixa de sair com ponto duplo.
+- **Quadro Síntese guardado** apresenta os valores como o Quadro vivo (uma casa decimal; o documento
+  continua a guardar o valor exato), diz «pesos iguais» quando os pesos não foram declarados e
+  mostra a proposta e a decisão numa escala numérica. O documento congelado não muda.
+- **Um final já consolidado não se duplica em silêncio.** Guardar a Pauta com o título de um final
+  (da unidade ou do ano) que já tem momento válido nativo é recusado — «Este momento já está
+  consolidado. Para o atualizar, retifique-o no histórico da pauta.» — e o formulário avisa antes de
+  submeter, com ligação ao histórico. Não se aplica às intercalares, aos personalizados, à grelha do
+  Inovar, nem a um final que só existe convertido (aí guardar cria o momento nativo). Quando o final
+  é de uma unidade que ainda não terminou, o formulário avisa que está a consolidar antecipadamente.
+  Publicar classificações trata os convertidos da mesma forma (não contam como já consolidado).
+- **Unidade que ainda não começou:** em vez do formulário de guardar a Pauta, uma nota.
+- **Conversão dos registos antigos:** o tipo vem só do próprio registo. Uma intercalar é sempre
+  `interim` (deixa de aparecer como «Personalizado»), e já não se despromove um registo por haver
+  outro mais recente na unidade. `formal_kind_not_assigned` deixa de se escrever (a leitura tolera-o
+  nos registos já existentes). Uma versão convertida substituída por uma retificação continua a
+  mostrar «Histórico anterior à consolidação».
+- **Textos e alvos tácteis:** «Ver a leitura acumulada / circunscrita …» na faixa da pauta; a pauta de
+  intervalo diz «Leitura circunscrita ao intervalo» em vez de «Âmbito: Período»; o diálogo de anular
+  da intercalar deixa de falar em «guarde a pauta de novo»; singular/plural no resumo do restauro; os
+  avisos de comparabilidade identificam os momentos pelo título e pela data; alvos de 44 px nas ações
+  novas; o «Até» do intervalo não aceita datas futuras.
+
+### Notas
+
+- Pós-migração: `php artisan lapis:assessment-moments:convert-legacy --dry-run` e, se as
+  contagens fizerem sentido, o mesmo sem `--dry-run` (docs/deployment.md).
+- `docs/assessment-moments-recovery.md`, `docs/backup-schema.md`, `docs/domain-model.md` §10.8 e
+  `docs/product-direction.md` §3 atualizados.
+
 ## [0.213.0] — 2026-12-07
 
 > **Momentos personalizados com intervalo de datas (E08, decisão do ponto 7 da

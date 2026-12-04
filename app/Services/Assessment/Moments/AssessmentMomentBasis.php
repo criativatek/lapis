@@ -5,6 +5,7 @@ namespace App\Services\Assessment\Moments;
 use App\Domain\Assessment\CalculationEngine;
 use App\Models\AssessmentMoment;
 use App\Models\AssessmentProfileVersion;
+use App\Models\ClassificationScope;
 use App\Models\EvaluationSheetExport;
 use App\Models\InterimAssessment;
 use App\Models\SchoolClass;
@@ -76,15 +77,7 @@ class AssessmentMomentBasis
             'version' => self::CURRENT_VERSION,
             'engine_version' => CalculationEngine::VERSION,
             'profile' => $version === null ? null : $this->profile($version),
-            'content' => array_filter([
-                'period_sheet' => $periodSheet === null ? null : $this->sheet($periodSheet),
-                'accumulated_sheet' => $accumulatedSheet === null ? null : $this->sheet($accumulatedSheet),
-                'interim_assessment' => $interim === null ? null : [
-                    'ulid' => $interim->ulid,
-                    'snapshot_version' => (int) $interim->snapshot_version,
-                    'snapshot_hash' => $interim->snapshot_hash,
-                ],
-            ], fn ($part): bool => $part !== null),
+            'content' => $this->content($periodSheet, $accumulatedSheet, $interim),
         ];
 
         if ($rectifying !== null) {
@@ -96,6 +89,53 @@ class AssessmentMomentBasis
             'hash' => CanonicalPayload::hash($basis),
             'profile_version_id' => $version?->id,
         ];
+    }
+
+    /**
+     * A FUNDAMENTAÇÃO DE UM REGISTO ANTERIOR À CONSOLIDAÇÃO (ConvertLegacyAssessmentRecords).
+     *
+     * Só diz o que o registo diz de si: o conteúdo (ulid, versão e hash) e o que NÃO
+     * ficou registado. O perfil, as regras e o motor da altura nunca foram guardados
+     * e NÃO se copiam do estado de hoje — `profile` é nulo e a comparação com
+     * outros momentos dá «fundamentação não registada». `legacy` marca-a como tal;
+     * `unrecorded` lista, por códigos estáveis, o que falta; `derivation` diz de onde
+     * veio cada campo do cabeçalho que não estava escrito no registo.
+     *
+     * @param  list<string>  $unrecorded
+     * @param  array<string, string>  $derivation
+     * @return array{basis: array<string, mixed>, hash: string, profile_version_id: null}
+     */
+    public function buildLegacy(?EvaluationSheetExport $sheet, ?InterimAssessment $interim, array $unrecorded, array $derivation): array
+    {
+        $isAccumulated = $sheet !== null && $sheet->scope === ClassificationScope::Accumulated;
+
+        $basis = [
+            'version' => self::CURRENT_VERSION,
+            'engine_version' => null,
+            'profile' => null,
+            'content' => $this->content($isAccumulated ? null : $sheet, $isAccumulated ? $sheet : null, $interim),
+            'legacy' => true,
+            'unrecorded' => $unrecorded,
+            'derivation' => $derivation,
+        ];
+
+        return ['basis' => $basis, 'hash' => CanonicalPayload::hash($basis), 'profile_version_id' => null];
+    }
+
+    /**
+     * @return array<string, array<string, mixed>>
+     */
+    protected function content(?EvaluationSheetExport $periodSheet, ?EvaluationSheetExport $accumulatedSheet, ?InterimAssessment $interim): array
+    {
+        return array_filter([
+            'period_sheet' => $periodSheet === null ? null : $this->sheet($periodSheet),
+            'accumulated_sheet' => $accumulatedSheet === null ? null : $this->sheet($accumulatedSheet),
+            'interim_assessment' => $interim === null ? null : [
+                'ulid' => $interim->ulid,
+                'snapshot_version' => (int) $interim->snapshot_version,
+                'snapshot_hash' => $interim->snapshot_hash,
+            ],
+        ], fn ($part): bool => $part !== null);
     }
 
     /**

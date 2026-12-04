@@ -46,7 +46,7 @@ function stateClasses(state: FormalMomentState): string {
                     <Link
                         v-if="moment.state === 'to_consolidate' && moment.href"
                         :href="moment.href"
-                        class="text-xs font-medium underline underline-offset-2 hover:no-underline"
+                        class="inline-flex min-h-11 items-center text-xs font-medium underline underline-offset-2 hover:no-underline md:min-h-0"
                         :aria-label="`Consolidar: ${moment.title}`"
                     >
                         Consolidar

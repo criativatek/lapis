@@ -24,15 +24,17 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Tests\Concerns\BuildsAssessmentMomentBackups;
 use Tests\Concerns\ConnectsToMysqlServer;
 use Tests\Concerns\SubscribesOrganizations;
+use Tests\Concerns\WithoutLegacyConversionOnRestore;
 use Tests\TestCase;
 
 /**
- * THE BACKUP AND THE RESTORE OF THE CONSOLIDATION MOMENTS, ON A REAL MYSQL (E08, schema v25 to v28).
+ * THE BACKUP AND THE RESTORE OF THE CONSOLIDATION MOMENTS, ON A REAL MYSQL (E08, schema v25 to v29).
  *
  * What only a real server decides:
  *
@@ -60,6 +62,7 @@ class BackupAssessmentMomentsMysqlTest extends TestCase
     use BuildsAssessmentMomentBackups;
     use ConnectsToMysqlServer;
     use SubscribesOrganizations;
+    use WithoutLegacyConversionOnRestore;
 
     private const DATABASE = 'lapis_backup_moments_scratch';
 
@@ -68,6 +71,7 @@ class BackupAssessmentMomentsMysqlTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        $this->withoutLegacyConversionOnRestore();
 
         if (env('RECTIFICATION_MYSQL_SCRATCH') !== '1') {
             $this->markTestSkipped('Defina RECTIFICATION_MYSQL_SCRATCH=1 para provar os momentos de consolidação em MySQL.');
@@ -316,6 +320,81 @@ class BackupAssessmentMomentsMysqlTest extends TestCase
     }
 
     #[Test]
+    public function the_content_check_accepts_a_converted_moment_with_one_pauta_or_an_interim_and_nothing_else(): void
+    {
+        $this->momentWorld($this->teacher);
+        $template = (array) $this->scratch()->table('assessment_moments')->orderBy('id')->first();
+        $sheets = $this->scratch()->table('evaluation_sheet_exports')->orderBy('id')->pluck('id')->all();
+        $next = 0;
+
+        $insert = function (array $changes) use ($template, &$next): void {
+            $next++;
+            $this->scratch()->table('assessment_moments')->insert([
+                ...array_diff_key($template, ['id' => 1]),
+                'ulid' => (string) Str::ulid(),
+                'rectifies_id' => null, 'root_id' => null, 'rectification_reason' => null, 'version' => 1,
+                'status' => 'valid', 'superseded_at' => null, 'annulled_at' => null, 'annulled_by' => null, 'annulment_reason' => null,
+                'synthesis' => null, 'synthesis_hash' => null,
+                'period_sheet_id' => null, 'accumulated_sheet_id' => null, 'interim_assessment_id' => null,
+                ...$changes,
+            ]);
+        };
+
+        // Accepted: a converted moment with ONE Pauta, in either column.
+        $insert(['origin' => 'legacy_conversion', 'period_sheet_id' => $sheets[0]]);
+        $insert(['origin' => 'legacy_conversion', 'accumulated_sheet_id' => $sheets[1]]);
+
+        $refused = [
+            'two pautas with the converted origin' => ['origin' => 'legacy_conversion', 'period_sheet_id' => $sheets[2], 'accumulated_sheet_id' => $sheets[3]],
+            'no content with the converted origin' => ['origin' => 'legacy_conversion'],
+            'one pauta with another origin' => ['origin' => 'evaluation_sheet', 'period_sheet_id' => $sheets[2]],
+            'an unknown origin' => ['origin' => 'invented', 'period_sheet_id' => $sheets[2], 'accumulated_sheet_id' => $sheets[3]],
+        ];
+
+        foreach ($refused as $why => $changes) {
+            try {
+                $insert($changes);
+                $this->fail("O CHECK devia recusar: {$why}.");
+            } catch (QueryException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+
+        // The other origins still need the two Pautas (or the interim assessment).
+        $insert(['origin' => 'evaluation_sheet', 'period_sheet_id' => $sheets[2], 'accumulated_sheet_id' => $sheets[3]]);
+    }
+
+    #[Test]
+    public function the_migration_that_adds_the_converted_origin_refuses_to_go_back_while_one_exists(): void
+    {
+        $this->momentWorld($this->teacher);
+        $template = (array) $this->scratch()->table('assessment_moments')->orderBy('id')->first();
+        $sheet = $this->scratch()->table('evaluation_sheet_exports')->orderBy('id')->value('id');
+
+        $this->scratch()->table('assessment_moments')->insert([
+            ...array_diff_key($template, ['id' => 1]),
+            'ulid' => (string) Str::ulid(),
+            'origin' => 'legacy_conversion', 'period_sheet_id' => $sheet, 'accumulated_sheet_id' => null, 'interim_assessment_id' => null,
+            'rectifies_id' => null, 'root_id' => null, 'rectification_reason' => null, 'version' => 1,
+            'status' => 'valid', 'superseded_at' => null, 'annulled_at' => null, 'annulled_by' => null, 'annulment_reason' => null,
+            'synthesis' => null, 'synthesis_hash' => null,
+        ]);
+
+        $migration = require base_path('database/migrations/2026_12_08_000100_allow_legacy_conversion_moment_origin.php');
+
+        try {
+            $migration->down();
+            $this->fail('A migração devia recusar-se a reverter.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('convertidos', $exception->getMessage());
+        }
+
+        $clause = (string) $this->scratch()->table('information_schema.CHECK_CONSTRAINTS')
+            ->where('CONSTRAINT_SCHEMA', self::DATABASE)->where('CONSTRAINT_NAME', 'assessment_moments_origin_check')->value('CHECK_CLAUSE');
+        $this->assertStringContainsString('legacy_conversion', $clause);
+    }
+
+    #[Test]
     public function the_hashes_hold_after_the_json_column_has_reordered_and_reread_them(): void
     {
         $this->momentWorld($this->teacher);
@@ -425,6 +504,8 @@ class BackupAssessmentMomentsMysqlTest extends TestCase
             && $schema->hasColumn('assessment_moments', 'annulled_at')
             && $schema->hasColumn('assessment_moments', 'synthesis')
             && $schema->hasColumn('evaluation_sheet_exports', 'interval_starts_on')
+            && str_contains((string) $this->scratch()->table('information_schema.CHECK_CONSTRAINTS')
+                ->where('CONSTRAINT_SCHEMA', self::DATABASE)->where('CONSTRAINT_NAME', 'assessment_moments_origin_check')->value('CHECK_CLAUSE'), 'legacy_conversion')
             && $this->scratch()->table('scales')->exists()
             && $this->scratch()->table('information_schema.COLUMNS')
                 ->where('TABLE_SCHEMA', self::DATABASE)->where('TABLE_NAME', 'assessment_moments')->where('COLUMN_NAME', 'confirmed_by')

@@ -12,6 +12,8 @@ enum AssessmentMomentOrigin: string
     case InovarExport = 'inovar_export';
     case InterimAssessment = 'interim_assessment';
     case ClassificationPublish = 'classification_publish';
+    /** Um registo anterior à consolidação histórica, ao qual só se acrescentou o cabeçalho. */
+    case LegacyConversion = 'legacy_conversion';
 
     public function label(): string
     {
@@ -20,6 +22,12 @@ enum AssessmentMomentOrigin: string
             self::InovarExport => 'Grelha do Inovar',
             self::InterimAssessment => 'Avaliação intercalar',
             self::ClassificationPublish => 'Classificações publicadas',
+            self::LegacyConversion => 'Histórico anterior à consolidação',
         };
+    }
+
+    public function isLegacy(): bool
+    {
+        return $this === self::LegacyConversion;
     }
 }

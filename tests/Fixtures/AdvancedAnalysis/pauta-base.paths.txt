@@ -36,13 +36,18 @@ readiness.summary.students_ready
 readiness.summary.students_total
 readiness.summary.students_with_notes
 saveDefaults.companion_titles = []
+saveDefaults.consolidated_titles = []
 saveDefaults.consolidating
 saveDefaults.effective_at
 saveDefaults.ends_on
+saveDefaults.final_closes
+saveDefaults.final_title
+saveDefaults.interval_max_ends_on
 saveDefaults.moment_label
 saveDefaults.moment_titles[]
 saveDefaults.period_ulid
 saveDefaults.starts_on
+saveDefaults.unit_started
 saveDefaults.year_ends_on
 saveDefaults.year_final_title
 saveDefaults.year_starts_on

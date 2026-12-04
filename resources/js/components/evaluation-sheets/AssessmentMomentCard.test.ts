@@ -76,6 +76,33 @@ function chain(version: Partial<AssessmentMomentVersion>): AssessmentMomentChain
 }
 
 describe('AssessmentMomentCard', () => {
+    it('uma versão convertida substituída por uma retificação continua a dizer «Histórico anterior à consolidação»', () => {
+        const base = chain({ readings: [reading({ ulid: 'p2' })], version: 2, ulid: 'm2', rectified_by: 'Ana Martins', rectified_at: '2026-12-20T10:00:00+00:00' });
+        const wrapper = mount(AssessmentMomentCard, {
+            props: {
+                classUlid: 'c1',
+                chain: {
+                    key: 'm1',
+                    versions: [
+                        base.versions[0],
+                        { ...chain({ readings: [reading({ ulid: 'p1' })], status: 'superseded', is_valid: false, is_legacy: true }).versions[0], ulid: 'm1', status_label: 'substituída' },
+                    ],
+                },
+            },
+        });
+
+        expect(wrapper.get('[data-testid="moment-superseded"]').text()).toContain('Histórico anterior à consolidação');
+        expect(wrapper.find('[data-testid="moment-legacy-badge"]').exists()).toBe(false);
+    });
+
+    it('as ligações das leituras têm alvos de 44 px', () => {
+        const wrapper = mount(AssessmentMomentCard, {
+            props: { classUlid: 'c1', chain: chain({ readings: [reading({ ulid: 'p1' })] }) },
+        });
+
+        expect(wrapper.get('ul a').classes()).toContain('min-h-11');
+    });
+
     it('num momento de intervalo próprio diz o intervalo e nomeia as duas leituras', () => {
         const wrapper = mount(AssessmentMomentCard, {
             props: {
@@ -120,5 +147,38 @@ describe('AssessmentMomentCard', () => {
         expect(wrapper.text()).toContain('Período');
         expect(wrapper.text()).toContain('Só o período');
         expect(wrapper.text()).toContain('O ano até esta data');
+    });
+
+    it('um registo anterior à consolidação diz-o, com a nota do que falta, e só mostra a leitura que existe', () => {
+        const note =
+            'Guardado antes da consolidação histórica: só existe a leitura do período; os critérios da altura não ficaram registados.';
+        const wrapper = mount(AssessmentMomentCard, {
+            props: {
+                classUlid: 'c1',
+                chain: chain({
+                    origin: 'legacy_conversion',
+                    origin_label: 'Histórico anterior à consolidação',
+                    is_legacy: true,
+                    legacy_note: note,
+                    readings: [reading({ ulid: 'p1' })],
+                }),
+            },
+        });
+
+        expect(wrapper.find('[data-testid="moment-legacy-badge"]').text()).toBe('Histórico anterior à consolidação');
+        expect(wrapper.find('[data-testid="moment-legacy-note"]').text()).toBe(note);
+        expect(wrapper.text()).toContain('Só o período');
+        expect(wrapper.text()).not.toContain('O ano até esta data');
+        // Retificar continua permitido, e avisa que a versão nova leva as duas leituras de hoje.
+        expect(wrapper.find('[data-testid="moment-rectify-button"]').exists()).toBe(true);
+    });
+
+    it('um momento nativo não tem etiqueta nem nota de histórico anterior', () => {
+        const wrapper = mount(AssessmentMomentCard, {
+            props: { classUlid: 'c1', chain: chain({ readings: [reading({ ulid: 'p1' })] }) },
+        });
+
+        expect(wrapper.find('[data-testid="moment-legacy-badge"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="moment-legacy-note"]').exists()).toBe(false);
     });
 });

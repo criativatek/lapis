@@ -53,6 +53,19 @@ function banner(overrides: Partial<Banner> = {}): Banner {
 }
 
 describe('AssessmentMomentBanner', () => {
+    it('a ligação à outra leitura diz «leitura acumulada» e «circunscrita», e nunca «leitura acumulado»', () => {
+        const withLabel = mount(AssessmentMomentBanner, {
+            props: { classUlid: 'c1', moment: banner({ other_reading: { ulid: 'acc-1', scope_label: 'Acumulado', reading_label: 'Leitura acumulada do ano' } }) },
+        });
+        expect(withLabel.text()).toContain('Ver a leitura acumulada do ano');
+
+        const interval = mount(AssessmentMomentBanner, {
+            props: { classUlid: 'c1', moment: banner({ other_reading: { ulid: 'p-1', scope_label: 'Período', reading_label: 'Leitura circunscrita ao intervalo' } }) },
+        });
+        expect(interval.text()).toContain('Ver a leitura circunscrita ao intervalo');
+        expect(interval.text()).not.toContain('leitura período');
+    });
+
     it('numa pauta válida diz o momento, a leitura e liga à outra leitura', () => {
         const wrapper = mount(AssessmentMomentBanner, { props: { classUlid: 'c1', moment: banner() } });
 
@@ -168,5 +181,32 @@ describe('AssessmentMomentBanner', () => {
         const wrapper = mount(AssessmentMomentBanner, { props: { classUlid: 'c1', moment: banner() } });
 
         expect(wrapper.find('[data-testid="moment-interval"]').exists()).toBe(false);
+    });
+
+    it('numa pauta de um registo anterior à consolidação diz-o e não parte sem a outra leitura', () => {
+        const note =
+            'Guardado antes da consolidação histórica: só existe a leitura do período; os critérios da altura não ficaram registados.';
+        const wrapper = mount(AssessmentMomentBanner, {
+            props: {
+                classUlid: 'c1',
+                moment: banner({ origin: 'legacy_conversion', is_legacy: true, legacy_note: note, other_reading: null }),
+            },
+        });
+
+        expect(wrapper.find('[data-testid="moment-legacy-note"]').text()).toBe(note);
+        expect(wrapper.text()).toContain('leitura circunscrita ao período');
+        expect(wrapper.find('a').exists()).toBe(false);
+    });
+
+    it('na etiqueta de uma intercalar convertida diz o mesmo', () => {
+        const wrapper = mount(AssessmentMomentBanner, {
+            props: {
+                classUlid: 'c1',
+                variant: 'tag',
+                moment: banner({ is_legacy: true, legacy_note: 'Guardado antes da consolidação histórica: só existe a fotografia da altura.' }),
+            },
+        });
+
+        expect(wrapper.find('[data-testid="moment-legacy-note"]').text()).toContain('só existe a fotografia da altura');
     });
 });

@@ -173,6 +173,16 @@ class AssessmentMoment extends Model
         return $this->status === AssessmentMomentStatus::Annulled;
     }
 
+    /**
+     * Se é um registo anterior à consolidação histórica, ao qual só se
+     * acrescentou o cabeçalho (ConvertLegacyAssessmentRecords): a fundamentação
+     * da altura não ficou registada e uma pauta traz UMA só leitura.
+     */
+    public function isLegacy(): bool
+    {
+        return $this->origin === AssessmentMomentOrigin::LegacyConversion;
+    }
+
     /** Se o conteúdo é uma fotografia intercalar (e não as duas pautas). */
     public function isInterim(): bool
     {

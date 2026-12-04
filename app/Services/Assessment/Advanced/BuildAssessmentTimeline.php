@@ -357,6 +357,9 @@ class BuildAssessmentTimeline
         // acumulado ignorado», que passaria a aparecer em cada pauta guardada.
         $companions = AssessmentMoment::query()
             ->where('class_id', $class->getKey())
+            // Só a leitura acumulada de um momento que TEM as duas: um registo anterior à
+            // consolidação (uma só pauta) continua a ler-se exatamente como antes.
+            ->whereNotNull('period_sheet_id')
             ->whereNotNull('accumulated_sheet_id')
             ->pluck('accumulated_sheet_id')
             ->map(fn ($id): int => (int) $id)

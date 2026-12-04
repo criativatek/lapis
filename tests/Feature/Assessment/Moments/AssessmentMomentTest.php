@@ -52,12 +52,15 @@ class AssessmentMomentTest extends TestCase
     {
         parent::setUp();
 
+        // O relógio ANTES de qualquer dado: os dados nascem na data do teste,
+        // seja qual for o dia em que a suite corre.
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
+
         $this->teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
         $this->seed(DemoDataSeeder::class);
 
         // O relógio ANTES de qualquer dado: o «1.º Semestre» da demonstração
         // vai de 14/09/2026 a 29/01/2027 e uma data futura é recusada.
-        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
     }
 
     /**
@@ -764,6 +767,7 @@ class AssessmentMomentTest extends TestCase
         $this->assertFalse($banner['is_valid']);
         $this->assertSame('period', $banner['reading']);
         $this->assertSame($firstAccumulatedUlid, $banner['other_reading']['ulid']);
+        $this->assertSame('Leitura acumulada do ano', $banner['other_reading']['reading_label']);
         $this->assertSame($second->periodSheet->ulid, $banner['valid_version']['sheet_ulid']);
         $this->assertSame('Corrigi a classificação da Carolina.', $banner['superseded_by']['reason']);
 

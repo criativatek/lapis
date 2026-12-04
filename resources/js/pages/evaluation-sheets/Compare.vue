@@ -105,6 +105,11 @@ const reading = ref<'accumulated' | 'period'>(props.filters.leitura);
 
 const dateFormatter = new Intl.DateTimeFormat('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
+/** O momento pelo título E pela data: dois momentos podem ter o mesmo título. */
+function momentName(moment: { title: string; reference_date: string } | undefined): string {
+    return moment === undefined ? '—' : `«${moment.title}» (${formatDate(moment.reference_date)})`;
+}
+
 function formatDate(value: string): string {
     return dateFormatter.format(new Date(value));
 }
@@ -273,10 +278,10 @@ function studentName(row: StudentRow): string {
                         <div class="space-y-1">
                             <p class="font-medium">
                                 <template v-if="warning.moment.comparability?.status === 'not_comparable'">
-                                    Entre «{{ warning.previous?.title }}» e «{{ warning.moment.title }}» os resultados não são diretamente comparáveis.
+                                    Entre {{ momentName(warning.previous) }} e {{ momentName(warning.moment) }} os resultados não são diretamente comparáveis.
                                 </template>
                                 <template v-else>
-                                    Entre «{{ warning.previous?.title }}» e «{{ warning.moment.title }}» não se sabe se os resultados são comparáveis.
+                                    Entre {{ momentName(warning.previous) }} e {{ momentName(warning.moment) }} não se sabe se os resultados são comparáveis.
                                 </template>
                             </p>
                             <p>

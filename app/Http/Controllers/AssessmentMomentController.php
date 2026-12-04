@@ -14,6 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
 
 /**
  * Retificar ou anular um momento histórico da avaliação.
@@ -54,7 +55,9 @@ class AssessmentMomentController extends Controller
             throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
         }
 
-        return back()->with('success', 'Momento retificado. A versão anterior foi preservada.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Momento retificado. A versão anterior foi preservada.']);
+
+        return back();
     }
 
     public function annul(Request $request, SchoolClass $class, AssessmentMoment $moment): RedirectResponse
@@ -73,7 +76,9 @@ class AssessmentMomentController extends Controller
             throw ValidationException::withMessages(['reason' => $exception->getMessage()]);
         }
 
-        return back()->with('success', 'Momento anulado. Nada foi apagado: continua consultável.');
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Momento anulado. Nada foi apagado: continua consultável.']);
+
+        return back();
     }
 
     protected function user(Request $request): User

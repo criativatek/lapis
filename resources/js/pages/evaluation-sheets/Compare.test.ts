@@ -86,6 +86,8 @@ describe('Compare — comparar momentos', () => {
         const warnings = wrapper.find('[data-test="comparability-warnings"]').text();
 
         expect(warnings).toContain('não são diretamente comparáveis');
+        // Os momentos identificam-se pelo título E pela data (dois podem ter o mesmo título).
+        expect(warnings).toMatch(/«Momento A» \(15\/10\/2026\)/);
         expect(warnings).toContain('escala; arredondamento');
         expect(wrapper.find('[data-test="class-table"]').text()).not.toContain('p.p.');
         expect(wrapper.find('[data-test="class-table"]').text()).toContain('Não diretamente comparável');

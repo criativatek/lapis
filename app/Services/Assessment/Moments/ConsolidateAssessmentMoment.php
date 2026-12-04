@@ -4,6 +4,7 @@ namespace App\Services\Assessment\Moments;
 
 use App\Domain\Export\GeneratedExportFile;
 use App\Models\AcademicPeriod;
+use App\Models\AcademicYear;
 use App\Models\AssessmentMoment;
 use App\Models\AssessmentMomentKind;
 use App\Models\AssessmentMomentOrigin;
@@ -18,6 +19,7 @@ use App\Services\Assessment\CaptureEvaluationSheet;
 use App\Services\Audit\AuditLog;
 use App\Support\Assessment\AssessmentInterval;
 use App\Support\Assessment\AssessmentMomentException;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -163,7 +165,7 @@ class ConsolidateAssessmentMoment
      *
      * Título estrutural do período, data de referência por omissão, âmbito do
      * período como pauta pedida e a acumulada como companheira. Se já existe um
-     * momento VÁLIDO de final de período para a turma e o período, não faz
+     * momento VÁLIDO (nativo) de final de período para a turma e o período, não faz
      * nada: o professor retifica quando quiser.
      *
      * NUNCA IMPEDE NEM REVERTE A PUBLICAÇÃO. Chama-se DEPOIS de a transação da
@@ -225,12 +227,9 @@ class ConsolidateAssessmentMoment
             return null;
         }
 
-        $already = AssessmentMoment::query()
-            ->where('class_id', $class->id)
-            ->where('academic_period_id', $period->id)
-            ->where('kind', AssessmentMomentKind::PeriodFinal)
-            ->where('status', AssessmentMomentStatus::Valid)
-            ->exists();
+        // Um momento convertido de registos antigos é história, não uma
+        // consolidação feita agora: publicar cria o nativo ao lado dele.
+        $already = $this->nativeValid($class, AssessmentMomentKind::PeriodFinal, $period)->exists();
 
         return [
             'state' => match (true) {
@@ -277,6 +276,83 @@ class ConsolidateAssessmentMoment
             ->exists();
 
         return $exists ? null : $other;
+    }
+
+    /**
+     * O FINAL ESTRUTURAL QUE ESTE TÍTULO REPRESENTARIA, se já está consolidado.
+     *
+     * Guardar a Pauta com o título de um final (da unidade, ou do ano na última
+     * unidade) quando já existe um momento VÁLIDO desse tipo para a turma não
+     * cria um segundo em silêncio: o professor retifica o que existe. Só conta o
+     * momento nativo — um convertido de registos antigos é história, e guardar
+     * cria o momento nativo ao lado dele. Não se aplica à intercalar (várias por
+     * unidade são legítimas), aos títulos personalizados nem aos intervalos
+     * próprios; e quem chama decide quando perguntar (a grelha do Inovar nunca).
+     */
+    public function alreadyConsolidated(SchoolClass $class, AcademicPeriod $period, string $label, SheetMomentKind $moment): bool
+    {
+        if ($moment !== SheetMomentKind::Final) {
+            return false;
+        }
+
+        $kind = $this->structuralKind($class->academicYear, $period, $label);
+
+        return $kind !== null && $this->nativeValid($class, $kind, $period)->exists();
+    }
+
+    /**
+     * Os títulos estruturais (finais) que já têm momento consolidado nativo, em
+     * todas as unidades do ano: o formulário de guardar avisa antes de submeter.
+     *
+     * @param  iterable<AcademicPeriod>  $periods
+     * @return list<string>
+     */
+    public function consolidatedTitles(SchoolClass $class, iterable $periods): array
+    {
+        $titles = [];
+        $last = null;
+
+        foreach ($periods as $period) {
+            $last = $period;
+
+            if ($this->nativeValid($class, AssessmentMomentKind::PeriodFinal, $period)->exists()) {
+                $titles[] = $this->sheets->suggestedLabel($period, SheetMomentKind::Final);
+            }
+        }
+
+        if ($last !== null && $this->sheets->closesTheYear($last)
+            && $this->nativeValid($class, AssessmentMomentKind::YearFinal, $last)->exists()) {
+            $titles[] = $this->sheets->yearFinalTitle($class->academicYear);
+        }
+
+        return array_values(array_unique($titles));
+    }
+
+    /**
+     * @return Builder<AssessmentMoment>
+     */
+    protected function nativeValid(SchoolClass $class, AssessmentMomentKind $kind, AcademicPeriod $period): Builder
+    {
+        return AssessmentMoment::query()
+            ->where('class_id', $class->id)
+            ->where('kind', $kind)
+            ->when($kind === AssessmentMomentKind::PeriodFinal, fn ($query) => $query->where('academic_period_id', $period->id))
+            ->where('status', AssessmentMomentStatus::Valid)
+            ->where('origin', '!=', AssessmentMomentOrigin::LegacyConversion);
+    }
+
+    /** O tipo de final que um título estrutural resolve, ou null se é personalizado. */
+    protected function structuralKind(AcademicYear $year, AcademicPeriod $period, string $label): ?AssessmentMomentKind
+    {
+        if ($label === $this->sheets->suggestedLabel($period, SheetMomentKind::Final)) {
+            return AssessmentMomentKind::PeriodFinal;
+        }
+
+        if ($this->sheets->closesTheYear($period) && $label === $this->sheets->yearFinalTitle($year)) {
+            return AssessmentMomentKind::YearFinal;
+        }
+
+        return null;
     }
 
     protected function otherScope(ClassificationScope $scope): ClassificationScope
@@ -410,19 +486,9 @@ class ConsolidateAssessmentMoment
             return AssessmentMomentKind::Interim;
         }
 
-        $period = $primary->academicPeriod;
-
-        if ($primary->moment_label === $this->sheets->suggestedLabel($period, SheetMomentKind::Final)) {
-            return AssessmentMomentKind::PeriodFinal;
-        }
-
         // O final do ano letivo: o título estrutural do ano, e só na ÚLTIMA
         // unidade temporal. Noutra unidade é um título personalizado qualquer.
-        if ($this->sheets->closesTheYear($period)
-            && $primary->moment_label === $this->sheets->yearFinalTitle($primary->schoolClass->academicYear)) {
-            return AssessmentMomentKind::YearFinal;
-        }
-
-        return AssessmentMomentKind::Custom;
+        return $this->structuralKind($primary->schoolClass->academicYear, $primary->academicPeriod, $primary->moment_label)
+            ?? AssessmentMomentKind::Custom;
     }
 }

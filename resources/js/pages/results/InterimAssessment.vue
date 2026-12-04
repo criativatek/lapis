@@ -366,6 +366,7 @@ function print(): void {
         <AnnulMomentDialog
             v-if="moment && canAnnul"
             v-model:open="annulOpen"
+            interim
             :class-ulid="schoolClass.ulid"
             :moment-ulid="moment.ulid"
             :description="`${interim.name} · Versão ${moment.version}`"

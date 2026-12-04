@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\BuildsAssessmentMomentBackups;
 use Tests\Concerns\SubscribesOrganizations;
+use Tests\Concerns\WithoutLegacyConversionOnRestore;
 use Tests\TestCase;
 
 /**
@@ -22,10 +23,12 @@ class AssessmentMomentsRoundTripTest extends TestCase
     use BuildsAssessmentMomentBackups;
     use RefreshDatabase;
     use SubscribesOrganizations;
+    use WithoutLegacyConversionOnRestore;
 
     protected function setUp(): void
     {
         parent::setUp();
+        $this->withoutLegacyConversionOnRestore();
 
         Storage::fake('local');
         $this->teacher = User::factory()->create();

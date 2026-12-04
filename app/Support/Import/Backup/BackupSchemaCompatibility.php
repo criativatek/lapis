@@ -7,7 +7,14 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (28) is what GenerateDataExport writes today. Version 28 (E08) adds, to an
+ * CURRENT (29) is what GenerateDataExport writes today. Version 29 (E08) adds the
+ * `legacy_conversion` ORIGIN to `assessment_moments`: the header that integrates a Pauta or an interim
+ * assessment kept before the consolidation (no new column). Such a moment carries exactly ONE Pauta
+ * (in the column of its own reading, the other null) or the interim assessment, version 1, never a
+ * year-final, and a basis that says `legacy`. A backup ≤28 restores as before (and the app then
+ * converts the loose records it brought, see ConvertLegacyAssessmentRecords); v29 is refused by
+ * earlier code (unsupported newer): it would otherwise reject the origin and leave the Pautas loose.
+ * Version 28 (E08) adds, to an
  * `evaluation_sheet_exports` row, `interval_starts_on` and `interval_ends_on` — the interval of a
  * custom moment's reading — both null or both a date with start ≤ end, and coherent with the
  * frozen payload (`payload.interval`) and with the moment that holds the Pauta (a `custom` moment
@@ -177,7 +184,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 28;
+    public const int CURRENT = 29;
 
     public const int MINIMUM_SUPPORTED = 2;
 

@@ -32,7 +32,7 @@ function sentence(moment: FormalMoment): string {
                 v-if="moment.href"
                 :href="moment.href"
                 preserve-scroll
-                class="font-medium text-foreground underline underline-offset-2 hover:no-underline"
+                class="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2 hover:no-underline md:min-h-0"
                 :aria-label="`Consolidar: ${moment.title}`"
             >
                 Consolidar

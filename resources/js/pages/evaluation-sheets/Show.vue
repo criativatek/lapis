@@ -512,6 +512,30 @@ watch(
 
 const canSave = computed(() => props.saveDefaults !== null && props.saveDefaults !== undefined && props.sheet !== null);
 
+/** Uma unidade que ainda não começou não tem nada para guardar: em vez do formulário, uma nota. */
+const unitStarted = computed(() => props.saveDefaults?.unit_started !== false);
+
+/** O título escolhido designa uma pauta própria, e não o final estrutural (intervalo próprio). */
+const isOwnInterval = computed(() => useInterval.value && usesCustomTitle.value);
+
+/** O final que se vai guardar já está consolidado: retifica-se no histórico, não se duplica. */
+const alreadyConsolidated = computed(
+    () =>
+        saveForm.moment === 'final' &&
+        !isOwnInterval.value &&
+        (props.saveDefaults?.consolidated_titles ?? []).includes(saveForm.moment_label),
+);
+
+/** O final de uma unidade que ainda não terminou: guardar é confirmá-lo antecipadamente. */
+const closingEarly = computed(
+    () =>
+        saveForm.moment === 'final' &&
+        !isOwnInterval.value &&
+        !alreadyConsolidated.value &&
+        props.saveDefaults?.final_closes === false &&
+        [props.saveDefaults.final_title, props.saveDefaults.year_final_title].includes(saveForm.moment_label),
+);
+
 function submitSave(): void {
     if (!props.saveDefaults) {
         return;
@@ -591,13 +615,16 @@ function submitSave(): void {
 
         <div class="print-hide flex flex-wrap items-center gap-3">
             <button
-                v-if="canSave"
+                v-if="canSave && unitStarted"
                 type="button"
                 class="rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90"
                 @click="showSaveForm = !showSaveForm"
             >
                 Guardar esta pauta
             </button>
+            <p v-else-if="canSave" class="text-sm text-muted-foreground" data-testid="unit-not-started">
+                Esta unidade ainda não começou; não há nada para guardar.
+            </p>
             <!-- «Preparar fecho» ABRE UMA LEITURA, não uma ação: o que está
                  completo, o que merece um olhar, o que não se aplica. Nada
                  aqui fecha, bloqueia ou decide — avisar, nunca impedir. -->
@@ -725,7 +752,7 @@ function submitSave(): void {
         <FormalMomentNotice v-if="formalMoments?.length" :moments="formalMoments" />
 
         <form
-            v-if="canSave && showSaveForm"
+            v-if="canSave && unitStarted && showSaveForm"
             class="print-hide space-y-3 rounded-lg border border-border bg-muted/10 px-4 py-3"
             @submit.prevent="submitSave"
         >
@@ -820,7 +847,7 @@ function submitSave(): void {
                                 type="date"
                                 required
                                 :min="saveForm.interval_starts_on || saveDefaults?.year_starts_on"
-                                :max="saveDefaults?.year_ends_on"
+                                :max="saveDefaults?.interval_max_ends_on ?? saveDefaults?.year_ends_on"
                                 class="min-h-11 w-full rounded-md border border-border bg-background px-3 py-1.5 text-sm md:min-h-9"
                             />
                             <InputError :message="saveForm.errors.interval_ends_on" />
@@ -837,6 +864,22 @@ function submitSave(): void {
                 </div>
             </div>
 
+            <p
+                v-if="alreadyConsolidated"
+                class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900"
+                data-testid="already-consolidated"
+            >
+                Este momento já está consolidado. Para o atualizar, retifique-o no
+                <Link :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico`" class="font-medium underline">histórico da pauta</Link>.
+            </p>
+            <p
+                v-if="closingEarly"
+                class="rounded-md border border-border bg-muted/30 px-3 py-2 text-sm text-muted-foreground"
+                data-testid="closing-early"
+            >
+                A unidade ainda não terminou: está a consolidar o momento final antecipadamente.
+            </p>
+
             <label v-if="companionTitle" class="flex items-start gap-2 text-sm" data-testid="consolidate-also">
                 <input v-model="saveForm.consolidate_also" type="checkbox" class="mt-1 size-4" />
                 <span>
@@ -850,14 +893,14 @@ function submitSave(): void {
             <div class="flex gap-2">
                 <button
                     type="submit"
-                    :disabled="saveForm.processing"
-                    class="rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-60"
+                    :disabled="saveForm.processing || alreadyConsolidated"
+                    class="inline-flex min-h-11 items-center rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-60 md:min-h-9"
                 >
                     {{ saveForm.processing ? 'A guardar…' : 'Guardar' }}
                 </button>
                 <button
                     type="button"
-                    class="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
+                    class="inline-flex min-h-11 items-center rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40 md:min-h-9"
                     @click="showSaveForm = false"
                 >
                     Cancelar

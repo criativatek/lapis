@@ -97,7 +97,7 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
             <Link
                 v-if="comparable"
                 :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/comparar`"
-                class="ml-4 text-sm text-primary hover:underline"
+                class="ml-4 inline-flex min-h-11 items-center text-sm text-primary hover:underline md:min-h-0"
                 data-test="compare-moments-link"
             >
                 Comparar momentos →
@@ -127,9 +127,10 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
 
         <section v-if="entries.length" aria-labelledby="legacy-heading" class="space-y-3">
         <div>
-            <h2 id="legacy-heading" class="text-sm font-semibold">Guardadas antes da consolidação histórica</h2>
+            <h2 id="legacy-heading" class="text-sm font-semibold">Histórico anterior à consolidação — registos originais</h2>
             <p class="text-xs text-muted-foreground">
-                Pautas guardadas antes de existirem momentos. Abrem como sempre abriram; não têm versões nem retificação.
+                Pautas guardadas antes de existirem momentos que não foi possível integrar no histórico consolidado.
+                Abrem como sempre abriram; não têm versões nem retificação.
             </p>
         </div>
         <ul class="space-y-3">

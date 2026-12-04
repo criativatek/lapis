@@ -134,8 +134,30 @@ class PresentAssessmentMoment
             'annulled_at' => $moment->annulled_at?->toIso8601String(),
             'annulled_by' => $moment->annuller?->name,
             'annulment_reason' => $moment->annulment_reason,
+            // Só num registo anterior à consolidação histórica (só tem o cabeçalho, e o que o
+            // conteúdo não diz sozinho — os critérios da altura — nunca ficou registado): os
+            // momentos que nunca estiveram nesse caso respondem exatamente o que sempre responderam.
+            ...($moment->isLegacy() ? ['is_legacy' => true, 'legacy_note' => $this->legacyNote($moment)] : []),
             ...$this->criteria($moment),
         ];
+    }
+
+    /**
+     * O que um momento convertido NÃO tem, dito em poucas palavras.
+     */
+    protected function legacyNote(AssessmentMoment $moment): ?string
+    {
+        if (! $moment->isLegacy()) {
+            return null;
+        }
+
+        $what = match (true) {
+            $moment->isInterim() => 'só existe a fotografia da altura',
+            $moment->period_sheet_id !== null => 'só existe a leitura do período',
+            default => 'só existe a leitura acumulada do ano',
+        };
+
+        return "Guardado antes da consolidação histórica: {$what}; os critérios da altura não ficaram registados.";
     }
 
     /**
@@ -225,17 +247,27 @@ class PresentAssessmentMoment
         return [
             ...$this->summary($moment),
             'reading' => $export->scope->value,
-            'reading_label' => $moment->periodSheet?->hasCustomInterval() === true
-                ? ($isPeriod ? 'Leitura circunscrita ao intervalo' : AssessmentInterval::accumulatedReadingLabel($moment->interval_ends_on))
-                : ($isPeriod ? 'Leitura circunscrita ao período' : 'Leitura acumulada do ano'),
+            'reading_label' => $this->readingLabel($moment, $isPeriod),
             'other_reading' => $other === null ? null : [
                 'ulid' => $other->ulid,
                 'scope_label' => $other->scope->label(),
+                // Como o texto da ligação diz a outra leitura («Ver a leitura acumulada do ano»).
+                'reading_label' => $this->readingLabel($moment, ! $isPeriod),
             ],
             'valid_version' => $this->validVersionLink($moment, $valid, $validSheet?->ulid, null),
             'superseded_by' => $this->supersededBy($moment),
             'chain_annulment' => $this->chainAnnulment($moment),
         ];
+    }
+
+    /** A leitura circunscrita ou acumulada de um momento, dita pelo que ele é. */
+    protected function readingLabel(AssessmentMoment $moment, bool $circumscribed): string
+    {
+        if ($moment->periodSheet?->hasCustomInterval() === true) {
+            return $circumscribed ? 'Leitura circunscrita ao intervalo' : AssessmentInterval::accumulatedReadingLabel($moment->interval_ends_on);
+        }
+
+        return $circumscribed ? 'Leitura circunscrita ao período' : 'Leitura acumulada do ano';
     }
 
     /**
@@ -339,7 +371,7 @@ class PresentAssessmentMoment
     /** O período, tal como o conteúdo congelado o diz. */
     protected function periodLabel(AssessmentMoment $moment): ?string
     {
-        $payload = $moment->periodSheet?->payload;
+        $payload = ($moment->periodSheet ?? $moment->accumulatedSheet)?->payload;
 
         if (is_array($payload)) {
             return isset($payload['period']['label']) ? (string) $payload['period']['label'] : null;

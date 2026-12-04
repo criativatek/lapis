@@ -101,11 +101,14 @@ class RectifyAssessmentMoment
             } else {
                 $oldPeriod = $previous->periodSheet;
                 $oldAccumulated = $previous->accumulatedSheet;
-                $sheetMoment = SheetMomentKind::fromRequest($oldPeriod->payload['moment']['kind'] ?? null);
+                // Um momento convertido do histórico anterior tem UMA só leitura: a
+                // versão nova captura as duas, a partir do estado de hoje.
+                $oldAny = $oldPeriod ?? $oldAccumulated;
+                $sheetMoment = SheetMomentKind::fromRequest($oldAny->payload['moment']['kind'] ?? null);
 
                 // UM MOMENTO DE INTERVALO volta a ser lido com o MESMO intervalo
                 // (as datas literais do original), nas duas leituras.
-                $interval = AssessmentInterval::maybe($oldPeriod->interval_starts_on, $oldPeriod->interval_ends_on);
+                $interval = AssessmentInterval::maybe($oldAny->interval_starts_on, $oldAny->interval_ends_on);
 
                 $newPeriod = $this->captureSheet($previous, ClassificationScope::Period, $sheetMoment, $actor, $referenceDate, $interval);
                 $newAccumulated = $this->captureSheet($previous, ClassificationScope::Accumulated, $sheetMoment, $actor, $referenceDate, $interval);
@@ -114,7 +117,8 @@ class RectifyAssessmentMoment
                 // «nada mudou» conta também a avaliação contínua.
                 $synthesis = $previous->kind === AssessmentMomentKind::YearFinal ? $this->synthesis->capture($class) : null;
 
-                if ($this->sameSheet($newPeriod, $oldPeriod)
+                if ($oldPeriod !== null && $oldAccumulated !== null
+                    && $this->sameSheet($newPeriod, $oldPeriod)
                     && $this->sameSheet($newAccumulated, $oldAccumulated)
                     && ($synthesis['hash'] ?? null) === $previous->synthesis_hash) {
                     throw AssessmentMomentException::nothingChanged();

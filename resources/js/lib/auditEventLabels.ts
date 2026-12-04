@@ -44,6 +44,7 @@ const labels: Record<string, string> = {
     'assessment_moment.consolidated': 'Momento da avaliação consolidado',
     'assessment_moment.rectified': 'Momento da avaliação retificado',
     'assessment_moment.annulled': 'Momento da avaliação anulado',
+    'assessment_moments.legacy_converted': 'Registos anteriores integrados no histórico da avaliação',
     'record.created': 'Registo criado',
     'record.updated': 'Registo atualizado',
     'record.deleted': 'Registo eliminado',

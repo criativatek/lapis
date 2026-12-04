@@ -80,6 +80,7 @@ const validHref = computed(() => {
         >
             Momento · {{ versionText }}
         </span>
+        <span v-if="moment.is_legacy && moment.legacy_note" data-testid="moment-legacy-note">{{ moment.legacy_note }}</span>
         <span v-if="moment.is_annulled" data-testid="moment-annulled-text">
             Anulado<template v-if="moment.annulled_by"> por {{ moment.annulled_by }}</template
             ><template v-if="annulmentDate"> em {{ annulmentDate }}</template>. Motivo: {{ moment.annulment_reason }}. Continua
@@ -114,6 +115,9 @@ const validHref = computed(() => {
         <p class="font-medium">
             Momento: {{ moment.title }} · {{ moment.kind_label }} · {{ versionText }}
         </p>
+        <p v-if="moment.is_legacy && moment.legacy_note" class="mt-1" data-testid="moment-legacy-note">
+            {{ moment.legacy_note }}
+        </p>
         <p v-if="moment.has_custom_interval" class="mt-1" data-testid="moment-interval">
             Intervalo personalizado: <strong>{{ moment.interval_label }}</strong>
         </p>
@@ -124,7 +128,7 @@ const validHref = computed(() => {
                 :href="`/classes/${classUlid}/pauta-avaliacao/historico/${moment.other_reading.ulid}`"
                 class="font-medium underline-offset-2 hover:underline"
             >
-                Ver a leitura {{ moment.other_reading.scope_label.toLowerCase() }}
+                Ver a {{ (moment.other_reading.reading_label ?? `leitura ${moment.other_reading.scope_label}`).toLowerCase() }}
             </Link>
         </p>
         <p v-if="moment.rectification_reason" class="mt-1">
