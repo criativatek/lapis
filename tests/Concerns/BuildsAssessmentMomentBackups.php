@@ -36,7 +36,7 @@ trait BuildsAssessmentMomentBackups
         $this->inTenant($teacher->personalOrganization(), function () use ($teacher, $class, $period, $enrollments): void {
             // The factory leaves the profile's rounding mode empty; the sheet needs one.
             DB::table('assessment_profile_versions')->where('id', $class->assessment_profile_version_id)
-                ->update(['rounding_mode' => 'half_up', 'absence_mode' => 'exclude']);
+                ->update(['rounding_mode' => 'half_up', 'absence_mode' => 'exclude_all']);
 
             [, $moment] = app(ConsolidateAssessmentMoment::class)->captureAndConsolidate(
                 $class, $period, ClassificationScope::Period, '1.º Período — final', Carbon::parse('2025-12-15'),
