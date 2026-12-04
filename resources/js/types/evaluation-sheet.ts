@@ -497,3 +497,75 @@ export type InovarExportPreparation = {
     moment_label: string;
     effective_at: string;
 };
+
+/**
+ * O tipo de um momento de consolidação.
+ * `year_final` está previsto no servidor e nenhum fluxo o cria ainda.
+ */
+export type AssessmentMomentKind = 'interim' | 'period_final' | 'year_final' | 'custom';
+
+/**
+ * O que qualquer ecrã diz de um momento. Os rótulos temporais vêm do conteúdo
+ * congelado, nunca do período como está configurado hoje.
+ */
+export type AssessmentMomentSummary = {
+    ulid: string;
+    kind: AssessmentMomentKind;
+    /** «Intercalar», «Final — 1.º Semestre», «Personalizado». */
+    kind_label: string;
+    title: string;
+    period_label: string | null;
+    reference_date: string;
+    interval_starts_on: string;
+    interval_ends_on: string;
+    confirmed_at: string;
+    confirmed_by: string | null;
+    origin: string;
+    origin_label: string;
+    version: number;
+    status: 'valid' | 'superseded';
+    status_label: string;
+    is_valid: boolean;
+    superseded_at: string | null;
+    /** O motivo com que ESTA versão retificou a anterior. Null na primeira. */
+    rectification_reason: string | null;
+};
+
+/** Uma versão de um momento, no histórico da Pauta. */
+export type AssessmentMomentVersion = AssessmentMomentSummary & {
+    /** As duas leituras (período e acumulada); null num momento de fotografia intercalar. */
+    readings: EvaluationSheetHistoryEntry[] | null;
+    interim: { ulid: string; name: string } | null;
+};
+
+/** As versões de um momento: a válida primeiro, as substituídas a seguir. */
+export type AssessmentMomentChain = {
+    key: string;
+    versions: AssessmentMomentVersion[];
+};
+
+/** Para onde ir a partir de uma versão substituída. */
+export type AssessmentMomentValidLink = {
+    ulid: string;
+    version: number;
+    sheet_ulid: string | null;
+    interim_ulid: string | null;
+};
+
+/** A retificação que substituiu uma versão, com o seu motivo. */
+export type AssessmentMomentSupersededBy = {
+    version: number;
+    reason: string | null;
+    confirmed_at: string;
+    confirmed_by: string | null;
+};
+
+/** A faixa de uma pauta guardada aberta, ou a etiqueta de uma avaliação intercalar. */
+export type AssessmentMomentBanner = AssessmentMomentSummary & {
+    /** Só nas pautas: qual das duas leituras se está a ver. */
+    reading?: string;
+    reading_label?: string;
+    other_reading?: { ulid: string; scope_label: string } | null;
+    valid_version: AssessmentMomentValidLink | null;
+    superseded_by: AssessmentMomentSupersededBy | null;
+};

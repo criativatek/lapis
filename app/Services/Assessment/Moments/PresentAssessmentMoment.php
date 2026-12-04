@@ -1,0 +1,236 @@
+<?php
+
+namespace App\Services\Assessment\Moments;
+
+use App\Models\AssessmentMoment;
+use App\Models\EvaluationSheetExport;
+use App\Models\InterimAssessment;
+use App\Models\SchoolClass;
+use Illuminate\Support\Collection;
+
+/**
+ * O que os ecrãs dizem de um momento — só LEITURA do que ficou guardado.
+ *
+ * Os rótulos temporais vêm dos payloads congelados e nunca do período como
+ * está configurado hoje: renomear «1.º Semestre» em fevereiro não reescreve o
+ * que o histórico diz de dezembro.
+ */
+class PresentAssessmentMoment
+{
+    /**
+     * As cadeias da turma, com a versão válida primeiro e as substituídas a
+     * seguir, da mais recente para a mais antiga.
+     *
+     * @param  callable(EvaluationSheetExport): array<string, mixed>  $sheetEntry  a linha de uma pauta, como o histórico a diz
+     * @return array<int, array<string, mixed>>
+     */
+    public function chains(SchoolClass $class, callable $sheetEntry): array
+    {
+        $moments = AssessmentMoment::query()
+            ->where('class_id', $class->id)
+            ->with(['periodSheet.exporter', 'accumulatedSheet.exporter', 'interimAssessment', 'confirmer'])
+            ->orderByDesc('version')
+            ->get();
+
+        return $moments
+            ->groupBy(fn (AssessmentMoment $moment): int => $moment->chainRootId())
+            ->map(function (Collection $versions) use ($class, $sheetEntry): array {
+                $versions = $versions->sortByDesc('version')->values();
+                $valid = $versions->first(fn (AssessmentMoment $moment): bool => $moment->isValid()) ?? $versions->first();
+
+                return [
+                    'key' => $valid->ulid,
+                    'versions' => $versions->sortBy(fn (AssessmentMoment $moment): int => $moment->isValid() ? 0 : 1)
+                        ->values()
+                        ->map(fn (AssessmentMoment $moment): array => $this->version($class, $moment, $sheetEntry))
+                        ->all(),
+                    'sort' => $valid->confirmed_at->getTimestamp() * 100000 + $valid->id,
+                ];
+            })
+            ->sortByDesc('sort')
+            ->map(fn (array $chain): array => ['key' => $chain['key'], 'versions' => $chain['versions']])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * @param  callable(EvaluationSheetExport): array<string, mixed>  $sheetEntry
+     * @return array<string, mixed>
+     */
+    protected function version(SchoolClass $class, AssessmentMoment $moment, callable $sheetEntry): array
+    {
+        $readings = null;
+
+        if (! $moment->isInterim()) {
+            $readings = [];
+
+            foreach ([$moment->periodSheet, $moment->accumulatedSheet] as $sheet) {
+                if ($sheet !== null) {
+                    $readings[] = $sheetEntry($sheet);
+                }
+            }
+        }
+
+        return [
+            ...$this->summary($moment),
+            'readings' => $readings,
+            'interim' => $moment->interimAssessment === null ? null : [
+                'ulid' => $moment->interimAssessment->ulid,
+                'name' => $moment->interimAssessment->name,
+            ],
+        ];
+    }
+
+    /**
+     * Os campos de um momento que qualquer ecrã usa.
+     *
+     * @return array<string, mixed>
+     */
+    public function summary(AssessmentMoment $moment): array
+    {
+        $periodLabel = $this->periodLabel($moment);
+
+        return [
+            'ulid' => $moment->ulid,
+            'kind' => $moment->kind->value,
+            'kind_label' => $moment->kind->displayLabel($periodLabel),
+            'title' => $moment->label,
+            'period_label' => $periodLabel,
+            'reference_date' => $moment->reference_date->toDateString(),
+            'interval_starts_on' => $moment->interval_starts_on->toDateString(),
+            'interval_ends_on' => $moment->interval_ends_on->toDateString(),
+            'confirmed_at' => $moment->confirmed_at->toIso8601String(),
+            'confirmed_by' => $moment->confirmer?->name,
+            'origin' => $moment->origin->value,
+            'origin_label' => $moment->origin->label(),
+            'version' => $moment->version,
+            'status' => $moment->status->value,
+            'status_label' => $moment->status->label(),
+            'is_valid' => $moment->isValid(),
+            'superseded_at' => $moment->superseded_at?->toIso8601String(),
+            'rectification_reason' => $moment->rectification_reason,
+        ];
+    }
+
+    /**
+     * A faixa de uma pauta guardada aberta: o momento a que pertence, a
+     * leitura que mostra e, se foi substituída, a versão válida.
+     *
+     * @return array<string, mixed>|null null nas pautas guardadas antes da consolidação
+     */
+    public function bannerForSheet(EvaluationSheetExport $export): ?array
+    {
+        $moment = AssessmentMoment::query()
+            ->where(fn ($query) => $query->where('period_sheet_id', $export->id)->orWhere('accumulated_sheet_id', $export->id))
+            ->with(['periodSheet', 'accumulatedSheet', 'confirmer'])
+            ->first();
+
+        if ($moment === null) {
+            return null;
+        }
+
+        $isPeriod = (int) $moment->period_sheet_id === (int) $export->id;
+        $other = $isPeriod ? $moment->accumulatedSheet : $moment->periodSheet;
+
+        $valid = $this->validVersionOf($moment);
+        $validSheet = $valid === null ? null : ($isPeriod ? $valid->periodSheet : $valid->accumulatedSheet);
+
+        return [
+            ...$this->summary($moment),
+            'reading' => $export->scope->value,
+            'reading_label' => $isPeriod ? 'Leitura circunscrita ao período' : 'Leitura acumulada do ano',
+            'other_reading' => $other === null ? null : [
+                'ulid' => $other->ulid,
+                'scope_label' => $other->scope->label(),
+            ],
+            'valid_version' => $this->validVersionLink($moment, $valid, $validSheet?->ulid, null),
+            'superseded_by' => $this->supersededBy($moment),
+        ];
+    }
+
+    /**
+     * A etiqueta de uma avaliação intercalar.
+     *
+     * @return array<string, mixed>|null null nas anteriores à consolidação
+     */
+    public function bannerForInterim(InterimAssessment $interim): ?array
+    {
+        $moment = AssessmentMoment::query()
+            ->where('interim_assessment_id', $interim->id)
+            ->with(['confirmer'])
+            ->first();
+
+        if ($moment === null) {
+            return null;
+        }
+
+        $valid = $this->validVersionOf($moment);
+
+        return [
+            ...$this->summary($moment),
+            'valid_version' => $this->validVersionLink($moment, $valid, null, $valid?->interimAssessment?->ulid),
+            'superseded_by' => $this->supersededBy($moment),
+        ];
+    }
+
+    protected function validVersionOf(AssessmentMoment $moment): ?AssessmentMoment
+    {
+        return AssessmentMoment::query()
+            ->inChainOf($moment)
+            ->where('status', 'valid')
+            ->with(['periodSheet', 'accumulatedSheet', 'interimAssessment'])
+            ->first();
+    }
+
+    /**
+     * Para onde ir a partir de uma versão substituída. Null na versão válida.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function validVersionLink(AssessmentMoment $moment, ?AssessmentMoment $valid, ?string $sheetUlid, ?string $interimUlid): ?array
+    {
+        if ($valid === null || $moment->isValid()) {
+            return null;
+        }
+
+        return [
+            'ulid' => $valid->ulid,
+            'version' => $valid->version,
+            'sheet_ulid' => $sheetUlid,
+            'interim_ulid' => $interimUlid,
+        ];
+    }
+
+    /**
+     * A retificação que substituiu esta versão, com o motivo que a justificou.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function supersededBy(AssessmentMoment $moment): ?array
+    {
+        $next = AssessmentMoment::query()->where('rectifies_id', $moment->id)->with('confirmer')->first();
+
+        return $next === null ? null : [
+            'version' => $next->version,
+            'reason' => $next->rectification_reason,
+            'confirmed_at' => $next->confirmed_at->toIso8601String(),
+            'confirmed_by' => $next->confirmer?->name,
+        ];
+    }
+
+    /** O período, tal como o conteúdo congelado o diz. */
+    protected function periodLabel(AssessmentMoment $moment): ?string
+    {
+        $payload = $moment->periodSheet?->payload;
+
+        if (is_array($payload)) {
+            return isset($payload['period']['label']) ? (string) $payload['period']['label'] : null;
+        }
+
+        $snapshot = $moment->interimAssessment?->snapshot;
+
+        return is_array($snapshot) && isset($snapshot['period']['label_snapshot'])
+            ? (string) $snapshot['period']['label_snapshot']
+            : null;
+    }
+}

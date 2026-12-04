@@ -385,7 +385,16 @@ class EvaluationSheetMomentsTest extends TestCase
             ]);
         });
 
-        $entries = $this->props($this->actingAs($teacher)->get("/classes/{$classUlid}/pauta-avaliacao/historico"))['entries'];
+        $history = $this->props($this->actingAs($teacher)->get("/classes/{$classUlid}/pauta-avaliacao/historico"));
+
+        // Uma guardada agora é um momento (com as suas duas leituras); a
+        // «Pauta antiga» não tem cabeçalho e continua nas entradas soltas.
+        $entries = collect($history['entries']);
+        foreach ($history['moments'] as $chain) {
+            foreach ($chain['versions'] as $version) {
+                $entries = $entries->merge($version['readings'] ?? []);
+            }
+        }
 
         $byLabel = [];
         foreach ($entries as $entry) {

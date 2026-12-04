@@ -3,12 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\AcademicPeriod;
+use App\Models\AssessmentMoment;
 use App\Models\InterimAssessment;
 use App\Models\SchoolClass;
 use App\Rules\BelongsToCurrentOrganization;
 use App\Services\Assessment\CaptureInterimAssessment;
 use App\Services\Assessment\CompareInterimToPeriodFinal;
+use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
+use App\Services\Assessment\Moments\PresentAssessmentMoment;
 use App\Services\Audit\AuditLog;
+use App\Support\Assessment\AssessmentMomentException;
 use App\Support\Assessment\DecisionScale;
 use App\Support\Assessment\InterimAssessmentException;
 use App\Support\Entitlements\Entitlements;
@@ -17,6 +21,7 @@ use App\Support\Usage\UsageRecorder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -32,7 +37,12 @@ use Inertia\Response;
  */
 class InterimAssessmentController extends Controller
 {
-    public function __construct(protected CaptureInterimAssessment $capture, protected AuditLog $audit) {}
+    public function __construct(
+        protected CaptureInterimAssessment $capture,
+        protected AuditLog $audit,
+        protected ConsolidateAssessmentMoment $moments,
+        protected PresentAssessmentMoment $presenter,
+    ) {}
 
     public function store(Request $request, SchoolClass $class, UsageRecorder $usage): RedirectResponse
     {
@@ -57,25 +67,33 @@ class InterimAssessmentController extends Controller
         $period = AcademicPeriod::query()->whereKey($validated['academic_period_id'])->firstOrFail();
 
         try {
-            $interim = $this->capture->capture(
-                $class,
-                $period,
-                Carbon::parse($validated['reference_date']),
-                $request->user(),
-                ['name' => $validated['name'], 'note' => $validated['note'] ?? null],
-            );
+            // GUARDAR É CONSOLIDAR (product-direction §3.2.5): a fotografia e o
+            // cabeçalho do momento nascem na mesma transação.
+            [$interim, $moment] = DB::transaction(function () use ($class, $period, $validated, $request): array {
+                $interim = $this->capture->capture(
+                    $class,
+                    $period,
+                    Carbon::parse($validated['reference_date']),
+                    $request->user(),
+                    ['name' => $validated['name'], 'note' => $validated['note'] ?? null],
+                );
+
+                return [$interim, $this->moments->fromInterimAssessment($interim, $request->user())];
+            });
         } catch (InterimAssessmentException $exception) {
             // The reason names the real boundary — the fix is always a
             // different date, and the teacher needs to know which one.
             throw ValidationException::withMessages(['reference_date' => $exception->getMessage()]);
         }
 
+        // UM SÓ EVENTO: o da avaliação intercalar, que passa a dizer também
+        // qual é o momento. Não há um segundo evento de consolidação.
         $this->audit->record(
             'interim_assessment.created',
             $interim,
             $request->user(),
             "Avaliação intercalar «{$interim->name}» guardada — {$class->label}.",
-            ['class_id' => $class->id, 'interim_assessment_id' => $interim->id],
+            ['class_id' => $class->id, 'interim_assessment_id' => $interim->id, 'assessment_moment_id' => $moment->id],
         );
 
         // Só conta uma fotografia que difere da anterior da mesma turma e período.
@@ -121,6 +139,7 @@ class InterimAssessmentController extends Controller
             // capability, and hiding a link is never what keeps anybody out.
             'canExportToInovar' => app(Entitlements::class)->allows('inovar_export'),
             'periodUlid' => $interimAssessment->academicPeriod->ulid,
+            'moment' => $this->presenter->bannerForInterim($interimAssessment),
             'interim' => [
                 'ulid' => $interimAssessment->ulid,
                 'name' => $interimAssessment->name,
@@ -203,14 +222,23 @@ class InterimAssessmentController extends Controller
         Gate::authorize('update', $class);
         abort_unless((int) $interimAssessment->class_id === (int) $class->id, 404);
 
-        // Nothing references an interim assessment yet, so deleting one loses
-        // only itself. The day Relatórios cite them, this becomes a revocation
-        // rather than a delete — the model is already immutable, which is the
-        // half that would be hard to add later (§44).
+        // AS VERSÕES PRESERVAM-SE (product-direction §3.4.2). Uma fotografia
+        // cujo momento foi retificado, ou que é ela própria uma retificação,
+        // é conteúdo de uma cadeia e não se elimina; as outras continuam a
+        // poder ser eliminadas, e levam o cabeçalho com elas.
+        $moment = AssessmentMoment::query()->where('interim_assessment_id', $interimAssessment->id)->first();
+
+        if ($moment !== null && $moment->isInRectificationChain()) {
+            throw ValidationException::withMessages(['delete' => AssessmentMomentException::inRectificationChain()->getMessage()]);
+        }
+
         $interimAssessmentId = $interimAssessment->id;
         $name = $interimAssessment->name;
 
-        $interimAssessment->delete();
+        DB::transaction(function () use ($moment, $interimAssessment): void {
+            $moment?->delete();
+            $interimAssessment->delete();
+        });
 
         $this->audit->record(
             'interim_assessment.deleted',

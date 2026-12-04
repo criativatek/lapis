@@ -1,0 +1,282 @@
+<script setup lang="ts">
+import { Link, router } from '@inertiajs/vue3';
+import { computed, ref, watch } from 'vue';
+import EvaluationSheetEntryLinks from '@/components/evaluation-sheets/EvaluationSheetEntryLinks.vue';
+import InputError from '@/components/InputError.vue';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import type { AssessmentMomentChain, AssessmentMomentVersion } from '@/types';
+
+/**
+ * UM MOMENTO DA AVALIAÇÃO e as suas versões.
+ *
+ * A versão válida vem primeiro e as substituídas ficam por baixo, visíveis e
+ * marcadas como tal: uma retificação não apaga o que antes estava válido, e
+ * quem o consultar tem de o poder fazer (product-direction §3.4). Tudo o que
+ * se lê aqui vem do que ficou guardado — nenhuma leitura é recalculada.
+ *
+ * «RETIFICAR» CRIA A VERSÃO SEGUINTE e pede o motivo. Não fecha nada nem
+ * altera a pauta viva: só guarda de novo o estado de hoje como versão válida.
+ */
+const props = withDefaults(defineProps<{
+    classUlid: string;
+    chain: AssessmentMomentChain;
+    /** Presentation only: o servidor recusa na mesma quem não pode escrever. */
+    canRectify?: boolean;
+}>(), { canRectify: true });
+
+const valid = computed(() => props.chain.versions.find((version) => version.is_valid) ?? props.chain.versions[0]);
+const superseded = computed(() => props.chain.versions.filter((version) => version.ulid !== valid.value.ulid));
+
+const dateFormatter = new Intl.DateTimeFormat('pt-PT', { day: '2-digit', month: '2-digit', year: 'numeric' });
+const dateTimeFormatter = new Intl.DateTimeFormat('pt-PT', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+});
+
+function formatDate(value: string): string {
+    return dateFormatter.format(new Date(value));
+}
+
+function formatDateTime(value: string): string {
+    return dateTimeFormatter.format(new Date(value));
+}
+
+function versionLabel(version: AssessmentMomentVersion): string {
+    return `Versão ${version.version} — ${version.status_label}`;
+}
+
+// ------------------------------------------------------------- retificação
+const open = ref(false);
+const reason = ref('');
+const submitting = ref(false);
+const errors = ref<Record<string, string>>({});
+const idPrefix = computed(() => `rectify-moment-${valid.value.ulid}`);
+const canSubmit = computed(() => !submitting.value && reason.value.trim().length >= 10);
+
+watch(open, (isOpen) => {
+    if (isOpen) {
+        reason.value = '';
+        errors.value = {};
+    }
+});
+
+function submit(): void {
+    if (!canSubmit.value) {
+        return;
+    }
+
+    router.post(
+        `/classes/${props.classUlid}/momentos/${valid.value.ulid}/retificar`,
+        { reason: reason.value.trim() },
+        {
+            preserveScroll: true,
+            onStart: () => (submitting.value = true),
+            onFinish: () => (submitting.value = false),
+            onSuccess: () => {
+                open.value = false;
+            },
+            onError: (received: Record<string, string>) => {
+                errors.value = received;
+            },
+        },
+    );
+}
+</script>
+
+<template>
+    <li class="rounded-lg border border-border bg-background p-4" data-testid="moment-card">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-2">
+                    <h2 class="font-medium">{{ valid.title }}</h2>
+                    <span class="rounded-full border border-border bg-muted/40 px-2 py-0.5 text-[11px] font-medium">
+                        {{ valid.kind_label }}
+                    </span>
+                    <span
+                        class="rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                        :class="
+                            valid.is_valid
+                                ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+                                : 'border-border bg-muted/40 text-muted-foreground'
+                        "
+                        data-testid="moment-version"
+                    >
+                        {{ versionLabel(valid) }}
+                    </span>
+                </div>
+                <dl class="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+                    <div class="flex gap-1">
+                        <dt>Data de referência:</dt>
+                        <dd class="font-medium text-foreground">{{ formatDate(valid.reference_date) }}</dd>
+                    </div>
+                    <div class="flex gap-1">
+                        <dt>Confirmado em:</dt>
+                        <dd class="font-medium text-foreground">{{ formatDateTime(valid.confirmed_at) }}</dd>
+                    </div>
+                    <div class="flex gap-1">
+                        <dt>Por:</dt>
+                        <dd class="font-medium text-foreground">{{ valid.confirmed_by ?? '—' }}</dd>
+                    </div>
+                    <div class="flex gap-1">
+                        <dt>Origem:</dt>
+                        <dd class="font-medium text-foreground">{{ valid.origin_label }}</dd>
+                    </div>
+                </dl>
+                <p v-if="valid.rectification_reason" class="text-xs text-muted-foreground" data-testid="moment-reason">
+                    Motivo da retificação: <span class="text-foreground">{{ valid.rectification_reason }}</span>
+                </p>
+            </div>
+
+            <button
+                v-if="canRectify && valid.is_valid"
+                type="button"
+                class="min-h-11 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40 md:min-h-9"
+                data-testid="moment-rectify-button"
+                :aria-label="`Retificar ${valid.title}`"
+                @click="open = true"
+            >
+                Retificar
+            </button>
+        </div>
+
+        <!-- AS DUAS LEITURAS do mesmo momento — nunca entradas soltas. -->
+        <ul v-if="valid.readings" class="mt-3 space-y-2">
+            <li
+                v-for="reading in valid.readings"
+                :key="reading.ulid"
+                class="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/60 px-3 py-2"
+            >
+                <div class="text-sm">
+                    <Link
+                        :href="`/classes/${classUlid}/pauta-avaliacao/historico/${reading.ulid}`"
+                        class="font-medium hover:underline"
+                        :aria-label="`Abrir ${valid.title} — ${reading.scope_label}`"
+                    >
+                        {{ reading.scope_label }}
+                    </Link>
+                    <span class="ml-2 text-xs text-muted-foreground">
+                        {{ reading.scope === 'period' ? 'Só o período' : 'O ano até esta data' }}
+                    </span>
+                    <span v-if="reading.warning_count > 0" class="ml-2 text-[11px] text-amber-800">
+                        {{ reading.warning_count }} {{ reading.warning_count === 1 ? 'aviso' : 'avisos' }}
+                    </span>
+                </div>
+                <EvaluationSheetEntryLinks :class-ulid="classUlid" :entry="reading" />
+            </li>
+        </ul>
+
+        <p v-else-if="valid.interim" class="mt-3 text-sm">
+            <Link
+                :href="`/classes/${classUlid}/avaliacoes-intercalares/${valid.interim.ulid}`"
+                class="font-medium hover:underline"
+            >
+                Abrir a avaliação intercalar
+            </Link>
+        </p>
+
+        <!-- AS VERSÕES SUBSTITUÍDAS: preservadas, consultáveis, marcadas. -->
+        <div v-if="superseded.length > 0" class="mt-4 space-y-2 border-t border-border pt-3" data-testid="moment-superseded">
+            <p class="text-xs font-medium text-muted-foreground">Versões anteriores</p>
+            <ul class="space-y-2">
+                <li
+                    v-for="version in superseded"
+                    :key="version.ulid"
+                    class="rounded-md border border-dashed border-border bg-muted/20 px-3 py-2 text-sm"
+                >
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="rounded-full border border-border px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                            {{ versionLabel(version) }}
+                        </span>
+                        <span class="text-xs text-muted-foreground">
+                            confirmada em {{ formatDateTime(version.confirmed_at) }} por {{ version.confirmed_by ?? '—' }}
+                        </span>
+                        <template v-if="version.readings">
+                            <Link
+                                v-for="reading in version.readings"
+                                :key="reading.ulid"
+                                :href="`/classes/${classUlid}/pauta-avaliacao/historico/${reading.ulid}`"
+                                class="text-xs font-medium hover:underline"
+                                :aria-label="`Abrir a versão ${version.version} — ${reading.scope_label}`"
+                            >
+                                {{ reading.scope_label }}
+                            </Link>
+                        </template>
+                        <Link
+                            v-else-if="version.interim"
+                            :href="`/classes/${classUlid}/avaliacoes-intercalares/${version.interim.ulid}`"
+                            class="text-xs font-medium hover:underline"
+                        >
+                            Abrir a avaliação intercalar
+                        </Link>
+                    </div>
+                    <p v-if="version.rectification_reason" class="mt-1 text-xs text-muted-foreground">
+                        Motivo da retificação: <span class="text-foreground">{{ version.rectification_reason }}</span>
+                    </p>
+                </li>
+            </ul>
+        </div>
+
+        <Dialog v-model:open="open">
+            <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+                <DialogHeader>
+                    <DialogTitle>Retificar momento</DialogTitle>
+                    <DialogDescription>
+                        {{ valid.title }} · {{ versionLabel(valid) }}
+                    </DialogDescription>
+                </DialogHeader>
+
+                <form class="space-y-4" @submit.prevent="submit">
+                    <p class="text-sm text-muted-foreground">
+                        Retificar guarda de novo o estado de hoje como uma nova versão deste momento, com a mesma data de
+                        referência. A versão atual não se perde: fica preservada como substituída. Não altera a pauta nem
+                        as classificações em curso.
+                    </p>
+
+                    <div class="space-y-1">
+                        <label :for="`${idPrefix}-reason`" class="block text-sm font-medium">Motivo da retificação</label>
+                        <textarea
+                            :id="`${idPrefix}-reason`"
+                            v-model="reason"
+                            rows="4"
+                            maxlength="1000"
+                            required
+                            class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                            data-testid="moment-rectify-reason"
+                            :aria-describedby="`${idPrefix}-hint`"
+                        />
+                        <p :id="`${idPrefix}-hint`" class="text-xs text-muted-foreground">Mínimo de 10 caracteres.</p>
+                        <InputError :message="errors.reason" />
+                    </div>
+
+                    <DialogFooter>
+                        <button
+                            type="button"
+                            class="min-h-11 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40 md:min-h-9"
+                            @click="open = false"
+                        >
+                            Cancelar
+                        </button>
+                        <button
+                            type="submit"
+                            class="min-h-11 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50 md:min-h-9"
+                            :disabled="!canSubmit"
+                            data-testid="moment-rectify-submit"
+                        >
+                            {{ submitting ? 'A retificar…' : 'Retificar' }}
+                        </button>
+                    </DialogFooter>
+                </form>
+            </DialogContent>
+        </Dialog>
+    </li>
+</template>

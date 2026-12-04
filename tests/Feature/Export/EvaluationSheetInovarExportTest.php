@@ -475,7 +475,8 @@ class EvaluationSheetInovarExportTest extends TestCase
 
         /** @var array<string, mixed> $page */
         $page = $history->viewData('page');
-        $entry = $page['props']['entries'][0];
+        // A grelha pertence agora a um momento: a leitura do período é a que tem o ficheiro.
+        $entry = collect($page['props']['moments'][0]['versions'][0]['readings'])->firstWhere('has_file', true);
 
         $this->assertSame('Exportado com avisos', $entry['status_label']);
         $this->assertTrue($entry['has_file']);
@@ -648,7 +649,7 @@ class EvaluationSheetInovarExportTest extends TestCase
         // turma, e uma linha dessas fica exatamente como estava — nunca um
         // zero, nunca um F (§23). O que fica é o registo de que ela ficou vazia.
         $this->confirm($this->token($upload))->assertRedirect();
-        $this->assertSame(1, $this->asTenant(fn (): int => EvaluationSheetExport::query()->count()));
+        $this->assertSame(1, $this->asTenant(fn (): int => EvaluationSheetExport::query()->where('adapter', 'inovar')->count()));
     }
 
     #[Test]
@@ -711,7 +712,7 @@ class EvaluationSheetInovarExportTest extends TestCase
         $this->assertNotSame($one->id, $two->id);
         $this->assertNotSame($one->file_path, $two->file_path);
         $this->assertNotSame($one->file_checksum, $two->file_checksum);
-        $this->assertSame(2, $this->asTenant(fn (): int => EvaluationSheetExport::query()->count()));
+        $this->assertSame(2, $this->asTenant(fn (): int => EvaluationSheetExport::query()->where('adapter', 'inovar')->count()));
 
         // Os dois ficheiros continuam lá, cada um ligado ao seu registo.
         foreach ([$one, $two] as $export) {
@@ -1159,7 +1160,7 @@ class EvaluationSheetInovarExportTest extends TestCase
         // E só agora sai o ficheiro — com a escolha a viajar de novo, porque a
         // grelha é sempre relida e a decisão nunca fica implícita.
         $this->confirm($this->token($resolved), ['resolutions' => [4 => $chosen]])->assertRedirect();
-        $this->assertSame(1, $this->asTenant(fn (): int => EvaluationSheetExport::query()->count()));
+        $this->assertSame(1, $this->asTenant(fn (): int => EvaluationSheetExport::query()->where('adapter', 'inovar')->count()));
 
         @unlink($path);
         @unlink($grid['path']);

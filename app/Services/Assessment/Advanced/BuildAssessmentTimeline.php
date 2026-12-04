@@ -2,6 +2,7 @@
 
 namespace App\Services\Assessment\Advanced;
 
+use App\Models\AssessmentMoment;
 use App\Models\ClassificationScope;
 use App\Models\Domain;
 use App\Models\EvaluationSheetExport;
@@ -343,7 +344,22 @@ class BuildAssessmentTimeline
         $moments = [];
         $notices = [];
 
+        // A leitura ACUMULADA de um momento de consolidação não é um momento
+        // à parte: é a outra leitura do mesmo momento, que o ponto do período
+        // já representa. Saltá-la em silêncio — sem o aviso de «resultado
+        // acumulado ignorado», que passaria a aparecer em cada pauta guardada.
+        $companions = AssessmentMoment::query()
+            ->where('class_id', $class->getKey())
+            ->whereNotNull('accumulated_sheet_id')
+            ->pluck('accumulated_sheet_id')
+            ->map(fn ($id): int => (int) $id)
+            ->all();
+
         foreach ($exports as $export) {
+            if (in_array((int) $export->getKey(), $companions, true)) {
+                continue;
+            }
+
             if (! $export->isIntact()) {
                 // A payload that no longer matches its own seal is not evidence of anything.
                 $notices[] = ['code' => 'moment_integrity', 'text' => __('Um momento guardado foi ignorado: já não corresponde ao registo original.'), 'moment' => (string) $export->moment_label];

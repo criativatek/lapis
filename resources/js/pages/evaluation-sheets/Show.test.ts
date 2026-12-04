@@ -1071,6 +1071,18 @@ describe('o título do momento ao guardar a pauta', () => {
         ]);
     });
 
+    it('diz que guardar consolida o momento, preserva as duas leituras e não fecha a avaliação', async () => {
+        const wrapper = await openSaveForm(propsWithSave());
+        const note = wrapper.find('[data-testid="save-consolidates"]');
+
+        expect(note.exists()).toBe(true);
+        expect(note.text()).toContain('consolida este momento');
+        expect(note.text()).toContain('a do período e a acumulada do ano');
+        expect(note.text()).toContain('Não fecha a avaliação');
+        // Sem a palavra técnica na interface.
+        expect(wrapper.text().toLowerCase()).not.toContain('snapshot');
+    });
+
     it('abre no momento em que o professor está, e não em «Outro…»', async () => {
         const wrapper = await openSaveForm(propsWithSave());
 

@@ -152,7 +152,10 @@ class DomainDecisionSnapshotTest extends TestCase
     private function exportOf(User $teacher, string $label): EvaluationSheetExport
     {
         return $this->asTenant($teacher, fn (): EvaluationSheetExport => EvaluationSheetExport::query()
-            ->where('moment_label', $label)->firstOrFail());
+            ->where('moment_label', $label)
+            // Guardar consolida: a leitura acumulada companheira tem o mesmo título.
+            ->where('scope', 'period')
+            ->firstOrFail());
     }
 
     private function download(User $teacher, EvaluationSheetExport $export, string $format): TestResponse
@@ -302,7 +305,7 @@ class DomainDecisionSnapshotTest extends TestCase
         // existem em produção. A ausência das chaves É a informação — ninguém
         // se pronunciou —, e o histórico continua a abrir e a dizer o mesmo.
         $this->asTenant($teacher, function () use ($teacher): void {
-            $export = EvaluationSheetExport::query()->where('moment_label', 'Momento antigo')->firstOrFail();
+            $export = EvaluationSheetExport::query()->where('moment_label', 'Momento antigo')->where('scope', 'period')->firstOrFail();
             $payload = $export->payload;
             $payload['version'] = 1;
 

@@ -217,3 +217,61 @@ describe('results/InterimAssessment — imprimir', () => {
         expect(print).toHaveBeenCalledTimes(1);
     });
 });
+
+describe('results/InterimAssessment — momento de consolidação', () => {
+    afterEach(() => {
+        vi.restoreAllMocks();
+    });
+
+    const moment = {
+        ulid: 'm1',
+        kind: 'interim' as const,
+        kind_label: 'Intercalar',
+        title: 'Intercalar de novembro',
+        period_label: '1.º Semestre',
+        reference_date: '2026-11-06',
+        interval_starts_on: '2026-09-14',
+        interval_ends_on: '2027-01-29',
+        confirmed_at: '2026-11-06T10:00:00+00:00',
+        confirmed_by: 'Ana Martins',
+        origin: 'interim_assessment',
+        origin_label: 'Avaliação intercalar',
+        version: 1,
+        status: 'superseded' as const,
+        status_label: 'substituída',
+        is_valid: false,
+        superseded_at: '2026-11-07T10:00:00+00:00',
+        rectification_reason: null,
+        valid_version: { ulid: 'm2', version: 2, sheet_ulid: null, interim_ulid: 'interim-2' },
+        superseded_by: { version: 2, reason: 'Nota corrigida depois.', confirmed_at: '2026-11-07T10:00:00+00:00', confirmed_by: 'Ana Martins' },
+    };
+
+    it('sem momento (guardada antes da consolidação) não mostra etiqueta', () => {
+        const wrapper = mount(InterimAssessment, { props: props() });
+
+        expect(wrapper.find('[data-testid="moment-tag"]').exists()).toBe(false);
+    });
+
+    it('uma versão substituída di-lo, mostra o motivo e liga à intercalar válida', () => {
+        const wrapper = mount(InterimAssessment, { props: { ...props(), moment } });
+        const tag = wrapper.find('[data-testid="moment-tag"]');
+
+        expect(tag.text()).toContain('Versão 1 — substituída');
+        expect(tag.text()).toContain('Motivo: Nota corrigida depois.');
+        expect(tag.find('a').attributes('href')).toBe('/classes/class-1/avaliacoes-intercalares/interim-2');
+    });
+
+    it('mostra a recusa do servidor quando a fotografia pertence a uma cadeia de retificação', async () => {
+        const { router } = await import('@inertiajs/vue3');
+        vi.spyOn(window, 'confirm').mockReturnValue(true);
+        const wrapper = mount(InterimAssessment, { props: props() });
+
+        await wrapper.findAll('button').find((candidate) => candidate.text() === 'Eliminar')!.trigger('click');
+
+        const options = vi.mocked(router.delete).mock.calls[0][1] as { onError: (errors: Record<string, string>) => void };
+        options.onError({ delete: 'Esta avaliação intercalar pertence a um momento que foi retificado.' });
+        await nextTick();
+
+        expect(wrapper.find('[role="alert"]').text()).toContain('pertence a um momento que foi retificado');
+    });
+});

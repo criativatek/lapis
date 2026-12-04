@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { Camera, CircleAlert, Printer } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref } from 'vue';
 import PrintableDocument from '@/components/documents/PrintableDocument.vue';
+import AssessmentMomentBanner from '@/components/evaluation-sheets/AssessmentMomentBanner.vue';
 import Heading from '@/components/Heading.vue';
 import DistributionBands from '@/components/infographic/DistributionBands.vue';
 import type { DistributionBand } from '@/components/infographic/DistributionBands.vue';
@@ -12,6 +13,7 @@ import { domainShort, mentionShort, uniqueMentionShorts } from '@/lib/abbreviati
 import { domainColours, formatPoints, formatShare, pct, TONE_COLOURS } from '@/lib/chartTheme';
 import { SAFETY_PX, fitNotice, fitToPage, usableAreaPx } from '@/lib/printFit';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
+import type { AssessmentMomentBanner as AssessmentMomentBannerData } from '@/types';
 
 /**
  * A kept moment, opened again.
@@ -63,6 +65,8 @@ const props = defineProps<{
     decision: { label: string; classifies_by_level: boolean };
     canExportToInovar: boolean;
     periodUlid: string;
+    /** O momento de consolidação desta fotografia. Null nas anteriores à consolidação. */
+    moment?: AssessmentMomentBannerData | null;
     interim: {
         ulid: string; name: string; reference_date: string; reference_date_label: string;
         note: string | null; created_at: string; snapshot_version: number; is_intact: boolean;
@@ -103,12 +107,22 @@ const distributionBands = computed<DistributionBand[]>(() => props.snapshot.dist
 
 const placed = computed(() => props.snapshot.distribution.reduce((total, band) => total + band.count, 0));
 
+const deleteError = ref<string | null>(null);
+
 function remove(): void {
     if (! window.confirm('Eliminar esta avaliação intercalar? A fotografia perde-se.')) {
         return;
     }
 
-    router.delete(`/classes/${props.schoolClass.ulid}/avaliacoes-intercalares/${props.interim.ulid}`);
+    deleteError.value = null;
+
+    router.delete(`/classes/${props.schoolClass.ulid}/avaliacoes-intercalares/${props.interim.ulid}`, {
+        // Uma fotografia que é versão de um momento retificado não se elimina:
+        // o servidor diz porquê, e é isso que se mostra.
+        onError: (errors: Record<string, string>) => {
+            deleteError.value = errors.delete ?? Object.values(errors)[0] ?? null;
+        },
+    });
 }
 
 // ---------------------------------------------------------------- impressão
@@ -326,6 +340,12 @@ function print(): void {
                 {{ snapshot.period.label_snapshot }} — fotografia do estado nesta data. Não reflete alterações posteriores.
             </p>
         </div>
+
+        <AssessmentMomentBanner v-if="moment" :class-ulid="schoolClass.ulid" :moment="moment" variant="tag" />
+
+        <p v-if="deleteError" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-900" role="alert">
+            {{ deleteError }}
+        </p>
 
         <p v-if="interim.note" class="rounded-xl bg-muted/25 px-4 py-3 text-sm">{{ interim.note }}</p>
 

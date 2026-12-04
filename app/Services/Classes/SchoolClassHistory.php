@@ -62,6 +62,8 @@ class SchoolClassHistory
         'lessons' => 'aulas',
         'recurring_lesson_slots' => 'tempos do horário',
         'evaluation_sheet_exports' => 'exportações da pauta',
+        // Momentos de consolidação histórica: o cabeçalho que dá sentido às pautas guardadas.
+        'assessment_moments' => 'momentos da avaliação',
         'class_profile_migrations' => 'migrações de perfil',
         'class_characterisations' => 'caracterização da turma',
         // A proveniência de uma importação confirmada. Bloqueia por ser o

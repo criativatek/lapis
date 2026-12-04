@@ -450,7 +450,11 @@ class EvaluationSheetDecisionTest extends TestCase
             'scope' => ClassificationScope::Period->value,
         ])->assertSessionHasNoErrors()->assertRedirect();
 
-        $this->asTenant($teacher, fn () => $this->assertSame(1, EvaluationSheetExport::query()->count()));
+        // Guardar consolida: a pauta pedida (período) e a sua companheira (acumulado).
+        $this->asTenant($teacher, function (): void {
+            $this->assertSame(1, EvaluationSheetExport::query()->where('scope', 'period')->count());
+            $this->assertSame(2, EvaluationSheetExport::query()->count());
+        });
 
         // GUARDAR UM MOMENTO NÃO É UM FECHO PEDAGÓGICO. A pauta atual continua
         // a ser do professor.
