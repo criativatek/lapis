@@ -52,12 +52,15 @@ class AssessmentMomentTest extends TestCase
     {
         parent::setUp();
 
+        // O relógio ANTES de qualquer dado: os dados nascem na data do teste,
+        // seja qual for o dia em que a suite corre.
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
+
         $this->teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
         $this->seed(DemoDataSeeder::class);
 
         // O relógio ANTES de qualquer dado: o «1.º Semestre» da demonstração
         // vai de 14/09/2026 a 29/01/2027 e uma data futura é recusada.
-        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
     }
 
     /**

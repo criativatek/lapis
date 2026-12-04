@@ -53,11 +53,13 @@ class ConvertLegacyAssessmentRecordsTest extends TestCase
     {
         parent::setUp();
 
+        // O relógio ANTES de qualquer dado: os dados nascem na data do teste,
+        // seja qual for o dia em que a suite corre.
+        $this->travelTo(Carbon::parse('2026-12-07 09:00:00'));
+
         $this->teacher = User::factory()->create(['email' => 'ana.martins@lapis.test', 'name' => 'Ana Martins']);
         $this->seed(DemoDataSeeder::class);
         $this->subscribeOrganizationTo($this->teacher->personalOrganization(), 'pro');
-
-        $this->travelTo(Carbon::parse('2026-12-07 09:00:00'));
     }
 
     /**
