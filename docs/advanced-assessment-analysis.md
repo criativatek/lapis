@@ -296,6 +296,47 @@ valor ou um texto livre. Nenhum dos pedidos escreve nada da avaliação.
 `Document.test.ts`, e o teste da ligação em `Show.test.ts`. A guarda de arquitetura da linha temporal passou
 a exigir o gate do módulo nas três rotas.
 
+## Comparação entre momentos consolidados (E08)
+
+Uma página só de leitura, `evaluation-sheets/Compare` (rota `evaluation-sheets.compare`,
+`classes/{class}/pauta-avaliacao/historico/comparar`), sem menu novo: liga-se a partir das
+pautas guardadas (com pelo menos dois momentos em vigor), da Análise da Avaliação e do percurso
+do aluno (vista individual). Serviço: `CompareAssessmentMoments`; controlador próprio, sem o motor
+de cálculo.
+
+**O que lê.** Só o conteúdo congelado dos momentos **em vigor** da turma — o estado `valid`, nunca
+um momento substituído por uma retificação nem um anulado. Nomes, números, domínios, escala, níveis
+e classificações são as cópias literais de cada momento; nada vem do estado de hoje (a única consulta
+viva é o identificador da matrícula, para a ligação ao aluno). Um conteúdo que falha a verificação
+de integridade fica de fora e é assinalado, nunca mostrado. A seleção é por ordem cronológica
+(`reference_date`, depois `id`), no máximo 8 momentos (os mais recentes). A leitura é a **acumulada**
+(por omissão) ou a **circunscrita ao período**; nas pautas usa-se a pauta dessa leitura.
+
+**O que mostra.** Turma: alunos avaliados, média global, distribuição por nível (quando a escala
+congelada o permite), classificações positivas e negativas e, por domínio, a média em cada momento.
+Alunos: o resultado global (valor, nível e classificação decidida) em cada momento e, na vista
+individual, também por domínio. Os valores têm uma casa decimal (meio para cima, aritmética decimal)
+e a variação é em pontos percentuais entre momentos consecutivos.
+
+**Intercalares.** A fotografia intercalar guarda resultados por aluno, por isso entra também na vista
+individual: o valor da leitura escolhida, o nível global (só na leitura acumulada, que é a que o
+nível da fotografia descreve) e a média por domínio. Não traz classificação decidida comparável (fica
+sem ela) e, na leitura circunscrita ao período, não tem distribuição por nível. Uma fotografia sem
+alunos fica «sem dados individuais». As classificações positivas e negativas vêm do `success` da
+fotografia a partir da v3 (a v1 e a v2 contam outra coisa).
+
+**Comparabilidade.** Entre cada par de momentos consecutivos compara-se (`BasisFactors`, o mesmo código
+que regista o que mudou numa retificação): versão do perfil, escala, arredondamento, tratamento de
+ausências, modos de cálculo, pesos dos períodos, conjunto de domínios e ponderações. Com algum fator
+diferente o par é «não diretamente comparável», com a lista dos fatores; sem fundamentação registada
+(momentos restaurados ou antigos) a comparabilidade é «desconhecida». Nos dois casos os valores
+aparecem lado a lado e **não se calcula variação nem tendência**. Os domínios emparelham-se pelo
+identificador congelado; um domínio que só existe num momento aparece só nesse.
+
+**Limites.** A versão do motor de cálculo (`engine_version`) não conta como fator. A comparação não
+pondera os alunos que entram ou saem da turma entre momentos: um aluno que só consta de um deles
+mostra «—» no outro e não tem variação.
+
 ## D6 — Validação e fecho (0.177.0)
 
 **Âmbito:** só validação, documentação, ajuda contextual, CHANGELOG e versão. Nenhuma funcionalidade nova;

@@ -225,6 +225,7 @@ const MOVEMENT_CLASS: Record<StudentMovement['state'], string> = {
                 <Link :href="`/classes/${schoolClass.ulid}`" class="text-muted-foreground hover:underline">← Voltar à turma</Link>
                 <Link :href="`/classes/${schoolClass.ulid}/results/estatistica`" class="text-primary hover:underline">Estatística →</Link>
                 <Link :href="`/classes/${schoolClass.ulid}/results/quadro-sintese`" class="text-primary hover:underline">Quadro Síntese →</Link>
+                <Link :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/comparar`" class="text-primary hover:underline" data-test="compare-moments-link">Comparar momentos consolidados →</Link>
                 <Link :href="documentHref" class="text-primary hover:underline" data-test="document-link">Documento (imprimir ou PDF) →</Link>
             </div>
             <nav aria-label="Nesta página" class="flex flex-wrap gap-2 pt-2 text-sm">

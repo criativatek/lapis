@@ -34,6 +34,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataExportController;
 use App\Http\Controllers\DataImportController;
 use App\Http\Controllers\EnrollmentController;
+use App\Http\Controllers\EvaluationSheetCompareController;
 use App\Http\Controllers\EvaluationSheetController;
 use App\Http\Controllers\EvaluationSheetCsvExportController;
 use App\Http\Controllers\EvaluationSheetDomainDecisionController;
@@ -975,6 +976,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('classes/{class}/pauta-avaliacao/{period}/dominios/{enrollment}/{domain}', [EvaluationSheetDomainDecisionController::class, 'store'])
             ->name('evaluation-sheets.domain-decision');
         Route::get('classes/{class}/pauta-avaliacao/historico', [EvaluationSheetHistoryController::class, 'history'])->name('evaluation-sheets.history');
+        // Comparar momentos consolidados (só leitura). ANTES de `historico/{export}`, que de outra forma engoliria «comparar».
+        Route::get('classes/{class}/pauta-avaliacao/historico/comparar', [EvaluationSheetCompareController::class, 'show'])->name('evaluation-sheets.compare');
         // Retificar um momento histórico: cria a versão seguinte, com motivo, e
         // preserva a anterior (product-direction §3.4).
         Route::post('classes/{class}/momentos/{moment}/retificar', [AssessmentMomentController::class, 'rectify'])->name('assessment-moments.rectify');
