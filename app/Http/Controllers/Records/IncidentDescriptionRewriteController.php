@@ -8,9 +8,11 @@ use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiQuotaExceeded;
 use App\Services\Evidence\Ai\IncidentDescriptionAssistant;
+use App\Support\Privacy\SensitiveFreeTextRefused;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 /**
  * «Aperfeiçoar redação» for the disciplinary occurrence description a teacher
@@ -45,6 +47,13 @@ class IncidentDescriptionRewriteController extends Controller
 
         try {
             $suggestion = $this->assistant->suggest($class, $data['description'], $request->user());
+        } catch (SensitiveFreeTextRefused $exception) {
+            // Nothing was sent and nothing was metered. A validation error on the
+            // field the teacher typed it in, never reported or logged: the term
+            // is a fragment of what they wrote.
+            throw ValidationException::withMessages([
+                'description' => $exception->publicMessage(),
+            ]);
         } catch (AiUnavailable $exception) {
             return $this->failed($exception->publicMessage());
         } catch (AiQuotaExceeded $exception) {

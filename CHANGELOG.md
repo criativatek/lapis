@@ -25,6 +25,88 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.215.0] — 2026-12-08
+
+> **IA: o que é enviado, como é protegido e quem o trata.** Reforço da proteção dos pedidos de
+> inteligência artificial e nova versão da Política de Privacidade e do Acordo de Tratamento de
+> Dados. Sem migrações e sem alterar o esquema de backup (continua v29). **A versão nova dos textos
+> legais só aparece a partir da data definida em `LAPIS_LEGAL_AI_PROVIDER_DATE`, vazia por
+> defeito**: sem essa data, a Política e o Acordo ficam exatamente como estavam.
+
+### Alterado
+
+- **A sugestão de estratégias deixou de enviar o título e o objetivo das intervenções já
+  registadas.** São texto livre do professor, e é aí que costuma estar a informação mais sensível.
+  No seu lugar segue apenas o tipo de cada intervenção, pela designação do catálogo, e a contagem
+  das que não têm tipo de catálogo. O objetivo opcional escrito pelo professor continua a existir e
+  passa pelas proteções abaixo, com os nomes dos alunos da turma substituídos.
+- **Os nomes curtos passam a ser substituídos.** A pseudonimização só tratava isoladamente as
+  partes do nome com quatro ou mais letras: «a Ana», «o Rui» ou «o Zé», escritos sozinhos num texto,
+  seguiam como estavam. Passam a ser substituídas todas as partes do nome com duas ou mais letras
+  que não sejam partículas («de», «da», «dos»…), sempre como palavra inteira e com a maiúscula do
+  nome registado. Aplica-se a todos os pedidos de IA.
+- **Proteção única do texto escrito à mão** (`App\Support\Privacy\FreeTextGuard`), usada pela
+  pergunta ao assistente de ajuda, pelo objetivo da sugestão de estratégias, pela secção de
+  relatório e pela descrição de uma ocorrência disciplinar. Antes de qualquer envio: os nomes dos
+  alunos conhecidos são substituídos; os nomes próprios mais comuns que não sejam de um aluno
+  conhecido são retirados ou, nas reescritas, trocados por um marcador que volta reposto na
+  sugestão; e, **se o texto contiver termos que indiquem informação de saúde ou de outra natureza
+  sensível, o pedido não é enviado** — o ecrã diz que termo foi encontrado e pede que seja retirado.
+  A recusa não consome quota.
+- **Ocorrência disciplinar.** A lista de nomes conhecidos passa a incluir todos os alunos que
+  passaram pela turma, e não só os que lá estão hoje; o ecrã ganha a verificação no navegador que os
+  outros campos já tinham e diz expressamente que o texto é reescrito por inteligência artificial.
+- **Reescritas.** Nas duas reescritas (relatório e ocorrência), qualquer palavra com maiúscula a
+  meio de uma frase que não seja um nome conhecido sai como marcador e é reposta no regresso; a
+  sugestão é recusada se um marcador se perder.
+- **Política de Privacidade e Acordo de Tratamento de Dados: versão nova, com data própria.**
+  A secção «Inteligência artificial» deixa de contar funcionalidades e descreve os tipos de apoio;
+  inclui o aperfeiçoamento da descrição de uma ocorrência; diz que o título, o objetivo e a
+  descrição de uma estratégia não são enviados; descreve as proteções do texto escrito à mão e os
+  seus limites; e mantém a distinção entre pseudonimização e anonimização. Deixam de afirmar que não
+  existe fornecedor de IA. **A redação é tecnologicamente neutra**: os documentos dizem que os
+  pedidos são tratados por um prestador externo, na qualidade de subcontratante, e remetem para a
+  lista de subcontratantes. O Acordo passa a dizer que uma alteração à lista é comunicada.
+- **Página de Segurança.** «IA com dados pseudonimizados» em vez de «IA sem dados identificáveis»,
+  e o encerramento de conta descrito como na Política (remove os dados que identificam, depois do
+  período de recuperação).
+- **Centro de Ajuda.** Os artigos «Privacidade nas funcionalidades de IA» e «Sugestões de
+  estratégias» descrevem o comportamento novo.
+
+### Adicionado
+
+- **Lista de subcontratantes, em página própria** (`/subcontratantes`). É o único sítio onde um
+  fornecedor é identificado pelo nome, com o seu papel, o país e, para o de IA, as condições de
+  utilização e de conservação dos dados tal como constam das condições oficiais do serviço. Antes
+  da data da versão nova diz o que a secção «Subcontratantes» da Política sempre disse.
+- **Aviso na aplicação** para a versão nova (`privacy_notice_topic = ai_provider`), que volta a
+  aparecer a quem já tinha fechado a faixa, no dia em que a versão passa a valer. Não nomeia o
+  fornecedor: liga à lista.
+- **Testes de regressão de todos os casos de utilização de IA**
+  (`AiOutboundPrivacyRegressionTest`): para cada um, o que efetivamente sai não contém nomes
+  (incluindo curtos), números, identificadores, descrições de registos nem títulos ou objetivos de
+  intervenções; um texto com um termo sensível não gera nenhum pedido. Um caso novo em `AiUseCase`
+  sem cobertura faz a suite falhar. `AiProviderLegalVersionTest` amarra os textos legais ao
+  comportamento e à neutralidade da redação.
+
+### Para publicar a versão nova dos textos legais
+
+Definir `LAPIS_LEGAL_AI_PROVIDER_DATE` é um ato deliberado e tem condições, registadas em
+`docs/legal.md` («Versão que identifica o fornecedor de IA»): confirmar na conta do fornecedor o
+serviço pago, a morada de faturação e o acordo de tratamento de dados; e a validação jurídica da
+redação. As melhorias técnicas desta versão valem desde a instalação e não dependem dessa data.
+
+### Limites conhecidos
+
+- A proteção do texto escrito à mão reconhece listas de nomes e de termos, não pessoas nem
+  situações: um nome invulgar, uma alcunha ou uma situação sensível descrita por outras palavras
+  podem passar. No Centro de Ajuda não há lista de alunos, pelo que só se aplicam os nomes próprios
+  comuns e os termos sensíveis.
+- A lista de termos sensíveis é deliberadamente larga e pode recusar um texto inofensivo (por
+  exemplo, «ansiedade» antes de um teste). A mensagem diz que palavra o causou.
+- Uma palavra comum igual a um apelido curto de um aluno, escrita com maiúscula, é substituída e
+  volta como o nome do aluno; o professor revê sempre a sugestão antes de a usar.
+
 ## [0.214.1] — 2026-12-08
 
 > **Observadores e ordem do histórico (E08).** Dois ajustes finais antes da publicação, sem

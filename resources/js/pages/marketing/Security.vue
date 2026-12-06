@@ -45,13 +45,13 @@ const measures = [
     },
     {
         icon: Lock,
-        title: 'IA sem dados identificáveis',
-        body: 'A IA pedagógica recebe pseudónimos e resultados, nunca nomes. Não decide classificações e não guarda o que lê.',
+        title: 'IA com dados pseudonimizados',
+        body: 'Antes de qualquer pedido de IA, os nomes dos alunos que a aplicação conhece são substituídos por designações genéricas. A IA não decide classificações, e o Lapispro não guarda o texto dos pedidos nem das respostas.',
     },
     {
         icon: FileCheck,
         title: 'Os dados são seus',
-        body: 'Exportação dos próprios dados em todos os planos; cópia de segurança completa e restauro no Pro. Encerrar a conta apaga o que é seu.',
+        body: 'Exportação dos próprios dados em todos os planos; cópia de segurança completa e restauro no Pro. Encerrar a conta remove os dados que o identificam, depois do período de recuperação.',
     },
 ] as const;
 </script>

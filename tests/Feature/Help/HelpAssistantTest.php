@@ -486,19 +486,18 @@ class HelpAssistantTest extends TestCase
     }
 
     /**
-     * The honest limit of the same pipeline, pinned so it cannot be discovered
-     * by accident later.
+     * What the Centro de Ajuda can and cannot do about a name, pinned so it
+     * cannot change by accident.
      *
-     * A BARE NAME IS NOT REMOVED HERE, and the contract says why: the sanitiser
-     * replaces names it was given a roster for, and the Centro de Ajuda
-     * deliberately has no roster — fetching one would mean this flow touching
-     * student data in order to avoid sending student data. This test exists so
-     * that the day somebody changes it, the change is deliberate: if a future
-     * version does strip names, this test fails and should be rewritten, not
-     * deleted quietly.
+     * IT HAS NO ROSTER, deliberately — fetching one would mean this flow
+     * touching student data in order to avoid sending student data. What it has
+     * instead is `FreeTextGuard`: a common Portuguese first name is replaced by
+     * «[nome removido]». A SURNAME ON ITS OWN is not on that list and still
+     * travels. That is the documented limit; if a future version closes it, this
+     * test fails and should be rewritten, not deleted quietly.
      */
     #[Test]
-    public function a_bare_name_in_a_question_is_a_known_and_documented_limit_of_the_sanitiser(): void
+    public function a_common_first_name_is_removed_and_a_surname_alone_is_the_documented_limit(): void
     {
         $engine = $this->answering();
 
@@ -508,9 +507,26 @@ class HelpAssistantTest extends TestCase
 
         $content = $engine->lastRequest()?->content ?? '';
 
-        $this->assertStringContainsString('Mariana Ferreira', $content);
+        $this->assertStringNotContainsString('Mariana', $content);
+        $this->assertStringContainsString('[nome removido] Ferreira', $content);
     }
 
+    #[Test]
+    public function a_question_with_special_category_wording_is_refused_and_never_sent_or_metered(): void
+    {
+        $engine = $this->answering();
+
+        $this->actingAs($this->teacher)
+            ->from('/help')
+            ->post('/help/assistente', ['question' => 'Como registo uma aluna com dislexia?'])
+            ->assertRedirect('/help')
+            ->assertSessionHas('helpAnswerError', fn (array $error): bool => str_contains($error['message'], '«dislexia»')
+                && str_contains($error['message'], 'não é enviada à IA'));
+
+        $this->assertSame([], $engine->received);
+        $this->assertSame(0, AiUsageEvent::withoutGlobalScope('organization')->count());
+        $this->assertSame(0, AuditEvent::withoutGlobalScope('organization')->where('event', 'help.ai_answer_requested')->count());
+    }
     // ──────────────────────────────────────────────────────────── validação
 
     #[Test]

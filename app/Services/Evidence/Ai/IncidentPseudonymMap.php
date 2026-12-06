@@ -14,8 +14,8 @@ use App\Support\Privacy\Pseudonyms;
  * shared substitution rules (`App\Support\Privacy\Pseudonyms`), but WHICH names
  * are in play is a different question here: a report's roster is the class plus
  * one possible subject, while an incident description is written about the
- * class as it stands today — there is no report, no enrollment history to
- * reach through, nothing to derive from but the roll itself.
+ * class and everybody who has been enrolled in it, in any state — there is no
+ * report, nothing to derive from but the roll itself.
  *
  * A disciplinary description is exactly the kind of prose §10 of the AI Core
  * brief was written for: a teacher writing «o Tiago empurrou o colega» has
@@ -28,7 +28,11 @@ readonly class IncidentPseudonymMap
 
     public static function forClass(SchoolClass $class): self
     {
-        $names = $class->activeEnrollments()
+        // EVERY ENROLMENT OF THE CLASS, IN ANY STATE. A pupil who was transferred
+        // or left is still somebody a teacher can write about in an occurrence —
+        // often the reason it is being written — and a name this map did not
+        // know would leave as written.
+        $names = $class->enrollments()
             ->with('student.identity')
             ->orderBy('class_number')
             ->get()
@@ -49,6 +53,22 @@ readonly class IncidentPseudonymMap
     public function apply(string $text): string
     {
         return $this->pseudonyms->apply($text);
+    }
+
+    /** Replace only the full names; a bare part is carried as a marker by the caller (see `Pseudonyms`). */
+    public function applyFullNames(string $text): string
+    {
+        return $this->pseudonyms->applyFullNames($text);
+    }
+
+    /**
+     * The bare parts of known names still present in the text, as written.
+     *
+     * @return list<string>
+     */
+    public function partsIn(string $text): array
+    {
+        return $this->pseudonyms->partsIn($text);
     }
 
     /** Put the names back. */

@@ -38,7 +38,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -56,7 +56,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -67,10 +67,10 @@ final class PrivacyVersion
 
     /**
      * O QUE MUDOU na versão em vigor: `usage_metrics` (a ativação das métricas), `lesson_service` (a versão que
-     * descreve as aulas não realizadas, anunciada ou já em vigor) ou `general` (a data escrita à mão). Ganha a
-     * mais recente.
+     * descreve as aulas não realizadas, anunciada ou já em vigor), `ai_provider` (a versão que identifica o
+     * fornecedor de IA) ou `general` (a data escrita à mão). Ganha a mais recente.
      *
-     * @return 'general'|'usage_metrics'|'lesson_service'
+     * @return 'general'|'usage_metrics'|'lesson_service'|'ai_provider'
      */
     public static function latestChange(): string
     {
@@ -78,6 +78,7 @@ final class PrivacyVersion
             'general' => self::writtenAt(),
             'usage_metrics' => self::usageMetricsActivatedAt(),
             'lesson_service' => self::lessonServiceNoticeAt(),
+            'ai_provider' => self::aiProviderAt(),
         ];
         $winner = 'general';
         $latest = null;
@@ -129,7 +130,36 @@ final class PrivacyVersion
     /** A data configurada (`lapis.legal.lesson_service_effective_from`), válida e exacta, independentemente de já ter chegado. */
     public static function lessonServiceDate(): ?CarbonImmutable
     {
-        $configured = config('lapis.legal.lesson_service_effective_from');
+        return self::configuredDate('lapis.legal.lesson_service_effective_from');
+    }
+
+    /**
+     * A VERSÃO QUE IDENTIFICA O FORNECEDOR DE IA JÁ ESTÁ EM VIGOR: há uma data
+     * (`lapis.legal.ai_provider_effective_from`) e já chegou. Antes disso — ou sem data — a Política, o Acordo e
+     * a faixa ficam exatamente como estavam.
+     *
+     * SEM ANÚNCIO COM ANTECEDÊNCIA, ao contrário do serviço letivo, e de propósito: esta versão não introduz um
+     * tratamento novo que convenha anunciar antes de começar — corrige a descrição de um que já existe. Adiar sete
+     * dias um texto que diz a verdade, para mostrar entretanto um que não a diz, seria o contrário do que o aviso
+     * serve. A faixa aparece no dia em que a versão vale.
+     */
+    public static function describesAiProvider(): bool
+    {
+        return self::aiProviderAt() !== null;
+    }
+
+    /** O instante em que a versão que identifica o fornecedor de IA entra em vigor, ou nulo sem data válida ou se ainda não chegou. */
+    public static function aiProviderAt(): ?CarbonImmutable
+    {
+        $at = self::configuredDate('lapis.legal.ai_provider_effective_from');
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /** Uma data de configuração (AAAA-MM-DD), válida e exacta, ou nulo. */
+    private static function configuredDate(string $key): ?CarbonImmutable
+    {
+        $configured = config($key);
 
         if (! is_string($configured) || preg_match('/^\d{4}-\d{2}-\d{2}$/', $configured) !== 1) {
             return null;

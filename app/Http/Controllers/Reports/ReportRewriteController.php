@@ -10,6 +10,7 @@ use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiQuotaExceeded;
 use App\Services\Reporting\Writing\ReportWritingAssistant;
 use App\Services\Reporting\Writing\WritingMode;
+use App\Support\Privacy\SensitiveFreeTextRefused;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -64,6 +65,11 @@ class ReportRewriteController extends Controller
                 WritingMode::from($data['mode']),
                 $request->user(),
             );
+        } catch (SensitiveFreeTextRefused $exception) {
+            // Nothing was sent and nothing was metered. Shown beside the section
+            // through the same error the editor already draws, and never
+            // reported or logged: the term is a fragment of what was written.
+            return $this->failed($section, $this->preservingText($exception->publicMessage()));
         } catch (AiUnavailable $exception) {
             return $this->failed($section, $exception->publicMessage());
         } catch (AiQuotaExceeded $exception) {

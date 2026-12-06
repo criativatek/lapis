@@ -7,7 +7,7 @@ namespace App\Support\Privacy;
  *
  * PSEUDONYMISATION, AND THE WORD IS CHOSEN CAREFULLY (§5 of the AI Core brief).
  * This is not anonymisation and must never be called that. «Aluno A» is
- * reversible — this very class reverses it, three lines below — and the mapping
+ * reversible — this very class reverses it, further down — and the mapping
  * that reverses it exists in memory on this machine for the duration of one
  * request. Under Article 4(5) GDPR that is pseudonymised personal data: the
  * remote system holds a letter, the responsibility stays here, and calling it
@@ -22,7 +22,29 @@ namespace App\Support\Privacy;
  * report. One implementation, two entry points — `PseudonymMap` delegates here
  * and its public behaviour is unchanged.
  *
- * THE RULES, AND WHY EACH IS A COMPROMISE:
+ * ONLY A FULL NAME IS EVER PUT BACK. READ THIS BEFORE TOUCHING ANYTHING BELOW.
+ * A teacher writes «a Ana», «o Rui», «Luz natural». A bare part of a name does
+ * not identify a person: two pupils can be «Ana», a surname can be an ordinary
+ * word, «Maria» can be the middle name of «Zé Maria Pinto». Sending a part as a
+ * letter is safe, but PUTTING A NAME BACK for it is not — it would write the
+ * wrong pupil's full name into a disciplinary record. So there are two kinds of
+ * match, treated differently:
+ *
+ *   Full names     «Maria Silva Costa» as registered. Replaced by «Aluno A» and
+ *                  put back as the full name. This is the only direction in
+ *                  which a pseudonym is ever turned into a name.
+ *
+ *   Bare parts     «Maria», «Silva», «Ana-Rita», «Almeida» (of «D'Almeida»).
+ *                  `apply()` still replaces them, for STRUCTURED contexts where
+ *                  every value is a full name or text the application wrote. For
+ *                  text a TEACHER wrote, the flows use `applyFullNames()` plus
+ *                  either `partsIn()` (a rewrite: the part is carried as a
+ *                  protected marker and comes back exactly as written) or
+ *                  `replaceParts()` (nothing comes back: the part becomes
+ *                  «[nome removido]»). A bare part is never attributed to
+ *                  anybody.
+ *
+ * WHAT COUNTS AS A PART, AND WHY EACH RULE IS A COMPROMISE:
  *
  *   Longest first          «Maria Silva Costa» is substituted before «Maria», so
  *                          a full name is never half-replaced.
@@ -31,11 +53,21 @@ namespace App\Support\Privacy;
  *                          Costa». A map that only knew full names would cover
  *                          almost nothing of what people actually type.
  *
- *   Short tokens excluded  «Ana» is a name; so is the risk of replacing a
- *                          preposition. Single tokens under four characters are
- *                          left to the whole-word boundary and to the notice on
- *                          the screen, rather than mangling every sentence
- *                          containing «dos».
+ *   Short parts included   «a Ana», «o Rui», «o Zé»: every part with two or more
+ *                          letters is known, except the particles in
+ *                          `PARTICLES` («de», «da», «dos», «e», «van», …).
+ *
+ *   Hyphens, apostrophes   «Ana-Rita» is known whole AND as «Ana» and «Rita»;
+ *                          «D'Almeida» whole and as «Almeida» (the «D» alone is
+ *                          not a part). `'` and `’` are one character: a name
+ *                          stored with one matches text typed with the other.
+ *
+ *   Parts are exact        Case-sensitive and whole-word, as the name is
+ *                          registered: «Ana» matches «Ana», not «ana» and not
+ *                          «Anabela». An ordinary word that equals a surname and
+ *                          is written with a capital («Luz» opening a sentence)
+ *                          IS a match, and is merely protected — it is never
+ *                          swapped for somebody's name.
  *
  *   Whole words only       A name that is a substring of an ordinary word is not
  *                          a name in that word.
@@ -49,8 +81,17 @@ namespace App\Support\Privacy;
  */
 final readonly class Pseudonyms
 {
-    /** Shorter than this and a name token is left alone. See the class docblock. */
-    private const MINIMUM_TOKEN_LENGTH = 4;
+    /** A name part with fewer letters than this is not mapped on its own. See the class docblock. */
+    private const MINIMUM_PART_LETTERS = 2;
+
+    /**
+     * Connecting words inside a Portuguese name. Never substituted on their
+     * own: «Rui de Sá» maps «Rui» and «Sá», and the «de» between them is
+     * language, not a name.
+     *
+     * @var list<string>
+     */
+    public const PARTICLES = ['de', 'da', 'do', 'dos', 'das', 'e', "d'", 'del', 'van', 'von', 'di', 'du', 'la', 'le'];
 
     /**
      * AS PALAVRAS QUE SEGURAM O GÉNERO, e o que fica no lugar delas (§42).
@@ -81,11 +122,13 @@ final readonly class Pseudonyms
      * @param  array<string, string>  $byName  the real name => «Aluno A»
      * @param  string  $prefix  the word the pseudonyms are built on — «Aluno»
      * @param  array<string, string>  $restoreAs  «Aluno A» => the name to put back
+     * @param  array<string, string>  $fullNames  the names exactly as registered => «Aluno A» (a subset of `$byName`)
      */
     private function __construct(
         public array $byName,
         private string $prefix = 'Aluno',
         private array $restoreAs = [],
+        private array $fullNames = [],
     ) {}
 
     /** Nothing to substitute. */
@@ -109,6 +152,8 @@ final readonly class Pseudonyms
     public static function of(array $names, string $prefix = 'Aluno'): self
     {
         $map = [];
+        $full = [];
+        $seen = [];
         $next = 'A';
 
         foreach (array_values(array_unique(array_map('trim', $names))) as $name) {
@@ -120,9 +165,16 @@ final readonly class Pseudonyms
             $next++;
 
             $map[$name] = $pseudonym;
+            $full[$name] = $pseudonym;
+            $seen[self::normalise($name)] = true;
+        }
 
-            foreach (preg_split('/\s+/u', $name) ?: [] as $part) {
-                if (mb_strlen($part) >= self::MINIMUM_TOKEN_LENGTH && ! array_key_exists($part, $map)) {
+        // Parts only after EVERY full name is registered, so a part never takes
+        // the place of another student's full name.
+        foreach ($full as $name => $pseudonym) {
+            foreach (self::partsOf((string) $name) as $part) {
+                if (! isset($seen[self::normalise($part)])) {
+                    $seen[self::normalise($part)] = true;
                     $map[$part] = $pseudonym;
                 }
             }
@@ -130,9 +182,55 @@ final readonly class Pseudonyms
 
         // Longest first, so «Maria Silva Costa» is never half-replaced by the
         // entry for «Maria».
-        uksort($map, fn (string $left, string $right): int => mb_strlen($right) <=> mb_strlen($left));
+        $byLength = fn (string $left, string $right): int => mb_strlen($right) <=> mb_strlen($left);
+        uksort($map, $byLength);
+        uksort($full, $byLength);
 
-        return new self($map, $prefix, self::fullestNames($map));
+        return new self($map, $prefix, array_flip($full), $full);
+    }
+
+    /**
+     * Every bare part of a registered name: each whitespace-separated token
+     * and, for a token with a hyphen or an apostrophe, each fragment of it.
+     *
+     * @return list<string>
+     */
+    private static function partsOf(string $name): array
+    {
+        $parts = [];
+
+        foreach (preg_split('/\s+/u', $name) ?: [] as $token) {
+            if (self::isMappablePart($token)) {
+                $parts[] = $token;
+            }
+
+            foreach (preg_split('/[-\'’]+/u', $token) ?: [] as $fragment) {
+                if ($fragment !== $token && self::isMappablePart($fragment)) {
+                    $parts[] = $fragment;
+                }
+            }
+        }
+
+        return $parts;
+    }
+
+    /** `’` and `'` are one character for matching. */
+    private static function normalise(string $text): string
+    {
+        return strtr($text, ['’' => "'"]);
+    }
+
+    /**
+     * Whether a part of a name may stand for the person on its own: at least
+     * two letters («J.» is an initial, not a name) and not a particle.
+     */
+    private static function isMappablePart(string $part): bool
+    {
+        if (preg_match_all('/\p{L}/u', $part) < self::MINIMUM_PART_LETTERS) {
+            return false;
+        }
+
+        return ! in_array(mb_strtolower($part), self::PARTICLES, true);
     }
 
     /**
@@ -160,7 +258,7 @@ final readonly class Pseudonyms
             $short[$pseudonym] = self::shorten($name);
         }
 
-        return new self($this->byName, $this->prefix, $short);
+        return new self($this->byName, $this->prefix, $short, $this->fullNames);
     }
 
     /**
@@ -181,38 +279,76 @@ final readonly class Pseudonyms
         return $parts[0].' '.$parts[count($parts) - 1];
     }
 
-    /**
-     * pseudonym => the fullest name that maps to it.
-     *
-     * @param  array<string, string>  $byName
-     * @return array<string, string>
-     */
-    protected static function fullestNames(array $byName): array
-    {
-        $names = [];
-
-        foreach ($byName as $name => $pseudonym) {
-            if (! array_key_exists($pseudonym, $names) || mb_strlen($name) > mb_strlen($names[$pseudonym])) {
-                $names[$pseudonym] = $name;
-            }
-        }
-
-        return $names;
-    }
-
     public function isEmpty(): bool
     {
         return $this->byName === [];
     }
 
-    /** Replace every name this map knows with its pseudonym. */
+    /**
+     * Replace every name this map knows — full names AND bare parts — with its
+     * pseudonym. For STRUCTURED contexts; see the class docblock. Text a
+     * teacher wrote goes through `applyFullNames()` instead.
+     */
     public function apply(string $text): string
     {
         foreach ($this->byName as $name => $pseudonym) {
-            $text = (string) preg_replace($this->pattern($name), $pseudonym, $text);
+            $text = (string) preg_replace($this->pattern((string) $name), $pseudonym, $text);
         }
 
         return $text;
+    }
+
+    /** Replace only the full names, as registered: the one substitution `rehydrate()` can undo. */
+    public function applyFullNames(string $text): string
+    {
+        foreach ($this->fullNames as $name => $pseudonym) {
+            $text = (string) preg_replace($this->pattern((string) $name), $pseudonym, $text);
+        }
+
+        return $text;
+    }
+
+    /**
+     * The bare parts of known names that still appear in the text, as they are
+     * written there, longest first. Meant for text already run through
+     * `applyFullNames()`.
+     *
+     * @return list<string>
+     */
+    public function partsIn(string $text): array
+    {
+        $found = [];
+
+        foreach ($this->partKeys() as $part) {
+            if (preg_match_all($this->pattern($part), $text, $matches) > 0) {
+                foreach ($matches[0] as $written) {
+                    $found[$written] = true;
+                }
+            }
+        }
+
+        $found = array_map('strval', array_keys($found));
+        usort($found, fn (string $left, string $right): int => mb_strlen($right) <=> mb_strlen($left));
+
+        return $found;
+    }
+
+    /** Replace every bare part with a fixed text, for flows where nothing comes back. */
+    public function replaceParts(string $text, string $with): string
+    {
+        $literal = addcslashes($with, '\\$');
+
+        foreach ($this->partKeys() as $part) {
+            $text = (string) preg_replace($this->pattern($part), $literal, $text);
+        }
+
+        return $text;
+    }
+
+    /** @return list<string> bare parts, longest first */
+    private function partKeys(): array
+    {
+        return array_map('strval', array_keys(array_diff_key($this->byName, $this->fullNames)));
     }
 
     /**
@@ -377,7 +513,7 @@ final readonly class Pseudonyms
     public function coversEverythingIn(string $text): bool
     {
         foreach (array_keys($this->byName) as $name) {
-            if (preg_match($this->pattern($name), $text) === 1) {
+            if (preg_match($this->pattern((string) $name), $text) === 1) {
                 return false;
             }
         }
@@ -385,9 +521,17 @@ final readonly class Pseudonyms
         return true;
     }
 
-    /** Whole-word, Unicode-aware, and not fooled by accents or by punctuation. */
+    /**
+     * Whole-word, Unicode-aware, and not fooled by accents or by punctuation.
+     * `'` and `’` match each other.
+     */
     protected function pattern(string $name): string
     {
-        return '/(?<![\p{L}\p{N}])'.preg_quote($name, '/').'(?![\p{L}\p{N}])/u';
+        $body = implode("['’]", array_map(
+            fn (string $piece): string => preg_quote($piece, '/'),
+            preg_split("/['’]/u", $name) ?: [$name],
+        ));
+
+        return '/(?<![\p{L}\p{N}])'.$body.'(?![\p{L}\p{N}])/u';
     }
 }

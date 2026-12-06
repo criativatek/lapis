@@ -17,6 +17,8 @@ use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Audit\AuditLog;
 use App\Services\Reporting\ReportCapabilities;
 use App\Support\Privacy\AiPayloadSanitizer;
+use App\Support\Privacy\FreeTextGuard;
+use App\Support\Privacy\SensitiveFreeTextRefused;
 
 /**
  * «Aperfeiçoar redação» (§1, §4).
@@ -35,8 +37,16 @@ use App\Support\Privacy\AiPayloadSanitizer;
  * WHAT LEAVES THE BUILDING, EXACTLY (§9, §40):
  *
  *   sent      the text of one section, with every figure replaced by a lettered
- *             marker and every name this application knows replaced by «Aluno
- *             A»; a fixed, versioned instruction; the mode the teacher picked.
+ *             marker, every name this application knows replaced by «Aluno
+ *             A», and every other probable name (a common first name, a
+ *             capitalised word inside a sentence) replaced by a marker that
+ *             has to come back; a fixed, versioned instruction; the mode the
+ *             teacher picked.
+ *
+ *   refused   a section that mentions health, diagnosis, medication, clinical
+ *             follow-up, family or social protection context, religion,
+ *             ethnicity or sexual orientation is not sent at all
+ *             (`FreeTextGuard`).
  *
  *   not sent  the other sections, the class, the period, the roster, the
  *             statistics, the results, the classifications, the self-assessments,
@@ -78,6 +88,7 @@ class ReportWritingAssistant
         protected AiPayloadSanitizer $sanitizer,
         protected ReportCapabilities $capabilities,
         protected RewriteGuard $guard,
+        protected FreeTextGuard $freeText,
         protected AuditLog $audit,
     ) {}
 
@@ -147,6 +158,7 @@ class ReportWritingAssistant
      * @throws AiUnavailable when the plan does not include it, or nothing is configured (§8)
      * @throws AiQuotaExceeded when a ceiling has been reached
      * @throws AiRequestFailed when the engine refuses, errors or times out (§26)
+     * @throws SensitiveFreeTextRefused when the text looks like health or other special-category data; nothing was sent
      */
     public function suggest(Report $report, ReportSection $section, WritingMode $mode, User $author): RewriteSuggestion
     {
@@ -165,16 +177,28 @@ class ReportWritingAssistant
         }
 
         $names = PseudonymMap::for($report);
-        $pseudonymised = $names->apply($current);
+        // ONLY FULL NAMES BECOME A PSEUDONYM. A bare part of a name («a Ana») is
+        // not attributed to anybody — two pupils can share it — so it leaves as a
+        // marker below and comes back exactly as written.
+        $pseudonymised = $names->applyFullNames($current);
 
-        // Asserted rather than assumed. The substitution is a regex over text
-        // this module did not write, and a name that survived it would be a name
-        // on the wire.
-        if (! $names->coversEverythingIn($pseudonymised)) {
+        // THE TEXT IS FREE TEXT, WHATEVER COMPOSED IT FIRST. A teacher may have
+        // edited it, so it gets the same checks as any other hand-written text:
+        // refused outright if it carries health or other special-category
+        // information (nothing is sent, nothing is metered), and any name this
+        // application does not know — a common first name, or a capitalised word
+        // in the middle of a sentence — travels as a marker, exactly like a
+        // figure, and must come back intact for the answer to be accepted.
+        $properNouns = $this->freeText->forRewrite($pseudonymised, $names->partsIn($pseudonymised));
+
+        $facts = ProtectedFacts::extract($pseudonymised, $properNouns);
+
+        // Asserted rather than assumed, on what actually leaves: the text with
+        // its markers. A known name that survived all of that would be a name on
+        // the wire.
+        if (! $names->coversEverythingIn($facts->redacted)) {
             throw AiRequestFailed::unusableAnswer('a known name survived pseudonymisation');
         }
-
-        $facts = ProtectedFacts::extract($pseudonymised);
 
         // THE THIRD BARRIER, AND IT IS NEW IN THE AI-COMPLETE SLICE. The first
         // two are this module's own — `PseudonymMap` for the names it knows,

@@ -56,4 +56,20 @@ class LegalController extends Controller
             'controller' => LegalDocuments::controller(),
         ]);
     }
+
+    /**
+     * A lista de subcontratantes.
+     *
+     * UMA PÁGINA PRÓPRIA, e não uma secção de outro documento: é o único sítio onde um fornecedor é identificado
+     * pelo nome, para que a Política e o Acordo possam descrever o tratamento sem depender de quem o presta
+     * (`LegalDocuments::subprocessors`). Pública e indexável pela mesma razão que o Acordo: quem está a decidir
+     * se põe ali os dados dos seus alunos tem de a poder ler antes de criar conta.
+     */
+    public function subprocessors(): Response
+    {
+        return Inertia::render('legal/Document', [
+            'document' => LegalDocuments::subprocessors(),
+            'controller' => LegalDocuments::controller(),
+        ]);
+    }
 }

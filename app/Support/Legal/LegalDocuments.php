@@ -165,6 +165,17 @@ class LegalDocuments
     private static bool $previewUpcoming = false;
 
     /**
+     * A VERSÃO QUE IDENTIFICA O FORNECEDOR DE IA (0.215.0). Só aparece quando a sua data está definida e já
+     * chegou (`PrivacyVersion::aiProviderAt`): definir a data é o ato deliberado de publicar o texto, depois de
+     * confirmados os elementos contratuais da conta do fornecedor e feita a validação jurídica. Até lá os três
+     * documentos mostram o texto anterior, com a data anterior.
+     */
+    private static function describesAiProvider(): bool
+    {
+        return PrivacyVersion::describesAiProvider();
+    }
+
+    /**
      * A Política de Privacidade em vigor — ou, com `$upcoming` e uma versão do serviço letivo ANUNCIADA, a versão
      * que entra em vigor na data anunciada, marcada como pré-visualização. Fora do anúncio, `$upcoming` é ignorado.
      *
@@ -378,6 +389,7 @@ class LegalDocuments
             'related' => [
                 ['label' => 'Termos de Utilização', 'href' => '/termos'],
                 ['label' => 'Acordo de Tratamento de Dados', 'href' => '/tratamento-de-dados'],
+                ...(self::describesAiProvider() ? [['label' => 'Lista de subcontratantes', 'href' => '/subcontratantes']] : []),
             ],
             'sections' => [
                 [
@@ -445,6 +457,7 @@ class LegalDocuments
                         'Cópias de segurança, para permitir a recuperação em caso de incidente.',
                         'Suporte, quando nos contacta através de '.self::contact('support_email').' ou do formulário de contacto do nosso site. A secção «Contactos e suporte» descreve este tratamento em detalhe.',
                         ...(self::describesUsageMetrics() ? ['Melhorar o serviço e oferecer apoio: perceber, através das métricas de utilização, que funcionalidades são usadas, onde a aplicação falha e quando pode ser útil oferecer ajuda. A secção «Métricas de utilização do serviço» descreve este tratamento em detalhe.'] : []),
+                        ...(self::describesAiProvider() ? ['Apoio por inteligência artificial, quando o professor o pede: interpretar resultados já calculados, sugerir estratégias e aperfeiçoar a redação de textos. A secção «Inteligência artificial» descreve que informação é enviada, como é protegida e quem a trata.'] : []),
                         'Gestão do plano e da relação comercial, incluindo faturação quando aplicável.',
                         'Responder a pedidos de exportação ou de eliminação de dados, e a pedidos de autoridades quando a lei o imponha.',
                         'Não usamos os dados para publicidade, para criar perfis comerciais, nem para os vender ou ceder a terceiros. Não usamos dados de alunos para desenvolver ou treinar modelos.',
@@ -528,6 +541,7 @@ class LegalDocuments
                         'O Lapispro não foi concebido para tratar categorias especiais de dados — saúde, origem racial ou étnica, convicções, e as restantes categorias que o Regulamento protege de forma reforçada.',
                         'Não existe na aplicação qualquer campo que peça esse tipo de informação. O modelo de dados do aluno não tem campos de saúde nem de necessidades educativas especiais, e isso é uma decisão deliberada, não uma omissão.',
                         'Os campos de texto livre — registos de acompanhamento, observações, secções de relatório — aceitam o que o professor lá escrever. Pedimos que não escreva neles informação de saúde ou de outra categoria especial sem ter fundamento para a tratar, e que registe apenas o que é necessário à finalidade pedagógica.',
+                        ...(self::describesAiProvider() ? ['Quando pede a uma funcionalidade de inteligência artificial que trabalhe um texto escrito por si, a aplicação procura primeiro termos que indiquem este tipo de informação e, se os encontrar, não envia o pedido. A secção «Inteligência artificial» descreve esta verificação e os seus limites.'] : []),
                         'As medidas de suporte à aprendizagem que o Lapispro permite registar descrevem a ação do professor e o seu enquadramento pedagógico. Não afirmam nem inferem o estatuto formal do aluno: essa é uma determinação que compete à escola, e a aplicação não a faz por si.',
                     ],
                 ],
@@ -543,27 +557,7 @@ class LegalDocuments
                 ],
                 [
                     'heading' => 'Inteligência artificial',
-                    'body' => [
-                        'A IA do Lapispro sugere. O professor decide. Nenhuma classificação é atribuída, alterada ou decidida por um modelo, nenhuma estratégia é aplicada automaticamente, nenhuma decisão pedagógica é gravada por uma sugestão, e o que a IA devolve é sempre revisto por quem o pediu antes de ter qualquer efeito.',
-                        'Quando disponível, a IA é usada para apoiar seis coisas: responder a perguntas sobre a utilização da aplicação a partir dos artigos do Centro de Ajuda; interpretar em palavras a estatística de uma turma; interpretar os resultados de um período; organizar o percurso de um aluno numa síntese de acompanhamento; propor estratégias pedagógicas; e aperfeiçoar a redação de uma secção de relatório já composta.',
-                        'HÁ DUAS SITUAÇÕES DIFERENTES, e o Lapispro pode prometer coisas diferentes sobre cada uma. A primeira é o contexto que a aplicação monta sozinha a partir dos seus dados. A segunda é o texto que o professor escreve à mão num campo destinado à IA. O que se segue distingue-as, porque o grau de garantia não é o mesmo.',
-                        'A) NO CONTEXTO QUE O LAPISPRO MONTA, informação pedagógica pode ser enviada ao fornecedor de IA. Conforme a funcionalidade, isso pode incluir resultados já calculados pelo Lapispro, classificações e outros resultados estruturados quando são o objeto da análise, os nomes dos domínios e critérios de avaliação, indicadores de evolução e de tendência, a autoavaliação registada por um aluno em forma estruturada, e informação estruturada sobre estratégias e intervenções. Sem esses dados, estas funcionalidades não teriam objeto.',
-                        'Nesse contexto NÃO SÃO INCLUÍDOS nomes reais de alunos, endereços de correio eletrónico, números de aluno e números de processo, contactos telefónicos, moradas, dados de encarregados de educação, nem identificadores internos da aplicação como ULID ou UUID. A identidade da escola e o nome do professor também não são incluídos quando não são necessários ao caso de uso — e não são necessários em nenhum deles.',
-                        'TAMBÉM NÃO É INCLUÍDO, NESTA VERSÃO, o texto livre que o professor escreve sobre um aluno: a descrição de um registo de acompanhamento, o objetivo e a descrição de uma intervenção, e observações equivalentes. É nesses campos que, na prática, pode aparecer informação sensível — saúde, acompanhamento clínico, necessidades específicas, contexto familiar ou social — e por isso a síntese de acompanhamento recebe em vez disso categorias, estados e contagens. É uma limitação deliberada da funcionalidade.',
-                        'COMO É PREPARADO ESSE CONTEXTO. Cada funcionalidade declara, campo a campo, o que envia: nada é incluído por ser o conteúdo de um registo, apenas por ter sido nomeado. Os nomes de alunos que o Lapispro conhece são substituídos por designações genéricas — «Aluno A», «Aluno B» — no momento em que cada valor entra, e essa correspondência não é estável entre pedidos. Sobre o texto já montado corre depois uma limpeza que retira endereços de correio eletrónico, telefones, códigos postais, endereços de internet, números escritos na forma «n.º 12», identificadores internos e séries longas de algarismos. Só então o pedido é feito.',
-                        'Isto é pseudonimização e minimização, não anonimização: o professor, que tem a pauta à frente, reconhece a que aluno corresponde cada linha; quem recebe os dados do lado do fornecedor não o consegue.',
-                        'B) NO TEXTO QUE O PROFESSOR ESCREVE À MÃO — a pergunta ao assistente, o objetivo de uma sugestão de estratégia, o corpo de uma secção de relatório — o Lapispro não pode garantir o mesmo, porque não controla o que lá é escrito. Nesses campos mostramos um aviso a pedir que não sejam introduzidos nomes, contactos nem outros dados pessoais dos alunos.',
-                        'Antes de enviar, o Lapispro procura nesse texto padrões objetivamente identificáveis — endereços de correio eletrónico, contactos telefónicos, códigos postais, números escritos na forma «n.º 12», identificadores internos e séries longas de algarismos. Quando encontra algum, o pedido não segue: é apresentada uma confirmação, o texto não é alterado, e continuar passa a ser uma escolha explícita de quem escreveu. Essa verificação é feita no seu navegador e não recorre a nenhum serviço externo.',
-                        'ESSA DETEÇÃO REDUZ O RISCO E NÃO O ELIMINA. Reconhece formatos, não pessoas. Um nome próprio escrito por extenso não tem um formato que o distinga de qualquer outra palavra, e por isso não é detetado — nem prometemos que seja. Nas páginas onde a aplicação já tem o nome do aluno à frente por outra razão, esse nome concreto é procurado também; fora dessas, e no Centro de Ajuda, não é procurado nome nenhum, porque ir buscar dados de alunos para verificar um texto seria pior do que o problema que resolve.',
-                        'O aperfeiçoamento da redação de um relatório tem, além do descrito acima, uma proteção própria e mais restritiva, porque aí a IA não precisa de saber número nenhum: o que sai é o texto de uma única secção, com os números e as datas dessa secção substituídos por marcadores, e sem os restantes dados do relatório. O que volta é comparado com o que saiu e é recusado se algum valor tiver sido alterado. Esta proteção é dessa funcionalidade e não descreve as restantes.',
-                        'O assistente do Centro de Ajuda não recebe dados pedagógicos de espécie alguma: o que sai é a pergunta escrita e os artigos de documentação relevantes.',
-                        'Não existem decisões automatizadas com efeitos jurídicos ou significativos sobre uma pessoa: nenhum resultado de um modelo produz por si só um efeito na avaliação de um aluno.',
-                        'O QUE O LAPISPRO GUARDA SOBRE UM PEDIDO DE IA: que houve um pedido, de que funcionalidade, que motor respondeu, quanto custou em tokens, quanto tempo demorou e como terminou. Não guarda o texto da pergunta nem o da resposta — não existe sequer coluna onde isso coubesse. Não há memória entre pedidos nem histórico de conversa, e nenhum resultado de IA é gravado automaticamente como decisão pedagógica.',
-                        'O que um fornecedor de IA faça com o conteúdo do seu lado — se o conserva, por quanto tempo, e para quê — depende do fornecedor e do contrato, e não é algo que possamos afirmar antes de existir um. Será descrito nesta página quando um for escolhido, antes de qualquer tratamento real.',
-                        'Os dados não são usados pelo Lapispro para treinar modelos.',
-                        'As funcionalidades de IA podem estar desativadas. Quando não existe um motor configurado, a aplicação funciona na mesma e as opções de IA não ficam disponíveis.',
-                        'Não está atualmente identificado um fornecedor de IA, e nesta data nenhum dado é enviado para um. Quando existir, será identificado nesta página como subcontratante antes de qualquer tratamento real, e a sua localização será indicada.',
-                    ],
+                    'body' => self::describesAiProvider() ? self::aiSectionWithProvider() : self::aiSectionBeforeProvider(),
                 ],
                 [
                     'heading' => 'Durante quanto tempo',
@@ -638,7 +632,11 @@ class LegalDocuments
                 ],
                 [
                     'heading' => 'Subcontratantes',
-                    'body' => [
+                    'body' => self::describesAiProvider() ? [
+                        'Recorremos a terceiros para prestar o serviço: alojamento, entrega de rede, envio de email, funcionalidades de inteligência artificial e acompanhamento interno de problemas.',
+                        'A identificação de cada um, o seu papel, o país onde está constituído e as condições relevantes constam da lista de subcontratantes, publicada em página própria. É a lista em vigor, e só inclui aqueles cuja utilização podemos confirmar.',
+                        'Não vendemos nem cedemos dados pessoais a terceiros.',
+                    ] : [
                         'Recorremos a terceiros para prestar o serviço. Indicamos abaixo apenas aqueles cuja utilização podemos confirmar; nenhum outro é nomeado por suposição.',
                         'Contabo GmbH — alojamento do servidor onde a aplicação, a base de dados, os ficheiros e as cópias de segurança residem. É uma sociedade constituída na Alemanha.',
                         'Cloudflare, Inc. — sistema de nomes de domínio, entrega de rede e terminação de tráfego cifrado à frente do domínio. É uma sociedade constituída nos Estados Unidos da América e opera uma rede distribuída por vários países.',
@@ -654,6 +652,7 @@ class LegalDocuments
                         'A aplicação, a base de dados, os ficheiros e as cópias de segurança residem num único servidor, alojado por uma sociedade constituída na Alemanha.',
                         'O tráfego passa pela rede da Cloudflare, uma sociedade constituída nos Estados Unidos da América, que opera pontos de presença em vários países. Não podemos, nesta data, afirmar que todo o tratamento por essa via ocorre exclusivamente no Espaço Económico Europeu.',
                         'A parte técnica de um reporte de problema exportado pela nossa equipa reside no GitHub, uma sociedade constituída nos Estados Unidos da América. Não podemos afirmar que esse tratamento ocorre exclusivamente no Espaço Económico Europeu.',
+                        ...(self::describesAiProvider() ? ['Os pedidos de inteligência artificial são tratados por um prestador externo cujas condições lhe permitem tratar os dados em qualquer país onde mantenha instalações, pelo que não podemos afirmar que esse tratamento ocorre exclusivamente no Espaço Económico Europeu. As transferências que daí resultem regem-se pelas disposições sobre transferências de dados do acordo de tratamento de dados celebrado com esse prestador, que está identificado na lista de subcontratantes.'] : []),
                         'A avaliação formal destas transferências, e a identificação dos mecanismos jurídicos que as enquadram, está em curso e será refletida nesta página. Enquanto não estiver concluída, preferimos dizê-lo a afirmar uma localização que não podemos comprovar.',
                     ],
                 ],
@@ -686,11 +685,16 @@ class LegalDocuments
             'title' => 'Acordo de Tratamento de Dados',
             // A versão em vigor do Acordo: a data escrita à mão ou, se for posterior, a da versão que descreve o
             // serviço letivo (quando em vigor). O texto novo nunca aparece com a data antiga.
-            'effective_from' => max((string) config('lapis.legal.processing_effective_from'), PrivacyVersion::lessonServiceAt()?->toDateString() ?? ''),
+            'effective_from' => max(
+                (string) config('lapis.legal.processing_effective_from'),
+                PrivacyVersion::lessonServiceAt()?->toDateString() ?? '',
+                PrivacyVersion::aiProviderAt()?->toDateString() ?? '',
+            ),
             'intro' => 'Quando são registados alunos no Lapispro, as finalidades desses dados são determinadas pelo responsável pelo tratamento, e o Lapispro trata-os por conta dele. Este documento descreve as condições dessa relação. É deliberadamente curto, porque um acordo que ninguém lê não protege ninguém.',
             'related' => [
                 ['label' => 'Termos de Utilização', 'href' => '/termos'],
                 ['label' => 'Política de Privacidade', 'href' => '/privacidade'],
+                ...(self::describesAiProvider() ? [['label' => 'Lista de subcontratantes', 'href' => '/subcontratantes']] : []),
             ],
             'sections' => [
                 [
@@ -715,7 +719,9 @@ class LegalDocuments
                     'body' => [
                         'Objeto: a prestação do Lapispro enquanto plataforma de gestão de turmas, avaliação e acompanhamento pedagógico.',
                         'Natureza e finalidade: recolher, guardar, organizar, calcular, consultar e devolver os dados registados através da conta, exclusivamente para prestar o serviço contratado.',
-                        'Quando as funcionalidades assistidas por inteligência artificial estiverem ativas e forem utilizadas, isso inclui ainda transmitir a um subcontratante de IA um subconjunto pseudonimizado e minimizado desses dados, apenas o necessário ao pedido feito e apenas no momento em que o professor o faz. O que pode e não pode integrar esse subconjunto está descrito na secção «Inteligência artificial» da Política de Privacidade, que faz parte deste enquadramento. Nesta data não está configurado qualquer fornecedor de IA e nenhum dado é transmitido por essa via.',
+                        'Quando as funcionalidades assistidas por inteligência artificial estiverem ativas e forem utilizadas, isso inclui ainda transmitir a um subcontratante de IA um subconjunto pseudonimizado e minimizado desses dados, apenas o necessário ao pedido feito e apenas no momento em que o professor o faz. O que pode e não pode integrar esse subconjunto está descrito na secção «Inteligência artificial» da Política de Privacidade, que faz parte deste enquadramento. '.(self::describesAiProvider()
+                            ? 'O subcontratante de IA em utilização está identificado na lista de subcontratantes.'
+                            : 'Nesta data não está configurado qualquer fornecedor de IA e nenhum dado é transmitido por essa via.'),
                         'Duração: enquanto a conta existir, e depois durante o período de recuperação previsto nos Termos.',
                         'Titulares dos dados: os alunos cujos dados sejam registados através da conta.',
                         'Categorias de dados: identificação do aluno (nome e, quando indicado, número de processo), eventualmente data de nascimento e fotografia, e dados pedagógicos — turmas e inscrições, classificações e resultados, instrumentos de avaliação, registos de acompanhamento, autoavaliações, estratégias e medidas, aulas e sumários, o resultado da ocorrência de cada aula, a indicação e descrição curta opcional de atividade letiva da turma fora da aula, assiduidade por aula (presente/falta), e relatórios.',
@@ -751,8 +757,12 @@ class LegalDocuments
                 [
                     'heading' => 'Outros subcontratantes',
                     'body' => [
-                        'Recorremos a outros prestadores para alojamento, entrega de rede e envio de email. Estão identificados na secção «Subcontratantes» da Política de Privacidade, que é a lista em vigor. Um fornecedor de inteligência artificial seria um subcontratante da mesma natureza, sujeito às mesmas regras; nesta data não existe nenhum configurado, e a sua identificação nessa lista precederá qualquer tratamento real por essa via.',
-                        'Ao aceitar este acordo autoriza-nos, de forma geral, a recorrer a esses prestadores e a substituí-los. Quando um for acrescentado ou substituído, a lista é atualizada nessa página e pode opor-se, cessando a utilização do serviço se a alteração não lhe convier.',
+                        self::describesAiProvider()
+                            ? 'Recorremos a outros prestadores para alojamento, entrega de rede, envio de email e funcionalidades de inteligência artificial. Estão identificados na lista de subcontratantes, publicada em página própria, que é a lista em vigor. O prestador das funcionalidades de inteligência artificial é um subcontratante da mesma natureza, sujeito às mesmas regras, e só trata dados quando uma dessas funcionalidades é pedida.'
+                            : 'Recorremos a outros prestadores para alojamento, entrega de rede e envio de email. Estão identificados na secção «Subcontratantes» da Política de Privacidade, que é a lista em vigor. Um fornecedor de inteligência artificial seria um subcontratante da mesma natureza, sujeito às mesmas regras; nesta data não existe nenhum configurado, e a sua identificação nessa lista precederá qualquer tratamento real por essa via.',
+                        self::describesAiProvider()
+                            ? 'Ao aceitar este acordo autoriza-nos, de forma geral, a recorrer a esses prestadores e a substituí-los. Quando um for acrescentado ou substituído, a lista é atualizada e informamo-lo através da aplicação ou por email; pode opor-se, cessando a utilização do serviço se a alteração não lhe convier.'
+                            : 'Ao aceitar este acordo autoriza-nos, de forma geral, a recorrer a esses prestadores e a substituí-los. Quando um for acrescentado ou substituído, a lista é atualizada nessa página e pode opor-se, cessando a utilização do serviço se a alteração não lhe convier.',
                         'Cada prestador fica vinculado a obrigações de proteção de dados não menos exigentes do que as deste acordo, e continuamos responsáveis perante si pelo que fizerem.',
                     ],
                 ],
@@ -800,6 +810,152 @@ class LegalDocuments
                     ],
                 ],
             ],
+        ];
+    }
+
+    /**
+     * A LISTA DE SUBCONTRATANTES, numa página própria.
+     *
+     * É O ÚNICO SÍTIO ONDE UM FORNECEDOR É IDENTIFICADO PELO NOME na versão que identifica o fornecedor de IA: a
+     * Política, o Acordo e a página de Segurança dizem que existe um prestador e em que qualidade atua, e remetem
+     * para aqui. A razão é prática — trocar de fornecedor passa a mudar uma lista, e não três documentos jurídicos
+     * — e é também o que o Acordo promete: «a lista em vigor».
+     *
+     * SÓ OS QUE SE CONSEGUEM COMPROVAR, como sempre (`docs/legal.md`, «Subcontratantes — a auditoria factual»). O
+     * que se diz sobre as condições do prestador de IA vem das condições oficiais do serviço, com as fontes
+     * registadas no mesmo documento, e não de factos da conta por confirmar.
+     *
+     * ANTES DA DATA dessa versão a página diz o mesmo que a secção «Subcontratantes» da Política sempre disse.
+     *
+     * @return array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>}>, related: list<array{label: string, href: string}>}
+     */
+    public static function subprocessors(): array
+    {
+        return [
+            'title' => 'Lista de subcontratantes',
+            'effective_from' => PrivacyVersion::effectiveDate(),
+            'intro' => 'Os prestadores a que o Lapispro recorre para prestar o serviço e que tratam dados pessoais por nossa conta. Indicamos apenas aqueles cuja utilização podemos confirmar; nenhum outro é nomeado por suposição.',
+            'related' => [
+                ['label' => 'Termos de Utilização', 'href' => '/termos'],
+                ['label' => 'Política de Privacidade', 'href' => '/privacidade'],
+                ['label' => 'Acordo de Tratamento de Dados', 'href' => '/tratamento-de-dados'],
+            ],
+            'sections' => [
+                [
+                    'heading' => 'Alojamento',
+                    'body' => [
+                        'Contabo GmbH — alojamento do servidor onde a aplicação, a base de dados, os ficheiros e as cópias de segurança residem. É uma sociedade constituída na Alemanha.',
+                    ],
+                ],
+                [
+                    'heading' => 'Rede e entrega de tráfego',
+                    'body' => [
+                        'Cloudflare, Inc. — sistema de nomes de domínio, entrega de rede e terminação de tráfego cifrado à frente do domínio. É uma sociedade constituída nos Estados Unidos da América e opera uma rede distribuída por vários países.',
+                    ],
+                ],
+                [
+                    'heading' => 'Envio de email',
+                    'body' => [
+                        'Envio de email transacional (verificação de conta, recuperação de palavra-passe): feito através de um servidor de correio configurado pelo operador da plataforma. Não nomeamos aqui o fornecedor por não o podermos confirmar nesta data; será indicado quando estiver verificado.',
+                    ],
+                ],
+                [
+                    'heading' => 'Inteligência artificial',
+                    'body' => self::describesAiProvider() ? [
+                        'Google, através do serviço Gemini API — funcionalidades de inteligência artificial, utilizadas apenas quando um professor pede uma delas e apenas com a informação descrita na secção «Inteligência artificial» da Política de Privacidade.',
+                        'Utilizamos a modalidade paga do serviço, que é a que as condições da Google exigem a quem o disponibiliza a utilizadores no Espaço Económico Europeu. Para clientes dessa modalidade com morada de faturação em Portugal, as condições indicam como entidade contratante a Google Cloud EMEA Limited, sociedade constituída na Irlanda.',
+                        'Segundo as condições da modalidade paga, na versão em vigor à data desta lista: os pedidos e as respostas não são utilizados para melhorar os produtos da Google; são conservados por um período limitado — cinquenta e cinco dias, segundo a política de utilização do serviço — apenas para detetar e prevenir utilizações abusivas; e são tratados pela Google enquanto subcontratante, nos termos do respetivo acordo de tratamento de dados.',
+                        'As mesmas condições permitem à Google tratar os dados em qualquer país onde ela ou os seus subcontratantes mantenham instalações.',
+                    ] : [
+                        'Não está configurado qualquer fornecedor de inteligência artificial, pelo que nenhum dado é enviado para um.',
+                    ],
+                ],
+                [
+                    'heading' => 'Acompanhamento interno de problemas',
+                    'body' => [
+                        'GitHub, Inc. — alojamento do nosso sistema interno de acompanhamento de problemas, para onde a nossa equipa pode exportar, caso a caso, a parte técnica de um reporte, nos termos descritos em «Contactos e suporte». É uma sociedade constituída nos Estados Unidos da América, subsidiária da Microsoft Corporation.',
+                    ],
+                ],
+                [
+                    'heading' => 'Alterações a esta lista',
+                    'body' => self::describesAiProvider() ? [
+                        'Quando um prestador é acrescentado ou substituído, esta lista é atualizada e a alteração é comunicada através da aplicação ou por email. O Acordo de Tratamento de Dados descreve a autorização que nos dá para recorrer a estes prestadores e como se pode opor a uma alteração.',
+                    ] : [
+                        'Quando um prestador é acrescentado ou substituído, esta lista é atualizada. O Acordo de Tratamento de Dados descreve a autorização que nos dá para recorrer a estes prestadores e como se pode opor a uma alteração.',
+                    ],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * A secção «Inteligência artificial» como era ANTES de a versão que identifica o fornecedor entrar em vigor
+     * (`PrivacyVersion::aiProviderAt`). Fica aqui, palavra por palavra, pela mesma razão que o texto do serviço
+     * letivo: o texto novo nunca aparece com uma data antiga, e a data é um ato deliberado.
+     *
+     * @return list<string>
+     */
+    private static function aiSectionBeforeProvider(): array
+    {
+        return [
+            'A IA do Lapispro sugere. O professor decide. Nenhuma classificação é atribuída, alterada ou decidida por um modelo, nenhuma estratégia é aplicada automaticamente, nenhuma decisão pedagógica é gravada por uma sugestão, e o que a IA devolve é sempre revisto por quem o pediu antes de ter qualquer efeito.',
+            'Quando disponível, a IA é usada para apoiar seis coisas: responder a perguntas sobre a utilização da aplicação a partir dos artigos do Centro de Ajuda; interpretar em palavras a estatística de uma turma; interpretar os resultados de um período; organizar o percurso de um aluno numa síntese de acompanhamento; propor estratégias pedagógicas; e aperfeiçoar a redação de uma secção de relatório já composta.',
+            'HÁ DUAS SITUAÇÕES DIFERENTES, e o Lapispro pode prometer coisas diferentes sobre cada uma. A primeira é o contexto que a aplicação monta sozinha a partir dos seus dados. A segunda é o texto que o professor escreve à mão num campo destinado à IA. O que se segue distingue-as, porque o grau de garantia não é o mesmo.',
+            'A) NO CONTEXTO QUE O LAPISPRO MONTA, informação pedagógica pode ser enviada ao fornecedor de IA. Conforme a funcionalidade, isso pode incluir resultados já calculados pelo Lapispro, classificações e outros resultados estruturados quando são o objeto da análise, os nomes dos domínios e critérios de avaliação, indicadores de evolução e de tendência, a autoavaliação registada por um aluno em forma estruturada, e informação estruturada sobre estratégias e intervenções. Sem esses dados, estas funcionalidades não teriam objeto.',
+            'Nesse contexto NÃO SÃO INCLUÍDOS nomes reais de alunos, endereços de correio eletrónico, números de aluno e números de processo, contactos telefónicos, moradas, dados de encarregados de educação, nem identificadores internos da aplicação como ULID ou UUID. A identidade da escola e o nome do professor também não são incluídos quando não são necessários ao caso de uso — e não são necessários em nenhum deles.',
+            'TAMBÉM NÃO É INCLUÍDO, NESTA VERSÃO, o texto livre que o professor escreve sobre um aluno: a descrição de um registo de acompanhamento, o objetivo e a descrição de uma intervenção, e observações equivalentes. É nesses campos que, na prática, pode aparecer informação sensível — saúde, acompanhamento clínico, necessidades específicas, contexto familiar ou social — e por isso a síntese de acompanhamento recebe em vez disso categorias, estados e contagens. É uma limitação deliberada da funcionalidade.',
+            'COMO É PREPARADO ESSE CONTEXTO. Cada funcionalidade declara, campo a campo, o que envia: nada é incluído por ser o conteúdo de um registo, apenas por ter sido nomeado. Os nomes de alunos que o Lapispro conhece são substituídos por designações genéricas — «Aluno A», «Aluno B» — no momento em que cada valor entra, e essa correspondência não é estável entre pedidos. Sobre o texto já montado corre depois uma limpeza que retira endereços de correio eletrónico, telefones, códigos postais, endereços de internet, números escritos na forma «n.º 12», identificadores internos e séries longas de algarismos. Só então o pedido é feito.',
+            'Isto é pseudonimização e minimização, não anonimização: o professor, que tem a pauta à frente, reconhece a que aluno corresponde cada linha; quem recebe os dados do lado do fornecedor não o consegue.',
+            'B) NO TEXTO QUE O PROFESSOR ESCREVE À MÃO — a pergunta ao assistente, o objetivo de uma sugestão de estratégia, o corpo de uma secção de relatório — o Lapispro não pode garantir o mesmo, porque não controla o que lá é escrito. Nesses campos mostramos um aviso a pedir que não sejam introduzidos nomes, contactos nem outros dados pessoais dos alunos.',
+            'Antes de enviar, o Lapispro procura nesse texto padrões objetivamente identificáveis — endereços de correio eletrónico, contactos telefónicos, códigos postais, números escritos na forma «n.º 12», identificadores internos e séries longas de algarismos. Quando encontra algum, o pedido não segue: é apresentada uma confirmação, o texto não é alterado, e continuar passa a ser uma escolha explícita de quem escreveu. Essa verificação é feita no seu navegador e não recorre a nenhum serviço externo.',
+            'ESSA DETEÇÃO REDUZ O RISCO E NÃO O ELIMINA. Reconhece formatos, não pessoas. Um nome próprio escrito por extenso não tem um formato que o distinga de qualquer outra palavra, e por isso não é detetado — nem prometemos que seja. Nas páginas onde a aplicação já tem o nome do aluno à frente por outra razão, esse nome concreto é procurado também; fora dessas, e no Centro de Ajuda, não é procurado nome nenhum, porque ir buscar dados de alunos para verificar um texto seria pior do que o problema que resolve.',
+            'O aperfeiçoamento da redação de um relatório tem, além do descrito acima, uma proteção própria e mais restritiva, porque aí a IA não precisa de saber número nenhum: o que sai é o texto de uma única secção, com os números e as datas dessa secção substituídos por marcadores, e sem os restantes dados do relatório. O que volta é comparado com o que saiu e é recusado se algum valor tiver sido alterado. Esta proteção é dessa funcionalidade e não descreve as restantes.',
+            'O assistente do Centro de Ajuda não recebe dados pedagógicos de espécie alguma: o que sai é a pergunta escrita e os artigos de documentação relevantes.',
+            'Não existem decisões automatizadas com efeitos jurídicos ou significativos sobre uma pessoa: nenhum resultado de um modelo produz por si só um efeito na avaliação de um aluno.',
+            'O QUE O LAPISPRO GUARDA SOBRE UM PEDIDO DE IA: que houve um pedido, de que funcionalidade, que motor respondeu, quanto custou em tokens, quanto tempo demorou e como terminou. Não guarda o texto da pergunta nem o da resposta — não existe sequer coluna onde isso coubesse. Não há memória entre pedidos nem histórico de conversa, e nenhum resultado de IA é gravado automaticamente como decisão pedagógica.',
+            'O que um fornecedor de IA faça com o conteúdo do seu lado — se o conserva, por quanto tempo, e para quê — depende do fornecedor e do contrato, e não é algo que possamos afirmar antes de existir um. Será descrito nesta página quando um for escolhido, antes de qualquer tratamento real.',
+            'Os dados não são usados pelo Lapispro para treinar modelos.',
+            'As funcionalidades de IA podem estar desativadas. Quando não existe um motor configurado, a aplicação funciona na mesma e as opções de IA não ficam disponíveis.',
+            'Não está atualmente identificado um fornecedor de IA, e nesta data nenhum dado é enviado para um. Quando existir, será identificado nesta página como subcontratante antes de qualquer tratamento real, e a sua localização será indicada.',
+        ];
+    }
+
+    /**
+     * A secção «Inteligência artificial» da versão que identifica o fornecedor.
+     *
+     * SEM NÚMERO FIXO DE FUNCIONALIDADES. A versão anterior dizia «seis coisas» e ficou errada no dia em que
+     * entrou a sétima. Esta descreve os TIPOS de apoio; uma funcionalidade nova que caiba num deles não obriga
+     * a rever o texto, e uma que não caiba obriga — que é quando deve obrigar.
+     *
+     * TECNOLOGICAMENTE NEUTRA. A secção não nomeia o fornecedor nem o serviço: diz que existe um prestador
+     * externo, em que qualidade atua, e remete para a lista de subcontratantes (`subprocessors()`), que é o único
+     * sítio onde ele é identificado. Trocar de fornecedor muda a lista e não este texto.
+     *
+     * @return list<string>
+     */
+    private static function aiSectionWithProvider(): array
+    {
+        return [
+            'A IA do Lapispro sugere. O professor decide. Nenhuma classificação é atribuída, alterada ou decidida por um modelo, nenhuma estratégia é aplicada automaticamente, nenhuma decisão pedagógica é gravada por uma sugestão, e o que a IA devolve é sempre revisto por quem o pediu antes de ter qualquer efeito.',
+            'Quando disponível, a IA é usada, sempre a pedido do professor, para: responder a perguntas sobre a utilização da aplicação a partir dos artigos do Centro de Ajuda; interpretar em palavras resultados que o Lapispro já calculou, como a estatística de uma turma, os resultados de um período ou o percurso de um aluno; propor estratégias pedagógicas; e aperfeiçoar a redação de textos que o professor está a escrever ou que a aplicação compôs, como uma secção de relatório ou a descrição de uma ocorrência. As funcionalidades concretas são as que a aplicação apresenta em cada momento, e o que cada uma devolve é apresentado como sugestão.',
+            'HÁ DUAS SITUAÇÕES DIFERENTES, e o Lapispro pode prometer coisas diferentes sobre cada uma. A primeira é o contexto que a aplicação monta sozinha a partir dos seus dados. A segunda é o texto que o professor escreve à mão num campo destinado à IA. O que se segue distingue-as, porque o grau de garantia não é o mesmo.',
+            'A) NO CONTEXTO QUE O LAPISPRO MONTA, informação pedagógica pode ser enviada ao fornecedor de IA. Conforme a funcionalidade, isso pode incluir resultados já calculados pelo Lapispro, classificações e outros resultados estruturados quando são o objeto da análise, os nomes dos domínios e critérios de avaliação, indicadores de evolução e de tendência, a autoavaliação registada por um aluno em forma estruturada, contagens de registos por tipo, e o tipo, o estado e outras características estruturadas das estratégias e intervenções, pela designação do catálogo. Sem esses dados, estas funcionalidades não teriam objeto.',
+            'Nesse contexto NÃO SÃO INCLUÍDOS nomes reais de alunos, endereços de correio eletrónico, números de aluno e números de processo, contactos telefónicos, moradas, dados de encarregados de educação, nem identificadores internos da aplicação como ULID ou UUID. A identidade da escola e o nome do professor também não são incluídos quando não são necessários ao caso de uso — e não são necessários em nenhum deles.',
+            'TAMBÉM NÃO É INCLUÍDO NESSE CONTEXTO o texto livre que o professor escreveu sobre um aluno em registos já guardados: a descrição de um registo de acompanhamento, o título, o objetivo e a descrição de uma estratégia ou intervenção, e observações equivalentes. É nesses campos que, na prática, pode aparecer informação sensível — saúde, acompanhamento clínico, necessidades específicas, contexto familiar ou social — e por isso a síntese de acompanhamento e a sugestão de estratégias recebem em vez disso categorias, estados e contagens. É uma limitação deliberada destas funcionalidades.',
+            'COMO É PREPARADO ESSE CONTEXTO. Cada funcionalidade declara, campo a campo, o que envia: nada é incluído por ser o conteúdo de um registo, apenas por ter sido nomeado. Os nomes de alunos que o Lapispro conhece são substituídos por designações genéricas — «Aluno A», «Aluno B» — no momento em que cada valor entra, e essa correspondência não é estável entre pedidos. Um nome próprio ou um apelido de um aluno que apareça sozinho noutro valor — por exemplo, no nome de um domínio — também é substituído, incluindo os curtos. Sobre o texto já montado corre depois uma limpeza que retira endereços de correio eletrónico, telefones, códigos postais, endereços de internet, números escritos na forma «n.º 12», identificadores internos e séries longas de algarismos. Só então o pedido é feito.',
+            'Isto é pseudonimização e minimização, não anonimização: o professor, que tem a pauta à frente, reconhece a que aluno corresponde cada linha; quem recebe os dados do lado do fornecedor não o consegue.',
+            'B) NO TEXTO QUE O PROFESSOR ESCREVE À MÃO — por exemplo, a pergunta ao assistente, o objetivo de uma sugestão de estratégia, o corpo de uma secção de relatório ou o rascunho da descrição de uma ocorrência — o Lapispro não pode garantir o mesmo, porque não controla o que lá é escrito. Nesses campos mostramos um aviso a pedir que não sejam introduzidos nomes, contactos nem outros dados pessoais dos alunos.',
+            'Antes de enviar, o Lapispro procura nesse texto padrões objetivamente identificáveis — endereços de correio eletrónico, contactos telefónicos, códigos postais, números escritos na forma «n.º 12», identificadores internos e séries longas de algarismos. Quando encontra algum, o pedido não segue: é apresentada uma confirmação, o texto não é alterado, e continuar passa a ser uma escolha explícita de quem escreveu. Essa verificação é feita no seu navegador e não recorre a nenhum serviço externo.',
+            'Depois, já no servidor do Lapispro e antes de qualquer envio, esse texto passa por três proteções. Os nomes completos dos alunos que a aplicação conhece nesse contexto são substituídos por designações genéricas. Os nomes próprios e os apelidos desses alunos que apareçam sozinhos, incluindo os curtos, e os nomes próprios mais comuns que a aplicação não reconheça, são retirados ou, nas reescritas, substituídos por um marcador que volta ao seu lugar na sugestão. E o texto é confrontado com uma lista de termos que indicam informação de saúde ou de outra natureza sensível: quando encontra algum, o pedido não é enviado e é-lhe pedido que retire essa informação.',
+            'ESSA DETEÇÃO REDUZ O RISCO E NÃO O ELIMINA. Reconhece formatos, não pessoas, e reconhece as palavras das suas listas, não as situações. Um nome próprio invulgar, uma alcunha ou uma referência indireta não tem um formato que o distinga de qualquer outra palavra, e por isso não é detetado — nem prometemos que seja. Do mesmo modo, informação sensível descrita por palavras que não constem da lista não é reconhecida. No Centro de Ajuda a aplicação não vai buscar dados de alunos para verificar o texto, porque isso seria pior do que o problema que resolve: aí aplicam-se apenas a lista de nomes próprios comuns e a de termos sensíveis.',
+            'O aperfeiçoamento da redação — de uma secção de relatório ou da descrição de uma ocorrência — tem, além do descrito acima, uma proteção própria e mais restritiva, porque aí a IA não precisa de saber número nenhum: o que sai é apenas o texto que está a ser reescrito, com os números, as datas e as horas desse texto substituídos por marcadores, e sem os restantes dados do relatório ou do registo. O que volta é comparado com o que saiu e é recusado se algum valor tiver sido alterado. No caso de uma ocorrência, o que é enviado é o rascunho que está a escrever, antes de ser guardado; as descrições de registos já guardados não são enviadas. Esta proteção é destas funcionalidades e não descreve as restantes.',
+            'O assistente do Centro de Ajuda não recebe dados pedagógicos de espécie alguma: o que sai é a pergunta escrita e os artigos de documentação relevantes.',
+            'Não existem decisões automatizadas com efeitos jurídicos ou significativos sobre uma pessoa: nenhum resultado de um modelo produz por si só um efeito na avaliação de um aluno.',
+            'O QUE O LAPISPRO GUARDA SOBRE UM PEDIDO DE IA: que houve um pedido, de que funcionalidade, que motor respondeu, quanto custou em tokens, quanto tempo demorou e como terminou. Não guarda o texto da pergunta nem o da resposta — não existe sequer coluna onde isso coubesse. Não há memória entre pedidos nem histórico de conversa, e nenhum resultado de IA é gravado automaticamente como decisão pedagógica.',
+            'O FORNECEDOR. Os pedidos de IA são tratados por um prestador externo, na qualidade de subcontratante. A sua identificação, o país onde está constituído e as condições em que trata os dados constam da lista de subcontratantes, publicada em página própria, que é a lista em vigor.',
+            'O que esse prestador faz com o conteúdo do seu lado é regulado pelas condições do serviço e pelo acordo de tratamento de dados que as integra, e não por nós. A lista de subcontratantes indica, para o prestador em utilização, se o conteúdo é utilizado para outros fins e durante quanto tempo é conservado, tal como constam dessas condições. Se o prestador ou essas condições mudarem de forma relevante, a lista é atualizada e a alteração é comunicada.',
+            'Os dados não são usados pelo Lapispro para treinar modelos.',
+            'As funcionalidades de IA podem estar desativadas. Quando não existe um motor configurado, a aplicação funciona na mesma e as opções de IA não ficam disponíveis.',
         ];
     }
 }

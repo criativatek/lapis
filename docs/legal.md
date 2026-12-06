@@ -255,8 +255,9 @@ pior do que um texto que não diz prazo nenhum.
   `/admin/settings` (`platform_settings`), não no `.env` nem no repositório — não
   é comprovável a partir do código. A página diz isso, em vez de nomear um
   fornecedor plausível. **Nomear assim que estiver verificado.**
-- **Fornecedor de IA.** Não há nenhum configurado (`lapis.ai.driver` a `null`).
-  Antes de ativar IA real, tem de ser identificado na Política.
+- **Fornecedor de IA.** Até à 0.214.1 este ponto dizia que não havia nenhum
+  configurado. Deixou de ser verdade em produção; a 0.215.0 identifica-o numa
+  versão com data própria — ver «Versão que identifica o fornecedor de IA».
 
 Há um teste (`only_verifiable_subprocessors_are_named`) que falha se aparecer na
 página um nome plausível mas não verificado.
@@ -303,6 +304,8 @@ O que é factual e relevante para essa análise futura:
   não nessa alínea depende de uma leitura que não é nossa — mas os três factos
   acima são o que a análise vai precisar, e estão verificados no código.
 - Antes de ativar um fornecedor real, esta análise tem de estar feita.
+  **Não foi, e o fornecedor está em utilização**: ver a atualização em «Versão
+  que identifica o fornecedor de IA».
 
 ### Corrigido na fatia AI-complete — descrição factual, **redação por validar**
 
@@ -391,6 +394,201 @@ fornecedor nenhum.
   em produção. **Deixa de o ser no instante em que um fornecedor for
   configurado**, e essa é a mesma revisão que a análise do Regulamento da IA
   acima: nenhuma das duas pode ficar para depois da ativação.
+
+## Versão que identifica o fornecedor de IA (0.215.0)
+
+**O que mudou e porquê.** Desde a 0.86.0 a Política e o Acordo diziam que não
+havia fornecedor de IA configurado. Um fornecedor passou a ser utilizado em
+produção e o texto não acompanhou (a 0.112.0 registou-o em «Por fazer»). A
+0.126.0 acrescentou uma sétima funcionalidade («Aperfeiçoar redação» na
+ocorrência disciplinar) que a secção «Inteligência artificial» não descrevia, e
+a sugestão de estratégias enviava o título e o objetivo de intervenções, que a
+mesma secção dizia não serem incluídos.
+
+A 0.215.0 corrige as três coisas: o código deixa de enviar títulos e objetivos
+de intervenções e reforça a proteção do texto livre (ver
+[ai-core-contract.md](ai-core-contract.md)); e os dois documentos ganham uma
+versão nova, que descreve o que é enviado sem contar funcionalidades e remete a
+identificação do fornecedor para uma lista própria.
+
+### Redação tecnologicamente neutra — decisão do produto (2026-12-06)
+
+A Política de Privacidade, o Acordo de Tratamento de Dados e a página de
+Segurança **não nomeiam o fornecedor de IA nem o serviço**. Dizem que existe um
+prestador externo, em que qualidade atua e que proteções se aplicam, e remetem
+para a **lista de subcontratantes**, uma página pública própria
+(`/subcontratantes`, `LegalDocuments::subprocessors()`), que é o único sítio onde
+ele é identificado e onde ficam as condições que lhe dizem respeito.
+
+Consequências:
+
+- trocar de fornecedor muda a lista, e não três textos jurídicos;
+- na versão nova, a secção «Subcontratantes» da Política deixa de enumerar
+  prestadores e passa a remeter para a lista, que é «a lista em vigor» a que o
+  Acordo se refere; os restantes prestadores (alojamento, rede, email,
+  acompanhamento de problemas) constam dela com o texto que já tinham;
+- a faixa de aviso também não nomeia o fornecedor: liga à lista;
+- `AiProviderLegalVersionTest` falha se «Gemini» ou a entidade contratante
+  aparecerem na Política, no Acordo ou nos Termos, e se não aparecerem na lista.
+
+A menção a «Google» que existe na Política desde antes (ditado por voz feito pelo
+navegador, em «Contactos e suporte») não tem relação com isto e mantém-se.
+
+### Como se publica
+
+A versão nova tem data própria: `lapis.legal.ai_provider_effective_from`
+(`LAPIS_LEGAL_AI_PROVIDER_DATE`), **vazia por defeito**. Sem data, ou antes dela,
+a Política e o Acordo mostram o texto anterior com a data anterior. A partir da
+data, os dois documentos mostram o texto novo com essa data e a faixa de aviso
+volta a aparecer a quem a tinha fechado, com um texto próprio
+(`privacy_notice_topic = ai_provider`).
+
+Não há anúncio com sete dias de antecedência, ao contrário da versão do serviço
+letivo: esta versão não introduz um tratamento novo, corrige a descrição de um
+que já existe.
+
+**Definir a data é um ato deliberado, e tem três condições** (secção seguinte):
+os elementos da conta do fornecedor confirmados, a validação jurídica da
+redação, e a decisão sobre a comunicação aos utilizadores.
+
+### O que se afirma sobre o fornecedor, e de onde vem
+
+Fontes oficiais lidas a 2026-12-06. Estas afirmações constam da lista de
+subcontratantes, e só dela; nenhuma depende de outra coisa.
+
+| Afirmação na lista | Fonte | Texto de origem |
+|---|---|---|
+| O fornecedor é a Google, serviço Gemini API | Código (`GeminiProvider`) e registo de consumo | — |
+| Entidade contratante para morada de faturação em Portugal: Google Cloud EMEA Limited (Irlanda) | Gemini API Additional Terms of Service (em vigor desde 2026-03-23), secção «Paid Services», que remete para a página «Google Contracting Entity»; lida a versão arquivada de 2026-06-30 | «EMEA except France, Italy and Poland» → «Google Cloud EMEA Limited»; a entidade é determinada «based on Customer's billing address» |
+| Os pedidos e as respostas não são usados para melhorar os produtos da Google | Gemini API Additional Terms, «How Google Uses Your Data», Paid Services; e a regra para o EEE na secção Unpaid Services | «Google doesn't use your prompts […] or responses to improve our products»; «If you're in the European Economic Area, Switzerland, or the United Kingdom, the terms under "How Google uses Your Data" in "Paid Services" apply to all Services» |
+| Conservação por 55 dias, só para detetar abuso | Política de utilização da Gemini API (Abuse monitoring) | «Google retains the following data for fifty-five (55) days»; «solely for detecting and preventing violations» |
+| A Google atua como subcontratante | Gemini API Additional Terms, Paid Services; «Google Data Processing Addendum for Products Where Google is a Data Processor», secção 5.1.1 | «Google is a processor of Partner Personal Data» |
+| O tratamento pode ocorrer fora do EEE | Mesmo acordo, secção 10.1 | «Google may process Partner Personal Data in any country in which Google or its Subprocessors maintain facilities» |
+
+**O que deliberadamente NÃO se afirma**, por não ter sido lido numa fonte
+oficial: que os dados não são usados para treinar modelos (as condições dizem
+«improve our products»; a lista repete essa formulação e não outra); que
+existe residência de dados na União Europeia; que mecanismo de transferência se
+aplica (o apêndice do acordo que o regula não foi lido); que existe retenção
+zero.
+
+### Condições para definir a data
+
+Dependem de quem gere a conta do fornecedor e não são verificáveis a partir do
+repositório.
+
+1. **Serviço pago.** A lista afirma-o («Utilizamos a modalidade paga do
+   serviço»), por isso tem de ser verdade antes da data. As condições exigem-no: «You may use only Paid Services
+   when making API Clients available to users in the European Economic Area».
+   É «Paid» o acesso «through a Cloud Project associated with an active billing
+   account». Verifica-se no Google AI Studio, em «API keys» (coluna «Plan») e em
+   «Projects» (coluna «Billing Tier»). Sem isto, o acordo de tratamento de dados
+   não está assegurado e a utilização não cumpre as condições do serviço.
+2. **Morada de faturação em Portugal**, que é o que determina a entidade
+   contratante afirmada. Verifica-se na conta de faturação do Google Cloud.
+3. **Acordo de tratamento de dados aceite.** As condições dizem que, nos
+   serviços pagos, os pedidos são tratados nos termos do acordo; o acordo
+   aplica-se pela aceitação ou por remissão do contrato. Confirmar na consola do
+   Google Cloud que o projeto está abrangido.
+4. **Registo de pedidos («Logs and datasets»).** Nos projetos criados a partir de
+   2026-10-26 vem ligado por defeito para a API usada, com conservação máxima de
+   55 dias, redutível. Confirmar o estado no projeto em uso e, se estiver
+   ligado, decidir se se mantém. A partilha de registos com a Google é sempre
+   opcional e não deve ser ativada.
+5. **Restrições de utilização a ler antes de publicar:** a aplicação não pode
+   ser «directed towards or […] likely to be accessed by individuals under the
+   age of 18» (o Lapispro é para professores; os alunos só acedem à página
+   pública de autoavaliação, que não usa IA — a leitura desta cláusula é para
+   validação jurídica) e os serviços não podem ser usados «in clinical practice,
+   to provide medical advice».
+
+### Regulamento da IA — atualização da nota interna
+
+A nota interna acima mantém-se, com duas atualizações de facto: existe um
+fornecedor em utilização, e as funcionalidades são sete (a secção pública deixou
+de as contar). **A análise que a nota exige «antes de ativar um fornecedor real»
+continua por fazer** e é agora a pendência jurídica principal desta área.
+
+Factos úteis para essa análise, verificados no código:
+
+- **Papéis.** A HORIZONLEVEL integra um modelo de finalidade geral de terceiros
+  num produto com o seu nome: é, à partida, fornecedora de um sistema de IA; o
+  professor que o usa é o responsável pela implantação. Esta qualificação é
+  jurídica e está por validar.
+- **Anexo III, ponto 3 (educação).** Nenhuma funcionalidade determina acesso ou
+  admissão, avalia resultados de aprendizagem, define o nível de ensino adequado
+  ou vigia provas. A classificação é calculada por um motor determinístico e
+  decidida pelo professor; a IA interpreta em texto resultados já calculados,
+  sugere estratégias e reescreve prosa. É o tipo de utilização a que se dirige a
+  derrogação do artigo 6.º, n.º 3 (tarefa preparatória; melhorar o resultado de
+  uma atividade humana já concluída).
+- **O ponto que essa derrogação não resolve sozinha.** O artigo 6.º, n.º 3, não
+  se aplica quando o sistema faz definição de perfis de pessoas singulares. A
+  síntese de acompanhamento descreve o percurso de um aluno identificável pelo
+  professor. Se isso é «definição de perfis» é a pergunta a que a validação
+  jurídica tem de responder primeiro; dela depende tudo o resto.
+- **Se a derrogação se aplicar,** o fornecedor documenta a avaliação antes de
+  colocar o sistema no mercado (artigo 6.º, n.º 4). Esse documento não existe.
+- **Transparência (artigo 50.º).** A IA só atua a pedido do professor, num botão
+  que o diz, e devolve uma sugestão que o professor aceita ou ignora. Os ecrãs
+  de reescrita passam a dizer expressamente que o texto é enviado para um
+  serviço de inteligência artificial (0.215.0).
+- **Literacia (artigo 4.º).** O Centro de Ajuda tem artigos sobre o que a IA faz
+  e não faz. Se bastam é para validar.
+- **Datas de aplicação.** Devem ser confirmadas na versão consolidada em vigor:
+  o calendário das obrigações para sistemas do anexo III foi objeto de propostas
+  de alteração, e esta nota não as verificou.
+
+O teste `the_ai_section_makes_no_regulatory_risk_classification` mantém-se: a
+página pública continua a não afirmar nenhuma classificação.
+
+### Avaliação de impacto sobre a proteção de dados
+
+- **De quem é a obrigação.** Do responsável pelo tratamento: o professor ou a
+  escola. A HORIZONLEVEL, subcontratante, presta assistência (artigo 28.º, n.º 3,
+  alínea f), do RGPD; o Acordo já o prevê em «Apoio ao responsável pelo
+  tratamento»).
+- **Se é necessária.** Há três dos critérios que as orientações europeias usam
+  para a exigir: titulares vulneráveis (menores), utilização de tecnologia nova,
+  e avaliação de aspetos pessoais (desempenho escolar). A regra prática é que
+  dois critérios bastam. A lista da CNPD de tratamentos sujeitos a avaliação
+  (Regulamento n.º 1/2018) deve ser conferida no texto oficial; esta nota não o
+  transcreve.
+- **Posição prudente:** tratar a avaliação como necessária para as
+  funcionalidades que enviam dados de alunos (análises, síntese, estratégias e
+  reescritas), e preparar um documento-modelo que o responsável pelo tratamento
+  possa adotar. O material técnico já existe: este ficheiro, a secção
+  «Inteligência artificial» da Política, [ai-core-contract.md](ai-core-contract.md)
+  e os testes de regressão `AiOutboundPrivacyRegressionTest`.
+- O assistente do Centro de Ajuda não recebe dados de alunos e fica fora.
+
+### Subcontratantes: procedimento
+
+O Acordo dá autorização geral e promete atualizar a lista; desde esta versão
+promete também informar. Para que não volte a existir um subcontratante em
+utilização antes de constar da lista:
+
+1. Antes de configurar em produção um prestador novo que trate dados pessoais,
+   acrescenta-se à lista de subcontratantes e, se houver tratamento fora do EEE,
+   descreve-se em «Transferências internacionais», sem o nomear.
+2. A alteração entra com data própria, e a faixa de aviso informa os
+   utilizadores. O Acordo dá-lhes a possibilidade de se oporem, cessando a
+   utilização.
+3. O teste `only_verifiable_subprocessors_are_named` e os de
+   `AiProviderLegalVersionTest` atualizam-se no mesmo commit.
+4. A ativação em produção só acontece depois da data.
+
+**O período já decorrido** (utilização desde 2026-09-01 sem identificação na
+lista) não se corrige com o texto. Que tratamento lhe dar — incluindo se é
+devida comunicação específica aos responsáveis pelo tratamento — é para
+validação jurídica.
+
+### Lei n.º 58/2019
+
+Não acrescenta requisitos próprios a esta alteração. O artigo 16.º (consentimento
+de menores em serviços da sociedade da informação) não se aplica: os alunos não
+têm conta nem usam o serviço. A autoridade de controlo é a CNPD, já nomeada na
+Política.
 
 ## Portão institucional
 
@@ -491,6 +689,9 @@ Escritos de forma prudente, e por confirmar:
    direito de portabilidade está feita; o conjunto exato aplicável por
    confirmar.
 8. **Regulamento da IA** — nota interna acima; nenhuma classificação pública.
+   Com um fornecedor em utilização, a análise deixou de poder esperar: a
+   pergunta sobre definição de perfis e o documento do artigo 6.º, n.º 4, estão
+   em «Versão que identifica o fornecedor de IA».
 9. **Livro de Reclamações / RAL de consumo** — os Termos referem os meios de
    resolução alternativa «legalmente previstos» sem nomear entidade nem
    declarar adesão. Se existir obrigação de disponibilizar livro de reclamações

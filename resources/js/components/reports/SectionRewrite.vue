@@ -74,8 +74,9 @@ const unavailableText: Record<string, string> = {
             <DropdownMenuLabel>Aperfeiçoar como</DropdownMenuLabel>
 
             <p class="px-2 pb-1 text-xs text-muted-foreground">
-                O texto é reescrito. Os números, as datas e as classificações não são enviados — vão substituídos
-                por marcadores e voltam iguais.
+                O texto é reescrito por inteligência artificial. Os números, as datas e as classificações não são enviados — vão substituídos
+                por marcadores e voltam iguais. Informação de saúde ou de outra natureza sensível não é enviada:
+                se o texto a contiver, o pedido é recusado.
             </p>
 
             <p v-if="mayNameStudents" class="px-2 pb-2 text-xs text-amber-700 dark:text-amber-500">

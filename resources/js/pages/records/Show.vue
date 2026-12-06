@@ -2,9 +2,11 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { Check, Pencil, RefreshCw, Sparkles, Trash2, X } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import { Spinner } from '@/components/ui/spinner';
+import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
 import { todayInTimeZone } from '@/lib/appDate';
 import HomeworkGrid from './HomeworkGrid.vue';
 
@@ -391,9 +393,20 @@ const incidentAiUnavailableText: Record<string, string> = {
     provider: 'O apoio à redação não está configurado nesta instalação.',
 };
 
+// The same «detectar → avisar → confirmar» every other screen that sends
+// free text to the engine uses. It looks for shapes (an email, a telephone
+// number) in the browser; names and special-category wording are checked on
+// the server, which refuses the request and says so beside the button.
+const incidentPrivacy = useAiTextPrivacyGuard();
+
 function requestIncidentRewrite(): void {
     incidentRewriteSuggestion.value = null;
     incidentRewriteErrorMessage.value = null;
+
+    incidentPrivacy.run(form.description, sendIncidentRewrite);
+}
+
+function sendIncidentRewrite(): void {
     isRewritingIncident.value = true;
 
     router.post(
@@ -402,6 +415,11 @@ function requestIncidentRewrite(): void {
         {
             preserveScroll: true,
             preserveState: true,
+            onError: (errors) => {
+                incidentRewriteErrorMessage.value = String(
+                    errors.description ?? Object.values(errors)[0] ?? 'Não foi possível aperfeiçoar a descrição.',
+                );
+            },
             onFinish: () => {
                 isRewritingIncident.value = false;
             },
@@ -621,6 +639,7 @@ watch(
             <div v-if="form.kind === 'incident'" class="space-y-2">
                 <div v-if="ai.available">
                     <button
+                        v-if="!incidentPrivacy.awaitingConfirmation.value"
                         type="button"
                         class="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-sm text-muted-foreground hover:bg-muted/40 disabled:opacity-50"
                         :disabled="!canRewriteIncidentDescription || isRewritingIncident"
@@ -630,10 +649,13 @@ watch(
                         <Sparkles v-else class="size-3.5" />
                         Aperfeiçoar redação
                     </button>
-                    <p class="px-2 text-xs text-muted-foreground">
-                        O texto é reescrito. Os nomes de alunos da turma são substituídos antes do envio e repostos
-                        na sugestão; números, datas e horas não são enviados.
-                    </p>
+                    <AiTextPrivacyNotice
+                        :findings="incidentPrivacy.findings.value"
+                        notice="O texto é reescrito por inteligência artificial. Os nomes dos alunos da turma que a aplicação reconhece são substituídos antes do envio e repostos na sugestão; números, datas e horas não são enviados. Informação de saúde ou de outra natureza sensível não é enviada: se o texto a contiver, o pedido é recusado."
+                        action-label="Aperfeiçoar mesmo assim"
+                        @edit="incidentPrivacy.edit()"
+                        @proceed="incidentPrivacy.proceed()"
+                    />
                 </div>
                 <p v-else class="text-xs text-muted-foreground">
                     {{ incidentAiUnavailableText[ai.reason ?? ''] ?? '' }}
