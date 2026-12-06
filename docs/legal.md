@@ -477,13 +477,15 @@ zero.
 Dependem de quem gere a conta do fornecedor e não são verificáveis a partir do
 repositório.
 
-1. **Serviço pago.** A lista afirma-o («Utilizamos a modalidade paga do
-   serviço»), por isso tem de ser verdade antes da data. As condições exigem-no: «You may use only Paid Services
+1. **Serviço pago.** A lista não afirma em que modalidade a conta está: descreve
+   o que as condições dizem para quem está estabelecido no EEE, que vale nas duas
+   modalidades. Mas as condições da Google exigem a modalidade paga: «You may use only Paid Services
    when making API Clients available to users in the European Economic Area».
    É «Paid» o acesso «through a Cloud Project associated with an active billing
    account». Verifica-se no Google AI Studio, em «API keys» (coluna «Plan») e em
-   «Projects» (coluna «Billing Tier»). Sem isto, o acordo de tratamento de dados
-   não está assegurado e a utilização não cumpre as condições do serviço.
+   «Projects» (coluna «Billing Tier»). Sem isto, a utilização não cumpre as condições do serviço. É uma
+   obrigação contratual perante o fornecedor, a regularizar por quem gere a
+   conta; não condiciona a verdade do que a lista diz.
 2. **Morada de faturação em Portugal**, que é o que determina a entidade
    contratante afirmada. Verifica-se na conta de faturação do Google Cloud.
 3. **Acordo de tratamento de dados aceite.** As condições dizem que, nos

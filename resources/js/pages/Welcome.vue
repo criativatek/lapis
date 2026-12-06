@@ -353,7 +353,7 @@ const measures = [
             tone="emerald"
             eyebrow="Segurança e dados"
             title="Dados de alunos exigem proteção desde a origem."
-            lead="Nomes cifrados e separados, isolamento por organização no servidor, dois fatores e passkeys, registo de operações, IA sem dados identificáveis."
+            lead="Nomes cifrados e separados, isolamento por organização no servidor, dois fatores e passkeys, registo de operações, IA com dados pseudonimizados."
         >
             <div class="grid gap-4 sm:grid-cols-3">
                 <div

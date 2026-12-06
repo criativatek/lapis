@@ -272,8 +272,9 @@ class AiProviderLegalVersionTest extends TestCase
         $list = implode(' ', collect(LegalDocuments::subprocessors()['sections'])->firstWhere('heading', 'Inteligência artificial')['body']);
         $this->assertStringContainsString('não são utilizados para melhorar os produtos', $list);
         $this->assertStringContainsString('cinquenta e cinco dias', $list);
-        // As condições citadas são as da modalidade paga, e a lista di-lo: é a exigida no EEE.
-        $this->assertStringContainsString('modalidade paga', $list);
+        // A lista descreve o que as condições dizem; não afirma factos da conta do fornecedor.
+        $this->assertStringContainsString('na modalidade paga, com morada de faturação em Portugal', $list);
+        $this->assertStringNotContainsString('Utilizamos a modalidade paga', $list);
         $this->assertStringContainsString('Espaço Económico Europeu', $list);
 
         // Nenhuma garantia que as condições lidas não dão.
