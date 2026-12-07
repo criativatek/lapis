@@ -1245,14 +1245,14 @@ function deleteResult(student: Student): void {
              importing a roll that moves three students somewhere else does not
              read as three students having vanished. -->
         <details
-            v-if="former_students.length"
+            v-if="former_students.length || (enrollment_exception_history?.length ?? 0) > 0"
             class="rounded-lg border border-dashed border-border"
         >
             <summary
                 class="cursor-pointer px-4 py-3 text-sm font-medium select-none"
             >
                 Alunos que já não integram a turma
-                <span class="ml-1 text-muted-foreground"
+                <span v-if="former_students.length" class="ml-1 text-muted-foreground"
                     >· {{ former_students.length }}</span
                 >
             </summary>

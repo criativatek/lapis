@@ -6,6 +6,7 @@ use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\ResultState;
+use App\Models\ScoreRefusal;
 use App\Models\StudentItemScore;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
@@ -203,7 +204,9 @@ class RecordScores
         $refusing = Enrollment::refusingScoresAppliedOn(array_column($cells, 'enrollment_id'), $instrument->applied_on);
 
         if ($refusing->isNotEmpty()) {
-            throw EnrollmentNotAcceptingAssessmentsException::forStudents($refusing->count());
+            throw EnrollmentNotAcceptingAssessmentsException::forRefusals(
+                $refusing->map(fn (Enrollment $enrollment): ScoreRefusal => $enrollment->scoreRefusalFor($instrument->applied_on) ?? ScoreRefusal::NoExitDate)->values()->all(),
+            );
         }
     }
 

@@ -387,6 +387,29 @@ class EnrollmentExceptionsInstitutionTest extends TestCase
     }
 
     #[Test]
+    public function an_observer_sees_that_an_authorization_is_in_force_but_not_its_justification(): void
+    {
+        $this->as($this->head)->post("{$this->base()}/late-assessment", $this->justification())->assertSessionHasNoErrors();
+
+        $observer = User::factory()->create();
+        DB::table('organization_memberships')->insertOrIgnore([
+            'organization_id' => $this->organization->id, 'user_id' => $observer->getKey(), 'joined_at' => now()->subDay(),
+        ]);
+        $this->inTenant(fn () => $this->class->teachers()->attach($observer, ['role' => 'observer']));
+
+        $this->as($observer)->get("/classes/{$this->class->ulid}")
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('former_students.0.late_assessment.authorized_at', fn ($at) => is_string($at))
+                ->where('former_students.0.late_assessment.reason', null)
+                ->where('enrollment_exception_history', null));
+
+        // The class teacher who may consult the history does read it.
+        $this->as($this->teacher)->get("/classes/{$this->class->ulid}")
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('former_students.0.late_assessment.reason', self::REASON));
+    }
+
+    #[Test]
     public function the_activity_pages_never_carry_the_justification(): void
     {
         $this->as($this->head)->post("{$this->base()}/late-assessment", $this->justification())->assertSessionHasNoErrors();

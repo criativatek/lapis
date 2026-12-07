@@ -18,7 +18,7 @@ class FormerStudentsPayload
     /** The audit events that make up the history of exceptions and exits. */
     public const HISTORY_EVENTS = [
         'enrollment.late_assessment_authorized' => 'Avaliações após a saída autorizadas',
-        'enrollment.late_assessment_revoked' => 'Autorização retirada',
+        'enrollment.late_assessment_revoked' => 'Autorização de avaliações após a saída retirada',
         'enrollment.reactivated' => 'Inscrição reativada',
         'enrollment.exit_date_recorded' => 'Data de saída registada',
     ];
@@ -29,7 +29,7 @@ class FormerStudentsPayload
     /**
      * @return array<int, array<string, mixed>>
      */
-    public function students(SchoolClass $class): array
+    public function students(SchoolClass $class, bool $withReasons = true): array
     {
         return $class->enrollments()
             ->whereNot('status', EnrollmentStatus::Active)
@@ -55,7 +55,9 @@ class FormerStudentsPayload
                 // here — the history says who did what.
                 'late_assessment' => $enrollment->late_assessment_authorized_at === null ? null : [
                     'authorized_at' => $enrollment->late_assessment_authorized_at->toIso8601String(),
-                    'reason' => $enrollment->late_assessment_reason,
+                    // The justification is read only by whoever may see the history;
+                    // an observer still sees THAT an authorization is in force.
+                    'reason' => $withReasons ? $enrollment->late_assessment_reason : null,
                 ],
             ])
             ->values()

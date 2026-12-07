@@ -26,7 +26,7 @@ enum ScoreRefusal: string
     public function explain(Enrollment $enrollment): string
     {
         return match ($this) {
-            self::NoExitDate => __('Sem data de saída registada: lançar avaliações exige uma autorização excecional, na página da turma.'),
+            self::NoExitDate => __('Sem data de saída registada: indique-a na página da turma, ou dê uma autorização excecional, para lançar avaliações a este aluno.'),
             self::AppliedAfterExit => __('Este elemento foi aplicado depois da saída do aluno (:date): exige uma autorização excecional.', [
                 'date' => $enrollment->left_on instanceof CarbonInterface ? $enrollment->left_on->format('d/m/Y') : '',
             ]),

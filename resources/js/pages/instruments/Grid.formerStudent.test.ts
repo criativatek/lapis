@@ -42,7 +42,7 @@ function build(students?: ReturnType<typeof student>[]) {
                 student(2, 'Aluno Saído', {
                     accepts_scores: false,
                     status_label: 'Mudou de turma',
-                    score_lock_reason: 'Sem data de saída registada: lançar avaliações exige uma autorização excecional, na página da turma.',
+                    score_lock_reason: 'Sem data de saída registada: indique-a na página da turma, ou dê uma autorização excecional, para lançar avaliações a este aluno.',
                 }),
             ],
             scores: [
@@ -86,7 +86,7 @@ describe('instruments/Grid — aluno que já não frequenta (E09)', () => {
     it('says in the tooltip which case applies: no exit date, or applied after the exit', () => {
         const noDate = build();
         expect(noDate.get('[data-testid="no-longer-attending"]').attributes('title')).toBe(
-            'Sem data de saída registada: lançar avaliações exige uma autorização excecional, na página da turma.',
+            'Sem data de saída registada: indique-a na página da turma, ou dê uma autorização excecional, para lançar avaliações a este aluno.',
         );
 
         const after = build([
@@ -125,5 +125,17 @@ describe('instruments/Grid — aluno que já não frequenta (E09)', () => {
 
         expect(wrapper.find('[data-testid="left-on-badge"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="no-longer-attending"]').exists()).toBe(false);
+    });
+
+    it('does not owe a decision for a locked former student, but still does for one whose row is editable', () => {
+        const locked = build([
+            student(3, 'Aluno Saído', { accepts_scores: false, status_label: 'Saiu', score_lock_reason: 'x' }),
+        ]);
+        expect(locked.find('span[title^="Ainda sem classificação"]').exists()).toBe(false);
+
+        const editable = build([
+            student(3, 'Aluno Saído', { accepts_scores: true, status_label: 'Saiu', left_on_label: '20/11/2026' }),
+        ]);
+        expect(editable.find('span[title^="Ainda sem classificação"]').exists()).toBe(true);
     });
 });

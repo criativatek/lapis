@@ -194,9 +194,12 @@ describe('self-assessments/Edit — a student who no longer attends (E09)', () =
     it('is visibly read-only: one explanatory line and no save button', () => {
         const wrapper = mountFormer(false);
 
-        expect(wrapper.get('[data-test="former-student-notice"]').text()).toContain('Rui Teste já não frequenta a turma (Mudou de turma)');
-        expect(wrapper.get('[data-test="former-student-notice"]').text()).toContain('só se consulta');
+        expect(wrapper.get('[data-test="former-student-notice"]').text()).toBe('Este aluno já não frequenta a turma: a autoavaliação está disponível só para consulta.');
         expect(wrapper.find('button[type="submit"]').exists()).toBe(false);
+        // Genuinely read-only: nothing to type into.
+        const controls = wrapper.findAll<HTMLInputElement>('input, select, textarea');
+        expect(controls.length).toBeGreaterThan(0);
+        expect(controls.every((control) => control.element.disabled)).toBe(true);
     });
 
     it('keeps the form editable for a student who attends or has the authorization', () => {
@@ -205,6 +208,7 @@ describe('self-assessments/Edit — a student who no longer attends (E09)', () =
 
             expect(wrapper.find('[data-test="former-student-notice"]').exists()).toBe(false);
             expect(wrapper.find('button[type="submit"]').exists()).toBe(true);
+            expect(wrapper.findAll<HTMLInputElement>('input, select, textarea').some((control) => control.element.disabled)).toBe(false);
         }
     });
 });

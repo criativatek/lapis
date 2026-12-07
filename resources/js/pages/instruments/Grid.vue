@@ -1154,7 +1154,8 @@ const resolvingStates = computed(
  * owed (§11.4).
  */
 function isUnresolved(student: Student): boolean {
-    if (student.joined_after_instrument) {
+    // A row the teacher may not mark owes nothing: it cannot block the conclusion (E09).
+    if (student.joined_after_instrument || isRowLocked(student)) {
         return false;
     }
 

@@ -38,7 +38,7 @@ defineProps<{
 
         <p class="text-sm text-muted-foreground">
             Aqui decide sobre os alunos que já não integram a turma: autorizar ou retirar avaliações após a saída,
-            reativar a inscrição e indicar a data de saída. Cada decisão exige uma justificação e fica registada.
+            reativar a inscrição e indicar a data de saída. As autorizações exigem uma justificação; tudo fica registado.
         </p>
 
         <EmptyState v-if="formerStudents.length === 0 && history.length === 0" title="Nenhum aluno saiu desta turma." />

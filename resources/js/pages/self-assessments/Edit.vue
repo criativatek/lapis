@@ -96,7 +96,7 @@ function submittedOn(iso: string | null): string | null {
         <SelfAssessmentReadOnlyNotice v-if="readOnly" audience="teacher" />
 
         <p v-if="consultOnly" role="status" class="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm" data-test="former-student-notice">
-            {{ student }} já não frequenta a turma{{ enrollmentStateLabel ? ` (${enrollmentStateLabel})` : '' }}: esta autoavaliação só se consulta. Para registar uma nova é preciso uma autorização excecional, dada na página da turma.
+            Este aluno já não frequenta a turma: a autoavaliação está disponível só para consulta.
         </p>
 
         <SelfAssessmentCriteriaPanel :configuration="configuration" context="form" />
@@ -133,6 +133,7 @@ function submittedOn(iso: string | null): string | null {
                 :earlier-reflection="earlierReflection"
                 :errors="form.errors"
                 audience="teacher"
+                :disabled="consultOnly"
             />
 
             <div class="flex items-center justify-between gap-3">

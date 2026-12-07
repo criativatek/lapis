@@ -63,6 +63,18 @@ describe('classes/EnrollmentExceptions — a página do responsável da institui
         expect(wrapper.get('[data-testid="exceptions-history"]').text()).toContain('Direção Teste');
     });
 
+    it('after reactivating the last student says there is none now, and keeps the history', () => {
+        const wrapper = mountPage({
+            formerStudents: [],
+            history: [{ ulid: 'e1', at: '2026-12-01T10:00:00+00:00', event: 'enrollment.late_assessment_revoked', label: 'x', student: 'Rui Teste', by: 'Direção Teste', reason: null }],
+        });
+
+        expect(wrapper.find('[data-testid="no-former-students"]').exists()).toBe(true);
+        expect(wrapper.text()).not.toContain('Continuam no histórico da turma');
+        // Same wording as /activity, taken from auditEventLabels.ts.
+        expect(wrapper.get('[data-testid="exceptions-history"]').text()).toContain('Autorização de avaliações após a saída retirada');
+    });
+
     it('says so when nobody left the class', () => {
         const wrapper = mountPage({ formerStudents: [], history: [] });
 

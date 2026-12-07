@@ -15,6 +15,9 @@ use App\Models\Student;
 use App\Models\StudentItemScore;
 use App\Models\Subject;
 use App\Models\User;
+use App\Services\Assessment\CompleteCorrection;
+use App\Services\Assessment\InstrumentCompleteness;
+use App\Support\Assessment\CorrectionWorkflowException;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -176,8 +179,8 @@ class ScoresBeforeExitTest extends TestCase
         $this->save($instrument, $item)->assertSessionHasErrors('cells');
         $message = (string) app('session.store')->get('errors')->getBag('default')->first('cells');
 
-        $this->assertStringContainsString('não está provado que este elemento tenha sido aplicado antes da saída', $message);
-        $this->assertStringContainsString('registe a data de saída ou peça uma autorização excecional', $message);
+        $this->assertStringContainsString('não tem data de saída registada', $message);
+        $this->assertStringContainsString('indique a data de saída ou dê uma autorização excecional', $message);
     }
 
     #[Test]
@@ -205,7 +208,7 @@ class ScoresBeforeExitTest extends TestCase
         $this->actingAs($this->teacher)->get("/instruments/{$instrument->ulid}")
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->where('students.0.accepts_scores', false)
-                ->where('students.0.score_lock_reason', 'Sem data de saída registada: lançar avaliações exige uma autorização excecional, na página da turma.')
+                ->where('students.0.score_lock_reason', 'Sem data de saída registada: indique-a na página da turma, ou dê uma autorização excecional, para lançar avaliações a este aluno.')
                 ->where('students.0.left_on_label', null));
 
         // 2. Applied after the exit.
@@ -321,5 +324,125 @@ class ScoresBeforeExitTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $this->assertNull($this->former->fresh()->left_on);
+    }
+
+    // ------------------------------------------------------- concluding the correction
+
+    /** An instrument in correction where the only ACTIVE student already has every mark. */
+    private function instrumentInCorrection(string $appliedOn, bool $activeStudentMarked = true): Instrument
+    {
+        [$instrument, $item] = $this->instrumentAppliedOn($appliedOn);
+
+        return $this->inTenant(function () use ($instrument, $item, $activeStudentMarked): Instrument {
+            $instrument->update(['status' => 'in_correction']);
+
+            $active = Enrollment::factory()->recycle($this->organization)->create([
+                'class_id' => $this->class->id,
+                'student_id' => Student::factory()->recycle($this->organization)->create()->id,
+                'status' => 'active',
+                'enrolled_on' => '2026-09-14',
+            ]);
+
+            if ($activeStudentMarked) {
+                StudentItemScore::create([
+                    'instrument_id' => $instrument->id,
+                    'instrument_item_id' => $item->id,
+                    'enrollment_id' => $active->id,
+                    'result_state' => 'assessed',
+                    'points_earned' => 5,
+                    'lock_version' => 1,
+                ]);
+            }
+
+            return $instrument->fresh();
+        });
+    }
+
+    private function complete(Instrument $instrument): void
+    {
+        $this->inTenant(fn () => app(CompleteCorrection::class)->complete($instrument, $this->teacher));
+    }
+
+    #[Test]
+    public function a_locked_former_student_with_pending_cells_does_not_block_concluding_the_correction(): void
+    {
+        // No exit date, no authorization: the row is locked and the teacher cannot mark it.
+        $instrument = $this->instrumentInCorrection('2026-11-10');
+
+        $this->complete($instrument);
+
+        $this->assertSame('completed', $instrument->fresh()->status->value);
+    }
+
+    #[Test]
+    public function the_grid_does_not_list_the_locked_former_student_as_pending(): void
+    {
+        $instrument = $this->instrumentInCorrection('2026-11-10');
+
+        $this->actingAs($this->teacher)->get("/instruments/{$instrument->ulid}")
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('instrument.pending_count', 0)
+                ->where('instrument.pending_students', []));
+    }
+
+    #[Test]
+    public function an_active_student_who_is_pending_still_blocks_the_conclusion(): void
+    {
+        $instrument = $this->instrumentInCorrection('2026-11-10', activeStudentMarked: false);
+
+        $this->expectException(CorrectionWorkflowException::class);
+
+        $this->complete($instrument);
+    }
+
+    #[Test]
+    public function a_former_student_whose_row_is_editable_still_counts(): void
+    {
+        // Left AFTER the instrument was applied: provable, the row is editable, so it is owed.
+        $this->setExit('2026-11-20');
+        $instrument = $this->instrumentInCorrection('2026-11-10');
+
+        $this->assertSame(1, $this->inTenant(fn (): int => app(InstrumentCompleteness::class)->pendingCount($instrument)));
+
+        try {
+            $this->complete($instrument);
+            $this->fail('A pending editable former student must block the conclusion.');
+        } catch (CorrectionWorkflowException) {
+            $this->assertSame('in_correction', $instrument->fresh()->status->value);
+        }
+    }
+
+    #[Test]
+    public function an_authorized_former_student_still_counts(): void
+    {
+        $this->inTenant(fn () => $this->former->forceFill([
+            'late_assessment_authorized_at' => now(),
+            'late_assessment_authorized_by' => $this->teacher->getKey(),
+            'late_assessment_reason' => 'Prova feita antes da saída.',
+        ])->save());
+        $instrument = $this->instrumentInCorrection('2026-11-10');
+
+        $this->assertSame(1, $this->inTenant(fn (): int => app(InstrumentCompleteness::class)->pendingCount($instrument)));
+    }
+
+    // ------------------------------------------------------- the refusal says the real case
+
+    #[Test]
+    public function the_refusal_names_the_case_that_applies(): void
+    {
+        [$instrument, $item] = $this->instrumentAppliedOn('2026-11-10');
+
+        $this->save($instrument, $item)->assertSessionHasErrors('cells');
+        $this->assertSame(
+            'Este aluno já não frequenta a turma e não tem data de saída registada: indique a data de saída ou dê uma autorização excecional, na página da turma.',
+            app('session.store')->get('errors')->getBag('default')->first('cells'),
+        );
+
+        $this->setExit('2026-11-02');
+        $this->save($instrument, $item)->assertSessionHasErrors('cells');
+        $this->assertSame(
+            'Este elemento foi aplicado depois da saída do aluno: lançar estas avaliações exige uma autorização excecional, na página da turma.',
+            app('session.store')->get('errors')->getBag('default')->first('cells'),
+        );
     }
 }

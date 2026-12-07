@@ -621,6 +621,40 @@ describe('classes/Show — autorizações excecionais (E09)', () => {
         expect(wrapper.get('[data-testid="exceptions-history-reason"]').text()).toContain('Prova antes da saída.');
     });
 
+    it('keeps the section, and the history, when no former student remains', () => {
+        const wrapper = mountWithFormer({
+            canGrantEnrollmentExceptions: true,
+            enrollment_exception_history: [
+                { ulid: 'e1', at: '2026-12-01T10:00:00+00:00', event: 'enrollment.reactivated', label: 'Inscrição reativada', student: 'Rui Teste', by: 'Ana Martins', reason: 'Regressou.' },
+            ],
+        }, undefined);
+        wrapper.setProps({ former_students: [] });
+
+        return wrapper.vm.$nextTick().then(() => {
+            expect(wrapper.find('[data-testid="exceptions-history"]').exists()).toBe(true);
+            expect(wrapper.get('[data-testid="no-former-students"]').text()).toContain('nenhum aluno consta como tendo saído');
+            // The intro about former students is not left alone above an empty list.
+            expect(wrapper.text()).not.toContain('Continuam no histórico da turma');
+        });
+    });
+
+    it('shows no section at all with neither former students nor history', async () => {
+        const wrapper = mountWithFormer({ enrollment_exception_history: [] });
+        await wrapper.setProps({ former_students: [] });
+
+        expect(wrapper.find('[data-testid="exceptions-history"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="no-former-students"]').exists()).toBe(false);
+    });
+
+    it('prints the justification of an authorization only when the server sent it', () => {
+        const withReason = mountWithFormer({}, formerStudent({ late_assessment: { authorized_at: '2026-12-01T10:00:00+00:00', reason: 'Prova antes da saída.' } }));
+        const withoutReason = mountWithFormer({}, formerStudent({ late_assessment: { authorized_at: '2026-12-01T10:00:00+00:00', reason: null } }));
+
+        expect(withReason.find('[data-testid="late-assessment-reason"]').exists()).toBe(true);
+        expect(withoutReason.find('[data-testid="late-assessment-badge"]').exists()).toBe(true);
+        expect(withoutReason.find('[data-testid="late-assessment-reason"]').exists()).toBe(false);
+    });
+
     it('shows no history to whoever cannot consult it', () => {
         const wrapper = mountWithFormer({ canGrantEnrollmentExceptions: false, enrollment_exception_history: null });
 

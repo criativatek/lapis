@@ -243,6 +243,7 @@ class ClassController extends Controller
         $canManageParticipation = Gate::allows('manage', [SubjectParticipation::class, $class]);
         $canGrantEnrollmentExceptions = Gate::allows('grantEnrollmentExceptions', $class);
         $formerStudents = app(FormerStudentsPayload::class);
+        $canSeeExceptionHistory = $canGrantEnrollmentExceptions || Gate::allows('manageAssessmentMoments', $class);
 
         return Inertia::render('classes/Show', [
             'schoolClass' => [
@@ -427,7 +428,7 @@ class ClassController extends Controller
             // who imported a roll and lost three names can see where they
             // went, and named by WHY they left rather than by a status code
             // (§13, §14). One query, ordered like the roll itself.
-            'former_students' => $formerStudents->students($class),
+            'former_students' => $formerStudents->students($class, $canSeeExceptionHistory),
             // E09: the exceptions on a former student. Presentation only —
             // EnrollmentExceptionController asks the same policy again.
             'canGrantEnrollmentExceptions' => $canGrantEnrollmentExceptions,
@@ -437,7 +438,7 @@ class ClassController extends Controller
             // The history of exceptions and exits, with the justifications, for
             // whoever may grant and for the class's own non-observer teachers.
             // Null (not an empty list) for an observer: nothing to consult.
-            'enrollment_exception_history' => $canGrantEnrollmentExceptions || Gate::allows('manageAssessmentMoments', $class)
+            'enrollment_exception_history' => $canSeeExceptionHistory
                 ? $formerStudents->history($class)
                 : null,
             // A secção «Frequência da disciplina» no ecrã da turma. O motivo

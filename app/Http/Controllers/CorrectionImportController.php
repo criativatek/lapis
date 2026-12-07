@@ -319,7 +319,9 @@ class CorrectionImportController extends Controller
         // The teacher's express confirmation that rows of students who no
         // longer attend are left out (E09). Absent means «not confirmed»; when
         // sent it must be an acceptance, never a quiet default.
-        $request->validate(['skip_blocked_students' => ['sometimes', 'accepted']]);
+        $request->validate(['skip_blocked_students' => ['sometimes', 'accepted']], [
+            'skip_blocked_students.accepted' => 'Confirme que estas linhas ficam de fora da importação.',
+        ]);
 
         try {
             $instrument = $this->importer->confirm($import, $this->user(), $request->boolean('skip_blocked_students'));
@@ -330,8 +332,9 @@ class CorrectionImportController extends Controller
         // Straight to the normal correction grid: the point of the whole feature
         // is that the marks land where the teacher already works, and the
         // message says plainly that reviewing comes before concluding (§28).
-        return to_route('instruments.show', $instrument)
-            ->with('success', $this->resultMessage($import->refresh()));
+        Inertia::flash('toast', ['type' => 'success', 'message' => $this->resultMessage($import->refresh())]);
+
+        return to_route('instruments.show', $instrument);
     }
 
     /**

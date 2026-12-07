@@ -32,6 +32,7 @@ const labels: Record<string, string> = {
     'enrollment.late_assessment_revoked': 'Autorização de avaliações após a saída retirada',
     'enrollment.reactivated': 'Inscrição reativada',
     'enrollment.exit_date_recorded': 'Data de saída registada',
+    'correction_import.students_left_out': 'Linhas deixadas de fora numa importação de correção',
     'enrollment.support_reused': 'Aluno existente adicionado a turma de apoio',
     'roster_import.confirmed': 'Lista de turma importada',
     'instrument.created': 'Elemento de avaliação criado',

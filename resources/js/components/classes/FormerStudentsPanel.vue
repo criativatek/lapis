@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { auditEventLabel } from '@/lib/auditEventLabels';
 
 /**
  * Os alunos que já não integram a turma, com as decisões excecionais sobre
@@ -179,12 +180,16 @@ function revokeLateAssessment(student: FormerStudent): void {
 
 <template>
     <div>
-        <p class="mb-3 text-xs text-muted-foreground">
+        <p v-if="students.length === 0" class="text-xs text-muted-foreground" data-testid="no-former-students">
+            Neste momento nenhum aluno consta como tendo saído da turma.
+        </p>
+
+        <p v-if="students.length" class="mb-3 text-xs text-muted-foreground">
             Continuam no histórico da turma: os resultados, as classificações e as avaliações intercalares dos períodos
             em que estiveram inscritos mantêm-se inalterados.
         </p>
 
-        <ul class="divide-y divide-border/60">
+        <ul v-if="students.length" class="divide-y divide-border/60">
             <li
                 v-for="student in students"
                 :key="student.ulid"
@@ -259,7 +264,7 @@ function revokeLateAssessment(student: FormerStudent): void {
         </p>
 
         <details v-if="history !== null" class="mt-4 rounded-md border border-border" data-testid="exceptions-history">
-            <summary class="cursor-pointer px-3 py-2 text-xs font-medium select-none">
+            <summary class="flex min-h-11 cursor-pointer items-center px-3 py-2 text-xs font-medium select-none sm:min-h-8">
                 Autorizações excecionais e saídas — histórico
                 <span class="ml-1 text-muted-foreground">· {{ history.length }}</span>
             </summary>
@@ -270,7 +275,7 @@ function revokeLateAssessment(student: FormerStudent): void {
                 <li v-for="entry in history" :key="entry.ulid" class="space-y-0.5 px-3 py-2 text-xs" data-testid="exceptions-history-entry">
                     <p>
                         <span class="text-muted-foreground">{{ formatMoment(entry.at) }}</span>
-                        · <strong class="font-medium">{{ entry.label }}</strong>
+                        · <strong class="font-medium">{{ auditEventLabel(entry.event) }}</strong>
                         — {{ entry.student }}
                         <span v-if="entry.left_on"> ({{ formatDay(entry.left_on) }})</span>
                         <span v-if="entry.by" class="text-muted-foreground"> · por {{ entry.by }}</span>
@@ -302,6 +307,7 @@ function revokeLateAssessment(student: FormerStudent): void {
                             type="date"
                             :min="exitDateStudent.enrolled_on"
                             :max="todayIso"
+                            class="min-h-11 sm:min-h-9"
                             required
                             data-testid="exit-date-input"
                         />

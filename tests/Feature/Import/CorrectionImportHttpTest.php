@@ -467,7 +467,7 @@ class CorrectionImportHttpTest extends TestCase
         $this->actingAs($this->teacher)
             ->post("/imports/correction/{$import->ulid}/confirm")
             ->assertRedirect()
-            ->assertSessionHas('success');
+            ->assertSessionHas('inertia.flash_data', fn ($flash) => ($flash['toast']['type'] ?? null) === 'success');
 
         app(CurrentOrganization::class)->runFor($this->organization, function (): void {
             $instrument = Instrument::firstOrFail();
@@ -506,12 +506,17 @@ class CorrectionImportHttpTest extends TestCase
             $this->assertSame(0, StudentItemScore::count());
         });
 
+        // A non-accepted value is refused in Portuguese, not with the framework's raw key.
+        $this->actingAs($this->teacher)
+            ->post("/imports/correction/{$import->ulid}/confirm", ['skip_blocked_students' => 'no'])
+            ->assertSessionHasErrors(['skip_blocked_students' => 'Confirme que estas linhas ficam de fora da importação.']);
+
         // With it: the rest is imported, and the answer says how many were left out and why.
         $this->actingAs($this->teacher)
             ->post("/imports/correction/{$import->ulid}/confirm", ['skip_blocked_students' => true])
             ->assertRedirect()
-            ->assertSessionHas('success', fn (string $message): bool => str_contains($message, 'Uma linha ficou de fora')
-                && str_contains($message, 'sem data de saída registada: 1'));
+            ->assertSessionHas('inertia.flash_data', fn ($flash): bool => str_contains((string) ($flash['toast']['message'] ?? ''), 'Uma linha ficou de fora')
+                && str_contains((string) ($flash['toast']['message'] ?? ''), 'sem data de saída registada: 1'));
 
         app(CurrentOrganization::class)->runFor($this->organization, function () use ($mapping): void {
             $this->assertSame(1, Instrument::count());

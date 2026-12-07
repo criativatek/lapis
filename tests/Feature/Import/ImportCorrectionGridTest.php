@@ -299,7 +299,8 @@ class ImportCorrectionGridTest extends TestCase
             $this->assertSame(1, $event->properties['rows_left_out']);
             $this->assertSame($instrument->id, $event->properties['instrument_id']);
             // Counts only: no name, nothing the file said.
-            $this->assertSame(['class_id', 'instrument_id', 'rows_left_out', 'no_exit_date', 'applied_after_exit'], array_keys($event->properties));
+            // MySQL stores JSON with its own key order: compare the set, not the sequence.
+            $this->assertEqualsCanonicalizing(['class_id', 'instrument_id', 'rows_left_out', 'no_exit_date', 'applied_after_exit'], array_keys($event->properties));
         });
     }
 

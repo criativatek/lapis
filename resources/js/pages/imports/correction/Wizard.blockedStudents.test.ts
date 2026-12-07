@@ -23,7 +23,7 @@ const blocked = [
         class_number: 2,
         display_name: 'Bruno Teste',
         reason: 'no_exit_date' as const,
-        message: 'Sem data de saída registada: lançar avaliações exige uma autorização excecional, na página da turma.',
+        message: 'Sem data de saída registada: indique-a na página da turma, ou dê uma autorização excecional, para lançar avaliações a este aluno.',
     },
     {
         source_key: 'student:3',

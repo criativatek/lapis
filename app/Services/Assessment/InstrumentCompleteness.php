@@ -97,12 +97,12 @@ class InstrumentCompleteness
         $enrollments = Enrollment::query()
             ->where('class_id', $instrument->class_id)
             ->inClassOrder()
-            ->get(['id', 'class_id', 'class_number', 'enrolled_on', 'left_on']);
+            ->get(['id', 'class_id', 'class_number', 'enrolled_on', 'left_on', 'status', 'late_assessment_authorized_at']);
 
         $pending = [];
 
         foreach ($enrollments as $enrollment) {
-            if (! self::isApplicable($enrollment, $instrument->applied_on)) {
+            if (! $this->owesDecision($enrollment, $instrument)) {
                 continue;
             }
 
@@ -155,7 +155,7 @@ class InstrumentCompleteness
 
         $enrollmentsByClass = Enrollment::query()
             ->whereIn('class_id', $instruments->pluck('class_id')->unique())
-            ->get(['id', 'class_id', 'enrolled_on', 'left_on'])
+            ->get(['id', 'class_id', 'enrolled_on', 'left_on', 'status', 'late_assessment_authorized_at'])
             ->groupBy('class_id');
 
         $scoresByInstrument = StudentItemScore::query()
@@ -165,7 +165,7 @@ class InstrumentCompleteness
 
         return $instruments->mapWithKeys(function (Instrument $instrument) use ($enrollmentsByClass, $scoresByInstrument) {
             $applicableEnrollments = $enrollmentsByClass->get($instrument->class_id, collect())
-                ->filter(fn (Enrollment $enrollment) => self::isApplicable($enrollment, $instrument->applied_on));
+                ->filter(fn (Enrollment $enrollment) => $this->owesDecision($enrollment, $instrument));
 
             $itemIds = $instrument->items->pluck('id');
             $applicable = $applicableEnrollments->count();
@@ -209,6 +209,22 @@ class InstrumentCompleteness
                 'complete' => $completed === $applicable,
             ]];
         });
+    }
+
+    /**
+     * Whether a decision is OWED for this student before the correction can be
+     * concluded: the instrument applies to them AND the teacher may mark them.
+     *
+     * A former student whose row is locked for this instrument (E09: no exit
+     * date, no authorization) cannot be what blocks the conclusion — the grid
+     * and RecordScores both refuse to write them. Only the conclusion is
+     * concerned: the results and classification engines count whoever they
+     * counted before.
+     */
+    protected function owesDecision(Enrollment $enrollment, Instrument $instrument): bool
+    {
+        return self::isApplicable($enrollment, $instrument->applied_on)
+            && $enrollment->acceptsScoresFor($instrument);
     }
 
     /**
