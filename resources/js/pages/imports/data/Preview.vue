@@ -64,6 +64,14 @@ type PlanRow = {
     recovery_blocked_reason?: string | null;
     /** 'deleted' only because it belongs to a deleted record: not selectable. */
     inherited?: boolean;
+    /**
+     * An enrolment whose STATE changed since the export (issue #189): the
+     * current state stays, and it serves as the reference for the history
+     * the account is missing.
+     */
+    history_anchor?: boolean;
+    /** A row written only because such an enrolment served as its reference. */
+    history_recovery?: boolean;
 };
 
 type RecoverPayload = {
@@ -349,6 +357,21 @@ const summaryGroups: {
         ],
     },
     {
+        title: 'Histórico de alunos cuja inscrição mudou de estado',
+        items: [
+            {
+                key: 'history_reference_enrollments',
+                label: 'Inscrições que mantiveram o estado atual',
+                unit: 'sem alteração',
+            },
+            {
+                key: 'history_records_recovered',
+                label: 'Registos históricos recuperados',
+                unit: 'recuperados',
+            },
+        ],
+    },
+    {
         title: 'Autoria',
         items: [
             {
@@ -505,12 +528,43 @@ const allIssueRows = computed<{ domain: string; row: PlanRow }[]>(() => {
         rows
             .filter(
                 (row) =>
-                    row.classification === 'conflict' ||
-                    row.classification === 'invalid' ||
-                    row.classification === 'unsupported',
+                    // An enrolment that only changed state is not a point to
+                    // review: it has its own section, said in its own terms.
+                    row.history_anchor !== true &&
+                    (row.classification === 'conflict' ||
+                        row.classification === 'invalid' ||
+                        row.classification === 'unsupported'),
             )
             .map((row) => ({ domain, row })),
     );
+});
+
+/**
+ * Issue #189 — two different things, shown apart: the enrolments whose state
+ * changed since the export (the state stays), and the history that comes
+ * back through them (new rows, by kind).
+ */
+const historyAnchors = computed<PlanRow[]>(() =>
+    (props.plan?.rows.enrollments ?? []).filter(
+        (row) => row.history_anchor === true,
+    ),
+);
+
+const historyRecovered = computed<{ label: string; count: number }[]>(() => {
+    if (props.plan === null) {
+        return [];
+    }
+
+    return Object.entries(props.plan.rows)
+        .map(([domain, rows]) => ({
+            label: domainLabels.get(domain) ?? domain,
+            count: rows.filter(
+                (row) =>
+                    row.classification === 'new' &&
+                    row.history_recovery === true,
+            ).length,
+        }))
+        .filter((entry) => entry.count > 0);
 });
 
 function issueLabel(entry: { domain: string; row: PlanRow }): string {
@@ -1187,6 +1241,80 @@ const needingReassignment = computed(() => {
                         </ul>
                     </div>
                 </div>
+            </div>
+
+            <!-- Inscrições cujo estado mudou desde a exportação: o estado fica,
+                 o histórico em falta volta. Duas coisas, ditas em separado. -->
+            <div
+                v-if="historyAnchors.length > 0"
+                class="space-y-3 rounded-lg border border-border p-4 text-sm"
+                data-test="history-recovery"
+            >
+                <h2 class="font-medium">
+                    Alunos cuja inscrição mudou de estado depois da exportação
+                </h2>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div class="space-y-1.5" data-test="history-state">
+                        <h3
+                            class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                        >
+                            Estado da inscrição — não é alterado
+                        </h3>
+                        <p class="text-muted-foreground">
+                            {{ historyAnchors.length }} inscrição(ões) mantêm
+                            o estado que têm hoje na conta. Nenhum aluno é
+                            reinscrito nem reativado por este restauro.
+                        </p>
+                    </div>
+                    <div class="space-y-1.5" data-test="history-records">
+                        <h3
+                            class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                        >
+                            Histórico — é recuperado o que falta
+                        </h3>
+                        <ul
+                            v-if="historyRecovered.length > 0"
+                            class="space-y-0.5 text-muted-foreground"
+                        >
+                            <li
+                                v-for="entry in historyRecovered"
+                                :key="entry.label"
+                            >
+                                <strong class="text-foreground tabular-nums">{{
+                                    entry.count
+                                }}</strong>
+                                · {{ entry.label }}
+                            </li>
+                        </ul>
+                        <p v-else class="text-muted-foreground">
+                            Não falta nada na conta: o histórico destes alunos
+                            já lá está.
+                        </p>
+                    </div>
+                </div>
+                <ul class="space-y-1 border-t border-border pt-3">
+                    <li
+                        v-for="(row, index) in historyAnchors.slice(0, 20)"
+                        :key="row.ulid ?? index"
+                        data-test="history-anchor-row"
+                    >
+                        <strong>{{ rowLabel(row) }}</strong>
+                        <span class="text-muted-foreground">
+                            — {{ row.reason }}</span
+                        >
+                    </li>
+                </ul>
+                <p
+                    v-if="historyAnchors.length > 20"
+                    class="text-xs text-muted-foreground"
+                >
+                    E mais {{ historyAnchors.length - 20 }} inscrição(ões).
+                </p>
+                <p class="text-xs text-muted-foreground">
+                    Recuperar o histórico não permite, por si, lançar novas
+                    avaliações a um aluno que já não frequenta a turma, e não
+                    substitui o que existe hoje na conta.
+                </p>
             </div>
 
             <div

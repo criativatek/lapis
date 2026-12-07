@@ -176,11 +176,57 @@ organização de origem é atualizada, apagada ou reutilizada como destino.
 
 Uma linha cujo `ulid` já existe no destino, mas cujos dados divergem (rótulo
 de turma diferente, código de aluno diferente, estado de inscrição
-diferente), é classificada `conflict`. A pré-visualização mostra-a; a
+diferente), é classificada `conflict`. (Uma inscrição que só difere no estado
+tem regra própria, descrita abaixo.) A pré-visualização mostra-a; a
 confirmação **nunca a escreve** — nem substitui o registo existente, nem
 cria um duplicado. As únicas ações possíveis sobre um conflito, hoje, são
 ignorá-lo (não confirmar essa linha) ou cancelar a importação inteira. Não
 existe mesclagem de campo a campo nesta fatia.
+
+### Inscrição cujo estado mudou desde a exportação (issue #189)
+
+Uma inscrição com a mesma identidade e **outro estado** (o aluno foi
+transferido, saiu, concluiu — ou voltou a estar inscrito) continua a ser a
+mesma inscrição. O estado da inscrição, a preservação do histórico e as
+permissões são três coisas distintas
+([product-direction.md §4.2](product-direction.md)), e o restauro trata-as em
+separado:
+
+- **O estado não é alterado.** A linha continua `conflict` (conta em
+  «Alterados»: fica a versão atual) e leva `history_anchor`. Nenhum aluno é
+  reinscrito, reativado ou retirado por um restauro, em nenhum sentido: um
+  backup anterior a uma saída não a desfaz, e um backup anterior a uma
+  reativação não volta a tirar o aluno da turma. `left_on`, o motivo e o número
+  na turma também não mudam.
+- **O histórico em falta é recuperado.** Tudo o que no backup depende dessa
+  inscrição — pontuações, classificações, autoavaliações, registos, medidas,
+  relatórios de aluno, comentários, assiduidade, pertenças a grupos,
+  acompanhamento dos registos — é classificado contra a inscrição atual, como
+  contra qualquer inscrição que já existe. O que falta na conta é `new` e leva
+  `history_recovery`; o que já lá está fica como está (`existing`, ou `conflict`
+  se foi alterado), sem duplicados e sem substituição.
+- **Aplica-se a todos os estados** (`active`, `transferred_out`, `left`,
+  `concluded`) e nos dois sentidos. O que torna a inscrição a mesma é a
+  identidade; o que o restauro nunca pode fazer é movê-la.
+- **A pré-visualização diz as duas coisas em separado**, numa secção própria:
+  «Estado da inscrição — não é alterado» e «Histórico — é recuperado o que
+  falta», com a contagem por tipo de registo. Estas inscrições deixam de
+  aparecer em «Pontos a rever».
+- **A autoria é a do backup**, pelas regras de sempre (um autor que não é quem
+  importa fica por associar; nunca é atribuído a quem importa).
+- **As regras de cada domínio continuam a aplicar-se**: o que é só do autor só
+  é reposto ao autor, e o que o destino eliminou depois da exportação continua a
+  depender de recuperação expressa.
+- **Recuperar o histórico não autoriza novas avaliações.** O restauro só escreve
+  o que estava no ficheiro; lançar avaliações a um aluno que já não frequenta a
+  turma é outra decisão, com as suas regras ([domain-model.md §2.2](domain-model.md)).
+
+O resumo da importação e o evento de auditoria `data_import.completed` levam
+duas contagens — `history_reference_enrollments` e `history_records_recovered`
+— e nunca que alunos nem que registos.
+
+Uma **turma** ou um **aluno** cujos dados diferem continuam a ser um conflito
+que retém o que deles depende: essa regra não foi alterada.
 
 Uma segunda origem de "existente" independente do `ulid`: um aluno com o
 mesmo `pseudonym_code`, ou uma turma com a mesma combinação

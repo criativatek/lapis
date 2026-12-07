@@ -311,6 +311,13 @@ class ExecuteDataImport
                     'record_followup_confirmations', 'evaluation_sheet_exports', 'assessment_moments',
                 ]),
                 'classifications_left_unconfirmed' => $this->countUnresolvedAuthors($rows, ['classifications']),
+                // Issue #189: what came back through an enrolment whose state changed since
+                // the export, and how many such enrolments there were. Their state is untouched.
+                'history_reference_enrollments' => collect($rows['enrollments'])
+                    ->filter(fn (array $row): bool => ($row['history_anchor'] ?? false) === true)->count(),
+                'history_records_recovered' => collect($rows)->flatten(1)
+                    ->filter(fn (mixed $row): bool => is_array($row) && ($row['classification'] ?? null) === 'new' && ($row['history_recovery'] ?? false) === true)
+                    ->count(),
                 // Rectifications whose author could not be mapped: restored with
                 // an empty author, never in the name of the account that imports.
                 'rectifications_without_original_author' => collect($rows['classifications'])
@@ -344,6 +351,9 @@ class ExecuteDataImport
                     'skipped_count' => $summary['classes']['skipped'] + $summary['students']['skipped'] + $summary['enrollments']['skipped'],
                     'conflict_count' => ($plan['counts']['classes']['conflict'] ?? 0) + ($plan['counts']['students']['conflict'] ?? 0) + ($plan['counts']['enrollments']['conflict'] ?? 0),
                     'rectifications_without_original_author' => $summary['rectifications_without_original_author'],
+                    // E09: só contagens — nunca que alunos nem que registos.
+                    'history_reference_enrollments' => $summary['history_reference_enrollments'],
+                    'history_records_recovered' => $summary['history_records_recovered'],
                     'unresolved_author_count' => $summary['records_without_original_author'] + $summary['classifications_left_unconfirmed'] + $summary['rectifications_without_original_author'],
                 ],
             ));
@@ -535,7 +545,9 @@ class ExecuteDataImport
         $created = 0;
 
         foreach ($rows as $row) {
-            if ($row['classification'] === 'existing' && isset($row['existing_id'])) {
+            // `history_anchor` (issue #189): an enrolment whose state changed since the
+            // export. It is in the map so its history can come back; it is never written.
+            if (($row['classification'] === 'existing' || ($row['history_anchor'] ?? false) === true) && isset($row['existing_id'])) {
                 $byUlid[$row['ulid']] = (int) $row['existing_id'];
 
                 continue;

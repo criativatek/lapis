@@ -7,6 +7,7 @@ use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
 use App\Models\AssessmentProfileVersion;
+use App\Models\AuditEvent;
 use App\Models\Classification;
 use App\Models\ClassificationScope;
 use App\Models\ClassificationStatus;
@@ -14,6 +15,8 @@ use App\Models\DataExport;
 use App\Models\DataImport;
 use App\Models\Domain;
 use App\Models\Enrollment;
+use App\Models\EnrollmentStatus;
+use App\Models\EnrollmentStatusReason;
 use App\Models\EvidenceKind;
 use App\Models\EvidenceRecord;
 use App\Models\Instrument;
@@ -431,6 +434,193 @@ class RestoreIntoExistingEnrollmentsTest extends TestCase
         $plan = $this->planFor($this->uploadInto($this->organization, $this->teacher, $file), $this->teacher, $this->organization);
 
         $this->assertNull(collect($plan['rows']['interventions'])->firstWhere('classification', 'new')['warning']);
+    }
+
+    /**
+     * Issue #189 (E09, product-direction §4.2): the state of an enrolment and the
+     * history that hangs from it are two things. After the export the students
+     * leave the class; the restore brings the missing history back and leaves
+     * the enrolments exactly as they are.
+     *
+     * @param  array<int, array<string, mixed>>  $states  per enrolment, the columns to change after the export
+     */
+    private function changeEnrollmentStates(array $states): void
+    {
+        $this->inTenant(function () use ($states): void {
+            foreach ($states as $index => $columns) {
+                $this->enrollments[$index]->forceFill($columns)->save();
+            }
+        });
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function enrollmentStates(): array
+    {
+        return $this->inTenant(fn (): array => Enrollment::query()->orderBy('id')->get()
+            ->map(fn (Enrollment $enrollment): array => [
+                'status' => $enrollment->status->value, 'reason' => $enrollment->status_reason?->value,
+                'left_on' => $enrollment->left_on?->toDateString(), 'class_number' => $enrollment->class_number,
+            ])->all());
+    }
+
+    #[Test]
+    public function the_history_of_students_who_left_comes_back_without_touching_the_state_of_their_enrollments(): void
+    {
+        $file = $this->backupUpload();
+        $before = $this->tableCounts();
+        $enrollmentIds = collect($this->enrollments)->map->id->all();
+
+        $this->changeEnrollmentStates([
+            ['status' => EnrollmentStatus::TransferredOut, 'status_reason' => EnrollmentStatusReason::Transfer, 'left_on' => '2026-01-10'],
+            ['status' => EnrollmentStatus::Left, 'left_on' => '2026-02-01'],
+        ]);
+        $statesBefore = $this->enrollmentStates();
+        $this->deleteWhatHangsFromEnrollments();
+
+        $import = $this->uploadInto($this->organization, $this->teacher, $file);
+        $plan = $this->planFor($import, $this->teacher, $this->organization);
+
+        // The preview says two different things: the state stays (the enrolment is never
+        // `new` nor `existing`), and the history comes back (rows marked apart).
+        $this->assertSame(['new' => 0, 'existing' => 0, 'conflict' => 2, 'changed' => 2], array_intersect_key($plan['counts']['enrollments'], ['new' => 0, 'existing' => 0, 'conflict' => 0, 'changed' => 0]));
+
+        foreach ($plan['rows']['enrollments'] as $row) {
+            $this->assertTrue($row['history_anchor']);
+            $this->assertSame('active', $row['backup_status']);
+            $this->assertStringContainsString('não é reinscrito nem reativado', $row['reason']);
+            $this->assertStringContainsString('7.º A Existente', $row['label']);
+        }
+        $this->assertStringContainsString('«Transferido»', $plan['rows']['enrollments'][0]['reason']);
+        $this->assertSame('Aluno Um — 7.º A Existente', $plan['rows']['enrollments'][0]['label']);
+        $this->assertTrue($plan['can_confirm']);
+        $this->assertSame(4, collect($plan['rows']['student_item_scores'])->where('history_recovery', true)->count());
+        $this->assertTrue(collect($plan['rows']['interventions'])->firstWhere('classification', 'new')['history_recovery']);
+        $this->assertArrayNotHasKey('history_recovery', collect($plan['rows']['reports'])->firstWhere('enrollment_ulid', null) ?? []);
+
+        $done = $this->confirm($this->organization, $this->teacher, $import);
+
+        $this->assertSame($before, $this->tableCounts(), 'O histórico volta; nada se duplica, ninguém é reinscrito.');
+        $this->assertSame($statesBefore, $this->enrollmentStates(), 'O estado atual das inscrições não muda.');
+        $this->assertSame(0, $done->summary['enrollments']['created']);
+        $this->assertSame(2, $done->summary['history_reference_enrollments']);
+        $this->assertSame(4, $done->summary['student_item_scores_created']);
+        $this->assertSame(1, $done->summary['classifications_created']);
+        $this->assertSame(1, $done->summary['self_assessments_created']);
+        $this->assertSame(1, $done->summary['interventions_created']);
+        $this->assertSame(1, $done->summary['evidence_records_created']);
+        $this->assertGreaterThanOrEqual(9, $done->summary['history_records_recovered']);
+
+        $this->inTenant(function () use ($enrollmentIds): void {
+            [$first, $second] = $enrollmentIds;
+
+            $this->assertSame($first, Intervention::sole()->enrollment_id);
+            $this->assertSame($second, Report::where('type', 'student')->sole()->enrollment_id);
+            $this->assertSame([$first => 2, $second => 2], StudentItemScore::query()->selectRaw('enrollment_id, count(*) as total')->groupBy('enrollment_id')->pluck('total', 'enrollment_id')->all());
+            $this->assertSame($first, Classification::sole()->enrollment_id);
+            $this->assertSame($second, SelfAssessment::sole()->enrollment_id);
+
+            // Authorship is the original one, not a by-product of the restore.
+            $this->assertSame($this->teacher->id, EvidenceRecord::sole()->created_by);
+            $this->assertSame($this->teacher->id, Classification::sole()->confirmed_by);
+            $this->assertSame('2025-12-15 12:00:00', Classification::sole()->confirmed_at->toDateTimeString());
+            $this->assertSame($this->teacher->id, StudentItemScore::query()->firstOrFail()->assessed_by);
+        });
+
+        $event = AuditEvent::withoutGlobalScope('organization')->where('event', 'data_import.completed')->latest('id')->firstOrFail();
+        $this->assertSame(2, $event->properties['history_reference_enrollments']);
+        $this->assertSame($done->summary['history_records_recovered'], $event->properties['history_records_recovered']);
+    }
+
+    #[Test]
+    public function recovering_the_history_of_a_changed_enrollment_twice_creates_nothing_the_second_time(): void
+    {
+        $file = $this->backupUpload();
+        $this->changeEnrollmentStates([['status' => EnrollmentStatus::Concluded, 'left_on' => '2026-06-30'], ['status' => EnrollmentStatus::TransferredOut, 'left_on' => '2026-01-10']]);
+        $this->deleteWhatHangsFromEnrollments();
+
+        $this->confirm($this->organization, $this->teacher, $this->uploadInto($this->organization, $this->teacher, $file));
+        $afterFirst = $this->tableCounts();
+        $states = $this->enrollmentStates();
+
+        $plan = $this->planFor($this->uploadInto($this->organization, $this->teacher, $file), $this->teacher, $this->organization);
+
+        $this->assertSame(0, collect($plan['counts'])->sum('new'), 'Nada de novo no plano.');
+        $this->assertFalse($plan['can_confirm']);
+        $this->assertSame($afterFirst, $this->tableCounts());
+        $this->assertSame($states, $this->enrollmentStates());
+    }
+
+    #[Test]
+    public function what_the_account_already_holds_for_a_changed_enrollment_is_never_replaced(): void
+    {
+        $file = $this->backupUpload();
+        $this->changeEnrollmentStates([['status' => EnrollmentStatus::TransferredOut, 'left_on' => '2026-01-10'], ['status' => EnrollmentStatus::Left, 'left_on' => '2026-02-01']]);
+
+        // Edited after the export, and still there: the current version stays.
+        $this->inTenant(function (): void {
+            EvidenceRecord::sole()->forceFill(['description' => 'Texto atual, escrito depois da exportação.'])->save();
+            StudentItemScore::query()->update(['points_earned' => 1]);
+        });
+        $before = $this->tableCounts();
+
+        $import = $this->uploadInto($this->organization, $this->teacher, $file);
+        $plan = $this->planFor($import, $this->teacher, $this->organization);
+
+        $this->assertSame(0, collect($plan['counts'])->sum('new'));
+        $this->assertSame($before, $this->tableCounts());
+        $this->inTenant(function (): void {
+            $this->assertSame('Texto atual, escrito depois da exportação.', EvidenceRecord::sole()->description);
+            $this->assertSame(4, StudentItemScore::where('points_earned', 1)->count());
+        });
+    }
+
+    #[Test]
+    public function a_backup_older_than_a_reactivation_does_not_take_the_student_out_again(): void
+    {
+        // The backup is taken while the student is out; the enrolment is active again afterwards.
+        $this->changeEnrollmentStates([['status' => EnrollmentStatus::Left, 'left_on' => '2025-12-20']]);
+        $file = $this->backupUpload();
+        $this->changeEnrollmentStates([['status' => EnrollmentStatus::Active, 'left_on' => null]]);
+        $this->deleteWhatHangsFromEnrollments();
+
+        $import = $this->uploadInto($this->organization, $this->teacher, $file);
+        $plan = $this->planFor($import, $this->teacher, $this->organization);
+        $row = collect($plan['rows']['enrollments'])->firstWhere('history_anchor', true);
+
+        $this->assertSame(['left', 'active'], [$row['backup_status'], $row['current_status']]);
+
+        $this->confirm($this->organization, $this->teacher, $import);
+
+        $this->inTenant(function (): void {
+            $enrollment = $this->enrollments[0]->fresh();
+            $this->assertSame(EnrollmentStatus::Active, $enrollment->status);
+            $this->assertNull($enrollment->left_on);
+            $this->assertSame($enrollment->id, Classification::sole()->enrollment_id);
+        });
+    }
+
+    #[Test]
+    public function a_restore_into_another_account_still_creates_the_enrollments_with_the_state_they_had(): void
+    {
+        // Nothing to anchor on in an empty account: the enrolments are new, and
+        // arrive in the state the backup recorded — the export's, not «active».
+        $this->changeEnrollmentStates([['status' => EnrollmentStatus::TransferredOut, 'left_on' => '2026-01-10']]);
+        $file = $this->backupUpload();
+        $destinationActor = User::factory()->create();
+        $destination = $destinationActor->personalOrganization();
+
+        $import = $this->uploadInto($destination, $destinationActor, $file);
+        $plan = $this->planFor($import, $destinationActor, $destination);
+        $this->assertSame(0, collect($plan['rows']['enrollments'])->where('history_anchor', true)->count());
+
+        $done = $this->confirm($destination, $destinationActor, $import);
+
+        $this->assertSame(2, $done->summary['enrollments']['created']);
+        $this->assertSame(0, $done->summary['history_reference_enrollments']);
+        $this->inTenant(fn () => $this->assertSame(
+            ['active' => 1, 'transferred_out' => 1],
+            Enrollment::query()->get()->countBy(fn (Enrollment $enrollment): string => $enrollment->status->value)->sortKeys()->all(),
+        ), $destination);
     }
 
     #[Test]
