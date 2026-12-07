@@ -19,8 +19,8 @@ Marcas usadas: **[C]** confirmado no código ou no GitHub nesta revisão;
 
 | Item | Valor | Fonte |
 |---|---|---|
-| Versão em `main` | 0.214.1 (2026-12-08) | [C] changelog e Git |
-| Versão em produção | 0.214.1, instalada a 2026-12-04 em [lapispro.com](https://lapispro.com), com as oito migrações da consolidação histórica da avaliação; os registos anteriores à consolidação foram convertidos no mesmo dia (`lapis:assessment-moments:convert-legacy`) | [O] |
+| Versão em `main` | 0.215.0 (2026-12-08) | [C] changelog e Git |
+| Versão em produção | 0.215.0, instalada a 2026-12-07 em [lapispro.com](https://lapispro.com), só código (proteção dos pedidos de IA e versão dos textos legais que identifica o fornecedor de IA, em vigor desde 2026-12-07: [legal.md](legal.md)). A anterior, 0.214.1, foi instalada a 2026-12-04 com as oito migrações da consolidação histórica da avaliação; os registos anteriores à consolidação foram convertidos no mesmo dia (`lapis:assessment-moments:convert-legacy`) | [O] |
 | Esquema da exportação pessoal | v29 (momentos e Pautas guardadas, com o estado anulado, a avaliação contínua do final do ano, o intervalo dos momentos personalizados e os momentos convertidos do histórico anterior, E08) | [C] `BackupSchemaCompatibility::CURRENT` |
 | Bases de dados | Produção MySQL 8.0; CI MySQL 9.7; testes locais em SQLite | [O] |
 | Planos | Base (8 turmas e 300 alunos ativos), Pro e Institucional (sem limites) | [C] `EntitlementsSeeder` |

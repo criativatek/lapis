@@ -477,6 +477,13 @@ zero.
 Dependem de quem gere a conta do fornecedor e não são verificáveis a partir do
 repositório.
 
+**Estado a 2026-12-07.** A data foi definida para 2026-12-07, com a instalação
+da 0.215.0 e por autorização do responsável do produto. A lista
+de subcontratantes foi redigida para ser verdadeira qualquer que seja a
+modalidade da conta (descreve o que as condições do serviço determinam, não o
+que a conta tem). As condições abaixo **continuam por confirmar** por quem gere a
+conta, e a validação jurídica continua por fazer.
+
 1. **Serviço pago.** A lista não afirma em que modalidade a conta está: descreve
    o que as condições dizem para quem está estabelecido no EEE, que vale nas duas
    modalidades. Mas as condições da Google exigem a modalidade paga: «You may use only Paid Services
