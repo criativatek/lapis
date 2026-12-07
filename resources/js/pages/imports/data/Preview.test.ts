@@ -482,6 +482,52 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
         expect(wrapper.text()).toContain('Os dados diferem.');
     });
 
+    it('uma inscrição que mudou de estado tem secção própria: o estado fica, o histórico volta, e não é um ponto a rever', () => {
+        const reason = 'O estado desta inscrição mudou desde a exportação (no backup: «Inscrito»; na conta: «Transferido»).';
+        const wrapper = mountPlan(
+            {
+                enrollments: [
+                    { classification: 'conflict', changed: true, history_anchor: true, reason, label: 'Aluno Fictício — 7.º Z', ulid: 'E1' },
+                    { classification: 'existing', reason: null, ulid: 'E2' },
+                ],
+                student_item_scores: [
+                    { classification: 'new', reason: null, history_recovery: true },
+                    { classification: 'new', reason: null, history_recovery: true },
+                    { classification: 'new', reason: null },
+                ],
+                classifications: [{ classification: 'new', reason: null, history_recovery: true, ulid: 'C1' }],
+            },
+            {
+                enrollments: tally({ conflict: 1, changed: 1, existing: 1 }),
+                student_item_scores: tally({ new: 3 }),
+                classifications: tally({ new: 1 }),
+            },
+            { can_confirm: true },
+        );
+
+        const section = wrapper.get('[data-test="history-recovery"]');
+        expect(section.get('[data-test="history-state"]').text()).toContain('1 inscrição(ões) mantêm');
+        expect(section.get('[data-test="history-state"]').text()).toContain('Nenhum aluno é reinscrito nem reativado');
+        expect(section.get('[data-test="history-records"]').text()).toContain('2 · Pontuações');
+        expect(section.get('[data-test="history-records"]').text()).toContain('1 · Classificações');
+        expect(section.findAll('[data-test="history-anchor-row"]')).toHaveLength(1);
+        expect(section.text()).toContain('Aluno Fictício — 7.º Z');
+        expect(section.text()).toContain('não permite, por si, lançar novas avaliações');
+        expect(wrapper.text()).not.toContain('Pontos a rever');
+    });
+
+    it('sem inscrições que mudaram de estado, a secção não aparece', () => {
+        expect(plan().find('[data-test="history-recovery"]').exists()).toBe(false);
+    });
+
+    it('o resumo diz quantas inscrições mantiveram o estado e quanto histórico voltou', () => {
+        const text = mountPlan({}, {}, {}, { history_reference_enrollments: 2, history_records_recovered: 9 }).text();
+
+        expect(text).toContain('Histórico de alunos cuja inscrição mudou de estado');
+        expect(text).toContain('2 sem alteração');
+        expect(text).toContain('9 recuperados');
+    });
+
     it('o resumo mostra o que foi recuperado', () => {
         const text = mountPlan({}, {}, {}, { evidence_records_recovered: 2, interventions_recovered: 0, instruments_recovered: 1 }).text();
 

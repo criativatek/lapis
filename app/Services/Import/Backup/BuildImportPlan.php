@@ -4,6 +4,7 @@ namespace App\Services\Import\Backup;
 
 use App\Models\AcademicYear;
 use App\Models\Enrollment;
+use App\Models\EnrollmentStatus;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Student;
@@ -145,8 +146,16 @@ class BuildImportPlan
         $studentRows = $this->classifyStudents($studentsIn, $destination);
         $studentsByUlid = collect($studentRows)->keyBy('ulid');
 
-        $enrollmentRows = $this->classifyEnrollments($enrollmentsIn, $destination, $classesByUlid, $studentsByUlid);
-        $enrollmentsByUlid = collect($enrollmentRows)->keyBy('ulid');
+        $enrollmentRows = $this->classifyEnrollments($enrollmentsIn, $destination, $classesByUlid, $studentsByUlid, $studentsIn);
+
+        // Issue #189 (E09, product-direction §4.2.5). An enrolment whose STATE changed since
+        // the export (transferred, left, concluded — or reactivated) is still the same
+        // enrolment. The preview keeps saying so (`conflict`, the current state stays), but
+        // everything that hangs from it resolves against it as against any enrolment that is
+        // already there: the history comes back, the state does not move. Only the
+        // collaborators see this view; `rows['enrollments']` keeps the real classification.
+        $enrollmentsByUlid = collect($enrollmentRows)->keyBy('ulid')
+            ->map(fn (array $row): array => ($row['history_anchor'] ?? false) === true ? ['classification' => 'existing'] + $row : $row);
 
         // Schema v14 — needs only the classes, and decides its own author
         // gate before looking at anything in the destination.
@@ -323,7 +332,7 @@ class BuildImportPlan
             $recordFollowups['rows'],
         );
 
-        $rows = $this->markRecoveredAndChanged($rows);
+        $rows = $this->markHistoryRecovered($this->markRecoveredAndChanged($rows));
 
         // Computed BEFORE the validation issues join the rows: the executor never
         // gets them, and the two plans must hash the same thing.
@@ -404,8 +413,57 @@ class BuildImportPlan
                         'recovery_label' => $row['recovery_label'] ?? null, 'reason' => null,
                         'title' => $row['title'] ?? null, 'name' => $row['name'] ?? null,
                     ], fn (mixed $value, string $key): bool => $value !== null || $key === 'reason' || $key === 'recovery_label', ARRAY_FILTER_USE_BOTH);
-                } elseif (($row['classification'] ?? null) === 'conflict' && isset($row['existing_id']) && str_ends_with((string) ($row['reason'] ?? ''), $differsSuffix)) {
+                } elseif (($row['classification'] ?? null) === 'conflict' && isset($row['existing_id'])
+                    && (($row['history_anchor'] ?? false) === true || str_ends_with((string) ($row['reason'] ?? ''), $differsSuffix))) {
                     $rows[$domain][$index]['changed'] = true;
+                }
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Issue #189. The rows that will be written ONLY because an enrolment whose state
+     * changed since the export served as their reference are marked, so the preview can
+     * say «histórico recuperado» apart from «estado da inscrição» — two different things
+     * (product-direction §4.2.4). A mark, never a classification: the row is `new` like
+     * any other, and the fingerprint does not read it.
+     *
+     * @param  array<string, array<int, array<string, mixed>>>  $rows
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    private function markHistoryRecovered(array $rows): array
+    {
+        $anchors = [];
+
+        foreach ($rows['enrollments'] ?? [] as $row) {
+            if (($row['history_anchor'] ?? false) === true) {
+                $anchors[(string) $row['ulid']] = true;
+            }
+        }
+
+        if ($anchors === []) {
+            return $rows;
+        }
+
+        foreach ($rows as $domain => $domainRows) {
+            foreach ($domainRows as $index => $row) {
+                if (($row['classification'] ?? null) !== 'new') {
+                    continue;
+                }
+
+                $references = array_merge(
+                    is_string($row['enrollment_ulid'] ?? null) ? [$row['enrollment_ulid']] : [],
+                    is_array($row['participant_enrollment_ulids'] ?? null) ? $row['participant_enrollment_ulids'] : [],
+                );
+
+                foreach ($references as $reference) {
+                    if (isset($anchors[$reference])) {
+                        $rows[$domain][$index]['history_recovery'] = true;
+
+                        break;
+                    }
                 }
             }
         }
@@ -754,10 +812,37 @@ class BuildImportPlan
      * @param  array<int, array<string, mixed>>  $enrollmentsIn
      * @param  Collection<string, array<string, mixed>>  $classesByUlid
      * @param  Collection<string, array<string, mixed>>  $studentsByUlid
+     * @param  array<int, array<string, mixed>>  $studentsIn  the file's own students: the name an anchor row is shown by comes from the backup, never from the destination
      * @return array<int, array<string, mixed>>
      */
-    private function classifyEnrollments(array $enrollmentsIn, Organization $destination, Collection $classesByUlid, Collection $studentsByUlid): array
+    private function classifyEnrollments(array $enrollmentsIn, Organization $destination, Collection $classesByUlid, Collection $studentsByUlid, array $studentsIn = []): array
     {
+        $studentNames = collect($studentsIn)->pluck('display_name', 'ulid');
+
+        // Same identity, another STATE (issue #189): the current state stays — nobody is
+        // re-enrolled or reactivated by a restore — and the enrolment serves as the reference
+        // for the history the account is missing. Every state, in either direction: what makes
+        // it the same enrolment is its identity, and what a restore may never do is move it.
+        $stateChanged = function (array $row, Enrollment $current) use ($classesByUlid, $studentNames): array {
+            $fromBackup = EnrollmentStatus::tryFrom((string) $row['status']);
+            $label = collect([$studentNames->get($row['student_ulid'] ?? ''), $classesByUlid->get($row['class_ulid'] ?? '')['label'] ?? null])
+                ->filter(fn (mixed $part): bool => is_string($part) && $part !== '')->implode(' — ');
+
+            return array_filter([
+                'ulid' => $row['ulid'],
+                'label' => $label !== '' ? $label : null,
+                'classification' => 'conflict',
+                'history_anchor' => true,
+                'backup_status' => $row['status'],
+                'current_status' => $current->status->value,
+                'reason' => $this->t('O estado desta inscrição mudou desde a exportação (no backup: «:backup»; na conta: «:current»). Mantém-se o estado atual: o aluno não é reinscrito nem reativado. A informação histórica em falta é recuperada.', [
+                    'backup' => $fromBackup?->label() ?? (string) $row['status'],
+                    'current' => $current->status->label(),
+                ]),
+                'existing_id' => $current->getKey(),
+            ], fn (mixed $value): bool => $value !== null);
+        };
+
         $ulids = collect($enrollmentsIn)->pluck('ulid');
         $existingByUlid = Enrollment::query()->where('organization_id', $destination->getKey())->whereIn('ulid', $ulids)->get()->keyBy('ulid');
         $elsewhere = $this->ulidOrganizationsElsewhere(Enrollment::class, $ulids, $destination->getKey());
@@ -765,18 +850,15 @@ class BuildImportPlan
         $byBusinessKey = $classIds->isEmpty() ? collect() : Enrollment::query()->where('organization_id', $destination->getKey())->whereIn('class_id', $classIds)->get()
             ->keyBy(fn (Enrollment $enrollment): string => "{$enrollment->class_id}:{$enrollment->student_id}:".$enrollment->enrolled_on->toDateString());
 
-        return collect($enrollmentsIn)->map(function (array $row) use ($existingByUlid, $classesByUlid, $studentsByUlid, $elsewhere, $byBusinessKey): array {
+        return collect($enrollmentsIn)->map(function (array $row) use ($existingByUlid, $classesByUlid, $studentsByUlid, $elsewhere, $byBusinessKey, $stateChanged): array {
             $existing = $existingByUlid->get($row['ulid']);
 
             if ($existing !== null) {
-                $diverges = $existing->status->value !== $row['status'];
+                if ($existing->status->value !== $row['status']) {
+                    return $stateChanged($row, $existing);
+                }
 
-                return [
-                    'ulid' => $row['ulid'],
-                    'classification' => $diverges ? 'conflict' : 'existing',
-                    'reason' => $diverges ? $this->t('Já existe uma inscrição com esta identidade, mas os dados diferem.') : null,
-                    'existing_id' => $existing->getKey(),
-                ];
+                return ['ulid' => $row['ulid'], 'classification' => 'existing', 'reason' => null, 'existing_id' => $existing->getKey()];
             }
 
             $class = $classesByUlid->get($row['class_ulid']);
@@ -804,12 +886,11 @@ class BuildImportPlan
                 $businessKeyMatch = $byBusinessKey->get("{$class['existing_id']}:{$student['existing_id']}:{$row['enrolled_on']}");
 
                 if ($businessKeyMatch !== null) {
-                    $diverges = $businessKeyMatch->status->value !== $row['status'];
+                    if ($businessKeyMatch->status->value !== $row['status']) {
+                        return $stateChanged($row, $businessKeyMatch);
+                    }
 
-                    return [
-                        'ulid' => $row['ulid'], 'classification' => $diverges ? 'conflict' : 'existing',
-                        'reason' => $diverges ? $this->conflictReason() : null, 'existing_id' => $businessKeyMatch->getKey(),
-                    ];
+                    return ['ulid' => $row['ulid'], 'classification' => 'existing', 'reason' => null, 'existing_id' => $businessKeyMatch->getKey()];
                 }
             }
 

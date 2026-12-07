@@ -19,7 +19,7 @@ Marcas usadas: **[C]** confirmado no código ou no GitHub nesta revisão;
 
 | Item | Valor | Fonte |
 |---|---|---|
-| Versão em `main` | 0.216.0 (2026-12-08) | [C] changelog e Git |
+| Versão em `main` | 0.217.0 (2026-12-08) | [C] changelog e Git |
 | Versão em produção | 0.215.0, instalada a 2026-12-07 em [lapispro.com](https://lapispro.com), só código (proteção dos pedidos de IA e versão dos textos legais que identifica o fornecedor de IA, em vigor desde 2026-12-07: [legal.md](legal.md)). A anterior, 0.214.1, foi instalada a 2026-12-04 com as oito migrações da consolidação histórica da avaliação; os registos anteriores à consolidação foram convertidos no mesmo dia (`lapis:assessment-moments:convert-legacy`) | [O] |
 | Esquema da exportação pessoal | v29 (momentos e Pautas guardadas, com o estado anulado, a avaliação contínua do final do ano, o intervalo dos momentos personalizados e os momentos convertidos do histórico anterior, E08) | [C] `BackupSchemaCompatibility::CURRENT` |
 | Bases de dados | Produção MySQL 8.0; CI MySQL 9.7; testes locais em SQLite | [O] |
@@ -134,9 +134,10 @@ Nenhuma é uma proposta aprovada.
    encerrado muda quando se corrige um elemento antigo. Persistir resultados
    continua sem decisão.
 4. **Restauro como caminho de recuperação.** Foi pensado para uma conta vazia;
-   as lacunas das issues #61 e #66 foram fechadas na 0.204.0. Continua por
-   decidir o que fazer a dados de uma inscrição cujo estado mudou desde a
-   exportação (hoje não são restaurados; issue #189). Os perfis de avaliação
+   as lacunas das issues #61 e #66 foram fechadas na 0.204.0. Os dados de uma
+   inscrição cujo estado mudou desde a exportação passaram a ser recuperados
+   sem alterar esse estado (issue #189, 0.217.0;
+   [data-import.md](data-import.md#inscrição-cujo-estado-mudou-desde-a-exportação-issue-189)). Os perfis de avaliação
    que nada utiliza passaram a ir no backup do responsável da organização, e
    por isso são repostos e recuperáveis (issue #190; sem subir a versão do
    esquema, ver [backup-schema.md](backup-schema.md#perfis-de-avaliação-ainda-não-utilizados-issue-190)).

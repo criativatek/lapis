@@ -25,6 +25,40 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.217.0] — 2026-12-08
+
+> **Restauro: o histórico de um aluno que saiu volta, e a inscrição fica como está (issue #189).**
+> O estado de uma inscrição, a preservação do histórico e as permissões são três coisas distintas
+> ([product-direction.md §4.2](docs/product-direction.md)). Sem migrações; o esquema da exportação
+> continua na v29.
+
+### Corrigido
+
+- **Uma inscrição cujo estado mudou desde a exportação já não retém o que dela depende.** Quando o
+  aluno foi transferido, saiu ou concluiu depois de o backup ter sido feito, a inscrição era um
+  conflito e tudo o que no ficheiro lhe pertencia — pontuações, classificações, autoavaliações,
+  registos, medidas, relatórios de aluno, comentários, assiduidade — ficava de fora, mesmo quando
+  faltava na conta. Agora a inscrição atual serve de referência: o que falta é reposto, o que já
+  existe fica como está e nada é duplicado.
+- **O estado atual nunca é alterado pelo restauro**, em nenhum sentido: um backup anterior a uma saída
+  não reinscreve nem reativa o aluno, e um backup anterior a uma reativação não o volta a retirar. A
+  data de saída, o motivo e o número na turma também não mudam.
+
+### Alterado
+
+- **Pré-visualização.** Estas inscrições têm secção própria, que diz em separado «Estado da inscrição
+  — não é alterado» e «Histórico — é recuperado o que falta», com a contagem por tipo de registo e o
+  estado no backup e na conta. Deixam de aparecer em «Pontos a rever». A secção lembra que recuperar o
+  histórico não permite, por si, lançar novas avaliações a quem já não frequenta a turma.
+- **Resumo e auditoria.** O resumo da importação e o evento `data_import.completed` passam a dizer
+  quantas inscrições mantiveram o estado e quantos registos históricos voltaram — só contagens.
+
+### O que não muda
+
+A autoria continua a ser a do backup (nunca passa para quem importa), as regras de cada domínio
+mantêm-se (o que é só do autor só é reposto ao autor; o que foi eliminado na conta depende de
+recuperação expressa) e uma turma ou um aluno cujos dados diferem continuam a ser um conflito.
+
 ## [0.216.0] — 2026-12-08
 
 > **Condições comerciais nos Termos e dados de faturação na Política.** Uma versão datada dos textos
