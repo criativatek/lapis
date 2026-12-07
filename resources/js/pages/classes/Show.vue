@@ -134,6 +134,7 @@ const props = defineProps<{
         class_number: number | null;
         /** «Mudou de turma» — why they left, in words. */
         state_label: string;
+        status_label?: string;
         /** E09: a autorização excecional de lançar avaliações após a saída, se existir. */
         late_assessment?: { authorized_at: string; reason: string | null } | null;
     }[];
@@ -1338,10 +1339,16 @@ function revokeLateAssessment(student: FormerStudent): void {
                         <span
                             v-if="student.late_assessment"
                             class="shrink-0 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs text-blue-800"
-                            :title="student.late_assessment.reason ?? undefined"
                             data-testid="late-assessment-badge"
                             >Avaliações autorizadas</span
                         >
+                        <p
+                            v-if="student.late_assessment?.reason"
+                            class="w-full pl-9 text-xs text-muted-foreground"
+                            data-testid="late-assessment-reason"
+                        >
+                            Justificação: {{ student.late_assessment.reason }}
+                        </p>
                         <div
                             v-if="canGrantEnrollmentExceptions"
                             class="flex w-full flex-wrap gap-2 pl-9"
@@ -1412,7 +1419,7 @@ function revokeLateAssessment(student: FormerStudent): void {
                                 frequenta a turma. Com esta autorização,
                                 passa a ser possível lançar novas avaliações
                                 a este aluno, que continua a constar como
-                                «{{ exceptionAction.student.state_label }}».
+                                «{{ exceptionAction.student.status_label ?? exceptionAction.student.state_label }}».
                                 Fica registado quem autorizou, quando e porquê,
                                 e pode retirá-la mais tarde.
                             </template>

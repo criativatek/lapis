@@ -506,7 +506,7 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
         );
 
         const section = wrapper.get('[data-test="history-recovery"]');
-        expect(section.get('[data-test="history-state"]').text()).toContain('1 inscrição(ões) mantêm');
+        expect(section.get('[data-test="history-state"]').text()).toContain('conta: 1.');
         expect(section.get('[data-test="history-state"]').text()).toContain('Nenhum aluno é reinscrito nem reativado');
         expect(section.get('[data-test="history-records"]').text()).toContain('2 · Pontuações');
         expect(section.get('[data-test="history-records"]').text()).toContain('1 · Classificações');

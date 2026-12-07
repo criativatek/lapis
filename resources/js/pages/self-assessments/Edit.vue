@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
+import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import SelfAssessmentBlocks from '@/components/SelfAssessmentBlocks.vue';
 import SelfAssessmentCriteriaPanel from '@/components/SelfAssessmentCriteriaPanel.vue';
@@ -55,6 +56,9 @@ const form = useForm<{ template: string | null; revision: string | null; answers
     numbers,
 });
 
+// Not a field of the form: the server's refusal for a student who no longer attends.
+const enrollmentError = computed(() => (form.errors as Record<string, string | undefined>).enrollment ?? null);
+
 function submit(): void {
     if (props.readOnly) {
         return;
@@ -101,6 +105,10 @@ function submittedOn(iso: string | null): string | null {
         <form class="space-y-6" @submit.prevent="submit">
             <p v-if="form.errors.answers" role="alert" class="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
                 {{ form.errors.answers }}
+            </p>
+            <!-- E09: um aluno que já não frequenta a turma; a recusa vem do servidor. -->
+            <p v-if="enrollmentError" role="alert" data-test="enrollment-error" class="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
+                {{ enrollmentError }}
             </p>
 
             <SelfAssessmentBlocks

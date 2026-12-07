@@ -835,7 +835,7 @@ class BuildImportPlan
                 'history_anchor' => true,
                 'backup_status' => $row['status'],
                 'current_status' => $current->status->value,
-                'reason' => $this->t('O estado desta inscrição mudou desde a exportação (no backup: «:backup»; na conta: «:current»). Mantém-se o estado atual: o aluno não é reinscrito nem reativado. A informação histórica em falta é recuperada.', [
+                'reason' => $this->t('O estado desta inscrição mudou desde a exportação (no backup: «:backup»; na conta: «:current»). Mantém-se o estado atual: o aluno não é reinscrito nem reativado. Só é recuperada a informação histórica que faltar na conta.', [
                     'backup' => $fromBackup?->label() ?? (string) $row['status'],
                     'current' => $current->status->label(),
                 ]),

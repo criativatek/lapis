@@ -438,6 +438,9 @@ class ClassController extends Controller
                     // The reason when the roll gave one, the status otherwise —
                     // «Mudou de turma», never «moved_class».
                     'state_label' => $enrollment->status_reason?->label() ?? $enrollment->status->label(),
+                    // The state itself, for a sentence that needs a state («consta como
+                    // Transferido») and not the reason («Transferência»).
+                    'status_label' => $enrollment->status->label(),
                     // E09: the exceptional authorization to enter assessments
                     // after leaving, when there is one. The author's name is
                     // not sent — the page only needs to say it exists and why.
