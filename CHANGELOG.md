@@ -53,8 +53,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 Preços, IVA incluído ou excluído, reembolsos fora da livre resolução, renovação automática, adesão a
 um centro de arbitragem, foro exclusivo, e se o professor é consumidor ou profissional. O fim do
-período pago não termina o plano sozinho; por isso os Termos não prometem que termina. Decisões por
-tomar: [docs/legal.md](docs/legal.md).
+período pago não termina o plano sozinho; por isso os Termos não prometem que termina.
 
 ## [0.215.1] — 2026-12-08
 
@@ -138,10 +137,9 @@ tomar: [docs/legal.md](docs/legal.md).
 
 ### Para publicar a versão nova dos textos legais
 
-Definir `LAPIS_LEGAL_AI_PROVIDER_DATE` é um ato deliberado e tem condições, registadas em
-`docs/legal.md` («Versão que identifica o fornecedor de IA»): confirmar na conta do fornecedor o
-serviço pago, a morada de faturação e o acordo de tratamento de dados; e a validação jurídica da
-redação. As melhorias técnicas desta versão valem desde a instalação e não dependem dessa data.
+Definir `LAPIS_LEGAL_AI_PROVIDER_DATE` é um ato deliberado, descrito em `docs/legal.md` («Versão que
+identifica o fornecedor de IA»). As melhorias técnicas desta versão valem desde a instalação e não
+dependem dessa data.
 
 ### Limites conhecidos
 
