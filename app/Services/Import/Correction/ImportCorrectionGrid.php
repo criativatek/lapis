@@ -11,6 +11,7 @@ use App\Domain\Import\Correction\ImportMapping;
 use App\Domain\Import\Correction\OverallResultItem;
 use App\Models\CorrectionImport;
 use App\Models\CorrectionImportStatus;
+use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\ResultState;
@@ -128,6 +129,16 @@ class ImportCorrectionGrid
             $cells = $this->cells($grid, $mapping, $instrument);
 
             if ($cells !== []) {
+                // Refused here, with the importer's own readable message, so
+                // the teacher can leave those rows out of the mapping. The
+                // transaction rolls back, instrument included. RecordScores
+                // repeats the rule as the last line of defence (E09).
+                $refusing = Enrollment::refusingNewAssessments(array_column($cells, 'enrollment_id'));
+
+                if ($refusing->isNotEmpty()) {
+                    throw CorrectionImportException::studentsNoLongerAttending($refusing->count());
+                }
+
                 $this->recordScores->save($instrument, $cells, $teacher);
             }
 

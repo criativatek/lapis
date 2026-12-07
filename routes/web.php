@@ -34,6 +34,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataExportController;
 use App\Http\Controllers\DataImportController;
 use App\Http\Controllers\EnrollmentController;
+use App\Http\Controllers\EnrollmentExceptionController;
 use App\Http\Controllers\EvaluationSheetCompareController;
 use App\Http\Controllers\EvaluationSheetController;
 use App\Http\Controllers\EvaluationSheetCsvExportController;
@@ -482,6 +483,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // The school's own identifiers, saved as the teacher has them: a column.
         Route::put('classes/{class}/process-numbers', [EnrollmentController::class, 'updateProcessNumbers'])->name('classes.process-numbers.update');
         Route::delete('classes/{class}/students/{enrollment}', [EnrollmentController::class, 'destroy'])->name('classes.students.destroy');
+        // E09 — as duas autorizações excecionais sobre um aluno que já não
+        // frequenta a turma. Mesma porta (`grantEnrollmentExceptions`) para as três.
+        Route::post('classes/{class}/students/{enrollment}/late-assessment', [EnrollmentExceptionController::class, 'authorizeLateAssessment'])->name('classes.students.late-assessment.store');
+        Route::delete('classes/{class}/students/{enrollment}/late-assessment', [EnrollmentExceptionController::class, 'revokeLateAssessment'])->name('classes.students.late-assessment.destroy');
+        Route::post('classes/{class}/students/{enrollment}/reactivation', [EnrollmentExceptionController::class, 'reactivate'])->name('classes.students.reactivation.store');
         // The photo is its own request: an upload and a data edit fail
         // differently, and one must not discard the other.
         Route::post('classes/{class}/students/{enrollment}/photo', [StudentPhotoController::class, 'update'])->name('classes.students.photo.update');

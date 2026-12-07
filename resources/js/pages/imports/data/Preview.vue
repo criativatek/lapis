@@ -1261,8 +1261,8 @@ const needingReassignment = computed(() => {
                             Estado da inscrição — não é alterado
                         </h3>
                         <p class="text-muted-foreground">
-                            {{ historyAnchors.length }} inscrição(ões) mantêm
-                            o estado que têm hoje na conta. Nenhum aluno é
+                            Inscrições que mantêm o estado que têm hoje na
+                            conta: {{ historyAnchors.length }}. Nenhum aluno é
                             reinscrito nem reativado por este restauro.
                         </p>
                     </div>

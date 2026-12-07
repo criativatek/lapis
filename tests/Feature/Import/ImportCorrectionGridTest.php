@@ -243,6 +243,63 @@ class ImportCorrectionGridTest extends TestCase
     }
 
     #[Test]
+    public function a_student_who_no_longer_attends_is_refused_with_nothing_written_until_authorized(): void
+    {
+        $this->enrol();
+        // Left after the grid's date: the matcher still offers the student, so
+        // the teacher mapped the row — and the write must be refused (E09).
+        $this->inTenant(fn () => $this->enrollments['student:2']->forceFill([
+            'status' => 'left',
+            'left_on' => now()->toDateString(),
+        ])->save());
+
+        try {
+            $this->confirm($this->makeImport($this->fullMapping()));
+            $this->fail('The import should have been refused.');
+        } catch (CorrectionImportException $exception) {
+            $this->assertStringContainsString('já não frequenta', $exception->getMessage());
+        }
+
+        $this->inTenant(function (): void {
+            $this->assertSame(0, StudentItemScore::count());
+            // The instrument created inside the same transaction rolled back.
+            $this->assertSame(0, Instrument::count());
+        });
+
+        // With the exceptional authorization the very same import goes through.
+        $this->inTenant(fn () => $this->enrollments['student:2']->forceFill([
+            'late_assessment_authorized_at' => now(),
+            'late_assessment_authorized_by' => $this->teacher->getKey(),
+            'late_assessment_reason' => 'Prova feita antes da saída.',
+        ])->save());
+
+        $instrument = $this->confirm($this->makeImport($this->fullMapping()));
+
+        $this->inTenant(fn () => $this->assertSame(
+            ['2.0000', '0.0000', '0.0000'],
+            $this->scoresFor($instrument, $this->enrollments['student:2']),
+        ));
+    }
+
+    #[Test]
+    public function leaving_the_former_students_row_out_of_the_mapping_lets_the_import_proceed(): void
+    {
+        $this->enrol();
+        $this->inTenant(fn () => $this->enrollments['student:2']->forceFill(['status' => 'left', 'left_on' => now()->toDateString()])->save());
+
+        $instrument = $this->confirm($this->makeImport($this->fullMapping(['students' => [
+            'student:1' => $this->enrollments['student:1']->id,
+            'student:2' => null,
+            'student:3' => $this->enrollments['student:3']->id,
+        ]])));
+
+        $this->inTenant(function () use ($instrument): void {
+            $this->assertSame([], $this->scoresFor($instrument, $this->enrollments['student:2']));
+            $this->assertNotSame([], $this->scoresFor($instrument, $this->enrollments['student:1']));
+        });
+    }
+
+    #[Test]
     public function a_student_who_took_no_part_receives_no_marks_at_all(): void
     {
         $this->enrol();

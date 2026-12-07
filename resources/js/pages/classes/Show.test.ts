@@ -429,3 +429,139 @@ describe('classes/Show — perfil, versão e escala', () => {
         expect(link.classes()).toContain('min-h-11');
     });
 });
+
+/**
+ * E09 — AS DUAS AUTORIZAÇÕES EXCECIONAIS sobre um aluno que já não frequenta a
+ * turma. A página só as oferece a quem o servidor diz que pode; o servidor
+ * volta a perguntar à política em cada pedido.
+ */
+describe('classes/Show — autorizações excecionais (E09)', () => {
+    const formerStudent = (overrides: Record<string, unknown> = {}) => ({
+        ulid: 'enrollment-9',
+        name: 'Rui Teste',
+        class_number: 9,
+        state_label: 'Mudou de turma',
+        late_assessment: null,
+        ...overrides,
+    });
+
+    function mountWithFormer(overrides: Record<string, unknown> = {}, former = formerStudent()) {
+        const wrapper = mount(Show, {
+            props: { ...baseProps(), former_students: [former], ...overrides },
+        });
+        wrappers.push(wrapper);
+
+        return wrapper;
+    }
+
+    const exceptionForm = () => mocks.forms[mocks.forms.length - 1];
+    const submitButton = () => document.body.querySelector<HTMLButtonElement>('[data-testid="exception-submit"]');
+
+    it('hides the actions when the server says the user cannot grant them', () => {
+        const wrapper = mountWithFormer({ canGrantEnrollmentExceptions: false });
+
+        expect(wrapper.find('[data-testid="authorize-late-assessment"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="reactivate-enrollment"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain('Rui Teste');
+    });
+
+    it('says in one sentence why there are no actions in an institution', () => {
+        const withNote = mountWithFormer({ canGrantEnrollmentExceptions: false, exceptionsAwaitInstitutionalRole: true });
+        const withoutNote = mountWithFormer({ canGrantEnrollmentExceptions: false });
+
+        expect(withNote.get('[data-testid="exceptions-institutional-note"]').text()).toContain(
+            'dependem de um responsável que ainda não está definido na aplicação.',
+        );
+        expect(withoutNote.find('[data-testid="exceptions-institutional-note"]').exists()).toBe(false);
+    });
+
+    it('offers both actions when permitted, and revoke instead of authorize once authorized', () => {
+        const plain = mountWithFormer({ canGrantEnrollmentExceptions: true });
+
+        expect(plain.get('[data-testid="authorize-late-assessment"]').text()).toBe('Autorizar avaliações');
+        expect(plain.get('[data-testid="reactivate-enrollment"]').text()).toBe('Reativar inscrição');
+        expect(plain.find('[data-testid="revoke-late-assessment"]').exists()).toBe(false);
+        expect(plain.find('[data-testid="late-assessment-badge"]').exists()).toBe(false);
+
+        const authorized = mountWithFormer(
+            { canGrantEnrollmentExceptions: true },
+            formerStudent({ late_assessment: { authorized_at: '2026-12-01T10:00:00+00:00', reason: 'Prova antes da saída.' } }),
+        );
+
+        expect(authorized.get('[data-testid="late-assessment-badge"]').text()).toBe('Avaliações autorizadas');
+        expect(authorized.get('[data-testid="revoke-late-assessment"]').text()).toBe('Retirar autorização');
+        expect(authorized.find('[data-testid="authorize-late-assessment"]').exists()).toBe(false);
+    });
+
+    it('shows the badge to a user who cannot grant too (read-only)', () => {
+        const wrapper = mountWithFormer(
+            { canGrantEnrollmentExceptions: false },
+            formerStudent({ late_assessment: { authorized_at: '2026-12-01T10:00:00+00:00', reason: 'x' } }),
+        );
+
+        expect(wrapper.find('[data-testid="late-assessment-badge"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="revoke-late-assessment"]').exists()).toBe(false);
+    });
+
+    it('keeps the dialog submit disabled until there is a justification AND the confirmation', async () => {
+        const wrapper = mountWithFormer({ canGrantEnrollmentExceptions: true });
+
+        await wrapper.get('[data-testid="authorize-late-assessment"]').trigger('click');
+        await wrapper.vm.$nextTick();
+
+        expect(document.body.textContent).toContain('Autorizar avaliações após a saída');
+        expect(submitButton()?.disabled).toBe(true);
+
+        exceptionForm().reason = 'Curta';
+        exceptionForm().confirmed = true;
+        await wrapper.vm.$nextTick();
+        expect(submitButton()?.disabled).toBe(true);
+
+        exceptionForm().reason = 'Prova feita antes da saída do aluno.';
+        exceptionForm().confirmed = false;
+        await wrapper.vm.$nextTick();
+        expect(submitButton()?.disabled).toBe(true);
+
+        exceptionForm().confirmed = true;
+        await wrapper.vm.$nextTick();
+        expect(submitButton()?.disabled).toBe(false);
+    });
+
+    it('explains the consequences of reactivating and shows the server errors under the fields', async () => {
+        const wrapper = mountWithFormer({ canGrantEnrollmentExceptions: true });
+
+        await wrapper.get('[data-testid="reactivate-enrollment"]').trigger('click');
+        await wrapper.vm.$nextTick();
+
+        const text = document.body.textContent ?? '';
+        expect(text).toContain('«Inscrito»');
+        expect(text).toContain('o histórico fica intacto');
+        expect(text).toContain('limite de alunos ativos do plano');
+        expect(text).toContain('Confirmo que esta exceção é necessária e que sou responsável por ela.');
+
+        exceptionForm().errors.limit = 'Atingiu o limite de 300 alunos ativos do seu plano.';
+        exceptionForm().errors.reason = 'A justificação deve ter pelo menos 10 caracteres.';
+        await wrapper.vm.$nextTick();
+
+        expect(document.body.textContent).toContain('Atingiu o limite de 300 alunos ativos do seu plano.');
+        expect(document.body.textContent).toContain('A justificação deve ter pelo menos 10 caracteres.');
+    });
+
+    it('posts the justification to the reactivation route', async () => {
+        const wrapper = mountWithFormer({ canGrantEnrollmentExceptions: true });
+
+        await wrapper.get('[data-testid="reactivate-enrollment"]').trigger('click');
+        await wrapper.vm.$nextTick();
+
+        exceptionForm().reason = 'Regressou à turma em janeiro.';
+        exceptionForm().confirmed = true;
+        await wrapper.vm.$nextTick();
+
+        submitButton()?.closest('form')?.dispatchEvent(new Event('submit', { cancelable: true }));
+        await wrapper.vm.$nextTick();
+
+        const post = exceptionForm().post as ReturnType<typeof vi.fn>;
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(post.mock.calls[0][0]).toBe('/classes/class-1/students/enrollment-9/reactivation');
+    });
+});

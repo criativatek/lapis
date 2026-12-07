@@ -151,6 +151,32 @@ responsável. O mesmo esquema serve os dois tipos.
 Limitação conhecida: os estados `transferred_out` e `left` só são escritos pela
 importação da lista de turma; não há ação manual para marcar uma saída.
 
+**Depois da saída (0.218.0).** Uma inscrição que já não está ativa mantém todo o
+histórico legível e entra nos cálculos como antes, mas **não recebe avaliações
+novas**: pontuações (grelha e importações de correção) e autoavaliações
+(professor e ligação do aluno) são recusadas no servidor. A regra vive num só
+sítio, `Enrollment::acceptsNewAssessments()`. Registos novos, medidas novas e
+assiduidade já tinham regra própria e não mudaram; classificações, Pauta,
+intercalares e comentários não são abrangidos (dizem respeito a períodos já
+vividos). Há duas exceções, na página da turma, em «Alunos que já não integram
+a turma», ambas com justificação escrita, confirmação expressa e registo de
+auditoria:
+
+- **Autorizar avaliações após a saída**: a inscrição fica com
+  `late_assessment_authorized_at/by/reason`; o estado, a data e o motivo da
+  saída não mudam. Pode ser retirada; o que foi lançado fica. Termina sozinha
+  quando a inscrição muda de estado (reativação, ou lista de turma).
+- **Reativar a inscrição**: a mesma inscrição volta a `active`, limpam-se a data
+  e o motivo da saída, e conta para o limite de alunos ativos do plano. Nada do
+  que dela depende é tocado.
+
+Quem as pode dar: `SchoolClassPolicy::grantEnrollmentExceptions` — numa conta
+pessoal, quem leciona a turma e não é observador. **Numa instituição, ninguém**,
+até estar definido o responsável competente
+([product-direction.md §4.6](product-direction.md)). As três colunas são estado
+do destino: não vão no backup nem são escritas pelo restauro, e recuperar
+histórico por restauro não as concede.
+
 ### 2.3 Escalas
 
 - **`scales`**: do sistema (`organization_id` nulo: 1 a 5, 0 a 20, 0 a 100) ou
