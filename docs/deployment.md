@@ -339,6 +339,13 @@ lição sobre `composer install` (armadilha 2) continua a valer.
    escrevem: a aplicação em runtime e o deploy no `config:cache`/`view:cache`.
    O `umask` do `lapis-deploy` é `0007`, logo os ficheiros novos saem `640`/`660`
    com grupo `lapis` — o web lê sem se mexer em mais nada.
+   **Um guião que mude o `umask` não pode fazê-lo à volta de um `config:cache`.**
+   A 2026-12-07, um guião de operação pôs `umask 077` para salvaguardar o `.env`
+   e refez a cache a seguir: `bootstrap/cache/config.php` saiu `600`, o processo
+   web deixou de o ler e o site respondeu 500 durante cerca de um minuto, até
+   um `chmod 660`. Regra: o `umask` restritivo fica num subshell, só à volta da
+   cópia que protege; e depois de qualquer `config:cache` ou `route:cache` feito
+   à mão, conferir o modo do ficheiro (`660`) e correr o smoke test.
    **Nunca `chmod 777`, nem `chmod -R 777`, nem sequer «só para desbloquear»:**
    dá escrita a qualquer utilizador do VPS — e este VPS aloja outros sites, com
    outras equipas. O problema aqui nunca é o modo ser restritivo de mais, é a

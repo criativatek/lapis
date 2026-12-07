@@ -161,7 +161,7 @@ export const FEATURES: readonly Feature[] = [
             {
                 icon: Lock,
                 title: 'Identidade separada e protegida',
-                body: 'O nome fica cifrado e separado. No trabalho diário e em qualquer processamento por IA usa-se só o pseudónimo.',
+                body: 'O nome fica cifrado e separado. No trabalho diário usa-se o pseudónimo, e antes de qualquer pedido de IA os nomes de alunos que a aplicação conhece são substituídos por designações genéricas.',
             },
             {
                 icon: CalendarDays,
@@ -224,7 +224,7 @@ export const FEATURES: readonly Feature[] = [
             {
                 icon: Sparkles,
                 title: 'IA que lê, não que decide',
-                body: 'No plano Pro, a IA interpreta os resultados já calculados e sugere o próximo passo pedagógico. Sem dados identificáveis, e sem tocar numa nota.',
+                body: 'No plano Pro, a IA interpreta os resultados já calculados e sugere o próximo passo pedagógico. Com dados pseudonimizados, e sem tocar numa nota.',
             },
         ],
         steps: [
