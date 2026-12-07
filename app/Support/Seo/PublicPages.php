@@ -46,7 +46,7 @@ class PublicPages
             self::page('/planos', 'marketing/Plans', 'Planos e preços para professores | Lapispro',
                 'Base gratuito, sem cartão. Pro por 44,90 € por ano, sem pagamento mensal, para comparar períodos e analisar a evolução da turma. Institucional para escolas.', 'weekly', '0.9'),
             self::page('/seguranca', 'marketing/Security', 'Segurança e proteção de dados de alunos | Lapispro',
-                'Pseudonimização, isolamento por organização, 2FA e passkeys, registo de operações e IA sem dados identificáveis. RGPD desde a arquitetura.', 'monthly', '0.7'),
+                'Pseudonimização, isolamento por organização, 2FA e passkeys, registo de operações e IA com dados pseudonimizados. RGPD desde a arquitetura.', 'monthly', '0.7'),
             self::page('/contacto', 'marketing/Contacto', 'Contacto e suporte | Lapispro',
                 'Fale com a equipa do Lapispro. Abra um pedido de suporte mesmo sem conta — respondemos por email.', 'monthly', '0.5'),
 
@@ -56,6 +56,7 @@ class PublicPages
             self::page('/termos', 'legal/Document', 'Termos de Utilização — Lapispro', 'Os termos que regem a utilização do Lapispro.', 'yearly', '0.3'),
             self::page('/privacidade', 'legal/Document', 'Política de Privacidade — Lapispro', 'Como o Lapispro trata os dados pessoais de professores e alunos.', 'yearly', '0.3'),
             self::page('/tratamento-de-dados', 'legal/Document', 'Acordo de Tratamento de Dados — Lapispro', 'O acordo de tratamento de dados entre a escola e o Lapispro.', 'yearly', '0.3'),
+            self::page('/subcontratantes', 'legal/Document', 'Lista de subcontratantes — Lapispro', 'Os prestadores a que o Lapispro recorre e que tratam dados por sua conta.', 'yearly', '0.3'),
         ];
     }
 

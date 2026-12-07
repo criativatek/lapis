@@ -6,6 +6,7 @@ use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiQuotaExceeded;
 use App\Services\Help\Ai\HelpAssistant;
+use App\Support\Privacy\SensitiveFreeTextRefused;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -67,6 +68,11 @@ class HelpAssistantController extends Controller
 
         try {
             $answer = $this->assistant->answer($question, $user);
+        } catch (SensitiveFreeTextRefused $exception) {
+            // Nothing was sent and nothing was metered. Shown through the
+            // error path the panel already has, and never reported or logged:
+            // the term is a fragment of what the teacher wrote.
+            return $this->failed($exception->publicMessage());
         } catch (AiUnavailable $exception) {
             // `isAvailable()` was checked above, so this is only reachable in a
             // race no ordinary request hits. Worded here rather than through

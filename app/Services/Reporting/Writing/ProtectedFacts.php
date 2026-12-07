@@ -108,9 +108,25 @@ readonly class ProtectedFacts
         ];
     }
 
-    public static function extract(string $text): self
+    /**
+     * @param  list<string>  $properNouns  words to carry as markers exactly like a figure — a name the
+     *                                     application does not know, found by `FreeTextGuard`. Whole-word and
+     *                                     case-sensitive; they come back through `restore()` and the guard
+     *                                     refuses an answer that loses one, as it does for a number.
+     */
+    public static function extract(string $text, array $properNouns = []): self
     {
         $rules = self::patterns();
+
+        if ($properNouns !== []) {
+            array_unshift($rules, [
+                'body' => '(?<![\p{L}\p{N}])(?-i:'.implode('|', array_map(
+                    fn (string $noun): string => preg_quote($noun, '/'),
+                    $properNouns,
+                )).')(?![\p{L}\p{N}])',
+                'caseFlexible' => false,
+            ]);
+        }
 
         $combined = '/'.implode('|', array_map(
             fn (int $index, array $rule): string => '(?<p'.$index.'>'.$rule['body'].')',

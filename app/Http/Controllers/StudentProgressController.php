@@ -25,6 +25,8 @@ use App\Services\Lessons\StudentAttendanceHistory;
 use App\Services\Progress\Ai\StudentFollowupSynthesist;
 use App\Services\Reporting\Narrative\Phrase;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Privacy\Pseudonyms;
+use App\Support\Privacy\SensitiveFreeTextRefused;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -623,33 +625,44 @@ class StudentProgressController extends Controller
                 : 'O apoio de IA não está configurado nesta instalação.');
         }
 
-        $existingStrategies = array_values(array_filter(array_map(
-            function (array $row) use ($enrollment): ?array {
-                $name = is_string($row['title'] ?? null) ? trim($row['title']) : null;
-                $objective = is_string($row['objective'] ?? null) ? trim($row['objective']) : null;
+        // WHAT THE PRIOR STRATEGIES CONTRIBUTE IS THEIR CATALOGUE TYPE. A
+        // strategy's title and objective are text the teacher wrote, with no
+        // roster to protect them against and no way to know what they hold, so
+        // they are never sent. `type` is the designation the application
+        // stamped from its own catalogue; a row without one is only counted.
+        $domainRows = array_values(array_filter(
+            (array) ($progress['interventions']['rows'] ?? []),
+            fn (array $row): bool => ($row['domain'] ?? null) === $domain['name'],
+        ));
 
-                if ($this->containsDirectIdentifier($name, $enrollment)
-                    || $this->containsDirectIdentifier($objective, $enrollment)) {
-                    return null;
-                }
+        $existingStrategyTypes = array_values(array_unique(array_filter(array_map(
+            fn (array $row): ?string => is_string($row['type'] ?? null) && trim($row['type']) !== '' ? trim($row['type']) : null,
+            $domainRows,
+        ))));
 
-                return ['name' => $name, 'objective' => $objective];
-            },
-            array_values(array_filter(
-                (array) ($progress['interventions']['rows'] ?? []),
-                fn (array $row): bool => ($row['domain'] ?? null) === $domain['name'],
-            )),
-        )));
+        $uncataloguedCount = count(array_filter(
+            $domainRows,
+            fn (array $row): bool => ! is_string($row['type'] ?? null) || trim($row['type']) === '',
+        ));
 
         try {
             $suggestions = $this->suggester->suggest(
                 domainName: (string) $domain['name'],
                 purpose: $purpose,
                 factualPattern: $this->factualPattern($domain, $purpose),
-                existingStrategies: $existingStrategies,
+                existingStrategyTypes: $existingStrategyTypes,
+                uncataloguedCount: $uncataloguedCount,
                 teacherObjective: $teacherObjective,
+                classNames: $this->classNames($class),
                 author: $this->user(),
             );
+        } catch (SensitiveFreeTextRefused $exception) {
+            // Nothing was sent and nothing was metered. The refusal belongs to
+            // the field the teacher typed it in, and is never reported or
+            // audited — the term is a fragment of what they wrote.
+            throw ValidationException::withMessages([
+                'teacher_objective' => $exception->publicMessage(),
+            ]);
         } catch (AiUnavailable) {
             // Not `$exception->publicMessage()`: that message is worded for
             // «Aperfeiçoar redação» specifically (AiUnavailable is shared
@@ -678,6 +691,24 @@ class StudentProgressController extends Controller
             'enrollment_ulid' => $enrollment->ulid,
             'suggestions' => array_map(fn ($suggestion) => $suggestion->toArray(), $suggestions),
         ]);
+    }
+
+    /**
+     * Everybody who is or has been enrolled in the class, in any state: a pupil
+     * who has left is still a name a teacher may type.
+     */
+    protected function classNames(SchoolClass $class): Pseudonyms
+    {
+        $names = $class->enrollments()
+            ->with('student.identity')
+            ->orderBy('class_number')
+            ->get()
+            ->map(fn (Enrollment $enrollment): ?string => $enrollment->student->identity?->display_name)
+            ->filter(fn (?string $name): bool => is_string($name) && trim($name) !== '')
+            ->values()
+            ->all();
+
+        return Pseudonyms::of(array_values($names));
     }
 
     /**

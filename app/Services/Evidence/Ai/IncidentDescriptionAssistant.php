@@ -14,6 +14,8 @@ use App\Services\Ai\Gateway\AiQuotaExceeded;
 use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Audit\AuditLog;
 use App\Support\Privacy\AiPayloadSanitizer;
+use App\Support\Privacy\FreeTextGuard;
+use App\Support\Privacy\SensitiveFreeTextRefused;
 
 /**
  * «Aperfeiçoar redação» applied to a disciplinary occurrence description,
@@ -21,7 +23,10 @@ use App\Support\Privacy\AiPayloadSanitizer;
  * `App\Services\Reporting\Writing\ReportWritingAssistant`.
  *
  * THE SHAPE IS DELIBERATELY THE SAME: pseudonymise the roster the teacher could
- * be naming → protect every figure behind a lettered marker → sanitise as a
+ * be naming (every enrolment of the class, in any state: a pupil who has left
+ * is still a name the teacher may write) → refuse special-category text and
+ * carry unknown names as markers (`FreeTextGuard`) → protect every figure behind
+ * a lettered marker → sanitise as a
  * third barrier → ask the gateway → guard the answer → rehydrate. It returns a
  * proposal and WRITES NOTHING — there is no `EvidenceRecord` yet for this call
  * to touch, and even if there were, this class would still not touch it. The
@@ -36,6 +41,7 @@ class IncidentDescriptionAssistant
         protected AiGateway $gateway,
         protected AiPayloadSanitizer $sanitizer,
         protected IncidentRewriteGuard $guard,
+        protected FreeTextGuard $freeText,
         protected AuditLog $audit,
     ) {}
 
@@ -76,6 +82,7 @@ class IncidentDescriptionAssistant
      * @throws AiUnavailable when the plan does not include it, or nothing is configured
      * @throws AiQuotaExceeded when a ceiling has been reached
      * @throws AiRequestFailed when the engine refuses, errors or times out
+     * @throws SensitiveFreeTextRefused when the text looks like health or other special-category data; nothing was sent
      */
     public function suggest(SchoolClass $class, string $draft, User $author): IncidentRewriteSuggestion
     {
@@ -92,13 +99,22 @@ class IncidentDescriptionAssistant
         }
 
         $names = IncidentPseudonymMap::forClass($class);
-        $pseudonymised = $names->apply($current);
+        // Only FULL names become a pseudonym; a bare part («o Zé») is carried as
+        // a marker below and comes back exactly as written (see `Pseudonyms`).
+        $pseudonymised = $names->applyFullNames($current);
 
-        if (! $names->coversEverythingIn($pseudonymised)) {
+        // Refused outright when the description carries health or other
+        // special-category information; otherwise any name the roster does not
+        // know (a common first name, a capitalised word inside a sentence) is
+        // carried as a marker and has to come back intact, like a figure.
+        $properNouns = $this->freeText->forRewrite($pseudonymised, $names->partsIn($pseudonymised));
+
+        $facts = IncidentProtectedFacts::extract($pseudonymised, $properNouns);
+
+        // Asserted on what actually leaves: the text with its markers.
+        if (! $names->coversEverythingIn($facts->redacted)) {
             throw AiRequestFailed::unusableAnswer('a known name survived pseudonymisation');
         }
-
-        $facts = IncidentProtectedFacts::extract($pseudonymised);
 
         // The third barrier, exactly as in Relatórios: digits are already gone
         // by the time this runs, so the sanitiser's number rules cannot fire on

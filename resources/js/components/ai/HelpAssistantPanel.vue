@@ -174,7 +174,7 @@ function send(): void {
 
             <AiTextPrivacyNotice
                 :findings="privacy.findings.value"
-                notice="Não introduza nomes, contactos ou outros dados pessoais dos alunos. Não são precisos para responder."
+                notice="Não introduza nomes, contactos ou outros dados pessoais dos alunos. Não são precisos para responder. Se a pergunta contiver informação de saúde ou de outra natureza sensível, não é enviada; reformule-a sem essa informação."
                 action-label="Perguntar mesmo assim"
                 @edit="privacy.edit()"
                 @proceed="privacy.proceed()"

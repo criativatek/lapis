@@ -45,7 +45,11 @@ readonly class PseudonymMap
         $class = $report->schoolClass;
 
         if ($class !== null) {
-            $names = $class->activeEnrollments()
+            // EVERY ENROLMENT OF THE CLASS, IN ANY STATE, as the incident flow
+            // does: a pupil who was transferred or left is still somebody a
+            // section can talk about, and a name this map did not know would
+            // leave as written.
+            $names = $class->enrollments()
                 ->with('student.identity')
                 ->orderBy('class_number')
                 ->get()
@@ -85,6 +89,22 @@ readonly class PseudonymMap
     public function apply(string $text): string
     {
         return $this->pseudonyms->apply($text);
+    }
+
+    /** Replace only the full names; a bare part is carried as a marker by the caller (see `Pseudonyms`). */
+    public function applyFullNames(string $text): string
+    {
+        return $this->pseudonyms->applyFullNames($text);
+    }
+
+    /**
+     * The bare parts of known names still present in the text, as written.
+     *
+     * @return list<string>
+     */
+    public function partsIn(string $text): array
+    {
+        return $this->pseudonyms->partsIn($text);
     }
 
     /** Put the names back. */

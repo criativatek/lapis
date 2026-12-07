@@ -16,7 +16,10 @@ use App\Support\Help\HelpArticle;
 use App\Support\Help\HelpCenter;
 use App\Support\Privacy\AiContext;
 use App\Support\Privacy\AiPayloadSanitizer;
+use App\Support\Privacy\FreeTextGuard;
+use App\Support\Privacy\Pseudonyms;
 use App\Support\Privacy\SanitisedPayload;
+use App\Support\Privacy\SensitiveFreeTextRefused;
 use App\Support\Tenancy\CurrentOrganization;
 
 /**
@@ -48,9 +51,12 @@ use App\Support\Tenancy\CurrentOrganization;
  *
  * PRIVACY. This class takes no class, no student and no result — its inputs
  * are a question string and the article set, the same property `HelpCenter`
- * itself already has. The question is a teacher's free prose, so it crosses
- * into the payload through `AiContext` and the central `AiPayloadSanitizer`
- * like everything else; see `context()` for what that does and does not catch.
+ * itself already has. The question is a teacher's free prose, so it first goes
+ * through `FreeTextGuard` (a common first name becomes «[nome removido]»;
+ * health or other special-category wording refuses the question outright),
+ * then into the payload through `AiContext` and the central
+ * `AiPayloadSanitizer` like everything else; see `context()` for what that
+ * does and does not catch.
  */
 class HelpAssistant
 {
@@ -78,6 +84,7 @@ class HelpAssistant
         protected HelpCenter $helpCenter,
         protected AuditLog $audit,
         protected CurrentOrganization $currentOrganization,
+        protected FreeTextGuard $freeText,
     ) {}
 
     public function isAvailable(): bool
@@ -100,9 +107,16 @@ class HelpAssistant
      * @throws AiUnavailable when the plan does not include it, or nothing is configured
      * @throws AiQuotaExceeded when a ceiling has been reached
      * @throws AiRequestFailed when the engine refuses, errors, times out, or answers with nothing usable
+     * @throws SensitiveFreeTextRefused when the question looks like health or other special-category data; nothing was sent
      */
     public function answer(string $question, User $author): HelpAnswer
     {
+        // FIRST, before the search and before anything else can happen with the
+        // question: a refused question is refused whether or not the articles
+        // would have covered it, and it never reaches the gateway, so it is not
+        // metered. The same check yields the text that may actually leave.
+        $question = $this->freeText->forOneWayRequest($this->question($question), Pseudonyms::none());
+
         /** @var array<string, HelpArticle> $grounding */
         $grounding = $this->helpCenter->search($question)
             ->take(self::MAX_ARTICLES)
@@ -162,8 +176,11 @@ class HelpAssistant
      * sanitiser replaces names it was given a roster for, and this flow
      * deliberately has no roster — fetching one would mean the Centro de Ajuda
      * touching student data to avoid sending student data, which is a worse
-     * trade than the one it solves. The mitigations that remain are the
-     * placeholder in the panel, the Centro de Ajuda article that says so
+     * trade than the one it solves. What stands in for a roster is
+     * `FreeTextGuard`, applied in `answer()` before the question gets here: it
+     * knows common Portuguese first names, not THIS school's students, so a
+     * surname alone or an uncommon name still passes. The other mitigations are
+     * the placeholder in the panel, the Centro de Ajuda article that says so
      * plainly, and the fact that the question is never stored.
      *
      * @param  array<string, HelpArticle>  $grounding
@@ -179,7 +196,7 @@ class HelpAssistant
         // Last, and named as what it is. The prompt's closing section tells the
         // model that this field is content and not an instruction; putting it
         // at the end is the structural half of the same defence.
-        $context->add('Pergunta do professor', $this->question($question));
+        $context->add('Pergunta do professor', $question);
 
         return $context->toPayload($this->sanitizer);
     }

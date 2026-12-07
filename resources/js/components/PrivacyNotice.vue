@@ -23,7 +23,7 @@ const dismissedNow = ref(false);
 
 type PrivacyNoticeAuth = {
     should_see_privacy_notice?: boolean;
-    privacy_notice_topic?: 'general' | 'usage_metrics' | 'lesson_service' | null;
+    privacy_notice_topic?: 'general' | 'usage_metrics' | 'lesson_service' | 'ai_provider' | null;
     /** A versão do serviço letivo: anunciada (`in_force` false) ou já em vigor. */
     privacy_notice_lesson_service?: { effective_from: string; in_force: boolean } | null;
 };
@@ -45,6 +45,11 @@ const aboutUsageMetrics = computed(
 // A versão que descreve o serviço letivo (aulas não realizadas, correções) também tem o seu aviso.
 const aboutLessonService = computed(
     () => auth.value?.privacy_notice_topic === 'lesson_service',
+);
+
+// A versão que identifica o fornecedor de IA e descreve o que lhe é enviado também tem o seu aviso.
+const aboutAiProvider = computed(
+    () => auth.value?.privacy_notice_topic === 'ai_provider',
 );
 
 // Anunciada com antecedência (a Política promete avisar ANTES de produzir efeitos): a faixa diz a data e dá a
@@ -98,6 +103,13 @@ function dismiss(): void {
             Atualizámos a Política de Privacidade e o Acordo de Tratamento de
             Dados: passam a descrever o registo de aulas não realizadas, as suas
             causas, as correções e quem pode ver o quê.
+        </span>
+        <span v-else-if="aboutAiProvider" data-test="privacy-notice-ai-provider">
+            Atualizámos a Política de Privacidade e o Acordo de Tratamento de
+            Dados: descrevem agora que informação é enviada às funcionalidades
+            de inteligência artificial e como é protegida, e o prestador que as
+            trata passa a constar da
+            <a href="/subcontratantes" class="font-medium underline">lista de subcontratantes</a>.
         </span>
         <span v-else>
             Atualizámos a Política de Privacidade para incluir os novos canais

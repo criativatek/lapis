@@ -49,6 +49,23 @@ describe('PrivacyNotice', () => {
         expect(wrapper.find('a[href="/settings/profile#metricas-de-utilizacao"]').exists()).toBe(true);
     });
 
+    it('announces the version that names the AI provider with its own message', () => {
+        const wrapper = mountWith({ should_see_privacy_notice: true, privacy_notice_topic: 'ai_provider' });
+        const text = wrapper.text();
+
+        expect(text).toContain('Atualizámos a Política de Privacidade e o Acordo de Tratamento de Dados');
+        expect(text).toContain('funcionalidades de inteligência artificial');
+        expect(text).toContain('lista de subcontratantes');
+        // Tecnologicamente neutra: o fornecedor só é nomeado na lista.
+        expect(text).not.toContain('Google');
+        expect(text).not.toContain('Gemini');
+        expect(wrapper.find('a[href="/subcontratantes"]').exists()).toBe(true);
+        expect(text).not.toContain('novos canais de contacto');
+        expect(text).not.toContain('aulas não realizadas');
+        expect(wrapper.find('[data-test="privacy-notice-ai-provider"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
+    });
+
     it('announces the lesson service version with its own message, linking both documents it changed', () => {
         const wrapper = mountWith({ should_see_privacy_notice: true, privacy_notice_topic: 'lesson_service' });
         const text = wrapper.text();

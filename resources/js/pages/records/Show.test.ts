@@ -157,6 +157,50 @@ describe('records Show — aperfeiçoar redação', () => {
         expect(wrapper.text()).toContain('Não foi possível pedir a reformulação.');
         expect((wrapper.find('textarea').element as HTMLTextAreaElement).value).toBe('O aluno interrompeu a aula.');
     });
+
+    it('says what is sent, what is replaced and that sensitive information is refused', async () => {
+        const wrapper = mountShow();
+
+        await wrapper.find('select').setValue('incident');
+
+        expect(wrapper.text()).toContain('Os nomes dos alunos da turma que a aplicação reconhece são substituídos');
+        expect(wrapper.text()).toContain('Informação de saúde ou de outra natureza sensível não é enviada');
+        expect(wrapper.text()).toContain('o pedido é recusado');
+    });
+
+    it('holds the request in the browser when the draft looks like it has an e-mail address', async () => {
+        const wrapper = mountShow();
+
+        await wrapper.find('select').setValue('incident');
+        await wrapper.find('textarea').setValue('Escreveu para ana@escola.test a pedir ajuda.');
+
+        const trigger = wrapper.findAll('button').find((button) => button.text().includes('Aperfeiçoar redação'));
+        await trigger?.trigger('click');
+
+        expect(routerPost).not.toHaveBeenCalled();
+        expect(wrapper.text()).toContain('Este texto pode conter dados pessoais');
+        expect(wrapper.text()).toContain('Aperfeiçoar mesmo assim');
+    });
+
+    it("shows the server's refusal beside the button", async () => {
+        routerPost.mockImplementationOnce(
+            (_url: string, _data: unknown, options: { onError?: (errors: Record<string, string>) => void }) => {
+                options.onError?.({
+                    description: 'O texto parece conter informação de saúde ou de outra natureza sensível («PHDA»).',
+                });
+            },
+        );
+
+        const wrapper = mountShow();
+
+        await wrapper.find('select').setValue('incident');
+        await wrapper.find('textarea').setValue('O aluno tem PHDA.');
+
+        const trigger = wrapper.findAll('button').find((button) => button.text().includes('Aperfeiçoar redação'));
+        await trigger?.trigger('click');
+
+        expect(wrapper.text()).toContain('informação de saúde ou de outra natureza sensível («PHDA»)');
+    });
 });
 
 /**

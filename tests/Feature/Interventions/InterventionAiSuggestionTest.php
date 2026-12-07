@@ -196,8 +196,9 @@ class InterventionAiSuggestionTest extends TestCase
         $this->assertSame(1, $event->properties['suggestion_count']);
         $this->assertSame('improvement', $event->properties['purpose']);
         $this->assertTrue($event->properties['teacher_objective_supplied']);
-        $this->assertSame(1, $event->properties['existing_strategy_count']);
-        $this->assertSame('lapis-intervention-suggestion/2', $event->properties['prompt_version']);
+        $this->assertSame(1, $event->properties['existing_strategy_type_count']);
+        $this->assertSame(0, $event->properties['uncatalogued_strategy_count']);
+        $this->assertSame('lapis-intervention-suggestion/3', $event->properties['prompt_version']);
 
         $encoded = (string) json_encode($event->properties, JSON_UNESCAPED_UNICODE);
         $this->assertStringNotContainsString('leitura orientada diária', $encoded);
@@ -212,11 +213,12 @@ class InterventionAiSuggestionTest extends TestCase
         $this->assertStringContainsString('Padrão factual atual: Resultado atual no domínio:', $request->content);
         $this->assertStringContainsString('<<<INÍCIO DO OBJETIVO DO PROFESSOR>>>', $request->content);
         $this->assertStringContainsString('Aprofundar a leitura expressiva.', $request->content);
-        // The prior-strategy line lost its leading «- » when this feature moved
-        // onto `AiContext`: a list is now one labelled entry rather than a
-        // hand-built bullet, so the label carries the structure the dash used
-        // to imply.
-        $this->assertStringContainsString('Estratégias já aplicadas neste domínio: Nome: Leitura modelada | Objetivo: Consolidar a fluência leitora.', $request->content);
+        // Only the catalogue DESIGNATION of the type of the strategy already
+        // applied travels. Its title and objective are text the teacher wrote
+        // and are never sent.
+        $this->assertStringContainsString('Estratégias já aplicadas neste domínio: Antecipação e reforço das aprendizagens', $request->content);
+        $this->assertStringNotContainsString('Leitura modelada', $request->content);
+        $this->assertStringNotContainsString('Consolidar a fluência leitora', $request->content);
         $this->assertStringNotContainsString('Texto livre que nunca deve sair para o fornecedor.', $request->content);
         $this->assertStringNotContainsString('2026-11-10', $request->content);
         $this->assertStringNotContainsString($enrollment->student->identity->display_name, $request->content);

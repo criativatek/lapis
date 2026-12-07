@@ -118,6 +118,45 @@ pedagógica, sem a qual não há pergunta que valha a pena fazer.
 **É pseudonimização, não anonimização.** `AiAnswer` já vem com os nomes repostos;
 o que o sanitizador removeu não volta, e não deve voltar.
 
+### Texto livre do professor — `FreeTextGuard`
+
+Texto escrito à mão pelo professor (a pergunta ao assistente de ajuda, o objetivo
+na sugestão de estratégias, uma secção de relatório, a descrição de uma
+ocorrência) passa por **uma só** classe, `App\Support\Privacy\FreeTextGuard`,
+antes de chegar ao `AiContext`/`AiPayloadSanitizer`:
+
+1. **Nomes conhecidos** — os `Pseudonyms` da lista do fluxo (turma, relatório).
+2. **Nomes que a aplicação não conhece** — primeiros nomes de
+   `resources/privacy/common-given-names-pt.php` que não sejam de alunos da lista.
+   Onde nada volta (ajuda, estratégias) → `[nome removido]`. Onde o texto volta ao
+   professor (relatórios, ocorrências) → marcador `[[F…]]` reposto na sugestão, e
+   também qualquer palavra com maiúscula a meio de uma frase; o `RewriteGuard`
+   recusa a resposta se um marcador não voltar intacto.
+3. **Categorias especiais — falha fechada.** Se o texto contiver um termo de
+   `resources/privacy/sensitive-terms-pt.php` (saúde, diagnóstico, medicação,
+   acompanhamento clínico, NEE, proteção social, contexto familiar, religião,
+   etnia, orientação sexual…) o pedido **não é enviado**: lança
+   `SensitiveFreeTextRefused`, que o controlador mostra no campo. Não passa pelo
+   gateway, por isso não consome quota. O termo aparece só no ecrã do professor,
+   nunca em logs, auditoria ou mensagem de exceção.
+
+A lista de categorias especiais aplica-se **só** a texto livre, nunca ao contexto
+estruturado: «Apoio psicopedagógico» é uma designação de catálogo e tem de passar.
+Na sugestão de estratégias, o título e o objetivo das intervenções anteriores
+**não** são enviados — só as designações de catálogo dos tipos (deduplicadas) e a
+contagem das que não têm tipo de catálogo.
+
+**Nomes curtos.** `Pseudonyms` mapeia toda a parte do nome com 2 ou mais letras
+que não seja uma partícula (`de, da, do, dos, das, e, d', del, van, von, di, du,
+la, le`), com correspondência exata (maiúsculas, palavra inteira): «Ana» casa com
+«Ana», não com «ana» nem com «Anabela». Compromisso conhecido: uma palavra comum
+igual a um apelido curto e escrita com maiúscula («Luz») é substituída, e reposta
+no regresso.
+
+**O que continua a não ser visto:** um apelido isolado no assistente de ajuda
+(não tem lista de alunos), um nome fora da lista escrito em minúsculas ou como
+apelido, e uma situação sensível descrita sem nenhum dos termos da lista.
+
 ## 3. Response DTO — `AiAnswer`
 
 ```php
