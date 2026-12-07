@@ -26,4 +26,15 @@ describe('LandingFooter', () => {
         expect(text).toContain('A tecnologia apoia. O professor transforma.');
         expect(text).not.toContain('Mais simples. Mais tempo.');
     });
+
+    it('liga ao Livro de Reclamações Eletrónico, numa ligação externa', () => {
+        const link = mount(LandingFooter, {
+            props: { authenticated: false },
+        }).find('a[href="https://www.livroreclamacoes.pt"]');
+
+        expect(link.exists()).toBe(true);
+        expect(link.text()).toBe('Livro de Reclamações');
+        expect(link.attributes('target')).toBe('_blank');
+        expect(link.attributes('rel')).toBe('noopener noreferrer');
+    });
 });

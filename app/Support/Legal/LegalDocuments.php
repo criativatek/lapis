@@ -62,7 +62,20 @@ class LegalDocuments
      */
     public static function termsVersion(): string
     {
-        return (string) config('lapis.legal.terms_effective_from');
+        return self::termsEffectiveFrom();
+    }
+
+    /**
+     * A data de entrada em vigor dos Termos: a escrita à mão (`terms_effective_from`) ou, se for posterior, a da
+     * versão das condições comerciais (0.216.0) quando já está em vigor. O texto novo nunca aparece com a data
+     * antiga, e uma conta criada depois da data regista a versão nova (`CreateNewUser`, `IssueConsent`).
+     */
+    public static function termsEffectiveFrom(): string
+    {
+        return max(
+            (string) config('lapis.legal.terms_effective_from'),
+            PrivacyVersion::commercialTermsAt()?->toDateString() ?? '',
+        );
     }
 
     /**
@@ -176,6 +189,17 @@ class LegalDocuments
     }
 
     /**
+     * A VERSÃO DAS CONDIÇÕES COMERCIAIS (0.216.0): os Termos descrevem a subscrição, o pagamento, a faturação, a
+     * livre resolução e as reclamações, e a Política indica os dados de faturação. Só aparece quando a sua data
+     * está definida e já chegou (`PrivacyVersion::commercialTermsAt`); até lá os documentos mostram o texto anterior,
+     * com a data anterior.
+     */
+    private static function describesCommercialTerms(): bool
+    {
+        return PrivacyVersion::describesCommercialTerms();
+    }
+
+    /**
      * A Política de Privacidade em vigor — ou, com `$upcoming` e uma versão do serviço letivo ANUNCIADA, a versão
      * que entra em vigor na data anunciada, marcada como pré-visualização. Fora do anúncio, `$upcoming` é ignorado.
      *
@@ -256,7 +280,7 @@ class LegalDocuments
     {
         return [
             'title' => 'Termos de Utilização',
-            'effective_from' => (string) config('lapis.legal.terms_effective_from'),
+            'effective_from' => self::termsEffectiveFrom(),
             'intro' => 'Estes Termos regulam a utilização do Lapispro. Ao criar uma conta, está a aceitar o que aqui se descreve. Foram escritos para serem lidos: onde uma regra tem uma consequência prática, ela está dita por extenso.',
             'related' => [
                 ['label' => 'Política de Privacidade', 'href' => '/privacidade'],
@@ -328,9 +352,23 @@ class LegalDocuments
                     'body' => [
                         'Existem os planos Base e Pro, disponíveis para professores a título individual. O que os distingue são as funcionalidades e, no caso do Base, alguns limites quantitativos.',
                         'Existe também um plano Institucional, destinado a escolas e agrupamentos, que ainda não está disponível para adesão.',
-                        'Criar conta dá acesso ao plano Base. Pode estar disponível um período experimental do plano Pro, por tempo limitado e sem obrigação de pagamento.',
+                        self::describesCommercialTerms()
+                            ? 'Criar conta dá acesso ao plano Base. Pode estar disponível um período experimental do plano Pro, por tempo limitado e sem obrigação de pagamento; não é renovado automaticamente e, no final, a conta regressa ao plano Base.'
+                            : 'Criar conta dá acesso ao plano Base. Pode estar disponível um período experimental do plano Pro, por tempo limitado e sem obrigação de pagamento.',
                         'Podem ser atribuídos códigos que dão acesso a condições especiais. As condições comerciais em vigor, incluindo preços e eventuais campanhas de lançamento, são as apresentadas na página pública no momento da adesão.',
+                        ...(self::describesCommercialTerms() ? [
+                            'Os planos pagos são contratados com a '.self::entity().', que recebe os pagamentos e emite as faturas.',
+                            'O plano Pro é uma subscrição anual. O valor a pagar é o que lhe é apresentado no pedido de subscrição, antes de o confirmar, e é esse o valor total a transferir.',
+                            'O pagamento é feito por transferência bancária, com os dados e a referência que lhe indicamos no pedido de subscrição e por email. Esses dados têm um prazo de validade, indicado no pedido. O plano é ativado depois de confirmarmos a entrada do pagamento; até lá, a conta mantém o plano que tinha.',
+                            'A fatura é emitida pela '.self::entity().' com os dados de faturação que indicar no pedido de subscrição e é enviada para o email de faturação indicado.',
+                            'A subscrição não é renovada automaticamente e não há cobranças recorrentes.',
+                        ] : []),
                         'Terminar um plano superior não elimina dados: as funcionalidades correspondentes deixam de estar disponíveis e a informação já registada continua a existir, nos termos da Política de Privacidade.',
+                        ...(self::describesCommercialTerms() ? [
+                            'Pode deixar de utilizar o serviço e pedir o encerramento da conta em qualquer momento, nos termos da secção «Encerramento da conta».',
+                            'Se contratar como consumidor — isto é, fora do âmbito da sua atividade profissional —, pode resolver o contrato de subscrição no prazo de 14 dias a contar da sua celebração, sem indicar o motivo, nos termos da legislação sobre contratos celebrados à distância. Basta comunicá-lo por escrito para '.self::contact('support_email').'. O reembolso é feito no prazo e nas condições que essa legislação estabelece.',
+                            'Se contratar no exercício da sua atividade profissional, os direitos que a lei reserva aos consumidores não se aplicam, sem prejuízo dos que resultem destes Termos e da lei geral.',
+                        ] : []),
                     ],
                 ],
                 [
@@ -371,6 +409,10 @@ class LegalDocuments
                         'A estes Termos aplica-se a lei portuguesa.',
                         'Para a resolução de qualquer litígio emergente destes Termos são competentes os tribunais territorialmente competentes nos termos da lei.',
                         'Quando lhe seja aplicável a legislação de proteção dos consumidores, mantém integralmente os direitos que dela resultem, incluindo o recurso aos meios de resolução alternativa de litígios de consumo legalmente previstos.',
+                        ...(self::describesCommercialTerms() ? [
+                            'Pode apresentar-nos uma reclamação por escrito para '.self::contact('support_email').'. Pode também utilizar o Livro de Reclamações Eletrónico, em www.livroreclamacoes.pt.',
+                            'Em caso de litígio de consumo, o consumidor pode recorrer a uma entidade de resolução alternativa de litígios de consumo. A lista das entidades está disponível em www.consumidor.gov.pt; o Centro Nacional de Informação e Arbitragem de Conflitos de Consumo (www.cniacc.pt) tem âmbito nacional.',
+                        ] : []),
                     ],
                 ],
             ],
@@ -410,6 +452,7 @@ class LegalDocuments
                         'Dados de autenticação. A palavra-passe nunca é guardada, nem em texto legível nem cifrada: o que fica é uma representação criptográfica irreversível (hash), a partir da qual a palavra-passe não pode ser reconstituída. Se as ativar, ficam também os segredos de autenticação em dois passos e as suas chaves de acesso (passkeys).',
                         'A organização pessoal a que pertence, as suas configurações de avaliação e as suas preferências de interface.',
                         'O estado da sua conta e do seu plano, incluindo pedidos de encerramento e períodos experimentais.',
+                        ...(self::describesCommercialTerms() ? ['Se subscrever um plano pago: os dados de faturação que indicar no pedido de subscrição — nome ou designação, NIF, morada e email de faturação — e o registo dos pedidos de subscrição e dos pagamentos recebidos. Não tratamos dados de cartões nem credenciais bancárias: o pagamento é feito por transferência bancária, fora da aplicação.'] : []),
                         'A versão dos Termos que aceitou e a data em que o fez.',
                         self::describesLessonService()
                             ? 'Informação operacional relativa à atividade letiva que regista: o resultado de cada aula (dada, não dada por ausência do professor, turma em outra atividade letiva, ou prevista e não realizada) e, quando aplicável, a categoria de ausência que indicar. Essa categoria é escolhida entre opções operacionais fechadas (formação, serviço oficial, outro); não é pedido nem guardado texto livre sobre o motivo pessoal da ausência.'
@@ -576,6 +619,7 @@ class LegalDocuments
                             'Histórico de correções do resultado de uma aula: conservado enquanto a aula existir. Não está definido um prazo automático de eliminação, e por isso não indicamos um.',
                             'Exportação pessoal e cópias de segurança operacionais: a exportação que descarrega contém o que o próprio registou — incluindo o histórico das suas correções — e a causa das aulas da turma; as indicações e correções reservadas de outros professores não fazem parte dela. As cópias de segurança operacionais da base de dados, acessíveis apenas à nossa equipa técnica, contêm todos os dados, incluindo os reservados, pelos prazos de rotação indicados acima.',
                         ] : []),
+                        ...(self::describesCommercialTerms() ? ['Dados de faturação e registo de pedidos de subscrição e de pagamentos: conservados enquanto forem necessários ao cumprimento das obrigações fiscais e contabilísticas. Não está definido um prazo automático de eliminação, e por isso não indicamos um.'] : []),
                         'Registo de atividade: conservado enquanto for necessário como registo de segurança de quem fez o quê. Não está definido um prazo automático de eliminação, e por isso não indicamos um.',
                         'Dados pedagógicos de anos letivos anteriores: não existe hoje eliminação automática por antiguidade. Quando existir, o prazo será indicado aqui antes de ser aplicado.',
                         'Reportes exportados para o nosso sistema de acompanhamento: quando o pedido é eliminado ou o conteúdo expurgado, o issue correspondente no GitHub é reescrito — fica sem conteúdo e fechado. A plataforma conserva um histórico de edições acessível à nossa equipa: reduzimos o que lá está ao mínimo que ela permite, e é por isso que a exportação é uma decisão caso a caso da nossa equipa, e não um passo automático.',

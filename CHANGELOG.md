@@ -25,6 +25,36 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.216.0] — 2026-12-08
+
+> **Condições comerciais nos Termos e dados de faturação na Política.** Uma versão datada dos textos
+> legais, que só aparece quando `LAPIS_LEGAL_COMMERCIAL_DATE` estiver definida: sem essa data (ou com
+> uma data futura ou inválida) os documentos ficam byte a byte como estavam, com as datas que tinham.
+
+### Adicionado
+
+- **Termos de Utilização.** A secção «Planos e condições comerciais» passa a dizer quem contrata (a
+  entidade responsável), que o Pro é uma subscrição anual, que o pagamento é por transferência
+  bancária e o plano é ativado depois de confirmada a entrada do pagamento, quem emite a fatura, que
+  a subscrição não é renovada automaticamente, a livre resolução de 14 dias do consumidor e que os
+  direitos de consumidor não se aplicam a quem contrata no exercício da sua atividade profissional. A
+  secção «Lei aplicável e resolução de litígios» acrescenta a reclamação por escrito, o Livro de
+  Reclamações Eletrónico e a referência à resolução alternativa de litígios de consumo.
+- **Política de Privacidade.** Os dados de faturação (nome ou designação, NIF, morada e email) e o
+  registo de pedidos de subscrição e pagamentos passam a constar de «Dados do professor» e de
+  «Durante quanto tempo» (conservados para obrigações fiscais e contabilísticas, sem prazo
+  automático de eliminação, e por isso sem prazo indicado).
+- **Aviso e versão.** O aviso não bloqueante volta a aparecer com texto próprio
+  (`privacy_notice_topic = commercial_terms`) e liga aos Termos; uma conta criada a partir da data
+  regista a versão nova dos Termos, e o aceite do formulário de suporte também.
+- **Rodapé público.** Ligação externa para o Livro de Reclamações.
+
+### O que deliberadamente não se afirma
+
+Preços, IVA incluído ou excluído, reembolsos fora da livre resolução, renovação automática, adesão a
+um centro de arbitragem, foro exclusivo, e se o professor é consumidor ou profissional. O fim do
+período pago não termina o plano sozinho; por isso os Termos não prometem que termina.
+
 ## [0.215.1] — 2026-12-08
 
 > **Páginas públicas: o que se diz sobre a IA é o que se consegue demonstrar.** Só texto; sem
@@ -107,10 +137,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ### Para publicar a versão nova dos textos legais
 
-Definir `LAPIS_LEGAL_AI_PROVIDER_DATE` é um ato deliberado e tem condições, registadas em
-`docs/legal.md` («Versão que identifica o fornecedor de IA»): confirmar na conta do fornecedor o
-serviço pago, a morada de faturação e o acordo de tratamento de dados; e a validação jurídica da
-redação. As melhorias técnicas desta versão valem desde a instalação e não dependem dessa data.
+Definir `LAPIS_LEGAL_AI_PROVIDER_DATE` é um ato deliberado, descrito em `docs/legal.md` («Versão que
+identifica o fornecedor de IA»). As melhorias técnicas desta versão valem desde a instalação e não
+dependem dessa data.
 
 ### Limites conhecidos
 

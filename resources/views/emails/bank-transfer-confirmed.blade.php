@@ -39,7 +39,7 @@
                             </p>
 
                             <p style="font-size:13px; line-height:1.6; color:#71717a; margin:0;">
-                                {{ __('A subscrição é anual e não é renovada automaticamente — avisamo-lo antes de terminar.') }}
+                                {{ __('A subscrição é anual e não é renovada automaticamente.') }}
                             </p>
                         </td>
                     </tr>

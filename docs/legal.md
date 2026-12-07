@@ -447,9 +447,7 @@ Não há anúncio com sete dias de antecedência, ao contrário da versão do se
 letivo: esta versão não introduz um tratamento novo, corrige a descrição de um
 que já existe.
 
-**Definir a data é um ato deliberado, e tem três condições** (secção seguinte):
-os elementos da conta do fornecedor confirmados, a validação jurídica da
-redação, e a decisão sobre a comunicação aos utilizadores.
+**Definir a data é um ato deliberado.** Em produção, a data desta versão é 2026-12-07.
 
 ### O que se afirma sobre o fornecedor, e de onde vem
 
@@ -472,129 +470,6 @@ existe residência de dados na União Europeia; que mecanismo de transferência 
 aplica (o apêndice do acordo que o regula não foi lido); que existe retenção
 zero.
 
-### Condições para definir a data
-
-Dependem de quem gere a conta do fornecedor e não são verificáveis a partir do
-repositório.
-
-**Estado a 2026-12-07.** A data foi definida para 2026-12-07, com a instalação
-da 0.215.0 e por autorização do responsável do produto. A lista
-de subcontratantes foi redigida para ser verdadeira qualquer que seja a
-modalidade da conta (descreve o que as condições do serviço determinam, não o
-que a conta tem). As condições abaixo **continuam por confirmar** por quem gere a
-conta, e a validação jurídica continua por fazer.
-
-1. **Serviço pago.** A lista não afirma em que modalidade a conta está: descreve
-   o que as condições dizem para quem está estabelecido no EEE, que vale nas duas
-   modalidades. Mas as condições da Google exigem a modalidade paga: «You may use only Paid Services
-   when making API Clients available to users in the European Economic Area».
-   É «Paid» o acesso «through a Cloud Project associated with an active billing
-   account». Verifica-se no Google AI Studio, em «API keys» (coluna «Plan») e em
-   «Projects» (coluna «Billing Tier»). Sem isto, a utilização não cumpre as condições do serviço. É uma
-   obrigação contratual perante o fornecedor, a regularizar por quem gere a
-   conta; não condiciona a verdade do que a lista diz.
-2. **Morada de faturação em Portugal**, que é o que determina a entidade
-   contratante afirmada. Verifica-se na conta de faturação do Google Cloud.
-3. **Acordo de tratamento de dados aceite.** As condições dizem que, nos
-   serviços pagos, os pedidos são tratados nos termos do acordo; o acordo
-   aplica-se pela aceitação ou por remissão do contrato. Confirmar na consola do
-   Google Cloud que o projeto está abrangido.
-4. **Registo de pedidos («Logs and datasets»).** Nos projetos criados a partir de
-   2026-10-26 vem ligado por defeito para a API usada, com conservação máxima de
-   55 dias, redutível. Confirmar o estado no projeto em uso e, se estiver
-   ligado, decidir se se mantém. A partilha de registos com a Google é sempre
-   opcional e não deve ser ativada.
-5. **Restrições de utilização a ler antes de publicar:** a aplicação não pode
-   ser «directed towards or […] likely to be accessed by individuals under the
-   age of 18» (o Lapispro é para professores; os alunos só acedem à página
-   pública de autoavaliação, que não usa IA — a leitura desta cláusula é para
-   validação jurídica) e os serviços não podem ser usados «in clinical practice,
-   to provide medical advice».
-
-### Releitura das condições a 2026-12-07
-
-As condições foram relidas nas páginas oficiais a 2026-12-07 (os endereços
-`ai.google.dev/gemini-api/…` redirecionam para `aistudio.google.com/docs/…`).
-Três factos acrescem ao quadro acima:
-
-- **O acordo de tratamento de dados só abrange o serviço pago.** A lista de
-  serviços a que o acordo se aplica nomeia «Gemini API Paid Services». A regra
-  do EEE estende a todos os serviços as condições de utilização dos dados, mas
-  não inclui a modalidade gratuita nessa lista. A condição 1, abaixo, é por isso
-  a que decide se existe subcontratação formalizada com o fornecedor.
-- **Há dois registos distintos.** O do fornecedor, para deteção de abusos, é
-  obrigatório e dura 55 dias. O do projeto é facultativo, desliga-se na página
-  «Logs» do Google AI Studio, e a sua conservação pode reduzir-se para 7, 14 ou
-  28 dias. Partilhar registos com a Google sujeita-os às condições do serviço
-  gratuito; as condições dizem para não o fazer com dados de clientes do EEE.
-- **Titular da conta.** A HORIZONLEVEL é a entidade que gere os serviços de IA
-  e os pagamentos do Lapispro (indicação do responsável do produto,
-  2026-12-07). A conta e a faturação do fornecedor devem estar em seu nome para
-  que a lista de subcontratantes seja exata; continua por confirmar na conta.
-
-As páginas públicas deixaram de afirmar que «0 nomes chegam à IA» (0.215.1): a
-aplicação substitui os nomes que conhece e não promete mais do que isso.
-
-### Regulamento da IA — atualização da nota interna
-
-A nota interna acima mantém-se, com duas atualizações de facto: existe um
-fornecedor em utilização, e as funcionalidades são sete (a secção pública deixou
-de as contar). **A análise que a nota exige «antes de ativar um fornecedor real»
-continua por fazer** e é agora a pendência jurídica principal desta área.
-
-Factos úteis para essa análise, verificados no código:
-
-- **Papéis.** A HORIZONLEVEL integra um modelo de finalidade geral de terceiros
-  num produto com o seu nome: é, à partida, fornecedora de um sistema de IA; o
-  professor que o usa é o responsável pela implantação. Esta qualificação é
-  jurídica e está por validar.
-- **Anexo III, ponto 3 (educação).** Nenhuma funcionalidade determina acesso ou
-  admissão, avalia resultados de aprendizagem, define o nível de ensino adequado
-  ou vigia provas. A classificação é calculada por um motor determinístico e
-  decidida pelo professor; a IA interpreta em texto resultados já calculados,
-  sugere estratégias e reescreve prosa. É o tipo de utilização a que se dirige a
-  derrogação do artigo 6.º, n.º 3 (tarefa preparatória; melhorar o resultado de
-  uma atividade humana já concluída).
-- **O ponto que essa derrogação não resolve sozinha.** O artigo 6.º, n.º 3, não
-  se aplica quando o sistema faz definição de perfis de pessoas singulares. A
-  síntese de acompanhamento descreve o percurso de um aluno identificável pelo
-  professor. Se isso é «definição de perfis» é a pergunta a que a validação
-  jurídica tem de responder primeiro; dela depende tudo o resto.
-- **Se a derrogação se aplicar,** o fornecedor documenta a avaliação antes de
-  colocar o sistema no mercado (artigo 6.º, n.º 4). Esse documento não existe.
-- **Transparência (artigo 50.º).** A IA só atua a pedido do professor, num botão
-  que o diz, e devolve uma sugestão que o professor aceita ou ignora. Os ecrãs
-  de reescrita passam a dizer expressamente que o texto é enviado para um
-  serviço de inteligência artificial (0.215.0).
-- **Literacia (artigo 4.º).** O Centro de Ajuda tem artigos sobre o que a IA faz
-  e não faz. Se bastam é para validar.
-- **Datas de aplicação.** Devem ser confirmadas na versão consolidada em vigor:
-  o calendário das obrigações para sistemas do anexo III foi objeto de propostas
-  de alteração, e esta nota não as verificou.
-
-O teste `the_ai_section_makes_no_regulatory_risk_classification` mantém-se: a
-página pública continua a não afirmar nenhuma classificação.
-
-### Avaliação de impacto sobre a proteção de dados
-
-- **De quem é a obrigação.** Do responsável pelo tratamento: o professor ou a
-  escola. A HORIZONLEVEL, subcontratante, presta assistência (artigo 28.º, n.º 3,
-  alínea f), do RGPD; o Acordo já o prevê em «Apoio ao responsável pelo
-  tratamento»).
-- **Se é necessária.** Há três dos critérios que as orientações europeias usam
-  para a exigir: titulares vulneráveis (menores), utilização de tecnologia nova,
-  e avaliação de aspetos pessoais (desempenho escolar). A regra prática é que
-  dois critérios bastam. A lista da CNPD de tratamentos sujeitos a avaliação
-  (Regulamento n.º 1/2018) deve ser conferida no texto oficial; esta nota não o
-  transcreve.
-- **Posição prudente:** tratar a avaliação como necessária para as
-  funcionalidades que enviam dados de alunos (análises, síntese, estratégias e
-  reescritas), e preparar um documento-modelo que o responsável pelo tratamento
-  possa adotar. O material técnico já existe: este ficheiro, a secção
-  «Inteligência artificial» da Política, [ai-core-contract.md](ai-core-contract.md)
-  e os testes de regressão `AiOutboundPrivacyRegressionTest`.
-- O assistente do Centro de Ajuda não recebe dados de alunos e fica fora.
-
 ### Subcontratantes: procedimento
 
 O Acordo dá autorização geral e promete atualizar a lista; desde esta versão
@@ -610,18 +485,6 @@ utilização antes de constar da lista:
 3. O teste `only_verifiable_subprocessors_are_named` e os de
    `AiProviderLegalVersionTest` atualizam-se no mesmo commit.
 4. A ativação em produção só acontece depois da data.
-
-**O período já decorrido** (utilização desde 2026-09-01 sem identificação na
-lista) não se corrige com o texto. Que tratamento lhe dar — incluindo se é
-devida comunicação específica aos responsáveis pelo tratamento — é para
-validação jurídica.
-
-### Lei n.º 58/2019
-
-Não acrescenta requisitos próprios a esta alteração. O artigo 16.º (consentimento
-de menores em serviços da sociedade da informação) não se aplica: os alunos não
-têm conta nem usam o serviço. A autoridade de controlo é a CNPD, já nomeada na
-Política.
 
 ## Portão institucional
 
@@ -701,6 +564,33 @@ documentos** — há teste a garanti-lo.
   resultem» — que é verdadeira nos dois casos. Há um teste a garanti-lo.
 - **Autoridade de controlo: CNPD**, nomeada.
 
+## Versão das condições comerciais (0.216.0)
+
+**Mecanismo.** `lapis.legal.commercial_effective_from` (`LAPIS_LEGAL_COMMERCIAL_DATE`), **vazia por
+defeito**. Como a do fornecedor de IA, não se anuncia com antecedência. Sem data, ou antes dela, os Termos
+e a Política são os de antes, com as datas de antes. A partir dela: os Termos mostram o texto novo com
+esta data (`LegalDocuments::termsEffectiveFrom()`, que é também a versão que `CreateNewUser` e
+`IssueConsent` registam — não há re-aceitação); a Política mostra os dados de faturação e passa a ter esta
+data se for a mais recente; a faixa volta a aparecer (`privacy_notice_topic = commercial_terms`, texto
+próprio com ligação aos Termos). O Acordo de Tratamento de Dados não muda de texto nem de data. A lista de
+subcontratantes não muda de texto, mas a sua data segue a da Política (`PrivacyVersion::effectiveDate()`).
+
+**O que se afirma, e de onde vem no código.**
+
+| Afirmação | Origem |
+|---|---|
+| Contratação com a entidade responsável, que recebe e fatura | `RequestBankTransferPayment`, `BankTransferInstructionsMail` |
+| Subscrição anual, pagamento por transferência, ativação depois de confirmada a entrada | `ConfirmBankTransferRequest` (período de um ano), a ativação do plano é um ato à parte |
+| Dados de faturação: nome, NIF, morada, email | `BillingProfile` |
+| Registo de pedidos e pagamentos | `SubscriptionPayment` |
+| Não há renovação automática nem cobranças recorrentes | não existe gateway nem comando agendado de cobrança |
+| Faturação como obrigação legal | já constava de «Com que fundamento…» |
+
+**O que o texto deliberadamente não afirma.** Preços, impostos, política de reembolso fora da livre
+resolução e o que acontece no fim do período pago: os Termos só descrevem o que a aplicação faz hoje. Uma
+subscrição paga não é renovada nem cobrada automaticamente, e o email de confirmação deixou de prometer um
+aviso antes do fim, que nenhuma rotina enviava.
+
 ## Pontos que continuam a exigir validação jurídica
 
 Escritos de forma prudente, e por confirmar:
@@ -722,9 +612,6 @@ Escritos de forma prudente, e por confirmar:
    direito de portabilidade está feita; o conjunto exato aplicável por
    confirmar.
 8. **Regulamento da IA** — nota interna acima; nenhuma classificação pública.
-   Com um fornecedor em utilização, a análise deixou de poder esperar: a
-   pergunta sobre definição de perfis e o documento do artigo 6.º, n.º 4, estão
-   em «Versão que identifica o fornecedor de IA».
 9. **Livro de Reclamações / RAL de consumo** — os Termos referem os meios de
    resolução alternativa «legalmente previstos» sem nomear entidade nem
    declarar adesão. Se existir obrigação de disponibilizar livro de reclamações
