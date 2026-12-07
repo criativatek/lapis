@@ -25,6 +25,22 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.215.1] — 2026-12-08
+
+> **Páginas públicas: o que se diz sobre a IA é o que se consegue demonstrar.** Só texto; sem
+> alterações de comportamento, de dados ou dos documentos legais.
+
+### Alterado
+
+- **Página inicial.** O cartão «0 nomes chegam à IA» passa a «Pseudónimos — em vez dos nomes de
+  alunos que a aplicação conhece, em cada pedido de IA». A aplicação substitui os nomes que
+  conhece; não consegue prometer o mesmo sobre um nome invulgar que o professor escreva à mão num
+  campo de texto livre, e a Política de Privacidade já o dizia.
+- **Funcionalidades e Segurança.** «Em qualquer processamento por IA usa-se só o pseudónimo» e
+  «sem dados identificáveis» dão lugar à mesma formulação: os nomes de alunos que a aplicação
+  conhece são substituídos por designações genéricas antes de qualquer pedido de IA; os dados são
+  pseudonimizados.
+
 ## [0.215.0] — 2026-12-08
 
 > **IA: o que é enviado, como é protegido e quem o trata.** Reforço da proteção dos pedidos de

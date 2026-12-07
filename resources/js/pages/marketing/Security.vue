@@ -26,7 +26,7 @@ const measures = [
     {
         icon: EyeOff,
         title: 'Pseudonimização desde a origem',
-        body: 'O nome de cada aluno fica cifrado e separado. No dia a dia e em qualquer processamento por IA circula só um pseudónimo.',
+        body: 'O nome de cada aluno fica cifrado e separado. No dia a dia circula um pseudónimo, e antes de qualquer pedido de IA os nomes de alunos que a aplicação conhece são substituídos por designações genéricas.',
     },
     {
         icon: Database,

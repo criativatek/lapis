@@ -100,8 +100,8 @@ const facts = [
     },
     {
         icon: EyeOff,
-        value: '0 nomes',
-        label: 'chegam à IA — só pseudónimos; o nome fica cifrado e separado',
+        value: 'Pseudónimos',
+        label: 'em vez dos nomes de alunos que a aplicação conhece, em cada pedido de IA; o nome fica cifrado e separado',
         tone: 'bg-emerald-100 text-emerald-700',
     },
     {

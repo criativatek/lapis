@@ -511,6 +511,30 @@ conta, e a validação jurídica continua por fazer.
    validação jurídica) e os serviços não podem ser usados «in clinical practice,
    to provide medical advice».
 
+### Releitura das condições a 2026-12-07
+
+As condições foram relidas nas páginas oficiais a 2026-12-07 (os endereços
+`ai.google.dev/gemini-api/…` redirecionam para `aistudio.google.com/docs/…`).
+Três factos acrescem ao quadro acima:
+
+- **O acordo de tratamento de dados só abrange o serviço pago.** A lista de
+  serviços a que o acordo se aplica nomeia «Gemini API Paid Services». A regra
+  do EEE estende a todos os serviços as condições de utilização dos dados, mas
+  não inclui a modalidade gratuita nessa lista. A condição 1, abaixo, é por isso
+  a que decide se existe subcontratação formalizada com o fornecedor.
+- **Há dois registos distintos.** O do fornecedor, para deteção de abusos, é
+  obrigatório e dura 55 dias. O do projeto é facultativo, desliga-se na página
+  «Logs» do Google AI Studio, e a sua conservação pode reduzir-se para 7, 14 ou
+  28 dias. Partilhar registos com a Google sujeita-os às condições do serviço
+  gratuito; as condições dizem para não o fazer com dados de clientes do EEE.
+- **Titular da conta.** A HORIZONLEVEL é a entidade que gere os serviços de IA
+  e os pagamentos do Lapispro (indicação do responsável do produto,
+  2026-12-07). A conta e a faturação do fornecedor devem estar em seu nome para
+  que a lista de subcontratantes seja exata; continua por confirmar na conta.
+
+As páginas públicas deixaram de afirmar que «0 nomes chegam à IA» (0.215.1): a
+aplicação substitui os nomes que conhece e não promete mais do que isso.
+
 ### Regulamento da IA — atualização da nota interna
 
 A nota interna acima mantém-se, com duas atualizações de facto: existe um
