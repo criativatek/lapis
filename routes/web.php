@@ -488,6 +488,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('classes/{class}/students/{enrollment}/late-assessment', [EnrollmentExceptionController::class, 'authorizeLateAssessment'])->name('classes.students.late-assessment.store');
         Route::delete('classes/{class}/students/{enrollment}/late-assessment', [EnrollmentExceptionController::class, 'revokeLateAssessment'])->name('classes.students.late-assessment.destroy');
         Route::post('classes/{class}/students/{enrollment}/reactivation', [EnrollmentExceptionController::class, 'reactivate'])->name('classes.students.reactivation.store');
+        // A data em que saiu: um facto que prova que um elemento é anterior à saída. Mesma porta.
+        Route::put('classes/{class}/students/{enrollment}/exit-date', [EnrollmentExceptionController::class, 'recordExitDate'])->name('classes.students.exit-date.update');
         // The photo is its own request: an upload and a data edit fail
         // differently, and one must not discard the other.
         Route::post('classes/{class}/students/{enrollment}/photo', [StudentPhotoController::class, 'update'])->name('classes.students.photo.update');
@@ -1085,6 +1087,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // A direção: as aulas fechadas de uma turma, para anular um «Lecionada» (0.194.0). Sem detalhes
         // reservados. ANTES de `{period}`, senão «aulas» seria lido como um período.
         Route::get('classes/{class}/retificacoes/aulas', [LessonAnnulmentController::class, 'index'])->name('lessons.annulments.index');
+        // A direção: as autorizações excecionais de uma turma que não leciona (E09). Só o necessário para decidir:
+        // alunos que saíram, datas, autorizações e o seu histórico (`SchoolClassPolicy::grantEnrollmentExceptions`).
+        Route::get('classes/{class}/enrollment-exceptions', [EnrollmentExceptionController::class, 'index'])->name('classes.enrollment-exceptions.index');
         Route::get('classes/{class}/retificacoes/{period}', [ClassificationRectificationController::class, 'show'])->name('classifications.rectifications.show');
     });
 

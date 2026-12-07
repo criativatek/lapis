@@ -15,6 +15,7 @@ use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
+use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -138,5 +139,63 @@ class FormerStudentSelfAssessmentTest extends TestCase
         $this->actingAs($this->teacher)
             ->post("/classes/{$this->classUlid}/self-assessments/{$this->periodUlid}/{$otherEnrollmentUlid}", ['answers' => []])
             ->assertSessionDoesntHaveErrors('enrollment');
+    }
+
+    #[Test]
+    public function the_list_shows_a_former_student_apart_only_when_there_is_a_self_assessment_in_the_period(): void
+    {
+        $listUrl = "/classes/{$this->classUlid}/self-assessments/{$this->periodUlid}";
+
+        // Nothing to consult: the former student is not listed at all.
+        $this->actingAs($this->teacher)->get($listUrl)
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('self-assessments/Show')
+                ->has('formerRows', 0)
+                ->where('rows', fn ($rows) => ! collect($rows)->contains('enrollment_ulid', $this->enrollmentUlid)));
+
+        // A self-assessment recorded under an exceptional authorization that
+        // was then revoked: the answer exists, the student still left.
+        $this->authorize();
+        $this->actingAs($this->teacher)->post($this->teacherUrl(), ['answers' => []])->assertSessionHasNoErrors();
+        $this->actingAs($this->teacher)->delete("/classes/{$this->classUlid}/students/{$this->enrollmentUlid}/late-assessment")->assertSessionHasNoErrors();
+
+        $this->actingAs($this->teacher)->get($listUrl)
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('formerRows', 1)
+                ->where('formerRows.0.enrollment_ulid', $this->enrollmentUlid)
+                ->where('formerRows.0.state_label', fn ($label) => is_string($label) && $label !== '')
+                ->where('formerRows.0.status', fn ($status) => is_string($status))
+                ->where('rows', fn ($rows) => ! collect($rows)->contains('enrollment_ulid', $this->enrollmentUlid)));
+    }
+
+    #[Test]
+    public function the_signed_links_page_still_offers_only_active_students(): void
+    {
+        // Opening the form derives the template the post is checked against.
+        $this->actingAs($this->teacher)->get($this->teacherUrl())->assertOk();
+        $this->authorize();
+        $this->actingAs($this->teacher)->post($this->teacherUrl(), ['answers' => []])->assertSessionHasNoErrors();
+
+        $this->actingAs($this->teacher)->get("/classes/{$this->classUlid}/self-assessments/{$this->periodUlid}/links")
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('rows', fn ($rows) => collect($rows)->every(
+                    fn ($row) => ! str_contains((string) $row['link'], $this->enrollmentUlid),
+                )));
+    }
+
+    #[Test]
+    public function the_edit_page_of_a_former_student_says_it_is_consultation_only_until_authorized(): void
+    {
+        $this->actingAs($this->teacher)->get($this->teacherUrl())
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->component('self-assessments/Edit')
+                ->where('acceptsNewAssessments', false)
+                ->where('enrollmentStateLabel', fn ($label) => is_string($label) && $label !== ''));
+
+        $this->authorize();
+
+        $this->actingAs($this->teacher)->get($this->teacherUrl())
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('acceptsNewAssessments', true));
     }
 }

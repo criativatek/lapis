@@ -480,6 +480,47 @@ class CorrectionImportHttpTest extends TestCase
     }
 
     #[Test]
+    public function a_former_student_row_needs_the_express_confirmation_and_the_result_says_what_was_left_out(): void
+    {
+        $import = $this->upload();
+        $mapping = $this->completeMapping();
+        $this->actingAs($this->teacher)->patch("/imports/correction/{$import->ulid}", $mapping);
+
+        // Student 2 left and nobody recorded when: the row cannot be imported (E09).
+        app(CurrentOrganization::class)->runFor($this->organization, fn () => Enrollment::whereKey($mapping['students']['student:2'])
+            ->firstOrFail()->forceFill(['status' => 'left', 'left_on' => null])->save());
+
+        // The preview lists it, student by student, apart from the rest.
+        $this->actingAs($this->teacher)->get("/imports/correction/{$import->ulid}")
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->has('preview.blocked_students', 1)
+                ->where('preview.blocked_students.0.reason', 'no_exit_date')
+                ->where('preview.can_confirm', true));
+
+        // Without the field: refused with a message that counts the rows. Nothing written.
+        $this->actingAs($this->teacher)->post("/imports/correction/{$import->ulid}/confirm")
+            ->assertSessionHasErrors('skip_blocked_students');
+
+        app(CurrentOrganization::class)->runFor($this->organization, function (): void {
+            $this->assertSame(0, Instrument::count());
+            $this->assertSame(0, StudentItemScore::count());
+        });
+
+        // With it: the rest is imported, and the answer says how many were left out and why.
+        $this->actingAs($this->teacher)
+            ->post("/imports/correction/{$import->ulid}/confirm", ['skip_blocked_students' => true])
+            ->assertRedirect()
+            ->assertSessionHas('success', fn (string $message): bool => str_contains($message, 'Uma linha ficou de fora')
+                && str_contains($message, 'sem data de saída registada: 1'));
+
+        app(CurrentOrganization::class)->runFor($this->organization, function () use ($mapping): void {
+            $this->assertSame(1, Instrument::count());
+            $this->assertSame(0, StudentItemScore::where('enrollment_id', $mapping['students']['student:2'])->count());
+            $this->assertGreaterThan(0, StudentItemScore::count());
+        });
+    }
+
+    #[Test]
     public function confirming_a_second_time_changes_nothing(): void
     {
         $import = $this->upload();

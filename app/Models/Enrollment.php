@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use Carbon\CarbonInterface;
 use Database\Factories\EnrollmentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -57,21 +58,22 @@ class Enrollment extends Model
     }
 
     /**
-     * Of these enrollment ids, the ones that do NOT accept new assessments.
+     * Of these enrollment ids, the ones that do NOT accept the scores of an
+     * assessment applied on `$appliedOn`.
      *
-     * The batch form of `acceptsNewAssessments()`, in one query, for the write
-     * paths that take many enrollments at once (RecordScores and the correction
+     * The batch form of `scoreRefusalFor()`, in one query, for the write paths
+     * that take many enrollments at once (RecordScores and the correction
      * import, which asks BEFORE it builds anything).
      *
      * @param  array<int, int|string>  $enrollmentIds
      * @return Collection<int, Enrollment>
      */
-    public static function refusingNewAssessments(array $enrollmentIds): Collection
+    public static function refusingScoresAppliedOn(array $enrollmentIds, ?CarbonInterface $appliedOn): Collection
     {
         return self::query()
             ->whereKey(array_values(array_unique(array_map('intval', $enrollmentIds))))
             ->get()
-            ->reject(fn (Enrollment $enrollment): bool => $enrollment->acceptsNewAssessments())
+            ->reject(fn (Enrollment $enrollment): bool => $enrollment->acceptsScoresAppliedOn($appliedOn))
             ->values();
     }
 
@@ -153,13 +155,56 @@ class Enrollment extends Model
     }
 
     /**
-     * Whether NEW assessment data may be entered for this enrollment.
+     * Why the SCORES of an assessment applied on `$appliedOn` may not be entered
+     * or corrected for this enrollment; null when they may.
      *
-     * The one place the rule lives (product-direction §4.2): a student who no
+     * The one place the score rule lives. Recording the results of an assessment
+     * the student actually sat is not a «new assessment», so a former student
+     * keeps the right to have those results entered when it is PROVABLE that the
+     * instrument predates the exit:
+     *  - the student is current; or
+     *  - an exceptional authorization exists; or
+     *  - there is an exit date and the instrument was applied on or before it.
+     * No exit date (or no applied date) is not provable, so the authorization is
+     * still required: a date is never inferred or defaulted.
+     */
+    public function scoreRefusalFor(?CarbonInterface $appliedOn): ?ScoreRefusal
+    {
+        if ($this->status->isCurrent() || $this->late_assessment_authorized_at !== null) {
+            return null;
+        }
+
+        if ($this->left_on === null) {
+            return ScoreRefusal::NoExitDate;
+        }
+
+        if ($appliedOn === null) {
+            return ScoreRefusal::AppliedDateUnknown;
+        }
+
+        return $appliedOn->toDateString() <= $this->left_on->toDateString()
+            ? null
+            : ScoreRefusal::AppliedAfterExit;
+    }
+
+    public function acceptsScoresAppliedOn(?CarbonInterface $appliedOn): bool
+    {
+        return $this->scoreRefusalFor($appliedOn) === null;
+    }
+
+    public function acceptsScoresFor(Instrument $instrument): bool
+    {
+        return $this->acceptsScoresAppliedOn($instrument->applied_on);
+    }
+
+    /**
+     * Whether NEW SELF-ASSESSMENT data may be entered for this enrollment.
+     *
+     * The self-assessment rule (product-direction §4.2): a student who no
      * longer attends keeps a readable history but receives nothing new, unless
-     * somebody with authority recorded the exceptional authorization. Every
-     * write path that enters scores or self-assessments asks this, never the
-     * status directly.
+     * somebody with authority recorded the exceptional authorization. A
+     * submission after leaving is new whatever the exit date says. Scores ask
+     * `acceptsScoresFor()` instead.
      */
     public function acceptsNewAssessments(): bool
     {

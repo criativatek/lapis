@@ -5,6 +5,8 @@ import { computed, onMounted, ref } from 'vue';
 import ClassGroupsSection from '@/components/classes/ClassGroupsSection.vue';
 import type { ClassGroup } from '@/components/classes/ClassGroupsSection.vue';
 import ExistingStudentPicker from '@/components/classes/ExistingStudentPicker.vue';
+import FormerStudentsPanel from '@/components/classes/FormerStudentsPanel.vue';
+import type { ExceptionHistoryEntry } from '@/components/classes/FormerStudentsPanel.vue';
 import FileInput from '@/components/FileInput.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -16,7 +18,6 @@ import ScheduleChangeNotice from '@/components/timetable/ScheduleChangeNotice.vu
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -137,6 +138,8 @@ const props = defineProps<{
         status_label?: string;
         /** E09: a autorização excecional de lançar avaliações após a saída, se existir. */
         late_assessment?: { authorized_at: string; reason: string | null } | null;
+        left_on?: string | null;
+        enrolled_on?: string;
     }[];
     availableProfiles: ProfileOption[];
     recurringLessonSlots: RecurringLessonSlot[] | null;
@@ -167,8 +170,10 @@ const props = defineProps<{
      * volta a perguntar à mesma política em cada pedido.
      */
     canGrantEnrollmentExceptions?: boolean;
-    /** Numa instituição o responsável competente ainda não está definido. */
-    exceptionsAwaitInstitutionalRole?: boolean;
+    /** Numa instituição, quem não as pode dar é informado de quem as dá. */
+    exceptionsAreGrantedByOwner?: boolean;
+    /** O histórico das exceções e saídas; nulo para quem não o pode consultar. */
+    enrollment_exception_history?: ExceptionHistoryEntry[] | null;
     /** O cartão «Caderno da turma»: só o número dos registos de quem olha. */
     notebook?: { count: number };
 }>();
@@ -664,68 +669,6 @@ function deleteResult(student: Student): void {
     });
 }
 
-// ------------------------------------------------------------------
-// E09 — as duas autorizações excecionais sobre um aluno que já não frequenta
-// a turma. Colocado DEPOIS de todos os outros formulários, pela mesma razão
-// do bloco acima: não deslocar o índice de cada `useForm()` em `Show.test.ts`.
-// ------------------------------------------------------------------
-
-type FormerStudent = (typeof props.former_students)[number];
-
-const exceptionAction = ref<{ kind: 'late-assessment' | 'reactivation'; student: FormerStudent } | null>(null);
-
-const exceptionForm = useForm<{ reason: string; confirmed: boolean }>({
-    reason: '',
-    confirmed: false,
-});
-
-// `limit` (quota do plano) e `enrollment` (estado inválido) não são campos do
-// formulário: chegam do servidor como erros de validação à parte.
-const exceptionErrors = computed(() => exceptionForm.errors as Record<string, string | undefined>);
-
-const exceptionDialogOpen = computed({
-    get: () => exceptionAction.value !== null,
-    set: (open: boolean) => {
-        if (!open) {
-            exceptionAction.value = null;
-        }
-    },
-});
-
-const exceptionCanSubmit = computed(
-    () => exceptionForm.reason.trim().length >= 10 && exceptionForm.confirmed && !exceptionForm.processing,
-);
-
-function openException(kind: 'late-assessment' | 'reactivation', student: FormerStudent): void {
-    exceptionForm.reset();
-    exceptionForm.clearErrors();
-    exceptionAction.value = { kind, student };
-}
-
-function submitException(): void {
-    const action = exceptionAction.value;
-
-    if (action === null || !exceptionCanSubmit.value) {
-        return;
-    }
-
-    exceptionForm.post(`/classes/${props.schoolClass.ulid}/students/${action.student.ulid}/${action.kind}`, {
-        preserveScroll: true,
-        onSuccess: () => {
-            exceptionAction.value = null;
-        },
-    });
-}
-
-function revokeLateAssessment(student: FormerStudent): void {
-    if (!confirm(`Retirar a autorização de avaliações a ${student.name}? O que já foi lançado mantém-se.`)) {
-        return;
-    }
-
-    router.delete(`/classes/${props.schoolClass.ulid}/students/${student.ulid}/late-assessment`, {
-        preserveScroll: true,
-    });
-}
 </script>
 
 <template>
@@ -1315,84 +1258,13 @@ function revokeLateAssessment(student: FormerStudent): void {
             </summary>
 
             <div class="border-t border-border px-4 py-3">
-                <p class="mb-3 text-xs text-muted-foreground">
-                    Continuam no histórico da turma: os resultados, as
-                    classificações e as avaliações intercalares dos períodos em
-                    que estiveram inscritos mantêm-se inalterados.
-                </p>
-
-                <ul class="divide-y divide-border/60">
-                    <li
-                        v-for="student in former_students"
-                        :key="student.ulid"
-                        class="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-2 text-sm"
-                    >
-                        <span
-                            class="w-6 shrink-0 text-xs text-muted-foreground tabular-nums"
-                            >{{ student.class_number ?? '—' }}</span
-                        >
-                        <span class="min-w-0">{{ student.name }}</span>
-                        <span
-                            class="ml-auto shrink-0 rounded-full bg-muted px-2.5 py-0.5 text-xs text-muted-foreground"
-                            >{{ student.state_label }}</span
-                        >
-                        <span
-                            v-if="student.late_assessment"
-                            class="shrink-0 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs text-blue-800"
-                            data-testid="late-assessment-badge"
-                            >Avaliações autorizadas</span
-                        >
-                        <p
-                            v-if="student.late_assessment?.reason"
-                            class="w-full pl-9 text-xs text-muted-foreground"
-                            data-testid="late-assessment-reason"
-                        >
-                            Justificação: {{ student.late_assessment.reason }}
-                        </p>
-                        <div
-                            v-if="canGrantEnrollmentExceptions"
-                            class="flex w-full flex-wrap gap-2 pl-9"
-                        >
-                            <Button
-                                v-if="!student.late_assessment"
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                class="min-h-11 sm:min-h-8"
-                                data-testid="authorize-late-assessment"
-                                @click="openException('late-assessment', student)"
-                                >Autorizar avaliações</Button
-                            >
-                            <Button
-                                v-else
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                class="min-h-11 sm:min-h-8"
-                                data-testid="revoke-late-assessment"
-                                @click="revokeLateAssessment(student)"
-                                >Retirar autorização</Button
-                            >
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                class="min-h-11 sm:min-h-8"
-                                data-testid="reactivate-enrollment"
-                                @click="openException('reactivation', student)"
-                                >Reativar inscrição</Button
-                            >
-                        </div>
-                    </li>
-                </ul>
-                <p
-                    v-if="exceptionsAwaitInstitutionalRole"
-                    class="mt-3 text-xs text-muted-foreground"
-                    data-testid="exceptions-institutional-note"
-                >
-                    Nesta organização, as autorizações excecionais dependem de
-                    um responsável que ainda não está definido na aplicação.
-                </p>
+                <FormerStudentsPanel
+                    :class-ulid="schoolClass.ulid"
+                    :students="former_students"
+                    :can-grant="canGrantEnrollmentExceptions"
+                    :granted-by-owner-note="exceptionsAreGrantedByOwner"
+                    :history="enrollment_exception_history"
+                />
             </div>
         </details>
 
@@ -1403,76 +1275,6 @@ function revokeLateAssessment(student: FormerStudent): void {
                 <Link :href="`/classes/${schoolClass.ulid}`">Concluir</Link>
             </Button>
         </div>
-
-        <Dialog v-model:open="exceptionDialogOpen">
-            <DialogContent class="sm:max-w-lg">
-                <form v-if="exceptionAction" @submit.prevent="submitException">
-                    <DialogHeader class="space-y-2">
-                        <DialogTitle>{{
-                            exceptionAction.kind === 'late-assessment'
-                                ? 'Autorizar avaliações após a saída'
-                                : 'Reativar inscrição'
-                        }}</DialogTitle>
-                        <DialogDescription>
-                            <template v-if="exceptionAction.kind === 'late-assessment'">
-                                {{ exceptionAction.student.name }} já não
-                                frequenta a turma. Com esta autorização,
-                                passa a ser possível lançar novas avaliações
-                                a este aluno, que continua a constar como
-                                «{{ exceptionAction.student.status_label ?? exceptionAction.student.state_label }}».
-                                Fica registado quem autorizou, quando e porquê,
-                                e pode retirá-la mais tarde.
-                            </template>
-                            <template v-else>
-                                {{ exceptionAction.student.name }} volta à
-                                lista da turma como «Inscrito»: a data e o
-                                motivo de saída são apagados e o histórico
-                                fica intacto. O aluno passa a contar para o
-                                limite de alunos ativos do plano.
-                            </template>
-                        </DialogDescription>
-                    </DialogHeader>
-
-                    <div class="grid gap-4 py-4">
-                        <div class="grid gap-2">
-                            <Label for="exception-reason">Justificação</Label>
-                            <textarea
-                                id="exception-reason"
-                                v-model="exceptionForm.reason"
-                                rows="3"
-                                maxlength="1000"
-                                required
-                                class="rounded-md border border-input bg-transparent px-3 py-2 text-sm"
-                            />
-                            <InputError :message="exceptionForm.errors.reason" />
-                        </div>
-
-                        <div class="flex items-start gap-2">
-                            <Checkbox
-                                id="exception-confirmed"
-                                :model-value="exceptionForm.confirmed"
-                                class="mt-0.5"
-                                @update:model-value="(value) => (exceptionForm.confirmed = value === true)"
-                            />
-                            <Label for="exception-confirmed" class="leading-snug font-normal">
-                                Confirmo que esta exceção é necessária e que
-                                sou responsável por ela.
-                            </Label>
-                        </div>
-                        <InputError :message="exceptionForm.errors.confirmed" />
-                        <InputError :message="exceptionErrors.limit" />
-                        <InputError :message="exceptionErrors.enrollment" />
-                    </div>
-
-                    <DialogFooter class="gap-2">
-                        <Button type="button" variant="outline" class="min-h-11" @click="exceptionDialogOpen = false">Cancelar</Button>
-                        <Button type="submit" class="min-h-11" :disabled="!exceptionCanSubmit" data-testid="exception-submit">
-                            {{ exceptionAction.kind === 'late-assessment' ? 'Autorizar' : 'Reativar' }}
-                        </Button>
-                    </DialogFooter>
-                </form>
-            </DialogContent>
-        </Dialog>
 
         <Dialog v-model:open="deleteClassDialogOpen">
             <DialogContent class="sm:max-w-md">

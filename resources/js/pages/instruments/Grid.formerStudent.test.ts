@@ -26,7 +26,7 @@ const student = (id: number, name: string, extra: Record<string, unknown> = {}) 
     ...extra,
 });
 
-function build() {
+function build(students?: ReturnType<typeof student>[]) {
     return mount(Grid, {
         props: {
             instrument: {
@@ -37,9 +37,13 @@ function build() {
             can_edit: true,
             groups: [{ ulid: 'g0', label: 'GRUPO I' }],
             items,
-            students: [
-                student(1, 'Aluno Ativo', { accepts_new_assessments: true, status_label: null }),
-                student(2, 'Aluno Saído', { accepts_new_assessments: false, status_label: 'Mudou de turma' }),
+            students: students ?? [
+                student(1, 'Aluno Ativo', { accepts_scores: true, status_label: null }),
+                student(2, 'Aluno Saído', {
+                    accepts_scores: false,
+                    status_label: 'Mudou de turma',
+                    score_lock_reason: 'Sem data de saída registada: lançar avaliações exige uma autorização excecional, na página da turma.',
+                }),
             ],
             scores: [
                 { enrollment_id: 2, instrument_item_id: 100, result_state: 'assessed', points_earned: 7, state_reason: null, lock_version: 1 },
@@ -61,7 +65,7 @@ describe('instruments/Grid — aluno que já não frequenta (E09)', () => {
 
         expect(wrapper.findAll('[data-testid="no-longer-attending"]')).toHaveLength(1);
         expect(wrapper.get('[data-testid="no-longer-attending"]').text()).toBe('Já não frequenta');
-        expect(wrapper.get('[data-testid="no-longer-attending"]').attributes('title')).toContain('autorização excecional');
+        expect(wrapper.get('[data-testid="no-longer-attending"]').attributes('title')).toContain('Sem data de saída registada');
 
         const [active, former] = inputs;
         expect(active.element.disabled).toBe(false);
@@ -77,5 +81,49 @@ describe('instruments/Grid — aluno que já não frequenta (E09)', () => {
         // the two cell selects instead — the former student's is disabled.
         const stateSelects = wrapper.findAll<HTMLSelectElement>('select');
         expect(stateSelects.some((select) => select.element.disabled)).toBe(true);
+    });
+
+    it('says in the tooltip which case applies: no exit date, or applied after the exit', () => {
+        const noDate = build();
+        expect(noDate.get('[data-testid="no-longer-attending"]').attributes('title')).toBe(
+            'Sem data de saída registada: lançar avaliações exige uma autorização excecional, na página da turma.',
+        );
+
+        const after = build([
+            student(2, 'Aluno Saído', {
+                accepts_scores: false,
+                status_label: 'Saiu',
+                score_lock_reason: 'Este elemento foi aplicado depois da saída do aluno (02/11/2026): exige uma autorização excecional.',
+                left_on_label: '02/11/2026',
+            }),
+        ]);
+        expect(after.get('[data-testid="no-longer-attending"]').attributes('title')).toContain('aplicado depois da saída do aluno (02/11/2026)');
+        // A locked row never shows the editable-former badge.
+        expect(after.find('[data-testid="left-on-badge"]').exists()).toBe(false);
+    });
+
+    it('keeps the row of a former student editable when the instrument predates the exit, with a discreet «Saiu a» badge', () => {
+        const wrapper = build([
+            student(2, 'Aluno Saído', {
+                accepts_scores: true,
+                score_lock_reason: null,
+                status_label: 'Saiu',
+                left_on_label: '20/11/2026',
+            }),
+        ]);
+
+        expect(wrapper.find('[data-testid="no-longer-attending"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="left-on-badge"]').text()).toBe('Saiu a 20/11/2026');
+
+        const [input] = wrapper.findAll<HTMLInputElement>('input[data-cell]');
+        expect(input.element.disabled).toBe(false);
+        expect(input.element.readOnly).toBe(false);
+    });
+
+    it('shows no badge for a student who attends', () => {
+        const wrapper = build([student(1, 'Aluno Ativo', { accepts_scores: true, status_label: null, left_on_label: null })]);
+
+        expect(wrapper.find('[data-testid="left-on-badge"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="no-longer-attending"]').exists()).toBe(false);
     });
 });

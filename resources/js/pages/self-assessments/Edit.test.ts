@@ -171,3 +171,40 @@ describe('self-assessments/Edit — read-only mode', () => {
         expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined();
     });
 });
+
+describe('self-assessments/Edit — a student who no longer attends (E09)', () => {
+    function mountFormer(acceptsNewAssessments: boolean | undefined) {
+        return mount(Edit, {
+            props: {
+                schoolClass: { ulid: 'class-1', label: '8.º A' },
+                period: { ulid: 'period-1', label: '1.º Semestre' },
+                student: 'Rui Teste',
+                enrollmentUlid: 'enrollment-1',
+                template: 'TEMPLATE-ULID',
+                questions: [global],
+                earlierReflection: null,
+                status: 'submitted',
+                configuration: configurationOf(),
+                acceptsNewAssessments,
+                enrollmentStateLabel: 'Mudou de turma',
+            },
+        });
+    }
+
+    it('is visibly read-only: one explanatory line and no save button', () => {
+        const wrapper = mountFormer(false);
+
+        expect(wrapper.get('[data-test="former-student-notice"]').text()).toContain('Rui Teste já não frequenta a turma (Mudou de turma)');
+        expect(wrapper.get('[data-test="former-student-notice"]').text()).toContain('só se consulta');
+        expect(wrapper.find('button[type="submit"]').exists()).toBe(false);
+    });
+
+    it('keeps the form editable for a student who attends or has the authorization', () => {
+        for (const accepts of [true, undefined]) {
+            const wrapper = mountFormer(accepts);
+
+            expect(wrapper.find('[data-test="former-student-notice"]').exists()).toBe(false);
+            expect(wrapper.find('button[type="submit"]').exists()).toBe(true);
+        }
+    });
+});

@@ -11,10 +11,10 @@ use App\Domain\Import\Correction\ImportMapping;
 use App\Domain\Import\Correction\OverallResultItem;
 use App\Models\CorrectionImport;
 use App\Models\CorrectionImportStatus;
-use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\ResultState;
+use App\Models\ScoreRefusal;
 use App\Models\StudentItemScore;
 use App\Models\User;
 use App\Services\Assessment\InstrumentBuilder;
@@ -26,6 +26,7 @@ use App\Support\Import\CorrectionImportException;
 use App\Support\Import\CorrectionImportTempStorage;
 use App\Support\Import\WithoutLeakingTheGrid;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The single door through which an imported grid becomes assessment data.
@@ -72,12 +73,21 @@ class ImportCorrectionGrid
         protected CorrectionImportTempStorage $storage,
         protected Entitlements $entitlements,
         protected AuditLog $audit,
+        protected FindBlockedStudents $blockedStudents,
     ) {}
 
     /**
      * Applies a fully decided import. Returns the instrument the marks landed on.
+     *
+     * Rows of students who no longer attend, for an instrument not provably
+     * older than their exit, are never written (E09). They are not a reason to
+     * refuse the whole file either: without `$skipBlockedStudents` (the
+     * teacher's express confirmation) the import is refused naming how many
+     * rows are blocked; with it the others are imported and the blocked ones
+     * are counted in the summary and the audit trail, never dropped silently.
+     * RecordScores stays the last line of defence.
      */
-    public function confirm(CorrectionImport $import, User $teacher): Instrument
+    public function confirm(CorrectionImport $import, User $teacher, bool $skipBlockedStudents = false): Instrument
     {
         if (! $this->entitlements->allowsFor($import->schoolClass->organization, 'correction_grid_import')) {
             throw CorrectionImportException::notEntitled();
@@ -88,7 +98,7 @@ class ImportCorrectionGrid
 
         $this->guard($import, $grid, $mapping);
 
-        return DB::transaction(function () use ($import, $grid, $mapping, $teacher): Instrument {
+        return DB::transaction(function () use ($import, $grid, $mapping, $teacher, $skipBlockedStudents): Instrument {
             // Re-read under a lock, inside the transaction. Two tabs, a double
             // click and an HTTP retry all look identical from here, and all
             // three have to lose (§9).
@@ -126,19 +136,45 @@ class ImportCorrectionGrid
                 );
             }
 
-            $cells = $this->cells($grid, $mapping, $instrument);
+            $blocked = $this->blockedStudents->for($this->matchedEnrollments($grid, $mapping), $instrument->applied_on);
+
+            // Checked inside the transaction so the refusal rolls back the
+            // instrument created above: nothing is written without the
+            // teacher's express confirmation.
+            if ($blocked !== [] && ! $skipBlockedStudents) {
+                throw ValidationException::withMessages([
+                    'skip_blocked_students' => count($blocked) === 1
+                        ? __('Uma linha não pode ser importada porque o aluno já não frequenta a turma. Confirme que a deixa de fora, ou registe a data de saída ou uma autorização excecional na página da turma.')
+                        : __(':count linhas não podem ser importadas porque os alunos já não frequentam a turma. Confirme que as deixa de fora, ou registe a data de saída ou uma autorização excecional na página da turma.', ['count' => count($blocked)]),
+                ]);
+            }
+
+            $blockedEnrollmentIds = array_column($blocked, 'enrollment_id');
+
+            $cells = array_values(array_filter(
+                $this->cells($grid, $mapping, $instrument),
+                fn (array $cell): bool => ! in_array($cell['enrollment_id'], $blockedEnrollmentIds, true),
+            ));
+
+            if ($blocked !== []) {
+                // Counts only: no name and nothing the file said (§26).
+                $this->audit->record(
+                    'correction_import.students_left_out',
+                    $instrument,
+                    $teacher,
+                    'Importação de grelha: linhas de alunos que já não frequentam a turma ficaram de fora.',
+                    [
+                        'class_id' => $import->class_id,
+                        'instrument_id' => $instrument->id,
+                        'rows_left_out' => count($blocked),
+                        'no_exit_date' => count(array_filter($blocked, fn (array $row): bool => $row['reason'] === ScoreRefusal::NoExitDate->value)),
+                        'applied_after_exit' => count(array_filter($blocked, fn (array $row): bool => $row['reason'] === ScoreRefusal::AppliedAfterExit->value)),
+                    ],
+                );
+            }
 
             if ($cells !== []) {
-                // Refused here, with the importer's own readable message, so
-                // the teacher can leave those rows out of the mapping. The
-                // transaction rolls back, instrument included. RecordScores
-                // repeats the rule as the last line of defence (E09).
-                $refusing = Enrollment::refusingNewAssessments(array_column($cells, 'enrollment_id'));
-
-                if ($refusing->isNotEmpty()) {
-                    throw CorrectionImportException::studentsNoLongerAttending($refusing->count());
-                }
-
+                // RecordScores repeats the rule as the last line of defence (E09).
                 $this->recordScores->save($instrument, $cells, $teacher);
             }
 
@@ -152,7 +188,7 @@ class ImportCorrectionGrid
                 // The file goes; what it said stays, minimised (§10).
                 'canonical_snapshot' => $this->provenance($grid, $mapping),
                 'stored_path' => null,
-                'summary' => $this->summary($grid, $mapping, $cells),
+                'summary' => $this->summary($grid, $mapping, $cells, $blocked),
             ])->save(), 'ao confirmar a importação');
 
             // Outside nothing: the file is deleted only once the write that
@@ -1011,6 +1047,26 @@ class ImportCorrectionGrid
     }
 
     /**
+     * The enrollment every mapped file row was matched to, by row key.
+     *
+     * @return array<string, int>
+     */
+    protected function matchedEnrollments(CanonicalCorrectionGrid $grid, ImportMapping $mapping): array
+    {
+        $matched = [];
+
+        foreach ($grid->students as $student) {
+            $enrollmentId = $mapping->enrollmentFor($student->sourceKey);
+
+            if ($enrollmentId !== null) {
+                $matched[$student->sourceKey] = $enrollmentId;
+            }
+        }
+
+        return $matched;
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     protected function sourceResults(CanonicalCorrectionGrid $grid, ImportMapping $mapping): array
@@ -1038,9 +1094,10 @@ class ImportCorrectionGrid
 
     /**
      * @param  list<array<string, mixed>>  $cells
+     * @param  list<array<string, mixed>>  $blocked
      * @return array<string, mixed>
      */
-    protected function summary(CanonicalCorrectionGrid $grid, ImportMapping $mapping, array $cells): array
+    protected function summary(CanonicalCorrectionGrid $grid, ImportMapping $mapping, array $cells, array $blocked = []): array
     {
         $ignored = 0;
         $nonParticipants = 0;
@@ -1062,6 +1119,11 @@ class ImportCorrectionGrid
             'questions' => count($grid->items),
             'responses' => count($grid->results),
             'marks_written' => count($cells),
+            // Rows of former students left out because nothing proves the
+            // instrument predates their exit (E09): a count, never a name.
+            'students_left_out' => count($blocked),
+            'students_left_out_no_exit_date' => count(array_filter($blocked, fn (array $row): bool => $row['reason'] === ScoreRefusal::NoExitDate->value)),
+            'students_left_out_applied_after_exit' => count(array_filter($blocked, fn (array $row): bool => $row['reason'] === ScoreRefusal::AppliedAfterExit->value)),
         ];
     }
 }

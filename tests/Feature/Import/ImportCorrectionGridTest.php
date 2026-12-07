@@ -24,6 +24,7 @@ use App\Models\Subject;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Services\Assessment\RecordScores;
+use App\Services\Import\Correction\BuildImportPreview;
 use App\Services\Import\Correction\ImportCorrectionGrid;
 use App\Services\Import\Correction\PlickersCsvParser;
 use App\Support\Entitlements\Entitlements;
@@ -35,6 +36,7 @@ use Database\Seeders\SystemScalesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -242,38 +244,74 @@ class ImportCorrectionGridTest extends TestCase
         });
     }
 
-    #[Test]
-    public function a_student_who_no_longer_attends_is_refused_with_nothing_written_until_authorized(): void
+    /**
+     * Student 2 left, with no exit date recorded: nothing proves the grid (applied
+     * three days ago) predates the exit, so the row cannot be imported (E09).
+     */
+    protected function leaveWithoutExitDate(): void
     {
-        $this->enrol();
-        // Left after the grid's date: the matcher still offers the student, so
-        // the teacher mapped the row — and the write must be refused (E09).
         $this->inTenant(fn () => $this->enrollments['student:2']->forceFill([
             'status' => 'left',
-            'left_on' => now()->toDateString(),
+            'left_on' => null,
         ])->save());
+    }
 
+    protected function confirmSkippingBlocked(CorrectionImport $import, bool $skip = true): Instrument
+    {
+        return $this->inTenant(fn (): Instrument => app(ImportCorrectionGrid::class)->confirm($import, $this->teacher, $skip));
+    }
+
+    #[Test]
+    public function a_former_student_row_is_never_the_reason_to_refuse_the_whole_file_but_needs_the_express_confirmation(): void
+    {
+        $this->enrol();
+        $this->leaveWithoutExitDate();
+        $import = $this->makeImport($this->fullMapping());
+
+        // Without the express confirmation: refused, naming how many rows, nothing written.
         try {
-            $this->confirm($this->makeImport($this->fullMapping()));
+            $this->confirmSkippingBlocked($import, false);
             $this->fail('The import should have been refused.');
-        } catch (CorrectionImportException $exception) {
-            $this->assertStringContainsString('já não frequenta', $exception->getMessage());
+        } catch (ValidationException $exception) {
+            $this->assertStringContainsString('Uma linha não pode ser importada', $exception->errors()['skip_blocked_students'][0]);
         }
 
-        $this->inTenant(function (): void {
+        $this->inTenant(function () use ($import): void {
             $this->assertSame(0, StudentItemScore::count());
             // The instrument created inside the same transaction rolled back.
             $this->assertSame(0, Instrument::count());
+            $this->assertSame(CorrectionImportStatus::Ready, $import->fresh()->status);
         });
 
-        // With the exceptional authorization the very same import goes through.
-        $this->inTenant(fn () => $this->enrollments['student:2']->forceFill([
-            'late_assessment_authorized_at' => now(),
-            'late_assessment_authorized_by' => $this->teacher->getKey(),
-            'late_assessment_reason' => 'Prova feita antes da saída.',
-        ])->save());
+        // With it: the others are written, the blocked one is not, and the left-out row is counted.
+        $instrument = $this->confirmSkippingBlocked($import);
 
-        $instrument = $this->confirm($this->makeImport($this->fullMapping()));
+        $this->inTenant(function () use ($instrument, $import): void {
+            $this->assertSame([], $this->scoresFor($instrument, $this->enrollments['student:2']));
+            $this->assertSame(['2.0000', '2.0000', '2.0000'], $this->scoresFor($instrument, $this->enrollments['student:1']));
+
+            $summary = $import->fresh()->summary;
+            $this->assertSame(1, $summary['students_left_out']);
+            $this->assertSame(1, $summary['students_left_out_no_exit_date']);
+            $this->assertSame(0, $summary['students_left_out_applied_after_exit']);
+
+            $event = AuditEvent::where('event', 'correction_import.students_left_out')->sole();
+            $this->assertSame(1, $event->properties['rows_left_out']);
+            $this->assertSame($instrument->id, $event->properties['instrument_id']);
+            // Counts only: no name, nothing the file said.
+            $this->assertSame(['class_id', 'instrument_id', 'rows_left_out', 'no_exit_date', 'applied_after_exit'], array_keys($event->properties));
+        });
+    }
+
+    #[Test]
+    public function an_exit_date_after_the_grids_date_lets_the_row_import_without_any_confirmation(): void
+    {
+        $this->enrol();
+        $this->leaveWithoutExitDate();
+
+        // Applied three days ago, left yesterday: provable, no flag needed.
+        $this->inTenant(fn () => $this->enrollments['student:2']->forceFill(['left_on' => now()->subDay()->toDateString()])->save());
+        $instrument = $this->confirmSkippingBlocked($this->makeImport($this->fullMapping()), false);
 
         $this->inTenant(fn () => $this->assertSame(
             ['2.0000', '0.0000', '0.0000'],
@@ -282,10 +320,83 @@ class ImportCorrectionGridTest extends TestCase
     }
 
     #[Test]
+    public function an_exit_date_before_the_grids_date_blocks_the_row_until_an_authorization_exists(): void
+    {
+        $this->enrol();
+        $this->leaveWithoutExitDate();
+        $this->inTenant(fn () => $this->enrollments['student:2']->forceFill(['left_on' => now()->subDays(10)->toDateString()])->save());
+
+        $import = $this->makeImport($this->fullMapping());
+
+        try {
+            $this->confirmSkippingBlocked($import, false);
+            $this->fail('The import should have been refused.');
+        } catch (ValidationException) {
+            $this->assertSame(0, $this->inTenant(fn (): int => StudentItemScore::count()));
+        }
+
+        // The exceptional authorization lets the very same import through, with no flag.
+        $this->inTenant(fn () => $this->enrollments['student:2']->forceFill([
+            'late_assessment_authorized_at' => now(),
+            'late_assessment_authorized_by' => $this->teacher->getKey(),
+            'late_assessment_reason' => 'Prova feita antes da saída.',
+        ])->save());
+
+        $instrument = $this->confirmSkippingBlocked($import, false);
+
+        $this->inTenant(function () use ($instrument, $import): void {
+            $this->assertSame(['2.0000', '0.0000', '0.0000'], $this->scoresFor($instrument, $this->enrollments['student:2']));
+            $this->assertSame(0, $import->fresh()->summary['students_left_out']);
+            $this->assertSame(0, AuditEvent::where('event', 'correction_import.students_left_out')->count());
+        });
+    }
+
+    #[Test]
+    public function the_preview_lists_the_blocked_rows_student_by_student_with_the_reason(): void
+    {
+        $this->enrol();
+        $this->leaveWithoutExitDate();
+        $this->inTenant(fn () => $this->enrollments['student:3']->forceFill(['status' => 'transferred_out', 'left_on' => now()->subDays(10)->toDateString()])->save());
+
+        $preview = $this->inTenant(fn (): array => app(BuildImportPreview::class)->for($this->makeImport($this->fullMapping())));
+
+        $blocked = collect($preview['blocked_students'])->keyBy('source_key');
+        $this->assertCount(2, $blocked);
+        $this->assertSame('no_exit_date', $blocked['student:2']['reason']);
+        $this->assertStringContainsString('Sem data de saída registada', $blocked['student:2']['message']);
+        $this->assertSame($this->enrollments['student:2']->id, $blocked['student:2']['enrollment_id']);
+        $this->assertNotEmpty($blocked['student:2']['display_name']);
+        $this->assertSame('applied_after_exit', $blocked['student:3']['reason']);
+        $this->assertStringContainsString('aplicado depois da saída do aluno ('.now()->subDays(10)->format('d/m/Y').')', $blocked['student:3']['message']);
+
+        // They are still listed with the rows that WILL be imported, which stay separate.
+        $this->assertCount(3, $preview['students']);
+        // A blocked row is a choice for the teacher, never a blocking error.
+        $this->assertTrue($preview['can_confirm']);
+    }
+
+    #[Test]
+    public function with_no_former_student_in_the_file_nothing_changes(): void
+    {
+        $this->enrol();
+
+        $preview = $this->inTenant(fn (): array => app(BuildImportPreview::class)->for($this->makeImport($this->fullMapping())));
+        $this->assertSame([], $preview['blocked_students']);
+
+        $import = $this->makeImport($this->fullMapping());
+        $this->confirmSkippingBlocked($import, false);
+
+        $this->inTenant(function () use ($import): void {
+            $this->assertSame(0, $import->fresh()->summary['students_left_out']);
+            $this->assertSame(0, AuditEvent::where('event', 'correction_import.students_left_out')->count());
+        });
+    }
+
+    #[Test]
     public function leaving_the_former_students_row_out_of_the_mapping_lets_the_import_proceed(): void
     {
         $this->enrol();
-        $this->inTenant(fn () => $this->enrollments['student:2']->forceFill(['status' => 'left', 'left_on' => now()->toDateString()])->save());
+        $this->leaveWithoutExitDate();
 
         $instrument = $this->confirm($this->makeImport($this->fullMapping(['students' => [
             'student:1' => $this->enrollments['student:1']->id,
