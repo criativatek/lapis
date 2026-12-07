@@ -66,6 +66,19 @@ describe('PrivacyNotice', () => {
         expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
     });
 
+    it('announces the commercial terms version, linking the Terms and the Policy', () => {
+        const wrapper = mountWith({ should_see_privacy_notice: true, privacy_notice_topic: 'commercial_terms' });
+        const text = wrapper.text().replace(/\s+/g, ' ');
+
+        expect(text).toContain(
+            'Atualizámos os Termos de Utilização e a Política de Privacidade: os Termos descrevem agora as condições de subscrição, pagamento e faturação e os direitos dos consumidores, e a Política passa a indicar os dados de faturação.',
+        );
+        expect(text).not.toContain('novos canais de contacto');
+        expect(wrapper.find('[data-test="privacy-notice-commercial-terms"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/termos"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
+    });
+
     it('announces the lesson service version with its own message, linking both documents it changed', () => {
         const wrapper = mountWith({ should_see_privacy_notice: true, privacy_notice_topic: 'lesson_service' });
         const text = wrapper.text();

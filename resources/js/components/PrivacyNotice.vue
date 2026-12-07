@@ -23,7 +23,7 @@ const dismissedNow = ref(false);
 
 type PrivacyNoticeAuth = {
     should_see_privacy_notice?: boolean;
-    privacy_notice_topic?: 'general' | 'usage_metrics' | 'lesson_service' | 'ai_provider' | null;
+    privacy_notice_topic?: 'general' | 'usage_metrics' | 'lesson_service' | 'ai_provider' | 'commercial_terms' | null;
     /** A versão do serviço letivo: anunciada (`in_force` false) ou já em vigor. */
     privacy_notice_lesson_service?: { effective_from: string; in_force: boolean } | null;
 };
@@ -50,6 +50,11 @@ const aboutLessonService = computed(
 // A versão que identifica o fornecedor de IA e descreve o que lhe é enviado também tem o seu aviso.
 const aboutAiProvider = computed(
     () => auth.value?.privacy_notice_topic === 'ai_provider',
+);
+
+// A versão das condições comerciais (subscrição, pagamento, faturação) acrescenta os Termos de Utilização ao aviso.
+const aboutCommercialTerms = computed(
+    () => auth.value?.privacy_notice_topic === 'commercial_terms',
 );
 
 // Anunciada com antecedência (a Política promete avisar ANTES de produzir efeitos): a faixa diz a data e dá a
@@ -111,6 +116,12 @@ function dismiss(): void {
             trata passa a constar da
             <a href="/subcontratantes" class="font-medium underline">lista de subcontratantes</a>.
         </span>
+        <span v-else-if="aboutCommercialTerms" data-test="privacy-notice-commercial-terms">
+            Atualizámos os Termos de Utilização e a Política de Privacidade: os
+            Termos descrevem agora as condições de subscrição, pagamento e
+            faturação e os direitos dos consumidores, e a Política passa a
+            indicar os dados de faturação.
+        </span>
         <span v-else>
             Atualizámos a Política de Privacidade para incluir os novos canais
             de contacto e suporte e explicar os respetivos prazos de
@@ -123,6 +134,7 @@ function dismiss(): void {
             >Ler a nova versão</a
         >
         <a v-else href="/privacidade" class="font-medium underline">Ver a Política</a>
+        <a v-if="aboutCommercialTerms" href="/termos" class="font-medium underline">Ver os Termos</a>
         <a
             v-if="aboutUsageMetrics"
             href="/settings/profile#metricas-de-utilizacao"

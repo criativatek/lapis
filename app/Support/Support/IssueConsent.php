@@ -2,6 +2,8 @@
 
 namespace App\Support\Support;
 
+use App\Support\Legal\LegalDocuments;
+
 /**
  * O que quem reporta aceitou, e o que aquele aceite cobria.
  *
@@ -46,7 +48,7 @@ class IssueConsent
 
     public static function currentVersion(): string
     {
-        return (string) config('lapis.legal.terms_effective_from');
+        return LegalDocuments::termsVersion();
     }
 
     /**

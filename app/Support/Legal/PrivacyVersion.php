@@ -38,7 +38,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::commercialTermsAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -56,7 +56,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::commercialTermsAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -68,9 +68,9 @@ final class PrivacyVersion
     /**
      * O QUE MUDOU na versão em vigor: `usage_metrics` (a ativação das métricas), `lesson_service` (a versão que
      * descreve as aulas não realizadas, anunciada ou já em vigor), `ai_provider` (a versão que identifica o
-     * fornecedor de IA) ou `general` (a data escrita à mão). Ganha a mais recente.
+     * fornecedor de IA), `commercial_terms` (a versão das condições comerciais) ou `general` (a data escrita à mão). Ganha a mais recente.
      *
-     * @return 'general'|'usage_metrics'|'lesson_service'|'ai_provider'
+     * @return 'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'commercial_terms'
      */
     public static function latestChange(): string
     {
@@ -79,6 +79,7 @@ final class PrivacyVersion
             'usage_metrics' => self::usageMetricsActivatedAt(),
             'lesson_service' => self::lessonServiceNoticeAt(),
             'ai_provider' => self::aiProviderAt(),
+            'commercial_terms' => self::commercialTermsAt(),
         ];
         $winner = 'general';
         $latest = null;
@@ -152,6 +153,27 @@ final class PrivacyVersion
     public static function aiProviderAt(): ?CarbonImmutable
     {
         $at = self::configuredDate('lapis.legal.ai_provider_effective_from');
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /**
+     * A VERSÃO DAS CONDIÇÕES COMERCIAIS JÁ ESTÁ EM VIGOR (0.216.0): há uma data
+     * (`lapis.legal.commercial_effective_from`) e já chegou. Antes disso — ou sem data — os Termos e a Política
+     * ficam exatamente como estavam, com as datas que tinham.
+     *
+     * Sem anúncio com antecedência, como a do fornecedor de IA: não introduz um tratamento novo, descreve a
+     * relação comercial que já existe (subscrição, pagamento, faturação).
+     */
+    public static function describesCommercialTerms(): bool
+    {
+        return self::commercialTermsAt() !== null;
+    }
+
+    /** O instante em que a versão das condições comerciais entra em vigor, ou nulo sem data válida ou se ainda não chegou. */
+    public static function commercialTermsAt(): ?CarbonImmutable
+    {
+        $at = self::configuredDate('lapis.legal.commercial_effective_from');
 
         return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
     }

@@ -701,6 +701,52 @@ documentos** — há teste a garanti-lo.
   resultem» — que é verdadeira nos dois casos. Há um teste a garanti-lo.
 - **Autoridade de controlo: CNPD**, nomeada.
 
+## Versão das condições comerciais (0.216.0)
+
+**Mecanismo.** `lapis.legal.commercial_effective_from` (`LAPIS_LEGAL_COMMERCIAL_DATE`), **vazia por
+defeito**. Como a do fornecedor de IA, não se anuncia com antecedência. Sem data, ou antes dela, os Termos
+e a Política são os de antes, com as datas de antes. A partir dela: os Termos mostram o texto novo com
+esta data (`LegalDocuments::termsEffectiveFrom()`, que é também a versão que `CreateNewUser` e
+`IssueConsent` registam — não há re-aceitação); a Política mostra os dados de faturação e passa a ter esta
+data se for a mais recente; a faixa volta a aparecer (`privacy_notice_topic = commercial_terms`, texto
+próprio com ligação aos Termos). O Acordo de Tratamento de Dados não muda de texto nem de data. A lista de
+subcontratantes não muda de texto, mas a sua data segue a da Política (`PrivacyVersion::effectiveDate()`).
+
+**O que se afirma, e de onde vem no código.**
+
+| Afirmação | Origem |
+|---|---|
+| Contratação com a entidade responsável, que recebe e fatura | `RequestBankTransferPayment`, `BankTransferInstructionsMail` |
+| Subscrição anual, pagamento por transferência, ativação depois de confirmada a entrada | `ConfirmBankTransferRequest` (período de um ano), a ativação do plano é um ato à parte |
+| Dados de faturação: nome, NIF, morada, email | `BillingProfile` |
+| Registo de pedidos e pagamentos | `SubscriptionPayment` |
+| Não há renovação automática nem cobranças recorrentes | não existe gateway nem comando agendado de cobrança |
+| Faturação como obrigação legal | já constava de «Com que fundamento…» |
+
+**O que o código mostrou e o texto, por isso, NÃO afirma.**
+
+- *Fim do período pago.* O Pro **não termina sozinho**: `ends_at` da subscrição fica aberto e
+  `period_ends_at` / `commercial_term_ends_at` só dizem «até quando vale a condição», para o operador
+  saber quando falar com a pessoa; nenhum comando agendado fecha a subscrição. Os Termos dizem só que não
+  há renovação automática. Dizer «no fim do período anual o plano Pro termina» seria falso hoje.
+- *Aviso antes do fim.* O email de confirmação prometia «avisamo-lo antes de terminar», e **não existe**
+  nenhuma notificação, comando ou tarefa que o faça. A frase saiu do email na 0.216.0; volta quando o
+  aviso existir.
+- *Conservação.* O encerramento da conta (`AnonymiseClosedAccount`) não toca em `billing_profiles` nem em
+  `subscription_payments`, e nenhuma rotina de retenção os apaga. A Política diz «conservados para as
+  obrigações fiscais e contabilísticas, sem prazo automático, e por isso não indicamos um».
+
+**Decisões comerciais por tomar.**
+
+1. O preço apresentado inclui IVA, ou não? Os Termos não o dizem.
+2. Política de reembolso fora da livre resolução de 14 dias.
+3. Registo no Livro de Reclamações Eletrónico (o rodapé já liga para o portal) e eventual adesão a um
+   centro de arbitragem; hoje os Termos só referem a lista oficial e o CNIACC como entidade de âmbito
+   nacional, sem declarar adesão.
+4. Aviso antes do fim da subscrição: construir a notificação, se se quiser voltar a prometê-la.
+5. O que acontece quando o período pago acaba: hoje nada, o Pro continua até alguém o alterar.
+   É preciso decidir se termina sozinho (e então os Termos passam a dizê-lo) ou se se mantém por decisão do operador.
+
 ## Pontos que continuam a exigir validação jurídica
 
 Escritos de forma prudente, e por confirmar:
@@ -725,10 +771,12 @@ Escritos de forma prudente, e por confirmar:
    Com um fornecedor em utilização, a análise deixou de poder esperar: a
    pergunta sobre definição de perfis e o documento do artigo 6.º, n.º 4, estão
    em «Versão que identifica o fornecedor de IA».
-9. **Livro de Reclamações / RAL de consumo** — os Termos referem os meios de
-   resolução alternativa «legalmente previstos» sem nomear entidade nem
-   declarar adesão. Se existir obrigação de disponibilizar livro de reclamações
-   eletrónico, é aqui que entra.
+9. **Livro de Reclamações / RAL de consumo** — a versão 0.216.0 (quando publicada)
+   refere o Livro de Reclamações Eletrónico, a lista oficial de entidades de RAL
+   e o CNIACC como entidade de âmbito nacional, sem declarar adesão a nenhuma.
+   Por confirmar: se o registo no livro eletrónico é obrigatório e está feito, e
+   se há adesão a um centro de arbitragem (ver «Versão das condições
+   comerciais»).
 10. **Contrato e acordo institucionais** — ver «Portão institucional».
 11. **Descrição pública da IA depois da fatia AI-complete** — a secção
     «Inteligência artificial» da Política e duas passagens do Acordo foram

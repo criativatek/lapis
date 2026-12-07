@@ -132,6 +132,15 @@ return [
         // quem já o tinha fechado. Uma data futura não muda nada até chegar.
         'ai_provider_effective_from' => env('LAPIS_LEGAL_AI_PROVIDER_DATE'),
 
+        // A VERSÃO DAS CONDIÇÕES COMERCIAIS: os Termos passam a descrever a subscrição do plano Pro, o pagamento
+        // por transferência bancária, a faturação, a livre resolução do consumidor e as reclamações; a Política
+        // passa a indicar os dados de faturação. Vazia por defeito: sem data (ou com uma data futura ou inválida),
+        // os documentos ficam exatamente como estavam, com as datas que tinham. Definir esta data (YYYY-MM-DD) é o
+        // ato deliberado de publicar a nova versão: a partir dela os Termos
+        // mostram o texto novo com esta data (e é essa a versão que uma conta nova regista ao aceitá-los), a
+        // Política também, e o aviso da Política volta a aparecer a quem já o tinha fechado.
+        'commercial_effective_from' => env('LAPIS_LEGAL_COMMERCIAL_DATE'),
+
     ],
 
     /*
