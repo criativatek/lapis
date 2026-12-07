@@ -14,6 +14,7 @@ use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Enrolls a new student into a class: creates the pseudonymous student record,
@@ -216,22 +217,7 @@ class StudentEnrollmentService
                 && $enrollment->status !== EnrollmentStatus::Active;
 
             if ($reactivatesStudent) {
-                $organization = Organization::query()
-                    ->whereKey($this->currentOrganization->id())
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
-                $alreadyActiveElsewhere = Enrollment::query()
-                    ->withoutGlobalScope('organization')
-                    ->where('organization_id', $organization->getKey())
-                    ->where('student_id', $enrollment->student_id)
-                    ->whereKeyNot($enrollment->getKey())
-                    ->active()
-                    ->exists();
-
-                if (! $alreadyActiveElsewhere) {
-                    $this->limits->assertCanIncreaseFor($organization, LimitKey::ActiveStudents);
-                }
+                $this->assertRoomToReactivate($enrollment);
             }
 
             $student = $enrollment->student;
@@ -270,12 +256,57 @@ class StudentEnrollmentService
                 $enrollmentFields['status_reason'] = $data['situation']['status_reason'];
             }
 
+            // E09: an exceptional authorization to enter assessments was given for ONE
+            // departure. A roll that moves the enrolment to another state ends it — a
+            // student who comes back and leaves again must not still carry it.
+            $stateMoves = isset($enrollmentFields['status']) && $enrollment->status->value !== $enrollmentFields['status'];
+
             if ($enrollmentFields !== []) {
                 $enrollment->update($enrollmentFields);
             }
 
+            if ($stateMoves && $enrollment->late_assessment_authorized_at !== null) {
+                $enrollment->forceFill([
+                    'late_assessment_authorized_at' => null,
+                    'late_assessment_authorized_by' => null,
+                    'late_assessment_reason' => null,
+                ])->save();
+            }
+
             return $enrollment;
         });
+    }
+
+    /**
+     * The active-students limit check for turning a non-current enrolment back
+     * into an active one — shared by the roster re-import and the express
+     * reactivation (E09), so the plan limit is applied the same way to both.
+     *
+     * Must run inside a DB::transaction(): it row-locks the organization before
+     * counting. Excludes this same enrolment from the «already active
+     * elsewhere» check, so a student already active through another enrolment
+     * is never double-counted or wrongly blocked.
+     *
+     * @throws ValidationException when the plan's limit is reached
+     */
+    public function assertRoomToReactivate(Enrollment $enrollment): void
+    {
+        $organization = Organization::query()
+            ->whereKey($this->currentOrganization->id())
+            ->lockForUpdate()
+            ->firstOrFail();
+
+        $alreadyActiveElsewhere = Enrollment::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->where('student_id', $enrollment->student_id)
+            ->whereKeyNot($enrollment->getKey())
+            ->active()
+            ->exists();
+
+        if (! $alreadyActiveElsewhere) {
+            $this->limits->assertCanIncreaseFor($organization, LimitKey::ActiveStudents);
+        }
     }
 
     /**

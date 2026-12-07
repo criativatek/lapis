@@ -18,6 +18,7 @@ use App\Services\Import\Correction\ImportCorrectionGrid;
 use App\Services\Import\Correction\MappedCorrectionGridParser;
 use App\Services\Import\Correction\RecanonicaliseImport;
 use App\Services\Import\Correction\ResolveLapisGrid;
+use App\Support\Assessment\EnrollmentNotAcceptingAssessmentsException;
 use App\Support\Import\CorrectionImportException;
 use App\Support\Import\CorrectionImportTempStorage;
 use App\Support\Import\WithoutLeakingTheGrid;
@@ -317,7 +318,7 @@ class CorrectionImportController extends Controller
 
         try {
             $instrument = $this->importer->confirm($import, $this->user());
-        } catch (CorrectionImportException $exception) {
+        } catch (CorrectionImportException|EnrollmentNotAcceptingAssessmentsException $exception) {
             return back()->withErrors(['confirm' => $exception->getMessage()]);
         }
 

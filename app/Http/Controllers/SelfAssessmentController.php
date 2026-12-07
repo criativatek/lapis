@@ -18,6 +18,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -195,6 +196,14 @@ class SelfAssessmentController extends Controller
             ->where('ulid', $period)->firstOrFail();
 
         $this->ensureEnrolledIn($class, $enrollment);
+
+        // E09: a student who left receives no new self-assessment without the
+        // exceptional authorization. Reading (edit) stays allowed.
+        if (! $enrollment->acceptsNewAssessments()) {
+            throw ValidationException::withMessages([
+                'enrollment' => __('Este aluno já não frequenta a turma: não é possível registar uma autoavaliação sem uma autorização excecional, dada na página da turma.'),
+            ]);
+        }
 
         $validated = $request->validate([
             // Scale answers by question, written answers by question. Every one

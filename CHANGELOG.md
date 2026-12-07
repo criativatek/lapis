@@ -25,6 +25,45 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.218.0] — 2026-12-08
+
+> **Depois da saída de um aluno: o histórico lê-se, e avaliações novas só por exceção.** Aplicação de
+> [product-direction.md §4.2 e §4.3](docs/product-direction.md). Uma migração (três colunas em
+> `enrollments`); o esquema da exportação continua na v29.
+
+### Alterado
+
+- **Por omissão, um aluno que já não frequenta a turma não recebe avaliações novas.** As pontuações
+  (grelha, gravação automática e importações de correção) e as autoavaliações (preenchidas pelo
+  professor ou pela ligação do aluno) são recusadas no servidor, com uma frase que diz porquê e onde
+  se resolve. Tudo o que já existe continua visível e a contar como antes: na grelha, a linha fica só
+  de leitura, com a etiqueta «Já não frequenta».
+- **Uma importação de correção com um aluno nessa situação é recusada inteira**, com a indicação de
+  deixar essa linha de fora ou de pedir a autorização.
+
+### Adicionado
+
+- **Duas autorizações excecionais**, na página da turma, em «Alunos que já não integram a turma»,
+  ambas com justificação escrita, confirmação expressa e registo de auditoria:
+  - **Autorizar avaliações após a saída.** A inscrição não muda de estado; fica escrito quem
+    autorizou, quando e porquê. Pode ser retirada (o que foi lançado fica) e termina sozinha quando a
+    inscrição muda de estado.
+  - **Reativar a inscrição.** A mesma inscrição volta a «Inscrito», limpam-se a data e o motivo da
+    saída e conta para o limite de alunos ativos do plano. O histórico não é tocado.
+- **Quem as pode dar.** Numa conta pessoal, quem leciona a turma e não é observador. Numa instituição
+  ninguém, por agora: o responsável competente ainda não está definido, e a página diz isso mesmo.
+
+### O que não muda
+
+Registos, medidas e assiduidade já tinham regra própria. Classificações, Pauta, avaliações intercalares
+e comentários por aluno não são abrangidos. O restauro de um backup continua a repor histórico sem
+conceder estas autorizações, que não viajam na exportação.
+
+### Migração
+
+`2026_12_09_000100_add_late_assessment_authorization_to_enrollments` — três colunas anuláveis, sem
+alteração de dados; reversível.
+
 ## [0.217.0] — 2026-12-08
 
 > **Restauro: o histórico de um aluno que saiu volta, e a inscrição fica como está (issue #189).**

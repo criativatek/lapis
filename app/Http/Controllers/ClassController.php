@@ -241,6 +241,7 @@ class ClassController extends Controller
         // ecrã inteiro, e não em cada botão, porque a resposta é a mesma
         // para todos.
         $canManageParticipation = Gate::allows('manage', [SubjectParticipation::class, $class]);
+        $canGrantEnrollmentExceptions = Gate::allows('grantEnrollmentExceptions', $class);
 
         return Inertia::render('classes/Show', [
             'schoolClass' => [
@@ -437,7 +438,20 @@ class ClassController extends Controller
                     // The reason when the roll gave one, the status otherwise —
                     // «Mudou de turma», never «moved_class».
                     'state_label' => $enrollment->status_reason?->label() ?? $enrollment->status->label(),
+                    // E09: the exceptional authorization to enter assessments
+                    // after leaving, when there is one. The author's name is
+                    // not sent — the page only needs to say it exists and why.
+                    'late_assessment' => $enrollment->late_assessment_authorized_at === null ? null : [
+                        'authorized_at' => $enrollment->late_assessment_authorized_at->toIso8601String(),
+                        'reason' => $enrollment->late_assessment_reason,
+                    ],
                 ]),
+            // E09: the two exceptions on a former student. Presentation only —
+            // EnrollmentExceptionController asks the same policy again.
+            'canGrantEnrollmentExceptions' => $canGrantEnrollmentExceptions,
+            // In an institution the competent role is not defined yet, so the
+            // restriction simply stays; the page says so in one sentence.
+            'exceptionsAwaitInstitutionalRole' => ! $canGrantEnrollmentExceptions && ! $class->organization->isPersonal(),
             // A secção «Frequência da disciplina» no ecrã da turma. O motivo
             // vem do enum, nunca escrito à mão no Vue — um valor novo no
             // domínio aparece aqui sem tocar na página.

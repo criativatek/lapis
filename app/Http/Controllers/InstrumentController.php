@@ -26,6 +26,7 @@ use App\Services\Assessment\WriteInstrumentResults;
 use App\Services\Audit\AuditLog;
 use App\Services\Import\Correction\WriteLapisGrid;
 use App\Support\Assessment\CorrectionWorkflowException;
+use App\Support\Assessment\EnrollmentNotAcceptingAssessmentsException;
 use App\Support\Assessment\InstrumentValidationException;
 use App\Support\Assessment\ScoreExceedsMaximumException;
 use App\Support\Help\HelpArticle;
@@ -643,6 +644,11 @@ class InstrumentController extends Controller
                 'enrolled_on' => $enrollment->enrolled_on->toDateString(),
                 'is_late_entry' => $enrollment->is_late_entry,
                 'joined_after_instrument' => $enrollment->enrolled_on->greaterThan($instrument->applied_on),
+                // E09: a student who no longer attends keeps every value they
+                // have, but the row is read-only unless an exceptional
+                // authorization exists. RecordScores enforces it regardless.
+                'accepts_new_assessments' => $enrollment->acceptsNewAssessments(),
+                'status_label' => $enrollment->status->isCurrent() ? null : $enrollment->status->label(),
             ]),
             'scores' => $scores,
             'states' => array_map(
@@ -703,6 +709,9 @@ class InstrumentController extends Controller
         } catch (CorrectionWorkflowException $exception) {
             // A closed correction refuses the write with a message rather than
             // a 500 — the teacher is told to reopen it.
+            return back()->withErrors(['cells' => $exception->getMessage()]);
+        } catch (EnrollmentNotAcceptingAssessmentsException $exception) {
+            // A student who left: the whole batch is refused (E09).
             return back()->withErrors(['cells' => $exception->getMessage()]);
         }
 

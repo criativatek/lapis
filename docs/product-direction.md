@@ -632,15 +632,14 @@ Não foram aprovadas orientações complementares para esta secção.
   professor deixa a organização, e quem passa a aceder à primeira.
 - **Acesso ao histórico de um aluno que saiu:** quem o consulta, durante quanto
   tempo e com que limites.
-- **Restauro sobre uma inscrição cujo estado mudou** (issue #189): em que
-  estados a inscrição atual pode servir de âncora para repor o que falta, e
-  como isso é apresentado na pré-visualização.
-- **Autorizações excecionais:** que exceções existem além das duas indicadas,
-  que justificação é exigida, onde fica o registo e quem o consulta.
-- **«Quando autorizado», no contexto pessoal:** o que autoriza o professor a
-  confirmar uma exceção.
+- **Autorizações excecionais:** que exceções existem além das duas indicadas e
+  quem consulta o registo. As duas indicadas estão implementadas (ver 4.7).
+- **Âmbito do bloqueio após a saída:** hoje abrange pontuações e autoavaliações.
+  Fica por decidir se a decisão individual de uma classificação e os comentários
+  por aluno também devem depender da autorização.
 - **«Responsável competente», no contexto institucional:** quem é, dado que
-  hoje a pertença à organização só distingue responsável e membro.
+  hoje a pertença à organização só distingue responsável e membro. Enquanto não
+  for definido, as duas exceções não podem ser dadas numa instituição.
 - **Limites legais das exceções.** Requer validação jurídica.
 
 ### 4.7 Ligações ao que já existe
@@ -653,7 +652,8 @@ Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
 | Autoria no restauro | [domain-model.md §12.2](domain-model.md), [adr/0018-rectification-of-published-classifications.md](adr/0018-rectification-of-published-classifications.md) | A autoria nunca passa para quem importa: aplicação já existente do ponto 2 de 4.1. |
 | Saída de um professor | [membership-lifecycle.md](membership-lifecycle.md), secção 2 deste documento | A reatribuição de turmas sem professor já existe; a continuidade pedagógica está orientada na secção 2. |
 | Estado da inscrição e histórico | [domain-model.md §2.2 e §11](domain-model.md) | A saída de um aluno é um estado da inscrição, e é à inscrição que se liga a história. Os estados de saída só são escritos pela importação da lista de turma. |
-| Restauro e estado da inscrição | Issue #189; [data-import.md](data-import.md) | Hoje, o que no backup depende de uma inscrição cujo estado mudou não é restaurado. O ponto 5 de 4.2 é o princípio para a decisão. |
+| Restauro e estado da inscrição | Issue #189 (fechada, 0.217.0); [data-import.md](data-import.md) | Aplicação do ponto 5 de 4.2: uma inscrição cujo estado mudou serve de referência para repor o histórico em falta, em todos os estados, e o estado atual nunca é alterado. A pré-visualização diz as duas coisas em separado. |
+| Avaliações após a saída e reativação | [domain-model.md §2.2](domain-model.md) (0.218.0) | Aplicação de 4.3: por omissão não entram avaliações novas depois da saída; as duas exceções exigem justificação, confirmação expressa e auditoria. No contexto pessoal confirma quem leciona a turma e não é observador; no institucional a restrição mantém-se. |
 | Dados especialmente sensíveis | Princípio 11 de 1.2; [legal.md](legal.md) | A inclusão, a partilha e o tratamento por IA dependem de validação jurídica. |
 
 ---

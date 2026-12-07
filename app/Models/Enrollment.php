@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToOrganization;
 use Database\Factories\EnrollmentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -32,6 +33,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $late_entry_note
  * @property string|null $import_note
  * @property bool|null $include_evidence_in_report
+ * @property Carbon|null $late_assessment_authorized_at
+ * @property int|null $late_assessment_authorized_by
+ * @property string|null $late_assessment_reason
  */
 #[Fillable(['class_id', 'student_id', 'class_number', 'enrolled_on', 'left_on', 'status', 'status_reason', 'is_late_entry', 'late_entry_note', 'import_note', 'include_evidence_in_report'])]
 class Enrollment extends Model
@@ -50,6 +54,25 @@ class Enrollment extends Model
     public function getRouteKeyName(): string
     {
         return 'ulid';
+    }
+
+    /**
+     * Of these enrollment ids, the ones that do NOT accept new assessments.
+     *
+     * The batch form of `acceptsNewAssessments()`, in one query, for the write
+     * paths that take many enrollments at once (RecordScores and the correction
+     * import, which asks BEFORE it builds anything).
+     *
+     * @param  array<int, int|string>  $enrollmentIds
+     * @return Collection<int, Enrollment>
+     */
+    public static function refusingNewAssessments(array $enrollmentIds): Collection
+    {
+        return self::query()
+            ->whereKey(array_values(array_unique(array_map('intval', $enrollmentIds))))
+            ->get()
+            ->reject(fn (Enrollment $enrollment): bool => $enrollment->acceptsNewAssessments())
+            ->values();
     }
 
     /**
@@ -125,7 +148,22 @@ class Enrollment extends Model
             'status_reason' => EnrollmentStatusReason::class,
             'is_late_entry' => 'boolean',
             'include_evidence_in_report' => 'boolean',
+            'late_assessment_authorized_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Whether NEW assessment data may be entered for this enrollment.
+     *
+     * The one place the rule lives (product-direction §4.2): a student who no
+     * longer attends keeps a readable history but receives nothing new, unless
+     * somebody with authority recorded the exceptional authorization. Every
+     * write path that enters scores or self-assessments asks this, never the
+     * status directly.
+     */
+    public function acceptsNewAssessments(): bool
+    {
+        return $this->status->isCurrent() || $this->late_assessment_authorized_at !== null;
     }
 
     /**

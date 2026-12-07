@@ -69,6 +69,11 @@ class PublicSelfAssessmentController extends Controller
         ]);
 
         return $this->withResolvedContext($classUlid, $periodUlid, $enrollmentUlid, function ($class, $period, $enrollment) use ($request, $validated) {
+            // E09: the same «not available» a wrong link gets. The link may have
+            // been handed out while the student still attended; reading stays
+            // allowed, writing does not.
+            abort_unless($enrollment->acceptsNewAssessments(), 404);
+
             $this->recorder->save($class, $period, $enrollment, $validated, SelfAssessmentFilledBy::Student);
 
             // SEM CAUSADOR, DE PROPÓSITO: quem preenche é o aluno, que não tem

@@ -71,6 +71,9 @@ type Student = {
     enrolled_on: string;
     is_late_entry: boolean;
     joined_after_instrument: boolean;
+    /** E09: false para quem já não frequenta a turma e não tem autorização excecional. */
+    accepts_new_assessments?: boolean;
+    status_label?: string | null;
 };
 
 type Score = {
@@ -1416,6 +1419,13 @@ const isCancelled = computed(() => props.instrument.status === 'cancelled');
 // well — disabling inputs is presentation, never access control.
 const isReadOnly = computed(() => isCancelled.value || props.instrument.is_completed);
 
+const NO_LONGER_ATTENDING_TITLE = 'Lançar novas avaliações a este aluno exige uma autorização excecional, na página da turma.';
+
+/** Quem já não frequenta a turma só se consulta; o servidor recusa a escrita de qualquer forma. */
+function isRowLocked(student: Student): boolean {
+    return student.accepts_new_assessments === false;
+}
+
 // ------------------------------------------------------- «Conteúdo» de cada pergunta
 //
 // O que cada pergunta avalia («Texto narrativo», «Inferências»…), em instrument_items.label. É metadado
@@ -1996,7 +2006,7 @@ function revertCancellation(): void {
                                      «Por avaliar» is a decision still owed, and
                                      is never read as an absence. -->
                                 <span
-                                    v-else-if="!isReadOnly && isUnresolved(student)"
+                                    v-else-if="!isReadOnly && !isRowLocked(student) && isUnresolved(student)"
                                     class="rounded border border-amber-300 px-1.5 py-0.5 text-[10px] text-amber-800"
                                     title="Ainda sem classificação nem estado — não é zero nem falta."
                                 >Por avaliar</span>
@@ -2007,8 +2017,15 @@ function revertCancellation(): void {
                                   seventeenth column of chrome would push the
                                   questions further off screen (§9).
                                 -->
+                                <span
+                                    v-if="isRowLocked(student)"
+                                    class="rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                                    :title="NO_LONGER_ATTENDING_TITLE"
+                                    data-testid="no-longer-attending"
+                                >Já não frequenta</span>
+
                                 <select
-                                    v-if="!isReadOnly && items.length > 1"
+                                    v-if="!isReadOnly && !isRowLocked(student) && items.length > 1"
                                     :value="rowStateOf(student)"
                                     class="ml-1 h-6 cursor-pointer rounded border border-input bg-transparent text-[11px] text-muted-foreground"
                                     :aria-label="`Estado de ${student.name} em toda a avaliação`"
@@ -2073,14 +2090,14 @@ function revertCancellation(): void {
                                     :data-max="item.points_possible"
                                     :aria-invalid="isInvalidCell(student, item) ? 'true' : undefined"
                                     :value="displayedText(student, item)"
-                                    :readonly="isReadOnly"
-                                    :disabled="!isReadOnly && cell(student.enrollment_id, item.id).state !== 'assessed' && cell(student.enrollment_id, item.id).state !== 'pending'"
+                                    :readonly="isReadOnly || isRowLocked(student)"
+                                    :disabled="isRowLocked(student) || (!isReadOnly && cell(student.enrollment_id, item.id).state !== 'assessed' && cell(student.enrollment_id, item.id).state !== 'pending')"
                                     :class="[
                                         'h-7 w-20 rounded border bg-transparent px-1.5 text-right font-normal tabular-nums focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                                        isReadOnly ? 'cursor-default border-transparent opacity-100' : isInvalidCell(student, item) ? 'border-destructive' : 'border-input disabled:opacity-40',
+                                        isReadOnly || isRowLocked(student) ? 'cursor-default border-transparent opacity-100' : isInvalidCell(student, item) ? 'border-destructive' : 'border-input disabled:opacity-40',
                                     ]"
                                     :aria-label="`Nota de ${student.name}${items.length > 1 ? ' em ' + item.code : ''}`"
-                                    :title="isInvalidCell(student, item) ? 'Escreva um número, com vírgula ou ponto decimal.' : isOverMax(student, item) ? `Excede a cotação máxima (${item.points_possible} pts).` : undefined"
+                                    :title="isRowLocked(student) ? NO_LONGER_ATTENDING_TITLE : isInvalidCell(student, item) ? 'Escreva um número, com vírgula ou ponto decimal.' : isOverMax(student, item) ? `Excede a cotação máxima (${item.points_possible} pts).` : undefined"
                                     @input="onPointsInput(student, item, ($event.target as HTMLInputElement).value)"
                                     @keydown="onKeydown($event, rowIndex, columnIndex, student, item)"
                                     @focus="onPointsFocus(student, item)"
@@ -2115,7 +2132,7 @@ function revertCancellation(): void {
                                     </span>
                                     <select
                                         :value="cell(student.enrollment_id, item.id).state"
-                                        :disabled="isReadOnly"
+                                        :disabled="isReadOnly || isRowLocked(student)"
                                         class="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-md opacity-0 disabled:cursor-default"
                                         :aria-label="`Estado de ${student.name}${items.length > 1 ? ' em ' + item.code : ''}`"
                                         :title="states.find((state) => state.value === cell(student.enrollment_id, item.id).state)?.label"

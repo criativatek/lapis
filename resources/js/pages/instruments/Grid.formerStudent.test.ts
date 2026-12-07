@@ -1,0 +1,81 @@
+import { mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { defineComponent, h } from 'vue';
+import Grid from './Grid.vue';
+
+vi.mock('@inertiajs/vue3', () => ({
+    Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
+    Link: defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()) }),
+    router: { post: vi.fn(), put: vi.fn() },
+    useForm: () => ({ reason: '', errors: {}, processing: false, reset: vi.fn(), clearErrors: vi.fn(), post: vi.fn() }),
+    usePage: () => ({ props: { auth: { user: { id: 17 }, organization: { ulid: 'organization-a' } } } }),
+}));
+
+const items = [
+    { id: 100, group_index: 0, code: 'Item 1', label: 'Item 1', points_possible: 10, is_bonus: false, domains: [] },
+];
+
+const student = (id: number, name: string, extra: Record<string, unknown> = {}) => ({
+    enrollment_id: id,
+    name,
+    photo_url: null,
+    class_number: id,
+    enrolled_on: '2026-01-01',
+    is_late_entry: false,
+    joined_after_instrument: false,
+    ...extra,
+});
+
+function build() {
+    return mount(Grid, {
+        props: {
+            instrument: {
+                ulid: 'i', title: 'Ficha', applied_on: '2026-10-20', status_label: 'Em correção', is_completed: false, can_complete: false,
+                pending_count: 0, applicable_count: 1, completed_count: 0, completed_at: null, pending_students: [], status: 'applied',
+                cancellation_reason: null, total_points: 10, class_label: '7.º A', class_ulid: 'c', period: '1.º Semestre',
+            },
+            can_edit: true,
+            groups: [{ ulid: 'g0', label: 'GRUPO I' }],
+            items,
+            students: [
+                student(1, 'Aluno Ativo', { accepts_new_assessments: true, status_label: null }),
+                student(2, 'Aluno Saído', { accepts_new_assessments: false, status_label: 'Mudou de turma' }),
+            ],
+            scores: [
+                { enrollment_id: 2, instrument_item_id: 100, result_state: 'assessed', points_earned: 7, state_reason: null, lock_version: 1 },
+            ],
+            states: [
+                { value: 'pending', label: 'Por avaliar', carries_value: false, resolves: false },
+                { value: 'assessed', label: 'Classificado', carries_value: true, resolves: true },
+            ],
+            scaleBands: [],
+            official: { status: 'provisional', label: 'Classificação provisória', threshold: null, domains: [], students: {} },
+        },
+    });
+}
+
+describe('instruments/Grid — aluno que já não frequenta (E09)', () => {
+    it('marks the row, keeps the value visible and makes the inputs read-only', () => {
+        const wrapper = build();
+        const inputs = wrapper.findAll<HTMLInputElement>('input[data-cell]');
+
+        expect(wrapper.findAll('[data-testid="no-longer-attending"]')).toHaveLength(1);
+        expect(wrapper.get('[data-testid="no-longer-attending"]').text()).toBe('Já não frequenta');
+        expect(wrapper.get('[data-testid="no-longer-attending"]').attributes('title')).toContain('autorização excecional');
+
+        const [active, former] = inputs;
+        expect(active.element.disabled).toBe(false);
+        expect(former.element.disabled).toBe(true);
+        expect(former.element.readOnly).toBe(true);
+        expect(former.element.value).not.toBe('');
+    });
+
+    it('does not offer the whole-row state selector for that row', () => {
+        const wrapper = build();
+
+        // Only one question: the row selector only exists with several. Guard
+        // the two cell selects instead — the former student's is disabled.
+        const stateSelects = wrapper.findAll<HTMLSelectElement>('select');
+        expect(stateSelects.some((select) => select.element.disabled)).toBe(true);
+    });
+});
