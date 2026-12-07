@@ -151,31 +151,58 @@ responsável. O mesmo esquema serve os dois tipos.
 Limitação conhecida: os estados `transferred_out` e `left` só são escritos pela
 importação da lista de turma; não há ação manual para marcar uma saída.
 
-**Depois da saída (0.218.0).** Uma inscrição que já não está ativa mantém todo o
-histórico legível e entra nos cálculos como antes, mas **não recebe avaliações
-novas**: pontuações (grelha e importações de correção) e autoavaliações
-(professor e ligação do aluno) são recusadas no servidor. A regra vive num só
-sítio, `Enrollment::acceptsNewAssessments()`. Registos novos, medidas novas e
-assiduidade já tinham regra própria e não mudaram; classificações, Pauta,
-intercalares e comentários não são abrangidos (dizem respeito a períodos já
-vividos). Há duas exceções, na página da turma, em «Alunos que já não integram
-a turma», ambas com justificação escrita, confirmação expressa e registo de
+**Depois da saída (0.218.0, ajustado na 0.219.0).** Uma inscrição que já não
+está ativa mantém todo o histórico legível e entra nos cálculos como antes. O
+que se distingue é **uma avaliação nova** do **registo de uma avaliação que o
+aluno fez**:
+
+- **Pontuações.** A regra vive num só sítio, `Enrollment::scoreRefusalFor()`.
+  São aceites sem exceção quando o elemento foi **comprovadamente aplicado antes
+  da saída**: a inscrição tem data de saída (`left_on`) e a data de aplicação do
+  elemento não é posterior. Sem data de saída registada, ou com o elemento
+  aplicado depois, é precisa a autorização excecional. A aplicação nunca
+  presume uma data de saída. Vale para a grelha, a gravação automática e as
+  importações de correção.
+- **Importação de correção.** Uma linha de um aluno nessa situação não recusa o
+  ficheiro: a pré-visualização lista essas linhas, uma a uma, com o motivo; as
+  restantes são importadas com confirmação expressa, e o resultado diz quantas
+  ficaram de fora e porquê.
+- **Autoavaliações.** Uma submissão depois da saída é nova: continua a exigir a
+  autorização (`Enrollment::acceptsNewAssessments()`). As já submetidas
+  consultam-se na lista da turma, num grupo próprio, só de leitura.
+- **Não são bloqueados:** classificações, Pauta, avaliações intercalares e
+  comentários por aluno. Concluem a avaliação do período em que o aluno
+  frequentou a turma, com os mecanismos de consolidação, retificação e auditoria
+  de sempre, e nenhum deles escreve pontuações. Registos novos, medidas novas e
+  assiduidade têm regra própria, anterior.
+
+Em «Alunos que já não integram a turma» há três ações, todas com registo de
 auditoria:
 
-- **Autorizar avaliações após a saída**: a inscrição fica com
-  `late_assessment_authorized_at/by/reason`; o estado, a data e o motivo da
-  saída não mudam. Pode ser retirada; o que foi lançado fica. Termina sozinha
-  quando a inscrição muda de estado (reativação, ou lista de turma).
-- **Reativar a inscrição**: a mesma inscrição volta a `active`, limpam-se a data
-  e o motivo da saída, e conta para o limite de alunos ativos do plano. Nada do
-  que dela depende é tocado.
+- **Indicar a data de saída** — um facto, sem justificação: entre a data de
+  entrada e hoje. É o que permite lançar as pontuações dos elementos anteriores.
+- **Autorizar avaliações após a saída** — com justificação escrita e confirmação
+  expressa. O estado, a data e o motivo da saída não mudam. Pode ser retirada; o
+  que foi lançado fica. Termina sozinha quando a inscrição muda de estado.
+- **Reativar a inscrição** — com justificação e confirmação. A mesma inscrição
+  volta a `active`, limpam-se a data e o motivo da saída, e conta para o limite
+  de alunos ativos do plano. Nada do que dela depende é tocado.
 
-Quem as pode dar: `SchoolClassPolicy::grantEnrollmentExceptions` — numa conta
-pessoal, quem leciona a turma e não é observador. **Numa instituição, ninguém**,
-até estar definido o responsável competente
-([product-direction.md §4.6](product-direction.md)). As três colunas são estado
-do destino: não vão no backup nem são escritas pelo restauro, e recuperar
-histórico por restauro não as concede.
+**Quem pode** — uma só habilidade, `SchoolClassPolicy::grantEnrollmentExceptions`:
+numa conta pessoal, quem leciona a turma e não é observador; numa instituição, o
+responsável da organização, e só ele. Uma delegação futura muda apenas esse
+método. O responsável não passa a ver as turmas dos colegas: tem uma página
+própria por turma, a partir de «Retificações», que mostra apenas os alunos que
+saíram (nome, número, estado, datas), a autorização em vigor e o histórico — sem
+pontuações, classificações, registos ou notas.
+
+**Justificações.** Leem-se no histórico «Autorizações excecionais e saídas», na
+página da turma (quem a leciona e não é observador) e na página do responsável.
+Vêm dos eventos de auditoria da própria turma; as páginas gerais de atividade
+mostram só o nome do evento, nunca a justificação.
+
+As colunas `late_assessment_*` são estado do destino: não vão no backup nem são
+escritas pelo restauro, e recuperar histórico por restauro não as concede.
 
 ### 2.3 Escalas
 

@@ -25,6 +25,51 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.219.0] — 2026-12-08
+
+> **Depois da saída de um aluno: o que ele fez continua a poder ser corrigido.** Ajustes à 0.218.0, que
+> não chegou a ser instalada. Sem migrações; o esquema da exportação continua na v29.
+
+### Alterado
+
+- **Corrigir depois não é avaliar de novo.** As pontuações de um elemento comprovadamente aplicado
+  antes da saída do aluno lançam-se e corrigem-se normalmente, sem autorização excecional: basta a
+  inscrição ter data de saída e o elemento ter sido aplicado até esse dia. Sem data de saída
+  registada, ou com o elemento aplicado depois, a autorização continua a ser precisa — a aplicação
+  não presume datas. Na grelha, a linha diz qual é o caso.
+- **Data de saída.** Em «Alunos que já não integram a turma» passa a ser possível indicar ou corrigir
+  a data em que o aluno saiu (entre a data de entrada e hoje), com registo de auditoria.
+- **Importação de correção.** Um aluno que já não frequenta a turma deixa de recusar o ficheiro
+  inteiro. A pré-visualização lista as linhas que não podem entrar, uma a uma, com o motivo; as
+  restantes são importadas depois de uma confirmação expressa, e o resultado diz quantas ficaram de
+  fora e porquê.
+- **Instituições.** As autorizações excecionais (avaliações após a saída, reativação) e a data de
+  saída passam a ser dadas pelo responsável da organização, numa página própria por turma, a partir
+  de «Retificações». Essa página mostra apenas os alunos que saíram e as autorizações; não lhe abre
+  as turmas dos colegas. Os restantes membros continuam sem esse poder.
+- **Autoavaliações.** As autoavaliações já submetidas por alunos que entretanto saíram voltam a
+  consultar-se na lista da turma, num grupo próprio e só de leitura. Submeter uma nova continua a
+  exigir a autorização.
+
+### Adicionado
+
+- **Histórico das autorizações e saídas**, com as justificações, na página da turma (para quem a
+  leciona e não é observador) e na página do responsável. As páginas gerais de atividade continuam a
+  mostrar só o nome do evento.
+
+### Corrigido
+
+- **Restauro:** a contagem «registos históricos recuperados» passa a incluir o que só volta porque o
+  registo de que depende voltou — revisões de estratégias, respostas de autoavaliação e marcações de
+  acompanhamento.
+
+### O que não muda
+
+Classificações, Pauta, avaliações intercalares e comentários por aluno continuam abertos para o período
+em que o aluno frequentou a turma, com a consolidação, a retificação e a auditoria de sempre; nenhum
+deles escreve pontuações. Os conflitos de turma e de aluno no restauro ficam registados à parte
+(issue #214).
+
 ## [0.218.0] — 2026-12-08
 
 > **Depois da saída de um aluno: o histórico lê-se, e avaliações novas só por exceção.** Aplicação de

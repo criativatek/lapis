@@ -117,5 +117,30 @@ function counts(period: PeriodEntry): string {
                 </li>
             </ul>
         </section>
+
+        <!-- Autorizações excecionais (E09): decidir sobre os alunos que saíram de
+             qualquer turma da instituição — avaliações após a saída, reativação e
+             data de saída. Só o necessário para decidir. -->
+        <section v-if="lessonClasses.length > 0" class="space-y-2" data-testid="exception-classes">
+            <h2 class="text-base font-semibold">Autorizações excecionais</h2>
+            <p class="text-sm text-muted-foreground">
+                Autorizar avaliações a um aluno que já não frequenta a turma, reativar a inscrição ou indicar a data de
+                saída. Sem acesso a notas, classificações nem registos.
+            </p>
+            <ul class="divide-y divide-border rounded-xl border border-border">
+                <li v-for="schoolClass in lessonClasses" :key="schoolClass.ulid">
+                    <Link
+                        :href="`/classes/${schoolClass.ulid}/enrollment-exceptions`"
+                        class="flex min-h-11 items-center justify-between gap-3 px-4 py-2 text-sm hover:bg-muted/40"
+                        data-testid="exception-class-link"
+                    >
+                        <span class="font-medium">
+                            {{ schoolClass.label }}<span v-if="schoolClass.subject" class="font-normal text-muted-foreground"> — {{ schoolClass.subject }}</span>
+                        </span>
+                        <span class="text-muted-foreground">{{ schoolClass.academic_year }}</span>
+                    </Link>
+                </li>
+            </ul>
+        </section>
     </div>
 </template>

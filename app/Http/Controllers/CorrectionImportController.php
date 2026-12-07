@@ -312,12 +312,19 @@ class CorrectionImportController extends Controller
         return back();
     }
 
-    public function confirm(CorrectionImport $import): RedirectResponse
+    public function confirm(Request $request, CorrectionImport $import): RedirectResponse
     {
         Gate::authorize('confirm', $import);
 
+        // The teacher's express confirmation that rows of students who no
+        // longer attend are left out (E09). Absent means «not confirmed»; when
+        // sent it must be an acceptance, never a quiet default.
+        $request->validate(['skip_blocked_students' => ['sometimes', 'accepted']], [
+            'skip_blocked_students.accepted' => 'Confirme que estas linhas ficam de fora da importação.',
+        ]);
+
         try {
-            $instrument = $this->importer->confirm($import, $this->user());
+            $instrument = $this->importer->confirm($import, $this->user(), $request->boolean('skip_blocked_students'));
         } catch (CorrectionImportException|EnrollmentNotAcceptingAssessmentsException $exception) {
             return back()->withErrors(['confirm' => $exception->getMessage()]);
         }
@@ -325,8 +332,35 @@ class CorrectionImportController extends Controller
         // Straight to the normal correction grid: the point of the whole feature
         // is that the marks land where the teacher already works, and the
         // message says plainly that reviewing comes before concluding (§28).
-        return to_route('instruments.show', $instrument)
-            ->with('success', __('Importação concluída. Reveja a correção antes de a concluir.'));
+        Inertia::flash('toast', ['type' => 'success', 'message' => $this->resultMessage($import->refresh())]);
+
+        return to_route('instruments.show', $instrument);
+    }
+
+    /**
+     * What the import did, including what it left out and why: nothing is
+     * dropped silently.
+     */
+    protected function resultMessage(CorrectionImport $import): string
+    {
+        $message = __('Importação concluída. Reveja a correção antes de a concluir.');
+        $leftOut = (int) ($import->summary['students_left_out'] ?? 0);
+
+        if ($leftOut === 0) {
+            return $message;
+        }
+
+        $noExitDate = (int) ($import->summary['students_left_out_no_exit_date'] ?? 0);
+        $afterExit = (int) ($import->summary['students_left_out_applied_after_exit'] ?? 0);
+
+        $reasons = array_values(array_filter([
+            $noExitDate > 0 ? 'sem data de saída registada: '.$noExitDate : null,
+            $afterExit > 0 ? 'elemento aplicado depois da saída: '.$afterExit : null,
+        ]));
+
+        return $message.' '.($leftOut === 1
+            ? __('Uma linha ficou de fora porque o aluno já não frequenta a turma (:reasons).', ['reasons' => implode('; ', $reasons)])
+            : __(':count linhas ficaram de fora porque os alunos já não frequentam a turma (:reasons).', ['count' => $leftOut, 'reasons' => implode('; ', $reasons)]));
     }
 
     /**

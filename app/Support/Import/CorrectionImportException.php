@@ -75,19 +75,6 @@ class CorrectionImportException extends RuntimeException
         return new self(__('Não é possível importar para um elemento de avaliação no estado «:estado». Reabra a correção primeiro, se for esse o caso.', ['estado' => $statusLabel]));
     }
 
-    /**
-     * Rows mapped to students who no longer attend the class and have no
-     * exceptional authorization (E09). A count, never a name (§26): the teacher
-     * either leaves those rows out of the mapping or asks for the authorization
-     * on the class page.
-     */
-    public static function studentsNoLongerAttending(int $count): self
-    {
-        return new self($count === 1
-            ? __('Um dos alunos associados já não frequenta a turma e não aceita novas avaliações. Ignore essa linha ou peça uma autorização excecional na página da turma.')
-            : __(':count dos alunos associados já não frequentam a turma e não aceitam novas avaliações. Ignore essas linhas ou peça uma autorização excecional na página da turma.', ['count' => $count]));
-    }
-
     public static function instrumentNotChosen(): self
     {
         return new self(__('Escolha o elemento de avaliação a que os resultados se destinam.'));

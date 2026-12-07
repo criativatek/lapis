@@ -55,20 +55,32 @@ class SchoolClassPolicy
     }
 
     /**
-     * As duas autorizações excecionais sobre uma inscrição que já não está
-     * ativa (E09): lançar avaliações após a saída e reativar a inscrição.
+     * As autorizações excecionais sobre uma inscrição que já não está ativa
+     * (E09): lançar avaliações após a saída, reativar a inscrição e registar a
+     * data de saída.
      *
-     * Só numa organização PESSOAL, onde quem leciona a turma é quem responde por
-     * ela. Numa instituição o responsável competente ainda não está definido
-     * (product-direction §4.6), por isso a restrição mantém-se: nem os membros,
-     * nem o titular da conta, nem o titular da turma a podem levantar.
+     * Quem as dá depende do contexto, e É ESTE O ÚNICO SÍTIO onde isso se diz:
+     *  - organização PESSOAL: quem leciona a turma e não é observador, porque aí
+     *    quem leciona é quem responde por ela;
+     *  - INSTITUIÇÃO: o responsável da organização a que a turma pertence
+     *    (`$user->owns()`), ensine ou não a turma — tal como em `reviewRectifications`,
+     *    lido da organização da turma e não da do utilizador. Os restantes membros
+     *    nunca, nem o titular da turma.
+     *
+     * Uma delegação futura (outro papel institucional) muda só este método;
+     * não há matriz de papéis. Dar esta porta ao responsável NÃO lhe dá `view`:
+     * a turma dos colegas continua fechada, e a página própria das exceções
+     * mostra apenas o que é preciso para decidir.
      */
     public function grantEnrollmentExceptions(User $user, SchoolClass $class): bool
     {
         $organization = Organization::query()->findOrFail($class->organization_id);
 
-        return $organization->isPersonal()
-            && $this->manageAssessmentMoments($user, $class);
+        if ($organization->isPersonal()) {
+            return $this->manageAssessmentMoments($user, $class);
+        }
+
+        return $user->owns($organization);
     }
 
     public function create(User $user): bool

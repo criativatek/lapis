@@ -645,10 +645,16 @@ class InstrumentController extends Controller
                 'is_late_entry' => $enrollment->is_late_entry,
                 'joined_after_instrument' => $enrollment->enrolled_on->greaterThan($instrument->applied_on),
                 // E09: a student who no longer attends keeps every value they
-                // have, but the row is read-only unless an exceptional
-                // authorization exists. RecordScores enforces it regardless.
-                'accepts_new_assessments' => $enrollment->acceptsNewAssessments(),
+                // have, but the row is read-only unless the instrument is
+                // provably older than the exit or an exceptional authorization
+                // exists (Enrollment::scoreRefusalFor). RecordScores enforces it
+                // regardless; the reason says which case applies.
+                'accepts_scores' => $enrollment->acceptsScoresFor($instrument),
+                'score_lock_reason' => $enrollment->scoreRefusalFor($instrument->applied_on)?->explain($enrollment),
                 'status_label' => $enrollment->status->isCurrent() ? null : $enrollment->status->label(),
+                // The discreet «Saiu a …» of a former student whose row is
+                // editable only because the instrument predates the exit.
+                'left_on_label' => $enrollment->status->isCurrent() ? null : $enrollment->left_on?->format('d/m/Y'),
             ]),
             'scores' => $scores,
             'states' => array_map(

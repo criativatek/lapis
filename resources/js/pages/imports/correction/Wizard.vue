@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { CircleAlert, CircleCheck, CircleHelp, MinusCircle } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -36,6 +36,14 @@ type StudentRow = {
     reason: string | null;
     candidates: { id: number; label: string }[];
     suggestions: { id: number; label: string }[];
+};
+type BlockedStudent = {
+    source_key: string;
+    enrollment_id: number;
+    class_number: number | null;
+    display_name: string | null;
+    reason: 'no_exit_date' | 'applied_after_exit' | 'applied_date_unknown';
+    message: string;
 };
 type ItemRow = {
     source_key: string;
@@ -182,6 +190,8 @@ const props = defineProps<{
         counts: Record<string, number>;
         issues: Issue[];
         can_confirm: boolean;
+        /** E09: linhas de ex-alunos que não se podem importar, com o motivo. */
+        blocked_students?: BlockedStudent[];
         eligible_instruments: EligibleInstrument[];
     };
     conflicts: Conflict[];
@@ -940,8 +950,19 @@ function save(next?: number): void {
     });
 }
 
+// E09 — linhas de alunos que já não frequentam a turma. O servidor decide quais
+// (`FindBlockedStudents`); aqui só se mostram e se pede a confirmação expressa.
+const blockedStudents = computed(() => props.preview.blocked_students ?? []);
+const skipBlocked = ref(false);
+const page = usePage<{ errors?: Record<string, string | undefined> }>();
+const skipBlockedError = computed(() => page.props.errors?.skip_blocked_students);
+
 function confirmImport(): void {
-    router.post(`/imports/correction/${props.correctionImport.ulid}/confirm`);
+    router.post(
+        `/imports/correction/${props.correctionImport.ulid}/confirm`,
+        // Only ever sent when ticked: absent means «not confirmed».
+        skipBlocked.value ? { skip_blocked_students: true } : {},
+    );
 }
 
 /**
@@ -3096,13 +3117,66 @@ const typeName = computed(
                 </ul>
             </div>
 
+            <!-- E09: linhas de alunos que já não frequentam a turma e que não
+                 se podem importar. Listadas aluno a aluno, à parte das que
+                 serão importadas; só avançam sem elas com a confirmação
+                 expressa de quem importa. -->
+            <div
+                v-if="blockedStudents.length"
+                class="space-y-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-amber-900"
+                data-testid="blocked-students"
+            >
+                <p class="text-sm font-medium">
+                    {{
+                        blockedStudents.length === 1
+                            ? 'Uma linha não pode ser importada'
+                            : `${blockedStudents.length} linhas não podem ser importadas`
+                    }}
+                </p>
+                <ul class="space-y-1 text-sm">
+                    <li
+                        v-for="row in blockedStudents"
+                        :key="row.source_key"
+                        data-testid="blocked-student"
+                    >
+                        <strong>{{ row.display_name ?? 'Linha sem nome' }}</strong>
+                        <span v-if="row.class_number !== null"> (n.º {{ row.class_number }})</span>
+                        — {{ row.message }}
+                    </li>
+                </ul>
+                <p class="text-xs">
+                    Para as importar, registe a data de saída ou uma autorização
+                    excecional na página da turma e volte a abrir esta importação.
+                </p>
+                <label class="flex items-start gap-2 text-sm">
+                    <input
+                        v-model="skipBlocked"
+                        type="checkbox"
+                        class="mt-0.5"
+                        data-testid="skip-blocked-students"
+                    />
+                    <span>
+                        Confirmo que
+                        {{ blockedStudents.length === 1 ? 'esta linha fica de fora' : 'estas linhas ficam de fora' }}
+                        e que importo apenas as restantes.
+                    </span>
+                </label>
+                <p
+                    v-if="skipBlockedError"
+                    class="text-sm font-medium text-destructive"
+                    data-testid="skip-blocked-error"
+                >
+                    {{ skipBlockedError }}
+                </p>
+            </div>
+
             <div
                 class="flex flex-wrap items-center gap-3 border-t border-border pt-4"
             >
                 <button
                     type="button"
                     class="rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground disabled:opacity-50"
-                    :disabled="!preview.can_confirm"
+                    :disabled="!preview.can_confirm || (blockedStudents.length > 0 && !skipBlocked)"
                     @click="confirmImport"
                 >
                     Confirmar importação

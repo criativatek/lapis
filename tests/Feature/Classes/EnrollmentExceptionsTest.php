@@ -74,6 +74,11 @@ class EnrollmentExceptionsTest extends TestCase
                 'class_id' => $this->class->id,
                 'academic_period_id' => $period->id,
                 'status' => 'prepared',
+                // Applied AFTER the former student's exit (2026-11-02): the
+                // cases below are about the exception, not about the rule that
+                // an instrument older than the exit needs none (that one has
+                // its own tests, ScoresBeforeExitTest).
+                'applied_on' => '2026-11-20',
             ]);
             $this->item = InstrumentItem::factory()->recycle($this->organization)->create([
                 'instrument_id' => $this->instrument->id,
@@ -121,7 +126,7 @@ class EnrollmentExceptionsTest extends TestCase
 
     protected function saveScoreFor(Enrollment $enrollment, float $points = 7.5, ?User $actingAs = null): TestResponse
     {
-        return $this->actingAs($actingAs ?? $this->teacher)
+        return $this->actingAsMember($actingAs ?? $this->teacher)
             ->post("/instruments/{$this->instrument->ulid}/scores", [
                 'cells' => [[
                     'enrollment_id' => $enrollment->id,
@@ -255,7 +260,7 @@ class EnrollmentExceptionsTest extends TestCase
                 ->component('instruments/Grid')
                 ->where('students', fn ($students) => collect($students)->contains(
                     fn ($row) => $row['enrollment_id'] === $this->formerEnrollment->id
-                        && $row['accepts_new_assessments'] === false
+                        && $row['accepts_scores'] === false
                         && $row['status_label'] !== null,
                 ))
                 ->where('scores', fn ($scores) => collect($scores)->contains(
@@ -342,36 +347,55 @@ class EnrollmentExceptionsTest extends TestCase
     }
 
     #[Test]
-    public function in_an_institution_nobody_may_grant_not_even_the_owner(): void
+    public function in_an_institution_the_owner_of_the_organization_grants_and_a_class_teacher_does_not(): void
     {
         $this->turnIntoInstitution();
-        // The teacher is both owner of the organization and owner of the class.
-        $this->assertTrue($this->teacher->owns($this->organization->fresh()));
 
-        $this->actingAs($this->teacher)->post($this->lateUrl(), $this->justification())->assertForbidden();
-        $this->actingAs($this->teacher)->delete($this->lateUrl())->assertForbidden();
-        $this->actingAs($this->teacher)->post($this->reactivationUrl(), $this->justification())->assertForbidden();
+        // The teacher teaches the class but is not the owner of the (now
+        // institutional) organization: nothing is granted to them.
+        $member = User::factory()->create();
+        $this->inTenant(fn () => $this->class->teachers()->attach($member, ['role' => 'owner']));
+        DB::table('organization_memberships')->insertOrIgnore([
+            'organization_id' => $this->organization->id, 'user_id' => $member->getKey(), 'joined_at' => now()->addDay(),
+        ]);
+        DB::table('organizations')->where('id', $this->organization->id)->update(['owner_id' => $this->teacher->id]);
 
-        $this->saveScoreFor($this->formerEnrollment)->assertSessionHasErrors('cells');
+        $this->actingAsMember($member)->post($this->lateUrl(), $this->justification())->assertForbidden();
+        $this->actingAsMember($member)->delete($this->lateUrl())->assertForbidden();
+        $this->actingAsMember($member)->post($this->reactivationUrl(), $this->justification())->assertForbidden();
+        $this->saveScoreFor($this->formerEnrollment, 7.5, $member)->assertSessionHasErrors('cells');
         $this->assertSame(0, $this->scoreCount());
-        $this->assertSame('left', $this->formerEnrollment->fresh()->status->value);
+
+        // The owner (who also teaches it here) can.
+        $this->assertTrue($this->teacher->owns($this->organization->fresh()));
+        $this->actingAs($this->teacher)->post($this->lateUrl(), $this->justification())->assertSessionHasNoErrors();
+        $this->saveScoreFor($this->formerEnrollment, 7.5, $member)->assertSessionHasNoErrors();
+        $this->assertSame(1, $this->scoreCount());
     }
 
     #[Test]
-    public function the_class_page_tells_who_can_grant_and_says_why_not_in_an_institution(): void
+    public function the_class_page_tells_who_can_grant_and_says_who_does_in_an_institution(): void
     {
         $this->actingAs($this->teacher)->get("/classes/{$this->class->ulid}")
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->where('canGrantEnrollmentExceptions', true)
-                ->where('exceptionsAwaitInstitutionalRole', false)
+                ->where('exceptionsAreGrantedByOwner', false)
                 ->where('former_students.0.late_assessment', null));
 
         $this->turnIntoInstitution();
 
-        $this->actingAs($this->teacher)->get("/classes/{$this->class->ulid}")
+        // A member who teaches the class but does not own the organization.
+        $member = User::factory()->create();
+        $this->inTenant(fn () => $this->class->teachers()->attach($member, ['role' => 'owner']));
+        DB::table('organization_memberships')->insertOrIgnore([
+            'organization_id' => $this->organization->id, 'user_id' => $member->getKey(), 'joined_at' => now()->addDay(),
+        ]);
+        DB::table('organizations')->where('id', $this->organization->id)->update(['owner_id' => $this->teacher->id]);
+
+        $this->actingAsMember($member)->get("/classes/{$this->class->ulid}")
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->where('canGrantEnrollmentExceptions', false)
-                ->where('exceptionsAwaitInstitutionalRole', true));
+                ->where('exceptionsAreGrantedByOwner', true));
     }
 
     #[Test]

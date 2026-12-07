@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AcademicPeriod;
 use App\Models\AssessmentProfile;
 use App\Models\Enrollment;
+use App\Models\EnrollmentStatus;
 use App\Models\SchoolClass;
 use App\Models\SelfAssessment;
 use App\Models\SelfAssessmentFilledBy;
@@ -89,8 +90,37 @@ class SelfAssessmentController extends Controller
             ? $this->recorder->enrollmentsWithEarlierRound($class, $selected, $template, $enrollments->pluck('id'))
             : [];
 
+        // Students who no longer attend but DO have a self-assessment in this
+        // period: listed apart, to be consulted. Those with nothing in this
+        // period are not listed — there is nothing to consult (E09).
+        $formerFilled = $selected !== null
+            ? SelfAssessment::query()
+                ->where('academic_period_id', $selected->id)
+                ->whereIn('enrollment_id', $class->enrollments()->whereNot('status', EnrollmentStatus::Active)->select('id'))
+                ->oldestRoundFirst()
+                ->get()->keyBy('enrollment_id')
+            : collect();
+
+        $formerEnrollments = $formerFilled->isEmpty()
+            ? collect()
+            : $class->enrollments()->whereKey($formerFilled->keys()->all())->with('student.identity')->inClassOrder()->get();
+
         return Inertia::render('self-assessments/Show', [
             'configuration' => $this->criteria->forTeacher($class, $template),
+            'formerRows' => $formerEnrollments->map(function (Enrollment $enrollment) use ($formerFilled): array {
+                /** @var SelfAssessment $selfAssessment */
+                $selfAssessment = $formerFilled->get($enrollment->id);
+
+                return [
+                    'enrollment_ulid' => $enrollment->ulid,
+                    'name' => optional($enrollment->student->identity)->display_name ?? '(sem identidade)',
+                    'class_number' => $enrollment->class_number,
+                    'status' => $selfAssessment->status->value,
+                    'status_label' => $selfAssessment->status->label(),
+                    // Why the student is here and not in the list above.
+                    'state_label' => $enrollment->status_reason?->label() ?? $enrollment->status->label(),
+                ];
+            })->values(),
             'reflectionQuestions' => $this->recorder->reflectionQuestions($template),
             'schoolClass' => ['ulid' => $class->ulid, 'label' => $class->label, 'subject' => $class->subject->name],
             'periods' => $periods->map(fn (AcademicPeriod $academicPeriod) => [
@@ -127,6 +157,10 @@ class SelfAssessmentController extends Controller
 
         return Inertia::render('self-assessments/Edit', [
             ...$form,
+            // E09: a student who no longer attends is consulted, not assessed.
+            // Presentation only — `store` refuses the write regardless.
+            'acceptsNewAssessments' => $enrollment->acceptsNewAssessments(),
+            'enrollmentStateLabel' => $enrollment->status->isCurrent() ? null : ($enrollment->status_reason?->label() ?? $enrollment->status->label()),
             // What the class is ACTUALLY assessed by, and what THIS form was
             // built from — which are not always the same thing. Only for the
             // teacher: the student's signed-link form gets the questions, each

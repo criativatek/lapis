@@ -7,7 +7,7 @@ import SelfAssessmentCriteriaPanel from '@/components/SelfAssessmentCriteriaPane
 import SelfAssessmentReadOnlyNotice from '@/components/SelfAssessmentReadOnlyNotice.vue';
 import type { SelfAssessmentConfiguration, SelfAssessmentEarlierRound, SelfAssessmentQuestion } from '@/types/self-assessment';
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
     schoolClass: { ulid: string; label: string };
     period: { ulid: string; label: string };
     student: string;
@@ -28,7 +28,17 @@ const props = defineProps<{
     configuration: SelfAssessmentConfiguration;
     /** Containment mode: the form is shown with what is saved, and nothing can be saved. */
     readOnly?: boolean;
-}>();
+    /** E09: falso para um aluno que já não frequenta a turma e não tem autorização excecional. */
+    acceptsNewAssessments?: boolean;
+    /** «Mudou de turma», «Saiu»…: porque o aluno já não frequenta a turma. */
+    enrollmentStateLabel?: string | null;
+}>(), {
+    // A boolean prop that is absent would otherwise arrive as false and lock every form.
+    acceptsNewAssessments: true,
+});
+
+// Consulta apenas: o servidor recusa a escrita de qualquer forma.
+const consultOnly = computed(() => props.acceptsNewAssessments === false);
 
 // Three maps by question id: the chosen level and the typed number for scale
 // questions, the written answer for the rest. Each written answer stays its own —
@@ -60,7 +70,7 @@ const form = useForm<{ template: string | null; revision: string | null; answers
 const enrollmentError = computed(() => (form.errors as Record<string, string | undefined>).enrollment ?? null);
 
 function submit(): void {
-    if (props.readOnly) {
+    if (props.readOnly || consultOnly.value) {
         return;
     }
 
@@ -84,6 +94,10 @@ function submittedOn(iso: string | null): string | null {
         </div>
 
         <SelfAssessmentReadOnlyNotice v-if="readOnly" audience="teacher" />
+
+        <p v-if="consultOnly" role="status" class="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm" data-test="former-student-notice">
+            Este aluno já não frequenta a turma: a autoavaliação está disponível só para consulta.
+        </p>
 
         <SelfAssessmentCriteriaPanel :configuration="configuration" context="form" />
 
@@ -119,11 +133,13 @@ function submittedOn(iso: string | null): string | null {
                 :earlier-reflection="earlierReflection"
                 :errors="form.errors"
                 audience="teacher"
+                :disabled="consultOnly"
             />
 
             <div class="flex items-center justify-between gap-3">
                 <p class="text-xs text-muted-foreground">A autoavaliação é comparada com a avaliação — nunca entra no cálculo.</p>
                 <button
+                    v-if="!consultOnly"
                     type="submit"
                     class="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
                     :disabled="form.processing || readOnly"

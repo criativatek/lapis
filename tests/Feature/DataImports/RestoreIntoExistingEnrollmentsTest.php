@@ -496,6 +496,12 @@ class RestoreIntoExistingEnrollmentsTest extends TestCase
         $this->assertSame(4, collect($plan['rows']['student_item_scores'])->where('history_recovery', true)->count());
         $this->assertTrue(collect($plan['rows']['interventions'])->firstWhere('classification', 'new')['history_recovery']);
         $this->assertArrayNotHasKey('history_recovery', collect($plan['rows']['reports'])->firstWhere('enrollment_ulid', null) ?? []);
+        // Children that are `new` only because their parent is history recovery are marked too:
+        // the review hangs from the intervention, the answers from the self-assessment.
+        $this->assertSame(1, collect($plan['rows']['intervention_reviews'])->where('classification', 'new')->where('history_recovery', true)->count());
+        $newResponses = collect($plan['rows']['self_assessment_responses'])->where('classification', 'new');
+        $this->assertGreaterThan(0, $newResponses->count());
+        $this->assertSame($newResponses->count(), $newResponses->where('history_recovery', true)->count());
 
         $done = $this->confirm($this->organization, $this->teacher, $import);
 
@@ -508,7 +514,12 @@ class RestoreIntoExistingEnrollmentsTest extends TestCase
         $this->assertSame(1, $done->summary['self_assessments_created']);
         $this->assertSame(1, $done->summary['interventions_created']);
         $this->assertSame(1, $done->summary['evidence_records_created']);
-        $this->assertGreaterThanOrEqual(9, $done->summary['history_records_recovered']);
+        // Exact, not a lower bound: every row the plan marked, parents and children alike.
+        $this->assertSame(
+            collect($plan['rows'])->flatten(1)->filter(fn ($row): bool => is_array($row) && ($row['classification'] ?? null) === 'new' && ($row['history_recovery'] ?? false) === true)->count(),
+            $done->summary['history_records_recovered'],
+        );
+        $this->assertSame(11, $done->summary['history_records_recovered']); // 4 scores, 1 classification, 1 self-assessment + its 1 answer, 1 intervention + its 1 review, 1 evidence record, 1 report
 
         $this->inTenant(function () use ($enrollmentIds): void {
             [$first, $second] = $enrollmentIds;

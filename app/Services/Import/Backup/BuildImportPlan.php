@@ -468,6 +468,39 @@ class BuildImportPlan
             }
         }
 
+        // A child row has no enrolment of its own: it hangs from a parent that
+        // does. It is `new` only because that parent is `new`, so when the
+        // parent is history recovery the child is too — otherwise the count
+        // would stop at the parents and understate what came back. Only the
+        // domains whose parent can itself carry `history_recovery`.
+        $childrenOf = [
+            'intervention_reviews' => ['intervention_ulid', 'interventions'],
+            'self_assessment_responses' => ['self_assessment_ulid', 'self_assessments'],
+            'record_followup_confirmations' => ['case_ulid', 'record_followup_cases'],
+        ];
+
+        foreach ($childrenOf as $childDomain => [$parentKey, $parentDomain]) {
+            $recoveredParents = [];
+
+            foreach ($rows[$parentDomain] ?? [] as $parent) {
+                if (($parent['history_recovery'] ?? false) === true && is_string($parent['ulid'] ?? null)) {
+                    $recoveredParents[$parent['ulid']] = true;
+                }
+            }
+
+            if ($recoveredParents === []) {
+                continue;
+            }
+
+            foreach ($rows[$childDomain] ?? [] as $index => $child) {
+                if (($child['classification'] ?? null) === 'new'
+                    && is_string($child[$parentKey] ?? null)
+                    && isset($recoveredParents[$child[$parentKey]])) {
+                    $rows[$childDomain][$index]['history_recovery'] = true;
+                }
+            }
+        }
+
         return $rows;
     }
 

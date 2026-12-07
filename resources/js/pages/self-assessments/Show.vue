@@ -18,10 +18,21 @@ type Row = {
     has_earlier_round?: boolean;
 };
 
+/** E09: um aluno que já não frequenta a turma mas tem autoavaliação neste período. */
+type FormerRow = {
+    enrollment_ulid: string;
+    name: string;
+    class_number: number | null;
+    status: string;
+    status_label: string;
+    state_label: string;
+};
+
 const props = defineProps<{
     schoolClass: { ulid: string; label: string; subject: string };
     periods: { ulid: string; label: string; selected: boolean }[];
     rows: Row[];
+    formerRows?: FormerRow[];
     configuration: SelfAssessmentConfiguration;
     reflectionQuestions?: SelfAssessmentReflectionQuestion[];
 }>();
@@ -38,7 +49,7 @@ function selectPeriod(ulid: string): void {
     router.get(`/classes/${props.schoolClass.ulid}/self-assessments/${ulid}`, {}, { preserveScroll: true });
 }
 
-function open(row: Row): void {
+function open(row: { enrollment_ulid: string }): void {
     const period = selectedPeriod();
 
     if (period === null) {
@@ -211,6 +222,28 @@ function saveReflections(): void {
                 </button>
             </li>
         </ul>
+
+        <!-- Quem já não frequenta a turma só se consulta, e só aparece se tiver
+             autoavaliação neste período. -->
+        <section v-if="formerRows?.length" class="space-y-2" data-test="former-rows">
+            <h2 class="text-sm font-semibold">Alunos que já não frequentam a turma</h2>
+            <ul class="divide-y divide-border overflow-hidden rounded-lg border border-dashed border-border">
+                <li v-for="row in formerRows" :key="row.enrollment_ulid">
+                    <button type="button" class="flex min-h-11 w-full items-center justify-between gap-3 px-4 py-3 text-left hover:bg-muted/30" data-test="former-row" @click="open(row)">
+                        <span>
+                            <span class="text-muted-foreground">{{ row.class_number ?? '—' }}</span>
+                            <span class="ml-2 font-medium">{{ row.name }}</span>
+                            <span class="mt-0.5 block text-xs text-muted-foreground">{{ row.state_label }}</span>
+                        </span>
+                        <span class="flex items-center gap-3">
+                            <span class="rounded-full px-2 py-0.5 text-xs" :class="statusToneClasses(row.status)">{{ row.status_label }}</span>
+                            <span class="text-xs text-muted-foreground">Consultar</span>
+                            <ChevronRight class="size-4 text-muted-foreground" />
+                        </span>
+                    </button>
+                </li>
+            </ul>
+        </section>
 
         <details v-if="configuration.can_edit && reflectionQuestions?.length" class="rounded-lg border border-border" data-test="reflection-editor">
             <summary class="flex min-h-11 cursor-pointer items-center px-4 text-sm font-semibold">Perguntas de reflexão</summary>

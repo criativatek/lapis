@@ -12,7 +12,6 @@ use App\Models\Classification;
 use App\Models\ClassNotebookEntry;
 use App\Models\ClassStatus;
 use App\Models\Enrollment;
-use App\Models\EnrollmentStatus;
 use App\Models\ExternalSubjectResult;
 use App\Models\ProfileVersionStatus;
 use App\Models\RecurringLessonSlot;
@@ -30,6 +29,7 @@ use App\Services\Classes\ReusableStudents;
 use App\Services\Classes\SchoolClassHistory;
 use App\Services\ClassService;
 use App\Services\EnrollmentHistory;
+use App\Services\Enrollments\FormerStudentsPayload;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageEventType;
@@ -242,6 +242,8 @@ class ClassController extends Controller
         // para todos.
         $canManageParticipation = Gate::allows('manage', [SubjectParticipation::class, $class]);
         $canGrantEnrollmentExceptions = Gate::allows('grantEnrollmentExceptions', $class);
+        $formerStudents = app(FormerStudentsPayload::class);
+        $canSeeExceptionHistory = $canGrantEnrollmentExceptions || Gate::allows('manageAssessmentMoments', $class);
 
         return Inertia::render('classes/Show', [
             'schoolClass' => [
@@ -426,35 +428,19 @@ class ClassController extends Controller
             // who imported a roll and lost three names can see where they
             // went, and named by WHY they left rather than by a status code
             // (§13, §14). One query, ordered like the roll itself.
-            'former_students' => $class->enrollments()
-                ->whereNot('status', EnrollmentStatus::Active)
-                ->with('student.identity')
-                ->inClassOrder()
-                ->get()
-                ->map(fn (Enrollment $enrollment) => [
-                    'ulid' => $enrollment->ulid,
-                    'name' => optional($enrollment->student->identity)->display_name ?? '(sem identidade)',
-                    'class_number' => $enrollment->class_number,
-                    // The reason when the roll gave one, the status otherwise —
-                    // «Mudou de turma», never «moved_class».
-                    'state_label' => $enrollment->status_reason?->label() ?? $enrollment->status->label(),
-                    // The state itself, for a sentence that needs a state («consta como
-                    // Transferido») and not the reason («Transferência»).
-                    'status_label' => $enrollment->status->label(),
-                    // E09: the exceptional authorization to enter assessments
-                    // after leaving, when there is one. The author's name is
-                    // not sent — the page only needs to say it exists and why.
-                    'late_assessment' => $enrollment->late_assessment_authorized_at === null ? null : [
-                        'authorized_at' => $enrollment->late_assessment_authorized_at->toIso8601String(),
-                        'reason' => $enrollment->late_assessment_reason,
-                    ],
-                ]),
-            // E09: the two exceptions on a former student. Presentation only —
+            'former_students' => $formerStudents->students($class, $canSeeExceptionHistory),
+            // E09: the exceptions on a former student. Presentation only —
             // EnrollmentExceptionController asks the same policy again.
             'canGrantEnrollmentExceptions' => $canGrantEnrollmentExceptions,
-            // In an institution the competent role is not defined yet, so the
-            // restriction simply stays; the page says so in one sentence.
-            'exceptionsAwaitInstitutionalRole' => ! $canGrantEnrollmentExceptions && ! $class->organization->isPersonal(),
+            // In an institution only the head of the organization grants them;
+            // a member who cannot is told so in one sentence.
+            'exceptionsAreGrantedByOwner' => ! $canGrantEnrollmentExceptions && ! $class->organization->isPersonal(),
+            // The history of exceptions and exits, with the justifications, for
+            // whoever may grant and for the class's own non-observer teachers.
+            // Null (not an empty list) for an observer: nothing to consult.
+            'enrollment_exception_history' => $canSeeExceptionHistory
+                ? $formerStudents->history($class)
+                : null,
             // A secção «Frequência da disciplina» no ecrã da turma. O motivo
             // vem do enum, nunca escrito à mão no Vue — um valor novo no
             // domínio aparece aqui sem tocar na página.

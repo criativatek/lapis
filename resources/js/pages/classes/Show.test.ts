@@ -465,12 +465,12 @@ describe('classes/Show — autorizações excecionais (E09)', () => {
         expect(wrapper.text()).toContain('Rui Teste');
     });
 
-    it('says in one sentence why there are no actions in an institution', () => {
-        const withNote = mountWithFormer({ canGrantEnrollmentExceptions: false, exceptionsAwaitInstitutionalRole: true });
+    it('says in one sentence who grants the exceptions in an institution', () => {
+        const withNote = mountWithFormer({ canGrantEnrollmentExceptions: false, exceptionsAreGrantedByOwner: true });
         const withoutNote = mountWithFormer({ canGrantEnrollmentExceptions: false });
 
-        expect(withNote.get('[data-testid="exceptions-institutional-note"]').text()).toContain(
-            'dependem de um responsável que ainda não está definido na aplicação.',
+        expect(withNote.get('[data-testid="exceptions-institutional-note"]').text()).toBe(
+            'Nesta organização, as autorizações excecionais são dadas pelo responsável da organização.',
         );
         expect(withoutNote.find('[data-testid="exceptions-institutional-note"]').exists()).toBe(false);
     });
@@ -563,5 +563,101 @@ describe('classes/Show — autorizações excecionais (E09)', () => {
         const post = exceptionForm().post as ReturnType<typeof vi.fn>;
         expect(post).toHaveBeenCalledTimes(1);
         expect(post.mock.calls[0][0]).toBe('/classes/class-1/students/enrollment-9/reactivation');
+    });
+
+    it('shows the exit date, or says it is still to be indicated', () => {
+        const withDate = mountWithFormer({ canGrantEnrollmentExceptions: false }, formerStudent({ left_on: '2026-11-02' }));
+        const withoutDate = mountWithFormer({ canGrantEnrollmentExceptions: false }, formerStudent({ left_on: null }));
+
+        expect(withDate.get('[data-testid="exit-date-line"]').text()).toBe('Saiu a 02/11/2026');
+        expect(withoutDate.get('[data-testid="exit-date-line"]').text()).toBe('Data de saída por indicar');
+    });
+
+    it('offers the exit date control only to whoever may grant, worded by whether a date exists', () => {
+        const cannot = mountWithFormer({ canGrantEnrollmentExceptions: false });
+        const indicate = mountWithFormer({ canGrantEnrollmentExceptions: true });
+        const correct = mountWithFormer({ canGrantEnrollmentExceptions: true }, formerStudent({ left_on: '2026-11-02' }));
+
+        expect(cannot.find('[data-testid="record-exit-date"]').exists()).toBe(false);
+        expect(indicate.get('[data-testid="record-exit-date"]').text()).toBe('Indicar data de saída');
+        expect(correct.get('[data-testid="record-exit-date"]').text()).toBe('Corrigir data');
+    });
+
+    it('saves the exit date to its own route', async () => {
+        const wrapper = mountWithFormer({ canGrantEnrollmentExceptions: true });
+
+        await wrapper.get('[data-testid="record-exit-date"]').trigger('click');
+        await wrapper.vm.$nextTick();
+
+        // Declared before the exceptions form, so it is the one before the last.
+        const exitForm = mocks.forms[mocks.forms.length - 2];
+        exitForm.left_on = '2026-11-02';
+        await wrapper.vm.$nextTick();
+
+        document.body.querySelector<HTMLButtonElement>('[data-testid="exit-date-submit"]')?.closest('form')
+            ?.dispatchEvent(new Event('submit', { cancelable: true }));
+        await wrapper.vm.$nextTick();
+
+        const put = exitForm.put as ReturnType<typeof vi.fn>;
+        expect(put).toHaveBeenCalledTimes(1);
+        expect(put.mock.calls[0][0]).toBe('/classes/class-1/students/enrollment-9/exit-date');
+    });
+
+    it('lists the history of exceptions, collapsed, with the justification where there is one', () => {
+        const wrapper = mountWithFormer({
+            canGrantEnrollmentExceptions: true,
+            enrollment_exception_history: [
+                { ulid: 'e1', at: '2026-12-01T10:00:00+00:00', event: 'enrollment.late_assessment_authorized', label: 'Avaliações após a saída autorizadas', student: 'Rui Teste', by: 'Ana Martins', reason: 'Prova antes da saída.' },
+                { ulid: 'e2', at: '2026-12-02T10:00:00+00:00', event: 'enrollment.late_assessment_revoked', label: 'Autorização retirada', student: 'Rui Teste', by: 'Ana Martins', reason: null },
+            ],
+        });
+
+        const history = wrapper.get('[data-testid="exceptions-history"]');
+        expect(history.element.tagName).toBe('DETAILS');
+        expect(history.attributes('open')).toBeUndefined();
+        expect(history.text()).toContain('Autorizações excecionais e saídas — histórico');
+        expect(wrapper.findAll('[data-testid="exceptions-history-entry"]')).toHaveLength(2);
+        expect(wrapper.findAll('[data-testid="exceptions-history-reason"]')).toHaveLength(1);
+        expect(wrapper.get('[data-testid="exceptions-history-reason"]').text()).toContain('Prova antes da saída.');
+    });
+
+    it('keeps the section, and the history, when no former student remains', () => {
+        const wrapper = mountWithFormer({
+            canGrantEnrollmentExceptions: true,
+            enrollment_exception_history: [
+                { ulid: 'e1', at: '2026-12-01T10:00:00+00:00', event: 'enrollment.reactivated', label: 'Inscrição reativada', student: 'Rui Teste', by: 'Ana Martins', reason: 'Regressou.' },
+            ],
+        }, undefined);
+        wrapper.setProps({ former_students: [] });
+
+        return wrapper.vm.$nextTick().then(() => {
+            expect(wrapper.find('[data-testid="exceptions-history"]').exists()).toBe(true);
+            expect(wrapper.get('[data-testid="no-former-students"]').text()).toContain('nenhum aluno consta como tendo saído');
+            // The intro about former students is not left alone above an empty list.
+            expect(wrapper.text()).not.toContain('Continuam no histórico da turma');
+        });
+    });
+
+    it('shows no section at all with neither former students nor history', async () => {
+        const wrapper = mountWithFormer({ enrollment_exception_history: [] });
+        await wrapper.setProps({ former_students: [] });
+
+        expect(wrapper.find('[data-testid="exceptions-history"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="no-former-students"]').exists()).toBe(false);
+    });
+
+    it('prints the justification of an authorization only when the server sent it', () => {
+        const withReason = mountWithFormer({}, formerStudent({ late_assessment: { authorized_at: '2026-12-01T10:00:00+00:00', reason: 'Prova antes da saída.' } }));
+        const withoutReason = mountWithFormer({}, formerStudent({ late_assessment: { authorized_at: '2026-12-01T10:00:00+00:00', reason: null } }));
+
+        expect(withReason.find('[data-testid="late-assessment-reason"]').exists()).toBe(true);
+        expect(withoutReason.find('[data-testid="late-assessment-badge"]').exists()).toBe(true);
+        expect(withoutReason.find('[data-testid="late-assessment-reason"]').exists()).toBe(false);
+    });
+
+    it('shows no history to whoever cannot consult it', () => {
+        const wrapper = mountWithFormer({ canGrantEnrollmentExceptions: false, enrollment_exception_history: null });
+
+        expect(wrapper.find('[data-testid="exceptions-history"]').exists()).toBe(false);
     });
 });

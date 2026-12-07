@@ -230,3 +230,33 @@ describe('self-assessments/Show — read-only mode', () => {
         expect(mount(Show, { props: baseProps() }).find('[data-test="read-only-notice"]').exists()).toBe(false);
     });
 });
+
+describe('self-assessments/Show — students who no longer attend (E09)', () => {
+    const former = {
+        enrollment_ulid: 'enrollment-9',
+        name: 'Rui Teste',
+        class_number: 9,
+        status: 'submitted',
+        status_label: 'Submetida',
+        state_label: 'Mudou de turma',
+    };
+
+    it('lists them in a separate, labelled group, with their state and a way to open it', async () => {
+        const wrapper = mount(Show, { props: baseProps({ rows: [], formerRows: [former] }) });
+
+        const group = wrapper.get('[data-test="former-rows"]');
+        expect(group.text()).toContain('Alunos que já não frequentam a turma');
+        expect(group.text()).toContain('Rui Teste');
+        expect(group.text()).toContain('Mudou de turma');
+        expect(group.text()).toContain('Consultar');
+
+        await group.get('[data-test="former-row"]').trigger('click');
+
+        expect(inertia.router.get).toHaveBeenCalledWith('/classes/class-1/self-assessments/period-1/enrollment-9');
+    });
+
+    it('shows no group when there is nobody to consult', () => {
+        expect(mount(Show, { props: baseProps() }).find('[data-test="former-rows"]').exists()).toBe(false);
+        expect(mount(Show, { props: baseProps({ formerRows: [] }) }).find('[data-test="former-rows"]').exists()).toBe(false);
+    });
+});

@@ -71,9 +71,16 @@ type Student = {
     enrolled_on: string;
     is_late_entry: boolean;
     joined_after_instrument: boolean;
-    /** E09: false para quem já não frequenta a turma e não tem autorização excecional. */
-    accepts_new_assessments?: boolean;
+    /**
+     * E09: false para quem já não frequenta a turma quando não está provado que ESTE elemento foi aplicado
+     * antes da saída e não há autorização excecional (Enrollment::scoreRefusalFor).
+     */
+    accepts_scores?: boolean;
+    /** Qual dos casos se aplica, em linguagem do professor; null quando a linha aceita notas. */
+    score_lock_reason?: string | null;
     status_label?: string | null;
+    /** DD/MM/AAAA: a data de saída de quem já não frequenta, para o selo «Saiu a …». */
+    left_on_label?: string | null;
 };
 
 type Score = {
@@ -1147,7 +1154,8 @@ const resolvingStates = computed(
  * owed (§11.4).
  */
 function isUnresolved(student: Student): boolean {
-    if (student.joined_after_instrument) {
+    // A row the teacher may not mark owes nothing: it cannot block the conclusion (E09).
+    if (student.joined_after_instrument || isRowLocked(student)) {
         return false;
     }
 
@@ -1419,11 +1427,16 @@ const isCancelled = computed(() => props.instrument.status === 'cancelled');
 // well — disabling inputs is presentation, never access control.
 const isReadOnly = computed(() => isCancelled.value || props.instrument.is_completed);
 
-const NO_LONGER_ATTENDING_TITLE = 'Lançar novas avaliações a este aluno exige uma autorização excecional, na página da turma.';
+const NO_LONGER_ATTENDING_TITLE = 'Lançar avaliações a este aluno exige uma autorização excecional, na página da turma.';
+
+/** Porque está a linha fechada: a frase do servidor diz qual dos casos se aplica. */
+function lockTitle(student: Student): string {
+    return student.score_lock_reason ?? NO_LONGER_ATTENDING_TITLE;
+}
 
 /** Quem já não frequenta a turma só se consulta; o servidor recusa a escrita de qualquer forma. */
 function isRowLocked(student: Student): boolean {
-    return student.accepts_new_assessments === false;
+    return student.accepts_scores === false;
 }
 
 // ------------------------------------------------------- «Conteúdo» de cada pergunta
@@ -2020,9 +2033,17 @@ function revertCancellation(): void {
                                 <span
                                     v-if="isRowLocked(student)"
                                     class="rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
-                                    :title="NO_LONGER_ATTENDING_TITLE"
+                                    :title="lockTitle(student)"
                                     data-testid="no-longer-attending"
                                 >Já não frequenta</span>
+
+                                <!-- Saiu, mas este elemento foi aplicado antes da saída: a linha
+                                     edita-se, e o selo diz porque difere das outras. -->
+                                <span
+                                    v-else-if="student.status_label && student.left_on_label"
+                                    class="rounded border border-border bg-muted/50 px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                                    data-testid="left-on-badge"
+                                >Saiu a {{ student.left_on_label }}</span>
 
                                 <select
                                     v-if="!isReadOnly && !isRowLocked(student) && items.length > 1"
@@ -2097,7 +2118,7 @@ function revertCancellation(): void {
                                         isReadOnly || isRowLocked(student) ? 'cursor-default border-transparent opacity-100' : isInvalidCell(student, item) ? 'border-destructive' : 'border-input disabled:opacity-40',
                                     ]"
                                     :aria-label="`Nota de ${student.name}${items.length > 1 ? ' em ' + item.code : ''}`"
-                                    :title="isRowLocked(student) ? NO_LONGER_ATTENDING_TITLE : isInvalidCell(student, item) ? 'Escreva um número, com vírgula ou ponto decimal.' : isOverMax(student, item) ? `Excede a cotação máxima (${item.points_possible} pts).` : undefined"
+                                    :title="isRowLocked(student) ? lockTitle(student) : isInvalidCell(student, item) ? 'Escreva um número, com vírgula ou ponto decimal.' : isOverMax(student, item) ? `Excede a cotação máxima (${item.points_possible} pts).` : undefined"
                                     @input="onPointsInput(student, item, ($event.target as HTMLInputElement).value)"
                                     @keydown="onKeydown($event, rowIndex, columnIndex, student, item)"
                                     @focus="onPointsFocus(student, item)"

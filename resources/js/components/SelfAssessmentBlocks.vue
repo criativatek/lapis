@@ -11,8 +11,10 @@ const props = withDefaults(
         errors?: Record<string, string>;
         /** Who is reading the form — changes the person of the sentence under the global question. */
         audience?: 'student' | 'teacher';
+        /** Consultation only: every answer control is disabled. */
+        disabled?: boolean;
     }>(),
-    { errors: () => ({}), audience: 'student' },
+    { errors: () => ({}), audience: 'student', disabled: false },
 );
 
 const answers = defineModel<Record<number, number | null>>('answers', { required: true });
@@ -117,6 +119,7 @@ const blocks = computed(() =>
                     <select
                         :id="fieldId(question)"
                         v-model="answers[question.id]"
+                        :disabled="disabled"
                         class="min-h-11 w-full max-w-xs rounded-md border border-border bg-background px-2 py-1.5"
                         :aria-describedby="question.answer?.instruction ? `${fieldId(question)}-help` : undefined"
                         :aria-invalid="errorOf(question) ? 'true' : undefined"
@@ -134,6 +137,7 @@ const blocks = computed(() =>
                         <input
                             :id="fieldId(question)"
                             v-model="numbers[question.id]"
+                            :disabled="disabled"
                             type="text"
                             inputmode="decimal"
                             autocomplete="off"
@@ -149,6 +153,7 @@ const blocks = computed(() =>
                     v-else
                     :id="fieldId(question)"
                     v-model="texts[question.id]"
+                    :disabled="disabled"
                     rows="3"
                     maxlength="5000"
                     class="min-h-11 w-full rounded-md border border-border bg-background px-3 py-2"

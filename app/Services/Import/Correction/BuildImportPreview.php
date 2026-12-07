@@ -47,7 +47,10 @@ class BuildImportPreview
      */
     protected const TOLERANCE = '0.01';
 
-    public function __construct(protected MatchSourceStudents $matcher) {}
+    public function __construct(
+        protected MatchSourceStudents $matcher,
+        protected FindBlockedStudents $blockedStudents,
+    ) {}
 
     /**
      * @return array<string, mixed>
@@ -103,9 +106,40 @@ class BuildImportPreview
             'students' => $students,
             'counts' => $this->counts($grid, $students, $items),
             'issues' => $issues,
+            // Rows of students who no longer attend and whose exit is not proven
+            // to come after this instrument (E09). Listed, never an error: the
+            // teacher confirms leaving them out, or authorizes them on the class
+            // page and reloads. Separate from `students`, which are the rows
+            // that will be imported.
+            'blocked_students' => $this->blocked($students, $this->appliedOn($mapping, $instrument)),
             'can_confirm' => $blocking === [],
             'eligible_instruments' => $this->eligibleInstruments($class),
         ];
+    }
+
+    /**
+     * The matched rows that cannot be imported, student by student with the
+     * reason (`FindBlockedStudents`, the same rule the importer applies).
+     *
+     * @param  list<array<string, mixed>>  $students
+     * @return list<array<string, mixed>>
+     */
+    protected function blocked(array $students, ?CarbonInterface $appliedOn): array
+    {
+        $matched = [];
+        $names = [];
+
+        foreach ($students as $row) {
+            if ($row['status'] === MatchSourceStudents::STATUS_MATCHED && $row['enrollment_id'] !== null) {
+                $matched[$row['source_key']] = (int) $row['enrollment_id'];
+                $names[$row['source_key']] = $row['display_name'];
+            }
+        }
+
+        return array_map(
+            fn (array $blocked): array => [...$blocked, 'display_name' => $names[$blocked['source_key']] ?? null],
+            $this->blockedStudents->for($matched, $appliedOn),
+        );
     }
 
     /**

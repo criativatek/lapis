@@ -6,6 +6,7 @@ use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\ResultState;
+use App\Models\ScoreRefusal;
 use App\Models\StudentItemScore;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
@@ -52,7 +53,7 @@ class RecordScores
         // batch must write nothing at all, matching how other multi-row
         // rules in this app are enforced (e.g. InstrumentBuilder::guard()).
         $this->guardAgainstScoresAboveMaximum($instrument, $cells);
-        $this->guardAgainstFormerStudents($cells);
+        $this->guardAgainstFormerStudents($instrument, $cells);
 
         return DB::transaction(function () use ($instrument, $cells, $actor): RecordScoresResult {
             $written = 0;
@@ -191,17 +192,21 @@ class RecordScores
     }
 
     /**
-     * One query for the whole batch. The rule is per enrollment, not per cell:
+     * One query for the whole batch. The rule is per enrollment and per instrument
+     * (`Enrollment::scoreRefusalFor()`: a former student whose exit date proves the
+     * instrument predates it needs no authorization), not per cell:
      * clearing a cell or re-sending an unchanged one is a write too.
      *
      * @param  list<array{enrollment_id: int}>  $cells
      */
-    protected function guardAgainstFormerStudents(array $cells): void
+    protected function guardAgainstFormerStudents(Instrument $instrument, array $cells): void
     {
-        $refusing = Enrollment::refusingNewAssessments(array_column($cells, 'enrollment_id'));
+        $refusing = Enrollment::refusingScoresAppliedOn(array_column($cells, 'enrollment_id'), $instrument->applied_on);
 
         if ($refusing->isNotEmpty()) {
-            throw EnrollmentNotAcceptingAssessmentsException::forStudents($refusing->count());
+            throw EnrollmentNotAcceptingAssessmentsException::forRefusals(
+                $refusing->map(fn (Enrollment $enrollment): ScoreRefusal => $enrollment->scoreRefusalFor($instrument->applied_on) ?? ScoreRefusal::NoExitDate)->values()->all(),
+            );
         }
     }
 
