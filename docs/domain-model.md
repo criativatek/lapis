@@ -233,7 +233,7 @@ uma coluna dessa questão.
 ## 3. Perfis de avaliação e versões
 
 - **`assessment_profiles`**: a identidade estável (nome, disciplina, ano letivo,
-  `current_version_id`). Tem eliminação lógica. `archived_at` (e `archived_by`)
+  `current_version_id`). Tem eliminação lógica. `archived_at`
   marca um perfil **arquivado**: deixa de ser sugerido para utilizações novas,
   sem eliminar nem alterar nada do que já foi avaliado. O perfil não tem coluna de
   estado: «disponível» é `current_version_id` não nulo, e «disponível para

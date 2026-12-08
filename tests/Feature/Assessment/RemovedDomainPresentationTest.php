@@ -158,7 +158,7 @@ class RemovedDomainPresentationTest extends TestCase
         $this->assertContains('Gramática — versão 1 do perfil; fora do cálculo atual', $names);
         $this->assertNotContains('(domínio removido)', $names);
         $this->assertTrue(collect($domains)->firstWhere('domain_id', $this->grammarId())['outside_calculation']);
-        $this->assertFalse(collect($domains)->firstWhere('name', 'Leitura')['outside_calculation']);
+        $this->assertArrayNotHasKey('outside_calculation', collect($domains)->firstWhere('name', 'Leitura'));
     }
 
     #[Test]

@@ -145,10 +145,12 @@ class BuildClassElements
                 // Um domínio que a versão da turma já não tem diz-se no contexto da
                 // versão em que foi usado (9.6): as pontuações ficam e vêem-se, mas
                 // fora do cálculo atual.
+                // A marca só existe quando é verdade: o documento de um domínio que
+                // continua na versão fica byte a byte como era.
                 $domains[$domainId] ??= [
                     'domain_id' => $domainId,
                     'name' => $domainNames[$domainId]['label'] ?? __('Domínio removido'),
-                    'outside_calculation' => $domainNames[$domainId]['outside_calculation'] ?? true,
+                    ...(($domainNames[$domainId]['outside_calculation'] ?? true) ? ['outside_calculation' => true] : []),
                 ];
             }
         }

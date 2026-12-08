@@ -185,7 +185,6 @@ class ArchiveProfilesTest extends TestCase
 
         $archived = $this->inTenant(fn (): AssessmentProfile => AssessmentProfile::whereKey($profile->id)->firstOrFail());
         $this->assertNotNull($archived->archived_at);
-        $this->assertSame($this->teacher->id, $archived->archived_by);
         $this->assertSame($profile->current_version_id, $archived->current_version_id);
         $this->assertSame(ProfileVersionStatus::Active, $archived->currentVersion->status);
 
@@ -217,7 +216,6 @@ class ArchiveProfilesTest extends TestCase
             ->assertSessionHasNoErrors();
 
         $this->assertNull($this->profile()->archived_at);
-        $this->assertNull($this->profile()->archived_by);
         $this->assertSame($this->teacher->id, $this->auditEvent('assessment_profile.restored')->causer_id);
 
         $this->as($this->teacher)->get('/assessment-profiles')->assertInertia(

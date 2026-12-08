@@ -36,7 +36,7 @@ class ArchiveAssessmentProfile
         }
 
         DB::transaction(function () use ($profile, $actor): void {
-            $profile->forceFill(['archived_at' => Carbon::now(), 'archived_by' => $actor->getKey()])->save();
+            $profile->forceFill(['archived_at' => Carbon::now()])->save();
 
             $this->audit->record(
                 'assessment_profile.archived',
@@ -55,7 +55,7 @@ class ArchiveAssessmentProfile
         }
 
         DB::transaction(function () use ($profile, $actor): void {
-            $profile->forceFill(['archived_at' => null, 'archived_by' => null])->save();
+            $profile->forceFill(['archived_at' => null])->save();
 
             $this->audit->record(
                 'assessment_profile.restored',

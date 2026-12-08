@@ -29,7 +29,6 @@ use Illuminate\Support\Carbon;
  * @property int|null $current_version_id
  * @property bool $is_institutional_template
  * @property Carbon|null $archived_at
- * @property int|null $archived_by
  */
 #[Fillable(['academic_year_id', 'subject_id', 'name', 'description'])]
 class AssessmentProfile extends Model
