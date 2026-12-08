@@ -25,7 +25,7 @@ class ClassProfileMigrationController extends Controller
 
     public function create(Request $request, SchoolClass $class): Response|RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('applyProfileVersion', $class);
 
         $toVersion = AssessmentProfileVersion::query()
             ->where('ulid', (string) $request->query('to'))->first();
@@ -44,12 +44,12 @@ class ClassProfileMigrationController extends Controller
 
     public function store(Request $request, SchoolClass $class): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('applyProfileVersion', $class);
 
         $data = $request->validate([
             'to_version' => ['required', 'string'],
             'reason' => ['required', 'string', 'min:3', 'max:500'],
-        ]);
+        ], [], ['to_version' => 'versão', 'reason' => 'motivo']);
 
         // Resolved by ULID under the tenant scope, so a version from another
         // organization simply is not found — never coerced to a primary key.

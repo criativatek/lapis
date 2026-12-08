@@ -559,7 +559,7 @@ class ClassController extends Controller
      */
     public function updateProfile(Request $request, SchoolClass $class): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('applyProfileVersion', $class);
 
         $data = $request->validate([
             'assessment_profile_version_id' => ['required', new BelongsToCurrentOrganization(AssessmentProfileVersion::class)],

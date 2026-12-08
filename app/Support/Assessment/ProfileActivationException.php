@@ -12,7 +12,7 @@ class ProfileActivationException extends RuntimeException
 {
     public static function noDomains(): self
     {
-        return new self(__('O perfil precisa de pelo menos um domínio para ser ativado.'));
+        return new self(__('O perfil precisa de pelo menos um domínio para ser disponibilizado.'));
     }
 
     public static function weightsMustTotal100(string $actual): self
@@ -22,7 +22,7 @@ class ProfileActivationException extends RuntimeException
 
     public static function notADraft(): self
     {
-        return new self(__('Apenas uma versão em rascunho pode ser ativada.'));
+        return new self(__('Só uma versão em preparação pode ser tornada disponível.'));
     }
 
     /**
@@ -35,7 +35,7 @@ class ProfileActivationException extends RuntimeException
     public static function unsupportedRule(string $field, string $value, string $supported): self
     {
         return new self(__(
-            'A regra «:field = :value» ainda não está implementada no cálculo, por isso o perfil não pode ser ativado com ela. Neste momento o motor só cumpre «:supported». Fale connosco se precisa desta regra.',
+            'A regra «:field = :value» ainda não está implementada no cálculo, por isso o perfil não pode ser disponibilizado com ela. Neste momento o motor só cumpre «:supported». Fale connosco se precisa desta regra.',
             ['field' => $field, 'value' => $value, 'supported' => $supported],
         ));
     }

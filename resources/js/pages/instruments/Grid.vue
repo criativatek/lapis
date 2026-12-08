@@ -1537,7 +1537,9 @@ const workflowBusy = ref(false);
  */
 const allStudentsLocked = computed(
     () =>
-        props.students.some((student) => isRowLocked(student)) &&
+        // Pelo menos um aluno a quem o elemento se aplicaria (já estava inscrito na data) está bloqueado…
+        props.students.some((student) => isRowLocked(student) && !student.joined_after_instrument) &&
+        // …e todos os outros ou estão bloqueados ou entraram depois.
         props.students.every((student) => isRowLocked(student) || student.joined_after_instrument),
 );
 
@@ -1872,14 +1874,13 @@ function revertCancellation(): void {
             <p v-if="allStudentsLocked && applicableIsZero && enrollmentExceptions" class="mt-0.5" data-testid="all-locked-path">
                 <template v-if="enrollmentExceptions.can_grant">
                     Indique a data de saída de cada aluno ou dê uma autorização excecional, em «Alunos que já não integram a turma».
-                    <Link :href="enrollmentExceptions.url" class="font-medium underline" data-testid="all-locked-link">Abrir a página da turma</Link>
+                    <Link :href="enrollmentExceptions.url" class="font-medium underline" data-testid="all-locked-link">{{ enrollmentExceptions.url.endsWith('/enrollment-exceptions') ? 'Abrir «Autorizações excecionais»' : 'Abrir a página da turma' }}</Link>
                 </template>
                 <template v-else-if="enrollmentExceptions.granted_by_owner">
                     Nesta organização, a data de saída e as autorizações excecionais são dadas pelo responsável da organização: peça-lhe que as indique.
                 </template>
                 <template v-else>
-                    Indique a data de saída de cada aluno ou peça uma autorização excecional, na página da turma.
-                    <Link :href="enrollmentExceptions.url" class="font-medium underline" data-testid="all-locked-link">Abrir a página da turma</Link>
+                    A data de saída e as autorizações excecionais são indicadas por quem leciona a turma.
                 </template>
             </p>
             <p v-if="pendingNamesText" class="mt-0.5">

@@ -62,16 +62,28 @@ class ProfileBuilder
      * @param  list<array{name: string, weight: float}>  $domains
      * @param  list<string>  $gradeLevels
      */
-    public function update(AssessmentProfile $profile, array $attributes, int $scaleId, array $domains, array $gradeLevels = []): AssessmentProfile
+    public function update(AssessmentProfile $profile, array $attributes, int $scaleId, array $domains, array $gradeLevels = [], ?string $changeNote = null): AssessmentProfile
     {
-        return DB::transaction(function () use ($profile, $attributes, $scaleId, $domains, $gradeLevels): AssessmentProfile {
+        return DB::transaction(function () use ($profile, $attributes, $scaleId, $domains, $gradeLevels, $changeNote): AssessmentProfile {
             $profile->update($attributes);
 
-            $draft = $profile->draftVersion() ?? $this->openNewDraft($profile);
+            $existingDraft = $profile->draftVersion();
+            $draft = $existingDraft ?? $this->openNewDraft($profile);
 
-            $draft->update(['scale_id' => $scaleId]);
+            // The form edits the weights, not the expected/minimum element counts a
+            // domain may carry (they arrive with an import): they follow the
+            // domain over to the rewritten rows instead of being dropped.
+            $counts = ($existingDraft ?? $profile->currentVersion)?->domains()->get()
+                ->mapWithKeys(fn ($row): array => [(int) $row->domain_id => [
+                    'expected_element_count' => $row->expected_element_count,
+                    'minimum_element_count' => $row->minimum_element_count,
+                ]])->all() ?? [];
+
+            $note = $changeNote === null ? null : trim($changeNote);
+
+            $draft->update(['scale_id' => $scaleId, 'change_note' => $note === '' ? null : $note]);
             $draft->domains()->delete();
-            $this->syncDomains($draft, (int) $attributes['subject_id'], $domains);
+            $this->syncDomains($draft, (int) $attributes['subject_id'], $domains, $counts);
             $this->syncGradeLevels($profile, $gradeLevels);
 
             return $profile->refresh();
@@ -117,14 +129,16 @@ class ProfileBuilder
             'rounding_mode' => $source->rounding_mode,
             'rounding_scale' => $source->rounding_scale,
             'rounding_stage' => $source->rounding_stage,
+            'minimum_rules' => $source->minimum_rules,
             'created_from_version_id' => $source->id,
         ]);
     }
 
     /**
      * @param  list<array{name: string, weight: float}>  $domains
+     * @param  array<int, array{expected_element_count: int|null, minimum_element_count: int|null}>  $counts  by domain id
      */
-    protected function syncDomains(AssessmentProfileVersion $version, int $subjectId, array $domains): void
+    protected function syncDomains(AssessmentProfileVersion $version, int $subjectId, array $domains, array $counts = []): void
     {
         foreach ($domains as $index => $row) {
             $domain = $this->resolveDomain($subjectId, $row['name'], $index);
@@ -133,6 +147,8 @@ class ProfileBuilder
                 'domain_id' => $domain->id,
                 'weight_percent' => $row['weight'],
                 'sequence' => $index + 1,
+                'expected_element_count' => $counts[$domain->id]['expected_element_count'] ?? null,
+                'minimum_element_count' => $counts[$domain->id]['minimum_element_count'] ?? null,
             ]);
         }
     }

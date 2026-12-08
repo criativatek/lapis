@@ -470,3 +470,24 @@ describe('personalizar escala', () => {
         expect(profileForm().scale_id).toBe(9);
     });
 });
+
+describe('ProfileForm — nota de alteração', () => {
+    it('só pede a nota ao editar, não ao criar um perfil', () => {
+        expect(mountForm().find('[data-test="change-note-field"]').exists()).toBe(false);
+
+        const editing = mount(ProfileForm, {
+            props: {
+                academicYears: [],
+                subjects: [],
+                scales: [],
+                submitUrl: '/assessment-profiles/p1',
+                method: 'put',
+                initial: { name: 'P', academic_year_id: 1, subject_id: 1, grade_levels: [], description: null, change_note: 'Já escrita.', scale_id: null, domains: [{ name: 'A', weight: 100 }] },
+            },
+        });
+        wrappers.push(editing);
+
+        expect(editing.find('[data-test="change-note-field"]').exists()).toBe(true);
+        expect((editing.get('#change_note').element as HTMLTextAreaElement).value).toBe('Já escrita.');
+    });
+});

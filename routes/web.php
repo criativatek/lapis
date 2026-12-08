@@ -13,6 +13,7 @@ use App\Http\Controllers\AssessmentAnalysisDocumentController;
 use App\Http\Controllers\AssessmentController;
 use App\Http\Controllers\AssessmentMomentController;
 use App\Http\Controllers\AssessmentProfileController;
+use App\Http\Controllers\AssessmentProfileVersionController;
 use App\Http\Controllers\CalendarEventController;
 use App\Http\Controllers\ChangelogController;
 use App\Http\Controllers\CharacterisationImportController;
@@ -426,6 +427,16 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         ->middleware('module:assessment_profiles')->name('assessment-profiles.activate');
     Route::delete('assessment-profiles/{assessment_profile}', [AssessmentProfileController::class, 'destroy'])
         ->middleware('module:assessment_profiles')->name('assessment-profiles.destroy');
+    Route::get('assessment-profiles/{assessment_profile}/versions', [AssessmentProfileVersionController::class, 'index'])
+        ->middleware('module:assessment_profiles')->name('assessment-profiles.versions');
+    Route::get('assessment-profiles/{assessment_profile}/versions/compare', [AssessmentProfileVersionController::class, 'compare'])
+        ->middleware('module:assessment_profiles')->name('assessment-profiles.versions.compare');
+    Route::delete('assessment-profiles/{assessment_profile}/draft', [AssessmentProfileVersionController::class, 'discard'])
+        ->middleware('module:assessment_profiles')->name('assessment-profiles.draft.discard');
+    Route::get('assessment-profiles/{assessment_profile}/duplicate', [AssessmentProfileVersionController::class, 'createDuplicate'])
+        ->middleware('module:assessment_profiles')->name('assessment-profiles.duplicates.create');
+    Route::post('assessment-profiles/{assessment_profile}/duplicate', [AssessmentProfileVersionController::class, 'storeDuplicate'])
+        ->middleware('module:assessment_profiles')->name('assessment-profiles.duplicates.store');
 
     // Classes — the teacher's own turmas (gated by the classes module). Students
     // are enrolled from the class detail page.
