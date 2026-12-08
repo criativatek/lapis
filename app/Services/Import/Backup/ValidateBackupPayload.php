@@ -150,7 +150,7 @@ class ValidateBackupPayload
             'domains' => $this->whitelistRows($decoded, 'domains', ['ulid', 'name', 'code', 'subject', 'parent_domain_ulid', 'sequence', 'is_active'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validDomainRow($row, $rowIssues);
             }),
-            'assessment_profiles' => $this->whitelistRows($decoded, 'assessment_profiles', ['ulid', 'name', 'description', 'academic_year', 'subject', 'grade_level', 'grade_levels', 'is_institutional_template'], function (array $row) use (&$rowIssues): ?array {
+            'assessment_profiles' => $this->whitelistRows($decoded, 'assessment_profiles', ['ulid', 'name', 'description', 'academic_year', 'subject', 'grade_level', 'grade_levels', 'is_institutional_template', 'archived_at'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validProfileRow($row, $rowIssues);
             }),
             'assessment_profile_versions' => $this->whitelistRows($decoded, 'assessment_profile_versions', ['ulid', 'profile_ulid', 'version_number', 'status', 'is_current', 'scale', 'domain_weight_mode', 'period_result_mode', 'accumulated_mode', 'absence_mode', 'rounding_mode', 'rounding_scale', 'rounding_stage', 'minimum_rules', 'activated_at', 'frozen_at', 'superseded_at', 'change_note'], function (array $row) use (&$rowIssues): ?array {
@@ -951,6 +951,8 @@ class ValidateBackupPayload
 
         if (! $this->isUlid($ulid) || ! is_string($row['name'] ?? null) || $row['name'] === ''
             || ! is_bool($row['is_institutional_template'] ?? null)
+            // `archived_at` (schema v30) é opcional: ausente ou nulo = não arquivado.
+            || (($row['archived_at'] ?? null) !== null && (! is_string($row['archived_at']) || strtotime($row['archived_at']) === false))
         ) {
             $rowIssues[] = ['domain' => 'assessment_profiles', 'ulid' => is_string($ulid) ? $ulid : null, 'reason' => $this->t('Campos obrigatórios em falta ou inválidos.')];
 
@@ -971,6 +973,7 @@ class ValidateBackupPayload
             'grade_level' => $this->nullableString($row['grade_level'] ?? null),
             'grade_levels' => $this->nullableStringList($row['grade_levels'] ?? null),
             'is_institutional_template' => $row['is_institutional_template'],
+            'archived_at' => $this->nullableString($row['archived_at'] ?? null),
         ];
     }
 

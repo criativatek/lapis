@@ -16,10 +16,12 @@ use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Assessment\ActivateProfileVersion;
+use App\Services\Assessment\ArchiveAssessmentProfile;
 use App\Services\Assessment\ProfileBuilder;
 use App\Services\Audit\AuditLog;
 use App\Support\Assessment\GradeLevelLabel;
 use App\Support\Assessment\ProfileActivationException;
+use App\Support\Assessment\ProfileVersionException;
 use App\Support\Help\HelpArticle;
 use App\Support\Help\HelpCenter;
 use App\Support\Tenancy\CurrentOrganization;
@@ -45,6 +47,7 @@ class AssessmentProfileController extends Controller
                 ->get()
                 ->map(function (AssessmentProfile $profile) {
                     $gradeLevels = array_values($profile->gradeLevels->pluck('grade_level')->all());
+                    $hasDraft = $profile->draftVersion() !== null;
 
                     return [
                         'ulid' => $profile->ulid,
@@ -54,14 +57,19 @@ class AssessmentProfileController extends Controller
                         'grade_levels' => $gradeLevels,
                         'grade_levels_label' => GradeLevelLabel::forList($gradeLevels),
                         'is_active' => $profile->current_version_id !== null,
-                        'status_label' => ($profile->current_version_id === null ? ProfileVersionStatus::Draft : $profile->currentVersion->status)->userLabel(),
+                        'status_label' => $this->statusLabel($profile, $hasDraft),
+                        'archived' => $profile->isArchived(),
+                        'can_delete' => Gate::allows('delete', $profile),
                         'current_version_number' => $profile->currentVersion?->version_number,
-                        'has_draft' => $profile->draftVersion() !== null,
+                        'has_draft' => $hasDraft,
                     ];
                 }),
             // A member reads and uses a profile to teach; only the
             // organization's owner defines how grades are calculated (Fatia 1).
             'canManage' => Gate::allows('create', AssessmentProfile::class),
+            // «Preparar o ano letivo»: o ano selecionado ainda não tem perfis e
+            // há perfis disponíveis noutros anos para reutilizar.
+            'prepareYear' => $this->prepareYearOffer(),
         ]);
     }
 
@@ -121,6 +129,9 @@ class AssessmentProfileController extends Controller
         $version = $canManage
             ? ($draft ?? $assessmentProfile->currentVersion)
             : ($assessmentProfile->currentVersion ?? $draft);
+        // Sem versão disponível nem em preparação (a disponível foi arquivada): o
+        // formulário parte da versão mais recente, que é onde a nova se baseia.
+        $version ??= $assessmentProfile->versions()->reorder()->orderByDesc('version_number')->first();
         $version?->load('domains.domain');
         $assessmentProfile->load('gradeLevels');
 
@@ -195,9 +206,41 @@ class AssessmentProfileController extends Controller
         return to_route('assessment-profiles.index');
     }
 
+    public function archive(AssessmentProfile $assessmentProfile, ArchiveAssessmentProfile $archive): RedirectResponse
+    {
+        Gate::authorize('archive', $assessmentProfile);
+
+        try {
+            $archive->archiveProfile($assessmentProfile, $this->requestUser());
+        } catch (ProfileVersionException $exception) {
+            return back()->withErrors(['archive' => $exception->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Perfil arquivado. Nada foi eliminado: as turmas que o usam mantêm a versão e os resultados, e o perfil deixa de ser sugerido.')]);
+
+        return to_route('assessment-profiles.index');
+    }
+
+    public function restore(AssessmentProfile $assessmentProfile, ArchiveAssessmentProfile $archive): RedirectResponse
+    {
+        Gate::authorize('restore', $assessmentProfile);
+
+        try {
+            $archive->restoreProfile($assessmentProfile, $this->requestUser());
+        } catch (ProfileVersionException $exception) {
+            return back()->withErrors(['archive' => $exception->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Perfil recuperado. Volta a ser sugerido para novas utilizações.')]);
+
+        return to_route('assessment-profiles.index');
+    }
+
     public function reuseForm(AssessmentProfile $assessmentProfile): Response
     {
         Gate::authorize('update', $assessmentProfile);
+        // Um perfil arquivado não é sugerido como origem: recupera-se primeiro.
+        abort_if($assessmentProfile->isArchived(), 422, __('Este perfil está arquivado. Recupere-o antes de o reutilizar.'));
 
         return Inertia::render('assessment-profiles/Reuse', [
             'profile' => $this->reuseProfile($assessmentProfile),
@@ -311,6 +354,52 @@ class AssessmentProfileController extends Controller
         );
 
         return to_route('assessment-profiles.index');
+    }
+
+    /**
+     * O estado do perfil, como o professor o lê. Um perfil cujas versões estão
+     * todas substituídas ou arquivadas, sem nenhuma em preparação, não está «em
+     * preparação»: não tem versão disponível.
+     */
+    protected function statusLabel(AssessmentProfile $profile, bool $hasDraft): string
+    {
+        if ($profile->isArchived()) {
+            return __('Arquivado');
+        }
+
+        if ($profile->current_version_id !== null && $profile->currentVersion !== null) {
+            return $profile->currentVersion->status->userLabel();
+        }
+
+        if ($hasDraft || ! $profile->versions()->exists()) {
+            return ProfileVersionStatus::Draft->userLabel();
+        }
+
+        return __('Sem versão disponível');
+    }
+
+    /**
+     * A ligação a «Preparar o ano letivo» na lista de perfis: o ano letivo mais
+     * recente (o que a organização está a preparar) sem nenhum perfil, havendo
+     * perfis disponíveis noutros anos.
+     *
+     * @return array{ulid: string, label: string}|null
+     */
+    protected function prepareYearOffer(): ?array
+    {
+        if (! Gate::allows('create', AssessmentProfile::class)) {
+            return null;
+        }
+
+        $year = AcademicYear::query()->orderByDesc('starts_on')->first();
+
+        if ($year === null
+            || AssessmentProfile::query()->where('academic_year_id', $year->id)->exists()
+            || ! AssessmentProfile::query()->suggestible()->where('academic_year_id', '!=', $year->id)->exists()) {
+            return null;
+        }
+
+        return ['ulid' => $year->ulid, 'label' => $year->label];
     }
 
     /**

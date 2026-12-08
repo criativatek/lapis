@@ -47,10 +47,30 @@ class AssessmentProfilePolicy
         return $user->ownsCurrentOrganization();
     }
 
+    /**
+     * Arquivar um perfil (ou a sua versão disponível) é decisão de quem gere os
+     * perfis da organização — a mesma porta de `update`. Não elimina nada.
+     */
+    public function archive(User $user, AssessmentProfile $profile): bool
+    {
+        return $this->update($user, $profile);
+    }
+
+    /** Recuperar um perfil ou uma versão arquivados: a mesma porta de `update`. */
+    public function restore(User $user, AssessmentProfile $profile): bool
+    {
+        return $this->update($user, $profile);
+    }
+
     public function delete(User $user, AssessmentProfile $profile): bool
     {
-        // No active version yet — still a draft-only profile. Deleting one that
-        // has results behind it is a destructive, audited operation (§22.5).
-        return $user->ownsCurrentOrganization() && $profile->current_version_id === null;
+        // Sem versão disponível E sem nunca ter tido uma — um perfil só de rascunho.
+        // «Sem versão disponível» sozinho não chega: um perfil cuja versão foi
+        // arquivada também tem `current_version_id` nulo e tem história. Eliminar
+        // um perfil com resultados é uma operação destrutiva e auditada (§22.5).
+        return $user->ownsCurrentOrganization()
+            && $profile->current_version_id === null
+            && ! $profile->isArchived()
+            && ! $profile->versions()->whereIn('status', ['active', 'superseded', 'retired'])->exists();
     }
 }

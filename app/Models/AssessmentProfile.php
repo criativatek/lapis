@@ -5,12 +5,14 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToOrganization;
 use Database\Factories\AssessmentProfileFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 /**
  * The stable container for an assessment rule. Holds no weights, scales or
@@ -26,6 +28,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string|null $description
  * @property int|null $current_version_id
  * @property bool $is_institutional_template
+ * @property Carbon|null $archived_at
+ * @property int|null $archived_by
  */
 #[Fillable(['academic_year_id', 'subject_id', 'name', 'description'])]
 class AssessmentProfile extends Model
@@ -40,7 +44,25 @@ class AssessmentProfile extends Model
     {
         return [
             'is_institutional_template' => 'boolean',
+            'archived_at' => 'datetime',
         ];
+    }
+
+    public function isArchived(): bool
+    {
+        return $this->archived_at !== null;
+    }
+
+    /**
+     * Os perfis que se podem sugerir para uma utilização nova: com uma versão
+     * disponível e não arquivados. É a única definição de «disponível para
+     * novas utilizações» — os seletores e a validação partilham-na.
+     *
+     * @param  Builder<AssessmentProfile>  $query
+     */
+    public function scopeSuggestible(Builder $query): void
+    {
+        $query->whereNotNull('current_version_id')->whereNull('archived_at');
     }
 
     /**

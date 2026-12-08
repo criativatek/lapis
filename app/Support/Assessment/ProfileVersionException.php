@@ -27,7 +27,32 @@ class ProfileVersionException extends RuntimeException
 
     public static function nothingToDuplicate(): self
     {
-        return new self(__('Só se pode duplicar um perfil que já tenha uma versão disponível.'));
+        return new self(__('Só se pode duplicar um perfil que já tenha uma versão disponível e não esteja arquivado.'));
+    }
+
+    public static function alreadyArchived(): self
+    {
+        return new self(__('Este perfil já está arquivado.'));
+    }
+
+    public static function notArchived(): self
+    {
+        return new self(__('Este perfil não está arquivado.'));
+    }
+
+    public static function noAvailableVersionToArchive(): self
+    {
+        return new self(__('Este perfil não tem nenhuma versão disponível para arquivar.'));
+    }
+
+    public static function notRestorable(): self
+    {
+        return new self(__('Só se pode recuperar uma versão que tenha sido arquivada.'));
+    }
+
+    public static function alreadyHasAvailableVersion(): self
+    {
+        return new self(__('Este perfil já tem outra versão disponível. Só pode haver uma de cada vez: arquive essa primeiro, se quiser recuperar esta.'));
     }
 
     public static function nameTaken(): self

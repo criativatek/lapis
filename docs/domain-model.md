@@ -233,7 +233,11 @@ uma coluna dessa questão.
 ## 3. Perfis de avaliação e versões
 
 - **`assessment_profiles`**: a identidade estável (nome, disciplina, ano letivo,
-  `current_version_id`). Tem eliminação lógica.
+  `current_version_id`). Tem eliminação lógica. `archived_at` (e `archived_by`)
+  marca um perfil **arquivado**: deixa de ser sugerido para utilizações novas,
+  sem eliminar nem alterar nada do que já foi avaliado. O perfil não tem coluna de
+  estado: «disponível» é `current_version_id` não nulo, e «disponível para
+  utilizações novas» é isso e `archived_at` nulo (`AssessmentProfile::suggestible()`).
   **`assessment_profile_grade_levels`** lista os anos de escolaridade que cobre.
 - **`assessment_profile_versions`**: a regra. Guarda a escala, o modo dos pesos,
   o modo do resultado do período, o modo do acumulado, o tratamento das ausências
@@ -265,7 +269,24 @@ nem `profile_version_coverage_rules`.
 **Rótulos para o utilizador.** Os estados guardados não mudam; a interface diz
 `draft` → «Em preparação», `active` → «Disponível», `superseded` e `retired` →
 «Arquivada» (com «substituída pela versão N» quando há substituta).
-`ProfileVersionStatus::userLabel()` é a única tradução.
+`ProfileVersionStatus::userLabel()` é a única tradução. Um perfil arquivado diz-se
+«Arquivado»; um perfil sem versão disponível nem em preparação, «Sem versão
+disponível» (nunca «Em preparação»).
+
+**Arquivar (9.3).** Arquivar um perfil põe `archived_at`; arquivar a **versão
+disponível** passa-a de `active` a `retired` e limpa `current_version_id` (a mesma
+escrita controlada de `ActivateProfileVersion` sobre uma linha congelada, nunca no
+conteúdo da regra). Recuperar desfaz-o: um perfil volta a ser sugerido; uma versão
+`retired` volta a `active`, só se o perfil não tiver outra versão disponível (só
+há uma de cada vez). Nada se elimina e as turmas mantêm a versão que têm: o cálculo
+lê sempre a versão da própria turma. O que muda é o que se **sugere**: seletores de
+perfil das turmas, oferta de «Rever e aplicar alterações», origem de uma
+reutilização ou duplicação. O servidor recusa uma atribuição **nova** (criar
+turma, trocar perfil, migrar) para uma versão `retired` ou de um perfil arquivado
+(`AssessmentProfileVersion::assignmentRefusal()`); uma turma que já a usa guarda o
+formulário sem problema. Um perfil com versões ativas, substituídas ou retiradas
+nunca é elegível para eliminação (`AssessmentProfilePolicy::delete`). Só quem gere
+os perfis (`AssessmentProfilePolicy::archive`/`restore`, a porta de `update`).
 
 **Ações sobre as versões** (todas só do responsável que a `AssessmentProfilePolicy`
 já autoriza, nenhuma toca numa turma, classificação ou momento):
@@ -284,10 +305,24 @@ já autoriza, nenhuma toca numa turma, classificação ou momento):
   reutilização entre anos; versão 1 em preparação. Evento
   `assessment_profile.duplicated`.
 - *Aplicar a uma turma* (`classes.profile-migration.*`, `classes.profile.update`):
-  `SchoolClassPolicy::applyProfileVersion` (titular e coprofessores; não os
-  observadores).
-- Uma versão nova em preparação herda da versão disponível as regras de mínimos
-  e, por domínio, as contagens esperadas/mínimas de elementos.
+  `SchoolClassPolicy::applyProfileVersion` (**só o professor titular**, pivot
+  `owner`, nos dois modelos; não os coprofessores, os observadores nem o
+  responsável de uma instituição que não leciona a turma — numa organização
+  pessoal, uma turma sem titular cai no dono que a leciona). Alargar a regra numa
+  instituição é uma decisão de produto por tomar.
+- Uma versão nova em preparação herda da versão disponível (ou, se esta foi
+  arquivada, da mais recente) as regras de mínimos e, por domínio, as contagens
+  esperadas/mínimas de elementos.
+- *Domínios removidos* (9.6): uma pontuação dada a um domínio que a versão atual
+  da turma já não tem **fica guardada** e mostra-se no contexto da versão em que
+  foi registada («Domínio X — versão 2 do perfil; fora do cálculo atual»,
+  `RemovedDomainContext`). Nunca regressa ao cálculo atual e os momentos
+  consolidados nunca se recalculam.
+- *Preparar o ano letivo* (9.4, `academic-years/{ano}/prepare`): reutiliza vários
+  perfis disponíveis de outros anos pelo mesmo mecanismo da reutilização de um
+  perfil (`PrepareAcademicYear`); as cópias nascem em preparação e nada mais se
+  copia (turmas, alunos, classificações, pontuações, registos, medidas,
+  intervenções).
 
 ---
 

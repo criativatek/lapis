@@ -112,6 +112,40 @@ class AssessmentProfileVersion extends Model
         return $this->hasMany(ProfileVersionPeriod::class);
     }
 
+    /**
+     * Pode ser atribuída a uma turma numa NOVA utilização: disponível (ativa)
+     * e de um perfil que existe e não está arquivado. Uma turma que já a usa
+     * não passa por aqui — mantém a versão que tem.
+     */
+    public function isAssignableToClass(): bool
+    {
+        return $this->assignmentRefusal() === null;
+    }
+
+    /**
+     * Porque é que esta versão não se pode atribuir a uma turma numa utilização
+     * nova (mensagem para o professor), ou null se pode. Uma só fonte para o
+     * formulário, a troca de perfil e a migração.
+     */
+    public function assignmentRefusal(): ?string
+    {
+        $profile = $this->profile;
+
+        if ($profile !== null && $profile->isArchived()) {
+            return __('Este perfil está arquivado e não pode ser associado a uma turma. Recupere-o primeiro.');
+        }
+
+        if ($this->status === ProfileVersionStatus::Retired) {
+            return __('Esta versão do perfil está arquivada e não pode ser associada a uma turma. Recupere-a primeiro.');
+        }
+
+        if ($this->status !== ProfileVersionStatus::Active || $profile === null) {
+            return __('Só um perfil ativo pode ser associado a uma turma.');
+        }
+
+        return null;
+    }
+
     public function isFrozen(): bool
     {
         return $this->frozen_at !== null;

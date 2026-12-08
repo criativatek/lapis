@@ -7,7 +7,11 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (29) is what GenerateDataExport writes today. Version 29 (E08) adds the
+ * CURRENT (30) is what GenerateDataExport writes today. Version 30 adds
+ * `assessment_profiles[].archived_at` (ISO 8601 or null): an archived profile stays archived after a
+ * restore, so it is not suggested again for new uses. Absent in a backup ≤29 ⇒ null (not archived),
+ * and nothing else changes; v30 is refused by earlier code (unsupported newer), which would otherwise
+ * drop the field and offer the profile again. Version 29 (E08) adds the
  * `legacy_conversion` ORIGIN to `assessment_moments`: the header that integrates a Pauta or an interim
  * assessment kept before the consolidation (no new column). Such a moment carries exactly ONE Pauta
  * (in the column of its own reading, the other null) or the interim assessment, version 1, never a
@@ -184,7 +188,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 29;
+    public const int CURRENT = 30;
 
     public const int MINIMUM_SUPPORTED = 2;
 

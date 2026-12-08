@@ -15,6 +15,8 @@ final class BuildYearReusePackage
     public function handle(AssessmentProfile $source, AcademicYear $target): array
     {
         abort_if($source->academic_year_id === $target->id, 422, __('Escolha um ano letivo diferente do atual.'));
+        // Um perfil arquivado não é sugerido para novas utilizações: recupera-se primeiro.
+        abort_if($source->isArchived(), 422, __('Este perfil está arquivado. Recupere-o antes de o reutilizar.'));
 
         $package = $this->generate->handle(['assessment_profiles' => [$source->ulid]]);
         $package['payload']['assessment_profiles'][0]['academic_year_label'] = $target->label;
