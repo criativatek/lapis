@@ -22,6 +22,7 @@ use App\Services\Assessment\InstrumentBuilder;
 use App\Services\Assessment\InstrumentCompleteness;
 use App\Services\Assessment\InstrumentEligibility;
 use App\Services\Assessment\RecordScores;
+use App\Services\Assessment\RemovedDomainContext;
 use App\Services\Assessment\WriteInstrumentResults;
 use App\Services\Audit\AuditLog;
 use App\Services\Import\Correction\WriteLapisGrid;
@@ -52,6 +53,7 @@ class InstrumentController extends Controller
         protected AuditLog $audit,
         protected BuildResultsAnalysis $resultsAnalysis,
         protected InstrumentEligibility $eligibility,
+        protected RemovedDomainContext $removedDomains,
     ) {}
 
     public function index(): Response
@@ -260,7 +262,7 @@ class InstrumentController extends Controller
                 ]),
             ],
             'schoolClass' => ['ulid' => $instrument->schoolClass->ulid, 'label' => $instrument->schoolClass->label],
-            ...$this->formOptions($instrument->schoolClass),
+            ...$this->formOptions($instrument->schoolClass, $this->removedDomainOptions($instrument)),
         ]);
     }
 
@@ -608,6 +610,11 @@ class InstrumentController extends Controller
             ->get()
             ->keyBy('enrollment_id');
 
+        $domainContext = $this->removedDomains->for(
+            $instrument->schoolClass,
+            $instrument->items->flatMap(fn (InstrumentItem $item) => $item->domainAllocations->pluck('domain_id')),
+        );
+
         return Inertia::render('instruments/Grid', [
             // Questions without a domain never reach the engine, so a grid full
             // of marks can still say «Por classificar» on every row. The grid
@@ -650,7 +657,10 @@ class InstrumentController extends Controller
                     'domain_id' => (int) $allocation->domain_id,
                     'name' => $allocation->domain->name,
                     'percent' => (float) $allocation->allocation_percent,
-                ]),
+                    // Um domínio que a versão do perfil da turma já não tem: as
+                    // pontuações ficam, ditas no contexto da versão em que foram dadas.
+                    'context_note' => $domainContext[(int) $allocation->domain_id]['note'] ?? null,
+                ])->values()->all(),
             ]),
             'students' => $enrollments->map(fn (Enrollment $enrollment) => [
                 'enrollment_id' => $enrollment->id,
@@ -1040,9 +1050,35 @@ class InstrumentController extends Controller
     }
 
     /**
+     * Na edição, os domínios que o instrumento já usa mas a versão do perfil da
+     * turma deixou de ter continuam escolhíveis nessa linha, ditos no contexto da
+     * versão em que existiam — nunca um campo em branco.
+     *
+     * @return list<array{id: int, label: string}>
+     */
+    protected function removedDomainOptions(Instrument $instrument): array
+    {
+        $context = $this->removedDomains->for(
+            $instrument->schoolClass,
+            $instrument->items->flatMap(fn (InstrumentItem $item) => $item->domainAllocations->pluck('domain_id')),
+        );
+
+        $options = [];
+
+        foreach ($context as $domainId => $entry) {
+            if ($entry['outside_calculation']) {
+                $options[] = ['id' => $domainId, 'label' => $entry['label']];
+            }
+        }
+
+        return $options;
+    }
+
+    /**
+     * @param  list<array{id: int, label: string}>  $removedDomains  só na edição de um instrumento
      * @return array<string, mixed>
      */
-    protected function formOptions(SchoolClass $class): array
+    protected function formOptions(SchoolClass $class, array $removedDomains = []): array
     {
         return [
             'periods' => AcademicPeriod::where('academic_year_id', $class->academic_year_id)
@@ -1053,6 +1089,7 @@ class InstrumentController extends Controller
             // The domains this class's active profile version assesses.
             'domains' => $this->builder->domainsFor($class)
                 ->map(fn ($domain) => ['id' => $domain->id, 'label' => $domain->name])
+                ->concat($removedDomains)
                 ->values(),
         ];
     }

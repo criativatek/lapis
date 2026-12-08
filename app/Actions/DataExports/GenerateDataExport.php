@@ -1762,6 +1762,8 @@ class GenerateDataExport
             'subject' => $profile->subject?->name,
             'grade_levels' => $profile->gradeLevels->pluck('grade_level')->all(),
             'is_institutional_template' => $profile->is_institutional_template,
+            // Um perfil arquivado continua arquivado depois do restauro (schema v30).
+            'archived_at' => $profile->archived_at?->toIso8601String(),
         ];
     }
 

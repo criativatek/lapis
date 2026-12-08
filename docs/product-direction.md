@@ -1055,3 +1055,14 @@ que serve — o ano letivo para tudo, disciplinas e turma para trabalhar com tur
 perfil só «Para avaliar». O próximo passo é sempre um que a pessoa pode executar. Ficam
 por decidir: se a lista pode ser dispensada depois de haver ano letivo, e o que mostrar
 do dia e da semana num ano que não contém a data de hoje.
+
+**0.224.0 — 9.3 a 9.6.** Um perfil arquiva-se por uma marca própria e a versão disponível
+pelo estado «arquivada», sem tocar no conteúdo da regra; as turmas mantêm a versão que
+têm, e o que é arquivado deixa de ser sugerido e é recusado pelo servidor em atribuições
+novas. A recuperação é um ato expresso de quem gere os perfis. «Preparar este ano letivo»
+é uma página única e facultativa sobre a reutilização que já existia; só leva perfis.
+Aplicar uma versão nova cabe só ao titular da turma, nos dois modelos — regra restritiva.
+**Por decidir:** se, numa instituição, a competência se alarga a coprofessores, ao
+responsável da organização ou a uma função delegada. As pontuações de um domínio removido
+aparecem identificadas com a versão em que foram usadas e ficam fora do cálculo atual; os
+momentos consolidados não mudam.

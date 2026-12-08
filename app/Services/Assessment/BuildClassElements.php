@@ -8,7 +8,6 @@ use App\Domain\Assessment\CalculationRule;
 use App\Domain\Assessment\ScaleBand;
 use App\Domain\Assessment\ScoreInput;
 use App\Models\AcademicPeriod;
-use App\Models\Domain;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\ResultState;
@@ -49,6 +48,7 @@ class BuildClassElements
         protected CalculationEngine $engine,
         protected ScaleProposalResolver $proposals,
         protected InstrumentEligibility $eligibility = new InstrumentEligibility,
+        protected RemovedDomainContext $removedDomains = new RemovedDomainContext,
     ) {}
 
     /**
@@ -98,7 +98,7 @@ class BuildClassElements
 
         [$rule, $domainWeights, $scaleBands] = $this->configuration($version);
         $scale = $version->scale()->with('levels')->first();
-        $domainNames = $this->domainNames($instruments);
+        $domainNames = $this->removedDomains->for($class, $this->domainIds($instruments));
 
         $elements = [];
         foreach ($instruments as $instrument) {
@@ -132,7 +132,7 @@ class BuildClassElements
     /**
      * O que o elemento É — o mesmo para toda a turma, dito uma vez.
      *
-     * @param  array<int, string>  $domainNames
+     * @param  array<int, array{name: string, outside_calculation: bool, last_version_number: int|null, label: string, note: string|null}>  $domainNames
      * @return array<string, mixed>
      */
     protected function elementRow(Instrument $instrument, array $domainNames): array
@@ -142,9 +142,15 @@ class BuildClassElements
         foreach ($instrument->items as $item) {
             foreach ($item->domainAllocations as $allocation) {
                 $domainId = (int) $allocation->domain_id;
+                // Um domínio que a versão da turma já não tem diz-se no contexto da
+                // versão em que foi usado (9.6): as pontuações ficam e vêem-se, mas
+                // fora do cálculo atual.
+                // A marca só existe quando é verdade: o documento de um domínio que
+                // continua na versão fica byte a byte como era.
                 $domains[$domainId] ??= [
                     'domain_id' => $domainId,
-                    'name' => $domainNames[$domainId] ?? '(domínio removido)',
+                    'name' => $domainNames[$domainId]['label'] ?? __('Domínio removido'),
+                    ...(($domainNames[$domainId]['outside_calculation'] ?? true) ? ['outside_calculation' => true] : []),
                 ];
             }
         }
@@ -366,9 +372,9 @@ class BuildClassElements
 
     /**
      * @param  Collection<int, Instrument>  $instruments
-     * @return array<int, string>
+     * @return list<int>
      */
-    protected function domainNames(Collection $instruments): array
+    protected function domainIds(Collection $instruments): array
     {
         $ids = [];
 
@@ -380,16 +386,6 @@ class BuildClassElements
             }
         }
 
-        if ($ids === []) {
-            return [];
-        }
-
-        /** @var array<int, string> $names */
-        $names = Domain::query()
-            ->whereIn('id', array_keys($ids))
-            ->pluck('name', 'id')
-            ->all();
-
-        return $names;
+        return array_keys($ids);
     }
 }

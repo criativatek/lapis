@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
 import Index from './Index.vue';
 
-const mocks = vi.hoisted(() => ({ post: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+    post: vi.fn(),
+    routerPost: vi.fn(),
+    errors: {} as Record<string, string>,
+}));
 
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({
@@ -19,8 +23,9 @@ vi.mock('@inertiajs/vue3', () => ({
             () =>
                 h('a', attrs, slots.default?.()),
     }),
-    router: { delete: vi.fn() },
+    router: { delete: vi.fn(), post: mocks.routerPost },
     useForm: () => ({ post: mocks.post }),
+    usePage: () => ({ props: { errors: mocks.errors } }),
 }));
 
 const stubs = {
@@ -74,11 +79,27 @@ const profile = {
     status_label: 'Disponível',
     current_version_number: 1,
     has_draft: true,
+    archived: false,
+    can_delete: false,
 };
 
-function mountIndex(canManage: boolean) {
+const archivedProfile = {
+    ...profile,
+    ulid: 'p2',
+    name: 'Matemática 7.º',
+    is_active: true,
+    status_label: 'Arquivado',
+    has_draft: false,
+    archived: true,
+};
+
+function mountIndex(
+    canManage: boolean,
+    profiles: Array<typeof profile> = [profile],
+    extra: Record<string, unknown> = {},
+) {
     return mount(Index, {
-        props: { profiles: [profile], canManage },
+        props: { profiles, canManage, ...extra },
         global: { stubs },
     });
 }
@@ -117,6 +138,89 @@ describe('Perfis de avaliação — lista', () => {
             '/assessment-profiles/p1/activate',
             expect.objectContaining({ preserveScroll: true }),
         );
+    });
+
+    it('asks before archiving and says nothing is deleted and the classes keep their version', async () => {
+        mocks.routerPost.mockClear();
+        const wrapper = mountIndex(true);
+
+        await wrapper.get('[data-test="archive-profile"]').trigger('click');
+        const text = wrapper.text();
+        expect(text).toContain('Nada é eliminado');
+        expect(text).toContain('mantêm a versão que têm');
+        expect(text).toContain('resultados não mudam');
+        expect(text).toContain('deixa de ser sugerido');
+        expect(mocks.routerPost).not.toHaveBeenCalled();
+
+        await wrapper.get('[data-test="confirm-archive"]').trigger('click');
+        expect(mocks.routerPost).toHaveBeenCalledWith(
+            '/assessment-profiles/p1/archive',
+            {},
+            expect.objectContaining({ preserveScroll: true }),
+        );
+    });
+
+    it('lists archived profiles apart, in a closed group, with «Arquivado» and «Recuperar perfil»', async () => {
+        mocks.routerPost.mockClear();
+        const wrapper = mountIndex(true, [profile, archivedProfile]);
+
+        const group = wrapper.get('[data-test="archived-profiles"]');
+        expect(group.element.tagName).toBe('DETAILS');
+        expect(group.attributes('open')).toBeUndefined();
+        expect(group.text()).toContain('Matemática 7.º');
+        expect(group.get('[data-test="profile-status"]').text()).toBe(
+            'Arquivado',
+        );
+        // O arquivado não está na lista ativa.
+        expect(wrapper.get('[data-test="profile-list"]').text()).not.toContain(
+            'Matemática 7.º',
+        );
+
+        await group.get('[data-test="restore-profile"]').trigger('click');
+        expect(group.text()).toContain('Recuperar perfil');
+        expect(mocks.routerPost).toHaveBeenCalledWith(
+            '/assessment-profiles/p2/restore',
+            {},
+            expect.objectContaining({ preserveScroll: true }),
+        );
+    });
+
+    it('does not offer archive or recover to someone who only consults', () => {
+        const wrapper = mountIndex(false, [profile, archivedProfile]);
+
+        expect(wrapper.find('[data-test="archive-profile"]').exists()).toBe(
+            false,
+        );
+        expect(wrapper.find('[data-test="restore-profile"]').exists()).toBe(
+            false,
+        );
+    });
+
+    it('offers the optional year preparation when the server says so', () => {
+        const without = mountIndex(true);
+        expect(without.find('[data-test="prepare-year-offer"]').exists()).toBe(
+            false,
+        );
+
+        const wrapper = mountIndex(true, [profile], {
+            prepareYear: { ulid: 'y2', label: '2027/2028' },
+        });
+        const offer = wrapper.get('[data-test="prepare-year-offer"]');
+        expect(offer.text()).toContain('2027/2028');
+        expect(offer.text()).toContain('é opcional');
+        expect(offer.get('a').attributes('href')).toBe(
+            '/academic-years/y2/prepare',
+        );
+    });
+
+    it('shows the delete button only when the server says the profile is deletable', () => {
+        const withDelete = mountIndex(true, [{ ...profile, can_delete: true }]);
+        expect(withDelete.find('button[aria-label="Eliminar"]').exists()).toBe(
+            true,
+        );
+        expect(
+            mountIndex(true).find('button[aria-label="Eliminar"]').exists(),
+        ).toBe(false);
     });
 
     it('says «Ver» instead of «Editar» for someone who only consults', () => {

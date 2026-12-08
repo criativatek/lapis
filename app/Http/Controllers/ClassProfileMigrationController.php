@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\AssessmentProfileVersion;
-use App\Models\ProfileVersionStatus;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Assessment\MigrateClassProfile;
@@ -30,9 +29,9 @@ class ClassProfileMigrationController extends Controller
         $toVersion = AssessmentProfileVersion::query()
             ->where('ulid', (string) $request->query('to'))->first();
 
-        if ($toVersion === null || $toVersion->status !== ProfileVersionStatus::Active) {
+        if ($toVersion === null || ! $toVersion->isAssignableToClass()) {
             return redirect()->route('classes.show', $class)
-                ->withErrors(['assessment_profile_version_id' => __('Só um perfil ativo pode ser associado a uma turma.')]);
+                ->withErrors(['assessment_profile_version_id' => $toVersion?->assignmentRefusal() ?? __('Só um perfil ativo pode ser associado a uma turma.')]);
         }
 
         return Inertia::render('classes/ProfileMigration', [

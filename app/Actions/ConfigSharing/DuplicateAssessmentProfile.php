@@ -27,7 +27,8 @@ final class DuplicateAssessmentProfile
 
     public function handle(AssessmentProfile $source, string $name, User $actor): AssessmentProfile
     {
-        if ($source->current_version_id === null) {
+        // Um perfil arquivado não é sugerido como origem: recupera-se primeiro.
+        if ($source->current_version_id === null || $source->isArchived()) {
             throw ProfileVersionException::nothingToDuplicate();
         }
 

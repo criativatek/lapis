@@ -10,7 +10,6 @@ use App\Models\Classification;
 use App\Models\ClassificationScope;
 use App\Models\ClassificationStatus;
 use App\Models\ClassProfileMigration;
-use App\Models\ProfileVersionStatus;
 use App\Models\Scale;
 use App\Models\SchoolClass;
 use App\Models\User;
@@ -182,8 +181,10 @@ class MigrateClassProfile
 
     public function migrate(SchoolClass $class, AssessmentProfileVersion $toVersion, string $reason, User $actor, ?User $onBehalfOf = null): ClassProfileMigration
     {
-        if ($toVersion->status !== ProfileVersionStatus::Active) {
-            throw ProfileMigrationException::notActive();
+        $refusal = $toVersion->assignmentRefusal();
+
+        if ($refusal !== null) {
+            throw new ProfileMigrationException($refusal);
         }
 
         return DB::transaction(function () use ($class, $toVersion, $reason, $actor, $onBehalfOf): ClassProfileMigration {

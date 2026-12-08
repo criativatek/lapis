@@ -103,7 +103,7 @@ class DashboardController extends Controller
         // «em preparação» não conclui o passo, mas diz-se que existe.
         $yearProfiles = fn () => AssessmentProfile::query()->where('academic_year_id', $selectedAcademicYear?->id);
         $hasAssessmentProfile = $selectedAcademicYear !== null
-            && $yearProfiles()->whereNotNull('current_version_id')->exists();
+            && $yearProfiles()->suggestible()->exists();
         $hasProfileInPreparation = $selectedAcademicYear !== null && ! $hasAssessmentProfile
             && $yearProfiles()->exists();
         $hasClass = $selectedYearClasses->isNotEmpty();

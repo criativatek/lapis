@@ -80,6 +80,18 @@ function destroy(year: AcademicYear): void {
                                         <Eye v-else class="size-4" />
                                     </Link>
                                 </Button>
+                                <!-- Opcional: reutilizar perfis de outros anos neste. Discreto,
+                                     sem passos nem obrigações. -->
+                                <Button
+                                    v-if="canManage"
+                                    as-child
+                                    variant="ghost"
+                                    size="sm"
+                                    class="min-h-11 md:min-h-0"
+                                    data-test="prepare-year-link"
+                                >
+                                    <Link :href="`/academic-years/${year.ulid}/prepare`">Preparar este ano letivo</Link>
+                                </Button>
                                 <Button
                                     v-if="canManage && year.status === 'draft'"
                                     variant="ghost"

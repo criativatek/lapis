@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import {
+    Archive,
+    ArchiveRestore,
+    CalendarCheck,
     CheckCircle2,
     Copy,
     Eye,
@@ -9,9 +12,10 @@ import {
     Plus,
     Trash2,
 } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
+import InputError from '@/components/InputError.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -35,12 +39,27 @@ type Profile = {
     status_label: string;
     current_version_number: number | null;
     has_draft: boolean;
+    archived: boolean;
+    can_delete: boolean;
 };
 
-defineProps<{
+const props = defineProps<{
     profiles: Profile[];
     canManage: boolean;
+    prepareYear?: { ulid: string; label: string } | null;
 }>();
+
+const page = usePage();
+const errors = computed(
+    () => (page.props.errors ?? {}) as Record<string, string | undefined>,
+);
+
+const activeProfiles = computed(() =>
+    props.profiles.filter((profile) => !profile.archived),
+);
+const archivedProfiles = computed(() =>
+    props.profiles.filter((profile) => profile.archived),
+);
 
 const availableOpen = ref(false);
 const pending = ref<Profile | null>(null);
@@ -61,6 +80,39 @@ function makeAvailable(): void {
             availableOpen.value = false;
         },
     });
+}
+
+const archiveOpen = ref(false);
+const archiving = ref<Profile | null>(null);
+
+function askArchive(profile: Profile): void {
+    archiving.value = profile;
+    archiveOpen.value = true;
+}
+
+function archive(): void {
+    if (archiving.value === null) {
+        return;
+    }
+
+    router.post(
+        `/assessment-profiles/${archiving.value.ulid}/archive`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                archiveOpen.value = false;
+            },
+        },
+    );
+}
+
+function restore(profile: Profile): void {
+    router.post(
+        `/assessment-profiles/${profile.ulid}/restore`,
+        {},
+        { preserveScroll: true },
+    );
 }
 
 function destroy(profile: Profile): void {
@@ -101,13 +153,31 @@ function destroy(profile: Profile): void {
             </template>
         </EmptyState>
 
+        <div
+            v-if="prepareYear"
+            class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-primary/25 bg-primary/5 px-4 py-3 text-sm"
+            data-test="prepare-year-offer"
+        >
+            <p>
+                O ano letivo {{ prepareYear.label }} ainda não tem perfis. Pode
+                reutilizar os de outros anos, se quiser — é opcional.
+            </p>
+            <Button as-child variant="outline" size="sm" class="min-h-11 md:min-h-0">
+                <Link :href="`/academic-years/${prepareYear.ulid}/prepare`"
+                    ><CalendarCheck class="size-4" /> Preparar este ano letivo</Link
+                >
+            </Button>
+        </div>
+
+        <InputError :message="errors.archive" />
+
         <ul
-            v-else
+            v-if="activeProfiles.length > 0"
             class="divide-y divide-border rounded-xl border border-border"
             data-test="profile-list"
         >
             <li
-                v-for="profile in profiles"
+                v-for="profile in activeProfiles"
                 :key="profile.ulid"
                 class="space-y-2 px-4 py-3 text-sm"
                 data-test="profile-row"
@@ -199,9 +269,20 @@ function destroy(profile: Profile): void {
                         >
                     </Button>
                     <Button
-                        v-if="canManage && !profile.is_active"
+                        v-if="canManage"
+                        variant="ghost"
+                        size="sm"
+                        class="min-h-11 md:min-h-0"
+                        data-test="archive-profile"
+                        @click="askArchive(profile)"
+                    >
+                        <Archive class="size-4" /> Arquivar
+                    </Button>
+                    <Button
+                        v-if="canManage && profile.can_delete"
                         variant="ghost"
                         size="icon"
+                        class="min-h-11 min-w-11 md:min-h-0 md:min-w-0"
                         aria-label="Eliminar"
                         @click="destroy(profile)"
                     >
@@ -210,6 +291,97 @@ function destroy(profile: Profile): void {
                 </div>
             </li>
         </ul>
+
+        <!-- Os arquivados ficam à parte e fechados: não se sugerem para novas
+             utilizações, mas nada se perdeu. -->
+        <details
+            v-if="archivedProfiles.length > 0"
+            class="rounded-xl border border-border"
+            data-test="archived-profiles"
+        >
+            <summary
+                class="flex min-h-11 cursor-pointer items-center px-4 py-3 text-sm font-medium"
+            >
+                Arquivados ({{ archivedProfiles.length }})
+            </summary>
+            <ul class="divide-y divide-border border-t border-border">
+                <li
+                    v-for="profile in archivedProfiles"
+                    :key="profile.ulid"
+                    class="space-y-2 px-4 py-3 text-sm"
+                    data-test="archived-profile-row"
+                >
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span class="font-medium">{{ profile.name }}</span>
+                        <Badge
+                            variant="secondary"
+                            :class="statusToneClasses('archived')"
+                            data-test="profile-status"
+                        >
+                            {{ profile.status_label }}
+                        </Badge>
+                    </div>
+                    <p class="text-muted-foreground">
+                        {{ profile.subject }} · {{ profile.academic_year
+                        }}<template v-if="profile.grade_levels_label">
+                            · {{ profile.grade_levels_label }}</template
+                        >
+                    </p>
+                    <div class="-ml-2 flex flex-wrap items-center gap-1">
+                        <Button
+                            as-child
+                            variant="ghost"
+                            size="sm"
+                            class="min-h-11 md:min-h-0"
+                        >
+                            <Link
+                                :href="`/assessment-profiles/${profile.ulid}/versions`"
+                                ><History class="size-4" /> Versões</Link
+                            >
+                        </Button>
+                        <Button
+                            v-if="canManage"
+                            variant="ghost"
+                            size="sm"
+                            class="min-h-11 md:min-h-0"
+                            data-test="restore-profile"
+                            @click="restore(profile)"
+                        >
+                            <ArchiveRestore class="size-4" /> Recuperar perfil
+                        </Button>
+                    </div>
+                </li>
+            </ul>
+        </details>
+
+        <Dialog v-model:open="archiveOpen">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Arquivar o perfil?</DialogTitle>
+                    <DialogDescription>
+                        «{{ archiving?.name }}» deixa de ser sugerido para
+                        turmas novas. Nada é eliminado: as turmas que já o usam
+                        mantêm a versão que têm, com as suas pontuações e
+                        classificações, e os resultados não mudam. Pode
+                        recuperá-lo quando quiser.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter class="gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="archiveOpen = false"
+                        >Cancelar</Button
+                    >
+                    <Button
+                        type="button"
+                        data-test="confirm-archive"
+                        @click="archive"
+                        >Arquivar perfil</Button
+                    >
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
 
         <Dialog v-model:open="availableOpen">
             <DialogContent>

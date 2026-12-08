@@ -5,6 +5,7 @@ use App\Http\Controllers\AcademicCalendarImportController;
 use App\Http\Controllers\AcademicYearCalendarController;
 use App\Http\Controllers\AcademicYearContextController;
 use App\Http\Controllers\AcademicYearController;
+use App\Http\Controllers\AcademicYearPrepareController;
 use App\Http\Controllers\AccumulatedBreakdownController;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\ActivitySessionController;
@@ -277,6 +278,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // year selector, not the sidebar — the year is a context, not a menu item.
     Route::get('academic-years', [AcademicYearController::class, 'index'])->name('academic-years.index');
     Route::get('academic-years/create', [AcademicYearController::class, 'create'])->name('academic-years.create');
+    // «Preparar o ano letivo»: reutilizar perfis de outros anos. Opcional, sem passos.
+    Route::get('academic-years/{academic_year}/prepare', [AcademicYearPrepareController::class, 'show'])
+        ->middleware('module:assessment_profiles')->name('academic-years.prepare');
+    Route::post('academic-years/{academic_year}/prepare', [AcademicYearPrepareController::class, 'store'])
+        ->middleware('module:assessment_profiles')->name('academic-years.prepare.store');
     Route::post('academic-years', [AcademicYearController::class, 'store'])->name('academic-years.store');
     Route::get('academic-years/{academic_year}/edit', [AcademicYearController::class, 'edit'])->name('academic-years.edit');
     Route::put('academic-years/{academic_year}', [AcademicYearController::class, 'update'])->name('academic-years.update');
@@ -427,6 +433,14 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         ->middleware('module:assessment_profiles')->name('assessment-profiles.activate');
     Route::delete('assessment-profiles/{assessment_profile}', [AssessmentProfileController::class, 'destroy'])
         ->middleware('module:assessment_profiles')->name('assessment-profiles.destroy');
+    Route::post('assessment-profiles/{assessment_profile}/archive', [AssessmentProfileController::class, 'archive'])
+        ->middleware('module:assessment_profiles')->name('assessment-profiles.archive');
+    Route::post('assessment-profiles/{assessment_profile}/restore', [AssessmentProfileController::class, 'restore'])
+        ->middleware('module:assessment_profiles')->name('assessment-profiles.restore');
+    Route::post('assessment-profiles/{assessment_profile}/versions/archive', [AssessmentProfileVersionController::class, 'archiveVersion'])
+        ->middleware('module:assessment_profiles')->name('assessment-profiles.versions.archive');
+    Route::post('assessment-profiles/{assessment_profile}/versions/{version}/restore', [AssessmentProfileVersionController::class, 'restoreVersion'])
+        ->middleware('module:assessment_profiles')->name('assessment-profiles.versions.restore');
     Route::get('assessment-profiles/{assessment_profile}/versions', [AssessmentProfileVersionController::class, 'index'])
         ->middleware('module:assessment_profiles')->name('assessment-profiles.versions');
     Route::get('assessment-profiles/{assessment_profile}/versions/compare', [AssessmentProfileVersionController::class, 'compare'])

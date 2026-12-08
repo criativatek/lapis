@@ -4,7 +4,6 @@ namespace App\Http\Requests;
 
 use App\Models\AcademicYear;
 use App\Models\AssessmentProfileVersion;
-use App\Models\ProfileVersionStatus;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Rules\BelongsToCurrentOrganization;
@@ -59,11 +58,19 @@ class ClassRequest extends FormRequest
             'assessment_profile_version_id' => [
                 'nullable',
                 new BelongsToCurrentOrganization(AssessmentProfileVersion::class),
-                function (string $attribute, mixed $value, Closure $fail): void {
+                function (string $attribute, mixed $value, Closure $fail) use ($class): void {
                     $version = AssessmentProfileVersion::query()->whereKey($value)->first();
 
-                    if ($version !== null && ($version->status !== ProfileVersionStatus::Active || $version->profile === null)) {
-                        $fail(__('Só um perfil ativo pode ser associado a uma turma.'));
+                    // Uma turma que JÁ usa esta versão mantém-na (guardar a edição não é
+                    // uma atribuição nova): só uma atribuição nova é recusada.
+                    if ($class instanceof SchoolClass && (int) $class->assessment_profile_version_id === (int) $version?->id) {
+                        return;
+                    }
+
+                    $refusal = $version?->assignmentRefusal();
+
+                    if ($refusal !== null) {
+                        $fail($refusal);
                     }
                 },
             ],

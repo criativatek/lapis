@@ -34,7 +34,7 @@ final class ConfigurationSharingController extends Controller
             'academicYears' => AcademicYear::query()->orderByDesc('starts_on')->get(['ulid', 'label']),
             'subjects' => Subject::query()->orderBy('name')->get(['ulid', 'name', 'code']),
             'scales' => Scale::query()->whereNotNull('organization_id')->orderBy('name')->get(['ulid', 'name', 'kind']),
-            'assessmentProfiles' => AssessmentProfile::query()->with(['academicYear:id,label', 'subject:id,name,code'])->whereNotNull('current_version_id')->orderBy('name')->get()->map(fn ($profile): array => ['ulid' => $profile->ulid, 'name' => $profile->name, 'year' => $profile->academicYear->label, 'subject' => $profile->subject->name]),
+            'assessmentProfiles' => AssessmentProfile::query()->with(['academicYear:id,label', 'subject:id,name,code'])->suggestible()->orderBy('name')->get()->map(fn ($profile): array => ['ulid' => $profile->ulid, 'name' => $profile->name, 'year' => $profile->academicYear->label, 'subject' => $profile->subject->name]),
         ]]);
     }
 

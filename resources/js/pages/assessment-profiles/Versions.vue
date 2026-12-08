@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
+    Archive,
+    ArchiveRestore,
     ArrowLeft,
     CheckCircle2,
     Copy,
@@ -56,6 +58,7 @@ const props = defineProps<{
         academic_year: string;
         grade_levels_label: string;
         is_available: boolean;
+        archived?: boolean;
     };
     versions: Version[];
     classes: ClassRow[];
@@ -64,6 +67,8 @@ const props = defineProps<{
     canActivate: boolean;
     canDiscard: boolean;
     canDuplicate: boolean;
+    canArchiveVersion?: boolean;
+    canRestoreVersion?: boolean;
     hasDraft: boolean;
 }>();
 
@@ -105,6 +110,46 @@ function makeAvailable(): void {
             preserveScroll: true,
             onFinish: () => {
                 availableOpen.value = false;
+            },
+        },
+    );
+}
+
+const archiveOpen = ref(false);
+
+function archiveVersion(): void {
+    router.post(
+        `/assessment-profiles/${props.profile.ulid}/versions/archive`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                archiveOpen.value = false;
+            },
+        },
+    );
+}
+
+const restoreTarget = ref<Version | null>(null);
+const restoreOpen = ref(false);
+
+function askRestore(version: Version): void {
+    restoreTarget.value = version;
+    restoreOpen.value = true;
+}
+
+function restoreVersion(): void {
+    if (restoreTarget.value === null) {
+        return;
+    }
+
+    router.post(
+        `/assessment-profiles/${props.profile.ulid}/versions/${restoreTarget.value.ulid}/restore`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                restoreOpen.value = false;
             },
         },
     );
@@ -195,8 +240,28 @@ function discard(): void {
             impacto.
         </p>
 
+        <p
+            v-if="profile.archived"
+            class="rounded-md border border-border bg-muted/50 px-4 py-3 text-sm"
+            data-test="profile-archived-notice"
+        >
+            Este perfil está <strong>arquivado</strong>: não é sugerido para
+            turmas novas. As turmas que já o usam mantêm a versão e os
+            resultados. Recupere-o na lista de perfis para voltar a sugeri-lo.
+        </p>
+        <p
+            v-else-if="!profile.is_available && !hasDraft"
+            class="rounded-md border border-border bg-muted/50 px-4 py-3 text-sm"
+            data-test="no-available-notice"
+        >
+            Este perfil não tem nenhuma versão disponível, por isso não é
+            sugerido para turmas novas. As turmas que o usam mantêm a versão
+            que têm.
+        </p>
+
         <InputError :message="errors.discard" />
         <InputError :message="errors.duplicate" />
+        <InputError :message="errors.archive" />
 
         <section class="space-y-3" aria-labelledby="versions-title">
             <h3 id="versions-title" class="text-base font-semibold">
@@ -289,6 +354,26 @@ function discard(): void {
                                 ><GitCompare class="size-4" /> Comparar com a
                                 versão disponível</Link
                             >
+                        </Button>
+                        <Button
+                            v-if="canArchiveVersion && version.is_current"
+                            variant="ghost"
+                            size="sm"
+                            class="min-h-11 md:min-h-0"
+                            data-test="archive-version"
+                            @click="archiveOpen = true"
+                        >
+                            <Archive class="size-4" /> Arquivar versão
+                        </Button>
+                        <Button
+                            v-if="canRestoreVersion && version.status === 'retired'"
+                            variant="ghost"
+                            size="sm"
+                            class="min-h-11 md:min-h-0"
+                            data-test="restore-version"
+                            @click="askRestore(version)"
+                        >
+                            <ArchiveRestore class="size-4" /> Recuperar versão
                         </Button>
                         <Button
                             v-if="canActivate && version.status === 'draft'"
@@ -401,6 +486,65 @@ function discard(): void {
                         data-test="confirm-make-available"
                         @click="makeAvailable"
                         >Tornar disponível</Button
+                    >
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog v-model:open="archiveOpen">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Arquivar a versão disponível?</DialogTitle>
+                    <DialogDescription>
+                        O perfil fica sem versão disponível e deixa de ser
+                        sugerido para turmas novas. Nada é eliminado: as turmas
+                        que usam esta versão mantêm-na, e as pontuações e
+                        classificações não mudam. Pode recuperar a versão
+                        quando quiser.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter class="gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="archiveOpen = false"
+                        >Cancelar</Button
+                    >
+                    <Button
+                        type="button"
+                        data-test="confirm-archive-version"
+                        @click="archiveVersion"
+                        >Arquivar versão</Button
+                    >
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog v-model:open="restoreOpen">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle
+                        >Recuperar a versão
+                        {{ restoreTarget?.number }}?</DialogTitle
+                    >
+                    <DialogDescription>
+                        A versão volta a ser a versão disponível do perfil e
+                        volta a poder ser sugerida para turmas novas. Nenhuma
+                        turma é alterada.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter class="gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="restoreOpen = false"
+                        >Cancelar</Button
+                    >
+                    <Button
+                        type="button"
+                        data-test="confirm-restore-version"
+                        @click="restoreVersion"
+                        >Recuperar versão</Button
                     >
                 </DialogFooter>
             </DialogContent>
