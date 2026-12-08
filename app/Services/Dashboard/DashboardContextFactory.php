@@ -14,8 +14,10 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 /**
- * Resolve o DashboardContext de um professor: o ano letivo pela mesma
- * heurística que o resto da aplicação já usa (AcademicYearRetentionClassifier),
+ * Resolve o DashboardContext de um professor: o ano letivo que o chamador
+ * resolveu (o ESCOLHIDO, por ResolveSelectedAcademicYear — o mesmo do chip da
+ * barra superior) ou, sem ele, o ano em curso pela heurística que o resto da
+ * aplicação já usa (AcademicYearRetentionClassifier),
  * as turmas pelo escopo que o menu e as listas usam (`taughtBy` + `notArchived`),
  * os módulos pelo Entitlements, e — só com o módulo `lessons` legível — a
  * projeção SÓ DE LEITURA das ocorrências do horário na semana de hoje.
@@ -37,12 +39,21 @@ final class DashboardContextFactory
         private readonly ScheduleOccurrences $occurrences,
     ) {}
 
-    public function for(User $teacher, ?CarbonImmutable $now = null): DashboardContext
+    /**
+     * REGRA DO ANO ESCOLHIDO (decisão 9.7): tudo o que é do ano segue
+     * `$academicYear` — turmas, período, pendências, régua. Os blocos que são
+     * sobre HOJE só valem se hoje pertencer a esse ano (appliesToToday): as
+     * ocorrências do horário não são projetadas de outro ano. O que é pessoal
+     * e não é do ano (acontecimentos do calendário do professor, sessões das
+     * outras atividades) fica como era, para não esconder o dia real.
+     */
+    public function for(User $teacher, ?CarbonImmutable $now = null, ?AcademicYear $academicYear = null): DashboardContext
     {
         $now = ($now ?? CarbonImmutable::now())->setTimezone(DashboardContext::TIMEZONE);
 
         $academicYears = AcademicYear::query()->get();
-        $academicYear = $this->retentionClassifier->currentYearFor($academicYears);
+        $currentAcademicYear = $this->retentionClassifier->currentYearFor($academicYears);
+        $academicYear ??= $currentAcademicYear;
 
         /** @var EloquentCollection<int, SchoolClass> $classes */
         $classes = $academicYear === null
@@ -70,7 +81,7 @@ final class DashboardContextFactory
 
         $weekOccurrences = [];
 
-        if ($hasLessons) {
+        if ($hasLessons && DashboardContext::yearAppliesToToday($academicYear, $currentAcademicYear, $now)) {
             foreach ($classes as $class) {
                 $weekOccurrences[(int) $class->getKey()] = $this->occurrences->between($class, $weekStart, $weekEnd, null, true);
             }
@@ -91,6 +102,7 @@ final class DashboardContextFactory
             hasInterventions: $this->entitlements->canRead('interventions'),
             hasSelfAssessments: $this->entitlements->canRead('self_assessments'),
             weekOccurrences: $weekOccurrences,
+            currentAcademicYear: $currentAcademicYear,
         );
     }
 }

@@ -34,7 +34,7 @@ final class DashboardWeek
     {
         /** @var EloquentCollection<int, Lesson> $lessons */
         $lessons = $context->remember('week.lessons', function () use ($context): EloquentCollection {
-            if ($context->academicYear === null || ! $context->hasLessons || ! $context->hasClasses()) {
+            if (! $context->appliesToToday() || ! $context->hasLessons || ! $context->hasClasses()) {
                 return new EloquentCollection;
             }
 

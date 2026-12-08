@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Link } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import { CalendarDays, ClipboardCheck, ListChecks, NotebookPen, PenLine } from '@lucide/vue';
 import type { Component } from 'vue';
 import { computed, ref, watch } from 'vue';
@@ -40,6 +40,14 @@ function readOpen(): boolean {
     }
 }
 
+function backToCurrentYear(): void {
+    const current = props.data.context.current_academic_year;
+
+    if (current) {
+        router.post(`/academic-years/${current.ulid}/select`, {}, { preserveScroll: true });
+    }
+}
+
 const open = ref(readOpen());
 
 watch(open, (value) => {
@@ -68,6 +76,7 @@ const announcement = computed(() => `${props.queue.length} ${props.queue.length 
                 <div class="min-w-0">
                     <p class="mb-0.5 text-xs font-semibold tracking-[.08em] text-muted-foreground uppercase">{{ eyebrow }}</p>
                     <h1 id="dash-greeting" class="font-serif text-[28px] leading-9 font-medium tracking-tight sm:text-[32px] sm:leading-[38px]">{{ greeting }}, {{ firstName }}.</h1>
+                    <p v-if="data.context.academic_year" class="mt-0.5 text-sm text-muted-foreground" data-testid="hero-year">Ano letivo {{ data.context.academic_year.label }}</p>
                 </div>
 
                 <!-- Atalhos fixos, não recomendações: ficam discretos ao lado da saudação. -->
@@ -79,6 +88,24 @@ const announcement = computed(() => `${props.queue.length} ${props.queue.length 
                         <Link href="/records"><NotebookPen class="size-4" aria-hidden="true" />Novo registo</Link>
                     </Button>
                 </div>
+            </div>
+
+            <!-- Outro ano que não o em curso: diz-se, discretamente, e dá-se o regresso
+                 numa ação (a mesma rota do chip da barra superior). -->
+            <div
+                v-if="data.context.viewing_other_year && data.context.academic_year"
+                class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg border border-border bg-muted/40 px-3 py-2 text-sm"
+                role="note"
+                aria-label="Ano letivo em consulta"
+                data-testid="other-year-notice"
+            >
+                <p class="min-w-0 text-muted-foreground">
+                    Está a ver o ano letivo {{ data.context.academic_year.label }}, que não é o ano em curso.
+                    <template v-if="!data.context.applies_to_today"> Hoje não pertence a este ano, por isso não há aulas do dia para mostrar.</template>
+                </p>
+                <Button v-if="data.context.current_academic_year" type="button" variant="outline" size="sm" class="min-h-11 sm:min-h-8" data-testid="back-to-current-year" @click="backToCurrentYear">
+                    Voltar ao ano em curso ({{ data.context.current_academic_year.label }})
+                </Button>
             </div>
 
             <!-- Sem turmas não há cartões (nada para contar), mas a orientação que o

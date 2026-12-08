@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowRight, CheckCircle2, Circle, LayoutList, X } from '@lucide/vue';
+import { CheckCircle2, Circle, LayoutList, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import ClassCards from '@/components/dashboard/ClassCards.vue';
 import DashboardHero from '@/components/dashboard/DashboardHero.vue';
@@ -8,6 +8,8 @@ import DashboardLayoutEditor from '@/components/dashboard/DashboardLayoutEditor.
 import DayRuler from '@/components/dashboard/DayRuler.vue';
 import DoneToday from '@/components/dashboard/DoneToday.vue';
 import PeriodRuler from '@/components/dashboard/PeriodRuler.vue';
+import type { ReadinessItem } from '@/components/dashboard/ReadinessChecklist.vue';
+import ReadinessChecklist from '@/components/dashboard/ReadinessChecklist.vue';
 import WeekAgenda from '@/components/dashboard/WeekAgenda.vue';
 import { Button } from '@/components/ui/button';
 import { useDashboardLayout } from '@/composables/useDashboardLayout';
@@ -16,15 +18,6 @@ import type { DashboardData } from '@/lib/dashboard';
 import { allDone, buildQueue } from '@/lib/dashboard';
 import type { BlockId, BlockWidth } from '@/lib/dashboardLayout';
 import { BLOCK_WIDTH, DEFAULT_ORDER, layoutStorageKey } from '@/lib/dashboardLayout';
-
-type ReadinessItem = {
-    id: string;
-    name: string;
-    description: string;
-    completed: boolean;
-    is_next: boolean;
-    cta: { label: string; href: string } | null;
-};
 
 // Same shape as ReadinessItem minus `is_next` — "Primeiros passos" is a
 // checklist of independent facts, not a sequence, so every unfinished item
@@ -39,7 +32,8 @@ type FirstStepsItem = {
 
 const props = defineProps<{
     teacherName: string;
-    readiness: { is_ready: boolean; items: ReadinessItem[] };
+    /** `is_ready`: a lista toda cumprida (só decide se o cartão se mostra) · `can_work`: há um ano letivo, logo os blocos trabalham. */
+    readiness: { is_ready: boolean; can_work: boolean; items: ReadinessItem[] };
     firstSteps: { dismissed: boolean; all_done: boolean; items: FirstStepsItem[] };
     /** O que o DashboardComposer sabe do dia: só factos, já gated por módulo. */
     dashboard: DashboardData;
@@ -178,49 +172,18 @@ const organiseButton = ref<HTMLButtonElement | null>(null);
             </ul>
         </div>
 
-        <div v-if="!readiness.is_ready" class="mx-auto w-full max-w-3xl">
-            <div class="mb-5">
-                <h2 class="text-lg font-semibold">Prepare o ano letivo</h2>
-                <p class="mt-1 text-sm text-muted-foreground">Complete estes passos para começar a trabalhar com as suas turmas.</p>
-                <Link v-if="!showFirstSteps" :href="gettingStartedHref" class="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline sm:min-h-9" data-test="getting-started-link">
-                    Como começar
-                </Link>
-            </div>
+        <!-- A prontidão é GUIA, nunca porta (decisão 9.8): sem ano letivo é a
+             única coisa que o painel tem para dizer; com ano letivo, os blocos
+             trabalham e a lista fica por baixo. -->
+        <ReadinessChecklist
+            v-if="!readiness.is_ready && !readiness.can_work"
+            :items="readiness.items"
+            :can-work="false"
+            :show-getting-started-link="!showFirstSteps"
+            :getting-started-href="gettingStartedHref"
+        />
 
-            <ol class="space-y-3" aria-label="Preparação do ano letivo">
-                <li
-                    v-for="item in readiness.items"
-                    :key="item.id"
-                    class="rounded-xl border p-4 sm:p-5"
-                    :class="item.is_next ? 'border-primary bg-primary/5 shadow-sm' : 'border-border'"
-                >
-                    <div class="flex min-w-0 items-start gap-3 sm:gap-4">
-                        <CheckCircle2 v-if="item.completed" class="mt-0.5 size-6 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                        <Circle v-else class="mt-0.5 size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
-
-                        <div class="min-w-0 flex-1">
-                            <div class="flex flex-wrap items-center gap-2">
-                                <h3 class="font-medium">{{ item.name }}</h3>
-                                <span v-if="item.is_next" class="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">Próximo passo</span>
-                                <span class="sr-only">{{ item.completed ? 'Concluído' : 'Por fazer' }}</span>
-                            </div>
-                            <p class="mt-1 text-sm text-muted-foreground">{{ item.description }}</p>
-
-                            <Link
-                                v-if="item.cta"
-                                :href="item.cta.href"
-                                class="mt-3 inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
-                            >
-                                {{ item.cta.label }}
-                                <ArrowRight class="size-4" aria-hidden="true" />
-                            </Link>
-                        </div>
-                    </div>
-                </li>
-            </ol>
-        </div>
-
-        <template v-else>
+        <template v-if="readiness.can_work">
             <!-- HOJE — a régua do dia (Pro, com horário) ou, na Base, o lugar é da
                  régua do período com os acontecimentos de hoje: nada fica vazio. -->
             <DayRuler v-if="data.day.available" :day="data.day" :now="data.context.now" :lessons-href="data.week.href" />
@@ -257,6 +220,14 @@ const organiseButton = ref<HTMLButtonElement | null>(null);
                 </div>
             </div>
 
+            <ReadinessChecklist
+                v-if="!readiness.is_ready"
+                :items="readiness.items"
+                :can-work="true"
+                :show-getting-started-link="!showFirstSteps"
+                :getting-started-href="gettingStartedHref"
+            />
+
             <!-- «Organizar painel»: diálogo; a pré-visualização é a própria página, por trás. -->
             <DashboardLayoutEditor
                 :open="layout.editing.value"
@@ -287,7 +258,7 @@ const organiseButton = ref<HTMLButtonElement | null>(null);
                 Mostrar primeiros passos
             </button>
             <button
-                v-if="readiness.is_ready && layout.canOrganise.value"
+                v-if="readiness.can_work && layout.canOrganise.value"
                 ref="organiseButton"
                 type="button"
                 class="inline-flex min-h-11 items-center gap-1.5 rounded-md px-1 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:ml-auto sm:min-h-9"

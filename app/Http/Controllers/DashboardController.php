@@ -12,8 +12,9 @@ use App\Models\StudentItemScore;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Dashboard\DashboardComposer;
-use App\Support\Retention\AcademicYearRetentionClassifier;
+use App\Support\Retention\ResolveSelectedAcademicYear;
 use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -26,12 +27,19 @@ use Inertia\Response;
  */
 class DashboardController extends Controller
 {
-    public function __invoke(AcademicYearRetentionClassifier $retentionClassifier, DashboardComposer $composer): Response
-    {
+    public function __invoke(
+        Request $request,
+        ResolveSelectedAcademicYear $selectedYearResolver,
+        DashboardComposer $composer,
+    ): Response {
         $teacher = $this->user();
 
         $academicYears = AcademicYear::query()->get();
-        $currentAcademicYear = $retentionClassifier->currentYearFor($academicYears);
+        // O ANO DO PAINEL é o escolhido na barra superior (a sessão, resolvida
+        // aqui UMA vez e passada ao compositor): a prontidão, os primeiros
+        // passos e todos os blocos do ano leem o mesmo que o chip mostra. O ano
+        // em curso da organização só serve de regresso (a faixa do hero).
+        $selectedAcademicYear = $selectedYearResolver->forRequest($academicYears, $request);
         $hasSubjects = Subject::query()->exists();
 
         // A prontidão do ano e os primeiros passos leem TODAS as turmas do
@@ -43,87 +51,114 @@ class DashboardController extends Controller
             ->orderByDesc('created_at')
             ->get();
 
-        $currentAcademicYearClasses = $currentAcademicYear === null
+        $selectedYearClasses = $selectedAcademicYear === null
             ? collect()
-            : $classes->where('academic_year_id', $currentAcademicYear->id)->values();
+            : $classes->where('academic_year_id', $selectedAcademicYear->id)->values();
 
         return Inertia::render('Dashboard', [
             'teacherName' => $teacher->name,
             'readiness' => $this->readiness(
                 $academicYears,
-                $currentAcademicYear,
-                $currentAcademicYearClasses,
+                $selectedAcademicYear,
+                $selectedYearClasses,
                 $hasSubjects,
             ),
-            'firstSteps' => $this->firstSteps($teacher, $currentAcademicYearClasses, $academicYears->isNotEmpty(), $hasSubjects),
+            'firstSteps' => $this->firstSteps($teacher, $selectedYearClasses, $academicYears->isNotEmpty(), $hasSubjects),
             // O dia, a semana, a fila, o arrumado, as turmas e o período — só
             // factos, já gated pelos módulos legíveis (0.180.0).
-            'dashboard' => $composer->compose($teacher),
+            'dashboard' => $composer->compose($teacher, null, $selectedAcademicYear),
         ]);
     }
 
     /**
+     * A lista «Prepare o ano letivo» — GUIA, nunca porta (decisão 9.8). Cada
+     * passo diz para que serve (`tier`):
+     *  - `essential`: o ano letivo, de que tudo o que é do ano depende;
+     *  - `work`: disciplinas e turma, para trabalhar com turmas;
+     *  - `assess`: perfil de avaliação e perfil associado a uma turma, só
+     *    para AVALIAR — quem só quer horário, aulas, calendário ou registos
+     *    não precisa deles.
+     * `is_ready` continua a dizer que a lista TODA está cumprida (e decide só
+     * se o cartão se mostra); o que deixa os blocos trabalhar é `can_work`: há
+     * um ano letivo no contexto. Um passo que o utilizador não pode executar
+     * (`can_act` falso: não é do responsável da organização) diz a quem pedir
+     * e nunca é o «próximo passo» dele.
+     *
      * @param  Collection<int, AcademicYear>  $academicYears
-     * @param  Collection<int, SchoolClass>  $currentAcademicYearClasses
-     * @return array{is_ready: bool, items: list<array{id: string, name: string, description: string, completed: bool, is_next: bool, cta: array{label: string, href: string}|null}>}
+     * @param  Collection<int, SchoolClass>  $selectedYearClasses  as turmas do professor no ano escolhido
+     * @return array{is_ready: bool, can_work: bool, items: list<array{id: string, tier: string, name: string, description: string, completed: bool, can_act: bool, is_next: bool, cta: array{label: string, href: string}|null}>}
      */
     private function readiness(
         Collection $academicYears,
-        ?AcademicYear $currentAcademicYear,
-        Collection $currentAcademicYearClasses,
+        ?AcademicYear $selectedAcademicYear,
+        Collection $selectedYearClasses,
         bool $hasSubjects,
     ): array {
-        $hasActiveAcademicYear = $academicYears->contains(
-            fn (AcademicYear $academicYear): bool => $academicYear->status === AcademicYearStatus::Active
-        );
+        // «Ano letivo ativo» segue o ano escolhido: um ano já encerrado que se
+        // está a consultar não é um passo por fazer, e um rascunho (escolhido
+        // ou o único que existe) pede ativação.
+        $yearStatus = $selectedAcademicYear?->status;
+        $hasWorkingYear = $yearStatus !== null && $yearStatus !== AcademicYearStatus::Draft;
         // Só um perfil com versão disponível serve a uma turma: um perfil ainda
         // «em preparação» não conclui o passo, mas diz-se que existe.
-        $yearProfiles = fn () => AssessmentProfile::query()->where('academic_year_id', $currentAcademicYear?->id);
-        $hasAssessmentProfile = $currentAcademicYear !== null
+        $yearProfiles = fn () => AssessmentProfile::query()->where('academic_year_id', $selectedAcademicYear?->id);
+        $hasAssessmentProfile = $selectedAcademicYear !== null
             && $yearProfiles()->whereNotNull('current_version_id')->exists();
-        $hasProfileInPreparation = $currentAcademicYear !== null && ! $hasAssessmentProfile
+        $hasProfileInPreparation = $selectedAcademicYear !== null && ! $hasAssessmentProfile
             && $yearProfiles()->exists();
-        $hasClass = $currentAcademicYearClasses->isNotEmpty();
-        $classWithProfile = $currentAcademicYearClasses->first(
+        $hasClass = $selectedYearClasses->isNotEmpty();
+        $classWithProfile = $selectedYearClasses->first(
             fn (SchoolClass $class): bool => $class->assessment_profile_version_id !== null
         );
 
-        $draftAcademicYear = $currentAcademicYear?->status === AcademicYearStatus::Draft
-            ? $currentAcademicYear
+        $draftAcademicYear = $yearStatus === AcademicYearStatus::Draft
+            ? $selectedAcademicYear
             : $academicYears->first(fn (AcademicYear $academicYear): bool => $academicYear->status === AcademicYearStatus::Draft);
-        $classForProfile = $currentAcademicYearClasses->first();
+        $classForProfile = $selectedYearClasses->first();
 
         // Cada botão só aparece a quem pode fazer o que ele leva a fazer
         // (as mesmas políticas de firstClassStep()): um membro de instituição
         // que não é o responsável acabaria num 403 ou numa página só de
         // leitura, e por isso vê a quem pedir.
         $teacher = $this->user();
-        $yearCta = $draftAcademicYear === null
+        $yearCta = $selectedAcademicYear === null
             ? ($teacher->can('create', AcademicYear::class)
                 ? ['label' => 'Criar ano letivo', 'href' => route('academic-years.create')]
                 : null)
-            : ($teacher->can('update', $draftAcademicYear)
+            : ($draftAcademicYear !== null && $teacher->can('update', $draftAcademicYear)
                 ? ['label' => 'Ativar ano letivo', 'href' => route('academic-years.edit', $draftAcademicYear)]
                 : null);
         $subjectsCta = $teacher->can('create', Subject::class)
             ? ['label' => 'Configurar disciplinas', 'href' => route('subjects.index')]
             : null;
-        $profileCta = $teacher->can('create', AssessmentProfile::class)
+        // Um perfil e uma turma pertencem a um ano (e a turma a uma disciplina):
+        // sem eles o botão levaria a um formulário que não se pode preencher.
+        $profileCta = $selectedAcademicYear !== null && $teacher->can('create', AssessmentProfile::class)
             ? ['label' => $hasProfileInPreparation ? 'Tornar perfil disponível' : 'Criar ou reutilizar perfil', 'href' => route('assessment-profiles.index')]
             : null;
+        $classCta = $selectedAcademicYear !== null && $hasSubjects && $teacher->can('create', SchoolClass::class)
+            ? ['label' => 'Criar turma', 'href' => route('classes.create')]
+            : null;
+        $classProfileCta = $classForProfile === null
+            ? null
+            : ['label' => 'Associar perfil', 'href' => route('classes.show', $classForProfile)];
 
         $items = collect([
             [
                 'id' => 'academic_year',
+                'tier' => 'essential',
                 'name' => 'Ano letivo ativo',
-                'description' => $hasActiveAcademicYear
-                    ? 'O ano letivo está ativo.'
-                    : ($yearCta === null ? 'Ainda não há um ano letivo ativo. Peça ao responsável da organização que o crie ou ative.' : 'Crie ou ative o ano letivo.'),
-                'completed' => $hasActiveAcademicYear,
+                'description' => match (true) {
+                    $yearStatus === AcademicYearStatus::Active => 'O ano letivo está ativo.',
+                    $hasWorkingYear => 'O ano letivo que está a ver já está encerrado: continua disponível para consulta.',
+                    default => $yearCta === null ? 'Ainda não há um ano letivo ativo. Peça ao responsável da organização que o crie ou ative.' : 'Crie ou ative o ano letivo.',
+                },
+                'completed' => $hasWorkingYear,
                 'cta' => $yearCta,
             ],
             [
                 'id' => 'subjects',
+                'tier' => 'work',
                 'name' => 'Disciplinas configuradas',
                 'description' => $hasSubjects
                     ? 'As disciplinas estão configuradas.'
@@ -132,7 +167,20 @@ class DashboardController extends Controller
                 'cta' => $subjectsCta,
             ],
             [
+                'id' => 'class',
+                'tier' => 'work',
+                'name' => 'Turma criada',
+                'description' => match (true) {
+                    $hasClass => 'Já tem uma turma neste ano.',
+                    $classCta !== null => 'Crie a primeira turma deste ano.',
+                    default => 'Uma turma precisa de um ano letivo e de disciplinas: fica disponível quando existirem.',
+                },
+                'completed' => $hasClass,
+                'cta' => $classCta,
+            ],
+            [
                 'id' => 'assessment_profile',
+                'tier' => 'assess',
                 'name' => 'Perfil de avaliação para este ano',
                 'description' => $hasAssessmentProfile
                     ? 'Já existe um perfil disponível para este ano.'
@@ -145,27 +193,20 @@ class DashboardController extends Controller
                 'cta' => $profileCta,
             ],
             [
-                'id' => 'class',
-                'name' => 'Turma criada',
-                'description' => $hasClass ? 'Já tem uma turma neste ano.' : 'Crie a primeira turma deste ano.',
-                'completed' => $hasClass,
-                'cta' => ['label' => 'Criar turma', 'href' => route('classes.create')],
-            ],
-            [
                 'id' => 'class_profile',
+                'tier' => 'assess',
                 'name' => 'Perfil associado a uma turma',
                 'description' => $classWithProfile !== null ? 'Uma turma já tem um perfil associado.' : 'Associe um perfil a uma das suas turmas.',
                 'completed' => $classWithProfile !== null,
-                'cta' => $classForProfile === null
-                    ? null
-                    : ['label' => 'Associar perfil', 'href' => route('classes.show', $classForProfile)],
+                'cta' => $classProfileCta,
             ],
-        ]);
+        ])->map(fn (array $item): array => [...$item, 'can_act' => $item['cta'] !== null]);
 
-        $nextItemIndex = $items->search(fn (array $item): bool => ! $item['completed']);
+        // O próximo passo é o primeiro por fazer que o utilizador PODE fazer.
+        $nextItemIndex = $items->search(fn (array $item): bool => ! $item['completed'] && $item['can_act']);
 
-        /** @param array{id: string, name: string, description: string, completed: bool, cta: array{label: string, href: string}|null} $item */
-        $items = $items->map(function (array $item, int $index) use ($nextItemIndex): array {
+        /** @param array{id: string, tier: string, name: string, description: string, completed: bool, can_act: bool, cta: array{label: string, href: string}|null} $item */
+        $mapped = $items->map(function (array $item, int $index) use ($nextItemIndex): array {
             $isNext = $nextItemIndex !== false && $index === $nextItemIndex;
 
             return [
@@ -176,8 +217,12 @@ class DashboardController extends Controller
         });
 
         return [
-            'is_ready' => $nextItemIndex === false,
-            'items' => array_values($items->all()),
+            'is_ready' => $items->every(fn (array $item): bool => $item['completed']),
+            // O que deixa os blocos de trabalho aparecer: há um ano letivo no
+            // contexto. Sem turmas ou sem perfis, cada bloco mostra o seu
+            // próprio estado vazio.
+            'can_work' => $selectedAcademicYear !== null,
+            'items' => array_values($mapped->all()),
         ];
     }
 

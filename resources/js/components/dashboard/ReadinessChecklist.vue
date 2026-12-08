@@ -1,0 +1,74 @@
+<script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
+import { ArrowRight, CheckCircle2, Circle } from '@lucide/vue';
+
+export type ReadinessItem = {
+    id: string;
+    /** `essential`: o ano letivo · `work`: disciplinas e turma · `assess`: só para avaliar. */
+    tier: 'essential' | 'work' | 'assess';
+    name: string;
+    description: string;
+    completed: boolean;
+    /** Falso quando o passo não é seu (é do responsável da organização) ou ainda não tem por onde começar. */
+    can_act: boolean;
+    is_next: boolean;
+    cta: { label: string; href: string } | null;
+};
+
+defineProps<{
+    items: ReadinessItem[];
+    /** Os blocos de trabalho já se mostram: a lista é guia, não porta. */
+    canWork: boolean;
+    showGettingStartedLink: boolean;
+    gettingStartedHref: string;
+}>();
+
+const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
+    essential: 'Essencial',
+    work: 'Para trabalhar com turmas',
+    assess: 'Para avaliar',
+};
+</script>
+
+<template>
+    <section class="mx-auto w-full max-w-3xl" aria-labelledby="readiness-heading" data-testid="readiness-checklist">
+        <div class="mb-5">
+            <h2 id="readiness-heading" class="text-lg font-semibold">{{ canWork ? 'Continue a preparar o ano letivo' : 'Prepare o ano letivo' }}</h2>
+            <p class="mt-1 text-sm text-muted-foreground">
+                <template v-if="canWork">O painel já trabalha com o que existe. Só os passos «Para avaliar» são necessários para avaliar — horário, aulas, calendário e registos não dependem deles.</template>
+                <template v-else>O ano letivo é o único passo indispensável para começar; os restantes ajudam a ir mais longe e podem esperar.</template>
+            </p>
+            <Link v-if="showGettingStartedLink" :href="gettingStartedHref" class="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline sm:min-h-9" data-test="getting-started-link">
+                Como começar
+            </Link>
+        </div>
+
+        <ol class="space-y-3" aria-label="Preparação do ano letivo">
+            <li v-for="item in items" :key="item.id" class="rounded-xl border p-4 sm:p-5" :class="item.is_next ? 'border-primary bg-primary/5 shadow-sm' : 'border-border'" :data-tier="item.tier">
+                <div class="flex min-w-0 items-start gap-3 sm:gap-4">
+                    <CheckCircle2 v-if="item.completed" class="mt-0.5 size-6 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                    <Circle v-else class="mt-0.5 size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
+
+                    <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h3 class="font-medium">{{ item.name }}</h3>
+                            <span v-if="item.is_next" class="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">Próximo passo</span>
+                            <span class="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground" data-testid="readiness-tier">{{ TIER_LABEL[item.tier] }}</span>
+                            <span class="sr-only">{{ item.completed ? 'Concluído' : 'Por fazer' }}</span>
+                        </div>
+                        <p class="mt-1 text-sm text-muted-foreground">{{ item.description }}</p>
+
+                        <Link
+                            v-if="item.cta"
+                            :href="item.cta.href"
+                            class="mt-3 inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+                        >
+                            {{ item.cta.label }}
+                            <ArrowRight class="size-4" aria-hidden="true" />
+                        </Link>
+                    </div>
+                </div>
+            </li>
+        </ol>
+    </section>
+</template>
