@@ -57,11 +57,7 @@ class HandleInertiaRequests extends Middleware
         $academicYears = $hasOrganization
             ? AcademicYear::query()->orderByDesc('starts_on')->get()
             : collect();
-        $sessionSelectedId = $request->session()->get('academic_year_id');
-        $selectedAcademicYear = app(ResolveSelectedAcademicYear::class)->for(
-            $academicYears,
-            is_int($sessionSelectedId) ? $sessionSelectedId : null,
-        );
+        $selectedAcademicYear = app(ResolveSelectedAcademicYear::class)->forRequest($academicYears, $request);
 
         // The class genuinely in view, when the matched route already bound
         // one — never re-resolved from a raw id, and never shown before the

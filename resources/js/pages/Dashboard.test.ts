@@ -45,6 +45,7 @@ function data(overrides: Partial<DashboardData> = {}): DashboardData {
         context: {
             date: '2026-10-26', weekday: 'segunda-feira', now: '2026-10-26T16:40:00+00:00',
             academic_year: { ulid: 'y', label: '2026/27' }, period: { ulid: 'p', label: '1.º Período' }, week_number: 9,
+            viewing_other_year: false, current_academic_year: null, applies_to_today: true,
             has_classes: true, class_count: 1,
             modules: { lessons: true, calendar: true, assessments: true, records: true, interventions: true, self_assessments: true },
         },
@@ -73,7 +74,7 @@ function dashboard(overrides: Partial<DashboardData> = {}, readiness = true) {
     return mount(Dashboard, {
         props: {
             teacherName: 'Ana Teste',
-            readiness: { is_ready: readiness, items: [] },
+            readiness: { is_ready: readiness, can_work: true, items: [] },
             firstSteps: { dismissed: true, all_done: true, items: [] },
             dashboard: data(overrides),
         },
@@ -254,15 +255,73 @@ describe('Dashboard — a fila e o arrumado', () => {
         expect(wrapper.find('[data-testid="class-cards"]').exists()).toBe(false);
     });
 
-    it('com o ano por preparar só a lista de preparação aparece', () => {
-        const wrapper = dashboard({}, false);
+    it('sem ano letivo só a lista de preparação aparece, e o resto do painel espera', () => {
+        const wrapper = mount(Dashboard, {
+            props: {
+                teacherName: 'Ana Teste',
+                readiness: { is_ready: false, can_work: false, items: readinessItems },
+                firstSteps: { dismissed: true, all_done: true, items: [] },
+                dashboard: data(),
+            },
+        });
 
         expect(wrapper.text()).toContain('Prepare o ano letivo');
         expect(wrapper.find('[data-testid="day-ruler"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="hero-cards"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="done-today"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="layout-open"]').exists()).toBe(false);
+    });
+
+    it('com a lista incompleta mas com ano letivo, os blocos trabalham e a lista fica por baixo como guia', () => {
+        const items = [
+            { id: 'academic_year', tier: 'essential' as const, name: 'Ano letivo ativo', description: 'd', completed: true, can_act: false, is_next: false, cta: null },
+            { id: 'assessment_profile', tier: 'assess' as const, name: 'Perfil de avaliação para este ano', description: 'd', completed: false, can_act: true, is_next: true, cta: { label: 'Criar ou reutilizar perfil', href: '/assessment-profiles' } },
+        ];
+        const wrapper = mount(Dashboard, {
+            props: {
+                teacherName: 'Ana Teste',
+                readiness: { is_ready: false, can_work: true, items },
+                firstSteps: { dismissed: true, all_done: true, items: [] },
+                dashboard: data(),
+            },
+        });
+
+        expect(wrapper.find('[data-testid="day-ruler"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="dashboard-blocks"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="layout-open"]').exists()).toBe(true);
+
+        const checklist = wrapper.get('[data-testid="readiness-checklist"]');
+        expect(checklist.text()).toContain('Continue a preparar o ano letivo');
+        expect(checklist.findAll('[data-testid="readiness-tier"]').map((tier) => tier.text())).toEqual(['Essencial', 'Para avaliar']);
+        // O guia vem depois dos blocos de trabalho, nunca antes.
+        const html = wrapper.html();
+        expect(html.indexOf('data-testid="dashboard-blocks"')).toBeLessThan(html.indexOf('data-testid="readiness-checklist"'));
+    });
+
+    it('mostra o ano letivo e, noutro ano que não o em curso, a faixa com o regresso', async () => {
+        vi.mocked(router.post).mockClear();
+        const wrapper = dashboard({
+            context: { ...data().context, academic_year: { ulid: 'old', label: '2025/26' }, viewing_other_year: true, current_academic_year: { ulid: 'cur', label: '2026/27' }, applies_to_today: false },
+        });
+
+        expect(wrapper.get('[data-testid="hero-year"]').text()).toBe('Ano letivo 2025/26');
+        expect(wrapper.get('[data-testid="other-year-notice"]').text()).toContain('Está a ver o ano letivo 2025/26, que não é o ano em curso.');
+
+        const back = wrapper.get('[data-testid="back-to-current-year"]');
+        expect(back.text()).toBe('Voltar ao ano em curso (2026/27)');
+        await back.trigger('click');
+        expect(vi.mocked(router.post)).toHaveBeenCalledWith('/academic-years/cur/select', {}, { preserveScroll: true });
+    });
+
+    it('no ano em curso não há faixa, só o rótulo do ano', () => {
+        const wrapper = dashboard();
+
+        expect(wrapper.get('[data-testid="hero-year"]').text()).toBe('Ano letivo 2026/27');
+        expect(wrapper.find('[data-testid="other-year-notice"]').exists()).toBe(false);
     });
 });
+
+const readinessItems = [{ id: 'class', tier: 'work' as const, name: 'Turma criada', description: 'd', completed: false, can_act: true, is_next: true, cta: null }];
 
 /**
  * E12: os primeiros passos voltam a pedido, não repetem «Turma criada» enquanto
@@ -273,13 +332,12 @@ describe('Dashboard — primeiros passos (E12)', () => {
         { id: 'class', name: 'Turma criada', description: 'd', completed: false, cta: null },
         { id: 'student', name: 'Aluno inscrito', description: 'd', completed: false, cta: null },
     ];
-    const readinessItems = [{ id: 'class', name: 'Turma criada', description: 'd', completed: false, is_next: true, cta: null }];
 
     function mountSteps(firstSteps: { dismissed: boolean; all_done: boolean }, isReady: boolean) {
         return mount(Dashboard, {
             props: {
                 teacherName: 'Ana Teste',
-                readiness: { is_ready: isReady, items: isReady ? [] : readinessItems },
+                readiness: { is_ready: isReady, can_work: true, items: isReady ? [] : readinessItems },
                 firstSteps: { ...firstSteps, items: steps },
                 dashboard: data(),
             },

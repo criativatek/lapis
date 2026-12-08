@@ -1045,3 +1045,13 @@ Especial não se implementam nesta fase.
 ### 9.9 Aplicação — Implementado
 
 Regista-se aqui, por versão, o que cada decisão passou a ser no código.
+
+**0.223.0 — 9.7 e 9.8.** O Painel resolve o ano uma só vez, pelo mesmo mecanismo do
+seletor da barra superior, e todos os blocos do ano o seguem; quando não é o ano em
+curso, uma faixa di-lo e oferece o regresso, e os blocos que são sobre o dia de hoje só
+aparecem se hoje pertencer ao ano escolhido. A lista de preparação do ano passou de
+porta a guia: os blocos aparecem logo que existe um ano letivo, e cada passo diz para
+que serve — o ano letivo para tudo, disciplinas e turma para trabalhar com turmas, o
+perfil só «Para avaliar». O próximo passo é sempre um que a pessoa pode executar. Ficam
+por decidir: se a lista pode ser dispensada depois de haver ano letivo, e o que mostrar
+do dia e da semana num ano que não contém a data de hoje.

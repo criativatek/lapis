@@ -25,6 +25,28 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.223.0] — 2026-12-08
+
+> **Painel no ano letivo escolhido e configuração inicial só com o indispensável.** Aplicação das
+> decisões complementares de 2026-12-08 (product-direction 9.7 e 9.8). Sem migrações e sem alterações
+> aos menus.
+
+### Alterado
+
+- **O Painel segue o ano letivo escolhido** na barra superior: turmas, pendências, «Arrumado hoje»,
+  período e preparação do ano são os desse ano, e o cabeçalho diz «Ano letivo …».
+- **A ver outro ano:** uma faixa discreta avisa que não é o ano em curso e oferece «Voltar ao ano em
+  curso». A régua do dia e as aulas da semana só aparecem quando hoje pertence ao ano escolhido; os
+  acontecimentos e as sessões pessoais do professor mantêm-se.
+- **«Prepare o ano letivo» deixou de ser uma porta:** havendo um ano letivo, o Painel mostra sempre os
+  blocos de trabalho, e a lista passa a acompanhá-los como guia («Continue a preparar o ano letivo»).
+- **Só o indispensável:** o perfil de avaliação e a sua associação a uma turma passam a estar marcados
+  «Para avaliar» — quem só usa horário, aulas, calendário ou registos não é mandado configurá-los. A
+  turma vem antes do perfil na lista.
+- **Conforme as permissões:** o «próximo passo» é sempre um passo que a pessoa pode fazer; o que
+  depende do responsável da organização diz a quem pedir.
+- **Ligações do Painel para os Registos** levam o ano letivo escolhido.
+
 ## [0.222.0] — 2026-12-08
 
 > **Configuração inicial e experiência de utilização (E12).** Melhorias pontuais ao arranque, sem

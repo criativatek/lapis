@@ -39,7 +39,10 @@ final class TeacherDayAgenda
             'totals' => ['lessons' => 0, 'summaries_registered' => 0, 'sessions' => 0, 'sessions_done' => 0, 'absences_recorded' => 0],
         ];
 
-        if (! $context->hasLessons || $context->academicYear === null || ! $context->hasClasses()) {
+        // A régua do dia é das aulas do ano escolhido: noutro ano que não
+        // contém hoje não há dia para mostrar (as sessões pessoais ficam na
+        // semana e no «arrumado»).
+        if (! $context->hasLessons || ! $context->appliesToToday() || ! $context->hasClasses()) {
             return $empty;
         }
 

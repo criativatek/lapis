@@ -54,6 +54,7 @@ function data(overrides: Partial<DashboardData> = {}): DashboardData {
         context: {
             date: '2026-10-26', weekday: 'segunda-feira', now: '2026-10-26T16:40:00+00:00',
             academic_year: { ulid: 'y', label: '2026/27' }, period: { ulid: 'p', label: '1.º Período' }, week_number: 9,
+            viewing_other_year: false, current_academic_year: null, applies_to_today: true,
             has_classes: true, class_count: 1,
             modules: { lessons: true, calendar: true, assessments: true, records: true, interventions: true, self_assessments: true },
         },
@@ -80,7 +81,7 @@ function mountDashboard(overrides: Partial<DashboardData> = {}): VueWrapper {
         attachTo: document.body,
         props: {
             teacherName: 'Ana Teste',
-            readiness: { is_ready: true, items: [] },
+            readiness: { is_ready: true, can_work: true, items: [] },
             firstSteps: { dismissed: true, all_done: true, items: [] },
             dashboard: data(overrides),
         },
@@ -203,7 +204,7 @@ describe('Dashboard — Organizar painel (diálogo)', () => {
 
     it('não aparece enquanto o ano está por preparar', () => {
         const wrapper = mount(Dashboard, {
-            props: { teacherName: 'Ana', readiness: { is_ready: false, items: [] }, firstSteps: { dismissed: true, all_done: true, items: [] }, dashboard: data() },
+            props: { teacherName: 'Ana', readiness: { is_ready: false, can_work: false, items: [] }, firstSteps: { dismissed: true, all_done: true, items: [] }, dashboard: data() },
         });
 
         expect(wrapper.find('[data-testid="layout-open"]').exists()).toBe(false);
