@@ -31,6 +31,8 @@ use App\Services\ClassService;
 use App\Services\EnrollmentHistory;
 use App\Services\Enrollments\FormerStudentsPayload;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Help\HelpArticle;
+use App\Support\Help\HelpCenter;
 use App\Support\Retention\ResolveSelectedAcademicYear;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageEventType;
@@ -166,11 +168,26 @@ class ClassController extends Controller
         return Inertia::render('classes/ScheduleSetup', ['classes' => $classes]);
     }
 
-    public function create(): Response
+    public function create(HelpCenter $helpCenter): Response
     {
         Gate::authorize('create', SchoolClass::class);
 
-        return Inertia::render('classes/Create', $this->formOptions());
+        return Inertia::render('classes/Create', [
+            ...$this->formOptions(),
+            'helpArticles' => $this->helpArticles($helpCenter, 'classes.create'),
+        ]);
+    }
+
+    /**
+     * «Precisa de ajuda?» — the articles that declare this route as context.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function helpArticles(HelpCenter $helpCenter, string $routeName): array
+    {
+        return array_values($helpCenter->forContext($routeName)
+            ->map(fn (HelpArticle $article): array => $article->toArray())
+            ->all());
     }
 
     public function store(ClassRequest $request, UsageRecorder $usage): RedirectResponse
@@ -195,7 +212,7 @@ class ClassController extends Controller
         return to_route('classes.show', $class->ulid);
     }
 
-    public function show(SchoolClass $class, EnrollmentHistory $history, ClassRoster $roster, SchoolClassHistory $classHistory, ReusableStudents $reusableStudents): Response
+    public function show(SchoolClass $class, EnrollmentHistory $history, ClassRoster $roster, SchoolClassHistory $classHistory, ReusableStudents $reusableStudents, HelpCenter $helpCenter): Response
     {
         Gate::authorize('view', $class);
 
@@ -305,15 +322,29 @@ class ClassController extends Controller
                     && $classHistory->blockingInPreparation($class) === [],
             ],
             'shortcuts' => $this->shortcuts($class),
+            'helpArticles' => $this->helpArticles($helpCenter, 'classes.show'),
+            // Para a mensagem «sem perfis disponíveis»: há perfis desta disciplina
+            // ainda em preparação, e quem olha pode geri-los?
+            'profilesInPreparation' => AssessmentProfile::whereNull('current_version_id')->where('subject_id', $class->subject_id)->exists(),
+            'canManageProfiles' => Gate::allows('create', AssessmentProfile::class),
             // Active profiles for this subject, so a class created without one can
             // be assigned later without going back to the profile screen.
+            // The class's own academic year first; a profile of another year
+            // is still offered (profiles are reused across years) but carries
+            // its year in the label, because the same name can exist in two.
             'availableProfiles' => AssessmentProfile::whereNotNull('current_version_id')
                 ->where('subject_id', $class->subject_id)
+                ->with('academicYear:id,label')
                 ->get()
+                ->sortBy(fn (AssessmentProfile $profile): string => ($profile->academic_year_id === $class->academic_year_id ? '0' : '1').mb_strtolower($profile->name))
                 ->map(fn (AssessmentProfile $profile) => [
                     'version_id' => $profile->current_version_id,
-                    'label' => $profile->name,
-                ]),
+                    'same_year' => $profile->academic_year_id === $class->academic_year_id,
+                    'label' => $profile->academic_year_id === $class->academic_year_id || $profile->academicYear === null
+                        ? $profile->name
+                        : "{$profile->name} · {$profile->academicYear->label}",
+                ])
+                ->values(),
             // Only the currently-active-or-future slot per schedule line: a
             // revision (ReviseRecurringLessonSlot) leaves the old, now-closed
             // row in place for Lessons already materialized from it to keep
@@ -785,12 +816,17 @@ class ClassController extends Controller
             // Only activated profiles can be assigned — a class is assessed by an
             // active (frozen) version, never a draft.
             'profiles' => AssessmentProfile::whereNotNull('current_version_id')
-                ->with('subject')
+                ->with(['subject', 'academicYear:id,label'])
+                ->orderBy('name')
                 ->get()
                 ->map(fn (AssessmentProfile $profile) => [
                     'version_id' => $profile->current_version_id,
                     'label' => $profile->name,
                     'subject_id' => $profile->subject_id,
+                    // The form picks the year, so it is the page that puts the
+                    // chosen year's profiles first and names the other years.
+                    'academic_year_id' => $profile->academic_year_id,
+                    'academic_year' => $profile->academicYear?->label,
                 ]),
         ];
     }

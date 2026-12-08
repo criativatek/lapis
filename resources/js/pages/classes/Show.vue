@@ -7,6 +7,7 @@ import type { ClassGroup } from '@/components/classes/ClassGroupsSection.vue';
 import ExistingStudentPicker from '@/components/classes/ExistingStudentPicker.vue';
 import FormerStudentsPanel from '@/components/classes/FormerStudentsPanel.vue';
 import type { ExceptionHistoryEntry } from '@/components/classes/FormerStudentsPanel.vue';
+import ContextualHelp from '@/components/ContextualHelp.vue';
 import FileInput from '@/components/FileInput.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -91,7 +92,7 @@ type Student = {
     } | null;
 };
 
-type ProfileOption = { version_id: number; label: string };
+type ProfileOption = { version_id: number; label: string; same_year?: boolean };
 
 const props = defineProps<{
     schoolClass: {
@@ -153,6 +154,11 @@ const props = defineProps<{
         enrolled_on?: string;
     }[];
     availableProfiles: ProfileOption[];
+    /** «Precisa de ajuda?» — os artigos do Centro de Ajuda que declaram esta página. */
+    helpArticles?: { id: string; title: string; summary: string }[];
+    /** Há perfis desta disciplina ainda em preparação (sem versão disponível). */
+    profilesInPreparation?: boolean;
+    canManageProfiles?: boolean;
     recurringLessonSlots: RecurringLessonSlot[] | null;
     /**
      * `null` — e não uma lista vazia — quando o módulo das aulas não está no
@@ -243,8 +249,11 @@ function saveProcessNumbers(): void {
         });
 }
 
+// Um único perfil do ano da turma vem escolhido no seletor, mas NÃO gravado:
+// só «Associar» o grava.
+const sameYearProfiles = props.availableProfiles.filter((profile) => profile.same_year === true);
 const profileForm = useForm<{ assessment_profile_version_id: number | null }>({
-    assessment_profile_version_id: null,
+    assessment_profile_version_id: sameYearProfiles.length === 1 ? sameYearProfiles[0].version_id : null,
 });
 
 function assignProfile(): void {
@@ -700,6 +709,7 @@ function deleteResult(student: Student): void {
                             v-if="schoolClass.status === 'preparation'"
                             type="button"
                             size="sm"
+                            class="min-h-11 sm:min-h-9"
                             @click="activateClass"
                         >
                             Ativar turma
@@ -751,10 +761,17 @@ function deleteResult(student: Student): void {
                     <Badge v-if="schoolClass.is_support_class" variant="outline">
                         Turma de apoio
                     </Badge>
-                    <Badge variant="secondary" :class="statusToneClasses(schoolClass.status)">{{
+                    <Badge v-if="!schoolClass.archived" variant="secondary" :class="statusToneClasses(schoolClass.status)">{{
                         schoolClass.status_label
                     }}</Badge>
                 </div>
+                <p
+                    v-if="!schoolClass.archived && schoolClass.status === 'preparation'"
+                    class="max-w-xs text-right text-xs text-muted-foreground"
+                    data-test="activation-hint"
+                >
+                    Em preparação: pode inscrever alunos e configurar a turma. «Ativar turma» só muda o estado, para quando começar a trabalhar com ela — não apaga nem altera nada.
+                </p>
                 <p v-if="schoolClass.archived" class="text-xs text-muted-foreground">
                     Arquivada
                     <template v-if="schoolClass.retention_elapsed">
@@ -854,16 +871,21 @@ function deleteResult(student: Student): void {
                     >Associar</Button
                 >
             </form>
-            <p v-else class="text-xs">
-                Não há perfis ativos para {{ schoolClass.subject }}. Crie e
-                ative um perfil primeiro.
+            <p v-else class="text-xs" data-test="no-available-profiles">
+                Não há perfis disponíveis para {{ schoolClass.subject }}<template v-if="profilesInPreparation"> (há perfis ainda em preparação)</template>.
+                <template v-if="canManageProfiles">
+                    <Link href="/assessment-profiles" class="font-medium underline">
+                        {{ profilesInPreparation ? 'Tornar um perfil disponível' : 'Criar ou reutilizar um perfil' }}
+                    </Link>
+                </template>
+                <template v-else>Peça ao responsável da organização que o torne disponível.</template>
             </p>
             <InputError
                 :message="profileForm.errors.assessment_profile_version_id"
             />
         </div>
 
-        <div v-if="recurringLessonSlots != null" id="horario">
+        <div v-if="recurringLessonSlots != null && !schoolClass.archived" id="horario">
             <LessonScheduleEditor
                 :class-id="schoolClass.id"
                 :slots="recurringLessonSlots"
@@ -878,7 +900,7 @@ function deleteResult(student: Student): void {
             horário — sem o módulo das aulas, não há tempos onde usar um grupo.
         -->
         <ClassGroupsSection
-            v-if="classGroups != null"
+            v-if="classGroups != null && !schoolClass.archived"
             id="grupos"
             :class-ulid="schoolClass.ulid"
             :groups="classGroups"
@@ -886,7 +908,10 @@ function deleteResult(student: Student): void {
             :default-date="classGroupsDefaultDate ?? ''"
         />
 
-        <section class="space-y-3">
+        <!-- Uma turma arquivada não recebe alunos pela interface: tem de ser
+             restaurada primeiro. (O servidor, hoje, não o recusa — ver nota
+             do E12; isto é apresentação.) -->
+        <section v-if="!schoolClass.archived" class="space-y-3" data-test="add-students-section">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-sm font-semibold">Adicionar aluno</h2>
                 <div class="flex flex-wrap items-center gap-2">
@@ -903,6 +928,7 @@ function deleteResult(student: Student): void {
                         type="button"
                         variant="outline"
                         size="sm"
+                        class="min-h-11 sm:min-h-9"
                         @click="openImportDialog"
                     >
                         <FileUp class="size-4" /> Importar lista
@@ -912,8 +938,8 @@ function deleteResult(student: Student): void {
                          nesta página, sem um sinal explícito de «terminei».
                          Este botão é esse sinal — um gesto de saída, não uma
                          mutação de dados. -->
-                    <Button as-child size="sm">
-                        <Link :href="`/classes/${schoolClass.ulid}`">
+                    <Button as-child size="sm" class="min-h-11 sm:min-h-9">
+                        <Link href="/classes">
                             Concluir
                         </Link>
                     </Button>
@@ -1299,11 +1325,13 @@ function deleteResult(student: Student): void {
 
         <!-- O mesmo «Concluir» do topo, no fim da lista: numa turma de trinta
              alunos o de cima já saiu do ecrã. Navegação pura, mesmo destino. -->
-        <div v-if="students.length" class="flex justify-end">
+        <div v-if="students.length && !schoolClass.archived" class="flex justify-end">
             <Button as-child size="sm" class="min-h-11 w-full sm:w-auto">
-                <Link :href="`/classes/${schoolClass.ulid}`">Concluir</Link>
+                <Link href="/classes">Concluir</Link>
             </Button>
         </div>
+
+        <ContextualHelp :articles="helpArticles ?? []" />
 
         <Dialog v-model:open="deleteClassDialogOpen">
             <DialogContent class="sm:max-w-md">

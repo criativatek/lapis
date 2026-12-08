@@ -853,6 +853,37 @@ Não foram aprovadas orientações complementares para esta secção.
 - **Diferenças entre os modelos pessoal e institucional** na configuração
   inicial.
 
+### 7.4.1 Aplicação pontual (0.222.0) — Implementado
+
+Sem responder às questões de 7.4, que continuam por decidir, a 0.222.0 aplicou os
+princípios de 7.1 a melhorias que não criam assistentes, formulários extensos nem
+fluxos novos:
+
+- **Configuração progressiva e retomável (princípios 1 e 6):** o cartão
+  «Primeiros passos», quando dispensado e com passos por fazer, volta com
+  «Mostrar primeiros passos» no Painel; deixa de repetir «Turma criada» enquanto a
+  preparação do ano está à vista; e conta o trabalho do próprio professor numa
+  instituição (alunos, elementos e resultados das turmas que leciona).
+- **Só o essencial (princípios 2 e 8):** criar uma turma exige designação, ano
+  letivo e disciplina; o perfil e o ano de escolaridade são opcionais, e o perfil
+  pode ser associado depois na página da turma.
+- **Criar turmas e alunos (princípio 3):** o formulário de nova turma traz o ano
+  letivo do contexto e, havendo uma só opção, essa; a página da turma deixa de
+  oferecer «Adicionar aluno» e «Importar lista» numa turma arquivada, explica o
+  que faz «Ativar turma» e «Concluir» volta à lista de turmas.
+- **Perfis (princípio 4):** ao associar um perfil a uma turma, os do ano letivo da
+  turma vêm primeiro e os de outros anos dizem o ano.
+- **Ajuda contextual (princípio 5):** «Precisa de ajuda?» no formulário de nova
+  turma e na página da turma, e «Como começar» no cartão de primeiros passos.
+- **Conforme as permissões:** a lista de prontidão só oferece o botão a quem pode
+  fazer o que ele leva a fazer; aos outros diz a quem pedir.
+
+Ficam como proposta, sem implementação: um fluxo para **preparar o ano seguinte**
+(reutilizar turmas e alunos, para além dos perfis); a **prontidão a seguir o ano
+escolhido** no cabeçalho em vez do ano ativo; a definição dos **elementos
+essenciais** para começar a avaliar; e as **diferenças entre a configuração
+pessoal e a institucional**.
+
 ### 7.5 Ligações ao que já existe
 
 Pontos de partida conhecidos; nenhum foi reavaliado para este registo.

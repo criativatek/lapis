@@ -15,10 +15,11 @@ use Tests\Support\RosterFixture;
 use Tests\TestCase;
 
 /**
- * "Precisa de ajuda?" (A2, Onboarding & Help) is wired to exactly 3 pages —
- * see ContextualHelp.vue's own docblock for why not more. This asserts each
- * of the 3 controllers passes a `helpArticles` prop naming the right
- * article, and that an unrelated page carries no such prop at all.
+ * "Precisa de ajuda?" (A2, Onboarding & Help) is wired to a handful of pages —
+ * the three original ones plus, since E12, the new-class form and the class
+ * page — see ContextualHelp.vue's own docblock for why not more. This asserts
+ * each controller passes a `helpArticles` prop naming the right article, and
+ * that an unrelated page carries no such prop at all.
  */
 class ContextualHelpPlacementTest extends TestCase
 {
@@ -97,6 +98,36 @@ class ContextualHelpPlacementTest extends TestCase
             ->assertInertia(fn ($page) => $page
                 ->component('roster-imports/Preview')
                 ->where('helpArticles.0.id', 'students.import'));
+    }
+
+    #[Test]
+    public function the_new_class_form_carries_the_create_class_help_article(): void
+    {
+        $this->actingAs($this->user)
+            ->get('/classes/create')
+            ->assertInertia(fn ($page) => $page
+                ->component('classes/Create')
+                ->where('helpArticles.0.id', 'classes.create'));
+    }
+
+    #[Test]
+    public function the_class_page_carries_the_enrolment_and_lifecycle_help_articles(): void
+    {
+        $class = $this->inTenant(function (): SchoolClass {
+            $class = SchoolClass::factory()->recycle($this->organization)->create([
+                'academic_year_id' => AcademicYear::factory()->recycle($this->organization)->create()->id,
+                'subject_id' => Subject::factory()->recycle($this->organization)->create()->id,
+            ]);
+            $class->teachers()->attach($this->user, ['role' => 'owner']);
+
+            return $class;
+        });
+
+        $this->actingAs($this->user)
+            ->get("/classes/{$class->ulid}")
+            ->assertInertia(fn ($page) => $page
+                ->component('classes/Show')
+                ->where('helpArticles', fn ($articles): bool => collect($articles)->pluck('id')->sort()->values()->all() === ['classes.lifecycle', 'students.enroll']));
     }
 
     #[Test]

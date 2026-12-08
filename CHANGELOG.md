@@ -25,6 +25,54 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.222.0] — 2026-12-08
+
+> **Configuração inicial e experiência de utilização (E12).** Melhorias pontuais ao arranque, sem
+> assistentes obrigatórios, sem formulários novos e sem alterar fluxos pedagógicos. Sem migrações.
+
+### Adicionado
+
+- **«Mostrar primeiros passos»** no Painel: o cartão dispensado pode voltar enquanto houver passos por fazer.
+- **«Como começar»** no cartão de primeiros passos (e na preparação do ano), com ligação ao artigo do
+  Centro de Ajuda.
+- **«Precisa de ajuda?»** no formulário de nova turma e na página da turma.
+- **Em «Ativar turma»,** uma linha que explica o que faz enquanto a turma está em preparação.
+- **Novo perfil de avaliação** abre com o ano letivo do contexto e, havendo uma só, a disciplina.
+
+### Alterado
+
+- **Nova turma** abre com o ano letivo do contexto escolhido e, havendo uma única disciplina ou um único
+  perfil aplicável, essa opção; tudo pode ser mudado.
+- **Perfis na turma:** os do ano letivo da turma vêm primeiro e os de outros anos mostram o ano
+  (formulário de nova turma e página da turma).
+- **Primeiros passos numa instituição** contam o trabalho do próprio professor (alunos, elementos e
+  resultados das suas turmas); numa conta pessoal tudo fica como estava.
+- **«Turma criada»** deixa de aparecer duas vezes no Painel enquanto a preparação do ano está à vista.
+- **«Concluir»** na página da turma volta à lista de turmas, em vez de recarregar a própria página.
+- **Nova turma:** ao mudar o ano letivo ou a disciplina, um perfil de outro ano deixa de ficar escolhido
+  e, havendo um único perfil do ano e da disciplina, esse vem escolhido.
+- **Página da turma:** com um único perfil do ano da turma, o seletor vem com ele escolhido (só é gravado
+  em «Associar»).
+- **Primeiros passos:** «Elemento de avaliação criado» (em vez de «Instrumento criado»); só o passo
+  seguinte possível tem ligação (sem turma, «Criar elemento de avaliação» não oferece um beco).
+- **Alvos tocáveis** de pelo menos 44 px em ecrãs estreitos nas ligações dos primeiros passos, no X de
+  dispensar, em «Ativar turma», «Concluir», «Importar lista» e nas ligações de «Precisa de ajuda?».
+- **Artigo «Como começar»:** «Painel» e «importação da lista de turma»; o artigo da importação passa a
+  chamar-se «Importar a lista de turma»; o passo do perfil refere que só conta um perfil disponível.
+
+### Corrigido
+
+- **«Perfil de avaliação para este ano»** só fica concluído com um perfil disponível: um perfil ainda em
+  preparação é dito como tal, com «Tornar perfil disponível» (ou «Peça ao responsável…»), e a página da
+  turma explica o mesmo, com ligação aos perfis.
+- **Painel:** «1 aluno» no singular no cartão da turma.
+- **Turma arquivada:** sem os formulários «Adicionar horário» e «Adicionar grupo» e sem o selo «Em
+  preparação» ao lado de «Arquivada».
+- **A lista de preparação do ano** só oferece o botão (criar ano letivo, configurar disciplinas, criar
+  perfil) a quem pode usá-lo; aos restantes membros diz que devem pedir ao responsável da organização.
+- **Turma arquivada:** a secção «Adicionar aluno / Importar lista» já não aparece.
+- **Nova turma:** ao mudar de disciplina, um perfil da disciplina anterior já não fica selecionado.
+
 ## [0.221.0] — 2026-12-08
 
 > **Navegação e integração funcional (E11).** Melhorias pontuais que preservam a turma, o aluno e o ano

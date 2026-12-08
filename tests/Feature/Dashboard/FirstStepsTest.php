@@ -69,7 +69,9 @@ class FirstStepsTest extends TestCase
                 ->where('firstSteps.items.1.cta', null)
                 ->where('firstSteps.items.2.id', 'instrument')
                 ->where('firstSteps.items.2.completed', false)
-                ->where('firstSteps.items.2.cta.href', route('instruments.create-picker'))
+                ->where('firstSteps.items.2.name', 'Elemento de avaliação criado')
+                // Sem turma, não há para onde levar: só o passo seguinte possível tem ligação.
+                ->where('firstSteps.items.2.cta', null)
                 ->where('firstSteps.items.3.id', 'result')
                 ->where('firstSteps.items.3.completed', false)
                 ->where('firstSteps.items.3.cta', null),

@@ -19,7 +19,7 @@ Marcas usadas: **[C]** confirmado no código ou no GitHub nesta revisão;
 
 | Item | Valor | Fonte |
 |---|---|---|
-| Versão em `main` | 0.221.0 (2026-12-08) | [C] changelog e Git |
+| Versão em `main` | 0.222.0 (2026-12-08) | [C] changelog e Git |
 | Versão em produção | 0.215.0, instalada a 2026-12-07 em [lapispro.com](https://lapispro.com), só código (proteção dos pedidos de IA e versão dos textos legais que identifica o fornecedor de IA, em vigor desde 2026-12-07: [legal.md](legal.md)). A anterior, 0.214.1, foi instalada a 2026-12-04 com as oito migrações da consolidação histórica da avaliação; os registos anteriores à consolidação foram convertidos no mesmo dia (`lapis:assessment-moments:convert-legacy`) | [O] |
 | Esquema da exportação pessoal | v29 (momentos e Pautas guardadas, com o estado anulado, a avaliação contínua do final do ano, o intervalo dos momentos personalizados e os momentos convertidos do histórico anterior, E08) | [C] `BackupSchemaCompatibility::CURRENT` |
 | Bases de dados | Produção MySQL 8.0; CI MySQL 9.7; testes locais em SQLite | [O] |
@@ -76,8 +76,12 @@ texto que o professor leva.
   de consulta; a gravação automática da grelha precisa de rede e, sem ela, fica
   o rascunho local do browser.
 - **A ordem do Painel e os rascunhos da grelha vivem no browser**, não na conta.
-- **Não há assistente de arranque.** A lista de prontidão do Painel não inclui o
-  horário, de que as aulas dependem.
+- **Não há assistente de arranque, de propósito** (nada obrigatório). O Painel
+  tem a lista de prontidão do ano e o cartão «Primeiros passos», que se pode
+  dispensar e voltar a mostrar («Mostrar primeiros passos»); a lista de
+  prontidão não inclui o horário, de que as aulas dependem. Não há ainda um
+  fluxo para preparar o ano seguinte (turmas e alunos): é só proposta
+  ([product-direction.md §7](product-direction.md)).
 - **Só o responsável da organização cria anos letivos, disciplinas, perfis e
   escalas** [C]. É irrelevante numa conta pessoal e um ponto de bloqueio numa
   instituição.

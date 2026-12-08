@@ -15,7 +15,8 @@ import { show } from '@/routes/help';
  *
  * RENDERS NOTHING when there are no articles — a page with no relevant help
  * content shows no empty "Precisa de ajuda?" box. Used deliberately on only
- * three pages (assessment-profiles, instruments, roster-import preview);
+ * a few pages (assessment-profiles, instruments, roster-import preview and,
+ * since E12, the new-class form and the class page);
  * elsewhere, a single one-line explainer belongs on the existing `help`
  * prop already established on `KpiCard.vue` (a native `title` tooltip), not
  * on a second mechanism.
@@ -43,7 +44,7 @@ withDefaults(defineProps<{ articles?: Article[] }>(), { articles: () => [] });
             <li v-for="article in articles.slice(0, 3)" :key="article.id">
                 <Link
                     :href="show(article.id).url"
-                    class="text-sm font-medium text-primary underline-offset-2 hover:underline"
+                    class="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline sm:min-h-0"
                 >
                     {{ article.title }}
                 </Link>

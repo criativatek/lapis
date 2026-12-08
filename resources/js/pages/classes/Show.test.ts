@@ -327,13 +327,104 @@ describe('classes/Show — Concluir no topo e no fim', () => {
         const concluir = withStudents.findAll('a').filter((a) => a.text() === 'Concluir');
 
         expect(concluir).toHaveLength(2);
-        expect(concluir.map((a) => a.attributes('href'))).toEqual(['/classes/class-1', '/classes/class-1']);
+        // «Concluir» sai da turma: a própria página já não é um destino (E12).
+        expect(concluir.map((a) => a.attributes('href'))).toEqual(['/classes', '/classes']);
         // Largura total em mobile, sem ficar fixo por cima da lista.
         expect(concluir[1].attributes('class') ?? '').toContain('w-full');
 
         const empty = mountPage();
 
         expect(empty.findAll('a').filter((a) => a.text() === 'Concluir')).toHaveLength(1);
+    });
+});
+
+/**
+ * E12: uma turma arquivada não mostra «Adicionar aluno / Importar lista», e uma
+ * turma em preparação explica o que faz «Ativar turma».
+ */
+describe('classes/Show — arquivada e em preparação', () => {
+    it('hides the add-students section (and the closing Concluir) on an archived class', () => {
+        const props = baseProps();
+        const wrapper = mount(Show, {
+            props: { ...props, students: [student()], schoolClass: { ...props.schoolClass, archived: true, status: 'archived' } },
+        });
+        wrappers.push(wrapper);
+
+        expect(wrapper.find('[data-test="add-students-section"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('Importar lista');
+        expect(wrapper.findAll('a').filter((a) => a.text() === 'Concluir')).toHaveLength(0);
+    });
+
+    it('hides the schedule and group forms and the status badge on an archived class', () => {
+        const props = baseProps();
+        const wrapper = mount(Show, {
+            props: { ...props, recurringLessonSlots: [], classGroups: [], schoolClass: { ...props.schoolClass, archived: true, status: 'archived', status_label: 'Arquivada' } },
+        });
+        wrappers.push(wrapper);
+
+        expect(wrapper.find('#horario').exists()).toBe(false);
+        expect(wrapper.find('#grupos').exists()).toBe(false);
+
+        const live = mount(Show, { props: { ...props, recurringLessonSlots: [], classGroups: [] } });
+        wrappers.push(live);
+        expect(live.find('#horario').exists()).toBe(true);
+    });
+
+    it('preselects the only profile of the class year without saving it', () => {
+        const props = baseProps();
+        const wrapper = mount(Show, {
+            props: {
+                ...props,
+                schoolClass: { ...props.schoolClass, profile_name: null },
+                availableProfiles: [
+                    { version_id: 5, label: 'Do ano', same_year: true },
+                    { version_id: 6, label: 'Antigo · 2025/2026', same_year: false },
+                ],
+            },
+        });
+        wrappers.push(wrapper);
+
+        expect(mocks.forms.some((form) => form.assessment_profile_version_id === 5)).toBe(true);
+        expect(mocks.router.put).not.toHaveBeenCalled();
+    });
+
+    it('says what to do when no profile is available, by who can manage them', () => {
+        const props = baseProps();
+        const base = { ...props, schoolClass: { ...props.schoolClass, profile_name: null } };
+
+        const owner = mount(Show, { props: { ...base, profilesInPreparation: true, canManageProfiles: true } });
+        wrappers.push(owner);
+        expect(owner.get('[data-test="no-available-profiles"]').text()).toContain('em preparação');
+        expect(owner.get('[data-test="no-available-profiles"] a').attributes('href')).toBe('/assessment-profiles');
+
+        const member = mount(Show, { props: { ...base, canManageProfiles: false } });
+        wrappers.push(member);
+        expect(member.get('[data-test="no-available-profiles"]').text()).toContain('Peça ao responsável');
+        expect(member.find('[data-test="no-available-profiles"] a').exists()).toBe(false);
+    });
+
+    it('keeps the section on a live class', () => {
+        const wrapper = mountPage();
+
+        expect(wrapper.find('[data-test="add-students-section"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain('Importar lista');
+    });
+
+    it('explains Ativar turma only while the class is in preparation', () => {
+        const preparation = mountPage({ status: 'preparation', status_label: 'Em preparação' });
+
+        expect(preparation.get('[data-test="activation-hint"]').text()).toContain('Ativar turma');
+
+        expect(mountPage().find('[data-test="activation-hint"]').exists()).toBe(false);
+    });
+
+    it('shows the help articles it is given and nothing without them', () => {
+        const props = baseProps();
+        const withHelp = mount(Show, { props: { ...props, helpArticles: [{ id: 'students.enroll', title: 'Inscrever um aluno numa turma', summary: 'Como.' }] } });
+        wrappers.push(withHelp);
+
+        expect(withHelp.text()).toContain('Precisa de ajuda?');
+        expect(mountPage().text()).not.toContain('Precisa de ajuda?');
     });
 });
 

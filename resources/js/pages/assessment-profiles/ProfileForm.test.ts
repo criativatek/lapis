@@ -491,3 +491,25 @@ describe('ProfileForm — nota de alteração', () => {
         expect((editing.get('#change_note').element as HTMLTextAreaElement).value).toBe('Já escrita.');
     });
 });
+
+describe('ProfileForm — valores iniciais de um perfil novo', () => {
+    it('opens with the given year and subject, which stay editable', () => {
+        const before = mocks.forms.length;
+        const wrapper = mount(ProfileForm, {
+            props: {
+                academicYears: [{ id: 2, label: '2026/2027', kind: 'x', min_value: 0, max_value: 0 }],
+                subjects: [{ id: 7, label: 'Matemática', kind: 'x', min_value: 0, max_value: 0 }],
+                scales: [],
+                submitUrl: '/assessment-profiles',
+                method: 'post',
+                defaultAcademicYearId: 2,
+                defaultSubjectId: 7,
+            },
+        });
+        wrappers.push(wrapper);
+
+        const form = mocks.forms[before];
+        expect(form.academic_year_id).toBe(2);
+        expect(form.subject_id).toBe(7);
+    });
+});

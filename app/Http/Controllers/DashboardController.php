@@ -13,6 +13,7 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Services\Dashboard\DashboardComposer;
 use App\Support\Retention\AcademicYearRetentionClassifier;
+use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -75,8 +76,13 @@ class DashboardController extends Controller
         $hasActiveAcademicYear = $academicYears->contains(
             fn (AcademicYear $academicYear): bool => $academicYear->status === AcademicYearStatus::Active
         );
+        // Só um perfil com versão disponível serve a uma turma: um perfil ainda
+        // «em preparação» não conclui o passo, mas diz-se que existe.
+        $yearProfiles = fn () => AssessmentProfile::query()->where('academic_year_id', $currentAcademicYear?->id);
         $hasAssessmentProfile = $currentAcademicYear !== null
-            && AssessmentProfile::query()->where('academic_year_id', $currentAcademicYear->id)->exists();
+            && $yearProfiles()->whereNotNull('current_version_id')->exists();
+        $hasProfileInPreparation = $currentAcademicYear !== null && ! $hasAssessmentProfile
+            && $yearProfiles()->exists();
         $hasClass = $currentAcademicYearClasses->isNotEmpty();
         $classWithProfile = $currentAcademicYearClasses->first(
             fn (SchoolClass $class): bool => $class->assessment_profile_version_id !== null
@@ -87,29 +93,56 @@ class DashboardController extends Controller
             : $academicYears->first(fn (AcademicYear $academicYear): bool => $academicYear->status === AcademicYearStatus::Draft);
         $classForProfile = $currentAcademicYearClasses->first();
 
+        // Cada botão só aparece a quem pode fazer o que ele leva a fazer
+        // (as mesmas políticas de firstClassStep()): um membro de instituição
+        // que não é o responsável acabaria num 403 ou numa página só de
+        // leitura, e por isso vê a quem pedir.
+        $teacher = $this->user();
+        $yearCta = $draftAcademicYear === null
+            ? ($teacher->can('create', AcademicYear::class)
+                ? ['label' => 'Criar ano letivo', 'href' => route('academic-years.create')]
+                : null)
+            : ($teacher->can('update', $draftAcademicYear)
+                ? ['label' => 'Ativar ano letivo', 'href' => route('academic-years.edit', $draftAcademicYear)]
+                : null);
+        $subjectsCta = $teacher->can('create', Subject::class)
+            ? ['label' => 'Configurar disciplinas', 'href' => route('subjects.index')]
+            : null;
+        $profileCta = $teacher->can('create', AssessmentProfile::class)
+            ? ['label' => $hasProfileInPreparation ? 'Tornar perfil disponível' : 'Criar ou reutilizar perfil', 'href' => route('assessment-profiles.index')]
+            : null;
+
         $items = collect([
             [
                 'id' => 'academic_year',
                 'name' => 'Ano letivo ativo',
-                'description' => $hasActiveAcademicYear ? 'O ano letivo está ativo.' : 'Crie ou ative o ano letivo.',
+                'description' => $hasActiveAcademicYear
+                    ? 'O ano letivo está ativo.'
+                    : ($yearCta === null ? 'Ainda não há um ano letivo ativo. Peça ao responsável da organização que o crie ou ative.' : 'Crie ou ative o ano letivo.'),
                 'completed' => $hasActiveAcademicYear,
-                'cta' => $draftAcademicYear === null
-                    ? ['label' => 'Criar ano letivo', 'href' => route('academic-years.create')]
-                    : ['label' => 'Ativar ano letivo', 'href' => route('academic-years.edit', $draftAcademicYear)],
+                'cta' => $yearCta,
             ],
             [
                 'id' => 'subjects',
                 'name' => 'Disciplinas configuradas',
-                'description' => $hasSubjects ? 'As disciplinas estão configuradas.' : 'Adicione as disciplinas que leciona.',
+                'description' => $hasSubjects
+                    ? 'As disciplinas estão configuradas.'
+                    : ($subjectsCta === null ? 'Ainda não existem disciplinas. Peça ao responsável da organização que as adicione.' : 'Adicione as disciplinas que leciona.'),
                 'completed' => $hasSubjects,
-                'cta' => ['label' => 'Configurar disciplinas', 'href' => route('subjects.index')],
+                'cta' => $subjectsCta,
             ],
             [
                 'id' => 'assessment_profile',
                 'name' => 'Perfil de avaliação para este ano',
-                'description' => $hasAssessmentProfile ? 'Já existe um perfil para este ano.' : 'Crie ou reutilize um perfil para este ano.',
+                'description' => $hasAssessmentProfile
+                    ? 'Já existe um perfil disponível para este ano.'
+                    : ($hasProfileInPreparation
+                        ? ($profileCta === null
+                            ? 'Já existe um perfil para este ano, mas ainda está em preparação. Peça ao responsável da organização que o torne disponível.'
+                            : 'Já existe um perfil para este ano, mas ainda está em preparação. Torne-o disponível para o poder usar nas turmas.')
+                        : ($profileCta === null ? 'Ainda não existe um perfil para este ano. Peça ao responsável da organização que o crie ou reutilize.' : 'Crie ou reutilize um perfil para este ano.')),
                 'completed' => $hasAssessmentProfile,
-                'cta' => ['label' => 'Criar ou reutilizar perfil', 'href' => route('assessment-profiles.index')],
+                'cta' => $profileCta,
             ],
             [
                 'id' => 'class',
@@ -169,14 +202,31 @@ class DashboardController extends Controller
     private function firstSteps(User $teacher, Collection $currentAcademicYearClasses, bool $hasAcademicYear, bool $hasSubjects): array
     {
         $hasClass = $currentAcademicYearClasses->isNotEmpty();
-        $hasStudent = Enrollment::query()->active()->exists();
-        $hasInstrument = Instrument::query()->exists();
-        $hasResult = StudentItemScore::query()->exists();
+        // Numa instituição, «já começou» é sobre o trabalho do próprio
+        // professor: um aluno, um elemento ou um resultado de um colega não
+        // contam. Na conta pessoal só há um professor, e a leitura fica como
+        // era (toda a organização).
+        $taughtClassIds = app(CurrentOrganization::class)->get()->isPersonal()
+            ? null
+            : SchoolClass::query()->taughtBy($teacher)->select('classes.id');
+        $enrollments = Enrollment::query()->active()
+            ->when($taughtClassIds !== null, fn ($query) => $query->whereIn('class_id', $taughtClassIds));
+        $instruments = Instrument::query()
+            ->when($taughtClassIds !== null, fn ($query) => $query->whereIn('class_id', $taughtClassIds));
+        $scores = StudentItemScore::query()
+            ->when($taughtClassIds !== null, fn ($query) => $query->whereIn(
+                'enrollment_id',
+                Enrollment::query()->select('enrollments.id')->whereIn('class_id', $taughtClassIds),
+            ));
+
+        $hasStudent = $enrollments->exists();
+        $hasInstrument = $instruments->exists();
+        $hasResult = $scores->exists();
 
         // Only fetched when actually needed for a CTA target below — never to
         // decide completeness, which the exists() checks above already settled.
         $classForEnrollment = $hasClass && ! $hasStudent ? $currentAcademicYearClasses->first() : null;
-        $instrumentForResult = $hasInstrument && ! $hasResult ? Instrument::query()->latest('id')->first() : null;
+        $instrumentForResult = $hasInstrument && ! $hasResult ? (clone $instruments)->latest('id')->first() : null;
 
         [$classDescription, $classCta] = $hasClass
             ? ['Já criou a sua primeira turma.', null]
@@ -201,10 +251,13 @@ class DashboardController extends Controller
             ],
             [
                 'id' => 'instrument',
-                'name' => 'Instrumento criado',
-                'description' => $hasInstrument ? 'Já criou um elemento de avaliação.' : 'Crie o primeiro elemento de avaliação.',
+                'name' => 'Elemento de avaliação criado',
+                'description' => $hasInstrument
+                    ? 'Já criou um elemento de avaliação.'
+                    : ($hasClass ? 'Crie o primeiro elemento de avaliação.' : 'Um elemento de avaliação pertence a uma turma: crie primeiro a turma.'),
                 'completed' => $hasInstrument,
-                'cta' => $hasInstrument ? null : ['label' => 'Criar elemento de avaliação', 'href' => route('instruments.create-picker')],
+                // Sem turma, a escolha de turma do elemento não tem para onde ir.
+                'cta' => $hasInstrument || ! $hasClass ? null : ['label' => 'Criar elemento de avaliação', 'href' => route('instruments.create-picker')],
             ],
             [
                 'id' => 'result',
