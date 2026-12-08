@@ -19,7 +19,7 @@ Marcas usadas: **[C]** confirmado no código ou no GitHub nesta revisão;
 
 | Item | Valor | Fonte |
 |---|---|---|
-| Versão em `main` | 0.219.1 (2026-12-08) | [C] changelog e Git |
+| Versão em `main` | 0.220.0 (2026-12-08) | [C] changelog e Git |
 | Versão em produção | 0.215.0, instalada a 2026-12-07 em [lapispro.com](https://lapispro.com), só código (proteção dos pedidos de IA e versão dos textos legais que identifica o fornecedor de IA, em vigor desde 2026-12-07: [legal.md](legal.md)). A anterior, 0.214.1, foi instalada a 2026-12-04 com as oito migrações da consolidação histórica da avaliação; os registos anteriores à consolidação foram convertidos no mesmo dia (`lapis:assessment-moments:convert-legacy`) | [O] |
 | Esquema da exportação pessoal | v29 (momentos e Pautas guardadas, com o estado anulado, a avaliação contínua do final do ano, o intervalo dos momentos personalizados e os momentos convertidos do histórico anterior, E08) | [C] `BackupSchemaCompatibility::CURRENT` |
 | Bases de dados | Produção MySQL 8.0; CI MySQL 9.7; testes locais em SQLite | [O] |
@@ -43,7 +43,7 @@ Tudo o que se segue está em `main` [C]. A coluna «Plano» é o plano mínimo.
 | Área | O que faz | Plano | Onde ler |
 |---|---|---|---|
 | Estrutura do ano letivo | Anos, períodos, feriados e interrupções, disciplinas. Uma interrupção acrescentada tarde mostra o impacto nas aulas antes de gravar. | Todos | [academic-structure.md](academic-structure.md), [ADR-0012](adr/0012-imported-calendar-dates-are-events-not-holidays.md) |
-| Perfis de avaliação | Domínios e pesos, escala, regras de cálculo, por versões congeladas na ativação. Escalas da organização com 2 a 10 níveis. | Base | [domain-model.md §3](domain-model.md) |
+| Perfis de avaliação | Domínios e pesos, escala, regras de cálculo, por versões congeladas na ativação. Histórico de versões legível (Em preparação, Disponível, Arquivada), nota de alteração, comparação entre versões, descarte da versão em preparação e duplicação no mesmo ano. Escalas da organização com 2 a 10 níveis. | Base | [domain-model.md §3](domain-model.md) |
 | Turmas, alunos e inscrições | Turmas, turmas de apoio, grupos (T1/T2), fotografias, importação da lista do Inovar, participação por disciplina, diretório de alunos. | Base | [domain-model.md §2.2](domain-model.md), [roster-import.md](roster-import.md) |
 | Elementos de avaliação e grelha | Estrutura, cotações e domínios; grelha de correção com teclado e gravação automática; comentários privados; importação do Intuitivo por pergunta; exportação Excel; grelha imprimível. | Base (importações: Pro) | [domain-model.md §4](domain-model.md), [reports-class-documents.md](reports-class-documents.md) |
 | Cálculo | Um só motor, aritmética exata, um ponto de arredondamento. Avaliação contínua (formal) e desempenho acumulado (analítico). | Base | [ADR-0004](adr/0004-pedagogical-calculation-rules.md), [domain-model.md §6](domain-model.md) |

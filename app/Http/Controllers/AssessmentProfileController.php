@@ -10,6 +10,7 @@ use App\Http\Requests\AssessmentProfileRequest;
 use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
 use App\Models\Organization;
+use App\Models\ProfileVersionStatus;
 use App\Models\Scale;
 use App\Models\SchoolClass;
 use App\Models\Subject;
@@ -53,7 +54,8 @@ class AssessmentProfileController extends Controller
                         'grade_levels' => $gradeLevels,
                         'grade_levels_label' => GradeLevelLabel::forList($gradeLevels),
                         'is_active' => $profile->current_version_id !== null,
-                        'status_label' => $profile->currentVersion?->status->label() ?? __('Rascunho'),
+                        'status_label' => ($profile->current_version_id === null ? ProfileVersionStatus::Draft : $profile->currentVersion->status)->userLabel(),
+                        'current_version_number' => $profile->currentVersion?->version_number,
                         'has_draft' => $profile->draftVersion() !== null,
                     ];
                 }),
@@ -112,7 +114,13 @@ class AssessmentProfileController extends Controller
     {
         Gate::authorize('view', $assessmentProfile);
 
-        $version = $assessmentProfile->draftVersion() ?? $assessmentProfile->currentVersion;
+        $canManage = Gate::allows('update', $assessmentProfile);
+        $draft = $assessmentProfile->draftVersion();
+        // Quem só consulta lê a versão disponível; a que está em preparação é de
+        // quem gere o perfil (só a vê, em consulta, se ainda não há nenhuma disponível).
+        $version = $canManage
+            ? ($draft ?? $assessmentProfile->currentVersion)
+            : ($assessmentProfile->currentVersion ?? $draft);
         $version?->load('domains.domain');
         $assessmentProfile->load('gradeLevels');
 
@@ -126,6 +134,9 @@ class AssessmentProfileController extends Controller
                 'grade_levels' => $assessmentProfile->gradeLevels->pluck('grade_level')->all(),
                 'description' => $assessmentProfile->description,
                 'scale_id' => $version?->scale_id,
+                // The note belongs to the version being prepared; an active version's
+                // note is history and is shown in the versions page, not edited here.
+                'change_note' => $canManage ? $draft?->change_note : null,
                 'editing_active' => $assessmentProfile->draftVersion() === null && $assessmentProfile->current_version_id !== null,
                 'domains' => $version?->domains->map(fn ($pvd) => [
                     'name' => $pvd->domain->name,
@@ -134,7 +145,7 @@ class AssessmentProfileController extends Controller
             ],
             // A member still opens this page to see what they grade by —
             // `view` above stays true for that. Only the owner may change it.
-            'canManage' => Gate::allows('update', $assessmentProfile),
+            'canManage' => $canManage,
         ]);
     }
 
@@ -148,6 +159,7 @@ class AssessmentProfileController extends Controller
             (int) $request->validated('scale_id'),
             $request->validated('domains'),
             $request->validated('grade_levels', []),
+            $request->validated('change_note'),
         );
 
         $this->audit->record(
@@ -171,7 +183,7 @@ class AssessmentProfileController extends Controller
         $draft = $assessmentProfile->draftVersion();
 
         if ($draft === null) {
-            return back()->withErrors(['activation' => __('Não há nenhuma versão em rascunho para ativar.')]);
+            return back()->withErrors(['activation' => __('Não há nenhuma versão em preparação para tornar disponível.')]);
         }
 
         try {

@@ -25,6 +25,51 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.220.0] — 2026-12-08
+
+> **Perfis de avaliação: histórico de versões legível, comparação, duplicação e descarte.** Sem migrações; o
+> esquema da exportação continua na v29. Criar ou tornar disponível uma versão continua a não alterar nenhuma
+> turma: aplicá-la a uma turma é sempre decisão expressa, com pré-visualização do impacto.
+
+### Adicionado
+
+- **Histórico de versões do perfil.** Nova página «Versões» (a partir da lista de perfis e da edição) com todas as
+  versões: número, estado, datas (criada, disponível desde, arquivada em), quem a disponibilizou, a nota de
+  alteração, a escala e quantas turmas a usam. Lista também as turmas que o utilizador pode ver, com a versão que
+  cada uma usa e, havendo uma versão disponível mais recente, a ligação para a pré-visualização de impacto.
+  Diz expressamente que tornar uma versão disponível não altera nenhuma turma.
+- **Estados em linguagem do professor**, sem mudar os estados guardados: rascunho → «Em preparação»; ativa →
+  «Disponível»; substituída ou retirada → «Arquivada» (com «substituída pela versão N»). A lista de perfis usa os
+  mesmos rótulos e indica a versão disponível e se há uma nova em preparação.
+- **Nota de alteração** (opcional, até 500 caracteres) ao editar a versão em preparação; aparece no histórico.
+- **Comparar versões.** Comparação só de leitura entre duas versões quaisquer do mesmo perfil (escala, domínios,
+  ponderações e regras de cálculo), partilhando a lógica com a pré-visualização de impacto sobre uma turma.
+- **Descartar a versão em preparação** quando o perfil já tem versão disponível, com confirmação expressa e
+  auditoria. Recusa-se se alguma turma, classificação, momento, autoavaliação ou outra versão a referenciar.
+- **Duplicar um perfil no mesmo ano letivo**, pelo caminho da reutilização entre anos: novo perfil com o nome
+  «… (cópia)» (editável), versão 1 em preparação, cópia fiel da versão disponível. Não copia turmas nem decisões.
+
+### Alterado
+
+- **Vocabulário dos perfis.** Onde a interface dizia «rascunho», «ativo» e «ativar» sobre versões de perfil passa a
+  dizer «em preparação», «disponível» e «Tornar disponível» (nomes de rotas, estados guardados e eventos de auditoria
+  não mudam). «Tornar disponível» pede confirmação, que diz que nenhuma turma é alterada, e existe também na página
+  «Versões».
+- **Lista de perfis legível a 375 px**: cada perfil é uma linha com o estado e as ações por baixo do nome. Quem só
+  consulta vê «Ver» em vez de «Editar», uma página sem o título «Editar…» e a versão disponível (não a que está em
+  preparação).
+- **Comparação**: as regras de mínimos lêem-se em texto («Sem mínimos» quando não há) e cada diferença traz também uma
+  palavra («alterado», «novo», «retirado»), sem depender da cor. Mensagens de validação com «motivo» e «nota de
+  alteração».
+
+### Corrigido
+
+- **Editar um perfil já disponível perdia as regras de mínimos** da versão e **qualquer edição perdia as contagens
+  esperadas/mínimas de elementos por domínio**. A versão nova e as edições seguintes passam a mantê-las.
+- **Um observador da turma já não aplica uma versão de perfil.** Pré-visualizar o impacto, confirmar a migração e
+  trocar o perfil da turma passam a exigir titular ou coprofessor, como os momentos da avaliação; o observador
+  deixa de receber a oferta «Rever e aplicar alterações».
+
 ## [0.219.1] — 2026-12-08
 
 > **Alunos que saíram: três ajustes de leitura na grelha e na importação.** Sem migrações; o esquema da

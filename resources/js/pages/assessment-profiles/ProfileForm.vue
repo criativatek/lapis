@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 
 type Option = {
     id: number;
@@ -42,6 +43,8 @@ type ProfileData = {
     subject_id: number | null;
     grade_levels: string[];
     description: string | null;
+    /** Nota da versão em preparação; só existe ao editar. */
+    change_note?: string;
     scale_id: number | null;
     domains: DomainRow[];
 };
@@ -614,8 +617,8 @@ function submit(): void {
                         Domínios e ponderações
                     </h2>
                     <p class="text-sm text-muted-foreground">
-                        A soma das ponderações tem de ser 100% para ativar o
-                        perfil.
+                        A soma das ponderações tem de ser 100% para tornar o
+                        perfil disponível.
                     </p>
                 </div>
                 <Button
@@ -693,13 +696,28 @@ function submit(): void {
             </div>
         </section>
 
+        <div v-if="canManage && method === 'put'" class="grid gap-2" data-test="change-note-field">
+            <Label for="change_note">Nota de alteração (opcional)</Label>
+            <Textarea
+                id="change_note"
+                v-model="form.change_note"
+                rows="2"
+                maxlength="500"
+                placeholder="Ex.: Passa a dar mais peso à oralidade no 2.º período."
+            />
+            <p class="text-xs text-muted-foreground">
+                Fica no histórico desta versão, para quem a consultar mais tarde perceber porque mudou.
+            </p>
+            <InputError :message="form.errors.change_note" />
+        </div>
+
         <div v-if="canManage" class="flex items-center gap-3">
             <Button type="submit" :disabled="form.processing"
                 >Guardar perfil</Button
             >
             <span class="text-sm text-muted-foreground"
-                >Guardar cria/atualiza um rascunho. A ativação faz-se na
-                lista.</span
+                >Guardar cria/atualiza a versão em preparação. Torna-se
+                disponível na lista de perfis.</span
             >
         </div>
         <p v-else class="rounded-md border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">

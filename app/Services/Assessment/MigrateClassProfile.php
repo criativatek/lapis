@@ -10,7 +10,6 @@ use App\Models\Classification;
 use App\Models\ClassificationScope;
 use App\Models\ClassificationStatus;
 use App\Models\ClassProfileMigration;
-use App\Models\ProfileVersionDomain;
 use App\Models\ProfileVersionStatus;
 use App\Models\Scale;
 use App\Models\SchoolClass;
@@ -36,6 +35,7 @@ class MigrateClassProfile
         protected ScaleProposalResolver $proposals,
         protected DecisionScaleReader $decisionScales,
         protected SelfAssessmentTemplateProvider $selfAssessments,
+        protected ProfileVersionComparison $comparison,
     ) {}
 
     /**
@@ -165,9 +165,9 @@ class MigrateClassProfile
         }
 
         return [
-            'from' => $fromVersion === null ? null : $this->versionSummary($fromVersion, $fromScale),
-            'to' => $this->versionSummary($toVersion, $toScale),
-            'comparison' => $this->comparison($fromVersion, $toVersion),
+            'from' => $fromVersion === null ? null : $this->comparison->summary($fromVersion, $fromScale),
+            'to' => $this->comparison->summary($toVersion, $toScale),
+            'comparison' => $this->comparison->compare($fromVersion, $toVersion),
             'periods' => $periods->pluck('label')->all(),
             'rows' => $rows,
             'affected_enrollment_count' => $affected,
@@ -262,119 +262,6 @@ class MigrateClassProfile
     }
 
     /**
-     * @return array<string, mixed>
-     */
-    protected function versionSummary(AssessmentProfileVersion $version, ?Scale $scale): array
-    {
-        return [
-            'version' => $version->version_number,
-            'name' => $version->profile->name,
-            'scale' => $scale === null ? null : ['name' => (string) $scale->name, 'kind' => (string) $scale->kind],
-            'domains' => $version->domains()->with('domain')->get()
-                ->map(fn (ProfileVersionDomain $profileDomain): array => [
-                    'name' => (string) $profileDomain->domain->name,
-                    'weight' => $this->trimZeros((string) $profileDomain->weight_percent),
-                ])
-                ->values()->all(),
-        ];
-    }
-
-    /**
-     * What differs between the two versions, said once so the screen does not
-     * have to work it out: the scale, the domains, their weights and the
-     * calculation rules.
-     *
-     * @return array<string, mixed>
-     */
-    protected function comparison(?AssessmentProfileVersion $from, AssessmentProfileVersion $to): array
-    {
-        $toDomains = $to->domains()->with('domain')->get();
-        $fromDomains = $from === null ? collect() : $from->domains()->with('domain')->get();
-
-        $fromByDomain = $fromDomains->keyBy('domain_id');
-        $toByDomain = $toDomains->keyBy('domain_id');
-
-        // Union by domain: the target's own order first, then what only the
-        // origin had.
-        $union = [];
-        foreach ($toDomains as $profileDomain) {
-            $union[(int) $profileDomain->domain_id] = (string) $profileDomain->domain->name;
-        }
-        foreach ($fromDomains as $profileDomain) {
-            $union[(int) $profileDomain->domain_id] ??= (string) $profileDomain->domain->name;
-        }
-
-        $domains = [];
-        $weightsSame = $from !== null;
-
-        foreach ($union as $domainId => $name) {
-            $fromWeight = $fromByDomain->get($domainId)?->weight_percent;
-            $toWeight = $toByDomain->get($domainId)?->weight_percent;
-            $sameWeight = $fromWeight !== null && $toWeight !== null
-                && Bc::compare(Bc::of((string) $fromWeight), Bc::of((string) $toWeight)) === 0;
-
-            if (! $sameWeight) {
-                $weightsSame = false;
-            }
-
-            $domains[] = [
-                'name' => $name,
-                'from_weight' => $fromWeight === null ? null : $this->trimZeros((string) $fromWeight),
-                'to_weight' => $toWeight === null ? null : $this->trimZeros((string) $toWeight),
-                'changed' => ! $sameWeight,
-            ];
-        }
-
-        $domainsSame = $from !== null
-            && $fromByDomain->keys()->sort()->values()->all() === $toByDomain->keys()->sort()->values()->all();
-
-        return [
-            'scale_changes' => $from !== null && $from->scale_id !== $to->scale_id,
-            'domains_same' => $domainsSame,
-            'weights_same' => $domainsSame && $weightsSame,
-            'rules_same' => $from !== null && $this->rulesOf($from) === $this->rulesOf($to),
-            'domains' => $domains,
-        ];
-    }
-
-    /**
-     * The calculation rules a version carries, in a form two versions can be
-     * compared in.
-     *
-     * @return array<string, mixed>
-     */
-    protected function rulesOf(AssessmentProfileVersion $version): array
-    {
-        return $this->sortedKeys([
-            'domain_weight_mode' => $version->domain_weight_mode,
-            'period_result_mode' => $version->period_result_mode,
-            'accumulated_mode' => $version->accumulated_mode,
-            'absence_mode' => $version->absence_mode,
-            'rounding_mode' => $version->rounding_mode,
-            'rounding_scale' => $version->rounding_scale,
-            'rounding_stage' => $version->rounding_stage,
-            'minimum_rules' => $version->minimum_rules,
-        ]);
-    }
-
-    /**
-     * @param  array<array-key, mixed>  $values
-     * @return array<array-key, mixed>
-     */
-    protected function sortedKeys(array $values): array
-    {
-        foreach ($values as $key => $value) {
-            if (is_array($value)) {
-                $values[$key] = $this->sortedKeys($value);
-            }
-        }
-
-        ksort($values);
-
-        return $values;
-    }
-
-    /**
      * The open proposal as it stands now, read on the scale of the ORIGIN
      * version — what the teacher sees today, before anything is migrated.
      */
@@ -454,13 +341,7 @@ class MigrateClassProfile
 
     protected function trimZeros(string $value): string
     {
-        if (! str_contains($value, '.')) {
-            return $value;
-        }
-
-        $trimmed = rtrim(rtrim($value, '0'), '.');
-
-        return $trimmed === '' || $trimmed === '-' ? '0' : $trimmed;
+        return ProfileVersionComparison::trimZeros($value);
     }
 
     protected function sameValue(?string $before, ?string $after): bool

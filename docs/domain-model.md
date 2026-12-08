@@ -262,6 +262,33 @@ nem `profile_version_coverage_rules`.
    versão em que foram tomadas (`classifications.assessment_profile_version_id`).
 5. Uma decisão lê-se sempre na escala em que foi tomada e nunca é convertida.
 
+**Rótulos para o utilizador.** Os estados guardados não mudam; a interface diz
+`draft` → «Em preparação», `active` → «Disponível», `superseded` e `retired` →
+«Arquivada» (com «substituída pela versão N» quando há substituta).
+`ProfileVersionStatus::userLabel()` é a única tradução.
+
+**Ações sobre as versões** (todas só do responsável que a `AssessmentProfilePolicy`
+já autoriza, nenhuma toca numa turma, classificação ou momento):
+
+- *Histórico* (`assessment-profiles/{perfil}/versions`): versões, datas,
+  `activated_by`, `change_note`, turmas por versão e turmas visíveis ao
+  utilizador, com a ligação à pré-visualização de impacto.
+- *Nota de alteração*: `change_note` da versão em preparação, opcional, até 500
+  caracteres. Não entra na auditoria (texto escrito por uma pessoa).
+- *Comparação* (`.../versions/compare`): `ProfileVersionComparison`, o mesmo
+  documento que a pré-visualização de impacto lê.
+- *Descartar a versão em preparação*: só com versão disponível, e só se nenhuma
+  tabela a referenciar (`DiscardDraftVersion::REFERENCES`, conferida por um teste
+  com as chaves estrangeiras). Evento `profile_version.discarded`.
+- *Duplicar no mesmo ano*: `DuplicateAssessmentProfile`, pelo escritor da
+  reutilização entre anos; versão 1 em preparação. Evento
+  `assessment_profile.duplicated`.
+- *Aplicar a uma turma* (`classes.profile-migration.*`, `classes.profile.update`):
+  `SchoolClassPolicy::applyProfileVersion` (titular e coprofessores; não os
+  observadores).
+- Uma versão nova em preparação herda da versão disponível as regras de mínimos
+  e, por domínio, as contagens esperadas/mínimas de elementos.
+
 ---
 
 ## 4. Elementos de avaliação e recolha

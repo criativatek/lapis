@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Gate;
 /**
  * A oferta de «Rever e aplicar alterações»: só numa turma não arquivada,
  * quando o perfil tem uma versão corrente ativa, mais recente do que a da
- * turma, e quem vê pode alterar a turma. Não migra nada — leva à
+ * turma, e quem vê pode aplicar uma versão à turma (não um observador). Não migra nada — leva à
  * pré-visualização existente, que traz as validações e a confirmação com motivo.
  *
  * Vive aqui, e não no controlador da turma, porque a página da turma e a
@@ -30,7 +30,7 @@ class ClassProfileUpdateOffer
         // estava, e nada no ecrã convida a mudá-la.
         if ($class->isArchived() || $classVersion === null || $profile === null || $profile->current_version_id === null
             || $profile->current_version_id === $classVersion->id
-            || ! Gate::allows('update', $class)) {
+            || ! Gate::allows('applyProfileVersion', $class)) {
             return null;
         }
 
