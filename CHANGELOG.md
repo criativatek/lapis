@@ -25,6 +25,53 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.225.0] — 2026-12-08
+
+> **Observadores só consultam e turmas arquivadas não inscrevem nem avaliam.** Aplicação das decisões
+> complementares de 2026-12-08 (product-direction 9.1 e 9.2), no servidor e na interface. Sem migrações.
+
+### Alterado
+
+- **Observadores de uma turma** passam a ter apenas consulta. Deixam de poder: editar, arquivar ou
+  reativar a turma; inscrever, remover ou reativar alunos; importar listas, fotografias, correções ou
+  caracterização; criar ou alterar elementos de avaliação; lançar pontuações, comentários ou
+  classificações; decidir domínios; alterar aulas, sumários, assiduidade, horário, grupos, medidas e
+  registos. Estas operações ficam com o titular e os coprofessores, mantendo as regras mais específicas
+  que já existiam.
+- **O que é pessoal continua disponível a quem observa:** o caderno da turma e os lembretes pessoais da
+  aula (agora com gravação própria, separada do sumário).
+- **Turmas arquivadas** não aceitam novas inscrições, avaliações, registos, momentos de avaliação,
+  autorizações excecionais nem mudanças de perfil — nem por pedido direto. A consulta, as exportações
+  e o histórico mantêm-se, e a reativação é um ato expresso do titular ou de um coprofessor.
+- **Ligação de autoavaliação do aluno:** numa turma arquivada deixa de aceitar respostas novas; o que
+  já foi respondido continua a ler-se.
+- **Faixa de contexto** nas páginas de uma turma: «Está a consultar esta turma como observador» ou
+  «Turma arquivada — disponível só para consulta», com «Reativar turma» para quem pode.
+- **A interface deixa de oferecer o que o servidor recusa:** botões e formulários de escrita só aparecem
+  a quem pode; a grelha não tenta gravar para quem só consulta; quem observa vê o horário, os grupos e
+  a assiduidade em modo de leitura.
+- **Exportar para o Inovar** (gerar e conferir correspondências) passa a depender só da consulta da
+  turma; guardar o momento continua reservado.
+- **Restauro de cópia de segurança:** uma turma que quem restaura apenas observa ou não leciona, ou que
+  está arquivada, é assinalada na pré-visualização com o motivo e não recebe dados; o resto do ficheiro
+  é restaurado.
+- **«Ativar turma»** deixa de se aplicar a uma turma arquivada (reativa-se em vez de se ativar).
+
+### Corrigido
+
+- **Lista de elementos de avaliação:** um rascunho de uma turma que só se consulta deixa de oferecer
+  «Continuar preparação», que acabava numa recusa.
+- **Painel:** «Associar perfil» só aparece como passo a quem pode associar o perfil à turma e quando há um perfil disponível para a sua disciplina; caso contrário diz o que falta e a quem pedir.
+- **Painel:** ao ver um ano letivo a que hoje não pertence, deixa de mostrar o número da semana.
+- **Quadro Síntese:** num elemento de avaliação com um domínio retirado do perfil atual, vêem-se os pontos e a percentagem registados, assinalados como fora do cálculo atual (os resultados atuais não mudam).
+- **Migração do perfil de uma turma:** um domínio que deixa de existir aparece como «retirado», e não «alterado».
+- **Perfis de avaliação:** reutilizar um perfil arquivado volta à lista com um aviso, em vez de uma página de erro.
+- **Telemóvel:** botões dos diálogos de perfis, ligação «Voltar aos anos letivos» e botões da lista de preparação do ano com a altura mínima de toque.
+- **Turmas só de consulta:** quem observa uma turma, ou uma turma arquivada, deixa de ver botões que acabavam numa recusa (conteúdo avaliado das perguntas, «Usar proposta», marcar aulas como lecionadas, editar a turma ou o elemento, importar correções, frequência e resultados externos), e as recusas dizem porquê. O Painel só conta trabalho por fazer nas turmas em que se escreve.
+- **Restauro de cópia:** a recuperação de registos eliminados também respeita a turma — uma turma arquivada não recebe registos.
+- **Ligação pública da autoavaliação:** numa turma arquivada, a página diz que já não aceita respostas e mantém visível o que foi respondido.
+- **Inserir aula:** uma turma arquivada deixa de ser oferecida para uma aula nova.
+
 ## [0.224.0] — 2026-12-08
 
 > **Perfis de avaliação: arquivo, preparação do ano letivo, quem aplica versões e domínios removidos.**

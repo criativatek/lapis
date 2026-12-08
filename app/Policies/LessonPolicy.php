@@ -13,7 +13,7 @@ class LessonPolicy
 {
     public function create(User $user, SchoolClass $schoolClass): bool
     {
-        return $this->teaches($user, $schoolClass);
+        return $this->teachesAndWrites($user, $schoolClass);
     }
 
     public function view(User $user, Lesson $lesson): bool
@@ -21,9 +21,10 @@ class LessonPolicy
         return $this->teaches($user, $lesson->schoolClass);
     }
 
+    /** Alterar a aula (sumário, assiduidade, número, lecionada): quem a leciona e não é observador. */
     public function update(User $user, Lesson $lesson): bool
     {
-        return $this->teaches($user, $lesson->schoolClass);
+        return $this->teachesAndWrites($user, $lesson->schoolClass);
     }
 
     /**
@@ -97,11 +98,20 @@ class LessonPolicy
 
     public function delete(User $user, Lesson $lesson): bool
     {
-        return $this->teaches($user, $lesson->schoolClass);
+        return $this->teachesAndWrites($user, $lesson->schoolClass);
     }
 
     protected function teaches(User $user, SchoolClass $schoolClass): bool
     {
         return $schoolClass->teachers()->whereKey($user->getKey())->exists();
+    }
+
+    /** Leciona a turma e não é observador (product-direction §9.1). */
+    protected function teachesAndWrites(User $user, SchoolClass $schoolClass): bool
+    {
+        return $schoolClass->teachers()
+            ->whereKey($user->getKey())
+            ->wherePivot('role', '!=', 'observer')
+            ->exists();
     }
 }

@@ -236,11 +236,17 @@ class AssessmentProfileController extends Controller
         return to_route('assessment-profiles.index');
     }
 
-    public function reuseForm(AssessmentProfile $assessmentProfile): Response
+    public function reuseForm(AssessmentProfile $assessmentProfile): Response|RedirectResponse
     {
         Gate::authorize('update', $assessmentProfile);
+
         // Um perfil arquivado não é sugerido como origem: recupera-se primeiro.
-        abort_if($assessmentProfile->isArchived(), 422, __('Este perfil está arquivado. Recupere-o antes de o reutilizar.'));
+        // Volta-se à lista com o aviso do costume, em vez de uma página de erro.
+        if ($assessmentProfile->isArchived()) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => __('Este perfil está arquivado. Recupere-o antes de o reutilizar.')]);
+
+            return to_route('assessment-profiles.index');
+        }
 
         return Inertia::render('assessment-profiles/Reuse', [
             'profile' => $this->reuseProfile($assessmentProfile),

@@ -477,12 +477,14 @@ function discard(): void {
                 <DialogFooter class="gap-2">
                     <Button
                         type="button"
+                        class="min-h-11 sm:min-h-9"
                         variant="outline"
                         @click="availableOpen = false"
                         >Cancelar</Button
                     >
                     <Button
                         type="button"
+                        class="min-h-11 sm:min-h-9"
                         data-test="confirm-make-available"
                         @click="makeAvailable"
                         >Tornar disponível</Button
@@ -506,12 +508,14 @@ function discard(): void {
                 <DialogFooter class="gap-2">
                     <Button
                         type="button"
+                        class="min-h-11 sm:min-h-9"
                         variant="outline"
                         @click="archiveOpen = false"
                         >Cancelar</Button
                     >
                     <Button
                         type="button"
+                        class="min-h-11 sm:min-h-9"
                         data-test="confirm-archive-version"
                         @click="archiveVersion"
                         >Arquivar versão</Button
@@ -536,12 +540,14 @@ function discard(): void {
                 <DialogFooter class="gap-2">
                     <Button
                         type="button"
+                        class="min-h-11 sm:min-h-9"
                         variant="outline"
                         @click="restoreOpen = false"
                         >Cancelar</Button
                     >
                     <Button
                         type="button"
+                        class="min-h-11 sm:min-h-9"
                         data-test="confirm-restore-version"
                         @click="restoreVersion"
                         >Recuperar versão</Button
@@ -564,12 +570,14 @@ function discard(): void {
                 <DialogFooter class="gap-2">
                     <Button
                         type="button"
+                        class="min-h-11 sm:min-h-9"
                         variant="outline"
                         @click="discardOpen = false"
                         >Manter</Button
                     >
                     <Button
                         type="button"
+                        class="min-h-11 sm:min-h-9"
                         variant="destructive"
                         :disabled="discarding"
                         data-test="confirm-discard"

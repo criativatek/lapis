@@ -103,6 +103,7 @@ function mountPage(
         outcome?: 'taught' | 'teacher_absent' | 'class_external_activity' | 'not_held' | null;
         outcome_label?: string | null;
         can_record_outcome?: boolean;
+        can_update?: boolean;
         context_label?: string;
         class_group_label?: string | null;
         personal_reminder?: string | null;
@@ -1511,5 +1512,34 @@ describe('lessons/Show — aula que não se realizou', () => {
         expect(mountPage().get('#lesson-summary').attributes('required')).toBeUndefined();
         expect(mountPage({ status: 'prepared', status_label: 'Preparada' }).get('#lesson-summary').attributes('required')).toBeUndefined();
         expect(mountPage({ status: 'taught', status_label: 'Lecionada', outcome: 'taught', outcome_label: 'Lecionada' }).get('#lesson-summary').attributes('required')).toBeDefined();
+    });
+});
+
+describe('lessons/Show — quem só observa a turma', () => {
+    it('lê o sumário e guarda o seu lembrete, mas não vê o formulário do sumário nem o da assiduidade', () => {
+        const wrapper = mountPage({
+            can_update: false,
+            personal_reminder: 'Levar o projetor.',
+            summary: { content: 'Funções afins.', resources: null, homework: null, reviewed_at: null },
+        }, { can_edit: false });
+
+        expect(wrapper.find('[data-testid="summary-readonly"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain('Funções afins.');
+        // O que é da turma não se altera daqui.
+        expect(wrapper.find('#lesson-summary').exists()).toBe(false);
+        // A lista nominal consulta-se, mas sem poder escrever.
+        expect(wrapper.find('#assiduidade').exists()).toBe(true);
+        expect(wrapper.text()).not.toContain('Marcar como lecionada');
+        // O lembrete é pessoal: tem formulário próprio, com o valor de quem vê.
+        const reminder = wrapper.get('#lesson-reminder-only');
+        expect((reminder.element as HTMLTextAreaElement).value).toBe('Levar o projetor.');
+        expect(wrapper.get('[data-testid="personal-reminder-form"] button[type="submit"]').text()).toContain('Guardar lembrete');
+    });
+
+    it('quem pode alterar a aula continua a ver o formulário completo', () => {
+        const wrapper = mountPage({ can_update: true });
+
+        expect(wrapper.find('[data-testid="summary-readonly"]').exists()).toBe(false);
+        expect(wrapper.find('#lesson-summary').exists()).toBe(true);
     });
 });

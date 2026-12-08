@@ -62,6 +62,8 @@ export type WeekLesson = {
     outcome_label: string | null;
     /** Falso num observador: acompanha a turma mas não regista resultados. */
     can_record_outcome?: boolean;
+    /** Falso num observador: lê a aula e guarda o seu lembrete, mas não altera sumário nem assiduidade. */
+    can_update?: boolean;
     can_delete: boolean;
     can_clear_summary: boolean;
     /** Se a assiduidade desta aula já está consolidada — ver Lesson::attendanceRecorded(). */

@@ -369,12 +369,14 @@ function destroy(profile: Profile): void {
                 <DialogFooter class="gap-2">
                     <Button
                         type="button"
+                        class="min-h-11 sm:min-h-9"
                         variant="outline"
                         @click="archiveOpen = false"
                         >Cancelar</Button
                     >
                     <Button
                         type="button"
+                        class="min-h-11 sm:min-h-9"
                         data-test="confirm-archive"
                         @click="archive"
                         >Arquivar perfil</Button
@@ -397,12 +399,14 @@ function destroy(profile: Profile): void {
                 <DialogFooter class="gap-2">
                     <Button
                         type="button"
+                        class="min-h-11 sm:min-h-9"
                         variant="outline"
                         @click="availableOpen = false"
                         >Cancelar</Button
                     >
                     <Button
                         type="button"
+                        class="min-h-11 sm:min-h-9"
                         data-test="confirm-make-available"
                         @click="makeAvailable"
                         >Tornar disponível</Button

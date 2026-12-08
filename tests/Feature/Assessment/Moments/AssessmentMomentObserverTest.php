@@ -167,8 +167,8 @@ class AssessmentMomentObserverTest extends TestCase
         $this->assertFalse($this->observer->can('manageAssessmentMoments', $class));
         $this->assertFalse(User::factory()->create()->can('manageAssessmentMoments', $class));
 
-        // Nenhuma outra permissão muda: o observador continua a poder `update`.
-        $this->assertTrue($this->observer->can('update', $class));
+        // O observador consulta a turma, mas já não a altera (product-direction §9.1).
+        $this->assertFalse($this->observer->can('update', $class));
         $this->assertTrue($this->observer->can('view', $class));
     }
 
@@ -218,16 +218,19 @@ class AssessmentMomentObserverTest extends TestCase
     }
 
     #[Test]
-    public function an_observer_publishes_but_never_consolidates_the_final(): void
+    public function an_observer_neither_publishes_nor_consolidates_the_final(): void
     {
         $this->confirmCarolina();
 
-        $response = $this->publish($this->observer, ['consolidate_final' => true]);
-        $response->assertRedirect();
-        $response->assertSessionHas('inertia.flash_data', fn ($flash) => ! str_contains($flash['toast']['message'], 'consolidado'));
+        // Publicar classificações é avaliar: o observador consulta (product-direction §9.1).
+        $this->publish($this->observer, ['consolidate_final' => true])->assertForbidden();
 
-        $this->asTenant(fn () => $this->assertSame(1, Classification::query()->where('status', ClassificationStatus::Published)->count()));
+        $this->asTenant(fn () => $this->assertSame(0, Classification::query()->where('status', ClassificationStatus::Published)->count()));
         $this->assertSame(0, $this->momentCount());
+
+        // Quem a leciona publica, e a consolidação segue a regra de sempre.
+        $this->publish($this->coTeacher, ['consolidate_final' => true])->assertRedirect();
+        $this->asTenant(fn () => $this->assertSame(1, Classification::query()->where('status', ClassificationStatus::Published)->count()));
     }
 
     #[Test]
@@ -236,9 +239,9 @@ class AssessmentMomentObserverTest extends TestCase
         $this->travelTo(Carbon::parse('2027-02-10 10:00:00'));
         $this->confirmCarolina();
 
-        $this->publish($this->observer)->assertRedirect();
+        $this->publish($this->observer)->assertForbidden();
 
-        $this->asTenant(fn () => $this->assertSame(1, Classification::query()->where('status', ClassificationStatus::Published)->count()));
+        $this->asTenant(fn () => $this->assertSame(0, Classification::query()->where('status', ClassificationStatus::Published)->count()));
         $this->assertSame(0, $this->momentCount());
     }
 

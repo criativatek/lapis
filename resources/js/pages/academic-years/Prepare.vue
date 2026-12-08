@@ -47,7 +47,7 @@ function submit(): void {
         <div>
             <Link
                 href="/academic-years"
-                class="inline-flex items-center gap-1 text-sm text-primary hover:underline"
+                class="inline-flex min-h-11 items-center gap-1 text-sm text-primary hover:underline sm:min-h-0"
             >
                 <ArrowLeft class="size-4" /> Voltar aos anos letivos
             </Link>

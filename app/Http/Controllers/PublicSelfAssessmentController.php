@@ -46,6 +46,8 @@ class PublicSelfAssessmentController extends Controller
             return Inertia::render('self-assessments/PublicEdit', [
                 ...$form,
                 'hasEarlierRound' => $hasEarlierRound,
+                // Uma turma arquivada já não aceita respostas: a página lê-se, sem formulário a gravar.
+                'archived' => $class->isArchived(),
                 // The exact signed URL (path + expires + signature) the form
                 // posts back to — a signature covers the path and query
                 // string, not the verb, so re-submitting it as a POST is
@@ -73,6 +75,11 @@ class PublicSelfAssessmentController extends Controller
             // been handed out while the student still attended; reading stays
             // allowed, writing does not.
             abort_unless($enrollment->acceptsNewAssessments(), 404);
+
+            // Uma turma arquivada não aceita novas avaliações (product-direction §9.2):
+            // o mesmo «indisponível» de uma ligação errada. Ler o que já foi respondido
+            // (`edit`) não muda.
+            abort_if($class->isArchived(), 404);
 
             $this->recorder->save($class, $period, $enrollment, $validated, SelfAssessmentFilledBy::Student);
 

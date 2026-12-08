@@ -8,6 +8,7 @@ use App\Models\SupportCategory;
 use App\Models\SupportRequest;
 use App\Models\SupportRequestStatus;
 use App\Models\User;
+use App\Support\Classes\ClassAccess;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Legal\LegalDocuments;
 use App\Support\Legal\PrivacyVersion;
@@ -71,6 +72,9 @@ class HandleInertiaRequests extends Middleware
             && Gate::forUser($user)->allows('view', $boundClass)
             ? $boundClass
             : null;
+
+        // A turma em vista também nas páginas de um elemento, aula, medida ou registo dela.
+        $viewedClass = $user === null ? null : ClassAccess::classOf($request);
 
         return [
             ...parent::share($request),
@@ -194,6 +198,12 @@ class HandleInertiaRequests extends Middleware
                     ])
                     ->values()
                 : [],
+            // O que o utilizador pode fazer na turma em vista (observador, arquivada):
+            // a interface esconde o que o servidor recusaria. Só apresentação.
+            // Só existe numa página de uma turma: as outras não ganham uma chave nova.
+            ...($user === null || $viewedClass === null
+                ? []
+                : ['classAccess' => fn (): ?array => ClassAccess::for($user, $viewedClass)]),
             'workContext' => fn () => [
                 'academicYear' => $selectedAcademicYear?->label,
                 'class' => $scopedClass === null ? null : [

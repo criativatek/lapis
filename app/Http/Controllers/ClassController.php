@@ -77,6 +77,8 @@ class ClassController extends Controller
             ? 0
             : $this->teacherClasses()->notArchived()->where('academic_year_id', '!=', $selectedYear->getKey())->count();
 
+        $writable = $this->writableClassIds();
+
         $classes = $this->teacherClasses()
             ->notArchived()
             ->when(! $showAllYears, fn (Builder $query) => $query->where('academic_year_id', $selectedYear->getKey()))
@@ -93,6 +95,8 @@ class ClassController extends Controller
                 'status_label' => $class->status->label(),
                 'status' => $class->status->value,
                 'students_count' => $class->enrollments_count,
+                // Quem só observa a turma não a edita: o cartão não oferece o lápis.
+                'can_update' => in_array($class->id, $writable, true),
             ]);
 
         return Inertia::render('classes/Index', [
@@ -112,9 +116,17 @@ class ClassController extends Controller
      * «Turmas arquivadas» — a mesma lista, ao contrário, com a informação de
      * retenção que a turma ativa não precisa de mostrar.
      */
+    /** @return list<int> as turmas onde o utilizador altera dados (nunca as que só observa) */
+    private function writableClassIds(): array
+    {
+        return array_values(array_map('intval', SchoolClass::query()->writtenBy($this->user())->pluck('id')->all()));
+    }
+
     public function archived(): Response
     {
         Gate::authorize('viewAny', SchoolClass::class);
+
+        $writable = $this->writableClassIds();
 
         $classes = $this->teacherClasses()
             ->archivedOnly()
@@ -131,6 +143,8 @@ class ClassController extends Controller
                 'status_label' => $class->status->label(),
                 'status' => $class->status->value,
                 'students_count' => $class->enrollments_count,
+                // Reativar é de quem escreve na turma (SchoolClassPolicy::restore).
+                'can_update' => in_array($class->id, $writable, true),
                 'archived_at' => $class->archived_at?->toDateString(),
                 'eligible_for_deletion_at' => $class->eligibleForPermanentDeletionAt()?->toDateString(),
                 'is_eligible_for_deletion' => $class->isEligibleForPermanentDeletion(),
@@ -285,7 +299,7 @@ class ClassController extends Controller
         $canManageParticipation = Gate::allows('manage', [SubjectParticipation::class, $class]);
         $canGrantEnrollmentExceptions = Gate::allows('grantEnrollmentExceptions', $class);
         $formerStudents = app(FormerStudentsPayload::class);
-        $canSeeExceptionHistory = $canGrantEnrollmentExceptions || Gate::allows('manageAssessmentMoments', $class);
+        $canSeeExceptionHistory = Gate::allows('viewEnrollmentExceptions', $class) || Gate::allows('update', $class);
 
         return Inertia::render('classes/Show', [
             'schoolClass' => [
@@ -650,6 +664,9 @@ class ClassController extends Controller
     {
         Gate::authorize('update', $class);
 
+        // Ativar é sair da preparação; uma turma arquivada reativa-se pelo restauro (um ato expresso).
+        abort_if($class->isArchived(), 403, __('Esta turma está arquivada: reative-a em vez de a ativar.'));
+
         $wasActive = $class->status === ClassStatus::Active;
 
         $class->update(['status' => ClassStatus::Active]);
@@ -851,7 +868,7 @@ class ClassController extends Controller
      */
     protected function shortcuts(SchoolClass $class): array
     {
-        $canWrite = Gate::allows('manageAssessmentMoments', $class);
+        $canWrite = Gate::allows('assess', $class);
         $readable = fn (string $module): bool => $this->entitlements->canRead($module);
         $writable = fn (string $module): bool => $this->entitlements->allows($module);
         $ulid = $class->ulid;

@@ -117,7 +117,7 @@ class RosterImportController extends Controller
 
     public function store(Request $request, SchoolClass $class): \Inertia\Response|RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('manageRoster', $class);
 
         $data = $request->validate([
             'roster' => ['required', 'file', 'mimes:xls,xlsx'],
@@ -193,7 +193,7 @@ class RosterImportController extends Controller
      */
     public function attachPhotos(Request $request, SchoolClass $class, string $token): \Inertia\Response|RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('manageRoster', $class);
 
         // The photo pool is a place on disk; the permission on the class says
         // who may import into it, not whose folder this is. Proven before a
@@ -310,7 +310,7 @@ class RosterImportController extends Controller
 
     public function previewPhoto(SchoolClass $class, string $token, int $index): Response
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('manageRoster', $class);
         abort_unless($this->tempStorage->belongsToClass($token, $class->id), 404);
 
         $extension = $this->guessExtension($token, $index);
@@ -344,7 +344,7 @@ class RosterImportController extends Controller
         // resubmittable. Only the row-processing loop actually needs the temp
         // photos and must guarantee their cleanup regardless of outcome, so
         // only IT sits inside try/finally.
-        Gate::authorize('update', $class);
+        Gate::authorize('manageRoster', $class);
 
         $data = $request->validate($this->rowRules());
 

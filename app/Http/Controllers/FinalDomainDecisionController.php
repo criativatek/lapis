@@ -58,7 +58,7 @@ class FinalDomainDecisionController extends Controller
         Enrollment $enrollment,
         Domain $domain,
     ): RedirectResponse {
-        Gate::authorize('update', $class);
+        Gate::authorize('assess', $class);
 
         // A matrícula tem de ser desta turma. O âmbito de organização não faz
         // esta pergunta, e um ulid válido de outra turma da mesma escola é

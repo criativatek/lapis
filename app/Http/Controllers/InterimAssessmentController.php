@@ -171,7 +171,7 @@ class InterimAssessmentController extends Controller
      */
     public function update(Request $request, SchoolClass $class, InterimAssessment $interimAssessment): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('assess', $class);
         abort_unless((int) $interimAssessment->class_id === (int) $class->id, 404);
 
         $validated = $request->validate([
@@ -229,7 +229,7 @@ class InterimAssessmentController extends Controller
 
     public function destroy(SchoolClass $class, InterimAssessment $interimAssessment): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('assess', $class);
         abort_unless((int) $interimAssessment->class_id === (int) $class->id, 404);
 
         // OS MOMENTOS FORMAIS NÃO SE ELIMINAM DEFINITIVAMENTE (product-direction

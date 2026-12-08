@@ -8,6 +8,7 @@ import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
+import { useClassAccess } from '@/composables/useClassAccess';
 import { decidedScaleNote } from '@/lib/decidedValue';
 import { ACCUMULATED, ACCUMULATED_EXPLANATION, ACCUMULATED_LONG } from '@/lib/readings';
 import type { RectificationReasonOption, RectificationScale, RectificationState } from '@/lib/rectification';
@@ -80,6 +81,9 @@ const props = defineProps<{
     finalMoment?: { state: 'consolidated' | 'automatic' | 'optional'; unit_label: string } | null;
     rectificationReasons?: RectificationReasonOption[];
 }>();
+
+// Classificar é avaliar: não se oferece a quem só consulta nem numa turma arquivada.
+const { canAssess } = useClassAccess();
 
 const page = usePage();
 const selectedPeriod = computed(() => props.periods.find((period) => period.selected) ?? null);
@@ -229,7 +233,8 @@ function decisionUrl(row: Row): string {
  * proposal» — what closes the door is publication, and only that.
  */
 function canDecide(row: Row): boolean {
-    if (! props.schoolClass.has_profile || selectedPeriod.value === null) {
+    // Quem só consulta (observador, turma arquivada) não classifica: o servidor recusa na mesma.
+    if (! canAssess.value || ! props.schoolClass.has_profile || selectedPeriod.value === null) {
         return false;
     }
 
@@ -371,7 +376,7 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                     O sistema propõe; o professor confirma.
                     {{ pending }} por confirmar.
                 </p>
-                <div class="flex flex-wrap items-start gap-2">
+                <div v-if="canAssess" class="flex flex-wrap items-start gap-2">
                     <label v-if="confirmedCount > 0 && offersEarlyFinal" class="flex max-w-sm items-start gap-2 text-sm">
                         <input v-model="consolidateFinal" type="checkbox" class="mt-1 size-4" data-testid="consolidate-final" />
                         <span>

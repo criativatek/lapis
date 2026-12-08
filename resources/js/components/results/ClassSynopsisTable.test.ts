@@ -300,3 +300,55 @@ describe('ClassSynopsisTable — autoavaliação com critérios anteriores', () 
         expect(wrapper.find('[data-test="self-assessment-legend"]').exists()).toBe(false);
     });
 });
+
+describe('ClassSynopsisTable — domínio retirado da versão atual (9.6)', () => {
+    function withRemovedDomain(): Synopsis {
+        const data = synopsis();
+        data.elements = [
+            {
+                instrument_id: 7,
+                ulid: 'e7',
+                title: 'Ficha de atitudes',
+                type: null,
+                purpose_label: 'Formativa',
+                applied_on: '2026-10-05',
+                academic_period_id: 1,
+                status_label: 'Corrigido',
+                counts_toward_classification: true,
+                weight: null,
+                total_points: '20',
+                domains: [{ domain_id: 99, name: 'Atitudes — versão 1 do perfil; fora do cálculo atual' }],
+            },
+        ];
+        data.students[0].elements = [
+            {
+                instrument_id: 7,
+                applicable: true,
+                normalized_value: null,
+                state_label: 'Realizado',
+                level: null,
+                removed_domains: [{ domain_id: 99, name: 'Atitudes — versão 1 do perfil; fora do cálculo atual', points_earned: '17.0000', points_possible: '20.0000', normalized_value: '85.000000' }],
+            },
+        ];
+
+        return data;
+    }
+
+    it('mostra os pontos e a percentagem registados, marcados como fora do cálculo atual, e nenhum nível', async () => {
+        const wrapper = render(true, withRemovedDomain());
+        await wrapper.get('button[aria-label^="Abrir os elementos de avaliação"]').trigger('click');
+
+        const reading = wrapper.get('[data-testid="removed-domain-reading"]');
+
+        expect(reading.text()).toContain('fora do cálculo atual');
+        expect(reading.text().replace(/\s/g, ' ')).toContain('17/20 pts · 85,0 %');
+    });
+
+    it('sem a coluna dos números, os pontos continuam à vista', async () => {
+        const wrapper = render(false, withRemovedDomain());
+        await wrapper.get('button[aria-label^="Abrir os elementos de avaliação"]').trigger('click');
+
+        expect(wrapper.get('[data-testid="removed-domain-reading"]').text()).toContain('17/20 pts');
+        expect(wrapper.get('[data-testid="removed-domain-reading"]').text()).not.toContain('%');
+    });
+});

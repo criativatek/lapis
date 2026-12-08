@@ -276,7 +276,10 @@ class LessonWeekController extends Controller implements HasMiddleware
     {
         return array_values(SchoolClass::query()
             ->where('academic_year_id', $academicYear->getKey())
-            ->whereHas('teachers', fn ($query) => $query->whereKey($this->user($request)->getKey()))
+            // Inserir é escrever na turma: as que o utilizador só observa ficam de fora.
+            ->writtenBy($this->user($request))
+            // Uma turma arquivada está só para consulta: não se oferece para uma aula nova.
+            ->notArchived()
             // Só turmas COM horário configurado: inserir uma aula é ocupar a
             // próxima ocorrência válida do horário, e numa turma sem horário
             // não existe nenhuma para ocupar.

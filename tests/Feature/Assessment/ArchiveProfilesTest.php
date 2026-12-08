@@ -570,6 +570,10 @@ class ArchiveProfilesTest extends TestCase
         $this->as($this->teacher)->get("/assessment-profiles/{$profile->ulid}/duplicate")
             ->assertRedirect("/assessment-profiles/{$profile->ulid}/versions")
             ->assertSessionHasErrors('duplicate');
+        // O formulário de reutilização volta à lista com o aviso do costume, não a uma página de erro.
+        $this->as($this->teacher)->get("/assessment-profiles/{$profile->ulid}/reuse")
+            ->assertRedirect('/assessment-profiles')
+            ->assertSessionHas('inertia.flash_data.toast.message', 'Este perfil está arquivado. Recupere-o antes de o reutilizar.');
         $this->as($this->teacher)->post("/assessment-profiles/{$profile->ulid}/duplicate", ['name' => 'Cópia'])
             ->assertSessionHasErrors('name');
         $this->as($this->teacher)->post("/assessment-profiles/{$profile->ulid}/reuse/preview", ['target_academic_year' => $target->ulid])

@@ -72,6 +72,7 @@ use App\Http\Controllers\LessonCalendarConflictController;
 use App\Http\Controllers\LessonController;
 use App\Http\Controllers\LessonInsertionController;
 use App\Http\Controllers\LessonNumberController;
+use App\Http\Controllers\LessonReminderController;
 use App\Http\Controllers\LessonScheduleController;
 use App\Http\Controllers\LessonSequenceController;
 use App\Http\Controllers\LessonServiceReportController;
@@ -717,6 +718,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // só lê e calcula o mesmo plano que a gravação do sumário executa.
         Route::post('lessons/{lesson}/number/preview', [LessonNumberController::class, 'preview'])->name('lessons.number.preview');
         Route::put('lessons/{lesson}/summary', [LessonController::class, 'updateSummary'])->name('lessons.summary.update');
+        // O lembrete pessoal sozinho: é de quem o escreve, por isso também o grava quem só
+        // observa a turma (a porta é `view`, não `update`). Ver LessonReminderController.
+        Route::put('lessons/{lesson}/reminder', [LessonReminderController::class, 'update'])->name('lessons.reminder.update');
         // Só o texto do sumário (cartão da semana, vista da turma): o PUT acima
         // grava os quatro campos de uma vez, e usá-lo daqui apagaria as notas.
         Route::patch('lessons/{lesson}/summary/content', [LessonController::class, 'updateSummaryContent'])->name('lessons.summary.content.update');

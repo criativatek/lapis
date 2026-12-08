@@ -63,7 +63,7 @@ class InstrumentCommentsController extends Controller
             // The same lock-versioned payload Resultados read, so the optimistic
             // lock lives in one place.
             'note' => $this->results->notePayload($instrument),
-            'can_edit' => Gate::allows('update', $instrument->schoolClass),
+            'can_edit' => Gate::allows('assess', $instrument->schoolClass),
             'items' => $instrument->items->sortBy('sequence')->values()->map(fn ($item) => [
                 'id' => $item->id,
                 'code' => $item->code,

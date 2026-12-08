@@ -1377,7 +1377,8 @@ watch(selectionMode, (active) => {
 });
 
 function canQuickClose(lesson: WeekLesson): boolean {
-    return isQuickClosable(lesson, now.value);
+    // Quem só observa a turma não fecha aulas: nem pelas ações rápidas nem em lote.
+    return lesson.can_update !== false && isQuickClosable(lesson, now.value);
 }
 
 // Só aulas abertas que já começaram entram no lote rápido.

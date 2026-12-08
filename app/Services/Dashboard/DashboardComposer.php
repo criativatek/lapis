@@ -62,7 +62,8 @@ final class DashboardComposer
         $year = $context->academicYear;
         $weekNumber = null;
 
-        if ($year !== null) {
+        // A semana n do ano só diz alguma coisa quando hoje pertence ao ano.
+        if ($year !== null && $context->appliesToToday()) {
             $yearStart = CarbonImmutable::parse((string) $year->starts_on, DashboardContext::TIMEZONE)->startOfWeek(CarbonImmutable::MONDAY);
             $weekNumber = max(1, (int) $yearStart->diffInWeeks($context->weekStart()) + 1);
         }
@@ -79,7 +80,7 @@ final class DashboardComposer
                 ? ['ulid' => $context->currentAcademicYear->ulid, 'label' => $context->currentAcademicYear->label]
                 : null,
             'applies_to_today' => $context->appliesToToday(),
-            'period' => $context->currentPeriod === null ? null : ['ulid' => $context->currentPeriod->ulid, 'label' => $context->currentPeriod->label],
+            'period' => $context->currentPeriod === null || ! $context->appliesToToday() ? null : ['ulid' => $context->currentPeriod->ulid, 'label' => $context->currentPeriod->label],
             'week_number' => $weekNumber,
             'has_classes' => $context->hasClasses(),
             'class_count' => $context->classes->count(),

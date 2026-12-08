@@ -127,3 +127,20 @@ describe('self-assessments/PublicEdit — read-only mode', () => {
         expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeDefined();
     });
 });
+
+describe('self-assessments/PublicEdit — turma arquivada', () => {
+    it('diz que a turma está arquivada e já não aceita respostas, sem botão de guardar', () => {
+        const wrapper = mountWith({ archived: true });
+
+        expect(wrapper.get('[data-test="archived-notice"]').text()).toContain('Esta turma está arquivada e já não aceita respostas.');
+        expect(wrapper.find('button[type="submit"]').exists()).toBe(false);
+        expect(wrapper.get('fieldset').attributes('disabled')).toBeDefined();
+    });
+
+    it('numa turma ativa o formulário é o de sempre', () => {
+        const wrapper = mountWith();
+
+        expect(wrapper.find('[data-test="archived-notice"]').exists()).toBe(false);
+        expect(wrapper.find('button[type="submit"]').exists()).toBe(true);
+    });
+});

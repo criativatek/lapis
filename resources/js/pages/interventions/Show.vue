@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
+import { useClassAccess } from '@/composables/useClassAccess';
 import type { CatalogueType as InterventionType } from '@/lib/interventionPresentation';
 import { statusToneClasses } from '@/lib/statusTone';
 import BulkStatusActions from './partials/BulkStatusActions.vue';
@@ -181,6 +182,9 @@ const props = defineProps<{
      */
     backTo: { label: string; href: string };
 }>();
+
+// As medidas são dado da turma: quem só a consulta (observador) vê-as sem as poder alterar.
+const { canUpdate } = useClassAccess();
 
 const today = new Date().toISOString().slice(0, 10);
 
@@ -975,11 +979,11 @@ function clearFilters(): void {
         <!-- §13 do apoio de IA: uma proposta, nunca um registo. Os campos
              abaixo ficam pré-preenchidos e editáveis — nada fica gravado
              enquanto o formulário não for submetido. -->
-        <p v-if="suggestion" class="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs text-muted-foreground">
+        <p v-if="suggestion && canUpdate" class="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs text-muted-foreground">
             Formulário pré-preenchido a partir de uma sugestão de estratégia (IA). Reveja e adapte antes de registar.
         </p>
 
-        <form class="space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit">
+        <form v-if="canUpdate" class="space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit">
             <!-- ESCOLHER UM DE TRÊS É UM GRUPO DE RÁDIOS, não três botões.
                  Como botões, o escolhido distinguia-se apenas por um fundo
                  mais escuro: nada o dizia a um leitor de ecrã e nada o dizia
@@ -1530,7 +1534,7 @@ function clearFilters(): void {
         <!-- Estado em lote — turma e ano inteiros, nunca só o que o filtro
              mostra. O diálogo de confirmação é do próprio componente. -->
         <BulkStatusActions
-            v-if="Object.values(bulkStatus).some((entry) => entry.measures > 0)"
+            v-if="canUpdate && Object.values(bulkStatus).some((entry) => entry.measures > 0)"
             :class-ulid="schoolClass.ulid"
             :preview="bulkStatus"
             :enrollments="enrollments"
@@ -1611,14 +1615,14 @@ function clearFilters(): void {
                         </div>
                         <p v-if="intervention.description" class="mt-1 text-sm text-muted-foreground">{{ intervention.description }}</p>
                     </div>
-                    <div class="flex shrink-0 items-center gap-1">
+                    <div v-if="canUpdate" class="flex shrink-0 items-center gap-1">
                         <button type="button" class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" title="Editar" :aria-label="`Editar intervenção de ${intervention.target_label}`" @click="edit(intervention)"><Pencil class="size-4" aria-hidden="true" /></button>
                         <button type="button" class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" title="Remover" :aria-label="`Remover intervenção de ${intervention.target_label}`" @click="remove(intervention)"><Trash2 class="size-4" aria-hidden="true" /></button>
                         <button v-if="intervention.created_batch_ulid" type="button" class="min-h-9 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted/40 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="removeBatch(intervention)">Remover lote</button>
                     </div>
                 </div>
 
-                <div class="flex flex-wrap gap-2 text-xs">
+                <div v-if="canUpdate" class="flex flex-wrap gap-2 text-xs">
                     <template v-if="!intervention.is_closed">
                         <button v-if="intervention.status === 'new'" type="button" class="min-h-9 rounded-md border border-border px-2.5 py-1 hover:bg-muted/40" @click="setStatus(intervention, 'in_progress')">Marcar em curso</button>
                         <button type="button" class="min-h-9 rounded-md border border-emerald-600 px-2.5 py-1 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950" @click="setStatus(intervention, 'concluded')">Concluir</button>

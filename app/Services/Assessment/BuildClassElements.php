@@ -120,6 +120,7 @@ class BuildClassElements
                     $scaleBands,
                     $scale,
                     $windows,
+                    $domainNames,
                 );
             }
 
@@ -180,6 +181,7 @@ class BuildClassElements
      * @param  array<int, string>  $domainWeights
      * @param  list<ScaleBand>  $scaleBands
      * @param  Collection<int, Collection<int, SubjectParticipation>>  $windows  o resultado de `ClassCohort::windowsFor()`
+     * @param  array<int, array{name: string, outside_calculation: bool, last_version_number: int|null, label: string, note: string|null}>  $domainNames
      * @return array<string, mixed>
      */
     protected function resultRow(
@@ -191,6 +193,7 @@ class BuildClassElements
         array $scaleBands,
         ?Scale $scale,
         Collection $windows,
+        array $domainNames = [],
     ): array {
         // A mesma regra de ingresso tardio que o motor aplica (§11.4): um
         // elemento aplicado antes de o aluno entrar, ou depois de sair, não é
@@ -259,7 +262,7 @@ class BuildClassElements
             $possible = Bc::add($possible, Bc::of($domainOutcome->pointsPossible));
         }
 
-        return [
+        $row = [
             'instrument_id' => (int) $instrument->getKey(),
             'applicable' => $applicable,
             'normalized_value' => $outcome->normalizedValue,
@@ -275,6 +278,62 @@ class BuildClassElements
                 'is_negative' => (bool) $level->is_negative,
             ],
         ];
+
+        // A MARCA SÓ EXISTE QUANDO É VERDADE (9.6): sem domínios retirados o
+        // documento fica byte a byte como era.
+        $removed = $this->removedDomainReadings($instrument, $inputs, $rule, $domainNames);
+
+        if ($removed !== []) {
+            $row['removed_domains'] = $removed;
+        }
+
+        return $row;
+    }
+
+    /**
+     * O que foi registado sob os domínios que a versão atual já não tem, dito
+     * por domínio, com os pontos e a percentagem do PRÓPRIO elemento. Passa
+     * pelo mesmo motor (um domínio de cada vez, com o peso à parte porque aqui
+     * não há combinação): a aritmética exata é a do resto da grelha. É só
+     * apresentação — nunca entra no resultado nem no nível do elemento.
+     *
+     * @param  list<ScoreInput>  $inputs
+     * @param  array<int, array{name: string, outside_calculation: bool, last_version_number: int|null, label: string, note: string|null}>  $domainNames
+     * @return list<array{domain_id: int, name: string, points_earned: string, points_possible: string, normalized_value: string|null}>
+     */
+    protected function removedDomainReadings(Instrument $instrument, array $inputs, CalculationRule $rule, array $domainNames): array
+    {
+        $ids = [];
+
+        foreach ($instrument->items as $item) {
+            foreach ($item->domainAllocations as $allocation) {
+                $domainId = (int) $allocation->domain_id;
+
+                if (($domainNames[$domainId]['outside_calculation'] ?? false) === true) {
+                    $ids[$domainId] = true;
+                }
+            }
+        }
+
+        $readings = [];
+
+        foreach (array_keys($ids) as $domainId) {
+            $domain = $this->engine->calculate($inputs, [$domainId => '100'], $rule, [])->domains[0] ?? null;
+
+            if ($domain === null) {
+                continue;
+            }
+
+            $readings[] = [
+                'domain_id' => $domainId,
+                'name' => $domainNames[$domainId]['label'],
+                'points_earned' => $domain->pointsEarned,
+                'points_possible' => $domain->pointsPossible,
+                'normalized_value' => $domain->normalizedValue,
+            ];
+        }
+
+        return $readings;
     }
 
     /**

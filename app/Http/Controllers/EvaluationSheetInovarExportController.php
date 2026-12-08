@@ -95,7 +95,7 @@ class EvaluationSheetInovarExportController extends Controller
      */
     public function store(Request $request, SchoolClass $class, AcademicPeriod $period): Response|RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('view', $class);
         $this->guardPeriod($class, $period);
 
         $data = $request->validate([
@@ -140,7 +140,7 @@ class EvaluationSheetInovarExportController extends Controller
      */
     public function resolve(Request $request, SchoolClass $class, AcademicPeriod $period, string $token): Response|RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('view', $class);
         $this->guardPeriod($class, $period);
 
         $data = $request->validate([

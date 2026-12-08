@@ -80,7 +80,7 @@ class LessonCalendarConflictController extends Controller implements HasMiddlewa
         $classes = SchoolClass::query()
             ->where('academic_year_id', $year->getKey())
             ->notArchived()
-            ->taughtBy($user)
+            ->writtenBy($user)
             ->orderBy('id')
             ->get();
 

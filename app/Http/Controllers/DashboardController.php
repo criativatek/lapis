@@ -114,7 +114,23 @@ class DashboardController extends Controller
         $draftAcademicYear = $yearStatus === AcademicYearStatus::Draft
             ? $selectedAcademicYear
             : $academicYears->first(fn (AcademicYear $academicYear): bool => $academicYear->status === AcademicYearStatus::Draft);
-        $classForProfile = $selectedYearClasses->first();
+        // «Associar perfil» só é um passo que o utilizador pode dar quando a
+        // página da turma lhe dá um seletor: pode aplicar uma versão a essa
+        // turma (titular, turma não arquivada) E existe um perfil disponível
+        // para a disciplina dela (a mesma condição de `availableProfiles` em
+        // ClassController::show).
+        $subjectsWithProfile = $classWithProfile === null && $selectedYearClasses->isNotEmpty()
+            ? AssessmentProfile::suggestible()
+                ->whereIn('subject_id', $selectedYearClasses->pluck('subject_id')->unique()->all())
+                ->pluck('subject_id')
+                ->all()
+            : [];
+        $applicableClasses = $selectedYearClasses->filter(
+            fn (SchoolClass $class): bool => $this->user()->can('applyProfileVersion', $class)
+        );
+        $classForProfile = $applicableClasses->first(
+            fn (SchoolClass $class): bool => in_array($class->subject_id, $subjectsWithProfile, true)
+        );
 
         // Cada botão só aparece a quem pode fazer o que ele leva a fazer
         // (as mesmas políticas de firstClassStep()): um membro de instituição
@@ -196,7 +212,13 @@ class DashboardController extends Controller
                 'id' => 'class_profile',
                 'tier' => 'assess',
                 'name' => 'Perfil associado a uma turma',
-                'description' => $classWithProfile !== null ? 'Uma turma já tem um perfil associado.' : 'Associe um perfil a uma das suas turmas.',
+                'description' => match (true) {
+                    $classWithProfile !== null => 'Uma turma já tem um perfil associado.',
+                    $selectedYearClasses->isEmpty() => 'Associe um perfil a uma das suas turmas, quando a tiver.',
+                    $classForProfile !== null => 'Associe um perfil a uma das suas turmas.',
+                    $applicableClasses->isEmpty() => 'Só o titular da turma associa o perfil. Peça-lho, ou peça ao responsável da organização.',
+                    default => 'Ainda não há um perfil disponível para a disciplina da turma. Peça ao responsável da organização que o torne disponível.',
+                },
                 'completed' => $classWithProfile !== null,
                 'cta' => $classProfileCta,
             ],

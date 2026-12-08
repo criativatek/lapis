@@ -99,7 +99,8 @@ const time = computed(() => lessonTimeRange(props.lesson));
 const quickState = computed(() =>
     lessonQuickCloseState(props.lesson, props.now),
 );
-const canQuickClose = computed(() => isQuickClosable(props.lesson, props.now));
+// Quem só observa a turma não fecha aulas (o servidor diz-o em `can_update`).
+const canQuickClose = computed(() => props.lesson.can_update !== false && isQuickClosable(props.lesson, props.now));
 const consecutive = computed(() =>
     followsPreviousWithoutBreak(props.lesson, props.dayLessons),
 );
@@ -442,7 +443,7 @@ function scheduleLabel(event: WeekLesson['day_events'][number]): string {
                     <!-- Uma aula que não se realizou não tem sumário (0.194.1): nem
                          se escreve nem se projeta. Fica «Abrir aula». -->
                     <Button
-                        v-if="attendanceApplies"
+                        v-if="attendanceApplies && lesson.can_update !== false"
                         type="button"
                         variant="outline"
                         class="min-h-11 flex-[1_1_calc(50%-0.5rem)] sm:min-h-9 sm:flex-none"

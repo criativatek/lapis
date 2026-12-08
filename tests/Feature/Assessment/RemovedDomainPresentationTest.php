@@ -162,6 +162,59 @@ class RemovedDomainPresentationTest extends TestCase
     }
 
     #[Test]
+    public function the_student_element_row_presents_what_was_recorded_under_the_removed_domain_without_touching_the_current_result(): void
+    {
+        $build = fn (): array => $this->inTenant(function (): array {
+            $class = $this->demoClass()->refresh();
+
+            return app(BuildClassElements::class)->for($class, $class->academicYear->periods()->get());
+        });
+        $instrumentId = $this->inTenant(fn (): int => Instrument::where('title', 'Teste de Compreensão Leitora')->firstOrFail()->id);
+
+        $before = $build();
+        $this->migrateTo($this->versionWithoutGrammar());
+        $after = $build();
+        $grammarId = $this->grammarId();
+
+        $presented = 0;
+
+        foreach ($after['by_student'] as $enrollmentId => $rows) {
+            $row = collect($rows)->firstWhere('instrument_id', $instrumentId);
+            $rowBefore = collect($before['by_student'][$enrollmentId])->firstWhere('instrument_id', $instrumentId);
+
+            // Só os domínios retirados trazem a marca; um elemento sem eles fica como era.
+            foreach ($rows as $other) {
+                if ($other['instrument_id'] !== $instrumentId) {
+                    $this->assertArrayNotHasKey('removed_domains', $other);
+                }
+            }
+
+            $this->assertArrayHasKey('removed_domains', $row);
+            $reading = collect($row['removed_domains'])->firstWhere('domain_id', $grammarId);
+            $this->assertNotNull($reading);
+            $this->assertSame('Gramática — versão 1 do perfil; fora do cálculo atual', $reading['name']);
+
+            $this->assertSame($rowBefore['applicable'], $row['applicable']);
+
+            if ($reading['points_possible'] !== '0.0000') {
+                $presented++;
+                $this->assertNotNull($reading['normalized_value']);
+                // Percentagem = pontos obtidos / possíveis, exata.
+                $this->assertEqualsWithDelta(
+                    (float) $reading['points_earned'] / (float) $reading['points_possible'] * 100,
+                    (float) $reading['normalized_value'],
+                    0.001,
+                );
+            }
+
+            // O resultado atual NÃO inclui o domínio retirado: o nível é o da versão em vigor.
+            $this->assertArrayNotHasKey('removed_domains', $rowBefore);
+        }
+
+        $this->assertGreaterThan(0, $presented, 'pelo menos um aluno tem pontos registados no domínio retirado');
+    }
+
+    #[Test]
     public function the_instrument_page_says_the_domain_is_outside_the_current_calculation(): void
     {
         $this->migrateTo($this->versionWithoutGrammar());

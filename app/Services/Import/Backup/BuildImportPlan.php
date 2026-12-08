@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Services\Import\Backup\Concerns\ResolvesBackupReferences;
 use App\Support\Retention\AcademicYearRetentionClassifier;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The import plan (§14 of the import brief): classifies every row a backup
@@ -140,7 +141,7 @@ class BuildImportPlan
             $recover['assessment_profiles'] ?? [],
         );
 
-        $classRows = $this->classifyClasses($classesIn, $destination, $academicYears['byLabel'], $subjects['byName'], $structure['profileVersionsByUlid']);
+        $classRows = $this->classifyClasses($classesIn, $destination, $actor, $academicYears['byLabel'], $subjects['byName'], $structure['profileVersionsByUlid']);
         $classesByUlid = collect($classRows)->keyBy('ulid');
 
         $studentRows = $this->classifyStudents($studentsIn, $destination);
@@ -682,16 +683,47 @@ class BuildImportPlan
      * @param  Collection<string, array<string, mixed>>  $profileVersionsByUlid
      * @return array<int, array<string, mixed>>
      */
-    private function classifyClasses(array $classesIn, Organization $destination, Collection $academicYearsByLabel, Collection $subjectsByName, Collection $profileVersionsByUlid): array
+    private function classifyClasses(array $classesIn, Organization $destination, User $actor, Collection $academicYearsByLabel, Collection $subjectsByName, Collection $profileVersionsByUlid): array
     {
         $ulids = collect($classesIn)->pluck('ulid');
         $existingByUlid = SchoolClass::query()->where('organization_id', $destination->getKey())->whereIn('ulid', $ulids)->get()->keyBy('ulid');
         $elsewhere = $this->ulidOrganizationsElsewhere(SchoolClass::class, $ulids, $destination->getKey());
+        // O restauro respeita o papel na turma: quem lá está só a observar, quem a não leciona
+        // (numa instituição, e não sendo o responsável) e uma turma arquivada não recebem dados.
+        $rolesByClass = DB::table('class_teachers')->where('user_id', $actor->getKey())->pluck('role', 'class_id')->all();
+        $restrictToTeachers = ! $destination->isPersonal() && ! $actor->owns($destination);
         $byBusinessKey = SchoolClass::query()->where('organization_id', $destination->getKey())->get()
             ->keyBy(fn (SchoolClass $class): string => "{$class->academic_year_id}:".($class->subject_id ?? 'null').":{$class->label}");
 
-        return collect($classesIn)->map(function (array $row) use ($academicYearsByLabel, $subjectsByName, $profileVersionsByUlid, $existingByUlid, $elsewhere, $byBusinessKey): array {
+        return collect($classesIn)->map(function (array $row) use ($rolesByClass, $restrictToTeachers, $academicYearsByLabel, $subjectsByName, $profileVersionsByUlid, $existingByUlid, $elsewhere, $byBusinessKey): array {
             $existing = $existingByUlid->get($row['ulid']);
+
+            // O restauro respeita o papel na turma (product-direction §9.1 e §9.2).
+            $refusal = function (?SchoolClass $class) use ($row, $rolesByClass, $restrictToTeachers): ?array {
+                if ($class === null) {
+                    return null;
+                }
+
+                $role = $rolesByClass[$class->getKey()] ?? null;
+                $reason = match (true) {
+                    $class->isArchived() => $this->t('Turma arquivada: reative-a antes de restaurar dados para ela.'),
+                    $role === 'observer' => $this->t('Só observa esta turma: não pode restaurar dados para ela.'),
+                    $role === null && $restrictToTeachers => $this->t('Não leciona esta turma: não pode restaurar dados para ela.'),
+                    default => null,
+                };
+
+                return $reason === null ? null : [
+                    'ulid' => $row['ulid'],
+                    'label' => $row['label'],
+                    'classification' => 'invalid',
+                    'reason' => $reason,
+                ];
+            };
+
+            if (($refused = $refusal($existing)) !== null) {
+                return $refused;
+            }
+
             $profileVersionUlid = $row['assessment_profile_version_ulid'] ?? null;
             $profileVersion = $profileVersionUlid !== null ? $profileVersionsByUlid->get($profileVersionUlid) : null;
 
@@ -729,6 +761,10 @@ class BuildImportPlan
             $businessKeyConflict = $academicYearId !== null && ($row['subject'] === null || $subjectId !== null)
                 ? $byBusinessKey->get("{$academicYearId}:".($subjectId ?? 'null').":{$row['label']}")
                 : null;
+
+            if (($refused = $refusal($businessKeyConflict)) !== null) {
+                return $refused;
+            }
 
             if ($businessKeyConflict !== null) {
                 if ($elsewhere->has($row['ulid'])) {

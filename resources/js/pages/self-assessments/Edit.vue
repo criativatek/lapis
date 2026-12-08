@@ -5,6 +5,7 @@ import Heading from '@/components/Heading.vue';
 import SelfAssessmentBlocks from '@/components/SelfAssessmentBlocks.vue';
 import SelfAssessmentCriteriaPanel from '@/components/SelfAssessmentCriteriaPanel.vue';
 import SelfAssessmentReadOnlyNotice from '@/components/SelfAssessmentReadOnlyNotice.vue';
+import { useClassAccess } from '@/composables/useClassAccess';
 import type { SelfAssessmentConfiguration, SelfAssessmentEarlierRound, SelfAssessmentQuestion } from '@/types/self-assessment';
 
 const props = withDefaults(defineProps<{
@@ -38,7 +39,9 @@ const props = withDefaults(defineProps<{
 });
 
 // Consulta apenas: o servidor recusa a escrita de qualquer forma.
-const consultOnly = computed(() => props.acceptsNewAssessments === false);
+// Consulta: o aluno já não frequenta a turma, ou quem vê só a consulta (observador, turma arquivada).
+const { canAssess } = useClassAccess();
+const consultOnly = computed(() => props.acceptsNewAssessments === false || !canAssess.value);
 
 // Three maps by question id: the chosen level and the typed number for scale
 // questions, the written answer for the rest. Each written answer stays its own —

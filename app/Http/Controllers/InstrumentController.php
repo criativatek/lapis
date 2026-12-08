@@ -15,6 +15,7 @@ use App\Models\ResultState;
 use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
 use App\Models\User;
+use App\Policies\SchoolClassPolicy;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
 use App\Services\Assessment\AssignGroupDomains;
 use App\Services\Assessment\CompleteCorrection;
@@ -58,6 +59,8 @@ class InstrumentController extends Controller
 
     public function index(): Response
     {
+        /** @var array<int, bool> $assessable */
+        $assessable = [];
         $instruments = Instrument::query()
             ->whereHas('schoolClass.teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
             ->with(['schoolClass', 'type', 'academicPeriod'])
@@ -75,6 +78,8 @@ class InstrumentController extends Controller
                 'status' => $instrument->status->value,
                 'counts' => $this->eligibility->isConfiguredToCount($instrument),
                 'items_count' => $instrument->items_count,
+                // Um rascunho só se abre para editar, e isso é avaliar (a política, uma pergunta por turma).
+                'can_edit' => $assessable[$instrument->class_id] ??= (bool) (app(SchoolClassPolicy::class)->abilitiesFor($this->user(), $instrument->schoolClass)['canAssess'] ?? false),
             ]);
 
         return Inertia::render('instruments/Index', ['instruments' => $instruments]);
@@ -91,7 +96,7 @@ class InstrumentController extends Controller
      */
     public function create(Request $request, SchoolClass $class): Response
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('assess', $class);
 
         $requestedPeriodId = $request->query('period') !== null ? (int) $request->query('period') : null;
         $defaultAcademicPeriodId = $requestedPeriodId !== null
@@ -130,8 +135,10 @@ class InstrumentController extends Controller
     {
         Gate::authorize('viewAny', SchoolClass::class);
 
+        // Só as turmas onde se pode criar um elemento: não as que só se observa nem as arquivadas.
         $classes = SchoolClass::query()
-            ->whereHas('teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
+            ->writtenBy($this->user())
+            ->notArchived()
             ->orderBy('label')
             ->get(['ulid', 'label'])
             ->map(fn (SchoolClass $class) => ['ulid' => $class->ulid, 'label' => $class->label])
@@ -145,7 +152,7 @@ class InstrumentController extends Controller
 
     public function store(InstrumentRequest $request, SchoolClass $class, UsageRecorder $usage): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('assess', $class);
 
         try {
             $instrument = $this->builder->create(
@@ -217,7 +224,7 @@ class InstrumentController extends Controller
 
     public function edit(Instrument $instrument): Response
     {
-        Gate::authorize('update', $instrument->schoolClass);
+        Gate::authorize('assess', $instrument->schoolClass);
         $this->ensureNotCancelled($instrument);
 
         $instrument->load(['items.domainAllocations', 'groups', 'schoolClass']);
@@ -268,7 +275,7 @@ class InstrumentController extends Controller
 
     public function update(InstrumentRequest $request, Instrument $instrument, UsageRecorder $usage): RedirectResponse
     {
-        Gate::authorize('update', $instrument->schoolClass);
+        Gate::authorize('assess', $instrument->schoolClass);
         $this->ensureNotCancelled($instrument);
 
         // O instrumento, os grupos e os itens (conteúdo, não ids) antes de
@@ -343,7 +350,7 @@ class InstrumentController extends Controller
 
     public function cancel(Request $request, Instrument $instrument): RedirectResponse
     {
-        Gate::authorize('update', $instrument->schoolClass);
+        Gate::authorize('assess', $instrument->schoolClass);
 
         $data = $request->validate([
             'reason' => ['required', 'string', 'max:255'],
@@ -457,7 +464,7 @@ class InstrumentController extends Controller
      */
     public function completeCorrection(Instrument $instrument, CompleteCorrection $workflow): RedirectResponse
     {
-        Gate::authorize('update', $instrument->schoolClass);
+        Gate::authorize('assess', $instrument->schoolClass);
 
         try {
             $workflow->complete($instrument, $this->user());
@@ -480,7 +487,7 @@ class InstrumentController extends Controller
 
     public function reopenCorrection(Instrument $instrument, CompleteCorrection $workflow): RedirectResponse
     {
-        Gate::authorize('update', $instrument->schoolClass);
+        Gate::authorize('assess', $instrument->schoolClass);
 
         try {
             $workflow->reopen($instrument, $this->user());
@@ -503,7 +510,7 @@ class InstrumentController extends Controller
 
     public function revertCancellation(Instrument $instrument): RedirectResponse
     {
-        Gate::authorize('update', $instrument->schoolClass);
+        Gate::authorize('assess', $instrument->schoolClass);
 
         if ($instrument->status !== InstrumentStatus::Cancelled) {
             return back()->withErrors(['status' => 'Este elemento de avaliação não está anulado.']);
@@ -621,8 +628,8 @@ class InstrumentController extends Controller
             // says why and offers the one step that fixes it — a domain per
             // section — instead of leaving the teacher to guess.
             'domainAssignment' => $domainAssignment->state($instrument),
-            'can_edit' => Gate::allows('update', $instrument->schoolClass),
-            'can_delete' => Gate::allows('update', $instrument->schoolClass) && ! $this->hasRecordedResults($instrument),
+            'can_edit' => Gate::allows('assess', $instrument->schoolClass),
+            'can_delete' => Gate::allows('assess', $instrument->schoolClass) && ! $this->hasRecordedResults($instrument),
             // E09: who can lift the lock on a former student's row, and where.
             // Presentation only: the policy is asked again on every write.
             'enrollmentExceptions' => $this->enrollmentExceptionsHint($instrument),
@@ -717,7 +724,7 @@ class InstrumentController extends Controller
      */
     public function saveScores(Request $request, Instrument $instrument, RecordScores $recordScores, UsageRecorder $usage): RedirectResponse
     {
-        Gate::authorize('update', $instrument->schoolClass);
+        Gate::authorize('assess', $instrument->schoolClass);
         $this->ensureNotCancelled($instrument);
 
         $data = $request->validate([
@@ -797,7 +804,7 @@ class InstrumentController extends Controller
      */
     public function updateItemLabels(Request $request, Instrument $instrument): RedirectResponse
     {
-        Gate::authorize('update', $instrument->schoolClass);
+        Gate::authorize('assess', $instrument->schoolClass);
         $this->ensureNotCancelled($instrument);
 
         $data = $request->validate([
@@ -854,7 +861,7 @@ class InstrumentController extends Controller
      */
     public function updateItemNotes(Request $request, Instrument $instrument): RedirectResponse
     {
-        Gate::authorize('update', $instrument->schoolClass);
+        Gate::authorize('assess', $instrument->schoolClass);
         $this->ensureNotCancelled($instrument);
 
         $data = $request->validate([
@@ -911,7 +918,7 @@ class InstrumentController extends Controller
      */
     public function assignDomains(Request $request, Instrument $instrument, AssignGroupDomains $assigner): RedirectResponse
     {
-        Gate::authorize('update', $instrument->schoolClass);
+        Gate::authorize('assess', $instrument->schoolClass);
         $this->ensureNotCancelled($instrument);
 
         $data = $request->validate([
@@ -950,7 +957,7 @@ class InstrumentController extends Controller
 
     public function destroy(Instrument $instrument): RedirectResponse
     {
-        Gate::authorize('update', $instrument->schoolClass);
+        Gate::authorize('assess', $instrument->schoolClass);
 
         $classId = $instrument->class_id;
         $classLabel = $instrument->schoolClass->label;

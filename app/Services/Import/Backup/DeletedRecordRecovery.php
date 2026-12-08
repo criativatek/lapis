@@ -162,7 +162,13 @@ class DeletedRecordRecovery
             return $this->t('A turma deste registo já não existe.');
         }
 
-        return $teaches ? null : $this->t('Só quem leciona a turma pode recuperar este registo.');
+        if (! $teaches) {
+            return $this->t('Só quem leciona a turma pode recuperar este registo.');
+        }
+
+        // A mesma regra do resto do restauro (BuildImportPlan): uma turma arquivada não recebe dados.
+        // O plano é reconstruído na confirmação, por isso uma seleção forjada também cai aqui.
+        return $class->isArchived() ? $this->t('Turma arquivada: reative-a antes de restaurar dados para ela.') : null;
     }
 
     private function enrollmentBlock(?int $enrollmentId, Organization $destination): ?string

@@ -163,7 +163,7 @@ class RecordConsultationController extends Controller
         ]);
 
         $class = SchoolClass::where('ulid', $validated['class'])->firstOrFail();
-        Gate::authorize('update', $class);
+        Gate::authorize('writeRecords', $class);
 
         $enrollment = $class->enrollments()->where('ulid', $validated['student'])->firstOrFail();
         $timeline = AssessmentPeriodTimeline::forYear($class->academic_year_id);
@@ -182,7 +182,7 @@ class RecordConsultationController extends Controller
 
     public function undo(Request $request, RecordFollowupConfirmation $confirmation, UndoRecordFollowupConfirmation $undo): RedirectResponse
     {
-        Gate::authorize('update', $confirmation->followupCase->schoolClass);
+        Gate::authorize('writeRecords', $confirmation->followupCase->schoolClass);
         $this->refuseDuringImpersonation($request);
 
         $undo($confirmation, $this->user());
@@ -239,7 +239,7 @@ class RecordConsultationController extends Controller
             ],
             'date' => $date,
             'today' => $today,
-            'can_write' => $class !== null && $class->archived_at === null && Gate::allows('update', $class),
+            'can_write' => $class !== null && Gate::allows('writeRecords', $class),
         ];
     }
 
@@ -440,7 +440,7 @@ class RecordConsultationController extends Controller
             $enrollment,
             $category,
             $scope->window,
-            $canConfirm && Gate::allows('update', $class),
+            $canConfirm && Gate::allows('writeRecords', $class),
         );
     }
 

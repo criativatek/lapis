@@ -53,7 +53,7 @@ class ClassPhotoImportController extends Controller
 
     public function store(Request $request, SchoolClass $class): Response|RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('manageRoster', $class);
 
         $data = $request->validate([
             'photos' => ['required', 'file', 'mimes:doc,docx'],

@@ -94,6 +94,8 @@ type Lesson = {
     /** O lembrete pessoal de QUEM VÊ (issue #76) — nunca o de outro professor. */
     personal_reminder: string | null;
     /** Decididos no servidor — ver LessonController::show(). */
+    /** Falso para quem só observa a turma: consulta a aula e guarda o seu lembrete pessoal, nada mais. */
+    can_update?: boolean;
     can_delete: boolean;
     can_clear_summary: boolean;
     /** «8.º F», ou «8.º F · T1» numa aula de um grupo. Composto no servidor. */
@@ -258,6 +260,14 @@ const hasUnsavedChanges = computed(() => summaryForm.isDirty || numberDirty.valu
 summaryForm.transform((data) => ({ ...data, ...(pendingNumberKeys.value ?? {}) }));
 const recordForm = useForm({ absent: initialAbsent });
 const clearForm = useForm({ summary_version: props.lesson.summary_version ?? 0 });
+
+// Quem só observa a turma não altera a aula, mas o lembrete pessoal é seu (rota própria).
+const canUpdateLesson = computed(() => props.lesson.can_update !== false);
+const reminderForm = useForm({ private_notes: props.lesson.personal_reminder ?? '' });
+
+function saveReminder(): void {
+    reminderForm.put(`/lessons/${props.lesson.ulid}/reminder`, { preserveScroll: true });
+}
 const deleteForm = useForm({});
 
 function updateAbsent(absent: string[]): void {
@@ -858,6 +868,45 @@ function goBack(event: MouseEvent): void {
                 <p class="rounded-lg border bg-background px-3 py-2 text-sm whitespace-pre-line">{{ strayStoredSummary }}</p>
                 <p class="text-xs text-muted-foreground">Para o remover, usa «Limpar sumário» em «Corrigir esta aula», mais abaixo.</p>
             </div>
+        </section>
+
+        <!-- Quem só observa a turma lê a aula e guarda o SEU lembrete pessoal (rota própria,
+             `lessons.reminder.update`); o sumário, a assiduidade e o número são da turma. -->
+        <section v-else-if="!canUpdateLesson" class="space-y-4" data-testid="summary-readonly">
+            <div class="grid gap-2 rounded-xl border bg-card p-4">
+                <h2 class="text-base font-semibold">Sumário</h2>
+                <p v-if="lesson.summary?.content" class="whitespace-pre-line text-sm">{{ lesson.summary.content }}</p>
+                <p v-else class="text-sm text-muted-foreground">Esta aula ainda não tem sumário.</p>
+                <template v-if="lesson.summary?.resources">
+                    <h3 class="mt-2 text-sm font-semibold">Recursos</h3>
+                    <p class="whitespace-pre-line text-sm">{{ lesson.summary.resources }}</p>
+                </template>
+                <template v-if="lesson.summary?.homework">
+                    <h3 class="mt-2 text-sm font-semibold">TPC</h3>
+                    <p class="whitespace-pre-line text-sm">{{ lesson.summary.homework }}</p>
+                </template>
+            </div>
+            <!-- A lista nominal consulta-se como antes; `attendance.can_edit` (servidor) desativa a escrita. -->
+            <LessonAttendanceList
+                v-if="lesson.outcome === null || lesson.outcome === 'taught'"
+                id="assiduidade"
+                class="scroll-mt-20"
+                :lesson-ulid="lesson.ulid"
+                :attendance="attendance"
+                :class-group-label="lesson.class_group_label"
+                :lesson-taught="lesson.status === 'taught'"
+                :absent="summaryForm.absent"
+                @update:absent="() => undefined"
+            />
+            <form class="grid gap-2 rounded-xl border bg-card p-4" data-testid="personal-reminder-form" @submit.prevent="saveReminder">
+                <Label for="lesson-reminder-only" class="text-base font-semibold">Lembretes pessoais</Label>
+                <p class="text-sm text-muted-foreground">Notas de trabalho privadas. Não são partilhadas com outros professores nem incluídas nos relatórios pedagógicos.</p>
+                <textarea id="lesson-reminder-only" v-model="reminderForm.private_notes" name="private_notes" rows="4" maxlength="16000" class="min-h-28 w-full resize-y rounded-xl border border-input bg-background px-4 py-3 leading-relaxed" :disabled="reminderForm.processing" />
+                <InputError :message="reminderForm.errors.private_notes" />
+                <Button type="submit" class="min-h-11 sm:w-fit" :disabled="reminderForm.processing">
+                    <Save class="size-4" /> Guardar lembrete
+                </Button>
+            </form>
         </section>
 
         <form v-else class="space-y-4" @submit.prevent="submitSummary">

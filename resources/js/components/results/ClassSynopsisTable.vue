@@ -179,6 +179,17 @@ function elementGroups(student: SynopticStudent): { label: string; rows: { eleme
     }));
 }
 
+/** «17/20» — pontos obtidos sobre os possíveis, sem zeros inúteis (4 casas no máximo, vírgula decimal). */
+function pointsText(value: string): string {
+    return String(Number(value)).replace('.', ',');
+}
+
+function removedReading(removed: NonNullable<SynopticElementResult['removed_domains']>[number], quantitative: boolean): string {
+    const points = `${pointsText(removed.points_earned)}/${pointsText(removed.points_possible)} pts`;
+
+    return quantitative && removed.normalized_value !== null ? `${points} · ${percent(removed.normalized_value)}` : points;
+}
+
 function momentTitle(moment: SynopticMoment): string {
     if (moment.is_formal) {
         return `${moment.moment_label} — resultado formal da unidade. Entra na avaliação contínua.`;
@@ -563,7 +574,17 @@ const continuousUnitsSentence = computed(() => {
                                                      da grelha (§60). Um professor que desligou os números não
                                                      os quer de volta ao abrir o detalhe; o nível ao lado continua
                                                      a dizer o que aconteceu. -->
-                                                <td v-if="showQuantitative" class="py-1 pr-3 text-right tabular-nums">{{ percent(row.result.normalized_value) }}</td>
+                                                <td v-if="showQuantitative" class="py-1 pr-3 text-right tabular-nums">
+                                                    {{ percent(row.result.normalized_value) }}
+                                                    <!-- Domínio retirado da versão atual (9.6): o que ficou registado vê-se
+                                                         à parte, com os pontos, e nunca entra no resultado nem no nível. -->
+                                                    <span
+                                                        v-for="removed in row.result.removed_domains ?? []"
+                                                        :key="removed.domain_id"
+                                                        class="mt-0.5 block text-[10px] font-normal text-muted-foreground"
+                                                        data-testid="removed-domain-reading"
+                                                    >{{ removed.name }}: {{ removedReading(removed, true) }}</span>
+                                                </td>
                                                 <td class="py-1 pr-3 whitespace-nowrap">
                                                     <span
                                                         v-if="row.result.level"
@@ -583,7 +604,16 @@ const continuousUnitsSentence = computed(() => {
                                                     >{{ row.result.level.code }}</span>
                                                     <span v-else class="text-muted-foreground">—</span>
                                                 </td>
-                                                <td class="py-1 text-muted-foreground">{{ row.result.state_label }}</td>
+                                                <td class="py-1 text-muted-foreground">
+                                                    {{ row.result.state_label }}
+                                                    <!-- Sem a coluna do resultado (números desligados), os pontos ficam aqui. -->
+                                                    <span
+                                                        v-for="removed in showQuantitative ? [] : (row.result.removed_domains ?? [])"
+                                                        :key="removed.domain_id"
+                                                        class="mt-0.5 block text-[10px]"
+                                                        data-testid="removed-domain-reading"
+                                                    >{{ removed.name }}: {{ removedReading(removed, false) }}</span>
+                                                </td>
                                             </tr>
                                         </tbody>
                                     </table>

@@ -8,6 +8,7 @@ use App\Models\InstrumentStatus;
 use App\Models\ResultState;
 use App\Models\StudentItemScore;
 use App\Models\User;
+use App\Policies\SchoolClassPolicy;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
@@ -46,6 +47,12 @@ class AssessmentSummaryQuery
 
         $progress = $this->progressFor($instruments);
 
+        // Uma pergunta por turma (a política, não o papel lido aqui): «Continuar preparação»
+        // só se oferece onde se pode avaliar, e um rascunho não tem página de leitura.
+        $assessable = $instruments->pluck('schoolClass')->unique('id')->mapWithKeys(
+            fn ($class): array => [$class->id => app(SchoolClassPolicy::class)->abilitiesFor($teacher, $class)['canAssess'] ?? false],
+        );
+
         return $instruments->map(fn (Instrument $instrument) => [
             'ulid' => $instrument->ulid,
             'title' => $instrument->title,
@@ -56,7 +63,10 @@ class AssessmentSummaryQuery
             'applied_on' => $instrument->applied_on->toDateString(),
             'status' => $instrument->status->value,
             'state_label' => self::stateLabel($instrument),
-            'action_label' => self::actionLabel($instrument),
+            'can_edit' => (bool) $assessable->get($instrument->class_id),
+            'action_label' => $instrument->status === InstrumentStatus::Draft && ! $assessable->get($instrument->class_id)
+                ? null
+                : self::actionLabel($instrument),
             'items_count' => $instrument->items_count,
             'progress' => $progress->get($instrument->id),
         ])->values()->all();
@@ -164,6 +174,10 @@ class AssessmentSummaryQuery
                 // The machine value, next to the label: the screen decides from
                 // it which actions still exist (an annulled element is not editable).
                 'status' => $instrument->status->value,
+                // Editar é avaliar: não se oferece a quem só observa a turma nem numa turma arquivada.
+                'can_edit' => (bool) (($user = auth()->user()) instanceof User
+                    ? app(SchoolClassPolicy::class)->abilitiesFor($user, $instrument->schoolClass)['canAssess'] ?? false
+                    : false),
             ],
             'summary' => [
                 'applicable' => count($applicableStudents),

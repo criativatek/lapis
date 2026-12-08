@@ -175,7 +175,7 @@ class EvidenceController extends Controller
      */
     public function store(Request $request, SchoolClass $class, UsageRecorder $usage): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('writeRecords', $class);
 
         $validated = $request->validate(array_merge($this->rulesFor($request->input('kind')), [
             'enrollment_ids' => ['present', 'array'],
@@ -270,7 +270,7 @@ class EvidenceController extends Controller
      */
     public function homeworkBatch(Request $request, SchoolClass $class, HomeworkGridRoster $roster): JsonResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('writeRecords', $class);
 
         $validated = $request->validate([
             'occurred_at' => ['required', 'date_format:Y-m-d'],
@@ -308,7 +308,7 @@ class EvidenceController extends Controller
      */
     public function updateHomeworkBatch(Request $request, SchoolClass $class, UsageRecorder $usage, HomeworkGridRoster $roster): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('writeRecords', $class);
 
         $validated = $request->validate([
             'occurred_at' => ['required', 'date_format:Y-m-d'],
@@ -520,7 +520,7 @@ class EvidenceController extends Controller
 
     public function destroyHomeworkBatch(Request $request, SchoolClass $class): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('writeRecords', $class);
 
         $validated = $request->validate([
             'occurred_at' => ['required', 'date_format:Y-m-d'],
@@ -563,7 +563,7 @@ class EvidenceController extends Controller
     public function update(Request $request, EvidenceRecord $record): RedirectResponse
     {
         $class = $record->schoolClass;
-        Gate::authorize('update', $class);
+        Gate::authorize('writeRecords', $class);
 
         $validated = $request->validate($this->rulesFor($request->input('kind')));
 
@@ -615,7 +615,7 @@ class EvidenceController extends Controller
 
     public function destroy(EvidenceRecord $record): RedirectResponse
     {
-        Gate::authorize('update', $record->schoolClass);
+        Gate::authorize('writeRecords', $record->schoolClass);
 
         $class = $record->schoolClass;
         $recordId = $record->id;

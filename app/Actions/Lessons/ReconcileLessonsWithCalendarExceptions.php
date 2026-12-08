@@ -766,13 +766,15 @@ class ReconcileLessonsWithCalendarExceptions
                 // à parte, com bloqueio partilhado.
                 $ids = DB::table('class_teachers')
                     ->where('user_id', $scope->teacher->getKey())
+                    // Um observador consulta a turma, não a regulariza (§9.1).
+                    ->where('role', '!=', 'observer')
                     ->sharedLock()
                     ->pluck('class_id')
                     ->all();
 
                 $query->whereIn('id', $ids);
             } else {
-                $query->taughtBy($scope->teacher);
+                $query->writtenBy($scope->teacher);
             }
         }
 

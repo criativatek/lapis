@@ -33,7 +33,7 @@ class InstrumentStudentCommentController extends Controller
 
     public function update(Request $request, Instrument $instrument, Enrollment $enrollment): RedirectResponse
     {
-        Gate::authorize('update', $instrument->schoolClass);
+        Gate::authorize('assess', $instrument->schoolClass);
 
         // A inscrição tem de ser DESTA turma: um ulid de outra turma é um 404 e
         // não um 403 — confirmar que existe noutro sítio diria mais do que quem

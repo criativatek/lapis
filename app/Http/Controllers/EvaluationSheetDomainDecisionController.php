@@ -52,7 +52,7 @@ class EvaluationSheetDomainDecisionController extends Controller
         Enrollment $enrollment,
         Domain $domain,
     ): RedirectResponse {
-        Gate::authorize('update', $class);
+        Gate::authorize('assess', $class);
 
         // O período tem de ser do ano letivo desta turma e a matrícula tem de
         // ser desta turma. Ambos chegam por ulid e o âmbito global já garantiu a

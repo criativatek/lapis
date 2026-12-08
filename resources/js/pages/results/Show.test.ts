@@ -4,11 +4,13 @@ import { defineComponent, h, reactive } from 'vue';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
 import Show from './Show.vue';
 
+const page = vi.hoisted(() => ({ props: {} as Record<string, unknown> }));
+
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
     Link: defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()) }),
     router: { get: vi.fn(), post: vi.fn() },
-    usePage: () => ({ props: { errors: {} } }),
+    usePage: () => ({ props: { errors: {}, ...page.props } }),
     useForm: (data: Record<string, unknown>) => reactive({ ...data, errors: {}, processing: false, clearErrors: vi.fn(), transform: vi.fn(), post: vi.fn() }),
 }));
 
@@ -19,7 +21,7 @@ vi.mock('@inertiajs/vue3', () => ({
 
 const criteria = 'Avaliação final · versão 1 · Percentagem (0 a 100)';
 
-function mountWith(selfAssessment: SelfAssessmentReading) {
+function mountWith(selfAssessment: SelfAssessmentReading, classification: Record<string, unknown> | null = null) {
     return mount(Show, {
         props: {
             schoolClass: { ulid: 'cls-1', label: '7.º A', subject: 'Português', has_profile: true, scale_name: 'Escala 1 a 5' },
@@ -51,7 +53,7 @@ function mountWith(selfAssessment: SelfAssessmentReading) {
                     evolution: null,
                     accumulated: null,
                     self_assessment: selfAssessment,
-                    classification: null,
+                    classification: classification as never,
                 },
             ],
         },
@@ -101,5 +103,22 @@ describe('results/Show — ligações à pauta e às classificações (E11)', ()
 
         expect(wrapper.find('[data-test="link-pauta"]').attributes('href')).toBe('/classes/cls-1/pauta-avaliacao/per-1');
         expect(wrapper.find('a[href="/classes/cls-1/classifications/per-1"]').exists()).toBe(true);
+    });
+});
+
+describe('results/Show — «Usar proposta» só a quem pode avaliar', () => {
+    const proposed = { ulid: 'c1', status: 'proposed', can_confirm: true, can_change: true, decision: null };
+
+    it('oferece «Usar proposta» quando se pode avaliar', () => {
+        page.props = {};
+
+        expect(mountWith(null, proposed).find('button[title="Adotar a proposta do Lapispro"]').exists()).toBe(true);
+    });
+
+    it('não a oferece a quem só consulta (observador, turma arquivada)', () => {
+        page.props = { classAccess: { ulid: 'cls-1', observer: true, archived: false, canUpdate: false, canManageRoster: false, canAssess: false, canWriteRecords: false, canRestore: false } };
+
+        expect(mountWith(null, proposed).find('button[title="Adotar a proposta do Lapispro"]').exists()).toBe(false);
+        page.props = {};
     });
 });

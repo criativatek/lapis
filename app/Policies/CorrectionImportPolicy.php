@@ -5,6 +5,8 @@ namespace App\Policies;
 use App\Models\CorrectionImport;
 use App\Models\CorrectionImportStatus;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Who may work on an import.
@@ -31,6 +33,7 @@ class CorrectionImportPolicy
         return $this->teaches($user, $import);
     }
 
+    /** A página de partida do assistente: o destino (a turma) decide-se no `store`, com `assess`. */
     public function create(User $user): bool
     {
         return true;
@@ -41,19 +44,29 @@ class CorrectionImportPolicy
      * conversation: once it is imported, cancelled or failed, its record is
      * history and history does not get edited.
      */
-    public function update(User $user, CorrectionImport $import): bool
+    public function update(User $user, CorrectionImport $import): Response
     {
-        return $this->teaches($user, $import) && $import->status->isOpen();
+        return $this->whenStatus($user, $import, $import->status->isOpen());
     }
 
-    public function confirm(User $user, CorrectionImport $import): bool
+    /** Importar altera as avaliações da turma: nunca um observador, nunca uma turma arquivada. */
+    public function confirm(User $user, CorrectionImport $import): Response
     {
-        return $this->teaches($user, $import) && $import->status === CorrectionImportStatus::Ready;
+        return $this->whenStatus($user, $import, $import->status === CorrectionImportStatus::Ready);
     }
 
+    /** Cancelar uma importação por concluir: quem a pode fazer (o observador consulta, não cancela). */
     public function delete(User $user, CorrectionImport $import): bool
     {
-        return $this->teaches($user, $import) && $import->status->isOpen();
+        return Gate::forUser($user)->allows('update', $import->schoolClass) && $import->status->isOpen();
+    }
+
+    /** A razão da turma («arquivada…») chega ao 403; o estado da importação é só um «não». */
+    private function whenStatus(User $user, CorrectionImport $import, bool $statusAllows): Response
+    {
+        $verdict = Gate::forUser($user)->inspect('assess', $import->schoolClass);
+
+        return $verdict->allowed() && ! $statusAllows ? Response::deny() : $verdict;
     }
 
     protected function teaches(User $user, CorrectionImport $import): bool

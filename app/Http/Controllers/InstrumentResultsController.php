@@ -35,7 +35,7 @@ class InstrumentResultsController extends Controller
             return to_route('instruments.edit', $instrument->ulid);
         }
 
-        $props = $this->builder->forInstrument($instrument, Gate::allows('update', $instrument->schoolClass), includeIndividual: true);
+        $props = $this->builder->forInstrument($instrument, Gate::allows('assess', $instrument->schoolClass), includeIndividual: true);
         // Same reason as the grid: questions without a domain produce no result,
         // and this page is where «Por classificar» is read as a verdict.
         $props['domainAssignment'] = app(AssignGroupDomains::class)->state($instrument);
@@ -53,7 +53,7 @@ class InstrumentResultsController extends Controller
 
         $includeIndividual = $request->boolean('individual');
 
-        $props = $this->builder->forInstrument($instrument, Gate::allows('update', $instrument->schoolClass), includeIndividual: $includeIndividual);
+        $props = $this->builder->forInstrument($instrument, Gate::allows('assess', $instrument->schoolClass), includeIndividual: $includeIndividual);
         $props['include_individual'] = $includeIndividual;
 
         return Inertia::render('instruments/results/Print', $props);
@@ -61,7 +61,7 @@ class InstrumentResultsController extends Controller
 
     public function updateNote(Request $request, Instrument $instrument): RedirectResponse
     {
-        Gate::authorize('update', $instrument->schoolClass);
+        Gate::authorize('assess', $instrument->schoolClass);
 
         $data = $request->validate([
             'body' => ['nullable', 'string', new ResultsAnalysisNoteBody],

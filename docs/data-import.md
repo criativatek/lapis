@@ -263,6 +263,24 @@ o restauro **não** está na lista de exceções permitidas durante o
 encerramento). Ler a pré-visualização continua sempre permitido nos dois
 casos — só a escrita é bloqueada.
 
+### O restauro respeita o papel na turma
+
+Uma turma que **já existe** (reconhecida pelo `ulid` ou pela chave de negócio)
+só recebe dados do restauro se o utilizador a puder alterar. Caso contrário a
+linha da turma fica `invalid`, com a razão, e nada é escrito nela — as linhas
+que dependem dela ficam por restaurar e o resto do ficheiro restaura-se:
+
+- **arquivada**: «Turma arquivada: reative-a antes de restaurar dados para ela.»
+  (uma turma arquivada não aceita novas inscrições nem avaliações; a reativação
+  é um ato expresso);
+- **só observada**: «Só observa esta turma: não pode restaurar dados para ela.»;
+- **não lecionada** (numa organização institucional, por quem não é o
+  responsável da organização): «Não leciona esta turma: não pode restaurar dados
+  para ela.»
+
+Mantêm-se como estavam: organizações pessoais, o responsável da organização, e
+as turmas que o próprio restauro cria.
+
 ## O que nunca é importado
 
 Nunca, independentemente do que o ficheiro contenha:

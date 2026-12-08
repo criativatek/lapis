@@ -150,8 +150,12 @@ class LessonPersonalRemindersTest extends TestCase
         $this->assertStringNotContainsString(self::THEIRS, $page->getContent());
         $this->assertNull($this->personalReminderOf($page));
 
-        // Gravar como observador escreve SÓ o dele.
-        $this->save($this->observer, $lesson, ['content' => '', 'private_notes' => 'Do observador.']);
+        // O sumário é da turma: um observador não o grava (product-direction §9.1)...
+        $this->save($this->observer, $lesson, ['content' => '', 'private_notes' => 'Do observador.'])->assertForbidden();
+        $this->assertSame(2, LessonReminder::withoutGlobalScopes()->count());
+
+        // ...mas o lembrete é pessoal, e a rota própria grava SÓ o dele.
+        $this->actingAsMember($this->observer)->put("/lessons/{$lesson->ulid}/reminder", ['private_notes' => 'Do observador.'])->assertSessionHasNoErrors();
         $this->assertSame(3, LessonReminder::withoutGlobalScopes()->count());
         $this->assertSame(
             [self::MINE, self::THEIRS],

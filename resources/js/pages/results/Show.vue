@@ -11,6 +11,7 @@ import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
+import { useClassAccess } from '@/composables/useClassAccess';
 import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import type { RectificationReasonOption, RectificationState } from '@/lib/rectification';
@@ -138,6 +139,8 @@ const props = defineProps<{
     rectificationReasons?: RectificationReasonOption[];
 }>();
 
+const { canAssess } = useClassAccess();
+
 /**
  * Six blocks, mapped from the server's typed lists to the panel's sections.
  *
@@ -250,7 +253,8 @@ const selectedPeriod = computed(() => props.periods.find((period) => period.sele
  * is publication, and only that.
  */
 function canDecide(row: Row): boolean {
-    if (! props.schoolClass.has_profile || selectedPeriod.value === null) {
+    // Decidir é avaliar: não se oferece a quem só consulta (observador, turma arquivada).
+    if (! canAssess.value || ! props.schoolClass.has_profile || selectedPeriod.value === null) {
         return false;
     }
 
