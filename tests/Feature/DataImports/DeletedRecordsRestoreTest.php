@@ -722,6 +722,48 @@ class DeletedRecordsRestoreTest extends TestCase
     }
 
     #[Test]
+    #[DataProvider('classBoundDomains')]
+    public function a_deleted_record_of_an_archived_class_is_neither_offered_nor_written(string $domain): void
+    {
+        $file = $this->backupUpload();
+        [$modelClass] = $this->subjectOf($domain);
+        $ulid = $this->alterAndDelete($domain);
+        $this->inTenant(fn () => $this->class->fresh()->forceFill(['archived_at' => now()])->save());
+        $import = $this->upload($file);
+        $plan = $this->planFor($import);
+
+        $row = $this->row($plan, $domain, $ulid);
+        $this->assertFalse($row['recoverable']);
+        $this->assertSame('Turma arquivada: reative-a antes de restaurar dados para ela.', $row['recovery_blocked_reason']);
+
+        // Uma confirmação forjada, a escolher o registo na mesma, não escreve nada.
+        try {
+            $this->inTenant(fn () => app(ExecuteDataImport::class)->execute($import, $this->teacher, [$domain => [$ulid]], $plan['fingerprint']));
+            $this->fail('A recuperação numa turma arquivada devia ser recusada.');
+        } catch (RestoreBlockedException) {
+            $this->assertTrue($this->trashed($modelClass, $ulid), 'O registo continua eliminado.');
+        }
+
+        // Reativada a turma, o mesmo registo recupera-se.
+        $this->inTenant(fn () => $this->class->fresh()->forceFill(['archived_at' => null])->save());
+        $again = $this->upload($file);
+        $replan = $this->planFor($again);
+        $this->assertTrue($this->row($replan, $domain, $ulid)['recoverable']);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function classBoundDomains(): array
+    {
+        return [
+            'registo pedagógico' => ['evidence_records'],
+            'estratégia' => ['interventions'],
+            'elemento de avaliação' => ['instruments'],
+        ];
+    }
+
+    #[Test]
     public function a_profile_with_a_current_twin_is_not_recoverable(): void
     {
         if (DB::getDriverName() !== 'sqlite') {

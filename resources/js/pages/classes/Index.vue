@@ -17,6 +17,7 @@ export type SchoolClass = {
     status_label: string;
     status: string;
     students_count: number;
+    can_update?: boolean;
     archived_at?: string | null;
     eligible_for_deletion_at?: string | null;
     is_eligible_for_deletion?: boolean;
@@ -138,7 +139,7 @@ function formatDate(iso: string): string {
                     <div class="flex items-center gap-2">
                         <Badge variant="secondary" :class="statusToneClasses(schoolClass.status)">{{ schoolClass.status_label }}</Badge>
                         <Link
-                            v-if="!viewingArchived"
+                            v-if="!viewingArchived && schoolClass.can_update !== false"
                             :href="`/classes/${schoolClass.ulid}/edit`"
                             title="Editar turma"
                             :aria-label="`Editar turma ${schoolClass.label}`"
@@ -147,7 +148,7 @@ function formatDate(iso: string): string {
                             <Pencil class="size-4" />
                         </Link>
                         <button
-                            v-else
+                            v-else-if="viewingArchived && schoolClass.can_update !== false"
                             type="button"
                             title="Restaurar turma"
                             :aria-label="`Restaurar turma ${schoolClass.label}`"

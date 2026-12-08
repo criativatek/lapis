@@ -46,6 +46,8 @@ class PublicSelfAssessmentController extends Controller
             return Inertia::render('self-assessments/PublicEdit', [
                 ...$form,
                 'hasEarlierRound' => $hasEarlierRound,
+                // Uma turma arquivada já não aceita respostas: a página lê-se, sem formulário a gravar.
+                'archived' => $class->isArchived(),
                 // The exact signed URL (path + expires + signature) the form
                 // posts back to — a signature covers the path and query
                 // string, not the verb, so re-submitting it as a POST is

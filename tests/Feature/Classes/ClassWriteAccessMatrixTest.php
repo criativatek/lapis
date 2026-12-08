@@ -166,6 +166,18 @@ class ClassWriteAccessMatrixTest extends ClassAccessTestCase
             'correction-imports.update' => [[$import], ['mode' => 'create'], self::ARCHIVED],
             'correction-imports.confirm' => [[$import], [], self::STATEFUL],
             'correction-imports.destroy' => [[$import], [], self::SHARED],
+            // Frequência, exceções de inscrição, perfil, momentos
+            'classes.participations.store' => [[$class], [], self::ARCHIVED],
+            'classes.participations.reactivate' => [[$class], [], self::ARCHIVED],
+            'classes.external-results.store' => [[$class], [], self::ARCHIVED],
+            'classes.students.late-assessment.store' => [[$class, $e1], [], self::ARCHIVED],
+            'classes.students.late-assessment.destroy' => [[$class, $e1], [], self::ARCHIVED],
+            'classes.students.reactivation.store' => [[$class, $e1], [], self::ARCHIVED],
+            'classes.students.exit-date.update' => [[$class, $e1], [], self::ARCHIVED],
+            'classes.profile.update' => [[$class], ['assessment_profile_version_id' => 1], self::STATEFUL],
+            'classes.profile-migration.store' => [[$class], [], self::STATEFUL],
+            'interim-assessments.store' => [[$class], ['academic_period_id' => $period->id, 'reference_date' => '2026-12-14', 'name' => 'Outra'], self::ARCHIVED],
+            'evaluation-sheets.store' => [[$class, $period->ulid], ['moment_label' => 'Momento', 'effective_at' => '2026-12-15', 'scope' => 'period'], self::ARCHIVED],
             'correction-imports.store' => [[], ['class_id' => $class->id, 'source' => 'generic', 'file' => UploadedFile::fake()->createWithContent('respostas.csv', 'Aluno;P1
 Ana;1
 ')], self::ARCHIVED],
@@ -200,6 +212,11 @@ Ana;1
             'interventions.batch.destroy', 'records.update', 'records.destroy',
             'interim-assessments.update', 'interim-assessments.destroy',
             'correction-imports.update', 'correction-imports.confirm', 'correction-imports.destroy',
+            'classes.participations.store', 'classes.participations.reactivate', 'classes.external-results.store',
+            'classes.students.late-assessment.store', 'classes.students.late-assessment.destroy',
+            'classes.students.reactivation.store', 'classes.students.exit-date.update',
+            'classes.profile.update', 'classes.profile-migration.store',
+            'interim-assessments.store', 'evaluation-sheets.store',
             'correction-imports.store',
         ];
 
@@ -260,6 +277,7 @@ Ana;1
         $response = $this->request($this->teacher, $name, $entry[0], $entry[1]);
 
         $this->assertSame(403, $response->getStatusCode(), "«{$name}» devia recusar numa turma arquivada, devolveu {$response->getStatusCode()}.");
+        $this->assertStringContainsString('arquivada', (string) $response->getContent(), "«{$name}» recusa sem dizer porquê.");
         $this->assertSame($before, $this->snapshot(), "«{$name}» recusou mas alterou a base de dados.");
     }
 

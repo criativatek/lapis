@@ -106,7 +106,7 @@ const consolidatedNote = computed(() => {
 
     const { present, absent } = props.attendance.counts;
 
-    return `Registada: ${present} ${present === 1 ? 'presença' : 'presenças'} · ${absent} ${absent === 1 ? 'falta' : 'faltas'}. Podes corrigir.`;
+    return `Registada: ${present} ${present === 1 ? 'presença' : 'presenças'} · ${absent} ${absent === 1 ? 'falta' : 'faltas'}.${props.attendance.can_edit ? ' Podes corrigir.' : ''}`;
 });
 </script>
 

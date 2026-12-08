@@ -47,7 +47,7 @@ final class PendingWork
     {
         $perClass = [];
 
-        foreach ($context->classIds() as $classId) {
+        foreach ($context->writableClassIds() as $classId) {
             $perClass[$classId] = [
                 'summaries_missing' => 0,
                 'classifications_proposed' => 0,
@@ -98,7 +98,7 @@ final class PendingWork
         $recentFrom = $now->subDays(self::RECENT_DAYS);
 
         $base = Lesson::query()
-            ->whereIn('class_id', $context->classIds())
+            ->whereIn('class_id', $context->writableClassIds())
             ->where('starts_at', '>=', CarbonImmutable::parse((string) $context->academicYear->starts_on, DashboardContext::TIMEZONE)->startOfDay())
             // Terminada: pelo fim registado ou, sem fim (coluna anulável, só em
             // dados importados), pelo início já passado.
@@ -183,7 +183,7 @@ final class PendingWork
 
         $counts = Classification::query()
             ->join('enrollments', 'classifications.enrollment_id', '=', 'enrollments.id')
-            ->whereIn('enrollments.class_id', $context->classIds())
+            ->whereIn('enrollments.class_id', $context->writableClassIds())
             ->whereNot('classifications.status', ClassificationStatus::Superseded->value)
             ->whereIn('classifications.status', [ClassificationStatus::Proposed->value, ClassificationStatus::Confirmed->value])
             ->selectRaw('enrollments.class_id, classifications.status, count(*) as total')
@@ -240,7 +240,7 @@ final class PendingWork
         }
 
         $inCorrection = Instrument::query()
-            ->whereIn('class_id', $context->classIds())
+            ->whereIn('class_id', $context->writableClassIds())
             ->where('status', InstrumentStatus::InCorrection->value)
             ->orderBy('applied_on')
             ->get();
@@ -271,7 +271,7 @@ final class PendingWork
         }
 
         $appliedWithoutCorrection = Instrument::query()
-            ->whereIn('class_id', $context->classIds())
+            ->whereIn('class_id', $context->writableClassIds())
             ->where('status', InstrumentStatus::Prepared->value)
             ->whereNotNull('applied_on')
             ->whereDate('applied_on', '<', $context->today())
@@ -290,7 +290,7 @@ final class PendingWork
             return null;
         }
 
-        $pending = $this->followupCases->pendingAlerts($context->classIds(), $context->timeline, null, false);
+        $pending = $this->followupCases->pendingAlerts($context->writableClassIds(), $context->timeline, null, false);
 
         if ($pending->isEmpty()) {
             return null;
@@ -317,7 +317,7 @@ final class PendingWork
         }
 
         $interventions = Intervention::query()
-            ->whereIn('class_id', $context->classIds())
+            ->whereIn('class_id', $context->writableClassIds())
             ->needingReview($context->now)
             ->with('participants.student.identity')
             ->orderBy('review_on')

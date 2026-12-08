@@ -145,6 +145,8 @@ describe('instruments/Grid — leitor sem permissão de escrita', () => {
         const cell = wrapper.get('input[data-cell="0-0"]');
 
         expect(cell.attributes('readonly')).toBeDefined();
+        // O «Conteúdo avaliado» de cada pergunta também só se lê.
+        expect(wrapper.find('[data-testid="content-input"]').exists()).toBe(false);
         expect(wrapper.text()).not.toContain('Concluir correção');
         expect(wrapper.text()).not.toContain('Anular elemento de avaliação');
         expect(wrapper.text()).not.toContain('Editar elemento de avaliação');

@@ -24,6 +24,8 @@ const props = defineProps<{
     criteriaState?: 'current' | 'previous';
     /** Containment mode: the form is shown with what is saved, and nothing can be saved. */
     readOnly?: boolean;
+    /** A turma está arquivada: o que já foi respondido lê-se, mas já não se aceitam respostas. */
+    archived?: boolean;
     /** The student already answered this period under earlier criteria. The answer itself is never sent. */
     hasEarlierRound?: boolean;
     questions: SelfAssessmentQuestion[];
@@ -60,7 +62,7 @@ function weight(value: string): string {
 }
 
 function submit(): void {
-    if (props.readOnly) {
+    if (props.readOnly || props.archived) {
         return;
     }
 
@@ -94,6 +96,15 @@ function submit(): void {
 
         <SelfAssessmentReadOnlyNotice v-if="readOnly" audience="student" />
 
+        <p
+            v-if="archived"
+            role="status"
+            class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
+            data-test="archived-notice"
+        >
+            Esta turma está arquivada e já não aceita respostas. O que já foi respondido continua visível.
+        </p>
+
         <section v-if="criteria" class="space-y-2 rounded-lg border border-border p-3 text-sm" aria-labelledby="how-assessed-title" data-test="how-assessed">
             <h2 id="how-assessed-title" class="font-semibold">{{ criteriaState === 'previous' ? 'Critérios desta autoavaliação' : 'Como é feita a avaliação nesta disciplina' }}</h2>
             <p v-if="criteriaState === 'previous'" data-test="criteria-previous">Esta autoavaliação mantém os critérios com que foi iniciada.</p>
@@ -108,6 +119,7 @@ function submit(): void {
         </p>
 
         <form class="space-y-6" @submit.prevent="submit">
+          <fieldset :disabled="archived" class="min-w-0 space-y-6 border-0 p-0">
             <p v-if="form.errors.answers" role="alert" class="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
                 {{ form.errors.answers }}
             </p>
@@ -126,11 +138,13 @@ function submit(): void {
                 <button
                     type="submit"
                     class="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
+                    v-if="!archived"
                     :disabled="form.processing || readOnly"
                 >
                     Guardar autoavaliação
                 </button>
             </div>
+          </fieldset>
         </form>
     </div>
 </template>

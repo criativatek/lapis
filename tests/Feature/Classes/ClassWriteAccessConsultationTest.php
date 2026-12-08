@@ -12,9 +12,11 @@ use App\Models\LessonStatus;
 use App\Models\RecurringLessonSlot;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Services\Dashboard\DashboardContextFactory;
 use App\Services\Import\Backup\BuildImportPlan;
 use App\Support\Assessment\RectificationAccess;
 use App\Support\Classes\ClassAccess;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
@@ -299,7 +301,7 @@ class ClassWriteAccessConsultationTest extends ClassAccessTestCase
         $this->archive();
 
         // Ler o que já foi respondido continua a abrir; novas respostas são recusadas.
-        $this->get($url)->assertOk();
+        $this->get($url)->assertOk()->assertInertia(fn ($page) => $page->where('archived', true));
         $this->post($url, ['answers' => [], 'texts' => []])->assertNotFound();
     }
 
@@ -584,5 +586,76 @@ class ClassWriteAccessConsultationTest extends ClassAccessTestCase
 
         $this->archive();
         $this->assertNull($rowFor($this->teacher)['action_label']);
+    }
+
+    // ------------------------------------- o que não se oferece a quem não o pode fazer
+
+    #[Test]
+    public function the_class_lists_and_pages_say_who_may_edit(): void
+    {
+        $rows = function ($user, string $route): array {
+            $rows = [];
+            $this->as($user)->get(route($route, [], false))->assertInertia(function ($page) use (&$rows): void {
+                $rows = $page->toArray()['props']['classes'];
+            });
+
+            return $rows;
+        };
+
+        $this->assertTrue($rows($this->teacher, 'classes.index')[0]['can_update']);
+        $this->assertFalse($rows($this->observer, 'classes.index')[0]['can_update']);
+
+        $this->archive();
+        $this->assertTrue($rows($this->teacher, 'classes.archived')[0]['can_update']);
+        $this->assertFalse($rows($this->observer, 'classes.archived')[0]['can_update']);
+    }
+
+    #[Test]
+    public function the_assessment_page_offers_to_edit_only_where_it_can_be_done(): void
+    {
+        $instrument = $this->asTenant(fn () => $this->class->instruments()->where('status', '!=', 'draft')->orderBy('id')->firstOrFail());
+        $flag = function ($user) use ($instrument): bool {
+            $value = null;
+            $this->as($user)->get(route('assessments.show', [$instrument], false))->assertInertia(function ($page) use (&$value): void {
+                $value = $page->toArray()['props']['instrument']['can_edit'];
+            });
+
+            return $value;
+        };
+
+        $this->assertTrue($flag($this->teacher));
+        $this->assertFalse($flag($this->observer));
+        $this->archive();
+        $this->assertFalse($flag($this->teacher));
+    }
+
+    #[Test]
+    public function the_correction_import_picker_only_offers_classes_the_user_may_assess(): void
+    {
+        $offered = function ($user): array {
+            $ulids = [];
+            $this->as($user)->get(route('correction-imports.create', [], false))->assertInertia(function ($page) use (&$ulids): void {
+                $ulids = array_column($page->toArray()['props']['classes'], 'ulid');
+            });
+
+            return $ulids;
+        };
+
+        $this->assertContains($this->class->ulid, $offered($this->teacher));
+        $this->assertNotContains($this->class->ulid, $offered($this->observer));
+
+        $this->archive();
+        $this->assertNotContains($this->class->ulid, $offered($this->teacher));
+    }
+
+    #[Test]
+    public function the_dashboard_pending_work_only_counts_classes_the_user_writes(): void
+    {
+        $writable = fn ($user): array => $this->asTenant(fn (): array => app(DashboardContextFactory::class)
+            ->for($user, CarbonImmutable::parse('2026-12-15 10:00:00'))->writableClassIds());
+
+        $this->assertSame([$this->class->id], $writable($this->teacher));
+        $this->assertSame([$this->class->id], $writable($this->coTeacher));
+        $this->assertSame([], $writable($this->observer));
     }
 }

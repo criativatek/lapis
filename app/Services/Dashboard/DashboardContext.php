@@ -133,6 +133,20 @@ final class DashboardContext
         return array_values($this->classes->map(fn (SchoolClass $class): int => (int) $class->getKey())->all());
     }
 
+    /**
+     * As turmas onde o professor ALTERA dados: o trabalho por fazer só conta estas (uma turma que
+     * só observa não lhe dá tarefas), enquanto os cartões continuam a listar todas para consulta.
+     *
+     * @return list<int>
+     */
+    public function writableClassIds(): array
+    {
+        return array_values($this->classes
+            ->filter(fn (SchoolClass $class): bool => (bool) ($class->getAttribute('writable') ?? true))
+            ->map(fn (SchoolClass $class): int => (int) $class->getKey())
+            ->all());
+    }
+
     public function classById(int $id): ?SchoolClass
     {
         /** @var SchoolClass|null $class */

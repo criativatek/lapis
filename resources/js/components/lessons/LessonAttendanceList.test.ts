@@ -208,6 +208,13 @@ describe('LessonAttendanceList — depois da consolidação', () => {
         expect(wrapper.text()).toContain('Registada: 1 presença · 1 falta. Podes corrigir.');
     });
 
+    it('não diz «Podes corrigir» a quem só consulta', () => {
+        const wrapper = consolidated({ can_edit: false });
+
+        expect(wrapper.text()).toContain('Registada: 1 presença · 1 falta.');
+        expect(wrapper.text()).not.toContain('Podes corrigir');
+    });
+
     it('shows Presente/Falta per row from the consolidated snapshot', () => {
         const wrapper = consolidated();
         const rows = wrapper.findAll('[data-testid="attendance-rows"] > li');

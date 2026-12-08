@@ -4,6 +4,7 @@ namespace App\Policies;
 
 use App\Models\SchoolClass;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 
 /**
  * Quem pode abrir, fechar ou corrigir a frequência de uma disciplina — e
@@ -21,11 +22,21 @@ use App\Models\User;
  */
 class SubjectParticipationPolicy
 {
-    public function manage(User $user, SchoolClass $schoolClass): bool
+    public function manage(User $user, SchoolClass $schoolClass): Response
     {
-        return $schoolClass->teachers()
+        $competent = $schoolClass->teachers()
             ->whereKey($user->getKey())
             ->wherePivot('role', '!=', 'observer')
             ->exists();
+
+        if (! $competent) {
+            return Response::deny();
+        }
+
+        // Frequência e resultados externos são dados de inscrição e de avaliação: uma turma arquivada
+        // não os aceita (product-direction §9.2). Reativa-se a turma primeiro.
+        return $schoolClass->isArchived()
+            ? Response::deny((string) __('Esta turma está arquivada: está disponível só para consulta. Reative-a para inscrever alunos ou avaliar.'))
+            : Response::allow();
     }
 }

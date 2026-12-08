@@ -62,6 +62,10 @@ final class DashboardContextFactory
                 ->where('academic_year_id', $academicYear->getKey())
                 ->taughtBy($teacher)
                 ->notArchived()
+                // Na mesma consulta: as turmas onde escreve (as outras só se consultam).
+                ->withExists(['teachers as writable' => fn ($teachers) => $teachers
+                    ->whereKey($teacher->getKey())
+                    ->where('class_teachers.role', '!=', 'observer')])
                 ->with('subject')
                 ->orderBy('label')
                 ->get();

@@ -58,13 +58,9 @@ class SchoolClassPolicy
      * «autorização de avaliação» — quem, entre os coprofessores, pode avaliar —
      * fica para a E09 e faz-se aqui, sem mexer nos controladores.
      */
-    public function manageAssessmentMoments(User $user, SchoolClass $class): bool
+    public function manageAssessmentMoments(User $user, SchoolClass $class): Response
     {
-        if ($class->isArchived()) {
-            return false;
-        }
-
-        return $this->teachesAndWrites($user, $class);
+        return $this->allowUnlessArchived($class, $this->teachesAndWrites($user, $class));
     }
 
     /**
@@ -87,12 +83,13 @@ class SchoolClassPolicy
      * Alargar esta regra numa instituição (coprofessores, o responsável, um papel
      * delegado) é uma decisão de produto por tomar e muda-se aqui, num só sítio.
      */
-    public function applyProfileVersion(User $user, SchoolClass $class): bool
+    public function applyProfileVersion(User $user, SchoolClass $class): Response
     {
-        if ($class->isArchived()) {
-            return false;
-        }
+        return $this->allowUnlessArchived($class, $this->mayApplyProfileVersion($user, $class));
+    }
 
+    private function mayApplyProfileVersion(User $user, SchoolClass $class): bool
+    {
         if ($this->isTitular($user, $class)) {
             return true;
         }
@@ -102,7 +99,7 @@ class SchoolClassPolicy
         return $organization->isPersonal()
             && $user->owns($organization)
             && ! $class->teachers()->wherePivot('role', 'owner')->exists()
-            && $this->manageAssessmentMoments($user, $class);
+            && $this->teachesAndWrites($user, $class);
     }
 
     protected function isTitular(User $user, SchoolClass $class): bool
@@ -131,10 +128,10 @@ class SchoolClassPolicy
      * a turma dos colegas continua fechada, e a página própria das exceções
      * mostra apenas o que é preciso para decidir.
      */
-    public function grantEnrollmentExceptions(User $user, SchoolClass $class): bool
+    public function grantEnrollmentExceptions(User $user, SchoolClass $class): Response
     {
         // Numa turma arquivada não se reativa nem se lança fora de prazo: reativa-se a turma primeiro.
-        return ! $class->isArchived() && $this->mayDecideEnrollmentExceptions($user, $class);
+        return $this->allowUnlessArchived($class, $this->mayDecideEnrollmentExceptions($user, $class));
     }
 
     /**
@@ -257,6 +254,24 @@ class SchoolClassPolicy
         ];
     }
 
+    /**
+     * Quem tem competência mas a turma está arquivada recebe a razão legível; quem não a tem, um
+     * simples «não». Os chamadores booleanos (`can()`, `allows()`) continuam a ver verdadeiro/falso.
+     */
+    private function allowUnlessArchived(SchoolClass $class, bool $competent): Response
+    {
+        if (! $competent) {
+            return Response::deny();
+        }
+
+        return $class->isArchived() ? Response::deny($this->archivedMessage()) : Response::allow();
+    }
+
+    private function archivedMessage(): string
+    {
+        return (string) __('Esta turma está arquivada: está disponível só para consulta. Reative-a para inscrever alunos ou avaliar.');
+    }
+
     private function writeUnlessArchived(User $user, SchoolClass $class, ?string $archivedMessage = null): Response
     {
         if (! $this->teachesAndWrites($user, $class)) {
@@ -264,7 +279,7 @@ class SchoolClassPolicy
         }
 
         if ($class->isArchived()) {
-            return Response::deny($archivedMessage ?? (string) __('Esta turma está arquivada: está disponível só para consulta. Reative-a para inscrever alunos ou avaliar.'));
+            return Response::deny($archivedMessage ?? $this->archivedMessage());
         }
 
         return Response::allow();

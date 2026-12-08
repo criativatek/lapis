@@ -3,7 +3,9 @@
 namespace App\Http\Requests;
 
 use App\Models\SchoolClass;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * The justification and the express confirmation behind the two exceptional
@@ -16,13 +18,14 @@ class GrantEnrollmentExceptionRequest extends FormRequest
      * exception must get a 403, not a validation error about a justification
      * they have no business writing.
      */
-    public function authorize(): bool
+    public function authorize(): bool|Response
     {
         $class = $this->route('class');
 
-        return $class instanceof SchoolClass
-            && $this->user() !== null
-            && $this->user()->can('grantEnrollmentExceptions', $class);
+        // `inspect` devolve a razão («turma arquivada…») que o 403 então mostra.
+        return $class instanceof SchoolClass && $this->user() !== null
+            ? Gate::forUser($this->user())->inspect('grantEnrollmentExceptions', $class)
+            : false;
     }
 
     /**

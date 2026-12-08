@@ -174,6 +174,10 @@ class AssessmentSummaryQuery
                 // The machine value, next to the label: the screen decides from
                 // it which actions still exist (an annulled element is not editable).
                 'status' => $instrument->status->value,
+                // Editar é avaliar: não se oferece a quem só observa a turma nem numa turma arquivada.
+                'can_edit' => (bool) (($user = auth()->user()) instanceof User
+                    ? app(SchoolClassPolicy::class)->abilitiesFor($user, $instrument->schoolClass)['canAssess'] ?? false
+                    : false),
             ],
             'summary' => [
                 'applicable' => count($applicableStudents),

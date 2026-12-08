@@ -4,7 +4,9 @@ namespace App\Http\Requests;
 
 use App\Models\Enrollment;
 use App\Models\SchoolClass;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * The date a student left the class (E09). A fact, not an exception: no
@@ -14,13 +16,14 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class RecordEnrollmentExitDateRequest extends FormRequest
 {
-    public function authorize(): bool
+    public function authorize(): bool|Response
     {
         $class = $this->route('class');
 
-        return $class instanceof SchoolClass
-            && $this->user() !== null
-            && $this->user()->can('grantEnrollmentExceptions', $class);
+        // `inspect` devolve a razão («turma arquivada…») que o 403 então mostra.
+        return $class instanceof SchoolClass && $this->user() !== null
+            ? Gate::forUser($this->user())->inspect('grantEnrollmentExceptions', $class)
+            : false;
     }
 
     /**

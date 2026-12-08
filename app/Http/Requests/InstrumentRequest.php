@@ -10,6 +10,7 @@ use App\Models\InstrumentItem;
 use App\Models\InstrumentType;
 use App\Models\SchoolClass;
 use App\Rules\BelongsToCurrentOrganization;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -32,18 +33,19 @@ class InstrumentRequest extends FormRequest
      * parameters are already bound (SubstituteBindings runs first), so both
      * store()'s {class} and update()'s {instrument} are available here.
      */
-    public function authorize(): bool
+    public function authorize(): bool|Response
     {
         $instrument = $this->route('instrument');
 
+        // `inspect` devolve a razão («turma arquivada…») que o 403 então mostra.
         if ($instrument instanceof Instrument) {
-            return Gate::allows('assess', $instrument->schoolClass);
+            return Gate::inspect('assess', $instrument->schoolClass);
         }
 
         $class = $this->route('class');
 
         if ($class instanceof SchoolClass) {
-            return Gate::allows('assess', $class);
+            return Gate::inspect('assess', $class);
         }
 
         return false;

@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\CorrectionImport;
 use App\Models\CorrectionImportStatus;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -43,15 +44,15 @@ class CorrectionImportPolicy
      * conversation: once it is imported, cancelled or failed, its record is
      * history and history does not get edited.
      */
-    public function update(User $user, CorrectionImport $import): bool
+    public function update(User $user, CorrectionImport $import): Response
     {
-        return $this->assesses($user, $import) && $import->status->isOpen();
+        return $this->whenStatus($user, $import, $import->status->isOpen());
     }
 
     /** Importar altera as avaliações da turma: nunca um observador, nunca uma turma arquivada. */
-    public function confirm(User $user, CorrectionImport $import): bool
+    public function confirm(User $user, CorrectionImport $import): Response
     {
-        return $this->assesses($user, $import) && $import->status === CorrectionImportStatus::Ready;
+        return $this->whenStatus($user, $import, $import->status === CorrectionImportStatus::Ready);
     }
 
     /** Cancelar uma importação por concluir: quem a pode fazer (o observador consulta, não cancela). */
@@ -60,9 +61,12 @@ class CorrectionImportPolicy
         return Gate::forUser($user)->allows('update', $import->schoolClass) && $import->status->isOpen();
     }
 
-    private function assesses(User $user, CorrectionImport $import): bool
+    /** A razão da turma («arquivada…») chega ao 403; o estado da importação é só um «não». */
+    private function whenStatus(User $user, CorrectionImport $import, bool $statusAllows): Response
     {
-        return Gate::forUser($user)->allows('assess', $import->schoolClass);
+        $verdict = Gate::forUser($user)->inspect('assess', $import->schoolClass);
+
+        return $verdict->allowed() && ! $statusAllows ? Response::deny() : $verdict;
     }
 
     protected function teaches(User $user, CorrectionImport $import): bool

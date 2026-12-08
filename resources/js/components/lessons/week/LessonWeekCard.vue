@@ -99,7 +99,8 @@ const time = computed(() => lessonTimeRange(props.lesson));
 const quickState = computed(() =>
     lessonQuickCloseState(props.lesson, props.now),
 );
-const canQuickClose = computed(() => isQuickClosable(props.lesson, props.now));
+// Quem só observa a turma não fecha aulas (o servidor diz-o em `can_update`).
+const canQuickClose = computed(() => props.lesson.can_update !== false && isQuickClosable(props.lesson, props.now));
 const consecutive = computed(() =>
     followsPreviousWithoutBreak(props.lesson, props.dayLessons),
 );

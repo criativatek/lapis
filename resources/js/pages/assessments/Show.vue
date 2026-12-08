@@ -19,6 +19,7 @@ type InstrumentHeader = {
     counts_toward_classification: boolean;
     state_label: string;
     status: string;
+    can_edit?: boolean;
 };
 
 type Summary = { applicable: number; completed: number; pending: number; absent: number; under_review: number };
@@ -132,7 +133,7 @@ const stateBadgeClass: Record<string, string> = {
             <Button as-child size="sm">
                 <Link :href="`/instruments/${instrument.ulid}?from=assessments`">Abrir grelha de correção</Link>
             </Button>
-            <Button v-if="instrument.status !== 'cancelled'" as-child variant="outline" size="sm">
+            <Button v-if="instrument.status !== 'cancelled' && instrument.can_edit !== false" as-child variant="outline" size="sm">
                 <Link :href="`/instruments/${instrument.ulid}/edit`">Editar elemento de avaliação</Link>
             </Button>
         </div>

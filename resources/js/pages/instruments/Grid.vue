@@ -2007,7 +2007,7 @@ function revertCancellation(): void {
                         <template v-for="column in columns" :key="column.key">
                             <td v-if="column.item" class="px-1.5 py-1">
                                 <input
-                                    v-if="!isCancelled"
+                                    v-if="!isCancelled && canEditGrid"
                                     v-model="contentLabels[column.item.id]"
                                     type="text"
                                     maxlength="500"

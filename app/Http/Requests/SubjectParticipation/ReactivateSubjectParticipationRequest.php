@@ -6,7 +6,9 @@ use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\SubjectParticipation;
 use App\Rules\BelongsToCurrentOrganization;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * «O João volta a frequentar Português a partir de 2 de janeiro.»
@@ -17,14 +19,15 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class ReactivateSubjectParticipationRequest extends FormRequest
 {
-    public function authorize(): bool
+    public function authorize(): bool|Response
     {
         $user = $this->user();
         $schoolClass = $this->route('class');
 
-        return $user !== null
-            && $schoolClass instanceof SchoolClass
-            && $user->can('manage', [SubjectParticipation::class, $schoolClass]);
+        // `inspect` devolve a razão («turma arquivada…») que o 403 então mostra.
+        return $user !== null && $schoolClass instanceof SchoolClass
+            ? Gate::forUser($user)->inspect('manage', [SubjectParticipation::class, $schoolClass])
+            : false;
     }
 
     /**
