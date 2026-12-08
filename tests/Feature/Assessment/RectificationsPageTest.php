@@ -466,7 +466,7 @@ class RectificationsPageTest extends TestCase
         // What the layout shares with every page is not the page's own. Listing it keeps
         // the check honest: any other prop would have to be named here.
         $shared = [
-            'accountClosure', 'appVersion', 'auth', 'errors', 'flash', 'impersonating', 'legalEntity', 'locale', 'modules',
+            'accountClosure', 'appVersion', 'auth', 'classAccess', 'errors', 'flash', 'impersonating', 'legalEntity', 'locale', 'modules',
             'name', 'nav', 'organization', 'organizationClosure', 'organizations', 'readOnlyModules', 'scope',
             'selectableAcademicYears', 'sidebarOpen', 'supportAwaitingReply', 'supportCategories', 'workContext',
         ];

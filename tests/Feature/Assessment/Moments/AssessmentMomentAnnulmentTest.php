@@ -221,7 +221,9 @@ class AssessmentMomentAnnulmentTest extends TestCase
         $observer = User::factory()->create();
         $this->asTenant(fn () => $class->teachers()->attach($observer, ['role' => 'observer']));
         $this->assertFalse($observer->can('manageAssessmentMoments', $class));
-        $this->assertTrue($observer->can('update', $class));
+        // Consulta a turma, mas já não a altera (product-direction §9.1).
+        $this->assertFalse($observer->can('update', $class));
+        $this->assertTrue($observer->can('view', $class));
     }
 
     // ------------------------------------------------------------- 2. anular

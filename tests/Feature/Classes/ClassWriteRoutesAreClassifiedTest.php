@@ -1,0 +1,142 @@
+<?php
+
+namespace Tests\Feature\Classes;
+
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Routing\RedirectController;
+use Illuminate\Support\Facades\Route;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+/**
+ * O GUARDA: nenhuma rota de escrita de uma turma entra sem ser classificada.
+ *
+ * Compara as rotas REGISTADAS com o inventário de `ClassWriteAccessMatrixTest`
+ * (a matriz percorrida para observadores, coprofessores e turmas arquivadas) e
+ * com as exceções declaradas abaixo, cada uma com a sua razão. Uma rota nova,
+ * não-GET, cujo caminho leve uma turma, um elemento de avaliação, uma aula,
+ * uma medida, um registo, uma importação… e que não esteja numa das duas listas
+ * faz este teste falhar — e a pessoa que a acrescenta tem de decidir, ali, em
+ * que ponto da matriz ela fica. Não há maneira silenciosa de saltar a regra.
+ */
+class ClassWriteRoutesAreClassifiedTest extends TestCase
+{
+    use RefreshDatabase;
+
+    /**
+     * Escritas de uma turma que NÃO passam pela matriz, com a razão. Cada uma tem
+     * a sua garantia noutro sítio, e esta lista é a que a revisão lê.
+     *
+     * @var array<string, string>
+     */
+    public const EXEMPT = [
+        // Estritamente pessoal: do autor, observador ou não, turma arquivada ou não.
+        'classes.notebook.store' => 'caderno da turma (autor) — ClassWriteAccessPersonalTest',
+        'classes.notebook.update' => 'caderno da turma (autor)',
+        'classes.notebook.destroy' => 'caderno da turma (autor)',
+        'classes.notebook.pin' => 'caderno da turma (autor)',
+        'lessons.reminder.update' => 'lembrete pessoal da aula (autor) — ClassWriteAccessPersonalTest',
+        // Públicas ou fora da turma.
+        'self-assessments.public.store' => 'ligação assinada do aluno — ClassWriteAccessPersonalTest',
+        'classes.reassignment.assign' => 'responsável da organização (assignTeacher)',
+        'records.followup.undo' => 'writeRecords — RecordFollowupConfirmationTest',
+        // Leitura e análise: não escrevem dados da turma (continuam com `view`).
+        'student-progress.synthesise' => 'análise por IA, só lê — `view`',
+        'student-progress.suggest-strategy' => 'sugestão por IA, só lê — `view`',
+        'exports.inovar.store' => 'pré-visualização da exportação, só lê — `view`',
+        'evaluation-sheets.inovar.store' => 'pré-visualização da exportação da pauta — `view`',
+        'evaluation-sheets.inovar.resolve' => 'pré-visualização da exportação da pauta — `view`',
+        'results.analyse' => 'análise por IA, só lê — `view`',
+        'results.statistics.analyse' => 'análise por IA, só lê — `view`',
+        // Com a sua própria política e o seu próprio ficheiro de testes.
+        'lessons.outcome' => 'LessonPolicy::recordOutcome — LessonNotHeldTest',
+        'lessons.outcome.rectify' => 'LessonPolicy::rectifyOutcome — LessonOutcomeRectificationTest',
+        'lessons.outcome.rectify-administrative' => 'LessonPolicy::rectifyOutcomeAsAdministrator',
+        'lessons.outcome.annul' => 'LessonPolicy::annulTaught — AnnulTaughtLessonHttpTest',
+        'lessons.activity-postponement' => 'LessonPolicy::update + recordOutcome — LessonActivityPostponementTest',
+        'lessons.activity-postponement.preview' => 'LessonPolicy::update — pré-visualização',
+        'classes.participations.store' => 'SubjectParticipationPolicy::manage — SubjectParticipationControllerTest',
+        'classes.participations.reactivate' => 'SubjectParticipationPolicy::manage — SubjectParticipationControllerTest',
+        'classes.external-results.store' => 'SubjectParticipationPolicy::manage — SubjectParticipationControllerTest',
+        'classes.external-results.destroy' => 'SubjectParticipationPolicy::manage — SubjectParticipationControllerTest',
+        'classes.students.late-assessment.store' => 'grantEnrollmentExceptions — EnrollmentExceptionsTest',
+        'classes.students.late-assessment.destroy' => 'grantEnrollmentExceptions — EnrollmentExceptionsTest',
+        'classes.students.reactivation.store' => 'grantEnrollmentExceptions — EnrollmentExceptionsTest',
+        'classes.students.exit-date.update' => 'grantEnrollmentExceptions — EnrollmentExceptionsTest',
+        'classes.profile.update' => 'applyProfileVersion — ClassProfileObserverTest',
+        'classes.profile-migration.store' => 'applyProfileVersion — ClassProfileObserverTest',
+        'assessment-moments.annul' => 'manageAssessmentMoments — AssessmentMomentObserverTest',
+        'assessment-moments.rectify' => 'manageAssessmentMoments — AssessmentMomentObserverTest',
+        'interim-assessments.store' => 'manageAssessmentMoments — AssessmentMomentObserverTest',
+        'evaluation-sheets.store' => 'manageAssessmentMoments — AssessmentMomentObserverTest',
+        'evaluation-sheets.inovar.confirm' => 'manageAssessmentMoments — EvaluationSheetInovarExportTest',
+        'classifications.rectify' => 'ClassificationPolicy::rectify (RectificationAccess) — ClassWriteAccessConsultationTest',
+    ];
+
+    /**
+     * As rotas de escrita sem parâmetro de turma no caminho (a turma vem no corpo
+     * do pedido), cobertas em ClassWriteAccessExtrasTest.
+     *
+     * @var list<string>
+     */
+    public const BODY_ROUTES = [
+        'lesson-slots.store',
+        'lessons.batch-taught',
+        'lessons.insert',
+        'lessons.materialize-week',
+        'lessons.calendar-conflicts.regularize',
+        'records.followup.confirm',
+        'timetable-imports.confirm',
+        'correction-imports.store',
+    ];
+
+    #[Test]
+    public function every_class_scoped_write_route_is_classified(): void
+    {
+        $covered = array_merge(
+            array_keys(ClassWriteAccessMatrixTest::writeRoutes()),
+            array_keys(self::EXEMPT),
+            self::BODY_ROUTES,
+        );
+
+        $unclassified = [];
+
+        foreach (Route::getRoutes() as $route) {
+            $writes = array_diff($route->methods(), ['GET', 'HEAD']);
+
+            if ($writes === [] || ! $this->isClassScoped($route->uri())) {
+                continue;
+            }
+
+            // Um redirecionamento (rota antiga que reencaminha) não escreve nada.
+            if (str_starts_with(ltrim($route->getActionName(), '\\'), RedirectController::class)) {
+                continue;
+            }
+
+            if (! in_array($route->getName(), $covered, true)) {
+                $unclassified[] = implode('|', $writes).' '.$route->uri().' ('.($route->getName() ?? 'sem nome').')';
+            }
+        }
+
+        $this->assertSame([], $unclassified, "Rotas de escrita de uma turma sem classificação.\nAcrescente-as à matriz (ClassWriteAccessMatrixTest::entries) ou, com razão, a ClassWriteRoutesAreClassifiedTest::EXEMPT.");
+    }
+
+    #[Test]
+    public function the_inventory_does_not_name_routes_that_no_longer_exist(): void
+    {
+        $names = array_merge(
+            array_keys(ClassWriteAccessMatrixTest::writeRoutes()),
+            array_keys(self::EXEMPT),
+            self::BODY_ROUTES,
+        );
+
+        $missing = array_values(array_filter($names, fn (string $name): bool => Route::getRoutes()->getByName($name) === null));
+
+        $this->assertSame([], $missing, 'O inventário nomeia rotas que já não existem.');
+    }
+
+    private function isClassScoped(string $uri): bool
+    {
+        return preg_match('/\{(class|instrument|lesson|intervention|record|import|recurringLessonSlot|confirmation|classUlid)\??\}/', $uri) === 1;
+    }
+}
