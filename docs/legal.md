@@ -575,6 +575,8 @@ data se for a mais recente; a faixa volta a aparecer (`privacy_notice_topic = co
 próprio com ligação aos Termos). O Acordo de Tratamento de Dados não muda de texto nem de data. A lista de
 subcontratantes não muda de texto, mas a sua data segue a da Política (`PrivacyVersion::effectiveDate()`).
 
+**Em produção.** Em vigor desde 2026-12-08, o dia da publicação, sem efeito retroativo; anunciada só pela faixa de aviso.
+
 **O que se afirma, e de onde vem no código.**
 
 | Afirmação | Origem |
