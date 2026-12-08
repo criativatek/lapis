@@ -25,6 +25,43 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.225.0] — 2026-12-08
+
+> **Observadores só consultam e turmas arquivadas não inscrevem nem avaliam.** Aplicação das decisões
+> complementares de 2026-12-08 (product-direction 9.1 e 9.2), no servidor e na interface. Sem migrações.
+
+### Alterado
+
+- **Observadores de uma turma** passam a ter apenas consulta. Deixam de poder: editar, arquivar ou
+  reativar a turma; inscrever, remover ou reativar alunos; importar listas, fotografias, correções ou
+  caracterização; criar ou alterar elementos de avaliação; lançar pontuações, comentários ou
+  classificações; decidir domínios; alterar aulas, sumários, assiduidade, horário, grupos, medidas e
+  registos. Estas operações ficam com o titular e os coprofessores, mantendo as regras mais específicas
+  que já existiam.
+- **O que é pessoal continua disponível a quem observa:** o caderno da turma e os lembretes pessoais da
+  aula (agora com gravação própria, separada do sumário).
+- **Turmas arquivadas** não aceitam novas inscrições, avaliações, registos, momentos de avaliação,
+  autorizações excecionais nem mudanças de perfil — nem por pedido direto. A consulta, as exportações
+  e o histórico mantêm-se, e a reativação é um ato expresso do titular ou de um coprofessor.
+- **Ligação de autoavaliação do aluno:** numa turma arquivada deixa de aceitar respostas novas; o que
+  já foi respondido continua a ler-se.
+- **Faixa de contexto** nas páginas de uma turma: «Está a consultar esta turma como observador» ou
+  «Turma arquivada — disponível só para consulta», com «Reativar turma» para quem pode.
+- **A interface deixa de oferecer o que o servidor recusa:** botões e formulários de escrita só aparecem
+  a quem pode; a grelha não tenta gravar para quem só consulta; quem observa vê o horário, os grupos e
+  a assiduidade em modo de leitura.
+- **Exportar para o Inovar** (gerar e conferir correspondências) passa a depender só da consulta da
+  turma; guardar o momento continua reservado.
+- **Restauro de cópia de segurança:** uma turma que quem restaura apenas observa ou não leciona, ou que
+  está arquivada, é assinalada na pré-visualização com o motivo e não recebe dados; o resto do ficheiro
+  é restaurado.
+- **«Ativar turma»** deixa de se aplicar a uma turma arquivada (reativa-se em vez de se ativar).
+
+### Corrigido
+
+- **Lista de elementos de avaliação:** um rascunho de uma turma que só se consulta deixa de oferecer
+  «Continuar preparação», que acabava numa recusa.
+
 ## [0.224.0] — 2026-12-08
 
 > **Perfis de avaliação: arquivo, preparação do ano letivo, quem aplica versões e domínios removidos.**

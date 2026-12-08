@@ -799,7 +799,7 @@ Ficam como proposta, sem implementação: breadcrumbs; reorganização de menus;
 contexto do ano letivo no Painel; e a regra de permissões das ações de edição da
 turma para quem a observa (a política `SchoolClassPolicy` usa a mesma condição
 para ler e para alterar, pelo que um observador pode editar e arquivar a turma e
-gerir a lista de alunos). **Regra sugerida (por aprovar):** `update`, `archive`, `restore` e a
+gerir a lista de alunos). **Decidido a 2026-12-08 e aplicado na 0.225.0 (ver 9.1, 9.2 e 9.9). Regra então sugerida:** `update`, `archive`, `restore` e a
 gestão da lista (inscrever, importar, fotografias) só para o titular e os coprofessores;
 o observador fica apenas com a leitura. Falta decidir os elementos e as grelhas, hoje
 também abertos ao observador pela mesma condição.
@@ -1066,3 +1066,14 @@ Aplicar uma versão nova cabe só ao titular da turma, nos dois modelos — regr
 responsável da organização ou a uma função delegada. As pontuações de um domínio removido
 aparecem identificadas com a versão em que foram usadas e ficam fora do cálculo atual; os
 momentos consolidados não mudam.
+
+**0.225.0 — 9.1 e 9.2.** A política da turma é o único sítio onde se diz quem escreve:
+consultar inclui os observadores; alterar dados partilhados exclui-os; inscrever, avaliar e
+registar exigem ainda que a turma não esteja arquivada, e a recusa diz porquê. Uma matriz de
+testes percorre todas as rotas de escrita por papel, e um teste de guarda falha se aparecer
+uma rota nova por classificar. O caderno e os lembretes pessoais continuam disponíveis a
+quem observa. O restauro de cópias respeita o papel na turma e o arquivo. **Por decidir:**
+que outras escritas partilhadas devem fechar numa turma arquivada (aulas e sumários,
+caracterização, medidas, participações, edição da turma), que hoje continuam abertas ao
+titular e aos coprofessores; e se a retificação de uma classificação já publicada deve
+exigir a reativação da turma.
