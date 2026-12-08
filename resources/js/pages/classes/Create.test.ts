@@ -8,6 +8,7 @@ type MockForm = Record<string, unknown> & { errors: Record<string, string> };
 
 const mocks = vi.hoisted(() => ({
     forms: [] as MockForm[],
+    pageProps: { workContext: { academicYear: null as string | null } },
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
@@ -16,6 +17,7 @@ vi.mock('@inertiajs/vue3', () => ({
         props: { href: { type: String, default: '' } },
         setup: (props, { slots }) => () => h('a', { href: props.href }, slots.default?.()),
     }),
+    usePage: () => ({ props: mocks.pageProps }),
     useForm: (data: Record<string, unknown>) => {
         const form = reactive({
             ...data,
@@ -35,7 +37,7 @@ const wrappers: VueWrapper[] = [];
 type PageProps = {
     academicYears: { id: number; label: string }[];
     subjects: { id: number; label: string }[];
-    profiles: { version_id: number; label: string; subject_id: number }[];
+    profiles: { version_id: number; label: string; subject_id: number; academic_year_id?: number; academic_year?: string | null }[];
     canCreateAcademicYear: boolean;
     canCreateSubject: boolean;
 };
@@ -63,6 +65,7 @@ function classForm(): MockForm {
 }
 
 afterEach(() => {
+    mocks.pageProps.workContext.academicYear = null;
     mocks.forms.length = 0;
     wrappers.splice(0).forEach((wrapper) => wrapper.unmount());
 });
@@ -159,5 +162,95 @@ describe('classes/Create — Cancelar (E11)', () => {
 
         expect(wrapper.find('[data-test="cancel"]').attributes('href')).toBe('/classes');
         expect(wrapper.find('[data-test="cancel"]').text()).toBe('Cancelar');
+    });
+});
+
+/**
+ * E12: valores iniciais. Nunca uma obrigação — só poupam cliques quando a
+ * resposta é óbvia: o ano do contexto e a única opção que existe.
+ */
+describe('classes/Create — valores iniciais', () => {
+    const years = [
+        { id: 2, label: '2026/2027' },
+        { id: 1, label: '2025/2026' },
+    ];
+    const subjects = [
+        { id: 1, label: 'Matemática' },
+        { id: 2, label: 'Português' },
+    ];
+
+    it('pre-selects the academic year of the work context', () => {
+        mocks.pageProps.workContext.academicYear = '2025/2026';
+        mountPage({ academicYears: years, subjects });
+
+        expect(classForm().academic_year_id).toBe(1);
+        expect(classForm().subject_id).toBeNull();
+    });
+
+    it('leaves the year empty when the context year is unknown and there are several', () => {
+        mountPage({ academicYears: years, subjects });
+
+        expect(classForm().academic_year_id).toBeNull();
+    });
+
+    it('pre-selects the only year and the only subject', () => {
+        mountPage({ academicYears: [years[0]], subjects: [subjects[0]] });
+
+        expect(classForm().academic_year_id).toBe(2);
+        expect(classForm().subject_id).toBe(1);
+    });
+
+    it('pre-selects the only profile that fits subject and year, and a change of subject drops it', async () => {
+        const wrapper = mountPage({
+            academicYears: [years[0]],
+            subjects,
+            profiles: [
+                { version_id: 10, label: 'Perfil A', subject_id: 1, academic_year_id: 2, academic_year: '2026/2027' },
+                { version_id: 20, label: 'Perfil B', subject_id: 2, academic_year_id: 2, academic_year: '2026/2027' },
+                { version_id: 21, label: 'Perfil C', subject_id: 2, academic_year_id: 2, academic_year: '2026/2027' },
+            ],
+        });
+
+        // Dois assuntos, nenhum escolhido: nada de perfil.
+        expect(classForm().assessment_profile_version_id).toBeNull();
+
+        classForm().subject_id = 1;
+        await wrapper.vm.$nextTick();
+        expect(classForm().assessment_profile_version_id).toBe(10);
+
+        // Duas opções na disciplina nova: o perfil da anterior sai e nada é escolhido.
+        classForm().subject_id = 2;
+        await wrapper.vm.$nextTick();
+        expect(classForm().assessment_profile_version_id).toBeNull();
+    });
+
+    it('lists the chosen year first and names the year of the others', () => {
+        mocks.pageProps.workContext.academicYear = '2026/2027';
+        const wrapper = mountPage({
+            academicYears: years,
+            subjects: [subjects[0]],
+            profiles: [
+                { version_id: 11, label: 'Antigo', subject_id: 1, academic_year_id: 1, academic_year: '2025/2026' },
+                { version_id: 12, label: 'Atual', subject_id: 1, academic_year_id: 2, academic_year: '2026/2027' },
+            ],
+        });
+
+        const options = wrapper.findAll('#assessment_profile_version_id option').map((option) => option.text());
+
+        expect(options).toEqual(['Sem perfil por agora', 'Atual', 'Antigo · 2025/2026']);
+        // O único do ano escolhido vem pré-selecionado.
+        expect(classForm().assessment_profile_version_id).toBe(12);
+    });
+
+    it('shows the contextual help it is given', () => {
+        const wrapper = mountPage({ academicYears: [years[0]], subjects: [subjects[0]] });
+        expect(wrapper.text()).not.toContain('Precisa de ajuda?');
+
+        const withHelp = mount(Create, {
+            props: { academicYears: [], subjects: [], profiles: [], canCreateAcademicYear: true, canCreateSubject: true, helpArticles: [{ id: 'classes.create', title: 'Criar uma turma', summary: 'x' }] },
+        });
+        wrappers.push(withHelp);
+
+        expect(withHelp.text()).toContain('Criar uma turma');
     });
 });

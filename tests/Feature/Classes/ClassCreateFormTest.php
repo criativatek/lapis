@@ -3,6 +3,10 @@
 namespace Tests\Feature\Classes;
 
 use App\Models\AcademicYear;
+use App\Models\AssessmentProfile;
+use App\Models\AssessmentProfileVersion;
+use App\Models\Organization;
+use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
 use App\Support\Tenancy\CurrentOrganization;
@@ -70,5 +74,70 @@ class ClassCreateFormTest extends TestCase
                 ->has('subjects', 1)
                 ->where('subjects.0.label', 'Matemática'),
         );
+    }
+
+    #[Test]
+    public function the_profile_options_carry_their_academic_year_so_the_form_can_rank_and_name_them(): void
+    {
+        $owner = User::factory()->create();
+        $organization = $owner->personalOrganization();
+
+        app(CurrentOrganization::class)->runFor($organization, function () use ($organization): void {
+            $old = AcademicYear::factory()->recycle($organization)->create(['label' => '2025/2026']);
+            $subject = Subject::factory()->recycle($organization)->create();
+            $this->activeProfile($organization, $old, $subject, 'Perfil antigo');
+        });
+
+        $this->actingAs($owner)->get('/classes/create')->assertInertia(
+            fn (Assert $page) => $page
+                ->has('profiles', 1)
+                ->where('profiles.0.label', 'Perfil antigo')
+                ->where('profiles.0.academic_year', '2025/2026'),
+        );
+    }
+
+    #[Test]
+    public function the_class_page_lists_the_profiles_of_its_own_year_first_and_names_the_other_years(): void
+    {
+        $owner = User::factory()->create();
+        $organization = $owner->personalOrganization();
+
+        $class = app(CurrentOrganization::class)->runFor($organization, function () use ($organization, $owner): SchoolClass {
+            $old = AcademicYear::factory()->recycle($organization)->create(['label' => '2025/2026']);
+            $current = AcademicYear::factory()->recycle($organization)->create(['label' => '2026/2027']);
+            $subject = Subject::factory()->recycle($organization)->create();
+            $this->activeProfile($organization, $old, $subject, 'Antigo');
+            $this->activeProfile($organization, $current, $subject, 'Atual');
+
+            $class = SchoolClass::factory()->recycle($organization)->create([
+                'academic_year_id' => $current->id,
+                'subject_id' => $subject->id,
+                'assessment_profile_version_id' => null,
+            ]);
+            $class->teachers()->attach($owner, ['role' => 'owner']);
+
+            return $class;
+        });
+
+        $this->actingAs($owner)->get("/classes/{$class->ulid}")->assertInertia(
+            fn (Assert $page) => $page
+                ->has('availableProfiles', 2)
+                ->where('availableProfiles.0.label', 'Atual')
+                ->where('availableProfiles.1.label', 'Antigo · 2025/2026'),
+        );
+    }
+
+    private function activeProfile(Organization $organization, AcademicYear $year, Subject $subject, string $name): void
+    {
+        $profile = AssessmentProfile::factory()->recycle($organization)->create([
+            'academic_year_id' => $year->id,
+            'subject_id' => $subject->id,
+            'name' => $name,
+        ]);
+        $version = AssessmentProfileVersion::factory()->recycle($organization)->create([
+            'assessment_profile_id' => $profile->id,
+            'status' => 'active',
+        ]);
+        $profile->forceFill(['current_version_id' => $version->id])->save();
     }
 }

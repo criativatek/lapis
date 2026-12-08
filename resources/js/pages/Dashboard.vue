@@ -47,6 +47,9 @@ const props = defineProps<{
 
 const page = usePage();
 
+// «Como começar»: o artigo do Centro de Ajuda que explica a mesma sequência.
+const gettingStartedHref = '/help/getting-started';
+
 /**
  * A module the organization may at least CONSULT — `modules` alone would hide
  * these links from a suspended organization, whose whole point is that the data
@@ -62,9 +65,20 @@ const canOpenOrganizationAudit = computed(() => canRead('audit_log'));
 // Never a modal, never blocking: an old, fully-adopted account already shows
 // nothing (all_done), the same way readiness() shows nothing once configured.
 const showFirstSteps = computed(() => !props.firstSteps.dismissed && !props.firstSteps.all_done);
+// Dispensar nunca é para sempre: com passos ainda por fazer, o cartão volta a
+// pedido (a rota já existia; faltava a porta).
+const canRestoreFirstSteps = computed(() => props.firstSteps.dismissed && !props.firstSteps.all_done);
+
+// Enquanto a preparação do ano está à vista, «Turma criada» já aparece lá:
+// repeti-la nos primeiros passos seria o mesmo facto duas vezes.
+const firstStepItems = computed(() => (props.readiness.is_ready ? props.firstSteps.items : props.firstSteps.items.filter((item) => item.id !== 'class')));
 
 function dismissFirstSteps(): void {
     router.post('/dashboard/onboarding-dismissal', {}, { preserveScroll: true });
+}
+
+function restoreFirstSteps(): void {
+    router.delete('/dashboard/onboarding-dismissal', { preserveScroll: true });
 }
 
 /*
@@ -136,6 +150,9 @@ const organiseButton = ref<HTMLButtonElement | null>(null);
                 <div>
                     <h2 class="text-base font-semibold">Primeiros passos</h2>
                     <p class="mt-1 text-sm text-muted-foreground">Continue quando quiser — nada aqui bloqueia o resto da aplicação.</p>
+                    <Link :href="gettingStartedHref" class="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline sm:min-h-9" data-test="getting-started-link">
+                        Como começar
+                    </Link>
                 </div>
                 <Button variant="ghost" size="icon" aria-label="Dispensar primeiros passos" @click="dismissFirstSteps">
                     <X class="size-4" aria-hidden="true" />
@@ -143,7 +160,7 @@ const organiseButton = ref<HTMLButtonElement | null>(null);
             </div>
 
             <ul class="mt-4 space-y-2" aria-label="Primeiros passos">
-                <li v-for="item in firstSteps.items" :key="item.id" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
+                <li v-for="item in firstStepItems" :key="item.id" class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border p-3">
                     <div class="flex min-w-0 items-center gap-3">
                         <CheckCircle2 v-if="item.completed" class="size-5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                         <Circle v-else class="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -165,6 +182,9 @@ const organiseButton = ref<HTMLButtonElement | null>(null);
             <div class="mb-5">
                 <h2 class="text-lg font-semibold">Prepare o ano letivo</h2>
                 <p class="mt-1 text-sm text-muted-foreground">Complete estes passos para começar a trabalhar com as suas turmas.</p>
+                <Link v-if="!showFirstSteps" :href="gettingStartedHref" class="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline sm:min-h-9" data-test="getting-started-link">
+                    Como começar
+                </Link>
             </div>
 
             <ol class="space-y-3" aria-label="Preparação do ano letivo">
@@ -257,6 +277,15 @@ const organiseButton = ref<HTMLButtonElement | null>(null);
             <Link href="/activity" class="inline-flex min-h-11 items-center hover:underline sm:min-h-9">Minha atividade</Link>
             <Link v-if="canOpenOrganizationAudit" href="/activity/organization" class="inline-flex min-h-11 items-center hover:underline sm:min-h-9">Auditoria da organização</Link>
             <Link href="/classes" class="inline-flex min-h-11 items-center text-primary hover:underline sm:min-h-9">Ver todas as turmas</Link>
+            <button
+                v-if="canRestoreFirstSteps"
+                type="button"
+                class="inline-flex min-h-11 items-center rounded-md px-1 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
+                data-test="restore-first-steps"
+                @click="restoreFirstSteps"
+            >
+                Mostrar primeiros passos
+            </button>
             <button
                 v-if="readiness.is_ready && layout.canOrganise.value"
                 ref="organiseButton"

@@ -23,7 +23,7 @@ vi.mock('@inertiajs/vue3', async () => {
                 () =>
                     h('a', { href: props.href }, slots.default?.()),
         }),
-        router: { post: vi.fn(), visit: vi.fn(), get: vi.fn() },
+        router: { post: vi.fn(), delete: vi.fn(), visit: vi.fn(), get: vi.fn() },
         usePage: () => ({ props: pageProps, url: '/dashboard' }),
     };
 });
@@ -261,5 +261,67 @@ describe('Dashboard — a fila e o arrumado', () => {
         expect(wrapper.find('[data-testid="day-ruler"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="hero-cards"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="done-today"]').exists()).toBe(false);
+    });
+});
+
+/**
+ * E12: os primeiros passos voltam a pedido, não repetem «Turma criada» enquanto
+ * a preparação do ano está à vista, e levam ao artigo «Como começar».
+ */
+describe('Dashboard — primeiros passos (E12)', () => {
+    const steps = [
+        { id: 'class', name: 'Turma criada', description: 'd', completed: false, cta: null },
+        { id: 'student', name: 'Aluno inscrito', description: 'd', completed: false, cta: null },
+    ];
+    const readinessItems = [{ id: 'class', name: 'Turma criada', description: 'd', completed: false, is_next: true, cta: null }];
+
+    function mountSteps(firstSteps: { dismissed: boolean; all_done: boolean }, isReady: boolean) {
+        return mount(Dashboard, {
+            props: {
+                teacherName: 'Ana Teste',
+                readiness: { is_ready: isReady, items: isReady ? [] : readinessItems },
+                firstSteps: { ...firstSteps, items: steps },
+                dashboard: data(),
+            },
+        });
+    }
+
+    beforeEach(() => {
+        vi.mocked(router.delete).mockClear();
+    });
+
+    it('offers to bring the card back only when it was dismissed and steps remain', async () => {
+        const dismissed = mountSteps({ dismissed: true, all_done: false }, true);
+
+        await dismissed.get('[data-test="restore-first-steps"]').trigger('click');
+        expect(vi.mocked(router.delete)).toHaveBeenCalledWith('/dashboard/onboarding-dismissal', { preserveScroll: true });
+
+        expect(mountSteps({ dismissed: false, all_done: false }, true).find('[data-test="restore-first-steps"]').exists()).toBe(false);
+        expect(mountSteps({ dismissed: true, all_done: true }, true).find('[data-test="restore-first-steps"]').exists()).toBe(false);
+    });
+
+    it('does not repeat «Turma criada» in the first steps while the readiness list is showing', () => {
+        const whileReadiness = mountSteps({ dismissed: false, all_done: false }, false);
+        const names = whileReadiness.findAll('ul[aria-label="Primeiros passos"] li').map((li) => li.text());
+
+        expect(names).toHaveLength(1);
+        expect(names[0]).toContain('Aluno inscrito');
+        // A da preparação do ano continua lá.
+        expect(whileReadiness.find('ol[aria-label="Preparação do ano letivo"]').text()).toContain('Turma criada');
+
+        const afterReadiness = mountSteps({ dismissed: false, all_done: false }, true);
+
+        expect(afterReadiness.findAll('ul[aria-label="Primeiros passos"] li')).toHaveLength(2);
+    });
+
+    it('links the card to the «Como começar» article, once', () => {
+        const wrapper = mountSteps({ dismissed: false, all_done: false }, false);
+        const links = wrapper.findAll('a[href="/help/getting-started"]');
+
+        expect(links).toHaveLength(1);
+        expect(links[0].text()).toBe('Como começar');
+
+        // Cartão dispensado: a ligação passa para a preparação do ano.
+        expect(mountSteps({ dismissed: true, all_done: false }, false).findAll('a[href="/help/getting-started"]')).toHaveLength(1);
     });
 });

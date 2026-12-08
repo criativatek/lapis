@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { computed, watch } from 'vue';
+import ContextualHelp from '@/components/ContextualHelp.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -9,15 +10,27 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 type Option = { id: number; label: string };
-type ProfileOption = { version_id: number; label: string; subject_id: number };
+type ProfileOption = { version_id: number; label: string; subject_id: number; academic_year_id?: number; academic_year?: string | null };
 
-const props = defineProps<{
-    academicYears: Option[];
-    subjects: Option[];
-    profiles: ProfileOption[];
-    canCreateAcademicYear: boolean;
-    canCreateSubject: boolean;
-}>();
+const props = withDefaults(
+    defineProps<{
+        academicYears: Option[];
+        subjects: Option[];
+        profiles: ProfileOption[];
+        canCreateAcademicYear: boolean;
+        canCreateSubject: boolean;
+        helpArticles?: { id: string; title: string; summary: string }[];
+    }>(),
+    { helpArticles: () => [] },
+);
+
+// Valores iniciais — nunca uma obrigação, o professor muda-os à vontade:
+// o ano letivo do contexto (o do chip do cabeçalho) e, quando só há uma
+// opção, essa mesma.
+const page = usePage();
+const contextYearLabel = (page.props.workContext as { academicYear?: string | null } | undefined)?.academicYear;
+const initialYear = props.academicYears.find((year) => year.label === contextYearLabel) ?? (props.academicYears.length === 1 ? props.academicYears[0] : undefined);
+const initialSubject = props.subjects.length === 1 ? props.subjects[0] : undefined;
 
 const form = useForm<{
     label: string;
@@ -29,16 +42,46 @@ const form = useForm<{
 }>({
     is_support_class: false,
     label: '',
-    academic_year_id: null,
-    subject_id: null,
+    academic_year_id: initialYear?.id ?? null,
+    subject_id: initialSubject?.id ?? null,
     grade_level: '',
     assessment_profile_version_id: null,
 });
 
-// Only profiles for the chosen subject can be assigned.
-const availableProfiles = computed(() =>
-    props.profiles.filter((profile) => profile.subject_id === form.subject_id),
-);
+// Only profiles for the chosen subject can be assigned. Those of the chosen
+// academic year come first; a profile of another year is still offered (they
+// are reused across years) but says which year it belongs to.
+const availableProfiles = computed(() => {
+    const ofSubject = props.profiles.filter((profile) => profile.subject_id === form.subject_id);
+    const sameYear = (profile: ProfileOption) => form.academic_year_id !== null && profile.academic_year_id === form.academic_year_id;
+
+    return [...ofSubject.filter(sameYear), ...ofSubject.filter((profile) => !sameYear(profile))].map((profile) => ({
+        ...profile,
+        displayLabel: sameYear(profile) || !profile.academic_year ? profile.label : `${profile.label} · ${profile.academic_year}`,
+    }));
+});
+
+// The single profile that fits both the subject and the year — the only one
+// worth choosing for the teacher. Several, or none: they choose (or leave it).
+function soleProfileFor(): number | null {
+    const matches = props.profiles.filter((profile) => profile.subject_id === form.subject_id && form.academic_year_id !== null && profile.academic_year_id === form.academic_year_id);
+
+    return matches.length === 1 ? matches[0].version_id : null;
+}
+
+function syncProfile(): void {
+    // A profile of another subject must not survive a change of subject.
+    if (form.assessment_profile_version_id !== null && !availableProfiles.value.some((profile) => profile.version_id === form.assessment_profile_version_id)) {
+        form.assessment_profile_version_id = null;
+    }
+
+    if (form.assessment_profile_version_id === null) {
+        form.assessment_profile_version_id = soleProfileFor();
+    }
+}
+
+syncProfile();
+watch([() => form.subject_id, () => form.academic_year_id], syncProfile);
 
 // `limit` (App\Support\Limits\Limits::assertCanIncreaseFor) is never a field
 // of this form — read through a string index the same way
@@ -117,7 +160,7 @@ function submit(): void {
                     <Label for="assessment_profile_version_id">Perfil de avaliação</Label>
                     <select id="assessment_profile_version_id" v-model.number="form.assessment_profile_version_id" class="border-input h-9 rounded-md border bg-transparent px-3 text-sm">
                         <option :value="null">Sem perfil por agora</option>
-                        <option v-for="profile in availableProfiles" :key="profile.version_id" :value="profile.version_id">{{ profile.label }}</option>
+                        <option v-for="profile in availableProfiles" :key="profile.version_id" :value="profile.version_id">{{ profile.displayLabel }}</option>
                     </select>
                     <InputError :message="form.errors.assessment_profile_version_id" />
                     <p v-if="form.subject_id && availableProfiles.length === 0" class="text-xs text-muted-foreground">
@@ -149,5 +192,7 @@ function submit(): void {
                 </Button>
             </div>
         </form>
+
+        <ContextualHelp :articles="helpArticles" />
     </div>
 </template>

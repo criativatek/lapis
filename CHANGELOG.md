@@ -25,6 +25,37 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.222.0] — 2026-12-08
+
+> **Configuração inicial e experiência de utilização (E12).** Melhorias pontuais ao arranque, sem
+> assistentes obrigatórios, sem formulários novos e sem alterar fluxos pedagógicos. Sem migrações.
+
+### Adicionado
+
+- **«Mostrar primeiros passos»** no Painel: o cartão dispensado pode voltar enquanto houver passos por fazer.
+- **«Como começar»** no cartão de primeiros passos (e na preparação do ano), com ligação ao artigo do
+  Centro de Ajuda.
+- **«Precisa de ajuda?»** no formulário de nova turma e na página da turma.
+- **Em «Ativar turma»,** uma linha que explica o que faz enquanto a turma está em preparação.
+
+### Alterado
+
+- **Nova turma** abre com o ano letivo do contexto escolhido e, havendo uma única disciplina ou um único
+  perfil aplicável, essa opção; tudo pode ser mudado.
+- **Perfis na turma:** os do ano letivo da turma vêm primeiro e os de outros anos mostram o ano
+  (formulário de nova turma e página da turma).
+- **Primeiros passos numa instituição** contam o trabalho do próprio professor (alunos, elementos e
+  resultados das suas turmas); numa conta pessoal tudo fica como estava.
+- **«Turma criada»** deixa de aparecer duas vezes no Painel enquanto a preparação do ano está à vista.
+- **«Concluir»** na página da turma volta à lista de turmas, em vez de recarregar a própria página.
+
+### Corrigido
+
+- **A lista de preparação do ano** só oferece o botão (criar ano letivo, configurar disciplinas, criar
+  perfil) a quem pode usá-lo; aos restantes membros diz que devem pedir ao responsável da organização.
+- **Turma arquivada:** a secção «Adicionar aluno / Importar lista» já não aparece.
+- **Nova turma:** ao mudar de disciplina, um perfil da disciplina anterior já não fica selecionado.
+
 ## [0.221.0] — 2026-12-08
 
 > **Navegação e integração funcional (E11).** Melhorias pontuais que preservam a turma, o aluno e o ano

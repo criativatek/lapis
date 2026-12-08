@@ -7,6 +7,7 @@ import type { ClassGroup } from '@/components/classes/ClassGroupsSection.vue';
 import ExistingStudentPicker from '@/components/classes/ExistingStudentPicker.vue';
 import FormerStudentsPanel from '@/components/classes/FormerStudentsPanel.vue';
 import type { ExceptionHistoryEntry } from '@/components/classes/FormerStudentsPanel.vue';
+import ContextualHelp from '@/components/ContextualHelp.vue';
 import FileInput from '@/components/FileInput.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -153,6 +154,8 @@ const props = defineProps<{
         enrolled_on?: string;
     }[];
     availableProfiles: ProfileOption[];
+    /** «Precisa de ajuda?» — os artigos do Centro de Ajuda que declaram esta página. */
+    helpArticles?: { id: string; title: string; summary: string }[];
     recurringLessonSlots: RecurringLessonSlot[] | null;
     /**
      * `null` — e não uma lista vazia — quando o módulo das aulas não está no
@@ -755,6 +758,13 @@ function deleteResult(student: Student): void {
                         schoolClass.status_label
                     }}</Badge>
                 </div>
+                <p
+                    v-if="!schoolClass.archived && schoolClass.status === 'preparation'"
+                    class="max-w-xs text-right text-xs text-muted-foreground"
+                    data-test="activation-hint"
+                >
+                    Em preparação: pode inscrever alunos e configurar a turma. «Ativar turma» só muda o estado, para quando começar a trabalhar com ela — não apaga nem altera nada.
+                </p>
                 <p v-if="schoolClass.archived" class="text-xs text-muted-foreground">
                     Arquivada
                     <template v-if="schoolClass.retention_elapsed">
@@ -886,7 +896,10 @@ function deleteResult(student: Student): void {
             :default-date="classGroupsDefaultDate ?? ''"
         />
 
-        <section class="space-y-3">
+        <!-- Uma turma arquivada não recebe alunos pela interface: tem de ser
+             restaurada primeiro. (O servidor, hoje, não o recusa — ver nota
+             do E12; isto é apresentação.) -->
+        <section v-if="!schoolClass.archived" class="space-y-3" data-test="add-students-section">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-sm font-semibold">Adicionar aluno</h2>
                 <div class="flex flex-wrap items-center gap-2">
@@ -913,7 +926,7 @@ function deleteResult(student: Student): void {
                          Este botão é esse sinal — um gesto de saída, não uma
                          mutação de dados. -->
                     <Button as-child size="sm">
-                        <Link :href="`/classes/${schoolClass.ulid}`">
+                        <Link href="/classes">
                             Concluir
                         </Link>
                     </Button>
@@ -1299,11 +1312,13 @@ function deleteResult(student: Student): void {
 
         <!-- O mesmo «Concluir» do topo, no fim da lista: numa turma de trinta
              alunos o de cima já saiu do ecrã. Navegação pura, mesmo destino. -->
-        <div v-if="students.length" class="flex justify-end">
+        <div v-if="students.length && !schoolClass.archived" class="flex justify-end">
             <Button as-child size="sm" class="min-h-11 w-full sm:w-auto">
-                <Link :href="`/classes/${schoolClass.ulid}`">Concluir</Link>
+                <Link href="/classes">Concluir</Link>
             </Button>
         </div>
+
+        <ContextualHelp :articles="helpArticles ?? []" />
 
         <Dialog v-model:open="deleteClassDialogOpen">
             <DialogContent class="sm:max-w-md">
