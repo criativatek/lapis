@@ -356,7 +356,9 @@ class ClassArchiveLifecycleTest extends TestCase
         $strangerClass = $this->createClassEndingOn('2027-06-30', $strangerOwner);
         $this->actingAs($strangerOwner)->post("/classes/{$strangerClass->ulid}/archive");
 
-        $this->actingAs($this->user)->get('/classes')
+        // Cada turma deste teste tem o seu próprio ano letivo: a lista de todos
+        // os anos é a que mostra o âmbito por organização e por arquivo.
+        $this->actingAs($this->user)->get('/classes?ano=todos')
             ->assertInertia(fn ($page) => $page
                 ->has('classes', 1)
                 ->where('classes.0.ulid', $activeClass->ulid));
