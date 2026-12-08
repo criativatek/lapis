@@ -8,7 +8,9 @@ Especial e inclusão, articulação entre profissionais — está em
 arquitetura seguintes. O referencial estratégico permanente de Educação Especial e
 Inclusão (EE01–EE24) está em
 [educacao-especial-referencial-funcional.md](educacao-especial-referencial-funcional.md):
-é referência para decisões de arquitetura; nada dele está implementado nem auditado.
+é referência para decisões de arquitetura. A análise que pede (matriz de lacunas, validação
+legislativa, arquitetura, roadmap e decisões a aprovar) está feita e indicada na secção 8.6 de
+[product-direction.md](product-direction.md); nada dele está implementado.
 
 **Revisto a 2026-12-02**, sobre `origin/main` em `bfd9e4ce` (código da 0.201.1). Este documento é
 uma visão de conjunto: não lista versões nem repete o changelog. O modelo de
