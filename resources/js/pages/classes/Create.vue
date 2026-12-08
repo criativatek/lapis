@@ -70,8 +70,12 @@ function soleProfileFor(): number | null {
 }
 
 function syncProfile(): void {
-    // A profile of another subject must not survive a change of subject.
-    if (form.assessment_profile_version_id !== null && !availableProfiles.value.some((profile) => profile.version_id === form.assessment_profile_version_id)) {
+    // Mudar de disciplina ou de ano: o perfil escolhido só sobrevive se for da
+    // disciplina e do ano agora escolhidos. Um de outro ano pode voltar a ser
+    // escolhido à mão depois.
+    const chosen = props.profiles.find((profile) => profile.version_id === form.assessment_profile_version_id);
+
+    if (form.assessment_profile_version_id !== null && (chosen === undefined || chosen.subject_id !== form.subject_id || chosen.academic_year_id !== form.academic_year_id)) {
         form.assessment_profile_version_id = null;
     }
 

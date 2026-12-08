@@ -3,6 +3,8 @@
 namespace Tests\Feature\Dashboard;
 
 use App\Models\AcademicYear;
+use App\Models\AssessmentProfile;
+use App\Models\AssessmentProfileVersion;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentItem;
@@ -117,6 +119,76 @@ class InitialSetupTest extends TestCase
 
         $this->actingAs($owner)->get(route('dashboard'))->assertInertia(
             fn (Assert $page) => $page->where('readiness.items.2.cta.label', 'Criar ou reutilizar perfil'),
+        );
+    }
+
+    #[Test]
+    public function a_profile_still_in_preparation_does_not_complete_the_profile_step(): void
+    {
+        $owner = User::factory()->create();
+        $organization = $owner->personalOrganization();
+
+        $profile = $this->inTenant($organization, function () use ($organization): AssessmentProfile {
+            $year = AcademicYear::factory()->recycle($organization)->active()->create();
+            $subject = Subject::factory()->recycle($organization)->create();
+
+            return AssessmentProfile::factory()->recycle($organization)->create(['academic_year_id' => $year->id, 'subject_id' => $subject->id]);
+        });
+
+        $this->assertNull($profile->current_version_id);
+
+        $this->actingAs($owner)->get(route('dashboard'))->assertInertia(
+            fn (Assert $page) => $page
+                ->where('readiness.items.2.completed', false)
+                ->where('readiness.items.2.is_next', true)
+                ->where('readiness.items.2.description', 'Já existe um perfil para este ano, mas ainda está em preparação. Torne-o disponível para o poder usar nas turmas.')
+                ->where('readiness.items.2.cta.label', 'Tornar perfil disponível')
+                ->where('readiness.items.2.cta.href', route('assessment-profiles.index')),
+        );
+
+        // Um membro que não gere perfis é remetido ao responsável, sem botão.
+        $member = User::factory()->create();
+        $organization->members()->attach($member, ['joined_at' => now()]);
+        $this->withSession(['organization_id' => $organization->id])->actingAs($member)->get(route('dashboard'))->assertInertia(
+            fn (Assert $page) => $page
+                ->where('readiness.items.2.cta', null)
+                ->where('readiness.items.2.description', 'Já existe um perfil para este ano, mas ainda está em preparação. Peça ao responsável da organização que o torne disponível.'),
+        );
+
+        // Com versão disponível, o passo fica concluído.
+        $this->inTenant($organization, function () use ($organization, $profile): void {
+            $version = AssessmentProfileVersion::factory()->recycle($organization)->create(['assessment_profile_id' => $profile->id, 'status' => 'active']);
+            $profile->forceFill(['current_version_id' => $version->id])->save();
+        });
+
+        $this->actingAs($owner)->get(route('dashboard'))->assertInertia(
+            fn (Assert $page) => $page
+                ->where('readiness.items.2.completed', true)
+                ->where('readiness.items.2.description', 'Já existe um perfil disponível para este ano.'),
+        );
+    }
+
+    #[Test]
+    public function the_class_page_says_whether_profiles_are_in_preparation_and_who_can_manage_them(): void
+    {
+        $owner = User::factory()->create();
+        $organization = $owner->personalOrganization();
+
+        $class = $this->inTenant($organization, function () use ($organization, $owner): SchoolClass {
+            $year = AcademicYear::factory()->recycle($organization)->active()->create();
+            $subject = Subject::factory()->recycle($organization)->create();
+            AssessmentProfile::factory()->recycle($organization)->create(['academic_year_id' => $year->id, 'subject_id' => $subject->id]);
+            $class = SchoolClass::factory()->recycle($organization)->create(['academic_year_id' => $year->id, 'subject_id' => $subject->id, 'assessment_profile_version_id' => null]);
+            $class->teachers()->attach($owner, ['role' => 'owner']);
+
+            return $class;
+        });
+
+        $this->actingAs($owner)->get("/classes/{$class->ulid}")->assertInertia(
+            fn (Assert $page) => $page
+                ->where('availableProfiles', [])
+                ->where('profilesInPreparation', true)
+                ->where('canManageProfiles', true),
         );
     }
 

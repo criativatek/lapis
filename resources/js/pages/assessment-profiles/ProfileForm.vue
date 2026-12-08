@@ -63,15 +63,18 @@ const props = withDefaults(
         canManage?: boolean;
         /** A escala com que um perfil NOVO abre («Escala 1 a 5»); ignorada quando há `initial`. */
         defaultScaleId?: number | null;
+        /** O ano letivo e a disciplina com que um perfil NOVO abre (contexto, ou a única opção); ignorados quando há `initial`. */
+        defaultAcademicYearId?: number | null;
+        defaultSubjectId?: number | null;
     }>(),
-    { canManage: true, defaultScaleId: null },
+    { canManage: true, defaultScaleId: null, defaultAcademicYearId: null, defaultSubjectId: null },
 );
 
 const form = useForm<ProfileData>(
     props.initial ?? {
         name: '',
-        academic_year_id: null,
-        subject_id: null,
+        academic_year_id: props.defaultAcademicYearId,
+        subject_id: props.defaultSubjectId,
         grade_levels: [],
         description: null,
         scale_id: props.defaultScaleId ?? null,

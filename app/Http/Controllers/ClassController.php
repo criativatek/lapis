@@ -323,6 +323,10 @@ class ClassController extends Controller
             ],
             'shortcuts' => $this->shortcuts($class),
             'helpArticles' => $this->helpArticles($helpCenter, 'classes.show'),
+            // Para a mensagem «sem perfis disponíveis»: há perfis desta disciplina
+            // ainda em preparação, e quem olha pode geri-los?
+            'profilesInPreparation' => AssessmentProfile::whereNull('current_version_id')->where('subject_id', $class->subject_id)->exists(),
+            'canManageProfiles' => Gate::allows('create', AssessmentProfile::class),
             // Active profiles for this subject, so a class created without one can
             // be assigned later without going back to the profile screen.
             // The class's own academic year first; a profile of another year
@@ -335,6 +339,7 @@ class ClassController extends Controller
                 ->sortBy(fn (AssessmentProfile $profile): string => ($profile->academic_year_id === $class->academic_year_id ? '0' : '1').mb_strtolower($profile->name))
                 ->map(fn (AssessmentProfile $profile) => [
                     'version_id' => $profile->current_version_id,
+                    'same_year' => $profile->academic_year_id === $class->academic_year_id,
                     'label' => $profile->academic_year_id === $class->academic_year_id || $profile->academicYear === null
                         ? $profile->name
                         : "{$profile->name} · {$profile->academicYear->label}",

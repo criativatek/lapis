@@ -129,7 +129,7 @@ function link(card: ClassCard): { label: string; href: string } {
 
                     <span class="flex flex-col">
                         <span class="text-[19px] leading-[22px] font-semibold tracking-tight">{{ card.label }}</span>
-                        <span class="text-[12.5px] text-muted-foreground">{{ card.subject }}{{ card.subject ? ' · ' : '' }}{{ card.students }} alunos</span>
+                        <span class="text-[12.5px] text-muted-foreground">{{ card.subject }}{{ card.subject ? ' · ' : '' }}{{ card.students }} {{ card.students === 1 ? 'aluno' : 'alunos' }}</span>
                     </span>
 
                     <span class="flex justify-between gap-2 text-[13px] text-muted-foreground">

@@ -44,7 +44,7 @@ withDefaults(defineProps<{ articles?: Article[] }>(), { articles: () => [] });
             <li v-for="article in articles.slice(0, 3)" :key="article.id">
                 <Link
                     :href="show(article.id).url"
-                    class="text-sm font-medium text-primary underline-offset-2 hover:underline"
+                    class="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-2 hover:underline sm:min-h-0"
                 >
                     {{ article.title }}
                 </Link>

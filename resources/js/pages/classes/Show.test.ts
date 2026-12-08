@@ -355,6 +355,54 @@ describe('classes/Show — arquivada e em preparação', () => {
         expect(wrapper.findAll('a').filter((a) => a.text() === 'Concluir')).toHaveLength(0);
     });
 
+    it('hides the schedule and group forms and the status badge on an archived class', () => {
+        const props = baseProps();
+        const wrapper = mount(Show, {
+            props: { ...props, recurringLessonSlots: [], classGroups: [], schoolClass: { ...props.schoolClass, archived: true, status: 'archived', status_label: 'Arquivada' } },
+        });
+        wrappers.push(wrapper);
+
+        expect(wrapper.find('#horario').exists()).toBe(false);
+        expect(wrapper.find('#grupos').exists()).toBe(false);
+
+        const live = mount(Show, { props: { ...props, recurringLessonSlots: [], classGroups: [] } });
+        wrappers.push(live);
+        expect(live.find('#horario').exists()).toBe(true);
+    });
+
+    it('preselects the only profile of the class year without saving it', () => {
+        const props = baseProps();
+        const wrapper = mount(Show, {
+            props: {
+                ...props,
+                schoolClass: { ...props.schoolClass, profile_name: null },
+                availableProfiles: [
+                    { version_id: 5, label: 'Do ano', same_year: true },
+                    { version_id: 6, label: 'Antigo · 2025/2026', same_year: false },
+                ],
+            },
+        });
+        wrappers.push(wrapper);
+
+        expect(mocks.forms.some((form) => form.assessment_profile_version_id === 5)).toBe(true);
+        expect(mocks.router.put).not.toHaveBeenCalled();
+    });
+
+    it('says what to do when no profile is available, by who can manage them', () => {
+        const props = baseProps();
+        const base = { ...props, schoolClass: { ...props.schoolClass, profile_name: null } };
+
+        const owner = mount(Show, { props: { ...base, profilesInPreparation: true, canManageProfiles: true } });
+        wrappers.push(owner);
+        expect(owner.get('[data-test="no-available-profiles"]').text()).toContain('em preparação');
+        expect(owner.get('[data-test="no-available-profiles"] a').attributes('href')).toBe('/assessment-profiles');
+
+        const member = mount(Show, { props: { ...base, canManageProfiles: false } });
+        wrappers.push(member);
+        expect(member.get('[data-test="no-available-profiles"]').text()).toContain('Peça ao responsável');
+        expect(member.find('[data-test="no-available-profiles"] a').exists()).toBe(false);
+    });
+
     it('keeps the section on a live class', () => {
         const wrapper = mountPage();
 

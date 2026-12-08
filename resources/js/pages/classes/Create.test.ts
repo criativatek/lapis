@@ -242,6 +242,46 @@ describe('classes/Create — valores iniciais', () => {
         expect(classForm().assessment_profile_version_id).toBe(12);
     });
 
+    it('changing the year drops a profile of another year and re-applies the single-profile rule', async () => {
+        mocks.pageProps.workContext.academicYear = '2026/2027';
+        const wrapper = mountPage({
+            academicYears: years,
+            subjects: [subjects[0]],
+            profiles: [
+                { version_id: 11, label: 'Antigo', subject_id: 1, academic_year_id: 1, academic_year: '2025/2026' },
+                { version_id: 12, label: 'Atual', subject_id: 1, academic_year_id: 2, academic_year: '2026/2027' },
+            ],
+        });
+
+        expect(classForm().assessment_profile_version_id).toBe(12);
+
+        // Passa ao ano antigo: o perfil do ano novo sai e o único do ano antigo entra.
+        classForm().academic_year_id = 1;
+        await wrapper.vm.$nextTick();
+        expect(classForm().assessment_profile_version_id).toBe(11);
+
+        // Um ano sem perfis: nada fica escolhido.
+        mocks.forms.length = 0;
+        mocks.pageProps.workContext.academicYear = null;
+        const other = mountPage({
+            academicYears: [...years, { id: 3, label: '2027/2028' }],
+            subjects: [subjects[0]],
+            profiles: [{ version_id: 12, label: 'Atual', subject_id: 1, academic_year_id: 2, academic_year: '2026/2027' }],
+        });
+        expect(classForm().assessment_profile_version_id).toBeNull();
+        classForm().academic_year_id = 2;
+        await other.vm.$nextTick();
+        expect(classForm().assessment_profile_version_id).toBe(12);
+        classForm().academic_year_id = 3;
+        await other.vm.$nextTick();
+        expect(classForm().assessment_profile_version_id).toBeNull();
+
+        // E, depois, o utilizador pode escolher um de outro ano à mão.
+        classForm().assessment_profile_version_id = 12;
+        await other.vm.$nextTick();
+        expect(classForm().assessment_profile_version_id).toBe(12);
+    });
+
     it('shows the contextual help it is given', () => {
         const wrapper = mountPage({ academicYears: [years[0]], subjects: [subjects[0]] });
         expect(wrapper.text()).not.toContain('Precisa de ajuda?');

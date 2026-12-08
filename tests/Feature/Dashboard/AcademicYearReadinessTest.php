@@ -141,6 +141,7 @@ class AcademicYearReadinessTest extends TestCase
             $version = AssessmentProfileVersion::factory()->recycle($organization)->create([
                 'assessment_profile_id' => $profile->id,
             ]);
+            $profile->forceFill(['current_version_id' => $version->id])->save();
             $class = SchoolClass::factory()->recycle($organization)->create([
                 'academic_year_id' => $year->id,
                 'subject_id' => $subject->id,
@@ -197,6 +198,7 @@ class AcademicYearReadinessTest extends TestCase
             $version = AssessmentProfileVersion::factory()->recycle($organization)->create([
                 'assessment_profile_id' => $profile->id,
             ]);
+            $profile->forceFill(['current_version_id' => $version->id])->save();
             $class = SchoolClass::factory()->recycle($organization)->create([
                 'academic_year_id' => $year->id,
                 'subject_id' => $subject->id,

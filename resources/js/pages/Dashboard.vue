@@ -154,7 +154,7 @@ const organiseButton = ref<HTMLButtonElement | null>(null);
                         Como começar
                     </Link>
                 </div>
-                <Button variant="ghost" size="icon" aria-label="Dispensar primeiros passos" @click="dismissFirstSteps">
+                <Button variant="ghost" size="icon" class="size-11 shrink-0 sm:size-9" aria-label="Dispensar primeiros passos" @click="dismissFirstSteps">
                     <X class="size-4" aria-hidden="true" />
                 </Button>
             </div>
@@ -171,7 +171,7 @@ const organiseButton = ref<HTMLButtonElement | null>(null);
                         <span class="sr-only">{{ item.completed ? 'Concluído' : 'Por fazer' }}</span>
                     </div>
 
-                    <Link v-if="item.cta" :href="item.cta.href" class="shrink-0 text-sm font-medium text-primary hover:underline">
+                    <Link v-if="item.cta" :href="item.cta.href" class="inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-primary hover:underline sm:min-h-0">
                         {{ item.cta.label }}
                     </Link>
                 </li>

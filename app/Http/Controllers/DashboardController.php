@@ -76,8 +76,13 @@ class DashboardController extends Controller
         $hasActiveAcademicYear = $academicYears->contains(
             fn (AcademicYear $academicYear): bool => $academicYear->status === AcademicYearStatus::Active
         );
+        // Só um perfil com versão disponível serve a uma turma: um perfil ainda
+        // «em preparação» não conclui o passo, mas diz-se que existe.
+        $yearProfiles = fn () => AssessmentProfile::query()->where('academic_year_id', $currentAcademicYear?->id);
         $hasAssessmentProfile = $currentAcademicYear !== null
-            && AssessmentProfile::query()->where('academic_year_id', $currentAcademicYear->id)->exists();
+            && $yearProfiles()->whereNotNull('current_version_id')->exists();
+        $hasProfileInPreparation = $currentAcademicYear !== null && ! $hasAssessmentProfile
+            && $yearProfiles()->exists();
         $hasClass = $currentAcademicYearClasses->isNotEmpty();
         $classWithProfile = $currentAcademicYearClasses->first(
             fn (SchoolClass $class): bool => $class->assessment_profile_version_id !== null
@@ -104,7 +109,7 @@ class DashboardController extends Controller
             ? ['label' => 'Configurar disciplinas', 'href' => route('subjects.index')]
             : null;
         $profileCta = $teacher->can('create', AssessmentProfile::class)
-            ? ['label' => 'Criar ou reutilizar perfil', 'href' => route('assessment-profiles.index')]
+            ? ['label' => $hasProfileInPreparation ? 'Tornar perfil disponível' : 'Criar ou reutilizar perfil', 'href' => route('assessment-profiles.index')]
             : null;
 
         $items = collect([
@@ -130,8 +135,12 @@ class DashboardController extends Controller
                 'id' => 'assessment_profile',
                 'name' => 'Perfil de avaliação para este ano',
                 'description' => $hasAssessmentProfile
-                    ? 'Já existe um perfil para este ano.'
-                    : ($profileCta === null ? 'Ainda não existe um perfil para este ano. Peça ao responsável da organização que o crie ou reutilize.' : 'Crie ou reutilize um perfil para este ano.'),
+                    ? 'Já existe um perfil disponível para este ano.'
+                    : ($hasProfileInPreparation
+                        ? ($profileCta === null
+                            ? 'Já existe um perfil para este ano, mas ainda está em preparação. Peça ao responsável da organização que o torne disponível.'
+                            : 'Já existe um perfil para este ano, mas ainda está em preparação. Torne-o disponível para o poder usar nas turmas.')
+                        : ($profileCta === null ? 'Ainda não existe um perfil para este ano. Peça ao responsável da organização que o crie ou reutilize.' : 'Crie ou reutilize um perfil para este ano.')),
                 'completed' => $hasAssessmentProfile,
                 'cta' => $profileCta,
             ],
@@ -242,10 +251,13 @@ class DashboardController extends Controller
             ],
             [
                 'id' => 'instrument',
-                'name' => 'Instrumento criado',
-                'description' => $hasInstrument ? 'Já criou um elemento de avaliação.' : 'Crie o primeiro elemento de avaliação.',
+                'name' => 'Elemento de avaliação criado',
+                'description' => $hasInstrument
+                    ? 'Já criou um elemento de avaliação.'
+                    : ($hasClass ? 'Crie o primeiro elemento de avaliação.' : 'Um elemento de avaliação pertence a uma turma: crie primeiro a turma.'),
                 'completed' => $hasInstrument,
-                'cta' => $hasInstrument ? null : ['label' => 'Criar elemento de avaliação', 'href' => route('instruments.create-picker')],
+                // Sem turma, a escolha de turma do elemento não tem para onde ir.
+                'cta' => $hasInstrument || ! $hasClass ? null : ['label' => 'Criar elemento de avaliação', 'href' => route('instruments.create-picker')],
             ],
             [
                 'id' => 'result',

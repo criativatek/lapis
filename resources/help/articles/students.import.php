@@ -8,7 +8,7 @@
 // ficheiro Word (modelo EB019) associado por nome numa segunda fase.
 
 return [
-    'title' => 'Importar uma pauta de alunos',
+    'title' => 'Importar a lista de turma',
     'summary' => 'Inscrever uma turma inteira a partir de um ficheiro Excel, com pré-visualização antes de confirmar.',
     'category' => 'Turmas e alunos',
     'order' => 30,
