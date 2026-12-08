@@ -86,8 +86,10 @@ class BuildEvaluationSheet
         $profileDomains = $this->profileDomains($schoolClass);
         $profileVersion = $schoolClass->profileVersion;
         $scale = $profileVersion?->scale()->with('levels')->first();
-        $roundingMode = $profileVersion === null ? 'half_up' : $profileVersion->rounding_mode;
-        $roundingScale = $profileVersion === null ? 0 : $profileVersion->rounding_scale;
+        // Os mesmos valores por omissão dos outros leitores (Classificações,
+        // Resultados): `rounding_mode` e `rounding_scale` são anuláveis.
+        $roundingMode = $profileVersion === null ? 'half_up' : ($profileVersion->rounding_mode ?? 'half_up');
+        $roundingScale = $profileVersion === null ? 0 : ($profileVersion->rounding_scale ?? 0);
         // UMA LEITURA POR INTERVALO NÃO É A PAUTA OFICIAL DA UNIDADE (§3.3):
         // não traz classificação nem decisão por domínio, que pertencem ao
         // período e não a um troço dele. Com `$official` (por omissão) nada muda.

@@ -32,6 +32,7 @@ vi.mock('@inertiajs/vue3', () => ({
                 return form;
             },
             reset: vi.fn(),
+            defaults: vi.fn(),
             clearErrors: vi.fn(),
             put: vi.fn(),
             post: vi.fn(),

@@ -209,6 +209,21 @@ async function typeIntoForm(wrapper: VueWrapper): Promise<void> {
 }
 
 describe('Intervenções — o aviso de alterações por submeter', () => {
+    it('com um tipo que tem enquadramento legal também nasce limpo, e sujo depois de editar', async () => {
+        const mapped = [{ ...TYPES[0], legal_mapping: { mode: 'direct', level: 'selective', level_label: 'Seletiva', measure: null, measure_label: null, evaluation_adaptation: null, evaluation_adaptation_label: null } }];
+        const wrapper = render({ types: mapped });
+
+        const clean = fireBefore({ method: 'get', url: '/interventions' });
+        expect(confirmSpy).not.toHaveBeenCalled();
+        expect(clean.defaultPrevented).toBe(false);
+
+        await wrapper.find('textarea').setValue('Texto escrito pelo professor');
+        await nextTick();
+        fireBefore({ method: 'get', url: '/interventions' });
+
+        expect(confirmSpy).toHaveBeenCalledTimes(1);
+    });
+
     it('nasce limpo: nenhuma visita que sai da página pede confirmação', () => {
         render();
 

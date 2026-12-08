@@ -327,14 +327,14 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                      professor decide aqui e lê o contexto ali, sem voltar atrás. -->
                 <Link
                     :href="`/classes/${schoolClass.ulid}/pauta-avaliacao${selectedPeriod ? `/${selectedPeriod.ulid}` : ''}`"
-                    class="text-sm text-primary hover:underline"
+                    class="text-sm text-primary hover:underline inline-flex min-h-11 items-center md:min-h-0"
                     data-test="link-pauta"
                 >
                     Pauta →
                 </Link>
                 <Link
                     :href="`/classes/${schoolClass.ulid}/results/estatistica${selectedPeriod ? `/${selectedPeriod.ulid}` : ''}`"
-                    class="text-sm text-primary hover:underline"
+                    class="text-sm text-primary hover:underline inline-flex min-h-11 items-center md:min-h-0"
                     data-test="link-analysis"
                 >
                     Análise da turma →

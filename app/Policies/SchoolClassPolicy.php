@@ -55,6 +55,20 @@ class SchoolClassPolicy
     }
 
     /**
+     * Aplicar a uma turma uma versão do perfil de avaliação (trocar o perfil, ou
+     * confirmar a migração depois da pré-visualização de impacto): muda a regra
+     * pela qual a turma é avaliada, por isso o titular e os coprofessores sim e
+     * os observadores não — a mesma fronteira dos momentos da avaliação. A
+     * pré-visualização de impacto é a página dessa decisão e usa a mesma porta. Quem é o responsável
+     * autorizado a decidir (titular, coprofessor, responsável da instituição) é
+     * decisão por tomar e muda-se aqui, num só sítio.
+     */
+    public function applyProfileVersion(User $user, SchoolClass $class): bool
+    {
+        return $this->manageAssessmentMoments($user, $class);
+    }
+
+    /**
      * As autorizações excecionais sobre uma inscrição que já não está ativa
      * (E09): lançar avaliações após a saída, reativar a inscrição e registar a
      * data de saída.

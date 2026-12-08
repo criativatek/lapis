@@ -687,12 +687,21 @@ fixa o princípio a que a respetiva resolução deve obedecer.
 
 ### 5.3 Orientações complementares — Proposto
 
-Nenhuma está especificada nem aprovada.
+Implementadas na 0.220.0 como aplicação da orientação 5.1, sem decidir as
+questões de 5.4:
 
-- **Distinção entre rascunho, disponível e arquivado.**
-- **Duplicação de perfis.**
-- **Comparação de versões.**
-- **Reutilização entre anos letivos.**
+- **Distinção entre rascunho, disponível e arquivado.** *Aplicado:* só na
+  linguagem da interface («Em preparação», «Disponível», «Arquivada»); os estados
+  guardados não mudam. Arquivar um perfil inteiro ou uma versão disponível (o
+  estado `retired`) continua sem ação própria.
+- **Duplicação de perfis.** *Aplicada* no mesmo ano letivo, pelo caminho da
+  reutilização entre anos.
+- **Comparação de versões.** *Aplicada*, só de leitura, entre quaisquer duas
+  versões do mesmo perfil.
+- **Reutilização entre anos letivos.** Já existia; o que a acompanha continua em
+  aberto (5.4).
+- **Histórico, nota de alteração e descarte** da versão em preparação, e a lista
+  das turmas que usam o perfil, com a ligação à pré-visualização de impacto.
 
 ### 5.4 Questões para futura especificação — Por decidir
 
@@ -708,8 +717,9 @@ Nenhuma está especificada nem aprovada.
   alterar código (0.206.0):* o responsável da organização exporta todos os
   perfis, utilizados ou não; os restantes membros exportam apenas os do seu
   contexto autorizado (os que as suas turmas e decisões usam).
-- **Rascunho, disponível e arquivado:** como se relacionam com os estados que
-  as versões já têm.
+- **Rascunho, disponível e arquivado:** a correspondência na interface está
+  aplicada (5.3); falta decidir se se arquiva um perfil inteiro ou uma versão
+  disponível, e o que isso implica para as turmas que a usam.
 - **Reutilização entre anos letivos:** o que acompanha o perfil e o que é
   refeito. Liga-se à transição entre anos letivos de 7.1.
 
@@ -789,7 +799,10 @@ Ficam como proposta, sem implementação: breadcrumbs; reorganização de menus;
 contexto do ano letivo no Painel; e a regra de permissões das ações de edição da
 turma para quem a observa (a política `SchoolClassPolicy` usa a mesma condição
 para ler e para alterar, pelo que um observador pode editar e arquivar a turma e
-gerir a lista de alunos).
+gerir a lista de alunos). **Regra sugerida (por aprovar):** `update`, `archive`, `restore` e a
+gestão da lista (inscrever, importar, fotografias) só para o titular e os coprofessores;
+o observador fica apenas com a leitura. Falta decidir os elementos e as grelhas, hoje
+também abertos ao observador pela mesma condição.
 
 ### 6.5 Ligações ao que já existe
 

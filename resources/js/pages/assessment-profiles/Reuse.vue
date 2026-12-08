@@ -25,7 +25,7 @@ function submit(): void {
         </div>
         <div class="flex items-start gap-3 rounded-lg border border-primary/25 bg-primary/5 p-4 text-sm">
             <Info class="mt-0.5 size-4 shrink-0 text-primary" />
-            <p>Será criada uma cópia independente, em rascunho. Não serão copiados alunos, classificações, registos pedagógicos ou outros dados pessoais.</p>
+            <p>Será criada uma cópia independente, em preparação. Não serão copiados alunos, classificações, registos pedagógicos ou outros dados pessoais.</p>
         </div>
         <form class="space-y-5" @submit.prevent="submit">
             <div>

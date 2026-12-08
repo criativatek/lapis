@@ -13,7 +13,9 @@ class AcademicYearContextController extends Controller
     {
         $request->session()->put('academic_year_id', $academic_year->getKey());
 
-        return redirect($this->returnPath($request) ?? route('dashboard'));
+        $routeName = $this->returnRouteName($request);
+
+        return to_route($routeName ?? 'dashboard');
     }
 
     /**
@@ -23,7 +25,7 @@ class AcademicYearContextController extends Controller
      * ano e pode não existir no ano escolhido; essas voltam ao Painel. A query
      * também fica de fora (pode trazer uma turma ou uma semana do outro ano).
      */
-    private function returnPath(Request $request): ?string
+    private function returnRouteName(Request $request): ?string
     {
         $previous = $request->headers->get('referer');
 
@@ -39,16 +41,23 @@ class AcademicYearContextController extends Controller
 
         $path = $parts['path'] ?? '/';
 
+        // Nunca se reutiliza o texto do Referer: só o NOME de uma rota resolvida
+        // aqui, e a URL é gerada pelo servidor. Um caminho que começa por `//`
+        // ou traz `\` seria lido pelo browser como outro sítio.
+        if (str_contains($path, '\\') || str_contains(rawurldecode($path), '\\') || str_starts_with($path, '//') || str_contains(rawurldecode($path), '//')) {
+            return null;
+        }
+
         try {
             $route = app('router')->getRoutes()->match(Request::create($path, 'GET'));
         } catch (HttpException) {
             return null;
         }
 
-        if ($route->parameterNames() !== [] || $route->getName() === null || $path === $request->getPathInfo()) {
+        if ($route->parameterNames() !== [] || $route->getName() === null || $path === $request->getPathInfo() || ! in_array('GET', $route->methods(), true)) {
             return null;
         }
 
-        return $path;
+        return $route->getName();
     }
 }
