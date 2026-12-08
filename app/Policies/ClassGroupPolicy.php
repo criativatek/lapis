@@ -25,21 +25,30 @@ class ClassGroupPolicy
 
     public function create(User $user, SchoolClass $schoolClass): bool
     {
-        return $this->teaches($user, $schoolClass);
+        return $this->teachesAndWrites($user, $schoolClass);
     }
 
     public function update(User $user, ClassGroup $classGroup): bool
     {
-        return $this->teaches($user, $classGroup->schoolClass);
+        return $this->teachesAndWrites($user, $classGroup->schoolClass);
     }
 
     public function delete(User $user, ClassGroup $classGroup): bool
     {
-        return $this->teaches($user, $classGroup->schoolClass);
+        return $this->teachesAndWrites($user, $classGroup->schoolClass);
     }
 
     protected function teaches(User $user, SchoolClass $schoolClass): bool
     {
         return $schoolClass->teachers()->whereKey($user->getKey())->exists();
+    }
+
+    /** Os observadores consultam os grupos (viewAny) mas não os alteram. */
+    protected function teachesAndWrites(User $user, SchoolClass $schoolClass): bool
+    {
+        return $schoolClass->teachers()
+            ->whereKey($user->getKey())
+            ->wherePivot('role', '!=', 'observer')
+            ->exists();
     }
 }

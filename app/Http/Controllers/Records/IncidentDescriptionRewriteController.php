@@ -32,7 +32,7 @@ class IncidentDescriptionRewriteController extends Controller
 
     public function store(Request $request, SchoolClass $class): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('writeRecords', $class);
 
         $data = $request->validate([
             'kind' => ['required', 'string'],

@@ -6,10 +6,22 @@ use App\Models\Organization;
 use App\Models\OrganizationType;
 use App\Models\SchoolClass;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 
 /**
  * "Only my classes" (§23, the menu's central principle). Beyond tenant isolation,
- * a teacher may only see and edit classes they are assigned to (class_teachers).
+ * a teacher may only see the classes they are assigned to (class_teachers).
+ *
+ * É AQUI, E SÓ AQUI, QUE SE DIZ «QUEM ESCREVE NUMA TURMA» (docs/domain-model.md
+ * §12.1, product-direction §9.1 e §9.2). Três níveis, sem matriz de papéis:
+ *  - `view`: quem leciona a turma, observadores incluídos (consulta);
+ *  - `update`: titular e coprofessores — o observador consulta, não altera dados
+ *    partilhados da turma (aulas, grupos, registos, medidas, caracterização…);
+ *  - `manageRoster` e `assess`: o mesmo, e ainda a turma não pode estar arquivada
+ *    (sem novas inscrições nem novas avaliações). Devolvem uma `Response` com a
+ *    razão, para a pessoa ler «turma arquivada» em vez de um 403 seco.
+ * O que é estritamente pessoal (caderno, lembretes, sequências, atividades) não
+ * passa por aqui: é do autor, observador ou não, turma arquivada ou não.
  */
 class SchoolClassPolicy
 {
@@ -48,10 +60,11 @@ class SchoolClassPolicy
      */
     public function manageAssessmentMoments(User $user, SchoolClass $class): bool
     {
-        return $class->teachers()
-            ->whereKey($user->getKey())
-            ->wherePivot('role', '!=', 'observer')
-            ->exists();
+        if ($class->isArchived()) {
+            return false;
+        }
+
+        return $this->teachesAndWrites($user, $class);
     }
 
     /**
@@ -65,6 +78,10 @@ class SchoolClassPolicy
      */
     public function applyProfileVersion(User $user, SchoolClass $class): bool
     {
+        if ($class->isArchived()) {
+            return false;
+        }
+
         return $this->manageAssessmentMoments($user, $class);
     }
 
@@ -88,10 +105,26 @@ class SchoolClassPolicy
      */
     public function grantEnrollmentExceptions(User $user, SchoolClass $class): bool
     {
+        // Numa turma arquivada não se reativa nem se lança fora de prazo: reativa-se a turma primeiro.
+        return ! $class->isArchived() && $this->mayDecideEnrollmentExceptions($user, $class);
+    }
+
+    /**
+     * Consultar as exceções (a página do responsável e o histórico): a mesma
+     * competência de `grantEnrollmentExceptions`, que continua a valer numa turma
+     * arquivada — a consulta e o histórico não se perdem com o arquivo.
+     */
+    public function viewEnrollmentExceptions(User $user, SchoolClass $class): bool
+    {
+        return $this->mayDecideEnrollmentExceptions($user, $class);
+    }
+
+    private function mayDecideEnrollmentExceptions(User $user, SchoolClass $class): bool
+    {
         $organization = Organization::query()->findOrFail($class->organization_id);
 
         if ($organization->isPersonal()) {
-            return $this->manageAssessmentMoments($user, $class);
+            return $this->teachesAndWrites($user, $class);
         }
 
         return $user->owns($organization);
@@ -102,9 +135,38 @@ class SchoolClassPolicy
         return true;
     }
 
+    /** Alterar dados partilhados da turma: titular e coprofessores, nunca observadores. */
     public function update(User $user, SchoolClass $class): bool
     {
-        return $this->teaches($user, $class);
+        return $this->teachesAndWrites($user, $class);
+    }
+
+    /**
+     * Inscrever, remover ou reativar alunos, importar a lista, fotografias e
+     * números de processo. Uma turma arquivada não aceita novas inscrições.
+     */
+    public function manageRoster(User $user, SchoolClass $class): Response
+    {
+        return $this->writeUnlessArchived($user, $class);
+    }
+
+    /**
+     * Criar elementos, lançar pontuações e classificações, decidir domínios,
+     * autoavaliação, importar correções. Uma turma arquivada não aceita novas
+     * avaliações.
+     */
+    public function assess(User $user, SchoolClass $class): Response
+    {
+        return $this->writeUnlessArchived($user, $class);
+    }
+
+    /**
+     * Registar, alterar ou apagar registos pedagógicos (TPC, incidentes,
+     * acompanhamento). Numa turma arquivada o histórico consulta-se, não cresce.
+     */
+    public function writeRecords(User $user, SchoolClass $class): Response
+    {
+        return $this->writeUnlessArchived($user, $class, (string) __('Esta turma está arquivada: está disponível só para consulta. Reative-a para registar.'));
     }
 
     public function delete(User $user, SchoolClass $class): bool
@@ -121,18 +183,72 @@ class SchoolClassPolicy
 
     public function archive(User $user, SchoolClass $class): bool
     {
-        return $this->teaches($user, $class);
+        return $this->teachesAndWrites($user, $class);
     }
 
+    /** A reativação é um ato expresso de quem tem competência (titular e coprofessores). */
     public function restore(User $user, SchoolClass $class): bool
     {
-        return $this->teaches($user, $class);
+        return $this->teachesAndWrites($user, $class);
     }
 
     public function assignTeacher(User $user, SchoolClass $class): bool
     {
         return $user->ownsCurrentOrganization()
             && $class->teachers()->doesntExist();
+    }
+
+    /**
+     * O que a interface precisa de saber sobre esta turma, numa só consulta
+     * (`classAccess`, ver App\Support\Classes\ClassAccess): as MESMAS respostas de
+     * `update`, `manageRoster`, `assess`, `writeRecords` e `restore`, sem uma pergunta
+     * por botão. `null` = quem pergunta nem sequer leciona a turma. Quem muda uma
+     * regra acima muda-a aqui também; o teste das políticas compara as duas formas.
+     *
+     * @return array{observer: bool, archived: bool, canUpdate: bool, canManageRoster: bool, canAssess: bool, canWriteRecords: bool, canRestore: bool}|null
+     */
+    public function abilitiesFor(User $user, SchoolClass $class): ?array
+    {
+        $role = $class->teachers()->whereKey($user->getKey())->first()?->pivot?->role;
+
+        if ($role === null) {
+            return null;
+        }
+
+        $writes = $role !== 'observer';
+        $open = $writes && ! $class->isArchived();
+
+        return [
+            'observer' => $role === 'observer',
+            'archived' => $class->isArchived(),
+            'canUpdate' => $writes,
+            'canManageRoster' => $open,
+            'canAssess' => $open,
+            'canWriteRecords' => $open,
+            'canRestore' => $writes,
+        ];
+    }
+
+    private function writeUnlessArchived(User $user, SchoolClass $class, ?string $archivedMessage = null): Response
+    {
+        if (! $this->teachesAndWrites($user, $class)) {
+            return Response::deny();
+        }
+
+        if ($class->isArchived()) {
+            return Response::deny($archivedMessage ?? (string) __('Esta turma está arquivada: está disponível só para consulta. Reative-a para inscrever alunos ou avaliar.'));
+        }
+
+        return Response::allow();
+    }
+
+    /** Leciona a turma e não é observador. */
+    private function teachesAndWrites(User $user, SchoolClass $class): bool
+    {
+        return $class->teachers()
+            ->whereKey($user->getKey())
+            ->wherePivot('role', '!=', 'observer')
+            ->exists();
     }
 
     protected function teaches(User $user, SchoolClass $class): bool

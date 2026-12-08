@@ -164,8 +164,12 @@ class LessonController extends Controller implements HasMiddleware
                 // servidor e chegam ao ecrã já decididas: esconder um botão é
                 // apresentação, e a recusa real vive em DeleteLesson e em
                 // ClearLessonSummary, que a repetem por sua conta.
-                'can_delete' => ! $lesson->isClosed(),
-                'can_clear_summary' => ! $lesson->isTaught()
+                // `can_update`: quem só observa a turma lê a aula e guarda o seu lembrete pessoal
+                // (rota própria), mas não altera o sumário, a assiduidade nem o número.
+                'can_update' => Gate::allows('update', $lesson),
+                'can_delete' => ! $lesson->isClosed() && Gate::allows('delete', $lesson),
+                'can_clear_summary' => Gate::allows('update', $lesson)
+                    && ! $lesson->isTaught()
                     && $lesson->summary !== null
                     && trim($lesson->summary->content) !== '',
                 // «8.º F» ou «8.º F · T1» — composto no servidor para que o

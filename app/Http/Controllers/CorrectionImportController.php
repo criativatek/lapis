@@ -104,7 +104,7 @@ class CorrectionImportController extends Controller
         // whereKey()->firstOrFail() rather than findOrFail(): find() may return a
         // collection when handed an array, and this has to be one class.
         $class = SchoolClass::query()->whereKey($data['class_id'])->firstOrFail();
-        Gate::authorize('update', $class);
+        Gate::authorize('assess', $class);
 
         $source = CorrectionGridSource::from($data['source']);
         $parser = $this->registry->for($source);

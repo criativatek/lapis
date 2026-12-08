@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\CorrectionImport;
 use App\Models\CorrectionImportStatus;
 use App\Models\User;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Who may work on an import.
@@ -31,6 +32,7 @@ class CorrectionImportPolicy
         return $this->teaches($user, $import);
     }
 
+    /** A página de partida do assistente: o destino (a turma) decide-se no `store`, com `assess`. */
     public function create(User $user): bool
     {
         return true;
@@ -43,17 +45,24 @@ class CorrectionImportPolicy
      */
     public function update(User $user, CorrectionImport $import): bool
     {
-        return $this->teaches($user, $import) && $import->status->isOpen();
+        return $this->assesses($user, $import) && $import->status->isOpen();
     }
 
+    /** Importar altera as avaliações da turma: nunca um observador, nunca uma turma arquivada. */
     public function confirm(User $user, CorrectionImport $import): bool
     {
-        return $this->teaches($user, $import) && $import->status === CorrectionImportStatus::Ready;
+        return $this->assesses($user, $import) && $import->status === CorrectionImportStatus::Ready;
     }
 
+    /** Cancelar uma importação por concluir: quem a pode fazer (o observador consulta, não cancela). */
     public function delete(User $user, CorrectionImport $import): bool
     {
-        return $this->teaches($user, $import) && $import->status->isOpen();
+        return Gate::forUser($user)->allows('update', $import->schoolClass) && $import->status->isOpen();
+    }
+
+    private function assesses(User $user, CorrectionImport $import): bool
+    {
+        return Gate::forUser($user)->allows('assess', $import->schoolClass);
     }
 
     protected function teaches(User $user, CorrectionImport $import): bool

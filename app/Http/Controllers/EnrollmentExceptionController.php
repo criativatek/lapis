@@ -41,7 +41,7 @@ class EnrollmentExceptionController extends Controller
      */
     public function index(SchoolClass $class, FormerStudentsPayload $payload): Response
     {
-        Gate::authorize('grantEnrollmentExceptions', $class);
+        Gate::authorize('viewEnrollmentExceptions', $class);
 
         // A personal account has no head to speak of: its teacher uses the
         // class page. Nothing here to find.

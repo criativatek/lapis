@@ -39,7 +39,7 @@ class StudentPhotoController extends Controller
     public function update(Request $request, SchoolClass $class, Enrollment $enrollment): RedirectResponse
     {
         // Same rule as editing the student: managing the roster of my class.
-        Gate::authorize('update', $class);
+        Gate::authorize('manageRoster', $class);
 
         abort_unless($enrollment->class_id === $class->id, 404);
 
@@ -85,7 +85,7 @@ class StudentPhotoController extends Controller
      */
     public function destroy(Request $request, SchoolClass $class, Enrollment $enrollment): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('manageRoster', $class);
 
         abort_unless($enrollment->class_id === $class->id, 404);
 

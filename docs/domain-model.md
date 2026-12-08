@@ -945,11 +945,30 @@ Regras por entidade:
    turmas sem professor. Numa instituição,
    é também quem retifica classificações de períodos encerrados, numa página
    própria que não lhe abre as turmas dos colegas.
-4. **Turma: «só as minhas turmas».** Um professor só vê e edita as turmas em que
-   está em `class_teachers`, seja qual for o papel (`SchoolClassPolicy`). O
-   responsável da organização **não** vê as turmas dos colegas por o ser. Só o
-   titular pode eliminar a turma definitivamente. Um observador não regista
-   resultados de aulas.
+4. **Turma: «só as minhas turmas».** Um professor só vê as turmas em que está em
+   `class_teachers`, seja qual for o papel (`SchoolClassPolicy`, o único sítio onde
+   se diz «quem escreve numa turma»). O responsável da organização **não** vê as
+   turmas dos colegas por o ser. Dentro da turma há três níveis, sem matriz de
+   papéis:
+   - **consultar** (`view`): titular, coprofessores e observadores;
+   - **alterar dados partilhados da turma** (`update`: aulas, sumários, assiduidade,
+     grupos, horário, caracterização, medidas, registos, a própria turma, e ainda
+     arquivar e reativar): titular e coprofessores. Um observador **não** altera
+     nada partilhado — não inscreve nem remove alunos, não importa listas, não cria
+     elementos de avaliação, não lança pontuações nem classificações, não consolida,
+     retifica nem anula momentos (product-direction §9.1);
+   - **inscrever e avaliar** (`manageRoster`, `assess`, e `writeRecords` para os
+     registos): o mesmo que `update` **e** a turma não está arquivada. Uma turma
+     arquivada não aceita novas inscrições nem novas avaliações; consulta-se, exporta-se
+     e a reativação é um ato expresso de quem a pode alterar (§9.2). As recusas
+     devolvem 403 com a razão («Esta turma está arquivada…»).
+
+   Só o titular pode eliminar a turma definitivamente. As decisões mais específicas
+   mantêm-se (`reviewRectifications`, `grantEnrollmentExceptions`,
+   `applyProfileVersion`, `recordOutcome`), e as duas últimas recusam também uma turma
+   arquivada. O que é estritamente pessoal (caderno da turma, lembretes pessoais das
+   aulas, sequências, atividades, relatórios do próprio) é do autor: um observador
+   guarda o seu lembrete numa rota própria, e nada disto depende do arquivo.
 5. **Autor.** Alguns dados são só de quem os escreveu (§12.2).
 6. **Plataforma.** Administrador de plataforma e técnico de suporte são
    capacidades do utilizador, não papéis numa organização. O acesso técnico entra
@@ -961,7 +980,7 @@ Regras por entidade:
 | Titularidade | Dados |
 |---|---|
 | **Da organização**, visíveis a todos os membros | Anos letivos, períodos, feriados, disciplinas, domínios, escalas, perfis de avaliação, identidade da escola. |
-| **Da turma**, visíveis a quem a leciona | Inscrições, elementos e pontuações, classificações, aulas, sumários, assiduidade, registos pedagógicos, medidas, caracterização, relatórios da turma. A causa de uma aula não realizada também é da turma. |
+| **Da turma**, visíveis a quem a leciona; só o titular e os coprofessores os alteram (§12.1) | Inscrições, elementos e pontuações, classificações, aulas, sumários, assiduidade, registos pedagógicos, medidas, caracterização, relatórios da turma. A causa de uma aula não realizada também é da turma. |
 | **Só do autor** | Caderno da turma (`author_id`), lembretes pessoais das aulas (`lesson_reminders.user_id`, §10.6), outras atividades e as suas sessões (`user_id`), sequências de aulas (`user_id`), acontecimentos do calendário (`user_id`), modelos de relatório pessoais, e a especificação da greve e o motivo de uma ausência (só os lê quem os registou). |
 
 Os comentários nos elementos de avaliação (`criterion_note`, comentário por

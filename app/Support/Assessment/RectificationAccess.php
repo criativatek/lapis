@@ -72,7 +72,9 @@ final class RectificationAccess
 
         return new RectificationContext(
             RectificationContext::closed($year, $period),
-            $class->teachers()->whereKey($user->getKey())->exists(),
+            // Um observador consulta a turma mas não retifica (product-direction §9.1):
+            // para esta regra é como quem não a leciona.
+            $class->teachers()->whereKey($user->getKey())->wherePivot('role', '!=', 'observer')->exists(),
             $organization->isPersonal(),
             $user->owns($organization),
         );

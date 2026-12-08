@@ -95,8 +95,10 @@ class AssessmentController extends Controller
      */
     protected function classOptionsFor(User $teacher): array
     {
+        // Só as turmas onde se pode criar um elemento: não as que só se observa nem as arquivadas.
         return SchoolClass::query()
-            ->whereHas('teachers', fn ($query) => $query->whereKey($teacher->getKey()))
+            ->writtenBy($teacher)
+            ->notArchived()
             ->orderBy('label')
             ->get(['ulid', 'label'])
             ->map(fn (SchoolClass $class) => ['ulid' => $class->ulid, 'label' => $class->label])

@@ -40,7 +40,7 @@ class SupportClassStudentController extends Controller
 
     public function search(Request $request, SchoolClass $class): JsonResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('manageRoster', $class);
         abort_unless($class->is_support_class, 404);
 
         $data = $request->validate([
@@ -54,7 +54,7 @@ class SupportClassStudentController extends Controller
 
     public function store(Request $request, SchoolClass $class, UsageRecorder $usage): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('manageRoster', $class);
         abort_unless($class->is_support_class, 404);
 
         $data = $request->validate([

@@ -185,8 +185,11 @@ final class LessonRowBuilder
                 // Decidido no servidor e enviado já decidido — esconder o
                 // botão é apresentação, e DeleteLesson repete a recusa por
                 // sua conta quando o pedido lá chega na mesma.
-                'can_delete' => ! $lesson->isClosed(),
-                'can_clear_summary' => ! $lesson->isTaught() && $content !== '',
+                // `can_update`: quem só observa a turma lê o cartão e guarda o lembrete
+                // pessoal, mas não altera sumário, assiduidade nem estado da aula.
+                'can_update' => ! in_array((int) $lesson->class_id, $observing, true),
+                'can_delete' => ! $lesson->isClosed() && ! in_array((int) $lesson->class_id, $observing, true),
+                'can_clear_summary' => ! $lesson->isTaught() && $content !== '' && ! in_array((int) $lesson->class_id, $observing, true),
                 // Como a ocorrência fechou (0.146.0) — NULL enquanto aberta.
                 'outcome' => $lesson->outcome?->value,
                 'outcome_label' => $lesson->outcome?->label(),

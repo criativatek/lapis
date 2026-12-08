@@ -63,7 +63,7 @@ class InovarExportController extends Controller
 
     public function store(Request $request, SchoolClass $class, string $period): Response|RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('view', $class);
 
         $selected = $this->period($class, $period);
         $interim = $this->interim($request, $class);
@@ -112,7 +112,7 @@ class InovarExportController extends Controller
      */
     public function generate(Request $request, SchoolClass $class, string $period, string $token, UsageRecorder $usage): BinaryFileResponse|RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('view', $class);
 
         $selected = $this->period($class, $period);
         $interim = $this->interim($request, $class);

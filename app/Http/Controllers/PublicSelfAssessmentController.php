@@ -74,6 +74,11 @@ class PublicSelfAssessmentController extends Controller
             // allowed, writing does not.
             abort_unless($enrollment->acceptsNewAssessments(), 404);
 
+            // Uma turma arquivada não aceita novas avaliações (product-direction §9.2):
+            // o mesmo «indisponível» de uma ligação errada. Ler o que já foi respondido
+            // (`edit`) não muda.
+            abort_if($class->isArchived(), 404);
+
             $this->recorder->save($class, $period, $enrollment, $validated, SelfAssessmentFilledBy::Student);
 
             // SEM CAUSADOR, DE PROPÓSITO: quem preenche é o aluno, que não tem

@@ -113,6 +113,21 @@ class SchoolClass extends Model
     }
 
     /**
+     * As turmas em que o professor ALTERA dados: lecionadas por ele e sem ser
+     * como observador (product-direction §9.1). `taughtBy` continua a ser «as que
+     * consulta», observadores incluídos.
+     *
+     * @param  Builder<SchoolClass>  $query
+     * @return Builder<SchoolClass>
+     */
+    public function scopeWrittenBy(Builder $query, User $teacher): Builder
+    {
+        return $query->whereHas('teachers', fn ($teachers) => $teachers
+            ->whereKey($teacher->getKey())
+            ->where('class_teachers.role', '!=', 'observer'));
+    }
+
+    /**
      * As turmas que continuam nas listas por omissão — não arquivadas.
      *
      * NÃO SE CHAMA `scopeActive()`, de propósito. Já existe `ClassStatus::Active`

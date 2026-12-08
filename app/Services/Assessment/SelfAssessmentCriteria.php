@@ -39,7 +39,7 @@ class SelfAssessmentCriteria
         // Read-only mode turns every write off, so nothing is offered to start
         // or to edit however the permissions read.
         $readOnly = SelfAssessmentWrites::readOnly();
-        $canEdit = ! $readOnly && Gate::allows('update', $class);
+        $canEdit = ! $readOnly && Gate::allows('assess', $class);
 
         $state = match (true) {
             $version === null && $classVersion === null => 'no_profile',

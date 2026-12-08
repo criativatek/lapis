@@ -286,7 +286,7 @@ class ClassController extends Controller
         $canManageParticipation = Gate::allows('manage', [SubjectParticipation::class, $class]);
         $canGrantEnrollmentExceptions = Gate::allows('grantEnrollmentExceptions', $class);
         $formerStudents = app(FormerStudentsPayload::class);
-        $canSeeExceptionHistory = $canGrantEnrollmentExceptions || Gate::allows('manageAssessmentMoments', $class);
+        $canSeeExceptionHistory = Gate::allows('viewEnrollmentExceptions', $class) || Gate::allows('update', $class);
 
         return Inertia::render('classes/Show', [
             'schoolClass' => [
@@ -844,7 +844,7 @@ class ClassController extends Controller
      */
     protected function shortcuts(SchoolClass $class): array
     {
-        $canWrite = Gate::allows('manageAssessmentMoments', $class);
+        $canWrite = Gate::allows('assess', $class);
         $readable = fn (string $module): bool => $this->entitlements->canRead($module);
         $writable = fn (string $module): bool => $this->entitlements->allows($module);
         $ulid = $class->ulid;

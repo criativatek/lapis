@@ -23,7 +23,7 @@ class EnrollmentController extends Controller
     public function store(Request $request, SchoolClass $class, UsageRecorder $usage): RedirectResponse
     {
         // Enrolling a student is editing the class's roster.
-        Gate::authorize('update', $class);
+        Gate::authorize('manageRoster', $class);
 
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
@@ -70,7 +70,7 @@ class EnrollmentController extends Controller
      */
     public function updateProcessNumbers(Request $request, SchoolClass $class): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('manageRoster', $class);
 
         $data = $request->validate([
             'numbers' => ['array'],
@@ -116,7 +116,7 @@ class EnrollmentController extends Controller
      */
     public function update(Request $request, SchoolClass $class, Enrollment $enrollment): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('manageRoster', $class);
 
         // The enrollment resolves within the tenant already (global scope), so
         // this is what stops a valid ulid from another of my own classes.
@@ -206,7 +206,7 @@ class EnrollmentController extends Controller
      */
     public function destroy(Request $request, SchoolClass $class, string $enrollment, EnrollmentHistory $history): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('manageRoster', $class);
 
         $onTheRoll = $class->enrollments()->where('ulid', $enrollment)->first();
 

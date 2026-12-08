@@ -10,21 +10,25 @@ class RecurringLessonSlotPolicy
 {
     public function create(User $user, SchoolClass $schoolClass): bool
     {
-        return $this->teaches($user, $schoolClass);
+        return $this->teachesAndWrites($user, $schoolClass);
     }
 
     public function update(User $user, RecurringLessonSlot $recurringLessonSlot): bool
     {
-        return $this->teaches($user, $recurringLessonSlot->schoolClass);
+        return $this->teachesAndWrites($user, $recurringLessonSlot->schoolClass);
     }
 
     public function delete(User $user, RecurringLessonSlot $recurringLessonSlot): bool
     {
-        return $this->teaches($user, $recurringLessonSlot->schoolClass);
+        return $this->teachesAndWrites($user, $recurringLessonSlot->schoolClass);
     }
 
-    protected function teaches(User $user, SchoolClass $schoolClass): bool
+    /** Quem leciona a turma e não é observador: o horário é dado partilhado da turma. */
+    protected function teachesAndWrites(User $user, SchoolClass $schoolClass): bool
     {
-        return $schoolClass->teachers()->whereKey($user->getKey())->exists();
+        return $schoolClass->teachers()
+            ->whereKey($user->getKey())
+            ->wherePivot('role', '!=', 'observer')
+            ->exists();
     }
 }

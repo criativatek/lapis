@@ -177,7 +177,7 @@ class SelfAssessmentController extends Controller
      */
     public function renew(Request $request, SchoolClass $class): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('assess', $class);
 
         $validated = $request->validate(['period' => ['nullable', 'string', 'max:26']]);
 
@@ -208,7 +208,7 @@ class SelfAssessmentController extends Controller
      */
     public function updateQuestions(Request $request, SchoolClass $class): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('assess', $class);
 
         $validated = $request->validate([
             'prompts' => ['required', 'array'],
@@ -224,7 +224,7 @@ class SelfAssessmentController extends Controller
 
     public function store(Request $request, SchoolClass $class, string $period, Enrollment $enrollment): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('assess', $class);
 
         $selected = AcademicPeriod::where('academic_year_id', $class->academic_year_id)
             ->where('ulid', $period)->firstOrFail();

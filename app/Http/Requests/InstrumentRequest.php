@@ -37,13 +37,13 @@ class InstrumentRequest extends FormRequest
         $instrument = $this->route('instrument');
 
         if ($instrument instanceof Instrument) {
-            return Gate::allows('update', $instrument->schoolClass);
+            return Gate::allows('assess', $instrument->schoolClass);
         }
 
         $class = $this->route('class');
 
         if ($class instanceof SchoolClass) {
-            return Gate::allows('update', $class);
+            return Gate::allows('assess', $class);
         }
 
         return false;

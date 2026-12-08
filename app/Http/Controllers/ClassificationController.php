@@ -231,7 +231,7 @@ class ClassificationController extends Controller
 
     public function propose(Request $request, SchoolClass $class, string $period): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('assess', $class);
 
         $scope = ClassificationScope::tryFrom((string) $request->input('scope')) ?? ClassificationScope::Period;
 
@@ -255,7 +255,7 @@ class ClassificationController extends Controller
 
     public function publish(Request $request, SchoolClass $class, string $period, UsageRecorder $usage): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('assess', $class);
 
         $scope = ClassificationScope::tryFrom((string) $request->input('scope')) ?? ClassificationScope::Period;
 
@@ -307,7 +307,7 @@ class ClassificationController extends Controller
      */
     public function decide(Request $request, SchoolClass $class, string $period, Enrollment $enrollment, UsageRecorder $usage): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('assess', $class);
 
         $selected = AcademicPeriod::where('academic_year_id', $class->academic_year_id)
             ->where('ulid', $period)->firstOrFail();
@@ -367,7 +367,7 @@ class ClassificationController extends Controller
     /**
      * Correcting a decision that was already published.
      *
-     * NOT `Gate::authorize('update', $class)`, unlike `decide`: once the period
+     * NOT `Gate::authorize('assess', $class)`, unlike `decide`: once the period
      * is closed in an institution, the head may rectify a class they do not
      * teach, and the class policy would turn them away. The classification's own
      * policy ability decides, from the classification's organization — see
