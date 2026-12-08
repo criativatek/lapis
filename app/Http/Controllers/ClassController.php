@@ -832,19 +832,6 @@ class ClassController extends Controller
     }
 
     /**
-     * The turmas this teacher teaches (§23): the current organization's own
-     * (SchoolClass's own global scope) via class_teachers, and nothing else.
-     * Shared by index() and scheduleSetup() so this scoping is defined in
-     * exactly one place rather than reimplemented per entry point.
-     *
-     * The question itself now lives on the model (SchoolClass::scopeTaughtBy),
-     * because «Horário do Professor» asks it too and the two must never
-     * disagree about whose turmas they are. The query is byte for byte the one
-     * this method has always built.
-     *
-     * @return Builder<SchoolClass>
-     */
-    /**
      * Os atalhos da página da turma (E11): as funcionalidades que já têm a sua
      * rota `classes/{class}/…`, com a turma escolhida. Apresentação — cada
      * destino volta a perguntar ao seu módulo e à sua política.
@@ -884,6 +871,19 @@ class ClassController extends Controller
         return $shortcuts;
     }
 
+    /**
+     * The turmas this teacher teaches (§23): the current organization's own
+     * (SchoolClass's own global scope) via class_teachers, and nothing else.
+     * Shared by index() and scheduleSetup() so this scoping is defined in
+     * exactly one place rather than reimplemented per entry point.
+     *
+     * The question itself now lives on the model (SchoolClass::scopeTaughtBy),
+     * because «Horário do Professor» asks it too and the two must never
+     * disagree about whose turmas they are. The query is byte for byte the one
+     * this method has always built.
+     *
+     * @return Builder<SchoolClass>
+     */
     protected function teacherClasses(): Builder
     {
         return SchoolClass::query()->taughtBy($this->user());
