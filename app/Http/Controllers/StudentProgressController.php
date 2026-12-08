@@ -20,6 +20,7 @@ use App\Services\Assessment\Progress\BuildStudentPrintDocument;
 use App\Services\Assessment\Progress\BuildStudentProgress;
 use App\Services\Assessment\Progress\BuildStudentStrengths;
 use App\Services\Assessment\Progress\StudentProgressNarrative;
+use App\Services\Classes\ClassPickerList;
 use App\Services\Interventions\Ai\InterventionStrategySuggester;
 use App\Services\Lessons\StudentAttendanceHistory;
 use App\Services\Progress\Ai\StudentFollowupSynthesist;
@@ -121,9 +122,8 @@ class StudentProgressController extends Controller
             ->with(['subject', 'academicYear'])
             ->withCount(['enrollments as active_enrollments_count' => fn ($query) => $query->active()])
             ->get()
-            ->filter(fn (SchoolClass $class): bool => Gate::allows('view', $class))
-            ->sortBy([['academic_year_id', 'desc'], ['label', 'asc']])
-            ->values();
+            ->filter(fn (SchoolClass $class): bool => Gate::allows('view', $class));
+        $classes = ClassPickerList::ordered($classes);
 
         return Inertia::render('student-progress/Index', [
             'classes' => $classes->map(fn (SchoolClass $class): array => [
@@ -295,7 +295,13 @@ class StudentProgressController extends Controller
             // Where a teacher goes next, using the flows that already exist —
             // never a second form for the same thing (§64, §65, §66).
             'links' => [
-                'records' => route('records.show', ['class' => $class->ulid]),
+                // `voltar` traz o professor de volta a ESTE aluno (E11): é o
+                // parâmetro que a página de Registos já aceita, com o caminho
+                // relativo desta mesma ficha.
+                'records' => route('records.show', [
+                    'class' => $class->ulid,
+                    'voltar' => route('student-progress.student', ['class' => $class->ulid, 'enrollment' => $enrollment->ulid], false),
+                ]),
                 // The class's own interventions, filtered to this student.
                 // Previously this pointed at the module index with a `turma`
                 // query parameter no route ever read, so «Abrir Intervenções»

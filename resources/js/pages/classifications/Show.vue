@@ -323,6 +323,22 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                      A LEITURA ACUMULADA CONTINUA, no Quadro Síntese, onde é o
                      que é — analítica, com a decomposição a abrir em cada
                      valor. Aqui era um número sem a conta que o produziu. -->
+                <!-- A pauta e a análise da MESMA turma e do mesmo período: o
+                     professor decide aqui e lê o contexto ali, sem voltar atrás. -->
+                <Link
+                    :href="`/classes/${schoolClass.ulid}/pauta-avaliacao${selectedPeriod ? `/${selectedPeriod.ulid}` : ''}`"
+                    class="text-sm text-primary hover:underline"
+                    data-test="link-pauta"
+                >
+                    Pauta →
+                </Link>
+                <Link
+                    :href="`/classes/${schoolClass.ulid}/results/estatistica${selectedPeriod ? `/${selectedPeriod.ulid}` : ''}`"
+                    class="text-sm text-primary hover:underline"
+                    data-test="link-analysis"
+                >
+                    Análise da turma →
+                </Link>
                 <Link
                     :href="`/classes/${schoolClass.ulid}/results/quadro-sintese`"
                     class="text-sm text-primary hover:underline"

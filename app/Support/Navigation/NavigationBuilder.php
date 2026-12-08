@@ -2,6 +2,7 @@
 
 namespace App\Support\Navigation;
 
+use App\Models\OrganizationType;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
@@ -73,6 +74,13 @@ class NavigationBuilder
                 continue;
             }
 
+            // «Retificações»: a página exige uma instituição (a política pergunta
+            // ao tipo da organização), por isso um responsável de conta pessoal
+            // não vê uma entrada que daria 403.
+            if (! empty($item['institutional_only']) && ! $this->isInstitutionalOrganization()) {
+                continue;
+            }
+
             $routeName = $item['route'] ?? $item['key'];
 
             $visible[] = [
@@ -98,6 +106,12 @@ class NavigationBuilder
         }
 
         return $visible;
+    }
+
+    protected function isInstitutionalOrganization(): bool
+    {
+        return $this->currentOrganization->isResolved()
+            && $this->currentOrganization->get()->type === OrganizationType::Institutional;
     }
 
     protected function isOwnerOfCurrentOrganization(): bool

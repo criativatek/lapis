@@ -25,6 +25,43 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.221.0] — 2026-12-08
+
+> **Navegação e integração funcional (E11).** Melhorias pontuais que preservam a turma, o aluno e o ano
+> letivo escolhidos e ligam funcionalidades relacionadas, sem reformular os menus nem alterar fluxos
+> pedagógicos. Sem migrações.
+
+### Adicionado
+
+- **Atalhos na página da turma.** Uma linha de atalhos para Elementos de avaliação, Classificações,
+  Pauta, Análise de resultados, Registos, Estratégias e medidas, Autoavaliação e Aulas, já com a turma
+  escolhida. Cada atalho só aparece com o módulo ativo; o de criar um elemento não aparece a quem apenas
+  observa a turma.
+- **«Voltar à turma»** nas páginas de Estratégias e Medidas, Autoavaliação e Registos, além da ligação à
+  lista que já existia.
+- **Do aluno para os Registos e de volta.** A ligação da ficha do aluno para os Registos da turma traz de
+  volta a esse aluno («Voltar ao aluno»).
+- **Pauta, Classificações e Análise da turma ligadas entre si,** no mesmo período, em cada sentido.
+- **«Ver todos os anos letivos»** na lista de turmas (`/classes?ano=todos`).
+- **«Cancelar»** no formulário de nova turma.
+
+### Alterado
+
+- **Escolher o ano letivo já não leva ao Painel:** o professor fica na página onde estava, quando é uma
+  página sem turma nem outro recurso na rota; caso contrário, vai ao Painel como antes.
+- **A lista «Turmas» mostra o ano letivo escolhido** (como a descrição sempre disse). As turmas
+  arquivadas continuam na sua lista, que abrange todos os anos.
+- **Escolha de turma em Pautas, Análise da Turma e Acompanhamento do Aluno** com a mesma ordem: ano
+  letivo mais recente primeiro e, dentro dele, a designação.
+
+### Corrigido
+
+- **«Eliminar definitivamente»** só aparece a quem pode eliminar a turma (o titular); a nota de
+  elegibilidade continua visível para quem a leciona.
+- **«Configurar horários»** só aparece com o módulo das aulas.
+- **O menu «Retificações»** só aparece em organizações institucionais (a página só existe aí).
+- **«Editar» passa a «Ver»** nos anos letivos, para quem os consulta sem os poder gerir.
+
 ## [0.219.1] — 2026-12-08
 
 > **Alunos que saíram: três ajustes de leitura na grelha e na importação.** Sem migrações; o esquema da

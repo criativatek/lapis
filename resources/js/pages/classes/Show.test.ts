@@ -72,6 +72,7 @@ function baseProps() {
             archived_at: null,
             eligible_for_deletion_at: null,
             is_eligible_for_deletion: false,
+            retention_elapsed: false,
             can_delete_in_preparation: false,
         },
         students: [],
@@ -659,5 +660,48 @@ describe('classes/Show — autorizações excecionais (E09)', () => {
         const wrapper = mountWithFormer({ canGrantEnrollmentExceptions: false, enrollment_exception_history: null });
 
         expect(wrapper.find('[data-testid="exceptions-history"]').exists()).toBe(false);
+    });
+});
+
+describe('classes/Show — atalhos da turma (E11)', () => {
+    const shortcuts = [
+        { key: 'classifications', label: 'Classificações', href: '/classes/class-1/classifications' },
+        { key: 'evaluation-sheet', label: 'Pauta', href: '/classes/class-1/pauta-avaliacao' },
+    ];
+
+    function mountWithShortcuts(extra: Record<string, unknown>) {
+        const wrapper = mount(Show, { props: { ...baseProps(), ...extra } });
+        wrappers.push(wrapper);
+
+        return wrapper;
+    }
+
+    it('desenha um atalho por entrada que o servidor enviou, já com a turma escolhida', () => {
+        const wrapper = mountWithShortcuts({ shortcuts });
+
+        const nav = wrapper.find('[data-test="class-shortcuts"]');
+        expect(nav.exists()).toBe(true);
+        expect(nav.find('[data-test="shortcut-classifications"]').attributes('href')).toBe('/classes/class-1/classifications');
+        expect(nav.find('[data-test="shortcut-evaluation-sheet"]').text()).toBe('Pauta');
+        expect(nav.findAll('a')).toHaveLength(2);
+    });
+
+    it('não desenha a linha quando não há atalhos', () => {
+        expect(mountWithShortcuts({ shortcuts: [] }).find('[data-test="class-shortcuts"]').exists()).toBe(false);
+        expect(mountWithShortcuts({}).find('[data-test="class-shortcuts"]').exists()).toBe(false);
+    });
+
+    it('mantém a nota de elegibilidade para quem não pode eliminar, sem o botão', () => {
+        const props = baseProps();
+        const wrapper = mount(Show, {
+            props: {
+                ...props,
+                schoolClass: { ...props.schoolClass, archived: true, status: 'archived', retention_elapsed: true, is_eligible_for_deletion: false },
+            },
+        });
+        wrappers.push(wrapper);
+
+        expect(wrapper.text()).toContain('Elegível para eliminação definitiva');
+        expect(wrapper.findAll('button').find((button) => button.text().includes('Eliminar definitivamente'))).toBeUndefined();
     });
 });

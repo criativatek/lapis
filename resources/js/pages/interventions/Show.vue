@@ -948,7 +948,10 @@ function clearFilters(): void {
     <div class="mx-auto w-full max-w-3xl space-y-5 p-4">
         <div>
             <Heading :title="`Estratégias e Medidas — ${schoolClass.label}`" :description="schoolClass.subject" />
-            <Link href="/interventions" class="text-sm text-muted-foreground hover:underline">← Todas as turmas</Link>
+            <div class="flex flex-wrap gap-x-4">
+                <Link :href="`/classes/${schoolClass.ulid}`" class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline" data-test="back-to-class">← Voltar à turma</Link>
+                <Link href="/interventions" class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline" data-test="back-to-list">Todas as turmas</Link>
+            </div>
         </div>
 
         <p class="text-xs text-muted-foreground">As estratégias e medidas apoiam o acompanhamento pedagógico e não alteram automaticamente a classificação.</p>

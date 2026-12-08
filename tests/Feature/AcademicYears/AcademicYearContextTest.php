@@ -161,6 +161,41 @@ class AcademicYearContextTest extends TestCase
         );
     }
 
+    #[Test]
+    public function selecting_a_year_returns_to_the_page_the_teacher_was_on_when_it_has_no_resource(): void
+    {
+        $user = User::factory()->create();
+        $organization = $user->personalOrganization();
+        $this->createAcademicYear($organization, 2026, AcademicYearStatus::Active);
+        $selectedYear = $this->createAcademicYear($organization, 2025);
+
+        $this->actingAs($user)
+            ->from(route('subjects.index').'?q=algo')
+            ->post(route('academic-years.select', $selectedYear))
+            ->assertRedirect(route('subjects.index'));
+    }
+
+    #[Test]
+    public function selecting_a_year_goes_to_the_dashboard_when_the_previous_page_belongs_to_one_year(): void
+    {
+        $user = User::factory()->create();
+        $organization = $user->personalOrganization();
+        $this->createAcademicYear($organization, 2026, AcademicYearStatus::Active);
+        $selectedYear = $this->createAcademicYear($organization, 2025);
+
+        foreach (['/classes/01JABCDEFGHJKMNPQRSTVWXYZ0/pauta-avaliacao', '/lessons/01JABCDEFGHJKMNPQRSTVWXYZ0', '/nao-existe'] as $page) {
+            $this->actingAs($user)
+                ->from(url($page))
+                ->post(route('academic-years.select', $selectedYear))
+                ->assertRedirect(route('dashboard'));
+        }
+
+        $this->actingAs($user)
+            ->withHeader('referer', 'https://example.com/subjects')
+            ->post(route('academic-years.select', $selectedYear))
+            ->assertRedirect(route('dashboard'));
+    }
+
     private function createAcademicYear(
         Organization $organization,
         int $startYear,

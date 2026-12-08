@@ -708,3 +708,14 @@ describe('Estratégias e Medidas — estado em lote', () => {
         confirmSpy.mockRestore();
     });
 });
+
+describe('Estratégias e Medidas — regressar (E11)', () => {
+    it('leva de volta à turma, além da lista de turmas', () => {
+        const wrapper = render();
+        const toClass = wrapper.find('[data-test="back-to-class"]');
+
+        expect(toClass.exists()).toBe(true);
+        expect(toClass.text()).toContain('Voltar à turma');
+        expect(wrapper.find('[data-test="back-to-list"]').attributes('href')).toBe('/interventions');
+    });
+});

@@ -13,6 +13,7 @@ use App\Services\Assessment\CaptureEvaluationSheet;
 use App\Services\Assessment\EvaluationSheetReadiness;
 use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
 use App\Services\Assessment\Moments\SuggestFormalMoments;
+use App\Services\Classes\ClassPickerList;
 use App\Support\Assessment\DecisionScale;
 use App\Support\Assessment\DomainColorPalette;
 use App\Support\Assessment\SheetAddressing;
@@ -48,18 +49,12 @@ class EvaluationSheetController extends Controller
 
     public function index(): Response
     {
-        $classes = SchoolClass::query()
-            ->whereHas('teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
-            ->with(['subject', 'academicYear'])
-            ->orderByDesc('created_at')
-            ->get()
-            ->map(fn (SchoolClass $class) => [
-                'ulid' => $class->ulid,
-                'label' => $class->label,
-                'subject' => $class->subject->name,
-                'academic_year' => $class->academicYear->label,
-                'has_profile' => $class->assessment_profile_version_id !== null,
-            ]);
+        $classes = ClassPickerList::ordered(
+            SchoolClass::query()
+                ->whereHas('teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
+                ->with(['subject', 'academicYear'])
+                ->get(),
+        )->map(fn (SchoolClass $class) => ClassPickerList::row($class));
 
         return Inertia::render('evaluation-sheets/Index', ['classes' => $classes]);
     }

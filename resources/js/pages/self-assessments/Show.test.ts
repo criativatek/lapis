@@ -260,3 +260,13 @@ describe('self-assessments/Show — students who no longer attend (E09)', () => 
         expect(mount(Show, { props: baseProps({ formerRows: [] }) }).find('[data-test="former-rows"]').exists()).toBe(false);
     });
 });
+
+describe('self-assessments/Show — regressar (E11)', () => {
+    it('leva de volta à turma, além da lista de turmas', () => {
+        const wrapper = mount(Show, { props: baseProps() });
+
+        expect(wrapper.find('[data-test="back-to-class"]').attributes('href')).toBe('/classes/class-1');
+        expect(wrapper.find('[data-test="back-to-class"]').text()).toContain('Voltar à turma');
+        expect(wrapper.find('[data-test="back-to-list"]').attributes('href')).toBe('/self-assessments');
+    });
+});

@@ -579,9 +579,27 @@ function submitSave(): void {
                             : schoolClass.subject
                     "
                 />
-                <Link :href="`/classes/${schoolClass.ulid}`" class="text-sm text-muted-foreground hover:underline">
-                    ← Voltar à turma
-                </Link>
+                <div class="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+                    <Link :href="`/classes/${schoolClass.ulid}`" class="text-muted-foreground hover:underline">
+                        ← Voltar à turma
+                    </Link>
+                    <!-- A decisão e a leitura da MESMA turma e do mesmo período,
+                         a um clique da pauta (E11). -->
+                    <Link
+                        :href="`/classes/${schoolClass.ulid}/classifications${selectedPeriod ? `/${selectedPeriod.ulid}` : ''}`"
+                        class="text-primary hover:underline"
+                        data-test="link-classifications"
+                    >
+                        Classificações →
+                    </Link>
+                    <Link
+                        :href="`/classes/${schoolClass.ulid}/results/estatistica${selectedPeriod ? `/${selectedPeriod.ulid}` : ''}`"
+                        class="text-primary hover:underline"
+                        data-test="link-analysis"
+                    >
+                        Análise da turma →
+                    </Link>
+                </div>
             </div>
 
             <!-- OS MOMENTOS ESTRUTURAIS DO ANO, na ordem em que se vivem: o

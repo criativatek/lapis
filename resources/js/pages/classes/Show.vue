@@ -123,10 +123,21 @@ const props = defineProps<{
         archived: boolean;
         archived_at: string | null;
         eligible_for_deletion_at: string | null;
+        /**
+         * Retenção cumprida E quem olha pode eliminar (o titular): é o que
+         * desenha o botão. A permissão vem do servidor — nunca se deduz aqui.
+         */
         is_eligible_for_deletion: boolean;
-        /** Em preparação e sem história: pode ser eliminada já. */
+        /** Só o facto da retenção, sem a permissão: serve para a nota informativa. */
+        retention_elapsed: boolean;
+        /** Em preparação, sem história e com permissão para eliminar. */
         can_delete_in_preparation: boolean;
     };
+    /**
+     * Atalhos para as funcionalidades desta turma (E11): já só os que o plano
+     * inclui e quem olha pode usar. Apresentação — cada destino volta a perguntar.
+     */
+    shortcuts?: { key: string; label: string; href: string }[];
     students: Student[];
     /** Students who were on this roll and are no longer part of the class. */
     former_students: {
@@ -746,7 +757,7 @@ function deleteResult(student: Student): void {
                 </div>
                 <p v-if="schoolClass.archived" class="text-xs text-muted-foreground">
                     Arquivada
-                    <template v-if="schoolClass.is_eligible_for_deletion">
+                    <template v-if="schoolClass.retention_elapsed">
                         · Elegível para eliminação definitiva
                     </template>
                     <template v-else-if="schoolClass.eligible_for_deletion_at">
@@ -756,6 +767,24 @@ function deleteResult(student: Student): void {
                 </p>
             </div>
         </div>
+
+        <nav
+            v-if="shortcuts?.length"
+            aria-label="Atalhos da turma"
+            class="flex flex-wrap gap-2"
+            data-test="class-shortcuts"
+        >
+            <Button
+                v-for="shortcut in shortcuts"
+                :key="shortcut.key"
+                as-child
+                variant="outline"
+                size="sm"
+                class="min-h-11"
+            >
+                <Link :href="shortcut.href" :data-test="`shortcut-${shortcut.key}`">{{ shortcut.label }}</Link>
+            </Button>
+        </nav>
 
         <div v-if="schoolClass.profile_name" class="space-y-3">
             <p class="text-sm text-muted-foreground">

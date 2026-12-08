@@ -10,8 +10,8 @@ vi.mock('@inertiajs/vue3', () => ({
     router: { delete: vi.fn() },
 }));
 
-function mountIndex(classes: SchoolClass[] = [], viewingArchived = false) {
-    return mount(Index, { props: { classes, viewingArchived } });
+function mountIndex(classes: SchoolClass[] = [], viewingArchived = false, extra: Record<string, unknown> = {}) {
+    return mount(Index, { props: { classes, viewingArchived, canConfigureSchedules: true, ...extra } });
 }
 
 /**
@@ -87,5 +87,36 @@ describe('classes/Index — ativas e arquivadas', () => {
         const long = mountIndex(Array.from({ length: 7 }, (_, index) => archived(index)), true);
 
         expect(long.findAll('a').filter((a) => a.text().includes('Voltar às turmas'))).toHaveLength(2);
+    });
+});
+
+describe('classes/Index — ano letivo e horários (E11)', () => {
+    const filtered = { label: '2026/2027', showingAll: false, otherYearsCount: 2 };
+
+    it('diz que mostra o ano escolhido e oferece «todos os anos»', () => {
+        const wrapper = mountIndex([], false, { yearFilter: filtered });
+
+        expect(wrapper.text()).toContain('As turmas que leciona em 2026/2027.');
+        expect(wrapper.find('[data-test="show-all-years"]').attributes('href')).toBe('/classes?ano=todos');
+        expect(wrapper.text()).toContain('Ainda não tem turmas em 2026/2027.');
+    });
+
+    it('com todos os anos diz-o e oferece voltar ao ano escolhido', () => {
+        const wrapper = mountIndex([], false, { yearFilter: { label: '2026/2027', showingAll: true, otherYearsCount: 0 } });
+
+        expect(wrapper.text()).toContain('de todos os anos letivos');
+        expect(wrapper.find('[data-test="show-all-years"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="show-selected-year"]').attributes('href')).toBe('/classes');
+    });
+
+    it('não oferece «todos os anos» quando não há turmas fora do ano', () => {
+        const wrapper = mountIndex([], false, { yearFilter: { ...filtered, otherYearsCount: 0 } });
+
+        expect(wrapper.find('[data-test="show-all-years"]').exists()).toBe(false);
+    });
+
+    it('só oferece «Configurar horários» com o módulo das aulas', () => {
+        expect(mountIndex([], false, { canConfigureSchedules: false }).text()).not.toContain('Configurar horários');
+        expect(mountIndex([], false, { canConfigureSchedules: true }).text()).toContain('Configurar horários');
     });
 });

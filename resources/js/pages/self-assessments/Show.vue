@@ -136,7 +136,10 @@ function saveReflections(): void {
         <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
                 <Heading :title="`Autoavaliações — ${schoolClass.label}`" :description="schoolClass.subject" />
-                <Link href="/self-assessments" class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline">← Todas as turmas</Link>
+                <div class="flex flex-wrap gap-x-4">
+                    <Link :href="`/classes/${schoolClass.ulid}`" class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline" data-test="back-to-class">← Voltar à turma</Link>
+                    <Link href="/self-assessments" class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline" data-test="back-to-list">Todas as turmas</Link>
+                </div>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <div v-if="periods.length" class="flex flex-wrap gap-1">

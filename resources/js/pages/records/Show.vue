@@ -56,6 +56,8 @@ const props = defineProps<{
     editingRecordMissing?: boolean;
     /** Where «Voltar à consulta» goes — filters, page and open case intact. */
     backUrl?: string | null;
+    /** O que o servidor diz que `backUrl` é: «Voltar à consulta» ou «Voltar ao aluno». */
+    backLabel?: string | null;
     consultation: { year: string; class: string };
     /** Set when the class's year has no assessment periods configured. */
     periodsNotice?: string | null;
@@ -456,8 +458,11 @@ watch(
     <div class="mx-auto w-full max-w-3xl space-y-5 p-4">
         <div>
             <Heading :title="`Registos — ${schoolClass.label}`" :description="schoolClass.subject" />
-            <Link v-if="backUrl" :href="backUrl" class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline">← Voltar à consulta</Link>
-            <Link v-else href="/records" class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline">← Registos</Link>
+            <div class="flex flex-wrap gap-x-4">
+                <Link v-if="backUrl" :href="backUrl" class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline" data-test="back-link">← {{ backLabel ?? 'Voltar à consulta' }}</Link>
+                <Link :href="`/classes/${schoolClass.ulid}`" class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline" data-test="back-to-class">← Voltar à turma</Link>
+                <Link v-if="!backUrl" href="/records" class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline" data-test="back-to-list">Registos</Link>
+            </div>
             <div class="flex flex-wrap gap-x-4">
                 <Link :href="registerHomeworkHref" class="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline" data-test="register-homework-link">Registar TPC da turma</Link>
                 <Link :href="panoramaHref" class="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline" data-test="panorama-link">Panorama da turma</Link>

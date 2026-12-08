@@ -194,9 +194,10 @@ return [
                 ['key' => 'class-reassignment', 'label' => 'Turmas a Reatribuir', 'icon' => 'Shuffle', 'module' => 'institution_admin', 'owner_only' => true, 'phase' => 4, 'route' => 'classes.reassignment.index', 'built' => true, 'description' => 'Atribuir um novo professor a turmas que ficaram sem nenhum.'],
                 // 0.182.0. The head's own door to the published classifications of
                 // classes they do not teach, closed periods only. Same gating as
-                // Equipa; the page's ability (viewRectifications) also demands an
-                // institutional organization, so this link and the 403 agree.
-                ['key' => 'rectifications', 'label' => 'Retificações', 'icon' => 'FilePenLine', 'module' => 'institution_admin', 'owner_only' => true, 'phase' => 4, 'route' => 'classifications.rectifications.index', 'match' => ['/retificacoes'], 'built' => true, 'description' => 'Retificar classificações publicadas de períodos encerrados.'],
+                // Equipa, plus `institutional_only`: the page's ability
+                // (reviewRectifications) demands an institutional organization,
+                // so a personal account's owner is not shown a link to a 403.
+                ['key' => 'rectifications', 'label' => 'Retificações', 'icon' => 'FilePenLine', 'module' => 'institution_admin', 'owner_only' => true, 'institutional_only' => true, 'phase' => 4, 'route' => 'classifications.rectifications.index', 'match' => ['/retificacoes'], 'built' => true, 'description' => 'Retificar classificações publicadas de períodos encerrados.'],
                 // 0.145.1. The transversal audit view (audit_log). owner_only
                 // in the menu because a member's view of it is exactly their
                 // own «Minha atividade» — the route still serves a member that

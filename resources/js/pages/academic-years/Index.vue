@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { CalendarPlus, Pencil, Trash2 } from '@lucide/vue';
+import { CalendarPlus, Eye, Pencil, Trash2 } from '@lucide/vue';
 import AcademicStructureTabs from '@/components/AcademicStructureTabs.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
@@ -72,8 +72,13 @@ function destroy(year: AcademicYear): void {
                         </td>
                         <td class="px-4 py-3">
                             <div class="flex items-center justify-end gap-1">
-                                <Button as-child variant="ghost" size="icon" aria-label="Editar">
-                                    <Link :href="`/academic-years/${year.ulid}/edit`"><Pencil class="size-4" /></Link>
+                                <!-- A mesma página: quem não gere o calendário só a lê,
+                                     e o botão diz-o em vez de prometer uma edição. -->
+                                <Button as-child variant="ghost" size="icon" :aria-label="canManage ? 'Editar' : 'Ver'" :title="canManage ? 'Editar' : 'Ver'">
+                                    <Link :href="`/academic-years/${year.ulid}/edit`">
+                                        <Pencil v-if="canManage" class="size-4" />
+                                        <Eye v-else class="size-4" />
+                                    </Link>
                                 </Button>
                                 <Button
                                     v-if="canManage && year.status === 'draft'"
