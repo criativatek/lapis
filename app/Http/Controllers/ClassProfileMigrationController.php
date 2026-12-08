@@ -25,7 +25,7 @@ class ClassProfileMigrationController extends Controller
 
     public function create(Request $request, SchoolClass $class): Response|RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('applyProfileVersion', $class);
 
         $toVersion = AssessmentProfileVersion::query()
             ->where('ulid', (string) $request->query('to'))->first();
@@ -44,7 +44,7 @@ class ClassProfileMigrationController extends Controller
 
     public function store(Request $request, SchoolClass $class): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        Gate::authorize('applyProfileVersion', $class);
 
         $data = $request->validate([
             'to_version' => ['required', 'string'],

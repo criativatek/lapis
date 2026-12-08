@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, Link } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
 import ProfileForm from './ProfileForm.vue';
 
@@ -30,6 +30,7 @@ const props = defineProps<{
         subject_id: number;
         grade_levels: string[];
         description: string | null;
+        change_note: string | null;
         scale_id: number | null;
         editing_active: boolean;
         domains: DomainRow[];
@@ -46,6 +47,7 @@ const initial = {
     subject_id: props.profile.subject_id,
     grade_levels: props.profile.grade_levels,
     description: props.profile.description,
+    change_note: props.profile.change_note ?? '',
     scale_id: props.profile.scale_id,
     domains: props.profile.domains.length
         ? props.profile.domains
@@ -61,6 +63,10 @@ const initial = {
             :title="`Editar ${profile.name}`"
             description="Ajuste os domínios e ponderações do rascunho."
         />
+
+        <Link :href="`/assessment-profiles/${profile.ulid}/versions`" class="text-sm text-primary hover:underline" data-test="versions-link">
+            Ver o histórico de versões e as turmas que usam este perfil
+        </Link>
 
         <p
             v-if="profile.editing_active"

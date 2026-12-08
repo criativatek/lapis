@@ -72,6 +72,8 @@ const labels: Record<string, string> = {
     'class_group.restored': 'Grupo de turma restaurado',
     'class_group.students_assigned': 'Alunos distribuídos por grupos',
     'profile_version.activated': 'Versão de perfil ativada',
+    'profile_version.discarded': 'Versão de perfil em preparação descartada',
+    'assessment_profile.duplicated': 'Perfil de avaliação duplicado',
     'assessment_profile.created': 'Perfil de avaliação criado',
     'assessment_profile.updated': 'Perfil de avaliação alterado',
     'assessment_profile.deleted': 'Perfil de avaliação eliminado',

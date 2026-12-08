@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { CheckCircle2, Copy, Pencil, Plus, Trash2 } from '@lucide/vue';
+import { CheckCircle2, Copy, History, Pencil, Plus, Trash2 } from '@lucide/vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import TableShell from '@/components/TableShell.vue';
@@ -17,6 +17,7 @@ type Profile = {
     grade_levels_label: string;
     is_active: boolean;
     status_label: string;
+    current_version_number: number | null;
     has_draft: boolean;
 };
 
@@ -74,7 +75,14 @@ function destroy(profile: Profile): void {
                             {{ profile.subject }} · {{ profile.academic_year }}<template v-if="profile.grade_levels_label"> · {{ profile.grade_levels_label }}</template>
                         </td>
                         <td class="px-4 py-3">
-                            <Badge variant="secondary" :class="statusToneClasses(profile.is_active ? 'active' : 'archived')">{{ profile.status_label }}</Badge>
+                            <div class="flex flex-wrap items-center gap-1.5">
+                                <Badge variant="secondary" :class="statusToneClasses(profile.is_active ? 'active' : 'draft')" data-test="profile-status">
+                                    {{ profile.status_label }}<template v-if="profile.current_version_number"> · versão {{ profile.current_version_number }}</template>
+                                </Badge>
+                                <Badge v-if="profile.is_active && profile.has_draft" variant="secondary" :class="statusToneClasses('draft')" data-test="profile-draft">
+                                    Nova versão em preparação
+                                </Badge>
+                            </div>
                         </td>
                         <td class="px-4 py-3">
                             <div class="flex items-center justify-end gap-1">
@@ -86,6 +94,9 @@ function destroy(profile: Profile): void {
                                     @click="activate(profile)"
                                 >
                                     <CheckCircle2 class="size-4" /> Ativar
+                                </Button>
+                                <Button as-child variant="ghost" size="sm" title="Histórico de versões" aria-label="Histórico de versões" data-test="versions-link">
+                                    <Link :href="`/assessment-profiles/${profile.ulid}/versions`"><History class="size-4" /> Versões</Link>
                                 </Button>
                                 <Button as-child variant="ghost" size="icon" aria-label="Editar">
                                     <Link :href="`/assessment-profiles/${profile.ulid}/edit`"><Pencil class="size-4" /></Link>

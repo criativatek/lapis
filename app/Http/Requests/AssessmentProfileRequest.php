@@ -44,6 +44,8 @@ class AssessmentProfileRequest extends FormRequest
             'grade_levels' => ['sometimes', 'array'],
             'grade_levels.*' => ['string', 'max:16', 'distinct'],
             'description' => ['nullable', 'string'],
+            // What changed in the version being prepared; shown in its history.
+            'change_note' => ['nullable', 'string', 'max:500'],
             // Scale may be a system scale (org NULL) or the organization's own.
             // The rule runs through the model, whose visibility scope allows both
             // and rejects another organization's scale — unlike a bare exists:.
