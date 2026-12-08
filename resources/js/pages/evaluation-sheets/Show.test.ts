@@ -1959,3 +1959,14 @@ describe('guardar a pauta — final já consolidado, unidade por terminar e unid
         }
     });
 });
+
+describe('evaluation-sheets/Show — ligações à classificação e à análise (E11)', () => {
+    it('liga ao mesmo período nas Classificações e na Análise da turma', () => {
+        const props = baseProps();
+        const period = props.periods.find((p: { selected: boolean }) => p.selected)!;
+        const wrapper = mount(Show, { props });
+
+        expect(wrapper.find('[data-test="link-classifications"]').attributes('href')).toBe(`/classes/${props.schoolClass.ulid}/classifications/${period.ulid}`);
+        expect(wrapper.find('[data-test="link-analysis"]').attributes('href')).toBe(`/classes/${props.schoolClass.ulid}/results/estatistica/${period.ulid}`);
+    });
+});

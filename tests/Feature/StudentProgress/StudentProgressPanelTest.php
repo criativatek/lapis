@@ -157,6 +157,22 @@ class StudentProgressPanelTest extends TestCase
         });
     }
 
+    // ------------------------------------------------ E11: de volta ao aluno
+
+    #[Test]
+    public function the_link_to_records_brings_the_teacher_back_to_this_student(): void
+    {
+        $enrollment = $this->enrollment(1);
+        $class = $this->schoolClass();
+        $back = "/classes/{$class->ulid}/evolucao/{$enrollment->ulid}";
+
+        $url = $this->visit($enrollment)->viewData('page')['props']['links']['records'];
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+        $this->assertSame(route('records.show', ['class' => $class->ulid], false), parse_url($url, PHP_URL_PATH));
+        $this->assertSame($back, $query['voltar']);
+    }
+
     // --------------------------------------------------------------- §1: isolamento
 
     #[Test]

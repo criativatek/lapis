@@ -31,6 +31,7 @@ use App\Services\ClassService;
 use App\Services\EnrollmentHistory;
 use App\Services\Enrollments\FormerStudentsPayload;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Retention\ResolveSelectedAcademicYear;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageRecorder;
@@ -55,15 +56,29 @@ class ClassController extends Controller
         protected ClassProfileUpdateOffer $profileUpdateOffer,
     ) {}
 
-    public function index(): Response
+    public function index(Request $request, ResolveSelectedAcademicYear $resolveYear): Response
     {
         Gate::authorize('viewAny', SchoolClass::class);
 
+        // O ano letivo escolhido no chip é o contexto da lista (E11): por
+        // omissão só as turmas desse ano; `?ano=todos` mostra-as todas. Sem
+        // ano resolvido (organização nova) não há nada a filtrar.
+        $selectedYear = $resolveYear->for(
+            AcademicYear::query()->orderByDesc('starts_on')->get(),
+            is_int($sessionYearId = $request->session()->get('academic_year_id')) ? $sessionYearId : null,
+        );
+        $showAllYears = $selectedYear === null || $request->query('ano') === 'todos';
+
         // Only the teacher's own classes (§23). Tenant isolation plus class_teachers.
         // Arquivadas ficam de fora por omissão — têm a sua própria lista, em
-        // classes.archived.
+        // classes.archived, que continua a abranger todos os anos.
+        $otherYearsCount = $showAllYears
+            ? 0
+            : $this->teacherClasses()->notArchived()->where('academic_year_id', '!=', $selectedYear->getKey())->count();
+
         $classes = $this->teacherClasses()
             ->notArchived()
+            ->when(! $showAllYears, fn (Builder $query) => $query->where('academic_year_id', $selectedYear->getKey()))
             ->with(['subject', 'academicYear'])
             ->withCount('enrollments')
             ->orderByDesc('created_at')
@@ -79,7 +94,17 @@ class ClassController extends Controller
                 'students_count' => $class->enrollments_count,
             ]);
 
-        return Inertia::render('classes/Index', ['classes' => $classes, 'viewingArchived' => false]);
+        return Inertia::render('classes/Index', [
+            'classes' => $classes,
+            'viewingArchived' => false,
+            'yearFilter' => [
+                'label' => $selectedYear?->label,
+                'showingAll' => $showAllYears,
+                'otherYearsCount' => $otherYearsCount,
+            ],
+            // «Configurar horários» só existe com o módulo das aulas.
+            'canConfigureSchedules' => $this->entitlements->allows('lessons'),
+        ]);
     }
 
     /**
@@ -240,6 +265,7 @@ class ClassController extends Controller
         // SubjectParticipationPolicy::manage()). Calculado uma vez para o
         // ecrã inteiro, e não em cada botão, porque a resposta é a mesma
         // para todos.
+        $canDelete = Gate::allows('delete', $class);
         $canManageParticipation = Gate::allows('manage', [SubjectParticipation::class, $class]);
         $canGrantEnrollmentExceptions = Gate::allows('grantEnrollmentExceptions', $class);
         $formerStudents = app(FormerStudentsPayload::class);
@@ -263,14 +289,22 @@ class ClassController extends Controller
                 'archived' => $class->isArchived(),
                 'archived_at' => $class->archived_at?->toDateString(),
                 'eligible_for_deletion_at' => $class->eligibleForPermanentDeletionAt()?->toDateString(),
-                'is_eligible_for_deletion' => $class->isEligibleForPermanentDeletion(),
+                // Só quem pode eliminar (o titular) vê o botão (E11): a regra de
+                // negócio — arquivada, retenção cumprida, sem história — decide
+                // se a turma é elegível; `delete` decide a quem se mostra.
+                'is_eligible_for_deletion' => $canDelete && $class->isEligibleForPermanentDeletion(),
+                // O facto, sem a permissão: a nota «Elegível para eliminação
+                // definitiva» informa qualquer professor da turma.
+                'retention_elapsed' => $class->isEligibleForPermanentDeletion(),
                 // «Eliminar definitivamente» já, sem arquivar: só uma turma em
                 // preparação sem história. Apresentação — ClassController::destroy
                 // volta a perguntar.
-                'can_delete_in_preparation' => ! $class->isArchived()
+                'can_delete_in_preparation' => $canDelete
+                    && ! $class->isArchived()
                     && $class->status === ClassStatus::Preparation
                     && $classHistory->blockingInPreparation($class) === [],
             ],
+            'shortcuts' => $this->shortcuts($class),
             // Active profiles for this subject, so a class created without one can
             // be assigned later without going back to the profile screen.
             'availableProfiles' => AssessmentProfile::whereNotNull('current_version_id')
@@ -759,6 +793,46 @@ class ClassController extends Controller
                     'subject_id' => $profile->subject_id,
                 ]),
         ];
+    }
+
+    /**
+     * Os atalhos da página da turma (E11): as funcionalidades que já têm a sua
+     * rota `classes/{class}/…`, com a turma escolhida. Apresentação — cada
+     * destino volta a perguntar ao seu módulo e à sua política.
+     *
+     * Só o que o plano inclui e o professor pode usar: os atalhos de escrita
+     * (novo elemento) ficam de fora a quem só observa a turma, e o que a
+     * organização só pode consultar (módulo suspenso) mantém-se nos de leitura.
+     *
+     * @return list<array{key: string, label: string, href: string}>
+     */
+    protected function shortcuts(SchoolClass $class): array
+    {
+        $canWrite = Gate::allows('manageAssessmentMoments', $class);
+        $readable = fn (string $module): bool => $this->entitlements->canRead($module);
+        $writable = fn (string $module): bool => $this->entitlements->allows($module);
+        $ulid = $class->ulid;
+
+        $candidates = [
+            ['instruments', 'Elementos de avaliação', "/classes/{$ulid}/instruments/create", $canWrite && $writable('instruments')],
+            ['classifications', 'Classificações', "/classes/{$ulid}/classifications", $readable('results')],
+            ['evaluation-sheet', 'Pauta', "/classes/{$ulid}/pauta-avaliacao", $readable('results')],
+            ['results', 'Análise de resultados', "/classes/{$ulid}/results/estatistica", $readable('results')],
+            ['records', 'Registos', "/classes/{$ulid}/records", $readable('records')],
+            ['interventions', 'Estratégias e medidas', "/classes/{$ulid}/interventions", $readable('interventions')],
+            ['self-assessments', 'Autoavaliação', "/classes/{$ulid}/self-assessments", $readable('self_assessments')],
+            ['lessons', 'Aulas', '/lessons?view=turma&class='.$ulid, $readable('lessons')],
+        ];
+
+        $shortcuts = [];
+
+        foreach ($candidates as [$key, $label, $href, $visible]) {
+            if ($visible) {
+                $shortcuts[] = ['key' => $key, 'label' => $label, 'href' => $href];
+            }
+        }
+
+        return $shortcuts;
     }
 
     /**

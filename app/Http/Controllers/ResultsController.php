@@ -18,6 +18,7 @@ use App\Services\Assessment\BuildResultsProgression;
 use App\Services\Assessment\ClassResultsCalculator;
 use App\Services\Assessment\CoverageExplanation;
 use App\Services\Assessment\ScaleProposalResolver;
+use App\Services\Classes\ClassPickerList;
 use App\Services\Documents\DocumentIdentity;
 use App\Support\Assessment\DecisionScale;
 use App\Support\Assessment\RectificationPayload;
@@ -40,18 +41,12 @@ class ResultsController extends Controller
 
     public function index(): Response
     {
-        $classes = SchoolClass::query()
-            ->whereHas('teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
-            ->with(['subject', 'academicYear'])
-            ->orderByDesc('created_at')
-            ->get()
-            ->map(fn (SchoolClass $class) => [
-                'ulid' => $class->ulid,
-                'label' => $class->label,
-                'subject' => $class->subject->name,
-                'academic_year' => $class->academicYear->label,
-                'has_profile' => $class->assessment_profile_version_id !== null,
-            ]);
+        $classes = ClassPickerList::ordered(
+            SchoolClass::query()
+                ->whereHas('teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
+                ->with(['subject', 'academicYear'])
+                ->get(),
+        )->map(fn (SchoolClass $class) => ClassPickerList::row($class));
 
         return Inertia::render('results/Index', ['classes' => $classes]);
     }

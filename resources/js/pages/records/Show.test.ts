@@ -357,3 +357,22 @@ describe('records Show — a data por omissão é o dia da aplicação', () => {
         expect(vm.form.reset.mock.calls[0]).not.toContain('occurred_at');
     });
 });
+
+describe('records Show — regressar (E11)', () => {
+    it('offers «Voltar à turma» and the list, when nothing says where the teacher came from', () => {
+        const wrapper = mountShow();
+
+        expect(wrapper.find('[data-test="back-to-class"]').attributes('href')).toBe('/classes/class-1');
+        expect(wrapper.find('[data-test="back-to-class"]').text()).toContain('Voltar à turma');
+        expect(wrapper.find('[data-test="back-to-list"]').attributes('href')).toBe('/records');
+        expect(wrapper.find('[data-test="back-link"]').exists()).toBe(false);
+    });
+
+    it('says «Voltar ao aluno» when the way back is the student, and keeps «Voltar à turma»', () => {
+        const wrapper = mountShow({ backUrl: '/classes/class-1/evolucao/enr-1', backLabel: 'Voltar ao aluno' });
+
+        expect(wrapper.find('[data-test="back-link"]').attributes('href')).toBe('/classes/class-1/evolucao/enr-1');
+        expect(wrapper.find('[data-test="back-link"]').text()).toContain('Voltar ao aluno');
+        expect(wrapper.find('[data-test="back-to-class"]').exists()).toBe(true);
+    });
+});

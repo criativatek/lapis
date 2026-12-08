@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AcademicYear;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class AcademicYearContextController extends Controller
 {
@@ -12,6 +13,51 @@ class AcademicYearContextController extends Controller
     {
         $request->session()->put('academic_year_id', $academic_year->getKey());
 
-        return to_route('dashboard');
+        $routeName = $this->returnRouteName($request);
+
+        return to_route($routeName ?? 'dashboard');
+    }
+
+    /**
+     * Escolher o ano não expulsa o professor da página onde estava (E11) — mas
+     * só volta quando isso é seguro: uma página do mesmo sítio, sem parâmetros
+     * na rota. Uma rota com `{class}`, `{lesson}` ou outro recurso pertence a um
+     * ano e pode não existir no ano escolhido; essas voltam ao Painel. A query
+     * também fica de fora (pode trazer uma turma ou uma semana do outro ano).
+     */
+    private function returnRouteName(Request $request): ?string
+    {
+        $previous = $request->headers->get('referer');
+
+        if (! is_string($previous) || $previous === '') {
+            return null;
+        }
+
+        $parts = parse_url($previous);
+
+        if ($parts === false || ($parts['host'] ?? null) !== $request->getHost()) {
+            return null;
+        }
+
+        $path = $parts['path'] ?? '/';
+
+        // Nunca se reutiliza o texto do Referer: só o NOME de uma rota resolvida
+        // aqui, e a URL é gerada pelo servidor. Um caminho que começa por `//`
+        // ou traz `\` seria lido pelo browser como outro sítio.
+        if (str_contains($path, '\\') || str_contains(rawurldecode($path), '\\') || str_starts_with($path, '//') || str_contains(rawurldecode($path), '//')) {
+            return null;
+        }
+
+        try {
+            $route = app('router')->getRoutes()->match(Request::create($path, 'GET'));
+        } catch (HttpException) {
+            return null;
+        }
+
+        if ($route->parameterNames() !== [] || $route->getName() === null || $path === $request->getPathInfo() || ! in_array('GET', $route->methods(), true)) {
+            return null;
+        }
+
+        return $route->getName();
     }
 }

@@ -21,6 +21,7 @@ use App\Support\Entitlements\Entitlements;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Support\InovarGridFixture;
 use Tests\Support\MigratesPercentageClassToLevels;
@@ -129,6 +130,20 @@ class DecisionReadOnItsOwnScaleTest extends TestCase
     private function enrollmentIdOf(array $scenario, string $studentName): int
     {
         return $this->inTenant(fn (): int => (int) $this->classificationOf($studentName, $scenario['period']->id)->enrollment_id);
+    }
+
+    #[Test]
+    public function a_profile_version_without_a_rounding_mode_still_builds_the_sheet(): void
+    {
+        $scenario = $this->percentageClassWithProposals();
+
+        DB::table('assessment_profile_versions')
+            ->where('id', $scenario['class']->assessment_profile_version_id)
+            ->update(['rounding_mode' => null]);
+
+        $row = $this->sheetClassification($scenario, 'Carolina Nunes');
+
+        $this->assertIsArray($row);
     }
 
     // ===================================================== o caso de produção

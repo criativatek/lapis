@@ -775,6 +775,35 @@ Não foram aprovadas orientações complementares para esta secção.
 - **Como a apresentação se adapta** a funções e permissões ainda por definir
   (1.7 e 4.6).
 
+### 6.4.1 Aplicação pontual (0.221.0) — Implementado
+
+Sem responder às questões de 6.4, que continuam por decidir, a 0.221.0 aplicou os
+princípios de 6.1 a melhorias que não mexem na estrutura dos menus nem nos fluxos
+pedagógicos:
+
+- **Contexto preservado (princípio 1):** escolher o ano letivo mantém a página
+  onde se estava quando a rota não tem turma nem outro recurso; a lista de turmas
+  mostra o ano escolhido (com acesso a todos os anos); a ficha do aluno e os
+  Registos regressam um ao outro.
+- **Acessos diretos (princípio 2):** atalhos na página da turma; ligações entre
+  Pauta, Classificações e Análise da turma no mesmo período; «Voltar à turma» nas
+  páginas de Estratégias e Medidas, Autoavaliação e Registos.
+- **Padrões uniformes (princípio 3):** a mesma ordenação nas listas de escolha de
+  turma; «Cancelar» no formulário de nova turma.
+- **Apresentação conforme as permissões (princípio 5):** «Eliminar
+  definitivamente» só a quem pode; «Configurar horários» só com o módulo das aulas;
+  «Retificações» só em organizações institucionais; «Ver» em vez de «Editar» nos
+  anos letivos para quem os não gere.
+
+Ficam como proposta, sem implementação: breadcrumbs; reorganização de menus;
+contexto do ano letivo no Painel; e a regra de permissões das ações de edição da
+turma para quem a observa (a política `SchoolClassPolicy` usa a mesma condição
+para ler e para alterar, pelo que um observador pode editar e arquivar a turma e
+gerir a lista de alunos). **Regra sugerida (por aprovar):** `update`, `archive`, `restore` e a
+gestão da lista (inscrever, importar, fotografias) só para o titular e os coprofessores;
+o observador fica apenas com a leitura. Falta decidir os elementos e as grelhas, hoje
+também abertos ao observador pela mesma condição.
+
 ### 6.5 Ligações ao que já existe
 
 Pontos de partida conhecidos; nenhum foi reavaliado para este registo.

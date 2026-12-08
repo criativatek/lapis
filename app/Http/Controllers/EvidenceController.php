@@ -73,8 +73,19 @@ class EvidenceController extends Controller
             ? EvidenceRecord::query()->forClass($class->id)->where('ulid', $editingUlid)->with(['enrollment.student.identity', 'domain'])->first()
             : null;
 
+        // Para onde «voltar» leva: à consulta de registos (com os filtros) ou à
+        // ficha do aluno DESTA turma, de onde o professor veio (E11). Só
+        // caminhos relativos conhecidos — nunca um endereço arbitrário.
         $backUrl = $request->query('voltar');
-        $backUrl = is_string($backUrl) && preg_match('#^/records(?:[/?]|$)#', $backUrl) === 1 ? $backUrl : null;
+        $backLabel = null;
+
+        if (is_string($backUrl) && preg_match('#^/records(?:[/?]|$)#', $backUrl) === 1) {
+            $backLabel = 'Voltar à consulta';
+        } elseif (is_string($backUrl) && preg_match('#^/classes/'.preg_quote($class->ulid, '#').'/evolucao/[0-9A-Za-z]+$#', $backUrl) === 1) {
+            $backLabel = 'Voltar ao aluno';
+        } else {
+            $backUrl = null;
+        }
 
         return Inertia::render('records/Show', [
             'schoolClass' => ['ulid' => $class->ulid, 'label' => $class->label, 'subject' => $class->subject->name],
@@ -103,6 +114,7 @@ class EvidenceController extends Controller
             'editingRecord' => $editing === null ? null : $this->recordRow($editing),
             'editingRecordMissing' => is_string($editingUlid) && $editing === null,
             'backUrl' => $backUrl,
+            'backLabel' => $backLabel,
             'consultation' => ['year' => $class->academicYear->ulid, 'class' => $class->ulid],
             'periodsNotice' => AssessmentPeriodTimeline::forYear($class->academic_year_id)->isEmpty() ? RecordFollowupNotices::periodsMissing() : null,
             // What «today» means for the form's default date: the application's

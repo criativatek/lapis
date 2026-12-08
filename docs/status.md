@@ -19,7 +19,7 @@ Marcas usadas: **[C]** confirmado no código ou no GitHub nesta revisão;
 
 | Item | Valor | Fonte |
 |---|---|---|
-| Versão em `main` | 0.220.0 (2026-12-08) | [C] changelog e Git |
+| Versão em `main` | 0.221.0 (2026-12-08) | [C] changelog e Git |
 | Versão em produção | 0.215.0, instalada a 2026-12-07 em [lapispro.com](https://lapispro.com), só código (proteção dos pedidos de IA e versão dos textos legais que identifica o fornecedor de IA, em vigor desde 2026-12-07: [legal.md](legal.md)). A anterior, 0.214.1, foi instalada a 2026-12-04 com as oito migrações da consolidação histórica da avaliação; os registos anteriores à consolidação foram convertidos no mesmo dia (`lapis:assessment-moments:convert-legacy`) | [O] |
 | Esquema da exportação pessoal | v29 (momentos e Pautas guardadas, com o estado anulado, a avaliação contínua do final do ano, o intervalo dos momentos personalizados e os momentos convertidos do histórico anterior, E08) | [C] `BackupSchemaCompatibility::CURRENT` |
 | Bases de dados | Produção MySQL 8.0; CI MySQL 9.7; testes locais em SQLite | [O] |
@@ -113,7 +113,7 @@ texto que o professor leva.
 | **Restauro depois de eliminar dados** (issue #61). | Corrigido para os registos pedagógicos na 0.164.0; medidas, elementos e perfis continuam suspeitos, sem reprodução. | **Resolvida na 0.204.0** [C]: medidas, elementos e perfis eliminados deixam de fazer falhar a importação e ficam eliminados, salvo recuperação expressa na pré-visualização. |
 | **Ações sem evento de auditoria** (issue #13): fotografias de alunos, perfis e estrutura do ano letivo. | Lacunas no rasto. | **Resolvida na 0.205.0** [C]: cobertura completada pela E06 (lista em [domain-model.md §10.5](domain-model.md)). |
 | **`Report::isIntact()` dá falsos negativos.** O MySQL reordena as chaves do JSON assinado, pelo que a verificação falha em todos os relatórios finalizados. | Não serve para detetar adulteração. Não é corrupção de dados. | Por tratar: corrigir o hash invalida os já gravados. |
-| **Retificação aparece no Painel como «publicada hoje»**; o menu «Retificações» é visível a quem não pode usar a página. | Leitura enganadora; 403. | [O], por tratar. |
+| **Retificação aparece no Painel como «publicada hoje».** | Leitura enganadora. | [O], por tratar. O menu «Retificações», que era visível a quem não podia usar a página (403), só aparece em organizações institucionais desde a 0.221.0. |
 | **Testes locais em SQLite escondem restrições** que o MySQL aplica. | Um teste novo pode passar localmente e falhar na CI ou em produção. | Prática: correr os testes novos em MySQL. |
 
 Dívida de dados: um aluno aparece duplicado entre duas organizações da base de

@@ -579,9 +579,27 @@ function submitSave(): void {
                             : schoolClass.subject
                     "
                 />
-                <Link :href="`/classes/${schoolClass.ulid}`" class="text-sm text-muted-foreground hover:underline">
-                    ← Voltar à turma
-                </Link>
+                <div class="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+                    <Link :href="`/classes/${schoolClass.ulid}`" class="text-muted-foreground hover:underline">
+                        ← Voltar à turma
+                    </Link>
+                    <!-- A decisão e a leitura da MESMA turma e do mesmo período,
+                         a um clique da pauta (E11). -->
+                    <Link
+                        :href="`/classes/${schoolClass.ulid}/classifications${selectedPeriod ? `/${selectedPeriod.ulid}` : ''}`"
+                        class="text-primary hover:underline inline-flex min-h-11 items-center md:min-h-0"
+                        data-test="link-classifications"
+                    >
+                        Classificações →
+                    </Link>
+                    <Link
+                        :href="`/classes/${schoolClass.ulid}/results/estatistica${selectedPeriod ? `/${selectedPeriod.ulid}` : ''}`"
+                        class="text-primary hover:underline inline-flex min-h-11 items-center md:min-h-0"
+                        data-test="link-analysis"
+                    >
+                        Análise da turma →
+                    </Link>
+                </div>
             </div>
 
             <!-- OS MOMENTOS ESTRUTURAIS DO ANO, na ordem em que se vivem: o
@@ -1051,8 +1069,7 @@ function submitSave(): void {
             >
                 <strong>A1</strong>, <strong>A2</strong>, <strong>A3</strong>… em expoente são a
                 <strong>autoavaliação do aluno</strong> nesse domínio — o «A» é de autoavaliação e o número é o nível
-                que o próprio aluno se atribuiu na escala<template v-if="schoolClass.scale_name">
-                    {{ schoolClass.scale_name }}</template>. É informação de apoio: não entra em cálculo nenhum e
+                que o próprio aluno se atribuiu na escala<template v-if="schoolClass.scale_name">{{ ' ' }}{{ schoolClass.scale_name }}</template>. É informação de apoio: não entra em cálculo nenhum e
                 nunca determina a classificação.
             </p>
         </PrintableDocument>

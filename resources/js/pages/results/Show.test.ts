@@ -94,3 +94,12 @@ describe('results/Show — autoavaliação', () => {
         expect(wrapper.find('td span[title="O aluno não respondeu à autoavaliação global deste período."]').text()).toBe('—');
     });
 });
+
+describe('results/Show — ligações à pauta e às classificações (E11)', () => {
+    it('liga ao mesmo período na Pauta e nas Classificações', () => {
+        const wrapper = mountWith(null);
+
+        expect(wrapper.find('[data-test="link-pauta"]').attributes('href')).toBe('/classes/cls-1/pauta-avaliacao/per-1');
+        expect(wrapper.find('a[href="/classes/cls-1/classifications/per-1"]').exists()).toBe(true);
+    });
+});

@@ -152,3 +152,12 @@ describe('classes/Create — missing year or subject', () => {
         expect(wrapper.text()).toContain('Opcional.');
     });
 });
+
+describe('classes/Create — Cancelar (E11)', () => {
+    it('oferece «Cancelar», que volta à lista de turmas', () => {
+        const wrapper = mountPage();
+
+        expect(wrapper.find('[data-test="cancel"]').attributes('href')).toBe('/classes');
+        expect(wrapper.find('[data-test="cancel"]').text()).toBe('Cancelar');
+    });
+});

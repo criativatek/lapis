@@ -121,6 +121,8 @@ class BaseSurfacesUnchangedTest extends TestCase
         $version = preg_quote((string) config('app.version'), '/');
 
         $text = preg_replace('/\b[0-9a-z]{26}\b/', 'ULID', $text) ?? $text;
+        // Um ULID dentro de um parâmetro codificado (…%2Fclasses%2F<ulid>%2F…): o «F» de %2F tira-lhe a fronteira de palavra.
+        $text = preg_replace('/(?<=%2F)[0-9a-z]{26}(?![0-9a-z])/', 'ULID', $text) ?? $text;
         $text = preg_replace('/\bp\d+-(interim|final)\b/', 'pID-$1', $text) ?? $text;
         $text = preg_replace(['/\bperiod-\d+\b/', '/([?&](?:enrollment_id|enrollment|period_id|period|student_id|student|class_id|class)=)\d+/'], ['period-ID', '${1}ID'], $text) ?? $text;
         $text = preg_replace('/\d{4}-\d\d-\d\d[T ][\d:.]+(Z|[+-]\d\d:?\d\d)?/', 'DATETIME', $text) ?? $text;

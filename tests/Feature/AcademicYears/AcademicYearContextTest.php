@@ -161,6 +161,72 @@ class AcademicYearContextTest extends TestCase
         );
     }
 
+    #[Test]
+    public function selecting_a_year_returns_to_the_page_the_teacher_was_on_when_it_has_no_resource(): void
+    {
+        $user = User::factory()->create();
+        $organization = $user->personalOrganization();
+        $this->createAcademicYear($organization, 2026, AcademicYearStatus::Active);
+        $selectedYear = $this->createAcademicYear($organization, 2025);
+
+        $this->actingAs($user)
+            ->from(route('subjects.index').'?q=algo')
+            ->post(route('academic-years.select', $selectedYear))
+            ->assertRedirect(route('subjects.index'));
+    }
+
+    #[Test]
+    public function selecting_a_year_goes_to_the_dashboard_when_the_previous_page_belongs_to_one_year(): void
+    {
+        $user = User::factory()->create();
+        $organization = $user->personalOrganization();
+        $this->createAcademicYear($organization, 2026, AcademicYearStatus::Active);
+        $selectedYear = $this->createAcademicYear($organization, 2025);
+
+        foreach (['/classes/01JABCDEFGHJKMNPQRSTVWXYZ0/pauta-avaliacao', '/lessons/01JABCDEFGHJKMNPQRSTVWXYZ0', '/nao-existe'] as $page) {
+            $this->actingAs($user)
+                ->from(url($page))
+                ->post(route('academic-years.select', $selectedYear))
+                ->assertRedirect(route('dashboard'));
+        }
+
+        $this->actingAs($user)
+            ->withHeader('referer', 'https://example.com/subjects')
+            ->post(route('academic-years.select', $selectedYear))
+            ->assertRedirect(route('dashboard'));
+    }
+
+    #[Test]
+    public function a_crafted_referer_never_turns_the_redirect_into_an_open_redirect(): void
+    {
+        $user = User::factory()->create();
+        $organization = $user->personalOrganization();
+        $this->createAcademicYear($organization, 2026, AcademicYearStatus::Active);
+        $selectedYear = $this->createAcademicYear($organization, 2025);
+        $host = parse_url(config('app.url'), PHP_URL_HOST) ?: 'localhost';
+
+        $referers = [
+            "http://{$host}//example.com",
+            "http://{$host}///example.com",
+            "http://{$host}/\\example.com",
+            "http://{$host}/%2F%2Fexample.com",
+            "http://{$host}/%5Cexample.com",
+            'http://example.com/subjects',
+            '//example.com',
+        ];
+
+        foreach ($referers as $referer) {
+            $response = $this->actingAs($user)
+                ->withHeader('referer', $referer)
+                ->post(route('academic-years.select', $selectedYear));
+
+            $response->assertRedirect();
+            $location = $response->headers->get('Location');
+            $this->assertStringNotContainsString('example.com', (string) $location, $referer);
+            $this->assertSame($host, parse_url((string) $location, PHP_URL_HOST) ?: $host, $referer);
+        }
+    }
+
     private function createAcademicYear(
         Organization $organization,
         int $startYear,

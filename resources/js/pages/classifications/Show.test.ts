@@ -315,3 +315,12 @@ describe('classifications/Show — publicar e o momento final', () => {
         expect(mountConfirmed(undefined).find('[data-testid="consolidate-final"]').exists()).toBe(false);
     });
 });
+
+describe('classifications/Show — ligações à pauta e à análise (E11)', () => {
+    it('liga ao mesmo período na Pauta e na Análise da turma', () => {
+        const wrapper = mountWith(null, true);
+
+        expect(wrapper.find('[data-test="link-pauta"]').attributes('href')).toBe('/classes/cls-1/pauta-avaliacao/per-1');
+        expect(wrapper.find('[data-test="link-analysis"]').attributes('href')).toBe('/classes/cls-1/results/estatistica/per-1');
+    });
+});

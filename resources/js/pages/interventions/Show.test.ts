@@ -32,6 +32,7 @@ vi.mock('@inertiajs/vue3', () => ({
                 return form;
             },
             reset: vi.fn(),
+            defaults: vi.fn(),
             clearErrors: vi.fn(),
             put: vi.fn(),
             post: vi.fn(),
@@ -706,5 +707,16 @@ describe('Estratégias e Medidas — estado em lote', () => {
         expect(outside.defaultPrevented).toBe(true);
 
         confirmSpy.mockRestore();
+    });
+});
+
+describe('Estratégias e Medidas — regressar (E11)', () => {
+    it('leva de volta à turma, além da lista de turmas', () => {
+        const wrapper = render();
+        const toClass = wrapper.find('[data-test="back-to-class"]');
+
+        expect(toClass.exists()).toBe(true);
+        expect(toClass.text()).toContain('Voltar à turma');
+        expect(wrapper.find('[data-test="back-to-list"]').attributes('href')).toBe('/interventions');
     });
 });
