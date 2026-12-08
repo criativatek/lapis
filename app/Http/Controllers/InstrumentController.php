@@ -59,14 +59,20 @@ class InstrumentController extends Controller
 
     public function index(): Response
     {
-        /** @var array<int, bool> $assessable */
-        $assessable = [];
         $instruments = Instrument::query()
             ->whereHas('schoolClass.teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
             ->with(['schoolClass', 'type', 'academicPeriod'])
             ->withCount('items')
             ->orderByDesc('applied_on')
-            ->get()
+            ->get();
+
+        // Uma só consulta às permissões para todas as turmas da lista (e não uma por turma).
+        $abilities = app(SchoolClassPolicy::class)->abilitiesForMany(
+            $this->user(),
+            $instruments->pluck('schoolClass')->unique('id'),
+        );
+
+        $instruments = $instruments
             ->map(fn (Instrument $instrument) => [
                 'ulid' => $instrument->ulid,
                 'title' => $instrument->title,
@@ -79,7 +85,7 @@ class InstrumentController extends Controller
                 'counts' => $this->eligibility->isConfiguredToCount($instrument),
                 'items_count' => $instrument->items_count,
                 // Um rascunho só se abre para editar, e isso é avaliar (a política, uma pergunta por turma).
-                'can_edit' => $assessable[$instrument->class_id] ??= (bool) (app(SchoolClassPolicy::class)->abilitiesFor($this->user(), $instrument->schoolClass)['canAssess'] ?? false),
+                'can_edit' => (bool) ($abilities[$instrument->class_id]['canAssess'] ?? false),
             ]);
 
         return Inertia::render('instruments/Index', ['instruments' => $instruments]);

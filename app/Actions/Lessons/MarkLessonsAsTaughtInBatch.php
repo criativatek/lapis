@@ -89,8 +89,11 @@ class MarkLessonsAsTaughtInBatch
             // por estar na mesma organização. `whereHas('teachers')` acima já
             // filtra, e esta é a rede por baixo dela — a mesma policy que o
             // botão individual consulta.
-            if (! Gate::forUser($teacher)->allows('update', $lesson)) {
-                $ineligible[] = ['lesson' => $lesson, 'reason' => __('Sem permissão para esta aula.')];
+            $verdict = Gate::forUser($teacher)->inspect('update', $lesson);
+
+            if ($verdict->denied()) {
+                // Uma turma arquivada diz porquê; os restantes casos, o «sem permissão» de sempre.
+                $ineligible[] = ['lesson' => $lesson, 'reason' => $verdict->message() ?? __('Sem permissão para esta aula.')];
 
                 continue;
             }

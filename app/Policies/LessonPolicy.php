@@ -7,13 +7,20 @@ use App\Models\LessonOutcome;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Support\Lessons\LessonOutcomeDetails;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Support\Facades\Gate;
 
 class LessonPolicy
 {
-    public function create(User $user, SchoolClass $schoolClass): bool
+    /**
+     * TODA a escrita numa aula (criar, sumário, assiduidade, número, resultado,
+     * apagar…) recusa uma turma arquivada, com a razão legível: a turma arquivada
+     * só se consulta (product-direction §9.10). O que é estritamente pessoal — o
+     * lembrete da aula — não passa por estas portas.
+     */
+    public function create(User $user, SchoolClass $schoolClass): Response
     {
-        return $this->teachesAndWrites($user, $schoolClass);
+        return $this->writeUnlessArchived($user, $schoolClass);
     }
 
     public function view(User $user, Lesson $lesson): bool
@@ -22,9 +29,9 @@ class LessonPolicy
     }
 
     /** Alterar a aula (sumário, assiduidade, número, lecionada): quem a leciona e não é observador. */
-    public function update(User $user, Lesson $lesson): bool
+    public function update(User $user, Lesson $lesson): Response
     {
-        return $this->teachesAndWrites($user, $lesson->schoolClass);
+        return $this->writeUnlessArchived($user, $lesson->schoolClass);
     }
 
     /**
@@ -32,12 +39,9 @@ class LessonPolicy
      * Um observador acompanha a turma mas não declara o que aconteceu numa
      * aula: a pertença não chega, como em SubjectParticipationPolicy::manage.
      */
-    public function recordOutcome(User $user, Lesson $lesson): bool
+    public function recordOutcome(User $user, Lesson $lesson): Response
     {
-        return $lesson->schoolClass->teachers()
-            ->whereKey($user->getKey())
-            ->wherePivot('role', '!=', 'observer')
-            ->exists();
+        return $this->writeUnlessArchived($user, $lesson->schoolClass);
     }
 
     /**
@@ -51,7 +55,7 @@ class LessonPolicy
         return (bool) config('lapis.lesson_not_held_enabled', false)
             && $lesson->outcome !== null
             && $lesson->outcome !== LessonOutcome::Taught
-            && $this->recordOutcome($user, $lesson)
+            && $this->recordOutcome($user, $lesson)->allowed()
             && LessonOutcomeDetails::mayReadReason($lesson, $user);
     }
 
@@ -76,6 +80,11 @@ class LessonPolicy
 
         $class = $lesson->schoolClass;
 
+        // Também a correção administrativa espera pela reativação: a turma arquivada só se consulta.
+        if ($class->isArchived()) {
+            return false;
+        }
+
         return Gate::forUser($user)->allows('reviewRectifications', $class)
             && ! $class->teachers()->whereKey($lesson->outcome_recorded_by)->exists();
     }
@@ -91,19 +100,34 @@ class LessonPolicy
             return false;
         }
 
-        $ownClosing = $this->recordOutcome($user, $lesson) && LessonOutcomeDetails::mayReadReason($lesson, $user);
+        if ($lesson->schoolClass->isArchived()) {
+            return false;
+        }
+
+        $ownClosing = $this->recordOutcome($user, $lesson)->allowed() && LessonOutcomeDetails::mayReadReason($lesson, $user);
 
         return $ownClosing || Gate::forUser($user)->allows('reviewRectifications', $lesson->schoolClass);
     }
 
-    public function delete(User $user, Lesson $lesson): bool
+    public function delete(User $user, Lesson $lesson): Response
     {
-        return $this->teachesAndWrites($user, $lesson->schoolClass);
+        return $this->writeUnlessArchived($user, $lesson->schoolClass);
     }
 
     protected function teaches(User $user, SchoolClass $schoolClass): bool
     {
         return $schoolClass->teachers()->whereKey($user->getKey())->exists();
+    }
+
+    private function writeUnlessArchived(User $user, SchoolClass $schoolClass): Response
+    {
+        if (! $this->teachesAndWrites($user, $schoolClass)) {
+            return Response::deny();
+        }
+
+        return $schoolClass->isArchived()
+            ? Response::deny(SchoolClassPolicy::consultationMessage())
+            : Response::allow();
     }
 
     /** Leciona a turma e não é observador (product-direction §9.1). */

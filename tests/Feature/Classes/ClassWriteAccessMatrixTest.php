@@ -25,8 +25,12 @@ use PHPUnit\Framework\Attributes\Test;
  * arquivada só se consulta. Este ficheiro percorre CADA rota de escrita de uma
  * turma e prova, para o observador, um 403 sem nenhuma linha alterada, e, para
  * o coprofessor, que a autorização passa (qualquer resposta que não seja 403).
- * A mesma matriz, com o titular numa turma arquivada, recusa as inscrições e as
- * avaliações com a razão legível.
+ * A mesma matriz, com o titular numa turma arquivada, recusa TODA a escrita
+ * pedagógica e administrativa corrente — inscrições, avaliações, edição da turma,
+ * aulas, grupos, horário, caracterização, medidas — com a razão legível (decisão
+ * de 2026-12-09, product-direction §9.10). Só ficam de fora, e cada uma com o seu
+ * teste, as que a decisão deixa abertas (ALLOWED): reativar, arquivar outra vez,
+ * desistir de uma operação pendente.
  *
  * O TESTE-GUARDA (ClassWriteRoutesAreClassifiedTest) compara as rotas
  * registadas com este inventário: uma rota de escrita nova com `{class}` (ou
@@ -74,10 +78,10 @@ class ClassWriteAccessMatrixTest extends ClassAccessTestCase
 
         return [
             // A turma
-            'classes.update' => [[$class], ['label' => '7.º A (alterada)'], self::SHARED],
+            'classes.update' => [[$class], ['label' => '7.º A (alterada)'], self::ARCHIVED],
             'classes.activate' => [[$class], [], self::ARCHIVED],
-            'classes.archive' => [[$class], [], self::SHARED],
-            'classes.restore' => [[$class], [], self::SHARED],
+            'classes.archive' => [[$class], [], self::ALLOWED],
+            'classes.restore' => [[$class], [], self::ALLOWED],
             'classes.destroy' => [[$class], [], self::OWNER],
             // Inscrições, listas, fotografias
             'classes.students.store' => [[$class], ['name' => 'Aluno Novo', 'enrolled_on' => $today], self::ARCHIVED],
@@ -91,36 +95,36 @@ class ClassWriteAccessMatrixTest extends ClassAccessTestCase
             'classes.roster-imports.store' => [[$class], [], self::ARCHIVED],
             'classes.roster-imports.attach-photos' => [[$class, $token], [], self::ARCHIVED],
             'classes.roster-imports.confirm' => [[$class, $token], [], self::ARCHIVED],
-            'classes.roster-imports.discard' => [[$class, $token], [], self::SHARED],
+            'classes.roster-imports.discard' => [[$class, $token], [], self::ALLOWED],
             // Caracterização
-            'classes.characterisation.update' => [[$class], [], self::SHARED],
-            'classes.characterisation.student.update' => [[$class, $e1], [], self::SHARED],
-            'classes.characterisation.measures.store' => [[$class, $e1], [], self::SHARED],
-            'classes.characterisation-imports.preview' => [[$class], [], self::SHARED],
-            'classes.characterisation-imports.store' => [[$class], [], self::SHARED],
+            'classes.characterisation.update' => [[$class], [], self::ARCHIVED],
+            'classes.characterisation.student.update' => [[$class, $e1], [], self::ARCHIVED],
+            'classes.characterisation.measures.store' => [[$class, $e1], [], self::ARCHIVED],
+            'classes.characterisation-imports.preview' => [[$class], [], self::ARCHIVED],
+            'classes.characterisation-imports.store' => [[$class], [], self::ARCHIVED],
             // Grupos
-            'classes.groups.store' => [[$class], ['label' => 'T2'], self::SHARED],
-            'classes.groups.update' => [[$class, $group], ['label' => 'T1b'], self::SHARED],
-            'classes.groups.destroy' => [[$class, $group], [], self::SHARED],
-            'classes.groups.archive' => [[$class, $group], [], self::SHARED],
-            'classes.groups.restore' => [[$class, $group], [], self::SHARED],
-            'classes.groups.reorder' => [[$class], ['order' => [$group->id]], self::SHARED],
-            'classes.groups.assign' => [[$class], ['assignments' => []], self::SHARED],
-            'classes.groups.move' => [[$class], [], self::SHARED],
-            'classes.groups.swap' => [[$class], [], self::SHARED],
+            'classes.groups.store' => [[$class], ['label' => 'T2'], self::ARCHIVED],
+            'classes.groups.update' => [[$class, $group], ['label' => 'T1b'], self::ARCHIVED],
+            'classes.groups.destroy' => [[$class, $group], [], self::ARCHIVED],
+            'classes.groups.archive' => [[$class, $group], [], self::ARCHIVED],
+            'classes.groups.restore' => [[$class, $group], [], self::ARCHIVED],
+            'classes.groups.reorder' => [[$class], ['order' => [$group->id]], self::ARCHIVED],
+            'classes.groups.assign' => [[$class], ['assignments' => []], self::ARCHIVED],
+            'classes.groups.move' => [[$class], [], self::ARCHIVED],
+            'classes.groups.swap' => [[$class], [], self::ARCHIVED],
             // Aulas, horário
-            'lessons.summary.update' => [[$lesson], ['content' => 'Sumário.', 'summary_version' => 0], self::SHARED],
-            'lessons.summary.content.update' => [[$lesson], ['content' => 'Sumário.', 'summary_version' => 0], self::SHARED],
-            'lessons.summary.clear' => [[$lesson], ['summary_version' => 0], self::SHARED],
-            'lessons.destroy' => [[$lesson], [], self::SHARED],
-            'lessons.mark-taught' => [[$lesson], [], self::SHARED],
-            'lessons.number.preview' => [[$lesson], ['lesson_number' => 3], self::SHARED],
-            'lessons.attendance.draft' => [[$lesson], ['absent' => []], self::SHARED],
-            'lessons.attendance.record' => [[$lesson], ['absent' => []], self::SHARED],
-            'lessons.attendance.correct' => [[$lesson, $e1->student], [], self::SHARED],
-            'lessons.materialize' => [[$class], ['from' => '2026-12-14', 'to' => '2026-12-20'], self::SHARED],
-            'lesson-slots.update' => [[$slot], ['class_id' => $class->id, 'day_of_week' => 3, 'starts_at' => '10:30', 'ends_at' => '11:20'], self::SHARED],
-            'lesson-slots.destroy' => [[$slot], [], self::SHARED],
+            'lessons.summary.update' => [[$lesson], ['content' => 'Sumário.', 'summary_version' => 0], self::ARCHIVED],
+            'lessons.summary.content.update' => [[$lesson], ['content' => 'Sumário.', 'summary_version' => 0], self::ARCHIVED],
+            'lessons.summary.clear' => [[$lesson], ['summary_version' => 0], self::ARCHIVED],
+            'lessons.destroy' => [[$lesson], [], self::ARCHIVED],
+            'lessons.mark-taught' => [[$lesson], [], self::ARCHIVED],
+            'lessons.number.preview' => [[$lesson], ['lesson_number' => 3], self::ARCHIVED],
+            'lessons.attendance.draft' => [[$lesson], ['absent' => []], self::ARCHIVED],
+            'lessons.attendance.record' => [[$lesson], ['absent' => []], self::ARCHIVED],
+            'lessons.attendance.correct' => [[$lesson, $e1->student], [], self::ARCHIVED],
+            'lessons.materialize' => [[$class], ['from' => '2026-12-14', 'to' => '2026-12-20'], self::ARCHIVED],
+            'lesson-slots.update' => [[$slot], ['class_id' => $class->id, 'day_of_week' => 3, 'starts_at' => '10:30', 'ends_at' => '11:20'], self::ARCHIVED],
+            'lesson-slots.destroy' => [[$slot], [], self::ARCHIVED],
             // Elementos de avaliação
             'instruments.store' => [[$class], ['title' => 'Novo', 'academic_period_id' => $period->id], self::ARCHIVED],
             'instruments.update' => [[$instrument], ['title' => 'Alterado'], self::ARCHIVED],
@@ -146,17 +150,17 @@ class ClassWriteAccessMatrixTest extends ClassAccessTestCase
             'self-assessments.questions.update' => [[$class], ['prompts' => []], self::ARCHIVED],
             'self-assessments.store' => [[$class, $period->ulid, $e1], [], self::ARCHIVED],
             // Medidas, registos
-            'interventions.store' => [[$class], $this->interventionPayload(), self::SHARED],
-            'interventions.bulk-status' => [[$class], ['status' => 'in_progress'], self::SHARED],
+            'interventions.store' => [[$class], $this->interventionPayload(), self::ARCHIVED],
+            'interventions.bulk-status' => [[$class], ['status' => 'in_progress'], self::ARCHIVED],
             'records.store' => [[$class], ['kind' => 'homework', 'enrollment_ids' => [], 'description' => 'x'], self::ARCHIVED],
             'records.incident.rewrite' => [[$class], ['kind' => 'incident', 'description' => 'Incidente na aula.'], self::ARCHIVED],
             'records.homework-batch.update' => [[$class], [], self::ARCHIVED],
             'records.homework-batch.destroy' => [[$class], [], self::ARCHIVED],
-            'interventions.update' => [[$intervention], $this->interventionPayload(['description' => 'Alterada']), self::SHARED],
-            'interventions.status.update' => [[$intervention], ['status' => 'in_progress'], self::SHARED],
-            'interventions.reviews.store' => [[$intervention], ['notes' => 'Revisão.'], self::SHARED],
-            'interventions.destroy' => [[$intervention], [], self::SHARED],
-            'interventions.batch.destroy' => [[$intervention], [], self::SHARED],
+            'interventions.update' => [[$intervention], $this->interventionPayload(['description' => 'Alterada']), self::ARCHIVED],
+            'interventions.status.update' => [[$intervention], ['status' => 'in_progress'], self::ARCHIVED],
+            'interventions.reviews.store' => [[$intervention], ['notes' => 'Revisão.'], self::ARCHIVED],
+            'interventions.destroy' => [[$intervention], [], self::ARCHIVED],
+            'interventions.batch.destroy' => [[$intervention], [], self::ARCHIVED],
             'records.update' => [[$record], ['kind' => 'participation', 'participation_level' => 'positive', 'description' => 'Alterado.', 'occurred_at' => '2026-12-10', 'enrollment_id' => $e1->id], self::ARCHIVED],
             'records.destroy' => [[$record], [], self::ARCHIVED],
             // Avaliações intercalares (editar o nome, apagar)
@@ -165,7 +169,7 @@ class ClassWriteAccessMatrixTest extends ClassAccessTestCase
             // Importação de correções
             'correction-imports.update' => [[$import], ['mode' => 'create'], self::ARCHIVED],
             'correction-imports.confirm' => [[$import], [], self::STATEFUL],
-            'correction-imports.destroy' => [[$import], [], self::SHARED],
+            'correction-imports.destroy' => [[$import], [], self::ALLOWED],
             // Frequência, exceções de inscrição, perfil, momentos
             'classes.participations.store' => [[$class], [], self::ARCHIVED],
             'classes.participations.reactivate' => [[$class], [], self::ARCHIVED],
@@ -268,7 +272,7 @@ Ana;1
         $entry = $this->plan()[$name];
 
         if (! in_array($entry[2], [self::ARCHIVED, self::STATEFUL], true)) {
-            $this->markTestSkipped('Escrita que o arquivo não bloqueia (ver o relatório da decisão).');
+            $this->markTestSkipped('Escrita que a turma arquivada deixa passar: tem o seu teste explícito (the_writes_that_stay_open_on_an_archived_class).');
         }
 
         $this->archive();
@@ -279,6 +283,37 @@ Ana;1
         $this->assertSame(403, $response->getStatusCode(), "«{$name}» devia recusar numa turma arquivada, devolveu {$response->getStatusCode()}.");
         $this->assertStringContainsString('arquivada', (string) $response->getContent(), "«{$name}» recusa sem dizer porquê.");
         $this->assertSame($before, $this->snapshot(), "«{$name}» recusou mas alterou a base de dados.");
+    }
+
+    #[Test]
+    public function the_writes_that_stay_open_on_an_archived_class(): void
+    {
+        $plan = $this->plan();
+        $this->archive();
+
+        // Desistir de uma operação pendente só apaga dados temporários do próprio utilizador.
+        foreach (['classes.roster-imports.discard', 'correction-imports.destroy'] as $name) {
+            $status = $this->request($this->teacher, $name, $plan[$name][0], $plan[$name][1])->getStatusCode();
+
+            $this->assertNotContains($status, [401, 403], "«{$name}» devia continuar aberta numa turma arquivada ({$status}).");
+            $this->assertLessThan(500, $status, $name);
+        }
+
+        // A saída expressa: reativar.
+        $this->request($this->teacher, 'classes.restore', $plan['classes.restore'][0], [])->assertRedirect();
+        $this->assertFalse($this->asTenant(fn (): bool => $this->class->fresh()->isArchived()));
+    }
+
+    #[Test]
+    public function the_inventory_of_allowed_writes_on_an_archived_class_is_the_declared_one(): void
+    {
+        $allowed = array_keys(array_filter($this->plan(), fn (array $entry): bool => $entry[2] === self::ALLOWED));
+        sort($allowed);
+
+        $this->assertSame(
+            ['classes.archive', 'classes.restore', 'classes.roster-imports.discard', 'correction-imports.destroy'],
+            $allowed,
+        );
     }
 
     #[Test]

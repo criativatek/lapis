@@ -147,6 +147,9 @@ final class LessonRowBuilder
             ->all();
 
         return array_values($visible->map(function (Lesson $lesson) use ($dayEvents, $tones, $observing): array {
+            // Observador ou turma arquivada: só se consulta (SchoolClassPolicy, product-direction §9.10).
+            $readOnly = $lesson->schoolClass->isArchived() || in_array((int) $lesson->class_id, $observing, true);
+
             $content = trim((string) $lesson->summary?->content);
 
             return [
@@ -185,15 +188,15 @@ final class LessonRowBuilder
                 // Decidido no servidor e enviado já decidido — esconder o
                 // botão é apresentação, e DeleteLesson repete a recusa por
                 // sua conta quando o pedido lá chega na mesma.
-                // `can_update`: quem só observa a turma lê o cartão e guarda o lembrete
-                // pessoal, mas não altera sumário, assiduidade nem estado da aula.
-                'can_update' => ! in_array((int) $lesson->class_id, $observing, true),
-                'can_delete' => ! $lesson->isClosed() && ! in_array((int) $lesson->class_id, $observing, true),
-                'can_clear_summary' => ! $lesson->isTaught() && $content !== '' && ! in_array((int) $lesson->class_id, $observing, true),
+                // `can_update`: quem só observa a turma, ou uma turma arquivada, lê o cartão e guarda o
+                // lembrete pessoal, mas não altera sumário, assiduidade nem estado da aula.
+                'can_update' => ! $readOnly,
+                'can_delete' => ! $lesson->isClosed() && ! $readOnly,
+                'can_clear_summary' => ! $lesson->isTaught() && $content !== '' && ! $readOnly,
                 // Como a ocorrência fechou (0.146.0) — NULL enquanto aberta.
                 'outcome' => $lesson->outcome?->value,
                 'outcome_label' => $lesson->outcome?->label(),
-                'can_record_outcome' => ! in_array((int) $lesson->class_id, $observing, true),
+                'can_record_outcome' => ! $readOnly,
                 'attendance_recorded' => $lesson->attendanceRecorded(),
                 // NULL enquanto não está consolidada: antes disso o que
                 // existe é só o rascunho de faltas, e mostrá-lo como

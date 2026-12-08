@@ -297,6 +297,70 @@ class RectifyClassificationHttpTest extends TestCase
         $this->assertSame(1, $this->liveRows());
     }
 
+    // ------------------------------------- a turma arquivada continua a retificar
+
+    /** Uma turma arquivada só se consulta — salvo a retificação de uma classificação publicada (product-direction §9.10). */
+    private function archiveClass(): void
+    {
+        DB::table('classes')->where('id', $this->class->id)->update(['archived_at' => now()]);
+    }
+
+    #[Test]
+    public function the_titular_of_a_personal_account_rectifies_on_an_archived_class_without_reactivating_it(): void
+    {
+        $this->setStates('closed', 'closed');
+        $this->archiveClass();
+
+        // O mesmo caminho, com a justificação obrigatória e a confirmação do período encerrado.
+        $this->rectifyAs($this->ana, ['reason' => 'other', 'note' => '  '])->assertSessionHasErrors('rectify');
+        $this->assertUntouched();
+
+        $this->rectifyAs($this->ana, ['closed_confirmed' => 1])
+            ->assertRedirect($this->showUrl())
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(1, $this->liveRows());
+        $live = DB::table('classifications')->where('rectifies_id', $this->carolina->id)->first();
+        $this->assertSame('entry_error', $live->rectification_reason);
+        $this->assertSame($this->ana->getKey(), (int) $live->rectified_by);
+        $this->assertNotNull(DB::table('classes')->where('id', $this->class->id)->value('archived_at'), 'a turma continua arquivada');
+    }
+
+    #[Test]
+    public function the_head_of_an_institution_rectifies_on_an_archived_class_and_an_observer_never_does(): void
+    {
+        $this->withoutVite();
+        $head = $this->institution();
+        $observer = $this->member(User::factory()->create());
+        $this->asTenant(fn () => $this->class->teachers()->syncWithoutDetaching([$observer->getKey() => ['role' => 'observer']]));
+        $this->setStates('closed', 'open');
+        $this->archiveClass();
+
+        $this->rectifyAs($observer, ['closed_confirmed' => 1])->assertForbidden();
+        $this->rectifyAs($this->ana, ['closed_confirmed' => 1])->assertForbidden();
+        $this->assertUntouched();
+
+        // O diálogo abre-se (leitura) e a página de retificações da instituição também.
+        $this->acting($head)->getJson($this->historyUrl($this->carolina))->assertOk();
+        $this->acting($head)->get("/classes/{$this->class->ulid}/retificacoes/{$this->period->ulid}")->assertOk();
+
+        $this->rectifyAs($head, ['closed_confirmed' => 1])->assertRedirect($this->showUrl())->assertSessionHasNoErrors();
+        $this->assertSame(1, $this->liveRows());
+        $this->assertSame($head->getKey(), (int) DB::table('classifications')->where('rectifies_id', $this->carolina->id)->value('rectified_by'));
+        $this->assertNotNull(DB::table('classes')->where('id', $this->class->id)->value('archived_at'));
+    }
+
+    #[Test]
+    public function an_observer_of_an_archived_class_in_a_personal_account_never_rectifies(): void
+    {
+        $observer = $this->member(User::factory()->create());
+        $this->asTenant(fn () => $this->class->teachers()->syncWithoutDetaching([$observer->getKey() => ['role' => 'observer']]));
+        $this->archiveClass();
+
+        $this->rectifyAs($observer)->assertForbidden();
+        $this->assertUntouched();
+    }
+
     // ------------------------------------------------------------- 6. tenant
 
     #[Test]

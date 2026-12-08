@@ -7,6 +7,7 @@ use App\Models\OrganizationType;
 use App\Models\SchoolClass;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Support\Facades\DB;
 
 /**
  * "Only my classes" (§23, the menu's central principle). Beyond tenant isolation,
@@ -17,9 +18,12 @@ use Illuminate\Auth\Access\Response;
  *  - `view`: quem leciona a turma, observadores incluídos (consulta);
  *  - `update`: titular e coprofessores — o observador consulta, não altera dados
  *    partilhados da turma (aulas, grupos, registos, medidas, caracterização…);
- *  - `manageRoster` e `assess`: o mesmo, e ainda a turma não pode estar arquivada
- *    (sem novas inscrições nem novas avaliações). Devolvem uma `Response` com a
- *    razão, para a pessoa ler «turma arquivada» em vez de um 403 seco.
+ *  - `manageRoster`, `assess` e também `update`: o mesmo, e ainda a turma não
+ *    pode estar arquivada. UMA TURMA ARQUIVADA SÓ SE CONSULTA, SE EXPORTA (com
+ *    autorização) E TEM HISTÓRICO (decisão de 2026-12-09, product-direction
+ *    §9.10): nenhuma escrita pedagógica ou administrativa corrente passa, e a
+ *    saída é a reativação (`restore`). Devolvem uma `Response` com a razão, para
+ *    a pessoa ler «turma arquivada» em vez de um 403 seco.
  * O que é estritamente pessoal (caderno, lembretes, sequências, atividades) não
  * passa por aqui: é do autor, observador ou não, turma arquivada ou não.
  */
@@ -160,8 +164,38 @@ class SchoolClassPolicy
         return true;
     }
 
-    /** Alterar dados partilhados da turma: titular e coprofessores, nunca observadores. */
-    public function update(User $user, SchoolClass $class): bool
+    /**
+     * Alterar dados partilhados da turma (editar, aulas, grupos, caracterização,
+     * medidas…): titular e coprofessores, nunca observadores, e nunca numa turma
+     * arquivada — essa só se consulta e reativa-se primeiro. As portas de `restore`
+     * e `archive` não passam por aqui, de propósito.
+     */
+    public function update(User $user, SchoolClass $class): Response
+    {
+        return $this->writeUnlessArchived($user, $class, self::consultationMessage());
+    }
+
+    /**
+     * Desistir de uma operação PENDENTE do próprio utilizador — descartar a
+     * pré-visualização de uma importação de lista, cancelar uma importação de
+     * correções por concluir. Só apaga dados temporários de preparação (a pasta
+     * do token, o ficheiro carregado): não altera nada da turma, por isso, ao
+     * contrário de `update`, continua a valer numa turma arquivada (decisão de
+     * 2026-12-09, product-direction §9.10). Observadores nunca.
+     */
+    public function discardPending(User $user, SchoolClass $class): bool
+    {
+        return $this->teachesAndWrites($user, $class);
+    }
+
+    /**
+     * Ter competência para escrever na turma, SEM olhar ao arquivo: titular ou
+     * coprofessor, nunca observador. Serve para quem precisa de saber «quem é de
+     * casa» (o histórico das exceções, a recuperação de registos eliminados, que
+     * dá a sua própria razão para a turma arquivada), e NUNCA para autorizar uma
+     * escrita — essas passam por `update` e pelas restantes portas.
+     */
+    public function hasWriteRole(User $user, SchoolClass $class): bool
     {
         return $this->teachesAndWrites($user, $class);
     }
@@ -236,17 +270,66 @@ class SchoolClassPolicy
     {
         $role = $class->teachers()->whereKey($user->getKey())->first()?->pivot?->role;
 
+        return self::abilitiesForRole(is_string($role) ? $role : null, $class->isArchived());
+    }
+
+    /**
+     * As mesmas respostas de `abilitiesFor` para VÁRIAS turmas, com UMA só
+     * consulta a `class_teachers` (as listas de elementos de avaliação perguntavam
+     * uma vez por turma). Chave = id da turma; `null` = quem pergunta não a leciona.
+     * Partilha com `abilitiesFor` a mesma função pura, para as duas não poderem divergir.
+     *
+     * @param  iterable<SchoolClass>  $classes
+     * @return array<int, array{observer: bool, archived: bool, canUpdate: bool, canManageRoster: bool, canAssess: bool, canWriteRecords: bool, canRestore: bool}|null>
+     */
+    public function abilitiesForMany(User $user, iterable $classes): array
+    {
+        $byId = [];
+
+        foreach ($classes as $class) {
+            $byId[(int) $class->getKey()] = $class;
+        }
+
+        if ($byId === []) {
+            return [];
+        }
+
+        /** @var array<int, string> $roles */
+        $roles = DB::table('class_teachers')
+            ->where('user_id', $user->getKey())
+            ->whereIn('class_id', array_keys($byId))
+            ->pluck('role', 'class_id')
+            ->all();
+
+        $result = [];
+
+        foreach ($byId as $id => $class) {
+            $result[$id] = self::abilitiesForRole(isset($roles[$id]) ? (string) $roles[$id] : null, $class->isArchived());
+        }
+
+        return $result;
+    }
+
+    /**
+     * A regra, pura: o papel na turma (`owner`, `co_teacher`, `observer` ou `null`) e
+     * se está arquivada. É a ÚNICA fonte de `abilitiesFor` e de `abilitiesForMany`.
+     *
+     * @return array{observer: bool, archived: bool, canUpdate: bool, canManageRoster: bool, canAssess: bool, canWriteRecords: bool, canRestore: bool}|null
+     */
+    private static function abilitiesForRole(?string $role, bool $archived): ?array
+    {
         if ($role === null) {
             return null;
         }
 
         $writes = $role !== 'observer';
-        $open = $writes && ! $class->isArchived();
+        $open = $writes && ! $archived;
 
         return [
             'observer' => $role === 'observer',
-            'archived' => $class->isArchived(),
-            'canUpdate' => $writes,
+            'archived' => $archived,
+            // Uma turma arquivada só se consulta: reativa-se (canRestore) antes de a alterar.
+            'canUpdate' => $open,
             'canManageRoster' => $open,
             'canAssess' => $open,
             'canWriteRecords' => $open,
@@ -265,6 +348,12 @@ class SchoolClassPolicy
         }
 
         return $class->isArchived() ? Response::deny($this->archivedMessage()) : Response::allow();
+    }
+
+    /** A frase única de «só para consulta» (editar a turma, aulas, grupos, horário, medidas…). */
+    public static function consultationMessage(): string
+    {
+        return (string) __('Esta turma está arquivada: está disponível só para consulta. Reative-a para a alterar.');
     }
 
     private function archivedMessage(): string

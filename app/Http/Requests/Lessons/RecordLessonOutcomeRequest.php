@@ -7,7 +7,9 @@ use App\Models\LessonNotHeldCause;
 use App\Models\LessonOutcome;
 use App\Models\TeacherAbsenceReason;
 use App\Models\TeacherStrikeSituation;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /**
@@ -19,11 +21,13 @@ use Illuminate\Validation\Rule;
  */
 class RecordLessonOutcomeRequest extends FormRequest
 {
-    public function authorize(): bool
+    public function authorize(): bool|Response
     {
         $lesson = $this->route('lesson');
 
-        return $lesson instanceof Lesson && $this->user()?->can('recordOutcome', $lesson) === true;
+        return $lesson instanceof Lesson && $this->user() !== null
+            ? Gate::forUser($this->user())->inspect('recordOutcome', $lesson)
+            : false;
     }
 
     /**

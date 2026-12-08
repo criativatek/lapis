@@ -245,8 +245,9 @@ class TimetableCorrectionTest extends TestCase
         $archived = $this->schoolClassFor($this->teacher, '8.º Z', 'MAT', 'Matemática');
         $this->inTenant(fn () => $archived->forceFill(['archived_at' => CarbonImmutable::now()])->save());
 
+        // Uma turma arquivada só se consulta: a autorização recusa-a, com a razão, antes da validação.
         $this->putSlot($slot, $archived, [], originalClass: $this->seventhC)
-            ->assertSessionHasErrors('class_id');
+            ->assertForbidden();
 
         $otherYear = $this->inTenant(fn (): AcademicYear => AcademicYear::factory()
             ->recycle($this->organization)

@@ -153,7 +153,8 @@ class DeletedRecordRecovery
 
     private function teaches(User $actor, SchoolClass $class): bool
     {
-        return Gate::forUser($actor)->allows('update', $class);
+        // `hasWriteRole` e não `update`: a turma arquivada tem a sua própria razão em `classBlock`.
+        return Gate::forUser($actor)->allows('hasWriteRole', $class);
     }
 
     private function classBlock(?SchoolClass $class, bool $teaches): ?string

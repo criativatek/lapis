@@ -292,7 +292,9 @@ class RosterImportController extends Controller
      */
     public function discard(Request $request, SchoolClass $class, string $token): RedirectResponse
     {
-        Gate::authorize('update', $class);
+        // `discardPending` e não `update`: só apaga a pasta temporária do utilizador, e desistir
+        // continua possível numa turma arquivada.
+        Gate::authorize('discardPending', $class);
 
         if ($this->tempStorage->belongsToClass($token, $class->id)) {
             $this->tempStorage->delete($token);

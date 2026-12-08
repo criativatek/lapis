@@ -137,7 +137,7 @@ describe('classes/Show — o que se oferece a quem só consulta', () => {
     it('numa turma arquivada o titular vê «Restaurar turma» e um observador não', () => {
         const archived = { archived: true, archived_at: '2026-12-01' };
 
-        const titular = mountPage(classAccess({ archived: true, canManageRoster: false, canAssess: false }), archived);
+        const titular = mountPage(classAccess({ archived: true, canUpdate: false, canManageRoster: false, canAssess: false }), archived);
         expect(titular.text()).toContain('Restaurar turma');
         expect(titular.find('[data-test="add-students-section"]').exists()).toBe(false);
 
@@ -154,6 +154,24 @@ describe('classes/Show — o que se oferece a quem só consulta', () => {
         expect(block.text()).toContain('terça-feira, 09:00–09:50');
         expect(block.text()).toContain('T1 · 12 alunos');
         expect(wrapper.find('#horario').exists()).toBe(false);
+    });
+
+    it('numa turma arquivada o titular lê o horário e os grupos, sem os editores nem «Editar turma»', () => {
+        const slots = [{ ulid: 's1', day_of_week: 2, starts_at: '09:00', ends_at: '09:50', starts_on: null, ends_on: null, already_in_vigor: false, requires_versioning: false, class_group_id: null, split_lesson_key: null, class_group_label: null }];
+        const groups = [{ ulid: 'g1', id: 1, label: 'T1', position: 1, archived: false, members_count: 12 }];
+        const wrapper = mountPage(
+            classAccess({ archived: true, canUpdate: false, canManageRoster: false, canAssess: false, canWriteRecords: false }),
+            { archived: true, archived_at: '2026-12-01' },
+            { recurringLessonSlots: slots, classGroups: groups },
+        );
+
+        const block = wrapper.get('[data-test="schedule-readonly"]');
+        expect(block.text()).toContain('terça-feira, 09:00–09:50');
+        expect(block.text()).toContain('T1 · 12 alunos');
+        expect(wrapper.find('#horario').exists()).toBe(false);
+        expect(wrapper.find('#grupos').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('Editar turma');
+        expect(wrapper.text()).toContain('Restaurar turma');
     });
 
     it('sem `classAccess` (página sem turma em vista) nada se esconde', () => {
