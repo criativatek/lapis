@@ -117,7 +117,7 @@ class AssessmentProfileVersionController extends Controller
         return to_route('assessment-profiles.versions', $assessmentProfile);
     }
 
-    public function duplicateForm(AssessmentProfile $assessmentProfile): Response|RedirectResponse
+    public function createDuplicate(AssessmentProfile $assessmentProfile): Response|RedirectResponse
     {
         Gate::authorize('create', AssessmentProfile::class);
 
@@ -134,7 +134,7 @@ class AssessmentProfileVersionController extends Controller
         ]);
     }
 
-    public function duplicate(Request $request, AssessmentProfile $assessmentProfile, DuplicateAssessmentProfile $duplicate): RedirectResponse
+    public function storeDuplicate(Request $request, AssessmentProfile $assessmentProfile, DuplicateAssessmentProfile $duplicate): RedirectResponse
     {
         Gate::authorize('create', AssessmentProfile::class);
 

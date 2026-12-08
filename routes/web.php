@@ -433,10 +433,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         ->middleware('module:assessment_profiles')->name('assessment-profiles.versions.compare');
     Route::delete('assessment-profiles/{assessment_profile}/draft', [AssessmentProfileVersionController::class, 'discard'])
         ->middleware('module:assessment_profiles')->name('assessment-profiles.draft.discard');
-    Route::get('assessment-profiles/{assessment_profile}/duplicate', [AssessmentProfileVersionController::class, 'duplicateForm'])
-        ->middleware('module:assessment_profiles')->name('assessment-profiles.duplicate-form');
-    Route::post('assessment-profiles/{assessment_profile}/duplicate', [AssessmentProfileVersionController::class, 'duplicate'])
-        ->middleware('module:assessment_profiles')->name('assessment-profiles.duplicate');
+    Route::get('assessment-profiles/{assessment_profile}/duplicate', [AssessmentProfileVersionController::class, 'createDuplicate'])
+        ->middleware('module:assessment_profiles')->name('assessment-profiles.duplicates.create');
+    Route::post('assessment-profiles/{assessment_profile}/duplicate', [AssessmentProfileVersionController::class, 'storeDuplicate'])
+        ->middleware('module:assessment_profiles')->name('assessment-profiles.duplicates.store');
 
     // Classes — the teacher's own turmas (gated by the classes module). Students
     // are enrolled from the class detail page.
