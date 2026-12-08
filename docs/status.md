@@ -5,7 +5,10 @@ versão em [CHANGELOG.md](../CHANGELOG.md); o "porquê" das decisões em [docs/a
 A orientação estratégica aprovada — modelos pessoal e institucional, Educação
 Especial e inclusão, articulação entre profissionais — está em
 [product-direction.md](product-direction.md) e condiciona as decisões de
-arquitetura seguintes.
+arquitetura seguintes. O referencial estratégico permanente de Educação Especial e
+Inclusão (EE01–EE24) está em
+[educacao-especial-referencial-funcional.md](educacao-especial-referencial-funcional.md):
+é referência para decisões de arquitetura; nada dele está implementado nem auditado.
 
 **Revisto a 2026-12-02**, sobre `origin/main` em `bfd9e4ce` (código da 0.201.1). Este documento é
 uma visão de conjunto: não lista versões nem repete o changelog. O modelo de
