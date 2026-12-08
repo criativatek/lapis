@@ -383,3 +383,116 @@ describe('Dashboard — primeiros passos (E12)', () => {
         expect(mountSteps({ dismissed: true, all_done: false }, false).findAll('a[href="/help/getting-started"]')).toHaveLength(1);
     });
 });
+
+/**
+ * «Prepare o ano letivo» dispensável (decisão de 2026-12-09): só com um ano letivo
+ * no contexto, ao alcance a pedido, e por ano letivo.
+ */
+describe('Dashboard — preparação do ano dispensável', () => {
+    const items = [
+        { id: 'academic_year', tier: 'essential' as const, name: 'Ano letivo ativo', description: 'd', completed: true, can_act: false, is_next: false, cta: null },
+        { id: 'assessment_profile', tier: 'assess' as const, name: 'Perfil de avaliação para este ano', description: 'd', completed: false, can_act: true, is_next: true, cta: null },
+    ];
+
+    function mountWith(options: { canWork?: boolean; yearUlid?: string } = {}) {
+        const base = data();
+
+        return mount(Dashboard, {
+            props: {
+                teacherName: 'Ana Teste',
+                readiness: { is_ready: false, can_work: options.canWork ?? true, items },
+                firstSteps: { dismissed: true, all_done: true, items: [] },
+                dashboard: { ...base, context: { ...base.context, academic_year: { ulid: options.yearUlid ?? 'y', label: '2026/27' } } },
+            },
+        });
+    }
+
+    beforeEach(() => {
+        window.localStorage.clear();
+    });
+
+    it('com ano letivo, a lista dispensa-se e fica a ligação para a repor', async () => {
+        const wrapper = mountWith();
+
+        expect(wrapper.find('[data-testid="readiness-checklist"]').exists()).toBe(true);
+        expect(wrapper.find('[data-test="restore-readiness"]').exists()).toBe(false);
+
+        await wrapper.get('[data-test="dismiss-readiness"]').trigger('click');
+
+        expect(wrapper.find('[data-testid="readiness-checklist"]').exists()).toBe(false);
+        expect(wrapper.get('[data-test="restore-readiness"]').text()).toBe('Mostrar preparação do ano');
+        // Os blocos de trabalho não se mexem.
+        expect(wrapper.find('[data-testid="dashboard-blocks"]').exists()).toBe(true);
+    });
+
+    it('a ligação repõe a lista', async () => {
+        const wrapper = mountWith();
+        await wrapper.get('[data-test="dismiss-readiness"]').trigger('click');
+        await wrapper.get('[data-test="restore-readiness"]').trigger('click');
+
+        expect(wrapper.find('[data-testid="readiness-checklist"]').exists()).toBe(true);
+        expect(wrapper.find('[data-test="restore-readiness"]').exists()).toBe(false);
+    });
+
+    it('a preferência persiste ao voltar a montar o painel', async () => {
+        await mountWith().get('[data-test="dismiss-readiness"]').trigger('click');
+
+        const again = mountWith();
+
+        expect(again.find('[data-testid="readiness-checklist"]').exists()).toBe(false);
+        expect(again.find('[data-test="restore-readiness"]').exists()).toBe(true);
+    });
+
+    it('é por ano letivo: um ano novo volta a mostrar a lista', async () => {
+        await mountWith({ yearUlid: 'y1' }).get('[data-test="dismiss-readiness"]').trigger('click');
+
+        const nextYear = mountWith({ yearUlid: 'y2' });
+
+        expect(nextYear.find('[data-testid="readiness-checklist"]').exists()).toBe(true);
+        expect(nextYear.find('[data-test="dismiss-readiness"]').exists()).toBe(true);
+        expect(mountWith({ yearUlid: 'y1' }).find('[data-testid="readiness-checklist"]').exists()).toBe(false);
+    });
+
+    it('é por pessoa e organização', async () => {
+        await mountWith().get('[data-test="dismiss-readiness"]').trigger('click');
+
+        pageProps.auth.user = { id: 8 };
+        const other = mountWith();
+        pageProps.auth.user = { id: 7 };
+
+        expect(other.find('[data-testid="readiness-checklist"]').exists()).toBe(true);
+    });
+
+    it('sem ano letivo a lista não se dispensa: é o único conteúdo', () => {
+        const wrapper = mountWith({ canWork: false });
+
+        expect(wrapper.find('[data-testid="readiness-checklist"]').exists()).toBe(true);
+        expect(wrapper.find('[data-test="dismiss-readiness"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="restore-readiness"]').exists()).toBe(false);
+    });
+
+    it('os botões têm alvo de toque de pelo menos 44 px no telemóvel', async () => {
+        const wrapper = mountWith();
+
+        expect(wrapper.get('[data-test="dismiss-readiness"]').classes()).toContain('min-h-11');
+
+        await wrapper.get('[data-test="dismiss-readiness"]').trigger('click');
+
+        expect(wrapper.get('[data-test="restore-readiness"]').classes()).toContain('min-h-11');
+    });
+
+    it('uma lista concluída não mostra nada, nem a ligação', () => {
+        const base = data();
+        const wrapper = mount(Dashboard, {
+            props: {
+                teacherName: 'Ana Teste',
+                readiness: { is_ready: true, can_work: true, items: [] },
+                firstSteps: { dismissed: true, all_done: true, items: [] },
+                dashboard: base,
+            },
+        });
+
+        expect(wrapper.find('[data-testid="readiness-checklist"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="restore-readiness"]').exists()).toBe(false);
+    });
+});

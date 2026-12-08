@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { ArrowRight, CheckCircle2, Circle } from '@lucide/vue';
+import { Button } from '@/components/ui/button';
 
 export type ReadinessItem = {
     id: string;
@@ -21,7 +22,11 @@ defineProps<{
     canWork: boolean;
     showGettingStartedLink: boolean;
     gettingStartedHref: string;
+    /** Só com um ano letivo no contexto: sem ele a lista é o único conteúdo do Painel e não se dispensa. */
+    dismissible?: boolean;
 }>();
+
+const emit = defineEmits<{ dismiss: [] }>();
 
 const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
     essential: 'Essencial',
@@ -33,7 +38,20 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
 <template>
     <section class="mx-auto w-full max-w-3xl" aria-labelledby="readiness-heading" data-testid="readiness-checklist">
         <div class="mb-5">
-            <h2 id="readiness-heading" class="text-lg font-semibold">{{ canWork ? 'Continue a preparar o ano letivo' : 'Prepare o ano letivo' }}</h2>
+            <div class="flex items-start justify-between gap-3">
+                <h2 id="readiness-heading" class="text-lg font-semibold">{{ canWork ? 'Continue a preparar o ano letivo' : 'Prepare o ano letivo' }}</h2>
+                <Button
+                    v-if="dismissible"
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    class="min-h-11 shrink-0 sm:min-h-9"
+                    data-test="dismiss-readiness"
+                    @click="emit('dismiss')"
+                >
+                    Dispensar a lista
+                </Button>
+            </div>
             <p class="mt-1 text-sm text-muted-foreground">
                 <template v-if="canWork">O painel já trabalha com o que existe. Só os passos «Para avaliar» são necessários para avaliar — horário, aulas, calendário e registos não dependem deles.</template>
                 <template v-else>O ano letivo é o único passo indispensável para começar; os restantes ajudam a ir mais longe e podem esperar.</template>

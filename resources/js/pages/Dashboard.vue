@@ -14,10 +14,12 @@ import WeekAgenda from '@/components/dashboard/WeekAgenda.vue';
 import { Button } from '@/components/ui/button';
 import { useDashboardLayout } from '@/composables/useDashboardLayout';
 import { useFreshDashboard } from '@/composables/useFreshDashboard';
+import { useReadinessDismissal } from '@/composables/useReadinessDismissal';
 import type { DashboardData } from '@/lib/dashboard';
 import { allDone, buildQueue } from '@/lib/dashboard';
 import type { BlockId, BlockWidth } from '@/lib/dashboardLayout';
 import { BLOCK_WIDTH, DEFAULT_ORDER, layoutStorageKey } from '@/lib/dashboardLayout';
+import { readinessDismissalKey } from '@/lib/readinessDismissal';
 
 // Same shape as ReadinessItem minus `is_next` — "Primeiros passos" is a
 // checklist of independent facts, not a sequence, so every unfinished item
@@ -122,6 +124,20 @@ const blockWidths = computed<Record<BlockId, BlockWidth>>(() => ({ ...BLOCK_WIDT
 const storageKey = computed(() => layoutStorageKey(page.props.auth.user?.id, page.props.auth.organization?.ulid));
 const layout = useDashboardLayout({ storageKey, available: availableBlocks, widths: blockWidths });
 const organiseButton = ref<HTMLButtonElement | null>(null);
+
+/*
+ * «PREPARE O ANO LETIVO» DISPENSÁVEL: com um ano letivo no contexto
+ * (`readiness.can_work`) a lista é guia e pode ser dispensada, ficando a uma
+ * ligação discreta de a repor; sem ano letivo é o único conteúdo e não se
+ * dispensa. Preferência só do browser, por pessoa, organização e ano letivo
+ * (um ano novo volta a mostrar a lista). Ver `lib/readinessDismissal.ts`.
+ */
+const readinessKey = computed(() =>
+    readinessDismissalKey(page.props.auth.user?.id, page.props.auth.organization?.ulid, props.dashboard.context.academic_year?.ulid),
+);
+const readinessDismissal = useReadinessDismissal(readinessKey);
+const showReadiness = computed(() => !props.readiness.is_ready && !readinessDismissal.dismissed.value);
+const canRestoreReadiness = computed(() => props.readiness.can_work && !props.readiness.is_ready && readinessDismissal.dismissed.value);
 </script>
 
 <template>
@@ -221,9 +237,11 @@ const organiseButton = ref<HTMLButtonElement | null>(null);
             </div>
 
             <ReadinessChecklist
-                v-if="!readiness.is_ready"
+                v-if="showReadiness"
                 :items="readiness.items"
                 :can-work="true"
+                dismissible
+                @dismiss="readinessDismissal.dismiss"
                 :show-getting-started-link="!showFirstSteps"
                 :getting-started-href="gettingStartedHref"
             />
@@ -256,6 +274,15 @@ const organiseButton = ref<HTMLButtonElement | null>(null);
                 @click="restoreFirstSteps"
             >
                 Mostrar primeiros passos
+            </button>
+            <button
+                v-if="canRestoreReadiness"
+                type="button"
+                class="inline-flex min-h-11 items-center rounded-md px-1 hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-9"
+                data-test="restore-readiness"
+                @click="readinessDismissal.restore"
+            >
+                Mostrar preparação do ano
             </button>
             <button
                 v-if="readiness.can_work && layout.canOrganise.value"
