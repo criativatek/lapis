@@ -192,6 +192,8 @@ class BasePagesCharacterizationTest extends TestCase
 
         if (is_string($value)) {
             $value = preg_replace('/\b[0-9a-z]{26}\b/', 'ULID', $value) ?? $value;
+            // Um ULID dentro de um URL codificado (`voltar=%2Fclasses%2F<ulid>…`) não tem fronteira de palavra antes.
+            $value = preg_replace('/(?<=%2F)[0-9a-z]{26}(?![0-9a-z])/', 'ULID', $value) ?? $value;
             // Database ids that travel inside a string: `period-12`, `?enrollment_id=3`, `&period=2`.
             $value = preg_replace(['/\bperiod-\d+\b/', '/([?&](?:enrollment_id|enrollment|period_id|period|student_id|student|class_id|class)=)\d+/'], ['period-ID', '${1}ID'], $value) ?? $value;
 
