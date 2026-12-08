@@ -188,5 +188,29 @@ describe('instruments/Grid — aluno que já não frequenta (E09)', () => {
             expect(wrapper.text()).toContain('nenhum aluno da turma estava inscrito nessa data');
             expect(wrapper.find('[data-testid="all-locked-path"]').exists()).toBe(false);
         });
+
+        it('keeps the old sentence when the element predates every enrollment, former students included', () => {
+            const wrapper = build(
+                [
+                    student(1, 'Aluno A', { accepts_scores: true, joined_after_instrument: true }),
+                    student(2, 'Aluno B', { accepts_scores: false, status_label: 'Saiu', score_lock_reason: 'x', joined_after_instrument: true }),
+                ],
+                { enrollmentExceptions: { can_grant: true, granted_by_owner: false, url: '/classes/c' } },
+                zero,
+            );
+
+            expect(wrapper.text()).toContain('nenhum aluno da turma estava inscrito nessa data');
+            expect(wrapper.text()).not.toContain('já saíram da turma');
+            expect(wrapper.find('[data-testid="all-locked-path"]').exists()).toBe(false);
+        });
+
+        it('names the page of the head of the organization, and gives an observer no instruction it cannot follow', () => {
+            const owner = build(allLocked(), { enrollmentExceptions: { can_grant: true, granted_by_owner: false, url: '/classes/c/enrollment-exceptions' } }, zero);
+            expect(owner.get('[data-testid="all-locked-link"]').text()).toContain('Autorizações excecionais');
+
+            const observer = build(allLocked(), { enrollmentExceptions: { can_grant: false, granted_by_owner: false, url: '/classes/c' } }, zero);
+            expect(observer.get('[data-testid="all-locked-path"]').text()).toContain('quem leciona a turma');
+            expect(observer.find('[data-testid="all-locked-link"]').exists()).toBe(false);
+        });
     });
 });
