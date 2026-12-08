@@ -1115,6 +1115,8 @@ class ImportCorrectionGrid
         return [
             'students_in_file' => count($grid->students),
             'students_ignored' => $ignored,
+            // Identified in the file = imported + ignored + left out.
+            'students_imported' => max(0, count($grid->students) - $ignored - count($blocked)),
             'students_without_participation' => $nonParticipants,
             'questions' => count($grid->items),
             'responses' => count($grid->results),

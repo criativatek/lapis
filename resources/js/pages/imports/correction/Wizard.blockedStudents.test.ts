@@ -62,7 +62,7 @@ function mountWizard(blockedStudents: typeof blocked | undefined, canConfirm = t
                 overall_item_id: null,
                 items: [],
                 students: [],
-                counts: { students_in_file: 3, questions: 0 },
+                counts: { students_in_file: 3, questions: 0, left_out: blockedStudents?.length ?? 0, to_import: 3 - (blockedStudents?.length ?? 0) },
                 issues: [],
                 can_confirm: canConfirm,
                 blocked_students: blockedStudents,
@@ -136,5 +136,24 @@ describe('imports/correction/Wizard — rows of students who no longer attend (E
         await openReview(wrapper);
 
         expect(wrapper.get('[data-testid="skip-blocked-error"]').text()).toContain('2 linhas não podem ser importadas');
+    });
+    it('tells identified, imported and excluded apart, and they add up', async () => {
+        const wrapper = mountWizard(blocked);
+        await openReview(wrapper);
+
+        const identified = Number(wrapper.get('[data-testid="count-identified"]').text());
+        const imported = Number(wrapper.get('[data-testid="count-imported"]').text());
+        const excluded = Number(wrapper.get('[data-testid="count-excluded"]').text());
+
+        expect([identified, imported, excluded]).toEqual([3, 1, 2]);
+        expect(imported + excluded).toBe(identified);
+    });
+
+    it('shows only the identified total when nobody is left out', async () => {
+        const wrapper = mountWizard([]);
+        await openReview(wrapper);
+
+        expect(wrapper.get('[data-testid="count-identified"]').text()).toBe('3');
+        expect(wrapper.find('[data-testid="count-excluded"]').exists()).toBe(false);
     });
 });

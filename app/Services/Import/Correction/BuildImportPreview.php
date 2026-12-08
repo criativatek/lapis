@@ -83,6 +83,7 @@ class BuildImportPreview
 
         $issues = $this->issues($grid, $mapping, $students, $items, $class, $instrument);
         $blocking = array_values(array_filter($issues, fn (array $issue): bool => $issue['severity'] === 'error'));
+        $blocked = $this->blocked($students, $this->appliedOn($mapping, $instrument));
 
         return [
             'source' => $grid->source->value,
@@ -104,14 +105,20 @@ class BuildImportPreview
             'reconciliation' => $this->reconciliation($grid, $groups),
             'items' => $items,
             'students' => $students,
-            'counts' => $this->counts($grid, $students, $items),
+            'counts' => [
+                ...$this->counts($grid, $students, $items),
+                // Identified in the file = to import + left out (former students
+                // that cannot take scores) + ignored + still unresolved.
+                'left_out' => count($blocked),
+                'to_import' => max(0, count(array_filter($students, fn (array $row): bool => $row['status'] === MatchSourceStudents::STATUS_MATCHED)) - count($blocked)),
+            ],
             'issues' => $issues,
             // Rows of students who no longer attend and whose exit is not proven
             // to come after this instrument (E09). Listed, never an error: the
             // teacher confirms leaving them out, or authorizes them on the class
             // page and reloads. Separate from `students`, which are the rows
             // that will be imported.
-            'blocked_students' => $this->blocked($students, $this->appliedOn($mapping, $instrument)),
+            'blocked_students' => $blocked,
             'can_confirm' => $blocking === [],
             'eligible_instruments' => $this->eligibleInstruments($class),
         ];

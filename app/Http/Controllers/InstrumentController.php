@@ -373,6 +373,29 @@ class InstrumentController extends Controller
     }
 
     /**
+     * Who may authorise scores for a student who left, and the page where it is
+     * done: the class page for a personal organization, the head-of-organization
+     * page in an institution. A member who cannot grant gets the sentence that
+     * says who can.
+     *
+     * @return array{can_grant: bool, granted_by_owner: bool, url: string}
+     */
+    protected function enrollmentExceptionsHint(Instrument $instrument): array
+    {
+        $class = $instrument->schoolClass;
+        $canGrant = Gate::allows('grantEnrollmentExceptions', $class);
+        $isPersonal = $class->organization->isPersonal();
+
+        return [
+            'can_grant' => $canGrant,
+            'granted_by_owner' => ! $canGrant && ! $isPersonal,
+            'url' => $canGrant && ! $isPersonal
+                ? route('classes.enrollment-exceptions.index', $class, false)
+                : route('classes.show', $class, false),
+        ];
+    }
+
+    /**
      * What the grid needs to know about the correction workflow: whether it is
      * closed (so the cells are read-only), whether it may be closed, and — when
      * it may not — why, so the disabled button can say so instead of sitting
@@ -593,6 +616,9 @@ class InstrumentController extends Controller
             'domainAssignment' => $domainAssignment->state($instrument),
             'can_edit' => Gate::allows('update', $instrument->schoolClass),
             'can_delete' => Gate::allows('update', $instrument->schoolClass) && ! $this->hasRecordedResults($instrument),
+            // E09: who can lift the lock on a former student's row, and where.
+            // Presentation only: the policy is asked again on every write.
+            'enrollmentExceptions' => $this->enrollmentExceptionsHint($instrument),
             'instrument' => [
                 'ulid' => $instrument->ulid,
                 'title' => $instrument->title,

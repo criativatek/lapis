@@ -124,6 +124,8 @@ const props = defineProps<{
     can_edit?: boolean;
     /** O elemento não tem resultados registados e o utilizador pode editar a turma: pode eliminar-se. */
     can_delete?: boolean;
+    /** E09: quem levanta o bloqueio de um antigo aluno e em que página (só apresentação). */
+    enrollmentExceptions?: { can_grant: boolean; granted_by_owner: boolean; url: string };
     /** Perguntas ainda sem domínio e o passo que o resolve (ver DomainAssignmentCallout). */
     domainAssignment?: DomainAssignment;
     /** As secções do teste; só se desenham quando há mais do que uma (um teste simples não mostra estrutura). */
@@ -1434,6 +1436,12 @@ function lockTitle(student: Student): string {
     return student.score_lock_reason ?? NO_LONGER_ATTENDING_TITLE;
 }
 
+/**
+ * O motivo do bloqueio por escrito, aberto com toque ou teclado: o `title` não existe em ecrãs táteis.
+ * Fechado por omissão, para não alargar a coluna do nome.
+ */
+const openLockReasons = reactive<Record<number, boolean>>({});
+
 /** Quem já não frequenta a turma só se consulta; o servidor recusa a escrita de qualquer forma. */
 function isRowLocked(student: Student): boolean {
     return student.accepts_scores === false;
@@ -1523,6 +1531,16 @@ const workflowBusy = ref(false);
  * button, no explanation, and a teacher with no way to find out what was wrong.
  * It is rendered on the page now, and the `title` is kept only as a bonus.
  */
+/**
+ * Todos os alunos a quem o elemento se aplicaria estão bloqueados por já não frequentarem a turma. Não é o
+ * caso de «não havia ninguém inscrito» (esse mantém a sua frase): aqui há alunos, e é o bloqueio que os fecha.
+ */
+const allStudentsLocked = computed(
+    () =>
+        props.students.some((student) => isRowLocked(student)) &&
+        props.students.every((student) => isRowLocked(student) || student.joined_after_instrument),
+);
+
 const completeBlockedReason = computed<string | null>(() => {
     if (props.instrument.is_completed || isCancelled.value) {
         return null;
@@ -1547,6 +1565,10 @@ const completeBlockedReason = computed<string | null>(() => {
     // to resolve and nothing to conclude. The count was telling the truth; it
     // was answering a question nobody had asked (§2).
     if (props.instrument.applicable_count === 0) {
+        if (allStudentsLocked.value) {
+            return 'Todos os alunos deste elemento de avaliação já saíram da turma, por isso as pontuações estão bloqueadas e não há nada a concluir.';
+        }
+
         // A MESMA data, escrita da MESMA maneira que no cabeçalho: a mesma
         // página não pode escrever a mesma data de duas formas diferentes.
         return `Esta avaliação está datada de ${appliedOnLabel.value} e nenhum aluno da turma estava inscrito nessa data, por isso não se aplica a ninguém. Corrija a data da avaliação em «Editar elemento de avaliação».`;
@@ -1583,6 +1605,8 @@ const pendingNamesText = computed<string | null>(() => {
 
     return `${names.slice(0, 3).join(', ')} e mais ${names.length - 3}`;
 });
+
+const applicableIsZero = computed(() => props.instrument.applicable_count === 0 && dirtyCount.value === 0);
 
 const completeHint = computed(() => completeBlockedReason.value ?? 'Declarar a correção concluída.');
 
@@ -1845,6 +1869,19 @@ function revertCancellation(): void {
             role="status"
         >
             <p class="font-medium">{{ completeBlockedReason }}</p>
+            <p v-if="allStudentsLocked && applicableIsZero && enrollmentExceptions" class="mt-0.5" data-testid="all-locked-path">
+                <template v-if="enrollmentExceptions.can_grant">
+                    Indique a data de saída de cada aluno ou dê uma autorização excecional, em «Alunos que já não integram a turma».
+                    <Link :href="enrollmentExceptions.url" class="font-medium underline" data-testid="all-locked-link">Abrir a página da turma</Link>
+                </template>
+                <template v-else-if="enrollmentExceptions.granted_by_owner">
+                    Nesta organização, a data de saída e as autorizações excecionais são dadas pelo responsável da organização: peça-lhe que as indique.
+                </template>
+                <template v-else>
+                    Indique a data de saída de cada aluno ou peça uma autorização excecional, na página da turma.
+                    <Link :href="enrollmentExceptions.url" class="font-medium underline" data-testid="all-locked-link">Abrir a página da turma</Link>
+                </template>
+            </p>
             <p v-if="pendingNamesText" class="mt-0.5">
                 Por avaliar: <strong>{{ pendingNamesText }}</strong>.
             </p>
@@ -2030,12 +2067,17 @@ function revertCancellation(): void {
                                   seventeenth column of chrome would push the
                                   questions further off screen (§9).
                                 -->
-                                <span
+                                <button
                                     v-if="isRowLocked(student)"
-                                    class="rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                                    type="button"
+                                    class="inline-flex min-h-6 items-center gap-1 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground print:hidden"
                                     :title="lockTitle(student)"
+                                    :aria-expanded="openLockReasons[student.enrollment_id] === true"
+                                    :aria-controls="`lock-reason-${student.enrollment_id}`"
+                                    :aria-label="`Já não frequenta: ${student.name}. Ver o motivo do bloqueio.`"
                                     data-testid="no-longer-attending"
-                                >Já não frequenta</span>
+                                    @click="openLockReasons[student.enrollment_id] = !openLockReasons[student.enrollment_id]"
+                                >Já não frequenta<ChevronDown class="size-3 transition-transform" :class="openLockReasons[student.enrollment_id] ? 'rotate-180' : ''" aria-hidden="true" /></button>
 
                                 <!-- Saiu, mas este elemento foi aplicado antes da saída: a linha
                                      edita-se, e o selo diz porque difere das outras. -->
@@ -2072,6 +2114,13 @@ function revertCancellation(): void {
                                     </option>
                                 </select>
                             </div>
+                            <!-- O motivo por escrito: o `title` do selo não aparece em ecrãs táteis. -->
+                            <p
+                                v-if="isRowLocked(student) && openLockReasons[student.enrollment_id]"
+                                :id="`lock-reason-${student.enrollment_id}`"
+                                class="mt-1 max-w-xs text-[11px] leading-snug whitespace-normal text-muted-foreground print:hidden"
+                                data-testid="no-longer-attending-reason"
+                            >{{ lockTitle(student) }}</p>
                         </td>
 
                         <template v-for="{ key, item, columnIndex, section } in columns" :key="key">

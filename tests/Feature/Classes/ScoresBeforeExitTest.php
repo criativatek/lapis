@@ -228,6 +228,18 @@ class ScoresBeforeExitTest extends TestCase
                 ->where('students.0.status_label', fn ($label) => is_string($label) && $label !== ''));
     }
 
+    #[Test]
+    public function the_grid_says_who_can_authorise_and_where_for_a_personal_organization(): void
+    {
+        [$instrument] = $this->instrumentAppliedOn('2026-11-10');
+
+        $this->actingAs($this->teacher)->get("/instruments/{$instrument->ulid}")
+            ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('enrollmentExceptions.can_grant', true)
+                ->where('enrollmentExceptions.granted_by_owner', false)
+                ->where('enrollmentExceptions.url', "/classes/{$this->class->ulid}"));
+    }
+
     // ------------------------------------------------------- recording the exit date
 
     #[Test]

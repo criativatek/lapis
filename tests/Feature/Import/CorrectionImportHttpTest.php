@@ -495,6 +495,9 @@ class CorrectionImportHttpTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->has('preview.blocked_students', 1)
                 ->where('preview.blocked_students.0.reason', 'no_exit_date')
+                ->where('preview.counts.students_in_file', 3)
+                ->where('preview.counts.to_import', 2)
+                ->where('preview.counts.left_out', 1)
                 ->where('preview.can_confirm', true));
 
         // Without the field: refused with a message that counts the rows. Nothing written.
@@ -515,7 +518,7 @@ class CorrectionImportHttpTest extends TestCase
         $this->actingAs($this->teacher)
             ->post("/imports/correction/{$import->ulid}/confirm", ['skip_blocked_students' => true])
             ->assertRedirect()
-            ->assertSessionHas('inertia.flash_data', fn ($flash): bool => str_contains((string) ($flash['toast']['message'] ?? ''), 'Uma linha ficou de fora')
+            ->assertSessionHas('inertia.flash_data', fn ($flash): bool => str_contains((string) ($flash['toast']['message'] ?? ''), 'Alunos identificados no ficheiro: 3; importados: 2; excluídos: 1')
                 && str_contains((string) ($flash['toast']['message'] ?? ''), 'sem data de saída registada: 1'));
 
         app(CurrentOrganization::class)->runFor($this->organization, function () use ($mapping): void {

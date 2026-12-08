@@ -2773,9 +2773,27 @@ const typeName = computed(
                     </div>
                 </template>
                 <div>
-                    <dt class="inline text-muted-foreground">Alunos:</dt>
-                    <dd class="inline">
+                    <dt class="inline text-muted-foreground">
+                        Alunos identificados no ficheiro:
+                    </dt>
+                    <dd class="inline" data-testid="count-identified">
                         {{ preview.counts.students_in_file }}
+                    </dd>
+                </div>
+                <div v-if="blockedStudents.length || preview.counts.left_out">
+                    <dt class="inline text-muted-foreground">
+                        Alunos importados:
+                    </dt>
+                    <dd class="inline" data-testid="count-imported">
+                        {{ preview.counts.to_import }}
+                    </dd>
+                </div>
+                <div v-if="blockedStudents.length || preview.counts.left_out">
+                    <dt class="inline text-muted-foreground">
+                        Alunos excluídos (já não frequentam a turma):
+                    </dt>
+                    <dd class="inline" data-testid="count-excluded">
+                        {{ blockedStudents.length }}
                     </dd>
                 </div>
                 <div v-if="!simple">

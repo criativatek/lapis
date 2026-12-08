@@ -350,6 +350,8 @@ class CorrectionImportController extends Controller
             return $message;
         }
 
+        $inFile = (int) ($import->summary['students_in_file'] ?? 0);
+        $imported = (int) ($import->summary['students_imported'] ?? 0);
         $noExitDate = (int) ($import->summary['students_left_out_no_exit_date'] ?? 0);
         $afterExit = (int) ($import->summary['students_left_out_applied_after_exit'] ?? 0);
 
@@ -358,9 +360,12 @@ class CorrectionImportController extends Controller
             $afterExit > 0 ? 'elemento aplicado depois da saída: '.$afterExit : null,
         ]));
 
-        return $message.' '.($leftOut === 1
-            ? __('Uma linha ficou de fora porque o aluno já não frequenta a turma (:reasons).', ['reasons' => implode('; ', $reasons)])
-            : __(':count linhas ficaram de fora porque os alunos já não frequentam a turma (:reasons).', ['count' => $leftOut, 'reasons' => implode('; ', $reasons)]));
+        return $message.' '.__('Alunos identificados no ficheiro: :inFile; importados: :imported; excluídos: :count, porque já não frequentam a turma (:reasons).', [
+            'inFile' => $inFile,
+            'imported' => $imported,
+            'count' => $leftOut,
+            'reasons' => implode('; ', $reasons),
+        ]);
     }
 
     /**
