@@ -144,7 +144,7 @@ function submit(): void {
             <InputError :message="limitError" />
             <div class="flex items-center gap-2">
                 <Button type="submit" :disabled="form.processing || missingPrerequisite">Criar turma</Button>
-                <Button as-child variant="ghost">
+                <Button as-child variant="ghost" class="min-h-11 md:min-h-0">
                     <Link href="/classes" data-test="cancel">Cancelar</Link>
                 </Button>
             </div>

@@ -61,6 +61,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **«Configurar horários»** só aparece com o módulo das aulas.
 - **O menu «Retificações»** só aparece em organizações institucionais (a página só existe aí).
 - **«Editar» passa a «Ver»** nos anos letivos, para quem os consulta sem os poder gerir.
+- **Escolher o ano letivo não aceita redirecionamentos externos:** a página de regresso é sempre uma
+  rota interna resolvida pelo servidor, nunca o endereço recebido no cabeçalho do pedido.
+- **Estratégias e Medidas** já não pede confirmação ao sair sem ter alterado nada (o formulário nascia
+  «sujo» quando o tipo inicial tem enquadramento legal).
+- **Pequenos acertos:** o ano letivo aberto em modo de consulta não se intitula «Editar»; «1 aluno» no
+  singular nos cartões das turmas; espaço em falta na legenda da Pauta («…na escala Escala 1 a 5»); a Pauta
+  não falha quando o perfil não tem modo de arredondamento; alvos tocáveis de 44px em ecrãs estreitos nas
+  ligações novas.
 
 ## [0.219.1] — 2026-12-08
 

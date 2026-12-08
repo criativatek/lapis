@@ -98,10 +98,10 @@ function formatDate(iso: string): string {
             </Button>
             <!-- O ano do chip é o contexto; os outros anos continuam a um clique,
                  e as arquivadas têm a sua lista, que abrange todos os anos. -->
-            <Button v-if="canShowAllYears && yearFilter && yearFilter.otherYearsCount > 0" as-child variant="outline" size="sm">
+            <Button v-if="canShowAllYears && yearFilter && yearFilter.otherYearsCount > 0" as-child variant="outline" size="sm" class="min-h-11 md:min-h-0">
                 <Link href="/classes?ano=todos" data-test="show-all-years">Ver todos os anos letivos</Link>
             </Button>
-            <Button v-else-if="yearFilter?.showingAll && yearFilter.label" as-child variant="outline" size="sm">
+            <Button v-else-if="yearFilter?.showingAll && yearFilter.label" as-child variant="outline" size="sm" class="min-h-11 md:min-h-0">
                 <Link href="/classes" data-test="show-selected-year">Só {{ yearFilter.label }}</Link>
             </Button>
         </div>
@@ -162,7 +162,7 @@ function formatDate(iso: string): string {
                     {{ schoolClass.subject }} · {{ schoolClass.academic_year }}<template v-if="schoolClass.grade_level"> · {{ schoolClass.grade_level }}</template>
                 </p>
                 <p class="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground">
-                    <Users class="size-4" /> {{ schoolClass.students_count }} alunos
+                    <Users class="size-4" /> {{ schoolClass.students_count }} {{ schoolClass.students_count === 1 ? 'aluno' : 'alunos' }}
                 </p>
                 <p v-if="viewingArchived" class="mt-1 text-xs text-muted-foreground">
                     <template v-if="schoolClass.is_eligible_for_deletion">Elegível para eliminação definitiva</template>

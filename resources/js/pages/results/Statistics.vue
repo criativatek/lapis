@@ -1466,12 +1466,12 @@ const studentRows = computed(() => {
                     <Link :href="`/classes/${schoolClass.ulid}/results`" class="text-primary hover:underline">
                         Grelha de resultados →
                     </Link>
-                    <Link :href="`/classes/${schoolClass.ulid}/classifications${statistics.selected_period ? `/${statistics.selected_period.ulid}` : ''}`" class="text-primary hover:underline">
+                    <Link :href="`/classes/${schoolClass.ulid}/classifications${statistics.selected_period ? `/${statistics.selected_period.ulid}` : ''}`" class="text-primary hover:underline inline-flex min-h-11 items-center md:min-h-0">
                         Classificações →
                     </Link>
                     <Link
                         :href="`/classes/${schoolClass.ulid}/pauta-avaliacao${statistics.selected_period ? `/${statistics.selected_period.ulid}` : ''}`"
-                        class="text-primary hover:underline"
+                        class="text-primary hover:underline inline-flex min-h-11 items-center md:min-h-0"
                         data-test="link-pauta"
                     >
                         Pauta →

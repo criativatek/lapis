@@ -529,6 +529,11 @@ function removeFraming(): void {
 }
 
 resetAutomaticFraming();
+// O enquadramento automático acima já é o ESTADO INICIAL do formulário (um tipo
+// com enquadramento legal nasce em «auto»), não uma edição do professor: sem
+// reancorar os valores por omissão, `isDirty` nascia verdadeiro e sair da página
+// pedia confirmação sem ninguém ter tocado em nada. Não altera o que se envia.
+form.defaults();
 
 function selectAllEnrollments(): void {
     form.enrollment_ids = selectableEnrollments.value.map((enrollment) => enrollment.id);

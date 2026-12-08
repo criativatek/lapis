@@ -380,12 +380,12 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                     </Link>
                     <!-- The decision is taken here; that page is where it is
                          formalised — the pauta, the states, the publication. -->
-                    <Link :href="`/classes/${schoolClass.ulid}/classifications${selectedPeriod ? `/${selectedPeriod.ulid}` : ''}`" class="text-primary hover:underline">
+                    <Link :href="`/classes/${schoolClass.ulid}/classifications${selectedPeriod ? `/${selectedPeriod.ulid}` : ''}`" class="text-primary hover:underline inline-flex min-h-11 items-center md:min-h-0">
                         Gerir classificações →
                     </Link>
                     <Link
                         :href="`/classes/${schoolClass.ulid}/pauta-avaliacao${selectedPeriod ? `/${selectedPeriod.ulid}` : ''}`"
-                        class="text-primary hover:underline"
+                        class="text-primary hover:underline inline-flex min-h-11 items-center md:min-h-0"
                         data-test="link-pauta"
                     >
                         Pauta →

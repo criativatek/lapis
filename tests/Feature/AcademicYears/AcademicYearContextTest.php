@@ -196,6 +196,37 @@ class AcademicYearContextTest extends TestCase
             ->assertRedirect(route('dashboard'));
     }
 
+    #[Test]
+    public function a_crafted_referer_never_turns_the_redirect_into_an_open_redirect(): void
+    {
+        $user = User::factory()->create();
+        $organization = $user->personalOrganization();
+        $this->createAcademicYear($organization, 2026, AcademicYearStatus::Active);
+        $selectedYear = $this->createAcademicYear($organization, 2025);
+        $host = parse_url(config('app.url'), PHP_URL_HOST) ?: 'localhost';
+
+        $referers = [
+            "http://{$host}//example.com",
+            "http://{$host}///example.com",
+            "http://{$host}/\\example.com",
+            "http://{$host}/%2F%2Fexample.com",
+            "http://{$host}/%5Cexample.com",
+            'http://example.com/subjects',
+            '//example.com',
+        ];
+
+        foreach ($referers as $referer) {
+            $response = $this->actingAs($user)
+                ->withHeader('referer', $referer)
+                ->post(route('academic-years.select', $selectedYear));
+
+            $response->assertRedirect();
+            $location = $response->headers->get('Location');
+            $this->assertStringNotContainsString('example.com', (string) $location, $referer);
+            $this->assertSame($host, parse_url((string) $location, PHP_URL_HOST) ?: $host, $referer);
+        }
+    }
+
     private function createAcademicYear(
         Organization $organization,
         int $startYear,

@@ -65,12 +65,12 @@ const initial = {
 </script>
 
 <template>
-    <Head :title="`Editar ${academicYear.label}`" />
+    <Head :title="`${canManage ? 'Editar' : 'Ano letivo'} ${academicYear.label}`" />
 
     <div class="mx-auto w-full max-w-3xl space-y-6 p-4">
         <Heading
-            :title="`Editar ${academicYear.label}`"
-            description="Ajuste o ano letivo, os seus períodos e os dias em que não há aula."
+            :title="`${canManage ? 'Editar' : 'Ano letivo'} ${academicYear.label}`"
+            :description="canManage ? 'Ajuste o ano letivo, os seus períodos e os dias em que não há aula.' : 'Consulta do ano letivo, dos seus períodos e dos dias em que não há aula.'"
         />
 
         <p

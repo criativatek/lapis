@@ -789,7 +789,10 @@ Ficam como proposta, sem implementação: breadcrumbs; reorganização de menus;
 contexto do ano letivo no Painel; e a regra de permissões das ações de edição da
 turma para quem a observa (a política `SchoolClassPolicy` usa a mesma condição
 para ler e para alterar, pelo que um observador pode editar e arquivar a turma e
-gerir a lista de alunos).
+gerir a lista de alunos). **Regra sugerida (por aprovar):** `update`, `archive`, `restore` e a
+gestão da lista (inscrever, importar, fotografias) só para o titular e os coprofessores;
+o observador fica apenas com a leitura. Falta decidir os elementos e as grelhas, hoje
+também abertos ao observador pela mesma condição.
 
 ### 6.5 Ligações ao que já existe
 
