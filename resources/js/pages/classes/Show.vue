@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useClassAccess } from '@/composables/useClassAccess';
 import { statusToneClasses } from '@/lib/statusTone';
 import { preparePhotoForUpload } from '@/lib/studentPhoto';
 
@@ -194,6 +195,9 @@ const props = defineProps<{
     /** O cartão «Caderno da turma»: só o número dos registos de quem olha. */
     notebook?: { count: number };
 }>();
+
+// O que o servidor diz que esta pessoa pode fazer na turma (observador, arquivada).
+const { canUpdate, canManageRoster, canRestore } = useClassAccess();
 
 /**
  * «Acompanhamento» straight from the roll — the same (turma, inscrição) pair
@@ -706,7 +710,7 @@ function deleteResult(student: Student): void {
                 <div class="flex flex-wrap items-center justify-end gap-2">
                     <template v-if="!schoolClass.archived">
                         <Button
-                            v-if="schoolClass.status === 'preparation'"
+                            v-if="canUpdate && schoolClass.status === 'preparation'"
                             type="button"
                             size="sm"
                             class="min-h-11 sm:min-h-9"
@@ -714,7 +718,7 @@ function deleteResult(student: Student): void {
                         >
                             Ativar turma
                         </Button>
-                        <Button as-child variant="outline" size="sm">
+                        <Button v-if="canUpdate" as-child variant="outline" size="sm">
                             <Link
                                 :href="`/classes/${schoolClass.ulid}/edit`"
                                 :aria-label="`Editar turma ${schoolClass.label}`"
@@ -726,7 +730,7 @@ function deleteResult(student: Student): void {
                              visível para uma turma ativa ou em preparação é
                              arquivar, nunca eliminar. -->
                         <Button
-                            v-if="schoolClass.status === 'preparation' || schoolClass.status === 'active'"
+                            v-if="canUpdate && (schoolClass.status === 'preparation' || schoolClass.status === 'active')"
                             type="button"
                             variant="outline"
                             size="sm"
@@ -745,7 +749,7 @@ function deleteResult(student: Student): void {
                         </Button>
                     </template>
                     <template v-else>
-                        <Button type="button" variant="outline" size="sm" @click="restoreClass">
+                        <Button v-if="canRestore" type="button" variant="outline" size="sm" class="min-h-11 sm:min-h-9" @click="restoreClass">
                             <ArchiveRestore class="size-4" /> Restaurar turma
                         </Button>
                         <Button
@@ -847,7 +851,7 @@ function deleteResult(student: Student): void {
         >
             <p>Esta turma ainda não tem perfil de avaliação associado.</p>
             <form
-                v-if="availableProfiles.length"
+                v-if="availableProfiles.length && canUpdate"
                 class="flex flex-wrap items-center gap-2"
                 @submit.prevent="assignProfile"
             >
@@ -871,7 +875,7 @@ function deleteResult(student: Student): void {
                     >Associar</Button
                 >
             </form>
-            <p v-else class="text-xs" data-test="no-available-profiles">
+            <p v-else-if="canUpdate" class="text-xs" data-test="no-available-profiles">
                 Não há perfis disponíveis para {{ schoolClass.subject }}<template v-if="profilesInPreparation"> (há perfis ainda em preparação)</template>.
                 <template v-if="canManageProfiles">
                     <Link href="/assessment-profiles" class="font-medium underline">
@@ -885,7 +889,7 @@ function deleteResult(student: Student): void {
             />
         </div>
 
-        <div v-if="recurringLessonSlots != null && !schoolClass.archived" id="horario">
+        <div v-if="recurringLessonSlots != null && !schoolClass.archived && canUpdate" id="horario">
             <LessonScheduleEditor
                 :class-id="schoolClass.id"
                 :slots="recurringLessonSlots"
@@ -900,7 +904,7 @@ function deleteResult(student: Student): void {
             horário — sem o módulo das aulas, não há tempos onde usar um grupo.
         -->
         <ClassGroupsSection
-            v-if="classGroups != null && !schoolClass.archived"
+            v-if="classGroups != null && !schoolClass.archived && canUpdate"
             id="grupos"
             :class-ulid="schoolClass.ulid"
             :groups="classGroups"
@@ -911,7 +915,7 @@ function deleteResult(student: Student): void {
         <!-- Uma turma arquivada não recebe alunos pela interface: tem de ser
              restaurada primeiro. (O servidor, hoje, não o recusa — ver nota
              do E12; isto é apresentação.) -->
-        <section v-if="!schoolClass.archived" class="space-y-3" data-test="add-students-section">
+        <section v-if="!schoolClass.archived && canManageRoster" class="space-y-3" data-test="add-students-section">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-sm font-semibold">Adicionar aluno</h2>
                 <div class="flex flex-wrap items-center gap-2">
@@ -1056,6 +1060,7 @@ function deleteResult(student: Student): void {
                                     maxlength="64"
                                     inputmode="text"
                                     class="w-40 rounded-md border border-border bg-background px-2 py-1 tabular-nums"
+                                    :disabled="!canManageRoster"
                                     placeholder="—"
                                 />
                             </td>
@@ -1063,7 +1068,7 @@ function deleteResult(student: Student): void {
                     </tbody>
                 </table>
 
-                <div class="flex items-center justify-end gap-3">
+                <div v-if="canManageRoster" class="flex items-center justify-end gap-3">
                     <p
                         v-if="processNumberForm.recentlySuccessful"
                         class="text-sm text-emerald-600"
@@ -1209,6 +1214,7 @@ function deleteResult(student: Student): void {
                                     <FileUp class="size-4" />
                                 </Button>
                                 <Button
+                                    v-if="canManageRoster"
                                     variant="ghost"
                                     size="icon"
                                     class="size-11"
@@ -1224,6 +1230,7 @@ function deleteResult(student: Student): void {
                                      leva a mesma razão a quem não vê o
                                      tooltip. -->
                                 <Button
+                                    v-if="canManageRoster"
                                     variant="ghost"
                                     size="icon"
                                     class="size-11"
@@ -1325,7 +1332,7 @@ function deleteResult(student: Student): void {
 
         <!-- O mesmo «Concluir» do topo, no fim da lista: numa turma de trinta
              alunos o de cima já saiu do ecrã. Navegação pura, mesmo destino. -->
-        <div v-if="students.length && !schoolClass.archived" class="flex justify-end">
+        <div v-if="students.length && !schoolClass.archived && canManageRoster" class="flex justify-end">
             <Button as-child size="sm" class="min-h-11 w-full sm:w-auto">
                 <Link href="/classes">Concluir</Link>
             </Button>

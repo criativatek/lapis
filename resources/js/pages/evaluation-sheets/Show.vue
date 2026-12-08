@@ -13,6 +13,7 @@ import FormalMomentNotice from '@/components/evaluation-sheets/FormalMomentNotic
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { useClassAccess } from '@/composables/useClassAccess';
 import { SAFETY_PX, fitNotice, fitToPage, usableAreaPx } from '@/lib/printFit';
 import type {
     EvaluationSheet,
@@ -104,7 +105,9 @@ const decisionError = computed<string | null>(
     () => ((page.props.errors as Record<string, string> | undefined)?.final_value ?? null),
 );
 
-const canDecideHere = computed(() => props.schoolClass.has_profile && selectedPeriod.value !== null);
+// Decidir domínios é avaliar: não se oferece a quem só consulta (observador, turma arquivada).
+const { canAssess } = useClassAccess();
+const canDecideHere = computed(() => canAssess.value && props.schoolClass.has_profile && selectedPeriod.value !== null);
 
 function openDecision(student: EvaluationSheetStudent): void {
     if (!canDecideHere.value) {

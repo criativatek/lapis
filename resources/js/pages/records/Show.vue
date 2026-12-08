@@ -7,6 +7,7 @@ import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import { Spinner } from '@/components/ui/spinner';
 import { useAiTextPrivacyGuard } from '@/composables/useAiTextPrivacyGuard';
+import { useClassAccess } from '@/composables/useClassAccess';
 import { todayInTimeZone } from '@/lib/appDate';
 import HomeworkGrid from './HomeworkGrid.vue';
 
@@ -68,6 +69,9 @@ const props = defineProps<{
     incidentRewrite?: IncidentRewriteSuggestion | null;
     incidentRewriteError?: { message: string } | null;
 }>();
+
+// Registar é escrever na turma: não se oferece a quem só a consulta (observador, turma arquivada).
+const { canWriteRecords } = useClassAccess();
 
 // Fixed lists for the type-specific fields — mirror the backend enums
 // (HomeworkStatus/ParticipationLevel/ActivityEvaluation), never fetched:
@@ -464,7 +468,7 @@ watch(
                 <Link v-if="!backUrl" href="/records" class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline" data-test="back-to-list">Registos</Link>
             </div>
             <div class="flex flex-wrap gap-x-4">
-                <Link :href="registerHomeworkHref" class="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline" data-test="register-homework-link">Registar TPC da turma</Link>
+                <Link v-if="canWriteRecords" :href="registerHomeworkHref" class="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline" data-test="register-homework-link">Registar TPC da turma</Link>
                 <Link :href="panoramaHref" class="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline" data-test="panorama-link">Panorama da turma</Link>
             </div>
         </div>
@@ -479,7 +483,7 @@ watch(
             {{ periodsNotice }}
         </p>
 
-        <form ref="formElement" class="scroll-mt-4 space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit">
+        <form v-if="canWriteRecords" ref="formElement" class="scroll-mt-4 space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit">
             <!-- Em que fase se está. Sem isto o cartão é só campos, e o botão
             no fundo tinha de carregar sozinho a diferença entre compor e
             confirmar — que era exactamente o que falhava (SUP-B7K823). -->
@@ -784,7 +788,7 @@ watch(
                     </div>
                     <p class="mt-1 text-sm text-muted-foreground">{{ record.description }}</p>
                 </div>
-                <div class="flex shrink-0 items-center gap-1">
+                <div v-if="canWriteRecords" class="flex shrink-0 items-center gap-1">
                     <button
                         type="button"
                         class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40"

@@ -23,6 +23,7 @@ vi.mock('@inertiajs/vue3', async () => {
 
     return {
         useForm: actual.useForm as unknown,
+        usePage: () => ({ props: {} }),
         Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
         Link: defineComponent({
             inheritAttrs: false,

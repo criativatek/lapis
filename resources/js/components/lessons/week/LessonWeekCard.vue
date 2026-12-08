@@ -442,7 +442,7 @@ function scheduleLabel(event: WeekLesson['day_events'][number]): string {
                     <!-- Uma aula que não se realizou não tem sumário (0.194.1): nem
                          se escreve nem se projeta. Fica «Abrir aula». -->
                     <Button
-                        v-if="attendanceApplies"
+                        v-if="attendanceApplies && lesson.can_update !== false"
                         type="button"
                         variant="outline"
                         class="min-h-11 flex-[1_1_calc(50%-0.5rem)] sm:min-h-9 sm:flex-none"

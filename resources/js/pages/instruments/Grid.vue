@@ -98,7 +98,9 @@ type ScoreSaveResult = { written: number; versions: ScoreVersion[]; stale: Stale
 
 type StateOption = { value: string; label: string; carries_value: boolean; resolves: boolean };
 
-const props = defineProps<{
+// `can_edit` sem valor por omissão: uma prop booleana ausente seria `false` e deixaria a grelha só de
+// leitura; ausente quer dizer «o servidor não disse», e aí nada se esconde (a recusa é do servidor).
+const props = withDefaults(defineProps<{
     instrument: {
         ulid: string;
         title: string;
@@ -142,7 +144,7 @@ const props = defineProps<{
         domains: Array<{ key: string; id: number; name: string }>;
         students: Record<string, { status: string; status_label: string; global: OfficialCell; domains: Record<string, OfficialCell | null> }>;
     };
-}>();
+}>(), { can_edit: undefined });
 
 /**
  * A data da avaliação como se escreve em Portugal — «13/09/2026», e não o
@@ -1427,7 +1429,10 @@ const isCancelled = computed(() => props.instrument.status === 'cancelled');
 
 // A closed correction is consulted, not edited. Enforced in RecordScores as
 // well — disabling inputs is presentation, never access control.
-const isReadOnly = computed(() => isCancelled.value || props.instrument.is_completed);
+// Quem só consulta a turma (observador, turma arquivada) vê a grelha sem a poder alterar: o
+// servidor devolve `can_edit` e recusa a gravação de qualquer forma (SchoolClassPolicy::assess).
+const canEditGrid = computed(() => props.can_edit !== false);
+const isReadOnly = computed(() => isCancelled.value || props.instrument.is_completed || !canEditGrid.value);
 
 const NO_LONGER_ATTENDING_TITLE = 'Lançar avaliações a este aluno exige uma autorização excecional, na página da turma.';
 
@@ -1737,11 +1742,11 @@ function revertCancellation(): void {
                     >
                         Exportar resultados (Excel)
                     </a>
-                    <Link :href="`/instruments/${instrument.ulid}/edit`" class="text-sm text-muted-foreground hover:underline">
+                    <Link v-if="canEditGrid" :href="`/instruments/${instrument.ulid}/edit`" class="text-sm text-muted-foreground hover:underline">
                         Editar elemento de avaliação
                     </Link>
                 </div>
-                <div class="flex flex-wrap items-center justify-end gap-3 border-l border-border pl-3">
+                <div v-if="canEditGrid" class="flex flex-wrap items-center justify-end gap-3 border-l border-border pl-3">
                     <DeleteInstrumentButton v-if="can_delete" :ulid="instrument.ulid" :title="instrument.title" />
                     <Button v-if="!instrument.is_completed" type="button" variant="outline" size="sm" @click="openCancelDialog">
                         Anular elemento de avaliação
@@ -1893,7 +1898,7 @@ function revertCancellation(): void {
 
         <div v-if="isCancelled" class="flex items-center justify-between rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             <span>Elemento de avaliação anulado — motivo: {{ instrument.cancellation_reason }}</span>
-            <div class="flex items-center gap-2">
+            <div v-if="canEditGrid" class="flex items-center gap-2">
                 <DeleteInstrumentButton v-if="can_delete" :ulid="instrument.ulid" :title="instrument.title" />
                 <Button type="button" variant="outline" size="sm" @click="revertCancellation">
                     Reverter anulação
@@ -1905,7 +1910,7 @@ function revertCancellation(): void {
             v-if="domainAssignment"
             :post-url="`/instruments/${instrument.ulid}/domains`"
             :assignment="domainAssignment"
-            :can-edit="!isCancelled"
+            :can-edit="!isCancelled && canEditGrid"
         />
 
         <InputError :message="contentError ?? undefined" />

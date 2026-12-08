@@ -5,6 +5,7 @@ import AppFooter from '@/components/AppFooter.vue';
 import AppShell from '@/components/AppShell.vue';
 import AppSidebar from '@/components/AppSidebar.vue';
 import AppSidebarHeader from '@/components/AppSidebarHeader.vue';
+import ClassAccessNotice from '@/components/ClassAccessNotice.vue';
 import MobileNav from '@/components/MobileNav.vue';
 import { Toaster } from '@/components/ui/sonner';
 import type { BreadcrumbItem } from '@/types';
@@ -24,6 +25,7 @@ withDefaults(defineProps<Props>(), {
         <AppContent variant="sidebar" class="overflow-x-hidden">
             <AppBanners />
             <AppSidebarHeader :breadcrumbs="breadcrumbs" />
+            <ClassAccessNotice />
             <div class="flex flex-1 flex-col">
                 <slot />
             </div>

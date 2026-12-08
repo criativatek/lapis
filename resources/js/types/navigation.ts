@@ -74,3 +74,21 @@ export type SelectableAcademicYear = {
     label: string;
     is_current: boolean;
 };
+
+/**
+ * O que quem vê a turma pode fazer nela (`ClassAccess` no servidor, partilhado
+ * em todas as páginas de uma turma). APRESENTAÇÃO: esconde o que o servidor
+ * recusaria; a regra é de `SchoolClassPolicy`.
+ */
+export type ClassAccess = {
+    ulid: string;
+    /** Papel «observador»: consulta, não altera dados da turma. */
+    observer: boolean;
+    /** Turma arquivada: só consulta (sem novas inscrições nem avaliações). */
+    archived: boolean;
+    canUpdate: boolean;
+    canManageRoster: boolean;
+    canAssess: boolean;
+    canWriteRecords: boolean;
+    canRestore: boolean;
+};

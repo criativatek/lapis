@@ -1,6 +1,7 @@
 import type { Auth } from '@/types/auth';
 import type { ClosureStatus, OrganizationClosureStatus } from '@/types/closure';
 import type {
+    ClassAccess,
     SelectableAcademicYear,
     SharedNav,
     WorkScope,
@@ -42,6 +43,8 @@ declare module '@inertiajs/core' {
             modules: string[];
             /** Module keys that may be consulted but not changed (suspended subscription). */
             readOnlyModules: string[];
+            /** O que se pode fazer na turma em vista; `null` fora de uma turma. Só apresentação. */
+            classAccess?: ClassAccess | null;
             workContext: WorkScope;
             selectableAcademicYears: SelectableAcademicYear[];
             /** Pedidos de suporte do próprio utilizador com resposta por ler (contagem). */
