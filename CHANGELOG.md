@@ -59,6 +59,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 - **Listas de elementos de avaliação:** as permissões de todas as turmas da lista leem-se numa só consulta
   (antes, uma por turma).
+- **Autoavaliação:** abrir a página (ou a ligação do aluno) numa turma arquivada, ou como observador, deixa de criar o modelo de autoavaliação da turma; quem só consulta lê o que existe e nada é gravado.
 
 ## [0.225.0] — 2026-12-08
 

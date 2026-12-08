@@ -19,6 +19,7 @@ use App\Support\Assessment\RectificationAccess;
 use App\Support\Classes\ClassAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use PHPUnit\Framework\Attributes\Test;
@@ -512,6 +513,66 @@ class ClassWriteAccessConsultationTest extends ClassAccessTestCase
 
         // Quem não leciona a turma não recebe nada.
         $this->assertNull($abilities(User::factory()->create()));
+    }
+
+    // ------------------------------------ consultar nunca escreve (nenhum GET grava)
+
+    /** @return list<array{0: string, 1: list<mixed>}> as páginas da autoavaliação, além das de readPages(). */
+    private function selfAssessmentPages(): array
+    {
+        return $this->asTenant(function (): array {
+            $period = $this->class->academicYear->periods()->where('sequence', 1)->firstOrFail();
+            $enrollment = $this->class->enrollments()->orderBy('class_number')->firstOrFail();
+
+            return [
+                ['self-assessments.show', [$this->class]],
+                ['self-assessments.show', [$this->class, $period->ulid]],
+                ['self-assessments.links', [$this->class, $period->ulid]],
+                ['self-assessments.edit', [$this->class, $period->ulid, $enrollment]],
+            ];
+        });
+    }
+
+    #[Test]
+    public function opening_any_consultation_page_never_writes_for_an_observer_or_on_an_archived_class(): void
+    {
+        $pages = array_merge($this->readPages(), $this->selfAssessmentPages());
+
+        foreach ([[$this->observer, false], [$this->teacher, true]] as [$viewer, $archive]) {
+            if ($archive) {
+                $this->archive();
+            }
+
+            foreach ($pages as [$name, $params]) {
+                $before = $this->snapshot();
+                $status = $this->as($viewer)->get(route($name, $params, false))->getStatusCode();
+
+                $this->assertLessThan(500, $status, "«{$name}» falhou ({$status}).");
+                $this->assertSame($before, $this->snapshot(), "«{$name}» gravou ao ser aberta por quem só consulta.");
+            }
+        }
+    }
+
+    #[Test]
+    public function the_self_assessment_template_is_still_born_for_who_may_assess(): void
+    {
+        $templates = fn (): int => DB::table('self_assessment_templates')->count();
+        $this->assertSame(0, $templates());
+
+        $this->as($this->teacher)->get(route('self-assessments.show', [$this->class], false))->assertOk();
+
+        $this->assertSame(1, $templates());
+    }
+
+    #[Test]
+    public function the_public_self_assessment_link_does_not_write_on_an_archived_class(): void
+    {
+        $this->archive();
+        $before = $this->snapshot();
+
+        $this->get($this->signedUrl())->assertOk();
+
+        $this->assertSame($before, $this->snapshot());
     }
 
     // ------------------------------- turma arquivada: as escritas com a turma no corpo

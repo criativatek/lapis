@@ -40,10 +40,11 @@ class SelfAssessmentTemplateProvider
      * again when the class has moved to another profile version while nobody
      * had saved a self-assessment against the old one.
      */
-    public function forClass(SchoolClass $class): SelfAssessmentTemplate
+    public function forClass(SchoolClass $class, bool $mayPersist = true): SelfAssessmentTemplate
     {
-        // Read-only mode: nothing is derived, retired or completed on a visit.
-        if (SelfAssessmentWrites::readOnly()) {
+        // Read-only mode — or a viewer who may only consult (an observer, an archived class):
+        // nothing is derived, retired or completed on a visit; consultation never writes.
+        if (! $mayPersist || SelfAssessmentWrites::readOnly()) {
             return $this->templateToRead($class);
         }
 

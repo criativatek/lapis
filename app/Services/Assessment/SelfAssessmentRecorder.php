@@ -56,9 +56,9 @@ class SelfAssessmentRecorder
     /**
      * @return array<string, mixed>
      */
-    public function formProps(SchoolClass $class, AcademicPeriod $period, Enrollment $enrollment): array
+    public function formProps(SchoolClass $class, AcademicPeriod $period, Enrollment $enrollment, bool $mayPersist = true): array
     {
-        $template = $this->templates->forClass($class);
+        $template = $this->templates->forClass($class, $mayPersist);
         $template->questions->load(['domain', 'scale']);
         $template->loadMissing('profileVersion.scale');
 

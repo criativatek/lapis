@@ -35,8 +35,10 @@ class PublicSelfAssessmentController extends Controller
     public function edit(Request $request, string $classUlid, string $periodUlid, string $enrollmentUlid): Response
     {
         return $this->withResolvedContext($classUlid, $periodUlid, $enrollmentUlid, function ($class, $period, $enrollment) use ($request) {
-            $form = $this->recorder->formProps($class, $period, $enrollment);
-            $template = $this->templates->forClass($class);
+            // Uma turma arquivada só se consulta: abrir a ligação não faz nascer o modelo.
+            $mayPersist = ! $class->isArchived();
+            $form = $this->recorder->formProps($class, $period, $enrollment, $mayPersist);
+            $template = $this->templates->forClass($class, $mayPersist);
 
             // What an earlier round HELD is the teacher's to read; the student is
             // told only that there is one.
