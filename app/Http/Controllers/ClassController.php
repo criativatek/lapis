@@ -119,7 +119,7 @@ class ClassController extends Controller
     /** @return list<int> as turmas onde o utilizador altera dados (nunca as que só observa) */
     private function writableClassIds(): array
     {
-        return SchoolClass::query()->writtenBy($this->user())->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        return array_values(array_map('intval', SchoolClass::query()->writtenBy($this->user())->pluck('id')->all()));
     }
 
     public function archived(): Response
