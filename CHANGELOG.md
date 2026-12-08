@@ -25,6 +25,66 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.224.0] — 2026-12-08
+
+> **Perfis de avaliação: arquivo, preparação do ano letivo, quem aplica versões e domínios removidos.**
+> Aplicação das decisões complementares de 2026-12-08 (product-direction 9.3 a 9.6). Uma migração
+> aditiva (`2026_12_10_000100`: `assessment_profiles.archived_at`, anulável). Esquema da exportação
+> pessoal v30.
+
+### Adicionado
+
+- **Arquivar e recuperar um perfil de avaliação.** Nada é eliminado: as turmas que o usam mantêm a
+  versão e os resultados; o perfil deixa de ser sugerido para novas utilizações. Os arquivados ficam
+  num grupo próprio na lista, com «Recuperar perfil».
+- **Arquivar e recuperar a versão disponível** de um perfil, na página das versões. O conteúdo da regra
+  nunca é alterado.
+- **«Preparar este ano letivo»:** uma página única e facultativa para reutilizar, de uma vez, perfis de
+  outros anos (domínios, ponderações, regras). Não copia turmas, alunos, classificações, pontuações,
+  registos, medidas nem intervenções, e di-lo. Cada perfil reutilizado nasce em preparação.
+- **Estado «Sem versão disponível»** para um perfil sem versão disponível nem em preparação.
+
+### Alterado
+
+- **Aplicar uma versão nova a uma turma** passa a caber só ao professor titular, nas contas pessoais e
+  nas instituições. Quem não pode vê a indicação «Só o professor titular pode aplicar uma nova versão».
+  A pré-visualização do impacto e a confirmação expressa mantêm-se.
+- **Domínios removidos:** as pontuações registadas num domínio que a versão atual já não tem aparecem
+  identificadas com o domínio e a versão do perfil em que foram usadas («… — versão N do perfil; fora
+  do cálculo atual»), no Quadro Síntese, na grelha e na edição do elemento.
+- **Perfis e versões arquivados não são sugeridos** ao criar uma turma, ao associar ou mudar o perfil, na
+  atualização de versão, na duplicação nem na reutilização — e o servidor recusa-os numa atribuição
+  nova. Uma turma que já usa a versão continua a funcionar em todo o lado.
+- **Eliminar um perfil** exige que nunca tenha tido uma versão disponível.
+- **Exportação pessoal v30:** leva o arquivo do perfil; um ficheiro anterior restaura como não arquivado.
+
+### Corrigido
+
+- **Editar um perfil sem versão disponível** deixava de abrir; agora parte da versão mais recente.
+- **Domínios e pesos de uma versão congelada** não podem ser criados, alterados nem apagados.
+
+## [0.223.0] — 2026-12-08
+
+> **Painel no ano letivo escolhido e configuração inicial só com o indispensável.** Aplicação das
+> decisões complementares de 2026-12-08 (product-direction 9.7 e 9.8). Sem migrações e sem alterações
+> aos menus.
+
+### Alterado
+
+- **O Painel segue o ano letivo escolhido** na barra superior: turmas, pendências, «Arrumado hoje»,
+  período e preparação do ano são os desse ano, e o cabeçalho diz «Ano letivo …».
+- **A ver outro ano:** uma faixa discreta avisa que não é o ano em curso e oferece «Voltar ao ano em
+  curso». A régua do dia e as aulas da semana só aparecem quando hoje pertence ao ano escolhido; os
+  acontecimentos e as sessões pessoais do professor mantêm-se.
+- **«Prepare o ano letivo» deixou de ser uma porta:** havendo um ano letivo, o Painel mostra sempre os
+  blocos de trabalho, e a lista passa a acompanhá-los como guia («Continue a preparar o ano letivo»).
+- **Só o indispensável:** o perfil de avaliação e a sua associação a uma turma passam a estar marcados
+  «Para avaliar» — quem só usa horário, aulas, calendário ou registos não é mandado configurá-los. A
+  turma vem antes do perfil na lista.
+- **Conforme as permissões:** o «próximo passo» é sempre um passo que a pessoa pode fazer; o que
+  depende do responsável da organização diz a quem pedir.
+- **Ligações do Painel para os Registos** levam o ano letivo escolhido.
+
 ## [0.222.0] — 2026-12-08
 
 > **Configuração inicial e experiência de utilização (E12).** Melhorias pontuais ao arranque, sem

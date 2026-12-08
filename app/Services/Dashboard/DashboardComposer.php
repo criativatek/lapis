@@ -2,6 +2,7 @@
 
 namespace App\Services\Dashboard;
 
+use App\Models\AcademicYear;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 
@@ -29,9 +30,9 @@ final class DashboardComposer
     /**
      * @return array<string, mixed>
      */
-    public function compose(User $teacher, ?CarbonImmutable $now = null): array
+    public function compose(User $teacher, ?CarbonImmutable $now = null, ?AcademicYear $academicYear = null): array
     {
-        $context = $this->contextFactory->for($teacher, $now);
+        $context = $this->contextFactory->for($teacher, $now, $academicYear);
 
         $pending = $this->pendingWork->for($context);
         $classes = $this->classOverview->for($context);
@@ -71,6 +72,13 @@ final class DashboardComposer
             'weekday' => self::WEEKDAYS[$context->now->dayOfWeekIso - 1],
             'now' => $context->now->toIso8601String(),
             'academic_year' => $year === null ? null : ['ulid' => $year->ulid, 'label' => $year->label],
+            // O ano em curso da organização, só quando o escolhido é OUTRO: é o
+            // que a faixa do Painel oferece como regresso.
+            'viewing_other_year' => $context->viewsOtherYear(),
+            'current_academic_year' => $context->viewsOtherYear() && $context->currentAcademicYear !== null
+                ? ['ulid' => $context->currentAcademicYear->ulid, 'label' => $context->currentAcademicYear->label]
+                : null,
+            'applies_to_today' => $context->appliesToToday(),
             'period' => $context->currentPeriod === null ? null : ['ulid' => $context->currentPeriod->ulid, 'label' => $context->currentPeriod->label],
             'week_number' => $weekNumber,
             'has_classes' => $context->hasClasses(),

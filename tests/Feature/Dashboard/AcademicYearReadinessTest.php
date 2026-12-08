@@ -118,9 +118,12 @@ class AcademicYearReadinessTest extends TestCase
         $this->actingAs($teacher)->get(route('dashboard'))->assertInertia(
             fn (Assert $page) => $page
                 ->where('readiness.items.1.completed', true)
-                ->where('readiness.items.2.completed', false)
+                // A turma vem antes do perfil: é o que se precisa para trabalhar.
+                ->where('readiness.items.2.id', 'class')
                 ->where('readiness.items.2.is_next', true)
-                ->where('readiness.items.2.cta.href', route('assessment-profiles.index')),
+                ->where('readiness.items.2.cta.href', route('classes.create'))
+                ->where('readiness.items.3.id', 'assessment_profile')
+                ->where('readiness.items.3.completed', false),
         );
     }
 
@@ -154,8 +157,8 @@ class AcademicYearReadinessTest extends TestCase
 
         $this->actingAs($teacher)->get(route('dashboard'))->assertInertia(
             fn (Assert $page) => $page
-                ->where('readiness.items.3.completed', false)
-                ->where('readiness.items.3.is_next', true)
+                ->where('readiness.items.2.completed', false)
+                ->where('readiness.items.2.is_next', true)
                 ->where('readiness.items.4.completed', false)
                 ->where('readiness.items.4.cta', null)
                 ->where('dashboard.context.class_count', 0),

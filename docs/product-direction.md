@@ -1045,3 +1045,24 @@ Especial não se implementam nesta fase.
 ### 9.9 Aplicação — Implementado
 
 Regista-se aqui, por versão, o que cada decisão passou a ser no código.
+
+**0.223.0 — 9.7 e 9.8.** O Painel resolve o ano uma só vez, pelo mesmo mecanismo do
+seletor da barra superior, e todos os blocos do ano o seguem; quando não é o ano em
+curso, uma faixa di-lo e oferece o regresso, e os blocos que são sobre o dia de hoje só
+aparecem se hoje pertencer ao ano escolhido. A lista de preparação do ano passou de
+porta a guia: os blocos aparecem logo que existe um ano letivo, e cada passo diz para
+que serve — o ano letivo para tudo, disciplinas e turma para trabalhar com turmas, o
+perfil só «Para avaliar». O próximo passo é sempre um que a pessoa pode executar. Ficam
+por decidir: se a lista pode ser dispensada depois de haver ano letivo, e o que mostrar
+do dia e da semana num ano que não contém a data de hoje.
+
+**0.224.0 — 9.3 a 9.6.** Um perfil arquiva-se por uma marca própria e a versão disponível
+pelo estado «arquivada», sem tocar no conteúdo da regra; as turmas mantêm a versão que
+têm, e o que é arquivado deixa de ser sugerido e é recusado pelo servidor em atribuições
+novas. A recuperação é um ato expresso de quem gere os perfis. «Preparar este ano letivo»
+é uma página única e facultativa sobre a reutilização que já existia; só leva perfis.
+Aplicar uma versão nova cabe só ao titular da turma, nos dois modelos — regra restritiva.
+**Por decidir:** se, numa instituição, a competência se alarga a coprofessores, ao
+responsável da organização ou a uma função delegada. As pontuações de um domínio removido
+aparecem identificadas com a versão em que foram usadas e ficam fora do cálculo atual; os
+momentos consolidados não mudam.
