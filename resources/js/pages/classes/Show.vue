@@ -198,6 +198,7 @@ const props = defineProps<{
 
 // O que o servidor diz que esta pessoa pode fazer na turma (observador, arquivada).
 const { canUpdate, canManageRoster, canRestore } = useClassAccess();
+const weekdayNames = ['segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado', 'domingo'];
 
 /**
  * «Acompanhamento» straight from the roll — the same (turma, inscrição) pair
@@ -896,6 +897,28 @@ function deleteResult(student: Student): void {
                 :groups="classGroups ?? []"
             />
         </div>
+
+        <!-- Quem só observa a turma lê o horário e os grupos, sem os editores. -->
+        <section
+            v-if="!schoolClass.archived && !canUpdate && ((recurringLessonSlots?.length ?? 0) > 0 || (classGroups?.length ?? 0) > 0)"
+            class="space-y-2 rounded-lg border border-border p-4"
+            data-test="schedule-readonly"
+        >
+            <template v-if="recurringLessonSlots?.length">
+                <h2 class="text-sm font-semibold">Horário</h2>
+                <ul class="text-sm text-muted-foreground">
+                    <li v-for="slot in recurringLessonSlots" :key="slot.ulid">
+                        {{ weekdayNames[slot.day_of_week - 1] }}, {{ slot.starts_at }}–{{ slot.ends_at }}<template v-if="slot.class_group_label"> · {{ slot.class_group_label }}</template>
+                    </li>
+                </ul>
+            </template>
+            <template v-if="classGroups?.length">
+                <h2 class="text-sm font-semibold">Grupos</h2>
+                <ul class="text-sm text-muted-foreground">
+                    <li v-for="group in classGroups.filter((item) => !item.archived)" :key="group.ulid">{{ group.label }} · {{ group.members_count }} alunos</li>
+                </ul>
+            </template>
+        </section>
 
         <!--
             Entre o Horário e os Alunos, encostada aos dois: os grupos saem da

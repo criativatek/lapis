@@ -54,7 +54,7 @@ function classAccess(overrides: Record<string, unknown> = {}) {
     };
 }
 
-function mountPage(access: Record<string, unknown> | null, schoolClass: Record<string, unknown> = {}) {
+function mountPage(access: Record<string, unknown> | null, schoolClass: Record<string, unknown> = {}, extra: Record<string, unknown> = {}) {
     mocks.page.props = { modules: [], readOnlyModules: [], classAccess: access };
 
     const wrapper = mount(Show, {
@@ -98,6 +98,7 @@ function mountPage(access: Record<string, unknown> | null, schoolClass: Record<s
             classGroupsDefaultDate: null,
             subjectParticipationReasons: [],
             canManageSubjectParticipation: false,
+            ...extra,
         } as never,
     });
 
@@ -142,6 +143,17 @@ describe('classes/Show — o que se oferece a quem só consulta', () => {
 
         const observer = mountPage(classAccess({ archived: true, observer: true, canUpdate: false, canManageRoster: false, canAssess: false, canRestore: false }), archived);
         expect(observer.text()).not.toContain('Restaurar turma');
+    });
+
+    it('o observador lê o horário e os grupos, sem os editores', () => {
+        const slots = [{ ulid: 's1', day_of_week: 2, starts_at: '09:00', ends_at: '09:50', starts_on: null, ends_on: null, already_in_vigor: false, requires_versioning: false, class_group_id: null, split_lesson_key: null, class_group_label: null }];
+        const groups = [{ ulid: 'g1', id: 1, label: 'T1', position: 1, archived: false, members_count: 12 }];
+        const wrapper = mountPage(classAccess({ observer: true, canUpdate: false, canManageRoster: false, canAssess: false, canRestore: false }), {}, { recurringLessonSlots: slots, classGroups: groups });
+
+        const block = wrapper.get('[data-test="schedule-readonly"]');
+        expect(block.text()).toContain('terça-feira, 09:00–09:50');
+        expect(block.text()).toContain('T1 · 12 alunos');
+        expect(wrapper.find('#horario').exists()).toBe(false);
     });
 
     it('sem `classAccess` (página sem turma em vista) nada se esconde', () => {

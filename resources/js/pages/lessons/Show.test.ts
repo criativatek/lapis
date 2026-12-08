@@ -1521,13 +1521,14 @@ describe('lessons/Show — quem só observa a turma', () => {
             can_update: false,
             personal_reminder: 'Levar o projetor.',
             summary: { content: 'Funções afins.', resources: null, homework: null, reviewed_at: null },
-        });
+        }, { can_edit: false });
 
         expect(wrapper.find('[data-testid="summary-readonly"]').exists()).toBe(true);
         expect(wrapper.text()).toContain('Funções afins.');
         // O que é da turma não se altera daqui.
         expect(wrapper.find('#lesson-summary').exists()).toBe(false);
-        expect(wrapper.find('#assiduidade').exists()).toBe(false);
+        // A lista nominal consulta-se, mas sem poder escrever.
+        expect(wrapper.find('#assiduidade').exists()).toBe(true);
         expect(wrapper.text()).not.toContain('Marcar como lecionada');
         // O lembrete é pessoal: tem formulário próprio, com o valor de quem vê.
         const reminder = wrapper.get('#lesson-reminder-only');

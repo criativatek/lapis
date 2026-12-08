@@ -75,7 +75,7 @@ class ClassWriteAccessMatrixTest extends ClassAccessTestCase
         return [
             // A turma
             'classes.update' => [[$class], ['label' => '7.º A (alterada)'], self::SHARED],
-            'classes.activate' => [[$class], [], self::SHARED],
+            'classes.activate' => [[$class], [], self::ARCHIVED],
             'classes.archive' => [[$class], [], self::SHARED],
             'classes.restore' => [[$class], [], self::SHARED],
             'classes.destroy' => [[$class], [], self::OWNER],

@@ -688,25 +688,39 @@ class BuildImportPlan
         $ulids = collect($classesIn)->pluck('ulid');
         $existingByUlid = SchoolClass::query()->where('organization_id', $destination->getKey())->whereIn('ulid', $ulids)->get()->keyBy('ulid');
         $elsewhere = $this->ulidOrganizationsElsewhere(SchoolClass::class, $ulids, $destination->getKey());
-        $observedClassIds = DB::table('class_teachers')->where('user_id', $actor->getKey())->where('role', 'observer')->pluck('class_id')->map(fn ($id): int => (int) $id)->all();
+        // O restauro respeita o papel na turma: quem lá está só a observar, quem a não leciona
+        // (numa instituição, e não sendo o responsável) e uma turma arquivada não recebem dados.
+        $rolesByClass = DB::table('class_teachers')->where('user_id', $actor->getKey())->pluck('role', 'class_id')->all();
+        $restrictToTeachers = ! $destination->isPersonal() && ! $actor->owns($destination);
         $byBusinessKey = SchoolClass::query()->where('organization_id', $destination->getKey())->get()
             ->keyBy(fn (SchoolClass $class): string => "{$class->academic_year_id}:".($class->subject_id ?? 'null').":{$class->label}");
 
-        return collect($classesIn)->map(function (array $row) use ($observedClassIds, $academicYearsByLabel, $subjectsByName, $profileVersionsByUlid, $existingByUlid, $elsewhere, $byBusinessKey): array {
+        return collect($classesIn)->map(function (array $row) use ($rolesByClass, $restrictToTeachers, $academicYearsByLabel, $subjectsByName, $profileVersionsByUlid, $existingByUlid, $elsewhere, $byBusinessKey): array {
             $existing = $existingByUlid->get($row['ulid']);
 
-            // Uma turma que o utilizador só OBSERVA nunca recebe dados por restauro: lições,
-            // elementos, inscrições ou classificações são da turma (product-direction §9.1).
-            $observedOnly = fn (?SchoolClass $class): ?array => $class !== null && in_array((int) $class->getKey(), $observedClassIds, true)
-                ? [
+            // O restauro respeita o papel na turma (product-direction §9.1 e §9.2).
+            $refusal = function (?SchoolClass $class) use ($row, $rolesByClass, $restrictToTeachers): ?array {
+                if ($class === null) {
+                    return null;
+                }
+
+                $role = $rolesByClass[$class->getKey()] ?? null;
+                $reason = match (true) {
+                    $class->isArchived() => $this->t('Turma arquivada: reative-a antes de restaurar dados para ela.'),
+                    $role === 'observer' => $this->t('Só observa esta turma: não pode restaurar dados para ela.'),
+                    $role === null && $restrictToTeachers => $this->t('Não leciona esta turma: não pode restaurar dados para ela.'),
+                    default => null,
+                };
+
+                return $reason === null ? null : [
                     'ulid' => $row['ulid'],
                     'label' => $row['label'],
                     'classification' => 'invalid',
-                    'reason' => $this->t('Só observa esta turma: não pode restaurar dados para ela.'),
-                ]
-                : null;
+                    'reason' => $reason,
+                ];
+            };
 
-            if (($refused = $observedOnly($existing)) !== null) {
+            if (($refused = $refusal($existing)) !== null) {
                 return $refused;
             }
 
@@ -748,7 +762,7 @@ class BuildImportPlan
                 ? $byBusinessKey->get("{$academicYearId}:".($subjectId ?? 'null').":{$row['label']}")
                 : null;
 
-            if (($refused = $observedOnly($businessKeyConflict)) !== null) {
+            if (($refused = $refusal($businessKeyConflict)) !== null) {
                 return $refused;
             }
 

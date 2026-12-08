@@ -643,6 +643,9 @@ class ClassController extends Controller
     {
         Gate::authorize('update', $class);
 
+        // Ativar é sair da preparação; uma turma arquivada reativa-se pelo restauro (um ato expresso).
+        abort_if($class->isArchived(), 403, __('Esta turma está arquivada: reative-a em vez de a ativar.'));
+
         $wasActive = $class->status === ClassStatus::Active;
 
         $class->update(['status' => ClassStatus::Active]);

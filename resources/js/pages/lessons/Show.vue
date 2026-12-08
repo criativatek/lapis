@@ -885,10 +885,19 @@ function goBack(event: MouseEvent): void {
                     <h3 class="mt-2 text-sm font-semibold">TPC</h3>
                     <p class="whitespace-pre-line text-sm">{{ lesson.summary.homework }}</p>
                 </template>
-                <p v-if="attendance.recorded" class="mt-2 text-sm text-muted-foreground" data-testid="attendance-readonly">
-                    Assiduidade registada: {{ attendance.counts.present }} presentes, {{ attendance.counts.absent }} ausentes.
-                </p>
             </div>
+            <!-- A lista nominal consulta-se como antes; `attendance.can_edit` (servidor) desativa a escrita. -->
+            <LessonAttendanceList
+                v-if="lesson.outcome === null || lesson.outcome === 'taught'"
+                id="assiduidade"
+                class="scroll-mt-20"
+                :lesson-ulid="lesson.ulid"
+                :attendance="attendance"
+                :class-group-label="lesson.class_group_label"
+                :lesson-taught="lesson.status === 'taught'"
+                :absent="summaryForm.absent"
+                @update:absent="() => undefined"
+            />
             <form class="grid gap-2 rounded-xl border bg-card p-4" data-testid="personal-reminder-form" @submit.prevent="saveReminder">
                 <Label for="lesson-reminder-only" class="text-base font-semibold">Lembretes pessoais</Label>
                 <p class="text-sm text-muted-foreground">Notas de trabalho privadas. Não são partilhadas com outros professores nem incluídas nos relatórios pedagógicos.</p>

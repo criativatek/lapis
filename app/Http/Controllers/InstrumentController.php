@@ -15,6 +15,7 @@ use App\Models\ResultState;
 use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
 use App\Models\User;
+use App\Policies\SchoolClassPolicy;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
 use App\Services\Assessment\AssignGroupDomains;
 use App\Services\Assessment\CompleteCorrection;
@@ -56,6 +57,8 @@ class InstrumentController extends Controller
 
     public function index(): Response
     {
+        /** @var array<int, bool> $assessable */
+        $assessable = [];
         $instruments = Instrument::query()
             ->whereHas('schoolClass.teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
             ->with(['schoolClass', 'type', 'academicPeriod'])
@@ -73,6 +76,8 @@ class InstrumentController extends Controller
                 'status' => $instrument->status->value,
                 'counts' => $this->eligibility->isConfiguredToCount($instrument),
                 'items_count' => $instrument->items_count,
+                // Um rascunho só se abre para editar, e isso é avaliar (a política, uma pergunta por turma).
+                'can_edit' => $assessable[$instrument->class_id] ??= (bool) (app(SchoolClassPolicy::class)->abilitiesFor($this->user(), $instrument->schoolClass)['canAssess'] ?? false),
             ]);
 
         return Inertia::render('instruments/Index', ['instruments' => $instruments]);

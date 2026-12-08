@@ -4,8 +4,10 @@ namespace Tests\Feature\Classes;
 
 use App\Models\ClassGroup;
 use App\Models\ClassNotebookEntry;
+use App\Models\Instrument;
 use App\Models\Lesson;
 use App\Models\LessonReminder;
+use App\Models\LessonSequence;
 use App\Models\LessonStatus;
 use App\Models\RecurringLessonSlot;
 use App\Models\SchoolClass;
@@ -486,5 +488,101 @@ class ClassWriteAccessConsultationTest extends ClassAccessTestCase
 
         // Quem não leciona a turma não recebe nada.
         $this->assertNull($abilities(User::factory()->create()));
+    }
+
+    // --------------------------------------------- rotas sem parâmetro de turma, por HTTP
+
+    #[Test]
+    public function an_observer_cannot_apply_a_sequence_to_a_class_they_observe(): void
+    {
+        $make = fn ($owner): LessonSequence => $this->asTenant(function () use ($owner): LessonSequence {
+            $sequence = LessonSequence::create([
+                'user_id' => $owner->id,
+                'subject_id' => $this->class->subject_id,
+                'academic_year_id' => $this->class->academic_year_id,
+                'name' => 'Sequência de '.$owner->id,
+            ]);
+            $sequence->items()->create(['position' => 1, 'summary' => 'Funções afins.']);
+
+            return $sequence;
+        });
+        $payload = ['class_id' => $this->class->id, 'from' => now()->toDateString(), 'summary' => true, 'plan_token' => str_repeat('a', 64)];
+
+        $observersSequence = $make($this->observer);
+        $coTeachersSequence = $make($this->coTeacher);
+
+        $before = $this->snapshot();
+        $this->as($this->observer)->postJson(route('lessons.sequences.apply', [$observersSequence], false), $payload)->assertForbidden();
+        $this->assertSame($before, $this->snapshot());
+
+        // O coprofessor passa a autorização (a recusa, se houver, é do plano e não do papel).
+        $status = $this->as($this->coTeacher)->postJson(route('lessons.sequences.apply', [$coTeachersSequence], false), $payload)->getStatusCode();
+        $this->assertNotContains($status, [401, 403]);
+    }
+
+    #[Test]
+    public function an_observer_cannot_confirm_a_timetable_import_for_a_class_they_observe(): void
+    {
+        $payload = ['rows' => [['class_id' => $this->class->id, 'day_of_week' => 2, 'starts_at' => '09:00', 'ends_at' => '09:50', 'include' => true]]];
+
+        $before = $this->snapshot();
+        $this->as($this->observer)->postJson(route('timetable-imports.confirm', [], false), $payload)->assertForbidden();
+        $this->assertSame($before, $this->snapshot());
+
+        $this->assertNotContains($this->as($this->coTeacher)->postJson(route('timetable-imports.confirm', [], false), $payload)->getStatusCode(), [401, 403]);
+    }
+
+    #[Test]
+    public function the_calendar_regularisation_never_reaches_a_class_the_user_only_observes(): void
+    {
+        $lesson = $this->asTenant(fn (): Lesson => Lesson::create([
+            'class_id' => $this->class->id,
+            'starts_at' => '2026-12-25 09:30:00',
+            'ends_at' => '2026-12-25 10:20:00',
+            'status' => LessonStatus::Preparation,
+            'created_by' => $this->teacher->id,
+        ]));
+        $before = $this->snapshot();
+
+        // Nem a lista de conflitos nem a execução enxergam a turma do observador.
+        $index = $this->as($this->observer)->getJson(route('lessons.calendar-conflicts.index', [], false));
+        $this->assertLessThan(500, $index->getStatusCode());
+        $this->assertSame([], $index->json('classes') ?? []);
+
+        $this->as($this->observer)->postJson(route('lessons.calendar-conflicts.regularize', [], false), ['plan_token' => str_repeat('a', 64)]);
+
+        $this->assertSame($before, $this->snapshot());
+        $this->assertNotNull(Lesson::withoutGlobalScopes()->find($lesson->id));
+    }
+
+    #[Test]
+    public function the_assessments_list_does_not_offer_to_continue_a_draft_the_viewer_cannot_edit(): void
+    {
+        $this->asTenant(fn () => Instrument::factory()->recycle($this->teacher->personalOrganization())->create([
+            'class_id' => $this->class->id,
+            'academic_period_id' => $this->class->academicYear->periods()->where('sequence', 1)->firstOrFail()->id,
+            'title' => 'Rascunho fictício',
+            'status' => 'draft',
+        ]));
+
+        $rowFor = function ($user): array {
+            $row = [];
+            $this->as($user)->get('/assessments')->assertInertia(function ($page) use (&$row): void {
+                $row = collect($page->toArray()['props']['assessments'])->firstWhere('title', 'Rascunho fictício');
+            });
+
+            return $row;
+        };
+
+        $titular = $rowFor($this->teacher);
+        $this->assertTrue($titular['can_edit']);
+        $this->assertNotNull($titular['action_label']);
+
+        $observer = $rowFor($this->observer);
+        $this->assertFalse($observer['can_edit']);
+        $this->assertNull($observer['action_label']);
+
+        $this->archive();
+        $this->assertNull($rowFor($this->teacher)['action_label']);
     }
 }
