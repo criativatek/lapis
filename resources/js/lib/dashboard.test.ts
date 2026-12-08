@@ -19,6 +19,7 @@ function data(overrides: Partial<DashboardData> = {}): DashboardData {
         context: {
             date: '2026-10-26', weekday: 'segunda-feira', now: '2026-10-26T16:40:00+00:00',
             academic_year: { ulid: 'y', label: '2026/27' }, period: { ulid: 'p', label: '1.º Período' }, week_number: 9,
+            viewing_other_year: false, current_academic_year: null, applies_to_today: true,
             has_classes: true, class_count: 1,
             modules: { lessons: true, calendar: true, assessments: true, records: true, interventions: true, self_assessments: true },
         },

@@ -266,6 +266,79 @@ describe('Versions', () => {
         );
     });
 
+    it('archives the available version only after saying nothing is deleted and the classes keep it', async () => {
+        mocks.post.mockClear();
+        const wrapper = mountPage({ canArchiveVersion: true });
+
+        expect(wrapper.get('[data-test="version-2"]').text()).toContain('Arquivar versão');
+        expect(wrapper.get('[data-test="version-1"]').find('[data-test="archive-version"]').exists()).toBe(false);
+
+        await wrapper.get('[data-test="archive-version"]').trigger('click');
+        expect(wrapper.text()).toContain('Nada é eliminado');
+        expect(wrapper.text()).toContain('mantêm-na');
+        expect(mocks.post).not.toHaveBeenCalled();
+
+        await wrapper.get('[data-test="confirm-archive-version"]').trigger('click');
+        expect(mocks.post).toHaveBeenCalledWith(
+            '/assessment-profiles/p1/versions/archive',
+            {},
+            expect.objectContaining({ preserveScroll: true }),
+        );
+    });
+
+    it('recovers a retired version after confirming, and says the profile has no available version', async () => {
+        mocks.post.mockClear();
+        const wrapper = mountPage({
+            profile: {
+                ulid: 'p1',
+                name: 'Português 7.º',
+                subject: 'Português',
+                academic_year: '2026/2027',
+                grade_levels_label: '7.º',
+                is_available: false,
+            },
+            versions: [version({ ulid: 'v1', number: 1, status: 'retired', superseded_at: null, superseded_by_number: null })],
+            classes: [],
+            hidden_class_count: 0,
+            canArchiveVersion: false,
+            canRestoreVersion: true,
+            canActivate: false,
+            canDiscard: false,
+            canDuplicate: false,
+            hasDraft: false,
+        });
+
+        // Não parece «em preparação»: diz que não há versão disponível.
+        expect(wrapper.get('[data-test="no-available-notice"]').text()).toContain('não tem nenhuma versão disponível');
+
+        await wrapper.get('[data-test="restore-version"]').trigger('click');
+        expect(wrapper.text()).toContain('volta a ser a versão disponível');
+        expect(mocks.post).not.toHaveBeenCalled();
+
+        await wrapper.get('[data-test="confirm-restore-version"]').trigger('click');
+        expect(mocks.post).toHaveBeenCalledWith(
+            '/assessment-profiles/p1/versions/v1/restore',
+            {},
+            expect.objectContaining({ preserveScroll: true }),
+        );
+    });
+
+    it('says an archived profile is not suggested but keeps the classes', () => {
+        const wrapper = mountPage({
+            profile: {
+                ulid: 'p1',
+                name: 'Português 7.º',
+                subject: 'Português',
+                academic_year: '2026/2027',
+                grade_levels_label: '7.º',
+                is_available: true,
+                archived: true,
+            },
+        });
+
+        expect(wrapper.get('[data-test="profile-archived-notice"]').text()).toContain('mantêm a versão e os resultados');
+    });
+
     it('hides discard and duplicate from someone who cannot manage the profile', () => {
         const wrapper = mountPage({
             canManage: false,

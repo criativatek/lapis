@@ -532,6 +532,7 @@ class BuildAssessmentStructurePlan
                 'description' => $row['description'], 'academic_year_ulid' => $academicYear['ulid'] ?? null, 'academic_year_id' => $academicYear['existing_id'] ?? null,
                 'subject_ulid' => $subject['ulid'] ?? null, 'subject_id' => $subject['existing_id'] ?? null,
                 'grade_levels' => $row['grade_levels'] ?? ($row['grade_level'] !== null ? [$row['grade_level']] : []), 'is_institutional_template' => $row['is_institutional_template'],
+                'archived_at' => $row['archived_at'] ?? null,
             ];
         })->values()->all();
     }

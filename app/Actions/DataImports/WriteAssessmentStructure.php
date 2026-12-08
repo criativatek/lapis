@@ -297,6 +297,9 @@ class WriteAssessmentStructure
                     'academic_year_id' => $row['academic_year_id'] ?? $this->resolveId($row['academic_year_ulid'] ?? null, $academicYearsByUlid),
                     'subject_id' => $row['subject_id'] ?? $this->resolveId($row['subject_ulid'] ?? null, $subjectsByUlid),
                     'is_institutional_template' => $row['is_institutional_template'],
+                    // Um perfil arquivado no backup continua arquivado (schema v30); quem o
+                    // arquivou não viaja, só o facto.
+                    'archived_at' => $row['archived_at'] ?? null,
                 ]);
                 $profile->save();
                 foreach ($row['grade_levels'] ?? [] as $gradeLevel) {
@@ -399,7 +402,8 @@ class WriteAssessmentStructure
                 'assessment_profile_version_id' => $versionId, 'domain_id' => $domainId, 'weight_percent' => $row['weight_percent'],
                 'sequence' => $row['sequence'], 'expected_element_count' => $row['expected_element_count'], 'minimum_element_count' => $row['minimum_element_count'],
             ]);
-            $weight->save();
+            // As linhas chegam depois de a versão estar congelada: escape explícito.
+            ProfileVersionDomain::allowingFrozenWrites(fn (): bool => $weight->save());
         }
     }
 

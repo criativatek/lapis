@@ -54,7 +54,9 @@ class InitialSetupTest extends TestCase
         // Sem ano letivo: nada para criar.
         $this->withSession($session)->actingAs($member)->get(route('dashboard'))->assertInertia(
             fn (Assert $page) => $page
-                ->where('readiness.items.0.is_next', true)
+                // Não é um passo que lhe caiba: nunca o «próximo passo» dele.
+                ->where('readiness.items.0.is_next', false)
+                ->where('readiness.items.0.can_act', false)
                 ->where('readiness.items.0.cta', null)
                 ->where('readiness.items.0.description', 'Ainda não há um ano letivo ativo. Peça ao responsável da organização que o crie ou ative.'),
         );
@@ -73,7 +75,8 @@ class InitialSetupTest extends TestCase
 
         $this->withSession($session)->actingAs($member)->get(route('dashboard'))->assertInertia(
             fn (Assert $page) => $page
-                ->where('readiness.items.1.is_next', true)
+                ->where('readiness.items.1.is_next', false)
+                ->where('readiness.items.1.can_act', false)
                 ->where('readiness.items.1.cta', null)
                 ->where('readiness.items.1.description', 'Ainda não existem disciplinas. Peça ao responsável da organização que as adicione.'),
         );
@@ -83,9 +86,10 @@ class InitialSetupTest extends TestCase
 
         $this->withSession($session)->actingAs($member)->get(route('dashboard'))->assertInertia(
             fn (Assert $page) => $page
-                ->where('readiness.items.2.is_next', true)
-                ->where('readiness.items.2.cta', null)
-                ->where('readiness.items.2.description', 'Ainda não existe um perfil para este ano. Peça ao responsável da organização que o crie ou reutilize.'),
+                ->where('readiness.items.3.is_next', false)
+                ->where('readiness.items.3.can_act', false)
+                ->where('readiness.items.3.cta', null)
+                ->where('readiness.items.3.description', 'Ainda não existe um perfil para este ano. Peça ao responsável da organização que o crie ou reutilize.'),
         );
     }
 
@@ -118,7 +122,7 @@ class InitialSetupTest extends TestCase
         $this->inTenant($organization, fn () => Subject::factory()->recycle($organization)->create());
 
         $this->actingAs($owner)->get(route('dashboard'))->assertInertia(
-            fn (Assert $page) => $page->where('readiness.items.2.cta.label', 'Criar ou reutilizar perfil'),
+            fn (Assert $page) => $page->where('readiness.items.2.cta.label', 'Criar turma'),
         );
     }
 
@@ -128,22 +132,27 @@ class InitialSetupTest extends TestCase
         $owner = User::factory()->create();
         $organization = $owner->personalOrganization();
 
-        $profile = $this->inTenant($organization, function () use ($organization): AssessmentProfile {
+        $profile = $this->inTenant($organization, function () use ($organization, $owner): AssessmentProfile {
             $year = AcademicYear::factory()->recycle($organization)->active()->create();
             $subject = Subject::factory()->recycle($organization)->create();
 
-            return AssessmentProfile::factory()->recycle($organization)->create(['academic_year_id' => $year->id, 'subject_id' => $subject->id]);
+            $profile = AssessmentProfile::factory()->recycle($organization)->create(['academic_year_id' => $year->id, 'subject_id' => $subject->id]);
+            // Com a turma criada, o perfil passa a ser o próximo passo.
+            $class = SchoolClass::factory()->recycle($organization)->create(['academic_year_id' => $year->id, 'subject_id' => $subject->id, 'assessment_profile_version_id' => null]);
+            $class->teachers()->attach($owner, ['role' => 'owner']);
+
+            return $profile;
         });
 
         $this->assertNull($profile->current_version_id);
 
         $this->actingAs($owner)->get(route('dashboard'))->assertInertia(
             fn (Assert $page) => $page
-                ->where('readiness.items.2.completed', false)
-                ->where('readiness.items.2.is_next', true)
-                ->where('readiness.items.2.description', 'Já existe um perfil para este ano, mas ainda está em preparação. Torne-o disponível para o poder usar nas turmas.')
-                ->where('readiness.items.2.cta.label', 'Tornar perfil disponível')
-                ->where('readiness.items.2.cta.href', route('assessment-profiles.index')),
+                ->where('readiness.items.3.completed', false)
+                ->where('readiness.items.3.is_next', true)
+                ->where('readiness.items.3.description', 'Já existe um perfil para este ano, mas ainda está em preparação. Torne-o disponível para o poder usar nas turmas.')
+                ->where('readiness.items.3.cta.label', 'Tornar perfil disponível')
+                ->where('readiness.items.3.cta.href', route('assessment-profiles.index')),
         );
 
         // Um membro que não gere perfis é remetido ao responsável, sem botão.
@@ -151,8 +160,8 @@ class InitialSetupTest extends TestCase
         $organization->members()->attach($member, ['joined_at' => now()]);
         $this->withSession(['organization_id' => $organization->id])->actingAs($member)->get(route('dashboard'))->assertInertia(
             fn (Assert $page) => $page
-                ->where('readiness.items.2.cta', null)
-                ->where('readiness.items.2.description', 'Já existe um perfil para este ano, mas ainda está em preparação. Peça ao responsável da organização que o torne disponível.'),
+                ->where('readiness.items.3.cta', null)
+                ->where('readiness.items.3.description', 'Já existe um perfil para este ano, mas ainda está em preparação. Peça ao responsável da organização que o torne disponível.'),
         );
 
         // Com versão disponível, o passo fica concluído.
@@ -163,8 +172,8 @@ class InitialSetupTest extends TestCase
 
         $this->actingAs($owner)->get(route('dashboard'))->assertInertia(
             fn (Assert $page) => $page
-                ->where('readiness.items.2.completed', true)
-                ->where('readiness.items.2.description', 'Já existe um perfil disponível para este ano.'),
+                ->where('readiness.items.3.completed', true)
+                ->where('readiness.items.3.description', 'Já existe um perfil disponível para este ano.'),
         );
     }
 

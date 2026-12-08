@@ -73,7 +73,9 @@ class ProfileBuilder
             // The form edits the weights, not the expected/minimum element counts a
             // domain may carry (they arrive with an import): they follow the
             // domain over to the rewritten rows instead of being dropped.
-            $counts = ($existingDraft ?? $profile->currentVersion)?->domains()->get()
+            $countsSource = $existingDraft ?? $profile->currentVersion
+                ?? AssessmentProfileVersion::query()->whereKey($draft->created_from_version_id)->first();
+            $counts = $countsSource?->domains()->get()
                 ->mapWithKeys(fn ($row): array => [(int) $row->domain_id => [
                     'expected_element_count' => $row->expected_element_count,
                     'minimum_element_count' => $row->minimum_element_count,
@@ -113,10 +115,12 @@ class ProfileBuilder
     protected function openNewDraft(AssessmentProfile $profile): AssessmentProfileVersion
     {
         // Reached only when there is no draft, which for an existing profile means
-        // it has been activated — so it always has a current (active) version to
-        // carry settings forward from.
+        // it has been activated — so it has a version to carry settings forward
+        // from: the current (active) one or, when the available version was
+        // archived, the most recent one the profile has.
         $latest = $profile->versions()->max('version_number') ?? 0;
-        $source = $profile->currentVersion;
+        $source = $profile->currentVersion
+            ?? $profile->versions()->reorder()->orderByDesc('version_number')->firstOrFail();
 
         return $profile->versions()->create([
             'version_number' => $latest + 1,

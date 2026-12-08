@@ -57,7 +57,7 @@ type Item = {
     criterion_note?: string | null;
     points_possible: number;
     is_bonus: boolean;
-    domains: { domain_id: number; name: string; percent: number }[];
+    domains: { domain_id: number; name: string; percent: number; context_note?: string | null }[];
 };
 
 type Student = {
@@ -1977,7 +1977,7 @@ function revertCancellation(): void {
                                     {{ column.item.points_possible }} pts<span v-if="column.item.is_bonus"> · bónus</span>
                                 </div>
                                 <div v-if="column.item.domains.length" class="text-[10px] font-normal text-muted-foreground">
-                                    {{ column.item.domains.map((d) => `${d.name} ${d.percent}%`).join(' · ') }}
+                                    {{ column.item.domains.map((d) => `${d.name} ${d.percent}%${d.context_note ? ' (' + d.context_note + ')' : ''}`).join(' · ') }}
                                 </div>
                             </th>
                             <th v-else-if="column.section" class="min-w-24 bg-muted/70 px-2 py-2 text-center font-medium" data-testid="subtotal-header">

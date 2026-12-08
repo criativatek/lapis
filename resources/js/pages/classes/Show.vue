@@ -122,6 +122,10 @@ const props = defineProps<{
             scale_name: string | null;
             review_url: string;
         } | null;
+        /** Há uma versão por rever que quem olha não pode aplicar (só o titular aplica). */
+        profile_update_blocked?: { version_number: number } | null;
+        /** Só o professor titular aplica uma versão nova de perfil à turma. */
+        can_apply_profile?: boolean;
         archived: boolean;
         archived_at: string | null;
         eligible_for_deletion_at: string | null;
@@ -845,14 +849,30 @@ function deleteResult(student: Student): void {
                     >
                 </Button>
             </div>
+            <p
+                v-else-if="schoolClass.profile_update_blocked"
+                data-testid="profile-update-blocked"
+                class="rounded-md border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground"
+            >
+                Existe uma versão mais recente deste perfil (versão
+                {{ schoolClass.profile_update_blocked.version_number }}). Só o
+                professor titular pode aplicar uma nova versão.
+            </p>
         </div>
         <div
             v-else
             class="space-y-2 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900"
         >
             <p>Esta turma ainda não tem perfil de avaliação associado.</p>
+            <p
+                v-if="schoolClass.can_apply_profile === false"
+                data-testid="profile-assign-blocked"
+                class="text-xs"
+            >
+                Só o professor titular pode aplicar uma nova versão.
+            </p>
             <form
-                v-if="availableProfiles.length && canUpdate"
+                v-else-if="availableProfiles.length"
                 class="flex flex-wrap items-center gap-2"
                 @submit.prevent="assignProfile"
             >

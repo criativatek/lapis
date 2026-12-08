@@ -142,7 +142,7 @@ final class ClassOverview
                     'class' => route('classes.show', $class),
                     'assessments' => $context->hasAssessments ? route('assessments.index') : null,
                     'classifications' => $context->hasAssessments ? route('classifications.show', $class) : null,
-                    'records' => $context->hasRecords ? route('records.index') : null,
+                    'records' => $context->hasRecords ? route('records.index', $context->academicYear === null ? [] : ['year' => $context->academicYear->ulid]) : null,
                 ],
             ];
         }

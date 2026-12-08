@@ -6,6 +6,7 @@ use App\Actions\ConfigSharing\DuplicateAssessmentProfile;
 use App\Models\AssessmentProfile;
 use App\Models\AssessmentProfileVersion;
 use App\Models\User;
+use App\Services\Assessment\ArchiveAssessmentProfile;
 use App\Services\Assessment\DiscardDraftVersion;
 use App\Services\Assessment\ProfileVersionComparison;
 use App\Services\Assessment\ProfileVersionHistory;
@@ -47,7 +48,9 @@ class AssessmentProfileVersionController extends Controller
             'canManage' => $canManage,
             'canActivate' => $canManage && $draft !== null,
             'canDiscard' => $canManage && $draft !== null && $hasAvailable,
-            'canDuplicate' => $canManage && $hasAvailable,
+            'canDuplicate' => $canManage && $hasAvailable && ! $assessmentProfile->isArchived(),
+            'canArchiveVersion' => $canManage && $hasAvailable,
+            'canRestoreVersion' => $canManage && ! $hasAvailable,
             'hasDraft' => $draft !== null,
         ]);
     }
@@ -117,11 +120,43 @@ class AssessmentProfileVersionController extends Controller
         return to_route('assessment-profiles.versions', $assessmentProfile);
     }
 
+    public function archiveVersion(AssessmentProfile $assessmentProfile, ArchiveAssessmentProfile $archive): RedirectResponse
+    {
+        Gate::authorize('archive', $assessmentProfile);
+
+        try {
+            $number = $archive->archiveAvailableVersion($assessmentProfile, $this->requestUser());
+        } catch (ProfileVersionException $exception) {
+            return back()->withErrors(['archive' => $exception->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Versão :number arquivada. As turmas que a usam mantêm-na e os resultados não mudam; deixa de ser sugerida.', ['number' => $number])]);
+
+        return to_route('assessment-profiles.versions', $assessmentProfile);
+    }
+
+    public function restoreVersion(AssessmentProfile $assessmentProfile, string $version, ArchiveAssessmentProfile $archive): RedirectResponse
+    {
+        Gate::authorize('restore', $assessmentProfile);
+
+        $target = $assessmentProfile->versions()->where('ulid', $version)->firstOrFail();
+
+        try {
+            $number = $archive->restoreVersion($assessmentProfile, $target, $this->requestUser());
+        } catch (ProfileVersionException $exception) {
+            return back()->withErrors(['archive' => $exception->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Versão :number recuperada: volta a ser a versão disponível do perfil.', ['number' => $number])]);
+
+        return to_route('assessment-profiles.versions', $assessmentProfile);
+    }
+
     public function createDuplicate(AssessmentProfile $assessmentProfile): Response|RedirectResponse
     {
         Gate::authorize('create', AssessmentProfile::class);
 
-        if ($assessmentProfile->current_version_id === null) {
+        if ($assessmentProfile->current_version_id === null || $assessmentProfile->isArchived()) {
             return to_route('assessment-profiles.versions', $assessmentProfile)
                 ->withErrors(['duplicate' => ProfileVersionException::nothingToDuplicate()->getMessage()]);
         }
@@ -165,6 +200,7 @@ class AssessmentProfileVersionController extends Controller
             'academic_year' => $profile->academicYear->label,
             'grade_levels_label' => GradeLevelLabel::forList($gradeLevels),
             'is_available' => $profile->current_version_id !== null,
+            'archived' => $profile->isArchived(),
         ];
     }
 

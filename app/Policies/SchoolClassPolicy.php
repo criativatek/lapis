@@ -70,11 +70,22 @@ class SchoolClassPolicy
     /**
      * Aplicar a uma turma uma versão do perfil de avaliação (trocar o perfil, ou
      * confirmar a migração depois da pré-visualização de impacto): muda a regra
-     * pela qual a turma é avaliada, por isso o titular e os coprofessores sim e
-     * os observadores não — a mesma fronteira dos momentos da avaliação. A
-     * pré-visualização de impacto é a página dessa decisão e usa a mesma porta. Quem é o responsável
-     * autorizado a decidir (titular, coprofessor, responsável da instituição) é
-     * decisão por tomar e muda-se aqui, num só sítio.
+     * pela qual a turma é avaliada.
+     *
+     * REGRA RESTRITIVA (decisão 9.5): SÓ O PROFESSOR TITULAR da turma (papel
+     * `owner` na ligação turma–professor), nas organizações pessoais e nas
+     * institucionais. Os coprofessores e os observadores não; e o responsável
+     * de uma instituição que não leciona a turma também não, porque abriria as
+     * turmas dos colegas. A pré-visualização de impacto é a página dessa decisão
+     * e usa a mesma porta.
+     *
+     * Numa organização PESSOAL, uma turma sem titular (nenhum professor com papel
+     * `owner`) cai de volta no dono da organização, se lecionar a turma e não for
+     * observador — para que nenhuma turma fique sem quem possa aplicar. Nunca
+     * acontece numa turma criada pela aplicação, que nasce sempre com titular.
+     *
+     * Alargar esta regra numa instituição (coprofessores, o responsável, um papel
+     * delegado) é uma decisão de produto por tomar e muda-se aqui, num só sítio.
      */
     public function applyProfileVersion(User $user, SchoolClass $class): bool
     {
@@ -82,7 +93,24 @@ class SchoolClassPolicy
             return false;
         }
 
-        return $this->manageAssessmentMoments($user, $class);
+        if ($this->isTitular($user, $class)) {
+            return true;
+        }
+
+        $organization = Organization::query()->findOrFail($class->organization_id);
+
+        return $organization->isPersonal()
+            && $user->owns($organization)
+            && ! $class->teachers()->wherePivot('role', 'owner')->exists()
+            && $this->manageAssessmentMoments($user, $class);
+    }
+
+    protected function isTitular(User $user, SchoolClass $class): bool
+    {
+        return $class->teachers()
+            ->whereKey($user->getKey())
+            ->wherePivot('role', 'owner')
+            ->exists();
     }
 
     /**

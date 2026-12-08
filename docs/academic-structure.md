@@ -23,6 +23,18 @@ configura-se dentro do seu ano letivo (ver "Períodos" abaixo).
 > alimentavam (`subject`, `hasSubjects`, `gradeLevel`, `period`); o prop
 > partilhado chama-se agora `workContext` (um `scope` de página escondia-o).
 
+> **O Painel segue o ano escolhido.** O ano do chip (`academic_year_id` na
+> sessão, resolvido por `ResolveSelectedAcademicYear::forRequest`, com o ano em
+> curso por omissão) é o ano de TODO o Painel: prontidão, primeiros passos,
+> pendências, «arrumado», cartões das turmas, régua do período e cabeçalho
+> («Ano letivo …»). Quando o ano escolhido não é o em curso, o cabeçalho avisa e
+> oferece «Voltar ao ano em curso». Os blocos que são sobre HOJE (a régua do dia
+> e as aulas da semana) só valem num ano que contenha hoje; o que é pessoal e
+> não é do ano (acontecimentos do calendário do professor, sessões das outras
+> atividades) mantém-se. A lista «Prepare o ano letivo» é guia, não porta: só o
+> ano letivo é indispensável; disciplinas e turma servem para trabalhar com
+> turmas; os perfis servem apenas para avaliar.
+
 ## O que já existia, e não foi tocado
 
 `AcademicYear` e `Subject` já eram entidades completas antes desta fatia —

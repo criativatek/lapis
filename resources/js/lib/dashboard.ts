@@ -104,6 +104,12 @@ export type DashboardContext = {
     weekday: string;
     now: string;
     academic_year: { ulid: string; label: string } | null;
+    /** O ano escolhido na barra superior não é o ano em curso da organização. */
+    viewing_other_year: boolean;
+    /** O ano em curso, para o regresso — só quando se está a ver outro. */
+    current_academic_year: { ulid: string; label: string } | null;
+    /** Hoje cai neste ano: a régua do dia e as aulas da semana só se mostram então. */
+    applies_to_today: boolean;
     period: { ulid: string; label: string } | null;
     week_number: number | null;
     has_classes: boolean;

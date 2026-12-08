@@ -13,7 +13,6 @@ use App\Models\ClassNotebookEntry;
 use App\Models\ClassStatus;
 use App\Models\Enrollment;
 use App\Models\ExternalSubjectResult;
-use App\Models\ProfileVersionStatus;
 use App\Models\RecurringLessonSlot;
 use App\Models\SchoolClass;
 use App\Models\Subject;
@@ -302,6 +301,10 @@ class ClassController extends Controller
                 'profile_name' => $class->profileVersion?->profile?->name,
                 'profile' => $this->profileSummary($class),
                 'profile_update' => $this->profileUpdateOffer($class),
+                // Só o titular aplica uma versão nova (9.5): a página diz quando há uma
+                // por rever que quem olha não pode aplicar, e esconde o resto.
+                'profile_update_blocked' => $this->profileUpdateOffer->blockedFor($class),
+                'can_apply_profile' => Gate::allows('applyProfileVersion', $class),
                 'subject_id' => $class->subject_id,
                 'archived' => $class->isArchived(),
                 'archived_at' => $class->archived_at?->toDateString(),
@@ -325,14 +328,14 @@ class ClassController extends Controller
             'helpArticles' => $this->helpArticles($helpCenter, 'classes.show'),
             // Para a mensagem «sem perfis disponíveis»: há perfis desta disciplina
             // ainda em preparação, e quem olha pode geri-los?
-            'profilesInPreparation' => AssessmentProfile::whereNull('current_version_id')->where('subject_id', $class->subject_id)->exists(),
+            'profilesInPreparation' => AssessmentProfile::whereNull('current_version_id')->whereNull('archived_at')->where('subject_id', $class->subject_id)->exists(),
             'canManageProfiles' => Gate::allows('create', AssessmentProfile::class),
             // Active profiles for this subject, so a class created without one can
             // be assigned later without going back to the profile screen.
             // The class's own academic year first; a profile of another year
             // is still offered (profiles are reused across years) but carries
             // its year in the label, because the same name can exist in two.
-            'availableProfiles' => AssessmentProfile::whereNotNull('current_version_id')
+            'availableProfiles' => AssessmentProfile::suggestible()
                 ->where('subject_id', $class->subject_id)
                 ->with('academicYear:id,label')
                 ->get()
@@ -600,12 +603,16 @@ class ClassController extends Controller
         // array of ids, so its return type is a model-or-collection union.
         $version = AssessmentProfileVersion::whereKey($data['assessment_profile_version_id'])->firstOrFail();
 
-        if ($version->status !== ProfileVersionStatus::Active) {
-            return back()->withErrors(['assessment_profile_version_id' => __('Só um perfil ativo pode ser associado a uma turma.')]);
-        }
-
+        // A turma que já usa esta versão não muda nada; só uma atribuição NOVA é
+        // recusada se a versão está arquivada, ou é de um perfil arquivado.
         if ($version->id === $class->assessment_profile_version_id) {
             return back();
+        }
+
+        $refusal = $version->assignmentRefusal();
+
+        if ($refusal !== null) {
+            return back()->withErrors(['assessment_profile_version_id' => $refusal]);
         }
 
         // A class that already has classifications cannot swap versions silently
@@ -818,7 +825,7 @@ class ClassController extends Controller
             'canCreateSubject' => $this->user()->can('create', Subject::class),
             // Only activated profiles can be assigned — a class is assessed by an
             // active (frozen) version, never a draft.
-            'profiles' => AssessmentProfile::whereNotNull('current_version_id')
+            'profiles' => AssessmentProfile::suggestible()
                 ->with(['subject', 'academicYear:id,label'])
                 ->orderBy('name')
                 ->get()

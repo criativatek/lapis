@@ -520,6 +520,28 @@ describe('classes/Show — perfil, versão e escala', () => {
         expect(link.attributes('href')).toBe('/classes/class-1/profile-migration?to=01VERSION');
         expect(link.classes()).toContain('min-h-11');
     });
+
+    it('a quem não pode aplicar (coprofessor) diz que só o titular aplica uma nova versão, sem ligação', () => {
+        const wrapper = mountPage({
+            profile,
+            profile_update: null,
+            profile_update_blocked: { version_number: 3 },
+            can_apply_profile: false,
+        });
+        const notice = wrapper.get('[data-testid="profile-update-blocked"]');
+
+        expect(notice.text()).toContain('Existe uma versão mais recente deste perfil (versão 3).');
+        expect(notice.text()).toContain('Só o professor titular pode aplicar uma nova versão.');
+        expect(notice.find('a').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="profile-update"]').exists()).toBe(false);
+    });
+
+    it('numa turma sem perfil, quem não pode aplicar não vê o seletor e lê quem pode', () => {
+        const wrapper = mountPage({ profile_name: null, profile: null, profile_update: null, can_apply_profile: false });
+
+        expect(wrapper.get('[data-testid="profile-assign-blocked"]').text()).toBe('Só o professor titular pode aplicar uma nova versão.');
+        expect(wrapper.find('select').exists()).toBe(false);
+    });
 });
 
 /**

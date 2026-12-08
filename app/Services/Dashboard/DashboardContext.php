@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 /**
  * Tudo o que as leituras do Painel do Professor partilham, resolvido UMA vez
  * por pedido (DashboardContextFactory) e passado a cada serviço: o professor,
- * o ano letivo em curso, o «agora» em Lisboa, as turmas que ele leciona neste
+ * o ano letivo ESCOLHIDO (o do chip da barra superior; o em curso por omissão), o «agora» em Lisboa, as turmas que ele leciona neste
  * ano e ainda não arquivou, os tons de identidade, o período em curso e os
  * módulos que a organização pode ao menos consultar.
  *
@@ -45,6 +45,7 @@ final class DashboardContext
         public readonly bool $hasInterventions,
         public readonly bool $hasSelfAssessments,
         public readonly array $weekOccurrences,
+        public readonly ?AcademicYear $currentAcademicYear = null,
     ) {}
 
     /** @var array<string, mixed> */
@@ -62,6 +63,41 @@ final class DashboardContext
         }
 
         return $this->memo[$key];
+    }
+
+    /** O ano escolhido não é o ano em curso da organização (a faixa do Painel avisa e oferece o regresso). */
+    public function viewsOtherYear(): bool
+    {
+        return $this->academicYear !== null
+            && $this->currentAcademicYear !== null
+            && ! $this->academicYear->is($this->currentAcademicYear);
+    }
+
+    /**
+     * Se os blocos que são sobre HOJE (a régua do dia, as aulas da semana)
+     * fazem sentido neste ano: o ano em curso sempre (como era), e outro ano
+     * só se hoje cair dentro das suas datas. Assim as aulas de um ano passado
+     * nunca aparecem como se fossem de hoje.
+     */
+    public function appliesToToday(): bool
+    {
+        return self::yearAppliesToToday($this->academicYear, $this->currentAcademicYear, $this->now);
+    }
+
+    /** A regra de appliesToToday(), também para quem ainda não tem o contexto (a fábrica decide com ela se projeta o horário). */
+    public static function yearAppliesToToday(?AcademicYear $year, ?AcademicYear $current, CarbonImmutable $now): bool
+    {
+        if ($year === null) {
+            return false;
+        }
+
+        if ($current === null || $year->is($current)) {
+            return true;
+        }
+
+        $today = $now->toDateString();
+
+        return $year->starts_on->toDateString() <= $today && $year->ends_on->toDateString() >= $today;
     }
 
     public function today(): string
