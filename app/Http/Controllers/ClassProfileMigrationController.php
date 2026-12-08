@@ -49,7 +49,7 @@ class ClassProfileMigrationController extends Controller
         $data = $request->validate([
             'to_version' => ['required', 'string'],
             'reason' => ['required', 'string', 'min:3', 'max:500'],
-        ]);
+        ], [], ['to_version' => 'versão', 'reason' => 'motivo']);
 
         // Resolved by ULID under the tenant scope, so a version from another
         // organization simply is not found — never coerced to a primary key.

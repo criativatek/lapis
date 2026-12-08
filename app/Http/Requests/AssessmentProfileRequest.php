@@ -56,4 +56,14 @@ class AssessmentProfileRequest extends FormRequest
             'domains.*.weight' => ['required', 'numeric', 'min:0', 'max:100'],
         ];
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function attributes(): array
+    {
+        return [
+            'change_note' => 'nota de alteração',
+        ];
+    }
 }

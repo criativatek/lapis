@@ -107,6 +107,55 @@ describe('CompareVersions', () => {
         expect(wrapper.find('[data-test="compare-identical"]').exists()).toBe(
             false,
         );
+        // The difference is also said in words, never only by colour.
+        expect(domains[0].get('[data-test="change-marker"]').text()).toBe(
+            'alterado',
+        );
+        expect(domains[1].find('[data-test="change-marker"]').exists()).toBe(
+            false,
+        );
+        expect(rules[0].get('[data-test="change-marker"]').text()).toBe(
+            'alterado',
+        );
+        expect(rules[1].find('[data-test="change-marker"]').exists()).toBe(
+            false,
+        );
+    });
+
+    it('says «novo» and «retirado» for a domain that only one version has', () => {
+        const wrapper = mount(CompareVersions, {
+            props: {
+                ...base,
+                comparison: {
+                    from: { version: 1, scale: null },
+                    to: { version: 2, scale: null },
+                    scale_changes: false,
+                    domains_same: false,
+                    weights_same: false,
+                    rules_same: true,
+                    domains: [
+                        {
+                            name: 'Escrita',
+                            from_weight: null,
+                            to_weight: '40',
+                            changed: true,
+                        },
+                        {
+                            name: 'Leitura',
+                            from_weight: '40',
+                            to_weight: null,
+                            changed: true,
+                        },
+                    ],
+                    rules: [],
+                },
+            },
+        });
+
+        const markers = wrapper
+            .findAll('[data-test="change-marker"]')
+            .map((marker) => marker.text());
+        expect(markers).toEqual(['novo', 'retirado']);
     });
 
     it('says when the two versions are the same, and asks to choose when there is nothing to compare', () => {

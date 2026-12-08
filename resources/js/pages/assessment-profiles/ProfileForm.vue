@@ -617,8 +617,8 @@ function submit(): void {
                         Domínios e ponderações
                     </h2>
                     <p class="text-sm text-muted-foreground">
-                        A soma das ponderações tem de ser 100% para ativar o
-                        perfil.
+                        A soma das ponderações tem de ser 100% para tornar o
+                        perfil disponível.
                     </p>
                 </div>
                 <Button
@@ -716,8 +716,8 @@ function submit(): void {
                 >Guardar perfil</Button
             >
             <span class="text-sm text-muted-foreground"
-                >Guardar cria/atualiza um rascunho. A ativação faz-se na
-                lista.</span
+                >Guardar cria/atualiza a versão em preparação. Torna-se
+                disponível na lista de perfis.</span
             >
         </div>
         <p v-else class="rounded-md border border-border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">

@@ -114,8 +114,13 @@ class AssessmentProfileController extends Controller
     {
         Gate::authorize('view', $assessmentProfile);
 
+        $canManage = Gate::allows('update', $assessmentProfile);
         $draft = $assessmentProfile->draftVersion();
-        $version = $draft ?? $assessmentProfile->currentVersion;
+        // Quem só consulta lê a versão disponível; a que está em preparação é de
+        // quem gere o perfil (só a vê, em consulta, se ainda não há nenhuma disponível).
+        $version = $canManage
+            ? ($draft ?? $assessmentProfile->currentVersion)
+            : ($assessmentProfile->currentVersion ?? $draft);
         $version?->load('domains.domain');
         $assessmentProfile->load('gradeLevels');
 
@@ -131,7 +136,7 @@ class AssessmentProfileController extends Controller
                 'scale_id' => $version?->scale_id,
                 // The note belongs to the version being prepared; an active version's
                 // note is history and is shown in the versions page, not edited here.
-                'change_note' => $draft?->change_note,
+                'change_note' => $canManage ? $draft?->change_note : null,
                 'editing_active' => $assessmentProfile->draftVersion() === null && $assessmentProfile->current_version_id !== null,
                 'domains' => $version?->domains->map(fn ($pvd) => [
                     'name' => $pvd->domain->name,
@@ -140,7 +145,7 @@ class AssessmentProfileController extends Controller
             ],
             // A member still opens this page to see what they grade by —
             // `view` above stays true for that. Only the owner may change it.
-            'canManage' => Gate::allows('update', $assessmentProfile),
+            'canManage' => $canManage,
         ]);
     }
 
@@ -178,7 +183,7 @@ class AssessmentProfileController extends Controller
         $draft = $assessmentProfile->draftVersion();
 
         if ($draft === null) {
-            return back()->withErrors(['activation' => __('Não há nenhuma versão em rascunho para ativar.')]);
+            return back()->withErrors(['activation' => __('Não há nenhuma versão em preparação para tornar disponível.')]);
         }
 
         try {

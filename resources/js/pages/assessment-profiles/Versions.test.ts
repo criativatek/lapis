@@ -5,6 +5,7 @@ import Versions from './Versions.vue';
 
 const mocks = vi.hoisted(() => ({
     delete: vi.fn(),
+    post: vi.fn(),
     errors: {} as Record<string, string>,
 }));
 
@@ -22,7 +23,7 @@ vi.mock('@inertiajs/vue3', () => ({
             () =>
                 h('a', attrs, slots.default?.()),
     }),
-    router: { delete: mocks.delete },
+    router: { delete: mocks.delete, post: mocks.post },
     usePage: () => ({ props: { errors: mocks.errors } }),
 }));
 
@@ -150,6 +151,7 @@ function mountPage(overrides: Record<string, unknown> = {}) {
             ],
             hidden_class_count: 1,
             canManage: true,
+            canActivate: true,
             canDiscard: true,
             canDuplicate: true,
             hasDraft: true,
@@ -246,9 +248,28 @@ describe('Versions', () => {
         );
     });
 
+    it('makes the draft available only after confirming that no class changes', async () => {
+        mocks.post.mockClear();
+        const wrapper = mountPage();
+
+        await wrapper.get('[data-test="make-available"]').trigger('click');
+        expect(wrapper.text()).toContain('Nenhuma turma é alterada');
+        expect(mocks.post).not.toHaveBeenCalled();
+
+        await wrapper
+            .get('[data-test="confirm-make-available"]')
+            .trigger('click');
+        expect(mocks.post).toHaveBeenCalledWith(
+            '/assessment-profiles/p1/activate',
+            {},
+            expect.objectContaining({ preserveScroll: true }),
+        );
+    });
+
     it('hides discard and duplicate from someone who cannot manage the profile', () => {
         const wrapper = mountPage({
             canManage: false,
+            canActivate: false,
             canDiscard: false,
             canDuplicate: false,
         });
@@ -257,6 +278,9 @@ describe('Versions', () => {
             false,
         );
         expect(wrapper.find('[data-test="duplicate-link"]').exists()).toBe(
+            false,
+        );
+        expect(wrapper.find('[data-test="make-available"]').exists()).toBe(
             false,
         );
     });

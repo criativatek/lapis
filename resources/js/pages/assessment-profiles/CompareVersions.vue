@@ -61,6 +61,18 @@ function weight(value: string | null): string {
     return value === null ? '—' : `${value}%`;
 }
 
+function domainMarker(domain: Comparison['domains'][number]): string | null {
+    if (!domain.changed) {
+        return null;
+    }
+
+    if (domain.from_weight === null) {
+        return 'novo';
+    }
+
+    return domain.to_weight === null ? 'retirado' : 'alterado';
+}
+
 function unchanged(comparison: Comparison): boolean {
     return (
         !comparison.scale_changes &&
@@ -184,80 +196,81 @@ function unchanged(comparison: Comparison): boolean {
 
             <section class="space-y-2">
                 <h3 class="text-base font-semibold">Domínios e ponderações</h3>
-                <div class="overflow-x-auto rounded-lg border border-border">
-                    <table class="w-full text-sm">
-                        <thead>
-                            <tr class="border-b bg-muted/40 text-left">
-                                <th class="px-3 py-2 font-medium">Domínio</th>
-                                <th class="px-3 py-2 text-right font-medium">
-                                    Versão {{ comparison.from.version }}
-                                </th>
-                                <th class="px-3 py-2 text-right font-medium">
-                                    Versão {{ comparison.to.version }}
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-for="domain in comparison.domains"
-                                :key="domain.name"
-                                class="border-b last:border-0"
-                                :class="
-                                    domain.changed
-                                        ? 'bg-amber-50 dark:bg-amber-950/20'
-                                        : ''
-                                "
-                                data-test="compare-domain"
-                            >
-                                <td class="px-3 py-2">{{ domain.name }}</td>
-                                <td class="px-3 py-2 text-right tabular-nums">
-                                    {{ weight(domain.from_weight) }}
-                                </td>
-                                <td class="px-3 py-2 text-right tabular-nums">
-                                    {{ weight(domain.to_weight) }}
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                <ul
+                    class="divide-y divide-border rounded-lg border border-border text-sm"
+                >
+                    <li
+                        v-for="domain in comparison.domains"
+                        :key="domain.name"
+                        class="flex flex-wrap items-center gap-x-4 gap-y-1 px-3 py-2"
+                        :class="
+                            domain.changed
+                                ? 'bg-amber-50 dark:bg-amber-950/20'
+                                : ''
+                        "
+                        data-test="compare-domain"
+                    >
+                        <span
+                            class="min-w-0 flex-1 basis-full font-medium sm:basis-auto"
+                            >{{ domain.name }}</span
+                        >
+                        <span class="tabular-nums">
+                            Versão {{ comparison.from.version }}:
+                            {{ weight(domain.from_weight) }} · Versão
+                            {{ comparison.to.version }}:
+                            {{ weight(domain.to_weight) }}
+                        </span>
+                        <span
+                            v-if="domainMarker(domain)"
+                            class="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-semibold text-amber-950"
+                            data-test="change-marker"
+                        >
+                            {{ domainMarker(domain) }}
+                        </span>
+                    </li>
+                </ul>
             </section>
 
             <section class="space-y-2">
                 <h3 class="text-base font-semibold">Regras de cálculo</h3>
-                <div class="overflow-x-auto rounded-lg border border-border">
-                    <table class="w-full text-sm">
-                        <thead>
-                            <tr class="border-b bg-muted/40 text-left">
-                                <th class="px-3 py-2 font-medium">Regra</th>
-                                <th class="px-3 py-2 font-medium">
-                                    Versão {{ comparison.from.version }}
-                                </th>
-                                <th class="px-3 py-2 font-medium">
-                                    Versão {{ comparison.to.version }}
-                                </th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr
-                                v-for="rule in comparison.rules"
-                                :key="rule.field"
-                                class="border-b last:border-0"
-                                :class="
-                                    rule.changed
-                                        ? 'bg-amber-50 dark:bg-amber-950/20'
-                                        : ''
-                                "
-                                data-test="compare-rule"
+                <ul
+                    class="divide-y divide-border rounded-lg border border-border text-sm"
+                >
+                    <li
+                        v-for="rule in comparison.rules"
+                        :key="rule.field"
+                        class="space-y-0.5 px-3 py-2"
+                        :class="
+                            rule.changed
+                                ? 'bg-amber-50 dark:bg-amber-950/20'
+                                : ''
+                        "
+                        data-test="compare-rule"
+                    >
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-medium">{{ rule.label }}</span>
+                            <span
+                                v-if="rule.changed"
+                                class="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-semibold text-amber-950"
+                                data-test="change-marker"
                             >
-                                <td class="px-3 py-2">{{ rule.label }}</td>
-                                <td class="px-3 py-2">
-                                    {{ rule.from ?? '—' }}
-                                </td>
-                                <td class="px-3 py-2">{{ rule.to }}</td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+                                alterado
+                            </span>
+                        </div>
+                        <p class="break-words">
+                            <span class="text-muted-foreground"
+                                >Versão {{ comparison.from.version }}:</span
+                            >
+                            {{ rule.from ?? '—' }}
+                        </p>
+                        <p class="break-words">
+                            <span class="text-muted-foreground"
+                                >Versão {{ comparison.to.version }}:</span
+                            >
+                            {{ rule.to }}
+                        </p>
+                    </li>
+                </ul>
             </section>
         </template>
     </div>

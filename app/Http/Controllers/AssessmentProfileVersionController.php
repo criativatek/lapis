@@ -45,6 +45,7 @@ class AssessmentProfileVersionController extends Controller
             'profile' => $this->profileSummary($assessmentProfile),
             ...$this->history->for($assessmentProfile),
             'canManage' => $canManage,
+            'canActivate' => $canManage && $draft !== null,
             'canDiscard' => $canManage && $draft !== null && $hasAvailable,
             'canDuplicate' => $canManage && $hasAvailable,
             'hasDraft' => $draft !== null,
@@ -137,7 +138,7 @@ class AssessmentProfileVersionController extends Controller
     {
         Gate::authorize('create', AssessmentProfile::class);
 
-        $data = $request->validate(['name' => ['required', 'string', 'max:160']]);
+        $data = $request->validate(['name' => ['required', 'string', 'max:160']], [], ['name' => 'nome']);
 
         try {
             $copy = $duplicate->handle($assessmentProfile, $data['name'], $this->requestUser());

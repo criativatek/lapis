@@ -417,4 +417,64 @@ class ProfileVersionHistoryTest extends TestCase
         $this->assertSame('Arquivada', ProfileVersionStatus::Superseded->userLabel());
         $this->assertSame('Arquivada', ProfileVersionStatus::Retired->userLabel());
     }
+
+    #[Test]
+    public function someone_who_only_consults_reads_the_available_version_not_the_one_in_preparation(): void
+    {
+        $profile = $this->profile();
+        $this->openDraft('Nota que é só de quem gere.');
+        $colleague = User::factory()->create();
+        $this->teacher->personalOrganization()->members()->attach($colleague, ['joined_at' => now()]);
+        $availableWeights = $this->inTenant(fn () => $profile->currentVersion->domains()->get()->map(fn ($row): float => (float) $row->weight_percent)->all());
+
+        $this->actingAs($colleague)->withSession(['organization_id' => $this->teacher->personalOrganization()->id])
+            ->get("/assessment-profiles/{$profile->ulid}/edit")
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('canManage', false)
+                ->where('profile.change_note', null)
+                ->where('profile.domains.0.weight', fn ($weight): bool => (float) $weight === $availableWeights[0]));
+
+        $this->actingAs($this->teacher)->get("/assessment-profiles/{$profile->ulid}/edit")
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('canManage', true)
+                ->where('profile.change_note', 'Nota que é só de quem gere.')
+                ->where('profile.domains.0.weight', fn ($weight): bool => (float) $weight === $availableWeights[0] + 10.0));
+    }
+
+    #[Test]
+    public function minimum_rules_read_as_text_and_an_empty_value_says_there_are_none(): void
+    {
+        $profile = $this->profile();
+        $v1 = $this->inTenant(fn () => $profile->currentVersion);
+        AssessmentProfileVersion::withoutGlobalScopes()->whereKey($v1->id)->update(['minimum_rules' => json_encode(['min_elements' => 3, 'min_domains' => ['leitura' => 1]])]);
+        ['draft' => $draft] = $this->openDraft();
+        AssessmentProfileVersion::withoutGlobalScopes()->whereKey($draft->id)->update(['minimum_rules' => null]);
+
+        $this->actingAs($this->teacher)
+            ->get("/assessment-profiles/{$profile->ulid}/versions/compare?from={$v1->ulid}&to={$draft->ulid}")
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('comparison.rules.7.field', 'minimum_rules')
+                ->where('comparison.rules.7.from', 'min domains: (leitura: 1); min elements: 3')
+                ->where('comparison.rules.7.to', 'Sem mínimos')
+                ->where('comparison.rules.7.changed', true));
+    }
+
+    #[Test]
+    public function validation_messages_name_the_fields_in_portuguese(): void
+    {
+        $profile = $this->profile();
+        $source = $this->inTenant(fn () => $profile->currentVersion);
+
+        $this->actingAs($this->teacher)->put("/assessment-profiles/{$profile->ulid}", [
+            'name' => $profile->name,
+            'academic_year_id' => $profile->academic_year_id,
+            'subject_id' => $profile->subject_id,
+            'scale_id' => $source->scale_id,
+            'domains' => [['name' => 'A', 'weight' => 100]],
+            'change_note' => str_repeat('x', 501),
+        ])->assertSessionHasErrors('change_note');
+        $this->assertStringContainsString('nota de alteração', session('errors')->first('change_note'));
+
+        $this->actingAs($this->teacher)->post('/classes/xxx/profile-migration', ['to_version' => 'x'])->assertNotFound();
+    }
 }

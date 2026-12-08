@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { ArrowLeft, Copy, GitCompare, Pencil, Trash2 } from '@lucide/vue';
+import {
+    ArrowLeft,
+    CheckCircle2,
+    Copy,
+    GitCompare,
+    Pencil,
+    Trash2,
+} from '@lucide/vue';
 import { computed, ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -54,6 +61,7 @@ const props = defineProps<{
     classes: ClassRow[];
     hidden_class_count: number;
     canManage: boolean;
+    canActivate: boolean;
     canDiscard: boolean;
     canDuplicate: boolean;
     hasDraft: boolean;
@@ -85,6 +93,21 @@ function compareUrl(version: Version): string {
 
 function classLabel(count: number): string {
     return count === 1 ? '1 turma' : `${count} turmas`;
+}
+
+const availableOpen = ref(false);
+
+function makeAvailable(): void {
+    router.post(
+        `/assessment-profiles/${props.profile.ulid}/activate`,
+        {},
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                availableOpen.value = false;
+            },
+        },
+    );
 }
 
 const discardOpen = ref(false);
@@ -268,6 +291,16 @@ function discard(): void {
                             >
                         </Button>
                         <Button
+                            v-if="canActivate && version.status === 'draft'"
+                            variant="ghost"
+                            size="sm"
+                            class="text-emerald-700 hover:text-emerald-800"
+                            data-test="make-available"
+                            @click="availableOpen = true"
+                        >
+                            <CheckCircle2 class="size-4" /> Tornar disponível
+                        </Button>
+                        <Button
                             v-if="canDiscard && version.status === 'draft'"
                             variant="ghost"
                             size="sm"
@@ -341,6 +374,37 @@ function discard(): void {
                 professores, que só eles veem.
             </p>
         </section>
+
+        <Dialog v-model:open="availableOpen">
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle
+                        >Tornar disponível a versão
+                        {{ draft?.number }}?</DialogTitle
+                    >
+                    <DialogDescription>
+                        A versão passa a disponível e fica congelada. Nenhuma
+                        turma é alterada: cada turma continua na versão que já
+                        usa até o professor decidir aplicar a nova, depois de
+                        ver o impacto.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter class="gap-2">
+                    <Button
+                        type="button"
+                        variant="outline"
+                        @click="availableOpen = false"
+                        >Cancelar</Button
+                    >
+                    <Button
+                        type="button"
+                        data-test="confirm-make-available"
+                        @click="makeAvailable"
+                        >Tornar disponível</Button
+                    >
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
 
         <Dialog v-model:open="discardOpen">
             <DialogContent>

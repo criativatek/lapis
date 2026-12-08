@@ -49,6 +49,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **Duplicar um perfil no mesmo ano letivo**, pelo caminho da reutilização entre anos: novo perfil com o nome
   «… (cópia)» (editável), versão 1 em preparação, cópia fiel da versão disponível. Não copia turmas nem decisões.
 
+### Alterado
+
+- **Vocabulário dos perfis.** Onde a interface dizia «rascunho», «ativo» e «ativar» sobre versões de perfil passa a
+  dizer «em preparação», «disponível» e «Tornar disponível» (nomes de rotas, estados guardados e eventos de auditoria
+  não mudam). «Tornar disponível» pede confirmação, que diz que nenhuma turma é alterada, e existe também na página
+  «Versões».
+- **Lista de perfis legível a 375 px**: cada perfil é uma linha com o estado e as ações por baixo do nome. Quem só
+  consulta vê «Ver» em vez de «Editar», uma página sem o título «Editar…» e a versão disponível (não a que está em
+  preparação).
+- **Comparação**: as regras de mínimos lêem-se em texto («Sem mínimos» quando não há) e cada diferença traz também uma
+  palavra («alterado», «novo», «retirado»), sem depender da cor. Mensagens de validação com «motivo» e «nota de
+  alteração».
+
 ### Corrigido
 
 - **Editar um perfil já disponível perdia as regras de mínimos** da versão e **qualquer edição perdia as contagens

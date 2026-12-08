@@ -157,15 +157,49 @@ class ProfileVersionComparison
 
     protected function ruleText(string $field, mixed $value): string
     {
+        if ($field === 'minimum_rules') {
+            return $this->minimumRulesText($value);
+        }
+
         if ($value === null || $value === [] || $value === '') {
             return '—';
         }
 
         if (is_array($value)) {
-            return (string) json_encode($value, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            return $this->readable($value);
         }
 
         return self::RULE_VALUE_LABELS[(string) $value] ?? (string) $value;
+    }
+
+    /**
+     * As regras de mínimos em texto, nunca JSON cru. O formato é livre (a coluna
+     * é do utilizador), por isso lê-se qualquer estrutura: «chave: valor»
+     * separados por «; », com as chaves em palavras.
+     */
+    protected function minimumRulesText(mixed $value): string
+    {
+        return is_array($value) && $value !== [] ? $this->readable($value) : __('Sem mínimos');
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $values
+     */
+    protected function readable(array $values): string
+    {
+        $parts = [];
+
+        foreach ($values as $key => $value) {
+            $text = match (true) {
+                is_array($value) => '('.$this->readable($value).')',
+                is_bool($value) => $value ? __('sim') : __('não'),
+                default => (string) $value,
+            };
+
+            $parts[] = is_int($key) ? $text : str_replace('_', ' ', (string) $key).': '.$text;
+        }
+
+        return implode('; ', $parts);
     }
 
     /**
