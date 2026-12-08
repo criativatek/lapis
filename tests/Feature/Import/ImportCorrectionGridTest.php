@@ -292,6 +292,7 @@ class ImportCorrectionGridTest extends TestCase
 
             $summary = $import->fresh()->summary;
             $this->assertSame(1, $summary['students_left_out']);
+            $this->assertSame($summary['students_in_file'], $summary['students_imported'] + $summary['students_ignored'] + $summary['students_left_out']);
             $this->assertSame(1, $summary['students_left_out_no_exit_date']);
             $this->assertSame(0, $summary['students_left_out_applied_after_exit']);
 

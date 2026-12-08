@@ -26,14 +26,16 @@ const student = (id: number, name: string, extra: Record<string, unknown> = {}) 
     ...extra,
 });
 
-function build(students?: ReturnType<typeof student>[]) {
+function build(students?: ReturnType<typeof student>[], extra: Record<string, unknown> = {}, instrumentExtra: Record<string, unknown> = {}) {
     return mount(Grid, {
         props: {
             instrument: {
                 ulid: 'i', title: 'Ficha', applied_on: '2026-10-20', status_label: 'Em correção', is_completed: false, can_complete: false,
                 pending_count: 0, applicable_count: 1, completed_count: 0, completed_at: null, pending_students: [], status: 'applied',
                 cancellation_reason: null, total_points: 10, class_label: '7.º A', class_ulid: 'c', period: '1.º Semestre',
+                ...instrumentExtra,
             },
+            ...extra,
             can_edit: true,
             groups: [{ ulid: 'g0', label: 'GRUPO I' }],
             items,
@@ -137,5 +139,78 @@ describe('instruments/Grid — aluno que já não frequenta (E09)', () => {
             student(3, 'Aluno Saído', { accepts_scores: true, status_label: 'Saiu', left_on_label: '20/11/2026' }),
         ]);
         expect(editable.find('span[title^="Ainda sem classificação"]').exists()).toBe(true);
+    });
+    it('shows the lock reason as visible text, opened by touch or keyboard, not only in the title', async () => {
+        const wrapper = build();
+        const badge = wrapper.get('button[data-testid="no-longer-attending"]');
+
+        expect(wrapper.find('[data-testid="no-longer-attending-reason"]').exists()).toBe(false);
+        expect(badge.attributes('aria-expanded')).toBe('false');
+
+        await badge.trigger('click');
+
+        const reason = wrapper.get('[data-testid="no-longer-attending-reason"]');
+        expect(reason.text()).toContain('Sem data de saída registada');
+        expect(badge.attributes('aria-expanded')).toBe('true');
+        expect(badge.attributes('aria-controls')).toBe(reason.attributes('id'));
+
+        await badge.trigger('click');
+        expect(wrapper.find('[data-testid="no-longer-attending-reason"]').exists()).toBe(false);
+    });
+
+    describe('every student locked', () => {
+        const allLocked = () => [
+            student(1, 'Aluno A', { accepts_scores: false, status_label: 'Saiu', score_lock_reason: 'x' }),
+            student(2, 'Aluno B', { accepts_scores: false, status_label: 'Saiu', score_lock_reason: 'x' }),
+        ];
+        const zero = { applicable_count: 0 };
+
+        it('says all students left and scores are blocked, with the way out for whoever can grant', () => {
+            const wrapper = build(allLocked(), { enrollmentExceptions: { can_grant: true, granted_by_owner: false, url: '/classes/c' } }, zero);
+            const text = wrapper.text();
+
+            expect(text).toContain('Todos os alunos deste elemento de avaliação já saíram da turma, por isso as pontuações estão bloqueadas');
+            expect(text).not.toContain('nenhum aluno da turma estava inscrito');
+            expect(wrapper.get('[data-testid="all-locked-path"]').text()).toContain('Indique a data de saída');
+            expect(wrapper.get('[data-testid="all-locked-link"]').attributes('href')).toBe('/classes/c');
+        });
+
+        it('tells a member of an institution that the head of the organization grants it', () => {
+            const wrapper = build(allLocked(), { enrollmentExceptions: { can_grant: false, granted_by_owner: true, url: '/classes/c' } }, zero);
+
+            expect(wrapper.get('[data-testid="all-locked-path"]').text()).toContain('responsável da organização');
+            expect(wrapper.find('[data-testid="all-locked-link"]').exists()).toBe(false);
+        });
+
+        it('keeps the old sentence when nobody was enrolled by the applied date', () => {
+            const wrapper = build([student(1, 'Aluno A', { accepts_scores: true, joined_after_instrument: true })], {}, zero);
+
+            expect(wrapper.text()).toContain('nenhum aluno da turma estava inscrito nessa data');
+            expect(wrapper.find('[data-testid="all-locked-path"]').exists()).toBe(false);
+        });
+
+        it('keeps the old sentence when the element predates every enrollment, former students included', () => {
+            const wrapper = build(
+                [
+                    student(1, 'Aluno A', { accepts_scores: true, joined_after_instrument: true }),
+                    student(2, 'Aluno B', { accepts_scores: false, status_label: 'Saiu', score_lock_reason: 'x', joined_after_instrument: true }),
+                ],
+                { enrollmentExceptions: { can_grant: true, granted_by_owner: false, url: '/classes/c' } },
+                zero,
+            );
+
+            expect(wrapper.text()).toContain('nenhum aluno da turma estava inscrito nessa data');
+            expect(wrapper.text()).not.toContain('já saíram da turma');
+            expect(wrapper.find('[data-testid="all-locked-path"]').exists()).toBe(false);
+        });
+
+        it('names the page of the head of the organization, and gives an observer no instruction it cannot follow', () => {
+            const owner = build(allLocked(), { enrollmentExceptions: { can_grant: true, granted_by_owner: false, url: '/classes/c/enrollment-exceptions' } }, zero);
+            expect(owner.get('[data-testid="all-locked-link"]').text()).toContain('Autorizações excecionais');
+
+            const observer = build(allLocked(), { enrollmentExceptions: { can_grant: false, granted_by_owner: false, url: '/classes/c' } }, zero);
+            expect(observer.get('[data-testid="all-locked-path"]').text()).toContain('quem leciona a turma');
+            expect(observer.find('[data-testid="all-locked-link"]').exists()).toBe(false);
+        });
     });
 });

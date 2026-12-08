@@ -25,6 +25,24 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.219.1] — 2026-12-08
+
+> **Alunos que saíram: três ajustes de leitura na grelha e na importação.** Sem migrações; o esquema da
+> exportação continua na v29.
+
+### Corrigido
+
+- **Motivo do bloqueio em ecrãs táteis.** Na grelha de pontuações, «Já não frequenta» passa a ser um botão:
+  com toque ou teclado abre, sob o nome do aluno, a frase que diz porque a linha está fechada. Antes só
+  existia como dica ao passar o rato. Não se imprime nem alarga a coluna enquanto está fechado.
+- **Importação de correção: totais que se somam.** O resumo do último passo e a mensagem final distinguem
+  os alunos identificados no ficheiro, os importados e os excluídos por já não frequentarem a turma
+  (identificados = importados + ignorados + excluídos).
+- **Todos os alunos de um elemento já saíram da turma.** A grelha deixa de dizer que nenhum aluno estava
+  inscrito: explica que as pontuações estão bloqueadas e indica onde se indica a data de saída ou se dá a
+  autorização (numa organização, o responsável). O caso em que realmente não havia ninguém inscrito na data
+  mantém a frase de sempre.
+
 ## [0.219.0] — 2026-12-08
 
 > **Depois da saída de um aluno: o que ele fez continua a poder ser corrigido.** Ajustes à 0.218.0, que
