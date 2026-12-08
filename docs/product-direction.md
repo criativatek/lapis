@@ -950,7 +950,10 @@ Não foram aprovadas orientações complementares para esta secção.
 ### 8.4 Questões para futura especificação — Por decidir
 
 São as do próprio referencial («Trabalho solicitado ao projeto Lapispro»,
-pontos 1 a 10) e as já abertas em 1.7, 2.4 e 4.6. Nenhuma foi respondida.
+pontos 1 a 10) e as já abertas em 1.7, 2.4 e 4.6. A análise de 2026-12-09 (8.6) responde aos pontos 1
+a 7 e 9 com factos e propostas; o ponto 8 (validação com docentes) está por fazer. Nenhuma proposta
+está aprovada: as decisões necessárias estão em
+[educacao-especial-decisoes.md](educacao-especial-decisoes.md).
 
 ### 8.5 Ligações ao que já existe
 
@@ -963,6 +966,33 @@ Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
 | Autoria, titularidade e partilha | Secção 4 deste documento; [domain-model.md §12](domain-model.md) | Base de EE01, EE14, EE19 e EE23. |
 | Lembretes pessoais e agenda | Lembretes pessoais (0.203.0); horário e «Outras atividades» | Ponto de partida de EE08 e EE18: distinguir o privado do institucional. |
 | IA | [ai-core-contract.md](ai-core-contract.md), [adr/0006-ai-rewrites-text-it-is-never-the-source.md](adr/0006-ai-rewrites-text-it-is-never-the-source.md) | Limites já em vigor que EE22 tem de respeitar. |
+
+### 8.6 Análise da E13 (2026-12-09) — documentos de trabalho
+
+A análise que o referencial pede foi feita sobre o código da 0.225.0 e está em quatro documentos, mais
+um de decisões. Separam o que é **facto verificado** do que é **proposta**; nenhuma proposta está
+aprovada, e nada foi implementado.
+
+| Documento | O que é | Estatuto |
+|---|---|---|
+| [educacao-especial-matriz-de-lacunas.md](educacao-especial-matriz-de-lacunas.md) | Confronto das 24 áreas EE01–EE24 com o código: estado, evidência, reutilização, lacuna, solução, prioridade, complexidade, dependências, riscos e critérios de aceitação | Factos verificados e propostas |
+| [educacao-especial-validacao-legislativa.md](educacao-especial-validacao-legislativa.md) | Legislação confirmada em fontes oficiais, com datas e consequências funcionais | Factos verificados |
+| [educacao-especial-arquitetura.md](educacao-especial-arquitetura.md) | Arquitetura integrada para a E13, a colaboração e a continuidade | Proposto |
+| [educacao-especial-roadmap.md](educacao-especial-roadmap.md) | Primeira versão funcional recomendada e incrementos | Proposto |
+| [educacao-especial-decisoes.md](educacao-especial-decisoes.md) | Decisões de que a implementação depende, com recomendação | Por decidir |
+
+**Factos que mudam o que estava registado:**
+
+- A reserva de 1.9 fica resolvida quanto à existência e às datas: o Decreto-Lei n.º 208/2026 foi lido
+  no texto oficial, está em vigor desde 4 de novembro de 2026 e produz efeitos a 1 de janeiro de 2027.
+  As suas consequências funcionais estão na validação legislativa; continua a não haver nada dele em
+  código, e a regulamentação de que depende não foi encontrada publicada.
+- As listas de medidas mudam a 1 de janeiro de 2027. Isso afeta as Estratégias e Medidas que já
+  existem, independentemente da Educação Especial (decisão D1).
+
+**Regra que se mantém:** nenhuma alteração estrutural de código relativa à Educação Especial se integra
+antes de aprovados a arquitetura e o âmbito da primeira versão. As decisões aprovadas passam para esta
+secção como «Decidido».
 
 ---
 
