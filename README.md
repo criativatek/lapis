@@ -53,6 +53,8 @@ constraints, colunas geradas e a collation são realmente exercidos (local é SQ
 | [docs/domain-model.md](docs/domain-model.md) | O modelo de dados de avaliação — **autoridade** |
 | [docs/adr/](docs/adr/) | Decisões e o seu porquê (MySQL, tenancy, starter kit, regras) |
 | [docs/workflow.md](docs/workflow.md) | Fluxo de trabalho assistido por IA (orquestrador + Codex) |
+| [docs/product-direction.md](docs/product-direction.md) | Orientação estratégica aprovada do produto |
+| [docs/educacao-especial-referencial-funcional.md](docs/educacao-especial-referencial-funcional.md) | Referencial estratégico permanente de Educação Especial e Inclusão (EE01–EE24) |
 | [docs/status.md](docs/status.md) | O que está feito, o que falta, bloqueadores |
 | [docs/backoffice.md](docs/backoffice.md) | Backoffice `/admin`: gerir contas, criar professores, configurar SMTP, impersonar |
 | [docs/deployment.md](docs/deployment.md) | Deploy + redeploy (CloudPanel · lapis.criativatek.com) |

@@ -894,3 +894,154 @@ Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
 | Estrutura académica | [academic-structure.md](academic-structure.md), [domain-model.md §2.2](domain-model.md) | Anos letivos, períodos, disciplinas e turmas: o que hoje tem de existir antes de avaliar. |
 | Perfis de avaliação | [domain-model.md §3](domain-model.md), secção 5 deste documento | A reutilização de perfis articula-se com o versionamento. |
 | Partilha de configuração | «Partilhar / Importar configuração» (Pro), referida em 2.5 | Precedente de reutilização de configuração entre contas. |
+
+---
+
+## 8. Referencial de Educação Especial e Inclusão
+
+**Integrado a 2026-12-08.** O responsável do produto disponibilizou o documento
+«LAPISPRO — Educação Especial e Inclusão | Referencial funcional», que passa a
+ser um **referencial estratégico permanente** da evolução do produto. Está
+preservado na íntegra, sem resumo nem alterações, em
+[educacao-especial-referencial-funcional.md](educacao-especial-referencial-funcional.md).
+
+### 8.1 Estatuto do referencial — Decidido
+
+1. **É um referencial estratégico**, não uma especificação rígida nem uma
+   obrigação de implementar indiscriminadamente todas as propostas.
+2. **O texto original não se edita.** A numeração EE01–EE24, as prioridades, os
+   requisitos pedagógicos, as referências e as limitações mantêm-se. Conclusões
+   de auditoria, matriz de lacunas, validação legal e decisões de implementação
+   ficam em documentos próprios, referidos nesta secção, e nunca dentro do
+   original.
+3. **Consulta obrigatória.** Qualquer trabalho ou decisão de arquitetura que
+   toque em Educação Especial, inclusão, medidas e adaptações, horários e apoios
+   especializados, colaboração entre profissionais ou continuidade pedagógica lê
+   primeiro o referencial e a secção 1 deste documento.
+4. **Não fechar caminhos.** Enquanto as funcionalidades não forem especificadas,
+   as decisões de arquitetura evitam soluções que dificultem: o acompanhamento
+   transversal dos alunos; a acumulação de funções profissionais; a atribuição
+   contextual de responsabilidades; a gestão de medidas e adaptações; os
+   horários e apoios especializados; a colaboração entre profissionais; a
+   continuidade pedagógica; a proteção de informação especialmente sensível; e a
+   reutilização da informação na produção documental.
+5. **A navegação não deve obrigar todos os profissionais a trabalhar
+   exclusivamente através de turmas curriculares** (liga-se a 1.7 e a 6.1). O
+   menu de Educação Especial não se antecipa.
+
+### 8.2 O que esta integração não é — Decidido
+
+Não implementa nenhuma das funcionalidades EE01–EE24, não cria perfis
+profissionais, papéis nem menus, e não é a auditoria que o referencial pede. A
+auditoria integral, a validação legislativa em fontes oficiais, a matriz de
+lacunas, a arquitetura e a definição da primeira versão funcional terão um
+pedido próprio.
+
+Não se assume como confirmada a aplicabilidade do Decreto-Lei n.º 208/2026 nem a
+dos instrumentos que o referencial dá como por validar. O que está registado em
+1.9 é a publicação do diploma e a data de produção de efeitos indicadas pelo
+responsável do produto; a análise funcional e jurídica continua por fazer, e
+nada dele está codificado.
+
+### 8.3 Orientações complementares — Proposto
+
+Não foram aprovadas orientações complementares para esta secção.
+
+### 8.4 Questões para futura especificação — Por decidir
+
+São as do próprio referencial («Trabalho solicitado ao projeto Lapispro»,
+pontos 1 a 10) e as já abertas em 1.7, 2.4 e 4.6. Nenhuma foi respondida.
+
+### 8.5 Ligações ao que já existe
+
+Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
+
+| Tema | Onde está hoje | Relevância |
+|---|---|---|
+| Orientação estratégica | Secções 1 e 2 deste documento | Os princípios aprovados a que o referencial dá conteúdo funcional. |
+| Medidas e enquadramento legal | [legal-frameworks.md](legal-frameworks.md) | Catálogo versionado por jurisdição e vigência (EE05, EE12, compatibilidade legislativa). |
+| Autoria, titularidade e partilha | Secção 4 deste documento; [domain-model.md §12](domain-model.md) | Base de EE01, EE14, EE19 e EE23. |
+| Lembretes pessoais e agenda | Lembretes pessoais (0.203.0); horário e «Outras atividades» | Ponto de partida de EE08 e EE18: distinguir o privado do institucional. |
+| IA | [ai-core-contract.md](ai-core-contract.md), [adr/0006-ai-rewrites-text-it-is-never-the-source.md](adr/0006-ai-rewrites-text-it-is-never-the-source.md) | Limites já em vigor que EE22 tem de respeitar. |
+
+---
+
+## 9. Decisões complementares de consolidação (2026-12-08)
+
+**Aprovadas a 2026-12-08**, depois de implementadas as aplicações pontuais das
+secções 4 a 7 (0.217.0–0.222.0). Respondem a questões que essas secções deixavam
+por decidir. A aplicação de cada uma regista-se em 9.9.
+
+### 9.1 Observadores de uma turma — Decidido
+
+Os observadores têm acesso de consulta à informação autorizada. Não podem:
+editar ou arquivar a turma; inscrever, remover ou reativar alunos; importar
+informação que altere dados da turma; criar ou alterar elementos de avaliação;
+introduzir pontuações ou classificações; consolidar, retificar ou anular
+momentos de avaliação; nem alterar informação pedagógica partilhada da turma.
+Estas operações ficam reservadas ao titular e aos coprofessores autorizados,
+respeitando as permissões específicas existentes. As restrições aplicam-se no
+servidor e na interface. As funcionalidades estritamente pessoais, legítimas no
+contexto da consulta, não são impedidas.
+
+### 9.2 Turmas arquivadas — Decidido
+
+Uma turma arquivada não aceita novas inscrições nem avaliações. Preservam-se a
+consulta, a exportação autorizada e o acesso ao histórico. A reativação é
+expressa e cabe a quem tem competência para ela. Rotas ou pedidos diretos não
+contornam o estado de arquivo.
+
+### 9.3 Arquivo de perfis e de versões — Decidido
+
+Pode arquivar-se um perfil ou uma versão disponível, desde que: não se eliminem
+dados históricos; as turmas existentes mantenham a versão atribuída; os
+resultados anteriores não sejam afetados; os perfis arquivados não sejam
+sugeridos para novas utilizações; e a recuperação ou reutilização seja expressa
+e autorizada. As versões já utilizadas continuam imutáveis.
+
+### 9.4 Reutilização entre anos letivos — Decidido
+
+Simplifica-se a reutilização de perfis, critérios, ponderações, escalas e
+configurações pedagógicas reutilizáveis. Nunca se transportam automaticamente
+classificações, pontuações, registos pedagógicos ou dados de alunos. A
+preparação do ano seguinte é um fluxo simples sobre os mecanismos existentes,
+sem assistente obrigatório nem complexo. A transição de alunos com medidas de
+suporte à aprendizagem e à inclusão terá regras próprias de continuidade e de
+revisão: medidas e intervenções de Educação Especial não se renovam
+indiscriminadamente (secção 8).
+
+### 9.5 Quem aplica uma versão nova a uma turma — Decidido
+
+No contexto pessoal, o professor titular autorizado. No contexto institucional,
+o profissional expressamente autorizado, respeitando a titularidade dos perfis e
+as competências existentes. Não se cria um sistema de papéis para isto. Enquanto
+a autorização institucional não puder ser determinada com segurança, vale uma
+regra restritiva. A pré-visualização do impacto e a confirmação expressa
+mantêm-se.
+
+### 9.6 Domínios removidos — Decidido
+
+As pontuações históricas de um domínio removido são preservadas e apresentadas
+no contexto da versão do perfil em que foram registadas. Não regressam
+automaticamente ao cálculo atual, e os momentos históricos consolidados não são
+recalculados nem alterados.
+
+### 9.7 Navegação e Painel — Decidido
+
+O Painel respeita o ano letivo selecionado e diz claramente em que contexto
+está. O contexto mantém-se entre funcionalidades relacionadas. A estrutura dos
+menus não muda; as melhorias são progressivas, e nenhuma obriga todos os
+profissionais a trabalhar apenas através de turmas curriculares (8.1).
+
+### 9.8 Configuração inicial — Decidido
+
+Pedem-se só os elementos indispensáveis às funcionalidades pretendidas. A
+configuração adapta-se progressivamente ao contexto pessoal ou institucional,
+às permissões, às funções profissionais e às necessidades concretas. Não se
+exige configurar turmas curriculares nem perfis de avaliação para
+funcionalidades que deles não dependam. Os perfis profissionais da Educação
+Especial não se implementam nesta fase.
+
+### 9.9 Aplicação — Implementado
+
+Regista-se aqui, por versão, o que cada decisão passou a ser no código.
