@@ -70,6 +70,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **Turmas só de consulta:** quem observa uma turma, ou uma turma arquivada, deixa de ver botões que acabavam numa recusa (conteúdo avaliado das perguntas, «Usar proposta», marcar aulas como lecionadas, editar a turma ou o elemento, importar correções, frequência e resultados externos), e as recusas dizem porquê. O Painel só conta trabalho por fazer nas turmas em que se escreve.
 - **Restauro de cópia:** a recuperação de registos eliminados também respeita a turma — uma turma arquivada não recebe registos.
 - **Ligação pública da autoavaliação:** numa turma arquivada, a página diz que já não aceita respostas e mantém visível o que foi respondido.
+- **Inserir aula:** uma turma arquivada deixa de ser oferecida para uma aula nova.
 
 ## [0.224.0] — 2026-12-08
 

@@ -649,6 +649,27 @@ class ClassWriteAccessConsultationTest extends ClassAccessTestCase
     }
 
     #[Test]
+    public function the_insert_lesson_picker_only_offers_classes_open_for_new_lessons(): void
+    {
+        $this->world();
+
+        $offered = function ($user): array {
+            $ulids = [];
+            $this->as($user)->get(route('lessons.index', [], false))->assertInertia(function ($page) use (&$ulids): void {
+                $ulids = array_column($page->toArray()['props']['insertableClasses'], 'ulid');
+            });
+
+            return $ulids;
+        };
+
+        $this->assertContains($this->class->ulid, $offered($this->teacher));
+        $this->assertNotContains($this->class->ulid, $offered($this->observer));
+
+        $this->archive();
+        $this->assertNotContains($this->class->ulid, $offered($this->teacher));
+    }
+
+    #[Test]
     public function the_dashboard_pending_work_only_counts_classes_the_user_writes(): void
     {
         $writable = fn ($user): array => $this->asTenant(fn (): array => app(DashboardContextFactory::class)
