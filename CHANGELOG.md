@@ -61,6 +61,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 - **Lista de elementos de avaliação:** um rascunho de uma turma que só se consulta deixa de oferecer
   «Continuar preparação», que acabava numa recusa.
+- **Painel:** «Associar perfil» só aparece como passo a quem pode associar o perfil à turma e quando há um perfil disponível para a sua disciplina; caso contrário diz o que falta e a quem pedir.
+- **Painel:** ao ver um ano letivo a que hoje não pertence, deixa de mostrar o número da semana.
+- **Quadro Síntese:** num elemento de avaliação com um domínio retirado do perfil atual, vêem-se os pontos e a percentagem registados, assinalados como fora do cálculo atual (os resultados atuais não mudam).
+- **Migração do perfil de uma turma:** um domínio que deixa de existir aparece como «retirado», e não «alterado».
+- **Perfis de avaliação:** reutilizar um perfil arquivado volta à lista com um aviso, em vez de uma página de erro.
+- **Telemóvel:** botões dos diálogos de perfis, ligação «Voltar aos anos letivos» e botões da lista de preparação do ano com a altura mínima de toque.
 
 ## [0.224.0] — 2026-12-08
 

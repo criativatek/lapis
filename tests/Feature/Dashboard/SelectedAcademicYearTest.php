@@ -4,6 +4,8 @@ namespace Tests\Feature\Dashboard;
 
 use App\Models\AcademicYear;
 use App\Models\AcademicYearStatus;
+use App\Models\AssessmentProfile;
+use App\Models\AssessmentProfileVersion;
 use App\Models\SchoolClass;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -212,5 +214,71 @@ class SelectedAcademicYearTest extends TestCase
         $this->actingAs($teacher)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
             ->where('readiness.can_work', false)
             ->where('dashboard.context.academic_year', null));
+    }
+
+    /** Um perfil disponível (com versão) para a disciplina da turma do fixture, no ano em curso. */
+    private function availableProfile(): void
+    {
+        $this->inTenant($this->organization, function (): void {
+            $profile = AssessmentProfile::factory()->recycle($this->organization)->create([
+                'academic_year_id' => $this->currentYear->id,
+                'subject_id' => $this->schoolClass->subject_id,
+            ]);
+            $version = AssessmentProfileVersion::factory()->recycle($this->organization)->create(['assessment_profile_id' => $profile->id]);
+            $profile->forceFill(['current_version_id' => $version->id])->save();
+        });
+    }
+
+    #[Test]
+    public function associating_a_profile_is_only_actionable_with_an_available_profile_the_user_can_apply(): void
+    {
+        // Titular, mas ainda sem perfil disponível para a disciplina: nada a associar.
+        $this->asTeacher()->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('readiness.items.4.id', 'class_profile')
+            ->where('readiness.items.4.can_act', false)
+            ->where('readiness.items.4.is_next', false)
+            ->where('readiness.items.4.cta', null)
+            ->where('readiness.items.4.description', 'Ainda não há um perfil disponível para a disciplina da turma. Peça ao responsável da organização que o torne disponível.'));
+
+        // Com o perfil disponível, o titular tem o passo e o botão.
+        $this->availableProfile();
+
+        $this->asTeacher()->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('readiness.items.3.completed', true)
+            ->where('readiness.items.4.can_act', true)
+            ->where('readiness.items.4.is_next', true)
+            ->where('readiness.items.4.cta.label', 'Associar perfil')
+            ->where('readiness.items.4.cta.href', route('classes.show', $this->schoolClass)));
+    }
+
+    #[Test]
+    public function a_co_teacher_who_cannot_apply_a_profile_is_not_offered_the_step(): void
+    {
+        $this->availableProfile();
+        $coTeacher = User::factory()->create();
+        $this->organization->members()->attach($coTeacher, ['joined_at' => now()]);
+        $this->inTenant($this->organization, fn () => $this->schoolClass->teachers()->attach($coTeacher, ['role' => 'co_teacher']));
+
+        $this->withSession(['organization_id' => $this->organization->id])->actingAs($coTeacher)
+            ->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('readiness.items.4.id', 'class_profile')
+            ->where('readiness.items.4.can_act', false)
+            ->where('readiness.items.4.is_next', false)
+            ->where('readiness.items.4.cta', null)
+            ->where('readiness.items.4.description', 'Só o titular da turma associa o perfil. Peça-lho, ou peça ao responsável da organização.'));
+    }
+
+    #[Test]
+    public function the_week_number_and_period_are_not_shown_when_the_selected_year_does_not_apply_to_today(): void
+    {
+        $this->asTeacher()->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('dashboard.context.week_number', fn ($week) => is_int($week) && $week > 0)
+            ->where('dashboard.context.period.label', '1.º Período'));
+
+        $this->asTeacher()->withSession(['academic_year_id' => $this->previousYear->id])
+            ->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('dashboard.context.applies_to_today', false)
+            ->where('dashboard.context.week_number', null)
+            ->where('dashboard.context.period', null));
     }
 }

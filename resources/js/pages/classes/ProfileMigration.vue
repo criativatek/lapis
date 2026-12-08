@@ -157,7 +157,7 @@ function submit(): void {
                             <td class="px-3 py-1 text-right tabular-nums text-muted-foreground">{{ weight(domain.from_weight) }}</td>
                             <td class="px-3 py-1 text-right tabular-nums">{{ weight(domain.to_weight) }}</td>
                             <td class="py-1 pl-3 text-xs" :class="domain.changed ? 'font-semibold text-amber-700 dark:text-amber-400' : 'text-muted-foreground'">
-                                {{ domain.changed ? 'alterado' : 'iguais' }}
+                                {{ domain.from_weight !== null && domain.to_weight === null ? 'retirado' : domain.changed ? 'alterado' : 'iguais' }}
                             </td>
                         </tr>
                     </tbody>

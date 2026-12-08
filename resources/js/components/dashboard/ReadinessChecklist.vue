@@ -61,7 +61,7 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                         <Link
                             v-if="item.cta"
                             :href="item.cta.href"
-                            class="mt-3 inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90"
+                            class="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 sm:min-h-0"
                         >
                             {{ item.cta.label }}
                             <ArrowRight class="size-4" aria-hidden="true" />
