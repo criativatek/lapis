@@ -819,7 +819,7 @@ class ClassMeasuresMapTest extends TestCase
 
         $this->assertEqualsCanonicalizing([
             'title', 'subtitle', 'identity', 'issued_at', 'issued_label', 'columns', 'column_labels', 'summary',
-            'summary_line', 'class_wide', 'students', 'excluded_note', 'criteria', 'empty_message', 'notice', 'is_empty',
+            'summary_line', 'class_wide', 'students', 'excluded_note', 'framework_legend', 'criteria', 'empty_message', 'notice', 'is_empty',
         ], array_keys($document));
         $this->assertEqualsCanonicalizing(
             ['name', 'header_lines', 'footer_note', 'is_configured', 'logo_url', 'logo'],
