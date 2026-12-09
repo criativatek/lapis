@@ -1103,6 +1103,22 @@ hoje, os participantes saem). O mesmo fecho acontece quando um membro sai ou é 
 Terminar um acompanhamento retira a leitura da história no pedido seguinte. Os lembretes
 pessoais e as notas privadas nunca se transferem.
 
+**«Hoje».** Todas as decisões de «hoje» dos apoios (janela de entrada e saída dos participantes,
+quem acompanha hoje, a fatia do aluno, o aviso da turma, o fecho de apoios de quem sai, o «hoje» e
+«esta semana» do diário) usam o dia **local da organização** (`Organization::today()`,
+`Accompaniment::tenantToday()` / `todayFor()`), nunca o do servidor; a leitura da fatia acaba à
+meia-noite da organização, e um participante que sai «hoje» ainda está nas sessões de hoje.
+
+**Início do acompanhamento.** O guarda `StartMoveGuard` (registado por `SupportStartGuard`, de forma
+idempotente) recusa mover o início para **depois** de uma sessão em que o aluno ficou registado sob esse
+profissional.
+
+**Decisões do responsável do produto (incremento D).** Quem acompanha **não** lê os próximos passos de
+outros autores, salvo marcados como partilhados; a sobreposição de duas atividades do mesmo professor
+continua **recusada** (só as aulas dão aviso); no encerramento de uma conta pessoal os textos eliminam-se e o
+esqueleto fica; o aviso de aula coincidente só cobre turmas que o professor leciona sem ser como
+observador.
+
 **Ligação ao módulo.** O horário e as «outras atividades» vivem no módulo `lessons`; a área
 «Acompanhamento» tem as suas rotas atrás de `module:accompaniment` (`/acompanhamento/horarios`,
 `/acompanhamento/diario`) que reutilizam os mesmos pedidos, ações e serviços. Uma organização só

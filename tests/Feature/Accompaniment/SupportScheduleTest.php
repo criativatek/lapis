@@ -362,4 +362,16 @@ class SupportScheduleTest extends TestCase
             ->where('accompaniments.0.next_support.start_time', '10:00')
             ->where('accompaniments.0.next_support.modality_label', 'Apoio em grupo'));
     }
+
+    #[Test]
+    public function a_class_i_only_observe_is_not_my_conflict(): void
+    {
+        $class = $this->makeClass($this->organization, '5.º O', [$this->teacher->id => 'observer']);
+        $this->inTenant($this->organization, fn () => RecurringLessonSlot::create([
+            'class_id' => $class->id, 'day_of_week' => 2, 'starts_at' => '10:15', 'ends_at' => '11:00',
+        ]));
+
+        $this->create($this->body())->assertSessionHasNoErrors();
+        $this->assertArrayNotHasKey('scheduleNotice', session('inertia.flash_data') ?? []);
+    }
 }
