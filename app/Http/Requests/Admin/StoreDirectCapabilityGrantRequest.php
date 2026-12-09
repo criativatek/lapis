@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Support\Entitlements\ExperimentalCapabilities;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreDirectCapabilityGrantRequest extends FormRequest
@@ -9,6 +10,20 @@ class StoreDirectCapabilityGrantRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->user()?->isPlatformAdmin() === true;
+    }
+
+    /**
+     * Uma capacidade experimental (o Acompanhamento) sem duração indicada recebe a
+     * indicativa, 90 dias (ExperimentalCapabilities). As restantes continuam a
+     * exigir a duração.
+     */
+    protected function prepareForValidation(): void
+    {
+        $duration = $this->input('duration_days');
+
+        if (($duration === null || $duration === '') && ExperimentalCapabilities::includesAny((array) $this->input('module_keys', []))) {
+            $this->merge(['duration_days' => ExperimentalCapabilities::DEFAULT_DAYS]);
+        }
     }
 
     /** @return array<string, mixed> */

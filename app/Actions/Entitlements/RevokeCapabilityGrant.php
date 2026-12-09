@@ -7,6 +7,14 @@ use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Entitlements\Entitlements;
 
+/**
+ * REVOGAR = terminar já. A atribuição fica marcada (nunca se apaga, ADR-0015) e,
+ * para que «terminar já» seja verdade, as RENOVAÇÕES AGENDADAS das mesmas
+ * capacidades (atribuições não revogadas, desta organização, com exatamente o
+ * mesmo conjunto, que ainda não começaram) são revogadas com ela — cada uma com
+ * o seu evento de auditoria. Atribuições já em vigor com outras capacidades não
+ * se tocam.
+ */
 class RevokeCapabilityGrant
 {
     public function __construct(private AuditLog $audit, private Entitlements $entitlements) {}
@@ -17,11 +25,46 @@ class RevokeCapabilityGrant
             abort(403);
         }
         if ($grant->revoked_at === null) {
-            $grant->forceFill(['revoked_at' => now(), 'revoked_by' => $operator->getKey()])->save();
-            $this->audit->recordPlatform('capability.grant_revoked', $operator, 'Atribuição temporária revogada.', ['organization_id' => $grant->organization_id, 'capability_grant_id' => $grant->getKey()]);
+            $this->revoke($grant, $operator);
+
+            foreach ($this->scheduledRenewalsOf($grant) as $renewal) {
+                $this->revoke($renewal, $operator);
+            }
+
             $this->entitlements->flush();
         }
 
         return $grant;
+    }
+
+    private function revoke(CapabilityGrant $grant, User $operator): void
+    {
+        $grant->forceFill(['revoked_at' => now(), 'revoked_by' => $operator->getKey()])->save();
+        $this->audit->recordPlatform('capability.grant_revoked', $operator, 'Atribuição temporária revogada.', ['organization_id' => $grant->organization_id, 'capability_grant_id' => $grant->getKey()]);
+    }
+
+    /**
+     * @return list<CapabilityGrant>
+     */
+    private function scheduledRenewalsOf(CapabilityGrant $grant): array
+    {
+        $moduleIds = array_map('intval', $grant->modules()->pluck('modules.id')->all());
+        sort($moduleIds);
+
+        return array_values(CapabilityGrant::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $grant->organization_id)
+            ->whereKeyNot($grant->getKey())
+            ->whereNull('revoked_at')
+            ->where('starts_at', '>', now())
+            ->with('modules:id')
+            ->get()
+            ->filter(function (CapabilityGrant $other) use ($moduleIds): bool {
+                $ids = array_map('intval', $other->modules->modelKeys());
+                sort($ids);
+
+                return $ids === $moduleIds;
+            })
+            ->all());
     }
 }
