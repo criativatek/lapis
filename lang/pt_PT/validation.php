@@ -214,6 +214,16 @@ return [
         'enrolled_on' => 'data de entrada',
         'school_number' => 'número de aluno',
         'description' => 'descrição',
+        // Estratégias e Medidas: formulários da medida e das revisões.
+        'started_on' => 'data de início',
+        'expected_end_on' => 'vigência até',
+        'review_on' => 'data de revisão',
+        'reviewed_on' => 'data da observação',
+        'effectiveness' => 'apreciação',
+        'implementation' => 'implementação',
+        'adequacy' => 'adequação',
+        'decision' => 'decisão',
+        'notes' => 'nota',
     ],
 
     'custom' => [],
