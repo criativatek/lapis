@@ -1,0 +1,271 @@
+<script setup lang="ts">
+import { Head, Link, usePage } from '@inertiajs/vue3';
+import { HandHeart, Plus } from '@lucide/vue';
+import { computed, ref } from 'vue';
+import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
+import SupportSessionCard from '@/components/activity-sessions/SupportSessionCard.vue';
+import SupportSessionDialog from '@/components/activity-sessions/SupportSessionDialog.vue';
+import PendingList from '@/components/dashboard/PendingList.vue';
+import SectionHeading from '@/components/dashboard/SectionHeading.vue';
+import EmptyState from '@/components/EmptyState.vue';
+import PageHeader from '@/components/PageHeader.vue';
+import { Button } from '@/components/ui/button';
+import { activitySessionDateLabel, quickDoneSupport } from '@/lib/activitySessions';
+import type { SupportOption, SupportSessionItem } from '@/lib/activitySessions';
+import type { PendingRow, UpcomingItem } from '@/lib/dashboard';
+import { capitalizeFirst } from '@/lib/text';
+
+/**
+ * «Acompanhamento → Visão geral» (E13, incremento E; EE02, EE18): a porta da
+ * área. O dia dos apoios, o que ficou por registar, as próximas sessões, as
+ * medidas a rever e os prazos — tudo lido pelo servidor no pedido, e só do que é
+ * do próprio utilizador.
+ *
+ * SEM RANKINGS NEM PONTUAÇÕES: nenhuma secção ordena por volume nem compara
+ * alunos, e nada aqui conta registos como mérito. As secções vazias que não
+ * pedem nada (por registar, medidas, prazos) nem aparecem.
+ *
+ * Mobile primeiro: uma coluna, alvos de 44 px, e «Realizada — todos presentes»
+ * ao alcance do polegar, sem rolagem horizontal. O título da página é genérico:
+ * nenhum nome de aluno vai para o título.
+ */
+export type AccompaniedRow = {
+    ulid: string;
+    student_ulid: string;
+    identification: string;
+    responsibility_label: string;
+    ends_on: string | null;
+    href: string;
+};
+
+export type OverviewSession = SupportSessionItem & { state: 'upcoming' | 'current' | 'pending' | 'done' };
+
+export type MeasureToReview = {
+    ulid: string;
+    student_ulid: string;
+    identification: string;
+    designation: string;
+    class_label: string;
+    due_on: string | null;
+    reason: 'review_due' | 'validity_ended';
+    actionable: boolean;
+    href: string | null;
+};
+
+export type Props = {
+    hasWork: boolean;
+    todayDate: string;
+    management: { current: number; ending_soon: number; href: string } | null;
+    accompanied: AccompaniedRow[];
+    todaySupports: OverviewSession[];
+    pendingSupports: OverviewSession[];
+    upcomingSupports: OverviewSession[];
+    measuresToReview: MeasureToReview[];
+    deadlines: {
+        ending: { ulid: string; student_ulid: string; identification: string; ends_on: string; days_left: number; href: string }[];
+        withoutSupport: { ulid: string; student_ulid: string; identification: string; href: string }[];
+        events: UpcomingItem[];
+    };
+    reasons: SupportOption[];
+    canCreate: boolean;
+    area: { organization: boolean };
+};
+
+const props = defineProps<Props>();
+
+const page = usePage();
+const impersonating = computed(() => Boolean(page.props.impersonating));
+
+const opened = ref<SupportSessionItem | null>(null);
+const dialogOpen = ref(false);
+
+function open(session: SupportSessionItem): void {
+    opened.value = session;
+    dialogOpen.value = true;
+}
+
+function date(value: string): string {
+    const [year, month, day] = value.split('-');
+
+    return `${day}/${month}/${year}`;
+}
+
+const STATE_CAPTIONS: Partial<Record<OverviewSession['state'], string>> = {
+    current: 'A decorrer agora',
+    upcoming: 'Mais tarde',
+};
+
+const upcomingRows = computed<PendingRow[]>(() =>
+    props.upcomingSupports.map((session) => ({
+        key: `upcoming-${session.key}`,
+        kind: 'support',
+        title: session.title,
+        detail: [
+            `${capitalizeFirst(activitySessionDateLabel(session.occurs_on))} · ${session.start_time}–${session.end_time}`,
+            session.modality_label,
+            session.participants.map((participant) => participant.identification).join(', '),
+        ]
+            .filter((part) => part !== null && part !== '')
+            .join(' · '),
+        action: 'Ver',
+        href: `/acompanhamento/diario?week=${session.occurs_on}`,
+        class: null,
+    })),
+);
+
+const measureRows = computed<PendingRow[]>(() =>
+    props.measuresToReview.map((measure) => ({
+        key: `measure-${measure.ulid}`,
+        kind: 'measure',
+        title: `${measure.identification} — ${measure.designation}`,
+        detail: [
+            measure.due_on === null ? null : measure.reason === 'review_due' ? `Revisão marcada para ${date(measure.due_on)}` : `Vigência terminada a ${date(measure.due_on)}`,
+            measure.class_label,
+        ]
+            .filter((part) => part !== null)
+            .join(' · '),
+        // Só se oferece rever a quem leciona a turma da medida; os outros leem
+        // a informação e mais nada — rever é da turma.
+        action: measure.actionable ? 'Rever' : 'a rever pela turma',
+        href: measure.actionable ? measure.href : null,
+        class: null,
+    })),
+);
+
+const deadlineRows = computed<PendingRow[]>(() => [
+    ...props.deadlines.ending.map((row): PendingRow => ({
+        key: `ending-${row.ulid}`,
+        kind: 'deadline',
+        title: row.identification,
+        detail: `Termina a ${date(row.ends_on)}${row.days_left === 0 ? ' (hoje)' : row.days_left === 1 ? ' (amanhã)' : ` (em ${row.days_left} dias)`}`,
+        action: 'Abrir',
+        href: row.href,
+        class: null,
+    })),
+    ...props.deadlines.withoutSupport.map((row): PendingRow => ({
+        key: `without-support-${row.ulid}`,
+        kind: 'deadline',
+        title: row.identification,
+        detail: 'Ainda sem apoio marcado no horário',
+        action: 'Marcar apoio',
+        href: row.href,
+        class: null,
+    })),
+    ...props.deadlines.events.map((event, index): PendingRow => ({
+        key: `event-${index}-${event.date}-${event.title}`,
+        kind: 'event',
+        title: event.title,
+        detail: `${capitalizeFirst(activitySessionDateLabel(event.date))} · ${event.subtitle}`,
+        action: 'Calendário',
+        href: event.href,
+        class: null,
+    })),
+]);
+
+const hasDeadlines = computed(() => deadlineRows.value.length > 0);
+const onlyManages = computed(() => !props.hasWork && props.management !== null);
+</script>
+
+<template>
+    <!-- Título genérico: nenhum nome de aluno vai para o título da página. -->
+    <Head title="Acompanhamento" />
+
+    <div class="mx-auto w-full max-w-4xl space-y-2 p-4">
+        <PageHeader title="Acompanhamento" description="O seu dia, o que ficou por registar e o que se aproxima.">
+            <template v-if="canCreate" #actions>
+                <Button as-child class="min-h-11">
+                    <Link href="/acompanhamento/novo"><Plus class="size-4" aria-hidden="true" /> Novo acompanhamento</Link>
+                </Button>
+            </template>
+        </PageHeader>
+
+        <AccompanimentTabs current="overview" :area="area" />
+
+        <!-- Quem gere as atribuições vê só o que gere: números e a ligação, nunca o conteúdo. -->
+        <section v-if="management" class="space-y-2 rounded-xl border border-border p-3" aria-labelledby="overview-management" data-testid="overview-management">
+            <h2 id="overview-management" class="text-sm font-semibold">O que gere na organização</h2>
+            <p class="text-sm text-muted-foreground">
+                {{ management.current === 1 ? '1 acompanhamento em curso' : `${management.current} acompanhamentos em curso` }}
+                <template v-if="management.ending_soon > 0">
+                    · {{ management.ending_soon === 1 ? '1 termina' : `${management.ending_soon} terminam` }} nos próximos 30 dias
+                </template>
+            </p>
+            <Button as-child variant="outline" class="min-h-11">
+                <Link :href="management.href">Acompanhamentos da organização</Link>
+            </Button>
+            <p v-if="onlyManages" class="text-sm text-muted-foreground" data-testid="overview-only-manages">
+                Não acompanha nenhum aluno: aqui vê apenas o que gere. O conteúdo dos acompanhamentos é de quem os faz.
+            </p>
+        </section>
+
+        <EmptyState
+            v-if="!hasWork && !management"
+            title="Ainda não acompanha nenhum aluno."
+            :description="canCreate ? 'Crie um acompanhamento para ver aqui o seu dia, os apoios e as pendências.' : 'Numa instituição, os acompanhamentos são atribuídos pelo responsável da organização.'"
+            :icon="HandHeart"
+        >
+            <template v-if="canCreate" #action>
+                <Button as-child class="min-h-11"><Link href="/acompanhamento/novo">Novo acompanhamento</Link></Button>
+            </template>
+        </EmptyState>
+
+        <template v-if="hasWork">
+            <section class="space-y-2" aria-labelledby="overview-accompanied" data-testid="overview-accompanied">
+                <SectionHeading id="overview-accompanied" title="Alunos acompanhados">
+                    <template #aside>
+                        <Link href="/acompanhamento/alunos" class="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline sm:min-h-0">Ver a lista</Link>
+                    </template>
+                </SectionHeading>
+                <p v-if="accompanied.length === 0" class="text-sm text-muted-foreground">Não tem acompanhamentos em curso.</p>
+                <ul v-else class="divide-y divide-border">
+                    <li v-for="row in accompanied" :key="row.ulid">
+                        <Link :href="row.href" class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 py-2 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" data-testid="overview-student">
+                            <span class="text-sm font-semibold wrap-anywhere">{{ row.identification }}</span>
+                            <span class="text-xs text-muted-foreground">{{ row.responsibility_label }}</span>
+                        </Link>
+                    </li>
+                </ul>
+            </section>
+
+            <section class="space-y-2 pt-4" aria-labelledby="overview-today" data-testid="overview-today">
+                <SectionHeading id="overview-today" title="Apoios de hoje" />
+                <p v-if="todaySupports.length === 0" class="text-sm text-muted-foreground">Não há mais apoios previstos para hoje.</p>
+                <div v-for="session in todaySupports" :key="session.key" class="space-y-1">
+                    <p v-if="STATE_CAPTIONS[session.state]" class="text-xs font-medium text-muted-foreground" data-testid="overview-state">{{ STATE_CAPTIONS[session.state] }}</p>
+                    <SupportSessionCard :session="session" :read-only="impersonating" @open="open(session)" @quick="quickDoneSupport(session)" />
+                </div>
+            </section>
+
+            <section v-if="pendingSupports.length > 0" class="space-y-2 pt-4" aria-labelledby="overview-pending" data-testid="overview-pending">
+                <SectionHeading id="overview-pending" title="Intervenções por registar" accent />
+                <SupportSessionCard
+                    v-for="session in pendingSupports"
+                    :key="session.key"
+                    :session="session"
+                    show-date
+                    :read-only="impersonating"
+                    @open="open(session)"
+                    @quick="quickDoneSupport(session)"
+                />
+            </section>
+
+            <section class="space-y-2 pt-4" aria-labelledby="overview-upcoming" data-testid="overview-upcoming">
+                <SectionHeading id="overview-upcoming" title="Próximas sessões" />
+                <p v-if="upcomingRows.length === 0" class="text-sm text-muted-foreground">Sem sessões previstas nos próximos 7 dias.</p>
+                <PendingList v-else :items="upcomingRows" />
+            </section>
+
+            <section v-if="measureRows.length > 0" class="space-y-2 pt-4" aria-labelledby="overview-measures" data-testid="overview-measures">
+                <SectionHeading id="overview-measures" title="Medidas a rever" />
+                <PendingList :items="measureRows" />
+            </section>
+
+            <section v-if="hasDeadlines" class="space-y-2 pt-4" aria-labelledby="overview-deadlines" data-testid="overview-deadlines">
+                <SectionHeading id="overview-deadlines" title="Prazos e pendências" />
+                <PendingList :items="deadlineRows" />
+            </section>
+
+            <SupportSessionDialog v-model:open="dialogOpen" :session="opened" :reasons="reasons" />
+        </template>
+    </div>
+</template>

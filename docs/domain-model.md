@@ -1136,6 +1136,33 @@ as novas tabelas). A auditoria só leva contagens e vocabulário fechado:
 inscrição **ativa** numa turma que o autor leciona **sem ser como observador**, ou que o
 autor acompanha hoje. Quem não cumpre responde como um aluno que não existe.
 
+### 10.13 Visão geral da área e ligação do Painel (E13, incremento E)
+
+A porta da área é a **Visão geral** (`/acompanhamento`); a lista dos alunos acompanhados
+passa a `/acompanhamento/alunos`. Não há separador «Agenda e pendências»: a agenda do dia,
+o que está por registar, as próximas sessões, as medidas a rever e os prazos são secções da
+Visão geral. Tudo se lê da base de dados no pedido (nenhum contador guardado), **só do que é
+do próprio** — acompanhamentos vigentes e apoios criados por si — e com consultas constantes
+no número de alunos.
+
+- **Cada apoio uma só vez.** `SupportAgenda` parte as linhas em hoje (por começar, a decorrer
+  ou já registadas), por registar (previstos já terminados, de hoje ou de dias anteriores,
+  dos últimos 14 dias e dentro do ano letivo em curso, do mais antigo ao mais recente) e
+  próximas (7 dias, só as que continuam previstas: cancelada ou reagendada não é «próxima»,
+  e um dia não letivo não tem ocorrência).
+- **Medidas a rever** são as de `Intervention::needingReview` que chegam a alunos
+  acompanhados; só se oferece rever quando quem lê leciona a turma da medida e o módulo das
+  medidas está legível — senão é informação, sem ligação.
+- **O responsável** que não acompanha ninguém vê só números da gestão e a ligação às
+  atribuições; nunca o conteúdo.
+- **Painel.** Com o módulo, o contexto do Painel ganha `hasAccompaniment`: a agenda do dia e da
+  semana mostram os apoios (só os apoios, se não houver o módulo das aulas; todas as «outras
+  atividades», uma só vez, se houver) e há uma única ligação «Acompanhamento: N apoios hoje ·
+  M por registar». Sem o módulo, nada disto existe no payload. Quem só acompanha, sem turmas,
+  não tem passos de turma ou de perfil como «próximo passo» e o cartão de primeiros passos
+  parte dispensado (continua disponível).
+- Nenhuma métrica de volume, nenhuma pontuação, nenhuma comparação.
+
 ---
 
 ## 11. Arquivo e eliminação

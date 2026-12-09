@@ -69,6 +69,9 @@ class AccompanimentModuleTest extends TestCase
         [$user, $organization] = $this->personalAccount();
 
         $this->actAs($user, $organization)->get('/acompanhamento')->assertOk()
+            ->assertInertia(fn ($page) => $page->component('accompaniment/Overview'));
+
+        $this->actAs($user, $organization)->get('/acompanhamento/alunos')->assertOk()
             ->assertInertia(fn ($page) => $page->component('accompaniment/Index'));
 
         $this->actAs($user, $organization)->get('/dashboard')->assertOk()

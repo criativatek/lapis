@@ -6,6 +6,7 @@ use App\Models\CalendarEvent;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\SchoolClass;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 
 /**
@@ -28,28 +29,8 @@ final class UpcomingEvents
         $items = [];
 
         if ($context->hasCalendar) {
-            $events = CalendarEvent::query()
-                ->where('user_id', $context->teacher->getKey())
-                ->whereDate('starts_on', '<=', $to->toDateString())
-                ->whereDate('ends_on', '>=', $from->toDateString())
-                ->with('schoolClasses')
-                ->orderBy('starts_on')
-                ->get();
-
-            foreach ($events as $event) {
-                $date = $event->starts_on->toImmutable()->max($from);
-                /** @var SchoolClass|null $class */
-                $class = $event->schoolClasses->first();
-
-                $items[] = $this->item(
-                    $context,
-                    $date,
-                    'calendar',
-                    $event->title,
-                    $event->type->label().($event->starts_at === null ? '' : ' · '.substr((string) $event->starts_at, 0, 5)),
-                    $class,
-                    route('calendar.index', ['month' => $date->format('Y-m')]),
-                );
+            foreach ($this->calendarItems($context->teacher, $context->startOfToday(), $from, $to, fn (SchoolClass $class): ?string => $context->tone((int) $class->getKey())) as $item) {
+                $items[] = $item;
             }
         }
 
@@ -64,14 +45,17 @@ final class UpcomingEvents
                 ->get();
 
             foreach ($instruments as $instrument) {
+                $instrumentClass = $context->classById((int) $instrument->class_id) ?? $instrument->schoolClass;
+
                 $items[] = $this->item(
-                    $context,
+                    $context->startOfToday(),
                     $instrument->applied_on->toImmutable(),
                     'instrument',
                     $instrument->title,
                     'Elemento de avaliação · '.$instrument->status->label(),
-                    $context->classById((int) $instrument->class_id) ?? $instrument->schoolClass,
+                    $instrumentClass,
                     route('assessments.show', $instrument),
+                    $context->tone((int) $instrumentClass->getKey()),
                 );
             }
         }
@@ -83,13 +67,14 @@ final class UpcomingEvents
 
             if ($end->greaterThanOrEqualTo($context->startOfToday())) {
                 $items[] = $this->item(
-                    $context,
+                    $context->startOfToday(),
                     $end,
                     'period_end',
                     'Fim do '.$period->label,
                     'Estrutura do ano letivo',
                     null,
                     route('academic-years.index'),
+                    null,
                 );
             }
         }
@@ -100,13 +85,62 @@ final class UpcomingEvents
     }
 
     /**
+     * Os acontecimentos PESSOAIS do calendário do professor entre duas datas
+     * (inclusivas), na mesma forma dos da lista «O que se aproxima». É o
+     * leitor que a «Visão geral» do Acompanhamento partilha com o Painel:
+     * só os acontecimentos do próprio, nunca os de outro utilizador.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function personalFor(User $teacher, CarbonImmutable $startOfToday, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        return $this->calendarItems($teacher, $startOfToday, $from, $to, fn (SchoolClass $class): ?string => null);
+    }
+
+    /**
+     * @param  callable(SchoolClass): ?string  $toneOf
+     * @return list<array<string, mixed>>
+     */
+    private function calendarItems(User $teacher, CarbonImmutable $startOfToday, CarbonImmutable $from, CarbonImmutable $to, callable $toneOf): array
+    {
+        $events = CalendarEvent::query()
+            ->where('user_id', $teacher->getKey())
+            ->whereDate('starts_on', '<=', $to->toDateString())
+            ->whereDate('ends_on', '>=', $from->toDateString())
+            ->with('schoolClasses')
+            ->orderBy('starts_on')
+            ->get();
+
+        $items = [];
+
+        foreach ($events as $event) {
+            $date = $event->starts_on->toImmutable()->max($from);
+            /** @var SchoolClass|null $class */
+            $class = $event->schoolClasses->first();
+
+            $items[] = $this->item(
+                $startOfToday,
+                $date,
+                'calendar',
+                $event->title,
+                $event->type->label().($event->starts_at === null ? '' : ' · '.substr((string) $event->starts_at, 0, 5)),
+                $class,
+                route('calendar.index', ['month' => $date->format('Y-m')]),
+                $class === null ? null : $toneOf($class),
+            );
+        }
+
+        return $items;
+    }
+
+    /**
      * @return array<string, mixed>
      */
-    private function item(DashboardContext $context, CarbonImmutable $date, string $kind, string $title, string $subtitle, ?SchoolClass $class, string $href): array
+    private function item(CarbonImmutable $startOfToday, CarbonImmutable $date, string $kind, string $title, string $subtitle, ?SchoolClass $class, string $href, ?string $tone): array
     {
         return [
             'date' => $date->toDateString(),
-            'days_away' => (int) $context->startOfToday()->diffInDays($date->startOfDay(), false),
+            'days_away' => (int) $startOfToday->diffInDays($date->startOfDay(), false),
             'kind' => $kind,
             'title' => $title,
             'subtitle' => $subtitle,
@@ -114,7 +148,7 @@ final class UpcomingEvents
                 'ulid' => $class->ulid,
                 'label' => $class->label,
                 'subject' => null,
-                'tone' => $context->tone((int) $class->getKey()),
+                'tone' => $tone,
             ],
             'href' => $href,
         ];

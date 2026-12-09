@@ -1,6 +1,6 @@
 import { mount } from '@vue/test-utils';
 import { describe, expect, it, vi } from 'vitest';
-import type { QueueItem } from '@/lib/dashboard';
+import type { PendingRow, QueueItem } from '@/lib/dashboard';
 import PendingList from './PendingList.vue';
 
 vi.mock('@inertiajs/vue3', async () => {
@@ -50,5 +50,18 @@ describe('PendingList', () => {
 
         expect(mount(PendingList, { props: { items: many } }).findAll('li')).toHaveLength(12);
         expect(wrapper.text()).not.toMatch(/mostrar mais/i);
+    });
+
+    it('uma linha sem destino é informação: não é uma ligação e diz o que há, com discrição', () => {
+        const rows: PendingRow[] = [
+            { key: 'i', kind: 'measure', title: 'Aluno Um — Tempo extra', detail: 'Vigência terminada a 01/10/2026', action: 'a rever pela turma', href: null, class: null },
+            { key: 'j', kind: 'deadline', title: 'Aluno Dois', detail: 'Termina a 10/11/2026', action: 'Abrir', href: '/acompanhamento/alunos/s', class: null },
+        ];
+        const info = mount(PendingList, { props: { items: rows } });
+        const lines = info.findAll('li');
+
+        expect(lines[0].find('a').exists()).toBe(false);
+        expect(lines[0].text()).toContain('a rever pela turma');
+        expect(lines[1].find('a').attributes('href')).toBe('/acompanhamento/alunos/s');
     });
 });

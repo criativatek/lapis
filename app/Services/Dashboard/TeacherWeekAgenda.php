@@ -210,7 +210,10 @@ final class TeacherWeekAgenda
                 'start_time' => (string) $session['start_time'],
                 'class_label' => $class['label'] ?? null,
                 'state' => (string) $session['presentation'],
-                'href' => route('timetable.index', ['week' => $weekStart->toDateString()]),
+                // O Horário é do módulo das aulas: quem só tem o acompanhamento abre o Diário.
+                'href' => $context->hasLessons
+                    ? route('timetable.index', ['week' => $weekStart->toDateString()])
+                    : route('accompaniment.diary.index', ['week' => $weekStart->toDateString()]),
             ];
         }
 

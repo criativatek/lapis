@@ -9,6 +9,7 @@ use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
 use Tests\TestCase;
@@ -101,6 +102,67 @@ class AccompanimentRouteMatrixTest extends TestCase
 
             $this->assertContains($status, (array) $expected[$name], "{$name} como ".$actor->name." deu {$status}.");
         }
+    }
+
+    /**
+     * AS ROTAS SEM IDENTIFICADOR (a «Visão geral» e a lista dos alunos acompanhados): cada
+     * ator, cada rota — só o que é do próprio; ninguém lê o aluno de outro nem o conteúdo
+     * da atribuição, e nenhum ator recebe uma recusa por abrir a sua própria porta.
+     *
+     * @return array<string, array{User, int, bool}>
+     */
+    private function overviewActors(): array
+    {
+        return [
+            'professional' => [$this->professional, 1, true],
+            'responsible' => [$this->head, 0, false],
+            'class teacher' => [$this->teacher, 0, false],
+            'observer' => [$this->observer, 0, false],
+            'unrelated member' => [$this->unrelated, 0, false],
+        ];
+    }
+
+    #[Test]
+    public function the_overview_and_the_students_list_show_each_actor_only_what_is_theirs(): void
+    {
+        foreach ($this->overviewActors() as $label => [$actor, $accompanied, $seesStudent]) {
+            $overview = $this->actAs($actor, $this->school)->get('/acompanhamento')->assertOk();
+            $list = $this->actAs($actor, $this->school)->get('/acompanhamento/alunos')->assertOk();
+
+            $this->assertCount($accompanied, AssertableInertia::fromTestResponse($overview)->toArray()['props']['accompanied'], $label);
+            $this->assertCount($accompanied, AssertableInertia::fromTestResponse($list)->toArray()['props']['accompaniments'], $label);
+
+            foreach ([$overview, $list] as $response) {
+                $body = $this->propsJson($response);
+                $this->assertSame($seesStudent, str_contains($body, 'Aluno Fictício Matriz'), "{$label}: o nome do aluno");
+                // O texto do acompanhamento nunca viaja para estas páginas, nem para quem acompanha.
+                $this->assertStringNotContainsString('FINALIDADE-SECRETA-MATRIZ', $body, $label);
+                $this->assertStringNotContainsString('NOTA-PARTILHADA-MATRIZ', $body, $label);
+            }
+        }
+    }
+
+    #[Test]
+    public function another_organization_gets_the_empty_overview_and_never_this_schools_students(): void
+    {
+        [$outsider, $own] = $this->personalAccount('Profissional de Fora');
+
+        $response = $this->actAs($outsider, $own)->get('/acompanhamento')->assertOk();
+
+        $this->assertFalse(AssertableInertia::fromTestResponse($response)->toArray()['props']['hasWork']);
+        $this->assertStringNotContainsString('Aluno Fictício Matriz', $this->propsJson($response));
+    }
+
+    #[Test]
+    public function after_the_accompaniment_ends_the_overview_no_longer_lists_the_student(): void
+    {
+        $this->actAs($this->professional, $this->school)->get('/acompanhamento')->assertOk()
+            ->assertInertia(fn ($page) => $page->has('accompanied', 1));
+
+        $this->actAs($this->head, $this->school)->post("/acompanhamento/{$this->accompaniment->ulid}/terminar")->assertRedirect();
+
+        $this->actAs($this->professional, $this->school)->get('/acompanhamento')->assertOk()
+            ->assertInertia(fn ($page) => $page->has('accompanied', 0));
     }
 
     #[Test]

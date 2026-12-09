@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\MeasuresReachingEnrollment;
 use App\Support\Tenancy\CurrentOrganization;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -77,6 +78,70 @@ class AccompaniedMeasures
 
             // QUEM A MEDIDA ALCANÇA: a regra única de MeasuresReachingEnrollment (individual,
             // grupo só participantes, turma inteira), dentro da turma da medida.
+            foreach ($enrollments as $enrollment) {
+                if ((int) $enrollment->class_id === (int) $intervention->class_id
+                    && MeasuresReachingEnrollment::reaches($intervention, (int) $enrollment->id)) {
+                    $result[(int) $enrollment->student_id][$intervention->ulid] = $row;
+                }
+            }
+        }
+
+        return array_map('array_values', $result);
+    }
+
+    /**
+     * As medidas e adaptações a REVER dos alunos dados: a data de revisão chegou, ou a
+     * vigência terminou sem revisão desde então (`Intervention::scopeNeedingReview`, a
+     * regra única). Mesmo âmbito de `forStudents` (medidas de apoio e adaptações, a quem a
+     * medida chega), e a mesma discrição: designação, nível e datas — nunca o motivo, a
+     * descrição nem as notas de revisão.
+     *
+     * Cada linha diz se quem lê LECIONA a turma da medida (`teaches`) e qual é a turma
+     * (`class_ulid`): só então a medida se pode rever, onde ela vive. Quem não leciona a
+     * turma lê a informação e mais nada — rever é da turma.
+     *
+     * @param  array<int, int>  $studentIds
+     * @return array<int, list<array<string, mixed>>> por id de aluno
+     */
+    public function needingReviewForStudents(array $studentIds, User $viewer, CarbonInterface $on): array
+    {
+        if ($studentIds === []) {
+            return [];
+        }
+
+        $enrollments = Enrollment::query()
+            ->whereIn('student_id', $studentIds)
+            ->get(['id', 'student_id', 'class_id']);
+
+        if ($enrollments->isEmpty()) {
+            return [];
+        }
+
+        $taught = SchoolClass::query()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+
+        $interventions = Intervention::query()
+            ->whereIn('class_id', $enrollments->pluck('class_id')->unique()->all())
+            ->needingReview($on)
+            ->where(fn (Builder $query) => $query
+                ->whereNotNull('support_measure_code')
+                ->orWhereNotNull('evaluation_adaptation_code')
+                ->orWhereHas('supportMeasures'))
+            ->with(['supportMeasures', 'participants', 'schoolClass.subject', 'schoolClass.academicYear'])
+            ->orderBy('review_on')
+            ->orderBy('id')
+            ->get();
+
+        $result = [];
+
+        foreach ($interventions as $intervention) {
+            $teaches = in_array((int) $intervention->class_id, $taught, true);
+            $row = $this->row($intervention, $teaches) + [
+                'teaches' => $teaches,
+                'class_ulid' => $intervention->schoolClass->ulid,
+                'review_on' => $intervention->review_on?->toDateString(),
+                'validity_ended' => $intervention->validityEnded($on),
+            ];
+
             foreach ($enrollments as $enrollment) {
                 if ((int) $enrollment->class_id === (int) $intervention->class_id
                     && MeasuresReachingEnrollment::reaches($intervention, (int) $enrollment->id)) {

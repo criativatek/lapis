@@ -107,6 +107,7 @@ final class DashboardContextFactory
             hasSelfAssessments: $this->entitlements->canRead('self_assessments'),
             weekOccurrences: $weekOccurrences,
             currentAcademicYear: $currentAcademicYear,
+            hasAccompaniment: $this->entitlements->canRead('accompaniment'),
         );
     }
 }

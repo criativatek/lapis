@@ -110,7 +110,8 @@ const announcement = computed(() => `${props.queue.length} ${props.queue.length 
 
             <!-- Sem turmas não há cartões (nada para contar), mas a orientação que o
                  painel já dava não se perde: uma linha, sem cartão. -->
-            <p v-if="!data.context.has_classes" class="text-sm text-muted-foreground" data-testid="no-classes">
+            <!-- Quem vive dos acompanhamentos e não tem turmas não é empurrado para criar uma. -->
+            <p v-if="!data.context.has_classes && !data.accompaniment?.has_work" class="text-sm text-muted-foreground" data-testid="no-classes">
                 Ainda sem turmas neste ano letivo. <Link href="/classes" class="font-medium text-primary hover:underline">Crie a primeira turma</Link> para o painel começar a trabalhar por si.
             </p>
 

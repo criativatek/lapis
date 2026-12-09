@@ -74,7 +74,7 @@ describe('accompaniment/Index', () => {
 
         await wrapper.findAll('button').find((button) => button.text() === 'Terminados')!.trigger('click');
 
-        expect(inertia.get).toHaveBeenCalledWith('/acompanhamento', { estado: 'terminados' }, expect.anything());
+        expect(inertia.get).toHaveBeenCalledWith('/acompanhamento/alunos', { estado: 'terminados' }, expect.anything());
     });
 
     it('ends an accompaniment only after confirming', async () => {

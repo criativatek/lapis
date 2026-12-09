@@ -11,6 +11,7 @@ use App\Http\Controllers\AccompanimentController;
 use App\Http\Controllers\AccompanimentDiaryController;
 use App\Http\Controllers\AccompanimentMeasuresController;
 use App\Http\Controllers\AccompanimentOrganizationController;
+use App\Http\Controllers\AccompanimentOverviewController;
 use App\Http\Controllers\AccompanimentSupportController;
 use App\Http\Controllers\AccompanimentTermsController;
 use App\Http\Controllers\AccumulatedBreakdownController;
@@ -655,7 +656,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // `{student}` resolve pelo âmbito da organização e a política responde 404 a
     // quem não acompanha o aluno — nunca 403.
     Route::middleware(['module:accompaniment'])->prefix('acompanhamento')->name('accompaniment.')->group(function () {
-        Route::get('/', [AccompanimentController::class, 'index'])->name('index');
+        // A porta da área é a «Visão geral» (incremento E); a lista dos alunos
+        // acompanhados é o seu próprio separador, em `alunos`.
+        Route::get('/', [AccompanimentOverviewController::class, 'index'])->name('index');
+        Route::get('alunos', [AccompanimentController::class, 'index'])->name('list');
         Route::get('novo', [AccompanimentController::class, 'create'])->name('create');
         Route::post('/', [AccompanimentController::class, 'store'])->name('store');
         Route::get('medidas', [AccompanimentMeasuresController::class, 'index'])->name('measures');

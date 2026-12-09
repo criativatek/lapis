@@ -25,6 +25,7 @@ final class DashboardComposer
         private readonly DoneToday $doneToday,
         private readonly ClassOverview $classOverview,
         private readonly PeriodRuler $periodRuler,
+        private readonly AccompanimentGlance $accompanimentGlance,
     ) {}
 
     /**
@@ -51,6 +52,9 @@ final class DashboardComposer
             'done' => $this->doneToday->for($context),
             'classes' => $classes,
             'period' => $this->periodRuler->for($context),
+            // Só com o módulo do acompanhamento: sem ele a chave nem existe, e o
+            // Painel das outras organizações fica byte a byte como era.
+            ...($context->hasAccompaniment ? ['accompaniment' => $this->accompanimentGlance->for($context)] : []),
         ];
     }
 
@@ -91,6 +95,7 @@ final class DashboardComposer
                 'records' => $context->hasRecords,
                 'interventions' => $context->hasInterventions,
                 'self_assessments' => $context->hasSelfAssessments,
+                ...($context->hasAccompaniment ? ['accompaniment' => true] : []),
             ],
         ];
     }

@@ -60,7 +60,7 @@ class AccompanimentCreationTest extends TestCase
             'starts_on' => '2026-10-15',
             'purpose' => 'Apoiar a organização do estudo.',
             'shared_note' => 'Funciona melhor com instruções curtas.',
-        ])->assertRedirect('/acompanhamento');
+        ])->assertRedirect('/acompanhamento/alunos');
 
         $accompaniment = $this->inTenant($this->personal, fn () => Accompaniment::query()->sole());
 
@@ -201,7 +201,7 @@ class AccompanimentCreationTest extends TestCase
         $this->assertSame($this->owner->id, $fresh->ended_by);
         $this->assertSame('2026-10-15', $fresh->ends_on->toDateString());
         // Never hard-deleted — and it is listed among the ended ones.
-        $this->actAs($this->owner, $this->personal)->get('/acompanhamento?estado=terminados')
+        $this->actAs($this->owner, $this->personal)->get('/acompanhamento/alunos?estado=terminados')
             ->assertInertia(fn ($page) => $page->has('accompaniments', 1)->where('accompaniments.0.state', 'ended')->where('accompaniments.0.student_ulid', null));
     }
 
@@ -216,7 +216,7 @@ class AccompanimentCreationTest extends TestCase
 
         $this->actAs($this->owner, $this->personal)->post("/acompanhamento/{$accompaniment->ulid}/terminar");
 
-        $json = $this->propsJson($this->actAs($this->owner, $this->personal)->get('/acompanhamento?estado=terminados'));
+        $json = $this->propsJson($this->actAs($this->owner, $this->personal)->get('/acompanhamento/alunos?estado=terminados'));
 
         $this->assertStringNotContainsString('Nome Fictício Livre', $json);
         $this->assertStringContainsString($accompaniment->student->pseudonym_code, $json);
@@ -229,7 +229,7 @@ class AccompanimentCreationTest extends TestCase
 
         $this->actAs($this->owner, $this->personal)->put("/acompanhamento/{$accompaniment->ulid}", [
             'purpose' => 'Nova finalidade.', 'shared_note' => 'Nova nota.',
-        ])->assertRedirect('/acompanhamento');
+        ])->assertRedirect('/acompanhamento/alunos');
 
         $fresh = $this->inTenant($this->personal, fn () => Accompaniment::query()->findOrFail($accompaniment->id));
         $this->assertSame('Nova finalidade.', $fresh->purpose);
@@ -267,7 +267,7 @@ class AccompanimentCreationTest extends TestCase
             $this->accompany($this->personal, $this->unenrolled($this->personal), $this->owner, $this->owner);
         }
 
-        $this->actAs($this->owner, $this->personal)->get('/acompanhamento')
+        $this->actAs($this->owner, $this->personal)->get('/acompanhamento/alunos')
             ->assertInertia(fn ($page) => $page->has('accompaniments', AccompanimentController::MAX_ROWS)->where('truncated', true));
     }
 
@@ -437,7 +437,7 @@ class AccompanimentCreationTest extends TestCase
         [, , $professional, $school, , $student] = $this->school();
         $this->accompany($school, $student, $professional, $professional);
 
-        $this->actAs($professional, $school)->get('/acompanhamento')
+        $this->actAs($professional, $school)->get('/acompanhamento/alunos')
             ->assertInertia(fn ($page) => $page->where('canCreate', false)->where('area.organization', false));
     }
 

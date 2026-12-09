@@ -223,7 +223,7 @@ const canSubmit = computed(() => {
 
             <div class="flex flex-wrap gap-2">
                 <Button type="submit" class="min-h-11" :disabled="form.processing || !canSubmit">Criar acompanhamento</Button>
-                <Button as-child variant="ghost" class="min-h-11"><Link href="/acompanhamento">Cancelar</Link></Button>
+                <Button as-child variant="ghost" class="min-h-11"><Link href="/acompanhamento/alunos">Cancelar</Link></Button>
             </div>
         </form>
     </div>

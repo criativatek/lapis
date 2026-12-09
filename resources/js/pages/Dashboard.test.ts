@@ -394,13 +394,13 @@ describe('Dashboard — preparação do ano dispensável', () => {
         { id: 'assessment_profile', tier: 'assess' as const, name: 'Perfil de avaliação para este ano', description: 'd', completed: false, can_act: true, is_next: true, cta: null },
     ];
 
-    function mountWith(options: { canWork?: boolean; yearUlid?: string } = {}) {
+    function mountWith(options: { canWork?: boolean; yearUlid?: string; accompanimentOnly?: boolean } = {}) {
         const base = data();
 
         return mount(Dashboard, {
             props: {
                 teacherName: 'Ana Teste',
-                readiness: { is_ready: false, can_work: options.canWork ?? true, items },
+                readiness: { is_ready: false, can_work: options.canWork ?? true, items, ...(options.accompanimentOnly ? { accompaniment_only: true } : {}) },
                 firstSteps: { dismissed: true, all_done: true, items: [] },
                 dashboard: { ...base, context: { ...base.context, academic_year: { ulid: options.yearUlid ?? 'y', label: '2026/27' } } },
             },
@@ -423,6 +423,20 @@ describe('Dashboard — preparação do ano dispensável', () => {
         expect(wrapper.get('[data-test="restore-readiness"]').text()).toBe('Mostrar preparação do ano');
         // Os blocos de trabalho não se mexem.
         expect(wrapper.find('[data-testid="dashboard-blocks"]').exists()).toBe(true);
+    });
+
+    it('quem só acompanha (sem turmas) vê a lista recolhida, a um clique, sem pressão', async () => {
+        const wrapper = mountWith({ accompanimentOnly: true });
+
+        expect(wrapper.find('[data-testid="readiness-checklist"]').exists()).toBe(false);
+        expect(wrapper.get('[data-test="restore-readiness"]').text()).toBe('Mostrar preparação do ano');
+
+        await wrapper.get('[data-test="restore-readiness"]').trigger('click');
+        expect(wrapper.find('[data-testid="readiness-checklist"]').exists()).toBe(true);
+
+        await wrapper.get('[data-test="dismiss-readiness"]').trigger('click');
+        expect(wrapper.find('[data-testid="readiness-checklist"]').exists()).toBe(false);
+        expect(window.localStorage.length).toBe(0);
     });
 
     it('a ligação repõe a lista', async () => {

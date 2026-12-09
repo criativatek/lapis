@@ -114,8 +114,15 @@ export type DashboardContext = {
     week_number: number | null;
     has_classes: boolean;
     class_count: number;
-    modules: { lessons: boolean; calendar: boolean; assessments: boolean; records: boolean; interventions: boolean; self_assessments: boolean };
+    modules: { lessons: boolean; calendar: boolean; assessments: boolean; records: boolean; interventions: boolean; self_assessments: boolean; accompaniment?: boolean };
 };
+
+/**
+ * A ligação do Painel à «Visão geral» do Acompanhamento (E13, incremento E): só
+ * existe com o módulo. Dois números do dia — apoios de hoje e sessões por
+ * registar —, nunca uma medida de volume.
+ */
+export type AccompanimentGlance = { has_work: boolean; today: number; pending: number; href: string };
 
 export type DashboardData = {
     context: DashboardContext;
@@ -126,6 +133,24 @@ export type DashboardData = {
     done: DoneItem[];
     classes: ClassCard[];
     period: PeriodRuler;
+    /** Só nas organizações com o módulo do acompanhamento. */
+    accompaniment?: AccompanimentGlance | null;
+};
+
+/**
+ * Uma linha de uma lista de pendências que NÃO é a fila do Painel (a «Visão
+ * geral» do Acompanhamento reutiliza `PendingList`): `href: null` é informação
+ * sem ação — uma linha que não se abre, para nunca oferecer um botão que acabe
+ * numa recusa.
+ */
+export type PendingRow = {
+    key: string;
+    kind: QueueItem['kind'] | 'support' | 'measure' | 'deadline' | 'event';
+    title: string;
+    detail: string;
+    action: string;
+    href: string | null;
+    class: TurmaRef | null;
 };
 
 /** Uma linha da fila: o que fazer, onde, e com que ação. */

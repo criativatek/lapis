@@ -53,6 +53,48 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'students.photo' => 'quem leciona uma turma ativa do aluno — StudentPolicy::viewPhoto',
     ];
 
+    /**
+     * As rotas da área SEM parâmetro de aluno nem de acompanhamento: nenhuma leva um
+     * identificador, e por isso nenhuma é «404 a quem não está relacionado» — leem,
+     * todas, só o que é do PRÓPRIO utilizador (ou, para as do responsável, só as
+     * atribuições). Uma rota nova sem lugar aqui falha o teste: quem a acrescenta diz
+     * o que ela lê e a quem.
+     *
+     * @var array<string, string>
+     */
+    public const PARAMETERLESS = [
+        'accompaniment.index' => 'Visão geral — qualquer membro com o módulo; lê só o próprio (os seus acompanhamentos vigentes e os seus apoios); o responsável sem acompanhamentos vê só números da gestão',
+        'accompaniment.list' => 'Alunos acompanhados — qualquer membro com o módulo; lê só os acompanhamentos do próprio',
+        'accompaniment.create' => 'o próprio numa conta pessoal; o responsável numa instituição — AccompanimentPolicy::createOwn / assign',
+        'accompaniment.store' => 'idem — AccompanimentPolicy::createOwn / assign',
+        'accompaniment.measures' => 'Medidas e adaptações — qualquer membro com o módulo; lê só os alunos que o próprio acompanha hoje',
+        'accompaniment.organization' => 'o responsável da instituição — AccompanimentPolicy::viewOrganizationAssignments (403 aos outros); só as atribuições',
+        'accompaniment.supports.index' => 'Horários e apoios — qualquer membro com o módulo; lê só os apoios do próprio',
+        'accompaniment.supports.store' => 'o próprio — cria apoios na sua agenda; os participantes passam por StudentAccess::maySupport',
+        'accompaniment.diary.index' => 'Diário — qualquer membro com o módulo; lê só as sessões do próprio',
+        'accompaniment.diary.export' => 'idem — só as sessões do próprio',
+        'accompaniment.diary.sessions.store' => 'o próprio — guarda uma sessão de um apoio SEU (a atividade tem de ser dele, senão 404)',
+    ];
+
+    #[Test]
+    public function every_parameterless_route_of_the_area_is_classified_and_none_is_left_over(): void
+    {
+        $actual = [];
+
+        foreach (Route::getRoutes() as $route) {
+            $name = (string) $route->getName();
+
+            if (! str_starts_with($name, 'accompaniment.') || str_contains($route->uri(), '{')) {
+                continue;
+            }
+
+            $actual[] = $name;
+        }
+
+        $this->assertSame([], array_values(array_diff($actual, array_keys(self::PARAMETERLESS))), 'Rotas da área sem classificação: acrescente-as a PARAMETERLESS e à matriz.');
+        $this->assertSame([], array_values(array_diff(array_keys(self::PARAMETERLESS), $actual)), 'PARAMETERLESS nomeia rotas que já não existem.');
+    }
+
     #[Test]
     public function every_route_that_carries_a_student_or_an_accompaniment_is_classified(): void
     {

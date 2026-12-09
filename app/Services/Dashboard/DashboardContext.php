@@ -46,6 +46,8 @@ final class DashboardContext
         public readonly bool $hasSelfAssessments,
         public readonly array $weekOccurrences,
         public readonly ?AcademicYear $currentAcademicYear = null,
+        /** O módulo `accompaniment` está legível: o Painel acrescenta a ligação à «Visão geral» e mostra os apoios mesmo sem aulas (E13, incremento E). */
+        public readonly bool $hasAccompaniment = false,
     ) {}
 
     /** @var array<string, mixed> */
@@ -98,6 +100,16 @@ final class DashboardContext
         $today = $now->toDateString();
 
         return $year->starts_on->toDateString() <= $today && $year->ends_on->toDateString() >= $today;
+    }
+
+    /**
+     * Os apoios do acompanhamento fazem parte do dia: o módulo está legível e
+     * hoje cabe no contexto (o ano escolhido contém hoje, ou ainda não há ano —
+     * os apoios são do horário pessoal e não dependem dele).
+     */
+    public function showsSupportsToday(): bool
+    {
+        return $this->hasAccompaniment && ($this->academicYear === null || $this->appliesToToday());
     }
 
     public function today(): string

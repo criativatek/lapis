@@ -16,11 +16,33 @@ describe('AccompanimentTabs', () => {
 
         const labels = wrapper.findAll('a').map((link) => link.text());
 
-        expect(labels).toEqual(['Alunos acompanhados', 'Horários e apoios', 'Diário', 'Medidas e adaptações']);
+        expect(labels).toEqual(['Visão geral', 'Alunos acompanhados', 'Horários e apoios', 'Diário', 'Medidas e adaptações']);
 
-        for (const later of ['Visão geral', 'Agenda e pendências', 'em breve']) {
+        for (const later of ['Agenda e pendências', 'em breve']) {
             expect(wrapper.text()).not.toContain(later);
         }
+    });
+
+    it('wraps on narrow screens instead of hiding tabs in a sideways strip', () => {
+        const wrapper = mount(AccompanimentTabs, { props: { current: 'overview', area: { organization: true } } });
+        const list = wrapper.get('[data-testid="accompaniment-tabs"]');
+
+        expect(list.classes()).toContain('flex-wrap');
+        expect(list.classes()).not.toContain('min-w-max');
+        expect(wrapper.get('nav').classes()).not.toContain('overflow-x-auto');
+    });
+
+    it('makes the overview the area entry and keeps the students list on its own address', () => {
+        const wrapper = mount(AccompanimentTabs, { props: { current: 'overview', area: { organization: false } } });
+
+        expect(wrapper.find('[aria-current="page"]').text()).toBe('Visão geral');
+        expect(wrapper.findAll('a').map((link) => link.attributes('href'))).toEqual([
+            '/acompanhamento',
+            '/acompanhamento/alunos',
+            '/acompanhamento/horarios',
+            '/acompanhamento/diario',
+            '/acompanhamento/medidas',
+        ]);
     });
 
     it('adds the organization tab only for whoever manages the assignments', () => {
