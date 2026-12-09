@@ -159,6 +159,33 @@ class Accompaniment extends Model
     }
 
     /**
+     * TERMINADO — já vigorou e deixou de vigorar: começou até hoje e foi terminado
+     * (`ended_at`) ou o seu fim já passou. Um acompanhamento agendado e cancelado
+     * antes de começar nunca vigorou e não entra (decisão de 2026-12-09: a
+     * história mostra o que existiu).
+     *
+     * @param  Builder<Accompaniment>  $query
+     */
+    public function scopeEnded(Builder $query, ?CarbonInterface $on = null): void
+    {
+        $day = ($on ?? self::tenantToday())->toDateString();
+
+        $query->whereDate($query->getModel()->qualifyColumn('starts_on'), '<=', $day)
+            ->where(fn (Builder $inner) => $inner
+                ->whereNotNull($query->getModel()->qualifyColumn('ended_at'))
+                ->orWhereDate($query->getModel()->qualifyColumn('ends_on'), '<', $day));
+    }
+
+    /**
+     * O último dia em que vigorou (ou vigora): o fim, se o tem; senão o dia em que
+     * foi terminado; senão nenhum (ainda em aberto).
+     */
+    public function lastDay(): ?CarbonInterface
+    {
+        return $this->ends_on ?? $this->ended_at;
+    }
+
+    /**
      * O mesmo critério do `scopeCurrent`, em memória — e, de propósito, comparado como DATAS
      * (`Y-m-d`), exatamente como a consulta compara: nunca instantes, que dependeriam do fuso.
      * O dia por omissão é o da ORGANIZAÇÃO do acompanhamento.

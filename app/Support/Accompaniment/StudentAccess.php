@@ -86,14 +86,21 @@ final class StudentAccess
     }
 
     /**
-     * Pode ler a história dos acompanhamentos ANTERIORES deste aluno nesta
-     * organização (a atribuição e a informação partilhada, nunca o `purpose`): só
-     * quem tem hoje um acompanhamento vigente dele. Preparado para a continuidade
-     * numa instituição (D8); o diário de intervenção virá no incremento seguinte.
+     * Pode ler a história dos acompanhamentos ANTERIORES (já terminados) deste
+     * aluno nesta organização — quem, com que responsabilidade, de quando a
+     * quando, a informação partilhada e o que foi partilhado item a item enquanto
+     * vigorava; nunca o `purpose`, o diário nem observações por partilhar
+     * (StudentReadingTable::PREVIOUS_ACCOMPANIMENTS).
+     *
+     * Decisão de 2026-12-09: leem-na os professores das turmas do aluno
+     * (observadores incluídos, como em `teaches`) e quem o acompanha HOJE.
+     * Pertencer à organização, ser o seu responsável ou ter acompanhado o aluno
+     * no passado não basta. Ler a história NUNCA dá o direito de agir sobre ela:
+     * editar, terminar ou registar continuam a ser do acompanhamento vigente.
      */
     public function mayReadAccompanimentHistory(User $user, Student $student): bool
     {
-        return $this->currentAccompaniment($user, $student) !== null;
+        return $this->teaches($user, $student) || $this->currentAccompaniment($user, $student) !== null;
     }
 
     /**

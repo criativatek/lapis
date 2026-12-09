@@ -9,6 +9,7 @@ use App\Http\Requests\Lessons\WeeklyLessonsRequest;
 use App\Models\AcademicYear;
 use App\Models\ClassGroup;
 use App\Models\SchoolClass;
+use App\Models\SessionNotHeldReason;
 use App\Models\TeacherAbsenceReason;
 use App\Models\User;
 use App\Services\Lessons\ClassLessonsView;
@@ -16,6 +17,7 @@ use App\Services\Lessons\LessonSummarySearch;
 use App\Services\Lessons\NextLessonDay;
 use App\Services\Lessons\WeeklyLessonsQuery;
 use App\Services\Timetable\ActivitySessionWeek;
+use App\Services\Timetable\SupportDiaryPresenter;
 use App\Support\Entitlements\AccessState;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Lessons\NotHeldOptions;
@@ -41,6 +43,7 @@ class LessonWeekController extends Controller implements HasMiddleware
         private readonly Entitlements $entitlements,
         private readonly NextLessonDay $nextLessonDay,
         private readonly ActivitySessionWeek $activitySessions,
+        private readonly SupportDiaryPresenter $supportDiary,
     ) {}
 
     /** @return list<string> */
@@ -81,6 +84,19 @@ class LessonWeekController extends Controller implements HasMiddleware
         $teacher = $this->user($request);
         $classes = $academicYear === null ? [] : $this->classView->classes($teacher, $academicYear);
 
+        // Os apoios com participantes registam-se como no Diário (decisão de
+        // 2026-12-09), com o módulo do Acompanhamento — o mesmo que o Horário faz.
+        $activitySessions = $this->activitySessions->between($teacher, $weekStart, $weekStart->endOfWeek());
+        $supportReasons = null;
+
+        if ($this->entitlements->allows('accompaniment')) {
+            $activitySessions = $this->supportDiary->enrichSupports($teacher, $activitySessions);
+
+            if (collect($activitySessions)->contains(fn (array $item): bool => ($item['is_support'] ?? false) === true)) {
+                $supportReasons = SessionNotHeldReason::options();
+            }
+        }
+
         return Inertia::render('lessons/Index', [
             'lessons' => $academicYear === null ? [] : $this->weeklyLessons->for($this->user($request), $academicYear, $weekStart),
             // As sessões das «outras atividades» do professor nesta semana
@@ -88,7 +104,9 @@ class LessonWeekController extends Controller implements HasMiddleware
             // as sessões não são aulas e nunca entram em contadores, lote,
             // filtros, pesquisa, numeração nem «Aulas de hoje». Só leitura: ver
             // a semana nunca cria uma sessão.
-            'activitySessions' => $this->activitySessions->between($teacher, $weekStart, $weekStart->endOfWeek()),
+            'activitySessions' => $activitySessions,
+            // Só quando a semana tem um apoio com participantes: as restantes páginas não mudam.
+            ...($supportReasons === null ? [] : ['supportReasons' => $supportReasons]),
             // Todas as turmas do professor neste ano (arquivadas marcadas), com
             // a cor de identidade que ele lhes deu e os grupos ativos.
             'classes' => $classes,

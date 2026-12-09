@@ -62,9 +62,12 @@ describe('AccompanimentTabs', () => {
         }
     });
 
-    it('scrolls horizontally instead of wrapping on a narrow screen', () => {
+    // Desde a 0.231.0 os separadores passam à linha seguinte (todos à vista), em vez de
+    // deslizarem numa faixa sem indicação: o teste acompanha o componente.
+    it('wraps to the next line on a narrow screen instead of hiding tabs in a scrolling strip', () => {
         const wrapper = mount(AccompanimentTabs, { props: { current: 'students', area: { organization: true } } });
 
-        expect(wrapper.find('nav').classes()).toContain('overflow-x-auto');
+        expect(wrapper.get('[data-testid="accompaniment-tabs"]').classes()).toContain('flex-wrap');
+        expect(wrapper.find('nav').classes()).not.toContain('overflow-x-auto');
     });
 });

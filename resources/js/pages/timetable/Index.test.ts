@@ -15,6 +15,8 @@ import {
 
 const routerGet = vi.hoisted(() => vi.fn());
 const routerDelete = vi.hoisted(() => vi.fn());
+const routerPost = vi.hoisted(() => vi.fn());
+const routerPut = vi.hoisted(() => vi.fn());
 const pageState = vi.hoisted(() => ({
     flash: {} as Record<string, unknown>,
     props: {} as Record<string, unknown>,
@@ -32,7 +34,7 @@ vi.mock('@inertiajs/vue3', async () => {
     const { reactive } = await import('vue');
 
     return {
-        router: { get: routerGet, delete: routerDelete },
+        router: { get: routerGet, delete: routerDelete, post: routerPost, put: routerPut },
         usePage: () => pageState,
         // Um useForm mínimo: dados reativos, sem erros, e os pedidos ficam
         // registados em vez de irem para a rede.
@@ -691,7 +693,11 @@ describe('timetable/Index', () => {
             slot({ starts_on: '2026-09-14', ends_on: '2026-12-18' }),
         ]);
 
-        expect(limited.text()).toContain('Vigência: 2026-09-14 a 2026-12-18');
+        expect(limited.text()).toContain('Vigência: 14/09/2026 a 18/12/2026');
+        expect(limited.text()).not.toContain('2026-09-14');
+
+        const openEnded = mountPage([slot({ starts_on: '2026-09-14', ends_on: null })]);
+        expect(openEnded.text()).toContain('Vigência: 14/09/2026 a fim do ano');
     });
 
     it('summarises the week from the real blocks, not from an invented total', () => {
@@ -1226,6 +1232,70 @@ describe('timetable — registo por sessão das outras atividades', () => {
                 occurs_on: '2026-10-13',
             }),
         );
+        wrapper.unmount();
+    });
+
+    /**
+     * Decisão de 2026-12-09: um apoio COM PARTICIPANTES (a linha veio com o que o
+     * Diário precisa) abre no Horário o MESMO registo do Diário, pelo mesmo pedido.
+     */
+    function supportOccurrence(overrides: Record<string, unknown> = {}) {
+        return {
+            kind: 'student_support',
+            kind_label: 'Apoio a alunos',
+            title: 'Apoio Tutorial',
+            is_support: true,
+            modality: 'group_support',
+            modality_label: 'Apoio em pequeno grupo',
+            location: null,
+            scheduled_minutes: 50,
+            duration_minutes: 50,
+            next_steps: null,
+            share_next_steps: false,
+            not_held_reason: null,
+            not_held_reason_label: null,
+            rescheduled_to: null,
+            rescheduled_from: null,
+            participants: [
+                { student: 'stu-1', identification: 'Aluno Fictício Um', presence: null, presence_label: null, observation: null, share: false, recorded: false },
+                { student: 'stu-2', identification: 'Aluna Fictícia Dois', presence: null, presence_label: null, observation: null, share: false, recorded: false },
+            ],
+            measure_options: [],
+            measure_ulids: [],
+            ...overrides,
+        };
+    }
+
+    it('opens the diary registration for a support with participants and sends the diary request', async () => {
+        routerPost.mockClear();
+        const wrapper = mountWith({
+            activities: [{ ...activityWith(supportOccurrence()), kind: 'student_support', occurrence: { ...occurrence(), ...supportOccurrence() } }],
+            supportReasons: [{ value: 'student_absent', label: 'Aluno ausente' }],
+        });
+
+        await wrapper.find('[data-activity-block]').trigger('click');
+
+        expect(document.body.querySelector('[data-testid="support-session-dialog"]')).not.toBeNull();
+        expect(document.body.querySelector('[data-testid="activity-session-dialog"]')).toBeNull();
+        expect(document.body.querySelectorAll('[data-testid="support-participant"]')).toHaveLength(2);
+        expect(document.body.textContent).toContain('Realizada — todos presentes');
+        expect(document.body.querySelector('[data-testid="support-session-edit-schedule"]')).not.toBeNull();
+
+        (document.body.querySelector('[data-testid="support-all-present"]') as HTMLElement).click();
+
+        expect(routerPost).toHaveBeenCalledTimes(1);
+        expect(routerPost.mock.calls[0][0]).toBe('/acompanhamento/diario/sessoes');
+        expect(routerPost.mock.calls[0][1]).toEqual({ action: 'done', activity_ulid: 'act-1', occurs_on: '2026-10-13' });
+        wrapper.unmount();
+    });
+
+    it('keeps the old dialog for an activity without participants', async () => {
+        const wrapper = mountWith({ activities: [activityWith({})], supportReasons: [] });
+
+        await wrapper.find('[data-activity-block]').trigger('click');
+
+        expect(document.body.querySelector('[data-testid="activity-session-dialog"]')).not.toBeNull();
+        expect(document.body.querySelector('[data-testid="support-session-dialog"]')).toBeNull();
         wrapper.unmount();
     });
 

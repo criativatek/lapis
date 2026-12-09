@@ -6,10 +6,17 @@ import { Button } from '@/components/ui/button';
 type ModuleOption={key:string;name:string};
 type Preset={id:number;key:string;name:string;notes:string|null;durationDays:number|null;active:boolean;moduleKeys:string[]};
 type Voucher={ulid:string;code:string;label:string;durationDays:number;validFrom:string|null;validUntil:string|null;maxRedemptions:number|null;redemptionsCount:number;disabledAt:string|null;modules:ModuleOption[]};
-const props=defineProps<{modules:ModuleOption[];presets:Preset[];organizations:{id:number;ulid:string;name:string}[];vouchers:Voucher[]}>();
+const props=defineProps<{modules:ModuleOption[];presets:Preset[];organizations:{id:number;ulid:string;name:string}[];vouchers:Voucher[];capabilityDefaults?:{experimentalKeys:string[];experimentalDays:number}}>();
 const form=useForm({label:'',code:'',preset_id:null as number|null,duration_days:30,module_keys:[] as string[],valid_from:'',valid_until:'',max_redemptions:null as number|null,restricted_organization_id:null as number|null,notes:''});
 const presetForm=useForm({key:'',name:'',notes:'',default_duration_days:30 as number|null,module_keys:[] as string[]});
 const activePresets=computed(()=>props.presets.filter((preset)=>preset.active));
+// Uma capacidade experimental (o Acompanhamento) sugere 90 dias indicativos, renováveis.
+const grantsExperimental=computed(()=>form.module_keys.some((key)=>(props.capabilityDefaults?.experimentalKeys ?? []).includes(key)));
+watch(grantsExperimental,(experimental)=>{
+if(experimental&&form.duration_days===30){
+form.duration_days=props.capabilityDefaults?.experimentalDays ?? 90;
+}
+});
 watch(()=>form.preset_id,(id)=>{
 const preset=props.presets.find((item)=>item.id===id);
 

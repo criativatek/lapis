@@ -5,6 +5,8 @@ namespace App\Services\Accompaniment;
 use App\Models\Accompaniment;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\Accompaniment\StudentAccess;
+use Illuminate\Support\Collection;
 
 /**
  * O bloco discreto «Acompanhamento» que um professor da turma lê sobre um aluno
@@ -12,11 +14,18 @@ use App\Models\User;
  * desde quando — e a informação que quem acompanha partilhou expressamente.
  *
  * NUNCA A FINALIDADE, nunca nada registado sob o acompanhamento. Os observadores
- * da turma leem-no como os restantes professores. Só os acompanhamentos em vigor.
- * Quem chama já autorizou a leitura da turma; isto não decide acesso.
+ * da turma leem-no como os restantes professores. `for()` dá os acompanhamentos
+ * em vigor; `previous()` os já terminados (decisão de 2026-12-09), que é O ÚNICO
+ * leitor da história — o bloco da «Evolução do aluno» e a ficha do aluno
+ * acompanhado leem-na daqui.
  */
 class AccompanimentNotice
 {
+    public function __construct(
+        protected StudentAccess $access,
+        protected SupportStudentSlice $supportSlice,
+    ) {}
+
     /**
      * @return array<int, array<string, mixed>>
      */
@@ -37,5 +46,55 @@ class AccompanimentNotice
             ])
             ->values()
             ->all();
+    }
+
+    /**
+     * OS ACOMPANHAMENTOS ANTERIORES (já terminados) do aluno nesta organização,
+     * do mais recente para o mais antigo: quem, com que responsabilidade, de
+     * quando a quando, a informação partilhada (`shared_note`) e as observações e
+     * próximos passos partilhados item a item enquanto vigorava
+     * (StudentReadingTable::PREVIOUS_ACCOMPANIMENTS).
+     *
+     * QUEM LÊ decide-o StudentAccess::mayReadAccompanimentHistory (professores
+     * das turmas do aluno, observadores incluídos, e quem o acompanha hoje);
+     * para qualquer outro, vazio. Nunca a finalidade, o diário nem nada por
+     * partilhar. Só leitura: nenhuma linha leva um caminho para editar,
+     * terminar ou registar — a chave (`ulid`) só vai quando `$withKeys`, para a
+     * ficha a usar como chave de lista.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function previous(Student $student, User $viewer, bool $withKeys = false): array
+    {
+        if (! $this->access->mayReadAccompanimentHistory($viewer, $student)) {
+            return [];
+        }
+
+        /** @var Collection<int, Accompaniment> $ended */
+        $ended = Accompaniment::query()
+            ->ended()
+            ->where('student_id', $student->getKey())
+            ->with('professional:id,name')
+            ->orderByDesc('starts_on')
+            ->orderByDesc('id')
+            ->get();
+
+        if ($ended->isEmpty()) {
+            return [];
+        }
+
+        $shared = $this->supportSlice->sharedDuring($student, $ended);
+
+        return array_values($ended->map(fn (Accompaniment $accompaniment): array => [
+            ...($withKeys ? ['ulid' => $accompaniment->ulid] : []),
+            'professional' => (int) $accompaniment->user_id === (int) $viewer->getKey() ? (string) __('Você') : $accompaniment->professional->name,
+            'is_own' => (int) $accompaniment->user_id === (int) $viewer->getKey(),
+            'responsibility_label' => $accompaniment->responsibility->label(),
+            'starts_on' => $accompaniment->starts_on->toDateString(),
+            'ends_on' => $accompaniment->lastDay()?->toDateString(),
+            'current' => false,
+            'shared_note' => $accompaniment->shared_note,
+            'shared' => $shared[(int) $accompaniment->getKey()] ?? [],
+        ])->all());
     }
 }
