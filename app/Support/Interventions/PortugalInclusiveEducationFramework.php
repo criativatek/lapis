@@ -71,13 +71,17 @@ final class PortugalInclusiveEducationFramework extends PortugueseInclusiveEduca
     }
 
     /**
-     * Historical, which is still APPLICABLE: the registry skips only drafts and
-     * versions not yet in force. This one answers for everything dated up to
-     * its last day.
+     * Active while its last day has not passed, Historical after it — and
+     * Historical is still APPLICABLE: the registry skips only drafts and
+     * versions not yet in force. A fixed Historical would say, for the weeks
+     * before 2027, that the wording every record of today is read under
+     * is no longer in force.
      */
     public function status(): LegalFrameworkStatus
     {
-        return LegalFrameworkStatus::Historical;
+        return CarbonImmutable::today()->greaterThan($this->validUntil())
+            ? LegalFrameworkStatus::Historical
+            : LegalFrameworkStatus::Active;
     }
 
     /**

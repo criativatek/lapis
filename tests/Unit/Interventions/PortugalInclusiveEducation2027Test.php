@@ -72,10 +72,15 @@ class PortugalInclusiveEducation2027Test extends TestCase
     }
 
     #[Test]
-    public function the_2018_wording_is_historical_and_still_applied_while_the_2027_one_is_active(): void
+    public function the_2018_wording_becomes_historical_after_its_last_day_and_is_still_applied_while_the_2027_one_is_active(): void
     {
+        $this->travelTo('2026-12-09 10:00:00');
+        $this->assertSame(LegalFrameworkStatus::Active, $this->v2018()->status());
+
+        $this->travelTo('2027-02-01 10:00:00');
         $this->assertSame(LegalFrameworkStatus::Historical, $this->v2018()->status());
         $this->assertTrue($this->v2018()->status()->isApplicable());
+        $this->assertSame('pt-inclusive-education-2018', (new LegalFrameworkRegistry)->find('PT', Carbon::parse('2026-12-31'))?->code());
         $this->assertSame(LegalFrameworkStatus::Active, $this->v2027()->status());
         $this->assertNotSame($this->v2018()->code(), $this->v2027()->code());
     }

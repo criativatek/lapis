@@ -118,8 +118,11 @@ class LegalFrameworkVersioningTest extends TestCase
     {
         $framework = $this->portugal();
 
-        // Historical, and still applicable: it answers for everything dated up
-        // to its last day.
+        // In force until its last day, historical after it — and applicable
+        // either way: it answers for everything dated up to its last day.
+        $this->travelTo('2026-12-31 23:00:00');
+        $this->assertSame(LegalFrameworkStatus::Active, $framework->status());
+        $this->travelTo('2027-01-01 00:30:00');
         $this->assertSame(LegalFrameworkStatus::Historical, $framework->status());
         $this->assertTrue($framework->status()->isApplicable());
         $this->assertStringContainsString('54/2018', $framework->legalReference());

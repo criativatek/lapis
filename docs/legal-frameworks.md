@@ -238,7 +238,7 @@ estado normal enquanto uma revisão se prepara. O filtro de estado corre antes.
 
 | Versão | `code()` | Vigência | Estado | Classe |
 |---|---|---|---|---|
-| Redação até 2026 (DL 54/2018, com a Lei n.º 116/2019 e o DL n.º 62/2023) | `pt-inclusive-education-2018` | 2018-07-07 a **2026-12-31** | `Historical` (continua aplicável) | `PortugalInclusiveEducationFramework` |
+| Redação até 2026 (DL 54/2018, com a Lei n.º 116/2019 e o DL n.º 62/2023) | `pt-inclusive-education-2018` | 2018-07-07 a **2026-12-31** | `Active` até 2026-12-31, `Historical` depois (aplicável nos dois casos) | `PortugalInclusiveEducationFramework` |
 | Redação de 2027 (DL n.º 208/2026) | `pt-inclusive-education-2027` | **2027-01-01** em diante | `Active` | `PortugalInclusiveEducationFramework2027` |
 
 A de 2027 está `Active` e não `Future` de propósito: o diploma está publicado e em
