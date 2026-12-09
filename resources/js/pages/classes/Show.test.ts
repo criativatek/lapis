@@ -824,7 +824,7 @@ describe('classes/Show — atalhos da turma (E11)', () => {
  * marca (sem conteúdo), só quando o servidor a manda.
  */
 describe('classes/Show — marca «acompanhado/a»', () => {
-    function mountWith(students: Record<string, unknown>[]) {
+    function mountWith(students: ReturnType<typeof student>[]) {
         const wrapper = mount(Show, { props: { ...baseProps(), students } });
         wrappers.push(wrapper);
 

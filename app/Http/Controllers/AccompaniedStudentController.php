@@ -73,7 +73,7 @@ class AccompaniedStudentController extends Controller
                 'ulid' => $student->ulid,
                 'pseudonym' => $student->pseudonym_code,
                 'kind' => $student->identity === null ? 'pseudonym' : 'name',
-                'text' => $student->identity?->display_name ?? '',
+                'text' => $student->identity === null ? '' : $student->identity->display_name,
             ],
             'area' => [
                 'organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $this->currentOrganization->get()]),
