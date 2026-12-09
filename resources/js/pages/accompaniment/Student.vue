@@ -28,6 +28,29 @@ export type HistoryRow = {
     shared_note: string | null;
 };
 
+export type SupportRow = {
+    weekday_label: string;
+    start_time: string;
+    end_time: string;
+    modality_label: string | null;
+    professional: string;
+    is_own: boolean;
+};
+
+export type InterventionRow = {
+    occurs_on: string;
+    start_time: string;
+    end_time: string;
+    modality_label: string | null;
+    status_label: string;
+    professional: string;
+    is_own: boolean;
+    presence: string;
+    presence_label: string;
+    observation: string | null;
+    next_steps: string | null;
+};
+
 export type Props = {
     student: { ulid: string; identification: string; pseudonym: string };
     own: {
@@ -41,6 +64,9 @@ export type Props = {
     classes: ClassRow[];
     measures: MeasureRow[];
     accompaniments: HistoryRow[];
+    /** Apoios previstos e intervenções realizadas: a fatia DESTE aluno (incremento D). */
+    supports?: SupportRow[];
+    interventions?: InterventionRow[];
     area: { organization: boolean };
     canEditIdentification?: boolean;
 };
@@ -127,6 +153,51 @@ function date(value: string): string {
                 <div class="px-4 pb-4">
                     <p v-if="measures.length === 0" class="text-sm text-muted-foreground">Não há medidas ou adaptações ativas registadas.</p>
                     <MeasureList v-else :measures="measures" />
+                </div>
+            </details>
+
+            <details class="group rounded-xl border border-border" open data-testid="section-supports">
+                <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
+                    Apoios previstos
+                    <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div class="px-4 pb-4">
+                    <p v-if="!supports || supports.length === 0" class="text-sm text-muted-foreground">Este aluno não participa em nenhum apoio do horário.</p>
+                    <ul v-else class="space-y-1 text-sm">
+                        <li v-for="(row, index) in supports" :key="index">
+                            <span class="font-medium">{{ row.weekday_label }}, {{ row.start_time }}–{{ row.end_time }}</span>
+                            <span class="text-muted-foreground">
+                                <template v-if="row.modality_label"> · {{ row.modality_label }}</template>
+                                · {{ row.professional }}
+                            </span>
+                        </li>
+                    </ul>
+                </div>
+            </details>
+
+            <details class="group rounded-xl border border-border" data-testid="section-interventions">
+                <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
+                    Intervenções realizadas
+                    <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div class="px-4 pb-4">
+                    <p v-if="!interventions || interventions.length === 0" class="text-sm text-muted-foreground">Ainda não há sessões registadas com este aluno.</p>
+                    <ul v-else class="space-y-3">
+                        <li v-for="(row, index) in interventions" :key="index" class="space-y-1 text-sm" data-testid="intervention-row">
+                            <p class="font-medium">
+                                {{ date(row.occurs_on) }} · {{ row.start_time }}–{{ row.end_time }}
+                                <span class="font-normal text-muted-foreground">
+                                    <template v-if="row.modality_label"> · {{ row.modality_label }}</template>
+                                    · {{ row.status_label }} · {{ row.presence_label }} · {{ row.professional }}
+                                </span>
+                            </p>
+                            <p v-if="row.observation" class="whitespace-pre-line rounded-md bg-muted/40 p-2 text-xs">{{ row.observation }}</p>
+                            <p v-if="row.next_steps" class="whitespace-pre-line text-xs"><span class="font-medium text-muted-foreground">Próximos passos: </span>{{ row.next_steps }}</p>
+                        </li>
+                    </ul>
+                    <Button as-child variant="outline" size="sm" class="mt-3 min-h-11">
+                        <Link href="/acompanhamento/diario">Abrir o diário</Link>
+                    </Button>
                 </div>
             </details>
 

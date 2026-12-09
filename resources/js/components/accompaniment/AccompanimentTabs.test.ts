@@ -16,9 +16,9 @@ describe('AccompanimentTabs', () => {
 
         const labels = wrapper.findAll('a').map((link) => link.text());
 
-        expect(labels).toEqual(['Alunos acompanhados', 'Medidas e adaptações']);
+        expect(labels).toEqual(['Alunos acompanhados', 'Horários e apoios', 'Diário', 'Medidas e adaptações']);
 
-        for (const later of ['Visão geral', 'Horários e apoios', 'Diário', 'Agenda e pendências', 'em breve']) {
+        for (const later of ['Visão geral', 'Agenda e pendências', 'em breve']) {
             expect(wrapper.text()).not.toContain(later);
         }
     });

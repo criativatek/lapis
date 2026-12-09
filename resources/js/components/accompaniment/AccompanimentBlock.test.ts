@@ -52,4 +52,29 @@ describe('AccompanimentBlock', () => {
         expect(wrapper.findAll('li')).toHaveLength(2);
         expect(wrapper.text()).toContain('Tutoria');
     });
+
+    it('tells the class teacher of the supports, and shows ONLY what the author marked as shared', () => {
+        const wrapper = mount(AccompanimentBlock, {
+            props: {
+                accompaniments: [],
+                support: {
+                    supports: [{ weekday_label: 'terça-feira', start_time: '10:00', end_time: '10:45', modality_label: 'Apoio em grupo', professional: 'Profissional Fictícia' }],
+                    shared: [{ occurs_on: '2026-10-13', professional: 'Profissional Fictícia', observation: 'Funciona melhor com apoio visual.', next_steps: 'Rever a tabuada.' }],
+                },
+            },
+        });
+
+        expect(wrapper.find('[data-testid="accompaniment-block"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="support-notice"]').text()).toContain('terça-feira, 10:00–10:45');
+        expect(wrapper.find('[data-testid="support-notice"]').text()).toContain('Apoio em grupo');
+        expect(wrapper.find('[data-testid="support-shared"]').text()).toContain('Funciona melhor com apoio visual.');
+        expect(wrapper.find('[data-testid="support-shared"]').text()).toContain('Rever a tabuada.');
+        expect(wrapper.find('[data-testid="support-shared"]').text()).toContain('13/10/2026');
+    });
+
+    it('renders nothing for a class teacher when there are no supports and nothing was shared', () => {
+        const wrapper = mount(AccompanimentBlock, { props: { accompaniments: [], support: { supports: [], shared: [] } } });
+
+        expect(wrapper.find('[data-testid="accompaniment-block"]').exists()).toBe(false);
+    });
 });

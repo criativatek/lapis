@@ -17,6 +17,8 @@ import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { capitalizeFirst } from '@/lib/text';
 import type {
+    SupportCandidates,
+    SupportParticipantRow,
     TimetableActivity,
     TimetableActivityKindOption,
     TimetableClassOption,
@@ -41,6 +43,17 @@ const props = defineProps<{
     defaultDay?: number;
     /** Hoje (`Y-m-d`, do servidor): a data por omissão de «deixa de vigorar a partir de». */
     today?: string;
+    /**
+     * Onde se guarda. Por omissão o Horário; a área do Acompanhamento aponta para
+     * as suas rotas (as mesmas ações, atrás do outro módulo).
+     */
+    endpoint?: string;
+    /**
+     * Os apoios (E13, EE08): com as modalidades presentes, um apoio a alunos ganha
+     * modalidade, local e participantes. Ausentes, o diálogo é o de sempre.
+     */
+    modalities?: { value: string; label: string }[];
+    candidates?: SupportCandidates;
 }>();
 
 const emit = defineEmits<{ 'update:open': [value: boolean] }>();
@@ -56,7 +69,11 @@ const form = useForm<{
     ends_on: string;
     numbering_enabled: boolean;
     numbering_start: number | string;
+    modality: string;
+    location: string;
 }>({
+    modality: '',
+    location: '',
     kind: 'other',
     title: '',
     class_ulid: '',
@@ -68,6 +85,13 @@ const form = useForm<{
     numbering_enabled: false,
     numbering_start: 1,
 });
+
+const participants = ref<SupportParticipantRow[]>([]);
+const addStudent = ref('');
+const isSupport = computed(
+    () => props.modalities !== undefined && form.kind === 'student_support',
+);
+const base = computed(() => props.endpoint ?? '/timetable-activities');
 
 const confirmingDelete = ref(false);
 const effectiveFrom = ref('');
@@ -95,6 +119,10 @@ watch(
         form.ends_on = props.activity?.ends_on ?? '';
         form.numbering_enabled = props.activity?.numbering_enabled ?? false;
         form.numbering_start = props.activity?.numbering_start ?? 1;
+        form.modality = props.activity?.modality ?? '';
+        form.location = props.activity?.location ?? '';
+        participants.value = (props.activity?.participants ?? []).map((row) => ({ ...row }));
+        addStudent.value = '';
     },
     { immediate: true },
 );
@@ -103,23 +131,86 @@ function close(): void {
     emit('update:open', false);
 }
 
+/** Os alunos que se podem acrescentar: os candidatos que ainda não estão na lista. */
+const candidateGroups = computed(() => {
+    const present = new Set(participants.value.map((row) => row.student));
+    const groups: { label: string; students: { ulid: string; identification: string }[] }[] = [];
+
+    if (props.candidates) {
+        groups.push({ label: 'Alunos que acompanho', students: props.candidates.accompanied });
+        groups.push(
+            ...props.candidates.classes.map((group) => ({ label: group.label, students: group.students })),
+        );
+    }
+
+    return groups
+        .map((group) => ({
+            ...group,
+            students: group.students.filter((student) => !present.has(student.ulid)),
+        }))
+        .filter((group) => group.students.length > 0);
+});
+
+function addParticipant(): void {
+    if (addStudent.value === '') {
+        return;
+    }
+
+    const found = candidateGroups.value
+        .flatMap((group) => group.students)
+        .find((student) => student.ulid === addStudent.value);
+
+    if (found === undefined) {
+        return;
+    }
+
+    participants.value = [
+        ...participants.value,
+        {
+            ulid: null,
+            student: found.ulid,
+            identification: found.identification,
+            starts_on: props.today ?? '',
+            ends_on: null,
+        },
+    ];
+    addStudent.value = '';
+}
+
+function removeParticipant(student: string): void {
+    participants.value = participants.value.filter((row) => row.student !== student);
+}
+
 function submit(): void {
     form.transform((data) => ({
         ...data,
         class_ulid: data.class_ulid === '' ? null : data.class_ulid,
         numbering_start:
             data.numbering_start === '' ? 1 : Number(data.numbering_start),
+        // Os apoios (E13): a lista COMPLETA dos participantes; fora de um apoio, nada.
+        ...(isSupport.value
+            ? {
+                  modality: data.modality === '' ? null : data.modality,
+                  location: data.location.trim() === '' ? null : data.location.trim(),
+                  participants: participants.value.map((row) => ({
+                      ulid: row.ulid,
+                      student: row.student,
+                      starts_on: row.starts_on,
+                      ends_on: row.ends_on === '' ? null : row.ends_on,
+                  })),
+              }
+            : { modality: undefined, location: undefined }),
     }));
 
     const options = { preserveScroll: true, onSuccess: close };
 
     if (props.activity === null) {
-        form.post('/timetable-activities', options);
+        form.post(base.value, options);
 
         return;
     }
 
-    form.put(`/timetable-activities/${props.activity.ulid}`, options);
+    form.put(`${base.value}/${props.activity.ulid}`, options);
 }
 
 function remove(): void {
@@ -127,7 +218,7 @@ function remove(): void {
         return;
     }
 
-    router.delete(`/timetable-activities/${props.activity.ulid}`, {
+    router.delete(`${base.value}/${props.activity.ulid}`, {
         // A data só conta quando há sessões com registos (o bloco fecha).
         data:
             recordsCount.value > 0 && effectiveFrom.value !== ''
@@ -283,6 +374,93 @@ const title = computed(() =>
                         <InputError :message="form.errors.ends_on" />
                     </div>
                 </div>
+
+                <template v-if="isSupport">
+                    <div class="grid items-start gap-3 sm:grid-cols-2">
+                        <div class="grid gap-1.5">
+                            <Label for="timetable-activity-modality">Modalidade</Label>
+                            <NativeSelect id="timetable-activity-modality" v-model="form.modality" class="min-h-11">
+                                <option value="">Sem modalidade</option>
+                                <option v-for="modality in modalities" :key="modality.value" :value="modality.value">
+                                    {{ modality.label }}
+                                </option>
+                            </NativeSelect>
+                            <InputError :message="form.errors.modality" />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <Label for="timetable-activity-location"
+                                >Local
+                                <span class="font-normal text-muted-foreground">(opcional)</span></Label
+                            >
+                            <Input
+                                id="timetable-activity-location"
+                                v-model="form.location"
+                                maxlength="80"
+                                placeholder="Ex.: Sala 12"
+                                class="min-h-11"
+                            />
+                            <InputError :message="form.errors.location" />
+                        </div>
+                    </div>
+
+                    <fieldset class="space-y-2" data-testid="support-participants">
+                        <legend class="text-sm font-medium">Alunos</legend>
+                        <p v-if="participants.length === 0" class="text-sm text-muted-foreground">
+                            Sem alunos. Uma sessão de colaboração entre profissionais não precisa de alunos.
+                        </p>
+                        <ul class="space-y-2">
+                            <li
+                                v-for="row in participants"
+                                :key="row.ulid ?? row.student"
+                                class="space-y-2 rounded-lg border border-border p-2"
+                                data-testid="support-participant-row"
+                            >
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-sm font-medium wrap-anywhere">{{ row.identification }}</span>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        class="min-h-11"
+                                        data-testid="support-participant-remove"
+                                        @click="removeParticipant(row.student)"
+                                        >Retirar</Button
+                                    >
+                                </div>
+                                <div class="grid gap-2 sm:grid-cols-2">
+                                    <div class="grid gap-1">
+                                        <Label :for="`participant-from-${row.student}`" class="text-xs">Entrada</Label>
+                                        <Input :id="`participant-from-${row.student}`" v-model="row.starts_on" type="date" class="min-h-11" />
+                                    </div>
+                                    <div class="grid gap-1">
+                                        <Label :for="`participant-to-${row.student}`" class="text-xs">Saída (último dia)</Label>
+                                        <Input
+                                            :id="`participant-to-${row.student}`"
+                                            :model-value="row.ends_on ?? ''"
+                                            type="date"
+                                            class="min-h-11"
+                                            @update:model-value="(value) => (row.ends_on = String(value) === '' ? null : String(value))"
+                                        />
+                                    </div>
+                                </div>
+                            </li>
+                        </ul>
+                        <div v-if="candidateGroups.length > 0" class="flex gap-2">
+                            <NativeSelect v-model="addStudent" aria-label="Acrescentar um aluno" class="min-h-11" data-testid="support-add-select">
+                                <option value="">Acrescentar um aluno…</option>
+                                <optgroup v-for="group in candidateGroups" :key="group.label" :label="group.label">
+                                    <option v-for="student in group.students" :key="student.ulid" :value="student.ulid">
+                                        {{ student.identification }}
+                                    </option>
+                                </optgroup>
+                            </NativeSelect>
+                            <Button type="button" variant="outline" class="min-h-11" :disabled="addStudent === ''" data-testid="support-add-button" @click="addParticipant">
+                                Acrescentar
+                            </Button>
+                        </div>
+                        <InputError :message="(form.errors as Record<string, string | undefined>).participants" />
+                    </fieldset>
+                </template>
 
                 <div class="grid items-start gap-3 sm:grid-cols-2">
                     <div class="flex items-center gap-2 pt-6">

@@ -92,9 +92,43 @@ describe('accompaniment/Student', () => {
 
         expect(text).toContain('Não há medidas ou adaptações ativas registadas.');
 
-        for (const later of ['Apoios', 'Intervenções', 'Diário', 'em breve']) {
-            expect(text).not.toContain(later);
-        }
+        // Sem marcadores «em breve»: as secções dos apoios e das intervenções existem, e dizem o que não há.
+        expect(text).not.toContain('em breve');
+        expect(text).toContain('Este aluno não participa em nenhum apoio do horário.');
+        expect(text).toContain('Ainda não há sessões registadas com este aluno.');
+    });
+
+    it('shows the supports the student takes part in and only the slice of this student in the sessions', () => {
+        const wrapper = mount(Student, {
+            props: props({
+                supports: [{ weekday_label: 'terça-feira', start_time: '10:00', end_time: '10:45', modality_label: 'Apoio em grupo', professional: 'Colega Autora', is_own: false }],
+                interventions: [
+                    {
+                        occurs_on: '2026-10-13',
+                        start_time: '10:00',
+                        end_time: '10:45',
+                        modality_label: 'Apoio em grupo',
+                        status_label: 'Realizada',
+                        professional: 'Colega Autora',
+                        is_own: false,
+                        presence: 'present',
+                        presence_label: 'Presente',
+                        observation: 'Trabalhou com apoio visual.',
+                        next_steps: null,
+                    },
+                ],
+            }),
+        });
+
+        expect(wrapper.find('[data-testid="section-supports"]').text()).toContain('terça-feira, 10:00–10:45');
+        expect(wrapper.find('[data-testid="section-supports"]').text()).toContain('Colega Autora');
+
+        const rows = wrapper.findAll('[data-testid="intervention-row"]');
+        expect(rows).toHaveLength(1);
+        expect(rows[0].text()).toContain('13/10/2026');
+        expect(rows[0].text()).toContain('Presente');
+        expect(rows[0].text()).toContain('Trabalhou com apoio visual.');
+        expect(rows[0].text()).not.toContain('Próximos passos');
     });
 
     it('lists the active measures with designation, level and dates', () => {

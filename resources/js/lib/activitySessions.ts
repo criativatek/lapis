@@ -1,6 +1,7 @@
 import {
     CircleCheck,
     CircleDashed,
+    CircleDot,
     ClipboardCheck,
     CircleX,
 } from '@lucide/vue';
@@ -15,7 +16,7 @@ import type { Component } from 'vue';
  * pelo fecho em lote nem pela numeração das lições.
  */
 export type ActivitySessionPresentation =
-    'planned' | 'prepared' | 'done' | 'not_held';
+    'planned' | 'prepared' | 'done' | 'partial' | 'not_held';
 
 export type ActivitySessionItem = {
     /** Chave estável na lista (a ulid da sessão, ou atividade + data). */
@@ -35,7 +36,7 @@ export type ActivitySessionItem = {
     start_time: string;
     end_time: string;
     school_class: { ulid: string; label: string } | null;
-    status: 'planned' | 'done' | 'not_held';
+    status: 'planned' | 'done' | 'partial' | 'not_held';
     presentation: ActivitySessionPresentation;
     presentation_label: string;
     summary: string | null;
@@ -48,12 +49,65 @@ export type ActivitySessionItem = {
     follows_schedule: boolean;
 };
 
-export type ActivitySessionAction = 'save' | 'done' | 'not_held' | 'reopen';
+export type ActivitySessionAction =
+    'save' | 'done' | 'partial' | 'not_held' | 'reopen';
+
+/**
+ * O DIÁRIO DE INTERVENÇÃO (E13, incremento D): a linha de uma sessão de apoio
+ * como o AUTOR a lê — a mesma forma do Horário, com o que o diário acrescenta.
+ * Só o autor recebe isto (`SupportDiaryPresenter`).
+ */
+export type SupportPresence = 'present' | 'absent' | 'partial';
+
+export type SupportParticipant = {
+    /** ULID do aluno. */
+    student: string;
+    identification: string;
+    /** `null` enquanto a sessão não foi registada. */
+    presence: SupportPresence | null;
+    presence_label: string | null;
+    observation: string | null;
+    /** Partilhada com os professores da turma (desligado por omissão). */
+    share: boolean;
+    recorded: boolean;
+};
+
+export type SupportSessionItem = ActivitySessionItem & {
+    modality: string | null;
+    modality_label: string | null;
+    location: string | null;
+    scheduled_minutes: number;
+    duration_minutes: number;
+    next_steps: string | null;
+    share_next_steps: boolean;
+    not_held_reason: string | null;
+    not_held_reason_label: string | null;
+    rescheduled_to: {
+        session_ulid: string;
+        date: string;
+        start_time: string;
+        end_time: string;
+    } | null;
+    rescheduled_from: { date: string } | null;
+    participants: SupportParticipant[];
+    measure_options: { ulid: string; label: string }[];
+    measure_ulids: string[];
+};
+
+export type SupportOption = { value: string; label: string };
+
+/** Uma sessão realizada «por inteiro ou em parte»: a que tem presenças. */
+export function supportSessionWasHeld(
+    session: Pick<ActivitySessionItem, 'status'>,
+): boolean {
+    return session.status === 'done' || session.status === 'partial';
+}
 
 const ICONS: Record<ActivitySessionPresentation, Component> = {
     planned: CircleDashed,
     prepared: ClipboardCheck,
     done: CircleCheck,
+    partial: CircleDot,
     not_held: CircleX,
 };
 
