@@ -7,7 +7,9 @@ use App\Models\Intervention;
 use App\Models\InterventionStatus;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\MeasuresReachingEnrollment;
+use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
 
@@ -29,6 +31,11 @@ use Illuminate\Support\Carbon;
  */
 class AccompaniedMeasures
 {
+    public function __construct(
+        protected LegalFrameworkResolver $frameworks,
+        protected CurrentOrganization $currentOrganization,
+    ) {}
+
     /**
      * @param  array<int, int>  $studentIds
      * @return array<int, list<array<string, mixed>>> medidas por id de aluno
@@ -91,19 +98,23 @@ class AccompaniedMeasures
      */
     private function row(Intervention $intervention, bool $teachesIt): array
     {
+        // CADA MEDIDA LÊ-SE NA REDAÇÃO DA SUA DATA DE INÍCIO, nunca na de hoje, e o nível é o
+        // que ficou ESTAMPADO com ela — como no Mapa de Medidas da turma. Uma medida de 2026 e
+        // uma de 2027 lêem-se, cada uma, sob o texto que a enquadrou.
+        $framework = $this->frameworks->for($this->currentOrganization->get(), $intervention->started_on);
         $designations = [];
 
         if ($intervention->support_measure_code !== null) {
             $designations[$intervention->support_measure_code->value] = [
                 'level' => $intervention->support_measure_level?->label(),
-                'label' => $intervention->support_measure_code->label(),
+                'label' => $framework->measureLabel($intervention->support_measure_code),
             ];
         }
 
         foreach ($intervention->supportMeasures as $measure) {
             $designations[$measure->support_measure_code->value] ??= [
                 'level' => $measure->support_measure_level->label(),
-                'label' => $measure->support_measure_code->label(),
+                'label' => $framework->measureLabel($measure->support_measure_code),
             ];
         }
 

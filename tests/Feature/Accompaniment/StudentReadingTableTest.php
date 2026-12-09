@@ -15,10 +15,13 @@ use App\Models\OrganizationModuleOverride;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\SupportMeasureCode;
+use App\Models\SupportMeasureLevel;
 use App\Models\User;
 use App\Support\Accompaniment\StudentReadingTable;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Interventions\LegalFrameworkResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
 use Tests\TestCase;
@@ -245,6 +248,26 @@ class StudentReadingTableTest extends TestCase
 
         $this->actAs($this->professional, $this->school)->get("/acompanhamento/alunos/{$this->student->ulid}")
             ->assertInertia(fn ($page) => $page->has('measures', 1)->where('measures.0.expected_end_on', '2027-01-31'));
+    }
+
+    #[Test]
+    public function each_measure_is_read_in_the_wording_of_its_own_start_date_with_its_stored_level(): void
+    {
+        $other = $this->enrolled($this->school, $this->class, 'Aluno do Enquadramento', number: 9);
+        $this->measureFor($this->school, $this->class, $other, $this->teacher, [
+            'started_on' => '2027-01-10',
+            'support_measure_level' => SupportMeasureLevel::Selective,
+            'support_measure_code' => SupportMeasureCode::PsychopedagogicalTutoring,
+        ]);
+        $this->accompany($this->school, $other, $this->professional, $this->head);
+
+        $framework = app(LegalFrameworkResolver::class)->for($this->school, Carbon::parse('2027-01-10'));
+
+        $this->actAs($this->professional, $this->school)->get("/acompanhamento/alunos/{$other->ulid}")
+            ->assertInertia(fn ($page) => $page
+                ->has('measures', 1)
+                ->where('measures.0.measures.0.label', $framework->measureLabel(SupportMeasureCode::PsychopedagogicalTutoring))
+                ->where('measures.0.measures.0.level', 'Medida seletiva'));
     }
 
     #[Test]
