@@ -25,6 +25,54 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.229.0] — 2026-12-09
+
+> **Acompanhamento: a base.** Passa a ser possível acompanhar um aluno fora das turmas que se
+> lecionam, sem turmas, disciplinas nem perfis fictícios. Terceiro incremento do roadmap de
+> Acompanhamento (decisões D2 a D10 e D12). A área fica atrás de um módulo próprio, que não pertence a
+> nenhum plano: só aparece a quem for concedida. Uma migração aditiva (`2026_12_13_000100`: tabela
+> `accompaniments`). Exportação pessoal v33.
+
+### Adicionado
+
+- **Área «Acompanhamento»** na navegação, com «Alunos acompanhados» e «Medidas e adaptações».
+- **Acompanhamento de um aluno:** a relação entre um profissional e um aluno numa organização, com
+  responsabilidade (apoio direto, coadjuvação, tutoria, direção de turma, coordenação do plano do
+  aluno, consulta), início, fim, quem atribuiu e histórico. Terminar um acompanhamento retira o acesso
+  no pedido seguinte e preserva a história.
+- **Alunos sem turma numa conta pessoal:** cria-se o aluno no próprio acompanhamento, identificado por
+  pseudónimo, iniciais ou nome, à escolha — o nome nunca é obrigatório e pode ser retirado depois.
+- **Numa instituição,** o responsável da organização atribui e termina acompanhamentos, e vê a lista
+  das atribuições, não o seu conteúdo. Quem sai da organização fica com os acompanhamentos terminados,
+  não apagados.
+- **Página do aluno acompanhado:** a identificação necessária, os acompanhamentos e quem os assegura,
+  as turmas, e as medidas e adaptações ativas (designação, nível, estado e datas).
+- **Nota partilhada com os professores das turmas** do aluno, escrita por quem acompanha, e a
+  finalidade da intervenção, que fica só para quem acompanha. Os dois textos são guardados cifrados.
+- **Na turma:** os alunos acompanhados têm uma marca discreta na lista, e a «Evolução do aluno» mostra
+  quem acompanha, com que responsabilidade, desde quando e a nota partilhada.
+- **Auditoria:** criar, alterar e terminar acompanhamentos, e a abertura da página de um aluno
+  acompanhado (uma vez por dia), sempre sem texto nem nomes.
+
+### Alterado
+
+- **«Alunos»** passa a listar também os alunos que se acompanham, com a indicação da origem.
+- **Limite de alunos do plano:** cada aluno conta uma única vez por organização, tenha as turmas e os
+  acompanhamentos que tiver. Os limites não mudaram.
+- **Exportação pessoal v33:** leva os acompanhamentos de quem exporta. Numa conta pessoal restauram-se;
+  numa instituição as atribuições não se restauram e a pré-visualização diz porquê.
+- **Encerramento de uma conta pessoal:** elimina também os textos dos acompanhamentos e a identificação
+  dos alunos sem turma.
+
+### Segurança e privacidade
+
+- Quem acompanha um aluno não passa a ler classificações, resultados, comentários, relatórios,
+  registos, caracterização nem notas dos professores das turmas; e os professores das turmas não leem
+  a finalidade do acompanhamento.
+- Pertencer à organização, ou ser o seu responsável, não dá acesso ao conteúdo de um acompanhamento.
+- Um aluno com que não se tem relação responde como inexistente.
+- Sem campos clínicos, sem anexos e sem inteligência artificial nesta área.
+
 ## [0.228.0] — 2026-12-09
 
 > **Estratégias e Medidas consolidadas.** Primeiro incremento do Acompanhamento (decisões D7, D9 e D11

@@ -1043,6 +1043,17 @@ apreciação observada, a implementação, a adequação e a decisão fundamenta
 derivadas. As adaptações à avaliação leem-se, por derivação das medidas existentes, no elemento de
 avaliação, na grelha e no Mapa de Medidas, mostrando só designações.
 
+**0.229.0 — incremento C (D2 a D10, D12).** O acompanhamento existe como relação datada entre um
+profissional e um aluno numa organização, com responsabilidade, autoria e histórico, e é a segunda
+origem de acesso a um aluno: um só ponto responde a «que relação tem este utilizador com este aluno»
+(leciona uma turma sua, tem um acompanhamento vigente, ou nenhuma), e uma tabela explícita diz o que
+cada relação lê, com um teste por tipo de informação. Um aluno pode não ter turma e conta uma só vez
+para o limite do plano. Numa instituição atribui o responsável da organização, num único método de
+política, delegável. A área «Acompanhamento» está atrás de um módulo que não pertence a nenhum plano
+e se concede pelos mecanismos existentes. Os textos são cifrados, nada entra na IA, e a exportação, o
+restauro e o encerramento tratam os dados novos. **Por decidir:** se o professor da turma deve ver
+acompanhamentos já terminados (hoje não vê), e a duração de uma concessão experimental.
+
 ---
 
 ## 9. Decisões complementares de consolidação (2026-12-08)
