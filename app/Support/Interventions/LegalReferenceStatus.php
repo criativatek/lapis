@@ -25,12 +25,21 @@ enum LegalReferenceStatus: string
      */
     case Superseded = 'superseded';
 
+    /**
+     * Still in the diploma, but no longer as a measure: the 2027 wording keeps
+     * «a diferenciação pedagógica» as the foundation of the universal measures
+     * (article 8.º, n.º 3) instead of listing it among them. Not a revocation —
+     * the practice stands — and not a replacement by another measure.
+     */
+    case Reclassified = 'reclassified';
+
     public function label(): string
     {
         return match ($this) {
             self::Active => __('Em vigor'),
             self::Revoked => __('Revogada'),
             self::Superseded => __('Substituída'),
+            self::Reclassified => __('Deixou de ser uma medida'),
         };
     }
 

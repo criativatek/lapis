@@ -41,6 +41,11 @@ final class NullLegalFramework implements InterventionLegalFramework
         return '';
     }
 
+    public function wording(): string
+    {
+        return '';
+    }
+
     public function validFrom(): ?CarbonInterface
     {
         return null;
@@ -100,6 +105,11 @@ final class NullLegalFramework implements InterventionLegalFramework
     public function legalReferenceFor(SupportMeasureCode $measure): ?LegalReference
     {
         return null;
+    }
+
+    public function measureLabel(SupportMeasureCode $measure): string
+    {
+        return $measure->label();
     }
 
     /**

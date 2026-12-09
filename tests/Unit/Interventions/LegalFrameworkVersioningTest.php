@@ -47,7 +47,13 @@ class LegalFrameworkVersioningTest extends TestCase
 
         $byLevel = [];
         foreach (SupportMeasureCode::cases() as $measure) {
-            $byLevel[$framework->levelFor($measure)->value][] = $measure->value;
+            // The three measures introduced by Decreto-Lei n.º 208/2026 are not
+            // named by this wording at all.
+            $level = $framework->levelFor($measure);
+
+            if ($level !== null) {
+                $byLevel[$level->value][] = $measure->value;
+            }
         }
 
         $this->assertSame([
@@ -89,6 +95,16 @@ class LegalFrameworkVersioningTest extends TestCase
         foreach (SupportMeasureCode::cases() as $measure) {
             $reference = $framework->legalReferenceFor($measure);
 
+            if (in_array($measure, [
+                SupportMeasureCode::PsychopedagogicalTutoring,
+                SupportMeasureCode::FlexibleAttendanceRegime,
+                SupportMeasureCode::AdditionalDifferentiatedCurricularPaths,
+            ], true)) {
+                $this->assertNull($reference, $measure->value);
+
+                continue;
+            }
+
             $this->assertNotNull($reference, $measure->value);
             $this->assertSame($expectedArticle[$framework->levelFor($measure)->value], $reference->article, $measure->value);
             $this->assertNotNull($reference->subparagraph, $measure->value);
@@ -98,11 +114,16 @@ class LegalFrameworkVersioningTest extends TestCase
     }
 
     #[Test]
-    public function the_framework_in_force_declares_its_diploma_and_its_validity(): void
+    public function the_2018_wording_declares_its_diploma_and_its_validity(): void
     {
         $framework = $this->portugal();
 
+        // In force until its last day, historical after it — and applicable
+        // either way: it answers for everything dated up to its last day.
+        $this->travelTo('2026-12-31 23:00:00');
         $this->assertSame(LegalFrameworkStatus::Active, $framework->status());
+        $this->travelTo('2027-01-01 00:30:00');
+        $this->assertSame(LegalFrameworkStatus::Historical, $framework->status());
         $this->assertTrue($framework->status()->isApplicable());
         $this->assertStringContainsString('54/2018', $framework->legalReference());
         // The amending diplomas are part of what is in force — citing only the
@@ -110,7 +131,8 @@ class LegalFrameworkVersioningTest extends TestCase
         $this->assertStringContainsString('116/2019', $framework->legalReference());
         $this->assertStringContainsString('62/2023', $framework->legalReference());
         $this->assertSame('2018-07-07', $framework->validFrom()?->toDateString());
-        $this->assertNull($framework->validUntil());
+        // Decreto-Lei n.º 208/2026 produces effects on 2027-01-01.
+        $this->assertSame('2026-12-31', $framework->validUntil()?->toDateString());
     }
 
     // ----------------------------------------------------- the four families
@@ -426,8 +448,10 @@ class LegalFrameworkVersioningTest extends TestCase
             $this->assertNotContains($speculative, $values, $speculative);
         }
 
-        // And the only framework registered is the one in force.
+        // And no draft is registered: the two Portuguese versions are the two
+        // published wordings, each applied only to its own dates.
         $registry = new LegalFrameworkRegistry;
         $this->assertSame('pt-inclusive-education-2018', $registry->find('PT', Carbon::parse('2026-10-01'))?->code());
+        $this->assertSame('pt-inclusive-education-2027', $registry->find('PT', Carbon::parse('2027-01-01'))?->code());
     }
 }

@@ -198,11 +198,11 @@ class InterventionReviewDecisionPortabilityTest extends TestCase
     }
 
     #[Test]
-    public function a_backup_from_before_the_elements_existed_restores_them_blank(): void
+    public function a_v31_backup_from_before_the_elements_existed_restores_them_blank(): void
     {
         $this->scenario();
         $legacy = $this->rewrite($this->backupUpload(), function (array $json): array {
-            $json['schema_version'] = 30;
+            $json['schema_version'] = 31;
             $json['intervention_reviews'] = array_map(function (array $row): array {
                 unset($row['implementation'], $row['adequacy'], $row['decision']);
 

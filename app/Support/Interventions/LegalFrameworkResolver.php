@@ -45,6 +45,20 @@ final class LegalFrameworkResolver
     }
 
     /**
+     * Every version of the regime that applies to the organization's
+     * jurisdiction, oldest first. Empty where Lapispro has no framework — the
+     * caller then has no taxonomy to offer, never another country's.
+     *
+     * @return list<InterventionLegalFramework>
+     */
+    public function versionsFor(Organization $organization): array
+    {
+        $jurisdiction = LegalFrameworkRegistry::normalise($this->jurisdictionFor($organization));
+
+        return $jurisdiction === null ? [] : $this->registry->versionsFor($jurisdiction);
+    }
+
+    /**
      * The organization's own jurisdiction, or the configured compatibility
      * default while it has never had one.
      *

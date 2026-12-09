@@ -25,13 +25,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
-## [0.227.0] — 2026-12-09
+## [0.228.0] — 2026-12-09
 
 > **Estratégias e Medidas consolidadas.** Primeiro incremento do Acompanhamento (decisões D7, D9 e D11
 > de 2026-12-09): corrige o alcance das medidas de grupo, acrescenta o fim de vigência, distingue
 > implementação, eficácia, adequação e decisão nas revisões, e põe as adaptações à avaliação à vista de
 > quem avalia. Uma migração aditiva (`2026_12_12_000100`: três colunas anuláveis em
-> `intervention_reviews`). Exportação pessoal v31.
+> `intervention_reviews`). Exportação pessoal v32.
 
 ### Adicionado
 
@@ -58,6 +58,42 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **Medida dirigida a um grupo:** deixa de aparecer, no relatório individual, na «Evolução do aluno» e
   nas sínteses, a alunos que não pertencem ao grupo; e aparece, como deve, aos que participam. O
   relatório de turma deixa de a contar como medida da turma inteira.
+
+## [0.227.0] — 2026-12-09
+
+> **Enquadramento legal de 2027 nas Estratégias e Medidas.** O Decreto-Lei n.º 208/2026, de 3 de
+> novembro, altera o Decreto-Lei n.º 54/2018 com efeitos a 1 de janeiro de 2027. A aplicação passa a
+> conhecer as duas redações e usa a da data de início de cada medida. Nada do que já está registado
+> muda. Uma migração aditiva (`2026_12_11_000100`: três códigos de medida novos). Exportação pessoal v31.
+
+### Adicionado
+
+- **Redação de 2027 do regime de educação inclusiva**, aplicável a medidas iniciadas a partir de
+  2027-01-01: tutorias psicopedagógicas (universal), gestão flexível e temporária do regime de
+  assiduidade (seletiva) e desenvolvimento de percursos curriculares diferenciados (adicional).
+- **Cada medida diz a redação em que foi enquadrada** («DL 54/2018, na redação do …»), na lista, na
+  Caracterização e no Mapa de Medidas.
+- **«Data de início» ao adicionar uma medida na Caracterização**, para o enquadramento ser o da data
+  da medida e não o do dia em que se regista.
+
+### Alterado
+
+- **Os formulários oferecem as medidas da redação aplicável à data de início.** Ao mudar a data de uma
+  redação para outra, a lista é reoferecida, o que não existe na nova é limpo e uma frase explica
+  porquê.
+- **Medidas iniciadas até 2026-12-31 mantêm o enquadramento de 2018**, mesmo quando editadas depois.
+  Não há conversões automáticas: uma medida que a redação de 2027 já não lista (o plano individual de
+  transição, a diferenciação pedagógica) continua a ler-se como foi registada, com a nota de que foi
+  revogada ou deixou de ser uma medida no regime em vigor.
+- **Designações por redação:** a mesma medida mostra o nome da redação em que foi enquadrada.
+- **Exportação pessoal v31:** uma linha com um código de medida que esta versão não conhece é
+  assinalada na pré-visualização do restauro e não é gravada.
+
+### Corrigido
+
+- **«Adicionar medida» na Caracterização** resolvia o enquadramento pela data de hoje.
+- **Importação da Caracterização:** «apoio tutorial» e «percursos curriculares diferenciados» dentro de
+  uma designação mais longa deixam de ser lidos como duas medidas.
 
 ## [0.226.0] — 2026-12-09
 

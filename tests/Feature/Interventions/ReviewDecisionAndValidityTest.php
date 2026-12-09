@@ -250,6 +250,32 @@ class ReviewDecisionAndValidityTest extends TestCase
         $this->assertStringNotContainsString('Texto reservado', (string) $encoded);
     }
 
+    #[Test]
+    public function the_decision_fields_work_on_a_measure_framed_in_the_2027_wording(): void
+    {
+        $this->travelTo(Carbon::parse('2027-03-15 10:00:00'));
+        $intervention = $this->create([
+            'started_on' => '2027-02-01',
+            'expected_end_on' => '2027-06-30',
+            'intervention_type' => InterventionType::TutorialSupport->value,
+            'legal_framing' => 'manual',
+            'support_measures' => [['code' => 'psychopedagogical_tutoring']],
+        ]);
+        $this->assertSame('pt-inclusive-education-2027', $intervention->legal_framework_code);
+
+        $this->review($intervention, [
+            'implementation' => InterventionImplementation::AsPlanned->value,
+            'adequacy' => InterventionAdequacy::Adequate->value,
+            'decision' => InterventionDecision::Maintain->value,
+        ])->assertSessionHasNoErrors();
+
+        $row = $this->props()['interventions'][0];
+        $this->assertSame('Manter', $row['reviews'][0]['decision_label']);
+        $this->assertSame('Como previsto', $row['reviews'][0]['implementation_label']);
+        $this->assertSame('2027-06-30', $row['expected_end_on']);
+        $this->assertFalse($row['validity_ended']);
+    }
+
     // ------------------------------------------------------- fim de vigência
 
     #[Test]

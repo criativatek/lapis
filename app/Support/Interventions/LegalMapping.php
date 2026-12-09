@@ -16,16 +16,17 @@ use App\Models\SupportMeasureLevel;
 final readonly class LegalMapping
 {
     /**
-     * @param  SupportMeasureLevel|null  $levelOverride  the level THIS framework
-     *                                                   version puts the measure at, when it differs from the level in force
-     *                                                   today. A framework that reclassifies a measure passes it; the one
-     *                                                   encoded today never needs to, because it IS today.
+     * @param  SupportMeasureLevel|null  $level  the level THIS framework version
+     *                                           puts the measure at. Always passed by the framework that builds the
+     *                                           mapping — there is deliberately no fallback to a level «of today»,
+     *                                           which is how a historical version would have read a measure under the
+     *                                           law of a later one.
      */
     private function __construct(
         public LegalMappingMode $mode,
         public ?SupportMeasureCode $measure = null,
         public ?EvaluationAdaptationCode $evaluationAdaptation = null,
-        private ?SupportMeasureLevel $levelOverride = null,
+        private ?SupportMeasureLevel $level = null,
     ) {}
 
     /** Ordinary practice: nothing to propose. */
@@ -35,15 +36,15 @@ final readonly class LegalMapping
     }
 
     /** Unambiguous: the app fills this in without asking. */
-    public static function direct(SupportMeasureCode $measure, ?SupportMeasureLevel $level = null): self
+    public static function direct(SupportMeasureCode $measure, SupportMeasureLevel $level): self
     {
-        return new self(LegalMappingMode::Direct, measure: $measure, levelOverride: $level);
+        return new self(LegalMappingMode::Direct, measure: $measure, level: $level);
     }
 
     /** Plausible but not certain: offered as a suggestion, never stored unconfirmed. */
-    public static function contextual(SupportMeasureCode $measure, ?SupportMeasureLevel $level = null): self
+    public static function contextual(SupportMeasureCode $measure, SupportMeasureLevel $level): self
     {
-        return new self(LegalMappingMode::Contextual, measure: $measure, levelOverride: $level);
+        return new self(LegalMappingMode::Contextual, measure: $measure, level: $level);
     }
 
     /** An assessment adaptation, deliberately without a measure level. */
@@ -59,7 +60,7 @@ final readonly class LegalMapping
      */
     public function level(): ?SupportMeasureLevel
     {
-        return $this->levelOverride ?? $this->measure?->currentPortugueseLevel();
+        return $this->level;
     }
 
     /**

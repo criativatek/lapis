@@ -14,6 +14,8 @@ use App\Models\SchoolClass;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
 use App\Models\User;
+use App\Support\Interventions\PortugalInclusiveEducationFramework;
+use App\Support\Interventions\PortugalInclusiveEducationFramework2027;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -37,6 +39,20 @@ class LegalFrameworkSnapshotMigrationTest extends TestCase
     use RefreshDatabase;
 
     private const MIGRATION = 'migrations/2026_09_20_000300_add_legal_framework_snapshot_and_complete_measure_catalogue.php';
+
+    /**
+     * `down()` + `up()` of the 2026_09_20 migration leaves the CHECK as that
+     * migration wrote it — fifteen codes. On MySQL DDL is not rolled back with
+     * the test, so the 2027 widening is applied again before the next test:
+     * otherwise a test that stores a 2027 measure would pass or fail depending
+     * on which test ran before it.
+     */
+    protected function tearDown(): void
+    {
+        (require database_path('migrations/2026_12_11_000100_add_2027_support_measures_to_catalogue.php'))->up();
+
+        parent::tearDown();
+    }
 
     private function migration(): object
     {
@@ -203,12 +219,14 @@ class LegalFrameworkSnapshotMigrationTest extends TestCase
         // and the write path locally, and proves the CHECK list on CI's MySQL.
         $teacher = $this->seededTeacher();
         $intervention = $this->interventionIn($teacher, []);
+        $framework2018 = new PortugalInclusiveEducationFramework;
+        $framework2027 = new PortugalInclusiveEducationFramework2027;
 
         foreach (SupportMeasureCode::cases() as $measure) {
             DB::table('intervention_support_measures')->insert([
                 'ulid' => (string) Str::ulid(),
                 'intervention_id' => $intervention->id,
-                'support_measure_level' => $measure->currentPortugueseLevel()->value,
+                'support_measure_level' => ($framework2027->levelFor($measure) ?? $framework2018->levelFor($measure) ?? SupportMeasureLevel::Additional)->value,
                 'support_measure_code' => $measure->value,
                 'legal_mapping_source' => LegalMappingSource::Manual->value,
                 'legal_framework_code' => 'pt-inclusive-education-2018',

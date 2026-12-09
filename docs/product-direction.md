@@ -1026,7 +1026,16 @@ Autorizam a implementação dos incrementos A a E do
 Regista-se aqui, por versão, o que cada incremento do [roadmap](educacao-especial-roadmap.md) passou
 a ser no código. Nenhum incremento é publicado sem autorização própria.
 
-**0.227.0 — incremento B (D7, D9, D11).** Há um só leitor de «que medidas chegam a esta inscrição»
+**0.227.0 — incremento A (D1).** O enquadramento legal das Estratégias e Medidas tem duas redações do
+Decreto-Lei n.º 54/2018: a de 2018/2019, em vigor até 2026-12-31, e a do Decreto-Lei n.º 208/2026,
+aplicável desde 2027-01-01. A redação resolve-se sempre pela data de início da medida, nunca pela de
+hoje, e fica estampada: nada do que está registado é convertido. Cada redação declara as suas medidas,
+com nível, artigo e designação; «percursos curriculares diferenciados» passa a ter dois códigos, um
+por nível. As adaptações à avaliação não mudaram de catálogo. Nada que dependa de regulamentação por
+publicar foi codificado, e os instrumentos (RTP, PEI, PIT, PDI) continuam sem modelo próprio: a regra
+transitória está descrita em [legal-frameworks.md](legal-frameworks.md).
+
+**0.228.0 — incremento B (D7, D9, D11).** Há um só leitor de «que medidas chegam a esta inscrição»
 (individual, grupo pelos participantes, turma inteira), usado pelo relatório individual, pela
 «Evolução do aluno», pelas sínteses e pela deduplicação: uma medida de grupo deixou de chegar a quem
 não é do grupo. A medida tem fim de vigência, que nunca a fecha sozinha. A revisão distingue a

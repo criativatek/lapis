@@ -18,6 +18,7 @@ use App\Models\SupportMeasureLevel;
 use App\Models\User;
 use App\Services\Interventions\AssessmentAdaptations;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Interventions\LegalFrameworkResolver;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
@@ -220,6 +221,34 @@ class AssessmentAdaptationsTest extends ClassAccessTestCase
     }
 
     #[Test]
+    public function a_measure_framed_in_the_2027_wording_is_named_by_the_wording_stamped_on_it(): void
+    {
+        $framework2027 = app(LegalFrameworkResolver::class)
+            ->for($this->teacher->personalOrganization(), Carbon::parse('2027-02-01'));
+        $framework2026 = app(LegalFrameworkResolver::class)
+            ->for($this->teacher->personalOrganization(), Carbon::parse('2026-11-01'));
+        $this->assertNotSame($framework2026->code(), $framework2027->code());
+
+        [$one, $two] = $this->ids;
+        $attributes = [
+            'evaluation_adaptation_code' => null,
+            'intervention_type' => InterventionType::TutorialSupport,
+            'support_measure_code' => SupportMeasureCode::NonSignificantCurricularAdaptation,
+            'support_measure_level' => SupportMeasureLevel::Selective,
+        ];
+        // Uma de 2027 (a vigorar à data do elemento, aplicado em 2027) e uma de 2026.
+        $this->asTenant(fn () => $this->instrument->forceFill(['applied_on' => '2027-03-01'])->save());
+        $this->adaptation([$one], $attributes + ['started_on' => '2027-02-01', 'legal_framework_code' => $framework2027->code()]);
+        $this->adaptation([$two], $attributes + ['started_on' => '2026-11-01', 'legal_framework_code' => $framework2026->code()]);
+
+        $notice = $this->notice();
+
+        $this->assertSame(2, $notice['count']);
+        $this->assertSame([$framework2027->measureLabel(SupportMeasureCode::NonSignificantCurricularAdaptation)], $notice['students'][0]['adaptations']);
+        $this->assertSame([$framework2026->measureLabel(SupportMeasureCode::NonSignificantCurricularAdaptation)], $notice['students'][1]['adaptations']);
+    }
+
+    #[Test]
     public function an_ordinary_measure_makes_no_notice_and_the_prop_is_absent(): void
     {
         $this->adaptation([$this->ids[0]], ['evaluation_adaptation_code' => null, 'intervention_type' => InterventionType::TutorialSupport]);
@@ -289,6 +318,8 @@ class AssessmentAdaptationsTest extends ClassAccessTestCase
         };
 
         $this->adaptation([$this->ids[0]]);
+        // Aquece a relação da organização da turma, que só se carrega uma vez.
+        $count();
         $few = $count();
 
         foreach (array_slice($this->ids, 1) as $id) {
