@@ -55,6 +55,16 @@ class DashboardController extends Controller
             ? collect()
             : $classes->where('academic_year_id', $selectedAcademicYear->id)->values();
 
+        // O que o compositor sabe do dia: só factos, já gated pelos módulos legíveis
+        // (0.180.0). Lê-se ANTES da prontidão porque esta precisa de saber se quem
+        // abre o Painel vive dos acompanhamentos (E13, incremento E).
+        $dashboard = $composer->compose($teacher, null, $selectedAcademicYear);
+
+        // Um profissional que só acompanha alunos (sem turmas neste ano): o seu
+        // Painel é o dia dos apoios, e a preparação do ano — turmas, perfis — fica
+        // à mão mas nunca é o seu «próximo passo» (decisões 9.7 e 9.8).
+        $accompanimentOnly = $selectedYearClasses->isEmpty() && ($dashboard['accompaniment']['has_work'] ?? false) === true;
+
         return Inertia::render('Dashboard', [
             'teacherName' => $teacher->name,
             'readiness' => $this->readiness(
@@ -62,11 +72,11 @@ class DashboardController extends Controller
                 $selectedAcademicYear,
                 $selectedYearClasses,
                 $hasSubjects,
+                $accompanimentOnly,
             ),
-            'firstSteps' => $this->firstSteps($teacher, $selectedYearClasses, $academicYears->isNotEmpty(), $hasSubjects),
-            // O dia, a semana, a fila, o arrumado, as turmas e o período — só
-            // factos, já gated pelos módulos legíveis (0.180.0).
-            'dashboard' => $composer->compose($teacher, null, $selectedAcademicYear),
+            'firstSteps' => $this->firstSteps($teacher, $selectedYearClasses, $academicYears->isNotEmpty(), $hasSubjects, $accompanimentOnly),
+            // O dia, a semana, a fila, o arrumado, as turmas e o período.
+            'dashboard' => $dashboard,
         ]);
     }
 
@@ -86,6 +96,7 @@ class DashboardController extends Controller
      *
      * @param  Collection<int, AcademicYear>  $academicYears
      * @param  Collection<int, SchoolClass>  $selectedYearClasses  as turmas do professor no ano escolhido
+     * @param  bool  $accompanimentOnly  vive dos acompanhamentos e não tem turmas neste ano: os passos de turma e de avaliação nunca são o seu «próximo passo», e o ano letivo não é porta dos blocos
      * @return array{is_ready: bool, can_work: bool, items: list<array{id: string, tier: string, name: string, description: string, completed: bool, can_act: bool, is_next: bool, cta: array{label: string, href: string}|null}>}
      */
     private function readiness(
@@ -93,6 +104,7 @@ class DashboardController extends Controller
         ?AcademicYear $selectedAcademicYear,
         Collection $selectedYearClasses,
         bool $hasSubjects,
+        bool $accompanimentOnly = false,
     ): array {
         // «Ano letivo ativo» segue o ano escolhido: um ano já encerrado que se
         // está a consultar não é um passo por fazer, e um rascunho (escolhido
@@ -225,7 +237,10 @@ class DashboardController extends Controller
         ])->map(fn (array $item): array => [...$item, 'can_act' => $item['cta'] !== null]);
 
         // O próximo passo é o primeiro por fazer que o utilizador PODE fazer.
-        $nextItemIndex = $items->search(fn (array $item): bool => ! $item['completed'] && $item['can_act']);
+        // Quem só acompanha alunos não é empurrado para criar turmas nem perfis: só
+        // o essencial (o ano letivo) pode ser o seu próximo passo.
+        $nextItemIndex = $items->search(fn (array $item): bool => ! $item['completed'] && $item['can_act']
+            && (! $accompanimentOnly || $item['tier'] === 'essential'));
 
         /** @param array{id: string, tier: string, name: string, description: string, completed: bool, can_act: bool, cta: array{label: string, href: string}|null} $item */
         $mapped = $items->map(function (array $item, int $index) use ($nextItemIndex): array {
@@ -243,7 +258,7 @@ class DashboardController extends Controller
             // O que deixa os blocos de trabalho aparecer: há um ano letivo no
             // contexto. Sem turmas ou sem perfis, cada bloco mostra o seu
             // próprio estado vazio.
-            'can_work' => $selectedAcademicYear !== null,
+            'can_work' => $selectedAcademicYear !== null || $accompanimentOnly,
             'items' => array_values($mapped->all()),
         ];
     }
@@ -266,7 +281,7 @@ class DashboardController extends Controller
      * @param  Collection<int, SchoolClass>  $currentAcademicYearClasses
      * @return array{dismissed: bool, all_done: bool, items: list<array{id: string, name: string, description: string, completed: bool, cta: array{label: string, href: string}|null}>}
      */
-    private function firstSteps(User $teacher, Collection $currentAcademicYearClasses, bool $hasAcademicYear, bool $hasSubjects): array
+    private function firstSteps(User $teacher, Collection $currentAcademicYearClasses, bool $hasAcademicYear, bool $hasSubjects, bool $accompanimentOnly = false): array
     {
         $hasClass = $currentAcademicYearClasses->isNotEmpty();
         // Numa instituição, «já começou» é sobre o trabalho do próprio
@@ -338,7 +353,10 @@ class DashboardController extends Controller
         ];
 
         return [
-            'dismissed' => $teacher->hasDismissedOnboarding(),
+            // Quem só acompanha alunos não vê o cartão de início por omissão (nada de
+            // «crie a sua primeira turma» como conteúdo principal): continua
+            // disponível, «Mostrar primeiros passos», sem bloquear nada.
+            'dismissed' => $teacher->hasDismissedOnboarding() || $accompanimentOnly,
             'all_done' => collect($items)->every(fn (array $item): bool => $item['completed']),
             'items' => $items,
         ];

@@ -3,6 +3,7 @@
 namespace App\Services\Dashboard;
 
 use App\Models\Lesson;
+use App\Models\TimetableActivityKind;
 use App\Services\Lessons\LessonRowBuilder;
 use App\Services\Timetable\ActivitySessionWeek;
 use Carbon\CarbonImmutable;
@@ -57,9 +58,24 @@ final class DashboardWeek
     public function sessions(DashboardContext $context): array
     {
         /** @var list<array<string, mixed>> $sessions */
-        $sessions = $context->remember('week.sessions', fn (): array => $context->hasLessons
-            ? $this->activitySessions->between($context->teacher, $context->weekStart(), $context->weekEnd())
-            : []);
+        $sessions = $context->remember('week.sessions', function () use ($context): array {
+            // Com o módulo das aulas, todas as «outras atividades» (os apoios
+            // incluídos, UMA só vez: a linha de uma sessão é única por atividade
+            // e data). Só com o módulo do acompanhamento, apenas os apoios a
+            // alunos — o resto do horário continua a ser das aulas.
+            if ($context->hasLessons) {
+                return $this->activitySessions->between($context->teacher, $context->weekStart(), $context->weekEnd());
+            }
+
+            if ($context->hasAccompaniment) {
+                return array_values(array_filter(
+                    $this->activitySessions->between($context->teacher, $context->weekStart(), $context->weekEnd()),
+                    fn (array $session): bool => $session['kind'] === TimetableActivityKind::StudentSupport->value,
+                ));
+            }
+
+            return [];
+        });
 
         return $sessions;
     }

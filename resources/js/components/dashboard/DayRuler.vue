@@ -12,6 +12,8 @@ const props = defineProps<{
     day: DayAgenda;
     now: string;
     lessonsHref: string;
+    /** O texto da ligação do fim: «Abrir as aulas de hoje», ou, sem o módulo das aulas, o do acompanhamento. */
+    linkLabel?: string;
 }>();
 
 /** A régua vai do início ao fim do horário DESTA semana, arredondados à hora. */
@@ -189,7 +191,7 @@ const note = computed(() => {
                 <span v-for="entry in legend" :key="entry.label" class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-[3px]" :class="TURMA_BAND[entry.tone]" aria-hidden="true"></span>{{ entry.label }}</span>
                 <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-[3px] bg-(--brand-amber)" aria-hidden="true"></span>registado</span>
                 <span v-if="day.bounds" class="font-serif italic">{{ day.bounds.start }}–{{ day.bounds.end }} · limites do teu horário desta semana</span>
-                <Link :href="lessonsHref" class="ml-auto inline-flex min-h-11 items-center gap-1 font-semibold text-primary hover:underline sm:min-h-0">Abrir as aulas de hoje <ArrowRight class="size-3.5" aria-hidden="true" /></Link>
+                <Link :href="lessonsHref" class="ml-auto inline-flex min-h-11 items-center gap-1 font-semibold text-primary hover:underline sm:min-h-0">{{ linkLabel ?? 'Abrir as aulas de hoje' }} <ArrowRight class="size-3.5" aria-hidden="true" /></Link>
             </div>
         </template>
     </section>

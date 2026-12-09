@@ -42,7 +42,12 @@ final class TeacherDayAgenda
         // A régua do dia é das aulas do ano escolhido: noutro ano que não
         // contém hoje não há dia para mostrar (as sessões pessoais ficam na
         // semana e no «arrumado»).
-        if (! $context->hasLessons || ! $context->appliesToToday() || ! $context->hasClasses()) {
+        // Sem aulas para mostrar (sem módulo, sem turmas ou noutro ano), o dia
+        // existe na mesma quando há apoios do acompanhamento: quem só acompanha
+        // alunos, sem turmas, tem o seu dia (E13, incremento E).
+        $lessonsToday = $context->hasLessons && $context->appliesToToday() && $context->hasClasses();
+
+        if (! $lessonsToday && ! $context->showsSupportsToday()) {
             return $empty;
         }
 
@@ -220,7 +225,10 @@ final class TeacherDayAgenda
                 'has_summary' => (bool) $session['has_summary'],
             ],
             'state' => ItemState::forSession((string) $session['status'], $startsAt, $endsAt, $context->now),
-            'href' => route('timetable.index', ['week' => $context->weekStart()->toDateString()]),
+            // O Horário é do módulo das aulas: quem só tem o acompanhamento abre o Diário.
+            'href' => $context->hasLessons
+                ? route('timetable.index', ['week' => $context->weekStart()->toDateString()])
+                : route('accompaniment.diary.index', ['week' => $context->weekStart()->toDateString()]),
         ];
     }
 

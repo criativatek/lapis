@@ -2,6 +2,7 @@
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { CheckCircle2, Circle, LayoutList, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import AccompanimentGlance from '@/components/dashboard/AccompanimentGlance.vue';
 import ClassCards from '@/components/dashboard/ClassCards.vue';
 import DashboardHero from '@/components/dashboard/DashboardHero.vue';
 import DashboardLayoutEditor from '@/components/dashboard/DashboardLayoutEditor.vue';
@@ -152,6 +153,9 @@ const canRestoreReadiness = computed(() => props.readiness.can_work && !props.re
             :can-open-records="canOpenRecords"
         />
 
+        <!-- A ligação à «Visão geral» do Acompanhamento: uma linha, só com o módulo e só para quem acompanha. -->
+        <AccompanimentGlance :glance="data.accompaniment" />
+
         <!-- "Primeiros passos" (A1a) — a separate, dismissible adoption
              checklist. Never a modal, never blocks navigation, and shown
              independently of the readiness checklist below. -->
@@ -202,7 +206,7 @@ const canRestoreReadiness = computed(() => props.readiness.can_work && !props.re
         <template v-if="readiness.can_work">
             <!-- HOJE — a régua do dia (Pro, com horário) ou, na Base, o lugar é da
                  régua do período com os acontecimentos de hoje: nada fica vazio. -->
-            <DayRuler v-if="data.day.available" :day="data.day" :now="data.context.now" :lessons-href="data.week.href" />
+            <DayRuler v-if="data.day.available" :day="data.day" :now="data.context.now" :lessons-href="hasLessons ? data.week.href : (data.accompaniment?.href ?? data.week.href)" :link-label="hasLessons ? undefined : 'Abrir o Acompanhamento'" />
             <PeriodRuler
                 v-else-if="data.period"
                 :ruler="data.period"
