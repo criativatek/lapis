@@ -1,0 +1,139 @@
+# Educação Especial e Inclusão — contributos de docentes
+
+Registo permanente dos contributos recebidos diretamente de docentes sobre o seu trabalho
+quotidiano. Complementa o [referencial funcional](educacao-especial-referencial-funcional.md), que
+não é alterado, e alimenta o [roadmap](educacao-especial-roadmap.md).
+
+Cada contributo tem três partes, que se mantêm separadas:
+
+| Parte | O que é |
+|---|---|
+| **Contributo** | O que a docente disse, registado de forma anonimizada. Não se reescreve nem se interpreta. |
+| **Decisão do responsável do produto** | O que foi aprovado a partir do contributo. |
+| **Proposta de implementação** | Como se pensa responder, no código e no roadmap. Pode mudar. |
+
+Os contributos são anonimizados: não se regista o nome, a escola nem qualquer dado de alunos.
+
+---
+
+## Contributo 1 — professora de Educação Especial (recebido a 2026-12-09)
+
+Primeiro contributo direto, fundamentado nas necessidades reais do trabalho quotidiano de uma
+professora de Educação Especial.
+
+### 1.1 Contributo
+
+**Perfil individual do aluno**
+
+- Identificação, ano, turma e contactos dos encarregados de educação.
+- Terapias e intervenções técnicas.
+- Atividades extraescolares e interesses.
+- Horário individual completo.
+- Resumo discreto da condição e das necessidades do aluno.
+- Medidas universais, seletivas e adicionais.
+- Resumo das adaptações necessárias em aula.
+- Mapa de adaptações ao processo de avaliação.
+
+**Documentação**
+
+- Consulta rápida de RTP, PEI, PIT e PDI, conforme o regime aplicável.
+- Armazenamento de documentação pedagógica e relatórios de diagnóstico.
+
+**Caderneta interna**
+
+- Anotações rápidas sobre conquistas e dificuldades, úteis aos profissionais que acompanham o aluno.
+
+**Sumários e intervenções**
+
+- Registo das sessões de acordo com o horário.
+- Etiquetas predefinidas e personalizáveis para atividades recorrentes.
+- Avaliação qualitativa do desempenho e do progresso em cada sessão.
+- Comentários complementares.
+
+**Recursos**
+
+- Biblioteca pessoal de recursos e estratégias.
+- Organização por áreas e necessidades.
+- Partilha rápida com professores das disciplinas.
+
+**Monitorização**
+
+- Notificações automáticas para avaliação e revisão das medidas.
+- Ligação direta ao registo ou documento a avaliar.
+- Produção de sínteses de avaliação com base nos sumários e nas apreciações das sessões.
+
+A professora destacou expressamente a **produção de sínteses** como uma funcionalidade de grande
+importância.
+
+**Identificação de necessidades**
+
+- Alertas e pedidos de observação ou consultoria enviados pelos professores titulares e diretores de
+  turma aos professores de Educação Especial.
+
+**Assistente especializado**
+
+- Possibilidade futura de obter respostas sobre Educação Especial, considerando a legislação e os
+  procedimentos do respetivo agrupamento.
+
+### 1.2 Decisões do responsável do produto (2026-12-09)
+
+1. **Sínteses de avaliação passam a P0**: são essenciais à primeira versão pedagogicamente completa do
+   Acompanhamento. Primeira versão **sem IA**, sobre o motor de relatórios existente, editável e
+   validada pelo profissional; não inventa observações, não tira conclusões que os registos não
+   sustentem e não confunde frequência das intervenções com eficácia das medidas.
+2. **Medidas independentes da turma** (em curso) cobrem também: adaptações necessárias em aula; mapa de
+   adaptações ao processo de avaliação; âmbito por disciplina e contexto; responsabilidades; vigência e
+   datas de revisão; avisos contextualizados de avaliação e revisão; consulta rápida pelos professores
+   autorizados. Um só sistema de medidas.
+3. **Objetivos individuais**: qualitativos e quantitativos, situação inicial, resultado pretendido, prazo,
+   estratégias, indicadores, apreciações de progresso, evidências e observações, revisão. Distinguem
+   autonomia, necessidade de apoio, desempenho e evolução. Sem quantificação artificial. Preparados para
+   a ligação a atividades e sessões do Diário.
+4. **Diário com etiquetas**: biblioteca personalizável de atividades e estratégias frequentes, várias por
+   sessão, favoritos, associação aos objetivos, sumário editável gerado das seleções **sem IA**,
+   apreciação qualitativa por aluno e comentários. Integrada no Diário existente (sem segundo mecanismo
+   de sumários), mantendo o registo habitual em menos de 60 segundos e sem obrigar a avaliar todos os
+   objetivos em todas as sessões.
+5. **Ficha individual e horário do aluno** sobem de prioridade: visão transversal, dentro das permissões,
+   com a informação essencial, ano e turma, contactos autorizados dos encarregados de educação,
+   potencialidades e interesses, atividades extraescolares, medidas e adaptações, objetivos, horário
+   curricular, apoios, outros compromissos, Diário e evolução; deteção de conflitos de horário. Sem
+   diagnósticos, relatórios médicos nem campos de saúde nesta fase; terapias e intervenções técnicas são
+   tratadas pela sua finalidade e sensibilidade, porque podem revelar dados de saúde.
+6. **Caderneta pedagógica partilhada** antecipada no roadmap: anotações rápidas de conquistas,
+   dificuldades, estratégias úteis e observações, com autoria, data, contexto e permissões; distinta do
+   Diário e dos lembretes pessoais; nunca disponível automaticamente a todos os professores. Depois dos
+   incrementos de medidas, objetivos, Diário e sínteses.
+7. **Banco de recursos e estratégias** (EE17) parcialmente antecipado: pessoal e institucional,
+   organizado por competências, áreas e necessidades pedagógicas — nunca só por diagnóstico —, favoritos,
+   reutilização e partilha contextual. Sem armazenamento generalizado de anexos.
+8. **Pedidos de colaboração** (E14) antecipados: observação, consultoria, apoio, colaboração e apreciação
+   de necessidades, encaminhados por titulares e diretores de turma aos profissionais competentes;
+   distintos dos procedimentos legais de identificação; sem chat genérico.
+9. **Documentação oficial**: sobe a prioridade da consulta de documentos pedagógicos existentes,
+   distinguindo consulta e armazenamento, elaboração automática e documentação clínica. Antes de
+   qualquer anexo: autorização, armazenamento, auditoria, conservação, exportação e recuperação
+   definidos. **Sem relatórios médicos nesta fase.**
+10. **Assistente de Inclusão (LIA)**: registado como evolução futura — legislação, procedimentos e
+    orientações do agrupamento, documentos autorizados, estratégias, circuitos de encaminhamento —,
+    distinguindo legislação geral de procedimentos próprios. **Não se implementa nesta fase**; a IA não é
+    reativada; nada clínico ou sensível segue para fornecedores externos; sem diagnósticos nem decisões
+    pedagógicas autónomas.
+
+### 1.3 Proposta de implementação
+
+| Necessidade do contributo | Onde fica no roadmap | Observações |
+|---|---|---|
+| Medidas, adaptações em aula, mapa de adaptações à avaliação | Medidas do aluno (em curso) | Sobre Estratégias e Medidas; leitura por papel já definida (D6, D7). |
+| Objetivos | Objetivos individuais | Ligação às sessões preparada desde o início. |
+| Sumários por horário, etiquetas, apreciação por sessão, comentários | Diário com etiquetas | O registo por horário já existe (0.230.0); acrescentam-se etiquetas e apreciações. |
+| Sínteses de avaliação | Monitorização e sínteses (P0) | Motor de relatórios existente; sem IA. |
+| Notificações para revisão com ligação direta | Monitorização e sínteses | Primeiro como pendências no Painel e na visão geral (já existem para medidas); avisos ativos depois. |
+| Perfil individual e horário completo | Ficha e horário do aluno | Reutiliza turmas, horários, apoios e caracterização; contactos de encarregados de educação só com fundamento e permissões definidos. |
+| Terapias e intervenções técnicas | Ficha e horário do aluno | Como compromissos do horário com finalidade descrita em termos pedagógicos; nunca como dado clínico. |
+| Caderneta interna | Caderneta partilhada | Depois das sínteses. |
+| Biblioteca de recursos e estratégias | Recursos (EE17) | Evolução da biblioteca pedagógica existente; as etiquetas do Diário são o primeiro passo. |
+| Pedidos de observação e consultoria | Pedidos de colaboração (E14) | Sobre acompanhamentos e atribuições. |
+| RTP, PEI, PIT, PDI — consulta | Documentação | Depois de definidas as regras de anexos. |
+| Relatórios de diagnóstico | — | Fora desta fase (documentação clínica). |
+| Assistente especializado | LIA — Inclusão | Evolução futura; não se implementa nesta fase. |

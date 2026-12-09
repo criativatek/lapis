@@ -134,6 +134,28 @@ as Estratégias e Medidas já usam. Não é uma funcionalidade nova: é manter c
 | J. Documentos | Tipo «documento do aluno»; secções alimentadas pelos registos; instrumentos por versão legal | A, F, H; regulamentação e validação jurídica |
 | K. Instituição a sério | Delegação da competência de atribuir; regra de leitura alargada; colaboração entre contas | Uso institucional real; funções profissionais |
 
+### Ajustamento de 2026-12-09 ao contributo de uma professora de Educação Especial — Decidido
+
+O primeiro contributo direto de uma docente (registado em
+[educacao-especial-contributos-docentes.md](educacao-especial-contributos-docentes.md)) reordena o que
+vem depois da primeira versão. **As sínteses de avaliação passam a P0**: são essenciais à primeira
+versão pedagogicamente completa do Acompanhamento. A sequência preferida, ajustável pelas dependências
+técnicas, é:
+
+| Ordem | Incremento | Inclui |
+|---|---|---|
+| 1 | Medidas e adaptações independentes da turma | Adaptações em aula, mapa de adaptações à avaliação, âmbito por disciplina e contexto, responsabilidades, vigência e revisão, avisos, consulta rápida |
+| 2 | Objetivos individuais | Qualitativos e quantitativos; situação inicial, resultado, prazo, estratégias, indicadores, apreciações, revisão; autonomia, apoio, desempenho e evolução distintos |
+| 3 | Diário com etiquetas | Biblioteca personalizável de atividades e estratégias, favoritos, sumário editável sem IA, apreciação qualitativa por aluno, ligação aos objetivos |
+| 4 | Monitorização e sínteses de avaliação (**P0**, sem IA) | Por aluno e intervalo: sessões, presenças, atividades, objetivos, apreciações, observações, indicadores, estratégias, medidas, revisões e decisões; motor de relatórios existente; editável e validada |
+| 5 | Ficha individual e horário do aluno | Visão transversal dentro das permissões; horário curricular, apoios e outros compromissos; conflitos de horário; sem dados clínicos |
+| 6 | Continuidade pedagógica | Objetivos e medidas anteriores, revisão, estratégias úteis, síntese de transição, reatribuição autorizada |
+| 7 | Caderneta partilhada, pedidos de colaboração e recursos | Incrementos posteriores |
+
+Ficam registados como evolução futura, sem implementação nesta fase: consulta de documentos oficiais
+(depois de definidas as regras de anexos), sem relatórios médicos; e o assistente de Inclusão (LIA),
+sem reativar a IA.
+
 ## 4. Transversal a todos os incrementos
 
 - **Testes:** isolamento entre organizações, matriz de rotas por relação com o aluno, exportação e
