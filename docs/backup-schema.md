@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 34 (atual) | `Supported` | Como a v33, acrescentando, às **outras atividades** do exportador, a **modalidade**, o **local** e os **participantes** de um apoio (`timetable_activities[].modality`, `.location`, `.participants[]`), e, às suas **sessões**, o **diário de intervenção** (`timetable_activity_occurrences[].duration_minutes`, `next_steps`, `share_next_steps`, `not_held_reason`, `rescheduled_from_ulid`, `intervention_ulids`, `participants[]`) e o estado **`partial`** (E13, incremento D). Os alunos de um apoio viajam como o bloco `student` dos acompanhamentos (`ulid`, `pseudonym_code`, `display_name` — este só enquanto o exportador ainda o pode ler). Só saem os do exportador e só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** as linhas que levam alunos não se restauram (`unsupported`, com a razão). Ausentes num backup v≤33 ⇒ nenhum apoio com participantes, nenhuma sessão com alunos, nunca um erro. Um backup v34 é recusado por código anterior (`UnsupportedNewer`): senão descartaria o diário em silêncio. Ver [Apoios e diário (schema v34)](#apoios-e-di%C3%A1rio-schema-v34) |
+| 35 (atual) | `Supported` | Como a v34, acrescentando, a cada acompanhamento do exportador, as **medidas ancoradas no aluno** nesse acompanhamento (`accompaniments[].measures[]`, E13, incremento F): os campos da medida, o enquadramento legal e a estampa (copiados tal como estão), as disciplinas por ulid, o contexto (`application_context`), as adaptações em aula (`class_guidance`) e as revisões (`reviews[]`). Restauram-se só com o seu acompanhamento — numa organização **pessoal**, na conta do próprio; numa **instituição** são `unsupported`, com a razão. Os responsáveis nomeados não viajam. Ausentes num backup v≤34 ⇒ nenhuma, nunca um erro. Um backup v35 é recusado por código anterior (`UnsupportedNewer`). Ver [Medidas do acompanhamento (schema v35)](#medidas-do-acompanhamento-schema-v35) |
+| 34 | `LegacyCompatible` | Como a v33, acrescentando, às **outras atividades** do exportador, a **modalidade**, o **local** e os **participantes** de um apoio (`timetable_activities[].modality`, `.location`, `.participants[]`), e, às suas **sessões**, o **diário de intervenção** (`timetable_activity_occurrences[].duration_minutes`, `next_steps`, `share_next_steps`, `not_held_reason`, `rescheduled_from_ulid`, `intervention_ulids`, `participants[]`) e o estado **`partial`** (E13, incremento D). Os alunos de um apoio viajam como o bloco `student` dos acompanhamentos (`ulid`, `pseudonym_code`, `display_name` — este só enquanto o exportador ainda o pode ler). Só saem os do exportador e só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** as linhas que levam alunos não se restauram (`unsupported`, com a razão). Ausentes num backup v≤33 ⇒ nenhum apoio com participantes, nenhuma sessão com alunos, nunca um erro. Um backup v34 é recusado por código anterior (`UnsupportedNewer`): senão descartaria o diário em silêncio. Ver [Apoios e diário (schema v34)](#apoios-e-di%C3%A1rio-schema-v34) |
 | 33 | `LegacyCompatible` | Como a v32, acrescentando `accompaniments` (E13, incremento C): os **acompanhamentos de quem exporta** — a relação entre o profissional e um aluno (`ulid`, `professional_email`, o bloco `student`, `responsibility`, `starts_on`, `ends_on`, `ended_at`, `purpose`, `shared_note`). Só saem os do exportador e só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** não se restauram — as atribuições são o estado do destino — e a pré-visualização di-lo. Um aluno que o exportador só alcança pelo acompanhamento (sem turma sua) viaja dentro da linha, com a identificação que quem o registou escolheu, e restaura-se **sem inscrição**. Ausente num backup v≤32 ⇒ zero acompanhamentos, nunca um erro. Um backup v33 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os acompanhamentos em silêncio. Ver [Acompanhamentos (schema v31)](#acompanhamentos-schema-v33) |
 | 32 | `LegacyCompatible` | Como a v31, acrescentando três elementos opcionais e independentes a cada revisão de uma medida (`intervention_reviews[]`, D11): `implementation` (`as_planned`, `partially`, `not_implemented`, `undetermined`), `adequacy` (`adequate`, `partly_adequate`, `no_longer_adequate`, `undetermined`) e `decision` (`maintain`, `reformulate`, `reinforce`, `reduce`, `cease`, `propose_another`), todos `null` quando não registados (= «não avaliada», nunca um valor negativo). O fundamento da decisão é `notes`, que já viajava. Um valor fora da lista fechada é descartado para `null`, nunca adivinhado. `interventions[].expected_end_on` (fim previsto) já viajava e passa a ser escrito pelos formulários. Ausentes num backup v≤31 ⇒ `null`, e nada mais muda; o valor legado `effectiveness = needs_reformulation` restaura-se como está. Um backup v32 é recusado por código anterior (`UnsupportedNewer`): senão descartaria as decisões em silêncio |
 | 31 | `LegacyCompatible` | Como a v30, **sem campos novos**: acrescenta **valores** a dois campos que já existiam — `interventions[].support_measure_code` e `interventions[].support_measures[].code` passam a poder levar `psychopedagogical_tutoring` (artigo 8.º, n.º 4, alínea e)), `flexible_attendance_regime` (9.º, n.º 2, alínea f)) e `additional_differentiated_curricular_paths` (10.º, n.º 4, alínea f)) — e `legal_framework_code` (a estampa) pode ler `pt-inclusive-education-2027`: a redação do Decreto-Lei n.º 208/2026, de 3 de novembro, que produz efeitos a 2027-01-01. **Porque sobe a versão:** um valor novo num campo existente é um facto que um leitor v≤30 não saberia ler (tentaria gravar um código que o catálogo dele não tem), tal como `not_held` na v21 — por isso o código anterior recusa um backup v31 (`UnsupportedNewer`). Estampas e níveis copiam-se **tal como estão**, nunca se recalculam nem se convertem no restauro: uma medida de 2026 continua sob a redação de 2018, mesmo restaurada em 2027. **Linhas que a versão não sabe ler:** uma intervenção cujo nível, código de medida ou código de adaptação não existe neste catálogo (por exemplo, vinda de um ficheiro de uma versão posterior) fica **inválida** — a linha, nunca o ficheiro —, com a frase «Medida de suporte ou adaptação com um código que esta versão do Lapispro não conhece.»; nunca se grava um código que depois não se lê. Ausente/anterior (v≤30) ⇒ restaura como antes |
@@ -570,6 +571,44 @@ responsabilidade + início reconhece-se como `existing`: **reimportar não dupli
 `shared_note` nem nomes; o escritor lê-os do instantâneo canónico pelo ulid. As razões de
 recusa são frases fixas. O limite de alunos do plano não se verifica no restauro,
 de propósito e como nas inscrições: `ExecuteDataImport::writeStudents()` e `::writeEnrollments()` (`app/Actions/DataImports/ExecuteDataImport.php`) não consultam `Limits` — nenhum escritor do restauro o faz —, por isso um restauro pode ultrapassar o limite, que depois só bloqueia novas inscrições e novos acompanhamentos.
+
+## Medidas do acompanhamento (schema v35)
+
+As medidas ancoradas no aluno num acompanhamento (`Intervention` com
+`accompaniment_id`, sem turma; `docs/domain-model.md` §10.14) viajam **dentro** da
+linha do seu acompanhamento, em `accompaniments[].measures[]`. Só saem as ancoradas
+nos acompanhamentos do exportador (uma medida continuada por outro profissional
+viaja na exportação dele). Nunca entram em `interventions`, que continua a ser só
+das turmas.
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `ulid` | ULID | identidade da medida |
+| `intervention_type`, `intervention_type_label`, `purpose` | código / texto / código ou `null` | como em `interventions` |
+| `motive_code`, `motive_label`, `strategy_code`, `strategy_label`, `objective`, `frequency`, `tracking_indicator`, `description`, `title` | texto (limites dos formulários) | `title` obrigatório |
+| `application_context` (até 200), `class_guidance` (até 300) | texto ou `null` | em claro no ficheiro; **cifrados** no destino |
+| `status`, `started_on`, `expected_end_on`, `review_on`, `concluded_on` | código / datas **que existem** | uma data malformada recusa a medida |
+| `support_measure_level`, `support_measure_code`, `evaluation_adaptation_code`, `legal_mapping_source`, `legal_framework_code`, `support_measures[]` | como em `interventions` | copiados **tal como estão**, nunca recalculados; um código desconhecido recusa a medida |
+| `subject_ulids[]` | ULIDs | resolvidos no destino; uma disciplina que o destino não tem não se restaura |
+| `created_by_email` | email | informativo: no restauro a autoria é a conta que restaura |
+| `reviews[]` | `ulid`, `reviewed_on`, `effectiveness`, `implementation`, `adequacy`, `decision`, `notes` | uma revisão malformada fica de fora, com frase fixa |
+
+Não leva `id`, `student_id`, `accompaniment_id`, `class_id` nem os responsáveis
+nomeados (estado do destino).
+
+**Restauro** (`BuildAccompanimentsPlan`, domínio `accompaniment_measures`;
+`WriteAccompaniments::writeMeasures`): só com o seu acompanhamento `new` ou
+`existing`, numa organização pessoal, para a mesma conta; senão `invalid` («O
+acompanhamento desta medida não é restaurado…»). Numa **instituição**, `unsupported`
+com a razão. O mesmo ulid no destino (removido incluído) ⇒ `existing`; com ulids
+novos, a mesma medida no mesmo acompanhamento (início, tipo e título) ⇒ `existing`:
+**reimportar não duplica**. As revisões e a autoria passam à conta que restaura;
+`available_for_reports` é sempre falso. A pré-visualização nunca leva texto; as
+razões são frases fixas.
+
+**Encerramento de conta pessoal**: `AnonymiseClosedAccount` apaga o texto destas
+medidas (motivo, estratégia, objetivo, descrição, frequência, indicador, contexto,
+adaptações em aula; o título passa à designação do tipo) e as notas das revisões.
 
 ## Caderno da turma (schema v14)
 
