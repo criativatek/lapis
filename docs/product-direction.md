@@ -994,6 +994,33 @@ aprovada, e nada foi implementado.
 antes de aprovados a arquitetura e o âmbito da primeira versão. As decisões aprovadas passam para esta
 secção como «Decidido».
 
+### 8.7 Decisões da E13 (2026-12-09) — Decidido
+
+O responsável do produto aprovou as quinze decisões da análise, com ajustamentos. A redação aprovada
+está em [educacao-especial-decisoes.md](educacao-especial-decisoes.md#decisões-aprovadas). Em síntese:
+
+1. **O acompanhamento é a base estrutural** — uma relação contextual entre um profissional e um
+   aluno numa organização, com responsabilidade, vigência, autoria e permissões próprias. Não é
+   exclusivo da Educação Especial. Responde às perguntas de 1.7 sobre onde vive o acompanhamento
+   individual e sobre a associação de um profissional a um aluno.
+2. **Um só aluno**, que pode não ter turma, e que conta uma única vez para o limite do plano.
+3. **Identificação mínima:** pseudónimo, iniciais ou nome; o nome nunca é obrigatório.
+4. **Acesso por responsabilidade, finalidade e tipo de informação**, nunca por pertença; o
+   responsável da organização atribui e termina, com delegação futura.
+5. **Os professores da turma** conhecem os apoios, as medidas, as estratégias e as adaptações que
+   lhes dizem respeito e o que lhes for expressamente partilhado — não o diário.
+6. **O histórico do acompanhamento preserva-se** com a autoria original; o que é estritamente
+   privado nunca se transfere (aplicação da secção 2).
+7. **Proteção reforçada:** sem campos clínicos, sem anexos sensíveis, sem IA, texto protegido.
+8. **Área «Acompanhamento» na navegação**, que reutiliza Alunos, Horário e Painel. É a alteração de
+   menus que 6.2 pedia que partisse da interface existente.
+9. **O enquadramento legal de 2027** aplica-se às Estratégias e Medidas sem retroatividade.
+10. **Planos e documentos legais não mudam**; a disponibilização experimental faz-se por concessão.
+11. **E14 e E15** (1.3 e secção 2) assentam na mesma base e não são módulos independentes.
+
+Autorizam a implementação dos incrementos A a E do
+[roadmap](educacao-especial-roadmap.md); não autorizam a publicação.
+
 ---
 
 ## 9. Decisões complementares de consolidação (2026-12-08)

@@ -7,9 +7,10 @@ Parte da [matriz de lacunas](educacao-especial-matriz-de-lacunas.md) e da
 [roadmap](educacao-especial-roadmap.md) e o que precisa de aprovação em
 [decisões a aprovar](educacao-especial-decisoes.md).
 
-**Estatuto: PROPOSTO.** Nada aqui está aprovado nem implementado. Nenhuma alteração estrutural de
-código relativa à Educação Especial se integra antes de aprovados esta arquitetura e o âmbito da
-primeira versão. Os nomes de entidades são nomes de trabalho.
+**Estatuto: APROVADA a 2026-12-09**, com os ajustamentos registados em
+[decisões aprovadas](educacao-especial-decisoes.md#decisões-aprovadas) e na secção 10 deste documento,
+que prevalecem sobre o texto anterior onde diferirem. Em implementação nos incrementos A a E. Os nomes
+de entidades são nomes de trabalho.
 
 Data: 2026-12-09, sobre o código da 0.225.0.
 
@@ -252,3 +253,44 @@ Requisitos de arquitetura, não uma lista de verificação final:
 | Texto sensível sem proteção | Cifra dos campos novos; sem campos clínicos; avaliação de impacto antes |
 | Modelo institucional sem uso real | A primeira versão funciona por inteiro numa conta pessoal |
 | Dados novos fora da exportação e do encerramento | Entram nos três desde o primeiro incremento |
+
+## 10. Ajustamentos da aprovação (2026-12-09)
+
+Prevalecem sobre as secções anteriores.
+
+1. **O acompanhamento é geral (D2).** É a relação contextual entre um profissional e um aluno numa
+   organização, com responsabilidade, vigência, autoria e permissões próprias. Serve a Educação
+   Especial e fica preparado para tutores, diretores de turma, gestores de apoio à inclusão e outros
+   profissionais autorizados. O tipo de responsabilidade é o que distingue os usos; o desenho não
+   assume que quem acompanha é docente de Educação Especial.
+2. **Contagem por aluno (D3).** Para o limite do plano, cada aluno conta uma única vez por
+   organização, tenha as turmas e os acompanhamentos que tiver.
+3. **Identificação (D4).** Pseudónimo, iniciais ou nome; o nome nunca é obrigatório, e a escolha é
+   de quem regista, com fundamento legítimo.
+4. **O que a turma conhece (D7)** — substitui a linha correspondente de 3.3 e a recomendação de
+   «nada». Os professores da turma veem, no seu âmbito: os apoios relevantes (quando e em que
+   modalidade), as medidas que lhes compete implementar, as estratégias pertinentes para a
+   disciplina, as adaptações à avaliação aplicáveis e o que for **expressamente partilhado** com a
+   turma por quem acompanha. Não veem o diário, as notas individuais das sessões nem observações
+   não partilhadas. A partilha é um ato de quem escreve, item a item, nunca um efeito automático.
+5. **Continuidade (D8).** Numa instituição, o histórico do acompanhamento pertence à organização:
+   sobrevive à saída do profissional, mantém a autoria original e pode ser continuado por quem for
+   depois autorizado (um acompanhamento novo do mesmo aluno dá acesso ao histórico autorizado do
+   anterior, não às notas privadas). Numa conta pessoal pertence ao titular da conta e segue as
+   regras de exportação, conservação e encerramento.
+6. **Área «Acompanhamento» (D10)** — substitui a recomendação de 7 de não criar entrada própria.
+   Há uma área na navegação com: visão geral, alunos acompanhados, horários e apoios, diário de
+   intervenção, medidas e adaptações relevantes, agenda e pendências. Reutiliza os componentes e os
+   serviços de Alunos, Horário e Painel em vez de os copiar, e mostra a cada pessoa só o que as suas
+   funções e permissões permitem.
+7. **Revisão das medidas (D11).** A revisão distingue o que se observou, se a medida está a ser
+   implementada, a apreciação de eficácia, a adequação e a decisão fundamentada. Todos os elementos
+   novos são opcionais; nenhum é derivado nem muda o estado da medida sozinho.
+8. **E14 e E15 (D14).** A articulação entre profissionais (product-direction 1.3: notificação,
+   pedido, compromisso, concretização; e o equivalente pessoal de preparar uma comunicação e registar
+   o seguimento) e a continuidade pedagógica e substituição de docentes (secção 2: atribuições com
+   início e fim, categorias de informação, nada de privado transferido) assentam no acompanhamento.
+   A primeira versão implementa só o que os incrementos A a E pedem; o resto fica preparado.
+9. **Disponibilização experimental (D12).** As funcionalidades novas ficam atrás de uma chave de
+   módulo própria, concedível a organizações selecionadas pelos mecanismos de concessão existentes,
+   sem alterar a composição dos planos.
