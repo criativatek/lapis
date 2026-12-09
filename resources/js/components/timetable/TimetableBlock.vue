@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import ActivitySessionStatePill from '@/components/activity-sessions/ActivitySessionStatePill.vue';
 import { activitySessionNumberLabel } from '@/lib/activitySessions';
 import type { ActivitySessionItem } from '@/lib/activitySessions';
+import { formatDate } from '@/lib/usageFormat';
 import type { TimetableActivity, TimetableSlot } from './types';
 
 /**
@@ -46,7 +47,11 @@ function validity(): string | null {
         return null;
     }
 
-    return `Vigência: ${source.starts_on ?? 'início do ano'} a ${source.ends_on ?? 'fim do ano'}`;
+    // Datas em pt-PT («14/09/2026»), nunca o ISO cru que o servidor envia.
+    const from = source.starts_on ? formatDate(source.starts_on) : 'início do ano';
+    const to = source.ends_on ? formatDate(source.ends_on) : 'fim do ano';
+
+    return `Vigência: ${from} a ${to}`;
 }
 </script>
 
