@@ -52,6 +52,30 @@ export type TimetableActivity = {
     records_count?: number;
     /** A ocorrência do bloco na semana mostrada, com o estado da sessão dessa data. */
     occurrence?: ActivitySessionItem | null;
+    /** Apoios (E13): modalidade, local e participantes. Ausentes nas restantes atividades. */
+    modality?: string | null;
+    modality_label?: string | null;
+    location?: string | null;
+    participants?: SupportParticipantRow[];
+};
+
+/** Um participante de um apoio (E13, EE08), com as datas de entrada e de saída. */
+export type SupportParticipantRow = {
+    /** `null` num participante acabado de acrescentar. */
+    ulid: string | null;
+    /** ULID do aluno. */
+    student: string;
+    identification: string;
+    starts_on: string;
+    ends_on: string | null;
+};
+
+export type SupportCandidates = {
+    accompanied: { ulid: string; identification: string }[];
+    classes: {
+        label: string;
+        students: { ulid: string; identification: string; class_number?: number | null }[];
+    }[];
 };
 
 export type TimetableActivityKindOption = { value: string; label: string };

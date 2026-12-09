@@ -3,6 +3,7 @@
 namespace App\Support\Accompaniment;
 
 use App\Models\Accompaniment;
+use App\Models\EnrollmentStatus;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -47,6 +48,26 @@ final class StudentAccess
         return $student->enrollments()
             ->whereHas('schoolClass.teachers', fn (Builder $teachers) => $teachers->whereKey($user->getKey()))
             ->exists();
+    }
+
+    /**
+     * Pode ser participante de um apoio do horário DESTE utilizador (E13, EE08):
+     * um aluno com inscrição ATIVA numa turma que o utilizador leciona sem ser
+     * como observador (quem observa não escreve na turma), ou um aluno que ele
+     * acompanha hoje. É a única regra de «quem pode entrar num apoio» — o
+     * servidor valida-a, e quem não a cumpre responde exatamente como um aluno
+     * que não existe.
+     */
+    public function maySupport(User $user, Student $student): bool
+    {
+        $teachesAsWriter = $student->enrollments()
+            ->where('status', EnrollmentStatus::Active)
+            ->whereHas('schoolClass.teachers', fn (Builder $teachers) => $teachers
+                ->whereKey($user->getKey())
+                ->where('class_teachers.role', '!=', 'observer'))
+            ->exists();
+
+        return $teachesAsWriter || $this->currentAccompaniment($user, $student) !== null;
     }
 
     /**

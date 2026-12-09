@@ -185,6 +185,7 @@ class BuildImportPlan
             $destination,
             $actor,
             $classesByUlid,
+            $studentsByUlid,
         );
 
         // Schema v19 — the exporter's own per-session records of those
@@ -196,6 +197,7 @@ class BuildImportPlan
             $actor,
             $classesByUlid,
             $timetableActivities['rows']['timetable_activities'],
+            $studentsByUlid,
         );
 
         $data = $this->dataPlan->build(

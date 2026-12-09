@@ -4,8 +4,11 @@ namespace App\Actions\DataImports;
 
 use App\Actions\DataImports\Concerns\ResolvesWrittenReferences;
 use App\Models\AcademicYear;
+use App\Models\Intervention;
+use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\TimetableActivitySession;
+use App\Models\TimetableActivitySessionParticipant;
 
 /**
  * Writes the `timetable_activity_occurrences` tier a validated backup's plan
@@ -33,10 +36,18 @@ class WriteTimetableActivitySessions
      * @param  array<int, array<string, mixed>>  $rows
      * @param  array<string, int>  $classesByUlid  new ∪ existing classes
      * @param  array<string, int>  $activitiesByUlid  new ∪ existing activities
+     * @param  array<int, array<string, mixed>>  $canonical  the snapshot's sessions: the diary and the per-student lines are read from here by ulid (the plan rows never carry them)
+     * @param  array<string, int>  $studentsByUlid  the students this restore wrote or found
+     * @param  SupportStudentResolver|null  $resolver  the SAME instance for the whole restore: one student is created once
      */
-    public function write(array $rows, array $classesByUlid, array $activitiesByUlid): int
+    public function write(array $rows, array $classesByUlid, array $activitiesByUlid, array $canonical = [], array $studentsByUlid = [], ?Organization $organization = null, ?SupportStudentResolver $resolver = null): int
     {
         $created = 0;
+        $details = collect($canonical)->keyBy('ulid');
+        /** @var array<string, int> $idsByUlid */
+        $idsByUlid = [];
+        /** @var array<int, string> $rescheduledFrom */
+        $rescheduledFrom = [];
 
         foreach ($rows as $row) {
             if ($row['classification'] !== 'new') {
@@ -45,6 +56,9 @@ class WriteTimetableActivitySessions
 
             $classId = $this->resolveId($row['class_ulid'] ?? null, $classesByUlid);
             $session = new TimetableActivitySession;
+
+            $detail = $details->get($row['ulid']) ?? [];
+            $participants = $organization === null || $resolver === null ? [] : ($detail['participants'] ?? []);
 
             $session->forceFill([
                 'ulid' => $this->writableUlid($row),
@@ -57,12 +71,52 @@ class WriteTimetableActivitySessions
                 'occurs_on' => $row['occurs_on'],
                 'starts_at' => $row['starts_at'],
                 'ends_at' => $row['ends_at'],
-                'summary' => $row['summary'],
+                // `has_participants` BEFORE `summary`: it decides whether the text is stored enciphered.
+                'has_participants' => $participants !== [],
+                'summary' => $participants === [] ? $row['summary'] : ($detail['summary'] ?? null),
                 'status' => $row['status'],
                 'session_number' => $row['sequence_number'],
+                // Schema v34 — the intervention diary.
+                'duration_minutes' => $detail['duration_minutes'] ?? null,
+                'next_steps' => $detail['next_steps'] ?? null,
+                'share_next_steps' => $detail['share_next_steps'] ?? false,
+                'not_held_reason' => $detail['not_held_reason'] ?? null,
             ]);
             $session->save();
             $created++;
+            $idsByUlid[(string) $row['ulid']] = (int) $session->getKey();
+
+            if (($detail['rescheduled_from_ulid'] ?? null) !== null) {
+                $rescheduledFrom[(int) $session->getKey()] = (string) $detail['rescheduled_from_ulid'];
+            }
+
+            if ($organization !== null && $resolver !== null) {
+                foreach ($participants as $participant) {
+                    $line = new TimetableActivitySessionParticipant;
+                    $line->forceFill([
+                        'timetable_activity_session_id' => $session->getKey(),
+                        'student_id' => $resolver->resolve($participant['student'], $studentsByUlid, $organization),
+                        'presence' => $participant['presence'],
+                        'observation' => $participant['observation'],
+                        'share_with_class_teachers' => $participant['share'],
+                    ])->save();
+                }
+
+                // The link to the measures: kept only where the measure exists here.
+                $measureIds = Intervention::query()->whereIn('ulid', $detail['intervention_ulids'] ?? [])->pluck('id')->all();
+
+                if ($measureIds !== [] && $participants !== []) {
+                    $session->interventions()->sync($measureIds);
+                }
+            }
+        }
+
+        // A rescheduled session points at the one it came from — written in this same
+        // restore. The link is dropped when the original was not (never guessed).
+        foreach ($rescheduledFrom as $sessionId => $originalUlid) {
+            if (isset($idsByUlid[$originalUlid])) {
+                TimetableActivitySession::query()->whereKey($sessionId)->update(['rescheduled_from_id' => $idsByUlid[$originalUlid]]);
+            }
         }
 
         return $created;

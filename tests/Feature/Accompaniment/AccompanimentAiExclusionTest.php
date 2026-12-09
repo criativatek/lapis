@@ -13,6 +13,10 @@ use App\Models\Plan;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\SubscriptionStatus;
+use App\Models\TimetableActivity;
+use App\Models\TimetableActivityParticipant;
+use App\Models\TimetableActivitySession;
+use App\Models\TimetableActivitySessionParticipant;
 use App\Models\User;
 use App\Services\Ai\Providers\FakeAiTextProvider;
 use App\Services\Assessment\Progress\BuildStudentProgress;
@@ -46,6 +50,12 @@ class AccompanimentAiExclusionTest extends TestCase
     private const NOTE = 'NOTA-PARTILHADA-NAO-PODE-SAIR-DO-EDIFICIO';
 
     private const UNENROLLED = 'Iniciais Fictícias Sem Turma';
+
+    private const SUPPORT_NOTE = 'OBSERVACAO-DO-APOIO-NAO-PODE-SAIR';
+
+    private const SUPPORT_STEPS = 'PROXIMOS-PASSOS-NAO-PODEM-SAIR';
+
+    private const SUPPORT_SUMMARY = 'SUMARIO-DO-APOIO-NAO-PODE-SAIR';
 
     private User $teacher;
 
@@ -104,6 +114,27 @@ class AccompanimentAiExclusionTest extends TestCase
                 'purpose' => self::PURPOSE, 'shared_note' => self::NOTE,
             ]);
 
+            // O diário de intervenção (incremento D): um apoio com o aluno 1, uma sessão e as
+            // notas. Nada disto pode chegar a um pedido ao motor de IA.
+            $support = TimetableActivity::create([
+                'user_id' => $this->teacher->id, 'kind' => 'student_support', 'modality' => 'individual_support',
+                'title' => 'Apoio individual', 'day_of_week' => 2, 'starts_at' => '08:00', 'ends_at' => '08:45',
+                'starts_on' => '2026-09-14',
+            ]);
+            (new TimetableActivityParticipant)->forceFill([
+                'timetable_activity_id' => $support->id, 'student_id' => $student->id, 'starts_on' => '2026-09-14',
+            ])->save();
+            $session = new TimetableActivitySession;
+            $session->forceFill([
+                'user_id' => $this->teacher->id, 'timetable_activity_id' => $support->id, 'activity_kind' => 'student_support',
+                'activity_title' => 'Apoio individual', 'occurs_on' => '2026-10-13', 'starts_at' => '08:00', 'ends_at' => '08:45',
+                'status' => 'done', 'has_participants' => true, 'summary' => self::SUPPORT_SUMMARY, 'next_steps' => self::SUPPORT_STEPS,
+            ])->save();
+            (new TimetableActivitySessionParticipant)->forceFill([
+                'timetable_activity_session_id' => $session->id, 'student_id' => $student->id, 'presence' => 'present',
+                'observation' => self::SUPPORT_NOTE, 'share_with_class_teachers' => true,
+            ])->save();
+
             $alone = Student::factory()->recycle($this->organization)->create();
             $alone->identity()->create(['organization_id' => $this->organization->id, 'display_name' => self::UNENROLLED]);
             Accompaniment::factory()->recycle($this->organization)->create([
@@ -132,7 +163,7 @@ class AccompanimentAiExclusionTest extends TestCase
 
     private function assertNothingOfTheAccompanimentWasSent(string $sent): void
     {
-        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED] as $marker) {
+        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED, self::SUPPORT_NOTE, self::SUPPORT_STEPS, self::SUPPORT_SUMMARY, 'Apoio individual'] as $marker) {
             $this->assertStringNotContainsString($marker, $sent, "«{$marker}» chegou ao motor de IA.");
         }
 
@@ -157,7 +188,7 @@ class AccompanimentAiExclusionTest extends TestCase
             $files = is_dir($root) ? File::allFiles($root) : [new \SplFileInfo($root)];
 
             foreach ($files as $file) {
-                if (preg_match('/accompaniment|Accompaniment|shared_note/', (string) file_get_contents($file->getPathname())) === 1) {
+                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers/', (string) file_get_contents($file->getPathname())) === 1) {
                     $offenders[] = $file->getPathname();
                 }
             }

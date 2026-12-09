@@ -43,7 +43,9 @@ final class ReconcileActivitySessions
                 && substr($session->ends_at, 0, 5) === substr($activity->ends_at, 0, 5);
 
             if ($session->hasRecords()) {
-                if (! $matches) {
+                // Uma sessão reagendada fica de propósito noutra data: não é
+                // «uma sessão que o horário deixou para trás».
+                if (! $matches && $session->rescheduled_from_id === null) {
                     $preserved->push($session);
                 }
 

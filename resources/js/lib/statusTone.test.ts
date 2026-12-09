@@ -19,6 +19,7 @@ describe('statusTone', () => {
         expect(statusTone('session_planned')).toBe('neutral');
         expect(statusTone('session_prepared')).toBe('blue');
         expect(statusTone('session_done')).toBe('green');
+        expect(statusTone('session_partial')).toBe('violet');
         expect(statusTone('session_not_held')).toBe('amber');
         expect(statusTone('session_not_held')).not.toBe('red');
     });

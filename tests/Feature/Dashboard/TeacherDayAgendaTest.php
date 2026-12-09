@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Dashboard;
 
+use App\Actions\Timetable\ActivitySessionAction;
+use App\Actions\Timetable\SaveActivitySession;
 use App\Models\Lesson;
 use App\Models\RecurringLessonSlot;
 use App\Services\Dashboard\ItemState;
@@ -123,5 +125,24 @@ class TeacherDayAgendaTest extends TestCase
         $this->assertSame(['7.º A · T1', '7.º A · T2'], array_column($day['items'], 'title'));
         $this->assertSame([ItemState::PENDING, ItemState::DONE], array_column($day['items'], 'state'));
         $this->assertSame(2, $day['totals']['lessons']);
+    }
+
+    #[Test]
+    public function a_support_with_students_appears_once_in_the_day_and_a_partial_session_counts_as_done(): void
+    {
+        // O apoio é UMA atividade do horário: o painel mostra-a uma só vez, venha de onde vier.
+        $support = $this->activity('Apoio Tutorial', 1, '14:30', '15:30', 'student_support');
+
+        $this->within(fn () => app(SaveActivitySession::class)->forOccurrence($support, '2026-10-26', null, false, ActivitySessionAction::Partial));
+
+        $day = $this->within(fn () => app(TeacherDayAgenda::class)->for($this->context()));
+        $items = array_values(array_filter($day['items'], fn (array $item): bool => $item['kind'] === 'activity'));
+
+        $this->assertCount(1, $items);
+        $this->assertSame(ItemState::DONE, $items[0]['state']);
+        $this->assertSame('partial', $items[0]['session']['status']);
+        $this->assertSame('Parcialmente realizada', $items[0]['session']['presentation_label']);
+        $this->assertSame(1, $day['totals']['sessions']);
+        $this->assertSame(1, $day['totals']['sessions_done']);
     }
 }

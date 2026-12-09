@@ -3,6 +3,7 @@
 namespace App\Actions\Accounts;
 
 use App\Actions\Accompaniments\EndAccompaniment;
+use App\Actions\Timetable\CloseMemberSupports;
 use App\Actions\Usage\ForgetUsageData;
 use App\Models\Accompaniment;
 use App\Models\Organization;
@@ -67,6 +68,7 @@ class AnonymiseClosedAccount
         protected AuditLog $audit,
         protected ForgetUsageData $forgetUsage,
         protected EndAccompaniment $endAccompaniments,
+        protected CloseMemberSupports $closeSupports,
     ) {}
 
     /**
@@ -107,6 +109,8 @@ class AnonymiseClosedAccount
             'usage_events' => 0,
             'timetable_activity_sessions' => 0,
             'timetable_activities' => 0,
+            'supports_closed' => 0,
+            'support_texts' => 0,
             'lesson_reminders' => 0,
             'accompaniments_ended' => 0,
             'accompaniment_texts' => 0,
@@ -156,15 +160,33 @@ class AnonymiseClosedAccount
             // atividades (a FK é `nullOnDelete`, e apagar a atividade primeiro
             // deixava as sessões órfãs, com o texto, numa conta anonimizada).
             // Nunca a tabela `sessions` do Laravel: esta tem outro nome.
+            //
+            // EXCEÇÃO (E13, D8): uma sessão COM PARTICIPANTES é história do
+            // acompanhamento de alunos e nunca se apaga com a conta do autor
+            // (a chave dos participantes é RESTRICT). Numa instituição fica
+            // tal como está, com a autoria; na conta pessoal perde os textos
+            // (sumário, próximos passos e observações individuais) e fica só o
+            // esqueleto — a mesma regra dos acompanhamentos.
+            $removed['support_texts'] = $this->eraseSupportTexts($user, $personal);
+
             $removed['timetable_activity_sessions'] = DB::table('timetable_activity_sessions')
                 ->where('user_id', $user->getKey())
+                ->whereNotIn('id', DB::table('timetable_activity_session_participants')->select('timetable_activity_session_id'))
                 ->delete();
+
+            // Os apoios com alunos numa instituição fecham (a vigência acaba) e
+            // ficam, para as sessões que guardam continuarem identificáveis.
+            $removed['supports_closed'] = $this->closeSupports->forMember($user);
 
             // As atividades não letivas são configuração pessoal do horário
             // (0.168.0), sem história a proteger: saem com a identidade, em vez
-            // de ficarem penduradas numa conta anonimizada.
+            // de ficarem penduradas numa conta anonimizada. Os apoios com
+            // alunos de uma instituição são a exceção, acima.
             $removed['timetable_activities'] = DB::table('timetable_activities')
                 ->where('user_id', $user->getKey())
+                ->where(fn ($query) => $query
+                    ->whereNotIn('id', DB::table('timetable_activity_participants')->select('timetable_activity_id'))
+                    ->when($personal !== null, fn ($inner) => $inner->orWhere('organization_id', $personal?->getKey())))
                 ->delete();
 
             // Os lembretes pessoais das aulas (issue #76) são notas de trabalho
@@ -198,6 +220,36 @@ class AnonymiseClosedAccount
         $this->recordExecution($user, $personal, $removed);
 
         return $removed;
+    }
+
+    /**
+     * Elimina os textos das sessões com participantes que o utilizador escreveu
+     * na sua conta pessoal. As de uma instituição ficam como estão.
+     */
+    protected function eraseSupportTexts(User $user, ?Organization $personal): int
+    {
+        if ($personal === null) {
+            return 0;
+        }
+
+        $sessionIds = DB::table('timetable_activity_sessions')
+            ->where('user_id', $user->getKey())
+            ->where('organization_id', $personal->getKey())
+            ->whereIn('id', DB::table('timetable_activity_session_participants')->select('timetable_activity_session_id'))
+            ->pluck('id')
+            ->all();
+
+        if ($sessionIds === []) {
+            return 0;
+        }
+
+        DB::table('timetable_activity_session_participants')
+            ->whereIn('timetable_activity_session_id', $sessionIds)
+            ->update(['observation' => null, 'share_with_class_teachers' => false]);
+
+        return DB::table('timetable_activity_sessions')
+            ->whereIn('id', $sessionIds)
+            ->update(['summary' => null, 'next_steps' => null, 'share_next_steps' => false]);
     }
 
     /**

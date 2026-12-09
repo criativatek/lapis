@@ -16,6 +16,8 @@ export type AccompanimentRow = {
     ends_on: string | null;
     state: 'current' | 'scheduled' | 'ended';
     classes: string[];
+    /** O próximo apoio do aluno (incremento D), com discrição: dia, hora e modalidade. */
+    next_support?: { weekday_label: string; start_time: string; end_time: string; modality_label: string | null } | null;
     can_edit: boolean;
     can_edit_terms?: boolean;
     can_end: boolean;
@@ -132,6 +134,9 @@ function end(row: AccompanimentRow): void {
 
                 <p v-if="row.classes.length > 0" class="text-xs text-muted-foreground">
                     {{ row.classes.join(' · ') }}
+                </p>
+                <p v-if="row.next_support" class="text-xs text-muted-foreground" data-testid="next-support">
+                    Próximo apoio: {{ row.next_support.weekday_label }}, {{ row.next_support.start_time }}<template v-if="row.next_support.modality_label"> · {{ row.next_support.modality_label }}</template>
                 </p>
 
                 <div v-if="row.can_edit || row.can_edit_terms || row.can_end" class="flex flex-wrap gap-2">

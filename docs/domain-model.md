@@ -711,7 +711,9 @@ quando existirem; nada disso está implementado.
   preparadas pelo professor, aplicáveis ao calendário.
 - **`timetable_activities`** e **`timetable_activity_sessions`**: «Outras
   atividades» (direção de turma, apoios, reuniões, clubes) e o registo de cada
-  sessão. Nunca geram aulas nem números de lição.
+  sessão. Nunca geram aulas nem números de lição. Um **apoio** (tipo `student_support`)
+  ganha modalidade, local, participantes e diário de intervenção — ver §10.12; é a mesma
+  tabela e o mesmo horário, não um segundo.
 
 Regras:
 
@@ -1037,10 +1039,102 @@ datas), nunca o conteúdo. Quando um membro sai ou é removido, os seus acompanh
 plano**; abre-se a organizações selecionadas por concessão (override da organização ou
 concessão temporária, ADR-0015). Preços, planos e versões de plano não mudam.
 
-**Fora de âmbito neste incremento** (prepara-se, não se implementa): apoios no horário,
-sessões e diário, visão geral, medidas ancoradas no acompanhamento, objetivos,
-documentos do processo, pedidos de colaboração, equipas, anexos, IA. Nada em
-`accompaniments` obriga a duplicar alunos, medidas, horário ou registos mais tarde.
+**Fora de âmbito neste incremento** (prepara-se, não se implementa): visão geral,
+medidas ancoradas no acompanhamento, objetivos, documentos do processo, pedidos de
+colaboração, equipas, anexos, IA. Nada em `accompaniments` obriga a duplicar alunos,
+medidas, horário ou registos mais tarde. (Os apoios no horário e o diário chegaram no
+incremento D: §10.12.)
+
+### 10.12 Apoios e diário de intervenção (E13, incremento D)
+
+**Não há horário nem diário paralelos.** Um apoio é uma «outra atividade» do horário
+(`timetable_activities.kind = 'student_support'`) e o diário nasce das suas sessões
+(`timetable_activity_sessions`): a recorrência, a vigência, a edição, o fecho, o
+registo idempotente por (atividade, data) e o bloqueio da atividade são os de sempre
+(`SaveActivitySession`, `ReconcileActivitySessions`, `RemoveTimetableActivity`).
+
+| Tabela / coluna | Notas |
+|---|---|
+| `timetable_activities.modality`, `.location` | Modalidade (lista fechada, `SupportModality`: apoio individual, em grupo, intervenção em contexto de sala, sessão de colaboração entre profissionais, outra) e local (texto curto, opcional). Só num apoio. `CHECK` em MySQL. |
+| `timetable_activity_participants` | Os alunos de um apoio, com `starts_on` e `ends_on` (a saída é o **último dia**, inclusivo, como a vigência). O mesmo aluno pode ter períodos sucessivos; nunca dois que se cruzem. `organization_id` e `student_id` são `restrict`; a chave da atividade é `cascade`. Uma sessão de colaboração entre profissionais normalmente não tem participantes. |
+| `timetable_activity_sessions.status` | Acrescenta **`partial`** (parcialmente realizada). Conta como realizada para o número e para o fecho do dia (`TimetableActivitySessionStatus::wasHeld`). |
+| `…sessions.duration_minutes` | Duração real; `NULL` = a do horário (calculada, nunca copiada). |
+| `…sessions.next_steps`, `.share_next_steps` | Próximos passos: texto **cifrado** (`encrypted`); a partilha com os professores da turma é um ato do autor, por sessão, desligado por omissão. |
+| `…sessions.not_held_reason` | Motivo (`SessionNotHeldReason`: aluno(s) ausente(s), docente ausente, atividade da escola, interrupção/feriado, outra). Obrigatório ao marcar «não realizada» **no diário**; opcional no registo genérico do Horário. |
+| `…sessions.rescheduled_from_id` | O reagendamento é a **mais simples** das hipóteses: uma sessão «por realizar» na nova data, ligada à original. Não há motor de reagendamento nem sessão avulsa. Auto-referência `nullOnDelete`. |
+| `…sessions.has_participants` | Verdadeiro quando a sessão tem linhas por aluno: decide a cifra do sumário e a regra de titularidade. |
+| `timetable_activity_session_participants` | A linha por aluno de uma sessão: presença (`SessionPresence`: presente, ausente, presença parcial), observação individual (**cifrada**) e `share_with_class_teachers` (por registo, desligado por omissão). **A chave da sessão é `restrict`**, como o `lesson_attendances` faz para a história que não se apaga. |
+| `timetable_activity_session_interventions` | A ligação opcional da sessão às **medidas ativas** dos alunos que lá estiveram — escolhidas, nunca escritas: lidas por `AccompaniedMeasures`, a mesma regra do resto do acompanhamento. |
+
+**O sumário.** A coluna `summary` mantém-se; sem participantes guarda-se em claro como
+sempre. Numa sessão **com** participantes escreve-se cifrada com o prefixo
+`lapis-enc:v1:` (`App\Casts\ProtectedSessionSummary`): as linhas antigas continuam a ler-se
+tal como estão, nada se converte em massa, e a pesquisa e a exportação leem sempre o texto
+claro (não há pesquisa nos sumários das outras atividades).
+
+**O fluxo de um toque.** «Realizada — todos presentes» é **um pedido** —
+`POST /acompanhamento/diario/sessoes` com `activity_ulid`, `occurs_on` e `action=done`
+(ou `PUT …/{sessão}` com só `action=done`) —, **sem nenhum campo obrigatório**: cria a sessão
+da data com uma linha «presente» para **cada participante nessa data** (entrada ≤ data ≤ saída;
+quem saiu antes ou entrou depois nunca é acrescentado). Uma falta ou uma observação individual
+são só entradas de `participants[]` no mesmo pedido; ações: `save`, `done`, `partial`,
+`not_held`, `reopen`.
+
+**Titularidade e continuidade (D8).** Uma sessão **com participantes é história do
+acompanhamento**, não nota pessoal: guarda a autoria e não se apaga em cascata com a conta
+do autor (a chave dos participantes é `restrict`, e a cascata a partir da conta falha por
+inteiro). Uma sessão **sem** participantes comporta-se exatamente como sempre (é eliminada com
+a conta). No encerramento de conta, numa **conta pessoal** as sessões com participantes ficam
+só como esqueleto — sumário, próximos passos e observações eliminam-se com o resto —; numa
+**instituição** ficam como estão, com a autoria, e os apoios com alunos fecham (vigência acaba
+hoje, os participantes saem). O mesmo fecho acontece quando um membro sai ou é removido
+(`CloseMemberSupports`); as sessões ficam.
+
+**Quem lê o quê (D6, D7, D8)** — implementado por `SupportStudentSlice`, declarado nas linhas
+`SUPPORT_*` de `StudentReadingTable`, um teste por tipo:
+
+| Informação | Autor | Quem acompanha o aluno hoje | Professor da turma | Responsável que não acompanha |
+|---|---|---|---|---|
+| Que o aluno tem um apoio: dia, hora, modalidade, profissional (nunca o local) | Lê | Lê | Lê | Não |
+| Sessões do aluno: data, hora, modalidade, estado, presença e a **observação sobre ele** (de qualquer autor, também de quem já saiu) | Lê | Lê (só a fatia dele) | Não | Não |
+| Sumário, próximos passos, observações dos **outros** alunos | Lê | Não | Não | Não |
+| Observação individual **marcada «partilhar»** e próximos passos **marcados** | Lê | Lê | Lê (no bloco «Acompanhamento» da «Evolução do aluno», poucos e recentes) | Não |
+
+Terminar um acompanhamento retira a leitura da história no pedido seguinte. Os lembretes
+pessoais e as notas privadas nunca se transferem.
+
+**«Hoje».** Todas as decisões de «hoje» dos apoios (janela de entrada e saída dos participantes,
+quem acompanha hoje, a fatia do aluno, o aviso da turma, o fecho de apoios de quem sai, o «hoje» e
+«esta semana» do diário) usam o dia **local da organização** (`Organization::today()`,
+`Accompaniment::tenantToday()` / `todayFor()`), nunca o do servidor; a leitura da fatia acaba à
+meia-noite da organização, e um participante que sai «hoje» ainda está nas sessões de hoje.
+
+**Início do acompanhamento.** O guarda `StartMoveGuard` (registado por `SupportStartGuard`, de forma
+idempotente) recusa mover o início para **depois** de uma sessão em que o aluno ficou registado sob esse
+profissional.
+
+**Decisões do responsável do produto (incremento D).** Quem acompanha **não** lê os próximos passos de
+outros autores, salvo marcados como partilhados; a sobreposição de duas atividades do mesmo professor
+continua **recusada** (só as aulas dão aviso); no encerramento de uma conta pessoal os textos eliminam-se e o
+esqueleto fica; o aviso de aula coincidente só cobre turmas que o professor leciona sem ser como
+observador.
+
+**Ligação ao módulo.** O horário e as «outras atividades» vivem no módulo `lessons`; a área
+«Acompanhamento» tem as suas rotas atrás de `module:accompaniment` (`/acompanhamento/horarios`,
+`/acompanhamento/diario`) que reutilizam os mesmos pedidos, ações e serviços. Uma organização só
+com a área tem os seus apoios e o diário; com as duas, o mesmo apoio aparece no Horário, nas
+vistas semanais e no Painel **uma só vez**. Participantes só se aceitam com a área concedida.
+Planos e `EntitlementsSeeder` não mudam.
+
+**Sem fugas laterais.** Os textos novos nunca entram na pesquisa global, em emails,
+notificações, títulos de página, nem em qualquer `AiContext` (o teste de exclusão da IA cobre
+as novas tabelas). A auditoria só leva contagens e vocabulário fechado:
+`support_session.registered|changed|cancelled|rescheduled|sharing_changed`,
+`support.participant_added|participant_removed`.
+
+**Quem pode ser participante** (`StudentAccess::maySupport`, um só sítio): um aluno com
+inscrição **ativa** numa turma que o autor leciona **sem ser como observador**, ou que o
+autor acompanha hoje. Quem não cumpre responde como um aluno que não existe.
 
 ---
 
@@ -1144,7 +1238,8 @@ Regras por entidade:
 | **Da organização**, visíveis a todos os membros | Anos letivos, períodos, feriados, disciplinas, domínios, escalas, perfis de avaliação, identidade da escola. |
 | **Da turma**, visíveis a quem a leciona; só o titular e os coprofessores os alteram (§12.1) | Inscrições, elementos e pontuações, classificações, aulas, sumários, assiduidade, registos pedagógicos, medidas, caracterização, relatórios da turma. A causa de uma aula não realizada também é da turma. |
 | **Do acompanhamento** | A finalidade da intervenção (`accompaniments.purpose`): só quem acompanha, enquanto o acompanhamento está em vigor. A informação partilhada (`shared_note`): quem acompanha escreve; lêem-na os professores das turmas do aluno, os observadores e quem acompanha o aluno hoje. A atribuição (quem, responsabilidade, datas): quem a gere. |
-| **Só do autor** | Caderno da turma (`author_id`), lembretes pessoais das aulas (`lesson_reminders.user_id`, §10.6), outras atividades e as suas sessões (`user_id`), sequências de aulas (`user_id`), acontecimentos do calendário (`user_id`), modelos de relatório pessoais, e a especificação da greve e o motivo de uma ausência (só os lê quem os registou). |
+| **Do apoio (sessão com alunos)** | Uma sessão com participantes é **história do acompanhamento** (§10.12): o autor lê-a e escreve-a; quem acompanha o aluno lê a fatia dele; o professor da turma lê só o que o autor marcou partilhar. Numa instituição sobrevive à saída do autor; numa conta pessoal elimina-se o texto com o encerramento. |
+| **Só do autor** | Caderno da turma (`author_id`), lembretes pessoais das aulas (`lesson_reminders.user_id`, §10.6), outras atividades e as suas sessões **sem alunos** (`user_id`), sequências de aulas (`user_id`), acontecimentos do calendário (`user_id`), modelos de relatório pessoais, e a especificação da greve e o motivo de uma ausência (só os lê quem os registou). |
 
 Os comentários nos elementos de avaliação (`criterion_note`, comentário por
 aluno, observação dos resultados) têm autor registado, não entram em cálculos nem
@@ -1210,7 +1305,9 @@ tiver a área e alguém acompanhar o aluno hoje (nenhuma outra página muda).
 **Continuidade** (D8). Quem tem hoje um acompanhamento vigente de um aluno lê a
 **história não privada** dos acompanhamentos anteriores dele na organização (a atribuição
 e a informação partilhada, nunca a finalidade): `StudentAccess::mayReadAccompanimentHistory`.
-O diário de intervenção virá no incremento seguinte e seguirá a mesma regra.
+O diário de intervenção (§10.12) segue a mesma regra: quem passa a acompanhar o aluno depois lê
+a fatia dele nas sessões anteriores (presença e observação sobre ele, e a data, a modalidade e
+o estado da sessão), nunca as notas dos outros alunos.
 
 **Auditoria** (sem texto nem nomes): `accompaniment.created`, `accompaniment.updated`,
 `accompaniment.ended` e **um** `accompaniment.student_opened` por utilizador, aluno e dia
@@ -1220,9 +1317,10 @@ quando a ficha se abre pela via do acompanhamento (não pela turma).
 notificações, emails, no título das páginas, nas exportações fora do âmbito de quem o
 escreveu, nem em qualquer `AiContext` (há um teste de regressão).
 
-**Matriz de rotas.** Toda a rota com um parâmetro `{student}` ou `{accompaniment}` está
-classificada em `AccompanimentRoutesAreClassifiedTest`, e a matriz
-`AccompanimentRouteMatrixTest` percorre-as contra outra organização, um membro sem
+**Matriz de rotas.** Toda a rota com um parâmetro `{student}`, `{accompaniment}`,
+`{timetableActivity}` ou `{timetableActivitySession}` está classificada em
+`AccompanimentRoutesAreClassifiedTest`, e as matrizes `AccompanimentRouteMatrixTest` e
+`SupportRouteMatrixTest` percorrem-as contra outra organização, um membro sem
 relação, o responsável que não acompanha, o professor e o observador da turma, e quem
 acompanha (vigente, terminado e com o fim já passado).
 
@@ -1267,7 +1365,7 @@ especificado**, e este documento não o antecipa:
 | Orientação | O que existe hoje | O que não existe |
 |---|---|---|
 | Modelos pessoal e institucional em simultâneo | Os dois tipos de organização, sobre o mesmo esquema. | Uso real do institucional; papéis na pertença. |
-| Educação Especial e inclusão | Medidas educativas com enquadramento legal versionado; caracterização; turmas de apoio; «Outras atividades» para os tempos de apoio; **o acompanhamento** (E13, incremento C, §10.11): a relação profissional–aluno, com alunos sem turma, atrás da chave de módulo `accompaniment`. | Processo individual do aluno; apoios no horário, sessões e diário; medidas ancoradas no acompanhamento; objetivos; qualquer suporte ao Decreto-Lei n.º 208/2026. |
+| Educação Especial e inclusão | Medidas educativas com enquadramento legal versionado; caracterização; turmas de apoio; «Outras atividades» para os tempos de apoio; **o acompanhamento** (E13, incremento C, §10.11): a relação profissional–aluno, com alunos sem turma, atrás da chave de módulo `accompaniment`; **apoios no horário e diário de intervenção** (incremento D, §10.12). | Processo individual do aluno; medidas ancoradas no acompanhamento; objetivos; documentos do processo; qualquer suporte ao Decreto-Lei n.º 208/2026. |
 | Funções profissionais e permissões sobre a informação | Responsável ou membro; titular, coprofessor ou observador. | Funções profissionais acumuláveis; permissões independentes do papel na turma. |
 | Articulação pedagógica | Mensagem para copiar para o Inovar e a declaração «Registado no Inovar». | Notificações transversais, pedidos de colaboração, compromissos, comunicação entre contas. |
 | Continuidade pedagógica e substituição de docentes | Reatribuição definitiva de turmas que ficaram sem professor; exportação e restauro pessoais (por professor, não por turma). | Atribuições de responsabilidade com início e fim; substituição temporária; regresso do titular; transmissão de uma turma entre contas. |

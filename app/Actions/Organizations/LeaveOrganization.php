@@ -3,6 +3,7 @@
 namespace App\Actions\Organizations;
 
 use App\Actions\Accompaniments\EndAccompaniment;
+use App\Actions\Timetable\CloseMemberSupports;
 use App\Models\Organization;
 use App\Models\OrganizationType;
 use App\Models\SchoolClass;
@@ -18,6 +19,7 @@ class LeaveOrganization
         protected AuditLog $audit,
         protected CurrentOrganization $currentOrganization,
         protected EndAccompaniment $endAccompaniments,
+        protected CloseMemberSupports $closeSupports,
     ) {}
 
     public function leave(Organization $organization, User $user): void
@@ -44,6 +46,10 @@ class LeaveOrganization
                 // Os acompanhamentos terminam, nunca se apagam: ficam como história
                 // da instituição, com a autoria original (E13, D8).
                 $this->endAccompaniments->forProfessional($user, $user, 'member_left');
+
+                // Os apoios com alunos fecham, e as sessões ficam como história da
+                // instituição (E13, D8): quem sai deixa de poder escrevê-los.
+                $this->closeSupports->forMember($user, (int) $lockedOrganization->getKey());
 
                 $lockedOrganization->members()->detach($user);
 

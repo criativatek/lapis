@@ -8,8 +8,10 @@ use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AcademicYearPrepareController;
 use App\Http\Controllers\AccompaniedStudentController;
 use App\Http\Controllers\AccompanimentController;
+use App\Http\Controllers\AccompanimentDiaryController;
 use App\Http\Controllers\AccompanimentMeasuresController;
 use App\Http\Controllers\AccompanimentOrganizationController;
+use App\Http\Controllers\AccompanimentSupportController;
 use App\Http\Controllers\AccompanimentTermsController;
 use App\Http\Controllers\AccumulatedBreakdownController;
 use App\Http\Controllers\ActivityController;
@@ -658,6 +660,20 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('/', [AccompanimentController::class, 'store'])->name('store');
         Route::get('medidas', [AccompanimentMeasuresController::class, 'index'])->name('measures');
         Route::get('organizacao', [AccompanimentOrganizationController::class, 'index'])->name('organization');
+
+        // Horários e apoios, e o diário de intervenção (incremento D). As MESMAS ações do
+        // Horário e das sessões das «outras atividades», atrás do módulo do acompanhamento:
+        // uma organização que tem a área e não tem as aulas também tem os seus apoios.
+        // As que levam `{timetableActivity}` ou `{timetableActivitySession}` só as abre o
+        // autor (404 aos outros) — ver AccompanimentRoutesAreClassifiedTest.
+        Route::get('horarios', [AccompanimentSupportController::class, 'index'])->name('supports.index');
+        Route::post('horarios/atividades', [AccompanimentSupportController::class, 'store'])->name('supports.store');
+        Route::put('horarios/atividades/{timetableActivity}', [AccompanimentSupportController::class, 'update'])->name('supports.update');
+        Route::delete('horarios/atividades/{timetableActivity}', [AccompanimentSupportController::class, 'destroy'])->name('supports.destroy');
+        Route::get('diario', [AccompanimentDiaryController::class, 'index'])->name('diary.index');
+        Route::get('diario/exportar', [AccompanimentDiaryController::class, 'export'])->name('diary.export');
+        Route::post('diario/sessoes', [AccompanimentDiaryController::class, 'store'])->name('diary.sessions.store');
+        Route::put('diario/sessoes/{timetableActivitySession}', [AccompanimentDiaryController::class, 'update'])->name('diary.sessions.update');
         Route::get('alunos/{student}', [AccompaniedStudentController::class, 'show'])->name('students.show');
         Route::get('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'editIdentification'])->name('students.identification.edit');
         Route::put('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'updateIdentification'])->name('students.identification.update');

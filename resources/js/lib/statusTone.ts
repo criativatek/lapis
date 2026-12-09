@@ -93,6 +93,8 @@ const TONES: Record<string, QualitativeTone> = {
     session_planned: 'neutral',
     session_prepared: 'blue',
     session_done: 'green',
+    // «Parcialmente realizada» (E13): aconteceu em parte — violeta, distinta de realizada e de não realizada.
+    session_partial: 'violet',
     session_not_held: 'amber',
 };
 

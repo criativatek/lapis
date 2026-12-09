@@ -2,12 +2,16 @@
 
 namespace App\Models;
 
+use App\Casts\ProtectedSessionSummary;
 use App\Models\Concerns\BelongsToOrganization;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -35,13 +39,20 @@ use Illuminate\Support\Carbon;
  * @property Carbon $occurs_on
  * @property string $starts_at
  * @property string $ends_at
+ * @property int|null $duration_minutes
  * @property string|null $summary
+ * @property string|null $next_steps
+ * @property bool $share_next_steps
  * @property TimetableActivitySessionStatus $status
+ * @property SessionNotHeldReason|null $not_held_reason
+ * @property bool $has_participants
+ * @property int|null $rescheduled_from_id
  * @property int|null $session_number
  */
 #[Fillable([
     'user_id', 'timetable_activity_id', 'activity_kind', 'activity_title', 'class_id', 'academic_year_id',
-    'occurs_on', 'starts_at', 'ends_at', 'summary', 'status', 'session_number',
+    'occurs_on', 'starts_at', 'ends_at', 'duration_minutes', 'summary', 'next_steps', 'share_next_steps',
+    'status', 'not_held_reason', 'has_participants', 'rescheduled_from_id', 'session_number',
 ])]
 class TimetableActivitySession extends Model
 {
@@ -67,7 +78,15 @@ class TimetableActivitySession extends Model
     {
         return [
             'occurs_on' => 'date',
+            'duration_minutes' => 'integer',
+            // Em claro sem participantes, cifrado com eles (ver o cast).
+            'summary' => ProtectedSessionSummary::class,
+            // Texto novo sobre crianças (E13, D9): cifrado desde a primeira escrita.
+            'next_steps' => 'encrypted',
+            'share_next_steps' => 'boolean',
             'status' => TimetableActivitySessionStatus::class,
+            'not_held_reason' => SessionNotHeldReason::class,
+            'has_participants' => 'boolean',
             'session_number' => 'integer',
         ];
     }
@@ -104,6 +123,49 @@ class TimetableActivitySession extends Model
         return $this->belongsTo(AcademicYear::class);
     }
 
+    /**
+     * Os registos por aluno desta sessão (E13, EE09). Uma linha aqui faz da
+     * sessão história do acompanhamento.
+     *
+     * @return HasMany<TimetableActivitySessionParticipant, $this>
+     */
+    public function participants(): HasMany
+    {
+        return $this->hasMany(TimetableActivitySessionParticipant::class);
+    }
+
+    /**
+     * As medidas ativas dos participantes a que esta sessão se liga (opcional).
+     *
+     * @return BelongsToMany<Intervention, $this>
+     */
+    public function interventions(): BelongsToMany
+    {
+        return $this->belongsToMany(Intervention::class, 'timetable_activity_session_interventions', 'timetable_activity_session_id', 'intervention_id')
+            ->withTimestamps();
+    }
+
+    /**
+     * A sessão original, quando esta foi criada ao reagendar uma que não se
+     * realizou.
+     *
+     * @return BelongsTo<TimetableActivitySession, $this>
+     */
+    public function rescheduledFrom(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'rescheduled_from_id');
+    }
+
+    /**
+     * A sessão em que esta foi reagendada, se houver.
+     *
+     * @return HasOne<TimetableActivitySession, $this>
+     */
+    public function rescheduledTo(): HasOne
+    {
+        return $this->hasOne(self::class, 'rescheduled_from_id');
+    }
+
     public function hasSummary(): bool
     {
         return trim((string) $this->summary) !== '';
@@ -115,7 +177,11 @@ class TimetableActivitySession extends Model
      */
     public function hasRecords(): bool
     {
-        return $this->hasSummary() || $this->status !== TimetableActivitySessionStatus::Planned;
+        return $this->hasSummary()
+            || $this->status !== TimetableActivitySessionStatus::Planned
+            || $this->rescheduled_from_id !== null
+            || $this->has_participants
+            || trim((string) $this->next_steps) !== '';
     }
 
     /**
@@ -126,8 +192,13 @@ class TimetableActivitySession extends Model
     {
         return $query->where(function (Builder $inner): void {
             $inner->where('status', '!=', TimetableActivitySessionStatus::Planned->value)
+                ->orWhereNotNull('rescheduled_from_id')
+                ->orWhere('has_participants', true)
                 ->orWhere(function (Builder $text): void {
                     $text->whereNotNull('summary')->where('summary', '!=', '');
+                })
+                ->orWhere(function (Builder $text): void {
+                    $text->whereNotNull('next_steps')->where('next_steps', '!=', '');
                 });
         });
     }
@@ -139,8 +210,13 @@ class TimetableActivitySession extends Model
     public function scopeWithoutRecords(Builder $query): Builder
     {
         return $query->where('status', TimetableActivitySessionStatus::Planned->value)
+            ->whereNull('rescheduled_from_id')
+            ->where('has_participants', false)
             ->where(function (Builder $inner): void {
                 $inner->whereNull('summary')->orWhere('summary', '');
+            })
+            ->where(function (Builder $inner): void {
+                $inner->whereNull('next_steps')->orWhere('next_steps', '');
             });
     }
 }

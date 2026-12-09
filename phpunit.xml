@@ -31,8 +31,14 @@
           510 MB (6028 tests) and reached 512 MB with the usage-metrics tests
           (6048), measured without a limit — growth of the suite, not a leak —
           and failed at the very end, writing the result cache.
+
+          1024M since 0.230.0: with ~10 280 tests the single process peaks at
+          ~735 MB reported (698 MB after the last class), measured without a
+          limit, and dies near the end in the zip-export tests at 768M. Measured
+          class by class against the previous main (691 MB peak, 697 classes):
+          ~1 MB per added test class, the suite average — growth, not a leak.
         -->
-        <ini name="memory_limit" value="768M"/>
+        <ini name="memory_limit" value="1024M"/>
         <env name="APP_ENV" value="testing"/>
         <env name="INERTIA_SSR_ENABLED" value="false"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>

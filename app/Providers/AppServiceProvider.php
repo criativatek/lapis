@@ -13,6 +13,7 @@ use App\Services\Import\Correction\CorrectionGridParserRegistry;
 use App\Services\Import\Correction\GenericSpreadsheetParser;
 use App\Services\Import\Correction\IntuitivoXlsxParser;
 use App\Services\Import\Correction\PlickersCsvParser;
+use App\Support\Accompaniment\SupportStartGuard;
 use App\Support\Characterisation\DecreeLaw54CodeResolver;
 use App\Support\Characterisation\LegalCodeResolver;
 use App\Support\Entitlements\Entitlements;
@@ -145,6 +146,7 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->registerOrganizationMembershipAbilities();
+        SupportStartGuard::register();
         $this->configureDefaults();
         $this->applyPlatformMailSettings();
         $this->applyPlatformAiSettings();

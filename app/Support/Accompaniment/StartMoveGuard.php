@@ -16,15 +16,25 @@ use Illuminate\Support\Carbon;
  */
 final class StartMoveGuard
 {
-    /** @var list<callable(Accompaniment, Carbon): ?string> */
+    /** @var array<int|string, callable(Accompaniment, Carbon): ?string> */
     private static array $checks = [];
 
     /**
+     * Com `$key`, o registo é IDEMPOTENTE: registar outra vez a mesma chave substitui, nunca
+     * acrescenta — um fornecedor de serviços que arranca em cada pedido (e em cada teste) não
+     * faz a lista crescer.
+     *
      * @param  callable(Accompaniment, Carbon): ?string  $check
      */
-    public static function register(callable $check): void
+    public static function register(callable $check, ?string $key = null): void
     {
-        self::$checks[] = $check;
+        if ($key === null) {
+            self::$checks[] = $check;
+
+            return;
+        }
+
+        self::$checks[$key] = $check;
     }
 
     /** Para os testes. */

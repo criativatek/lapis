@@ -57,12 +57,13 @@ trait BuildsAccompanimentFixtures
      */
     protected function grantAccompaniment(Organization $organization, bool $enabled = true): void
     {
-        OrganizationModuleOverride::withoutGlobalScope('organization')->create([
-            'organization_id' => $organization->getKey(),
-            'module_id' => Module::where('key', 'accompaniment')->firstOrFail()->getKey(),
-            'enabled' => $enabled,
-            'reason' => 'Teste de concessão.',
-        ]);
+        OrganizationModuleOverride::withoutGlobalScope('organization')->updateOrCreate(
+            [
+                'organization_id' => $organization->getKey(),
+                'module_id' => Module::where('key', 'accompaniment')->firstOrFail()->getKey(),
+            ],
+            ['enabled' => $enabled, 'reason' => 'Teste de concessão.'],
+        );
 
         app(Entitlements::class)->flush();
     }

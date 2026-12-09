@@ -5,13 +5,15 @@ namespace App\Models;
 /**
  * O estado do registo de UMA sessão de uma «outra atividade». Os valores são
  * estáveis (estão na CHECK da tabela e no backup); o rótulo é o que o professor
- * lê. «Preparada» não é um valor guardado: é a apresentação de `planned` quando
+ * lê. «Parcialmente realizada» (E13, EE09) é uma sessão que se fez só em parte,
+ * e conta como realizada para o resto (número, fecho). «Preparada» não é um valor guardado: é a apresentação de `planned` quando
  * já há texto — ver `presentation()`.
  */
 enum TimetableActivitySessionStatus: string
 {
     case Planned = 'planned';
     case Done = 'done';
+    case Partial = 'partial';
     case NotHeld = 'not_held';
 
     public function label(): string
@@ -19,8 +21,18 @@ enum TimetableActivitySessionStatus: string
         return match ($this) {
             self::Planned => 'Por realizar',
             self::Done => 'Realizada',
+            self::Partial => 'Parcialmente realizada',
             self::NotHeld => 'Não realizada',
         };
+    }
+
+    /**
+     * A sessão aconteceu (por inteiro ou em parte): é o que numera, fecha o
+     * ponto do dia e tem presenças.
+     */
+    public function wasHeld(): bool
+    {
+        return $this === self::Done || $this === self::Partial;
     }
 
     /**

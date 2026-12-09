@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Support\Accompaniment\StartMoveGuard;
 use App\Support\Release\BuildsSsrBundle;
 use Database\Seeders\ReferenceDataSeeder;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -28,6 +29,17 @@ abstract class TestCase extends BaseTestCase
         // shells out to npm — only SsrBundleFreshnessTest replaces this
         // per-test to exercise the rebuild-succeeds/fails/replaces-stale paths.
         $this->app->bind(BuildsSsrBundle::class, PassthroughSsrBundleBuilder::class);
+    }
+
+    /**
+     * O registo do guarda do início (estado estático) não passa de um teste para o seguinte:
+     * cada aplicação arranca e volta a registar o seu.
+     */
+    protected function tearDown(): void
+    {
+        StartMoveGuard::flush();
+
+        parent::tearDown();
     }
 
     /**

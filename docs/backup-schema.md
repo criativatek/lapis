@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 33 (atual) | `Supported` | Como a v32, acrescentando `accompaniments` (E13, incremento C): os **acompanhamentos de quem exporta** — a relação entre o profissional e um aluno (`ulid`, `professional_email`, o bloco `student`, `responsibility`, `starts_on`, `ends_on`, `ended_at`, `purpose`, `shared_note`). Só saem os do exportador e só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** não se restauram — as atribuições são o estado do destino — e a pré-visualização di-lo. Um aluno que o exportador só alcança pelo acompanhamento (sem turma sua) viaja dentro da linha, com a identificação que quem o registou escolheu, e restaura-se **sem inscrição**. Ausente num backup v≤32 ⇒ zero acompanhamentos, nunca um erro. Um backup v33 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os acompanhamentos em silêncio. Ver [Acompanhamentos (schema v31)](#acompanhamentos-schema-v33) |
+| 34 (atual) | `Supported` | Como a v33, acrescentando, às **outras atividades** do exportador, a **modalidade**, o **local** e os **participantes** de um apoio (`timetable_activities[].modality`, `.location`, `.participants[]`), e, às suas **sessões**, o **diário de intervenção** (`timetable_activity_occurrences[].duration_minutes`, `next_steps`, `share_next_steps`, `not_held_reason`, `rescheduled_from_ulid`, `intervention_ulids`, `participants[]`) e o estado **`partial`** (E13, incremento D). Os alunos de um apoio viajam como o bloco `student` dos acompanhamentos (`ulid`, `pseudonym_code`, `display_name` — este só enquanto o exportador ainda o pode ler). Só saem os do exportador e só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** as linhas que levam alunos não se restauram (`unsupported`, com a razão). Ausentes num backup v≤33 ⇒ nenhum apoio com participantes, nenhuma sessão com alunos, nunca um erro. Um backup v34 é recusado por código anterior (`UnsupportedNewer`): senão descartaria o diário em silêncio. Ver [Apoios e diário (schema v34)](#apoios-e-di%C3%A1rio-schema-v34) |
+| 33 | `LegacyCompatible` | Como a v32, acrescentando `accompaniments` (E13, incremento C): os **acompanhamentos de quem exporta** — a relação entre o profissional e um aluno (`ulid`, `professional_email`, o bloco `student`, `responsibility`, `starts_on`, `ends_on`, `ended_at`, `purpose`, `shared_note`). Só saem os do exportador e só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** não se restauram — as atribuições são o estado do destino — e a pré-visualização di-lo. Um aluno que o exportador só alcança pelo acompanhamento (sem turma sua) viaja dentro da linha, com a identificação que quem o registou escolheu, e restaura-se **sem inscrição**. Ausente num backup v≤32 ⇒ zero acompanhamentos, nunca um erro. Um backup v33 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os acompanhamentos em silêncio. Ver [Acompanhamentos (schema v31)](#acompanhamentos-schema-v33) |
 | 32 | `LegacyCompatible` | Como a v31, acrescentando três elementos opcionais e independentes a cada revisão de uma medida (`intervention_reviews[]`, D11): `implementation` (`as_planned`, `partially`, `not_implemented`, `undetermined`), `adequacy` (`adequate`, `partly_adequate`, `no_longer_adequate`, `undetermined`) e `decision` (`maintain`, `reformulate`, `reinforce`, `reduce`, `cease`, `propose_another`), todos `null` quando não registados (= «não avaliada», nunca um valor negativo). O fundamento da decisão é `notes`, que já viajava. Um valor fora da lista fechada é descartado para `null`, nunca adivinhado. `interventions[].expected_end_on` (fim previsto) já viajava e passa a ser escrito pelos formulários. Ausentes num backup v≤31 ⇒ `null`, e nada mais muda; o valor legado `effectiveness = needs_reformulation` restaura-se como está. Um backup v32 é recusado por código anterior (`UnsupportedNewer`): senão descartaria as decisões em silêncio |
 | 31 | `LegacyCompatible` | Como a v30, **sem campos novos**: acrescenta **valores** a dois campos que já existiam — `interventions[].support_measure_code` e `interventions[].support_measures[].code` passam a poder levar `psychopedagogical_tutoring` (artigo 8.º, n.º 4, alínea e)), `flexible_attendance_regime` (9.º, n.º 2, alínea f)) e `additional_differentiated_curricular_paths` (10.º, n.º 4, alínea f)) — e `legal_framework_code` (a estampa) pode ler `pt-inclusive-education-2027`: a redação do Decreto-Lei n.º 208/2026, de 3 de novembro, que produz efeitos a 2027-01-01. **Porque sobe a versão:** um valor novo num campo existente é um facto que um leitor v≤30 não saberia ler (tentaria gravar um código que o catálogo dele não tem), tal como `not_held` na v21 — por isso o código anterior recusa um backup v31 (`UnsupportedNewer`). Estampas e níveis copiam-se **tal como estão**, nunca se recalculam nem se convertem no restauro: uma medida de 2026 continua sob a redação de 2018, mesmo restaurada em 2027. **Linhas que a versão não sabe ler:** uma intervenção cujo nível, código de medida ou código de adaptação não existe neste catálogo (por exemplo, vinda de um ficheiro de uma versão posterior) fica **inválida** — a linha, nunca o ficheiro —, com a frase «Medida de suporte ou adaptação com um código que esta versão do Lapispro não conhece.»; nunca se grava um código que depois não se lê. Ausente/anterior (v≤30) ⇒ restaura como antes |
 | 30 | `LegacyCompatible` | Como a v29, acrescentando `assessment_profiles[].archived_at` (data ISO 8601, ou `null`): um **perfil arquivado** continua arquivado depois do restauro e não volta a ser sugerido para novas utilizações (9.3 de `docs/product-direction.md`). É um facto do perfil, não de uma versão: arquivar a **versão disponível** é o estado `retired` em `assessment_profile_versions[].status`, que o esquema já transportava. Quem arquivou não viaja, só o facto. Ausente num backup v≤29 ⇒ `null` (não arquivado), e nada mais muda. Um backup v30 é recusado por código anterior (`UnsupportedNewer`): senão descartaria o campo em silêncio e voltaria a sugerir um perfil arquivado |
@@ -62,10 +63,10 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 | 3 | `LegacyCompatible` | Só turmas/alunos/inscrições com `enrolled_on`; elementos de avaliação e classificações não existiam ainda no formato — linhas que os precisassem seriam `unsupported` |
 | 2 | `LegacyCompatible` | Como a 3, mas sem `enrollments[].enrolled_on` — uma inscrição sem essa data não pode ser **criada** em segurança |
 | < 2 | `Invalid` | Ficheiro recusado por inteiro |
-| > 33 | `UnsupportedNewer` | Ficheiro recusado por inteiro — backup de uma versão do Lapispro mais recente do que este código entende |
+| > 34 | `UnsupportedNewer` | Ficheiro recusado por inteiro — backup de uma versão do Lapispro mais recente do que este código entende |
 
 `App\Support\Import\Backup\BackupSchemaCompatibility` é a única fonte desta
-tabela em código (`CURRENT = 33`, `MINIMUM_SUPPORTED = 2`). Não existe
+tabela em código (`CURRENT = 34`, `MINIMUM_SUPPORTED = 2`). Não existe
 ramificação em nenhum ponto do pipeline com base em `schema_version` — cada
 coleção nova simplesmente está ausente (`?? []`) num backup mais antigo, e o
 pipeline trata "ausente" e "vazio" da mesma forma. Um backup v2 ou v3 continua
@@ -747,7 +748,7 @@ professor — direção de turma, apoio a alunos, clubes, reuniões, coordenaç�
 `recurring_lesson_slots`, e restaurá-las nunca cria uma `lessons`, um sumário
 nem uma linha de assiduidade.
 
-`timetable_activities` (dez chaves na v17; **doze desde a v19**, com `numbering_enabled` e `numbering_start`):
+`timetable_activities` (dez chaves na v17; **doze desde a v19**, com `numbering_enabled` e `numbering_start`; **quinze desde a v34**, ver [Apoios e diário](#apoios-e-di%C3%A1rio-schema-v34)):
 
 | Campo | Forma | Notas |
 |---|---|---|
@@ -773,7 +774,9 @@ pertencia a outra organização) reconhece-se pelo que é — tipo, designação
 horas e vigência — e é `existing`. Reimportar o mesmo backup não duplica nada.
 
 **Eliminação.** `user_id` e `organization_id` são `CASCADE`: uma configuração
-pessoal não bloqueia a eliminação da conta nem da organização.
+pessoal não bloqueia a eliminação da conta nem da organização. (Um apoio com
+participantes, desde a v34, deixa de ser «só pessoal»: ver
+[Apoios e diário](#apoios-e-di%C3%A1rio-schema-v34).)
 
 ## Outras atividades e as suas sessões (schema v19)
 
@@ -788,7 +791,7 @@ O `SecretScanner` recusa o ficheiro inteiro se alguma chave contiver `session`
 número `sequence_number`. Na base de dados e no código a entidade continua a
 chamar-se sessão.
 
-`timetable_activity_occurrences` (doze chaves, nem mais nem menos):
+`timetable_activity_occurrences` (doze chaves até à v33, nem mais nem menos; **dezanove desde a v34**, ver [Apoios e diário](#apoios-e-di%C3%A1rio-schema-v34)):
 
 | Campo | Forma | Notas |
 |---|---|---|
@@ -823,6 +826,49 @@ sessão volta como órfã com a cópia que leva.
 
 **Ordem.** As sessões escrevem-se depois das atividades. Um backup v≤18, com
 atividades e sem esta coleção, continua a restaurar sem tocar em nada.
+
+## Apoios e diário (schema v34)
+
+Os apoios do horário e o diário de intervenção (E13, incremento D; ver `docs/domain-model.md` §10.12)
+viajam **dentro** das duas coleções que já existiam — `timetable_activities` (v17) e
+`timetable_activity_occurrences` (v19, o nome evita a palavra «session», que o `SecretScanner` recusa) —,
+e a exportação continua a ser só do exportador.
+
+`timetable_activities[]` — três chaves novas (**quinze** no total):
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `modality` | `individual_support`, `group_support`, `in_class_intervention`, `professional_collaboration`, `other` ou `null` | Outro valor ⇒ a linha é `invalid`. |
+| `location` | texto até 80 caracteres, ou `null` | |
+| `participants` | lista (até 60) de `{student, starts_on, ends_on}` | `student` = `{ulid, pseudonym_code, display_name}` (`display_name` só se o exportador ainda o pode ler; senão `null`). `starts_on` é uma data que existe; `ends_on` é `null` ou uma data ≥ `starts_on` (a saída é o último dia). **Qualquer** entrada malformada invalida a **linha**, nunca o ficheiro. |
+
+`timetable_activity_occurrences[]` — sete chaves novas (**dezanove** no total), e `status` aceita `partial`:
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `duration_minutes` | inteiro 1–1440 ou `null` | `null` = a duração do horário. |
+| `next_steps` | texto até 4000 caracteres, ou `null` | Em claro no ficheiro, como o sumário; **cifrado** na base de dados de destino. |
+| `share_next_steps` | booleano | Ausente ⇒ `false`. |
+| `not_held_reason` | `students_absent`, `teacher_absent`, `school_activity`, `holiday_or_break`, `other` ou `null` | Só conta com `status = not_held`; noutro estado é descartado. |
+| `rescheduled_from_ulid` | ULID ou `null` | A sessão original, quando esta nasceu de um reagendamento. Ligada no fim do restauro; se a original não foi restaurada, fica sem ligação. |
+| `intervention_ulids` | lista (até 20) de ULIDs | As medidas ativas a que a sessão se liga. Só se ligam as que **existem** no destino; as restantes descartam-se sem erro. |
+| `participants` | lista (até 60) de `{student, presence, observation, share}` | `presence` ∈ `present`, `absent`, `partial`; `observation` até 2000 caracteres ou `null`; `share` booleano. O mesmo aluno duas vezes ⇒ linha `invalid`. |
+
+**Titular no restauro**: sempre a conta que importa (`author_email`, como antes). **Instituição**: uma
+atividade com participantes, e uma sessão com linhas por aluno, são `unsupported` («Numa instituição os
+alunos de um apoio são os atribuídos pelo responsável da organização: o que o ficheiro leva sobre eles não
+se restaura.») e nada é escrito nem criado; as atividades e sessões **sem** alunos restauram-se como antes
+(sessões de uma atividade que não se restaurou voltam órfãs, identificadas pela cópia). **Conta pessoal**:
+um aluno do ficheiro que este restauro não consegue restaurar torna a linha `invalid` («Um aluno deste
+apoio não pôde ser restaurado: a linha fica de fora.»); um aluno que o ficheiro não leva como seu resolve-se
+no destino (mesmo ulid, ou o mesmo pseudónimo) ou **cria-se sem turma** com a identificação do bloco, uma só
+vez por restauro.
+
+**A pré-visualização nunca vê o texto**: as linhas do plano não levam participantes, observações,
+próximos passos nem o sumário de uma sessão com alunos; o escritor lê-os do instantâneo canónico pelo ulid.
+**Idempotência**: como em v17/v19 (mesmo ulid, ou a mesma chave natural); reimportar não duplica nem recria
+alunos. **Ordem**: atividades → sessões (os participantes escrevem-se com cada uma; as ligações de
+reagendamento no fim). Um backup v33 restaura-se como antes, com coleções vazias.
 
 ## Retificações de classificações (schema v20)
 

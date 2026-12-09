@@ -15,7 +15,37 @@ export type AccompanimentNoticeRow = {
     shared_note: string | null;
 };
 
-defineProps<{ accompaniments: AccompanimentNoticeRow[] }>();
+/**
+ * O que um professor da turma lê dos APOIOS do aluno (E13, incremento D; D7): que
+ * tem um apoio, quando, em que modalidade e com que profissional — e só o que o
+ * autor MARCOU partilhar (observações individuais e próximos passos). Nunca o
+ * diário, nem notas por partilhar, nem outros alunos. Poucos itens, recentes:
+ * não é uma cronologia.
+ */
+export type SupportNoticeRow = {
+    weekday_label: string;
+    start_time: string;
+    end_time: string;
+    modality_label: string | null;
+    professional: string;
+};
+
+export type SupportSharedRow = {
+    occurs_on: string;
+    professional: string;
+    observation: string | null;
+    next_steps: string | null;
+};
+
+export type SupportNotice = {
+    supports: SupportNoticeRow[];
+    shared: SupportSharedRow[];
+};
+
+withDefaults(
+    defineProps<{ accompaniments?: AccompanimentNoticeRow[]; support?: SupportNotice | null }>(),
+    { accompaniments: () => [], support: null },
+);
 
 function since(date: string): string {
     const [year, month, day] = date.split('-');
@@ -26,7 +56,7 @@ function since(date: string): string {
 
 <template>
     <section
-        v-if="accompaniments.length > 0"
+        v-if="accompaniments.length > 0 || (support && (support.supports.length > 0 || support.shared.length > 0))"
         aria-labelledby="accompaniment-block-title"
         class="space-y-3 rounded-xl border border-border bg-muted/30 p-4"
         data-testid="accompaniment-block"
@@ -48,5 +78,29 @@ function since(date: string): string {
                 </p>
             </li>
         </ul>
+
+        <div v-if="support && support.supports.length > 0" class="space-y-1" data-testid="support-notice">
+            <p class="text-xs font-medium text-muted-foreground">Apoios</p>
+            <ul class="space-y-1 text-sm">
+                <li v-for="(row, index) in support.supports" :key="index">
+                    <span class="font-medium">{{ row.weekday_label }}, {{ row.start_time }}–{{ row.end_time }}</span>
+                    <span class="text-muted-foreground">
+                        <template v-if="row.modality_label"> · {{ row.modality_label }}</template>
+                        · {{ row.professional }}
+                    </span>
+                </li>
+            </ul>
+        </div>
+
+        <div v-if="support && support.shared.length > 0" class="space-y-2" data-testid="support-shared">
+            <p class="text-xs font-medium text-muted-foreground">Partilhado pelo profissional do apoio</p>
+            <div v-for="(row, index) in support.shared" :key="index" class="space-y-1 rounded-md bg-background p-3 text-sm">
+                <p class="text-xs text-muted-foreground">{{ since(row.occurs_on) }} · {{ row.professional }}</p>
+                <p v-if="row.observation" class="whitespace-pre-line">{{ row.observation }}</p>
+                <p v-if="row.next_steps" class="whitespace-pre-line">
+                    <span class="text-xs font-medium text-muted-foreground">Próximos passos: </span>{{ row.next_steps }}
+                </p>
+            </div>
+        </div>
     </section>
 </template>

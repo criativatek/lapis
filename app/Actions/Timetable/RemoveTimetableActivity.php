@@ -57,6 +57,16 @@ final class RemoveTimetableActivity
             }
 
             $locked->forceFill(['ends_on' => $endsOn])->save();
+
+            // Os participantes deixam o apoio com ele (E13): a saída é o último
+            // dia da vigência, e a história de quem lá esteve fica nas sessões.
+            foreach ($locked->participants()->get() as $participant) {
+                $limit = $endsOn < $participant->starts_on->toDateString() ? $participant->starts_on->toDateString() : $endsOn;
+
+                if ($participant->ends_on === null || $participant->ends_on->toDateString() > $limit) {
+                    $participant->forceFill(['ends_on' => $limit])->save();
+                }
+            }
             $locked->sessions()->withoutRecords()->whereDate('occurs_on', '>=', $from)->delete();
 
             return ['outcome' => 'closed', 'records' => $records, 'effective_from' => $from];
