@@ -267,7 +267,7 @@ class AccompanimentCreationTest extends TestCase
             $this->accompany($this->personal, $this->unenrolled($this->personal), $this->owner, $this->owner);
         }
 
-        $this->actAs($this->owner, $this->personal)->get('/acompanhamento')
+        $this->actAs($this->owner, $this->personal)->get('/acompanhamento/alunos')
             ->assertInertia(fn ($page) => $page->has('accompaniments', AccompanimentController::MAX_ROWS)->where('truncated', true));
     }
 

@@ -9,6 +9,7 @@ use App\Models\SessionPresence;
 use App\Models\TimetableActivity;
 use App\Models\TimetableActivitySession;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -46,8 +47,9 @@ class ActivitySessionRequest extends FormRequest
             Gate::forUser($user)->authorize('update', $activity);
         } elseif (is_string($this->input('activity_ulid')) && $this->input('activity_ulid') !== '') {
             // Uma atividade que não existe — ou de outra organização, que o âmbito
-            // global esconde — responde como a de um colega: 404, sem distinguir.
-            abort(404);
+            // global esconde — responde como a de um colega: a mesma recusa 404 da
+            // política, com o mesmo corpo, sem distinguir.
+            Response::denyAsNotFound()->authorize();
         }
 
         return true;

@@ -279,6 +279,13 @@ class SupportReadingTableTest extends TestCase
         $this->actAs($this->unrelated, $this->school)->post('/acompanhamento/diario/sessoes', ['activity_ulid' => $this->support->ulid, 'occurs_on' => '2026-10-20', 'action' => 'done'])->assertNotFound();
         $this->actAs($outsider, $own)->post('/acompanhamento/diario/sessoes', ['activity_ulid' => $this->support->ulid, 'occurs_on' => '2026-10-20', 'action' => 'done'])->assertNotFound();
 
+        // A atividade de um colega e uma que não existe respondem exatamente o mesmo.
+        $real = $this->actAs($this->unrelated, $this->school)->postJson('/acompanhamento/diario/sessoes', ['activity_ulid' => $this->support->ulid, 'occurs_on' => '2026-10-20', 'action' => 'done']);
+        $forged = $this->actAs($this->unrelated, $this->school)->postJson('/acompanhamento/diario/sessoes', ['activity_ulid' => '01ARZ3NDEKTSV4RRFFQ69G5FAV', 'occurs_on' => '2026-10-20', 'action' => 'done']);
+        $real->assertNotFound();
+        $forged->assertNotFound();
+        $this->assertSame($real->json('message'), $forged->json('message'));
+
         // Nada mudou: a sessão do autor continua intacta.
         $this->assertSame('done', $this->sessionOf($this->school, $this->support, '2026-10-13')->status->value);
         $this->assertNull($this->sessionOf($this->school, $this->support, '2026-10-20'));
