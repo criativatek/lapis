@@ -142,8 +142,8 @@ class ArchivedProfilePortabilityTest extends TestCase
         $file = $this->backupUpload();
         $json = $this->backupJson($file);
 
-        $this->assertSame(33, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(33, $json['schema_version']);
+        $this->assertSame(34, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(34, $json['schema_version']);
 
         $rows = collect($json['assessment_profiles'])->keyBy('name');
         $this->assertNull($rows['Perfil ativo fictício']['archived_at']);
