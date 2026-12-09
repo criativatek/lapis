@@ -58,11 +58,14 @@ class ClassMeasuresMapController extends Controller
         Gate::authorize('view', $class);
 
         $filters = $this->filters($request);
+        $adaptations = $this->adaptationsRequested($request);
 
         return Inertia::render('reports/class-documents/MeasuresMap', [
             'schoolClass' => $this->classPayload($class->loadMissing(['subject', 'academicYear'])),
-            'document' => $this->map->build($class, $filters['implemented'], $filters['planned']),
-            'filters' => $filters,
+            'document' => $this->map->build($class, $filters['implemented'], $filters['planned'], $adaptations),
+            // A chave só existe quando a secção foi pedida: o resto das
+            // páginas do mapa fica exatamente como era.
+            'filters' => $adaptations ? [...$filters, 'adaptations' => true] : $filters,
             'classes' => $this->teachingClasses(),
         ]);
     }
@@ -76,7 +79,7 @@ class ClassMeasuresMapController extends Controller
         Gate::authorize('view', $class);
 
         $filters = $this->filters($request);
-        $document = $this->map->build($class, $filters['implemented'], $filters['planned']);
+        $document = $this->map->build($class, $filters['implemented'], $filters['planned'], $this->adaptationsRequested($request));
 
         $bytes = $printer->print(
             View::make('reports.class-measures-map', ['document' => $document])->render(),
@@ -95,6 +98,7 @@ class ClassMeasuresMapController extends Controller
                 'students_with_measures' => $document['summary']['students_with_measures'],
                 'implemented' => $document['summary']['implemented'],
                 'planned' => $document['summary']['planned'],
+                'adaptations' => isset($document['adaptations']),
             ],
         );
 
@@ -136,6 +140,17 @@ class ClassMeasuresMapController extends Controller
         }
 
         return ['implemented' => $implemented, 'planned' => $planned];
+    }
+
+    /**
+     * «Adaptações à avaliação da turma»: uma secção do mesmo documento, pedida
+     * à parte e desligada por omissão (`adaptacoes=1`).
+     */
+    protected function adaptationsRequested(Request $request): bool
+    {
+        $request->validate(['adaptacoes' => ['nullable', Rule::in(['0', '1', 'true', 'false'])]]);
+
+        return filter_var($request->query('adaptacoes'), FILTER_VALIDATE_BOOLEAN);
     }
 
     protected function flag(mixed $value): bool

@@ -16,6 +16,16 @@ type Item = { label: string; framing: string | null; status: string | null; grou
 
 type StudentRow = { number: number | null; name: string; implemented: Item[]; planned: Item[] };
 
+type AdaptationsSection = {
+    title: string;
+    students: { number: number | null; name: string; adaptations: string[] }[];
+    class_wide: string[];
+    count: number;
+    is_empty: boolean;
+    empty_message: string;
+    criteria: string;
+};
+
 type MeasuresMapDocument = {
     title: string;
     subtitle: string;
@@ -44,6 +54,8 @@ type MeasuresMapDocument = {
     empty_message: string;
     notice: string;
     is_empty: boolean;
+    /** Só existe quando a secção foi pedida. */
+    adaptations?: AdaptationsSection;
 };
 
 type ColumnKey = 'implemented' | 'planned';
@@ -51,7 +63,7 @@ type ColumnKey = 'implemented' | 'planned';
 const props = defineProps<{
     classes: ClassOption[];
     schoolClass: ClassOption | null;
-    filters: { implemented: boolean; planned: boolean };
+    filters: { implemented: boolean; planned: boolean; adaptations?: boolean };
     document: MeasuresMapDocument | null;
 }>();
 
@@ -75,8 +87,13 @@ const classWideColumns = computed<ColumnKey[]>(() => {
     return document ? shownColumns.value.filter((key) => document.class_wide[key].length > 0) : [];
 });
 
-function filterQuery(filters: { implemented: boolean; planned: boolean }) {
-    return { implementadas: filters.implemented ? '1' : '0', a_implementar: filters.planned ? '1' : '0' };
+function filterQuery(filters: { implemented: boolean; planned: boolean; adaptations?: boolean }) {
+    return {
+        implementadas: filters.implemented ? '1' : '0',
+        a_implementar: filters.planned ? '1' : '0',
+        // Só viaja quando pedida: o resto dos endereços fica como era.
+        ...(filters.adaptations ? { adaptacoes: '1' } : {}),
+    };
 }
 
 const baseUrl = computed(() =>
@@ -90,7 +107,7 @@ const pdfHref = computed(() => {
 
     const query = filterQuery(props.filters);
 
-    return `${baseUrl.value}/pdf?implementadas=${query.implementadas}&a_implementar=${query.a_implementar}`;
+    return `${baseUrl.value}/pdf?implementadas=${query.implementadas}&a_implementar=${query.a_implementar}${query.adaptacoes ? '&adaptacoes=1' : ''}`;
 });
 
 function classLabel(option: ClassOption): string {
@@ -105,6 +122,18 @@ function changeClass(ulid: string | number | null): void {
     }
 
     router.get(`/reports/turma/${ulid}/mapa-de-medidas`, filterQuery(props.filters));
+}
+
+function toggleAdaptations(checked: boolean | 'indeterminate'): void {
+    if (!baseUrl.value || typeof checked !== 'boolean') {
+        return;
+    }
+
+    router.get(baseUrl.value, filterQuery({ ...props.filters, adaptations: checked }), {
+        replace: true,
+        preserveScroll: true,
+        preserveState: true,
+    });
 }
 
 function toggle(key: ColumnKey, checked: boolean | 'indeterminate'): void {
@@ -207,6 +236,14 @@ function studentHeading(student: StudentRow): string {
                                 @update:model-value="(value) => toggle('planned', value)"
                             />
                             {{ columnTitle('planned') }}
+                        </label>
+                        <label class="flex min-h-11 items-center gap-2 text-sm">
+                            <Checkbox
+                                id="measures-map-adaptations"
+                                :model-value="filters.adaptations === true"
+                                @update:model-value="toggleAdaptations"
+                            />
+                            Adaptações à avaliação
                         </label>
                     </template>
 
@@ -341,6 +378,33 @@ function studentHeading(student: StudentRow): string {
                             </div>
                         </li>
                     </ul>
+                </section>
+
+                <!-- Só designações do catálogo, nunca motivo, objetivo nem notas. -->
+                <section v-if="document.adaptations" class="mt-8 space-y-3" data-testid="adaptations-section">
+                    <h2 class="text-[0.95rem] leading-snug font-semibold">{{ document.adaptations.title }}</h2>
+                    <p v-if="document.adaptations.is_empty" class="text-sm text-muted-foreground">
+                        {{ document.adaptations.empty_message }}
+                    </p>
+                    <template v-else>
+                        <p v-if="document.adaptations.class_wide.length > 0" class="text-sm">
+                            <span class="font-medium">Para toda a turma:</span>
+                            {{ document.adaptations.class_wide.join('; ') }}
+                        </p>
+                        <ul v-if="document.adaptations.students.length > 0" class="divide-y divide-border border-y border-border">
+                            <li
+                                v-for="(student, index) in document.adaptations.students"
+                                :key="index"
+                                class="space-y-1 py-3 text-sm"
+                            >
+                                <p class="font-medium break-words">{{ studentHeading({ ...student, implemented: [], planned: [] }) }}</p>
+                                <ul class="space-y-0.5">
+                                    <li v-for="designation in student.adaptations" :key="designation">{{ designation }}</li>
+                                </ul>
+                            </li>
+                        </ul>
+                    </template>
+                    <p class="text-xs text-muted-foreground">{{ document.adaptations.criteria }}</p>
                 </section>
 
                 <div class="mt-10 space-y-1 border-t border-border pt-4 text-xs text-muted-foreground">
