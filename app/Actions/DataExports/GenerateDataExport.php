@@ -2364,6 +2364,11 @@ class GenerateDataExport
             'intervention_ulid' => $refs['interventionsById']->get($review->intervention_id)?->ulid,
             'reviewed_on' => $review->reviewed_on->toDateString(),
             'effectiveness' => $review->effectiveness?->value,
+            // v31: three optional, independent elements of a review. The grounds
+            // of a decision are `notes`, which already travels.
+            'implementation' => $review->implementation?->value,
+            'adequacy' => $review->adequacy?->value,
+            'decision' => $review->decision?->value,
             'notes' => $review->notes,
             'reviewed_by_email' => $this->authorEmail($review->reviewed_by, $refs),
         ];

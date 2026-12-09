@@ -3,6 +3,8 @@ import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import DeleteInstrumentButton from '@/components/instruments/DeleteInstrumentButton.vue';
+import AssessmentAdaptationsNotice from '@/components/interventions/AssessmentAdaptationsNotice.vue';
+import type { AssessmentAdaptations } from '@/components/interventions/AssessmentAdaptationsNotice.vue';
 import InstrumentForm from './InstrumentForm.vue';
 
 type Option = { id: number; label: string; default_purpose?: string };
@@ -26,6 +28,8 @@ type ItemRow = {
 type GroupRow = { ulid: string; label: string | null };
 
 const props = defineProps<{
+    /** Adaptações à avaliação dos alunos da turma (derivadas das medidas abertas); ausente quando não há. */
+    assessmentAdaptations?: AssessmentAdaptations;
     instrument: {
         ulid: string;
         title: string;
@@ -75,6 +79,7 @@ const initial = computed(() => ({
             :title="`Elemento de Avaliação — ${instrument.title}`"
             description="Grelha de correção — Defina os domínios, questões e cotações deste Elemento de Avaliação."
         />
+        <AssessmentAdaptationsNotice v-if="assessmentAdaptations" :adaptations="assessmentAdaptations" />
         <div v-if="can_delete" class="flex justify-end">
             <DeleteInstrumentButton :ulid="instrument.ulid" :title="instrument.title" />
         </div>

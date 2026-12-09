@@ -4,6 +4,7 @@ namespace App\Services\Reporting\Source;
 
 use App\Models\EvidenceRecord;
 use App\Models\Intervention;
+use App\Models\InterventionTargetType;
 use App\Models\Report;
 use App\Models\ReportScopeKind;
 use App\Models\SchoolClass;
@@ -188,9 +189,9 @@ class StudentReportSource extends ClassReportSource
         $interventions = Intervention::query()
             ->where('class_id', $class->id)
             ->where('available_for_reports', true)
-            ->where(fn ($query) => $query
-                ->where('enrollment_id', $report->enrollment_id)
-                ->orWhereNull('enrollment_id'))
+            // A regra única de alcance: individual, grupo (só participantes) ou
+            // turma — nunca «enrollment_id nulo = turma inteira».
+            ->forEnrollment((int) $report->enrollment_id)
             ->when($report->academic_period_id !== null, fn ($query) => $query
                 ->where(fn ($inner) => $inner
                     ->where('academic_period_id', $report->academic_period_id)
@@ -199,8 +200,11 @@ class StudentReportSource extends ClassReportSource
             ->orderBy('started_on')
             ->get();
 
-        $individual = $interventions->where('enrollment_id', $report->enrollment_id);
-        $classWide = $interventions->whereNull('enrollment_id');
+        // «Dirigidas a si» inclui as de grupo em que participa: o âmbito já foi
+        // decidido na consulta.
+        $isClassWide = fn (Intervention $intervention): bool => $intervention->target_type === InterventionTargetType::SchoolClass;
+        $classWide = $interventions->filter($isClassWide);
+        $individual = $interventions->reject($isClassWide);
 
         $byType = [];
 
@@ -259,9 +263,38 @@ class StudentReportSource extends ClassReportSource
                     // professor registou uma evolução parcial» is reportable
                     // because somebody wrote it; «a intervenção melhorou a
                     // escrita» is not (§26, §34).
-                    'appraisal' => $intervention->currentEffectiveness()?->label(),
+                    // Sem apreciação lê-se «Não avaliada» quando já houve revisões:
+                    // a ausência nunca se apresenta como um resultado.
+                    'appraisal' => $intervention->currentEffectiveness()?->label()
+                        ?? ($intervention->reviews->isEmpty() ? null : __('Não avaliada')),
                     'followups' => $intervention->reviews->count(),
+                    // Só quando existem: o fim de vigência que o professor indicou e
+                    // o que registou na revisão mais recente. Ausente nunca é
+                    // «não implementada» nem «sem decisão» — simplesmente não há.
+                    ...($intervention->expected_end_on === null ? [] : ['expected_end_on' => $intervention->expected_end_on->toDateString()]),
+                    ...$this->latestReviewFacts($intervention),
                 ])->all()),
         ];
+    }
+
+    /**
+     * Implementação, adequação e decisão da revisão mais recente, só os
+     * elementos que foram registados. Nunca a nota (texto sobre o aluno).
+     *
+     * @return array<string, string>
+     */
+    protected function latestReviewFacts(Intervention $intervention): array
+    {
+        $review = $intervention->reviews->first();
+
+        if ($review === null) {
+            return [];
+        }
+
+        return array_filter([
+            'implementation' => $review->implementation?->label(),
+            'adequacy' => $review->adequacy?->label(),
+            'decision' => $review->decision?->label(),
+        ], fn (?string $value): bool => $value !== null);
     }
 }

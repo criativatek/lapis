@@ -53,6 +53,27 @@ enum InterventionEffectiveness: string
     }
 
     /**
+     * Um valor anterior à decisão como campo próprio (D11): «reformular» é hoje
+     * uma DECISÃO da revisão, não uma apreciação do efeito. Continua válido e
+     * legível nas revisões antigas, com a mesma palavra; só deixa de ser
+     * oferecido numa revisão nova.
+     */
+    public function isLegacy(): bool
+    {
+        return $this === self::NeedsReformulation;
+    }
+
+    /**
+     * Os valores que uma revisão NOVA pode escolher.
+     *
+     * @return list<self>
+     */
+    public static function selectable(): array
+    {
+        return array_values(array_filter(self::cases(), fn (self $case): bool => ! $case->isLegacy()));
+    }
+
+    /**
      * @return list<array{value: string, label: string, short_label: string}>
      */
     public static function options(): array
@@ -61,6 +82,6 @@ enum InterventionEffectiveness: string
             'value' => $case->value,
             'label' => $case->label(),
             'short_label' => $case->shortLabel(),
-        ], self::cases());
+        ], self::selectable());
     }
 }

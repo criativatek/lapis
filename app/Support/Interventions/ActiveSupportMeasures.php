@@ -37,7 +37,9 @@ final class ActiveSupportMeasures
         $activeStatuses = [InterventionStatus::New->value, InterventionStatus::InProgress->value];
 
         return Intervention::query()
-            ->where('enrollment_id', $enrollment->getKey())
+            // Uma medida de grupo em que o aluno participa já o cobre: só as
+            // da turma inteira, que não nomeiam ninguém, ficam de fora.
+            ->tap(fn ($query) => MeasuresReachingEnrollment::constrain($query, (int) $enrollment->getKey(), includeClassWide: false))
             ->whereIn('status', $activeStatuses)
             ->where(function ($query) use ($code): void {
                 $query->where('support_measure_code', $code->value)

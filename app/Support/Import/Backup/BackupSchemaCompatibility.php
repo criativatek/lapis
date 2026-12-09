@@ -7,7 +7,12 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (31) is what GenerateDataExport writes today. Version 31 adds no
+ * CURRENT (32) is what GenerateDataExport writes today. Version 32 adds, to an
+ * `intervention_reviews` row, three optional and independent elements — `implementation`,
+ * `adequacy` and `decision` (closed lists, null when not recorded; the grounds of a decision are
+ * the review's own `notes`). A backup ≤31 reads them as null and restores as before; v32 is refused by
+ * earlier code (unsupported newer), which would otherwise drop the decisions in silence.
+ * Version 31 adds no
  * field: it adds VALUES to two that exist — `interventions[].support_measure_code` and
  * `interventions[].support_measures[].code` now also carry `psychopedagogical_tutoring`,
  * `flexible_attendance_regime` and `additional_differentiated_curricular_paths`
@@ -196,7 +201,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 31;
+    public const int CURRENT = 32;
 
     public const int MINIMUM_SUPPORTED = 2;
 

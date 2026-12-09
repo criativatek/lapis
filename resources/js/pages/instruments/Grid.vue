@@ -10,6 +10,8 @@ import DeleteInstrumentButton from '@/components/instruments/DeleteInstrumentBut
 import DomainAssignmentCallout from '@/components/instruments/DomainAssignmentCallout.vue';
 import type { DomainAssignment } from '@/components/instruments/DomainAssignmentCallout.vue';
 import StudentCommentButton from '@/components/instruments/StudentCommentButton.vue';
+import type { AssessmentAdaptations } from '@/components/interventions/AssessmentAdaptationsNotice.vue';
+import AssessmentAdaptationsNotice from '@/components/interventions/AssessmentAdaptationsNotice.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -130,6 +132,8 @@ const props = withDefaults(defineProps<{
     enrollmentExceptions?: { can_grant: boolean; granted_by_owner: boolean; url: string };
     /** Perguntas ainda sem domínio e o passo que o resolve (ver DomainAssignmentCallout). */
     domainAssignment?: DomainAssignment;
+    /** Adaptações à avaliação dos alunos da turma (derivadas das medidas abertas); ausente quando não há. */
+    assessmentAdaptations?: AssessmentAdaptations;
     /** As secções do teste; só se desenham quando há mais do que uma (um teste simples não mostra estrutura). */
     groups?: { ulid: string; label: string | null }[];
     items: Item[];
@@ -1905,6 +1909,9 @@ function revertCancellation(): void {
                 </Button>
             </div>
         </div>
+
+        <!-- Só designações, recolhido por omissão; ausente quando a turma não tem adaptações. -->
+        <AssessmentAdaptationsNotice v-if="assessmentAdaptations && !isCancelled" :adaptations="assessmentAdaptations" />
 
         <DomainAssignmentCallout
             v-if="domainAssignment"

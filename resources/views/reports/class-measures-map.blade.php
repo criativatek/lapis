@@ -229,6 +229,46 @@
     @endif
 @endif
 
+{{-- Secção opcional: só existe quando foi pedida. Só designações do catálogo. --}}
+@if (isset($document['adaptations']))
+    @php($adaptations = $document['adaptations'])
+    <h2>{{ $adaptations['title'] }}</h2>
+    @if ($adaptations['is_empty'])
+        <p class="empty">{{ $adaptations['empty_message'] }}</p>
+    @else
+        @if ($adaptations['class_wide'] !== [])
+            <p class="notes">{{ __('Para toda a turma') }}: {{ implode('; ', $adaptations['class_wide']) }}</p>
+        @endif
+        @if ($adaptations['students'] !== [])
+            <table class="map">
+                <thead>
+                    <tr>
+                        <th style="width: 30%;">{{ __('Aluno') }}</th>
+                        <th>{{ __('Adaptações à avaliação') }}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach ($adaptations['students'] as $student)
+                        <tr>
+                            <td class="student">
+                                {{ $student['number'] !== null ? __('N.º').' '.$student['number'].' · '.$student['name'] : $student['name'] }}
+                            </td>
+                            <td>
+                                <ul class="items">
+                                    @foreach ($student['adaptations'] as $designation)
+                                        <li><span class="item-label">{{ $designation }}</span></li>
+                                    @endforeach
+                                </ul>
+                            </td>
+                        </tr>
+                    @endforeach
+                </tbody>
+            </table>
+        @endif
+    @endif
+    <p class="notes">{{ $adaptations['criteria'] }}</p>
+@endif
+
 @if ($document['framework_legend'])
     <p class="notes">{{ $document['framework_legend'] }}</p>
 @endif

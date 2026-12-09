@@ -4,6 +4,7 @@ namespace App\Services\Reporting\Source;
 
 use App\Models\EvidenceRecord;
 use App\Models\Intervention;
+use App\Models\InterventionTargetType;
 use App\Models\Report;
 use App\Models\ReportScopeKind;
 use App\Models\SchoolClass;
@@ -11,6 +12,7 @@ use App\Services\Assessment\BuildClassStatistics;
 use App\Services\Assessment\PrimaryResultScope;
 use App\Services\Lessons\ClassAttendanceSummary;
 use App\Services\Lessons\ClassLessonRecord;
+use App\Support\Interventions\MeasuresReachingEnrollment;
 use Illuminate\Support\Collection;
 
 /**
@@ -470,7 +472,7 @@ class ClassReportSource implements ReportSource
             });
         }
 
-        $interventions = $query->with('domain')->orderBy('started_on')->get();
+        $interventions = $query->with(['domain', 'participants:enrollments.id'])->orderBy('started_on')->get();
 
         $byType = [];
 
@@ -504,8 +506,16 @@ class ClassReportSource implements ReportSource
 
         return [
             'total' => $interventions->count(),
-            'students_involved' => $interventions->whereNotNull('enrollment_id')->pluck('enrollment_id')->unique()->count(),
-            'class_wide' => $interventions->whereNull('enrollment_id')->count(),
+            // Quem as medidas nomeiam (pivô; coluna antiga só sem pivô) e a turma
+            // inteira decidida por `target_type`: um grupo também tem
+            // `enrollment_id` nulo e não é «a turma».
+            'students_involved' => $interventions
+                ->flatMap(fn (Intervention $intervention): array => MeasuresReachingEnrollment::participantIds($intervention))
+                ->unique()
+                ->count(),
+            'class_wide' => $interventions
+                ->filter(fn (Intervention $intervention): bool => $intervention->target_type === InterventionTargetType::SchoolClass)
+                ->count(),
             'types' => $byType,
             'concluded' => $interventions->filter(fn (Intervention $intervention) => $intervention->status->value === 'concluded')->count(),
             // Marked by the teacher for inclusion in the document itself, as

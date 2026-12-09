@@ -174,6 +174,7 @@ type InterventionRow = {
     concluded_on: string | null;
     domain: string | null;
     is_individual: boolean;
+    is_group?: boolean;
     needs_review: boolean;
     /** Recuperação / Consolidação / Melhoria — null on a row recorded before this existed (§8). */
     purpose: string | null;
@@ -1783,7 +1784,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                                 {{ row.status }}
                                 <template v-if="row.domain"> · {{ row.domain }}</template>
                                 <template v-if="row.frequency"> · {{ row.frequency }}</template>
-                                · {{ row.is_individual ? 'dirigida a este aluno' : 'dirigida à turma' }}
+                                · {{ row.is_group ? 'dirigida a um grupo em que participa' : row.is_individual ? 'dirigida a este aluno' : 'dirigida à turma' }}
                             </span>
 
                             <span
@@ -1802,6 +1803,8 @@ const PURPOSE_LABEL: Record<string, string> = {
                                 <span v-if="row.effectiveness" class="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
                                     {{ row.effectiveness }}
                                 </span>
+                                <!-- Acompanhamento sem apreciação: ausência nunca parece um resultado. -->
+                                <span v-else class="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Não avaliada</span>
                                 <span v-if="row.followup_count > 0" class="ml-1 text-muted-foreground">
                                     {{ row.followup_count }}
                                     {{ row.followup_count === 1 ? 'acompanhamento' : 'acompanhamentos' }}

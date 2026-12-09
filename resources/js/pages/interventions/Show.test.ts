@@ -129,6 +129,15 @@ function props(overrides: Record<string, unknown> = {}) {
         ],
         evaluationAdaptations: [{ value: 'extra_time', label: 'Tempo suplementar' }],
         effectivenessOptions: [{ value: 'effective', label: 'Evolução favorável observada', short_label: 'Evolução favorável' }],
+        implementationOptions: [
+            { value: 'as_planned', label: 'Como previsto' },
+            { value: 'undetermined', label: 'Ainda não é possível dizer' },
+        ],
+        adequacyOptions: [{ value: 'adequate', label: 'Continua adequada às necessidades' }],
+        decisionOptions: [
+            { value: 'maintain', label: 'Manter', requires_grounds: false },
+            { value: 'cease', label: 'Cessar', requires_grounds: true },
+        ],
         statusOptions: [
             { value: 'new', label: 'Planeada' },
             { value: 'in_progress', label: 'Em curso' },
@@ -191,6 +200,7 @@ function intervention(overrides: Record<string, unknown> = {}) {
         creator_name: 'Ana Martins',
         started_on: '2026-09-01',
         expected_end_on: null,
+        validity_ended: false,
         concluded_on: null,
         available_for_reports: true,
         legal_framing: {
@@ -806,5 +816,161 @@ describe('Estratégias e Medidas — a data de início escolhe a redação da le
 
         // A redação que enquadrou o registo aparece, discreta, ao lado dele.
         expect(wrapper.find('[data-testid="legal-wording"]').text()).toBe('DL 54/2018, na redação do DL 62/2023');
+    });
+});
+
+describe('Estratégias e Medidas — revisão: implementação, adequação e decisão (D11)', () => {
+    function buttonText(wrapper: VueWrapper, text: string) {
+        return wrapper.findAll('button').find((button) => button.text().includes(text));
+    }
+
+    it('keeps the three new elements collapsed so a quick review stays quick', async () => {
+        const wrapper = render({ interventions: [intervention()] });
+
+        await buttonText(wrapper, '+ Acompanhamento')!.trigger('click');
+
+        const toggle = buttonText(wrapper, 'Implementação, adequação e decisão')!;
+        expect(toggle.attributes('aria-expanded')).toBe('false');
+        expect(wrapper.text()).not.toContain('A medida está a ser feita como previsto?');
+
+        await toggle.trigger('click');
+
+        expect(toggle.attributes('aria-expanded')).toBe('true');
+        expect(wrapper.text()).toContain('A medida está a ser feita como previsto?');
+        expect(wrapper.text()).toContain('Continua adequada ao aluno?');
+        // Ausência = «não avaliada», nunca um valor negativo.
+        expect(wrapper.text()).toContain('Não avaliada');
+        expect(wrapper.text()).toContain('Sem decisão registada');
+        // O alvo táctil tem pelo menos 44 px.
+        expect(toggle.classes()).toContain('min-h-11');
+    });
+
+    it('asks for the grounds when a decision other than keep is chosen', async () => {
+        const wrapper = render({ interventions: [intervention()] });
+
+        await buttonText(wrapper, '+ Acompanhamento')!.trigger('click');
+        await buttonText(wrapper, 'Implementação, adequação e decisão')!.trigger('click');
+
+        const reviewForm = mocks.forms[1] as { decision: string | null };
+        reviewForm.decision = 'cease';
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.find('textarea[placeholder="Fundamento da decisão (obrigatório)."]').exists()).toBe(true);
+    });
+
+    it('shows only what was recorded in the history, with the legacy appraisal marked and nothing hidden', () => {
+        const wrapper = render({
+            interventions: [
+                intervention({
+                    reviews: [
+                        {
+                            ulid: 'r2',
+                            reviewed_on: '2026-10-20',
+                            effectiveness: null,
+                            effectiveness_label: null,
+                            effectiveness_legacy: false,
+                            implementation: 'as_planned',
+                            implementation_label: 'Como previsto',
+                            adequacy: null,
+                            adequacy_label: null,
+                            decision: 'cease',
+                            decision_label: 'Cessar',
+                            notes: 'Já não é necessária.',
+                        },
+                        {
+                            ulid: 'r1',
+                            reviewed_on: '2026-10-01',
+                            effectiveness: 'needs_reformulation',
+                            effectiveness_label: 'Necessita de reformulação',
+                            effectiveness_legacy: true,
+                            implementation: null,
+                            implementation_label: null,
+                            adequacy: null,
+                            adequacy_label: null,
+                            decision: null,
+                            decision_label: null,
+                            notes: null,
+                        },
+                    ],
+                }),
+            ],
+        });
+
+        const text = wrapper.text();
+        expect(text).toContain('Implementação: Como previsto');
+        expect(text).toContain('Decisão: Cessar');
+        expect(text).not.toContain('Adequação:');
+        expect(text).toContain('Necessita de reformulação');
+        expect(text).toContain('(registo anterior)');
+        // A decisão não muda o estado: a página di-lo e não age sozinha.
+        expect(text).toContain('A decisão não alterou o estado da medida');
+    });
+
+    it('shows the end of validity, the cue past it, and who registered the measure', () => {
+        const wrapper = render({
+            interventions: [intervention({ expected_end_on: '2026-10-31', validity_ended: true })],
+        });
+
+        expect(wrapper.text()).toContain('Vigência terminada — rever');
+        expect(wrapper.text()).toContain('Vigência até');
+        expect(wrapper.text()).toContain('Registada por Ana Martins');
+    });
+
+    it('offers the end of validity as an optional date in the form', () => {
+        const wrapper = render();
+
+        const field = wrapper.find('#expected-end-on');
+        expect(field.exists()).toBe(true);
+        expect(field.attributes('type')).toBe('date');
+        expect(wrapper.text()).toContain('Fim previsto');
+    });
+
+    it('gives every control of the review form a touch target of at least 44 px on small screens, keeping desktop sizes', async () => {
+        const wrapper = render({ interventions: [intervention()] });
+
+        await buttonText(wrapper, '+ Acompanhamento')!.trigger('click');
+        await buttonText(wrapper, 'Implementação, adequação e decisão')!.trigger('click');
+
+        const form = wrapper.findAll('button').find((button) => button.text() === 'Guardar acompanhamento')!.element.closest('div.space-y-2')!;
+        const inForm = (selector: string) => wrapper.findAll(selector).filter((node) => form.contains(node.element));
+        const controls = [
+            ...inForm('input[type="date"]'),
+            ...inForm('select'),
+            buttonText(wrapper, 'Guardar acompanhamento')!,
+            buttonText(wrapper, 'Cancelar')!,
+            buttonText(wrapper, 'Concluir')!,
+        ];
+
+        expect(controls.length).toBeGreaterThanOrEqual(8);
+
+        for (const control of controls) {
+            expect(control.classes(), control.html()).toContain('min-h-11');
+            expect(control.classes().some((name) => name === 'sm:min-h-9'), control.html()).toBe(true);
+        }
+
+        expect(wrapper.find('#expected-end-on').classes()).toContain('min-h-11');
+    });
+
+    it('shows «Não avaliada» for a review that recorded no appraisal, in the history and in the list row', () => {
+        const review = {
+            ulid: 'r1',
+            reviewed_on: '2026-10-01',
+            effectiveness: null,
+            effectiveness_label: null,
+            effectiveness_legacy: false,
+            implementation: null,
+            implementation_label: null,
+            adequacy: null,
+            adequacy_label: null,
+            decision: null,
+            decision_label: null,
+            notes: null,
+        };
+        const wrapper = render({ interventions: [intervention({ followup_count: 1, reviews: [review] })] });
+
+        expect(wrapper.text().match(/Não avaliada/g)).toHaveLength(2);
+
+        const without = render({ interventions: [intervention()] });
+        expect(without.text()).not.toContain('Não avaliada');
     });
 });
