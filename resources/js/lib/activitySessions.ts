@@ -1,3 +1,4 @@
+import { router } from '@inertiajs/vue3';
 import {
     CircleCheck,
     CircleDashed,
@@ -159,4 +160,26 @@ const dateFormatter = new Intl.DateTimeFormat('pt-PT', {
 /** «ter., 13 de out.» a partir de `Y-m-d`. */
 export function activitySessionDateLabel(date: string): string {
     return dateFormatter.format(new Date(`${date}T12:00:00Z`));
+}
+
+/**
+ * «Realizada — todos presentes»: UM pedido, nenhum campo — o mesmo no Diário e na
+ * «Visão geral» do Acompanhamento. A identificação da sessão (a ulid, ou a
+ * atividade e a data) não é um campo escrito. Só o autor a pode guardar (o
+ * servidor responde 404 a todos os outros).
+ */
+export function quickDoneSupport(session: Pick<SupportSessionItem, 'session_ulid' | 'activity_ulid' | 'occurs_on'>): void {
+    const options = { preserveScroll: true };
+
+    if (session.session_ulid !== null) {
+        router.put(`/acompanhamento/diario/sessoes/${session.session_ulid}`, { action: 'done' }, options);
+
+        return;
+    }
+
+    router.post(
+        '/acompanhamento/diario/sessoes',
+        { activity_ulid: session.activity_ulid, occurs_on: session.occurs_on, action: 'done' },
+        options,
+    );
 }

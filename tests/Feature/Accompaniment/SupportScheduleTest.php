@@ -357,7 +357,7 @@ class SupportScheduleTest extends TestCase
         $activity = $this->support($this->teacher, $this->organization);
         $this->join($this->organization, $activity, $student);
 
-        $this->actAs($this->teacher, $this->organization)->get('/acompanhamento')->assertOk()->assertInertia(fn ($page) => $page
+        $this->actAs($this->teacher, $this->organization)->get('/acompanhamento/alunos')->assertOk()->assertInertia(fn ($page) => $page
             ->where('accompaniments.0.next_support.weekday_label', 'terça-feira')
             ->where('accompaniments.0.next_support.start_time', '10:00')
             ->where('accompaniments.0.next_support.modality_label', 'Apoio em grupo'));

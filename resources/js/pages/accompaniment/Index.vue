@@ -44,7 +44,7 @@ function date(value: string): string {
 }
 
 function setFilter(filter: Props['filter']): void {
-    router.get('/acompanhamento', { estado: filter === 'vigentes' ? undefined : filter }, { replace: true, preserveState: true });
+    router.get('/acompanhamento/alunos', { estado: filter === 'vigentes' ? undefined : filter }, { replace: true, preserveState: true });
 }
 
 function end(row: AccompanimentRow): void {

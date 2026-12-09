@@ -259,7 +259,7 @@ class AccompanimentController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Acompanhamento criado.']);
 
-        return redirect()->route('accompaniment.index', $institutional ? ['estado' => 'vigentes'] : []);
+        return redirect()->route('accompaniment.list', $institutional ? ['estado' => 'vigentes'] : []);
     }
 
     public function edit(Request $request, Accompaniment $accompaniment): Response
@@ -294,7 +294,7 @@ class AccompanimentController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Acompanhamento atualizado.']);
 
-        return redirect()->route('accompaniment.index');
+        return redirect()->route('accompaniment.list');
     }
 
     public function end(Request $request, Accompaniment $accompaniment): RedirectResponse

@@ -4,15 +4,19 @@ import { computed } from 'vue';
 
 /**
  * A sub-navegação da área «Acompanhamento» (E13, D10). SÓ mostra os separadores
- * que existem: «Alunos acompanhados», «Horários e apoios», «Diário» e «Medidas e
- * adaptações» nesta versão, e «Acompanhamentos da organização» para quem gere as
- * atribuições de uma instituição. Os restantes (visão geral, agenda) entram
- * quando o seu incremento existir — nada de marcadores «em breve».
+ * que existem: «Visão geral» (a porta da área), «Alunos acompanhados», «Horários
+ * e apoios», «Diário» e «Medidas e adaptações», e «Acompanhamentos da
+ * organização» para quem gere as atribuições de uma instituição.
+ *
+ * NÃO HÁ UM SEPARADOR «AGENDA E PENDÊNCIAS»: a agenda do dia, o que está por
+ * registar, as próximas sessões e os prazos já são as secções da «Visão geral»,
+ * e uma segunda página mais vazia só duplicaria o que ali está. Nada de
+ * marcadores «em breve».
  *
  * Os alvos têm no mínimo 44 px de altura (telemóvel) e a faixa desliza na
  * horizontal em vez de quebrar.
  */
-type Tab = 'students' | 'supports' | 'diary' | 'measures' | 'organization';
+type Tab = 'overview' | 'students' | 'supports' | 'diary' | 'measures' | 'organization';
 
 const props = defineProps<{
     current: Tab;
@@ -21,7 +25,8 @@ const props = defineProps<{
 
 const tabs = computed(() => {
     const list: { key: Tab; label: string; href: string }[] = [
-        { key: 'students', label: 'Alunos acompanhados', href: '/acompanhamento' },
+        { key: 'overview', label: 'Visão geral', href: '/acompanhamento' },
+        { key: 'students', label: 'Alunos acompanhados', href: '/acompanhamento/alunos' },
         { key: 'supports', label: 'Horários e apoios', href: '/acompanhamento/horarios' },
         { key: 'diary', label: 'Diário', href: '/acompanhamento/diario' },
         { key: 'measures', label: 'Medidas e adaptações', href: '/acompanhamento/medidas' },

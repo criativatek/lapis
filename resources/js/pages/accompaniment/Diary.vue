@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { quickDoneSupport } from '@/lib/activitySessions';
 import type { SupportOption, SupportSessionItem } from '@/lib/activitySessions';
 
 /**
@@ -58,26 +59,6 @@ const dialogOpen = ref(false);
 function open(session: SupportSessionItem): void {
     opened.value = session;
     dialogOpen.value = true;
-}
-
-/**
- * «Realizada — todos presentes»: UM pedido, nenhum campo. A identificação da
- * sessão (a atividade e a data, ou a ulid) não é um campo escrito.
- */
-function quickDone(session: SupportSessionItem): void {
-    const options = { preserveScroll: true };
-
-    if (session.session_ulid !== null) {
-        router.put(`/acompanhamento/diario/sessoes/${session.session_ulid}`, { action: 'done' }, options);
-
-        return;
-    }
-
-    router.post(
-        '/acompanhamento/diario/sessoes',
-        { activity_ulid: session.activity_ulid, occurs_on: session.occurs_on, action: 'done' },
-        options,
-    );
 }
 
 const weekOnly = computed(() =>
@@ -159,7 +140,7 @@ const nothingToRegister = computed(
                 show-date
                 :read-only="impersonating"
                 @open="open(session)"
-                @quick="quickDone(session)"
+                @quick="quickDoneSupport(session)"
             />
         </section>
 
@@ -171,7 +152,7 @@ const nothingToRegister = computed(
                 :session="session"
                 :read-only="impersonating"
                 @open="open(session)"
-                @quick="quickDone(session)"
+                @quick="quickDoneSupport(session)"
             />
         </section>
 
@@ -193,7 +174,7 @@ const nothingToRegister = computed(
                 show-date
                 :read-only="impersonating"
                 @open="open(session)"
-                @quick="quickDone(session)"
+                @quick="quickDoneSupport(session)"
             />
         </section>
 
