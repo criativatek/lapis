@@ -8,6 +8,7 @@ use App\Services\Reporting\ComposedSection;
 use App\Services\Reporting\Narrative\Absence;
 use App\Services\Reporting\Narrative\Phrase;
 use App\Services\Reporting\ReportContext;
+use Illuminate\Support\Carbon;
 
 /**
  * «Registos e intervenções» for one student.
@@ -147,6 +148,9 @@ class StudentRecordsComposer implements SectionComposer
                 (string) ($intervention['title'] ?? ''),
                 $intervention['domain'] === null ? null : 'domínio de '.$intervention['domain'],
                 $intervention['status'] === null ? null : mb_strtolower((string) $intervention['status']),
+                isset($intervention['expected_end_on'])
+                    ? 'vigência até '.Carbon::parse((string) $intervention['expected_end_on'])->format('d/m/Y')
+                    : null,
             ]);
 
             return '— '.implode(', ', $parts).'.';

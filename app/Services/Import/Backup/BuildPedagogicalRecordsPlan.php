@@ -374,6 +374,8 @@ class BuildPedagogicalRecordsPlan
             if ($lookups['elsewhere']->has($row['ulid']) && $intervention['classification'] === 'existing') {
                 $match = $candidates->first(fn (InterventionReview $review): bool => $review->intervention_id === $intervention['existing_id']
                     && $review->reviewed_on->toDateString() === $row['reviewed_on'] && $review->effectiveness?->value === $row['effectiveness']
+                    && $review->implementation?->value === $row['implementation'] && $review->adequacy?->value === $row['adequacy']
+                    && $review->decision?->value === $row['decision']
                     && $review->notes === $row['notes']);
 
                 if ($match !== null) {
@@ -383,7 +385,8 @@ class BuildPedagogicalRecordsPlan
 
             return [
                 'ulid' => $row['ulid'], 'classification' => 'new', 'reason' => null, 'preserve_ulid' => ! $lookups['elsewhere']->has($row['ulid']), 'intervention_ulid' => $row['intervention_ulid'],
-                'reviewed_on' => $row['reviewed_on'], 'effectiveness' => $row['effectiveness'], 'notes' => $row['notes'], 'reviewed_by' => $authorId,
+                'reviewed_on' => $row['reviewed_on'], 'effectiveness' => $row['effectiveness'],
+                'implementation' => $row['implementation'], 'adequacy' => $row['adequacy'], 'decision' => $row['decision'], 'notes' => $row['notes'], 'reviewed_by' => $authorId,
                 'author_unresolved' => $authorId === null,
                 'notice' => $authorId === null ? $this->unresolvedAuthorNotice('desta revisão') : null,
             ];

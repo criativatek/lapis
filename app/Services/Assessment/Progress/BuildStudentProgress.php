@@ -10,6 +10,7 @@ use App\Models\EvidenceRecord;
 use App\Models\Instrument;
 use App\Models\InterimAssessment;
 use App\Models\Intervention;
+use App\Models\InterventionTargetType;
 use App\Models\SchoolClass;
 use App\Services\Assessment\BuildClassStatistics;
 use App\Services\Assessment\BuildResultsProgression;
@@ -938,9 +939,9 @@ class BuildStudentProgress
     {
         $interventions = Intervention::query()
             ->where('class_id', $class->getKey())
-            ->where(fn ($query) => $query
-                ->where('enrollment_id', $enrollment->getKey())
-                ->orWhereNull('enrollment_id'))
+            // Individual, grupo (só participantes) ou turma — ver
+            // MeasuresReachingEnrollment. Nunca «enrollment_id nulo = turma».
+            ->forEnrollment((int) $enrollment->getKey())
             ->with(['domain', 'reviews'])
             ->orderByDesc('started_on')
             ->orderByDesc('id')
@@ -949,7 +950,7 @@ class BuildStudentProgress
         $rows = [];
 
         foreach ($interventions as $intervention) {
-            $rows[] = [
+            $row = [
                 'ulid' => $intervention->ulid,
                 // The strategy the teacher named, falling back to the title and
                 // then to the catalogue type. Never a code (§35).
@@ -974,7 +975,7 @@ class BuildStudentProgress
                 'domain' => $intervention->domain?->name,
                 // «Dirigida a si» and «dirigida à turma» are different facts
                 // about the same student, and the screen says which.
-                'is_individual' => $intervention->enrollment_id !== null,
+                'is_individual' => $intervention->target_type !== InterventionTargetType::SchoolClass,
                 // The date the teacher chose, and nothing else — never a rule
                 // like "30 days without follow-up" (see Intervention::needsReview()).
                 'needs_review' => $intervention->needsReview(),
@@ -986,6 +987,15 @@ class BuildStudentProgress
                 'frequency' => $intervention->frequency,
                 'tracking_indicator' => $intervention->tracking_indicator,
             ];
+
+            // Uma medida de grupo é dirigida a si e a mais colegas: a linha diz-o
+            // em vez de a apresentar como «da turma». Só quando é verdade, para
+            // que as restantes linhas fiquem exatamente como estavam.
+            if ($intervention->target_type === InterventionTargetType::Group) {
+                $row['is_group'] = true;
+            }
+
+            $rows[] = $row;
         }
 
         return [

@@ -70,7 +70,7 @@ export type PendingWork = {
     classifications: { class: TurmaRef; proposed: number; confirmed: number; href: string }[];
     corrections: { items: { ulid: string; title: string; applied_on: string | null; pending_students: number; applicable_students: number; class: TurmaRef; href: string }[]; applied_without_correction: number };
     record_alerts: { count: number; href: string } | null;
-    reviews: { ulid: string; title: string; target_label: string; review_on: string | null; support_measure_level: string | null; class: TurmaRef; href: string }[];
+    reviews: { ulid: string; title: string; target_label: string; review_on: string | null; support_measure_level: string | null; class: TurmaRef; href: string; validity_ended?: boolean; expected_end_on?: string | null }[];
     per_class: Record<string, { summaries_missing: number; classifications_proposed: number; classifications_confirmed: number; corrections: number; alerts: number; reviews: number }>;
     counts: { summaries_missing: number; classifications_proposed: number; classifications_confirmed: number; corrections: number; record_alerts: number; reviews: number };
 };
@@ -282,7 +282,9 @@ export function buildQueue(pending: PendingWork, today: string): QueueItem[] {
             key: `review-${review.ulid}`,
             kind: 'review',
             title: `Rever a medida de ${review.target_label} — ${review.class.label}`,
-            detail: `${review.title}${review.review_on ? ` · revisão prevista para ${dateLabel(review.review_on, today)}` : ''} · em atraso`,
+            detail: review.validity_ended && review.expected_end_on
+                ? `${review.title} · vigência terminada em ${dateLabel(review.expected_end_on, today)} — rever`
+                : `${review.title}${review.review_on ? ` · revisão prevista para ${dateLabel(review.review_on, today)}` : ''} · em atraso`,
             action: 'Rever',
             href: review.href,
             class: review.class,

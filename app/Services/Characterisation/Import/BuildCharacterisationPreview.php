@@ -12,6 +12,7 @@ use App\Support\Characterisation\CharacterisationSection;
 use App\Support\Characterisation\CodeResolution;
 use App\Support\Characterisation\LegalCodeResolver;
 use App\Support\Characterisation\SuggestAcronymCorrection;
+use App\Support\Interventions\MeasuresReachingEnrollment;
 
 /**
  * Turns a table into a proposal: who each row is about, what it says, and where
@@ -432,7 +433,9 @@ class BuildCharacterisationPreview
 
         /** @var list<string> */
         return Intervention::query()
-            ->where('enrollment_id', $enrollment->getKey())
+            // Individual ou de grupo em que o aluno participa (mesma regra do
+            // resto da aplicação); nunca as da turma inteira.
+            ->tap(fn ($query) => MeasuresReachingEnrollment::constrain($query, (int) $enrollment->getKey(), includeClassWide: false))
             ->whereIn('support_measure_code', $codes)
             ->whereIn('status', [InterventionStatus::New->value, InterventionStatus::InProgress->value])
             ->pluck('support_measure_code')

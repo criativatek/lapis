@@ -75,6 +75,20 @@ describe('dashboard — a fila', () => {
         expect(queue[6]?.title).toBe('2 sumários anteriores por registar');
     });
 
+    it('uma medida com a vigência terminada pede só para ser revista, sem a dar por fechada', () => {
+        const pending: PendingWork = {
+            ...emptyPending,
+            reviews: [{ ulid: 'i2', title: 'Tempo suplementar', target_label: 'João M.', review_on: null, support_measure_level: null, class: turma, href: '/classes/c7a/interventions', validity_ended: true, expected_end_on: '2026-10-10' }],
+        };
+
+        const item = buildQueue(pending, '2026-10-26')[0];
+
+        expect(item?.kind).toBe('review');
+        expect(item?.detail).toContain('vigência terminada');
+        expect(item?.detail).toContain('rever');
+        expect(item?.detail).not.toContain('em atraso');
+    });
+
     it('uma fila vazia com turmas e nada por registar é o fecho', () => {
         const dashboard = data();
         const queue = buildQueue(dashboard.pending, '2026-10-26');
