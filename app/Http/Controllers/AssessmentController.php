@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\AcademicPeriod;
+use App\Models\AcademicYear;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Assessment\AssessmentSummaryQuery;
+use App\Support\Retention\ResolveSelectedAcademicYear;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -24,14 +26,25 @@ class AssessmentController extends Controller
 {
     public function __construct(protected AssessmentSummaryQuery $summary) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request, ResolveSelectedAcademicYear $resolveYear): Response
     {
         $status = $request->query('status');
         $purpose = $request->query('purpose');
         $academicPeriodId = $request->query('period') !== null ? (int) $request->query('period') : null;
 
+        // O ano letivo escolhido no chip é o contexto da lista, como em «Turmas»: por omissão só
+        // os elementos desse ano; `?ano=todos` mostra todos. Sem ano resolvido não há nada a filtrar.
+        $selectedYear = $resolveYear->forRequest(AcademicYear::query()->get(), $request);
+        $yearId = $selectedYear !== null && $request->query('ano') !== 'todos' ? (int) $selectedYear->getKey() : null;
+        $showAllYears = $yearId === null;
+
         return Inertia::render('assessments/Index', [
-            'assessments' => $this->summary->listFor($this->user(), $status, $purpose, $academicPeriodId),
+            'assessments' => $this->summary->listFor($this->user(), $status, $purpose, $academicPeriodId, $yearId),
+            'yearFilter' => [
+                'label' => $selectedYear?->label,
+                'showingAll' => $showAllYears,
+                'otherYearsCount' => $yearId === null ? 0 : $this->summary->countOutsideYear($this->user(), $yearId),
+            ],
             'filters' => ['status' => $status, 'purpose' => $purpose, 'period' => $academicPeriodId],
             'statusOptions' => array_map(
                 fn (InstrumentStatus $case) => ['value' => $case->value, 'label' => $case->label()],
@@ -43,8 +56,8 @@ class AssessmentController extends Controller
                 ['value' => 'summative', 'label' => AssessmentSummaryQuery::purposeLabel('summative')],
                 ['value' => 'other', 'label' => AssessmentSummaryQuery::purposeLabel('other')],
             ],
-            'periodOptions' => $this->periodOptionsFor($this->user()),
-            'classOptions' => $this->classOptionsFor($this->user()),
+            'periodOptions' => $this->periodOptionsFor($this->user(), $yearId),
+            'classOptions' => $this->classOptionsFor($this->user(), $yearId),
         ]);
     }
 
@@ -66,14 +79,16 @@ class AssessmentController extends Controller
 
     /**
      * Only the periods the teacher's own instruments actually use — not every
-     * period of every academic year, most of which would never match a row.
+     * period of every academic year, most of which would never match a row —
+     * and, with a year in view, only the periods of that year.
      *
      * @return array<int, array{id: int, label: string}>
      */
-    protected function periodOptionsFor(User $teacher): array
+    protected function periodOptionsFor(User $teacher, ?int $academicYearId = null): array
     {
         $periodIds = Instrument::query()
             ->whereHas('schoolClass.teachers', fn ($query) => $query->whereKey($teacher->getKey()))
+            ->when($academicYearId !== null, fn ($query) => $query->whereHas('schoolClass', fn ($class) => $class->where('academic_year_id', $academicYearId)))
             ->distinct()
             ->pluck('academic_period_id');
 
@@ -93,12 +108,14 @@ class AssessmentController extends Controller
      *
      * @return array<int, array{ulid: string, label: string}>
      */
-    protected function classOptionsFor(User $teacher): array
+    protected function classOptionsFor(User $teacher, ?int $academicYearId = null): array
     {
-        // Só as turmas onde se pode criar um elemento: não as que só se observa nem as arquivadas.
+        // Só as turmas onde se pode criar um elemento: não as que só se observa nem as arquivadas,
+        // e, com um ano em vista, só as desse ano.
         return SchoolClass::query()
             ->writtenBy($teacher)
             ->notArchived()
+            ->when($academicYearId !== null, fn ($query) => $query->where('academic_year_id', $academicYearId))
             ->orderBy('label')
             ->get(['ulid', 'label'])
             ->map(fn (SchoolClass $class) => ['ulid' => $class->ulid, 'label' => $class->label])

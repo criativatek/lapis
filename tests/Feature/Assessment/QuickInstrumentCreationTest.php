@@ -62,7 +62,8 @@ class QuickInstrumentCreationTest extends TestCase
             ->assertRedirect(route('instruments.edit', $instrument->ulid));
         $this->actingAs($this->teacher)->get("/instruments/{$instrument->ulid}/grelha")
             ->assertStatus(409);
-        $this->actingAs($this->teacher)->get('/assessments')
+        // `?ano=todos`: este cenário cria outros anos letivos (perfil, disciplina) e a lista segue o ano escolhido.
+        $this->actingAs($this->teacher)->get('/assessments?ano=todos')
             ->assertInertia(fn ($page) => $page
                 ->where('assessments.0.state_label', 'Em preparação')
                 ->where('assessments.0.action_label', 'Continuar preparação'));

@@ -34,11 +34,11 @@ abstract class ClassAccessTestCase extends TestCase
 {
     use RefreshDatabase, SubscribesOrganizations;
 
-    /** Recusada numa turma arquivada (inscrições e avaliações, e registos). */
+    /** Recusada numa turma arquivada: uma turma arquivada só se consulta (product-direction §9.10). */
     public const ARCHIVED = 'archived';
 
-    /** Escrita partilhada que o arquivo NÃO bloqueia (decisão em aberto). */
-    public const SHARED = 'shared';
+    /** O que a decisão deixa passar numa turma arquivada: reativar, arquivar, desistir de uma operação pendente. */
+    public const ALLOWED = 'allowed';
 
     /** Só o titular. */
     public const OWNER = 'owner';

@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Models\ClassGroup;
 use App\Models\SchoolClass;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 
 /**
  * Quem manda nos grupos de uma turma é quem a ensina — a mesma resposta que
@@ -23,19 +24,31 @@ class ClassGroupPolicy
         return $this->teaches($user, $schoolClass);
     }
 
-    public function create(User $user, SchoolClass $schoolClass): bool
+    /** Criar, alterar e apagar grupos recusam uma turma arquivada (só se consulta). */
+    public function create(User $user, SchoolClass $schoolClass): Response
     {
-        return $this->teachesAndWrites($user, $schoolClass);
+        return $this->writeUnlessArchived($user, $schoolClass);
     }
 
-    public function update(User $user, ClassGroup $classGroup): bool
+    public function update(User $user, ClassGroup $classGroup): Response
     {
-        return $this->teachesAndWrites($user, $classGroup->schoolClass);
+        return $this->writeUnlessArchived($user, $classGroup->schoolClass);
     }
 
-    public function delete(User $user, ClassGroup $classGroup): bool
+    public function delete(User $user, ClassGroup $classGroup): Response
     {
-        return $this->teachesAndWrites($user, $classGroup->schoolClass);
+        return $this->writeUnlessArchived($user, $classGroup->schoolClass);
+    }
+
+    private function writeUnlessArchived(User $user, SchoolClass $schoolClass): Response
+    {
+        if (! $this->teachesAndWrites($user, $schoolClass)) {
+            return Response::deny();
+        }
+
+        return $schoolClass->isArchived()
+            ? Response::deny(SchoolClassPolicy::consultationMessage())
+            : Response::allow();
     }
 
     protected function teaches(User $user, SchoolClass $schoolClass): bool

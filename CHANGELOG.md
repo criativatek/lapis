@@ -25,6 +25,42 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.226.0] — 2026-12-09
+
+> **Uma turma arquivada só se consulta.** Fecham-se as escritas que continuavam abertas numa turma
+> arquivada, a lista «Prepare o ano letivo» pode ser dispensada e as grelhas de correção seguem o ano
+> letivo escolhido. Aplicação das decisões de 2026-12-09 (product-direction 9.10). Sem migrações.
+
+### Adicionado
+
+- **Dispensar a lista «Prepare o ano letivo»:** havendo um ano letivo, a lista pode ser dispensada no
+  Painel e volta a pedido, em «Mostrar preparação do ano». A escolha é guardada neste browser, por
+  pessoa, organização e ano letivo (um ano novo volta a mostrá-la). Sem ano letivo não se dispensa.
+- **Grelhas de correção por ano letivo:** a lista mostra os elementos do ano letivo escolhido na barra
+  superior, com «Ver todos os anos letivos» e «Só {ano}» como em «Turmas». Os filtros da página (período e
+  a escolha da turma para uma nova grelha) só oferecem valores do ano em vista.
+
+### Alterado
+
+- **Turmas arquivadas** deixam de aceitar qualquer escrita pedagógica ou administrativa corrente: editar a
+  turma, aulas e sumários (incluindo assiduidade, número da aula, lecionada e eliminar), horário e grupos,
+  caracterização e as suas importações, medidas e estratégias, ativar. A consulta, as exportações e o
+  histórico mantêm-se, e a recusa diz porquê («Esta turma está arquivada: está disponível só para
+  consulta. Reative-a para a alterar.»). A interface deixa de oferecer o que o servidor recusa, e o
+  horário e os grupos aparecem em modo de leitura.
+- **Continuam possíveis numa turma arquivada:** reativar a turma; retificar uma classificação já publicada
+  (sem reativar, com justificação e registo, como antes); o que é estritamente pessoal (caderno, lembretes,
+  sequências, atividades, relatórios do próprio); desistir de uma importação por concluir (descartar a
+  pré-visualização de uma lista ou cancelar uma importação de correções, que só apagam dados temporários);
+  a eliminação definitiva nas regras de retenção; e as exportações.
+- **Aplicar uma versão do perfil** não muda: continua a ser só do titular da turma.
+
+### Corrigido
+
+- **Listas de elementos de avaliação:** as permissões de todas as turmas da lista leem-se numa só consulta
+  (antes, uma por turma).
+- **Autoavaliação:** abrir a página (ou a ligação do aluno) numa turma arquivada, ou como observador, deixa de criar o modelo de autoavaliação da turma; quem só consulta lê o que existe e nada é gravado.
+
 ## [0.225.0] — 2026-12-08
 
 > **Observadores só consultam e turmas arquivadas não inscrevem nem avaliam.** Aplicação das decisões

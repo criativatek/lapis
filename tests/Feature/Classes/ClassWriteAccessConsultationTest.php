@@ -12,12 +12,14 @@ use App\Models\LessonStatus;
 use App\Models\RecurringLessonSlot;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Policies\SchoolClassPolicy;
 use App\Services\Dashboard\DashboardContextFactory;
 use App\Services\Import\Backup\BuildImportPlan;
 use App\Support\Assessment\RectificationAccess;
 use App\Support\Classes\ClassAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use PHPUnit\Framework\Attributes\Test;
@@ -142,7 +144,7 @@ class ClassWriteAccessConsultationTest extends ClassAccessTestCase
 
         $this->as($this->teacher)->get(route('classes.show', [$this->class], false))->assertInertia(fn ($page) => $page
             ->where('classAccess.archived', true)
-            ->where('classAccess.canUpdate', true)
+            ->where('classAccess.canUpdate', false)
             ->where('classAccess.canManageRoster', false)
             ->where('classAccess.canAssess', false)
             ->where('classAccess.canWriteRecords', false)
@@ -412,9 +414,30 @@ class ClassWriteAccessConsultationTest extends ClassAccessTestCase
             $this->assertFalse($can($this->teacher, $ability), "{$ability} numa turma arquivada");
         }
 
-        foreach (['view', 'update', 'restore', 'viewEnrollmentExceptions'] as $ability) {
+        // Só se consulta, e reativa-se: a edição da turma, as aulas, os grupos e o horário também recusam.
+        $lesson = $this->asTenant(fn (): Lesson => Lesson::create([
+            'class_id' => $this->class->id,
+            'starts_at' => '2026-12-17 09:30:00',
+            'ends_at' => '2026-12-17 10:20:00',
+            'status' => LessonStatus::Preparation,
+            'created_by' => $this->teacher->id,
+        ]));
+        $group = $this->asTenant(fn (): ClassGroup => ClassGroup::create(['class_id' => $this->class->id, 'label' => 'T1', 'position' => 1]));
+        $slot = $this->asTenant(fn (): RecurringLessonSlot => RecurringLessonSlot::create(['class_id' => $this->class->id, 'day_of_week' => 4, 'starts_at' => '09:30', 'ends_at' => '10:20']));
+        $canOn = fn (string $ability, mixed $arguments): bool => $this->asTenant(fn (): bool => Gate::forUser($this->teacher)->allows($ability, $arguments));
+
+        $this->assertFalse($can($this->teacher, 'update'), 'update numa turma arquivada');
+        foreach ([['update', $lesson], ['delete', $lesson], ['recordOutcome', $lesson], ['create', [Lesson::class, $this->class]],
+            ['update', $group], ['delete', $group], ['create', [ClassGroup::class, $this->class]],
+            ['update', $slot], ['delete', $slot], ['create', [RecurringLessonSlot::class, $this->class]]] as [$ability, $arguments]) {
+            $this->assertFalse($canOn($ability, $arguments), "{$ability} numa turma arquivada");
+        }
+
+        foreach (['view', 'restore', 'archive', 'discardPending', 'viewEnrollmentExceptions'] as $ability) {
             $this->assertTrue($can($this->teacher, $ability), "{$ability} numa turma arquivada");
         }
+        $this->assertTrue($canOn('view', $lesson));
+        $this->assertTrue($canOn('viewAny', [ClassGroup::class, $this->class]));
     }
 
     #[Test]
@@ -490,6 +513,210 @@ class ClassWriteAccessConsultationTest extends ClassAccessTestCase
 
         // Quem não leciona a turma não recebe nada.
         $this->assertNull($abilities(User::factory()->create()));
+    }
+
+    // ------------------------------------ consultar nunca escreve (nenhum GET grava)
+
+    /** @return list<array{0: string, 1: list<mixed>}> as páginas da autoavaliação, além das de readPages(). */
+    private function selfAssessmentPages(): array
+    {
+        return $this->asTenant(function (): array {
+            $period = $this->class->academicYear->periods()->where('sequence', 1)->firstOrFail();
+            $enrollment = $this->class->enrollments()->orderBy('class_number')->firstOrFail();
+
+            return [
+                ['self-assessments.show', [$this->class]],
+                ['self-assessments.show', [$this->class, $period->ulid]],
+                ['self-assessments.links', [$this->class, $period->ulid]],
+                ['self-assessments.edit', [$this->class, $period->ulid, $enrollment]],
+            ];
+        });
+    }
+
+    #[Test]
+    public function opening_any_consultation_page_never_writes_for_an_observer_or_on_an_archived_class(): void
+    {
+        $pages = array_merge($this->readPages(), $this->selfAssessmentPages());
+
+        foreach ([[$this->observer, false], [$this->teacher, true]] as [$viewer, $archive]) {
+            if ($archive) {
+                $this->archive();
+            }
+
+            foreach ($pages as [$name, $params]) {
+                $before = $this->snapshot();
+                $status = $this->as($viewer)->get(route($name, $params, false))->getStatusCode();
+
+                $this->assertLessThan(500, $status, "«{$name}» falhou ({$status}).");
+                $this->assertSame($before, $this->snapshot(), "«{$name}» gravou ao ser aberta por quem só consulta.");
+            }
+        }
+    }
+
+    #[Test]
+    public function the_self_assessment_template_is_still_born_for_who_may_assess(): void
+    {
+        $templates = fn (): int => DB::table('self_assessment_templates')->count();
+        $this->assertSame(0, $templates());
+
+        $this->as($this->teacher)->get(route('self-assessments.show', [$this->class], false))->assertOk();
+
+        $this->assertSame(1, $templates());
+    }
+
+    #[Test]
+    public function the_public_self_assessment_link_does_not_write_on_an_archived_class(): void
+    {
+        $this->archive();
+        $before = $this->snapshot();
+
+        $this->get($this->signedUrl())->assertOk();
+
+        $this->assertSame($before, $this->snapshot());
+    }
+
+    // ------------------------------- turma arquivada: as escritas com a turma no corpo
+
+    #[Test]
+    public function an_archived_class_refuses_the_writes_that_carry_the_class_in_the_body(): void
+    {
+        $class = $this->class;
+        $enrollment = $this->asTenant(fn () => $class->enrollments()->orderBy('class_number')->firstOrFail());
+        $period = $this->asTenant(fn () => $class->academicYear->periods()->where('sequence', 1)->firstOrFail());
+        $lesson = $this->asTenant(fn (): Lesson => Lesson::create([
+            'class_id' => $class->id,
+            'starts_at' => '2026-12-17 09:30:00',
+            'ends_at' => '2026-12-17 10:20:00',
+            'status' => LessonStatus::Preparation,
+            'created_by' => $this->teacher->id,
+        ]));
+        $this->archive();
+        $before = $this->snapshot();
+
+        $writes = [
+            ['lesson-slots.store', ['class_id' => $class->id, 'day_of_week' => 2, 'starts_at' => '09:00', 'ends_at' => '09:50']],
+            ['lessons.insert', ['class_id' => $class->id, 'starts_at' => '2026-12-18 09:00:00']],
+            ['lessons.batch-taught', ['mode' => 'selection', 'ulids' => [$lesson->ulid]]],
+            ['lessons.materialize-week', ['from' => '2026-12-14', 'to' => '2026-12-20']],
+            ['timetable-imports.confirm', ['rows' => [['class_id' => $class->id, 'day_of_week' => 2, 'starts_at' => '09:00', 'ends_at' => '09:50', 'include' => true]]]],
+            ['records.followup.confirm', ['class' => $class->ulid, 'student' => $enrollment->ulid, 'category' => 'homework_not_done', 'period' => $period->ulid, 'occurrences' => []]],
+        ];
+
+        foreach ($writes as [$name, $payload]) {
+            $response = $this->as($this->teacher)->postJson(route($name, [], false), $payload);
+
+            $this->assertLessThan(500, $response->getStatusCode(), "«{$name}» falhou numa turma arquivada.");
+            $this->assertSame($before, $this->snapshot(), "«{$name}» escreveu numa turma arquivada.");
+        }
+
+        foreach (['lesson-slots.store', 'lessons.insert', 'records.followup.confirm', 'timetable-imports.confirm'] as $name) {
+            $payload = collect($writes)->firstWhere(0, $name)[1];
+            $response = $this->as($this->teacher)->postJson(route($name, [], false), $payload);
+
+            $response->assertForbidden();
+        }
+
+        $this->assertSame(LessonStatus::Preparation, Lesson::withoutGlobalScopes()->findOrFail($lesson->id)->status);
+    }
+
+    #[Test]
+    public function an_archived_class_refuses_a_sequence_and_a_calendar_regularisation(): void
+    {
+        $lesson = $this->asTenant(fn (): Lesson => Lesson::create([
+            'class_id' => $this->class->id,
+            'starts_at' => '2026-12-25 09:30:00',
+            'ends_at' => '2026-12-25 10:20:00',
+            'status' => LessonStatus::Preparation,
+            'created_by' => $this->teacher->id,
+        ]));
+        $sequence = $this->asTenant(function (): LessonSequence {
+            $sequence = LessonSequence::create([
+                'user_id' => $this->teacher->id,
+                'subject_id' => $this->class->subject_id,
+                'academic_year_id' => $this->class->academic_year_id,
+                'name' => 'Sequência',
+            ]);
+            $sequence->items()->create(['position' => 1, 'summary' => 'Funções afins.']);
+
+            return $sequence;
+        });
+        $this->archive();
+        $before = $this->snapshot();
+
+        $this->as($this->teacher)->postJson(route('lessons.sequences.apply', [$sequence], false), ['class_id' => $this->class->id, 'from' => now()->toDateString(), 'summary' => true, 'plan_token' => str_repeat('a', 64)]);
+        $this->as($this->teacher)->postJson(route('lessons.calendar-conflicts.regularize', [], false), ['plan_token' => str_repeat('a', 64)]);
+
+        $this->assertSame($before, $this->snapshot());
+        $this->assertNotNull(Lesson::withoutGlobalScopes()->find($lesson->id));
+    }
+
+    #[Test]
+    public function the_lesson_pages_of_an_archived_class_open_but_offer_no_write(): void
+    {
+        $lesson = $this->asTenant(fn (): Lesson => Lesson::create([
+            'class_id' => $this->class->id,
+            'starts_at' => '2026-12-17 09:30:00',
+            'ends_at' => '2026-12-17 10:20:00',
+            'status' => LessonStatus::Preparation,
+            'created_by' => $this->teacher->id,
+        ]));
+
+        $this->as($this->teacher)->get(route('lessons.show', [$lesson], false))->assertInertia(fn ($page) => $page->where('lesson.can_update', true));
+
+        $this->archive();
+
+        $this->as($this->teacher)->get(route('lessons.show', [$lesson], false))->assertOk()->assertInertia(fn ($page) => $page
+            ->where('lesson.can_update', false)
+            ->where('lesson.can_delete', false)
+            ->where('lesson.can_clear_summary', false)
+            ->where('lesson.can_record_outcome', false));
+    }
+
+    #[Test]
+    public function the_abilities_for_many_classes_equal_the_abilities_for_each_one(): void
+    {
+        // Uma segunda turma, do mesmo professor, onde ele é observador; e uma onde não leciona.
+        [$observed, $foreign] = $this->asTenant(function (): array {
+            $observed = SchoolClass::factory()->recycle($this->teacher->personalOrganization())->create([
+                'academic_year_id' => $this->class->academic_year_id,
+                'subject_id' => $this->class->subject_id,
+                'label' => '9.º Z',
+            ]);
+            $observed->teachers()->attach($this->teacher, ['role' => 'observer']);
+            $foreign = SchoolClass::factory()->recycle($this->teacher->personalOrganization())->create([
+                'academic_year_id' => $this->class->academic_year_id,
+                'subject_id' => $this->class->subject_id,
+                'label' => '9.º Y',
+            ]);
+
+            return [$observed, $foreign];
+        });
+        $policy = app(SchoolClassPolicy::class);
+
+        foreach ([false, true] as $archived) {
+            if ($archived) {
+                $this->archive();
+                $this->asTenant(fn () => $observed->forceFill(['archived_at' => now()])->save());
+            }
+
+            foreach ([$this->teacher, $this->coTeacher, $this->observer] as $user) {
+                $classes = $this->asTenant(fn () => SchoolClass::query()->whereKey([$this->class->getKey(), $observed->getKey(), $foreign->getKey()])->get());
+
+                $many = $this->asTenant(fn (): array => $policy->abilitiesForMany($user, $classes));
+
+                $this->assertCount(3, $many);
+
+                foreach ($classes as $class) {
+                    $this->assertSame(
+                        $this->asTenant(fn (): ?array => $policy->abilitiesFor($user, $class)),
+                        $many[$class->getKey()],
+                        "{$class->label} / {$user->name} / ".($archived ? 'arquivada' : 'ativa'),
+                    );
+                }
+            }
+        }
+
+        $this->assertSame([], $policy->abilitiesForMany($this->teacher, []));
     }
 
     // --------------------------------------------- rotas sem parâmetro de turma, por HTTP

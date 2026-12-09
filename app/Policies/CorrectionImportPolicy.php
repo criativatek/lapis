@@ -55,10 +55,13 @@ class CorrectionImportPolicy
         return $this->whenStatus($user, $import, $import->status === CorrectionImportStatus::Ready);
     }
 
-    /** Cancelar uma importação por concluir: quem a pode fazer (o observador consulta, não cancela). */
+    /**
+     * Cancelar uma importação por concluir: quem a pode fazer (o observador consulta, não cancela).
+     * Só descarta o ficheiro e os dados analisados: vale também numa turma arquivada (`discardPending`).
+     */
     public function delete(User $user, CorrectionImport $import): bool
     {
-        return Gate::forUser($user)->allows('update', $import->schoolClass) && $import->status->isOpen();
+        return Gate::forUser($user)->allows('discardPending', $import->schoolClass) && $import->status->isOpen();
     }
 
     /** A razão da turma («arquivada…») chega ao 403; o estado da importação é só um «não». */

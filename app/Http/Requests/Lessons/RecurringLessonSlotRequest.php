@@ -9,13 +9,15 @@ use App\Rules\BelongsToCurrentOrganization;
 use App\Services\Lessons\LessonConflicts;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class RecurringLessonSlotRequest extends FormRequest
 {
-    public function authorize(): bool
+    public function authorize(): bool|Response
     {
         $user = $this->user();
         $schoolClass = SchoolClass::query()->find($this->integer('class_id'));
@@ -30,12 +32,15 @@ class RecurringLessonSlotRequest extends FormRequest
             // Mudar o tempo de TURMA (0.168.0): o professor tem de lecionar as
             // DUAS — aquela de onde sai e aquela para onde vai. Sem mudança,
             // `$schoolClass` é a própria e as duas verificações coincidem.
-            return $user->can('update', $recurringLessonSlot)
-                && ($recurringLessonSlot->class_id === $schoolClass->id
-                    || $user->can('create', [RecurringLessonSlot::class, $schoolClass]));
+            // `inspect`: a razão («turma arquivada…») chega ao 403 em vez de um «não» seco.
+            $own = Gate::forUser($user)->inspect('update', $recurringLessonSlot);
+
+            if ($own->denied() || $recurringLessonSlot->class_id === $schoolClass->id) {
+                return $own;
+            }
         }
 
-        return $user->can('create', [RecurringLessonSlot::class, $schoolClass]);
+        return Gate::forUser($user)->inspect('create', [RecurringLessonSlot::class, $schoolClass]);
     }
 
     /**

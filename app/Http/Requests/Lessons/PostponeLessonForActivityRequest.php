@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Lessons;
 
 use App\Models\Lesson;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * «Registar e adiar a preparação» (0.171.0) — a pré-visualização e a execução
@@ -15,11 +17,13 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class PostponeLessonForActivityRequest extends FormRequest
 {
-    public function authorize(): bool
+    public function authorize(): bool|Response
     {
         $lesson = $this->route('lesson');
 
-        return $lesson instanceof Lesson && $this->user()?->can('update', $lesson) === true;
+        return $lesson instanceof Lesson && $this->user() !== null
+            ? Gate::forUser($this->user())->inspect('update', $lesson)
+            : false;
     }
 
     /**

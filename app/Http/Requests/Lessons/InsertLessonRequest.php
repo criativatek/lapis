@@ -5,19 +5,23 @@ namespace App\Http\Requests\Lessons;
 use App\Models\ClassGroup;
 use App\Models\Lesson;
 use App\Models\SchoolClass;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Validator;
 
 class InsertLessonRequest extends FormRequest
 {
     private ?SchoolClass $resolvedClass = null;
 
-    public function authorize(): bool
+    public function authorize(): bool|Response
     {
         $schoolClass = $this->findSchoolClass();
 
-        return $schoolClass !== null
-            && $this->user()?->can('create', [Lesson::class, $schoolClass]) === true;
+        // `inspect`: a razão («turma arquivada…») chega ao 403.
+        return $schoolClass !== null && $this->user() !== null
+            ? Gate::forUser($this->user())->inspect('create', [Lesson::class, $schoolClass])
+            : false;
     }
 
     /**

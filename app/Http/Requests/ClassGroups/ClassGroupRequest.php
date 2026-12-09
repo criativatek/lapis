@@ -4,7 +4,9 @@ namespace App\Http\Requests\ClassGroups;
 
 use App\Models\ClassGroup;
 use App\Models\SchoolClass;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /**
@@ -23,7 +25,7 @@ use Illuminate\Validation\Rule;
  */
 class ClassGroupRequest extends FormRequest
 {
-    public function authorize(): bool
+    public function authorize(): bool|Response
     {
         $user = $this->user();
 
@@ -34,13 +36,14 @@ class ClassGroupRequest extends FormRequest
         $classGroup = $this->route('classGroup');
 
         if ($classGroup instanceof ClassGroup) {
-            return $user->can('update', $classGroup);
+            return Gate::forUser($user)->inspect('update', $classGroup);
         }
 
         $schoolClass = $this->route('class');
 
         return $schoolClass instanceof SchoolClass
-            && $user->can('create', [ClassGroup::class, $schoolClass]);
+            ? Gate::forUser($user)->inspect('create', [ClassGroup::class, $schoolClass])
+            : false;
     }
 
     /**

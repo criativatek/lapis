@@ -918,9 +918,9 @@ function deleteResult(student: Student): void {
             />
         </div>
 
-        <!-- Quem só observa a turma lê o horário e os grupos, sem os editores. -->
+        <!-- Quem só observa a turma, ou uma turma arquivada, lê o horário e os grupos, sem os editores. -->
         <section
-            v-if="!schoolClass.archived && !canUpdate && ((recurringLessonSlots?.length ?? 0) > 0 || (classGroups?.length ?? 0) > 0)"
+            v-if="!canUpdate && ((recurringLessonSlots?.length ?? 0) > 0 || (classGroups?.length ?? 0) > 0)"
             class="space-y-2 rounded-lg border border-border p-4"
             data-test="schedule-readonly"
         >

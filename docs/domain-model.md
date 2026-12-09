@@ -987,20 +987,34 @@ Regras por entidade:
    papéis:
    - **consultar** (`view`): titular, coprofessores e observadores;
    - **alterar dados partilhados da turma** (`update`: aulas, sumários, assiduidade,
-     grupos, horário, caracterização, medidas, registos, a própria turma, e ainda
-     arquivar e reativar): titular e coprofessores. Um observador **não** altera
-     nada partilhado — não inscreve nem remove alunos, não importa listas, não cria
-     elementos de avaliação, não lança pontuações nem classificações, não consolida,
-     retifica nem anula momentos (product-direction §9.1);
+     grupos, horário, caracterização, medidas, registos, a própria turma):
+     titular e coprofessores, **numa turma que não está arquivada**. Um observador
+     **não** altera nada partilhado — não inscreve nem remove alunos, não importa
+     listas, não cria elementos de avaliação, não lança pontuações nem classificações,
+     não consolida, retifica nem anula momentos (product-direction §9.1). Arquivar e
+     reativar (`archive`, `restore`) são do titular e dos coprofessores e não dependem
+     do arquivo;
    - **inscrever e avaliar** (`manageRoster`, `assess`, e `writeRecords` para os
-     registos): o mesmo que `update` **e** a turma não está arquivada. Uma turma
-     arquivada não aceita novas inscrições nem novas avaliações; consulta-se, exporta-se
-     e a reativação é um ato expresso de quem a pode alterar (§9.2). As recusas
-     devolvem 403 com a razão («Esta turma está arquivada…»).
+     registos): as mesmas condições de `update`.
+
+   **Uma turma arquivada só se consulta, exporta (com autorização) e tem histórico**
+   (§9.2 e §9.10): nenhuma escrita pedagógica ou administrativa corrente passa —
+   editar a turma, aulas e sumários, assiduidade, horário e grupos, caracterização,
+   medidas e estratégias, registos, inscrições, avaliações —, e a saída é a
+   reativação, um ato expresso. As recusas devolvem 403 com a razão («Esta turma está
+   arquivada: está disponível só para consulta. Reative-a para a alterar.», ou a frase
+   mais específica da porta). **Continuam a valer numa turma arquivada:** a
+   reativação; a retificação de uma classificação já publicada, que tem a sua própria
+   autorização (`ClassificationPolicy::rectify`, justificação obrigatória e
+   auditoria) e a página de retificações da instituição; desistir de uma operação
+   pendente do próprio utilizador (`discardPending`: descartar a pré-visualização de
+   uma importação de lista, cancelar uma importação de correções por concluir), que
+   só apaga dados temporários; a eliminação definitiva, nas regras de retenção
+   existentes; e as exportações e relatórios gerados a partir da turma.
 
    Só o titular pode eliminar a turma definitivamente. As decisões mais específicas
    mantêm-se (`reviewRectifications`, `grantEnrollmentExceptions`,
-   `applyProfileVersion`, `recordOutcome`), e as duas últimas recusam também uma turma
+   `applyProfileVersion`, `recordOutcome`), e todas recusam também uma turma
    arquivada. O que é estritamente pessoal (caderno da turma, lembretes pessoais das
    aulas, sequências, atividades, relatórios do próprio) é do autor: um observador
    guarda o seu lembrete numa rota própria, e nada disto depende do arquivo.

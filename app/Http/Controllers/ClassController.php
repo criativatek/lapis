@@ -299,7 +299,7 @@ class ClassController extends Controller
         $canManageParticipation = Gate::allows('manage', [SubjectParticipation::class, $class]);
         $canGrantEnrollmentExceptions = Gate::allows('grantEnrollmentExceptions', $class);
         $formerStudents = app(FormerStudentsPayload::class);
-        $canSeeExceptionHistory = Gate::allows('viewEnrollmentExceptions', $class) || Gate::allows('update', $class);
+        $canSeeExceptionHistory = Gate::allows('viewEnrollmentExceptions', $class) || Gate::allows('hasWriteRole', $class);
 
         return Inertia::render('classes/Show', [
             'schoolClass' => [
@@ -662,10 +662,9 @@ class ClassController extends Controller
 
     public function activate(SchoolClass $class): RedirectResponse
     {
+        // Ativar é sair da preparação; uma turma arquivada não se ativa — reativa-se pelo restauro
+        // (um ato expresso), e `update` recusa-a com essa razão.
         Gate::authorize('update', $class);
-
-        // Ativar é sair da preparação; uma turma arquivada reativa-se pelo restauro (um ato expresso).
-        abort_if($class->isArchived(), 403, __('Esta turma está arquivada: reative-a em vez de a ativar.'));
 
         $wasActive = $class->status === ClassStatus::Active;
 

@@ -45,7 +45,27 @@ const props = defineProps<{
     purposeOptions: Option[];
     periodOptions: PeriodOption[];
     classOptions: ClassOption[];
+    /**
+     * O ano letivo escolhido no chip é o contexto da lista (como em «Turmas»).
+     * `showingAll` com «todos os anos» (ou sem ano resolvido); `otherYearsCount`
+     * são os elementos que esta vista deixa de fora.
+     */
+    yearFilter?: { label: string | null; showingAll: boolean; otherYearsCount: number };
 }>();
+
+const description = computed(() => {
+    const filter = props.yearFilter;
+    const base = 'As grelhas já criadas, com o estado e o progresso da correção';
+
+    if (filter && !filter.showingAll && filter.label) {
+        return `${base} — ${filter.label}.`;
+    }
+
+    return filter?.showingAll && filter.label ? `${base}, de todos os anos letivos.` : `${base}.`;
+});
+
+const canShowAllYears = computed(() => !!props.yearFilter && !props.yearFilter.showingAll);
+
 
 // The entitlement decides whether the entry point exists at all. Hiding it is
 // presentation only — the routes themselves are gated by `module:` on the
@@ -56,6 +76,11 @@ const hasActiveFilters = () => props.filters.status !== null || props.filters.pu
 
 function applyFilter(key: 'status' | 'purpose' | 'period', value: string): void {
     const query: Record<string, string> = {};
+
+    // «Todos os anos» é uma escolha expressa e mantém-se ao filtrar.
+    if (props.yearFilter?.showingAll && props.yearFilter.label) {
+        query.ano = 'todos';
+    }
 
     (['status', 'purpose', 'period'] as const).forEach((filterKey) => {
         const nextValue = filterKey === key ? value : props.filters[filterKey];
@@ -139,7 +164,7 @@ function hasNoApplicableStudents(assessment: Assessment): boolean {
     <Head title="Grelhas de correção" />
 
     <div class="mx-auto w-full max-w-5xl space-y-6 p-4">
-        <PageHeader title="Grelhas de correção" description="As grelhas já criadas, com o estado e o progresso da correção.">
+        <PageHeader title="Grelhas de correção" :description="description">
             <template #actions>
                 <Button v-if="canImportGrids" as-child variant="outline">
                     <Link href="/imports/correction/create">Importar resultados</Link>
@@ -171,6 +196,16 @@ function hasNoApplicableStudents(assessment: Assessment): boolean {
                 </p>
             </template>
         </PageHeader>
+
+        <!-- O ano do chip é o contexto; os outros anos continuam a um clique. -->
+        <div v-if="yearFilter && (canShowAllYears ? yearFilter.otherYearsCount > 0 : yearFilter.showingAll && yearFilter.label)" class="flex flex-wrap gap-2">
+            <Button v-if="canShowAllYears" as-child variant="outline" size="sm" class="min-h-11 md:min-h-0">
+                <Link href="/assessments?ano=todos" data-test="show-all-years">Ver todos os anos letivos</Link>
+            </Button>
+            <Button v-else as-child variant="outline" size="sm" class="min-h-11 md:min-h-0">
+                <Link href="/assessments" data-test="show-selected-year">Só {{ yearFilter.label }}</Link>
+            </Button>
+        </div>
 
         <!-- Filtros com rótulo, na grelha da casa (Alunos usa a mesma): um
              select solto não diz o que filtra até se abrir. -->
@@ -221,7 +256,13 @@ function hasNoApplicableStudents(assessment: Assessment): boolean {
 
         <EmptyState
             v-if="assessments.length === 0"
-            :title="hasActiveFilters() ? 'Nenhuma grelha corresponde aos filtros escolhidos.' : 'Ainda não tem grelhas de correção — crie um elemento de avaliação a partir de uma turma.'"
+            :title="
+                hasActiveFilters()
+                    ? 'Nenhuma grelha corresponde aos filtros escolhidos.'
+                    : canShowAllYears && yearFilter?.label
+                      ? `Ainda não tem grelhas de correção em ${yearFilter.label} — crie um elemento de avaliação a partir de uma turma.`
+                      : 'Ainda não tem grelhas de correção — crie um elemento de avaliação a partir de uma turma.'
+            "
             :icon="PenLine"
         />
 

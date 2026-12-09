@@ -1082,18 +1082,17 @@ curso, uma faixa di-lo e oferece o regresso, e os blocos que são sobre o dia de
 aparecem se hoje pertencer ao ano escolhido. A lista de preparação do ano passou de
 porta a guia: os blocos aparecem logo que existe um ano letivo, e cada passo diz para
 que serve — o ano letivo para tudo, disciplinas e turma para trabalhar com turmas, o
-perfil só «Para avaliar». O próximo passo é sempre um que a pessoa pode executar. Ficam
-por decidir: se a lista pode ser dispensada depois de haver ano letivo, e o que mostrar
-do dia e da semana num ano que não contém a data de hoje.
+perfil só «Para avaliar». O próximo passo é sempre um que a pessoa pode executar. Fica
+por decidir o que mostrar do dia e da semana num ano que não contém a data de hoje (a
+dispensa da lista ficou decidida em 9.10).
 
 **0.224.0 — 9.3 a 9.6.** Um perfil arquiva-se por uma marca própria e a versão disponível
 pelo estado «arquivada», sem tocar no conteúdo da regra; as turmas mantêm a versão que
 têm, e o que é arquivado deixa de ser sugerido e é recusado pelo servidor em atribuições
 novas. A recuperação é um ato expresso de quem gere os perfis. «Preparar este ano letivo»
 é uma página única e facultativa sobre a reutilização que já existia; só leva perfis.
-Aplicar uma versão nova cabe só ao titular da turma, nos dois modelos — regra restritiva.
-**Por decidir:** se, numa instituição, a competência se alarga a coprofessores, ao
-responsável da organização ou a uma função delegada. As pontuações de um domínio removido
+Aplicar uma versão nova cabe só ao titular da turma, nos dois modelos — regra restritiva
+(a delegação futura ficou diferida, 9.10). As pontuações de um domínio removido
 aparecem identificadas com a versão em que foram usadas e ficam fora do cálculo atual; os
 momentos consolidados não mudam.
 
@@ -1102,8 +1101,50 @@ consultar inclui os observadores; alterar dados partilhados exclui-os; inscrever
 registar exigem ainda que a turma não esteja arquivada, e a recusa diz porquê. Uma matriz de
 testes percorre todas as rotas de escrita por papel, e um teste de guarda falha se aparecer
 uma rota nova por classificar. O caderno e os lembretes pessoais continuam disponíveis a
-quem observa. O restauro de cópias respeita o papel na turma e o arquivo. **Por decidir:**
-que outras escritas partilhadas devem fechar numa turma arquivada (aulas e sumários,
-caracterização, medidas, participações, edição da turma), que hoje continuam abertas ao
-titular e aos coprofessores; e se a retificação de uma classificação já publicada deve
-exigir a reativação da turma.
+quem observa. O restauro de cópias respeita o papel na turma e o arquivo. As escritas
+partilhadas que ficaram abertas numa turma arquivada, e a retificação de classificações,
+foram decididas a 2026-12-09 (9.10) e aplicadas na 0.226.0.
+
+**0.226.0 — decisões de fecho (9.10).** Uma turma arquivada só se consulta, exporta e tem
+histórico: «alterar dados partilhados da turma» (`update`) e as portas das aulas, dos
+grupos e do horário recusam-na com a razão legível, e a interface deixa de oferecer o que
+recusam, mantendo tudo legível (o horário e os grupos aparecem em modo de leitura). Ficam
+abertos: reativar; retificar uma classificação já publicada, pela sua própria autorização,
+sem reativar; desistir de uma operação pendente do próprio utilizador; a eliminação
+definitiva; o que é estritamente pessoal; e as exportações. A aplicação de versões do
+perfil não muda (só o titular). A lista «Prepare o ano letivo» pode ser dispensada quando
+há ano letivo, e volta a pedido, por ano. A lista global de elementos de avaliação segue o
+ano letivo escolhido na barra superior, com «todos os anos» a um clique, como as turmas. As
+permissões de várias turmas leem-se numa só consulta.
+
+### 9.10 Decisões de fecho (2026-12-09) — Decidido
+
+**Aprovadas a 2026-12-09**, a fechar o que 9.2, 9.5, 9.7 e 9.8 deixaram por decidir.
+A aplicação regista-se em 9.9 (0.226.0).
+
+**Turma arquivada.** Uma turma arquivada destina-se à consulta, à exportação
+autorizada e ao histórico. Não aceita escritas pedagógicas ou administrativas
+correntes: edição da turma, aulas e sumários, assiduidade, caracterização, medidas e
+estratégias, novas avaliações, inscrições nem qualquer outro registo pedagógico
+partilhado. A recusa aplica-se no servidor e na interface, com uma mensagem legível, e
+a saída é a reativação, um ato expresso. Mantêm-se disponíveis: a reativação; a
+retificação de uma classificação já publicada, que continua a ser possível sem
+reativar a turma, com a autorização própria, a justificação obrigatória e o registo de
+auditoria, e nunca a um observador; o que é estritamente pessoal (caderno, lembretes,
+sequências, atividades, relatórios do próprio); a desistência de uma operação pendente
+do próprio utilizador, que só apaga dados temporários; a eliminação definitiva nas
+regras de retenção; e as exportações. Os processos automáticos continuam a não tocar
+nas turmas arquivadas.
+
+**Aplicar uma versão do perfil.** Sem alteração: só o titular, nos dois modelos. A
+delegação futura (coprofessores, responsável da organização ou função delegada)
+definir-se-á mais tarde, em conjunto com as funções profissionais e institucionais.
+
+**Lista «Prepare o ano letivo».** Havendo um ano letivo no contexto, pode ser
+dispensada, e continua acessível por uma ligação discreta; sem ano letivo não se
+dispensa, porque é o único conteúdo. A preferência é por pessoa, organização e ano
+letivo: um ano novo volta a mostrá-la. Quando tudo está feito, desaparece sozinha.
+
+**Elementos de avaliação.** A lista global segue o ano letivo escolhido na barra
+superior, com a possibilidade de consultar os outros anos, como acontece nas turmas;
+os filtros só oferecem valores do ano em vista.

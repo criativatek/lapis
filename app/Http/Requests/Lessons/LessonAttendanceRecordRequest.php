@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Lessons;
 
 use App\Models\Lesson;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * «Registar assiduidade» numa aula já lecionada e ainda sem registo —
@@ -11,11 +13,13 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class LessonAttendanceRecordRequest extends FormRequest
 {
-    public function authorize(): bool
+    public function authorize(): bool|Response
     {
         $lesson = $this->route('lesson');
 
-        return $lesson instanceof Lesson && $this->user()?->can('update', $lesson) === true;
+        return $lesson instanceof Lesson && $this->user() !== null
+            ? Gate::forUser($this->user())->inspect('update', $lesson)
+            : false;
     }
 
     /**

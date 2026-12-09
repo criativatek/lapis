@@ -84,7 +84,8 @@ class SelfAssessmentController extends Controller
         // Opening the screen derives the template the way opening a form does —
         // it follows the class unless answers keep it where it was — so what is
         // said about the criteria is what the form will ask.
-        $template = $this->templates->forClass($class);
+        // Quem só consulta (observador, turma arquivada) não faz nascer o modelo: lê o que existe.
+        $template = $this->templates->forClass($class, Gate::allows('assess', $class));
 
         $withEarlierRound = $selected !== null
             ? $this->recorder->enrollmentsWithEarlierRound($class, $selected, $template, $enrollments->pluck('id'))
@@ -153,7 +154,8 @@ class SelfAssessmentController extends Controller
 
         $this->ensureEnrolledIn($class, $enrollment);
 
-        $form = $this->recorder->formProps($class, $selected, $enrollment);
+        $mayPersist = Gate::allows('assess', $class);
+        $form = $this->recorder->formProps($class, $selected, $enrollment, $mayPersist);
 
         return Inertia::render('self-assessments/Edit', [
             ...$form,
@@ -166,7 +168,7 @@ class SelfAssessmentController extends Controller
             // teacher: the student's signed-link form gets the questions, each
             // naming the scale it is asked on, and nothing about the profile
             // or its versions.
-            'configuration' => $this->criteria->forTeacher($class, $this->templates->forClass($class)),
+            'configuration' => $this->criteria->forTeacher($class, $this->templates->forClass($class, $mayPersist)),
         ]);
     }
 

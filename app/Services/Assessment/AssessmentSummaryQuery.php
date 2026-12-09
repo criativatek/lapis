@@ -26,6 +26,18 @@ class AssessmentSummaryQuery
     public function __construct(protected InstrumentEligibility $eligibility = new InstrumentEligibility) {}
 
     /**
+     * Quantos elementos do professor ficam FORA do ano letivo em vista: o que o
+     * botão «Ver todos os anos letivos» promete mostrar a mais.
+     */
+    public function countOutsideYear(User $teacher, int $academicYearId): int
+    {
+        return Instrument::query()
+            ->whereHas('schoolClass.teachers', fn ($query) => $query->whereKey($teacher->getKey()))
+            ->whereHas('schoolClass', fn ($class) => $class->where('academic_year_id', '!=', $academicYearId))
+            ->count();
+    }
+
+    /**
      * The teacher's own instruments, across every class, most recent first —
      * mirrors InstrumentController::index()'s own scoping so the two lists
      * (Elementos de Avaliação vs Avaliações) never disagree about which rows a teacher
@@ -33,10 +45,12 @@ class AssessmentSummaryQuery
      *
      * @return array<int, array<string, mixed>>
      */
-    public function listFor(User $teacher, ?string $status = null, ?string $purpose = null, ?int $academicPeriodId = null): array
+    public function listFor(User $teacher, ?string $status = null, ?string $purpose = null, ?int $academicPeriodId = null, ?int $academicYearId = null): array
     {
         $instruments = Instrument::query()
             ->whereHas('schoolClass.teachers', fn ($query) => $query->whereKey($teacher->getKey()))
+            // O ano letivo em vista (o do chip, ou nenhum com «todos os anos»): o ano é o da turma.
+            ->when($academicYearId !== null, fn ($query) => $query->whereHas('schoolClass', fn ($class) => $class->where('academic_year_id', $academicYearId)))
             ->when($status !== null, fn ($query) => $query->where('status', $status))
             ->when($purpose !== null, fn ($query) => $query->where('purpose', $purpose))
             ->when($academicPeriodId !== null, fn ($query) => $query->where('academic_period_id', $academicPeriodId))
@@ -49,9 +63,9 @@ class AssessmentSummaryQuery
 
         // Uma pergunta por turma (a política, não o papel lido aqui): «Continuar preparação»
         // só se oferece onde se pode avaliar, e um rascunho não tem página de leitura.
-        $assessable = $instruments->pluck('schoolClass')->unique('id')->mapWithKeys(
-            fn ($class): array => [$class->id => app(SchoolClassPolicy::class)->abilitiesFor($teacher, $class)['canAssess'] ?? false],
-        );
+        // Uma só consulta às permissões para todas as turmas da lista (abilitiesForMany), e não uma por turma.
+        $assessable = collect(app(SchoolClassPolicy::class)->abilitiesForMany($teacher, $instruments->pluck('schoolClass')->unique('id')))
+            ->map(fn (?array $abilities): bool => (bool) ($abilities['canAssess'] ?? false));
 
         return $instruments->map(fn (Instrument $instrument) => [
             'ulid' => $instrument->ulid,

@@ -6,7 +6,9 @@ use App\Models\ClassGroup;
 use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Rules\BelongsToCurrentOrganization;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * A permuta: dois alunos, UMA data.
@@ -17,14 +19,15 @@ use Illuminate\Foundation\Http\FormRequest;
  */
 class ClassGroupSwapRequest extends FormRequest
 {
-    public function authorize(): bool
+    public function authorize(): bool|Response
     {
         $user = $this->user();
         $schoolClass = $this->route('class');
 
-        return $user !== null
-            && $schoolClass instanceof SchoolClass
-            && $user->can('create', [ClassGroup::class, $schoolClass]);
+        // `inspect`: a razão («turma arquivada…») chega ao 403.
+        return $user !== null && $schoolClass instanceof SchoolClass
+            ? Gate::forUser($user)->inspect('create', [ClassGroup::class, $schoolClass])
+            : false;
     }
 
     /**
