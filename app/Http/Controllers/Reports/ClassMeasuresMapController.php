@@ -98,7 +98,8 @@ class ClassMeasuresMapController extends Controller
                 'students_with_measures' => $document['summary']['students_with_measures'],
                 'implemented' => $document['summary']['implemented'],
                 'planned' => $document['summary']['planned'],
-                'adaptations' => isset($document['adaptations']),
+                // Só quando a secção foi pedida; o resto do rasto fica como era.
+                ...(isset($document['adaptations']) ? ['adaptations' => true] : []),
             ],
         );
 
