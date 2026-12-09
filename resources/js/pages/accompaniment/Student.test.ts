@@ -1,0 +1,121 @@
+import { mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { defineComponent, h } from 'vue';
+import Student from './Student.vue';
+import type { Props } from './Student.vue';
+
+vi.mock('@inertiajs/vue3', () => ({
+    Head: defineComponent({
+        props: { title: { type: String, default: '' } },
+        setup: (props) => () => h('div', { 'data-head': props.title }),
+    }),
+    Link: defineComponent({
+        inheritAttrs: false,
+        setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()),
+    }),
+}));
+
+function props(overrides: Partial<Props> = {}): Props {
+    return {
+        student: { ulid: 'stu-1', identification: 'Aluno Fictício Um', pseudonym: 'ALU-AB12' },
+        own: {
+            ulid: 'acc-1',
+            responsibility_label: 'Apoio direto',
+            starts_on: '2026-09-14',
+            ends_on: null,
+            purpose: 'Apoiar a leitura.',
+            shared_note: 'Instruções curtas.',
+        },
+        classes: [
+            { label: '7.º A', subject: 'Português', academic_year: '2026/2027', status_label: 'Inscrito', teachers: ['Professora Fictícia'], evolution_href: null },
+            { label: '7.º B', subject: 'Matemática', academic_year: '2026/2027', status_label: 'Inscrito', teachers: [], evolution_href: '/classes/c-2/evolucao/e-2' },
+        ],
+        measures: [],
+        accompaniments: [
+            { ulid: 'acc-1', professional: 'Você', is_own: true, responsibility_label: 'Apoio direto', starts_on: '2026-09-14', ends_on: null, current: true, shared_note: 'Instruções curtas.' },
+            { ulid: 'acc-0', professional: 'Colega Anterior', is_own: false, responsibility_label: 'Tutoria', starts_on: '2025-09-14', ends_on: '2026-06-30', current: false, shared_note: 'Pausas frequentes.' },
+        ],
+        area: { organization: false },
+        ...overrides,
+    };
+}
+
+describe('accompaniment/Student', () => {
+    it('never puts the student in the page title', () => {
+        const wrapper = mount(Student, { props: props() });
+
+        expect(wrapper.find('[data-head]').attributes('data-head')).toBe('Aluno acompanhado');
+        expect(wrapper.find('[data-head]').attributes('data-head')).not.toContain('Fictício');
+    });
+
+    it('shows the identification, the own text and the classes with the teachers', () => {
+        const text = mount(Student, { props: props() }).text();
+
+        expect(text).toContain('Aluno Fictício Um');
+        expect(text).toContain('Apoiar a leitura.');
+        expect(text).toContain('Professora Fictícia');
+        expect(text).toContain('Português');
+    });
+
+    it('links to the Evolução do aluno only of the class the viewer also teaches', () => {
+        const wrapper = mount(Student, { props: props() });
+        const links = wrapper.findAll('a[href^="/classes/"]');
+
+        expect(links).toHaveLength(1);
+        expect(links[0].attributes('href')).toBe('/classes/c-2/evolucao/e-2');
+    });
+
+    it('opens the first three sections and leaves the history collapsed, for a narrow screen', () => {
+        const wrapper = mount(Student, { props: props() });
+
+        for (const id of ['section-own', 'section-classes', 'section-measures']) {
+            expect(wrapper.find(`[data-testid="${id}"]`).attributes('open')).toBeDefined();
+        }
+        expect(wrapper.find('[data-testid="section-history"]').attributes('open')).toBeUndefined();
+        for (const summary of wrapper.findAll('summary')) {
+            expect(summary.classes()).toContain('min-h-11');
+        }
+    });
+
+    it('shows the previous accompaniment and its shared note, but never a purpose of someone else', () => {
+        const text = mount(Student, { props: props() }).text();
+
+        expect(text).toContain('Colega Anterior');
+        expect(text).toContain('Pausas frequentes.');
+        expect(text).not.toContain('FINALIDADE');
+    });
+
+    it('says plainly when there are no active measures and renders no placeholder sections', () => {
+        const text = mount(Student, { props: props() }).text();
+
+        expect(text).toContain('Não há medidas ou adaptações ativas registadas.');
+        for (const later of ['Apoios', 'Intervenções', 'Diário', 'em breve']) {
+            expect(text).not.toContain(later);
+        }
+    });
+
+    it('lists the active measures with designation, level and dates', () => {
+        const wrapper = mount(Student, {
+            props: props({
+                measures: [
+                    {
+                        ulid: 'm-1',
+                        measures: [{ level: 'Medida seletiva', label: 'Apoio tutorial' }],
+                        adaptation: null,
+                        status: 'in_progress',
+                        status_label: 'Em curso',
+                        started_on: '2026-09-20',
+                        expected_end_on: null,
+                        class_label: '7.º A',
+                        subject: 'Português',
+                        academic_year: '2026/2027',
+                    },
+                ],
+            }),
+        });
+
+        expect(wrapper.text()).toContain('Apoio tutorial');
+        expect(wrapper.text()).toContain('Medida seletiva');
+        expect(wrapper.text()).toContain('desde 20/09/2026');
+    });
+});

@@ -1,0 +1,46 @@
+import { mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { defineComponent, h } from 'vue';
+import AccompanimentTabs from './AccompanimentTabs.vue';
+
+vi.mock('@inertiajs/vue3', () => ({
+    Link: defineComponent({
+        inheritAttrs: false,
+        setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()),
+    }),
+}));
+
+describe('AccompanimentTabs', () => {
+    it('offers only the tabs that exist, with no placeholder for the next increments', () => {
+        const wrapper = mount(AccompanimentTabs, { props: { current: 'students', area: { organization: false } } });
+
+        const labels = wrapper.findAll('a').map((link) => link.text());
+
+        expect(labels).toEqual(['Alunos acompanhados', 'Medidas e adaptações']);
+        for (const later of ['Visão geral', 'Horários e apoios', 'Diário', 'Agenda e pendências', 'em breve']) {
+            expect(wrapper.text()).not.toContain(later);
+        }
+    });
+
+    it('adds the organization tab only for whoever manages the assignments', () => {
+        const wrapper = mount(AccompanimentTabs, { props: { current: 'organization', area: { organization: true } } });
+
+        expect(wrapper.findAll('a').map((link) => link.text())).toContain('Acompanhamentos da organização');
+        expect(wrapper.find('[aria-current="page"]').text()).toBe('Acompanhamentos da organização');
+    });
+
+    it('marks the current tab and keeps every target at least 44 px tall', () => {
+        const wrapper = mount(AccompanimentTabs, { props: { current: 'measures', area: { organization: false } } });
+
+        expect(wrapper.find('[aria-current="page"]').text()).toBe('Medidas e adaptações');
+        for (const link of wrapper.findAll('a')) {
+            expect(link.classes()).toContain('min-h-11');
+        }
+    });
+
+    it('scrolls horizontally instead of wrapping on a narrow screen', () => {
+        const wrapper = mount(AccompanimentTabs, { props: { current: 'students', area: { organization: true } } });
+
+        expect(wrapper.find('nav').classes()).toContain('overflow-x-auto');
+    });
+});

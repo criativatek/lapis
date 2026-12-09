@@ -68,10 +68,19 @@ class BuildAccompanimentsPlan
             ->get()
             ->keyBy('ulid');
         $elsewhere = $this->ulidOrganizationsElsewhere(Accompaniment::class, $ulids, $destination->getKey());
+        $studentUlids = collect($rowsIn)->pluck('student.ulid');
         $studentIdsByUlid = Student::query()
             ->where('organization_id', $destination->getKey())
-            ->whereIn('ulid', collect($rowsIn)->pluck('student.ulid'))
+            ->whereIn('ulid', $studentUlids)
             ->pluck('id', 'ulid');
+        // A student this same file's source already put in the destination under a fresh
+        // ulid (the source ulid belongs to another organization): recognised by its
+        // pseudonym, like `classifyStudents()` does, so restoring twice finds it again.
+        $studentsElsewhere = $this->ulidOrganizationsElsewhere(Student::class, $studentUlids, $destination->getKey());
+        $studentIdsByCode = Student::query()
+            ->where('organization_id', $destination->getKey())
+            ->whereIn('pseudonym_code', collect($rowsIn)->pluck('student.pseudonym_code'))
+            ->pluck('id', 'pseudonym_code');
         $mine = Accompaniment::query()
             ->where('organization_id', $destination->getKey())
             ->where('user_id', $actor->getKey())
@@ -82,7 +91,7 @@ class BuildAccompanimentsPlan
                 $accompaniment->starts_on->toDateString(),
             ) => $accompaniment->getKey()]);
 
-        $rows = collect($rowsIn)->map(function (array $row) use ($actor, $studentsByUlid, $existingByUlid, $elsewhere, $studentIdsByUlid, $mine): array {
+        $rows = collect($rowsIn)->map(function (array $row) use ($actor, $studentsByUlid, $existingByUlid, $elsewhere, $studentIdsByUlid, $studentsElsewhere, $studentIdsByCode, $mine): array {
             $ulid = $row['ulid'];
 
             // 1. The professional first — before anything about the destination.
@@ -111,7 +120,8 @@ class BuildAccompanimentsPlan
             // 3. The student, WITHOUT needing an enrolment.
             $studentUlid = $row['student']['ulid'];
             $fileStudent = $studentsByUlid->get($studentUlid);
-            $existingStudentId = $studentIdsByUlid->get($studentUlid);
+            $existingStudentId = $studentIdsByUlid->get($studentUlid)
+                ?? ($studentsElsewhere->has($studentUlid) ? $studentIdsByCode->get($row['student']['pseudonym_code']) : null);
 
             if ($fileStudent !== null) {
                 if (! in_array($fileStudent['classification'], ['new', 'existing'], true)) {

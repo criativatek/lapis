@@ -5,6 +5,7 @@ namespace App\Services\Import\Backup;
 use App\Models\AcademicPeriodKind;
 use App\Models\AcademicPeriodStatus;
 use App\Models\AcademicYearStatus;
+use App\Models\AccompanimentResponsibility;
 use App\Models\ActivityEvaluation;
 use App\Models\AttendanceStatus;
 use App\Models\ClassificationScope;
@@ -2732,8 +2733,8 @@ class ValidateBackupPayload
         $ulid = $row['ulid'] ?? null;
         $student = is_array($row['student'] ?? null) ? $row['student'] : [];
         $responsibility = is_string($row['responsibility'] ?? null) ? AccompanimentResponsibility::tryFrom($row['responsibility']) : null;
-        $startsOn = $this->nullableDate($row['starts_on'] ?? null);
-        $endsOn = $this->nullableDate($row['ends_on'] ?? null);
+        $startsOn = $this->calendarDate($row['starts_on'] ?? null);
+        $endsOn = $this->calendarDate($row['ends_on'] ?? null);
         $endedAt = $this->nullableDateTime($row['ended_at'] ?? null);
         $code = $student['pseudonym_code'] ?? null;
         $name = $student['display_name'] ?? null;
@@ -2775,6 +2776,24 @@ class ValidateBackupPayload
             'purpose' => $purpose === '' ? null : $purpose,
             'shared_note' => $note === '' ? null : $note,
         ];
+    }
+
+    /**
+     * A date that EXISTS in the calendar («2026-13-45» has the right shape and is
+     * not one): `nullableDate()` only checks the shape, and a restore that reached
+     * Carbon with it would fail half-way instead of refusing the row.
+     */
+    private function calendarDate(mixed $value): ?string
+    {
+        $date = $this->nullableDate($value);
+
+        if ($date === null) {
+            return null;
+        }
+
+        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+
+        return $parsed !== false && $parsed->format('Y-m-d') === $date ? $date : null;
     }
 
     /**
