@@ -92,7 +92,7 @@ class AccompanimentController extends Controller
             ->groupBy('student_id');
         $taught = SchoolClass::query()->taughtBy($user)->pluck('id')->all();
 
-        $rows = $accompaniments->map(function (Accompaniment $accompaniment) use ($enrollments, $taught, $user): array {
+        $rows = $accompaniments->map(function (Accompaniment $accompaniment) use ($enrollments, $taught, $user, $today): array {
             $current = $accompaniment->isCurrent();
             $student = $accompaniment->student;
             $classes = $enrollments->get($accompaniment->student_id, collect());
