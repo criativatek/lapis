@@ -1,0 +1,89 @@
+<?php
+
+namespace App\Support\Accompaniment;
+
+/**
+ * A TABELA DE LEITURA (E13, D6 e D7): o que cada relação com um aluno lê, por
+ * tipo de informação. É a declaração explícita contra a qual se escrevem os
+ * testes (um por tipo, permitido e negado) — não é o mecanismo, que são as
+ * políticas e os leitores; é o que as revisões leem para saber o que se prometeu.
+ *
+ * Acompanhar um aluno NÃO abre o que os professores da turma escreveram sobre
+ * ele. Quem acompanha lê a identificação necessária, as turmas, as medidas
+ * ativas e as adaptações à avaliação, e o que ele próprio regista. O resto — e
+ * é muito — só o lê quem leciona a turma, pelos caminhos de sempre.
+ *
+ * A «razão» de cada linha é o que um revisor precisa de ler quando discordar.
+ */
+final class StudentReadingTable
+{
+    public const IDENTIFICATION = 'identification';
+
+    public const CLASSES = 'classes';
+
+    public const ACTIVE_MEASURES = 'active_measures';
+
+    public const MEASURE_DETAIL = 'measure_detail';
+
+    public const OWN_ACCOMPANIMENT = 'own_accompaniment';
+
+    public const OTHER_ASSIGNMENTS = 'other_assignments';
+
+    public const SHARED_NOTES = 'shared_notes';
+
+    public const OTHERS_PURPOSE = 'others_purpose';
+
+    public const CLASSIFICATIONS = 'classifications';
+
+    public const RESULTS = 'results';
+
+    public const GRIDS = 'grids';
+
+    public const COMMENTS = 'comments';
+
+    public const REPORTS = 'reports';
+
+    public const RECORDS = 'records';
+
+    public const CHARACTERISATION = 'characterisation';
+
+    public const NOTEBOOK = 'notebook';
+
+    public const REMINDERS = 'reminders';
+
+    public const PHOTO = 'photo';
+
+    /**
+     * @var array<string, array{accompanying: bool, class_teacher: bool, reason: string}>
+     */
+    public const TABLE = [
+        self::IDENTIFICATION => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Identificação necessária, como foi escolhida (pseudónimo, iniciais ou nome).'],
+        self::CLASSES => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Turmas do aluno na organização: rótulo, ano, disciplina e nomes dos professores.'],
+        self::ACTIVE_MEASURES => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Medidas e adaptações à avaliação ATIVAS: designação, nível, estado e datas — a razão de ser do acompanhamento.'],
+        self::MEASURE_DETAIL => ['accompanying' => false, 'class_teacher' => true, 'reason' => 'Motivo e objetivo da medida: só quem leciona essa turma.'],
+        self::OWN_ACCOMPANIMENT => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'O que o próprio escreveu: finalidade e informação partilhada.'],
+        self::OTHER_ASSIGNMENTS => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Quem acompanha, com que responsabilidade e desde quando.'],
+        self::SHARED_NOTES => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'A informação que quem acompanha partilhou expressamente com os professores da turma.'],
+        self::OTHERS_PURPOSE => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'A finalidade escrita por outro profissional nunca se lê.'],
+        self::CLASSIFICATIONS => ['accompanying' => false, 'class_teacher' => true, 'reason' => 'Classificações são da turma.'],
+        self::RESULTS => ['accompanying' => false, 'class_teacher' => true, 'reason' => 'Resultados e pauta são da turma.'],
+        self::GRIDS => ['accompanying' => false, 'class_teacher' => true, 'reason' => 'Grelhas de correção são da turma.'],
+        self::COMMENTS => ['accompanying' => false, 'class_teacher' => true, 'reason' => 'Comentários por elemento são privados de quem os escreveu.'],
+        self::REPORTS => ['accompanying' => false, 'class_teacher' => true, 'reason' => 'Relatórios são da turma.'],
+        self::RECORDS => ['accompanying' => false, 'class_teacher' => true, 'reason' => 'Registos pedagógicos são da turma.'],
+        self::CHARACTERISATION => ['accompanying' => false, 'class_teacher' => true, 'reason' => 'A caracterização escrita pelos professores da turma não se abre.'],
+        self::NOTEBOOK => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'O caderno da turma é privado do autor.'],
+        self::REMINDERS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Lembretes são privados do autor.'],
+        self::PHOTO => ['accompanying' => false, 'class_teacher' => true, 'reason' => 'A fotografia não faz parte da identificação necessária.'],
+    ];
+
+    public static function accompanyingMayRead(string $type): bool
+    {
+        return self::TABLE[$type]['accompanying'] ?? false;
+    }
+
+    public static function classTeacherMayRead(string $type): bool
+    {
+        return self::TABLE[$type]['class_teacher'] ?? false;
+    }
+}

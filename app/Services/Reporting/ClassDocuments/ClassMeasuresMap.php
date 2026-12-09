@@ -69,8 +69,8 @@ class ClassMeasuresMap
 
     public function __construct(
         protected DocumentIdentity $identity,
-        protected LegalFrameworkResolver $frameworks,
         protected AssessmentAdaptations $adaptations,
+        protected LegalFrameworkResolver $frameworks,
     ) {}
 
     /**

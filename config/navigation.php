@@ -67,6 +67,12 @@ return [
                 // in «Acompanhamento → Aluno» and the administração da inscrição
                 // stays in «Turmas».
                 ['key' => 'students', 'label' => 'Alunos', 'icon' => 'GraduationCap', 'module' => 'students', 'phase' => 1, 'route' => 'students.index', 'built' => true, 'description' => 'Consultar os alunos.'],
+                // «Acompanhamento» (E13): a área de quem acompanha alunos. Só
+                // aparece a organizações que a tenham por concessão — a chave
+                // `accompaniment` não está em nenhum plano. A sub-navegação
+                // (Alunos acompanhados, Medidas e adaptações…) vive na própria
+                // área, não na barra lateral.
+                ['key' => 'accompaniment', 'label' => 'Acompanhamento', 'icon' => 'HandHeart', 'module' => 'accompaniment', 'phase' => 1, 'route' => 'accompaniment.index', 'built' => true, 'description' => 'Alunos que acompanha, medidas e adaptações.', 'match' => ['/acompanhamento']],
             ],
         ],
 

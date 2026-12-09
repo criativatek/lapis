@@ -7,7 +7,18 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (32) is what GenerateDataExport writes today. Version 32 adds, to an
+ * CURRENT (33) is what GenerateDataExport writes today. Version 33 (E13) adds the
+ * `accompaniments` collection — the exporter's OWN accompaniments (`Accompaniment`): `ulid`,
+ * `professional_email`, a `student` block (`ulid`, `pseudonym_code`, `display_name` — the
+ * identification as its author chose it, null for a pseudonym-only student or one the exporter
+ * no longer reaches), `responsibility`, `starts_on`, `ends_on`, `ended_at`, `purpose` and
+ * `shared_note`. Restorable only into a PERSONAL organization, for the same account; an
+ * institution's assignments are the destination's state and are never restored (the preview
+ * reports them as not restored). A student the file does not carry is created without any
+ * enrolment. Absent in a backup ≤32 ⇒ zero accompaniments, never an error; v33 is refused by
+ * earlier code (unsupported newer), which would otherwise drop them in silence.
+ *
+ * Version 32 adds, to an
  * `intervention_reviews` row, three optional and independent elements — `implementation`,
  * `adequacy` and `decision` (closed lists, null when not recorded; the grounds of a decision are
  * the review's own `notes`). A backup ≤31 reads them as null and restores as before; v32 is refused by
@@ -201,7 +212,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 32;
+    public const int CURRENT = 33;
 
     public const int MINIMUM_SUPPORTED = 2;
 

@@ -1,0 +1,215 @@
+<?php
+
+namespace Tests\Feature\Accompaniment;
+
+use App\Models\Accompaniment;
+use App\Models\AccompanimentResponsibility;
+use App\Models\Enrollment;
+use App\Models\Module;
+use App\Models\Organization;
+use App\Models\OrganizationModuleOverride;
+use App\Models\OrganizationSubscription;
+use App\Models\Plan;
+use App\Models\SchoolClass;
+use App\Models\Student;
+use App\Models\SubscriptionStatus;
+use App\Models\User;
+use App\Services\Ai\Providers\FakeAiTextProvider;
+use App\Services\Assessment\Progress\BuildStudentProgress;
+use App\Support\Entitlements\Entitlements;
+use App\Support\Tenancy\CurrentOrganization;
+use Database\Seeders\DemoDataSeeder;
+use Database\Seeders\EntitlementsSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\File;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
+
+/**
+ * NADA DE `accompaniments` ENTRA NUM `AiContext` (E13, D9): sem IA nos
+ * acompanhamentos. Dois testes que se completam:
+ *
+ *  - ESTÁTICO: nenhum código de IA nem da barreira de privacidade lê o
+ *    acompanhamento — uma referência nova faz este teste falhar;
+ *  - COMPORTAMENTAL: com um acompanhamento (finalidade, informação partilhada,
+ *    aluno sem turma) à volta de um aluno, a síntese de acompanhamento e a
+ *    sugestão de estratégia — os dois fluxos que leem UM aluno — enviam ao motor
+ *    texto sem nenhuma dessas marcas.
+ */
+class AccompanimentAiExclusionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const PURPOSE = 'FINALIDADE-NAO-PODE-SAIR-DO-EDIFICIO';
+
+    private const NOTE = 'NOTA-PARTILHADA-NAO-PODE-SAIR-DO-EDIFICIO';
+
+    private const UNENROLLED = 'Iniciais Fictícias Sem Turma';
+
+    private User $teacher;
+
+    private Organization $organization;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
+        $this->seed(DemoDataSeeder::class);
+        $this->organization = $this->teacher->personalOrganization();
+
+        $this->travelTo(Carbon::parse('2027-06-30 12:00:00'));
+
+        $this->seed(EntitlementsSeeder::class);
+        OrganizationSubscription::withoutGlobalScope('organization')->updateOrCreate(
+            ['organization_id' => $this->organization->getKey()],
+            ['plan_id' => Plan::where('key', 'institutional')->firstOrFail()->getKey(), 'status' => SubscriptionStatus::Active, 'starts_at' => Carbon::parse('2026-01-01 00:00:00'), 'ends_at' => null],
+        );
+        OrganizationModuleOverride::withoutGlobalScope('organization')->create([
+            'organization_id' => $this->organization->getKey(),
+            'module_id' => Module::where('key', 'accompaniment')->firstOrFail()->getKey(),
+            'enabled' => true,
+        ]);
+        app(Entitlements::class)->flush();
+
+        config(['lapis.ai.driver' => 'fake', 'lapis.ai.model' => 'modelo-de-teste']);
+
+        $this->plantAccompaniments();
+    }
+
+    private function asTenant(callable $callback): mixed
+    {
+        return app(CurrentOrganization::class)->runFor($this->organization, $callback);
+    }
+
+    private function schoolClass(): SchoolClass
+    {
+        return $this->asTenant(fn (): SchoolClass => SchoolClass::where('label', '7.º A')->firstOrFail());
+    }
+
+    private function enrollment(int $classNumber): Enrollment
+    {
+        return $this->asTenant(fn (): Enrollment => $this->schoolClass()->enrollments()->where('class_number', $classNumber)->firstOrFail());
+    }
+
+    private function plantAccompaniments(): void
+    {
+        $this->asTenant(function (): void {
+            $student = $this->enrollment(1)->student;
+
+            Accompaniment::factory()->recycle($this->organization)->create([
+                'student_id' => $student->id, 'user_id' => $this->teacher->id, 'assigned_by' => $this->teacher->id,
+                'responsibility' => AccompanimentResponsibility::PlanCoordination,
+                'purpose' => self::PURPOSE, 'shared_note' => self::NOTE,
+            ]);
+
+            $alone = Student::factory()->recycle($this->organization)->create();
+            $alone->identity()->create(['organization_id' => $this->organization->id, 'display_name' => self::UNENROLLED]);
+            Accompaniment::factory()->recycle($this->organization)->create([
+                'student_id' => $alone->id, 'user_id' => $this->teacher->id, 'assigned_by' => $this->teacher->id,
+                'purpose' => self::PURPOSE, 'shared_note' => self::NOTE,
+            ]);
+        });
+    }
+
+    private function engine(string $answer): FakeAiTextProvider
+    {
+        $engine = new FakeAiTextProvider('modelo-de-teste');
+        $engine->willReturn($answer);
+        $this->app->instance(FakeAiTextProvider::class, $engine);
+
+        return $engine;
+    }
+
+    private function sent(FakeAiTextProvider $engine): string
+    {
+        $request = $engine->lastRequest();
+        $this->assertNotNull($request, 'The flow never reached the engine.');
+
+        return $request->instruction."\n".$request->content;
+    }
+
+    private function assertNothingOfTheAccompanimentWasSent(string $sent): void
+    {
+        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED] as $marker) {
+            $this->assertStringNotContainsString($marker, $sent, "«{$marker}» chegou ao motor de IA.");
+        }
+
+        // The responsibility's designation belongs to the accompaniment, not to the reading.
+        $this->assertStringNotContainsString(AccompanimentResponsibility::PlanCoordination->label(), $sent);
+    }
+
+    #[Test]
+    public function no_ai_code_or_privacy_barrier_reads_the_accompaniment(): void
+    {
+        $roots = [app_path('Services/Ai'), app_path('Support/Privacy')];
+
+        foreach (File::allFiles(app_path('Services')) as $file) {
+            if (str_contains($file->getPathname(), DIRECTORY_SEPARATOR.'Ai'.DIRECTORY_SEPARATOR) || str_ends_with($file->getFilename(), 'AiContext.php')) {
+                $roots[] = $file->getPathname();
+            }
+        }
+
+        $offenders = [];
+
+        foreach ($roots as $root) {
+            $files = is_dir($root) ? File::allFiles($root) : [new \SplFileInfo($root)];
+
+            foreach ($files as $file) {
+                if (preg_match('/accompaniment|Accompaniment|shared_note/', (string) file_get_contents($file->getPathname())) === 1) {
+                    $offenders[] = $file->getPathname();
+                }
+            }
+        }
+
+        $this->assertSame([], array_values(array_unique($offenders)), 'Código de IA que lê o acompanhamento.');
+    }
+
+    #[Test]
+    public function the_followup_synthesis_sends_nothing_of_the_accompaniment(): void
+    {
+        $engine = $this->engine(implode("\n", [
+            'SINTESE: Os resultados deste período mostram um desempenho globalmente positivo.',
+            'PADROES: - Os resultados concentram-se nos níveis intermédios.',
+            'FORTES: - A Leitura reúne evidência consistente.',
+            'POSITIVOS: - A Leitura reúne evidência consistente.',
+            'ATENCAO: - A Escrita apresenta maior dispersão entre alunos.',
+            'MUDOU: - Não existe período anterior comparável.',
+            'SUGESTOES: - Pode ser útil considerar tarefas de escrita mais frequentes.',
+            'PROXIMO: - Pode ser útil verificar com o aluno o que sente na escrita.',
+            'CAUTELAS: - Alguns resultados assentam apenas em parte dos elementos previstos.',
+        ]));
+
+        $class = $this->schoolClass();
+        $enrollment = $this->enrollment(1);
+
+        $this->actingAs($this->teacher)
+            ->from("/classes/{$class->ulid}/evolucao/{$enrollment->ulid}")
+            ->post("/classes/{$class->ulid}/evolucao/{$enrollment->ulid}/sintese-ia")
+            ->assertRedirect();
+
+        $this->assertNothingOfTheAccompanimentWasSent($this->sent($engine));
+    }
+
+    #[Test]
+    public function the_strategy_suggestion_sends_nothing_of_the_accompaniment(): void
+    {
+        $engine = $this->engine("NOME: Leitura orientada\nOBJETIVO: melhorar a leitura.\nAPLICACAO: leitura diária.");
+
+        $class = $this->schoolClass();
+        $enrollment = $this->enrollment(1);
+        $url = "/classes/{$class->ulid}/evolucao/{$enrollment->ulid}/sugestao-estrategia";
+        $domainId = $this->asTenant(function () use ($class, $enrollment): int {
+            $progress = app(BuildStudentProgress::class)->for($class, $enrollment);
+
+            return (int) $progress['domains']['rows'][0]['domain_id'];
+        });
+
+        $this->actingAs($this->teacher)->from($url)->post($url, [
+            'domain_id' => $domainId, 'purpose' => 'improvement', 'teacher_objective' => 'Melhorar a leitura em voz alta.',
+        ])->assertRedirect();
+
+        $this->assertNothingOfTheAccompanimentWasSent($this->sent($engine));
+    }
+}

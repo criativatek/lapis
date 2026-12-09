@@ -9,6 +9,7 @@ use App\Models\Instrument;
 use App\Models\InterventionPurpose;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Services\Accompaniment\AccompanimentNotice;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiQuotaExceeded;
@@ -106,6 +107,7 @@ class StudentProgressController extends Controller
         protected StudentAttendanceHistory $attendanceHistory,
         protected BuildAssessmentTimeline $timeline,
         protected BuildStudentYear $studentYear,
+        protected AccompanimentNotice $accompanimentNotice,
     ) {}
 
     /**
@@ -171,6 +173,22 @@ class StudentProgressController extends Controller
                 'is_late_entry' => (bool) $enrollment->is_late_entry,
             ])->all(),
         ]);
+    }
+
+    /**
+     * @return array<string, array<int, array<string, mixed>>>
+     */
+    private function accompanimentProps(Request $request, Enrollment $enrollment): array
+    {
+        if (! $this->entitlements->allows('accompaniment')) {
+            return [];
+        }
+
+        /** @var User $user */
+        $user = $request->user();
+        $notice = $this->accompanimentNotice->for($enrollment->student, $user);
+
+        return $notice === [] ? [] : ['accompaniments' => $notice];
     }
 
     /**
@@ -243,6 +261,12 @@ class StudentProgressController extends Controller
             // chega. Ausente (não vazio) quando não há comentários — a secção não
             // aparece e nenhuma página sem comentários muda.
             ...($comments !== [] ? ['instrumentComments' => $comments] : []),
+            // E13, D7: o bloco discreto «Acompanhamento» — que o aluno é
+            // acompanhado, por quem, desde quando, e a informação que quem
+            // acompanha PARTILHOU. Nunca a finalidade. AUSENTE (não vazio) quando a
+            // organização não tem a área ou ninguém o acompanha hoje: nenhuma
+            // página sem acompanhamentos muda.
+            ...$this->accompanimentProps($request, $enrollment),
             ...($this->entitlements->allows('lessons') ? [
                 'attendance' => $this->attendanceCard($enrollment),
             ] : []),

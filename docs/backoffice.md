@@ -415,3 +415,22 @@ Estes atos não mudam o plano, a versão contratada, a subscrição ou a condiç
 comercial. Quando uma atribuição termina ou é revogada, o resolver volta a dar
 exatamente a resposta normal da `PlanVersion`. Um bloqueio administrativo
 explícito continua a vencer uma atribuição temporária. Ver ADR-0015.
+
+## Disponibilizar «Acompanhamento» a uma organização (E13)
+
+A chave de módulo `accompaniment` («Acompanhamento») existe no catálogo e **não está em
+nenhum plano**: o acesso é experimental e dá-se por concessão, sem mexer em planos, preços
+nem versões de plano.
+
+1. Garantir que a chave existe na base de dados: correr o semeador de referência
+   (`ReferenceDataSeeder`). Só cria a linha do módulo; **não publica nenhuma versão de
+   plano**, porque a composição dos planos não muda.
+2. Na ficha comercial da conta (backoffice), atribuir diretamente a capacidade
+   «Acompanhamento» com duração e motivo; ou emitir um código em `Admin > Capacidades`
+   com essa capacidade, que a organização resgata na sua página de Plano. Quando a
+   atribuição termina ou é revogada, a área fecha (403 «módulo indisponível»); os dados
+   ficam, mas nada deles é servido nem aparece no menu, no diretório ou na «Evolução do
+   aluno».
+3. O mecanismo alternativo é uma linha em `organization_module_overrides` (`enabled = true`,
+   com datas opcionais); não tem ecrã. Um override `enabled = false` em vigor é um
+   bloqueio que vence qualquer atribuição.

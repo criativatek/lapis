@@ -818,3 +818,35 @@ describe('classes/Show — atalhos da turma (E11)', () => {
         expect(wrapper.findAll('button').find((button) => button.text().includes('Eliminar definitivamente'))).toBeUndefined();
     });
 });
+
+/**
+ * E13, D7 — a marca discreta de acompanhamento na lista de alunos da turma: só a
+ * marca (sem conteúdo), só quando o servidor a manda.
+ */
+describe('classes/Show — marca «acompanhado/a»', () => {
+    function mountWith(students: ReturnType<typeof student>[]) {
+        const wrapper = mount(Show, { props: { ...baseProps(), students } });
+        wrappers.push(wrapper);
+
+        return wrapper;
+    }
+
+    it('marca só os alunos com acompanhamento, com a etiqueta acessível pedida', () => {
+        const wrapper = mountWith([
+            student({ accompanied: true }),
+            student({ ulid: 'enrollment-2', id: 2, name: 'Rui Teste', class_number: 2, accompanied: false }),
+        ]);
+        const markers = wrapper.findAll('[data-testid="accompanied-marker"]');
+
+        expect(markers).toHaveLength(1);
+        expect(markers[0].attributes('aria-label')).toBe('Tem acompanhamento — ver na Evolução do aluno');
+        expect(markers[0].attributes('title')).toBe('Tem acompanhamento — ver na Evolução do aluno');
+        expect(markers[0].text()).toBe('acompanhado/a');
+    });
+
+    it('sem a área (campo ausente) a página não tem marca nenhuma', () => {
+        const wrapper = mountWith([student()]);
+
+        expect(wrapper.find('[data-testid="accompanied-marker"]').exists()).toBe(false);
+    });
+});

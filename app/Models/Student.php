@@ -58,6 +58,18 @@ class Student extends Model
     }
 
     /**
+     * Os acompanhamentos deste aluno (E13): a relação contextual com um
+     * profissional. Quem pode ler o quê é decidido por StudentAccess e pela
+     * tabela de leitura, nunca por quem chama esta relação.
+     *
+     * @return HasMany<Accompaniment, $this>
+     */
+    public function accompaniments(): HasMany
+    {
+        return $this->hasMany(Accompaniment::class);
+    }
+
+    /**
      * «Qual é o N.º de processo deste aluno nesta organização?» — asked of the
      * domain, answered from one place.
      *
@@ -70,6 +82,21 @@ class Student extends Model
     public function processNumber(): ?string
     {
         return $this->identity?->processNumber();
+    }
+
+    /**
+     * Como este aluno se identifica num ecrã onde o nome pode não existir: o
+     * nome (ou as iniciais) que quem o registou escolheu, e na falta deles o
+     * pseudónimo. A identificação nominal nunca é obrigatória (E13, D4): um aluno
+     * criado num acompanhamento pode não ter identidade, ou ter só iniciais.
+     *
+     * Quem chama tem de ter carregado `identity`; isto não toca na base de dados.
+     */
+    public function identificationLabel(): string
+    {
+        $name = $this->identity?->display_name;
+
+        return $name !== null && trim($name) !== '' ? $name : $this->pseudonym_code;
     }
 
     /**

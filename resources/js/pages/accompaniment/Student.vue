@@ -1,0 +1,154 @@
+<script setup lang="ts">
+import { Head, Link } from '@inertiajs/vue3';
+import { ChevronDown } from '@lucide/vue';
+import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
+import MeasureList from '@/components/accompaniment/MeasureList.vue';
+import type { MeasureRow } from '@/components/accompaniment/MeasureList.vue';
+import PageHeader from '@/components/PageHeader.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+
+export type ClassRow = {
+    label: string;
+    subject: string;
+    academic_year: string;
+    status_label: string;
+    teachers: string[];
+    evolution_href: string | null;
+};
+
+export type HistoryRow = {
+    ulid: string;
+    professional: string;
+    is_own: boolean;
+    responsibility_label: string;
+    starts_on: string;
+    ends_on: string | null;
+    current: boolean;
+    shared_note: string | null;
+};
+
+export type Props = {
+    student: { ulid: string; identification: string; pseudonym: string };
+    own: {
+        ulid: string;
+        responsibility_label: string;
+        starts_on: string;
+        ends_on: string | null;
+        purpose: string | null;
+        shared_note: string | null;
+    };
+    classes: ClassRow[];
+    measures: MeasureRow[];
+    accompaniments: HistoryRow[];
+    area: { organization: boolean };
+    canEditIdentification?: boolean;
+};
+
+defineProps<Props>();
+
+function date(value: string): string {
+    const [year, month, day] = value.split('-');
+
+    return `${day}/${month}/${year}`;
+}
+</script>
+
+<template>
+    <!-- O título é genérico de propósito: o nome do aluno nunca vai para o título da página. -->
+    <Head title="Aluno acompanhado" />
+
+    <div class="mx-auto w-full max-w-3xl space-y-2 p-4">
+        <PageHeader :title="student.identification" :description="`${own.responsibility_label} · desde ${date(own.starts_on)}`">
+            <template #actions>
+                <Button v-if="canEditIdentification" as-child variant="outline" size="sm" class="min-h-11">
+                    <Link :href="`/acompanhamento/alunos/${student.ulid}/identificacao`">Identificação</Link>
+                </Button>
+                <Button as-child variant="outline" size="sm" class="min-h-11"><Link href="/acompanhamento">Voltar</Link></Button>
+            </template>
+        </PageHeader>
+
+        <AccompanimentTabs current="students" :area="area" />
+
+        <!--
+            Secções recolhíveis (<details>): no telemóvel a ficha abre pela
+            identificação e pelo que escreveu, e cada bloco abre quando se precisa.
+        -->
+        <div class="space-y-3">
+            <details class="group rounded-xl border border-border" open data-testid="section-own">
+                <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
+                    O meu acompanhamento
+                    <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div class="space-y-3 px-4 pb-4 text-sm">
+                    <div>
+                        <p class="text-xs font-medium text-muted-foreground">Finalidade da intervenção</p>
+                        <p v-if="own.purpose" class="whitespace-pre-line">{{ own.purpose }}</p>
+                        <p v-else class="text-muted-foreground">Sem texto.</p>
+                    </div>
+                    <div>
+                        <p class="text-xs font-medium text-muted-foreground">Informação partilhada com os professores das turmas do aluno</p>
+                        <p v-if="own.shared_note" class="whitespace-pre-line">{{ own.shared_note }}</p>
+                        <p v-else class="text-muted-foreground">Sem texto.</p>
+                    </div>
+                    <Button as-child variant="outline" size="sm" class="min-h-11">
+                        <Link :href="`/acompanhamento/${own.ulid}/editar`">Editar</Link>
+                    </Button>
+                </div>
+            </details>
+
+            <details class="group rounded-xl border border-border" open data-testid="section-classes">
+                <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
+                    Turmas do aluno
+                    <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div class="px-4 pb-4">
+                    <p v-if="classes.length === 0" class="text-sm text-muted-foreground">O aluno não está inscrito em nenhuma turma.</p>
+                    <ul v-else class="space-y-2">
+                        <li v-for="(row, index) in classes" :key="index" class="space-y-0.5 text-sm">
+                            <p class="font-medium">
+                                {{ row.label }} · {{ row.subject }}
+                                <span class="font-normal text-muted-foreground">· {{ row.academic_year }} · {{ row.status_label }}</span>
+                            </p>
+                            <p v-if="row.teachers.length > 0" class="text-xs text-muted-foreground">{{ row.teachers.join(', ') }}</p>
+                            <Link v-if="row.evolution_href" :href="row.evolution_href" class="inline-flex min-h-11 items-center text-xs underline underline-offset-4">
+                                Abrir a Evolução do aluno desta turma
+                            </Link>
+                        </li>
+                    </ul>
+                </div>
+            </details>
+
+            <details class="group rounded-xl border border-border" open data-testid="section-measures">
+                <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
+                    Medidas, estratégias e adaptações ativas
+                    <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div class="px-4 pb-4">
+                    <p v-if="measures.length === 0" class="text-sm text-muted-foreground">Não há medidas, estratégias ou adaptações ativas registadas.</p>
+                    <MeasureList v-else :measures="measures" />
+                </div>
+            </details>
+
+            <details class="group rounded-xl border border-border" data-testid="section-history">
+                <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
+                    Quem acompanha e histórico
+                    <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <ul class="space-y-3 px-4 pb-4">
+                    <li v-for="row in accompaniments" :key="row.ulid" class="space-y-1 text-sm">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="font-medium">{{ row.professional }}</span>
+                            <Badge variant="secondary">{{ row.current ? 'Em curso' : 'Terminado' }}</Badge>
+                        </div>
+                        <p class="text-xs text-muted-foreground">
+                            {{ row.responsibility_label }} · desde {{ date(row.starts_on) }}
+                            <template v-if="row.ends_on"> até {{ date(row.ends_on) }}</template>
+                        </p>
+                        <p v-if="row.shared_note && row.ulid !== own.ulid" class="whitespace-pre-line rounded-md bg-muted/40 p-2 text-xs">{{ row.shared_note }}</p>
+                    </li>
+                </ul>
+            </details>
+        </div>
+    </div>
+</template>

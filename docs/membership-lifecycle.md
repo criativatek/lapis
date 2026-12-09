@@ -14,6 +14,12 @@ class — never what already happened. A departure:
 
 - detaches the person's `organization_memberships` row;
 - detaches their `class_teachers` rows for that organization's classes only;
+- ends — never deletes — the person's `accompaniments` in that organization
+  (`App\Actions\Accompaniments\EndAccompaniment`, audited as `accompaniment.ended`
+  with the reason `member_left` or `member_removed`): they stay as the
+  institution's history with the original authorship, and whoever accompanies the
+  same student next reads the non-private part of it (`docs/domain-model.md`
+  §10.11 and §12.4);
 - never touches `classes`, `students`, `enrollments`, `evidence_records`,
   `classifications`, `instruments`, `self_assessments`, `interventions`, or
   any `reports` row;

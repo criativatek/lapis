@@ -16,6 +16,8 @@ import {
 } from '@lucide/vue';
 import type { ChartConfiguration } from 'chart.js';
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
+import AccompanimentBlock from '@/components/accompaniment/AccompanimentBlock.vue';
+import type { AccompanimentNoticeRow } from '@/components/accompaniment/AccompanimentBlock.vue';
 import AiReadingPanel from '@/components/ai/AiReadingPanel.vue';
 import type { AiReadingSection } from '@/components/ai/AiReadingPanel.vue';
 import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
@@ -348,6 +350,8 @@ const props = defineProps<{
     attendance?: AttendanceCard;
     // Comentários privados do professor sobre este aluno nos elementos de avaliação.
     // Ausente quando não há nenhum: a secção não aparece.
+    // E13, D7: ausente quando a organização não tem a área ou ninguém acompanha o aluno hoje.
+    accompaniments?: AccompanimentNoticeRow[];
     instrumentComments?: { instrument_title: string; applied_on: string; body: string; url: string }[];
     records: { total: number; kinds: { value: string; label: string; count: number }[]; rows: RecordRow[] };
     interventions: { total: number; individual: number; needing_review: number; rows: InterventionRow[] };
@@ -985,6 +989,9 @@ const PURPOSE_LABEL: Record<string, string> = {
                 </span>
             </div>
         </header>
+
+        <!-- E13, D7 — discreto: que o aluno é acompanhado, por quem, e o que se partilhou. -->
+        <AccompanimentBlock v-if="accompaniments && accompaniments.length > 0" :accompaniments="accompaniments" />
 
         <p
             v-if="!schoolClass.has_profile"

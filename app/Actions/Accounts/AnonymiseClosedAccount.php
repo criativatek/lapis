@@ -2,7 +2,9 @@
 
 namespace App\Actions\Accounts;
 
+use App\Actions\Accompaniments\EndAccompaniment;
 use App\Actions\Usage\ForgetUsageData;
+use App\Models\Accompaniment;
 use App\Models\Organization;
 use App\Models\OrganizationType;
 use App\Models\StudentIdentity;
@@ -64,6 +66,7 @@ class AnonymiseClosedAccount
         protected CurrentOrganization $currentOrganization,
         protected AuditLog $audit,
         protected ForgetUsageData $forgetUsage,
+        protected EndAccompaniment $endAccompaniments,
     ) {}
 
     /**
@@ -105,6 +108,8 @@ class AnonymiseClosedAccount
             'timetable_activity_sessions' => 0,
             'timetable_activities' => 0,
             'lesson_reminders' => 0,
+            'accompaniments_ended' => 0,
+            'accompaniment_texts' => 0,
         ];
 
         // ---- Files first: their paths are attributes of rows about to go. ----
@@ -170,6 +175,20 @@ class AnonymiseClosedAccount
                 ->where('user_id', $user->getKey())
                 ->delete();
 
+            // OS ACOMPANHAMENTOS (E13). Os da conta pessoal perdem o texto (finalidade
+            // e informação partilhada) com o resto do que o professor escreveu; os
+            // que o profissional tinha numa INSTITUIÇÃO terminam e ficam como história
+            // dela, com a autoria — nunca se apagam, e nenhum aluno fica acompanhado
+            // por uma conta que já não autentica. Em ambos os casos terminam.
+            if ($personal !== null) {
+                $removed['accompaniment_texts'] = DB::table('accompaniments')
+                    ->where('organization_id', $personal->getKey())
+                    ->where(fn ($query) => $query->whereNotNull('purpose')->orWhereNotNull('shared_note'))
+                    ->update(['purpose' => null, 'shared_note' => null]);
+            }
+
+            $removed['accompaniments_ended'] = $this->endOpenAccompaniments($user);
+
             $this->stripIdentity($user);
         });
 
@@ -179,6 +198,34 @@ class AnonymiseClosedAccount
         $this->recordExecution($user, $personal, $removed);
 
         return $removed;
+    }
+
+    /**
+     * Termina todos os acompanhamentos por terminar do utilizador, em TODAS as
+     * organizações, cada um sob a sua (a auditoria precisa do tenant). Sem
+     * causador: nenhuma pessoa o fez, foi o encerramento.
+     */
+    protected function endOpenAccompaniments(User $user): int
+    {
+        $ended = 0;
+
+        Accompaniment::withoutGlobalScope('organization')
+            ->where('user_id', $user->getKey())
+            ->whereNull('ended_at')
+            ->get()
+            ->groupBy('organization_id')
+            ->each(function ($accompaniments, $organizationId) use (&$ended): void {
+                $organization = Organization::query()->findOrFail($organizationId);
+
+                $this->currentOrganization->runFor($organization, function () use ($accompaniments, &$ended): void {
+                    foreach ($accompaniments as $accompaniment) {
+                        $this->endAccompaniments->end($accompaniment, null, 'account_closed');
+                        $ended++;
+                    }
+                });
+            });
+
+        return $ended;
     }
 
     /**

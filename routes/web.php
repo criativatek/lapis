@@ -6,6 +6,11 @@ use App\Http\Controllers\AcademicYearCalendarController;
 use App\Http\Controllers\AcademicYearContextController;
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AcademicYearPrepareController;
+use App\Http\Controllers\AccompaniedStudentController;
+use App\Http\Controllers\AccompanimentController;
+use App\Http\Controllers\AccompanimentMeasuresController;
+use App\Http\Controllers\AccompanimentOrganizationController;
+use App\Http\Controllers\AccompanimentTermsController;
 use App\Http\Controllers\AccumulatedBreakdownController;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\ActivitySessionController;
@@ -635,6 +640,32 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // dotted form is what every other real destination uses.
     Route::middleware(['module:students', 'usage:classes'])->group(function () {
         Route::get('students', [StudentDirectoryController::class, 'index'])->name('students.index');
+    });
+
+    // «Acompanhamento» (E13, incremento C) — a área própria do profissional que
+    // acompanha alunos, com a sua chave de módulo `accompaniment`. A chave existe no
+    // catálogo mas NÃO está em nenhum plano: acede-se por concessão à organização
+    // (organization_module_overrides / capability_grants, ADR-0015). Cada rota que
+    // leva um `{student}` ou um `{accompaniment}` está classificada em
+    // tests/Feature/Accompaniment/AccompanimentRoutesAreClassifiedTest.
+    //
+    // Os literais antes dos curingas: um segmento solto seria tomado por um ulid.
+    // `{student}` resolve pelo âmbito da organização e a política responde 404 a
+    // quem não acompanha o aluno — nunca 403.
+    Route::middleware(['module:accompaniment'])->prefix('acompanhamento')->name('accompaniment.')->group(function () {
+        Route::get('/', [AccompanimentController::class, 'index'])->name('index');
+        Route::get('novo', [AccompanimentController::class, 'create'])->name('create');
+        Route::post('/', [AccompanimentController::class, 'store'])->name('store');
+        Route::get('medidas', [AccompanimentMeasuresController::class, 'index'])->name('measures');
+        Route::get('organizacao', [AccompanimentOrganizationController::class, 'index'])->name('organization');
+        Route::get('alunos/{student}', [AccompaniedStudentController::class, 'show'])->name('students.show');
+        Route::get('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'editIdentification'])->name('students.identification.edit');
+        Route::put('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'updateIdentification'])->name('students.identification.update');
+        Route::get('{accompaniment}/editar', [AccompanimentController::class, 'edit'])->name('edit');
+        Route::put('{accompaniment}', [AccompanimentController::class, 'update'])->name('update');
+        Route::get('{accompaniment}/condicoes', [AccompanimentTermsController::class, 'edit'])->name('terms.edit');
+        Route::put('{accompaniment}/condicoes', [AccompanimentTermsController::class, 'update'])->name('terms.update');
+        Route::post('{accompaniment}/terminar', [AccompanimentController::class, 'end'])->name('end');
     });
 
     Route::middleware(['module:lessons', 'usage:lessons'])->group(function () {

@@ -368,3 +368,50 @@ describe('students/Index — paginação', () => {
         expect(wrapper.text()).toContain('de 240 alunos');
     });
 });
+
+describe('students/Index — a segunda origem: o acompanhamento (E13)', () => {
+    it('mostra um aluno só acompanhado, sem turmas, com a origem e a ligação à ficha', () => {
+        const wrapper = mountIndex({
+            students: paginator([
+                student({
+                    name: 'A. B.',
+                    enrollments: [],
+                    origins: ['accompaniment'],
+                    accompaniment_href: '/acompanhamento/alunos/stu-1',
+                }),
+            ]),
+            classes: [],
+        });
+
+        expect(wrapper.text()).toContain('A. B.');
+        expect(wrapper.find('[data-testid="origin-accompaniment"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain('Acompanhado');
+        expect(wrapper.find('a[href="/acompanhamento/alunos/stu-1"]').exists()).toBe(true);
+        // Having no turmas of one's own is not «no turmas at all»: the row is there.
+        expect(wrapper.text()).not.toContain('Ainda não tem turmas.');
+    });
+
+    it('não oferece nenhuma ligação a turmas de colegas num aluno só acompanhado', () => {
+        const wrapper = mountIndex({
+            students: paginator([student({ enrollments: [], origins: ['accompaniment'], accompaniment_href: '/acompanhamento/alunos/stu-1' })]),
+        });
+
+        expect(wrapper.find('a[href^="/classes/"]').exists()).toBe(false);
+    });
+
+    it('um aluno pelas duas vias não ganha um segundo estado: continua inscrito', () => {
+        const wrapper = mountIndex({
+            students: paginator([student({ origins: ['class', 'accompaniment'], accompaniment_href: '/acompanhamento/alunos/stu-1' })]),
+        });
+
+        expect(wrapper.text()).toContain('Inscrito');
+        expect(wrapper.find('[data-testid="origin-accompaniment"]').exists()).toBe(true);
+    });
+
+    it('sem a área, a página é exatamente a de antes: nenhuma marca de origem', () => {
+        const wrapper = mountIndex();
+
+        expect(wrapper.find('[data-testid="origin-accompaniment"]').exists()).toBe(false);
+        expect(wrapper.text()).not.toContain('Ficha do acompanhamento');
+    });
+});

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Organizations;
 
+use App\Actions\Accompaniments\EndAccompaniment;
 use App\Models\Organization;
 use App\Models\OrganizationType;
 use App\Models\SchoolClass;
@@ -16,6 +17,7 @@ class RemoveOrganizationMember
     public function __construct(
         protected AuditLog $audit,
         protected CurrentOrganization $currentOrganization,
+        protected EndAccompaniment $endAccompaniments,
     ) {}
 
     public function remove(Organization $organization, User $actingOwner, User $target): void
@@ -35,6 +37,10 @@ class RemoveOrganizationMember
                     ->whereHas('teachers', fn ($query) => $query->whereKey($target->getKey()))
                     ->get()
                     ->each(fn (SchoolClass $class) => $class->teachers()->detach($target));
+
+                // Os acompanhamentos do membro terminam, nunca se apagam: ficam como
+                // história da instituição, com a autoria original (E13, D8).
+                $this->endAccompaniments->forProfessional($target, $actingOwner, 'member_removed');
 
                 $lockedOrganization->members()->detach($target);
 

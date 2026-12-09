@@ -204,7 +204,7 @@ e nas ações correspondentes, em `main`.
 
 | O quê | Quando | Quem executa |
 |---|---|---|
-| Identidade de uma conta pessoal encerrada (professor, identidades e fotografias dos alunos, identidade da escola); as linhas pedagógicas ficam | Fim da janela de 60 dias | `retention:execute`, diariamente às 03:40 → `AnonymiseClosedAccount` |
+| Identidade de uma conta pessoal encerrada (professor, identidades e fotografias dos alunos, identidade da escola, texto dos acompanhamentos); as linhas pedagógicas ficam | Fim da janela de 60 dias | `retention:execute`, diariamente às 03:40 → `AnonymiseClosedAccount` |
 | Pedidos de suporte: lembrete aos 23 dias, resolução automática aos 30, esvaziamento aos 24 meses | Ver a matriz da Central de Suporte | `support:retention`, diariamente |
 | Métricas de utilização: eventos (35 dias), agregados (180 dias) | Por antiguidade | `usage:prune`, de hora a hora |
 | Métricas de utilização de quem se opõe ou pede o encerramento | No próprio momento | `ForgetUsageData` |
@@ -341,6 +341,37 @@ sessão. Ao contrário da atividade, **é texto dele**, e o ciclo de vida proteg
   turma associada não têm acesso — a turma é só uma referência. Em acesso técnico
   (ADR-0014) lê-se, não se escreve.
 - Recuperação: [activity-sessions-recovery.md](activity-sessions-recovery.md).
+
+## Acompanhamentos (E13, incremento C)
+
+`accompaniments` guarda a relação entre um profissional e um aluno, com a finalidade da
+intervenção e a informação partilhada — **texto cifrado em repouso** sobre uma criança.
+Nunca se apaga pela aplicação: terminar preenche `ended_at`/`ended_by` e fecha `ends_on`.
+Todas as chaves são `restrict`: nem um aluno nem uma conta desaparecem levando a história.
+
+- **O acesso cai no pedido seguinte**: terminar, ou o fim passar, retira o acesso — não há
+  permissões em cache.
+- **Saída de um membro de uma instituição** (sair ou ser removido): os seus
+  acompanhamentos **terminam**, com auditoria (`accompaniment.ended`, motivo
+  `member_left` ou `member_removed`), e ficam como **história da instituição**, com a
+  autoria original (D8). O novo profissional do mesmo aluno lê a história não privada.
+- **Encerramento de conta pessoal** (`AnonymiseClosedAccount`): o texto (`purpose`,
+  `shared_note`) de todos os acompanhamentos da conta pessoal é **eliminado** com o resto,
+  a identificação dos alunos **sem inscrição** (nome ou iniciais) sai com as identidades
+  (`student_identities` da organização), e os acompanhamentos terminam. As linhas ficam,
+  como as restantes, sem nada que identifique alguém. Contado em `accompaniment_texts`
+  e `accompaniments_ended`.
+- **Encerramento de conta de um membro de uma instituição**: os acompanhamentos que tinha
+  na instituição terminam (motivo `account_closed`, sem causador) e **ficam com o texto**,
+  como história da instituição; a conta deixa de poder autenticar-se.
+- **Exportação e backup** (esquema v33): só os do exportador, em qualquer estado; o aluno
+  sem turma viaja no bloco da linha, só com pseudónimo se o exportador já não lhe chega.
+  **Restauro**: numa conta pessoal, para a mesma conta; numa instituição, não
+  (`docs/backup-schema.md`).
+- **Fora de qualquer contexto externo**: nada dele entra em pesquisa, notificações, emails,
+  títulos de página nem em qualquer pedido à IA.
+- **Auditoria** (sem texto nem nomes): criar, atualizar, terminar, e uma abertura da ficha
+  por utilizador, aluno e dia. Segue a retenção da auditoria (3 anos).
 
 ## Acompanhamento dos registos (0.164.0)
 

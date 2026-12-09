@@ -1,0 +1,353 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Actions\Accompaniments\CreateAccompaniment;
+use App\Actions\Accompaniments\EndAccompaniment;
+use App\Actions\Accompaniments\UpdateAccompanimentContent;
+use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
+use App\Models\Accompaniment;
+use App\Models\AccompanimentResponsibility;
+use App\Models\Enrollment;
+use App\Models\EnrollmentStatus;
+use App\Models\Organization;
+use App\Models\OrganizationType;
+use App\Models\SchoolClass;
+use App\Models\Student;
+use App\Models\User;
+use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * «Acompanhamento → Alunos acompanhados» (E13, incremento C): os acompanhamentos
+ * do próprio utilizador na organização corrente, e a criação, edição e fim de um.
+ *
+ * AUTORIZAÇÃO NO SERVIDOR, em duas portas e só nelas:
+ *  - AccompanimentPolicy diz QUEM cria (a própria pessoa numa conta pessoal; o
+ *    responsável numa instituição), edita o conteúdo e termina;
+ *  - StudentPolicy diz SE o aluno pode ser objeto de um acompanhamento criado
+ *    pelo próprio (um aluno de uma turma que leciona).
+ *
+ * UMA INSTITUIÇÃO NUNCA DÁ AOS PROFISSIONAIS UMA PESQUISA DA ORGANIZAÇÃO. O
+ * responsável escolhe o aluno NAVEGANDO por turmas (turma → alunos) ou por um
+ * identificador exato (o pseudónimo): é a mesma identificação que já lê quando
+ * decide exceções de inscrição e retificações (E09, 0.182.0). O que lê ao
+ * atribuir é o mínimo — rótulo da turma e a identificação do aluno — e nenhuma
+ * fotografia, resultado ou nota.
+ */
+class AccompanimentController extends Controller
+{
+    use RefusesDuringImpersonation;
+
+    /** O máximo de acompanhamentos que a lista própria mostra de uma vez. */
+    public const MAX_ROWS = 200;
+
+    public function __construct(
+        protected CurrentOrganization $currentOrganization,
+        protected CreateAccompaniment $creator,
+        protected EndAccompaniment $ending,
+        protected UpdateAccompanimentContent $updateContent,
+    ) {}
+
+    public function index(Request $request): Response
+    {
+        Gate::authorize('viewAny', Accompaniment::class);
+
+        $user = $this->user($request);
+        $organization = $this->currentOrganization->get();
+        $filter = $request->query('estado') === 'terminados' ? 'terminados' : 'vigentes';
+        $today = $organization->today()->toDateString();
+
+        $accompaniments = Accompaniment::query()
+            ->forProfessional($user)
+            ->when($filter === 'vigentes', fn (Builder $query) => $query
+                ->whereNull('ended_at')
+                ->where(fn (Builder $inner) => $inner->whereNull('ends_on')->orWhereDate('ends_on', '>=', $today)))
+            ->when($filter === 'terminados', fn (Builder $query) => $query
+                ->where(fn (Builder $inner) => $inner->whereNotNull('ended_at')->orWhereDate('ends_on', '<', $today)))
+            ->with('student.identity')
+            ->orderByDesc('starts_on')
+            ->orderByDesc('id')
+            // LIMITADA: a página mostra, e decifra, no máximo MAX_ROWS linhas (as mais recentes).
+            ->limit(self::MAX_ROWS + 1)
+            ->get();
+
+        $truncated = $accompaniments->count() > self::MAX_ROWS;
+        $accompaniments = $accompaniments->take(self::MAX_ROWS)->values();
+
+        $studentIds = $accompaniments->pluck('student_id')->unique()->all();
+
+        // Uma consulta para as turmas de todos, e outra para saber em que alunos
+        // o utilizador leciona: nada por linha.
+        $enrollments = $studentIds === [] ? collect() : Enrollment::query()
+            ->whereIn('student_id', $studentIds)
+            ->with('schoolClass.academicYear')
+            ->get()
+            ->groupBy('student_id');
+        $taught = SchoolClass::query()->taughtBy($user)->pluck('id')->all();
+
+        $rows = $accompaniments->map(function (Accompaniment $accompaniment) use ($enrollments, $taught, $user, $today): array {
+            $current = $accompaniment->isCurrent();
+            $student = $accompaniment->student;
+            $classes = $enrollments->get($accompaniment->student_id, collect());
+            $teaches = $classes->contains(fn (Enrollment $enrollment): bool => in_array((int) $enrollment->class_id, $taught, true));
+
+            // Terminado (ou ainda por começar) e sem outra relação com o aluno: só o
+            // pseudónimo. A identificação como foi escolhida lê-se enquanto se
+            // acompanha, não depois (D8, minimização).
+            $identifiable = $current || $teaches;
+
+            return [
+                'ulid' => $accompaniment->ulid,
+                'student_ulid' => $current ? $student->ulid : null,
+                'identification' => $identifiable ? $student->identificationLabel() : $student->pseudonym_code,
+                'responsibility_label' => $accompaniment->responsibility->label(),
+                'starts_on' => $accompaniment->starts_on->toDateString(),
+                'ends_on' => $accompaniment->ends_on?->toDateString(),
+                'state' => $accompaniment->ended_at !== null || ($accompaniment->ends_on !== null && $accompaniment->ends_on->toDateString() < $today)
+                    ? 'ended'
+                    : ($current ? 'current' : 'scheduled'),
+                'classes' => $current
+                    ? $classes->map(fn (Enrollment $enrollment): string => $enrollment->schoolClass->label.' · '.$enrollment->schoolClass->academicYear->label)->unique()->values()->all()
+                    : [],
+                'can_edit' => Gate::forUser($user)->allows('updateContent', $accompaniment),
+                'can_edit_terms' => Gate::forUser($user)->allows('updateTerms', $accompaniment),
+                'can_end' => $accompaniment->ended_at === null && Gate::forUser($user)->allows('end', $accompaniment),
+            ];
+        })->values()->all();
+
+        return Inertia::render('accompaniment/Index', [
+            'accompaniments' => $rows,
+            'truncated' => $truncated,
+            'filter' => $filter,
+            'canCreate' => $this->mayCreate($user, $organization),
+            'area' => $this->areaFor($user, $organization),
+        ]);
+    }
+
+    public function create(Request $request): Response
+    {
+        $user = $this->user($request);
+        $organization = $this->currentOrganization->get();
+        $institutional = $organization->type === OrganizationType::Institutional;
+
+        $this->authorizeCreation($user, $organization);
+
+        $classes = SchoolClass::query()
+            ->when(! $institutional, fn (Builder $query) => $query->taughtBy($user))
+            ->with(['subject', 'academicYear'])
+            ->get()
+            ->sortBy([['academic_year_id', 'desc'], ['label', 'asc']])
+            ->values();
+
+        $selected = $classes->firstWhere('ulid', (string) $request->query('turma', ''));
+        $code = $institutional ? strtoupper(trim((string) $request->query('codigo', ''))) : '';
+
+        $students = collect();
+
+        if ($selected !== null) {
+            $students = Student::query()
+                ->whereHas('enrollments', fn (Builder $query) => $query
+                    ->where('class_id', $selected->getKey())
+                    ->where('status', EnrollmentStatus::Active))
+                ->with(['identity', 'enrollments' => fn ($query) => $query->where('class_id', $selected->getKey())])
+                ->get();
+        } elseif ($code !== '') {
+            $students = Student::query()->where('pseudonym_code', $code)->with('identity')->get();
+        }
+
+        return Inertia::render('accompaniment/Create', [
+            'mode' => $institutional ? 'institution' : 'personal',
+            'classes' => $classes->map(fn (SchoolClass $class): array => [
+                'ulid' => $class->ulid,
+                'label' => $class->label,
+                'subject' => $class->subject->name,
+                'academic_year' => $class->academicYear->label,
+            ])->all(),
+            'selectedClass' => $selected?->ulid,
+            'code' => $code,
+            'students' => $students->map(fn (Student $student): array => [
+                'ulid' => $student->ulid,
+                'identification' => $student->identificationLabel(),
+                'pseudonym' => $student->pseudonym_code,
+                'class_number' => $student->enrollments->first()?->class_number,
+            ])->sortBy('class_number')->values()->all(),
+            'members' => $institutional
+                ? $organization->members()->orderBy('name')->get()->map(fn (User $member): array => [
+                    'id' => $member->getKey(),
+                    'name' => $member->name,
+                ])->all()
+                : [],
+            'canCreateStudent' => ! $institutional,
+            'responsibilities' => AccompanimentResponsibility::options(),
+            'today' => $organization->today()->toDateString(),
+            'area' => $this->areaFor($user, $organization),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $this->refuseDuringImpersonation($request);
+
+        $user = $this->user($request);
+        $organization = $this->currentOrganization->get();
+        $institutional = $organization->type === OrganizationType::Institutional;
+
+        $this->authorizeCreation($user, $organization);
+
+        $validated = $request->validate([
+            'mode' => ['required', Rule::in(['existing', 'new'])],
+            'student' => ['required_if:mode,existing', 'nullable', 'string', 'size:26'],
+            'identification_kind' => ['required_if:mode,new', 'nullable', Rule::in(['pseudonym', 'initials', 'name'])],
+            'identification_text' => ['nullable', 'string', 'max:120'],
+            'professional_id' => [$institutional ? 'required' : 'nullable', 'integer'],
+            'responsibility' => ['required', Rule::enum(AccompanimentResponsibility::class)],
+            'starts_on' => ['nullable', 'date'],
+            'ends_on' => ['nullable', 'date', 'after_or_equal:starts_on'],
+            'purpose' => ['nullable', 'string', 'max:1000'],
+            'shared_note' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        // Quem acompanha: numa instituição, o membro escolhido; numa conta
+        // pessoal, sempre o próprio.
+        $professional = $institutional
+            ? $organization->members()->whereKey((int) $validated['professional_id'])->first()
+            : $user;
+
+        if ($professional === null) {
+            return back()->withErrors(['professional_id' => __('Escolha um membro da organização.')]);
+        }
+
+        // Numa instituição quem atribui não escreve o conteúdo: a finalidade e a
+        // informação partilhada são de quem acompanha.
+        $data = $institutional
+            ? array_diff_key($validated, array_flip(['purpose', 'shared_note']))
+            : $validated;
+
+        if ($validated['mode'] === 'new') {
+            if ($institutional) {
+                abort(403, __('Só se criam alunos num acompanhamento numa conta pessoal.'));
+            }
+
+            $kind = (string) $validated['identification_kind'];
+            $text = trim((string) ($validated['identification_text'] ?? ''));
+
+            if ($kind !== 'pseudonym' && $text === '') {
+                return back()->withErrors(['identification_text' => __('Indique as iniciais ou o nome, ou escolha só o pseudónimo.')])->withInput();
+            }
+
+            $accompaniment = $this->creator->forNewStudent($organization, ['kind' => $kind, 'text' => $text], $professional, $user, $data);
+        } else {
+            $student = Student::query()->where('ulid', (string) $validated['student'])->first();
+
+            // Um aluno desconhecido, de outra organização ou que o utilizador não
+            // pode escolher é indistinguível de um que não existe.
+            abort_if($student === null, 404);
+
+            if (! $institutional) {
+                Gate::authorize('accompany', $student);
+            }
+
+            $accompaniment = $this->creator->forExistingStudent($organization, $student, $professional, $user, $data);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Acompanhamento criado.']);
+
+        return redirect()->route('accompaniment.index', $institutional ? ['estado' => 'vigentes'] : []);
+    }
+
+    public function edit(Request $request, Accompaniment $accompaniment): Response
+    {
+        Gate::authorize('updateContent', $accompaniment);
+
+        $organization = $this->currentOrganization->get();
+
+        return Inertia::render('accompaniment/Edit', [
+            'accompaniment' => [
+                'ulid' => $accompaniment->ulid,
+                'responsibility_label' => $accompaniment->responsibility->label(),
+                'purpose' => $accompaniment->purpose,
+                'shared_note' => $accompaniment->shared_note,
+            ],
+            'area' => $this->areaFor($this->user($request), $organization),
+        ]);
+    }
+
+    public function update(Request $request, Accompaniment $accompaniment): RedirectResponse
+    {
+        $this->refuseDuringImpersonation($request);
+
+        Gate::authorize('updateContent', $accompaniment);
+
+        $validated = $request->validate([
+            'purpose' => ['nullable', 'string', 'max:1000'],
+            'shared_note' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $this->updateContent->update($accompaniment, $this->user($request), $validated['purpose'] ?? null, $validated['shared_note'] ?? null);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Acompanhamento atualizado.']);
+
+        return redirect()->route('accompaniment.index');
+    }
+
+    public function end(Request $request, Accompaniment $accompaniment): RedirectResponse
+    {
+        $this->refuseDuringImpersonation($request);
+
+        Gate::authorize('end', $accompaniment);
+
+        $this->ending->end($accompaniment, $this->user($request));
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Acompanhamento terminado.']);
+
+        return back();
+    }
+
+    /**
+     * O profissional pode escolher «Novo acompanhamento»? Numa conta pessoal, o
+     * próprio; numa instituição, só quem atribui.
+     */
+    private function mayCreate(User $user, Organization $organization): bool
+    {
+        return Gate::forUser($user)->allows('createOwn', [Accompaniment::class, $organization])
+            || Gate::forUser($user)->allows('assign', [Accompaniment::class, $organization]);
+    }
+
+    private function authorizeCreation(User $user, Organization $organization): void
+    {
+        if ($organization->type === OrganizationType::Institutional) {
+            Gate::authorize('assign', [Accompaniment::class, $organization]);
+
+            return;
+        }
+
+        Gate::authorize('createOwn', [Accompaniment::class, $organization]);
+    }
+
+    /**
+     * Que separadores da área este utilizador vê. Só os que existem.
+     *
+     * @return array{organization: bool}
+     */
+    private function areaFor(User $user, Organization $organization): array
+    {
+        return [
+            'organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $organization]),
+        ];
+    }
+
+    protected function user(Request $request): User
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $user;
+    }
+}

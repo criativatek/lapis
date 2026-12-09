@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Classes\ArchiveSchoolClass;
 use App\Http\Requests\ClassRequest;
 use App\Models\AcademicYear;
+use App\Models\Accompaniment;
 use App\Models\AssessmentProfile;
 use App\Models\AssessmentProfileVersion;
 use App\Models\ClassGroup;
@@ -235,6 +236,15 @@ class ClassController extends Controller
         $today = CarbonImmutable::now($timezone)->toDateString();
 
         $enrollmentsWithHistory = $history->idsWithHistoryIn($class);
+
+        // E13, D7: quais alunos desta turma têm hoje um acompanhamento — só com a área e só
+        // acompanhamentos VIGENTES (os terminados não se mostram à turma), numa consulta,
+        // seja qual for o tamanho da turma. `null` sem a área: a página não muda.
+        $accompaniedStudents = $this->entitlements->allows('accompaniment')
+            ? Accompaniment::query()->current()
+                ->whereIn('student_id', $class->activeEnrollments()->select('student_id'))
+                ->pluck('student_id')->flip()
+            : null;
         // O que só sai com confirmação do professor (os comentários): uma
         // query fixa para a turma inteira, nunca uma por aluno.
         $enrollmentsToConfirm = $history->idsNeedingConfirmationIn($class);
@@ -460,6 +470,7 @@ class ClassController extends Controller
                     // So the edit dialog opens on an empty field instead of
                     // offering "(sem identidade)" as if it were a real name.
                     'has_identity' => $enrollment->student->identity !== null,
+                    ...($accompaniedStudents === null ? [] : ['accompanied' => $accompaniedStudents->has($enrollment->student_id)]),
                     'pseudonym' => $enrollment->student->pseudonym_code,
                     // The school's own identifier, when there is one. Optional
                     // everywhere except an export that needs it.

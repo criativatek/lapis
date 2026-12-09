@@ -1,0 +1,112 @@
+import { mount } from '@vue/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent, h } from 'vue';
+import Index from './Index.vue';
+import type { AccompanimentRow, Props } from './Index.vue';
+
+const inertia = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
+
+vi.mock('@inertiajs/vue3', () => ({
+    Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
+    Link: defineComponent({
+        inheritAttrs: false,
+        setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()),
+    }),
+    router: { get: inertia.get, post: inertia.post },
+}));
+
+function row(overrides: Partial<AccompanimentRow> = {}): AccompanimentRow {
+    return {
+        ulid: 'acc-1',
+        student_ulid: 'stu-1',
+        identification: 'A. B.',
+        responsibility_label: 'Tutoria',
+        starts_on: '2026-09-14',
+        ends_on: null,
+        state: 'current',
+        classes: ['7.º A · 2026/2027'],
+        can_edit: true,
+        can_end: true,
+        ...overrides,
+    };
+}
+
+function mountPage(overrides: Partial<Props> = {}) {
+    return mount(Index, {
+        props: { accompaniments: [row()], filter: 'vigentes', canCreate: true, area: { organization: false }, ...overrides },
+    });
+}
+
+describe('accompaniment/Index', () => {
+    beforeEach(() => {
+        inertia.get.mockReset();
+        inertia.post.mockReset();
+    });
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('lists the accompaniment with the identification as chosen, the responsibility, the date and the classes', () => {
+        const wrapper = mountPage();
+
+        expect(wrapper.text()).toContain('A. B.');
+        expect(wrapper.text()).toContain('Tutoria');
+        expect(wrapper.text()).toContain('desde 14/09/2026');
+        expect(wrapper.text()).toContain('7.º A · 2026/2027');
+        expect(wrapper.find('a[href="/acompanhamento/alunos/stu-1"]').exists()).toBe(true);
+    });
+
+    it('does not link an ended accompaniment to the student', () => {
+        const wrapper = mountPage({ accompaniments: [row({ student_ulid: null, state: 'ended', identification: 'ALU-AB12' })] });
+
+        expect(wrapper.find('a[href^="/acompanhamento/alunos/"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain('Terminado');
+    });
+
+    it('offers «Novo acompanhamento» only to whoever may create one', () => {
+        expect(mountPage().text()).toContain('Novo acompanhamento');
+        expect(mountPage({ canCreate: false }).text()).not.toContain('Novo acompanhamento');
+    });
+
+    it('switches between the ones in force and the finished ones through the server', async () => {
+        const wrapper = mountPage();
+
+        await wrapper.findAll('button').find((button) => button.text() === 'Terminados')!.trigger('click');
+
+        expect(inertia.get).toHaveBeenCalledWith('/acompanhamento', { estado: 'terminados' }, expect.anything());
+    });
+
+    it('ends an accompaniment only after confirming', async () => {
+        const wrapper = mountPage();
+        const end = wrapper.findAll('button').find((button) => button.text() === 'Terminar')!;
+
+        vi.stubGlobal('confirm', vi.fn(() => false));
+        await end.trigger('click');
+        expect(inertia.post).not.toHaveBeenCalled();
+
+        vi.stubGlobal('confirm', vi.fn(() => true));
+        await end.trigger('click');
+        expect(inertia.post).toHaveBeenCalledWith('/acompanhamento/acc-1/terminar', {}, expect.anything());
+    });
+
+    it('says what is missing and how to start when there is nothing', () => {
+        const wrapper = mountPage({ accompaniments: [] });
+
+        expect(wrapper.text()).toContain('Ainda não acompanha nenhum aluno.');
+        expect(wrapper.text()).toContain('Comece por escolher um aluno.');
+    });
+
+    it('tells a professional who cannot create that assignments come from the responsible', () => {
+        const wrapper = mountPage({ accompaniments: [], canCreate: false });
+
+        expect(wrapper.text()).toContain('atribuídos pelo responsável da organização');
+    });
+
+    it('keeps every action at least 44 px tall and shows no counters or rankings', () => {
+        const wrapper = mountPage();
+
+        expect(wrapper.findAll('button').every((button) => button.classes().includes('min-h-11'))).toBe(true);
+        expect(wrapper.text()).not.toMatch(/ranking|total de|n\.º de registos/i);
+    });
+});

@@ -2,12 +2,15 @@
 
 namespace App\Support\Limits;
 
+use App\Models\Accompaniment;
 use App\Models\Enrollment;
 use App\Models\Organization;
 use App\Models\OrganizationSubscription;
 use App\Models\PlanVersion;
 use App\Models\SchoolClass;
+use App\Models\Student;
 use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
@@ -29,8 +32,9 @@ use RuntimeException;
  * conservative trade-off against a shared abstraction that would touch it.
  *
  * "Usage" is always a real count from the canonical predicate for the thing
- * being measured — `SchoolClass::scopeCountingTowardsLimit()` for turmas,
- * `Enrollment::scopeActive()` (distinct student_id) for alunos — never a
+ * being measured — `SchoolClass::scopeCountingTowardsLimit()` for turmas, and
+ * for alunos each student ONCE, whether they have an active enrolment, a current
+ * accompaniment (E13, D3) or both — never a
  * number invented or cached here. `usage > limit` is a valid, permanent
  * state (a Pro organization with 12 turmas that downgrades to Base keeps all
  * 12; it is merely blocked from a 13th until it drops to 7) — this class
@@ -62,9 +66,13 @@ class Limits
     }
 
     /**
-     * The real, current count towards $key — distinct student_id for
-     * ActiveStudents, so a student on two active turmas is one unit, never
-     * two (§Lote 3).
+     * The real, current count towards $key — for ActiveStudents, each student
+     * counted ONCE per organization, whatever the number of turmas or
+     * accompaniments they have (§Lote 3, E13 D3): a student with an active
+     * enrolment, or with a current accompaniment, or both, is one unit.
+     *
+     * THE ONLY PLACE this predicate is written down for the count;
+     * `studentIsCounted()` below is the same rule asked about one student.
      */
     public function usageFor(Organization $organization, LimitKey $key): int
     {
@@ -75,13 +83,61 @@ class Limits
                 ->countingTowardsLimit()
                 ->count(),
 
-            LimitKey::ActiveStudents => Enrollment::query()
+            LimitKey::ActiveStudents => Student::query()
                 ->withoutGlobalScope('organization')
-                ->where('organization_id', $organization->getKey())
-                ->active()
-                ->distinct()
-                ->count('student_id'),
+                ->where('students.organization_id', $organization->getKey())
+                ->where(fn ($query) => $query
+                    ->whereIn('students.id', $this->activeEnrolmentStudents($organization))
+                    ->orWhereIn('students.id', $this->currentAccompanimentStudents($organization)))
+                ->count(),
         };
+    }
+
+    /**
+     * Whether this student already counts towards ActiveStudents — through an
+     * active enrolment or a current accompaniment — optionally ignoring one
+     * enrolment or one accompaniment (the one about to change). A write that
+     * would add a student asks THIS, so a student already counted is never
+     * counted twice nor wrongly refused.
+     */
+    public function studentIsCounted(Organization $organization, int $studentId, ?int $exceptEnrollmentId = null, ?int $exceptAccompanimentId = null): bool
+    {
+        $enrolments = $this->activeEnrolmentStudents($organization)->where('student_id', $studentId);
+        $accompaniments = $this->currentAccompanimentStudents($organization)->where('student_id', $studentId);
+
+        if ($exceptEnrollmentId !== null) {
+            $enrolments->whereKeyNot($exceptEnrollmentId);
+        }
+
+        if ($exceptAccompanimentId !== null) {
+            $accompaniments->whereKeyNot($exceptAccompanimentId);
+        }
+
+        return $enrolments->exists() || $accompaniments->exists();
+    }
+
+    /**
+     * @return Builder<Enrollment>
+     */
+    protected function activeEnrolmentStudents(Organization $organization)
+    {
+        return Enrollment::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->active()
+            ->select('student_id');
+    }
+
+    /**
+     * @return Builder<Accompaniment>
+     */
+    protected function currentAccompanimentStudents(Organization $organization)
+    {
+        return Accompaniment::query()
+            ->withoutGlobalScope('organization')
+            ->where('organization_id', $organization->getKey())
+            ->current($organization->today())
+            ->select('student_id');
     }
 
     public function usage(LimitKey $key): int
