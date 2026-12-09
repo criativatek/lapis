@@ -64,6 +64,17 @@ final class StudentReadingTable
 
     public const SUPPORT_UNSHARED_AND_OTHERS = 'support_unshared_and_others';
 
+    // Objetivos individuais (EE10, EE11; D6, D7, D8) — StudentGoalReader.
+    public const GOALS_ACTIVE = 'goals_active';
+
+    public const GOALS_SHARED = 'goals_shared';
+
+    public const GOALS_PRIVATE_DETAIL = 'goals_private_detail';
+
+    public const GOALS_HISTORY = 'goals_history';
+
+    public const GOALS_HISTORY_DETAIL = 'goals_history_detail';
+
     /**
      * @var array<string, array{accompanying: bool, class_teacher: bool, reason: string}>
      */
@@ -91,6 +102,11 @@ final class StudentReadingTable
         self::SUPPORT_STUDENT_SLICE => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Quem acompanha hoje o aluno lê, das sessões de OUTROS autores, só a fatia dele: data, modalidade, estado, a presença e a observação sobre ele — também a história de quem já saiu da organização.'],
         self::SUPPORT_SHARED_NOTES => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'As observações individuais e os próximos passos que o autor MARCOU «partilhar com os professores da turma» — por registo, desligado por omissão.'],
         self::SUPPORT_UNSHARED_AND_OTHERS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Sumário, próximos passos não partilhados e notas sobre outros alunos de um autor que não o próprio: nunca.'],
+        self::GOALS_ACTIVE => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Os objetivos do aluno com a âncora em vigor, por inteiro, de qualquer autor: um só registo, lido e escrito por quem o acompanha hoje — nunca copiado.'],
+        self::GOALS_SHARED => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Os objetivos ativos MARCADOS «partilhar com os professores da turma» (por objetivo, desligado por omissão): descrição, área, prazo, estado e estratégias — no bloco «Acompanhamento» da «Evolução do aluno».'],
+        self::GOALS_PRIVATE_DETAIL => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Situação inicial, resultado pretendido, critérios, indicador, observações (valores, níveis e notas) e revisões (decisões e fundamentos): nunca saem com a partilha.'],
+        self::GOALS_HISTORY => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Um objetivo cuja âncora terminou é história: quem acompanha hoje o aluno lê a existência, a área, o período, o estado, o autor e o que foi partilhado — como a história dos acompanhamentos.'],
+        self::GOALS_HISTORY_DETAIL => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'O conteúdo não partilhado de um objetivo que é história lê-o só quem o escreveu; nunca se escreve.'],
     ];
 
     public static function accompanyingMayRead(string $type): bool

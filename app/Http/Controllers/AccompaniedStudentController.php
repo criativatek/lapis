@@ -8,6 +8,7 @@ use App\Models\AuditEvent;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Accompaniment\AccompaniedStudentPayload;
+use App\Services\Accompaniment\StudentGoalReader;
 use App\Services\Audit\AuditLog;
 use App\Support\Accompaniment\StudentAccess;
 use App\Support\Tenancy\CurrentOrganization;
@@ -54,6 +55,8 @@ class AccompaniedStudentController extends Controller
                 'organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $this->currentOrganization->get()]),
             ],
             'canEditIdentification' => Gate::forUser($user)->allows('editIdentification', $student),
+            // Objetivos individuais (EE10): os do aluno, pela regra de StudentGoalReader.
+            ...app(StudentGoalReader::class)->studentPageProps($student, $user),
         ]);
     }
 

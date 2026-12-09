@@ -10,6 +10,7 @@ use App\Models\InterventionPurpose;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Accompaniment\AccompanimentNotice;
+use App\Services\Accompaniment\StudentGoalReader;
 use App\Services\Accompaniment\SupportStudentSlice;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
@@ -196,9 +197,14 @@ class StudentProgressController extends Controller
         $supports = $this->supportSlice->planned($enrollment->student, $user);
         $shared = $this->supportSlice->shared($enrollment->student);
 
+        // Os objetivos individuais que quem acompanha MARCOU «partilhar» (D7): descrição,
+        // área, prazo, estado e estratégias. Ausente quando não há nenhum.
+        $goals = app(StudentGoalReader::class)->sharedWithClassTeachers($enrollment->student);
+
         return [
             ...($notice === [] ? [] : ['accompaniments' => $notice]),
             ...($supports === [] && $shared === [] ? [] : ['supportNotice' => ['supports' => $supports, 'shared' => $shared]]),
+            ...($goals === [] ? [] : ['sharedGoals' => $goals]),
         ];
     }
 

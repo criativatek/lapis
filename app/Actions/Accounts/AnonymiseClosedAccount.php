@@ -169,6 +169,15 @@ class AnonymiseClosedAccount
             // esqueleto — a mesma regra dos acompanhamentos.
             $removed['support_texts'] = $this->eraseSupportTexts($user, $personal);
 
+            // Uma observação de um objetivo (E13, EE10) que aponte para uma sessão que vai
+            // sair perde só a referência (a chave é RESTRICT): a observação é do objetivo.
+            DB::table('student_goal_observations')
+                ->whereIn('timetable_activity_session_id', DB::table('timetable_activity_sessions')
+                    ->where('user_id', $user->getKey())
+                    ->whereNotIn('id', DB::table('timetable_activity_session_participants')->select('timetable_activity_session_id'))
+                    ->select('id'))
+                ->update(['timetable_activity_session_id' => null]);
+
             $removed['timetable_activity_sessions'] = DB::table('timetable_activity_sessions')
                 ->where('user_id', $user->getKey())
                 ->whereNotIn('id', DB::table('timetable_activity_session_participants')->select('timetable_activity_session_id'))
@@ -209,6 +218,15 @@ class AnonymiseClosedAccount
                     ->update(['purpose' => null, 'shared_note' => null]);
             }
 
+            // OS OBJETIVOS INDIVIDUAIS (E13, EE10). Na conta pessoal perdem os textos —
+            // descrição, situação inicial, resultado, estratégias, critérios, notas das
+            // observações e fundamentos das revisões — e a partilha; fica o esqueleto (área,
+            // datas, estado, níveis), como nos acompanhamentos e no diário. Numa instituição
+            // ficam como estão, com a autoria: são história do aluno na organização.
+            if ($personal !== null) {
+                $removed['goal_texts'] = $this->eraseGoalTexts($personal);
+            }
+
             $removed['accompaniments_ended'] = $this->endOpenAccompaniments($user);
 
             $this->stripIdentity($user);
@@ -220,6 +238,32 @@ class AnonymiseClosedAccount
         $this->recordExecution($user, $personal, $removed);
 
         return $removed;
+    }
+
+    /**
+     * Elimina os textos dos objetivos individuais da conta pessoal (e das suas
+     * observações e revisões). Devolve quantos objetivos ficaram sem texto.
+     */
+    protected function eraseGoalTexts(Organization $personal): int
+    {
+        $goalIds = DB::table('student_goals')->where('organization_id', $personal->getKey())->pluck('id')->all();
+
+        if ($goalIds === []) {
+            return 0;
+        }
+
+        DB::table('student_goal_observations')->whereIn('student_goal_id', $goalIds)->update(['note' => null]);
+        DB::table('student_goal_reviews')->whereIn('student_goal_id', $goalIds)->update(['grounds' => null]);
+
+        return DB::table('student_goals')->whereIn('id', $goalIds)->update([
+            'description' => null,
+            'initial_situation' => null,
+            'expected_outcome' => null,
+            'strategies' => null,
+            'monitoring_criteria' => null,
+            'indicator_unit' => null,
+            'share_with_class_teachers' => false,
+        ]);
     }
 
     /**

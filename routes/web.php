@@ -108,6 +108,7 @@ use App\Http\Controllers\ScaleMentionsController;
 use App\Http\Controllers\SelfAssessmentController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\StudentDirectoryController;
+use App\Http\Controllers\StudentGoalController;
 use App\Http\Controllers\StudentPhotoController;
 use App\Http\Controllers\StudentProgressController;
 use App\Http\Controllers\SubjectController;
@@ -681,6 +682,18 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('alunos/{student}', [AccompaniedStudentController::class, 'show'])->name('students.show');
         Route::get('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'editIdentification'])->name('students.identification.edit');
         Route::put('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'updateIdentification'])->name('students.identification.update');
+        // Objetivos individuais (EE10, EE11). Só quem acompanha HOJE o aluno lê e escreve
+        // (StudentGoalPolicy, 404 aos outros); escrever exige a âncora em vigor.
+        Route::get('objetivos', [StudentGoalController::class, 'index'])->name('goals.index');
+        Route::get('alunos/{student}/objetivos/novo', [StudentGoalController::class, 'create'])->name('goals.create');
+        Route::post('alunos/{student}/objetivos', [StudentGoalController::class, 'store'])->name('goals.store');
+        Route::get('objetivos/{studentGoal}', [StudentGoalController::class, 'show'])->name('goals.show');
+        Route::get('objetivos/{studentGoal}/editar', [StudentGoalController::class, 'edit'])->name('goals.edit');
+        Route::put('objetivos/{studentGoal}', [StudentGoalController::class, 'update'])->name('goals.update');
+        Route::put('objetivos/{studentGoal}/estado', [StudentGoalController::class, 'changeStatus'])->name('goals.status');
+        Route::post('objetivos/{studentGoal}/revisoes', [StudentGoalController::class, 'review'])->name('goals.reviews.store');
+        Route::post('objetivos/{studentGoal}/observacoes', [StudentGoalController::class, 'storeObservation'])->name('goals.observations.store');
+        Route::delete('objetivos/{studentGoal}/observacoes/{studentGoalObservation}', [StudentGoalController::class, 'destroyObservation'])->name('goals.observations.destroy');
         Route::get('{accompaniment}/editar', [AccompanimentController::class, 'edit'])->name('edit');
         Route::put('{accompaniment}', [AccompanimentController::class, 'update'])->name('update');
         Route::get('{accompaniment}/condicoes', [AccompanimentTermsController::class, 'edit'])->name('terms.edit');

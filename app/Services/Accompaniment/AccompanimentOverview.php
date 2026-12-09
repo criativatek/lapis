@@ -52,6 +52,7 @@ final class AccompanimentOverview
         private readonly AccompaniedMeasures $measures,
         private readonly UpcomingEvents $events,
         private readonly Entitlements $entitlements,
+        private readonly StudentGoalReader $goals,
     ) {}
 
     /**
@@ -83,7 +84,7 @@ final class AccompanimentOverview
             'pendingSupports' => [],
             'upcomingSupports' => [],
             'measuresToReview' => [],
-            'deadlines' => ['ending' => [], 'withoutSupport' => [], 'events' => []],
+            'deadlines' => ['ending' => [], 'withoutSupport' => [], 'events' => [], 'goals' => []],
         ];
 
         if (! $hasWork) {
@@ -116,6 +117,8 @@ final class AccompanimentOverview
                 'ending' => $this->ending($accompaniments, $today),
                 'withoutSupport' => $this->withoutSupport($accompaniments, $studentIds, $user, $today),
                 'events' => $this->personalEvents($user, $today),
+                // Objetivos «em curso» com o prazo nos próximos 30 dias ou já passado (EE10).
+                'goals' => $this->goals->deadlines($studentIds, $today),
             ],
         ];
     }
