@@ -1021,6 +1021,20 @@ está em [educacao-especial-decisoes.md](educacao-especial-decisoes.md#decisões
 Autorizam a implementação dos incrementos A a E do
 [roadmap](educacao-especial-roadmap.md); não autorizam a publicação.
 
+### 8.8 Aplicação — Implementado
+
+Regista-se aqui, por versão, o que cada incremento do [roadmap](educacao-especial-roadmap.md) passou
+a ser no código. Nenhum incremento é publicado sem autorização própria.
+
+**0.227.0 — incremento A (D1).** O enquadramento legal das Estratégias e Medidas tem duas redações do
+Decreto-Lei n.º 54/2018: a de 2018/2019, em vigor até 2026-12-31, e a do Decreto-Lei n.º 208/2026,
+aplicável desde 2027-01-01. A redação resolve-se sempre pela data de início da medida, nunca pela de
+hoje, e fica estampada: nada do que está registado é convertido. Cada redação declara as suas medidas,
+com nível, artigo e designação; «percursos curriculares diferenciados» passa a ter dois códigos, um
+por nível. As adaptações à avaliação não mudaram de catálogo. Nada que dependa de regulamentação por
+publicar foi codificado, e os instrumentos (RTP, PEI, PIT, PDI) continuam sem modelo próprio: a regra
+transitória está descrita em [legal-frameworks.md](legal-frameworks.md).
+
 ---
 
 ## 9. Decisões complementares de consolidação (2026-12-08)
