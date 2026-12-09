@@ -1054,6 +1054,15 @@ e se concede pelos mecanismos existentes. Os textos são cifrados, nada entra na
 restauro e o encerramento tratam os dados novos. **Por decidir:** se o professor da turma deve ver
 acompanhamentos já terminados (hoje não vê), e a duração de uma concessão experimental.
 
+**0.230.0 — incremento D (D6 a D10).** Os apoios do horário são as «outras atividades» que já
+existiam, com participantes datados, modalidade e local; não há um segundo horário. O diário é a sessão
+que já existia, com estado parcial, motivo de não realização, reagendamento, duração, próximos passos,
+ligação às medidas ativas e um registo por aluno (presença e observação). O caminho habitual é um só
+pedido sem campos. Uma sessão com alunos deixa de ser escrita pessoal: mantém a autoria e sobrevive à
+saída do profissional numa instituição. O que os professores da turma leem é o que quem escreve
+partilhou, item a item. Ficou decidido manter recusada a sobreposição de duas atividades do mesmo
+professor, e o aviso de aula coincidente só para turmas lecionadas sem ser como observador.
+
 ---
 
 ## 9. Decisões complementares de consolidação (2026-12-08)
