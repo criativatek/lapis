@@ -260,7 +260,12 @@ class DashboardController extends Controller
             // próprio estado vazio.
             'can_work' => $selectedAcademicYear !== null || $accompanimentOnly,
             'items' => array_values($mapped->all()),
-        ];
+        ] + ($accompanimentOnly
+            // Quem vive dos acompanhamentos e não tem turmas: a lista nasce
+            // recolhida (fica a um clique), sem pressão para criar turmas. A chave
+            // só existe quando é verdade, para o Painel dos outros não mudar.
+            ? ['accompaniment_only' => true]
+            : []);
     }
 
     /**

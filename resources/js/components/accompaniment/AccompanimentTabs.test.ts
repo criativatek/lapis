@@ -23,6 +23,15 @@ describe('AccompanimentTabs', () => {
         }
     });
 
+    it('wraps on narrow screens instead of hiding tabs in a sideways strip', () => {
+        const wrapper = mount(AccompanimentTabs, { props: { current: 'overview', area: { organization: true } } });
+        const list = wrapper.get('[data-testid="accompaniment-tabs"]');
+
+        expect(list.classes()).toContain('flex-wrap');
+        expect(list.classes()).not.toContain('min-w-max');
+        expect(wrapper.get('nav').classes()).not.toContain('overflow-x-auto');
+    });
+
     it('makes the overview the area entry and keeps the students list on its own address', () => {
         const wrapper = mount(AccompanimentTabs, { props: { current: 'overview', area: { organization: false } } });
 

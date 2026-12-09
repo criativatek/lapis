@@ -172,8 +172,10 @@ class AccompanimentPanelTest extends TestCase
 
         $glance = $this->dashboard($teacher, $organization)['dashboard']['accompaniment'];
 
-        // Hoje: o das 8 (já terminou) e o das 14; por registar: o das 8, mais as terças de 06/10 e 13/10.
-        $this->assertSame(2, $glance['today']);
+        // Hoje: só o das 14 — o das 8 já terminou sem registo e conta só em «por registar»
+        // (a mesma partição da visão geral: um apoio nunca conta duas vezes).
+        // Por registar: o das 8, mais as terças de 06/10 e 13/10.
+        $this->assertSame(1, $glance['today']);
         $this->assertSame(3, $glance['pending']);
         $this->assertSame(['has_work', 'today', 'pending', 'href'], array_keys($glance));
     }
@@ -226,6 +228,8 @@ class AccompanimentPanelTest extends TestCase
         $this->assertTrue($props['firstSteps']['dismissed']);
         $this->assertFalse($props['firstSteps']['all_done']);
         $this->assertTrue($props['dashboard']['accompaniment']['has_work']);
+        // A lista de preparação nasce recolhida para quem só acompanha.
+        $this->assertTrue($props['readiness']['accompaniment_only']);
     }
 
     #[Test]
@@ -258,6 +262,7 @@ class AccompanimentPanelTest extends TestCase
         $props = $this->dashboard($teacher, $organization);
 
         $this->assertFalse($props['firstSteps']['dismissed']);
+        $this->assertArrayNotHasKey('accompaniment_only', $props['readiness']);
     }
 
     #[Test]

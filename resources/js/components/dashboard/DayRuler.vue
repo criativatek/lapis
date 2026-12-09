@@ -111,7 +111,8 @@ const legend = computed(() => {
 
 const note = computed(() => {
     const t = props.day.totals;
-    const parts = [`${t.summaries_registered} de ${t.lessons} ${t.lessons === 1 ? 'sumário registado' : 'sumários registados'}`];
+    // Sem aulas hoje (quem só tem apoios) não se conta «0 de 0 sumários».
+    const parts = t.lessons > 0 ? [`${t.summaries_registered} de ${t.lessons} ${t.lessons === 1 ? 'sumário registado' : 'sumários registados'}`] : [];
 
     if (t.sessions > 0) {
         parts.push(`${t.sessions_done} de ${t.sessions} ${t.sessions === 1 ? 'sessão realizada' : 'sessões realizadas'}`);
@@ -127,7 +128,7 @@ const note = computed(() => {
 
 <template>
     <section class="rounded-2xl border border-border bg-card p-4 sm:px-5" aria-labelledby="dash-day" data-testid="day-ruler">
-        <SectionHeading id="dash-day" title="Hoje" accent :note="day.items.length > 0 ? note : null" />
+        <SectionHeading id="dash-day" title="Hoje" accent :note="day.items.length > 0 ? note || null : null" />
 
         <!-- Sem nada hoje: diz-se, e diz-se o que há a seguir. -->
         <p v-if="day.items.length === 0" class="mt-3 font-serif text-base text-muted-foreground italic">Sem aulas nem atividades marcadas para hoje.</p>
@@ -191,7 +192,7 @@ const note = computed(() => {
                 <span v-for="entry in legend" :key="entry.label" class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-[3px]" :class="TURMA_BAND[entry.tone]" aria-hidden="true"></span>{{ entry.label }}</span>
                 <span class="inline-flex items-center gap-1.5"><span class="size-2.5 rounded-[3px] bg-(--brand-amber)" aria-hidden="true"></span>registado</span>
                 <span v-if="day.bounds" class="font-serif italic">{{ day.bounds.start }}–{{ day.bounds.end }} · limites do teu horário desta semana</span>
-                <Link :href="lessonsHref" class="ml-auto inline-flex min-h-11 items-center gap-1 font-semibold text-primary hover:underline sm:min-h-0">{{ linkLabel ?? 'Abrir as aulas de hoje' }} <ArrowRight class="size-3.5" aria-hidden="true" /></Link>
+                <Link v-if="day.totals.lessons > 0 || linkLabel" :href="lessonsHref" class="ml-auto inline-flex min-h-11 items-center gap-1 font-semibold text-primary hover:underline sm:min-h-0">{{ linkLabel ?? 'Abrir as aulas de hoje' }} <ArrowRight class="size-3.5" aria-hidden="true" /></Link>
             </div>
         </template>
     </section>

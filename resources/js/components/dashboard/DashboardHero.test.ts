@@ -163,6 +163,14 @@ describe('DashboardHero', () => {
         expect(wrapper.get('[data-testid="no-classes"] a').attributes('href')).toBe('/classes');
     });
 
+    it('quem vive dos acompanhamentos não é empurrado para criar uma turma', () => {
+        const d = data();
+        d.context.has_classes = false;
+        d.accompaniment = { has_work: true, today: 1, pending: 0, href: '/acompanhamento' };
+
+        expect(mountHero({ d }).find('[data-testid="no-classes"]').exists()).toBe(false);
+    });
+
     it('com turmas não há a linha de «sem turmas»', () => {
         expect(mountHero({ queue }).find('[data-testid="no-classes"]').exists()).toBe(false);
     });

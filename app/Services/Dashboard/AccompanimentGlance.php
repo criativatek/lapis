@@ -34,12 +34,10 @@ final class AccompanimentGlance
         }
 
         $agenda = $this->agenda->for($context->teacher, $context->now, upcomingDays: 0);
-        $today = $context->today();
 
-        // Os apoios de hoje: os da lista de hoje e os de hoje que já terminaram
-        // e esperam registo (contam-se também em «por registar»).
-        $todayCount = count($agenda['today'])
-            + count(array_filter($agenda['pending'], fn (array $row): bool => $row['occurs_on'] === $today));
+        // A mesma partição da visão geral: um apoio de hoje que já terminou sem
+        // registo conta só em «por registar», nunca nas duas contagens.
+        $todayCount = count($agenda['today']);
 
         return [
             'has_work' => true,
