@@ -3,6 +3,8 @@
 namespace App\Policies;
 
 use App\Models\EnrollmentStatus;
+use App\Models\Organization;
+use App\Models\OrganizationType;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\Accompaniment\StudentAccess;
@@ -56,5 +58,29 @@ class StudentPolicy
         return app(StudentAccess::class)->teaches($user, $student)
             ? Response::allow()
             : Response::denyAsNotFound();
+    }
+
+    /**
+     * Corrigir a identificação de um aluno criado dentro de um acompanhamento
+     * (pseudónimo, iniciais ou nome), E13. A mesma competência de CRIAR (conta
+     * pessoal, o próprio) e a relação de quem acompanha hoje o aluno. Um aluno que
+     * tem inscrições edita-se onde os alunos se editam hoje — não se abre um segundo
+     * caminho — e numa instituição o aluno é da organização, não de quem acompanha.
+     */
+    public function editIdentification(User $user, Student $student): Response
+    {
+        $organization = Organization::query()->findOrFail($student->organization_id);
+
+        $allowed = $organization->type === OrganizationType::Personal
+            && $user->owns($organization)
+            && app(StudentAccess::class)->currentAccompaniment($user, $student) !== null;
+
+        if (! $allowed) {
+            return Response::denyAsNotFound();
+        }
+
+        return $student->enrollments()->exists()
+            ? Response::deny((string) __('Este aluno tem turmas: a identificação corrige-se na turma, onde os alunos se editam.'))
+            : Response::allow();
     }
 }

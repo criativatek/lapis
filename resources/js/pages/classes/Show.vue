@@ -37,6 +37,8 @@ type Student = {
     ulid: string;
     name: string;
     has_identity: boolean;
+    /** E13, D7: presente só com a área «Acompanhamento»; verdadeiro com um acompanhamento VIGENTE. Sem conteúdo. */
+    accompanied?: boolean;
     pseudonym: string;
     class_number: number | null;
     /** The school's own identifier for this student. Optional, and often absent. */
@@ -1156,6 +1158,16 @@ function deleteResult(student: Student): void {
                                 <StudentAvatar :photo-url="student.photo_url" :student-name="student.name" zoomable />
                                 <div class="min-w-0">
                                     <span>{{ student.name }}</span>
+                                    <!-- E13, D7: só a marca. O conteúdo está na «Evolução do aluno». -->
+                                    <span
+                                        v-if="student.accompanied"
+                                        class="ml-2 inline-flex items-center rounded-full bg-muted px-2 py-0.5 text-xs font-normal text-muted-foreground"
+                                        title="Tem acompanhamento — ver na Evolução do aluno"
+                                        aria-label="Tem acompanhamento — ver na Evolução do aluno"
+                                        data-testid="accompanied-marker"
+                                    >
+                                        acompanhado/a
+                                    </span>
                                     <!-- Turma de apoio: de onde vem o aluno.
                                          Todas as origens, nunca uma escolhida. -->
                                     <p

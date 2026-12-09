@@ -658,6 +658,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('medidas', [AccompanimentMeasuresController::class, 'index'])->name('measures');
         Route::get('organizacao', [AccompanimentOrganizationController::class, 'index'])->name('organization');
         Route::get('alunos/{student}', [AccompaniedStudentController::class, 'show'])->name('students.show');
+        Route::get('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'editIdentification'])->name('students.identification.edit');
+        Route::put('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'updateIdentification'])->name('students.identification.update');
         Route::get('{accompaniment}/editar', [AccompanimentController::class, 'edit'])->name('edit');
         Route::put('{accompaniment}', [AccompanimentController::class, 'update'])->name('update');
         Route::post('{accompaniment}/terminar', [AccompanimentController::class, 'end'])->name('end');

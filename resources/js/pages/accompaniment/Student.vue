@@ -42,6 +42,7 @@ export type Props = {
     measures: MeasureRow[];
     accompaniments: HistoryRow[];
     area: { organization: boolean };
+    canEditIdentification?: boolean;
 };
 
 defineProps<Props>();
@@ -60,6 +61,9 @@ function date(value: string): string {
     <div class="mx-auto w-full max-w-3xl space-y-2 p-4">
         <PageHeader :title="student.identification" :description="`${own.responsibility_label} · desde ${date(own.starts_on)}`">
             <template #actions>
+                <Button v-if="canEditIdentification" as-child variant="outline" size="sm" class="min-h-11">
+                    <Link :href="`/acompanhamento/alunos/${student.ulid}/identificacao`">Identificação</Link>
+                </Button>
                 <Button as-child variant="outline" size="sm" class="min-h-11"><Link href="/acompanhamento">Voltar</Link></Button>
             </template>
         </PageHeader>

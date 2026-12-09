@@ -7,7 +7,9 @@ use App\Models\Intervention;
 use App\Models\InterventionStatus;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Support\Interventions\MeasuresReachingEnrollment;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 
 /**
  * As medidas ATIVAS e as adaptações à avaliação de um ou mais alunos, lidas para
@@ -19,14 +21,11 @@ use Illuminate\Database\Eloquent\Builder;
  * e a ficha de um aluno só diferem no filtro. Lê SÓ pelos campos públicos do
  * modelo `Intervention`.
  *
- * TODO(incremento B): substituir pelo leitor partilhado «medidas que chegam a uma
- * inscrição», quando a consolidação das medidas o trouxer. Até lá, esta consulta
- * é local e a regra é a mais conservadora: uma intervenção chega a uma inscrição
- * se a nomeia (`enrollment_id`) ou a tem como participante; as de «toda a turma»
- * não entram, porque não nomeiam o aluno.
- *
- * Ativa = «Planeada» ou «Em curso»; uma suspensa, concluída ou cancelada é
- * história e não se lê por esta via.
+ * USA O LEITOR PARTILHADO DAS MEDIDAS: quem a medida alcança vem de
+ * MeasuresReachingEnrollment (individual, grupo só participantes, turma inteira),
+ * e o que conta como ativo segue AssessmentAdaptations — «Planeada» ou «Em curso»,
+ * com a vigência (`expected_end_on`) por terminar —, para a área do acompanhamento e
+ * os avisos do lado da turma nunca discordarem.
  */
 class AccompaniedMeasures
 {
@@ -44,19 +43,22 @@ class AccompaniedMeasures
             ->whereIn('student_id', $studentIds)
             ->get(['id', 'student_id', 'class_id']);
 
-        $enrollmentIds = $enrollments->pluck('id')->all();
-
-        if ($enrollmentIds === []) {
+        if ($enrollments->isEmpty()) {
             return [];
         }
 
         $taught = SchoolClass::query()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        $today = Carbon::today();
 
+        // ESTADOS E VIGÊNCIA COMO AS ADAPTAÇÕES DA TURMA (AssessmentAdaptations): «Planeada» e
+        // «Em curso», e a vigência (`expected_end_on`) ainda não terminada hoje. Assim a área
+        // do acompanhamento e os avisos do lado da turma nunca discordam.
         $interventions = Intervention::query()
+            ->whereIn('class_id', $enrollments->pluck('class_id')->unique()->all())
             ->whereIn('status', [InterventionStatus::New->value, InterventionStatus::InProgress->value])
             ->where(fn (Builder $query) => $query
-                ->whereIn('enrollment_id', $enrollmentIds)
-                ->orWhereHas('participants', fn (Builder $participants) => $participants->whereIn('enrollments.id', $enrollmentIds)))
+                ->whereNull('expected_end_on')
+                ->orWhereDate('expected_end_on', '>=', $today))
             ->where(fn (Builder $query) => $query
                 ->whereNotNull('support_measure_code')
                 ->orWhereNotNull('evaluation_adaptation_code')
@@ -66,21 +68,22 @@ class AccompaniedMeasures
             ->orderBy('id')
             ->get();
 
-        $studentByEnrollment = $enrollments->pluck('student_id', 'id');
         $result = [];
 
         foreach ($interventions as $intervention) {
-            $reached = $intervention->participants->pluck('id')->push($intervention->enrollment_id)->filter()->unique();
-            $students = $reached->map(fn ($id) => $studentByEnrollment->get($id))->filter()->unique();
-            $teachesIt = in_array((int) $intervention->class_id, $taught, true);
-            $row = $this->row($intervention, $teachesIt);
+            $row = $this->row($intervention, in_array((int) $intervention->class_id, $taught, true));
 
-            foreach ($students as $studentId) {
-                $result[(int) $studentId][] = $row;
+            // QUEM A MEDIDA ALCANÇA: a regra única de MeasuresReachingEnrollment (individual,
+            // grupo só participantes, turma inteira), dentro da turma da medida.
+            foreach ($enrollments as $enrollment) {
+                if ((int) $enrollment->class_id === (int) $intervention->class_id
+                    && MeasuresReachingEnrollment::reaches($intervention, (int) $enrollment->id)) {
+                    $result[(int) $enrollment->student_id][$intervention->ulid] = $row;
+                }
             }
         }
 
-        return $result;
+        return array_map('array_values', $result);
     }
 
     /**

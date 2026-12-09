@@ -9,10 +9,12 @@ use App\Models\EvidenceKind;
 use App\Models\EvidenceRecord;
 use App\Models\Intervention;
 use App\Models\InterventionStatus;
+use App\Models\InterventionTargetType;
 use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\SupportMeasureCode;
 use App\Models\User;
 use App\Support\Accompaniment\StudentReadingTable;
 use App\Support\Entitlements\Entitlements;
@@ -197,6 +199,52 @@ class StudentReadingTableTest extends TestCase
 
         $this->actAs($this->professional, $this->school)->get("/acompanhamento/alunos/{$this->student->ulid}")
             ->assertInertia(fn ($page) => $page->has('measures', 0));
+    }
+
+    #[Test]
+    public function a_group_measure_the_student_does_not_belong_to_is_not_listed(): void
+    {
+        $other = $this->enrolled($this->school, $this->class, 'Outro Aluno do Grupo', number: 8);
+        $group = $this->measureFor($this->school, $this->class, $other, $this->teacher, [
+            'target_type' => InterventionTargetType::Group,
+            'enrollment_id' => null,
+            'title' => 'MEDIDA-DE-GRUPO',
+            'support_measure_code' => SupportMeasureCode::AcademicFocusSmallGroup,
+        ]);
+
+        $this->assertNotNull($group->ulid);
+        $this->actAs($this->professional, $this->school)->get("/acompanhamento/alunos/{$this->student->ulid}")
+            ->assertInertia(fn ($page) => $page->has('measures', 2));
+        $this->actAs($this->professional, $this->school)->get('/acompanhamento/medidas')
+            ->assertInertia(fn ($page) => $page->has('groups.0.measures', 2));
+    }
+
+    #[Test]
+    public function a_group_measure_the_student_participates_in_is_listed_and_a_class_wide_one_reaches_everyone(): void
+    {
+        $group = $this->measureFor($this->school, $this->class, $this->student, $this->teacher, [
+            'target_type' => InterventionTargetType::Group,
+            'enrollment_id' => null,
+            'support_measure_code' => SupportMeasureCode::AcademicFocusSmallGroup,
+        ]);
+        $this->assertNotNull($group->ulid);
+        $this->measureFor($this->school, $this->class, $this->student, $this->teacher, [
+            'target_type' => InterventionTargetType::SchoolClass,
+            'enrollment_id' => null,
+        ]);
+
+        $this->actAs($this->professional, $this->school)->get("/acompanhamento/alunos/{$this->student->ulid}")
+            ->assertInertia(fn ($page) => $page->has('measures', 4));
+    }
+
+    #[Test]
+    public function a_measure_whose_validity_has_ended_is_not_listed_and_the_validity_is_shown_when_present(): void
+    {
+        Intervention::query()->withoutGlobalScopes()->oldest('id')->first()->update(['expected_end_on' => '2026-10-01']);
+        Intervention::query()->withoutGlobalScopes()->latest('id')->first()->update(['expected_end_on' => '2027-01-31']);
+
+        $this->actAs($this->professional, $this->school)->get("/acompanhamento/alunos/{$this->student->ulid}")
+            ->assertInertia(fn ($page) => $page->has('measures', 1)->where('measures.0.expected_end_on', '2027-01-31'));
     }
 
     #[Test]

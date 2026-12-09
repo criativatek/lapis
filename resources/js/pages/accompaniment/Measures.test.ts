@@ -33,7 +33,7 @@ describe('accompaniment/Measures', () => {
         expect(wrapper.text()).toContain('A. B.');
         expect(wrapper.text()).toContain('Apoio tutorial');
         expect(wrapper.text()).toContain('Tempo suplementar');
-        expect(wrapper.text()).toContain('previsto até 31/01/2027');
+        expect(wrapper.text()).toContain('vigência até 31/01/2027');
         expect(wrapper.find('form, input, textarea').exists()).toBe(false);
         expect(wrapper.find('a[href="/acompanhamento/alunos/s-1"]').exists()).toBe(true);
     });

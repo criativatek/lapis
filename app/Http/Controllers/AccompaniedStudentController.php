@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Accompaniments\UpdateStudentIdentification;
 use App\Models\Accompaniment;
 use App\Models\AuditEvent;
 use App\Models\Student;
@@ -10,8 +11,10 @@ use App\Services\Accompaniment\AccompaniedStudentPayload;
 use App\Services\Audit\AuditLog;
 use App\Support\Accompaniment\StudentAccess;
 use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -50,7 +53,55 @@ class AccompaniedStudentController extends Controller
             'area' => [
                 'organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $this->currentOrganization->get()]),
             ],
+            'canEditIdentification' => Gate::forUser($user)->allows('editIdentification', $student),
         ]);
+    }
+
+    /**
+     * Corrigir a identificação de um aluno criado no acompanhamento (conta pessoal).
+     */
+    public function editIdentification(Request $request, Student $student): Response
+    {
+        Gate::authorize('editIdentification', $student);
+
+        $student->load('identity');
+        /** @var User $user */
+        $user = $request->user();
+
+        return Inertia::render('accompaniment/Identification', [
+            'student' => [
+                'ulid' => $student->ulid,
+                'pseudonym' => $student->pseudonym_code,
+                'kind' => $student->identity === null ? 'pseudonym' : 'name',
+                'text' => $student->identity?->display_name ?? '',
+            ],
+            'area' => [
+                'organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $this->currentOrganization->get()]),
+            ],
+        ]);
+    }
+
+    public function updateIdentification(Request $request, Student $student, UpdateStudentIdentification $update): RedirectResponse
+    {
+        abort_if($request->session()->has('impersonator_id'), 403, __('Não é possível realizar esta ação durante uma sessão de suporte.'));
+        Gate::authorize('editIdentification', $student);
+
+        $validated = $request->validate([
+            'kind' => ['required', Rule::in(['pseudonym', 'initials', 'name'])],
+            'text' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        if ($validated['kind'] !== 'pseudonym' && trim((string) ($validated['text'] ?? '')) === '') {
+            return back()->withErrors(['text' => __('Indique as iniciais ou o nome, ou escolha só o pseudónimo.')]);
+        }
+
+        /** @var User $user */
+        $user = $request->user();
+        $update->update($student, $user, $validated['kind'], $validated['text'] ?? null);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Identificação atualizada.']);
+
+        return redirect()->route('accompaniment.students.show', $student->ulid);
     }
 
     /**

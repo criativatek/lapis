@@ -48,7 +48,7 @@ function date(value: string): string {
             </div>
             <p class="text-xs text-muted-foreground">
                 {{ measure.class_label }} · {{ measure.subject }} · {{ measure.academic_year }} · desde {{ date(measure.started_on) }}
-                <template v-if="measure.expected_end_on"> · previsto até {{ date(measure.expected_end_on) }}</template>
+                <template v-if="measure.expected_end_on"> · vigência até {{ date(measure.expected_end_on) }}</template>
             </p>
             <div v-if="measure.detail && (measure.detail.motive || measure.detail.objective)" class="space-y-1 pt-1 text-xs">
                 <p v-if="measure.detail.motive"><span class="font-medium">Motivo:</span> {{ measure.detail.motive }}</p>
