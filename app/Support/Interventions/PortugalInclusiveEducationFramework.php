@@ -2,41 +2,37 @@
 
 namespace App\Support\Interventions;
 
-use App\Models\CatalogueFamily;
 use App\Models\EvaluationAdaptationCode;
 use App\Models\InterventionType;
 use App\Models\LegalFrameworkStatus;
-use App\Models\LegalMappingMode;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 
 /**
- * Portugal's inclusive-education regime as currently implemented — one
- * implementation of InterventionLegalFramework, not the core of the module.
+ * Portugal's inclusive-education regime in the wording that applied until
+ * 2026-12-31 — Decreto-Lei n.º 54/2018 as amended by Lei n.º 116/2019 and
+ * Decreto-Lei n.º 62/2023. One implementation of InterventionLegalFramework,
+ * not the core of the module.
  *
- * Everything Portuguese lives here: the measure levels (universal, seletiva,
- * adicional), the measures themselves, the assessment adaptations, and the
- * reading of each pedagogical type in their terms. Nothing outside this class
- * needs to know any of it, which is what lets another jurisdiction be added
- * without touching the catalogue, the model, the controller or the UI.
+ * It is bounded in time like any other version: in force from 2018-07-07 to
+ * 2026-12-31, now HISTORICAL. It is not retired: it is what answers for every
+ * measure whose `started_on` falls in that window, today and in ten years. A
+ * record dated before 2018-07-07 resolves to NO framework rather than to this
+ * one — the regime did not exist, and saying it did would be the retroactive
+ * reinterpretation the module is built to prevent.
  *
- * It is bounded in time like any other version: in force from 2018-07-07,
- * with no end yet. A record dated before that resolves to NO framework rather
- * than to this one — the regime did not exist, and saying it did would be the
- * retroactive reinterpretation the module is built to prevent.
- *
- * The announced revision of the regime is deliberately NOT encoded here — it
- * will be a second framework with its own effective dates, added once the
- * final text exists. Writing it from a preliminary draft would put speculative
- * law in front of teachers.
+ * The wording that follows it — Decreto-Lei n.º 208/2026, effective on
+ * 2027-01-01 — is PortugalInclusiveEducationFramework2027, its own version
+ * with its own code. Nothing here was edited to accommodate it, apart from the
+ * end date.
  *
  * None of the match() arms has a default. A new intervention type without a
  * decided reading fails the tests rather than silently defaulting to "no legal
  * framing", which is the mistake that would be hardest to notice.
  */
-final class PortugalInclusiveEducationFramework implements InterventionLegalFramework
+final class PortugalInclusiveEducationFramework extends PortugueseInclusiveEducationRegime
 {
     /**
      * Named for the diploma, not for its position in time. The previous code
@@ -50,11 +46,6 @@ final class PortugalInclusiveEducationFramework implements InterventionLegalFram
         return 'pt-inclusive-education-2018';
     }
 
-    public function title(): string
-    {
-        return __('Regime jurídico da educação inclusiva');
-    }
-
     public function legalReference(): string
     {
         return __('Decreto-Lei n.º 54/2018, de 6 de julho, alterado pela Lei n.º 116/2019, de 13 de setembro, e pelo Decreto-Lei n.º 62/2023, de 25 de julho');
@@ -65,35 +56,28 @@ final class PortugalInclusiveEducationFramework implements InterventionLegalFram
         return CarbonImmutable::parse('2018-07-07');
     }
 
-    public function validUntil(): ?CarbonInterface
+    /**
+     * The last day of the 2018 wording: Decreto-Lei n.º 208/2026 produces
+     * effects on 2027-01-01 (its article 8.º), and a limit is inclusive.
+     */
+    public function validUntil(): CarbonInterface
     {
-        return null;
+        return CarbonImmutable::parse('2026-12-31');
     }
 
-    public function status(): LegalFrameworkStatus
+    public function wording(): string
     {
-        return LegalFrameworkStatus::Active;
+        return __('DL 54/2018, na redação do DL 62/2023');
     }
 
     /**
-     * Real effective dates, not a blanket `true`. An intervention dated before
-     * 2018-07-07 resolves to NO framework, which is the honest answer: this
-     * regime did not exist yet, and framing such a record under it would be
-     * the retroactive reinterpretation this module is built to prevent.
+     * Historical, which is still APPLICABLE: the registry skips only drafts and
+     * versions not yet in force. This one answers for everything dated up to
+     * its last day.
      */
-    public function coversDate(CarbonInterface $date): bool
+    public function status(): LegalFrameworkStatus
     {
-        return ValidityWindow::covers($this->validFrom(), $this->validUntil(), $date);
-    }
-
-    public function jurisdiction(): string
-    {
-        return 'PT';
-    }
-
-    public function hasLegalTaxonomy(): bool
-    {
-        return true;
+        return LegalFrameworkStatus::Historical;
     }
 
     /**
@@ -111,17 +95,17 @@ final class PortugalInclusiveEducationFramework implements InterventionLegalFram
     {
         return match ($type) {
             // Direct: the type IS the measure.
-            InterventionType::PedagogicalDifferentiation => LegalMapping::direct(SupportMeasureCode::PedagogicalDifferentiation),
-            InterventionType::CurricularAccommodation => LegalMapping::direct(SupportMeasureCode::CurricularAccommodation),
-            InterventionType::NonSignificantCurricularAdaptation => LegalMapping::direct(SupportMeasureCode::NonSignificantCurricularAdaptation),
-            InterventionType::SignificantCurricularAdaptation => LegalMapping::direct(SupportMeasureCode::SignificantCurricularAdaptation),
-            InterventionType::PsychopedagogicalSupport => LegalMapping::direct(SupportMeasureCode::PsychopedagogicalSupport),
-            InterventionType::TutorialSupport => LegalMapping::direct(SupportMeasureCode::TutorialSupport),
-            InterventionType::PersonalSocialAutonomySkills => LegalMapping::direct(SupportMeasureCode::PersonalSocialAutonomySkills),
+            InterventionType::PedagogicalDifferentiation => $this->direct(SupportMeasureCode::PedagogicalDifferentiation),
+            InterventionType::CurricularAccommodation => $this->direct(SupportMeasureCode::CurricularAccommodation),
+            InterventionType::NonSignificantCurricularAdaptation => $this->direct(SupportMeasureCode::NonSignificantCurricularAdaptation),
+            InterventionType::SignificantCurricularAdaptation => $this->direct(SupportMeasureCode::SignificantCurricularAdaptation),
+            InterventionType::PsychopedagogicalSupport => $this->direct(SupportMeasureCode::PsychopedagogicalSupport),
+            InterventionType::TutorialSupport => $this->direct(SupportMeasureCode::TutorialSupport),
+            InterventionType::PersonalSocialAutonomySkills => $this->direct(SupportMeasureCode::PersonalSocialAutonomySkills),
 
             // Contextual: plausible, but also ordinary practice — suggestion only.
-            InterventionType::LearningReinforcement => LegalMapping::contextual(SupportMeasureCode::AnticipationLearningReinforcement),
-            InterventionType::SmallGroupSupport => LegalMapping::contextual(SupportMeasureCode::AcademicFocusSmallGroup),
+            InterventionType::LearningReinforcement => $this->contextual(SupportMeasureCode::AnticipationLearningReinforcement),
+            InterventionType::SmallGroupSupport => $this->contextual(SupportMeasureCode::AcademicFocusSmallGroup),
 
             // Assessment adaptations: a code, never a measure level.
             InterventionType::StatementReading => LegalMapping::evaluation(EvaluationAdaptationCode::StatementReading),
@@ -151,108 +135,36 @@ final class PortugalInclusiveEducationFramework implements InterventionLegalFram
     }
 
     /**
-     * How this framework reads each pedagogical type.
-     *
-     * A Direct mapping means the type IS a named measure, so it is a legal
-     * measure. Contextual does NOT: «Apoio em pequeno grupo» is good teaching
-     * that a teacher may or may not have mobilised as a measure, and calling it
-     * one before the teacher confirms would be the app deciding a legal fact.
-     * A contextual type therefore stays a pedagogical strategy.
-     */
-    public function familyFor(InterventionType $type): CatalogueFamily
-    {
-        return match ($this->mappingFor($type)->mode) {
-            LegalMappingMode::Direct => CatalogueFamily::LegalMeasure,
-            LegalMappingMode::EvaluationOnly => CatalogueFamily::EvaluationAdaptation,
-            LegalMappingMode::Contextual,
-            LegalMappingMode::None => CatalogueFamily::PedagogicalStrategy,
-        };
-    }
-
-    /**
-     * Narrowed to non-null against the interface, and that narrowing is the
-     * claim: under this version every measure in the catalogue is named by the
-     * diploma, so there is no measure it cannot place. A later version will
-     * return null for one it revoked — which is what the interface's nullable
-     * return type is for.
-     */
-    public function levelFor(SupportMeasureCode $measure): SupportMeasureLevel
-    {
-        return $measure->currentPortugueseLevel();
-    }
-
-    /**
      * Article, número and alínea for each measure, with the diploma's own
      * wording as `designation`.
      *
      * The alíneas follow the order the diploma prints them, which is why the
-     * enum cases are declared in that order rather than alphabetically.
-     */
-    public function legalReferenceFor(SupportMeasureCode $measure): LegalReference
-    {
-        return match ($measure) {
-            SupportMeasureCode::PedagogicalDifferentiation => new LegalReference('8.º', '2', 'a)', 'A diferenciação pedagógica'),
-            SupportMeasureCode::CurricularAccommodation => new LegalReference('8.º', '2', 'b)', 'As acomodações curriculares'),
-            SupportMeasureCode::CurricularEnrichment => new LegalReference('8.º', '2', 'c)', 'O enriquecimento curricular'),
-            SupportMeasureCode::ProSocialBehaviourPromotion => new LegalReference('8.º', '2', 'd)', 'A promoção do comportamento pró-social'),
-            SupportMeasureCode::AcademicFocusSmallGroup => new LegalReference('8.º', '2', 'e)', 'A intervenção com foco académico ou comportamental em pequenos grupos'),
-
-            SupportMeasureCode::DifferentiatedCurricularPaths => new LegalReference('9.º', '2', 'a)', 'Os percursos curriculares diferenciados'),
-            SupportMeasureCode::NonSignificantCurricularAdaptation => new LegalReference('9.º', '2', 'b)', 'As adaptações curriculares não significativas'),
-            SupportMeasureCode::PsychopedagogicalSupport => new LegalReference('9.º', '2', 'c)', 'O apoio psicopedagógico'),
-            SupportMeasureCode::AnticipationLearningReinforcement => new LegalReference('9.º', '2', 'd)', 'A antecipação e o reforço das aprendizagens'),
-            SupportMeasureCode::TutorialSupport => new LegalReference('9.º', '2', 'e)', 'O apoio tutorial'),
-
-            SupportMeasureCode::SubjectBySubjectYearAttendance => new LegalReference('10.º', '4', 'a)', 'A frequência do ano de escolaridade por disciplinas'),
-            SupportMeasureCode::SignificantCurricularAdaptation => new LegalReference('10.º', '4', 'b)', 'As adaptações curriculares significativas'),
-            SupportMeasureCode::IndividualTransitionPlan => new LegalReference('10.º', '4', 'c)', 'O plano individual de transição'),
-            SupportMeasureCode::StructuredTeachingMethodologies => new LegalReference('10.º', '4', 'd)', 'O desenvolvimento de metodologias e estratégias de ensino estruturado'),
-            SupportMeasureCode::PersonalSocialAutonomySkills => new LegalReference('10.º', '4', 'e)', 'O desenvolvimento de competências de autonomia pessoal e social'),
-        };
-    }
-
-    /**
-     * Only measures this version still names are offered. A revoked or
-     * superseded one keeps resolving for history — legalReferenceFor() still
-     * answers for it — but never appears in a dropdown again.
+     * enum cases are declared in that order rather than alphabetically. The
+     * three measures introduced in 2027 are absent: this version never named
+     * them, so asking it about one answers null.
      *
-     * @return array<int, array{value: string, label: string, measures: array<int, array{value: string, label: string, article: string, citation: string, designation: string}>}>
+     * @return array<string, array{level: SupportMeasureLevel|null, reference: LegalReference, label?: string}>
      */
-    public function supportMeasureLevels(): array
+    protected function measures(): array
     {
-        return array_map(function (SupportMeasureLevel $level) {
-            $measures = array_values(array_filter(
-                SupportMeasureCode::cases(),
-                fn (SupportMeasureCode $measure) => $this->levelFor($measure) === $level
-                    && $this->legalReferenceFor($measure)->status->isSelectable(),
-            ));
+        return [
+            SupportMeasureCode::PedagogicalDifferentiation->value => ['level' => SupportMeasureLevel::Universal, 'reference' => new LegalReference('8.º', '2', 'a)', 'A diferenciação pedagógica')],
+            SupportMeasureCode::CurricularAccommodation->value => ['level' => SupportMeasureLevel::Universal, 'reference' => new LegalReference('8.º', '2', 'b)', 'As acomodações curriculares')],
+            SupportMeasureCode::CurricularEnrichment->value => ['level' => SupportMeasureLevel::Universal, 'reference' => new LegalReference('8.º', '2', 'c)', 'O enriquecimento curricular')],
+            SupportMeasureCode::ProSocialBehaviourPromotion->value => ['level' => SupportMeasureLevel::Universal, 'reference' => new LegalReference('8.º', '2', 'd)', 'A promoção do comportamento pró-social')],
+            SupportMeasureCode::AcademicFocusSmallGroup->value => ['level' => SupportMeasureLevel::Universal, 'reference' => new LegalReference('8.º', '2', 'e)', 'A intervenção com foco académico ou comportamental em pequenos grupos')],
 
-            return [
-                'value' => $level->value,
-                'label' => $level->label(),
-                'measures' => array_map(function (SupportMeasureCode $measure) {
-                    $reference = $this->legalReferenceFor($measure);
+            SupportMeasureCode::DifferentiatedCurricularPaths->value => ['level' => SupportMeasureLevel::Selective, 'reference' => new LegalReference('9.º', '2', 'a)', 'Os percursos curriculares diferenciados')],
+            SupportMeasureCode::NonSignificantCurricularAdaptation->value => ['level' => SupportMeasureLevel::Selective, 'reference' => new LegalReference('9.º', '2', 'b)', 'As adaptações curriculares não significativas')],
+            SupportMeasureCode::PsychopedagogicalSupport->value => ['level' => SupportMeasureLevel::Selective, 'reference' => new LegalReference('9.º', '2', 'c)', 'O apoio psicopedagógico')],
+            SupportMeasureCode::AnticipationLearningReinforcement->value => ['level' => SupportMeasureLevel::Selective, 'reference' => new LegalReference('9.º', '2', 'd)', 'A antecipação e o reforço das aprendizagens')],
+            SupportMeasureCode::TutorialSupport->value => ['level' => SupportMeasureLevel::Selective, 'reference' => new LegalReference('9.º', '2', 'e)', 'O apoio tutorial')],
 
-                    return [
-                        'value' => $measure->value,
-                        'label' => $measure->label(),
-                        'article' => $reference->article,
-                        'citation' => $reference->citation(),
-                        'designation' => $reference->designation,
-                    ];
-                }, $measures),
-            ];
-        }, SupportMeasureLevel::cases());
-    }
-
-    /**
-     * @return array<int, array{value: string, label: string}>
-     */
-    public function evaluationAdaptations(): array
-    {
-        return array_map(
-            fn (EvaluationAdaptationCode $code) => ['value' => $code->value, 'label' => $code->label()],
-            EvaluationAdaptationCode::cases(),
-        );
+            SupportMeasureCode::SubjectBySubjectYearAttendance->value => ['level' => SupportMeasureLevel::Additional, 'reference' => new LegalReference('10.º', '4', 'a)', 'A frequência do ano de escolaridade por disciplinas')],
+            SupportMeasureCode::SignificantCurricularAdaptation->value => ['level' => SupportMeasureLevel::Additional, 'reference' => new LegalReference('10.º', '4', 'b)', 'As adaptações curriculares significativas')],
+            SupportMeasureCode::IndividualTransitionPlan->value => ['level' => SupportMeasureLevel::Additional, 'reference' => new LegalReference('10.º', '4', 'c)', 'O plano individual de transição')],
+            SupportMeasureCode::StructuredTeachingMethodologies->value => ['level' => SupportMeasureLevel::Additional, 'reference' => new LegalReference('10.º', '4', 'd)', 'O desenvolvimento de metodologias e estratégias de ensino estruturado')],
+            SupportMeasureCode::PersonalSocialAutonomySkills->value => ['level' => SupportMeasureLevel::Additional, 'reference' => new LegalReference('10.º', '4', 'e)', 'O desenvolvimento de competências de autonomia pessoal e social')],
+        ];
     }
 }

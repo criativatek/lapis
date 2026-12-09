@@ -6,10 +6,12 @@ use App\Models\Enrollment;
 use App\Models\Intervention;
 use App\Models\InterventionTargetType;
 use App\Models\InterventionType;
+use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
 use App\Services\Documents\DocumentIdentity;
+use App\Support\Interventions\LegalFrameworkResolver;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 
@@ -51,7 +53,10 @@ use Illuminate\Support\Str;
  */
 class ClassMeasuresMap
 {
-    public function __construct(protected DocumentIdentity $identity) {}
+    /** The class's organization for the build in progress — every intervention on the sheet belongs to it. */
+    protected Organization $organization;
+
+    public function __construct(protected DocumentIdentity $identity, protected LegalFrameworkResolver $frameworks) {}
 
     /**
      * @return array<string, mixed>
@@ -59,6 +64,7 @@ class ClassMeasuresMap
     public function build(SchoolClass $class, bool $showImplemented, bool $showPlanned): array
     {
         $class->loadMissing(['subject', 'academicYear', 'organization.identity']);
+        $this->organization = $class->organization;
 
         $shown = array_values(array_filter([
             $showImplemented ? MeasureMapColumn::Implemented : null,
@@ -270,15 +276,23 @@ class ClassMeasuresMap
         $label = $this->label($intervention);
         $legalMeasures = $this->legalMeasures($intervention);
 
+        // Each measure is named in the wording of ITS OWN start date, not of
+        // the day the sheet is printed: a 2026 measure and a 2027 one on the
+        // same sheet each read under the text that framed them, and the level
+        // is the one STORED with it.
+        $framework = $this->frameworks->for($this->organization, $intervention->started_on);
+
         $framing = [];
 
         foreach ($legalMeasures as $measure) {
             // «Medida seletiva» alone when the designation already IS the
             // measure's name; the level and the measure otherwise. Saying the
             // same words twice would read as two different facts.
-            $framing[] = mb_strtolower($measure['code']->label()) === mb_strtolower($label)
+            $measureLabel = $framework->measureLabel($measure['code']);
+
+            $framing[] = mb_strtolower($measureLabel) === mb_strtolower($label)
                 ? $measure['level']->label()
-                : $measure['level']->label().' — '.$measure['code']->label();
+                : $measure['level']->label().' — '.$measureLabel;
         }
 
         $firstLevel = $legalMeasures[0]['level'] ?? null;

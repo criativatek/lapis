@@ -11,6 +11,7 @@ use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\NullLegalFramework;
 use App\Support\Interventions\OverlappingLegalFrameworksException;
 use App\Support\Interventions\PortugalInclusiveEducationFramework;
+use App\Support\Interventions\PortugalInclusiveEducationFramework2027;
 use Illuminate\Support\Carbon;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Support\Interventions\FictitiousLegalFramework;
@@ -320,15 +321,24 @@ class LegalFrameworkResolverTest extends TestCase
     }
 
     #[Test]
-    public function no_speculative_future_framework_ships_with_the_application(): void
+    public function only_the_two_published_portuguese_wordings_ship_with_the_application(): void
     {
         $registry = new LegalFrameworkRegistry;
 
-        // The Portuguese revision announced for 2027 is deliberately not
-        // encoded: it will be a second framework once the final text exists.
-        foreach (['2026-10-01', '2027-10-01', '2030-01-01'] as $date) {
+        // Decreto-Lei n.º 208/2026 produces effects on 2027-01-01: every date
+        // up to the day before is the 2018 wording, every date from it on is
+        // the 2027 one, and nothing speculative sits beyond.
+        foreach (['2018-07-07', '2026-10-01', '2026-12-31'] as $date) {
             $this->assertInstanceOf(
                 PortugalInclusiveEducationFramework::class,
+                $registry->find('PT', Carbon::parse($date)),
+                $date,
+            );
+        }
+
+        foreach (['2027-01-01', '2027-10-01', '2030-01-01'] as $date) {
+            $this->assertInstanceOf(
+                PortugalInclusiveEducationFramework2027::class,
                 $registry->find('PT', Carbon::parse($date)),
                 $date,
             );
