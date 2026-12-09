@@ -38,6 +38,7 @@ use App\Support\Commercial\FounderSeats;
 use App\Support\Commercial\PaymentCorrectionException;
 use App\Support\Commercial\SubscriptionCondition;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Entitlements\ExperimentalCapabilities;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -295,8 +296,12 @@ class AdminCommercialController extends Controller
                     'expiresAt' => $grant->expires_at->toIso8601String(),
                     'revokedAt' => $grant->revoked_at?->toIso8601String(),
                     'active' => $grant->revoked_at === null && $grant->starts_at->lte(now()) && $grant->expires_at->gt(now()),
+                    // Uma renovação agendada (começa no fim da atual): ainda não dá acesso, mas revoga-se.
+                    'scheduled' => $grant->revoked_at === null && $grant->starts_at->gt(now()),
                     'modules' => $grant->modules->map(fn (Module $module): array => ['key' => $module->key, 'name' => $module->name]),
                 ])->values(),
+            // As capacidades experimentais (o Acompanhamento) sugerem 90 dias, renováveis (decisão de 2026-12-09).
+            'capabilityDefaults' => ['experimentalKeys' => ExperimentalCapabilities::KEYS, 'experimentalDays' => ExperimentalCapabilities::DEFAULT_DAYS],
             'payments' => $payments->map(fn (SubscriptionPayment $payment): array => [
                 'ulid' => $payment->ulid,
                 'amount_cents' => $payment->amount_cents,

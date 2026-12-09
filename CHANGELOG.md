@@ -25,6 +25,47 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.232.0] — 2026-12-09
+
+> **Acompanhamento: ajustes à primeira versão.** Três decisões de 2026-12-09 (história dos acompanhamentos
+> terminados, concessão experimental de 90 dias, aviso «sem apoio marcado» só onde há sessões) e quatro
+> ajustes de uso: registar um apoio no próprio Horário, preparação do ano para quem só acompanha, botão
+> de fechar dos diálogos no telemóvel e datas da vigência em português. Sem migrações e sem alterações à
+> exportação.
+
+### Adicionado
+
+- **Acompanhamentos anteriores.** Na «Evolução do aluno», os professores da turma (observadores
+  incluídos) veem, recolhida, a lista dos acompanhamentos já terminados: quem, com que responsabilidade,
+  de quando a quando, a informação partilhada e as observações e próximos passos que foram partilhados
+  item a item enquanto vigorava. Quem acompanha hoje o aluno vê o mesmo na ficha do aluno. Nunca o
+  diário, a finalidade nem o que não foi partilhado; consultar a história não permite editar, terminar
+  nem registar nada.
+- **Registar um apoio no Horário.** Com o Acompanhamento, abrir no Horário (ou em Aulas e Sumários) a
+  sessão de um apoio com alunos mostra o mesmo registo do Diário: «Realizada — todos presentes»,
+  presenças por aluno, notas individuais e partilha, parcialmente realizada, não realizada com motivo,
+  reagendamento, próximos passos e medidas. As outras atividades continuam com o registo de sempre.
+- **Backoffice: renovar uma capacidade temporária** por mais 90 dias, a partir do fim atual.
+
+### Alterado
+
+- **Concessão experimental do Acompanhamento:** sem duração indicada, uma atribuição (direta ou por
+  código) dura 90 dias indicativos; revogar termina já, também as renovações agendadas. Quando termina,
+  a área fecha e nenhum dado se apaga: continua a sair na exportação pessoal.
+- **«Ainda sem apoio marcado no horário»** aparece só para responsabilidades que implicam sessões de
+  apoio (apoio direto e coadjuvação em sala); a tutoria, a direção de turma, a coordenação do plano e a
+  consulta não recebem o aviso.
+- **Preparação do ano para quem só acompanha:** o ano letivo é o único passo; disciplinas, turma e
+  perfis de avaliação passam para um grupo recolhido, «Só se for lecionar turmas». Os primeiros passos
+  dizem o mesmo.
+
+### Corrigido
+
+- **Botão de fechar dos diálogos e painéis laterais** com área de toque de 44 px no telemóvel; no
+  computador fica como estava.
+- **Vigência dos blocos do Horário** em formato português («Vigência: 14/09/2026 a 18/12/2026»), e
+  datas das atribuições temporárias no backoffice no mesmo formato.
+
 ## [0.231.0] — 2026-12-09
 
 > **Acompanhamento: visão geral.** Quinto incremento do roadmap de Acompanhamento (EE02 e EE18; decisão

@@ -57,6 +57,17 @@ Não se publicam funcionalidades da E13 sem autorização; não se alteram plano
 documentos legais; a IA não entra nos novos fluxos; não há campos clínicos nem anexos sensíveis; os
 testes usam só dados fictícios; os incrementos posteriores a A–E não se implementam.
 
+### Adenda de 2026-12-09 (consolidação)
+
+Três decisões tomadas depois da primeira versão (incrementos A a E). Aplicação na 0.232.0;
+síntese em [product-direction.md](product-direction.md) 8.9.
+
+| # | Decisão |
+|---|---|
+| **C1** | **História dos acompanhamentos terminados.** Os professores das turmas do aluno (observadores incluídos) e os profissionais que o acompanham hoje veem que houve acompanhamentos anteriores: quem, com que responsabilidade, de quando a quando, e a informação legitimamente partilhada (a nota partilhada e as observações e próximos passos partilhados item a item enquanto vigorava). Nunca o diário, observações por partilhar, a finalidade nem nada sensível. Consultar a história nunca dá o direito de agir. Um membro sem relação com o aluno não vê nada. |
+| **C2** | **Concessão experimental.** 90 dias indicativos, renovável a partir do fim atual e revogável a qualquer momento, auditada como as restantes concessões. Quando termina, nada pedagógico se apaga: a área fica indisponível e os dados seguem as regras normais de exportação, encerramento e conservação. Os planos não mudam. |
+| **C3** | **Aviso «sem apoio marcado».** Só para responsabilidades que implicam sessões de apoio. **Proposta aplicada:** apoio direto e coadjuvação em sala implicam sessões; tutoria, direção de turma, coordenação do plano do aluno e consulta e acompanhamento não. O responsável do produto pode alargar a lista; a regra vive num só método. |
+
 ---
 
 ---

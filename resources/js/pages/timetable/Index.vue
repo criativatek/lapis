@@ -11,7 +11,7 @@ import {
     Plus,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
-import ActivitySessionDialog from '@/components/activity-sessions/ActivitySessionDialog.vue';
+import SessionRegistrationDialog from '@/components/activity-sessions/SessionRegistrationDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import ScheduleChangeNotice from '@/components/timetable/ScheduleChangeNotice.vue';
@@ -26,7 +26,7 @@ import type {
 } from '@/components/timetable/types';
 import { Button } from '@/components/ui/button';
 import { compareActivitySessions } from '@/lib/activitySessions';
-import type { ActivitySessionItem } from '@/lib/activitySessions';
+import type { ActivitySessionItem, SupportOption } from '@/lib/activitySessions';
 import { capitalizeFirst } from '@/lib/text';
 import type { TurmaTone } from './timetable';
 import {
@@ -49,11 +49,14 @@ const props = withDefaults(
         activityKinds?: TimetableActivityKindOption[];
         week?: ConsultedWeek;
         today?: string;
+        /** Os motivos de «não se realizou» do registo do Diário — só quando a semana tem um apoio com participantes. */
+        supportReasons?: SupportOption[];
     }>(),
     {
         activities: () => [],
         detachedSessions: () => [],
         activityKinds: () => [],
+        supportReasons: () => [],
     },
 );
 
@@ -762,9 +765,11 @@ function badgeOf(ulid: string): string {
             :classes="classes"
             :today="today"
         />
-        <ActivitySessionDialog
+        <!-- Um apoio com participantes abre o registo do Diário; as outras atividades, o de sempre. -->
+        <SessionRegistrationDialog
             v-model:open="sessionDialogOpen"
             :session="openedSession"
+            :reasons="supportReasons"
             :can-edit-schedule="openedSessionActivity !== null"
             @edit-schedule="editScheduleOfOpenedSession"
         />

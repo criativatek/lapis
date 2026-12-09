@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { ArrowRight, CheckCircle2, Circle } from '@lucide/vue';
+import { ArrowRight, CheckCircle2, ChevronDown, Circle } from '@lucide/vue';
+import { computed } from 'vue';
 import { Button } from '@/components/ui/button';
 
 export type ReadinessItem = {
@@ -16,7 +17,7 @@ export type ReadinessItem = {
     cta: { label: string; href: string } | null;
 };
 
-defineProps<{
+const props = defineProps<{
     items: ReadinessItem[];
     /** Os blocos de trabalho já se mostram: a lista é guia, não porta. */
     canWork: boolean;
@@ -24,7 +25,17 @@ defineProps<{
     gettingStartedHref: string;
     /** Só com um ano letivo no contexto: sem ele a lista é o único conteúdo do Painel e não se dispensa. */
     dismissible?: boolean;
+    /**
+     * Quem vive dos acompanhamentos e não leciona turmas neste ano (E13): só o
+     * essencial (o ano letivo) é tarefa; turma, disciplinas e perfis ficam num
+     * grupo secundário recolhido, «Só se for lecionar turmas» — nunca como passos
+     * necessários.
+     */
+    accompanimentOnly?: boolean;
 }>();
+
+const mainItems = computed(() => (props.accompanimentOnly ? props.items.filter((item) => item.tier === 'essential') : props.items));
+const optionalItems = computed(() => (props.accompanimentOnly ? props.items.filter((item) => item.tier !== 'essential') : []));
 
 const emit = defineEmits<{ dismiss: [] }>();
 
@@ -53,7 +64,8 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                 </Button>
             </div>
             <p class="mt-1 text-sm text-muted-foreground">
-                <template v-if="canWork">O painel já trabalha com o que existe. Só os passos «Para avaliar» são necessários para avaliar — horário, aulas, calendário e registos não dependem deles.</template>
+                <template v-if="accompanimentOnly">Para acompanhar alunos basta o ano letivo. Disciplinas, turmas e perfis de avaliação só são precisos se for lecionar turmas.</template>
+                <template v-else-if="canWork">O painel já trabalha com o que existe. Só os passos «Para avaliar» são necessários para avaliar — horário, aulas, calendário e registos não dependem deles.</template>
                 <template v-else>O ano letivo é o único passo indispensável para começar; os restantes ajudam a ir mais longe e podem esperar.</template>
             </p>
             <Link v-if="showGettingStartedLink" :href="gettingStartedHref" class="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline sm:min-h-9" data-test="getting-started-link">
@@ -62,7 +74,7 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
         </div>
 
         <ol class="space-y-3" aria-label="Preparação do ano letivo">
-            <li v-for="item in items" :key="item.id" class="rounded-xl border p-4 sm:p-5" :class="item.is_next ? 'border-primary bg-primary/5 shadow-sm' : 'border-border'" :data-tier="item.tier">
+            <li v-for="item in mainItems" :key="item.id" class="rounded-xl border p-4 sm:p-5" :class="item.is_next ? 'border-primary bg-primary/5 shadow-sm' : 'border-border'" :data-tier="item.tier">
                 <div class="flex min-w-0 items-start gap-3 sm:gap-4">
                     <CheckCircle2 v-if="item.completed" class="mt-0.5 size-6 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                     <Circle v-else class="mt-0.5 size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -88,5 +100,40 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                 </div>
             </li>
         </ol>
+
+        <!-- Só para quem vive dos acompanhamentos: o que é de turmas fica recolhido e é opcional. -->
+        <details v-if="optionalItems.length > 0" class="group mt-4 rounded-xl border border-dashed border-border p-4" data-testid="readiness-optional">
+            <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 text-sm font-medium">
+                Só se for lecionar turmas
+                <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <ol class="mt-3 space-y-3" aria-label="Só se for lecionar turmas">
+                <li v-for="item in optionalItems" :key="item.id" class="rounded-xl border p-4 sm:p-5" :class="item.is_next ? 'border-primary bg-primary/5 shadow-sm' : 'border-border'" :data-tier="item.tier">
+                    <div class="flex min-w-0 items-start gap-3 sm:gap-4">
+                        <CheckCircle2 v-if="item.completed" class="mt-0.5 size-6 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                        <Circle v-else class="mt-0.5 size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
+
+                        <div class="min-w-0 flex-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <h3 class="font-medium">{{ item.name }}</h3>
+                                <span v-if="item.is_next" class="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">Próximo passo</span>
+                                <span class="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground" data-testid="readiness-tier">{{ TIER_LABEL[item.tier] }}</span>
+                                <span class="sr-only">{{ item.completed ? 'Concluído' : 'Por fazer' }}</span>
+                            </div>
+                            <p class="mt-1 text-sm text-muted-foreground">{{ item.description }}</p>
+
+                            <Link
+                                v-if="item.cta"
+                                :href="item.cta.href"
+                                class="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 sm:min-h-0"
+                            >
+                                {{ item.cta.label }}
+                                <ArrowRight class="size-4" aria-hidden="true" />
+                            </Link>
+                        </div>
+                    </div>
+                </li>
+            </ol>
+        </details>
     </section>
 </template>
