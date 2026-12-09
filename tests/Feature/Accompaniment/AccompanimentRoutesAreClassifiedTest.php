@@ -51,6 +51,19 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'lessons.attendance.correct' => 'quem escreve na turma da aula — LessonPolicy / SchoolClassPolicy::update; o acompanhamento não a abre',
         // A fotografia continua a ser da turma: o acompanhamento não a abre.
         'students.photo' => 'quem leciona uma turma ativa do aluno — StudentPolicy::viewPhoto',
+        // Objetivos individuais (EE10, EE11): só quem acompanha HOJE o aluno — StudentGoalPolicy
+        // (404 a todos os outros, o responsável e os professores da turma incluídos). Escrever
+        // exige ainda a âncora do objetivo em vigor (403 com o motivo a quem já o lê). A matriz
+        // está em StudentGoalRouteMatrixTest.
+        'accompaniment.goals.create' => 'quem acompanha hoje o aluno — StudentGoalPolicy::create (404 aos outros)',
+        'accompaniment.goals.store' => 'idem — StudentGoalPolicy::create',
+        'accompaniment.goals.show' => 'quem acompanha hoje o aluno do objetivo — StudentGoalPolicy::view (404 aos outros); a história lê-se reduzida (StudentGoalReader)',
+        'accompaniment.goals.edit' => 'quem acompanha hoje o aluno, com a âncora em vigor — StudentGoalPolicy::write',
+        'accompaniment.goals.update' => 'idem — StudentGoalPolicy::write',
+        'accompaniment.goals.status' => 'idem — StudentGoalPolicy::write; o estado só muda por este pedido',
+        'accompaniment.goals.reviews.store' => 'idem — StudentGoalPolicy::write; a revisão nunca muda o estado',
+        'accompaniment.goals.observations.store' => 'idem — StudentGoalPolicy::write',
+        'accompaniment.goals.observations.destroy' => 'idem, e só o autor da observação (404 aos outros)',
     ];
 
     /**
@@ -74,6 +87,7 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.diary.index' => 'Diário — qualquer membro com o módulo; lê só as sessões do próprio',
         'accompaniment.diary.export' => 'idem — só as sessões do próprio',
         'accompaniment.diary.sessions.store' => 'o próprio — guarda uma sessão de um apoio SEU (a atividade tem de ser dele, senão 404)',
+        'accompaniment.goals.index' => 'Objetivos — qualquer membro com o módulo; lê só os objetivos ativos dos alunos que o próprio acompanha hoje',
     ];
 
     #[Test]
@@ -101,7 +115,7 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         $unclassified = [];
 
         foreach (Route::getRoutes() as $route) {
-            if (preg_match('/\{(student|accompaniment|timetableActivity|timetableActivitySession)\??\}/', $route->uri()) !== 1) {
+            if (preg_match('/\{(student|accompaniment|timetableActivity|timetableActivitySession|studentGoal|studentGoalObservation)\??\}/', $route->uri()) !== 1) {
                 continue;
             }
 

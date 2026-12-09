@@ -12,6 +12,9 @@ use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\StudentGoal;
+use App\Models\StudentGoalObservation;
+use App\Models\StudentGoalReview;
 use App\Models\SubscriptionStatus;
 use App\Models\TimetableActivity;
 use App\Models\TimetableActivityParticipant;
@@ -56,6 +59,16 @@ class AccompanimentAiExclusionTest extends TestCase
     private const SUPPORT_STEPS = 'PROXIMOS-PASSOS-NAO-PODEM-SAIR';
 
     private const SUPPORT_SUMMARY = 'SUMARIO-DO-APOIO-NAO-PODE-SAIR';
+
+    // Objetivos individuais (EE10): o objetivo, a observação e a revisão — e partilhado com a
+    // turma, que é o caminho mais perto de uma página que a IA lê.
+    private const GOAL = 'OBJETIVO-INDIVIDUAL-NAO-PODE-SAIR';
+
+    private const GOAL_STRATEGIES = 'ESTRATEGIAS-DO-OBJETIVO-NAO-PODEM-SAIR';
+
+    private const GOAL_NOTE = 'OBSERVACAO-DO-OBJETIVO-NAO-PODE-SAIR';
+
+    private const GOAL_GROUNDS = 'FUNDAMENTO-DA-REVISAO-NAO-PODE-SAIR';
 
     private User $teacher;
 
@@ -108,11 +121,26 @@ class AccompanimentAiExclusionTest extends TestCase
         $this->asTenant(function (): void {
             $student = $this->enrollment(1)->student;
 
-            Accompaniment::factory()->recycle($this->organization)->create([
+            $accompaniment = Accompaniment::factory()->recycle($this->organization)->create([
                 'student_id' => $student->id, 'user_id' => $this->teacher->id, 'assigned_by' => $this->teacher->id,
                 'responsibility' => AccompanimentResponsibility::PlanCoordination,
                 'purpose' => self::PURPOSE, 'shared_note' => self::NOTE,
             ]);
+
+            $goal = new StudentGoal;
+            $goal->forceFill([
+                'student_id' => $student->id, 'accompaniment_id' => $accompaniment->id, 'created_by' => $this->teacher->id,
+                'area' => 'reading', 'description' => self::GOAL, 'strategies' => self::GOAL_STRATEGIES, 'initial_situation' => self::GOAL,
+                'starts_on' => '2026-09-20', 'indicator_type' => 'narrative', 'status' => 'in_progress', 'share_with_class_teachers' => true,
+            ])->save();
+            (new StudentGoalObservation)->forceFill([
+                'student_goal_id' => $goal->id, 'observed_on' => '2026-10-01', 'autonomy_level' => 'occasional_support',
+                'note' => self::GOAL_NOTE, 'created_by' => $this->teacher->id,
+            ])->save();
+            (new StudentGoalReview)->forceFill([
+                'student_goal_id' => $goal->id, 'reviewed_on' => '2026-10-05', 'decision' => 'keep',
+                'grounds' => self::GOAL_GROUNDS, 'reviewed_by' => $this->teacher->id,
+            ])->save();
 
             // O diário de intervenção (incremento D): um apoio com o aluno 1, uma sessão e as
             // notas. Nada disto pode chegar a um pedido ao motor de IA.
@@ -163,7 +191,7 @@ class AccompanimentAiExclusionTest extends TestCase
 
     private function assertNothingOfTheAccompanimentWasSent(string $sent): void
     {
-        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED, self::SUPPORT_NOTE, self::SUPPORT_STEPS, self::SUPPORT_SUMMARY, 'Apoio individual'] as $marker) {
+        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED, self::SUPPORT_NOTE, self::SUPPORT_STEPS, self::SUPPORT_SUMMARY, 'Apoio individual', self::GOAL, self::GOAL_STRATEGIES, self::GOAL_NOTE, self::GOAL_GROUNDS, 'Apoio pontual'] as $marker) {
             $this->assertStringNotContainsString($marker, $sent, "«{$marker}» chegou ao motor de IA.");
         }
 
@@ -188,7 +216,7 @@ class AccompanimentAiExclusionTest extends TestCase
             $files = is_dir($root) ? File::allFiles($root) : [new \SplFileInfo($root)];
 
             foreach ($files as $file) {
-                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers/', (string) file_get_contents($file->getPathname())) === 1) {
+                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions/', (string) file_get_contents($file->getPathname())) === 1) {
                     $offenders[] = $file->getPathname();
                 }
             }

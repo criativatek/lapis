@@ -111,7 +111,7 @@ class LegalFramework2027PortabilityTest extends TestCase
         $backup = $this->backupUpload();
         $json = $this->backupJson($backup);
 
-        $this->assertSame(34, $json['schema_version']);
+        $this->assertSame(36, $json['schema_version']);
         $this->assertSame(BackupSchemaCompatibility::CURRENT, $json['schema_version']);
 
         $byCode = collect($json['interventions'])->keyBy('support_measure_code');

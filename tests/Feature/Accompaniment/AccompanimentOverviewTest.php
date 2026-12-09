@@ -509,7 +509,7 @@ class AccompanimentOverviewTest extends TestCase
         $after = $this->props($response);
         $this->assertSame([], $after['accompanied']);
         $this->assertSame([], $after['measuresToReview']);
-        $this->assertSame(['ending' => [], 'withoutSupport' => [], 'events' => []], $after['deadlines']);
+        $this->assertSame(['ending' => [], 'withoutSupport' => [], 'events' => [], 'goals' => []], $after['deadlines']);
         $this->assertStringNotContainsString('Aluno Revogado', $this->propsJson($response));
     }
 

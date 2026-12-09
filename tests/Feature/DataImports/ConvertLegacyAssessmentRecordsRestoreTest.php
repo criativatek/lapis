@@ -128,8 +128,8 @@ class ConvertLegacyAssessmentRecordsRestoreTest extends TestCase
 
         $json = $this->sourceJson();
 
-        $this->assertSame(34, $json['schema_version']);
-        $this->assertSame(34, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(36, $json['schema_version']);
+        $this->assertSame(36, BackupSchemaCompatibility::CURRENT);
         $this->assertCount(3, $json['assessment_moments']);
         $this->assertSame(['legacy_conversion'], array_values(array_unique(array_column($json['assessment_moments'], 'origin'))));
 

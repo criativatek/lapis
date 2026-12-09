@@ -200,8 +200,8 @@ class InstrumentStudentCommentsPortabilityTest extends TestCase
 
         $backup = $this->backupJson($this->backupUpload($this->teacher, $organization));
 
-        $this->assertSame(34, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(34, $backup['schema_version']);
+        $this->assertSame(36, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(36, $backup['schema_version']);
         $this->assertContains('instrument_student_comments', $backup['capabilities']);
 
         $row = collect($backup['instrument_student_comments'])->firstWhere('ulid', $comment->ulid);
