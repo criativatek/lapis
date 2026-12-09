@@ -148,8 +148,8 @@ class AccompanimentPortabilityTest extends TestCase
     {
         $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
 
-        $this->assertSame(36, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(36, $backup['schema_version']);
+        $this->assertSame(37, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(37, $backup['schema_version']);
         $this->assertContains('accompaniments', $backup['capabilities']);
         $this->assertCount(3, $backup['accompaniments']);
 

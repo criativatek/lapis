@@ -4,6 +4,7 @@ namespace Tests\Feature\Accompaniment;
 
 use App\Models\Accompaniment;
 use App\Models\AccompanimentResponsibility;
+use App\Models\DiaryTag;
 use App\Models\Enrollment;
 use App\Models\Module;
 use App\Models\Organization;
@@ -69,6 +70,8 @@ class AccompanimentAiExclusionTest extends TestCase
     private const GOAL_NOTE = 'OBSERVACAO-DO-OBJETIVO-NAO-PODE-SAIR';
 
     private const GOAL_GROUNDS = 'FUNDAMENTO-DA-REVISAO-NAO-PODE-SAIR';
+
+    private const DIARY_TAG = 'ETIQUETA-PESSOAL-NAO-PODE-SAIR';
 
     private User $teacher;
 
@@ -160,8 +163,17 @@ class AccompanimentAiExclusionTest extends TestCase
             ])->save();
             (new TimetableActivitySessionParticipant)->forceFill([
                 'timetable_activity_session_id' => $session->id, 'student_id' => $student->id, 'presence' => 'present',
-                'observation' => self::SUPPORT_NOTE, 'share_with_class_teachers' => true,
+                'observation' => self::SUPPORT_NOTE, 'share_with_class_teachers' => true, 'appraisal' => 'with_difficulty',
             ])->save();
+
+            // O diário com etiquetas (decisão 4): uma etiqueta pessoal e um objetivo trabalhado.
+            $tag = new DiaryTag;
+            $tag->forceFill([
+                'organization_id' => $this->organization->id, 'user_id' => $this->teacher->id,
+                'label' => self::DIARY_TAG, 'default_sentence' => self::DIARY_TAG,
+            ])->save();
+            $session->tags()->attach($tag->id);
+            $session->workedGoals()->attach($goal->id);
 
             $alone = Student::factory()->recycle($this->organization)->create();
             $alone->identity()->create(['organization_id' => $this->organization->id, 'display_name' => self::UNENROLLED]);
@@ -191,7 +203,7 @@ class AccompanimentAiExclusionTest extends TestCase
 
     private function assertNothingOfTheAccompanimentWasSent(string $sent): void
     {
-        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED, self::SUPPORT_NOTE, self::SUPPORT_STEPS, self::SUPPORT_SUMMARY, 'Apoio individual', self::GOAL, self::GOAL_STRATEGIES, self::GOAL_NOTE, self::GOAL_GROUNDS, 'Apoio pontual'] as $marker) {
+        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED, self::SUPPORT_NOTE, self::SUPPORT_STEPS, self::SUPPORT_SUMMARY, 'Apoio individual', self::GOAL, self::GOAL_STRATEGIES, self::GOAL_NOTE, self::GOAL_GROUNDS, 'Apoio pontual', self::DIARY_TAG, 'Com dificuldade'] as $marker) {
             $this->assertStringNotContainsString($marker, $sent, "«{$marker}» chegou ao motor de IA.");
         }
 
@@ -216,7 +228,7 @@ class AccompanimentAiExclusionTest extends TestCase
             $files = is_dir($root) ? File::allFiles($root) : [new \SplFileInfo($root)];
 
             foreach ($files as $file) {
-                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions/', (string) file_get_contents($file->getPathname())) === 1) {
+                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal/', (string) file_get_contents($file->getPathname())) === 1) {
                     $offenders[] = $file->getPathname();
                 }
             }

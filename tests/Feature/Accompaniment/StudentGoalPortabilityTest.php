@@ -176,8 +176,8 @@ class StudentGoalPortabilityTest extends TestCase
     {
         $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
 
-        $this->assertSame(36, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(36, $backup['schema_version']);
+        $this->assertSame(37, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(37, $backup['schema_version']);
         $this->assertContains('student_goals', $backup['capabilities']);
         $this->assertCount(1, $backup['student_goals']);
 
@@ -185,7 +185,8 @@ class StudentGoalPortabilityTest extends TestCase
         $this->assertSame([
             'ulid', 'accompaniment_ulid', 'author_email', 'area', 'description', 'initial_situation', 'expected_outcome',
             'starts_on', 'due_on', 'strategies', 'monitoring_criteria', 'indicator_type', 'indicator_unit', 'indicator_target',
-            'status', 'status_changed_on', 'share_with_class_teachers', 'exporter_responsible', 'observations', 'reviews',
+            'status', 'status_changed_on', 'share_with_class_teachers', 'exporter_responsible', 'observations',
+            'worked_in_occurrence_ulids', 'reviews',
         ], array_keys($row));
         $this->assertSame($this->accompaniment->ulid, $row['accompaniment_ulid']);
         $this->assertSame('DESCRICAO-DO-OBJETIVO', $row['description']);

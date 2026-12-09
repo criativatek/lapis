@@ -64,6 +64,13 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.goals.reviews.store' => 'idem — StudentGoalPolicy::write; a revisão nunca muda o estado',
         'accompaniment.goals.observations.store' => 'idem — StudentGoalPolicy::write',
         'accompaniment.goals.observations.destroy' => 'idem, e só o autor da observação (404 aos outros)',
+        // Etiquetas do diário (decisão 4): uma etiqueta PESSOAL é só do seu dono — DiaryTagPolicy
+        // responde 404 a todos os outros (o responsável incluído); uma do sistema marca-se (favorita,
+        // escondida) por cada um e nunca se edita (403). A matriz está em DiaryTagRouteMatrixTest.
+        'accompaniment.diary-tags.update' => 'o dono da etiqueta pessoal — DiaryTagPolicy::update (404 aos outros; 403 numa do sistema)',
+        'accompaniment.diary-tags.archive' => 'idem — DiaryTagPolicy::update',
+        'accompaniment.diary-tags.restore' => 'idem — DiaryTagPolicy::update',
+        'accompaniment.diary-tags.preference' => 'qualquer pessoa numa do sistema; só o dono numa pessoal — DiaryTagPolicy::use (404 aos outros)',
     ];
 
     /**
@@ -88,6 +95,8 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.diary.export' => 'idem — só as sessões do próprio',
         'accompaniment.diary.sessions.store' => 'o próprio — guarda uma sessão de um apoio SEU (a atividade tem de ser dele, senão 404)',
         'accompaniment.goals.index' => 'Objetivos — qualquer membro com o módulo; lê só os objetivos ativos dos alunos que o próprio acompanha hoje',
+        'accompaniment.diary-tags.index' => 'Etiquetas — qualquer membro com o módulo; lê só as do sistema e as PRÓPRIAS (nunca as de outra pessoa)',
+        'accompaniment.diary-tags.store' => 'o próprio — cria uma etiqueta pessoal sua, privada',
     ];
 
     #[Test]
@@ -115,7 +124,7 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         $unclassified = [];
 
         foreach (Route::getRoutes() as $route) {
-            if (preg_match('/\{(student|accompaniment|timetableActivity|timetableActivitySession|studentGoal|studentGoalObservation)\??\}/', $route->uri()) !== 1) {
+            if (preg_match('/\{(student|accompaniment|timetableActivity|timetableActivitySession|studentGoal|studentGoalObservation|diaryTag)\??\}/', $route->uri()) !== 1) {
                 continue;
             }
 
