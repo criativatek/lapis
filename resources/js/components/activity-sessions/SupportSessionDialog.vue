@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { CalendarClock } from '@lucide/vue';
 import { computed } from 'vue';
 import ActivitySessionStatePill from '@/components/activity-sessions/ActivitySessionStatePill.vue';
 import SupportSessionForm from '@/components/activity-sessions/SupportSessionForm.vue';
@@ -16,15 +17,19 @@ import { capitalizeFirst } from '@/lib/text';
 /**
  * O diálogo de uma sessão de apoio: a casca do formulário do diário. No telemóvel
  * ocupa o ecrã (altura máxima, rolagem só na vertical); a lógica vive em
- * SupportSessionForm.
+ * SupportSessionForm. O mesmo no Diário, na Visão geral, no Horário e em Aulas e
+ * Sumários (decisão de 2026-12-09): o professor nunca muda de área para registar
+ * a mesma sessão.
  */
 const props = defineProps<{
     open: boolean;
     session: SupportSessionItem | null;
     reasons: SupportOption[];
+    /** No Horário: o bloco ainda existe e pode ser editado a partir daqui. */
+    canEditSchedule?: boolean;
 }>();
 
-const emit = defineEmits<{ 'update:open': [value: boolean] }>();
+const emit = defineEmits<{ 'update:open': [value: boolean]; 'edit-schedule': [] }>();
 
 const description = computed(() => {
     const session = props.session;
@@ -73,6 +78,17 @@ const description = computed(() => {
                 :reasons="reasons"
                 @saved="emit('update:open', false)"
             />
+
+            <button
+                v-if="session && canEditSchedule"
+                type="button"
+                class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline"
+                data-testid="support-session-edit-schedule"
+                @click="emit('edit-schedule')"
+            >
+                <CalendarClock class="size-4" aria-hidden="true" />
+                Editar horário
+            </button>
         </DialogContent>
     </Dialog>
 </template>

@@ -48,6 +48,11 @@ export type ActivitySessionItem = {
     registrable: boolean;
     /** Falso quando a sessão ficou fora do padrão atual do bloco. */
     follows_schedule: boolean;
+    /**
+     * Um apoio com participantes, já com a linha do Diário (só com o módulo do
+     * Acompanhamento): o Horário e Aulas e Sumários abrem o registo do Diário.
+     */
+    is_support?: boolean;
 };
 
 export type ActivitySessionAction =
@@ -96,6 +101,17 @@ export type SupportSessionItem = ActivitySessionItem & {
 };
 
 export type SupportOption = { value: string; label: string };
+
+/**
+ * Esta linha é a de um apoio com participantes, com tudo o que o registo do
+ * Diário precisa? É o que decide, no Horário e em Aulas e Sumários, que diálogo
+ * se abre — uma atividade sem participantes abre o de sempre.
+ */
+export function isSupportSession(
+    session: ActivitySessionItem | SupportSessionItem,
+): session is SupportSessionItem {
+    return session.is_support === true && 'participants' in session;
+}
 
 /** Uma sessão realizada «por inteiro ou em parte»: a que tem presenças. */
 export function supportSessionWasHeld(

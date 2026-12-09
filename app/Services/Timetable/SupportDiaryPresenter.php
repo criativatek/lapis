@@ -123,6 +123,61 @@ final class SupportDiaryPresenter
     }
 
     /**
+     * O HORÁRIO E AULAS E SUMÁRIOS (decisão de 2026-12-09): das linhas de
+     * `ActivitySessionPresenter` de um autor, as dos APOIOS COM PARTICIPANTES
+     * (a atividade tem ou teve participantes, ou a sessão já os registou) saem
+     * como a linha do Diário — `enrich()`, a mesma — marcadas `is_support`, para
+     * o diálogo dessas páginas oferecer o mesmo registo do Diário. As restantes
+     * linhas voltam exatamente como entraram: uma atividade sem participantes
+     * continua a abrir o diálogo de sempre.
+     *
+     * Quem chama decide se o módulo do Acompanhamento está concedido; sem ele
+     * nada disto se chama e nenhuma identificação de aluno é servida.
+     *
+     * @param  list<array<string, mixed>>  $rows  linhas de ActivitySessionPresenter
+     * @return list<array<string, mixed>>
+     */
+    public function enrichSupports(User $author, array $rows): array
+    {
+        if ($rows === []) {
+            return $rows;
+        }
+
+        $activityUlids = array_values(array_unique(array_filter(array_map(fn (array $row): ?string => $row['activity_ulid'] ?? null, $rows))));
+        $sessionUlids = array_values(array_filter(array_map(fn (array $row): ?string => $row['session_ulid'] ?? null, $rows)));
+
+        $activitiesWithParticipants = $activityUlids === [] ? [] : TimetableActivity::query()
+            ->where('user_id', $author->getKey())
+            ->whereIn('ulid', $activityUlids)
+            ->whereHas('participants')
+            ->pluck('ulid')
+            ->flip()
+            ->all();
+        $sessionsWithParticipants = $sessionUlids === [] ? [] : TimetableActivitySession::query()
+            ->where('user_id', $author->getKey())
+            ->whereIn('ulid', $sessionUlids)
+            ->where('has_participants', true)
+            ->pluck('ulid')
+            ->flip()
+            ->all();
+
+        $supportIndexes = array_keys(array_filter($rows, fn (array $row): bool => isset($activitiesWithParticipants[$row['activity_ulid'] ?? ''])
+            || isset($sessionsWithParticipants[$row['session_ulid'] ?? ''])));
+
+        if ($supportIndexes === []) {
+            return $rows;
+        }
+
+        $enriched = $this->enrich($author, array_map(fn (int $index): array => $rows[$index], $supportIndexes));
+
+        foreach ($supportIndexes as $position => $index) {
+            $rows[$index] = $enriched[$position] + ['is_support' => true];
+        }
+
+        return $rows;
+    }
+
+    /**
      * Os alunos desta linha: os que têm registo na sessão e, enquanto a sessão
      * ainda não se realizou, os participantes dessa data que ainda o não têm.
      *

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\RecurringLessonSlot;
 use App\Models\SchoolClass;
+use App\Models\SessionNotHeldReason;
 use App\Models\TimetableActivity;
 use App\Models\TimetableActivityKind;
 use App\Models\TimetableActivitySession;
@@ -11,6 +12,8 @@ use App\Models\User;
 use App\Services\Classes\ClassArchivalWindow;
 use App\Services\Classes\ClassIdentityTones;
 use App\Services\Timetable\ActivitySessionWeek;
+use App\Services\Timetable\SupportDiaryPresenter;
+use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -45,6 +48,8 @@ class TeacherTimetableController extends Controller implements HasMiddleware
         protected ClassArchivalWindow $archivalWindow,
         protected ClassIdentityTones $identityTones,
         protected ActivitySessionWeek $activitySessions,
+        protected SupportDiaryPresenter $supportDiary,
+        protected Entitlements $entitlements,
     ) {}
 
     /**
@@ -189,6 +194,21 @@ class TeacherTimetableController extends Controller implements HasMiddleware
         // (o bloco mudou de dia, fechou ou foi eliminado) vão à parte, na sua
         // data, para o que lá está continuar à vista.
         $weekItems = collect($this->activitySessions->between($teacher, $weekStart, $weekStart->endOfWeek(), false));
+
+        // OS APOIOS COM PARTICIPANTES registam-se aqui como no Diário (decisão de
+        // 2026-12-09): a mesma linha (SupportDiaryPresenter) e o mesmo pedido, para o
+        // professor nunca ter de mudar de área para registar a mesma sessão. Só com o
+        // módulo do Acompanhamento: sem ele não se serve identificação de alunos e a
+        // sessão abre o diálogo de sempre. Uma atividade sem participantes não muda.
+        $supportReasons = null;
+
+        if ($this->entitlements->allows('accompaniment')) {
+            $weekItems = collect($this->supportDiary->enrichSupports($teacher, array_values($weekItems->all())));
+
+            if ($weekItems->contains(fn (array $item): bool => ($item['is_support'] ?? false) === true)) {
+                $supportReasons = SessionNotHeldReason::options();
+            }
+        }
         $recordsByActivity = TimetableActivitySession::query()
             ->where('user_id', $teacher->getKey())
             ->withRecords()
@@ -250,6 +270,8 @@ class TeacherTimetableController extends Controller implements HasMiddleware
                 'is_current' => $weekStart->equalTo($today->startOfWeek()),
             ],
             'today' => $today->toDateString(),
+            // Só quando a semana tem um apoio com participantes: as restantes páginas não mudam.
+            ...($supportReasons === null ? [] : ['supportReasons' => $supportReasons]),
         ]);
     }
 
