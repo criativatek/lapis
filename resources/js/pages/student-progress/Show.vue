@@ -17,6 +17,8 @@ import {
 import type { ChartConfiguration } from 'chart.js';
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import AccompanimentBlock from '@/components/accompaniment/AccompanimentBlock.vue';
+import StudentQuickView from '@/components/accompaniment/StudentQuickView.vue';
+import type { AccompanimentMeasureRow } from '@/pages/interventions/partials/AccompanimentMeasuresGroup.vue';
 import type { AccompanimentNoticeRow, SupportNotice } from '@/components/accompaniment/AccompanimentBlock.vue';
 import AiReadingPanel from '@/components/ai/AiReadingPanel.vue';
 import type { AiReadingSection } from '@/components/ai/AiReadingPanel.vue';
@@ -352,6 +354,8 @@ const props = defineProps<{
     // Ausente quando não há nenhum: a secção não aparece.
     // E13, D7: ausente quando a organização não tem a área ou ninguém acompanha o aluno hoje.
     accompaniments?: AccompanimentNoticeRow[];
+    /** «Consulta rápida» (E13, incremento F): só quando há o que mostrar. */
+    accompanimentQuickView?: { measures: AccompanimentMeasureRow[]; assessment_adaptations: string[] };
     supportNotice?: SupportNotice;
     instrumentComments?: { instrument_title: string; applied_on: string; body: string; url: string }[];
     records: { total: number; kinds: { value: string; label: string; count: number }[]; rows: RecordRow[] };
@@ -996,6 +1000,12 @@ const PURPOSE_LABEL: Record<string, string> = {
             v-if="(accompaniments && accompaniments.length > 0) || supportNotice"
             :accompaniments="accompaniments ?? []"
             :support="supportNotice ?? null"
+        />
+
+        <StudentQuickView
+            v-if="accompanimentQuickView"
+            :measures="accompanimentQuickView.measures"
+            :assessment-adaptations="accompanimentQuickView.assessment_adaptations"
         />
 
         <p

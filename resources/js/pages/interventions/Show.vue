@@ -11,6 +11,8 @@ import type { CatalogueType as InterventionType } from '@/lib/interventionPresen
 import { boundaryNotice, frameworkForDate, reconcileAcrossVersions } from '@/lib/legalFrameworkVersions';
 import type { FrameworkVersion } from '@/lib/legalFrameworkVersions';
 import { statusToneClasses } from '@/lib/statusTone';
+import AccompanimentMeasuresGroup from './partials/AccompanimentMeasuresGroup.vue';
+import type { AccompanimentMeasureRow } from './partials/AccompanimentMeasuresGroup.vue';
 import BulkStatusActions from './partials/BulkStatusActions.vue';
 import type { BulkPreview } from './partials/BulkStatusActions.vue';
 import InterventionSummary from './partials/InterventionSummary.vue';
@@ -114,6 +116,39 @@ type Intervention = {
     } | null;
     support_measures: { ulid: string; level: string; level_label: string; code: string; code_label: string; source: string | null; citation?: string | null; current_status_label?: string | null }[];
     reviews: Review[];
+    /**
+     * Só numa medida ANCORADA NO ALUNO, num acompanhamento (E13, incremento F): o
+     * âmbito, os responsáveis e o estado da âncora. Numa medida da turma não vêm.
+     */
+    anchor?: 'accompaniment';
+    application_context?: string | null;
+    /** «Adaptações necessárias em aula» — o que fazer em aula, em linguagem simples. */
+    class_guidance?: string | null;
+    subject_ids?: number[];
+    subject_names?: string[];
+    responsible_ids?: number[];
+    responsible_names?: string[];
+    /** O acompanhamento a que está ancorada continua em vigor: escreve-se. Senão é história. */
+    is_live?: boolean;
+    anchor_professional?: string | null;
+    anchor_ended_on?: string | null;
+    can_write?: boolean;
+    can_continue?: boolean;
+};
+
+/**
+ * A PÁGINA EM MODO «ACOMPANHAMENTO» (E13, incremento F): as medidas ancoradas num
+ * aluno, sem turma. O MESMO formulário e a mesma lista das «Estratégias e Medidas» —
+ * um só sistema de medidas —, sem o que só faz sentido numa turma (destinatário,
+ * domínio, filtros, lote) e com o âmbito de aplicação (contexto, disciplinas,
+ * responsáveis). Os pedidos vão para as rotas do acompanhamento.
+ */
+type Anchor = {
+    kind: 'accompaniment';
+    student: { ulid: string; identification: string };
+    endpoints: { store: string; measure: string };
+    subjects: { id: number; name: string }[];
+    professionals: { id: number; name: string }[];
 };
 
 type TargetType = 'student' | 'group' | 'class';
@@ -121,7 +156,20 @@ type DomainRelation = 'none' | 'specific' | 'all';
 type LegalFraming = 'auto' | 'manual' | 'none' | null;
 
 const props = defineProps<{
-    schoolClass: { ulid: string; label: string; subject: string };
+    /** Nulo no modo «acompanhamento» (`anchor`): a medida não tem turma. */
+    schoolClass: { ulid: string; label: string; subject: string } | null;
+    anchor?: Anchor | null;
+    /**
+     * «Medidas do acompanhamento do aluno» que se aplicam a esta turma — só leitura,
+     * e só o que serve à turma (StudentReadingTable::ANCHORED_MEASURES).
+     */
+    accompanimentMeasures?: AccompanimentMeasureRow[];
+    /**
+     * O mapa de adaptações ao processo de avaliação da turma: por aluno, as
+     * designações das medidas da turma e das do acompanhamento (fonte única:
+     * AssessmentAdaptations). Só na página de uma turma.
+     */
+    assessmentAdaptationsMap?: { number: number | null; name: string; adaptations: string[] }[];
     enrollments: { id: number; name: string }[];
     /** Ids of the students who are in the class today. */
     activeEnrollmentIds: number[];
@@ -209,6 +257,42 @@ const props = defineProps<{
 // As medidas são dado da turma: quem só a consulta (observador) vê-as sem as poder alterar.
 const { canUpdate } = useClassAccess();
 
+const anchor = computed<Anchor | null>(() => props.anchor ?? null);
+const isAnchored = computed(() => anchor.value !== null);
+/** Quem abre a página em modo «acompanhamento» já passou a política do servidor: cria. */
+const mayCreate = computed(() => isAnchored.value || canUpdate.value);
+
+/** Numa medida ancorada no aluno escreve-se só enquanto o acompanhamento está em vigor. */
+function mayWrite(intervention: Intervention): boolean {
+    return isAnchored.value ? intervention.can_write === true : canUpdate.value;
+}
+
+/** Onde vive cada medida: na turma (`/interventions`) ou no acompanhamento. */
+function measureUrl(ulid: string, suffix = ''): string {
+    const base = anchor.value ? anchor.value.endpoints.measure : '/interventions';
+
+    return `${base}/${ulid}${suffix}`;
+}
+
+/**
+ * Filtrar as medidas do acompanhamento por disciplina: «aplica-se a esta
+ * disciplina» é não ter disciplinas marcadas (todas) ou tê-la entre as marcadas.
+ */
+const anchoredSubjectFilter = ref<number | null>(null);
+const shownInterventions = computed<Intervention[]>(() => {
+    const subjectId = anchoredSubjectFilter.value;
+
+    if (!isAnchored.value || subjectId === null) {
+        return props.interventions;
+    }
+
+    return props.interventions.filter((intervention) => (intervention.subject_ids ?? []).length === 0 || (intervention.subject_ids ?? []).includes(subjectId));
+});
+
+function classUlid(): string {
+    return props.schoolClass?.ulid ?? '';
+}
+
 const today = new Date().toISOString().slice(0, 10);
 
 type FormData = {
@@ -245,6 +329,11 @@ type FormData = {
     /** The level is derived from the code; it travels only so the summary can name it without a lookup. */
     support_measures: { level: string | null; code: string }[];
     evaluation_adaptation_code: string | null;
+    /** Só no modo «acompanhamento»: o âmbito de aplicação. */
+    application_context: string;
+    class_guidance: string;
+    subject_ids: number[];
+    responsible_ids: number[];
 };
 
 const suggestion = props.prefill?.suggestion ?? null;
@@ -275,6 +364,10 @@ const form = useForm<FormData>({
     support_measure_code: null,
     support_measures: [],
     evaluation_adaptation_code: null,
+    application_context: '',
+    class_guidance: '',
+    subject_ids: [],
+    responsible_ids: [],
 });
 
 /**
@@ -458,6 +551,11 @@ const framingDetails = ref<HTMLDetailsElement | null>(null);
 const canSubmit = computed(() => {
     if (!editingUlid.value && form.intervention_types.length === 0) {
         return false;
+    }
+
+    // Uma medida ancorada no aluno é sempre dele: não se escolhe destinatário.
+    if (isAnchored.value) {
+        return true;
     }
 
     if (form.target_type === 'student') {
@@ -686,6 +784,10 @@ function edit(intervention: Intervention): void {
     form.support_measure_code = intervention.legal_framing?.measure ?? null;
     form.support_measures = intervention.support_measures.map((measure) => ({ level: measure.level, code: measure.code }));
     form.evaluation_adaptation_code = intervention.legal_framing?.evaluation_adaptation ?? null;
+    form.application_context = intervention.application_context ?? '';
+    form.class_guidance = intervention.class_guidance ?? '';
+    form.subject_ids = [...(intervention.subject_ids ?? [])];
+    form.responsible_ids = [...(intervention.responsible_ids ?? [])];
     // Reveal whichever sub-forms this intervention actually uses, so an
     // existing framing is visible and editable instead of hidden behind a
     // button that looks like it would create a new one.
@@ -732,6 +834,16 @@ function submit(): void {
             delete payload.domain_id;
         }
 
+        // O âmbito de aplicação só existe numa medida ancorada no aluno: o pedido de
+        // uma medida da turma fica exatamente como era.
+        if (!isAnchored.value) {
+            const classPayload = payload as Partial<FormData>;
+            delete classPayload.application_context;
+            delete classPayload.class_guidance;
+            delete classPayload.subject_ids;
+            delete classPayload.responsible_ids;
+        }
+
         return payload;
     });
 
@@ -753,9 +865,11 @@ function submit(): void {
     };
 
     if (editingUlid.value) {
-        form.put(`/interventions/${editingUlid.value}`, options);
+        form.put(measureUrl(editingUlid.value), options);
+    } else if (anchor.value) {
+        form.post(anchor.value.endpoints.store, options);
     } else {
-        form.post(`/classes/${props.schoolClass.ulid}/interventions`, options);
+        form.post(`/classes/${classUlid()}/interventions`, options);
     }
 }
 
@@ -833,12 +947,23 @@ onBeforeUnmount(() => {
 });
 
 function setStatus(intervention: Intervention, status: string): void {
-    router.patch(`/interventions/${intervention.ulid}`, { status }, { preserveScroll: true });
+    router.patch(measureUrl(intervention.ulid), { status }, { preserveScroll: true });
 }
 
 function remove(intervention: Intervention): void {
     if (confirm('Eliminar esta intervenção?')) {
-        router.delete(`/interventions/${intervention.ulid}`, { preserveScroll: true });
+        router.delete(measureUrl(intervention.ulid), { preserveScroll: true });
+    }
+}
+
+/**
+ * «Continuar esta medida»: uma medida da história de um acompanhamento terminado
+ * volta a aplicar-se, ancorada no acompanhamento de quem a continua. Só por este
+ * gesto expresso — nunca sozinha.
+ */
+function continueMeasure(intervention: Intervention): void {
+    if (confirm('Continuar esta medida no seu acompanhamento? A autoria, as datas e as revisões ficam como estão.')) {
+        router.post(measureUrl(intervention.ulid, '/continuar'), {}, { preserveScroll: true });
     }
 }
 
@@ -1000,7 +1125,7 @@ function openReviewFor(intervention: Intervention): void {
 }
 
 function submitReview(intervention: Intervention): void {
-    reviewForm.post(`/interventions/${intervention.ulid}/reviews`, {
+    reviewForm.post(measureUrl(intervention.ulid, anchor.value ? '/revisoes' : '/reviews'), {
         preserveScroll: true,
         onSuccess: () => (openReview.value = null),
     });
@@ -1037,7 +1162,7 @@ const filterNeedsReview = ref<boolean>(props.filters.needs_review === true);
 
 function applyFilters(): void {
     router.get(
-        `/classes/${props.schoolClass.ulid}/interventions`,
+        `/classes/${classUlid()}/interventions`,
         {
             enrollment_id: filterEnrollmentId.value,
             intervention_type: filterInterventionType.value,
@@ -1069,10 +1194,20 @@ function clearFilters(): void {
 </script>
 
 <template>
-    <Head :title="`Estratégias e Medidas — ${schoolClass.label}`" />
+    <!-- O TÍTULO DO MODO «ACOMPANHAMENTO» É GENÉRICO: o nome do aluno nunca vai para
+         o título da página (partilhado com o histórico do navegador). -->
+    <Head :title="anchor ? 'Medidas do acompanhamento' : `Estratégias e Medidas — ${schoolClass?.label ?? ''}`" />
 
     <div class="mx-auto w-full max-w-3xl space-y-5 p-4">
-        <div>
+        <div v-if="anchor">
+            <Heading title="Medidas do acompanhamento" :description="anchor.student.identification" />
+            <Link :href="backTo.href" class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline" data-test="back-to-student">← {{ backTo.label }}</Link>
+            <p class="text-xs text-muted-foreground">
+                Medidas, estratégias e adaptações ligadas diretamente ao aluno. Os professores das turmas dele veem, só para leitura, as que lhes dizem respeito
+                (designação, estado, datas, estratégia, contexto e adaptações) — nunca o motivo, a descrição nem as revisões.
+            </p>
+        </div>
+        <div v-else-if="schoolClass">
             <Heading :title="`Estratégias e Medidas — ${schoolClass.label}`" :description="schoolClass.subject" />
             <div class="flex flex-wrap gap-x-4">
                 <Link :href="`/classes/${schoolClass.ulid}`" class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline" data-test="back-to-class">← Voltar à turma</Link>
@@ -1096,11 +1231,11 @@ function clearFilters(): void {
         <!-- §13 do apoio de IA: uma proposta, nunca um registo. Os campos
              abaixo ficam pré-preenchidos e editáveis — nada fica gravado
              enquanto o formulário não for submetido. -->
-        <p v-if="suggestion && canUpdate" class="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs text-muted-foreground">
+        <p v-if="suggestion && mayCreate" class="rounded-lg border border-primary/30 bg-primary/5 p-3 text-xs text-muted-foreground">
             Formulário pré-preenchido a partir de uma sugestão de estratégia (IA). Reveja e adapte antes de registar.
         </p>
 
-        <form v-if="canUpdate" class="space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit">
+        <form v-if="mayCreate" class="space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit">
             <!-- ESCOLHER UM DE TRÊS É UM GRUPO DE RÁDIOS, não três botões.
                  Como botões, o escolhido distinguia-se apenas por um fundo
                  mais escuro: nada o dizia a um leitor de ecrã e nada o dizia
@@ -1108,7 +1243,7 @@ function clearFilters(): void {
                  à vista, presentes para o resto) o estado é semântico, as
                  setas do teclado funcionam, e o ✓ di-lo sem depender da
                  cor (§16). -->
-            <fieldset>
+            <fieldset v-if="!anchor">
                 <legend class="mb-1 block text-xs text-muted-foreground">Destinatário</legend>
                 <div class="flex flex-wrap gap-1">
                     <label
@@ -1131,7 +1266,7 @@ function clearFilters(): void {
                 </div>
             </fieldset>
 
-            <label v-if="form.target_type === 'student'" class="block text-sm">
+            <label v-if="!anchor && form.target_type === 'student'" class="block text-sm">
                 <span class="mb-1 block text-xs text-muted-foreground">Aluno</span>
                 <select v-model="form.enrollment_ids[0]" class="w-full rounded-md border border-border bg-background px-2 py-1.5">
                     <option :value="undefined" disabled>Escolher…</option>
@@ -1139,7 +1274,7 @@ function clearFilters(): void {
                 </select>
             </label>
 
-            <div v-if="form.target_type === 'group'" class="rounded-md border border-border p-2">
+            <div v-if="!anchor && form.target_type === 'group'" class="rounded-md border border-border p-2">
                 <div class="mb-1 flex items-center justify-between text-xs">
                     <button type="button" class="text-primary hover:underline" @click="selectAllEnrollments">Selecionar todos</button>
                     <button type="button" class="text-muted-foreground hover:underline" @click="clearSelectedEnrollments">Limpar seleção</button>
@@ -1195,13 +1330,13 @@ function clearFilters(): void {
                     <p v-if="frameworkNotice" class="mt-1 text-xs text-muted-foreground" role="status" data-testid="framework-notice">{{ frameworkNotice }}</p>
                     <p v-if="form.errors.started_on" class="mt-1 text-xs text-red-600">{{ form.errors.started_on }}</p>
                 </label>
-                <label class="text-sm">
+                <label v-if="!anchor" class="text-sm">
                     <span class="mb-1 block text-xs text-muted-foreground">Domínio</span>
                     <select v-model="form.domain_relation" class="w-full rounded-md border border-border bg-background px-2 py-1.5">
                         <option v-for="relation in domainRelations" :key="relation.value" :value="relation.value">{{ relation.label }}</option>
                     </select>
                 </label>
-                <label v-if="form.domain_relation === 'specific'" class="text-sm">
+                <label v-if="!anchor && form.domain_relation === 'specific'" class="text-sm">
                     <span class="mb-1 block text-xs text-muted-foreground">Domínio específico</span>
                     <select v-model="form.domain_id" class="w-full rounded-md border border-border bg-background px-2 py-1.5">
                         <option :value="null" disabled>Escolher…</option>
@@ -1210,6 +1345,56 @@ function clearFilters(): void {
                     <p v-if="form.errors.domain_id" class="mt-1 text-xs text-red-600">{{ form.errors.domain_id }}</p>
                 </label>
             </div>
+
+            <!-- O ÂMBITO DE APLICAÇÃO de uma medida ancorada no aluno: onde se aplica
+                 (contexto curto e, se for o caso, disciplinas — nenhuma = todas) e quem
+                 também a implementa (profissionais nomeados; nunca nomes em texto). -->
+            <fieldset v-if="anchor" class="space-y-3 rounded-lg border border-border p-3" data-testid="anchored-scope">
+                <legend class="px-1 text-xs font-medium text-muted-foreground">Âmbito de aplicação <span class="font-normal">(opcional)</span></legend>
+                <label class="block text-sm">
+                    <span class="mb-1 block text-xs text-muted-foreground">Adaptações necessárias em aula — o que os professores fazem, em linguagem simples (é o que leem primeiro)</span>
+                    <textarea
+                        v-model="form.class_guidance"
+                        rows="2"
+                        maxlength="300"
+                        placeholder="Por exemplo: enunciados curtos, um de cada vez; sentar perto do quadro"
+                        class="w-full rounded-md border border-border bg-background px-2 py-1.5"
+                        data-testid="class-guidance"
+                    ></textarea>
+                    <p v-if="form.errors.class_guidance" class="mt-1 text-xs text-red-600">{{ form.errors.class_guidance }}</p>
+                </label>
+                <label class="block text-sm">
+                    <span class="mb-1 block text-xs text-muted-foreground">Contexto</span>
+                    <input
+                        v-model="form.application_context"
+                        type="text"
+                        maxlength="200"
+                        placeholder="Por exemplo: em todas as disciplinas; Matemática e Português; recreio"
+                        class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5"
+                    />
+                    <p v-if="form.errors.application_context" class="mt-1 text-xs text-red-600">{{ form.errors.application_context }}</p>
+                </label>
+                <div v-if="anchor.subjects.length > 0">
+                    <p class="mb-1 text-xs text-muted-foreground">Disciplinas a que se aplica — sem nenhuma marcada, aplica-se a todas</p>
+                    <div class="grid gap-1 sm:grid-cols-2">
+                        <label v-for="subject in anchor.subjects" :key="subject.id" class="flex min-h-11 items-center gap-2 text-sm">
+                            <input v-model="form.subject_ids" type="checkbox" :value="subject.id" class="size-4 rounded border-border" />
+                            {{ subject.name }}
+                        </label>
+                    </div>
+                    <p v-if="form.errors.subject_ids" class="mt-1 text-xs text-red-600">{{ form.errors.subject_ids }}</p>
+                </div>
+                <div v-if="anchor.professionals.length > 0">
+                    <p class="mb-1 text-xs text-muted-foreground">Também a implementam (além de si)</p>
+                    <div class="grid gap-1 sm:grid-cols-2">
+                        <label v-for="professional in anchor.professionals" :key="professional.id" class="flex min-h-11 items-center gap-2 text-sm">
+                            <input v-model="form.responsible_ids" type="checkbox" :value="professional.id" class="size-4 rounded border-border" />
+                            {{ professional.name }}
+                        </label>
+                    </div>
+                    <p v-if="form.errors.responsible_ids" class="mt-1 text-xs text-red-600">{{ form.errors.responsible_ids }}</p>
+                </div>
+            </fieldset>
 
             <!-- ------------------------------------- o raciocínio pedagógico
                  NECESSIDADE → INTERVENÇÃO → OBJETIVO → REVISÃO. Os mesmos
@@ -1467,7 +1652,8 @@ function clearFilters(): void {
                 <p v-if="form.errors.description" class="mt-1 text-xs text-red-600">{{ form.errors.description }}</p>
             </label>
 
-            <label class="flex min-h-11 items-center gap-2 text-sm">
+            <!-- Uma medida do acompanhamento nunca alimenta relatórios (o servidor grava-a sempre fora deles). -->
+            <label v-if="!anchor" class="flex min-h-11 items-center gap-2 text-sm">
                 <input v-model="form.available_for_reports" type="checkbox" class="rounded border-border" />
                 Disponível para relatórios
             </label>
@@ -1584,7 +1770,7 @@ function clearFilters(): void {
              Sete selects lado a lado numa linha flex davam, a 390px, sete
              caixas esmagadas e rótulos partidos. Em grelha, cada um ocupa a
              largura toda no telemóvel e três colunas no ecrã grande (§15). -->
-        <section class="space-y-2 rounded-lg border border-border p-3" aria-labelledby="interventions-filters-heading">
+        <section v-if="!anchor" class="space-y-2 rounded-lg border border-border p-3" aria-labelledby="interventions-filters-heading">
             <div class="flex items-center justify-between gap-2">
                 <h2 id="interventions-filters-heading" class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Filtrar</h2>
                 <button type="button" class="min-h-9 text-xs text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="clearFilters">Limpar filtros</button>
@@ -1669,7 +1855,7 @@ function clearFilters(): void {
         <!-- Estado em lote — turma e ano inteiros, nunca só o que o filtro
              mostra. O diálogo de confirmação é do próprio componente. -->
         <BulkStatusActions
-            v-if="canUpdate && Object.values(bulkStatus).some((entry) => entry.measures > 0)"
+            v-if="!anchor && schoolClass && canUpdate && Object.values(bulkStatus).some((entry) => entry.measures > 0)"
             :class-ulid="schoolClass.ulid"
             :preview="bulkStatus"
             :enrollments="enrollments"
@@ -1682,14 +1868,22 @@ function clearFilters(): void {
             description="Use o formulário acima para registar a primeira."
         />
 
-        <ul v-else class="space-y-2">
-            <li v-for="intervention in interventions" :key="intervention.ulid" class="space-y-3 rounded-lg border border-border p-3">
+        <label v-if="anchor && anchor.subjects.length > 0 && interventions.length > 0" class="flex flex-wrap items-center gap-2 text-sm">
+            <span class="text-xs text-muted-foreground">Aplica-se a</span>
+            <select v-model="anchoredSubjectFilter" class="min-h-11 rounded-md border border-border bg-background px-2 py-1.5" data-testid="anchored-subject-filter">
+                <option :value="null">Todas as disciplinas</option>
+                <option v-for="subject in anchor.subjects" :key="subject.id" :value="subject.id">{{ subject.name }}</option>
+            </select>
+        </label>
+
+        <ul v-if="interventions.length > 0" class="space-y-2">
+            <li v-for="intervention in shownInterventions" :id="`medida-${intervention.ulid}`" :key="intervention.ulid" class="space-y-3 rounded-lg border border-border p-3">
                 <div class="flex items-start gap-3">
                     <div class="min-w-0 flex-1">
                         <div class="flex flex-wrap items-center gap-2">
                             <span class="rounded-full px-2 py-0.5 text-xs" :class="[statusToneClasses(intervention.status), intervention.status === 'cancelled' ? 'line-through' : '']">{{ intervention.status_label }}</span>
                             <Link
-                                v-if="intervention.target_enrollment_ulid"
+                                v-if="intervention.target_enrollment_ulid && schoolClass"
                                 :href="`/classes/${schoolClass.ulid}/evolucao/${intervention.target_enrollment_ulid}`"
                                 class="text-sm font-medium text-primary hover:underline"
                             >
@@ -1760,15 +1954,36 @@ function clearFilters(): void {
                             <span v-if="intervention.available_for_reports" class="inline-flex items-center gap-1"><FileText class="size-3.5 text-emerald-500" /> Disponível para relatórios</span>
                         </div>
                         <p v-if="intervention.description" class="mt-1 text-sm text-muted-foreground">{{ intervention.description }}</p>
+                        <!-- Só numa medida ancorada no aluno: onde se aplica, quem a
+                             implementa e, se o acompanhamento terminou, que é história. -->
+                        <div v-if="intervention.anchor === 'accompaniment'" class="mt-1 space-y-0.5 text-xs text-muted-foreground" data-testid="anchored-details">
+                            <p v-if="intervention.class_guidance" class="text-sm text-foreground"><span class="text-xs uppercase tracking-wide text-muted-foreground">Em aula:</span> {{ intervention.class_guidance }}</p>
+                            <p v-if="intervention.application_context"><span class="uppercase tracking-wide">Contexto:</span> {{ intervention.application_context }}</p>
+                            <p>
+                                <span class="uppercase tracking-wide">Disciplinas:</span>
+                                {{ intervention.subject_names && intervention.subject_names.length > 0 ? intervention.subject_names.join(', ') : 'todas' }}
+                            </p>
+                            <p v-if="intervention.responsible_names && intervention.responsible_names.length > 0">
+                                <span class="uppercase tracking-wide">Também a implementam:</span> {{ intervention.responsible_names.join(', ') }}
+                            </p>
+                            <p v-if="!intervention.is_live" class="rounded-md bg-muted/60 px-2 py-1" data-testid="anchored-history">
+                                História de um acompanhamento terminado<template v-if="intervention.anchor_professional"> ({{ intervention.anchor_professional }}<template v-if="intervention.anchor_ended_on">, até {{ when(intervention.anchor_ended_on) }}</template>)</template>.
+                                Só leitura.
+                            </p>
+                        </div>
                     </div>
-                    <div v-if="canUpdate" class="flex shrink-0 items-center gap-1">
+                    <div v-if="mayWrite(intervention)" class="flex shrink-0 items-center gap-1">
                         <button type="button" class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" title="Editar" :aria-label="`Editar intervenção de ${intervention.target_label}`" @click="edit(intervention)"><Pencil class="size-4" aria-hidden="true" /></button>
                         <button type="button" class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" title="Remover" :aria-label="`Remover intervenção de ${intervention.target_label}`" @click="remove(intervention)"><Trash2 class="size-4" aria-hidden="true" /></button>
                         <button v-if="intervention.created_batch_ulid" type="button" class="min-h-11 sm:min-h-9 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted/40 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="removeBatch(intervention)">Remover lote</button>
                     </div>
                 </div>
 
-                <div v-if="canUpdate" class="flex flex-wrap gap-2 text-xs">
+                <div v-if="intervention.can_continue" class="flex flex-wrap gap-2 text-xs">
+                    <button type="button" class="min-h-11 rounded-md border border-primary px-2.5 py-1 text-primary hover:bg-primary/5" data-testid="continue-measure" @click="continueMeasure(intervention)">Continuar esta medida</button>
+                </div>
+
+                <div v-if="mayWrite(intervention)" class="flex flex-wrap gap-2 text-xs">
                     <template v-if="!intervention.is_closed">
                         <button v-if="intervention.status === 'new'" type="button" class="min-h-11 sm:min-h-9 rounded-md border border-border px-2.5 py-1 hover:bg-muted/40" @click="setStatus(intervention, 'in_progress')">Marcar em curso</button>
                         <button type="button" class="min-h-11 sm:min-h-9 rounded-md border border-emerald-600 px-2.5 py-1 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950" @click="setStatus(intervention, 'concluded')">Concluir</button>
@@ -1901,6 +2116,23 @@ function clearFilters(): void {
                 </div>
             </li>
         </ul>
+
+        <!-- «Medidas do acompanhamento do aluno» (E13, incremento F): as medidas que
+             quem acompanha um aluno da turma registou e que se aplicam a esta turma.
+             Só leitura e à parte: não entram nos filtros, no resumo nem no lote. -->
+        <AccompanimentMeasuresGroup v-if="!anchor && (accompanimentMeasures?.length ?? 0) > 0" :measures="accompanimentMeasures ?? []" />
+
+        <!-- Mapa de adaptações ao processo de avaliação: aluno → adaptações, de todas as
+             origens (as da turma e as do acompanhamento), como o aviso nos elementos. -->
+        <section v-if="!anchor && (assessmentAdaptationsMap?.length ?? 0) > 0" class="space-y-2 rounded-lg border border-border p-3" data-testid="assessment-adaptations-map">
+            <h2 class="text-sm font-semibold">Adaptações ao processo de avaliação</h2>
+            <ul class="divide-y divide-border text-sm">
+                <li v-for="(row, index) in assessmentAdaptationsMap" :key="index" class="grid gap-1 py-2 sm:grid-cols-[minmax(0,12rem)_1fr]">
+                    <span class="font-medium"><span v-if="row.number !== null" class="tabular-nums">{{ row.number }}. </span>{{ row.name }}</span>
+                    <span>{{ row.adaptations.join('; ') }}</span>
+                </li>
+            </ul>
+        </section>
 
         <!-- Saída, não submissão: o registo já tem o seu próprio botão
              («Registar» dentro do formulário) e cada medida grava por ação
