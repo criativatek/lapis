@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 36 (atual) | `Supported` | Como a v34, acrescentando `student_goals` (E13, EE10): os **objetivos individuais que o exportador criou**, ancorados nos seus acompanhamentos (`accompaniment_ulid`), com as **observações** e as **revisões** que ele próprio registou (aninhadas). Só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** cada linha é `unsupported`, com a razão. Ausente num backup v≤35 ⇒ zero objetivos, nunca um erro. Um backup v36 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os objetivos em silêncio. Ver [Objetivos individuais (schema v36)](#objetivos-individuais-schema-v36) |
+| 37 (atual) | `Supported` | **Diário com etiquetas** (E13, contributo 1, decisão 4). Como a v36, acrescentando duas coleções — `diary_tags` (as **etiquetas pessoais do exportador**, também as arquivadas, com favorita/escondida) e `diary_tag_preferences` (as marcas dele nas etiquetas **do sistema**, pelo `system_code`) — e três campos opcionais: nas sessões, `system_tag_codes` e `tag_ulids` (só quando a sessão tem etiquetas); em cada linha por aluno, `appraisal` (só quando há); em cada objetivo, `worked_in_occurrence_ulids`. Restauro só numa organização **pessoal**, na conta do próprio; numa **instituição** as etiquetas pessoais são `unsupported`, com a razão. Ausente num backup v≤36 ⇒ nada disto, nunca um erro. Um backup v37 é recusado por código anterior (`UnsupportedNewer`). Ver [Etiquetas do diário (schema v37)](#etiquetas-do-di%C3%A1rio-schema-v37) |
+| 36 | `LegacyCompatible` | Como a v34, acrescentando `student_goals` (E13, EE10): os **objetivos individuais que o exportador criou**, ancorados nos seus acompanhamentos (`accompaniment_ulid`), com as **observações** e as **revisões** que ele próprio registou (aninhadas). Só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** cada linha é `unsupported`, com a razão. Ausente num backup v≤35 ⇒ zero objetivos, nunca um erro. Um backup v36 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os objetivos em silêncio. Ver [Objetivos individuais (schema v36)](#objetivos-individuais-schema-v36) |
 | 35 | `LegacyCompatible` | **Reservada** ao incremento paralelo das medidas ancoradas no aluno (E13, «Medidas e adaptações independentes da turma»). Neste ramo lê-se como qualquer versão anterior; a linha definitiva entra com esse incremento |
 | 34 | `LegacyCompatible` | Como a v33, acrescentando, às **outras atividades** do exportador, a **modalidade**, o **local** e os **participantes** de um apoio (`timetable_activities[].modality`, `.location`, `.participants[]`), e, às suas **sessões**, o **diário de intervenção** (`timetable_activity_occurrences[].duration_minutes`, `next_steps`, `share_next_steps`, `not_held_reason`, `rescheduled_from_ulid`, `intervention_ulids`, `participants[]`) e o estado **`partial`** (E13, incremento D). Os alunos de um apoio viajam como o bloco `student` dos acompanhamentos (`ulid`, `pseudonym_code`, `display_name` — este só enquanto o exportador ainda o pode ler). Só saem os do exportador e só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** as linhas que levam alunos não se restauram (`unsupported`, com a razão). Ausentes num backup v≤33 ⇒ nenhum apoio com participantes, nenhuma sessão com alunos, nunca um erro. Um backup v34 é recusado por código anterior (`UnsupportedNewer`): senão descartaria o diário em silêncio. Ver [Apoios e diário (schema v34)](#apoios-e-di%C3%A1rio-schema-v34) |
 | 33 | `LegacyCompatible` | Como a v32, acrescentando `accompaniments` (E13, incremento C): os **acompanhamentos de quem exporta** — a relação entre o profissional e um aluno (`ulid`, `professional_email`, o bloco `student`, `responsibility`, `starts_on`, `ends_on`, `ended_at`, `purpose`, `shared_note`). Só saem os do exportador e só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** não se restauram — as atribuições são o estado do destino — e a pré-visualização di-lo. Um aluno que o exportador só alcança pelo acompanhamento (sem turma sua) viaja dentro da linha, com a identificação que quem o registou escolheu, e restaura-se **sem inscrição**. Ausente num backup v≤32 ⇒ zero acompanhamentos, nunca um erro. Um backup v33 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os acompanhamentos em silêncio. Ver [Acompanhamentos (schema v31)](#acompanhamentos-schema-v33) |
@@ -136,6 +137,7 @@ aqui em vez de repetidos em cada linha da tabela:
 | `record_followup_cases`, `record_followup_confirmations` | `ulid` / chave natural | "Acompanhamento dos registos" (v15). Ver [a secção própria](#acompanhamento-dos-registos-schema-v15) |
 | `accompaniments` | `ulid` | **Novo na v33.** Os acompanhamentos do próprio, com o aluno resolvido **sem precisar de inscrição**. Ver [a secção própria](#acompanhamentos-schema-v33) |
 | `student_goals` (+ `observations[]`, `reviews[]`) | `ulid` | **Novo na v36.** Os objetivos individuais do próprio; o aluno resolve-se pelo acompanhamento-âncora. Ver [a secção própria](#objetivos-individuais-schema-v36) |
+| `diary_tags`, `diary_tag_preferences` | `ulid` / `system_code` | **Novo na v37.** As etiquetas pessoais do diário e as marcas nas do sistema. Ver [a secção própria](#etiquetas-do-di%C3%A1rio-schema-v37) |
 | `interventions` (+ participantes), `intervention_reviews` | `ulid` | "Estratégias e Medidas". Participantes ligados pelas inscrições já resolvidas. Desde a v31 cada revisão leva também `implementation`, `adequacy` e `decision` (ver a tabela de versões) |
 
 ## Documentos
@@ -916,6 +918,48 @@ apontava(m) para uma sessão do diário que este destino não tem: restaura(m)-s
 contagens; o escritor lê os textos do instantâneo canónico pelo ulid. **Idempotência**: o mesmo ulid, ou a
 mesma âncora + início + descrição, é `existing`. **Ordem**: acompanhamentos → sessões das outras atividades →
 objetivos. Um backup v≤35 restaura-se como antes, sem objetivos.
+
+## Etiquetas do diário (schema v37)
+
+> **Número de esquema: 37.** A v35 está reservada às medidas ancoradas no aluno (incremento paralelo) e a
+> v36 é a dos objetivos individuais; o diário com etiquetas é a **v37**, a próxima livre. Quem integrar os
+> ramos tem de manter esta ordem (e `BackupSchemaCompatibility::CURRENT`).
+
+O diário com etiquetas (E13, contributo 1, decisão 4; ver `docs/domain-model.md` §10.15). **As etiquetas do
+sistema nunca viajam** — todos os destinos as têm (a migração cria-as) — e são referidas pelo seu **código
+estável** (`reading_reeducation`, `money_exercises`, …). Só viajam as do exportador.
+
+`diary_tags[]` — oito chaves (`id`, `organization_id`, `user_id` e `code` nunca viajam):
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `ulid` | ULID | |
+| `author_email` | texto | O exportador. No restauro tem de ser a conta que importa, senão a linha é `invalid`. |
+| `label` | texto 1–80 | Obrigatório (espaços repetidos reduzem-se a um). |
+| `area` | a lista de `GoalArea` dos objetivos, ou `null` | Nunca um diagnóstico. |
+| `default_sentence` | texto até 300, ou `null` | A frase para o sumário gerado. |
+| `archived`, `favourite`, `hidden` | booleanos | |
+
+`diary_tag_preferences[]` — `{system_code, favourite, hidden}`, só as que têm alguma marca. Um código que o
+destino não conhece, ou uma marca malformada, cai **sem ruído** (é uma preferência de apresentação).
+
+Nos campos que já existiam:
+
+| Onde | Campo | Notas |
+|---|---|---|
+| `timetable_activity_occurrences[]` | `system_tag_codes`, `tag_ulids` | **Só quando a sessão tem etiquetas** (uma sessão sem etiquetas mantém a forma da v36). As do sistema pelo código; as do exportador pelo ulid (de `diary_tags`). Até 20 de cada. Um código que o destino não conhece, ou uma etiqueta pessoal que não se restaurou, **não se liga** (nunca se adivinha). |
+| `timetable_activity_occurrences[].participants[]` | `appraisal` | **Só quando há**: `with_difficulty`, `with_some_support`, `as_expected`, `above_expected`. Um valor fora da lista recusa a linha da sessão (como uma presença inválida); num aluno ausente cai. |
+| `student_goals[]` | `worked_in_occurrence_ulids` | As sessões **do exportador** em que o objetivo foi trabalhado (o nome evita «session», que o `SecretScanner` recusa). Uma sessão que o destino não tem não se liga; um valor que não é ulid cai sozinho. |
+
+**Instituição**: cada linha de `diary_tags` é `unsupported` («Numa instituição as etiquetas pessoais do
+diário não se restauram: as sessões restauradas ficam só com as etiquetas do sistema.») e as marcas não se
+escrevem. **Conta pessoal**: o autor primeiro (outra conta ⇒ `invalid`); o mesmo ulid desta conta, ou uma
+etiqueta desta conta com o mesmo nome (sem diferença de maiúsculas, a ativa primeiro), é `existing` — as sessões
+do ficheiro passam a apontar para ela; um nome repetido no próprio ficheiro é `invalid`. As marcas **só
+ligam** (nunca desfazem uma favorita ou uma escondida que a pessoa já tinha no destino). **A pré-visualização
+nunca vê o texto**: as linhas do plano levam só o ulid e a classificação. **Ordem**: acompanhamentos →
+outras atividades → **etiquetas** → sessões (que se ligam às etiquetas) → objetivos (que se ligam às sessões).
+Um backup v≤36 restaura-se como antes: sem etiquetas, sem apreciações, sem objetivos trabalhados.
 
 ## Retificações de classificações (schema v20)
 
