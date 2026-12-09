@@ -1063,6 +1063,14 @@ saída do profissional numa instituição. O que os professores da turma leem é
 partilhou, item a item. Ficou decidido manter recusada a sobreposição de duas atividades do mesmo
 professor, e o aviso de aula coincidente só para turmas lecionadas sem ser como observador.
 
+**0.231.0 — incremento E (D10).** A área «Acompanhamento» abre numa visão geral construída sobre os
+mesmos serviços do Painel do professor (agenda dos apoios a partir das sessões, pendências derivadas,
+acontecimentos pessoais), com uma partição única: cada apoio aparece numa só secção. Não há contadores
+guardados nem métricas de volume. O Painel do professor ganha só uma linha de entrada, e quem vive dos
+acompanhamentos sem turmas deixa de ser empurrado para criar turmas ou perfis. **Fica com isto concluída a
+primeira versão funcional (incrementos A a E).** Não há separador «Agenda e pendências»: as secções da
+visão geral são a agenda e as pendências, e um segundo ecrã só as duplicaria.
+
 ---
 
 ## 9. Decisões complementares de consolidação (2026-12-08)

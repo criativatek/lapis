@@ -25,6 +25,38 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.231.0] — 2026-12-09
+
+> **Acompanhamento: visão geral.** Quinto incremento do roadmap de Acompanhamento (EE02 e EE18; decisão
+> D10): a área abre numa visão geral que organiza o dia de quem acompanha, e o Painel do professor ganha
+> uma ligação discreta. Sem migrações e sem alterações à exportação.
+
+### Adicionado
+
+- **«Visão geral»**, a nova entrada da área «Acompanhamento»: alunos acompanhados; apoios de hoje, com
+  «Realizada — todos presentes» à mão; intervenções por registar (últimos 14 dias); próximas sessões
+  (7 dias, sem dias não letivos, canceladas nem reagendadas); medidas a rever (com «Rever» só para quem
+  leciona a turma da medida; para os outros, «a rever pela turma», sem ligação); e prazos —
+  acompanhamentos que terminam nos próximos 30 dias, acompanhamentos de apoio direto sem nenhum apoio
+  marcado e os acontecimentos pessoais do calendário.
+- **Para o responsável da organização** que não acompanha ninguém, a visão geral mostra só o que gere: as
+  atribuições em curso e as que terminam em breve.
+- **No Painel**, com o módulo, uma linha «Acompanhamento: N apoios hoje · M por registar» que leva à
+  visão geral, sem repetir listas.
+
+### Alterado
+
+- **«Alunos acompanhados»** passa para `/acompanhamento/alunos`.
+- **Quem só tem acompanhamentos e nenhuma turma** tem um Painel útil: os apoios do dia, sem sugestões
+  para criar turmas ou perfis, e com a preparação do ano recolhida, a um clique.
+- **Painel:** sem aulas no dia, deixa de contar «0 de 0 sumários registados».
+- **Separadores da área** passam à linha seguinte em ecrãs estreitos, em vez de ficarem escondidos.
+
+### Princípios
+
+- Todos os números são lidos no momento; não há contadores guardados, rankings, comparações nem métricas
+  de volume. Nenhum nome de aluno vai para o título da página.
+
 ## [0.230.0] — 2026-12-09
 
 > **Acompanhamento: apoios no horário e diário de intervenção.** Quarto incremento do roadmap de
