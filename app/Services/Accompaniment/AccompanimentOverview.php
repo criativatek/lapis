@@ -103,7 +103,7 @@ final class AccompanimentOverview
 
         $pick = fn (array $rows): array => array_values(array_map(fn (array $row): array => $byKey[(string) $row['key']], $rows));
 
-        $studentIds = $accompaniments->pluck('student_id')->map(fn ($id): int => (int) $id)->unique()->values()->all();
+        $studentIds = array_values(array_unique(array_map(fn ($id): int => (int) $id, $accompaniments->pluck('student_id')->all())));
 
         return [
             ...$base,
@@ -128,7 +128,7 @@ final class AccompanimentOverview
      */
     private function accompanied(Collection $accompaniments): array
     {
-        return $accompaniments
+        return array_values($accompaniments
             ->map(fn (Accompaniment $accompaniment): array => [
                 'ulid' => $accompaniment->ulid,
                 'student_ulid' => $accompaniment->student->ulid,
@@ -138,8 +138,7 @@ final class AccompanimentOverview
                 'href' => route('accompaniment.students.show', $accompaniment->student->ulid),
             ])
             ->sortBy(fn (array $row): string => mb_strtolower((string) $row['identification']))
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -212,7 +211,7 @@ final class AccompanimentOverview
     {
         $limit = $today->addDays(self::ENDING_DAYS)->toDateString();
 
-        return $accompaniments
+        return array_values($accompaniments
             ->filter(fn (Accompaniment $accompaniment): bool => $accompaniment->ends_on !== null && $accompaniment->ends_on->toDateString() <= $limit)
             ->sortBy(fn (Accompaniment $accompaniment): string => $accompaniment->ends_on?->toDateString().'|'.mb_strtolower($accompaniment->student->identificationLabel()))
             ->map(fn (Accompaniment $accompaniment): array => [
@@ -223,8 +222,7 @@ final class AccompanimentOverview
                 'days_left' => (int) $today->diffInDays(CarbonImmutable::parse((string) $accompaniment->ends_on?->toDateString()), false),
                 'href' => route('accompaniment.students.show', $accompaniment->student->ulid),
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -252,7 +250,7 @@ final class AccompanimentOverview
             ->map(fn ($id): int => (int) $id)
             ->all();
 
-        return $accompaniments
+        return array_values($accompaniments
             ->filter(fn (Accompaniment $accompaniment): bool => $accompaniment->responsibility === AccompanimentResponsibility::DirectSupport
                 && ! in_array((int) $accompaniment->student_id, $scheduled, true))
             ->map(fn (Accompaniment $accompaniment): array => [
@@ -262,8 +260,7 @@ final class AccompanimentOverview
                 'href' => route('accompaniment.supports.index'),
             ])
             ->sortBy(fn (array $row): string => mb_strtolower((string) $row['identification']))
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
