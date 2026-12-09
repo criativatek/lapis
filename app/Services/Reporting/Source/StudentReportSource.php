@@ -263,7 +263,10 @@ class StudentReportSource extends ClassReportSource
                     // professor registou uma evolução parcial» is reportable
                     // because somebody wrote it; «a intervenção melhorou a
                     // escrita» is not (§26, §34).
-                    'appraisal' => $intervention->currentEffectiveness()?->label(),
+                    // Sem apreciação lê-se «Não avaliada» quando já houve revisões:
+                    // a ausência nunca se apresenta como um resultado.
+                    'appraisal' => $intervention->currentEffectiveness()?->label()
+                        ?? ($intervention->reviews->isEmpty() ? null : __('Não avaliada')),
                     'followups' => $intervention->reviews->count(),
                     // Só quando existem: o fim de vigência que o professor indicou e
                     // o que registou na revisão mais recente. Ausente nunca é

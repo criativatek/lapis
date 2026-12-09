@@ -110,6 +110,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ### Corrigido
 
+- **Mensagens de validação em português** nos formulários da medida e das revisões («vigência até», «data
+  de início», «decisão»…), e **alvos de toque de pelo menos 44 px** no formulário de acompanhamento em
+  ecrãs pequenos.
+- **Um acompanhamento sem apreciação lê-se «Não avaliada»** no histórico, na lista, na «Evolução do aluno»
+  e nos factos do relatório individual; a ausência deixa de parecer um resultado.
 - **Medida dirigida a um grupo:** deixa de aparecer, no relatório individual, na «Evolução do aluno» e
   nas sínteses, a alunos que não pertencem ao grupo; e aparece, como deve, aos que participam. O
   relatório de turma deixa de a contar como medida da turma inteira.

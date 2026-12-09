@@ -189,6 +189,33 @@ class LegalFramework2027Test extends TestCase
         });
     }
 
+    #[Test]
+    public function the_note_that_the_law_stopped_listing_a_2026_measure_appears_only_once_2027_has_begun(): void
+    {
+        $this->travelTo('2026-12-10 10:00:00');
+        ['class' => $class, 'enrollments' => $enrollments, 'teacher' => $teacher] = $this->seedClass();
+
+        $this->postMeasure($class, $teacher, $enrollments[0], '2026-12-10', SupportMeasureCode::IndividualTransitionPlan)->assertRedirect();
+        $this->postMeasure($class, $teacher, $enrollments[1], '2026-12-10', SupportMeasureCode::PedagogicalDifferentiation)->assertRedirect();
+
+        $notes = function () use ($class, $teacher): array {
+            return collect($this->actingAs($teacher)->get("/classes/{$class->ulid}/interventions")->viewData('page')['props']['interventions'])
+                ->mapWithKeys(fn (array $row) => [$row['support_measures'][0]['code'] => $row['support_measures'][0]['current_status_label']])
+                ->all();
+        };
+
+        // Still the law in force: no note.
+        $this->travelTo('2026-12-20 09:00:00');
+        $this->assertEquals(['individual_transition_plan' => null, 'pedagogical_differentiation' => null], $notes());
+
+        // Once 2027 has begun, each says what the law now does with it.
+        $this->travelTo('2027-01-15 09:00:00');
+        $this->assertEquals([
+            'individual_transition_plan' => 'Revogada',
+            'pedagogical_differentiation' => 'Deixou de ser uma medida',
+        ], $notes());
+    }
+
     // -------------------------------------------------------------- new measures
 
     #[Test]
