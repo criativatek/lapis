@@ -1,0 +1,90 @@
+<?php
+
+namespace App\Support\Accompaniment;
+
+use App\Models\Accompaniment;
+use App\Models\Student;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * O ÚNICO SÍTIO onde se responde a «como se relaciona este utilizador com este
+ * aluno?» (docs/domain-model.md §12.4). Lê sempre da base de dados, sem cache:
+ * terminar um acompanhamento, ou o seu fim passar, retira o acesso no pedido
+ * seguinte.
+ *
+ * AS DUAS ORIGENS, e só elas:
+ *  - leciona uma turma do aluno (a regra de sempre, observadores incluídos, e
+ *    qualquer inscrição: uma turma lecionada continua a ser lida depois de o
+ *    aluno sair dela, como o diretório já fazia);
+ *  - tem um acompanhamento VIGENTE (`Accompaniment::scopeCurrent`).
+ *
+ * O que NÃO é uma relação: pertencer à organização, ser o seu responsável,
+ * ter acompanhado o aluno no passado. O responsável vê a LISTA das atribuições
+ * porque as gere (AccompanimentPolicy), nunca o conteúdo.
+ *
+ * Quem decide o que cada relação PODE LER é a tabela de leitura
+ * (StudentReadingTable), não este serviço.
+ *
+ * Todas as consultas correm dentro da organização resolvida (os modelos levam o
+ * âmbito de organização).
+ */
+final class StudentAccess
+{
+    public function relation(User $user, Student $student): StudentRelation
+    {
+        return new StudentRelation(
+            teaches: $this->teaches($user, $student),
+            accompaniment: $this->currentAccompaniment($user, $student),
+        );
+    }
+
+    /**
+     * Leciona (ou observa) alguma turma em que o aluno tem ou teve inscrição.
+     */
+    public function teaches(User $user, Student $student): bool
+    {
+        return $student->enrollments()
+            ->whereHas('schoolClass.teachers', fn (Builder $teachers) => $teachers->whereKey($user->getKey()))
+            ->exists();
+    }
+
+    /**
+     * O acompanhamento vigente do utilizador a este aluno, se houver. Havendo
+     * vários (responsabilidades diferentes), o mais antigo — o que dá acesso é o
+     * mesmo.
+     */
+    public function currentAccompaniment(User $user, Student $student): ?Accompaniment
+    {
+        return Accompaniment::query()
+            ->current()
+            ->forProfessional($user)
+            ->where('student_id', $student->getKey())
+            ->orderBy('id')
+            ->first();
+    }
+
+    /**
+     * Pode ler a história dos acompanhamentos ANTERIORES deste aluno nesta
+     * organização (a atribuição e a informação partilhada, nunca o `purpose`): só
+     * quem tem hoje um acompanhamento vigente dele. Preparado para a continuidade
+     * numa instituição (D8); o diário de intervenção virá no incremento seguinte.
+     */
+    public function mayReadAccompanimentHistory(User $user, Student $student): bool
+    {
+        return $this->currentAccompaniment($user, $student) !== null;
+    }
+
+    /**
+     * Os alunos a que o utilizador chega por acompanhamento vigente — para o
+     * diretório e para a lista «Alunos acompanhados».
+     *
+     * @param  Builder<Student>  $query
+     */
+    public function scopeAccompaniedBy(Builder $query, User $user): void
+    {
+        $query->whereHas('accompaniments', fn (Builder $accompaniments) => $accompaniments
+            ->current()
+            ->forProfessional($user));
+    }
+}

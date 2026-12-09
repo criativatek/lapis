@@ -1,0 +1,55 @@
+<script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+
+/**
+ * A sub-navegação da área «Acompanhamento» (E13, D10). SÓ mostra os separadores
+ * que existem: «Alunos acompanhados» e «Medidas e adaptações» nesta versão, e
+ * «Acompanhamentos da organização» para quem gere as atribuições de uma
+ * instituição. Os restantes (visão geral, horários e apoios, diário, agenda)
+ * entram quando o seu incremento existir — nada de marcadores «em breve».
+ *
+ * Os alvos têm no mínimo 44 px de altura (telemóvel) e a faixa desliza na
+ * horizontal em vez de quebrar.
+ */
+type Tab = 'students' | 'measures' | 'organization';
+
+const props = defineProps<{
+    current: Tab;
+    area: { organization: boolean };
+}>();
+
+const tabs = computed(() => {
+    const list: { key: Tab; label: string; href: string }[] = [
+        { key: 'students', label: 'Alunos acompanhados', href: '/acompanhamento' },
+        { key: 'measures', label: 'Medidas e adaptações', href: '/acompanhamento/medidas' },
+    ];
+
+    if (props.area.organization) {
+        list.push({ key: 'organization', label: 'Acompanhamentos da organização', href: '/acompanhamento/organizacao' });
+    }
+
+    return list;
+});
+</script>
+
+<template>
+    <nav aria-label="Acompanhamento" class="-mx-4 mb-6 overflow-x-auto border-b border-border px-4">
+        <ul class="flex min-w-max gap-1">
+            <li v-for="tab in tabs" :key="tab.key">
+                <Link
+                    :href="tab.href"
+                    :aria-current="tab.key === current ? 'page' : undefined"
+                    class="inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-medium"
+                    :class="
+                        tab.key === current
+                            ? 'border-primary text-foreground'
+                            : 'border-transparent text-muted-foreground hover:text-foreground'
+                    "
+                >
+                    {{ tab.label }}
+                </Link>
+            </li>
+        </ul>
+    </nav>
+</template>

@@ -115,17 +115,14 @@ class StudentEnrollmentService
                 throw StudentAlreadyEnrolled::onThisDate();
             }
 
-            $alreadyActiveElsewhere = Enrollment::query()
-                ->where('student_id', $student->getKey())
-                ->active()
-                ->exists();
+            // Já conta se tem outra inscrição ativa OU um acompanhamento vigente
+            // (E13, D3): um aluno é uma unidade, qualquer que seja o caminho.
+            $organization = Organization::query()
+                ->whereKey($this->currentOrganization->id())
+                ->lockForUpdate()
+                ->firstOrFail();
 
-            if (! $alreadyActiveElsewhere) {
-                $organization = Organization::query()
-                    ->whereKey($this->currentOrganization->id())
-                    ->lockForUpdate()
-                    ->firstOrFail();
-
+            if (! $this->limits->studentIsCounted($organization, (int) $student->getKey())) {
                 $this->limits->assertCanIncreaseFor($organization, LimitKey::ActiveStudents);
             }
 
@@ -296,15 +293,9 @@ class StudentEnrollmentService
             ->lockForUpdate()
             ->firstOrFail();
 
-        $alreadyActiveElsewhere = Enrollment::query()
-            ->withoutGlobalScope('organization')
-            ->where('organization_id', $organization->getKey())
-            ->where('student_id', $enrollment->student_id)
-            ->whereKeyNot($enrollment->getKey())
-            ->active()
-            ->exists();
-
-        if (! $alreadyActiveElsewhere) {
+        // Já conta por outra inscrição ativa ou por um acompanhamento vigente
+        // (E13, D3) — esta mesma inscrição não conta contra si própria.
+        if (! $this->limits->studentIsCounted($organization, (int) $enrollment->student_id, exceptEnrollmentId: (int) $enrollment->getKey())) {
             $this->limits->assertCanIncreaseFor($organization, LimitKey::ActiveStudents);
         }
     }
@@ -350,6 +341,16 @@ class StudentEnrollmentService
 
             return $enrollment;
         });
+    }
+
+    /**
+     * O pseudónimo de um aluno novo na organização corrente. Público porque um
+     * aluno criado diretamente num acompanhamento (E13) nasce com o mesmo código,
+     * e dois sítios a gerar pseudónimos divergiriam.
+     */
+    public function newPseudonymCode(): string
+    {
+        return $this->uniquePseudonym();
     }
 
     protected function uniquePseudonym(): string

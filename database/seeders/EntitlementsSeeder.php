@@ -94,6 +94,17 @@ class EntitlementsSeeder extends Seeder
         'correction_grid_import' => 'Importação de Grelhas de Correção',
         'inovar_export' => 'Grelhas preparadas para o INOVAR',
 
+        // «Acompanhamento» (E13, incremento C) — a relação contextual entre um
+        // profissional e um aluno. EXISTE NO CATÁLOGO E NÃO ESTÁ EM NENHUM PLANO,
+        // de propósito (D12): preços, planos e versões de plano não mudam, e o
+        // acesso é experimental, por concessão à organização
+        // (`organization_module_overrides` ou `capability_grants`, ADR-0015).
+        // `Entitlements` resolve uma chave que nenhum plano concede como
+        // «bloqueada» até haver uma concessão. Acrescentar aqui NÃO publica uma
+        // versão de plano nova: `publish()` só olha para as listas BASE/PRO/
+        // INSTITUTIONAL_MODULES, e a composição — logo o hash — fica igual.
+        'accompaniment' => 'Acompanhamento',
+
         // Institucional.
         'institution_admin' => 'Administração Institucional',
         'institution_library' => 'Biblioteca Institucional',

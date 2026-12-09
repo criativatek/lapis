@@ -1,0 +1,230 @@
+<script setup lang="ts">
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
+import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
+import InputError from '@/components/InputError.vue';
+import PageHeader from '@/components/PageHeader.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+
+export type ClassOption = { ulid: string; label: string; subject: string; academic_year: string };
+export type StudentOption = { ulid: string; identification: string; pseudonym: string; class_number: number | null };
+export type MemberOption = { id: number; name: string };
+export type ResponsibilityOption = { value: string; label: string };
+
+export type Props = {
+    mode: 'personal' | 'institution';
+    classes: ClassOption[];
+    selectedClass: string | null;
+    code: string;
+    students: StudentOption[];
+    members: MemberOption[];
+    canCreateStudent: boolean;
+    responsibilities: ResponsibilityOption[];
+    today: string;
+    area: { organization: boolean };
+};
+
+const props = defineProps<Props>();
+
+const institutional = computed(() => props.mode === 'institution');
+
+const form = useForm({
+    mode: 'existing' as 'existing' | 'new',
+    student: '',
+    identification_kind: 'pseudonym' as 'pseudonym' | 'initials' | 'name',
+    identification_text: '',
+    professional_id: '' as number | '',
+    responsibility: props.responsibilities[0]?.value ?? '',
+    starts_on: props.today,
+    ends_on: '',
+    purpose: '',
+    shared_note: '',
+});
+
+const classUlid = ref(props.selectedClass ?? '');
+const codeTerm = ref(props.code);
+
+/**
+ * Navegar por turmas: escolher a turma recarrega a lista dos seus alunos no
+ * servidor — o profissional nunca recebe uma pesquisa da organização, e o
+ * responsável só lê, ao atribuir, a turma e a identificação do aluno.
+ */
+function chooseClass(): void {
+    form.student = '';
+    router.get('/acompanhamento/novo', { turma: classUlid.value || undefined }, { preserveState: true, preserveScroll: true, replace: true, only: ['students', 'selectedClass', 'code'] });
+}
+
+function lookUp(): void {
+    classUlid.value = '';
+    form.student = '';
+    router.get('/acompanhamento/novo', { codigo: codeTerm.value || undefined }, { preserveState: true, preserveScroll: true, replace: true, only: ['students', 'selectedClass', 'code'] });
+}
+
+function submit(): void {
+    form.post('/acompanhamento', { preserveScroll: true });
+}
+
+const canSubmit = computed(() => {
+    if (form.mode === 'new') {
+        return form.identification_kind === 'pseudonym' || form.identification_text.trim() !== '';
+    }
+
+    return form.student !== '' && (!institutional.value || form.professional_id !== '');
+});
+</script>
+
+<template>
+    <Head title="Novo acompanhamento" />
+
+    <div class="mx-auto w-full max-w-2xl space-y-2 p-4">
+        <PageHeader
+            title="Novo acompanhamento"
+            :description="institutional ? 'Atribua um aluno da organização a um profissional.' : 'Escolha o aluno que vai acompanhar.'"
+        />
+
+        <AccompanimentTabs current="students" :area="area" />
+
+        <form class="space-y-6" @submit.prevent="submit">
+            <!-- 1. O ALUNO -->
+            <fieldset class="space-y-4">
+                <legend class="text-sm font-semibold">Aluno</legend>
+
+                <div v-if="canCreateStudent" class="flex flex-wrap gap-4" role="radiogroup" aria-label="Que aluno">
+                    <label class="inline-flex min-h-11 items-center gap-2 text-sm">
+                        <input v-model="form.mode" type="radio" value="existing" class="size-4" />
+                        Aluno de uma das minhas turmas
+                    </label>
+                    <label class="inline-flex min-h-11 items-center gap-2 text-sm">
+                        <input v-model="form.mode" type="radio" value="new" class="size-4" />
+                        Aluno novo, sem turma
+                    </label>
+                </div>
+
+                <template v-if="form.mode === 'existing'">
+                    <div class="grid gap-2">
+                        <Label for="class-picker">Turma</Label>
+                        <select
+                            id="class-picker"
+                            v-model="classUlid"
+                            class="h-11 w-full rounded-md border border-border bg-transparent px-3 text-sm"
+                            @change="chooseClass"
+                        >
+                            <option value="">Escolha uma turma…</option>
+                            <option v-for="option in classes" :key="option.ulid" :value="option.ulid">
+                                {{ option.label }} · {{ option.subject }} · {{ option.academic_year }}
+                            </option>
+                        </select>
+                    </div>
+
+                    <div v-if="institutional" class="grid gap-2">
+                        <Label for="code-lookup">Ou o pseudónimo exato do aluno</Label>
+                        <div class="flex gap-2">
+                            <Input id="code-lookup" v-model="codeTerm" placeholder="ALU-…" class="h-11" @keydown.enter.prevent="lookUp" />
+                            <Button type="button" variant="outline" class="min-h-11" @click="lookUp">Procurar</Button>
+                        </div>
+                    </div>
+
+                    <p v-if="(selectedClass || code) && students.length === 0" class="text-sm text-muted-foreground">
+                        Não há alunos para mostrar.
+                    </p>
+
+                    <ul v-if="students.length > 0" class="divide-y divide-border rounded-xl border border-border" role="radiogroup" aria-label="Alunos">
+                        <li v-for="student in students" :key="student.ulid">
+                            <label class="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 text-sm">
+                                <input v-model="form.student" type="radio" :value="student.ulid" class="size-4" />
+                                <span class="font-medium">{{ student.identification }}</span>
+                                <span v-if="student.identification !== student.pseudonym" class="font-mono text-xs text-muted-foreground">{{ student.pseudonym }}</span>
+                                <span v-if="student.class_number" class="text-xs text-muted-foreground">n.º {{ student.class_number }}</span>
+                            </label>
+                        </li>
+                    </ul>
+                    <InputError :message="form.errors.student" />
+                </template>
+
+                <template v-else>
+                    <div class="grid gap-2" role="radiogroup" aria-label="Como identificar o aluno">
+                        <p class="text-sm text-muted-foreground">
+                            Escolha como identificar o aluno. O nome nunca é obrigatório: o pseudónimo basta.
+                        </p>
+                        <label class="inline-flex min-h-11 items-center gap-2 text-sm">
+                            <input v-model="form.identification_kind" type="radio" value="pseudonym" class="size-4" />
+                            Só o pseudónimo
+                        </label>
+                        <label class="inline-flex min-h-11 items-center gap-2 text-sm">
+                            <input v-model="form.identification_kind" type="radio" value="initials" class="size-4" />
+                            Iniciais
+                        </label>
+                        <label class="inline-flex min-h-11 items-center gap-2 text-sm">
+                            <input v-model="form.identification_kind" type="radio" value="name" class="size-4" />
+                            Nome
+                        </label>
+                    </div>
+                    <div v-if="form.identification_kind !== 'pseudonym'" class="grid gap-2">
+                        <Label for="identification-text">{{ form.identification_kind === 'initials' ? 'Iniciais' : 'Nome' }}</Label>
+                        <Input id="identification-text" v-model="form.identification_text" class="h-11" maxlength="120" />
+                        <InputError :message="form.errors.identification_text" />
+                    </div>
+                </template>
+            </fieldset>
+
+            <!-- 2. QUEM ACOMPANHA (só numa instituição) -->
+            <fieldset v-if="institutional" class="space-y-2">
+                <legend class="text-sm font-semibold">Profissional</legend>
+                <select v-model="form.professional_id" class="h-11 w-full rounded-md border border-border bg-transparent px-3 text-sm" aria-label="Profissional">
+                    <option value="">Escolha um membro da organização…</option>
+                    <option v-for="member in members" :key="member.id" :value="member.id">{{ member.name }}</option>
+                </select>
+                <InputError :message="form.errors.professional_id" />
+            </fieldset>
+
+            <!-- 3. A RESPONSABILIDADE E A VIGÊNCIA -->
+            <fieldset class="space-y-4">
+                <legend class="text-sm font-semibold">Responsabilidade e datas</legend>
+                <div class="grid gap-2">
+                    <Label for="responsibility">Responsabilidade</Label>
+                    <select id="responsibility" v-model="form.responsibility" class="h-11 w-full rounded-md border border-border bg-transparent px-3 text-sm">
+                        <option v-for="option in responsibilities" :key="option.value" :value="option.value">{{ option.label }}</option>
+                    </select>
+                    <InputError :message="form.errors.responsibility" />
+                </div>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <div class="grid gap-2">
+                        <Label for="starts-on">Início</Label>
+                        <Input id="starts-on" v-model="form.starts_on" type="date" class="h-11" />
+                        <InputError :message="form.errors.starts_on" />
+                    </div>
+                    <div class="grid gap-2">
+                        <Label for="ends-on">Fim (opcional)</Label>
+                        <Input id="ends-on" v-model="form.ends_on" type="date" class="h-11" />
+                        <InputError :message="form.errors.ends_on" />
+                    </div>
+                </div>
+            </fieldset>
+
+            <!-- 4. O TEXTO — de quem acompanha, nunca de quem atribui -->
+            <fieldset v-if="!institutional" class="space-y-4">
+                <legend class="text-sm font-semibold">Texto (opcional)</legend>
+                <SensitiveTextHint />
+                <div class="grid gap-2">
+                    <Label for="purpose">Finalidade da intervenção</Label>
+                    <textarea id="purpose" v-model="form.purpose" rows="3" maxlength="1000" class="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm" />
+                    <InputError :message="form.errors.purpose" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="shared-note">Informação partilhada com os professores das turmas do aluno</Label>
+                    <textarea id="shared-note" v-model="form.shared_note" rows="3" maxlength="2000" class="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm" />
+                    <p class="text-xs text-muted-foreground">Só o que ajuda o trabalho deles: estratégias pertinentes. Nunca a finalidade.</p>
+                    <InputError :message="form.errors.shared_note" />
+                </div>
+            </fieldset>
+
+            <div class="flex flex-wrap gap-2">
+                <Button type="submit" class="min-h-11" :disabled="form.processing || !canSubmit">Criar acompanhamento</Button>
+                <Button as-child variant="ghost" class="min-h-11"><Link href="/acompanhamento">Cancelar</Link></Button>
+            </div>
+        </form>
+    </div>
+</template>

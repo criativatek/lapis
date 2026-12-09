@@ -293,6 +293,10 @@ class ValidateBackupPayload
         // Absent in a backup ≤16: `?? []`, zero rows, never an error.
         $canonical['timetable_activities'] = $this->validTimetableActivityRows($decoded, $rowIssues);
 
+        // Schema v31 (E13) — the exporter's own accompaniments. Absent in a backup
+        // ≤30: `?? []`, zero rows, never an error.
+        $canonical['accompaniments'] = $this->validAccompanimentRows($decoded, $rowIssues);
+
         // Schema v19 — the exporter's own per-session records of those
         // activities. Absent in a backup ≤18: `?? []`, zero rows, never an error.
         $canonical['timetable_activity_occurrences'] = $this->validTimetableActivitySessionRows($decoded, $rowIssues);
@@ -2667,6 +2671,109 @@ class ValidateBackupPayload
             'ends_on' => $endsOn,
             'numbering_enabled' => $numberingEnabled,
             'numbering_start' => $numberingStart,
+        ];
+    }
+
+    /**
+     * Schema v31 (E13) — the exporter's own accompaniments. The whitelist is exactly
+     * the keys the export writes; `id`, `organization_id`, `user_id`, `student_id`,
+     * `assigned_by` and `ended_by` are dropped even if a hand-edited file carries
+     * them. A second row with the same `ulid` is reported and the first kept. A
+     * reason is a FIXED SENTENCE: it never carries the purpose, the shared note or
+     * the student's identification.
+     *
+     * @param  array<string, mixed>  $decoded
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return list<array<string, mixed>>
+     */
+    private function validAccompanimentRows(array $decoded, array &$rowIssues): array
+    {
+        $rowsIn = $decoded['accompaniments'] ?? [];
+
+        if (! is_array($rowsIn)) {
+            return [];
+        }
+
+        $allowedKeys = ['ulid', 'professional_email', 'student', 'responsibility', 'starts_on', 'ends_on', 'ended_at', 'purpose', 'shared_note'];
+        $seen = [];
+        $validated = [];
+
+        foreach ($rowsIn as $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+
+            $result = $this->validAccompanimentRow(array_intersect_key($row, array_flip($allowedKeys)), $rowIssues);
+
+            if ($result === null) {
+                continue;
+            }
+
+            if (isset($seen[$result['ulid']])) {
+                $rowIssues[] = ['domain' => 'accompaniments', 'ulid' => $result['ulid'], 'reason' => $this->t('Acompanhamento duplicado neste ficheiro.')];
+
+                continue;
+            }
+
+            $seen[$result['ulid']] = true;
+            $validated[] = $result;
+        }
+
+        return $validated;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return array<string, mixed>|null
+     */
+    private function validAccompanimentRow(array $row, array &$rowIssues): ?array
+    {
+        $ulid = $row['ulid'] ?? null;
+        $student = is_array($row['student'] ?? null) ? $row['student'] : [];
+        $responsibility = is_string($row['responsibility'] ?? null) ? AccompanimentResponsibility::tryFrom($row['responsibility']) : null;
+        $startsOn = $this->nullableDate($row['starts_on'] ?? null);
+        $endsOn = $this->nullableDate($row['ends_on'] ?? null);
+        $endedAt = $this->nullableDateTime($row['ended_at'] ?? null);
+        $code = $student['pseudonym_code'] ?? null;
+        $name = $student['display_name'] ?? null;
+        $purpose = $row['purpose'] ?? null;
+        $note = $row['shared_note'] ?? null;
+
+        $valid = $this->isUlid($ulid)
+            && $this->isUlid($student['ulid'] ?? null)
+            && is_string($code) && $code !== '' && mb_strlen($code) <= 32
+            && ($name === null || (is_string($name) && mb_strlen($name) <= 120))
+            && $responsibility !== null
+            && $startsOn !== null
+            // A present-but-malformed date is not «open»: it would widen the validity.
+            && (($row['ends_on'] ?? null) === null || $endsOn !== null)
+            && ($endsOn === null || $endsOn >= $startsOn)
+            && (($row['ended_at'] ?? null) === null || ($endedAt !== null && strtotime($endedAt) !== false))
+            && ($purpose === null || (is_string($purpose) && mb_strlen($purpose) <= 1000))
+            && ($note === null || (is_string($note) && mb_strlen($note) <= 2000));
+
+        if (! $valid) {
+            // A fixed sentence — never the text, never the name.
+            $rowIssues[] = ['domain' => 'accompaniments', 'ulid' => is_string($ulid) && $this->isUlid($ulid) ? $ulid : null, 'reason' => $this->t('Acompanhamento com campos em falta ou inválidos.')];
+
+            return null;
+        }
+
+        return [
+            'ulid' => $ulid,
+            'professional_email' => $this->nullableString($row['professional_email'] ?? null),
+            'student' => [
+                'ulid' => $student['ulid'],
+                'pseudonym_code' => $code,
+                'display_name' => $name === '' ? null : $name,
+            ],
+            'responsibility' => $responsibility->value,
+            'starts_on' => $startsOn,
+            'ends_on' => $endsOn,
+            'ended_at' => $endedAt,
+            'purpose' => $purpose === '' ? null : $purpose,
+            'shared_note' => $note === '' ? null : $note,
         ];
     }
 

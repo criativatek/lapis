@@ -4,6 +4,7 @@ namespace App\Actions\DataExports;
 
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
+use App\Models\Accompaniment;
 use App\Models\AssessmentMoment;
 use App\Models\AssessmentProfile;
 use App\Models\AssessmentProfileVersion;
@@ -259,6 +260,18 @@ class GenerateDataExport
             ->orderBy('starts_at')
             ->orderBy('id')
             ->get();
+
+        // Schema v31 (E13) — the exporter's OWN accompaniments, and only theirs: a
+        // colleague's, or the ones an institution's head assigned to somebody else,
+        // never travel in this file, whatever the exporter's role. The students
+        // reached ONLY through them (no class of the exporter) travel inside the
+        // row, with the identification as their author chose it — see
+        // accompanimentRows().
+        $accompanimentRows = $this->accompanimentRows(
+            Accompaniment::query()->where('user_id', $user->getKey())->with('student.identity')->orderBy('id')->get(),
+            $students,
+            $user,
+        );
 
         $evidenceRecords = EvidenceRecord::query()->whereIn('class_id', $classIds)->with('enrollment.student')->get();
 
@@ -576,11 +589,11 @@ class GenerateDataExport
             $evaluationSheetExports,
             $assessmentMoments,
         ];
-        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false);
+        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows);
         $omitSheets = $this->sheetsExceedTheReaderLimits($zip, $backupJson, $sheetBlocks, $this->readme($organization, true));
 
         if ($omitSheets) {
-            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true);
+            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows);
             $sheetBlocks = [];
         }
 
@@ -2007,6 +2020,53 @@ class GenerateDataExport
     }
 
     /**
+     * Schema v31 (E13) — the exporter's own accompaniments. Never carries `id`,
+     * `organization_id`, `user_id`, `student_id`, `assigned_by` nor `ended_by`: the
+     * professional travels as the exporter's email, the student as a block with
+     * its ulid, pseudonym and identification.
+     *
+     * THE IDENTIFICATION TRAVELS ONLY WHILE THE EXPORTER MAY STILL READ IT: the
+     * accompaniment is in force, or the student is in one of the exporter's classes
+     * (in which case it is already in `students`). A finished accompaniment of a
+     * student the exporter no longer reaches carries the pseudonym alone (D8,
+     * minimisation) — the same rule the list «Alunos acompanhados» follows.
+     *
+     * `purpose` and `shared_note` are the exporter's own writing and travel as
+     * plain text in the file, exactly like the student's name does: the file is
+     * the account holder's own data, and the pipeline's secret scanner and the
+     * zip's handling are unchanged. Nobody else's reach this file.
+     *
+     * @param  Collection<int, Accompaniment>  $accompaniments
+     * @param  Collection<int, Student>  $students  the students of the exporter's classes
+     * @return list<array<string, mixed>>
+     */
+    protected function accompanimentRows(Collection $accompaniments, Collection $students, User $user): array
+    {
+        $inClasses = $students->pluck('id')->flip();
+
+        return $accompaniments->map(function (Accompaniment $accompaniment) use ($inClasses, $user): array {
+            $student = $accompaniment->student;
+            $identifiable = $accompaniment->isCurrent() || $inClasses->has($accompaniment->student_id);
+
+            return [
+                'ulid' => $accompaniment->ulid,
+                'professional_email' => $user->email,
+                'student' => [
+                    'ulid' => $student->ulid,
+                    'pseudonym_code' => $student->pseudonym_code,
+                    'display_name' => $identifiable ? $student->identity?->display_name : null,
+                ],
+                'responsibility' => $accompaniment->responsibility->value,
+                'starts_on' => $accompaniment->starts_on->toDateString(),
+                'ends_on' => $accompaniment->ends_on?->toDateString(),
+                'ended_at' => $accompaniment->ended_at?->toIso8601String(),
+                'purpose' => $accompaniment->purpose,
+                'shared_note' => $accompaniment->shared_note,
+            ];
+        })->values()->all();
+    }
+
+    /**
      * Schema v19 — never carries `id`, `organization_id`, `user_id`,
      * `timetable_activity_id`, `class_id` or `academic_year_id`. The owner
      * travels as the exporter's email, the activity as its ulid (`null` when
@@ -2712,6 +2772,7 @@ class GenerateDataExport
      * @param  Collection<int, AssessmentMoment>|null  $assessmentMoments
      * @param  array<string, string>  $sheetBlockOf  Pauta ulid => the zip entry that holds its payload
      * @param  bool  $omitSheets  leave out the Pautas and the moments, whole (they did not fit)
+     * @param  list<array<string, mixed>>  $accompanimentRows  schema v31: the exporter's own accompaniments
      */
     protected function technicalBackup(
         Organization $organization,
@@ -2761,6 +2822,7 @@ class GenerateDataExport
         ?Collection $assessmentMoments = null,
         array $sheetBlockOf = [],
         bool $omitSheets = false,
+        array $accompanimentRows = [],
     ): string {
         $instrumentStudentComments ??= new Collection;
         $lessonReminders ??= new Collection;
@@ -2812,6 +2874,7 @@ class GenerateDataExport
                 'record_followup_cases', 'record_followup_confirmations',
                 'timetable_activities',
                 'timetable_activity_occurrences',
+                'accompaniments',
                 ...($omitSheets ? [] : ['evaluation_sheet_exports', 'assessment_moments']),
             ],
 
@@ -2908,6 +2971,10 @@ class GenerateDataExport
             'timetable_activities' => $timetableActivities->map(fn (TimetableActivity $activity): array => $this->timetableActivityRow($activity, $user, $refs))->values(),
 
             // Schema v19 — the exporter's own per-session records of them.
+            // Schema v31 (E13) — the exporter's own accompaniments. Restorable only into
+            // a PERSONAL organization, for the same account; an institution's
+            // assignments are the destination's state and are never restored.
+            'accompaniments' => $accompanimentRows,
             'timetable_activity_occurrences' => $timetableActivitySessions->map(fn (TimetableActivitySession $session): array => $this->timetableActivitySessionRow($session, $user, $refs))->values(),
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) ?: '{}';
     }

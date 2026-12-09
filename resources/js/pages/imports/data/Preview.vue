@@ -173,6 +173,7 @@ const domainGroups: {
             { key: 'interventions', label: 'Estratégias e medidas' },
             { key: 'intervention_reviews', label: 'Revisões de estratégias' },
             { key: 'class_notebook_entries', label: 'Caderno da turma' },
+            { key: 'accompaniments', label: 'Acompanhamentos' },
             { key: 'timetable_activities', label: 'Outras atividades' },
             {
                 key: 'timetable_activity_occurrences',
@@ -278,6 +279,7 @@ const summaryGroups: {
                 key: 'class_notebook_entries_created',
                 label: 'Registos do caderno da turma',
             },
+            { key: 'accompaniments_created', label: 'Acompanhamentos' },
             {
                 key: 'timetable_activities_created',
                 label: 'Outras atividades do horário',

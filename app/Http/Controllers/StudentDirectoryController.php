@@ -3,11 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\AcademicYear;
+use App\Models\Accompaniment;
 use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\Accompaniment\StudentAccess;
+use App\Support\Entitlements\Entitlements;
 use App\Support\Privacy\BlindIndex;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
@@ -54,7 +57,11 @@ class StudentDirectoryController extends Controller
      */
     protected const PER_PAGE = 100;
 
-    public function __construct(protected CurrentOrganization $currentOrganization) {}
+    public function __construct(
+        protected CurrentOrganization $currentOrganization,
+        protected Entitlements $entitlements,
+        protected StudentAccess $access,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -89,15 +96,30 @@ class StudentDirectoryController extends Controller
 
         $organizationId = $this->currentOrganization->id();
 
+        // THE SECOND ORIGIN (E13): the students this teacher reaches through a
+        // CURRENT accompaniment, in organizations that have the area. A filter by
+        // turma, ano or estado is a question about turmas, so a student who is
+        // only accompanied (no turma at all) is left out when one is set.
+        $withAccompaniments = $this->entitlements->allows('accompaniment');
+        $includeAccompanied = $withAccompaniments && $class === null && $academicYear === null && $status === null;
+
         $students = Student::query()
             // WHO APPEARS: anybody with at least one enrolment in the turmas the
-            // filters left standing. `whereHas` and not a join, so a student in
-            // three of this teacher's turmas is still one row (§4).
-            ->whereHas('enrollments', function (Builder $query) use ($scopedClassIds, $status): void {
-                $query->whereIn('class_id', $scopedClassIds);
+            // filters left standing — and, when the area is on and nothing narrows
+            // by turma, anybody this teacher accompanies today. `whereHas` and not
+            // a join, so a student in three of this teacher's turmas is still one
+            // row (§4); the union is ONE predicate, so nobody appears twice.
+            ->where(function (Builder $origins) use ($scopedClassIds, $status, $includeAccompanied): void {
+                $origins->whereHas('enrollments', function (Builder $query) use ($scopedClassIds, $status): void {
+                    $query->whereIn('class_id', $scopedClassIds);
 
-                if ($status !== null) {
-                    $query->where('status', $status);
+                    if ($status !== null) {
+                        $query->where('status', $status);
+                    }
+                });
+
+                if ($includeAccompanied) {
+                    $origins->orWhere(fn (Builder $accompanied) => $this->access->scopeAccompaniedBy($accompanied, $this->user()));
                 }
             })
             ->when($term !== '', fn (Builder $query) => $query->where(
@@ -145,6 +167,13 @@ class StudentDirectoryController extends Controller
             ->paginate(self::PER_PAGE)
             ->withQueryString();
 
+        // The accompanied ones among THIS page, in one query — never one per row.
+        $accompaniedIds = $withAccompaniments && $students->isNotEmpty()
+            ? Accompaniment::query()->current()->forProfessional($this->user())
+                ->whereIn('student_id', $students->getCollection()->modelKeys())
+                ->pluck('student_id')->flip()
+            : collect();
+
         $students->through(fn (Student $student): array => [
             'student_ulid' => $student->ulid,
             // Shown to the teacher of their own turma, who is authorized to know
@@ -153,10 +182,21 @@ class StudentDirectoryController extends Controller
             // StudentProgressController already use for this exact read. A
             // Student with no identity is a real state (an import that never
             // carried a name), not an impossible one.
-            'name' => optional($student->identity)->display_name ?? __('(sem identidade)'),
+            'name' => $this->nameOf($student, $withAccompaniments),
             'pseudonym' => $student->pseudonym_code,
             // A URL onto the guarded route, never the bytes and never the path.
             'photo_url' => $student->photoUrl(),
+            // Where this teacher reaches the student from — only in organizations
+            // that have the area, so every other page is byte-for-byte what it was.
+            // A turma never names a colleague's enrolment: `enrollments` below is
+            // already the teacher's own whitelist.
+            ...($withAccompaniments ? [
+                'origins' => array_values(array_filter([
+                    $student->enrollments->isNotEmpty() ? 'class' : null,
+                    $accompaniedIds->has($student->getKey()) ? 'accompaniment' : null,
+                ])),
+                'accompaniment_href' => $accompaniedIds->has($student->getKey()) ? route('accompaniment.students.show', $student->ulid) : null,
+            ] : []),
             'enrollments' => $student->enrollments->map(fn (Enrollment $enrollment): array => [
                 'enrollment_ulid' => $enrollment->ulid,
                 'class_ulid' => $enrollment->schoolClass->ulid,
@@ -196,6 +236,21 @@ class StudentDirectoryController extends Controller
                 EnrollmentStatus::cases(),
             ),
         ]);
+    }
+
+    /**
+     * How the row names the student. Unchanged for organizations without the area
+     * («(sem identidade)» for a student with no identity); with it, a student who
+     * has no name — the pseudonym-only student of an accompaniment, or one who
+     * only has initials — is shown by what the person who registered them chose.
+     */
+    protected function nameOf(Student $student, bool $withAccompaniments): string
+    {
+        if ($withAccompaniments && $student->enrollments->isEmpty()) {
+            return $student->identificationLabel();
+        }
+
+        return optional($student->identity)->display_name ?? __('(sem identidade)');
     }
 
     /**

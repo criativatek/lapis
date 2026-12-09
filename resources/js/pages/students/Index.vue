@@ -41,6 +41,13 @@ export type DirectoryStudent = {
     pseudonym: string;
     photo_url: string | null;
     enrollments: DirectoryEnrollment[];
+    /**
+     * Where this teacher reaches the student from (E13). Present only in
+     * organizations that have «Acompanhamento»; the colleagues' turmas are never
+     * listed here — `enrollments` is the teacher's own whitelist.
+     */
+    origins?: ('class' | 'accompaniment')[];
+    accompaniment_href?: string | null;
 };
 
 export type Paginator = {
@@ -179,6 +186,11 @@ function classesOf(student: DirectoryStudent): DirectoryEnrollment[] {
  * them — in which case the last enrolment's own words say what happened.
  */
 function stateOf(student: DirectoryStudent): { label: string; current: boolean } {
+    // Só acompanhado, sem nenhuma turma sua: o estado é o do acompanhamento.
+    if (student.enrollments.length === 0 && student.accompaniment_href) {
+        return { label: 'Acompanhado', current: true };
+    }
+
     const current = student.enrollments.some((enrollment) => enrollment.is_current);
 
     if (current) {
@@ -209,7 +221,7 @@ function followUpHref(enrollment: DirectoryEnrollment): string {
         <!-- A) NO TURMAS AT ALL. Not "no students": there is nowhere for a
              student to be yet, and the answer is a turma, not a search. -->
         <EmptyState
-            v-if="classes.length === 0"
+            v-if="classes.length === 0 && students.total === 0 && !hasFilters"
             title="Ainda não tem turmas."
             description="Os alunos aparecem aqui assim que existir uma turma com inscrições."
             :icon="Users"
@@ -377,6 +389,9 @@ function followUpHref(enrollment: DirectoryEnrollment): string {
                             </td>
 
                             <td class="px-4 py-3">
+                                <p v-if="student.origins?.includes('accompaniment')" class="mb-1 text-xs text-muted-foreground" data-testid="origin-accompaniment">
+                                    Acompanhamento
+                                </p>
                                 <ul class="space-y-1">
                                     <li v-for="enrollment in classesOf(student)" :key="enrollment.class_ulid">
                                         <span class="font-medium">{{ enrollment.class_label }}</span>
@@ -430,6 +445,10 @@ function followUpHref(enrollment: DirectoryEnrollment): string {
                                             </DropdownMenuItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
+
+                                    <Button v-if="student.accompaniment_href" as-child variant="outline" size="sm">
+                                        <Link :href="student.accompaniment_href">Ficha do acompanhamento</Link>
+                                    </Button>
 
                                     <!-- ABRIR TURMA — where editing, removing,
                                          the N.º de processo, the photos and the

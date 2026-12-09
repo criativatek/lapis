@@ -73,6 +73,7 @@ class ExecuteDataImport
         private readonly WriteTimetableActivities $timetableActivitiesWriter,
         private readonly WriteTimetableActivitySessions $timetableActivitySessionsWriter,
         private readonly WriteRecordFollowups $recordFollowupsWriter,
+        private readonly WriteAccompaniments $accompanimentsWriter,
         private readonly AuditLog $audit,
         private readonly CurrentOrganization $currentOrganization,
         private readonly ConvertLegacyAssessmentRecords $legacyConversion,
@@ -162,6 +163,12 @@ class ExecuteDataImport
             $classModels = $this->writeClasses($rows['classes'], $organization, $actor, $structure['academicYearsByUlid'], $structure['subjectsByUlid'], $structure['profileVersionsByUlid']);
             $studentModels = $this->writeStudents($rows['students'], $organization);
             $enrollmentSummary = $this->writeEnrollments($rows['enrollments'], $classModels, $studentModels);
+
+            // Schema v31 (E13) — the actor's own accompaniments, after the students
+            // they point at (new ∪ existing). A student with no class is created here.
+            $accompanimentsCreated = $this->accompanimentsWriter->write(
+                $rows['accompaniments'] ?? [], $canonical['accompaniments'] ?? [], $studentModels['byUlid'], $organization, $actor,
+            );
 
             $dataResult = $this->dataWriter->write(
                 $rows['instruments'], $rows['instrument_groups'], $rows['instrument_items'], $rows['item_domain_allocations'],
@@ -300,6 +307,7 @@ class ExecuteDataImport
                 'results_analysis_notes_created' => $resultsAnalysisNotesCreated,
                 'instrument_student_comments_created' => $instrumentStudentCommentsCreated,
                 'class_notebook_entries_created' => $classNotebookEntriesCreated,
+                'accompaniments_created' => $accompanimentsCreated,
                 'timetable_activities_created' => $timetableActivitiesCreated,
                 'timetable_activity_occurrences_created' => $timetableActivitySessionsCreated,
                 'record_followup_cases_created' => $followupCounts['cases'],

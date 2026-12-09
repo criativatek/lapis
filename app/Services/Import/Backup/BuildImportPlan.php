@@ -101,6 +101,7 @@ class BuildImportPlan
         private readonly BuildTimetableActivitiesPlan $timetableActivitiesPlan,
         private readonly BuildTimetableActivitySessionsPlan $timetableActivitySessionsPlan,
         private readonly BuildRecordFollowupPlan $recordFollowupPlan,
+        private readonly BuildAccompanimentsPlan $accompanimentsPlan,
     ) {}
 
     /**
@@ -148,6 +149,16 @@ class BuildImportPlan
         $studentsByUlid = collect($studentRows)->keyBy('ulid');
 
         $enrollmentRows = $this->classifyEnrollments($enrollmentsIn, $destination, $classesByUlid, $studentsByUlid, $studentsIn);
+
+        // Schema v31 (E13) — the exporter's own accompaniments: personal destinations
+        // only (an institution's assignments are never restored), the student resolved
+        // WITHOUT needing an enrolment.
+        $accompaniments = $this->accompanimentsPlan->build(
+            $canonical['accompaniments'] ?? [],
+            $destination,
+            $actor,
+            $studentsByUlid,
+        );
 
         // Issue #189 (E09, product-direction §4.2.5). An enrolment whose STATE changed since
         // the export (transferred, left, concluded — or reactivated) is still the same
@@ -328,6 +339,7 @@ class BuildImportPlan
             $resultsAnalysisNotes['rows'],
             $instrumentStudentComments['rows'],
             $classNotebookEntries['rows'],
+            $accompaniments['rows'],
             $timetableActivities['rows'],
             $timetableActivitySessions['rows'],
             $recordFollowups['rows'],

@@ -1,0 +1,146 @@
+<script setup lang="ts">
+import { Head, Link, router } from '@inertiajs/vue3';
+import { HandHeart, Plus } from '@lucide/vue';
+import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
+import EmptyState from '@/components/EmptyState.vue';
+import PageHeader from '@/components/PageHeader.vue';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+
+export type AccompanimentRow = {
+    ulid: string;
+    student_ulid: string | null;
+    identification: string;
+    responsibility_label: string;
+    starts_on: string;
+    ends_on: string | null;
+    state: 'current' | 'scheduled' | 'ended';
+    classes: string[];
+    can_edit: boolean;
+    can_end: boolean;
+};
+
+export type Props = {
+    accompaniments: AccompanimentRow[];
+    filter: 'vigentes' | 'terminados';
+    canCreate: boolean;
+    area: { organization: boolean };
+};
+
+const props = defineProps<Props>();
+
+const STATES: Record<AccompanimentRow['state'], string> = {
+    current: 'Em curso',
+    scheduled: 'Por começar',
+    ended: 'Terminado',
+};
+
+function date(value: string): string {
+    const [year, month, day] = value.split('-');
+
+    return `${day}/${month}/${year}`;
+}
+
+function setFilter(filter: Props['filter']): void {
+    router.get('/acompanhamento', { estado: filter === 'vigentes' ? undefined : filter }, { replace: true, preserveState: true });
+}
+
+function end(row: AccompanimentRow): void {
+    if (confirm('Terminar este acompanhamento? Deixa de ter acesso ao aluno por esta via; o histórico fica guardado.')) {
+        router.post(`/acompanhamento/${row.ulid}/terminar`, {}, { preserveScroll: true });
+    }
+}
+</script>
+
+<template>
+    <Head title="Acompanhamento" />
+
+    <div class="w-full space-y-2 p-4">
+        <PageHeader title="Acompanhamento" description="Os alunos que acompanha.">
+            <template v-if="canCreate" #actions>
+                <Button as-child class="min-h-11">
+                    <Link href="/acompanhamento/novo"><Plus class="size-4" /> Novo acompanhamento</Link>
+                </Button>
+            </template>
+        </PageHeader>
+
+        <AccompanimentTabs current="students" :area="area" />
+
+        <div class="flex gap-2" role="group" aria-label="Estado dos acompanhamentos">
+            <Button
+                :variant="props.filter === 'vigentes' ? 'default' : 'outline'"
+                size="sm"
+                class="min-h-11"
+                :aria-pressed="props.filter === 'vigentes'"
+                @click="setFilter('vigentes')"
+            >
+                Em curso
+            </Button>
+            <Button
+                :variant="props.filter === 'terminados' ? 'default' : 'outline'"
+                size="sm"
+                class="min-h-11"
+                :aria-pressed="props.filter === 'terminados'"
+                @click="setFilter('terminados')"
+            >
+                Terminados
+            </Button>
+        </div>
+
+        <EmptyState
+            v-if="accompaniments.length === 0"
+            :title="filter === 'vigentes' ? 'Ainda não acompanha nenhum aluno.' : 'Não há acompanhamentos terminados.'"
+            :description="
+                filter === 'vigentes'
+                    ? canCreate
+                        ? 'Comece por escolher um aluno.'
+                        : 'Os acompanhamentos são atribuídos pelo responsável da organização.'
+                    : undefined
+            "
+            :icon="HandHeart"
+        >
+            <template v-if="canCreate && filter === 'vigentes'" #action>
+                <Button as-child class="min-h-11">
+                    <Link href="/acompanhamento/novo"><Plus class="size-4" /> Novo acompanhamento</Link>
+                </Button>
+            </template>
+        </EmptyState>
+
+        <ul v-else class="space-y-3 pt-2" data-testid="accompaniment-list">
+            <li v-for="row in accompaniments" :key="row.ulid" class="space-y-2 rounded-xl border border-border p-4">
+                <div class="flex flex-wrap items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <p class="font-medium">
+                            <Link
+                                v-if="row.student_ulid"
+                                :href="`/acompanhamento/alunos/${row.student_ulid}`"
+                                class="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+                            >
+                                {{ row.identification }}
+                            </Link>
+                            <span v-else>{{ row.identification }}</span>
+                        </p>
+                        <p class="text-sm text-muted-foreground">
+                            {{ row.responsibility_label }} · desde {{ date(row.starts_on) }}
+                            <template v-if="row.ends_on"> até {{ date(row.ends_on) }}</template>
+                        </p>
+                    </div>
+                    <Badge variant="secondary">{{ STATES[row.state] }}</Badge>
+                </div>
+
+                <p v-if="row.classes.length > 0" class="text-xs text-muted-foreground">
+                    {{ row.classes.join(' · ') }}
+                </p>
+
+                <div v-if="row.can_edit || row.can_end" class="flex flex-wrap gap-2">
+                    <Button v-if="row.can_edit" as-child variant="outline" size="sm" class="min-h-11">
+                        <Link :href="`/acompanhamento/${row.ulid}/editar`">Finalidade e informação partilhada</Link>
+                    </Button>
+                    <Button v-if="row.can_end" variant="outline" size="sm" class="min-h-11" @click="end(row)">
+                        Terminar
+                    </Button>
+                </div>
+            </li>
+        </ul>
+    </div>
+</template>
