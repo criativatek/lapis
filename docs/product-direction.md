@@ -1034,7 +1034,8 @@ com nível, artigo e designação; «percursos curriculares diferenciados» pass
 por nível. As adaptações à avaliação não mudaram de catálogo. Nada que dependa de regulamentação por
 publicar foi codificado, e os instrumentos (RTP, PEI, PIT, PDI) continuam sem modelo próprio: a regra
 transitória está descrita em [legal-frameworks.md](legal-frameworks.md).
-**0.227.0 — incremento B (D7, D9, D11).** Há um só leitor de «que medidas chegam a esta inscrição»
+
+**0.228.0 — incremento B (D7, D9, D11).** Há um só leitor de «que medidas chegam a esta inscrição»
 (individual, grupo pelos participantes, turma inteira), usado pelo relatório individual, pela
 «Evolução do aluno», pelas sínteses e pela deduplicação: uma medida de grupo deixou de chegar a quem
 não é do grupo. A medida tem fim de vigência, que nunca a fecha sozinha. A revisão distingue a

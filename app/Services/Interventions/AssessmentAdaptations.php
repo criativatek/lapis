@@ -8,6 +8,8 @@ use App\Models\InterventionStatus;
 use App\Models\InterventionTargetType;
 use App\Models\SchoolClass;
 use App\Models\SupportMeasureCode;
+use App\Support\Interventions\InterventionLegalFramework;
+use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\MeasuresReachingEnrollment;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
@@ -44,6 +46,11 @@ use Illuminate\Support\Str;
  */
 class AssessmentAdaptations
 {
+    /** @var array<string, InterventionLegalFramework> */
+    private array $frameworkByDate = [];
+
+    public function __construct(private readonly LegalFrameworkResolver $frameworks) {}
+
     /**
      * Códigos legais que são, eles próprios, uma adaptação.
      *
@@ -68,6 +75,7 @@ class AssessmentAdaptations
         bool $elementDated = false,
     ): array {
         $reference = ($on ?? Carbon::now())->copy()->startOfDay();
+        $class->loadMissing('organization');
 
         $interventions = Intervention::query()
             ->forClass($class->getKey())
@@ -93,7 +101,7 @@ class AssessmentAdaptations
         $byEnrollment = [];
 
         foreach ($interventions as $intervention) {
-            $designations = $this->designations($intervention);
+            $designations = $this->designations($class, $intervention);
 
             if ($designations === []) {
                 continue;
@@ -143,7 +151,7 @@ class AssessmentAdaptations
      *
      * @return list<string>
      */
-    protected function designations(Intervention $intervention): array
+    protected function designations(SchoolClass $class, Intervention $intervention): array
     {
         $labels = [];
 
@@ -159,11 +167,20 @@ class AssessmentAdaptations
 
         foreach ($codes as $code) {
             if (in_array($code, self::ADAPTATION_MEASURES, true)) {
-                $labels[] = $code->label();
+                // Na redação da lei da data de início da própria medida: uma
+                // medida de 2026 lê-se como em 2026, uma de 2027 como em 2027.
+                $labels[] = $this->frameworkFor($class, $intervention)->measureLabel($code);
             }
         }
 
         return array_values(array_unique($labels));
+    }
+
+    protected function frameworkFor(SchoolClass $class, Intervention $intervention): InterventionLegalFramework
+    {
+        $date = $intervention->started_on;
+
+        return $this->frameworkByDate[$date->toDateString()] ??= $this->frameworks->for($class->organization, $date);
     }
 
     /**

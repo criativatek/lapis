@@ -25,6 +25,40 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.228.0] — 2026-12-09
+
+> **Estratégias e Medidas consolidadas.** Primeiro incremento do Acompanhamento (decisões D7, D9 e D11
+> de 2026-12-09): corrige o alcance das medidas de grupo, acrescenta o fim de vigência, distingue
+> implementação, eficácia, adequação e decisão nas revisões, e põe as adaptações à avaliação à vista de
+> quem avalia. Uma migração aditiva (`2026_12_12_000100`: três colunas anuláveis em
+> `intervention_reviews`). Exportação pessoal v32.
+
+### Adicionado
+
+- **Fim de vigência de uma medida** («Vigência até»), opcional, ao criar e ao editar. Passada a data, a
+  medida não fecha sozinha: aparece «Vigência terminada — rever» e entra, uma só vez, nas medidas a
+  rever do Painel.
+- **Revisão de uma medida com mais do que a apreciação:** se está a ser implementada como previsto, se
+  continua adequada e a decisão fundamentada (manter, reformular, reforçar, reduzir, cessar, propor
+  outra medida). Tudo opcional e recolhido por omissão; uma decisão diferente de «manter» pede o
+  fundamento. Nenhuma decisão altera o estado da medida.
+- **Adaptações à avaliação à vista:** no elemento de avaliação e na grelha de correção, um aviso
+  discreto, recolhido, com os alunos da turma que têm adaptações e as respetivas designações — só as
+  designações. No Mapa de Medidas, a secção opcional «Adaptações à avaliação da turma», no ecrã e no PDF.
+
+### Alterado
+
+- **A apreciação «Necessita de reformulação»** deixa de ser oferecida em revisões novas: «reformular»
+  passa a ser uma decisão. As revisões antigas leem-se como estavam, com a marca «(registo anterior)».
+- **Uma revisão sem apreciação** lê-se «Não avaliada», nunca como resultado negativo.
+- **«Registada por …»** na lista de medidas.
+
+### Corrigido
+
+- **Medida dirigida a um grupo:** deixa de aparecer, no relatório individual, na «Evolução do aluno» e
+  nas sínteses, a alunos que não pertencem ao grupo; e aparece, como deve, aos que participam. O
+  relatório de turma deixa de a contar como medida da turma inteira.
+
 ## [0.227.0] — 2026-12-09
 
 > **Enquadramento legal de 2027 nas Estratégias e Medidas.** O Decreto-Lei n.º 208/2026, de 3 de
@@ -60,37 +94,6 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **«Adicionar medida» na Caracterização** resolvia o enquadramento pela data de hoje.
 - **Importação da Caracterização:** «apoio tutorial» e «percursos curriculares diferenciados» dentro de
   uma designação mais longa deixam de ser lidos como duas medidas.
-> **Estratégias e Medidas consolidadas.** Primeiro incremento do Acompanhamento (decisões D7, D9 e D11
-> de 2026-12-09): corrige o alcance das medidas de grupo, acrescenta o fim de vigência, distingue
-> implementação, eficácia, adequação e decisão nas revisões, e põe as adaptações à avaliação à vista de
-> quem avalia. Uma migração aditiva (`2026_12_12_000100`: três colunas anuláveis em
-> `intervention_reviews`). Exportação pessoal v31.
-
-### Adicionado
-
-- **Fim de vigência de uma medida** («Vigência até»), opcional, ao criar e ao editar. Passada a data, a
-  medida não fecha sozinha: aparece «Vigência terminada — rever» e entra, uma só vez, nas medidas a
-  rever do Painel.
-- **Revisão de uma medida com mais do que a apreciação:** se está a ser implementada como previsto, se
-  continua adequada e a decisão fundamentada (manter, reformular, reforçar, reduzir, cessar, propor
-  outra medida). Tudo opcional e recolhido por omissão; uma decisão diferente de «manter» pede o
-  fundamento. Nenhuma decisão altera o estado da medida.
-- **Adaptações à avaliação à vista:** no elemento de avaliação e na grelha de correção, um aviso
-  discreto, recolhido, com os alunos da turma que têm adaptações e as respetivas designações — só as
-  designações. No Mapa de Medidas, a secção opcional «Adaptações à avaliação da turma», no ecrã e no PDF.
-
-### Alterado
-
-- **A apreciação «Necessita de reformulação»** deixa de ser oferecida em revisões novas: «reformular»
-  passa a ser uma decisão. As revisões antigas leem-se como estavam, com a marca «(registo anterior)».
-- **Uma revisão sem apreciação** lê-se «Não avaliada», nunca como resultado negativo.
-- **«Registada por …»** na lista de medidas.
-
-### Corrigido
-
-- **Medida dirigida a um grupo:** deixa de aparecer, no relatório individual, na «Evolução do aluno» e
-  nas sínteses, a alunos que não pertencem ao grupo; e aparece, como deve, aos que participam. O
-  relatório de turma deixa de a contar como medida da turma inteira.
 
 ## [0.226.0] — 2026-12-09
 
