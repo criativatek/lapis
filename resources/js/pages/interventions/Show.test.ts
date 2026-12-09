@@ -721,3 +721,90 @@ describe('Estratégias e Medidas — regressar (E11)', () => {
         expect(wrapper.find('[data-test="back-to-list"]').attributes('href')).toBe('/interventions');
     });
 });
+
+describe('Estratégias e Medidas — a data de início escolhe a redação da lei', () => {
+    const VERSIONS = [
+        {
+            code: 'pt-inclusive-education-2018',
+            title: 'Regime jurídico da educação inclusiva',
+            legal_reference: '',
+            wording: 'DL 54/2018, na redação do DL 62/2023',
+            status: 'historical',
+            valid_from: '2018-07-07',
+            valid_until: '2026-12-31',
+            types: TYPES,
+            supportMeasureLevels: [
+                { value: 'universal', label: 'Medida universal', measures: [{ value: 'pedagogical_differentiation', label: 'Diferenciação pedagógica' }] },
+                { value: 'selective', label: 'Medida seletiva', measures: [{ value: 'tutorial_support', label: 'Apoio tutorial' }] },
+            ],
+            evaluationAdaptations: [{ value: 'extra_time', label: 'Tempo suplementar' }],
+        },
+        {
+            code: 'pt-inclusive-education-2027',
+            title: 'Regime jurídico da educação inclusiva',
+            legal_reference: '',
+            wording: 'DL 54/2018, na redação do DL 208/2026',
+            status: 'active',
+            valid_from: '2027-01-01',
+            valid_until: null,
+            // A diferenciação pedagógica deixou de ser uma medida.
+            types: TYPES.map((type) => (type.value === 'pedagogical_differentiation' ? { ...type, legal_mapping: null } : type)),
+            supportMeasureLevels: [{ value: 'selective', label: 'Medida seletiva', measures: [{ value: 'tutorial_support', label: 'Apoio tutorial' }] }],
+            evaluationAdaptations: [{ value: 'extra_time', label: 'Tempo suplementar' }],
+        },
+    ];
+
+    it('re-offers the list of the new wording and clears a measure that does not exist in it, saying why', async () => {
+        const wrapper = render({ legalFrameworkVersions: VERSIONS });
+        const form = mainForm();
+
+        form.started_on = '2026-12-20';
+        await wrapper.vm.$nextTick();
+        form.support_measures = [
+            { level: 'universal', code: 'pedagogical_differentiation' },
+            { level: 'selective', code: 'tutorial_support' },
+        ];
+        await wrapper.vm.$nextTick();
+
+        form.started_on = '2027-01-02';
+        await wrapper.vm.$nextTick();
+        await wrapper.vm.$nextTick();
+
+        expect(form.support_measures).toEqual([{ level: 'selective', code: 'tutorial_support' }]);
+
+        const notice = wrapper.find('[data-testid="framework-notice"]');
+
+        expect(notice.exists()).toBe(true);
+        expect(notice.text()).toContain('DL 54/2018, na redação do DL 208/2026');
+        expect(notice.text()).toContain('Diferenciação pedagógica');
+    });
+
+    it('keeps the 2018 list for a date up to 2026-12-31, whatever today is', async () => {
+        const wrapper = render({ legalFrameworkVersions: VERSIONS });
+        const form = mainForm();
+
+        form.started_on = '2027-01-02';
+        await wrapper.vm.$nextTick();
+        form.started_on = '2026-12-31';
+        await wrapper.vm.$nextTick();
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.find('[data-testid="framework-notice"]').text()).toContain('DL 54/2018, na redação do DL 62/2023');
+    });
+
+    it('does not read loading an old record for editing as a change of law', async () => {
+        const wrapper = render({
+            legalFrameworkVersions: VERSIONS,
+            interventions: [
+                intervention({
+                    started_on: '2026-12-10',
+                    legal_framework_wording: 'DL 54/2018, na redação do DL 62/2023',
+                    support_measures: [{ ulid: 'sm-1', level: 'universal', level_label: 'Medida universal', code: 'pedagogical_differentiation', code_label: 'Diferenciação pedagógica', source: 'manual' }],
+                }),
+            ],
+        });
+
+        // A redação que enquadrou o registo aparece, discreta, ao lado dele.
+        expect(wrapper.find('[data-testid="legal-wording"]').text()).toBe('DL 54/2018, na redação do DL 62/2023');
+    });
+});

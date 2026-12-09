@@ -26,7 +26,9 @@ use App\Services\Characterisation\RecordCharacterisation;
 use App\Support\Characterisation\CharacterisationSection;
 use App\Support\Interventions\ActiveSupportMeasures;
 use App\Support\Interventions\InterventionAuditProperties;
+use App\Support\Interventions\InterventionLegalFramework;
 use App\Support\Interventions\LegalFrameworkResolver;
+use App\Support\Interventions\LegalFrameworkVersionPayload;
 use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageRecorder;
 use Illuminate\Http\RedirectResponse;
@@ -166,7 +168,7 @@ class ClassCharacterisationController extends Controller
                 'updated_by' => $classCharacterisation?->updatedBy?->name,
                 'revisions' => $this->revisions($classCharacterisation === null ? collect() : $classCharacterisation->revisions),
             ],
-            'students' => $enrollments->map(function (Enrollment $enrollment) use ($characterisations, $interventionsByEnrollment, $sourceMeasuresByEnrollmentAndCode) {
+            'students' => $enrollments->map(function (Enrollment $enrollment) use ($characterisations, $interventionsByEnrollment, $sourceMeasuresByEnrollmentAndCode, $class) {
                 $characterisation = $characterisations->get($enrollment->getKey());
 
                 return [
@@ -180,6 +182,7 @@ class ClassCharacterisationController extends Controller
                     'measures' => $this->measuresFor(
                         $interventionsByEnrollment->get($enrollment->getKey(), collect()),
                         $sourceMeasuresByEnrollmentAndCode[$enrollment->getKey()] ?? [],
+                        $class,
                     ),
                     'unresolved_annotations' => $characterisation === null ? [] : $characterisation->sourceMeasures
                         ->flatMap(fn (EnrollmentCharacterisationSourceMeasure $measure) => $measure->unresolved_annotations ?? [])
@@ -195,6 +198,13 @@ class ClassCharacterisationController extends Controller
                 CharacterisationSection::cases(),
             ),
             'supportMeasureLevels' => $framework->supportMeasureLevels(),
+            // Every version that can apply, so «Adicionar medida» offers the
+            // catalogue of the wording the chosen start date falls in — not
+            // only today's.
+            'legalFrameworkVersions' => array_map(
+                fn (InterventionLegalFramework $version) => LegalFrameworkVersionPayload::for($version),
+                $this->frameworks->versionsFor($class->organization),
+            ),
             'can' => [
                 'update' => Gate::allows('update', $class),
                 // The catalogue comes from the framework resolved above: with
@@ -219,7 +229,7 @@ class ClassCharacterisationController extends Controller
      * @param  array<string, string>  $rawTokensByCode
      * @return list<array<string, mixed>>
      */
-    private function measuresFor(Collection $interventions, array $rawTokensByCode): array
+    private function measuresFor(Collection $interventions, array $rawTokensByCode, SchoolClass $class): array
     {
         $rows = [];
 
@@ -234,13 +244,19 @@ class ClassCharacterisationController extends Controller
                     'code' => $intervention->support_measure_code,
                 ]]);
 
+            // Each measure is named in the wording of ITS OWN start date, so a
+            // 2026 measure and a 2027 one on the same student read side by
+            // side, each under the text that framed it.
+            $framework = $this->frameworks->for($class->organization, $intervention->started_on);
+
             foreach ($pairs as $pair) {
                 $rows[] = [
                     // Não emitido: só ordena. Ver a nota do usort() abaixo.
                     '_level_rank' => $pair['level'] === null ? PHP_INT_MAX : array_search($pair['level'], SupportMeasureLevel::cases(), true),
                     'ulid' => $intervention->ulid,
                     'level_label' => $pair['level']?->label(),
-                    'code_label' => $pair['code']->label(),
+                    'code_label' => $framework->measureLabel($pair['code']),
+                    'framework_wording' => $framework->hasLegalTaxonomy() ? $framework->wording() : null,
                     'origin' => ($intervention->origin ?? InterventionOrigin::Manual)->value,
                     'origin_label' => ($intervention->origin ?? InterventionOrigin::Manual)->label(),
                     'status_label' => $intervention->status->label(),
@@ -366,7 +382,8 @@ class ClassCharacterisationController extends Controller
      * measures table for this screen).
      *
      * THE LEVEL IS NEVER TAKEN FROM THE CLIENT. It is derived from the
-     * framework resolved to TODAY, exactly like `InterventionController`'s
+     * framework resolved to the measure's own START DATE (today unless the
+     * dialog says otherwise), exactly like `InterventionController`'s
      * own "automatic"/"manual" framing resolution — the law's answer, not a
      * value a form field could get out of sync with it.
      */
@@ -380,15 +397,27 @@ class ClassCharacterisationController extends Controller
 
         $validated = $request->validate([
             'support_measure_code' => ['required', Rule::enum(SupportMeasureCode::class)],
+            // When the measure began. Optional: left out, it is today — what
+            // the dialog has always meant. It exists because the wording of
+            // the law that frames a measure is the one in force on the day it
+            // BEGAN, and a measure that started in December and is registered
+            // in January is a December measure.
+            'started_on' => ['nullable', 'date'],
         ]);
 
         $code = SupportMeasureCode::from($validated['support_measure_code']);
-        $framework = $this->frameworks->for($class->organization, Carbon::now());
+        $startedOn = isset($validated['started_on'])
+            ? Carbon::parse($validated['started_on'])->startOfDay()
+            : Carbon::today();
+        $framework = $this->frameworks->for($class->organization, $startedOn);
         $level = $framework->hasLegalTaxonomy() ? $framework->levelFor($code) : null;
 
         if ($level === null) {
             throw ValidationException::withMessages([
-                'support_measure_code' => __('Esta medida não tem nível no enquadramento legal aplicável hoje e não pode ser associada.'),
+                'support_measure_code' => __('Esta medida não existe no enquadramento legal aplicável a :date (:wording) e não pode ser associada.', [
+                    'date' => $startedOn->format('d/m/Y'),
+                    'wording' => $framework->hasLegalTaxonomy() ? $framework->wording() : __('sem enquadramento legal'),
+                ]),
             ]);
         }
 
@@ -404,13 +433,13 @@ class ClassCharacterisationController extends Controller
                 'enrollment_id' => $enrollment->getKey(),
                 'target_type' => InterventionTargetType::Student,
                 'intervention_type' => InterventionType::tryFrom($code->value) ?? InterventionType::Other,
-                'intervention_type_label' => $code->label(),
+                'intervention_type_label' => $framework->measureLabel($code),
                 'domain_relation' => InterventionDomainRelation::None,
-                'title' => $code->label(),
+                'title' => $framework->measureLabel($code),
                 'description' => null,
                 'description_source' => InterventionDescriptionSource::Manual,
                 'status' => InterventionStatus::New,
-                'started_on' => Carbon::today()->toDateString(),
+                'started_on' => $startedOn->toDateString(),
                 'available_for_reports' => true,
                 'include_in_report' => true,
                 'support_measure_level' => $level,

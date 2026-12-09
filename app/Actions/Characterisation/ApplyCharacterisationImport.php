@@ -365,9 +365,9 @@ class ApplyCharacterisationImport
                     'enrollment_id' => $enrollment->getKey(),
                     'target_type' => InterventionTargetType::Student,
                     'intervention_type' => $type,
-                    'intervention_type_label' => $code->label(),
+                    'intervention_type_label' => $framework->measureLabel($code),
                     'domain_relation' => InterventionDomainRelation::None,
-                    'title' => $code->label(),
+                    'title' => $framework->measureLabel($code),
                     'description' => __('Importado da caracterização — o ficheiro indicava: :token', ['token' => $rawToken]),
                     // This text is COMPOSED BY THIS CLASS, quoting the school's
                     // paperwork — it is not the teacher's own words, so it must

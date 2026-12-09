@@ -20,6 +20,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
+import type { FrameworkVersion } from '@/lib/legalFrameworkVersions';
 import AddMeasureDialog from '@/pages/classes/partials/AddMeasureDialog.vue';
 import CharacterisationImportDialog from '@/pages/classes/partials/CharacterisationImportDialog.vue';
 
@@ -40,6 +41,8 @@ type Measure = {
     status_label: string;
     started_on: string | null;
     raw_token: string | null;
+    /** «DL 54/2018, na redação do DL 208/2026» — a redação da lei em que a medida começou. */
+    framework_wording?: string | null;
 };
 
 type SupportMeasureLevel = {
@@ -101,6 +104,8 @@ const props = defineProps<{
     students: Student[];
     sections: { key: string; label: string }[];
     supportMeasureLevels: SupportMeasureLevel[];
+    /** Todas as versões do enquadramento que se podem aplicar, para o diálogo oferecer a lista da data escolhida. */
+    legalFrameworkVersions?: FrameworkVersion[];
     can: { update: boolean; addMeasure: boolean };
 }>();
 
@@ -456,7 +461,7 @@ onBeforeUnmount(() => {
                                     <li v-for="measure in student.measures" :key="`${measure.ulid}-${measure.code_label}`" class="text-sm">
                                         <span>{{ [measure.level_label, measure.code_label].filter(Boolean).join(' · ') }}</span>
                                         <span class="block text-xs text-muted-foreground">
-                                            {{ measure.origin_label }}
+                                            {{ measure.origin_label }}<template v-if="measure.framework_wording"> · {{ measure.framework_wording }}</template>
                                         </span>
                                         <span v-if="measure.raw_token" class="block text-xs text-muted-foreground italic">
                                             o ficheiro indicava: {{ measure.raw_token }}
@@ -561,6 +566,7 @@ onBeforeUnmount(() => {
             :enrollment-ulid="addMeasureFor.enrollment_ulid"
             :student-name="addMeasureFor.name"
             :support-measure-levels="supportMeasureLevels"
+            :legal-framework-versions="legalFrameworkVersions ?? []"
             @update:open="closeAddMeasure"
         />
 
