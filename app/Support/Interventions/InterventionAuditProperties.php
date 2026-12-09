@@ -25,6 +25,18 @@ final class InterventionAuditProperties
      */
     public static function base(Intervention $intervention): array
     {
+        // Uma medida ancorada no aluno (E13, incremento F) diz a âncora em ids, nunca
+        // em texto: o acompanhamento e o aluno, sem nomes nem conteúdo.
+        if ($intervention->isStudentAnchored()) {
+            return [
+                'anchor' => 'accompaniment',
+                'accompaniment_id' => (int) $intervention->accompaniment_id,
+                'student_id' => (int) $intervention->student_id,
+                'intervention_type' => $intervention->intervention_type?->value,
+                'status' => $intervention->status->value,
+            ];
+        }
+
         return [
             'class_id' => (int) $intervention->class_id,
             'target_type' => $intervention->target_type->value,

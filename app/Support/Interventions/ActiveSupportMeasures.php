@@ -37,9 +37,16 @@ final class ActiveSupportMeasures
         $activeStatuses = [InterventionStatus::New->value, InterventionStatus::InProgress->value];
 
         return Intervention::query()
-            // Uma medida de grupo em que o aluno participa já o cobre: só as
-            // da turma inteira, que não nomeiam ninguém, ficam de fora.
-            ->tap(fn ($query) => MeasuresReachingEnrollment::constrain($query, (int) $enrollment->getKey(), includeClassWide: false))
+            ->where(fn ($reach) => $reach
+                // Uma medida de grupo em que o aluno participa já o cobre: só as
+                // da turma inteira, que não nomeiam ninguém, ficam de fora.
+                ->where(fn ($query) => MeasuresReachingEnrollment::constrain($query, (int) $enrollment->getKey(), includeClassWide: false))
+                // A mesma medida já registada no acompanhamento do aluno (E13,
+                // incremento F), viva: UMA medida, muitos leitores — não se cria uma
+                // segunda na turma.
+                ->orWhere(fn ($anchored) => StudentAnchoredMeasures::constrainLive(
+                    $anchored->where('student_id', $enrollment->student_id),
+                )))
             ->whereIn('status', $activeStatuses)
             ->where(function ($query) use ($code): void {
                 $query->where('support_measure_code', $code->value)

@@ -62,7 +62,7 @@ class ClassMeasuresMapController extends Controller
 
         return Inertia::render('reports/class-documents/MeasuresMap', [
             'schoolClass' => $this->classPayload($class->loadMissing(['subject', 'academicYear'])),
-            'document' => $this->map->build($class, $filters['implemented'], $filters['planned'], $adaptations),
+            'document' => $this->map->build($class, $filters['implemented'], $filters['planned'], $adaptations, withAccompaniment: true),
             // A chave só existe quando a secção foi pedida: o resto das
             // páginas do mapa fica exatamente como era.
             'filters' => $adaptations ? [...$filters, 'adaptations' => true] : $filters,

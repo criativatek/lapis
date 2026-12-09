@@ -86,10 +86,14 @@ class ChangeInterventionStatus
                 : 'intervention.status_changed',
             $intervention,
             $user,
-            summary: __('Intervenção «:title» — :class', [
-                'title' => $intervention->displayTitle(),
-                'class' => $intervention->schoolClass->label,
-            ]),
+            // Uma medida ancorada no aluno não leva texto para a auditoria: nem o
+            // título (que pode ser escrito pelo profissional) nem a identificação.
+            summary: $intervention->isStudentAnchored()
+                ? __('Medida do acompanhamento — estado alterado.')
+                : __('Intervenção «:title» — :class', [
+                    'title' => $intervention->displayTitle(),
+                    'class' => $intervention->schoolClass?->label,
+                ]),
             properties: [
                 'from' => $was->value,
                 'to' => $status->value,

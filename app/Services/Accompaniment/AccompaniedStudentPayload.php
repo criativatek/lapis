@@ -7,6 +7,7 @@ use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Interventions\AssessmentAdaptations;
 use App\Support\Accompaniment\StudentAccess;
 use Illuminate\Support\Collection;
 
@@ -27,6 +28,7 @@ class AccompaniedStudentPayload
         protected StudentAccess $access,
         protected AccompaniedMeasures $measures,
         protected SupportStudentSlice $supportSlice,
+        protected AssessmentAdaptations $adaptations,
     ) {}
 
     /**
@@ -54,6 +56,9 @@ class AccompaniedStudentPayload
             'own' => $this->ownBlock($own),
             'classes' => $enrollments->map(fn (Enrollment $enrollment): array => $this->classRow($enrollment, $taught))->values()->all(),
             'measures' => $this->measures->forStudents([(int) $student->getKey()], $viewer)[(int) $student->getKey()] ?? [],
+            // O mapa de adaptações ao processo de avaliação (incremento F): as da turma e as
+            // do acompanhamento, pela mesma fonte do aviso (AssessmentAdaptations).
+            'assessmentAdaptations' => $this->adaptations->forStudent($student),
             'accompaniments' => $this->history($student, $viewer, $own),
             // Apoios previstos e intervenções realizadas (incremento D): a fatia deste
             // aluno, nunca o diário dos outros (StudentReadingTable, `SUPPORT_*`).

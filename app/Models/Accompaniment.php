@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
@@ -95,6 +96,17 @@ class Accompaniment extends Model
     public function professional(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /**
+     * As medidas ancoradas no aluno NESTE acompanhamento (E13, incremento F). Terminado
+     * o acompanhamento, ficam como a sua história.
+     *
+     * @return HasMany<Intervention, $this>
+     */
+    public function measures(): HasMany
+    {
+        return $this->hasMany(Intervention::class)->whereNull('class_id');
     }
 
     /**

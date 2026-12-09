@@ -34,7 +34,11 @@ use Illuminate\Support\Carbon;
  * @property string $ulid
  * @property string|null $created_batch_ulid
  * @property int $organization_id
- * @property int $class_id
+ * @property int|null $class_id
+ * @property int|null $student_id
+ * @property int|null $accompaniment_id
+ * @property string|null $application_context
+ * @property string|null $class_guidance
  * @property int|null $enrollment_id
  * @property int|null $academic_period_id
  * @property int|null $domain_id
@@ -74,7 +78,7 @@ use Illuminate\Support\Carbon;
     'motive_code', 'motive_label', 'strategy_code', 'strategy_label', 'objective',
     'title', 'description', 'description_source', 'origin',
     'status', 'started_on', 'expected_end_on', 'review_on', 'concluded_on',
-    'frequency', 'tracking_indicator',
+    'frequency', 'tracking_indicator', 'application_context',
     'include_in_report', 'available_for_reports',
     'support_measure_level', 'support_measure_code', 'evaluation_adaptation_code',
     'legal_mapping_source', 'legal_framework_code', 'created_by',
@@ -116,7 +120,85 @@ class Intervention extends Model
             'support_measure_code' => SupportMeasureCode::class,
             'evaluation_adaptation_code' => EvaluationAdaptationCode::class,
             'legal_mapping_source' => LegalMappingSource::class,
+            'application_context' => 'encrypted',
+            'class_guidance' => 'encrypted',
         ];
+    }
+
+    /**
+     * Ancorada no ALUNO, num acompanhamento (E13, incremento F), e não numa turma.
+     * As duas âncoras excluem-se (CHECK em MySQL; a aplicação garante-o por si).
+     */
+    public function isStudentAnchored(): bool
+    {
+        return $this->class_id === null && $this->accompaniment_id !== null;
+    }
+
+    /**
+     * O aluno de uma medida ancorada no acompanhamento. Numa medida da turma é nulo:
+     * o aluno lê-se pelas inscrições.
+     *
+     * @return BelongsTo<Student, $this>
+     */
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(Student::class);
+    }
+
+    /**
+     * O acompanhamento a que a medida está ancorada. Terminado o acompanhamento, a
+     * medida fica como HISTÓRIA dele: lê-se, não se escreve, e só um «Continuar esta
+     * medida» expresso a volta a ancorar num acompanhamento vigente.
+     *
+     * @return BelongsTo<Accompaniment, $this>
+     */
+    public function accompaniment(): BelongsTo
+    {
+        return $this->belongsTo(Accompaniment::class);
+    }
+
+    /**
+     * As disciplinas da organização a que uma medida ancorada no aluno se aplica.
+     * Nenhuma = todas as disciplinas.
+     *
+     * @return BelongsToMany<Subject, $this>
+     */
+    public function subjects(): BelongsToMany
+    {
+        return $this->belongsToMany(Subject::class, 'intervention_subjects')
+            ->withTimestamps();
+    }
+
+    /**
+     * Os profissionais da organização, nomeados, que também implementam a medida.
+     *
+     * @return BelongsToMany<User, $this>
+     */
+    public function responsibles(): BelongsToMany
+    {
+        return $this->belongsToMany(User::class, 'intervention_responsibles')
+            ->withTimestamps();
+    }
+
+    /**
+     * Só as medidas da turma (as de sempre).
+     *
+     * @param  Builder<Intervention>  $query
+     */
+    public function scopeClassAnchored(Builder $query): void
+    {
+        $query->whereNotNull($query->getModel()->qualifyColumn('class_id'));
+    }
+
+    /**
+     * Só as medidas ancoradas no aluno, num acompanhamento.
+     *
+     * @param  Builder<Intervention>  $query
+     */
+    public function scopeStudentAnchored(Builder $query): void
+    {
+        $query->whereNull($query->getModel()->qualifyColumn('class_id'))
+            ->whereNotNull($query->getModel()->qualifyColumn('accompaniment_id'));
     }
 
     /**

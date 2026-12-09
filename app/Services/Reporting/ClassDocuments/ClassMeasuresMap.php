@@ -11,6 +11,7 @@ use App\Models\SchoolClass;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
 use App\Services\Documents\DocumentIdentity;
+use App\Services\Interventions\AnchoredMeasuresForClass;
 use App\Services\Interventions\AssessmentAdaptations;
 use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\MeasuresReachingEnrollment;
@@ -71,12 +72,17 @@ class ClassMeasuresMap
         protected DocumentIdentity $identity,
         protected AssessmentAdaptations $adaptations,
         protected LegalFrameworkResolver $frameworks,
+        protected AnchoredMeasuresForClass $anchored,
     ) {}
 
     /**
+     * @param  bool  $withAccompaniment  só no ecrã: acrescenta, quando as há, as
+     *                                   «Medidas do acompanhamento do aluno» (E13, incremento F) — só
+     *                                   leitura e só designações. O PDF, que sai da aplicação, leva só
+     *                                   as medidas da turma, como os relatórios
      * @return array<string, mixed>
      */
-    public function build(SchoolClass $class, bool $showImplemented, bool $showPlanned, bool $showAdaptations = false): array
+    public function build(SchoolClass $class, bool $showImplemented, bool $showPlanned, bool $showAdaptations = false, bool $withAccompaniment = false): array
     {
         $class->loadMissing(['subject', 'academicYear', 'organization.identity']);
         $this->organization = $class->organization;
@@ -184,6 +190,68 @@ class ClassMeasuresMap
             // «Adaptações à avaliação da turma»: só quando pedida, para que o
             // documento habitual fique exatamente como era.
             ...($showAdaptations ? ['adaptations' => $this->adaptations($class)] : []),
+            // A chave só existe quando há medidas do acompanhamento a mostrar: o documento
+            // de uma turma sem elas fica exatamente como era.
+            ...(($section = $withAccompaniment ? $this->accompanimentSection($class) : null) !== null
+                ? ['accompaniment_measures' => $section]
+                : []),
+        ];
+    }
+
+    /**
+     * «Medidas do acompanhamento do aluno»: as medidas ancoradas no aluno que se
+     * aplicam a esta turma (AnchoredMeasuresForClass), à parte das da turma e
+     * claramente identificadas. Só a designação e o nível — nunca texto livre.
+     *
+     * @return array<string, mixed>|null
+     */
+    protected function accompanimentSection(SchoolClass $class): ?array
+    {
+        $measures = $this->anchored->measures($class);
+
+        if ($measures->isEmpty()) {
+            return null;
+        }
+
+        $enrollments = $this->anchored->enrollmentsOf($class, $measures);
+        $byStudent = [];
+
+        foreach ($measures as $intervention) {
+            $enrollment = $enrollments->get((int) $intervention->student_id);
+
+            if (! $enrollment instanceof Enrollment) {
+                continue;
+            }
+
+            $labels = array_map(
+                fn (array $designation): string => $designation['level'] === null ? $designation['label'] : $designation['label'].' ('.$designation['level'].')',
+                $this->anchored->designations($class, $intervention),
+            );
+
+            if ($intervention->evaluation_adaptation_code !== null) {
+                $labels[] = $intervention->evaluation_adaptation_code->label();
+            }
+
+            $byStudent[(int) $enrollment->getKey()] ??= ['enrollment' => $enrollment, 'items' => []];
+            array_push($byStudent[(int) $enrollment->getKey()]['items'], ...$labels);
+        }
+
+        if ($byStudent === []) {
+            return null;
+        }
+
+        $students = array_map(fn (array $entry): array => [
+            'number' => $entry['enrollment']->class_number,
+            'name' => $entry['enrollment']->student->identity->display_name ?? __('(sem identidade)'),
+            'measures' => array_values(array_unique($entry['items'])),
+        ], array_values($byStudent));
+
+        usort($students, fn (array $a, array $b): int => [$a['number'] ?? PHP_INT_MAX, $a['name']] <=> [$b['number'] ?? PHP_INT_MAX, $b['name']]);
+
+        return [
+            'title' => __('Medidas do acompanhamento do aluno'),
+            'students' => $students,
+            'criteria' => __('Medidas registadas por quem acompanha o aluno, planeadas ou em curso, que se aplicam a esta disciplina. Só leitura: alteram-se no acompanhamento.'),
         ];
     }
 

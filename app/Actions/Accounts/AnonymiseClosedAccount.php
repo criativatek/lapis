@@ -114,6 +114,7 @@ class AnonymiseClosedAccount
             'lesson_reminders' => 0,
             'accompaniments_ended' => 0,
             'accompaniment_texts' => 0,
+            'accompaniment_measure_texts' => 0,
         ];
 
         // ---- Files first: their paths are attributes of rows about to go. ----
@@ -209,6 +210,15 @@ class AnonymiseClosedAccount
                     ->update(['purpose' => null, 'shared_note' => null]);
             }
 
+            // AS MEDIDAS ANCORADAS NO ALUNO (E13, incremento F) da conta pessoal perdem o
+            // texto como o resto do acompanhamento: motivo, estratégia, objetivo,
+            // descrição, frequência, indicador, contexto e as notas das revisões. Ficam
+            // os códigos, as datas, o enquadramento legal e as decisões; o título passa
+            // à designação do tipo. As de uma INSTITUIÇÃO ficam como história dela.
+            if ($personal !== null) {
+                $removed['accompaniment_measure_texts'] = $this->eraseAnchoredMeasureTexts($personal);
+            }
+
             $removed['accompaniments_ended'] = $this->endOpenAccompaniments($user);
 
             $this->stripIdentity($user);
@@ -220,6 +230,33 @@ class AnonymiseClosedAccount
         $this->recordExecution($user, $personal, $removed);
 
         return $removed;
+    }
+
+    protected function eraseAnchoredMeasureTexts(Organization $personal): int
+    {
+        $ids = DB::table('interventions')
+            ->where('organization_id', $personal->getKey())
+            ->whereNull('class_id')
+            ->whereNotNull('accompaniment_id')
+            ->pluck('id');
+
+        if ($ids->isEmpty()) {
+            return 0;
+        }
+
+        DB::table('intervention_reviews')->whereIn('intervention_id', $ids)->whereNotNull('notes')->update(['notes' => null]);
+
+        return DB::table('interventions')->whereIn('id', $ids)->update([
+            'motive_label' => null,
+            'strategy_label' => null,
+            'objective' => null,
+            'description' => null,
+            'frequency' => null,
+            'tracking_indicator' => null,
+            'application_context' => null,
+            'class_guidance' => null,
+            'title' => DB::raw("COALESCE(intervention_type_label, 'Medida')"),
+        ]);
     }
 
     /**
