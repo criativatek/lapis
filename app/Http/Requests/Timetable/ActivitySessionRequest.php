@@ -44,6 +44,10 @@ class ActivitySessionRequest extends FormRequest
 
         if ($activity !== null) {
             Gate::forUser($user)->authorize('update', $activity);
+        } elseif (is_string($this->input('activity_ulid')) && $this->input('activity_ulid') !== '') {
+            // Uma atividade que não existe — ou de outra organização, que o âmbito
+            // global esconde — responde como a de um colega: 404, sem distinguir.
+            abort(404);
         }
 
         return true;

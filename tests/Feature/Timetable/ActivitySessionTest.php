@@ -446,7 +446,9 @@ class ActivitySessionTest extends TestCase
 
         $this->putAsTeacher("/activity-sessions/{$foreignSession->ulid}", ['summary' => 'X', 'action' => 'done'])->assertNotFound();
         $this->post('/activity-sessions', ['activity_ulid' => $foreignActivity->ulid, 'occurs_on' => '2026-10-13', 'summary' => 'X', 'action' => 'save'])
-            ->assertSessionHasErrors('activity_ulid');
+            ->assertNotFound();
+        $this->post('/activity-sessions', ['activity_ulid' => '01ARZ3NDEKTSV4RRFFQ69G5FAV', 'occurs_on' => '2026-10-13', 'summary' => 'X', 'action' => 'save'])
+            ->assertNotFound();
 
         $this->assertSame('Alheio.', $foreignSession->refresh()->summary);
     }
