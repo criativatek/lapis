@@ -348,6 +348,20 @@ describe('Dashboard — primeiros passos (E12)', () => {
         vi.mocked(router.delete).mockClear();
     });
 
+    it('para quem só acompanha, os primeiros passos dizem-se opcionais', () => {
+        const wrapper = mount(Dashboard, {
+            props: {
+                teacherName: 'Ana Teste',
+                readiness: { is_ready: false, can_work: true, items: readinessItems, accompaniment_only: true },
+                firstSteps: { dismissed: false, all_done: false, items: steps },
+                dashboard: data(),
+            },
+        });
+
+        expect(wrapper.get('[data-testid="first-steps-optional"]').text()).toContain('Só se for lecionar turmas');
+        expect(mountSteps({ dismissed: false, all_done: false }, false).find('[data-testid="first-steps-optional"]').exists()).toBe(false);
+    });
+
     it('offers to bring the card back only when it was dismissed and steps remain', async () => {
         const dismissed = mountSteps({ dismissed: true, all_done: false }, true);
 
@@ -437,6 +451,30 @@ describe('Dashboard — preparação do ano dispensável', () => {
         await wrapper.get('[data-test="dismiss-readiness"]').trigger('click');
         expect(wrapper.find('[data-testid="readiness-checklist"]').exists()).toBe(false);
         expect(window.localStorage.length).toBe(0);
+    });
+
+    it('quem só acompanha vê turma e perfis como opcionais, num grupo recolhido «Só se for lecionar turmas»', async () => {
+        const wrapper = mountWith({ accompanimentOnly: true });
+        await wrapper.get('[data-test="restore-readiness"]').trigger('click');
+
+        const checklist = wrapper.get('[data-testid="readiness-checklist"]');
+        const main = checklist.get('ol[aria-label="Preparação do ano letivo"]');
+        // Só o essencial é tarefa.
+        expect(main.findAll('li').map((item) => item.attributes('data-tier'))).toEqual(['essential']);
+        expect(checklist.text()).toContain('Para acompanhar alunos basta o ano letivo');
+
+        const optional = checklist.get('[data-testid="readiness-optional"]');
+        expect(optional.element.tagName).toBe('DETAILS');
+        expect(optional.attributes('open')).toBeUndefined();
+        expect(optional.get('summary').text()).toContain('Só se for lecionar turmas');
+        expect(optional.text()).toContain('Perfil de avaliação para este ano');
+    });
+
+    it('sem acompanhamento exclusivo, a lista é a de sempre, sem grupo opcional', () => {
+        const wrapper = mountWith();
+
+        expect(wrapper.find('[data-testid="readiness-optional"]').exists()).toBe(false);
+        expect(wrapper.get('ol[aria-label="Preparação do ano letivo"]').findAll('li')).toHaveLength(2);
     });
 
     it('a ligação repõe a lista', async () => {

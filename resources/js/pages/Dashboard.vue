@@ -188,6 +188,10 @@ function restoreReadiness(): void {
                 <div>
                     <h2 class="text-base font-semibold">Primeiros passos</h2>
                     <p class="mt-1 text-sm text-muted-foreground">Continue quando quiser — nada aqui bloqueia o resto da aplicação.</p>
+                    <!-- Quem vive dos acompanhamentos: estes passos são de turmas e só servem a quem as for lecionar. -->
+                    <p v-if="readiness.accompaniment_only" class="mt-1 text-sm text-muted-foreground" data-testid="first-steps-optional">
+                        Só se for lecionar turmas: para acompanhar alunos não precisa de nenhum destes passos.
+                    </p>
                     <Link :href="gettingStartedHref" class="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline sm:min-h-9" data-test="getting-started-link">
                         Como começar
                     </Link>
@@ -269,6 +273,7 @@ function restoreReadiness(): void {
                 :items="readiness.items"
                 :can-work="true"
                 dismissible
+                :accompaniment-only="readiness.accompaniment_only === true"
                 @dismiss="dismissReadiness"
                 :show-getting-started-link="!showFirstSteps"
                 :getting-started-href="gettingStartedHref"
