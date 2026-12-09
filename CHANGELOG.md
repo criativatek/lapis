@@ -25,6 +25,40 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.233.0] — 2026-12-09
+
+> **Medidas e adaptações do aluno, independentes da turma.** Uma medida, estratégia ou adaptação pode
+> ser associada diretamente ao aluno, no contexto de um acompanhamento, com o mesmo sistema de
+> Estratégias e Medidas — sem um segundo sistema nem duplicação. Uma migração aditiva
+> (`2026_12_16_000100`). Exportação pessoal v35.
+
+### Adicionado
+
+- **Medidas do aluno no Acompanhamento:** «Nova medida» na página do aluno acompanhado, com o mesmo
+  formulário das medidas da turma: tipo e enquadramento legal pela data de início, fundamento, vigência,
+  data de revisão, estratégias, **adaptações necessárias em aula** (um resumo curto, mostrado primeiro a
+  quem leciona), contexto de aplicação, disciplinas a que se aplica e responsáveis.
+- **Mapa de adaptações ao processo de avaliação** do aluno, reunindo as da turma e as do acompanhamento
+  numa só fonte, na página do aluno e na página de medidas da turma.
+- **Consulta rápida na «Evolução do aluno»:** medidas, adaptações em aula e adaptações à avaliação do
+  aluno, só de leitura, para os professores autorizados.
+- **Na turma:** as medidas do acompanhamento que se aplicam à disciplina aparecem num grupo só de leitura
+  em Estratégias e Medidas e no Mapa de Medidas (no ecrã), e as adaptações à avaliação entram no aviso dos
+  elementos de avaliação.
+- **«Continuar esta medida»:** quem passa a acompanhar o aluno pode retomar, de forma expressa, uma medida
+  de um acompanhamento terminado; nada se renova sozinho.
+- **Medidas a rever** do acompanhamento aparecem na visão geral, com ligação direta.
+
+### Segurança e privacidade
+
+- Quem acompanha o aluno lê e escreve as medidas do aluno; os professores das turmas leem só a designação,
+  o nível, o estado, as datas, as estratégias, o contexto e as adaptações do que se aplica à sua
+  disciplina, nunca o fundamento, a descrição nem as revisões. O responsável da organização que não
+  acompanha não lê nada.
+- Os textos novos são guardados cifrados; nada entra na inteligência artificial.
+- **Exportação pessoal v35:** as medidas do aluno viajam com o acompanhamento; numa instituição não se
+  restauram e a pré-visualização diz porquê.
+
 ## [0.232.0] — 2026-12-09
 
 > **Acompanhamento: ajustes à primeira versão.** Três decisões de 2026-12-09 (história dos acompanhamentos
