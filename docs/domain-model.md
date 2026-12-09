@@ -540,8 +540,46 @@ hoje são valores em memória.
 - **`intervention_enrollment`**: os alunos de uma medida de grupo.
 - **`intervention_support_measures`**: as medidas do catálogo legal associadas,
   com o nível e a versão do enquadramento sob a qual foram decididas.
-- **`intervention_reviews`**: acompanhamentos datados, com a apreciação do
-  efeito.
+- **`intervention_reviews`**: acompanhamentos datados. Cada revisão distingue,
+  todos opcionais e independentes (D11): a **apreciação** do efeito
+  (`effectiveness`, linguagem de observação; o valor legado `needs_reformulation`
+  continua legível, com a marca «registo anterior», mas já não se oferece), a
+  **implementação** (`implementation`: como previsto, parcialmente, não foi
+  implementada, ainda não é possível dizer), a **adequação** (`adequacy`:
+  continua adequada, adequada em parte, já não responde, ainda não é possível
+  dizer) e a **decisão fundamentada** (`decision`: manter, reformular, reforçar,
+  reduzir, cessar, propor outra medida), cujo fundamento é a nota da própria
+  revisão (obrigatória para tudo menos «manter»). Ausência é «não avaliada»,
+  nunca um valor negativo. **Nada é derivado nem automático:** uma decisão
+  «cessar» não altera o estado da medida (muda-se por ação própria). O CHECK das
+  três colunas existe só em MySQL.
+
+**Quem uma medida alcança.** Uma única regra,
+`App\Support\Interventions\MeasuresReachingEnrollment` (também exposta como
+`Intervention::forEnrollment()`), decide por `target_type` e nunca por um
+`enrollment_id` nulo: individual → a inscrição nomeada (pivô; a coluna só nas
+linhas antigas sem pivô); grupo → só os participantes; turma → todas as
+inscrições. Todos os leitores por aluno a usam (relatório individual, «Evolução
+do aluno» e, a partir dela, o contexto de IA e os alertas, o relatório de turma,
+a deteção de duplicados `ActiveSupportMeasures`, a pré-visualização da
+importação, o Mapa de Medidas).
+
+**Fim de vigência.** `interventions.expected_end_on` é escrito pelos formulários
+(opcional, nunca antes de `started_on`). Passada a data a medida **não fecha**:
+mostra «vigência terminada — rever» e entra uma vez nas «medidas a rever»
+(`Intervention::needingReview()`, o mesmo mecanismo da data de revisão), até
+haver uma revisão datada em ou depois do fim.
+
+**Adaptações à avaliação à vista** (EE07, derivadas, sem tabela):
+`App\Services\Interventions\AssessmentAdaptations`. Conta medidas com
+`evaluation_adaptation_code` decidido, ou cujo código legal é uma adaptação
+curricular, em estado **«Planeada» ou «Em curso»** (todos os caminhos de criação
+gravam «Planeada»; filtrar só «Em curso» esconderia quase tudo). Concluídas,
+suspensas e canceladas ficam de fora. Com a data do elemento de avaliação conta
+a medida já iniciada e cuja vigência não tinha terminado; sem data (ou no
+documento da turma) a referência é hoje. Só designações do catálogo; nunca
+motivo, objetivo, descrição nem notas. Uma adaptação da turma inteira vem à
+parte e não entra na contagem de alunos.
 - **`report_library_entries`**: biblioteca de dificuldades, estratégias e
   objetivos, partilhada com os Relatórios. A medida guarda cópia do texto
   escolhido, não uma ligação.
