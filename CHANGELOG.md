@@ -53,9 +53,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   quem acompanha, com que responsabilidade, desde quando e a nota partilhada.
 - **Auditoria:** criar, alterar e terminar acompanhamentos, e a abertura da página de um aluno
   acompanhado (uma vez por dia), sempre sem texto nem nomes.
+- **Alterar um acompanhamento depois de criado:** a responsabilidade, o início e o fim previsto.
+  Numa conta pessoal, o titular; numa instituição, quem atribui (o profissional só edita os dois
+  textos). Um fim anterior a hoje termina o acompanhamento; encurtar a vigência retira o acesso no
+  pedido seguinte; o início não anda para depois de registos que dependam dele.
 
 ### Alterado
 
+- **Medidas na área do acompanhamento:** passam a listar-se todas as medidas e estratégias ativas que
+  chegam ao aluno, também as sem enquadramento legal (pela designação do tipo), com nível, estado,
+  início e vigência.
 - **«Alunos»** passa a listar também os alunos que se acompanham, com a indicação da origem.
 - **Limite de alunos do plano:** cada aluno conta uma única vez por organização, tenha as turmas e os
   acompanhamentos que tiver. Os limites não mudaram.
@@ -103,6 +110,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ### Corrigido
 
+- **Mensagens de validação em português** nos formulários da medida e das revisões («vigência até», «data
+  de início», «decisão»…), e **alvos de toque de pelo menos 44 px** no formulário de acompanhamento em
+  ecrãs pequenos.
+- **Um acompanhamento sem apreciação lê-se «Não avaliada»** no histórico, na lista, na «Evolução do aluno»
+  e nos factos do relatório individual; a ausência deixa de parecer um resultado.
 - **Medida dirigida a um grupo:** deixa de aparecer, no relatório individual, na «Evolução do aluno» e
   nas sínteses, a alunos que não pertencem ao grupo; e aparece, como deve, aos que participam. O
   relatório de turma deixa de a contar como medida da turma inteira.

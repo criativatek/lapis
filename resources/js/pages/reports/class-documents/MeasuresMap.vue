@@ -50,6 +50,8 @@ type MeasuresMapDocument = {
     class_wide: { implemented: Item[]; planned: Item[] };
     students: StudentRow[];
     excluded_note: string | null;
+    /** «Enquadramento: DL 54/2018, na redação do …» — null sem medidas enquadradas. */
+    framework_legend?: string | null;
     criteria: string;
     empty_message: string;
     notice: string;
@@ -408,6 +410,7 @@ function studentHeading(student: StudentRow): string {
                 </section>
 
                 <div class="mt-10 space-y-1 border-t border-border pt-4 text-xs text-muted-foreground">
+                    <p v-if="document.framework_legend" data-testid="framework-legend">{{ document.framework_legend }}</p>
                     <p>{{ document.criteria }}</p>
                     <p v-if="document.excluded_note">{{ document.excluded_note }}</p>
                     <p>{{ document.notice }}</p>

@@ -571,6 +571,7 @@ function dimensionClass(state: string): string {
                         </span>
                         <!-- Só quando já FACTUALMENTE registada (§ factual sections). -->
                         <span v-if="row.effectiveness" class="doc-sub"><br />Eficácia observada: {{ row.effectiveness }}</span>
+                        <span v-else-if="row.followup_count > 0" class="doc-sub"><br />Eficácia observada: não avaliada</span>
                     </li>
                 </ol>
             </section>

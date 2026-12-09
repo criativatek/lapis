@@ -28,10 +28,11 @@ class EndAccompaniment
         }
 
         return DB::transaction(function () use ($accompaniment, $by, $reason): Accompaniment {
-            $today = Carbon::today();
-            $endsOn = $accompaniment->starts_on->greaterThan($today) ? $accompaniment->starts_on : $today;
+            // HOJE NA ORGANIZAÇÃO (Organization::today), comparado como datas.
+            $today = Carbon::parse(Accompaniment::todayFor((int) $accompaniment->organization_id)->toDateString());
+            $endsOn = $accompaniment->starts_on->toDateString() > $today->toDateString() ? $accompaniment->starts_on : $today;
 
-            if ($accompaniment->ends_on !== null && $accompaniment->ends_on->lessThan($endsOn)) {
+            if ($accompaniment->ends_on !== null && $accompaniment->ends_on->toDateString() < $endsOn->toDateString()) {
                 $endsOn = $accompaniment->ends_on;
             }
 

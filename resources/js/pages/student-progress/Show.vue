@@ -1815,6 +1815,8 @@ const PURPOSE_LABEL: Record<string, string> = {
                                 <span v-if="row.effectiveness" class="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">
                                     {{ row.effectiveness }}
                                 </span>
+                                <!-- Acompanhamento sem apreciação: ausência nunca parece um resultado. -->
+                                <span v-else class="rounded-full bg-muted px-2 py-0.5 text-muted-foreground">Não avaliada</span>
                                 <span v-if="row.followup_count > 0" class="ml-1 text-muted-foreground">
                                     {{ row.followup_count }}
                                     {{ row.followup_count === 1 ? 'acompanhamento' : 'acompanhamentos' }}

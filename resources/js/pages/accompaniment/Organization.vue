@@ -16,6 +16,7 @@ export type OrganizationRow = {
     ends_on: string | null;
     ended: boolean;
     can_end: boolean;
+    can_edit_terms?: boolean;
 };
 
 export type Props = {
@@ -88,7 +89,12 @@ function end(row: OrganizationRow): void {
                     </div>
                     <Badge variant="secondary">{{ row.ended ? 'Terminado' : 'Em curso' }}</Badge>
                 </div>
-                <Button v-if="row.can_end" variant="outline" size="sm" class="min-h-11" @click="end(row)">Terminar</Button>
+                <div class="flex flex-wrap gap-2">
+                    <Button v-if="row.can_edit_terms" as-child variant="outline" size="sm" class="min-h-11">
+                        <Link :href="`/acompanhamento/${row.ulid}/condicoes`">Responsabilidade e datas</Link>
+                    </Button>
+                    <Button v-if="row.can_end" variant="outline" size="sm" class="min-h-11" @click="end(row)">Terminar</Button>
+                </div>
             </li>
         </ul>
     </div>

@@ -34,6 +34,8 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.students.identification.update' => 'idem — StudentPolicy::editIdentification',
         'accompaniment.edit' => 'quem acompanha, enquanto vigente — AccompanimentPolicy::updateContent (404 aos outros)',
         'accompaniment.update' => 'quem acompanha, enquanto vigente — AccompanimentPolicy::updateContent (404 aos outros)',
+        'accompaniment.terms.edit' => 'o titular numa conta pessoal; quem atribui numa instituição — AccompanimentPolicy::updateTerms (404 aos outros)',
+        'accompaniment.terms.update' => 'idem — AccompanimentPolicy::updateTerms',
         'accompaniment.end' => 'o próprio numa conta pessoal; o responsável numa instituição — AccompanimentPolicy::end (404 aos outros)',
         // Apoios e diário (incremento D): as rotas com `{timetableActivity}` e `{timetableActivitySession}`
         // são só do AUTOR — as políticas respondem 404 a todos os outros (o responsável, os
