@@ -229,7 +229,7 @@ class InitialSetupTest extends TestCase
         $this->inTenant($organization, function () use ($organization, $busy, $newcomer): void {
             $year = AcademicYear::factory()->recycle($organization)->active()->create();
             $subject = Subject::factory()->recycle($organization)->create();
-            $class = SchoolClass::factory()->recycle($organization)->create(['academic_year_id' => $year->id, 'subject_id' => $subject->id]);
+            $class = SchoolClass::factory()->recycle($organization)->create(['academic_year_id' => $year->id, 'subject_id' => $subject->id, 'label' => '7.º A']);
             $class->teachers()->attach($busy, ['role' => 'owner']);
             $enrollment = Enrollment::factory()->recycle($organization)->create([
                 'class_id' => $class->id,
@@ -245,7 +245,7 @@ class InitialSetupTest extends TestCase
             ]);
 
             // O recém-chegado tem uma turma sua, ainda vazia.
-            $own = SchoolClass::factory()->recycle($organization)->create(['academic_year_id' => $year->id, 'subject_id' => $subject->id]);
+            $own = SchoolClass::factory()->recycle($organization)->create(['academic_year_id' => $year->id, 'subject_id' => $subject->id, 'label' => '7.º B']);
             $own->teachers()->attach($newcomer, ['role' => 'owner']);
         });
 
