@@ -65,6 +65,8 @@ export type Props = {
         ending: { ulid: string; student_ulid: string; identification: string; ends_on: string; days_left: number; href: string }[];
         withoutSupport: { ulid: string; student_ulid: string; identification: string; href: string }[];
         events: UpcomingItem[];
+        /** Objetivos «em curso» com o prazo nos próximos 30 dias ou já passado (EE10). */
+        goals?: { ulid: string; student_ulid: string; identification: string; description: string | null; due_on: string; days_left: number; href: string }[];
     };
     reasons: SupportOption[];
     canCreate: boolean;
@@ -148,6 +150,17 @@ const deadlineRows = computed<PendingRow[]>(() => [
         title: row.identification,
         detail: 'Ainda sem apoio marcado no horário',
         action: 'Marcar apoio',
+        href: row.href,
+        class: null,
+    })),
+    ...(props.deadlines.goals ?? []).map((row): PendingRow => ({
+        key: `goal-${row.ulid}`,
+        kind: 'deadline',
+        title: `${row.identification} — ${row.description ?? 'Objetivo'}`,
+        detail: row.days_left < 0
+            ? `Prazo do objetivo passou a ${date(row.due_on)}`
+            : `Prazo do objetivo a ${date(row.due_on)}${row.days_left === 0 ? ' (hoje)' : row.days_left === 1 ? ' (amanhã)' : ` (em ${row.days_left} dias)`}`,
+        action: 'Abrir objetivo',
         href: row.href,
         class: null,
     })),

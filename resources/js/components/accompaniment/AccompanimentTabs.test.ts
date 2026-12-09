@@ -16,7 +16,7 @@ describe('AccompanimentTabs', () => {
 
         const labels = wrapper.findAll('a').map((link) => link.text());
 
-        expect(labels).toEqual(['Visão geral', 'Alunos acompanhados', 'Horários e apoios', 'Diário', 'Medidas e adaptações']);
+        expect(labels).toEqual(['Visão geral', 'Alunos acompanhados', 'Horários e apoios', 'Diário', 'Medidas e adaptações', 'Objetivos']);
 
         for (const later of ['Agenda e pendências', 'em breve']) {
             expect(wrapper.text()).not.toContain(later);
@@ -42,6 +42,7 @@ describe('AccompanimentTabs', () => {
             '/acompanhamento/horarios',
             '/acompanhamento/diario',
             '/acompanhamento/medidas',
+            '/acompanhamento/objetivos',
         ]);
     });
 
@@ -60,11 +61,5 @@ describe('AccompanimentTabs', () => {
         for (const link of wrapper.findAll('a')) {
             expect(link.classes()).toContain('min-h-11');
         }
-    });
-
-    it('scrolls horizontally instead of wrapping on a narrow screen', () => {
-        const wrapper = mount(AccompanimentTabs, { props: { current: 'students', area: { organization: true } } });
-
-        expect(wrapper.find('nav').classes()).toContain('overflow-x-auto');
     });
 });

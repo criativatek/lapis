@@ -4,9 +4,11 @@ import { ChevronDown } from '@lucide/vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import MeasureList from '@/components/accompaniment/MeasureList.vue';
 import type { MeasureRow } from '@/components/accompaniment/MeasureList.vue';
+import StudentGoalsSection from '@/components/accompaniment/StudentGoalsSection.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import type { ObservationOptions, StudentGoal } from '@/lib/studentGoals';
 
 export type ClassRow = {
     label: string;
@@ -69,6 +71,9 @@ export type Props = {
     interventions?: InterventionRow[];
     area: { organization: boolean };
     canEditIdentification?: boolean;
+    /** Objetivos individuais (EE10) e as listas das observações em dois toques. */
+    goals?: StudentGoal[];
+    goalOptions?: ObservationOptions;
 };
 
 defineProps<Props>();
@@ -153,6 +158,16 @@ function date(value: string): string {
                 <div class="px-4 pb-4">
                     <p v-if="measures.length === 0" class="text-sm text-muted-foreground">Não há medidas, estratégias ou adaptações ativas registadas.</p>
                     <MeasureList v-else :measures="measures" />
+                </div>
+            </details>
+
+            <details v-if="goalOptions" class="group rounded-xl border border-border" open data-testid="section-goals">
+                <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
+                    Objetivos
+                    <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div class="px-4 pb-4">
+                    <StudentGoalsSection :student-ulid="student.ulid" :goals="goals ?? []" :options="goalOptions" />
                 </div>
             </details>
 
