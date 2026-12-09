@@ -39,6 +39,7 @@ use App\Services\Reporting\ReportLibraryProvider;
 use App\Support\Interventions\InterventionAuditProperties;
 use App\Support\Interventions\InterventionLegalFramework;
 use App\Support\Interventions\LegalFrameworkResolver;
+use App\Support\Interventions\LegalFrameworkVersionPayload;
 use App\Support\Interventions\PedagogicalText;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageEventType;
@@ -308,6 +309,17 @@ class InterventionController extends Controller
             ),
             'supportMeasureLevels' => $framework->supportMeasureLevels(),
             'evaluationAdaptations' => $framework->evaluationAdaptations(),
+            // EVERY VERSION THAT CAN APPLY, not just today's. The form offers
+            // the catalogue of whichever one the start date falls in, so a
+            // measure planned for January 2027 is framed by the 2027 wording
+            // while today's list is still the 2026 one — and a date moved
+            // across the boundary re-offers the right list. Which list is a
+            // function of the date, decided here; the client only compares a
+            // date with the window written below.
+            'legalFrameworkVersions' => array_map(
+                fn (InterventionLegalFramework $version) => LegalFrameworkVersionPayload::for($version, withTypes: true),
+                $this->frameworks->versionsFor(app(CurrentOrganization::class)->get()),
+            ),
             'effectivenessOptions' => InterventionEffectiveness::options(),
             'implementationOptions' => InterventionImplementation::options(),
             'adequacyOptions' => InterventionAdequacy::options(),
@@ -603,13 +615,14 @@ class InterventionController extends Controller
         $class = $intervention->schoolClass;
         Gate::authorize('update', $class);
 
-        $validated = $this->validatePayload($request);
+        $validated = $this->validatePayload($request, existing: $intervention);
         $type = InterventionType::from($validated['intervention_type']);
         $this->guardCrossReferences($class, $validated);
 
         // The submitted started_on, not today: an intervention edited years
         // later is still read under the law in force when it happened.
         $framework = $this->frameworkFor(Carbon::parse($validated['started_on']));
+        $this->guardFrameworkBoundary($intervention, $framework, $validated);
         $this->guardLegalFramingConflict($framework, $intervention, $type, $validated);
 
         $framing = $this->resolveLegalFraming($framework, $type, $validated, $intervention);
@@ -883,7 +896,7 @@ class InterventionController extends Controller
     /**
      * @return array<string, mixed>
      */
-    protected function validatePayload(Request $request, bool $isCreate = false): array
+    protected function validatePayload(Request $request, bool $isCreate = false, ?Intervention $existing = null): array
     {
         // Compatibility for existing API clients while the create form moves
         // to the plural contract. New clients always send intervention_types.
@@ -1005,22 +1018,39 @@ class InterventionController extends Controller
             $level = $framework->hasLegalTaxonomy() ? $framework->levelFor($code) : null;
 
             if ($level === null) {
-                // Two different silences, and neither may become a rejection
-                // the teacher cannot act on.
-                //
                 // With no legal taxonomy — an organization in a jurisdiction
-                // Lapispro has no framework for — there is no law to place the
-                // measure, so whatever level the record already carried is
-                // kept as-is. Refusing here would make every EDIT of an
-                // existing intervention impossible for those organizations:
-                // the form resends the measures it loaded, and the page offers
-                // no measures to remove them with.
+                // Lapispro has no framework for, or a record dated before the
+                // regime existed — there is no law to place the measure, so
+                // whatever level the record already carried is kept as-is.
+                // Refusing here would make every EDIT of an existing
+                // intervention impossible for those organizations: the form
+                // resends the measures it loaded, and the page offers no
+                // measures to remove them with.
                 //
-                // With a taxonomy that simply does not name this measure (it
-                // was revoked, or belongs to a later regime), the level is
-                // likewise left as submitted rather than invented. The measure
-                // stays readable and editable; what the app must not do is
-                // assert a classification the applicable law does not make.
+                // With a taxonomy that does not name this measure on this date
+                // — it was revoked, never existed in this wording, or belongs
+                // to a later one — the answer depends on whether the record
+                // ALREADY holds it under this very wording:
+                //   - it does: an edit that leaves the date inside the same
+                //     wording keeps a measure the law has since stopped
+                //     listing readable and editable, with the level it was
+                //     recorded at. Nothing is asserted that the law does not
+                //     say;
+                //   - it does not: a NEW association with a measure this
+                //     wording does not name is refused, with a message that
+                //     says which date and which wording. This is what keeps a
+                //     2027 measure from being filed under a 2018-only code,
+                //     and a 2026 one under a measure that did not exist yet.
+                if ($framework->hasLegalTaxonomy() && ! $this->alreadyHolds($existing, $code, $framework)) {
+                    throw ValidationException::withMessages([
+                        "support_measures.{$index}.code" => __('A medida «:measure» não existe no enquadramento legal aplicável a :date (:wording). Escolha uma das medidas desse enquadramento.', [
+                            'measure' => $framework->measureLabel($code),
+                            'date' => Carbon::parse($validated['started_on'])->format('d/m/Y'),
+                            'wording' => $framework->wording(),
+                        ]),
+                    ]);
+                }
+
                 // `intervention_support_measures.support_measure_level` is NOT
                 // NULL, so a submitted level is required here — and there
                 // always is one in practice, because the only way to reach
@@ -1112,6 +1142,61 @@ class InterventionController extends Controller
                 'domain_id' => __('Domínio inválido para esta disciplina.'),
             ]);
         }
+    }
+
+    /**
+     * Whether the intervention being edited already carries `$code` AND would
+     * still be read under `$framework` — the same wording it was recorded
+     * under. A measure carried over a wording boundary is not «already held»:
+     * it was framed by a different law.
+     */
+    protected function alreadyHolds(?Intervention $existing, SupportMeasureCode $code, InterventionLegalFramework $framework): bool
+    {
+        if ($existing === null) {
+            return false;
+        }
+
+        $held = $existing->supportMeasures->contains(fn (InterventionSupportMeasure $measure) => $measure->support_measure_code === $code)
+            || $existing->support_measure_code === $code;
+
+        return $held && $this->frameworkFor($existing->started_on)->code() === $framework->code();
+    }
+
+    /**
+     * An edit must never change which law framed a record.
+     *
+     * Moving the start date of an intervention that already carries a legal
+     * framing across the boundary between two wordings would leave a framing
+     * decided under one law stamped, and validated, under the other. There is
+     * no honest automatic answer — keeping the framing asserts the old law on
+     * a new date; recomputing it rewrites a decision the teacher took — so the
+     * edit stops and says how to proceed: clear the framing, or record a new
+     * measure with the date it really has.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    protected function guardFrameworkBoundary(Intervention $intervention, InterventionLegalFramework $framework, array $validated): void
+    {
+        $framed = $intervention->legal_mapping_source !== null
+            || $intervention->evaluation_adaptation_code !== null
+            || $intervention->supportMeasures->isNotEmpty();
+
+        if (! $framed || ($validated['legal_framing'] ?? null) === 'none') {
+            return;
+        }
+
+        $recorded = $this->frameworkFor($intervention->started_on);
+
+        if ($recorded->code() === $framework->code()) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'started_on' => __('Esta medida foi enquadrada pelo regime «:recorded». A nova data de início pertence a outro regime («:applicable»), por isso o enquadramento registado deixaria de ser coerente. Remova o enquadramento («Remover enquadramento») ou registe uma nova medida com a data pretendida.', [
+                'recorded' => $recorded->wording(),
+                'applicable' => $framework->wording(),
+            ]),
+        ]);
     }
 
     /**
@@ -1347,6 +1432,15 @@ class InterventionController extends Controller
      */
     protected function presentIntervention(Intervention $intervention): array
     {
+        // The wording the record is READ under: its own start date, never
+        // today. A 2026 measure shown in 2027 keeps naming the 2018 text.
+        $framework = $this->frameworkFor($intervention->started_on);
+        $taxonomy = $framework->hasLegalTaxonomy();
+        // The wording in force TODAY, only to say — beside a measure recorded
+        // under an older one — that the law has since stopped listing it. The
+        // record itself is never read through this.
+        $today = $this->frameworkFor(Carbon::today());
+
         return [
             'ulid' => $intervention->ulid,
             'created_batch_ulid' => $intervention->created_batch_ulid,
@@ -1423,24 +1517,46 @@ class InterventionController extends Controller
             // the law framed it, which is what makes a resolution that drifts
             // from the stamp visible instead of silent.
             'legal_framework_code' => $intervention->legal_framework_code,
+            // «DL 54/2018, na redação de …»: which text the record's framing
+            // refers to, shown discreetly beside it. Null when there is no
+            // framing to refer, or no framework to name.
+            'legal_framework_wording' => $taxonomy && ($intervention->hasConfirmedLegalFraming() || $intervention->supportMeasures->isNotEmpty())
+                ? $framework->wording()
+                : null,
             'legal_framing' => $intervention->hasConfirmedLegalFraming() ? [
                 'level' => $intervention->support_measure_level?->value,
                 'level_label' => $intervention->support_measure_level?->label(),
                 'measure' => $intervention->support_measure_code?->value,
-                'measure_label' => $intervention->support_measure_code?->label(),
+                'measure_label' => $intervention->support_measure_code === null
+                    ? null
+                    : $framework->measureLabel($intervention->support_measure_code),
                 'evaluation_adaptation' => $intervention->evaluation_adaptation_code?->value,
                 'evaluation_adaptation_label' => $intervention->evaluation_adaptation_code?->label(),
                 'source' => $intervention->legal_mapping_source?->value,
                 'source_label' => $intervention->legal_mapping_source?->label(),
             ] : null,
-            'support_measures' => $intervention->supportMeasures->map(fn (InterventionSupportMeasure $measure) => [
-                'ulid' => $measure->ulid,
-                'level' => $measure->support_measure_level->value,
-                'level_label' => $measure->support_measure_level->label(),
-                'code' => $measure->support_measure_code->value,
-                'code_label' => $measure->support_measure_code->label(),
-                'source' => $measure->legal_mapping_source?->value,
-            ])->all(),
+            'support_measures' => $intervention->supportMeasures->map(function (InterventionSupportMeasure $measure) use ($framework, $today) {
+                $reference = $framework->legalReferenceFor($measure->support_measure_code);
+                $current = $today->code() === $framework->code() ? null : $today->legalReferenceFor($measure->support_measure_code);
+
+                return [
+                    'ulid' => $measure->ulid,
+                    'level' => $measure->support_measure_level->value,
+                    'level_label' => $measure->support_measure_level->label(),
+                    'code' => $measure->support_measure_code->value,
+                    'code_label' => $framework->measureLabel($measure->support_measure_code),
+                    'source' => $measure->legal_mapping_source?->value,
+                    // Where the diploma names it, in the wording that framed
+                    // it — null when that wording does not name it at all.
+                    'citation' => $reference?->citation(),
+                    // «Revogada» / «Deixou de ser uma medida» NO REGIME ATUAL —
+                    // said beside the measure as it was recorded, which is
+                    // never hidden or rewritten because the law moved on.
+                    'current_status_label' => $current !== null && ! $current->status->isSelectable()
+                        ? $current->status->label()
+                        : null,
+                ];
+            })->all(),
             // Newest first, which is how the model orders them. The detail
             // screen reverses it to read the story forwards (§29).
             'reviews' => $intervention->reviews->map(fn (InterventionReview $review) => [

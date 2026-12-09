@@ -7,12 +7,12 @@ use Carbon\CarbonInterface;
 /**
  * Every legal framework Lapispro knows how to apply.
  *
- * One entry today. The announced revision of the Portuguese regime becomes a
- * second entry, with its own effective dates, once its final text exists — not
- * a rewrite of anything here. No date for it is written down anywhere in this
- * codebase: a proposal has no commencement until it has one, and guessing at
- * one is how speculative law ends up in front of a teacher. Another country
- * becomes an entry too. Neither touches the pedagogical catalogue.
+ * Two entries today, both the Portuguese regime: the wording in force until
+ * 2026-12-31 and the one Decreto-Lei n.º 208/2026 brings from 2027-01-01. Each
+ * has its own code and its own dates, and a record is read under the one its
+ * date falls in. A further amendment becomes a third entry, not a rewrite of
+ * either; another country becomes an entry too. Neither touches the
+ * pedagogical catalogue.
  *
  * No fictitious frameworks: a jurisdiction is only listed once its rules have
  * actually been read and encoded.
@@ -33,6 +33,7 @@ final class LegalFrameworkRegistry
     {
         $this->frameworks = $frameworks ?? [
             new PortugalInclusiveEducationFramework,
+            new PortugalInclusiveEducationFramework2027,
         ];
     }
 
@@ -86,6 +87,38 @@ final class LegalFrameworkRegistry
         }
 
         return $applicable[0] ?? null;
+    }
+
+    /**
+     * Every version of a jurisdiction's regime that may be applied to something,
+     * oldest first — the versions a form needs in hand to offer the catalogue of
+     * whichever one the start date it is given falls in.
+     *
+     * The same status guard as find(): a draft is never in this list, however
+     * early it is registered.
+     *
+     * @return list<InterventionLegalFramework>
+     */
+    public function versionsFor(string $jurisdiction): array
+    {
+        $normalised = self::normalise($jurisdiction);
+
+        if ($normalised === null) {
+            return [];
+        }
+
+        $versions = array_values(array_filter(
+            $this->frameworks,
+            fn (InterventionLegalFramework $framework) => $framework->status()->isApplicable()
+                && $framework->jurisdiction() === $normalised,
+        ));
+
+        usort($versions, fn (InterventionLegalFramework $a, InterventionLegalFramework $b) => strcmp(
+            (string) $a->validFrom()?->toDateString(),
+            (string) $b->validFrom()?->toDateString(),
+        ));
+
+        return $versions;
     }
 
     /**

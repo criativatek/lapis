@@ -23,7 +23,7 @@ use Tests\TestCase;
 use ZipArchive;
 
 /**
- * Os acompanhamentos na exportação pessoal e no restauro (E13, esquema v32).
+ * Os acompanhamentos na exportação pessoal e no restauro (E13, esquema v33).
  * A exportação de um profissional leva SÓ os seus; o restauro numa conta pessoal
  * devolve-os à mesma conta (incluindo alunos sem inscrição); numa instituição NÃO
  * se restauram — as atribuições são o estado do destino. Exportação e importação
@@ -144,12 +144,12 @@ class AccompanimentPortabilityTest extends TestCase
     // ------------------------------------------------------------- exportação
 
     #[Test]
-    public function the_export_is_schema_32_and_carries_only_the_exporters_accompaniments_with_the_documented_shape(): void
+    public function the_export_is_schema_33_and_carries_only_the_exporters_accompaniments_with_the_documented_shape(): void
     {
         $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
 
-        $this->assertSame(32, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(32, $backup['schema_version']);
+        $this->assertSame(33, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(33, $backup['schema_version']);
         $this->assertContains('accompaniments', $backup['capabilities']);
         $this->assertCount(3, $backup['accompaniments']);
 
@@ -321,7 +321,7 @@ class AccompanimentPortabilityTest extends TestCase
 
         $older = $this->rewriteBackup($file, function (array $json): array {
             unset($json['accompaniments']);
-            $json['schema_version'] = 31;
+            $json['schema_version'] = 32;
             $json['capabilities'] = array_values(array_diff($json['capabilities'], ['accompaniments']));
 
             return $json;
@@ -346,7 +346,7 @@ class AccompanimentPortabilityTest extends TestCase
         [$actor, $destination] = $this->freshPersonal();
 
         $newer = $this->rewriteBackup($file, function (array $json): array {
-            $json['schema_version'] = 33;
+            $json['schema_version'] = 34;
 
             return $json;
         });

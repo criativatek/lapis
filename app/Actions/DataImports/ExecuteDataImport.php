@@ -164,7 +164,7 @@ class ExecuteDataImport
             $studentModels = $this->writeStudents($rows['students'], $organization);
             $enrollmentSummary = $this->writeEnrollments($rows['enrollments'], $classModels, $studentModels);
 
-            // Schema v32 (E13) — the actor's own accompaniments, after the students
+            // Schema v33 (E13) — the actor's own accompaniments, after the students
             // they point at (new ∪ existing). A student with no class is created here.
             $accompanimentsCreated = $this->accompanimentsWriter->write(
                 $rows['accompaniments'] ?? [], $canonical['accompaniments'] ?? [], $studentModels['byUlid'], $organization, $actor,

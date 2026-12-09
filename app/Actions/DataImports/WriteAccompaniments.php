@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * Writes the `accompaniments` tier a validated backup's plan already classified
- * (schema v32). Only `new` rows are written; `unsupported` (an institution),
+ * (schema v33). Only `new` rows are written; `unsupported` (an institution),
  * `existing`, `conflict` and `invalid` rows are skipped like everywhere else in
  * the pipeline.
  *

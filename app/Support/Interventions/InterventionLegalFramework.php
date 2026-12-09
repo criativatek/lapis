@@ -44,6 +44,14 @@ interface InterventionLegalFramework
      */
     public function legalReference(): string;
 
+    /**
+     * The short form of the citation a screen or a printed sheet puts next to a
+     * measure — «DL 54/2018, na redação do DL 208/2026». Names the wording that
+     * framed the record, which is what a reader needs to know when two records
+     * of the same measure read differently.
+     */
+    public function wording(): string;
+
     /** When this version entered into force; null when it predates what we know. */
     public function validFrom(): ?CarbonInterface;
 
@@ -84,8 +92,7 @@ interface InterventionLegalFramework
      * The level this version of the law puts a measure at, or null when this
      * version does not name it at all (it was introduced later, or revoked).
      *
-     * This is the authority. SupportMeasureCode::currentPortugueseLevel() is a
-     * convenience for today; a record from 2026 read in 2030 must come through
+     * This is the authority: a record from 2026 read in 2030 must come through
      * here, with the framework resolved from its own date.
      */
     public function levelFor(SupportMeasureCode $measure): ?SupportMeasureLevel;
@@ -95,6 +102,14 @@ interface InterventionLegalFramework
      * diploma's own designation — or null when it does not name it.
      */
     public function legalReferenceFor(SupportMeasureCode $measure): ?LegalReference;
+
+    /**
+     * The name this version gives a measure on screen. Usually the catalogue's
+     * own label; a version that renames a measure (the code is stable, the
+     * wording is not) answers with its own words, so a 2027 record is read in
+     * 2027's terms and a 2026 one in 2026's.
+     */
+    public function measureLabel(SupportMeasureCode $measure): string;
 
     /**
      * Whether this framework has a legal taxonomy at all. False means the UI
