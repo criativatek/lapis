@@ -228,6 +228,52 @@ final class StudentGoalReader
     }
 
     /**
+     * DIÁRIO COM ETIQUETAS (decisão 4 do contributo 1): os objetivos que o AUTOR de uma
+     * sessão pode marcar como «trabalhados», por aluno — os ATIVOS (âncora em vigor) dos
+     * alunos que ele acompanha HOJE, a mesma regra de `forStudent()` e de StudentGoalPolicy.
+     * Um aluno que o autor não acompanha hoje não tem nenhum. Duas consultas, seja qual for o
+     * número de alunos.
+     *
+     * @param  array<int, int>  $studentIds
+     * @return array<int, list<StudentGoal>> por id do aluno
+     */
+    public function workableInSessions(User $author, array $studentIds): array
+    {
+        if ($studentIds === []) {
+            return [];
+        }
+
+        $accompanied = Accompaniment::query()
+            ->current()
+            ->forProfessional($author)
+            ->whereIn('student_id', $studentIds)
+            ->pluck('student_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($accompanied === []) {
+            return [];
+        }
+
+        $goals = StudentGoal::query()
+            ->whereIn('student_id', $accompanied)
+            ->whereIn('accompaniment_id', Accompaniment::query()->current()->select('id'))
+            ->orderBy('id')
+            ->limit(self::MAX_ROWS)
+            ->get();
+
+        $result = [];
+
+        foreach ($this->sortForReading($goals) as $goal) {
+            $result[(int) $goal->student_id][] = $goal;
+        }
+
+        return $result;
+    }
+
+    /**
      * Os profissionais que podem ser responsáveis por um objetivo deste aluno: quem o
      * acompanha hoje.
      *

@@ -151,6 +151,17 @@ class StudentGoal extends Model
     }
 
     /**
+     * As sessões do diário em que o objetivo foi TRABALHADO (decisão 4 do contributo 1).
+     *
+     * @return BelongsToMany<TimetableActivitySession, $this>
+     */
+    public function workedInSessions(): BelongsToMany
+    {
+        return $this->belongsToMany(TimetableActivitySession::class, 'timetable_activity_session_goals', 'student_goal_id', 'timetable_activity_session_id')
+            ->withTimestamps();
+    }
+
+    /**
      * ATIVO: a âncora está em vigor. Um objetivo de um acompanhamento terminado é
      * história — consulta-se, não se escreve.
      */

@@ -2,12 +2,16 @@
 
 namespace App\Services\Timetable;
 
+use App\Models\DiaryTag;
+use App\Models\StudentGoal;
+use App\Models\StudentGoalObservation;
 use App\Models\TimetableActivity;
 use App\Models\TimetableActivityParticipant;
 use App\Models\TimetableActivitySession;
 use App\Models\TimetableActivitySessionParticipant;
 use App\Models\User;
 use App\Services\Accompaniment\AccompaniedMeasures;
+use App\Services\Accompaniment\StudentGoalReader;
 use Carbon\CarbonImmutable;
 
 /**
@@ -21,6 +25,11 @@ use Carbon\CarbonImmutable;
  * outros leem passa por `SupportStudentSlice`. Por isso recebe só linhas de
  * sessões e atividades DESSE autor.
  *
+ * DIÁRIO COM ETIQUETAS (decisão 4 do contributo 1): as etiquetas da sessão, e por aluno a
+ * apreciação, os objetivos trabalhados e os objetivos que o autor pode escolher (os ativos dos
+ * alunos que acompanha hoje — StudentGoalReader), com a marca dos que já registou a partir
+ * desta sessão.
+ *
  * CONSTANTE EM CONSULTAS: carrega de uma vez as sessões (com os alunos, as
  * medidas ligadas e o reagendamento), as atividades (com os participantes) e as
  * medidas ativas de todos os alunos da lista. Uma ocorrência que ninguém
@@ -28,7 +37,10 @@ use Carbon\CarbonImmutable;
  */
 final class SupportDiaryPresenter
 {
-    public function __construct(private readonly AccompaniedMeasures $measures) {}
+    public function __construct(
+        private readonly AccompaniedMeasures $measures,
+        private readonly StudentGoalReader $goals,
+    ) {}
 
     /**
      * @param  list<array<string, mixed>>  $rows  linhas de ActivitySessionPresenter
@@ -46,7 +58,10 @@ final class SupportDiaryPresenter
         $sessions = TimetableActivitySession::query()
             ->where('user_id', $author->getKey())
             ->whereIn('ulid', $sessionUlids)
-            ->with(['participants.student.identity', 'interventions:id,ulid', 'rescheduledTo', 'rescheduledFrom'])
+            ->with([
+                'participants.student.identity', 'interventions:id,ulid', 'rescheduledTo', 'rescheduledFrom',
+                'tags:id,ulid,label,archived_at', 'workedGoals:id,ulid,student_id',
+            ])
             ->get()
             ->keyBy('ulid');
 
@@ -71,6 +86,20 @@ final class SupportDiaryPresenter
         }
 
         $measuresByStudent = $this->measures->forStudents(array_keys($studentIds), $author);
+        $goalsByStudent = $this->goals->workableInSessions($author, array_keys($studentIds));
+
+        // As observações que o autor já registou A PARTIR destas sessões: «já registado».
+        $observed = [];
+
+        if ($sessions->isNotEmpty() && $goalsByStudent !== []) {
+            StudentGoalObservation::query()
+                ->whereIn('timetable_activity_session_id', $sessions->pluck('id')->all())
+                ->where('created_by', $author->getKey())
+                ->get(['student_goal_id', 'timetable_activity_session_id'])
+                ->each(function (StudentGoalObservation $observation) use (&$observed): void {
+                    $observed[(int) $observation->timetable_activity_session_id.'|'.(int) $observation->student_goal_id] = true;
+                });
+        }
 
         $result = [];
 
@@ -88,6 +117,10 @@ final class SupportDiaryPresenter
             }
 
             $selected = $session === null ? [] : $session->interventions->pluck('ulid')->all();
+            $participants = array_map(
+                fn (array $participant): array => $participant + $this->goalsOf($participant, $session, $goalsByStudent, $observed),
+                $participants,
+            );
 
             $result[] = $row + [
                 'modality' => $activity?->modality?->value,
@@ -116,6 +149,9 @@ final class SupportDiaryPresenter
                 ),
                 'measure_options' => array_values($options),
                 'measure_ulids' => array_values(array_filter($selected, fn ($ulid): bool => is_string($ulid))),
+                'tags' => $session === null ? [] : array_values($session->tags
+                    ->map(fn (DiaryTag $tag): array => ['ulid' => $tag->ulid, 'label' => (string) $tag->label])
+                    ->all()),
             ];
         }
 
@@ -215,6 +251,37 @@ final class SupportDiaryPresenter
     }
 
     /**
+     * Os objetivos de um aluno nesta linha: os que o autor pode escolher (ativos, de alunos que
+     * acompanha hoje) e os que a sessão já marcou como trabalhados.
+     *
+     * @param  array<string, mixed>  $participant
+     * @param  array<int, list<StudentGoal>>  $goalsByStudent
+     * @param  array<string, true>  $observed
+     * @return array{goal_ulids: list<string>, goal_options: list<array<string, mixed>>}
+     */
+    private function goalsOf(array $participant, ?TimetableActivitySession $session, array $goalsByStudent, array $observed): array
+    {
+        $studentId = (int) $participant['student_id'];
+        $sessionId = $session === null ? 0 : (int) $session->getKey();
+
+        $worked = $session === null ? [] : array_values($session->workedGoals
+            ->filter(fn (StudentGoal $goal): bool => (int) $goal->student_id === $studentId)
+            ->pluck('ulid')
+            ->all());
+
+        return [
+            'goal_ulids' => $worked,
+            'goal_options' => array_map(fn (StudentGoal $goal): array => [
+                'ulid' => $goal->ulid,
+                'description' => (string) $goal->description,
+                'area' => $goal->area?->value,
+                'area_label' => $goal->area?->label(),
+                'observed' => isset($observed[$sessionId.'|'.(int) $goal->getKey()]),
+            ], $goalsByStudent[$studentId] ?? []),
+        ];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function recorded(TimetableActivitySessionParticipant $participant): array
@@ -225,6 +292,7 @@ final class SupportDiaryPresenter
             'identification' => $participant->student->identificationLabel(),
             'presence' => $participant->presence->value,
             'presence_label' => $participant->presence->label(),
+            'appraisal' => $participant->appraisal?->value,
             'observation' => $participant->observation,
             'share' => (bool) $participant->share_with_class_teachers,
             'recorded' => true,
@@ -242,6 +310,7 @@ final class SupportDiaryPresenter
             'identification' => $participant->student->identificationLabel(),
             'presence' => null,
             'presence_label' => null,
+            'appraisal' => null,
             'observation' => null,
             'share' => false,
             'recorded' => false,

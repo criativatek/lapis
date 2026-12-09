@@ -43,6 +43,7 @@ use App\Http\Controllers\CorrectionImportController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DataExportController;
 use App\Http\Controllers\DataImportController;
+use App\Http\Controllers\DiaryTagController;
 use App\Http\Controllers\EnrollmentController;
 use App\Http\Controllers\EnrollmentExceptionController;
 use App\Http\Controllers\EvaluationSheetCompareController;
@@ -679,6 +680,14 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('diario/exportar', [AccompanimentDiaryController::class, 'export'])->name('diary.export');
         Route::post('diario/sessoes', [AccompanimentDiaryController::class, 'store'])->name('diary.sessions.store');
         Route::put('diario/sessoes/{timetableActivitySession}', [AccompanimentDiaryController::class, 'update'])->name('diary.sessions.update');
+        // Etiquetas do diário (decisão 4 do contributo 1): as do sistema e as PESSOAIS de cada um
+        // — DiaryTagPolicy responde 404 a quem tente tocar nas de outra pessoa.
+        Route::get('etiquetas', [DiaryTagController::class, 'index'])->name('diary-tags.index');
+        Route::post('etiquetas', [DiaryTagController::class, 'store'])->name('diary-tags.store');
+        Route::put('etiquetas/{diaryTag}', [DiaryTagController::class, 'update'])->name('diary-tags.update');
+        Route::post('etiquetas/{diaryTag}/arquivar', [DiaryTagController::class, 'archive'])->name('diary-tags.archive');
+        Route::post('etiquetas/{diaryTag}/reativar', [DiaryTagController::class, 'restore'])->name('diary-tags.restore');
+        Route::put('etiquetas/{diaryTag}/preferencia', [DiaryTagController::class, 'preference'])->name('diary-tags.preference');
         Route::get('alunos/{student}', [AccompaniedStudentController::class, 'show'])->name('students.show');
         Route::get('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'editIdentification'])->name('students.identification.edit');
         Route::put('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'updateIdentification'])->name('students.identification.update');

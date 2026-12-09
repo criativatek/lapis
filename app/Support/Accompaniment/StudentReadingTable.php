@@ -77,6 +77,18 @@ final class StudentReadingTable
 
     public const GOALS_HISTORY_DETAIL = 'goals_history_detail';
 
+    // Diário com etiquetas (contributo 1, decisão 4) — SupportDiaryPresenter, SupportStudentSlice,
+    // DiaryTagLibrary.
+    public const DIARY_SESSION_TAGS = 'diary_session_tags';
+
+    public const DIARY_APPRAISAL = 'diary_appraisal';
+
+    public const DIARY_WORKED_GOALS = 'diary_worked_goals';
+
+    public const DIARY_PERSONAL_TAGS = 'diary_personal_tags';
+
+    public const DIARY_SYSTEM_TAGS = 'diary_system_tags';
+
     /**
      * @var array<string, array{accompanying: bool, class_teacher: bool, reason: string}>
      */
@@ -110,6 +122,11 @@ final class StudentReadingTable
         self::GOALS_PRIVATE_DETAIL => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Situação inicial, resultado pretendido, critérios, indicador, observações (valores, níveis e notas) e revisões (decisões e fundamentos): nunca saem com a partilha.'],
         self::GOALS_HISTORY => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Um objetivo cuja âncora terminou é história: quem acompanha hoje o aluno lê a existência, a área, o período, o estado, o autor e o que foi partilhado — como a história dos acompanhamentos.'],
         self::GOALS_HISTORY_DETAIL => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'O conteúdo não partilhado de um objetivo que é história lê-o só quem o escreveu; nunca se escreve.'],
+        self::DIARY_SESSION_TAGS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'As etiquetas de uma sessão são do autor, como o sumário: dizem o que se trabalhou com o grupo, não sobre um aluno — quem acompanha lê a fatia do aluno, não o registo da sessão.'],
+        self::DIARY_APPRAISAL => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'A apreciação da sessão sobre UM aluno é da fatia dele: lê-a quem o acompanha hoje (de qualquer autor). Não se partilha com os professores da turma — nem por omissão, nem com a observação partilhada.'],
+        self::DIARY_WORKED_GOALS => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Os objetivos de UM aluno trabalhados numa sessão são da fatia dele: quem o acompanha hoje lê-os (a descrição segundo as regras GOALS_*). Os professores da turma leem só os objetivos partilhados, nunca as sessões em que foram trabalhados.'],
+        self::DIARY_PERSONAL_TAGS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'As etiquetas pessoais são do seu dono — nem o responsável da organização nem os colegas as leem (404).'],
+        self::DIARY_SYSTEM_TAGS => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'As etiquetas do sistema são vocabulário global e só de leitura — não dizem nada sobre nenhum aluno; cada pessoa as pode marcar como favoritas ou esconder.'],
     ];
 
     public static function accompanyingMayRead(string $type): bool

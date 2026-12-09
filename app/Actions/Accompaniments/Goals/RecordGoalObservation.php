@@ -37,6 +37,9 @@ class RecordGoalObservation
             'autonomy_level' => ($data['autonomy_level'] ?? null) ?: null,
             'performance' => ($data['performance'] ?? null) ?: null,
             'note' => $note === '' ? null : $note,
+            // Do Diário (decisão 4): a sessão em que a apreciação foi feita. Os pedidos da
+            // página do objetivo nunca a trazem (StudentGoalRules não a deixa passar).
+            'timetable_activity_session_id' => isset($data['timetable_activity_session_id']) ? (int) $data['timetable_activity_session_id'] : null,
             'created_by' => $by->getKey(),
         ])->save();
 

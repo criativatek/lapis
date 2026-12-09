@@ -114,6 +114,8 @@ class AnonymiseClosedAccount
             'lesson_reminders' => 0,
             'accompaniments_ended' => 0,
             'accompaniment_texts' => 0,
+            'diary_tag_texts' => 0,
+            'diary_tag_preferences' => 0,
         ];
 
         // ---- Files first: their paths are attributes of rows about to go. ----
@@ -227,6 +229,23 @@ class AnonymiseClosedAccount
                 $removed['goal_texts'] = $this->eraseGoalTexts($personal);
             }
 
+            // O DIÁRIO COM ETIQUETAS (decisão 4 do contributo 1). As etiquetas pessoais da conta
+            // pessoal perdem o texto (nome e frase) e ficam arquivadas — as sessões continuam a
+            // apontar para elas, como esqueleto; as apreciações saem com os outros textos das
+            // sessões (eraseSupportTexts). As favoritas e escondidas são configuração pessoal:
+            // saem em TODAS as organizações. Numa instituição as etiquetas ficam como estão,
+            // com as sessões que as usaram.
+            if ($personal !== null) {
+                $removed['diary_tag_texts'] = DB::table('diary_tags')
+                    ->where('organization_id', $personal->getKey())
+                    ->where('user_id', $user->getKey())
+                    ->update(['label' => null, 'default_sentence' => null, 'archived_at' => now()]);
+            }
+
+            $removed['diary_tag_preferences'] = DB::table('diary_tag_preferences')
+                ->where('user_id', $user->getKey())
+                ->delete();
+
             $removed['accompaniments_ended'] = $this->endOpenAccompaniments($user);
 
             $this->stripIdentity($user);
@@ -289,7 +308,7 @@ class AnonymiseClosedAccount
 
         DB::table('timetable_activity_session_participants')
             ->whereIn('timetable_activity_session_id', $sessionIds)
-            ->update(['observation' => null, 'share_with_class_teachers' => false]);
+            ->update(['observation' => null, 'appraisal' => null, 'share_with_class_teachers' => false]);
 
         return DB::table('timetable_activity_sessions')
             ->whereIn('id', $sessionIds)
