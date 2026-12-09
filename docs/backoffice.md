@@ -425,7 +425,7 @@ nem versões de plano.
 1. Garantir que a chave existe na base de dados: correr o semeador de referência
    (`ReferenceDataSeeder`). Só cria a linha do módulo; **não publica nenhuma versão de
    plano**, porque a composição dos planos não muda.
-2. Em `Admin > Contas > (a organização) > Capacidades`, atribuir a capacidade
+2. Na ficha comercial da conta (backoffice), atribuir diretamente a capacidade
    «Acompanhamento» com duração e motivo; ou emitir um código em `Admin > Capacidades`
    com essa capacidade, que a organização resgata na sua página de Plano. Quando a
    atribuição termina ou é revogada, a área fecha (403 «módulo indisponível»); os dados
