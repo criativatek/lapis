@@ -2038,7 +2038,7 @@ class GenerateDataExport
      *
      * @param  Collection<int, Accompaniment>  $accompaniments
      * @param  Collection<int, Student>  $students  the students of the exporter's classes
-     * @return list<array<string, mixed>>
+     * @return array<int, array<string, mixed>>
      */
     protected function accompanimentRows(Collection $accompaniments, Collection $students, User $user): array
     {
@@ -2772,7 +2772,7 @@ class GenerateDataExport
      * @param  Collection<int, AssessmentMoment>|null  $assessmentMoments
      * @param  array<string, string>  $sheetBlockOf  Pauta ulid => the zip entry that holds its payload
      * @param  bool  $omitSheets  leave out the Pautas and the moments, whole (they did not fit)
-     * @param  list<array<string, mixed>>  $accompanimentRows  schema v31: the exporter's own accompaniments
+     * @param  array<int, array<string, mixed>>  $accompanimentRows  schema v31: the exporter's own accompaniments
      */
     protected function technicalBackup(
         Organization $organization,

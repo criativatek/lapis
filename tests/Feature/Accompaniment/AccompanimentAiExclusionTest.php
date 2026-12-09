@@ -11,6 +11,7 @@ use App\Models\OrganizationModuleOverride;
 use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use App\Models\SchoolClass;
+use App\Models\Student;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Services\Ai\Providers\FakeAiTextProvider;
@@ -103,7 +104,7 @@ class AccompanimentAiExclusionTest extends TestCase
                 'purpose' => self::PURPOSE, 'shared_note' => self::NOTE,
             ]);
 
-            $alone = \App\Models\Student::factory()->recycle($this->organization)->create();
+            $alone = Student::factory()->recycle($this->organization)->create();
             $alone->identity()->create(['organization_id' => $this->organization->id, 'display_name' => self::UNENROLLED]);
             Accompaniment::factory()->recycle($this->organization)->create([
                 'student_id' => $alone->id, 'user_id' => $this->teacher->id, 'assigned_by' => $this->teacher->id,

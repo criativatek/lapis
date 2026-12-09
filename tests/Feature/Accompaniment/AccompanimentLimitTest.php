@@ -3,6 +3,7 @@
 namespace Tests\Feature\Accompaniment;
 
 use App\Models\Accompaniment;
+use App\Models\AccompanimentResponsibility;
 use App\Models\Enrollment;
 use App\Models\Organization;
 use App\Models\SchoolClass;
@@ -67,7 +68,7 @@ class AccompanimentLimitTest extends TestCase
     {
         $student = $this->enrolled($this->organization, $this->class, 'Aluno Duplo');
         $this->accompany($this->organization, $student, $this->owner, $this->owner);
-        $this->accompany($this->organization, $student, $this->owner, $this->owner, ['responsibility' => \App\Models\AccompanimentResponsibility::Tutoring]);
+        $this->accompany($this->organization, $student, $this->owner, $this->owner, ['responsibility' => AccompanimentResponsibility::Tutoring]);
 
         $other = $this->makeClass($this->organization, '8.º B', [$this->owner->id => 'owner']);
         $this->inTenant($this->organization, fn () => Enrollment::factory()->recycle($this->organization)->create([

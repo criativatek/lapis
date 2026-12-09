@@ -83,8 +83,9 @@ final class StudentAccess
      */
     public function scopeAccompaniedBy(Builder $query, User $user): void
     {
-        $query->whereHas('accompaniments', fn (Builder $accompaniments) => $accompaniments
-            ->current()
-            ->forProfessional($user));
+        $query->whereIn(
+            $query->getModel()->qualifyColumn('id'),
+            Accompaniment::query()->current()->forProfessional($user)->select('student_id'),
+        );
     }
 }

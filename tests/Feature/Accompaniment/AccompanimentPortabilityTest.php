@@ -3,11 +3,11 @@
 namespace Tests\Feature\Accompaniment;
 
 use App\Models\Accompaniment;
+use App\Models\AccompanimentResponsibility;
 use App\Models\DataExport;
 use App\Models\DataImport;
 use App\Models\Enrollment;
 use App\Models\Organization;
-use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Import\Backup\BuildImportPlan;
@@ -15,6 +15,7 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Import\Backup\BackupSchemaCompatibility;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
@@ -61,7 +62,7 @@ class AccompanimentPortabilityTest extends TestCase
             'purpose' => 'FINALIDADE-A', 'shared_note' => 'NOTA-A',
         ]);
         $this->accompany($this->personal, $this->initialsOnly, $this->owner, $this->owner, [
-            'purpose' => 'FINALIDADE-B', 'shared_note' => null, 'responsibility' => \App\Models\AccompanimentResponsibility::Tutoring,
+            'purpose' => 'FINALIDADE-B', 'shared_note' => null, 'responsibility' => AccompanimentResponsibility::Tutoring,
         ]);
         $this->accompany($this->personal, $this->ended, $this->owner, $this->owner, [
             'purpose' => 'FINALIDADE-C', 'ended_at' => now(), 'ends_on' => '2026-10-01',
@@ -270,7 +271,7 @@ class AccompanimentPortabilityTest extends TestCase
             $this->assertNotNull($rows['FINALIDADE-C']->ended_at);
             $this->assertSame('2026-10-01', $rows['FINALIDADE-C']->ends_on->toDateString());
             // Encrypted at rest in the destination too.
-            $this->assertStringNotContainsString('FINALIDADE-A', (string) \Illuminate\Support\Facades\DB::table('accompaniments')->where('id', $rows['FINALIDADE-A']->id)->value('purpose'));
+            $this->assertStringNotContainsString('FINALIDADE-A', (string) DB::table('accompaniments')->where('id', $rows['FINALIDADE-A']->id)->value('purpose'));
         });
 
         $this->assertSame(3, $import->fresh()->summary['accompaniments_created']);

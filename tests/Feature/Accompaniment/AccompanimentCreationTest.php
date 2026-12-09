@@ -3,6 +3,7 @@
 namespace Tests\Feature\Accompaniment;
 
 use App\Models\Accompaniment;
+use App\Models\AccompanimentResponsibility;
 use App\Models\AuditEvent;
 use App\Models\Enrollment;
 use App\Models\Organization;
@@ -10,6 +11,7 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
@@ -73,7 +75,7 @@ class AccompanimentCreationTest extends TestCase
             'purpose' => 'FINALIDADE-EM-CLARO', 'shared_note' => 'NOTA-EM-CLARO',
         ]);
 
-        $raw = \Illuminate\Support\Facades\DB::table('accompaniments')->first();
+        $raw = DB::table('accompaniments')->first();
 
         $this->assertStringNotContainsString('FINALIDADE-EM-CLARO', (string) $raw->purpose);
         $this->assertStringNotContainsString('NOTA-EM-CLARO', (string) $raw->shared_note);
@@ -173,7 +175,7 @@ class AccompanimentCreationTest extends TestCase
     #[Test]
     public function successive_accompaniments_of_the_same_student_are_allowed_after_one_ends(): void
     {
-        $first = $this->accompany($this->personal, $this->student, $this->owner, $this->owner, ['responsibility' => \App\Models\AccompanimentResponsibility::Tutoring]);
+        $first = $this->accompany($this->personal, $this->student, $this->owner, $this->owner, ['responsibility' => AccompanimentResponsibility::Tutoring]);
 
         $this->actAs($this->owner, $this->personal)->post("/acompanhamento/{$first->ulid}/terminar")->assertRedirect();
 

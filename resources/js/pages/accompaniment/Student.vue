@@ -141,7 +141,7 @@ function date(value: string): string {
                             {{ row.responsibility_label }} · desde {{ date(row.starts_on) }}
                             <template v-if="row.ends_on"> até {{ date(row.ends_on) }}</template>
                         </p>
-                        <p v-if="row.shared_note && !row.is_own" class="whitespace-pre-line rounded-md bg-muted/40 p-2 text-xs">{{ row.shared_note }}</p>
+                        <p v-if="row.shared_note && row.ulid !== own.ulid" class="whitespace-pre-line rounded-md bg-muted/40 p-2 text-xs">{{ row.shared_note }}</p>
                     </li>
                 </ul>
             </details>

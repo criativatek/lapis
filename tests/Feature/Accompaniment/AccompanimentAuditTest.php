@@ -2,12 +2,14 @@
 
 namespace Tests\Feature\Accompaniment;
 
+use App\Models\Accompaniment;
 use App\Models\AuditEvent;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
 use Tests\TestCase;
@@ -41,7 +43,7 @@ class AccompanimentAuditTest extends TestCase
     }
 
     /**
-     * @return \Illuminate\Support\Collection<int, AuditEvent>
+     * @return Collection<int, AuditEvent>
      */
     private function events(string $event)
     {
@@ -56,7 +58,7 @@ class AccompanimentAuditTest extends TestCase
             'purpose' => 'FINALIDADE-NA-AUDITORIA', 'shared_note' => 'NOTA-NA-AUDITORIA',
         ])->assertRedirect();
 
-        $accompaniment = $this->inTenant($this->organization, fn () => \App\Models\Accompaniment::query()->sole());
+        $accompaniment = $this->inTenant($this->organization, fn () => Accompaniment::query()->sole());
 
         $this->actAs($this->owner, $this->organization)->put("/acompanhamento/{$accompaniment->ulid}", [
             'purpose' => 'OUTRA-FINALIDADE-NA-AUDITORIA', 'shared_note' => 'NOTA-NA-AUDITORIA',

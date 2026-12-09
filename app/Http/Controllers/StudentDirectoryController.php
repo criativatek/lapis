@@ -170,7 +170,7 @@ class StudentDirectoryController extends Controller
         // The accompanied ones among THIS page, in one query — never one per row.
         $accompaniedIds = $withAccompaniments && $students->isNotEmpty()
             ? Accompaniment::query()->current()->forProfessional($this->user())
-                ->whereIn('student_id', $students->getCollection()->modelKeys())
+                ->whereIn('student_id', $students->getCollection()->pluck('id')->all())
                 ->pluck('student_id')->flip()
             : collect();
 

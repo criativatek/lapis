@@ -2711,7 +2711,7 @@ class ValidateBackupPayload
             }
 
             if (isset($seen[$result['ulid']])) {
-                $rowIssues[] = ['domain' => 'accompaniments', 'ulid' => $result['ulid'], 'reason' => $this->t('Acompanhamento duplicado neste ficheiro.')];
+                $rowIssues[] = ['domain' => 'accompaniments', 'ulid' => (string) $result['ulid'], 'reason' => $this->t('Acompanhamento duplicado neste ficheiro.')];
 
                 continue;
             }

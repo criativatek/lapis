@@ -4,11 +4,13 @@ namespace Tests\Feature\Accompaniment;
 
 use App\Actions\Entitlements\GrantCapabilitiesDirectly;
 use App\Models\Module;
+use App\Models\OrganizationModuleOverride;
 use App\Models\Plan;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
 use Database\Seeders\EntitlementsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
 use Tests\TestCase;
@@ -31,7 +33,7 @@ class AccompanimentModuleTest extends TestCase
 
         $module = Module::where('key', 'accompaniment')->firstOrFail();
 
-        $this->assertSame(0, \Illuminate\Support\Facades\DB::table('module_plan_version')->where('module_id', $module->id)->count());
+        $this->assertSame(0, DB::table('module_plan_version')->where('module_id', $module->id)->count());
     }
 
     #[Test]
@@ -84,7 +86,7 @@ class AccompanimentModuleTest extends TestCase
         app(GrantCapabilitiesDirectly::class)->handle($organization, $operator, ['accompaniment'], 10, 'Piloto');
 
         // An explicit, in-force `enabled = false` override is a lock that wins over every grant (ADR-0015).
-        \App\Models\OrganizationModuleOverride::withoutGlobalScope('organization')
+        OrganizationModuleOverride::withoutGlobalScope('organization')
             ->where('organization_id', $organization->id)->update(['enabled' => false]);
         app(Entitlements::class)->flush();
 
@@ -121,7 +123,7 @@ class AccompanimentModuleTest extends TestCase
         $this->accompany($organization, $student, $user, $user, ['shared_note' => 'NOTA-QUE-NAO-SAI']);
         $enrollment = $this->inTenant($organization, fn () => $student->enrollments()->firstOrFail());
 
-        \App\Models\OrganizationModuleOverride::withoutGlobalScope('organization')->where('organization_id', $organization->id)->delete();
+        OrganizationModuleOverride::withoutGlobalScope('organization')->where('organization_id', $organization->id)->delete();
         app(Entitlements::class)->flush();
 
         // The data stays; nothing of it is served once the area is not granted.

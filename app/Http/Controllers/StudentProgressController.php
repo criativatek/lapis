@@ -176,7 +176,7 @@ class StudentProgressController extends Controller
     }
 
     /**
-     * @return array<string, list<array<string, mixed>>>
+     * @return array<string, array<int, array<string, mixed>>>
      */
     private function accompanimentProps(Request $request, Enrollment $enrollment): array
     {

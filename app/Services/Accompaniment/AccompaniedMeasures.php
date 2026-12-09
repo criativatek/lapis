@@ -31,7 +31,7 @@ use Illuminate\Database\Eloquent\Builder;
 class AccompaniedMeasures
 {
     /**
-     * @param  list<int>  $studentIds
+     * @param  array<int, int>  $studentIds
      * @return array<int, list<array<string, mixed>>> medidas por id de aluno
      */
     public function forStudents(array $studentIds, User $viewer): array
@@ -50,7 +50,7 @@ class AccompaniedMeasures
             return [];
         }
 
-        $taught = SchoolClass::query()->taughtBy($viewer)->pluck('id')->all();
+        $taught = SchoolClass::query()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
 
         $interventions = Intervention::query()
             ->whereIn('status', [InterventionStatus::New->value, InterventionStatus::InProgress->value])

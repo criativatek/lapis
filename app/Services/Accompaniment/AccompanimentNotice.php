@@ -18,7 +18,7 @@ use App\Models\User;
 class AccompanimentNotice
 {
     /**
-     * @return list<array<string, mixed>>
+     * @return array<int, array<string, mixed>>
      */
     public function for(Student $student, User $viewer): array
     {
@@ -30,7 +30,7 @@ class AccompanimentNotice
             ->orderBy('id')
             ->get()
             ->map(fn (Accompaniment $accompaniment): array => [
-                'professional' => (int) $accompaniment->user_id === (int) $viewer->getKey() ? __('Você') : $accompaniment->professional->name,
+                'professional' => (int) $accompaniment->user_id === (int) $viewer->getKey() ? (string) __('Você') : $accompaniment->professional->name,
                 'responsibility_label' => $accompaniment->responsibility->label(),
                 'starts_on' => $accompaniment->starts_on->toDateString(),
                 'shared_note' => $accompaniment->shared_note,

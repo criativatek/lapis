@@ -8,6 +8,7 @@ use App\Models\AuditEvent;
 use App\Models\StudentIdentity;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
 use Tests\TestCase;
@@ -42,7 +43,7 @@ class AccompanimentClosureTest extends TestCase
         $this->assertSame(3, $removed['accompaniment_texts']);
         $this->assertSame(2, $removed['accompaniments_ended']);
 
-        $dump = json_encode(\Illuminate\Support\Facades\DB::table('accompaniments')->get());
+        $dump = json_encode(DB::table('accompaniments')->get());
         $this->assertStringNotContainsString('FINALIDADE', (string) $dump);
 
         // The identities of every student of the account are gone, those with no class included…

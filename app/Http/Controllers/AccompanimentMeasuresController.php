@@ -42,7 +42,7 @@ class AccompanimentMeasuresController extends Controller
             ->unique('student_id')
             ->values();
 
-        $byStudent = $this->measures->forStudents($accompaniments->pluck('student_id')->map(fn ($id): int => (int) $id)->all(), $user);
+        $byStudent = $this->measures->forStudents($accompaniments->pluck('student_id')->map(fn ($id): int => (int) $id)->values()->all(), $user);
 
         $groups = $accompaniments
             ->filter(fn (Accompaniment $accompaniment): bool => ! empty($byStudent[(int) $accompaniment->student_id]))

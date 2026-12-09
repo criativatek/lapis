@@ -78,7 +78,7 @@ class CreateAccompaniment
             // Pseudónimo: nenhuma identidade. É um estado legítimo — o aluno
             // identifica-se pelo código. Iniciais ou nome: uma identidade
             // cifrada, como a de qualquer aluno (o índice cego segue-a).
-            if (($identification['kind'] ?? 'pseudonym') !== 'pseudonym' && $text !== '') {
+            if ($identification['kind'] !== 'pseudonym' && $text !== '') {
                 $student->identity()->create([
                     'organization_id' => $organization->getKey(),
                     'display_name' => $text,

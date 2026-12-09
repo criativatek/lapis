@@ -35,7 +35,7 @@ class AccompaniedStudentPayload
     {
         $student->loadMissing('identity');
 
-        $taught = SchoolClass::query()->taughtBy($viewer)->pluck('id')->all();
+        $taught = SchoolClass::query()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->values()->all();
 
         $enrollments = Enrollment::query()
             ->where('student_id', $student->getKey())
@@ -75,7 +75,7 @@ class AccompaniedStudentPayload
     }
 
     /**
-     * @param  list<int>  $taught
+     * @param  array<int, int>  $taught
      * @return array<string, mixed>
      */
     private function classRow(Enrollment $enrollment, array $taught): array
@@ -101,7 +101,7 @@ class AccompaniedStudentPayload
      * lê as anteriores quem tem hoje um acompanhamento vigente — que é quem chega
      * aqui.
      *
-     * @return list<array<string, mixed>>
+     * @return array<int, array<string, mixed>>
      */
     private function history(Student $student, User $viewer, Accompaniment $own): array
     {
@@ -119,7 +119,7 @@ class AccompaniedStudentPayload
 
         return $rows->map(fn (Accompaniment $row): array => [
             'ulid' => $row->ulid,
-            'professional' => (int) $row->user_id === (int) $viewer->getKey() ? __('Você') : $row->professional->name,
+            'professional' => (int) $row->user_id === (int) $viewer->getKey() ? (string) __('Você') : $row->professional->name,
             'is_own' => (int) $row->user_id === (int) $viewer->getKey(),
             'responsibility_label' => $row->responsibility->label(),
             'starts_on' => $row->starts_on->toDateString(),
