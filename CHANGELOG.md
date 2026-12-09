@@ -25,6 +25,20 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.219.2] — 2026-12-09
+
+> **Versão de recuperação:** só para reposição a partir da 0.228.0 ou posterior; lê as medidas registadas com
+> códigos da redação de 2027; não as oferece em formulários. Sem migrações; o esquema da exportação continua na v29.
+
+### Alterado
+
+- **Medidas registadas com códigos da redação de 2027** (tutorias psicopedagógicas, gestão flexível e temporária do
+  regime de assiduidade, desenvolvimento de percursos curriculares diferenciados) passam a ler-se, com a designação
+  e o nível, em Estratégias e Medidas, na Caracterização, no Mapa de Medidas e na exportação pessoal. Nenhum registo
+  é alterado ou eliminado.
+- **Estas medidas não são oferecidas** nos formulários, não são reconhecidas na importação da Caracterização e não
+  podem ser registadas de novo nesta versão; uma medida que já as tenha pode ser editada e mantém-nas.
+
 ## [0.219.1] — 2026-12-08
 
 > **Alunos que saíram: três ajustes de leitura na grelha e na importação.** Sem migrações; o esquema da

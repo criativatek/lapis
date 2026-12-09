@@ -176,8 +176,15 @@ final class PortugalInclusiveEducationFramework implements InterventionLegalFram
      * return null for one it revoked — which is what the interface's nullable
      * return type is for.
      */
-    public function levelFor(SupportMeasureCode $measure): SupportMeasureLevel
+    public function levelFor(SupportMeasureCode $measure): ?SupportMeasureLevel
     {
+        // 0.219.2: a measure only a later wording names is not placed by this
+        // one. Null is the interface's own answer for «this regime does not
+        // name it», and every caller already treats it as a refusal to write.
+        if ($measure->belongsToLaterRegime()) {
+            return null;
+        }
+
         return $measure->currentPortugueseLevel();
     }
 
@@ -188,9 +195,15 @@ final class PortugalInclusiveEducationFramework implements InterventionLegalFram
      * The alíneas follow the order the diploma prints them, which is why the
      * enum cases are declared in that order rather than alphabetically.
      */
-    public function legalReferenceFor(SupportMeasureCode $measure): LegalReference
+    public function legalReferenceFor(SupportMeasureCode $measure): ?LegalReference
     {
         return match ($measure) {
+            // 0.219.2: named only by Decreto-Lei n.º 208/2026 — this wording has
+            // no article for them, and inventing one would assert a legal fact.
+            SupportMeasureCode::PsychopedagogicalTutoring,
+            SupportMeasureCode::FlexibleAttendanceRegime,
+            SupportMeasureCode::AdditionalDifferentiatedCurricularPaths => null,
+
             SupportMeasureCode::PedagogicalDifferentiation => new LegalReference('8.º', '2', 'a)', 'A diferenciação pedagógica'),
             SupportMeasureCode::CurricularAccommodation => new LegalReference('8.º', '2', 'b)', 'As acomodações curriculares'),
             SupportMeasureCode::CurricularEnrichment => new LegalReference('8.º', '2', 'c)', 'O enriquecimento curricular'),
@@ -224,7 +237,7 @@ final class PortugalInclusiveEducationFramework implements InterventionLegalFram
             $measures = array_values(array_filter(
                 SupportMeasureCode::cases(),
                 fn (SupportMeasureCode $measure) => $this->levelFor($measure) === $level
-                    && $this->legalReferenceFor($measure)->status->isSelectable(),
+                    && $this->legalReferenceFor($measure)?->status->isSelectable() === true,
             ));
 
             return [
@@ -236,9 +249,9 @@ final class PortugalInclusiveEducationFramework implements InterventionLegalFram
                     return [
                         'value' => $measure->value,
                         'label' => $measure->label(),
-                        'article' => $reference->article,
-                        'citation' => $reference->citation(),
-                        'designation' => $reference->designation,
+                        'article' => (string) $reference?->article,
+                        'citation' => (string) $reference?->citation(),
+                        'designation' => (string) $reference?->designation,
                     ];
                 }, $measures),
             ];

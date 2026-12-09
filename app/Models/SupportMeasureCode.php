@@ -23,6 +23,11 @@ namespace App\Models;
  * unrecordable — a worse failure than offering a measure some teacher never
  * uses. Nothing speculative is here: no measure from the announced revision of
  * the regime appears, and none will until its final text exists.
+ *
+ * 0.219.2 (versão de recuperação): the three codes introduced by Decreto-Lei
+ * n.º 208/2026 are listed at the end so that a record made by a later version
+ * of the application still READS here. This version never offers them and
+ * never frames anything under them — see belongsToLaterRegime().
  */
 enum SupportMeasureCode: string
 {
@@ -46,6 +51,12 @@ enum SupportMeasureCode: string
     case IndividualTransitionPlan = 'individual_transition_plan';
     case StructuredTeachingMethodologies = 'structured_teaching_methodologies';
     case PersonalSocialAutonomySkills = 'personal_social_autonomy_skills';
+
+    // Decreto-Lei n.º 208/2026 (efeitos a 2027-01-01). Read-only here: known so
+    // that stored records resolve, never offered and never written by this version.
+    case PsychopedagogicalTutoring = 'psychopedagogical_tutoring';
+    case FlexibleAttendanceRegime = 'flexible_attendance_regime';
+    case AdditionalDifferentiatedCurricularPaths = 'additional_differentiated_curricular_paths';
 
     /**
      * The name shown on screen.
@@ -74,6 +85,10 @@ enum SupportMeasureCode: string
             self::IndividualTransitionPlan => __('Plano individual de transição'),
             self::StructuredTeachingMethodologies => __('Desenvolvimento de metodologias e estratégias de ensino estruturado'),
             self::PersonalSocialAutonomySkills => __('Desenvolvimento de competências de autonomia pessoal e social'),
+
+            self::PsychopedagogicalTutoring => __('Tutorias psicopedagógicas e outros tipos de apoio tutorial preventivo e temporário'),
+            self::FlexibleAttendanceRegime => __('Gestão flexível e temporária do regime de assiduidade'),
+            self::AdditionalDifferentiatedCurricularPaths => __('Desenvolvimento de percursos curriculares diferenciados'),
         };
     }
 
@@ -96,19 +111,22 @@ enum SupportMeasureCode: string
             self::CurricularAccommodation,
             self::CurricularEnrichment,
             self::ProSocialBehaviourPromotion,
-            self::AcademicFocusSmallGroup => SupportMeasureLevel::Universal,
+            self::AcademicFocusSmallGroup,
+            self::PsychopedagogicalTutoring => SupportMeasureLevel::Universal,
 
             self::DifferentiatedCurricularPaths,
             self::NonSignificantCurricularAdaptation,
             self::PsychopedagogicalSupport,
             self::AnticipationLearningReinforcement,
-            self::TutorialSupport => SupportMeasureLevel::Selective,
+            self::TutorialSupport,
+            self::FlexibleAttendanceRegime => SupportMeasureLevel::Selective,
 
             self::SubjectBySubjectYearAttendance,
             self::SignificantCurricularAdaptation,
             self::IndividualTransitionPlan,
             self::StructuredTeachingMethodologies,
-            self::PersonalSocialAutonomySkills => SupportMeasureLevel::Additional,
+            self::PersonalSocialAutonomySkills,
+            self::AdditionalDifferentiatedCurricularPaths => SupportMeasureLevel::Additional,
         };
     }
 
@@ -126,13 +144,32 @@ enum SupportMeasureCode: string
     }
 
     /**
+     * True for a measure that only a later wording of the regime names (the
+     * three of Decreto-Lei n.º 208/2026). This version reads such a measure —
+     * label and level — when a record already holds it, but the framework it
+     * ships does not name it: it is never offered, never inferred and never
+     * stamped with a legal reference here.
+     */
+    public function belongsToLaterRegime(): bool
+    {
+        return in_array($this, [
+            self::PsychopedagogicalTutoring,
+            self::FlexibleAttendanceRegime,
+            self::AdditionalDifferentiatedCurricularPaths,
+        ], true);
+    }
+
+    /**
+     * The measures of a level that this version may OFFER. A measure of a
+     * later regime is left out: it is readable, not selectable.
+     *
      * @return list<self>
      */
     public static function forLevel(SupportMeasureLevel $level): array
     {
         return array_values(array_filter(
             self::cases(),
-            fn (self $case) => $case->currentPortugueseLevel() === $level,
+            fn (self $case) => ! $case->belongsToLaterRegime() && $case->currentPortugueseLevel() === $level,
         ));
     }
 }

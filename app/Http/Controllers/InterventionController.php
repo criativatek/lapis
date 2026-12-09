@@ -968,6 +968,16 @@ class InterventionController extends Controller
 
             $level = $framework->hasLegalTaxonomy() ? $framework->levelFor($code) : null;
 
+            // 0.219.2: a measure only a later wording names can be kept on a
+            // record that already holds it (the branch below), never started
+            // here — this version does not offer it and must not accept it
+            // from a request that asks anyway.
+            if ($isCreate && $code->belongsToLaterRegime()) {
+                throw ValidationException::withMessages([
+                    "support_measures.{$index}.code" => __('Esta medida não pode ser registada nesta versão da aplicação.'),
+                ]);
+            }
+
             if ($level === null) {
                 // Two different silences, and neither may become a rejection
                 // the teacher cannot act on.
@@ -1173,7 +1183,11 @@ class InterventionController extends Controller
             // The framework's answer first: validatePayload() has already
             // filled the level in from it, and the client's value — when there
             // was one — has already been checked against it.
-            $level = $measure !== null
+            // 0.219.2: when the framework does not name the measure (one a
+            // later wording introduced, already on the record), the level the
+            // form resent is kept — validatePayload() has preserved it — rather
+            // than blanked on the parent row.
+            $level = $measure !== null && $framework->levelFor($measure) !== null
                 ? $framework->levelFor($measure)
                 : (($firstSupportMeasure['level'] ?? null) !== null
                     ? SupportMeasureLevel::from($firstSupportMeasure['level'])
