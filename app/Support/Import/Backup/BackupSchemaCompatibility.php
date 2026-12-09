@@ -7,7 +7,20 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (36) is what GenerateDataExport writes today. Version 36 (E13, EE10) adds the `student_goals`
+ * CURRENT (37) is what GenerateDataExport writes today. Version 37 (E13, contributo 1, decisão 4 — the
+ * diary with tags) adds two collections and three optional fields. `diary_tags`: the exporter's OWN
+ * personal tags (`ulid`, `author_email`, `label`, `area`, `default_sentence`, `archived`, `favourite`,
+ * `hidden`); `diary_tag_preferences`: the exporter's favourite/hidden marks on the SYSTEM set, by the
+ * stable `system_code` (system tags never travel: every destination has them). On
+ * `timetable_activity_occurrences`, ONLY when the session has tags: `system_tag_codes` and `tag_ulids`
+ * (personal, carried in `diary_tags`); on each per-student line, ONLY when set: `appraisal`
+ * (`with_difficulty`, `with_some_support`, `as_expected`, `above_expected`). On each `student_goals`
+ * row: `worked_in_occurrence_ulids` — the exporter's sessions where the goal was worked. Tags and
+ * preferences restore only into a PERSONAL organization, for the same account; in an institution every
+ * row is `unsupported`, with the reason, and a session restored there keeps only its system tags. A
+ * system code or a session the destination does not have is dropped (never guessed). Absent in a backup
+ * ≤36 ⇒ none of it, never an error; v37 is refused by earlier code (unsupported newer).
+ * Version 36 (E13, EE10) adds the `student_goals`
  * collection — the exporter's OWN individual goals (`StudentGoal`): `ulid`, `accompaniment_ulid` (the
  * anchor, carried in `accompaniments`; the student is resolved through it), `author_email`, `area`,
  * the texts (`description`, `initial_situation`, `expected_outcome`, `strategies`,
@@ -233,7 +246,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 36;
+    public const int CURRENT = 37;
 
     public const int MINIMUM_SUPPORTED = 2;
 

@@ -75,6 +75,7 @@ class ExecuteDataImport
         private readonly WriteRecordFollowups $recordFollowupsWriter,
         private readonly WriteAccompaniments $accompanimentsWriter,
         private readonly WriteStudentGoals $studentGoalsWriter,
+        private readonly WriteDiaryTags $diaryTagsWriter,
         private readonly AuditLog $audit,
         private readonly CurrentOrganization $currentOrganization,
         private readonly ConvertLegacyAssessmentRecords $legacyConversion,
@@ -256,6 +257,13 @@ class ExecuteDataImport
                 $canonical['timetable_activities'] ?? [], $studentModels['byUlid'], $organization, $supportStudents,
             );
 
+            // Schema v37 (E13, contributo 1, decisão 4) — the actor's own diary tags, BEFORE the
+            // sessions that use them (personal organization only; the plan proved it).
+            $diaryTagsCreated = $this->diaryTagsWriter->write(
+                $rows['diary_tags'] ?? [], $canonical['diary_tags'] ?? [], $canonical['diary_tag_preferences'] ?? [], $organization, $actor,
+            );
+            $this->timetableActivitySessionsWriter->diaryTagsByUlid = $this->diaryTagsWriter->idsByUlid;
+
             // Schema v19 — the per-session records, AFTER the activities: each
             // points at its activity through the map that writer just built.
             $timetableActivitySessionsCreated = $this->timetableActivitySessionsWriter->write(
@@ -322,6 +330,7 @@ class ExecuteDataImport
                 'class_notebook_entries_created' => $classNotebookEntriesCreated,
                 'accompaniments_created' => $accompanimentsCreated,
                 'student_goals_created' => $studentGoalsCreated,
+                'diary_tags_created' => $diaryTagsCreated,
                 'timetable_activities_created' => $timetableActivitiesCreated,
                 'timetable_activity_occurrences_created' => $timetableActivitySessionsCreated,
                 'record_followup_cases_created' => $followupCounts['cases'],

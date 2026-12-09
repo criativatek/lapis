@@ -20,6 +20,9 @@ use App\Models\User;
  * Uma referência a uma sessão do diário só viaja quando a sessão é do exportador (é a única
  * que o ficheiro pode trazer).
  *
+ * Schema v37: `worked_in_occurrence_ulids` — as sessões do diário DO EXPORTADOR em que o
+ * objetivo foi trabalhado (a ligação restaura-se onde a sessão existir).
+ *
  * Os textos são do próprio e viajam em claro no ficheiro, como o resto da exportação
  * pessoal (os acompanhamentos, os sumários).
  */
@@ -37,6 +40,8 @@ class StudentGoalBackupRows
                 'responsibles:id',
                 'observations' => fn ($query) => $query->where('created_by', $user->getKey())->with('session:id,ulid,user_id')->orderBy('observed_on')->orderBy('id'),
                 'reviews' => fn ($query) => $query->where('reviewed_by', $user->getKey())->orderBy('reviewed_on')->orderBy('id'),
+                // Schema v37: as sessões DO EXPORTADOR em que o objetivo foi trabalhado.
+                'workedInSessions' => fn ($query) => $query->where('timetable_activity_sessions.user_id', $user->getKey())->orderBy('timetable_activity_sessions.id'),
             ])
             ->orderBy('id')
             ->get();
@@ -72,6 +77,7 @@ class StudentGoalBackupRows
                     ? $observation->session->ulid
                     : null,
             ])->values()->all(),
+            'worked_in_occurrence_ulids' => array_values($goal->workedInSessions->pluck('ulid')->all()),
             'reviews' => $goal->reviews->map(fn (StudentGoalReview $review): array => [
                 'ulid' => $review->ulid,
                 'reviewed_on' => $review->reviewed_on->toDateString(),

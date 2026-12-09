@@ -132,6 +132,8 @@ final class ValidateStudentGoalRows
             'exporter_responsible' => ($row['exporter_responsible'] ?? false) === true,
             'observations' => $this->observations($row['observations'] ?? [], $type, (string) $ulid, $rowIssues),
             'reviews' => $this->reviews($row['reviews'] ?? [], (string) $ulid, $rowIssues),
+            // Schema v37 — the exporter's sessions where the goal was worked (absent ⇒ none).
+            'worked_in_occurrence_ulids' => $this->ulidList($row['worked_in_occurrence_ulids'] ?? []),
         ];
     }
 
@@ -232,6 +234,23 @@ final class ValidateStudentGoalRows
         }
 
         return $valid;
+    }
+
+    /**
+     * Uma lista de ulids; o que não for um ulid cai sozinho (nunca o objetivo).
+     *
+     * @return list<string>
+     */
+    private function ulidList(mixed $values): array
+    {
+        if (! is_array($values)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(
+            array_slice(array_values($values), 0, 500),
+            fn (mixed $value): bool => $this->isUlid($value),
+        )));
     }
 
     private function number(mixed $raw, GoalIndicatorType $type): bool

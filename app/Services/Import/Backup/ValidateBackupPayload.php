@@ -40,6 +40,7 @@ use App\Models\ResultsAnalysisNote;
 use App\Models\ResultState;
 use App\Models\SelfAssessmentFilledBy;
 use App\Models\SelfAssessmentStatus;
+use App\Models\SessionAppraisal;
 use App\Models\SessionNotHeldReason;
 use App\Models\SessionPresence;
 use App\Models\SupportMeasureCode;
@@ -310,6 +311,12 @@ class ValidateBackupPayload
         // Schema v36 (E13, EE10) — the exporter's own individual goals, with their
         // observations and reviews. Absent in a backup ≤35: zero rows, never an error.
         $canonical['student_goals'] = app(ValidateStudentGoalRows::class)->validate($decoded, $rowIssues);
+
+        // Schema v37 (E13, contributo 1, decisão 4) — the exporter's own diary tags and their marks
+        // on the system set. Absent in a backup ≤36: zero rows, never an error.
+        $diaryTags = app(ValidateDiaryTagRows::class)->validate($decoded, $rowIssues);
+        $canonical['diary_tags'] = $diaryTags['diary_tags'];
+        $canonical['diary_tag_preferences'] = $diaryTags['diary_tag_preferences'];
 
         // Schema v19 — the exporter's own per-session records of those
         // activities. Absent in a backup ≤18: `?? []`, zero rows, never an error.
@@ -2793,10 +2800,14 @@ class ValidateBackupPayload
                 $presence = is_string($entry['presence'] ?? null) ? SessionPresence::tryFrom($entry['presence']) : null;
                 $observation = $entry['observation'] ?? null;
                 $share = $entry['share'] ?? false;
+                // Schema v37 — the qualitative appraisal (absent ⇒ none).
+                $appraisalRaw = $entry['appraisal'] ?? null;
+                $appraisal = is_string($appraisalRaw) ? SessionAppraisal::tryFrom($appraisalRaw) : null;
 
                 if ($presence === null || isset($seen[$student['ulid']])
                     || ($observation !== null && (! is_string($observation) || mb_strlen($observation) > 2000))
-                    || ! is_bool($share)) {
+                    || ! is_bool($share)
+                    || ($appraisalRaw !== null && $appraisal === null)) {
                     return null;
                 }
 
@@ -2806,6 +2817,7 @@ class ValidateBackupPayload
                     'presence' => $presence->value,
                     'observation' => is_string($observation) && trim($observation) !== '' ? $observation : null,
                     'share' => $share,
+                    'appraisal' => $presence === SessionPresence::Absent ? null : $appraisal?->value,
                 ];
 
                 continue;
@@ -2969,7 +2981,7 @@ class ValidateBackupPayload
             return [];
         }
 
-        $allowedKeys = ['ulid', 'author_email', 'activity_ulid', 'activity_kind', 'activity_title', 'class_ulid', 'occurs_on', 'starts_at', 'ends_at', 'summary', 'status', 'sequence_number', 'duration_minutes', 'next_steps', 'share_next_steps', 'not_held_reason', 'rescheduled_from_ulid', 'intervention_ulids', 'participants'];
+        $allowedKeys = ['ulid', 'author_email', 'activity_ulid', 'activity_kind', 'activity_title', 'class_ulid', 'occurs_on', 'starts_at', 'ends_at', 'summary', 'status', 'sequence_number', 'duration_minutes', 'next_steps', 'share_next_steps', 'not_held_reason', 'rescheduled_from_ulid', 'intervention_ulids', 'participants', 'system_tag_codes', 'tag_ulids'];
         $seenUlids = [];
         $seenNaturalKeys = [];
         $validated = [];
@@ -3040,7 +3052,14 @@ class ValidateBackupPayload
         $rescheduledFrom = $rescheduledFromResult['ok'] ? $rescheduledFromResult['value'] : null;
         $interventionUlids = $row['intervention_ulids'] ?? [];
         $participants = $this->validSupportParticipants($row['participants'] ?? [], sessionRows: true);
-        $diaryOk = ($duration === null || (is_int($duration) && $duration >= 1 && $duration <= 1440))
+        // Schema v37 — the session's diary tags: system ones by code, the exporter's by ulid.
+        $systemTagCodes = $row['system_tag_codes'] ?? [];
+        $tagUlids = $row['tag_ulids'] ?? [];
+        $tagsOk = is_array($systemTagCodes) && array_is_list($systemTagCodes) && count($systemTagCodes) <= 20
+            && collect($systemTagCodes)->every(fn (mixed $value): bool => is_string($value) && preg_match('/^[a-z_]{1,60}$/', $value) === 1)
+            && is_array($tagUlids) && array_is_list($tagUlids) && count($tagUlids) <= 20
+            && collect($tagUlids)->every(fn (mixed $value): bool => $this->isUlid($value));
+        $diaryOk = $tagsOk && ($duration === null || (is_int($duration) && $duration >= 1 && $duration <= 1440))
             && ($nextSteps === null || (is_string($nextSteps) && mb_strlen($nextSteps, 'UTF-8') <= 4000))
             && is_bool($shareNextSteps)
             && ($reasonRaw === null || $reason !== null)
@@ -3093,6 +3112,8 @@ class ValidateBackupPayload
             'rescheduled_from_ulid' => $rescheduledFrom,
             'intervention_ulids' => array_values(array_unique(array_map('strval', $interventionUlids))),
             'participants' => $participants,
+            'system_tag_codes' => array_values(array_unique(array_map('strval', $systemTagCodes))),
+            'tag_ulids' => array_values(array_unique(array_map('strval', $tagUlids))),
         ];
     }
 

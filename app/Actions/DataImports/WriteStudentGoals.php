@@ -107,6 +107,22 @@ class WriteStudentGoals
                 ])->save();
             }
 
+            // Schema v37 — the sessions where the goal was worked: linked where they exist here.
+            $worked = [];
+
+            foreach ((array) ($detail['worked_in_occurrence_ulids'] ?? []) as $occurrenceUlid) {
+                $sessionId = $sessionsByUlid[(string) $occurrenceUlid]
+                    ?? TimetableActivitySession::query()->where('ulid', $occurrenceUlid)->where('user_id', $actor->getKey())->value('id');
+
+                if ($sessionId !== null) {
+                    $worked[] = (int) $sessionId;
+                }
+            }
+
+            if ($worked !== []) {
+                $goal->workedInSessions()->syncWithoutDetaching(array_values(array_unique($worked)));
+            }
+
             foreach ($detail['reviews'] as $review) {
                 $line = new StudentGoalReview;
                 $line->forceFill([
