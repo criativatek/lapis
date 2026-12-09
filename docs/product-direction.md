@@ -980,6 +980,7 @@ aprovada, e nada foi implementado.
 | [educacao-especial-arquitetura.md](educacao-especial-arquitetura.md) | Arquitetura integrada para a E13, a colaboração e a continuidade | Proposto |
 | [educacao-especial-roadmap.md](educacao-especial-roadmap.md) | Primeira versão funcional recomendada e incrementos | Proposto |
 | [educacao-especial-decisoes.md](educacao-especial-decisoes.md) | Decisões de que a implementação depende, com recomendação | Por decidir |
+| [educacao-especial-contributos-docentes.md](educacao-especial-contributos-docentes.md) | Contributos diretos de docentes (anonimizados), separados das decisões e das propostas; o primeiro, de 2026-12-09, reordenou o roadmap (sínteses de avaliação passam a P0) | Contributo + Decidido + Proposto |
 
 **Factos que mudam o que estava registado:**
 
