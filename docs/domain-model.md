@@ -1163,6 +1163,67 @@ no número de alunos.
   parte dispensado (continua disponível).
 - Nenhuma métrica de volume, nenhuma pontuação, nenhuma comparação.
 
+### 10.14 Objetivos individuais (E13, EE10 e EE11)
+
+Primeira versão funcional dos **objetivos individuais** (contributo 1 de docentes, decisão 3).
+Um objetivo é de **um aluno**, na organização, e nasce ancorado no acompanhamento **vigente**
+de quem o cria — com a autoria preservada para sempre. Não há segunda biblioteca, nem gráficos,
+nem pontuações: a leitura da evolução vem depois; os dados ficam prontos agora.
+
+| Tabela / coluna | Notas |
+|---|---|
+| `student_goals` | `organization_id`, `student_id`, `accompaniment_id` (a âncora) e `created_by` — todas `restrict`. `area` (lista fechada `GoalArea`: comunicação, linguagem, leitura, escrita, matemática, autonomia, organização, métodos de trabalho, competências sociais, autorregulação, participação, competências funcionais, transição, outra). `description`, `initial_situation`, `expected_outcome`, `strategies`, `monitoring_criteria` são **cifrados** (`encrypted`); só a descrição é obrigatória (na aplicação; a coluna aceita `NULL` porque o encerramento de uma conta pessoal a elimina). `starts_on`, `due_on` (`CHECK due_on >= starts_on` em MySQL). Indicador: `indicator_type` (`GoalIndicatorType`: narrativa, escala qualitativa, frequência, percentagem, duração, nível de autonomia), `indicator_unit` (só frequência), `indicator_target` (`DECIMAL(8,2)`, só nos numéricos). Estado: `status` (`GoalStatus`: em curso, alcançado, parcialmente alcançado, não alcançado, suspenso, revisto/substituído), `status_changed_on`, `status_changed_by`. `share_with_class_teachers` (por objetivo, desligado por omissão). |
+| `student_goal_responsibles` | Os responsáveis: **utilizadores**, nunca nomes em texto livre. Só profissionais que acompanham hoje o aluno (ou que já eram responsáveis do objetivo); por omissão, quem cria. Objetivo `cascade`, utilizador `restrict`. |
+| `student_goal_observations` | Observação **datada** (`observed_on`, nunca no futuro). Três leituras **separadas**: o valor do indicador (`value` `DECIMAL(8,2)` só nos numéricos e dentro dos limites do tipo; `scale_level` só na escala qualitativa: ainda não iniciado, emergente, em desenvolvimento, consolidado), a **autonomia / necessidade de apoio** (`autonomy_level`: sem apoio, apoio pontual, apoio frequente, apoio total) e a **apreciação do desempenho** (`performance`: abaixo, dentro, acima do esperado). `note` cifrada (evidência descrita, sem ficheiros). `timetable_activity_session_id` opcional (`restrict`) prepara o registo a partir do Diário; o formulário do diário não muda neste incremento. Uma observação vazia é recusada; nenhuma substitui outra; só o autor a anula. |
+| `student_goal_reviews` | Revisão datada: `decision` (manter, reformular, concluir, suspender) e `grounds` cifrado. |
+
+**Nada é automático.** Uma observação, um prazo passado ou um valor acima do alvo **nunca** mudam o
+estado; uma revisão — mesmo «concluir» — regista a decisão e o fundamento e **não** muda o estado.
+Mudar o estado é um pedido próprio (`PUT …/estado`), com a sua data. Não há pontuação global, médias
+entre objetivos, nem ordenação por desempenho. O tipo de indicador não muda depois de haver valores
+registados (reformula-se com um objetivo novo).
+
+**Quem lê e escreve** (D6, D7, D8) — `StudentGoalPolicy` decide o acesso (404 a quem não acompanha hoje
+o aluno), `StudentGoalReader` o que se lê, declarado nas linhas `GOALS_*` de `StudentReadingTable`, um
+teste por tipo:
+
+| Informação | Quem acompanha o aluno hoje | Professor/observador da turma | Responsável que não acompanha |
+|---|---|---|---|
+| Objetivo **ativo** (âncora em vigor), por inteiro, de qualquer autor — um só registo, lido e escrito por todos os que acompanham | Lê e escreve | Não | Não (404) |
+| Objetivo ativo **marcado «partilhar»**: descrição, área, prazo, estado e estratégias | Lê | Lê (bloco «Acompanhamento» da «Evolução do aluno», recolhido) | Não |
+| Situação inicial, resultado pretendido, critérios, indicador, observações (valores, níveis, notas), revisões (decisões, fundamentos) | Lê | **Nunca**, mesmo partilhado | Não |
+| Objetivo que é **história** (a âncora terminou): existência, área, período, estado, autor e o partilhado | Lê (só consulta) | Não | Não |
+| O resto de um objetivo-história | Só o autor, se voltar a acompanhar o aluno (só consulta) | Não | Não |
+
+Terminar um acompanhamento retira, no pedido seguinte, toda a leitura de quem o tinha (sem outro
+vigente) e torna os objetivos ancorados nele história. A partilha é a regra mais simples coerente com
+D7: **um** interruptor por objetivo, que abre a descrição, a área, o prazo, o estado e as estratégias
+— e nada das observações nem das revisões.
+
+**Biblioteca.** Ao criar, sugerem-se textos da biblioteca pedagógica existente (`ReportLibraryEntry`):
+as entradas `KIND_OBJECTIVE` e o `objective` das estratégias, no âmbito da biblioteca (comuns do
+sistema e da organização corrente — nunca de outra), filtradas por área (as dificuldades a que as
+estratégias respondem, ou as etiquetas de uma entrada de objetivo) e por texto (`GoalSuggestions`).
+Escolher **copia** o texto para a descrição; nunca há ligação.
+
+**Interface.** Separador «Objetivos» na área (lista dos objetivos ativos dos alunos que acompanho, com
+filtros por aluno e estado, sem contagens), secção «Objetivos» na ficha do aluno acompanhado (observação
+em **dois toques**: um nível e «Registar»; nota e outro dia em «Mais»), página do objetivo (observações
+por ordem cronológica, revisões, estado) e formulário **progressivo** (a descrição primeiro; «Mais
+detalhes» abre o resto). Títulos de página genéricos. Na «Visão geral», «Prazos» inclui os objetivos em
+curso com o prazo nos próximos 30 dias ou já passado (uma consulta, constante no número de alunos).
+
+**Portabilidade e fim de vida.** Esquema de backup **v36** (`student_goals`, ver
+[backup-schema.md](backup-schema.md)): só os objetivos do exportador, com as suas observações e revisões;
+restauro só numa conta pessoal, na mesma conta; numa instituição não se restauram. No encerramento de uma
+**conta pessoal** os textos eliminam-se e fica o esqueleto (área, datas, estado, níveis); numa
+**instituição** ficam como estão, com a autoria.
+
+**Auditoria** sem texto: `student_goal.created`, `.updated` (só os nomes dos campos), `.status_changed`
+(códigos de/para), `.reviewed` (código da decisão), `.observation_added` / `.observation_removed`
+(contagens). Nada dos objetivos entra na pesquisa global, emails, notificações, títulos de página ou
+qualquer `AiContext` (o teste de exclusão da IA cobre as novas tabelas).
+
 ---
 
 ## 11. Arquivo e eliminação
@@ -1349,7 +1410,8 @@ escreveu, nem em qualquer `AiContext` (há um teste de regressão).
 `AccompanimentRoutesAreClassifiedTest`, e as matrizes `AccompanimentRouteMatrixTest` e
 `SupportRouteMatrixTest` percorrem-as contra outra organização, um membro sem
 relação, o responsável que não acompanha, o professor e o observador da turma, e quem
-acompanha (vigente, terminado e com o fim já passado).
+acompanha (vigente, terminado e com o fim já passado). Os objetivos individuais (§10.14)
+acrescentam `{studentGoal}` e `{studentGoalObservation}`, percorridos em `StudentGoalRouteMatrixTest`.
 
 ---
 
