@@ -16,11 +16,11 @@ import {
 } from '@lucide/vue';
 import type { ChartConfiguration } from 'chart.js';
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
+import AccompanimentBlock from '@/components/accompaniment/AccompanimentBlock.vue';
+import type { AccompanimentNoticeRow } from '@/components/accompaniment/AccompanimentBlock.vue';
 import AiReadingPanel from '@/components/ai/AiReadingPanel.vue';
 import type { AiReadingSection } from '@/components/ai/AiReadingPanel.vue';
 import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
-import AccompanimentBlock from '@/components/accompaniment/AccompanimentBlock.vue';
-import type { AccompanimentNoticeRow } from '@/components/accompaniment/AccompanimentBlock.vue';
 import Heading from '@/components/Heading.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import YearReadingSection from '@/components/student-progress/YearReading.vue';

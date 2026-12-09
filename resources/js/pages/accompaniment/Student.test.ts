@@ -71,7 +71,9 @@ describe('accompaniment/Student', () => {
         for (const id of ['section-own', 'section-classes', 'section-measures']) {
             expect(wrapper.find(`[data-testid="${id}"]`).attributes('open')).toBeDefined();
         }
+
         expect(wrapper.find('[data-testid="section-history"]').attributes('open')).toBeUndefined();
+
         for (const summary of wrapper.findAll('summary')) {
             expect(summary.classes()).toContain('min-h-11');
         }
@@ -89,6 +91,7 @@ describe('accompaniment/Student', () => {
         const text = mount(Student, { props: props() }).text();
 
         expect(text).toContain('Não há medidas ou adaptações ativas registadas.');
+
         for (const later of ['Apoios', 'Intervenções', 'Diário', 'em breve']) {
             expect(text).not.toContain(later);
         }

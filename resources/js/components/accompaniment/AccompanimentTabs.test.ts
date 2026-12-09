@@ -17,6 +17,7 @@ describe('AccompanimentTabs', () => {
         const labels = wrapper.findAll('a').map((link) => link.text());
 
         expect(labels).toEqual(['Alunos acompanhados', 'Medidas e adaptações']);
+
         for (const later of ['Visão geral', 'Horários e apoios', 'Diário', 'Agenda e pendências', 'em breve']) {
             expect(wrapper.text()).not.toContain(later);
         }
@@ -33,6 +34,7 @@ describe('AccompanimentTabs', () => {
         const wrapper = mount(AccompanimentTabs, { props: { current: 'measures', area: { organization: false } } });
 
         expect(wrapper.find('[aria-current="page"]').text()).toBe('Medidas e adaptações');
+
         for (const link of wrapper.findAll('a')) {
             expect(link.classes()).toContain('min-h-11');
         }

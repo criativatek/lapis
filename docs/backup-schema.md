@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 30 (atual) | `Supported` | Como a v29, acrescentando `assessment_profiles[].archived_at` (data ISO 8601, ou `null`): um **perfil arquivado** continua arquivado depois do restauro e não volta a ser sugerido para novas utilizações (9.3 de `docs/product-direction.md`). É um facto do perfil, não de uma versão: arquivar a **versão disponível** é o estado `retired` em `assessment_profile_versions[].status`, que o esquema já transportava. Quem arquivou não viaja, só o facto. Ausente num backup v≤29 ⇒ `null` (não arquivado), e nada mais muda. Um backup v30 é recusado por código anterior (`UnsupportedNewer`): senão descartaria o campo em silêncio e voltaria a sugerir um perfil arquivado |
+| 31 (atual) | `Supported` | Como a v30, acrescentando `accompaniments` (E13, incremento C): os **acompanhamentos de quem exporta** — a relação entre o profissional e um aluno (`ulid`, `professional_email`, o bloco `student`, `responsibility`, `starts_on`, `ends_on`, `ended_at`, `purpose`, `shared_note`). Só saem os do exportador e só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** não se restauram — as atribuições são o estado do destino — e a pré-visualização di-lo. Um aluno que o exportador só alcança pelo acompanhamento (sem turma sua) viaja dentro da linha, com a identificação que quem o registou escolheu, e restaura-se **sem inscrição**. Ausente num backup v≤30 ⇒ zero acompanhamentos, nunca um erro. Um backup v31 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os acompanhamentos em silêncio. Ver [Acompanhamentos (schema v31)](#acompanhamentos-schema-v31) |
+| 30 | `LegacyCompatible` | Como a v29, acrescentando `assessment_profiles[].archived_at` (data ISO 8601, ou `null`): um **perfil arquivado** continua arquivado depois do restauro e não volta a ser sugerido para novas utilizações (9.3 de `docs/product-direction.md`). É um facto do perfil, não de uma versão: arquivar a **versão disponível** é o estado `retired` em `assessment_profile_versions[].status`, que o esquema já transportava. Quem arquivou não viaja, só o facto. Ausente num backup v≤29 ⇒ `null` (não arquivado), e nada mais muda. Um backup v30 é recusado por código anterior (`UnsupportedNewer`): senão descartaria o campo em silêncio e voltaria a sugerir um perfil arquivado |
 | 29 | `LegacyCompatible` | Como a v28, acrescentando a **origem `legacy_conversion`** aos momentos de consolidação (`assessment_moments[].origin`): o cabeçalho que integra uma Pauta guardada ou uma avaliação intercalar anteriores à consolidação, sem tocar no conteúdo — E08, conclusão (histórico anterior). Não há campos novos. Um momento convertido tem **exatamente uma pauta** (em `period_sheet_ulid` ou `accumulated_sheet_ulid`, conforme a leitura, a outra nula) **ou** a intercalar, versão 1, nunca `year_final` nem retificação; a fundamentação diz `legacy: true`. Um backup v≤28 restaura como antes (e, no fim, a conversão integra as Pautas e intercalares soltas que trouxe). Um backup v29 é recusado por código anterior (`UnsupportedNewer`). Ver [Histórico anterior à consolidação (schema v29)](#hist%C3%B3rico-anterior-%C3%A0-consolida%C3%A7%C3%A3o-schema-v29) |
 | 28 | `LegacyCompatible` | Como a v27, acrescentando às **pautas guardadas** o intervalo de um momento personalizado: `evaluation_sheet_exports[].interval_starts_on` e `interval_ends_on` — E08, conclusão (intervalos personalizados). Ambas nulas ou ambas datas com início ≤ fim; coerentes com `payload.interval` e com o momento que as guarda (`custom`, o mesmo intervalo, data de referência = data final). Um backup v25 a v27 (sem esses campos) restaura como antes. Um backup v28 é recusado por código anterior (`UnsupportedNewer`). Ver [Intervalo personalizado (schema v28)](#intervalo-personalizado-schema-v28) |
 | 27 | `LegacyCompatible` | Como a v26, acrescentando aos momentos de **final do ano** a **avaliação contínua do Quadro Síntese** congelada: `assessment_moments[].synthesis` (documento autossuficiente) e `synthesis_hash` — E08, conclusão (parte B). Ambos ou nenhum, só em `year_final`. Um backup v25 ou v26 (sem esses campos) restaura como antes. Um backup v27 é recusado por código anterior (`UnsupportedNewer`). Ver [Avaliação contínua do final do ano (schema v27)](#avalia%C3%A7%C3%A3o-cont%C3%ADnua-do-final-do-ano-schema-v27) |
@@ -59,10 +60,10 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 | 3 | `LegacyCompatible` | Só turmas/alunos/inscrições com `enrolled_on`; elementos de avaliação e classificações não existiam ainda no formato — linhas que os precisassem seriam `unsupported` |
 | 2 | `LegacyCompatible` | Como a 3, mas sem `enrollments[].enrolled_on` — uma inscrição sem essa data não pode ser **criada** em segurança |
 | < 2 | `Invalid` | Ficheiro recusado por inteiro |
-| > 30 | `UnsupportedNewer` | Ficheiro recusado por inteiro — backup de uma versão do Lapispro mais recente do que este código entende |
+| > 31 | `UnsupportedNewer` | Ficheiro recusado por inteiro — backup de uma versão do Lapispro mais recente do que este código entende |
 
 `App\Support\Import\Backup\BackupSchemaCompatibility` é a única fonte desta
-tabela em código (`CURRENT = 30`, `MINIMUM_SUPPORTED = 2`). Não existe
+tabela em código (`CURRENT = 31`, `MINIMUM_SUPPORTED = 2`). Não existe
 ramificação em nenhum ponto do pipeline com base em `schema_version` — cada
 coleção nova simplesmente está ausente (`?? []`) num backup mais antigo, e o
 pipeline trata "ausente" e "vazio" da mesma forma. Um backup v2 ou v3 continua
@@ -128,6 +129,7 @@ aqui em vez de repetidos em cada linha da tabela:
 | `evaluation_sheet_exports`, `assessment_moments` | `ulid` | **Novo na v25.** As Pautas guardadas e os momentos de consolidação. Só `INSERT`, nunca recalculados. Ver [a secção própria](#momentos-de-consolida%C3%A7%C3%A3o-e-pautas-guardadas-schema-v25) |
 | `evidence_records` | `ulid` | "Registos pedagógicos" — um apontamento de diário, nunca entra no cálculo. Distinto de `student_item_scores`, que É avaliação. Um registo que o destino tem **eliminado** (o mesmo `ulid`, `deleted_at` preenchido) é `deleted` — nunca reposto por omissão, e já não faz falhar a importação inteira (issue #61); pode ser recuperado por escolha expressa (ver «Registos eliminados no destino e recuperação expressa»). A descrição pode vir vazia exatamente onde o formulário o aceita (`homework`, `participation`, `incident` — `EvidenceKind::allowsEmptyDescription()`); antes da 0.164.0 esses registos, todos os TPC da grelha incluídos, eram recusados |
 | `record_followup_cases`, `record_followup_confirmations` | `ulid` / chave natural | "Acompanhamento dos registos" (v15). Ver [a secção própria](#acompanhamento-dos-registos-schema-v15) |
+| `accompaniments` | `ulid` | **Novo na v31.** Os acompanhamentos do próprio, com o aluno resolvido **sem precisar de inscrição**. Ver [a secção própria](#acompanhamentos-schema-v31) |
 | `interventions` (+ participantes), `intervention_reviews` | `ulid` | "Estratégias e Medidas". Participantes ligados pelas inscrições já resolvidas |
 
 ## Documentos
@@ -519,6 +521,52 @@ ulid novo, um lembrete v24 da mesma aula ganha, a aula tem de ser `new` ou
 `existing` de uma turma que a conta leciona, mesmo texto ⇒ `existing`, texto
 diferente ⇒ `conflict`) — sem depender de haver um sumário `new`. Num backup v24
 o sumário de `content` vazio continua recusado.
+
+## Acompanhamentos (schema v31)
+
+O acompanhamento de UM profissional a UM aluno (`App\Models\Accompaniment`, E13,
+incremento C; ver `docs/domain-model.md` §10.11) é exportado e restaurado desde a v31.
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `ulid` | ULID | identidade do acompanhamento |
+| `professional_email` | email | o do exportador; o restauro só aceita a linha se for o da conta que importa |
+| `student.ulid` | ULID | o aluno |
+| `student.pseudonym_code` | texto, até 32 | obrigatório |
+| `student.display_name` | texto até 120, ou `null` | a identificação escolhida (nome ou iniciais); `null` para um aluno só com pseudónimo **e** para um acompanhamento terminado de um aluno a que o exportador já não chega |
+| `responsibility` | código | `AccompanimentResponsibility` (`direct_support`, `co_teaching`, `tutoring`, `class_direction`, `plan_coordination`, `consultation`) |
+| `starts_on`, `ends_on` | datas **que existem**; `ends_on` pode ser `null` | `ends_on ≥ starts_on`; uma data malformada não é «aberta»: recusa a linha |
+| `ended_at` | ISO 8601 ou `null` | preenchido num acompanhamento terminado |
+| `purpose`, `shared_note` | texto (até 1000 / 2000) ou `null` | o texto escrito pelo exportador, em claro no ficheiro, como o nome do aluno; **cifrados** na base de dados de destino |
+
+**Âmbito**: só os acompanhamentos de quem exporta (`user_id` = exportador), em qualquer
+estado; nunca os de um colega nem os que o responsável de uma instituição atribuiu a
+outra pessoa. Não leva `id`, `user_id`, `student_id`, `assigned_by` nem `ended_by`. Não há
+folha legível no Excel.
+
+**Alunos sem turma**: o aluno que o exportador só alcança pelo acompanhamento não está
+em `students` nem em `enrollments` (não tem turma); viaja no bloco `student` da linha.
+No restauro resolve-se, por esta ordem, (1) pelo aluno do ficheiro que o plano
+restaura (`new` ou `existing`), (2) por um aluno do destino com o mesmo ulid — ou, se o
+ulid pertence a outra organização, com o mesmo pseudónimo (idempotência, como em
+`classifyStudents()`) —, (3) criando-o **sem inscrição**, com a identificação do bloco
+(ou nenhuma). Um pseudónimo já ocupado por outro aluno gera um novo.
+
+**Titular no restauro**: sempre a conta que importa, que é também `assigned_by`; um
+`professional_email` de outra conta torna a linha `invalid` (decidido **antes** de olhar
+ao destino). **Instituição**: numa organização institucional todas as linhas são
+`unsupported` («Numa instituição os acompanhamentos são atribuídos pelo responsável da
+organização: os do ficheiro não se restauram»), nenhum aluno é criado e nada é escrito.
+
+**Conflito**: o mesmo ulid no destino para a mesma conta com a mesma responsabilidade e
+início ⇒ `existing`; com dados diferentes ⇒ `conflict` (nunca substitui); de outra conta
+⇒ `invalid`, com frase neutra. Com ulids novos, o mesmo profissional + aluno +
+responsabilidade + início reconhece-se como `existing`: **reimportar não duplica**.
+
+**A pré-visualização nunca vê o texto**: as linhas do plano não levam `purpose`,
+`shared_note` nem nomes; o escritor lê-os do instantâneo canónico pelo ulid. As razões de
+recusa são frases fixas. O limite de alunos do plano não se verifica no restauro (como
+nas inscrições).
 
 ## Caderno da turma (schema v14)
 
