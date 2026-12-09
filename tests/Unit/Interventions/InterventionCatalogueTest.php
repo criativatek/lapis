@@ -10,6 +10,7 @@ use App\Models\LegalMappingMode;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
 use App\Support\Interventions\PortugalInclusiveEducationFramework;
+use App\Support\Interventions\PortugalInclusiveEducationFramework2027;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -222,8 +223,21 @@ class InterventionCatalogueTest extends TestCase
     #[Test]
     public function a_measure_always_agrees_with_its_own_level(): void
     {
-        foreach (SupportMeasureCode::cases() as $measure) {
-            $this->assertContains($measure, SupportMeasureCode::forLevel($measure->level()));
+        // The level is a property of a framework VERSION, so each version is
+        // asked: every measure a version places appears in that level's list.
+        foreach ([new PortugalInclusiveEducationFramework, new PortugalInclusiveEducationFramework2027] as $framework) {
+            foreach (SupportMeasureCode::cases() as $measure) {
+                $level = $framework->levelFor($measure);
+
+                if ($level === null) {
+                    continue;
+                }
+
+                $listed = collect($framework->supportMeasureLevels())->firstWhere('value', $level->value)['measures'];
+                $selectable = $framework->legalReferenceFor($measure)?->status->isSelectable() ?? false;
+
+                $this->assertSame($selectable, in_array($measure->value, array_column($listed, 'value'), true), $framework->code().' '.$measure->value);
+            }
         }
     }
 

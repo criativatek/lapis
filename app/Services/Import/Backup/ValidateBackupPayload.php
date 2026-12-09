@@ -13,6 +13,7 @@ use App\Models\ClassNotebookEntry;
 use App\Models\ClassStatus;
 use App\Models\DisciplinarySeverity;
 use App\Models\EnrollmentStatus;
+use App\Models\EvaluationAdaptationCode;
 use App\Models\EvidenceKind;
 use App\Models\HomeworkStatus;
 use App\Models\InstrumentStatus;
@@ -35,6 +36,8 @@ use App\Models\ResultsAnalysisNote;
 use App\Models\ResultState;
 use App\Models\SelfAssessmentFilledBy;
 use App\Models\SelfAssessmentStatus;
+use App\Models\SupportMeasureCode;
+use App\Models\SupportMeasureLevel;
 use App\Models\TeacherAbsenceReason;
 use App\Models\TeacherStrikeSituation;
 use App\Models\TimetableActivityKind;
@@ -1572,6 +1575,19 @@ class ValidateBackupPayload
             return null;
         }
 
+        // THE LEGAL FRAMING MUST BE ONE THIS VERSION CAN HOLD. A code the
+        // application does not know — a measure introduced by a later wording
+        // of the law, from a newer file — would otherwise be written as a
+        // string, tripping the database CHECK on MySQL and, on SQLite, being
+        // stored and then failing on every read of the record. The row is
+        // reported, with its reason, and left out; it is never dropped
+        // silently and never stored half-understood.
+        if (! $this->legalFramingIsKnown($row)) {
+            $rowIssues[] = ['domain' => 'interventions', 'ulid' => is_string($ulid) ? $ulid : null, 'reason' => $this->t('Medida de suporte ou adaptação com um código que esta versão do Lapispro não conhece.')];
+
+            return null;
+        }
+
         $participantsIn = $row['participant_enrollment_ulids'] ?? [];
         $participants = is_array($participantsIn) ? array_values(array_filter($participantsIn, fn (mixed $v): bool => $this->isUlid($v))) : [];
 
@@ -1610,6 +1626,41 @@ class ValidateBackupPayload
             'support_measures' => is_array($row['support_measures'] ?? null) ? array_values($row['support_measures']) : [],
             'created_by_email' => $this->nullableString($row['created_by_email'] ?? null),
         ];
+    }
+
+    /**
+     * Whether every measure level, measure code and adaptation code an
+     * intervention row carries is one this version knows. Absent (null) is
+     * fine — most interventions have no legal framing at all.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function legalFramingIsKnown(array $row): bool
+    {
+        $known = static fn (string $enum, mixed $value): bool => $value === null || $value === ''
+            || (is_string($value) && $enum::tryFrom($value) !== null);
+
+        if (! $known(SupportMeasureLevel::class, $row['support_measure_level'] ?? null)
+            || ! $known(SupportMeasureCode::class, $row['support_measure_code'] ?? null)
+            || ! $known(EvaluationAdaptationCode::class, $row['evaluation_adaptation_code'] ?? null)) {
+            return false;
+        }
+
+        $measures = $row['support_measures'] ?? [];
+
+        if (! is_array($measures)) {
+            return true;
+        }
+
+        foreach ($measures as $measure) {
+            if (! is_array($measure)
+                || ! is_string($measure['code'] ?? null) || SupportMeasureCode::tryFrom($measure['code']) === null
+                || ! is_string($measure['level'] ?? null) || SupportMeasureLevel::tryFrom($measure['level']) === null) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

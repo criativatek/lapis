@@ -349,6 +349,9 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
         // the longest designation first stops ACS being read as ACNS.
         usort($candidates, fn (array $a, array $b) => mb_strlen($b['text']) <=> mb_strlen($a['text']));
 
+        /** @var array<string, string> $matched code value => the needle that matched, longest first */
+        $matched = [];
+
         foreach ($candidates as $candidate) {
             $needle = $this->fold($candidate['text']);
 
@@ -362,6 +365,24 @@ class DecreeLaw54CodeResolver implements LegalCodeResolver
             // inside an ACNS cell. A subsequence test would lose that.
             if (str_contains($haystack, $needle) || str_contains($this->singularise($haystack), $this->singularise($needle))) {
                 $found[$candidate['case']->value] ??= $candidate['case'];
+                $matched[$candidate['case']->value] ??= $needle;
+            }
+        }
+
+        // A designation that is WITHIN a longer one a different measure matched
+        // is the longer one's words, not a second statement. The 2027 wording
+        // has two such pairs: «desenvolvimento de percursos curriculares
+        // diferenciados» (additional) contains «percursos curriculares
+        // diferenciados» (selective), and «tutorias psicopedagógicas e outros
+        // tipos de apoio tutorial preventivo e temporário» contains «apoio
+        // tutorial». Reading both would turn one measure into two.
+        foreach ($matched as $code => $needle) {
+            foreach ($matched as $otherCode => $otherNeedle) {
+                if ($code !== $otherCode && mb_strlen($otherNeedle) > mb_strlen($needle) && str_contains($otherNeedle, $needle)) {
+                    unset($found[$code]);
+
+                    break;
+                }
             }
         }
 

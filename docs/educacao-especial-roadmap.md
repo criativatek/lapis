@@ -7,8 +7,12 @@ Documento de trabalho da E13, pedido pelo
 [arquitetura proposta](educacao-especial-arquitetura.md). O que precisa de aprovação está em
 [decisões a aprovar](educacao-especial-decisoes.md).
 
-**Estatuto: PROPOSTO.** Nenhum incremento está aprovado. Os incrementos A e B não tocam na estrutura
-da Educação Especial; os seguintes só se iniciam depois de aprovados a arquitetura e o âmbito.
+**Estatuto: incrementos A a E APROVADOS a 2026-12-09** e em implementação, com os ajustamentos de
+[decisões aprovadas](educacao-especial-decisoes.md#decisões-aprovadas): a área chama-se
+«Acompanhamento» e tem entrada própria na navegação (D10); os professores da turma conhecem os apoios,
+medidas, estratégias e adaptações que lhes dizem respeito (D7); a revisão das medidas distingue
+implementação, eficácia, adequação e decisão (D11). Os incrementos F a K continuam por aprovar. A
+publicação de qualquer incremento exige autorização própria.
 
 Data: 2026-12-09.
 

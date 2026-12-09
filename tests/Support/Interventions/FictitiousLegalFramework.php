@@ -61,6 +61,16 @@ final class FictitiousLegalFramework implements InterventionLegalFramework
         return 'Diploma fictício n.º 1/'.($this->validFrom?->year ?? 2000);
     }
 
+    public function wording(): string
+    {
+        return 'Diploma fictício, versão '.($this->validFrom?->year ?? 2000);
+    }
+
+    public function measureLabel(SupportMeasureCode $measure): string
+    {
+        return $this->labels[$measure->value] ?? $measure->label();
+    }
+
     public function jurisdiction(): ?string
     {
         return $this->jurisdiction;

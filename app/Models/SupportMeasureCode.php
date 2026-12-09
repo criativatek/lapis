@@ -16,13 +16,22 @@ namespace App\Models;
  * Codes are stable: renaming a label is safe, changing a code is not, since the
  * code is what history stores.
  *
- * The list is no longer deliberately partial. It now names every measure of
- * Decreto-Lei n.º 54/2018 (articles 8.º, 9.º and 10.º, in the wording given by
- * Lei n.º 116/2019 and Decreto-Lei n.º 62/2023), because a catalogue that can
- * only express two thirds of the measures in force makes the missing third
- * unrecordable — a worse failure than offering a measure some teacher never
- * uses. Nothing speculative is here: no measure from the announced revision of
- * the regime appears, and none will until its final text exists.
+ * The list names every measure of Decreto-Lei n.º 54/2018 in the two wordings
+ * the application encodes: the one given by Lei n.º 116/2019 and Decreto-Lei
+ * n.º 62/2023 (articles 8.º, 9.º and 10.º, until 2026-12-31) and the one given
+ * by Decreto-Lei n.º 208/2026, de 3 de novembro, which produces effects on
+ * 2027-01-01. A catalogue that can only express some of the measures in force
+ * makes the missing ones unrecordable — a worse failure than offering a
+ * measure some teacher never uses. A code is never removed: one the 2027
+ * wording no longer lists keeps resolving for the records made under the 2018
+ * one, and which versions name it is the frameworks' business, not this
+ * enum's.
+ *
+ * «Percursos curriculares diferenciados» exists at TWO levels in 2027 —
+ * selective (article 9.º, n.º 2, alínea a)) and additional (article 10.º,
+ * n.º 4, alínea f)) — so the level can no longer be read off the designation.
+ * They are two codes: `differentiated_curricular_paths` (selective, the one
+ * every earlier record holds) and `additional_differentiated_curricular_paths`.
  */
 enum SupportMeasureCode: string
 {
@@ -46,6 +55,12 @@ enum SupportMeasureCode: string
     case IndividualTransitionPlan = 'individual_transition_plan';
     case StructuredTeachingMethodologies = 'structured_teaching_methodologies';
     case PersonalSocialAutonomySkills = 'personal_social_autonomy_skills';
+
+    // Decreto-Lei n.º 208/2026 — named only by the 2027 wording. Each is in
+    // the order the diploma prints it at its own level.
+    case PsychopedagogicalTutoring = 'psychopedagogical_tutoring';
+    case FlexibleAttendanceRegime = 'flexible_attendance_regime';
+    case AdditionalDifferentiatedCurricularPaths = 'additional_differentiated_curricular_paths';
 
     /**
      * The name shown on screen.
@@ -74,65 +89,10 @@ enum SupportMeasureCode: string
             self::IndividualTransitionPlan => __('Plano individual de transição'),
             self::StructuredTeachingMethodologies => __('Desenvolvimento de metodologias e estratégias de ensino estruturado'),
             self::PersonalSocialAutonomySkills => __('Desenvolvimento de competências de autonomia pessoal e social'),
+
+            self::PsychopedagogicalTutoring => __('Tutorias psicopedagógicas e outros tipos de apoio tutorial preventivo e temporário'),
+            self::FlexibleAttendanceRegime => __('Gestão flexível e temporária do regime de assiduidade'),
+            self::AdditionalDifferentiatedCurricularPaths => __('Desenvolvimento de percursos curriculares diferenciados'),
         };
-    }
-
-    /**
-     * The level this measure sits at under the regime CURRENTLY in force in
-     * Portugal.
-     *
-     * Kept as the convenience for the one framework that exists today, and used
-     * by PortugalInclusiveEducationFramework as its own answer. It is not the
-     * authority: anything that must be right for a past record, or for another
-     * jurisdiction, asks the applicable framework instead, because only the
-     * framework knows which regime applied. Reading a historical record through
-     * this method would reclassify it the day the law changes — the exact
-     * failure this module is built to prevent.
-     */
-    public function currentPortugueseLevel(): SupportMeasureLevel
-    {
-        return match ($this) {
-            self::PedagogicalDifferentiation,
-            self::CurricularAccommodation,
-            self::CurricularEnrichment,
-            self::ProSocialBehaviourPromotion,
-            self::AcademicFocusSmallGroup => SupportMeasureLevel::Universal,
-
-            self::DifferentiatedCurricularPaths,
-            self::NonSignificantCurricularAdaptation,
-            self::PsychopedagogicalSupport,
-            self::AnticipationLearningReinforcement,
-            self::TutorialSupport => SupportMeasureLevel::Selective,
-
-            self::SubjectBySubjectYearAttendance,
-            self::SignificantCurricularAdaptation,
-            self::IndividualTransitionPlan,
-            self::StructuredTeachingMethodologies,
-            self::PersonalSocialAutonomySkills => SupportMeasureLevel::Additional,
-        };
-    }
-
-    /**
-     * The level under the regime in force today.
-     *
-     * Prefer InterventionLegalFramework::levelFor() wherever a framework is in
-     * hand — it is the versioned answer. This stays because a handful of
-     * callers legitimately mean "today", and because the pair (level, code) is
-     * validated for coherence before anything is written.
-     */
-    public function level(): SupportMeasureLevel
-    {
-        return $this->currentPortugueseLevel();
-    }
-
-    /**
-     * @return list<self>
-     */
-    public static function forLevel(SupportMeasureLevel $level): array
-    {
-        return array_values(array_filter(
-            self::cases(),
-            fn (self $case) => $case->currentPortugueseLevel() === $level,
-        ));
     }
 }

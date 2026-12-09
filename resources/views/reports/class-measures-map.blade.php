@@ -229,6 +229,9 @@
     @endif
 @endif
 
+@if ($document['framework_legend'])
+    <p class="notes">{{ $document['framework_legend'] }}</p>
+@endif
 <p class="notes">{{ $document['criteria'] }}</p>
 @if ($document['excluded_note'])
     <p class="notes">{{ $document['excluded_note'] }}</p>

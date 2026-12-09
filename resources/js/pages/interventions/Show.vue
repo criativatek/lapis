@@ -8,6 +8,8 @@ import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { useClassAccess } from '@/composables/useClassAccess';
 import type { CatalogueType as InterventionType } from '@/lib/interventionPresentation';
+import { boundaryNotice, frameworkForDate, reconcileAcrossVersions } from '@/lib/legalFrameworkVersions';
+import type { FrameworkVersion } from '@/lib/legalFrameworkVersions';
 import { statusToneClasses } from '@/lib/statusTone';
 import BulkStatusActions from './partials/BulkStatusActions.vue';
 import type { BulkPreview } from './partials/BulkStatusActions.vue';
@@ -85,6 +87,8 @@ type Intervention = {
     is_closed: boolean;
     creator_name: string | null;
     started_on: string;
+    /** «DL 54/2018, na redação do DL 208/2026» — o texto da lei que enquadrou este registo. Null sem enquadramento. */
+    legal_framework_wording?: string | null;
     expected_end_on: string | null;
     concluded_on: string | null;
     available_for_reports: boolean;
@@ -98,7 +102,7 @@ type Intervention = {
         source: string | null;
         source_label: string | null;
     } | null;
-    support_measures: { ulid: string; level: string; level_label: string; code: string; code_label: string; source: string | null }[];
+    support_measures: { ulid: string; level: string; level_label: string; code: string; code_label: string; source: string | null; citation?: string | null; current_status_label?: string | null }[];
     reviews: Review[];
 };
 
@@ -128,6 +132,12 @@ const props = defineProps<{
         valid_from: string | null;
         valid_until: string | null;
     } | null;
+    /**
+     * TODAS as versões do enquadramento que se podem aplicar, cada uma com a
+     * sua janela de datas e as suas listas. O formulário oferece a da data de
+     * início escolhida — nunca só a de hoje.
+     */
+    legalFrameworkVersions?: (FrameworkVersion & { types: InterventionType[] })[];
     effectivenessOptions: { value: string; label: string; short_label: string }[];
     statusOptions: { value: string; label: string }[];
     /** Recuperação / Consolidação / Melhoria (§8) — three, equally weighted. */
@@ -251,10 +261,68 @@ const form = useForm<FormData>({
     evaluation_adaptation_code: null,
 });
 
+/**
+ * O CATÁLOGO É O DA DATA DE INÍCIO, NÃO O DE HOJE.
+ *
+ * A redação da lei que enquadra uma medida é a que vigorava no dia em que ela
+ * começou. Uma medida marcada para janeiro de 2027 tem as listas de 2027 mesmo
+ * que hoje ainda sejam as de 2026, e uma de dezembro registada em janeiro tem
+ * as de 2026. Sem versões no payload (outra jurisdição, ou nenhuma) fica o
+ * catálogo que a página trouxe.
+ */
+const activeVersion = computed(() => frameworkForDate(props.legalFrameworkVersions ?? [], form.started_on));
+const activeTypes = computed<InterventionType[]>(() => activeVersion.value?.types ?? props.types);
+const activeMeasureLevels = computed(() => activeVersion.value?.supportMeasureLevels ?? props.supportMeasureLevels);
+const activeAdaptations = computed(() => activeVersion.value?.evaluationAdaptations ?? props.evaluationAdaptations);
+const activeFramework = computed(() => activeVersion.value ?? props.legalFramework ?? null);
+
+/** Diz o que mudou quando a data passa de uma redação da lei para outra. */
+const frameworkNotice = ref<string | null>(null);
+let lastFrameworkCode: string | null = activeVersion.value?.code ?? null;
+
+/** Chamado por quem carrega o formulário com valores de uma só vez: a base passa a ser o que ficou carregado. */
+function syncFrameworkBaseline(): void {
+    lastFrameworkCode = activeVersion.value?.code ?? null;
+    frameworkNotice.value = null;
+}
+
+watch(activeVersion, (next) => {
+    const code = next?.code ?? null;
+
+    if (code === lastFrameworkCode) {
+        return;
+    }
+
+    lastFrameworkCode = code;
+
+    if (next === null) {
+        frameworkNotice.value = null;
+
+        return;
+    }
+
+    const labelOf = (value: string): string =>
+        props.legalFrameworkVersions
+            ?.flatMap((version) => version.supportMeasureLevels.flatMap((level) => level.measures))
+            .find((measure) => measure.value === value)?.label ?? value;
+
+    const reconciled = reconcileAcrossVersions(next, form.support_measures, form.support_measure_code, form.evaluation_adaptation_code);
+    const removed = [...reconciled.removedCodes];
+
+    if (form.support_measure_code !== null && reconciled.pendingCode === null) {
+        removed.push(form.support_measure_code);
+    }
+
+    form.support_measures = reconciled.kept;
+    form.support_measure_code = reconciled.pendingCode;
+    form.evaluation_adaptation_code = reconciled.adaptation;
+    frameworkNotice.value = boundaryNotice(next, [...new Set(removed)].map(labelOf));
+});
+
 const typeGroups = computed(() => {
     const groups: { label: string; types: InterventionType[] }[] = [];
 
-    for (const type of props.types) {
+    for (const type of activeTypes.value) {
         let group = groups.find((candidate) => candidate.label === type.context_label);
 
         if (!group) {
@@ -315,7 +383,7 @@ function chooseStrategy(entry: LibraryEntry): void {
 }
 
 const editingUlid = ref<string | null>(null);
-const selectedType = computed(() => props.types.find((type) => type.value === (editingUlid.value ? form.intervention_type : form.intervention_types[0])) ?? null);
+const selectedType = computed(() => activeTypes.value.find((type) => type.value === (editingUlid.value ? form.intervention_type : form.intervention_types[0])) ?? null);
 
 /**
  * TODAS as medidas que este formulário vai gravar — não só a primeira.
@@ -329,7 +397,7 @@ const selectedTypes = computed<InterventionType[]>(() => {
     const values = editingUlid.value ? (form.intervention_type ? [form.intervention_type] : []) : form.intervention_types;
 
     return values
-        .map((value) => props.types.find((type) => type.value === value))
+        .map((value) => activeTypes.value.find((type) => type.value === value))
         .filter((type): type is InterventionType => type !== undefined);
 });
 
@@ -347,9 +415,9 @@ const selectedMapping = computed(() => selectedType.value?.legal_mapping ?? null
  * trust this value.
  */
 const levelForMeasure = (code: string | null): string | null =>
-    props.supportMeasureLevels.find((level) => level.measures.some((measure) => measure.value === code))?.value ?? null;
+    activeMeasureLevels.value.find((level) => level.measures.some((measure) => measure.value === code))?.value ?? null;
 
-const selectedMeasureLevel = computed(() => props.supportMeasureLevels.find((level) => level.value === form.support_measure_level) ?? null);
+const selectedMeasureLevel = computed(() => activeMeasureLevels.value.find((level) => level.value === form.support_measure_level) ?? null);
 /** Who the intervention being edited already names, including students who have left. */
 const editingParticipantIds = ref<number[]>([]);
 
@@ -609,6 +677,9 @@ function edit(intervention: Intervention): void {
     // A stored adaptation is shown in an editable select: it is a value this
     // intervention already has, not a catalogue proposal to be read back.
     adaptationEditable.value = intervention.legal_framing?.evaluation_adaptation != null;
+    // Loaded in one go: whatever wording the record's own date falls in is the
+    // baseline, so the date watcher does not read the load as a change of law.
+    syncFrameworkBaseline();
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
@@ -619,6 +690,7 @@ function cancelEdit(): void {
     form.reset();
     form.clearErrors();
     resetAutomaticFraming();
+    syncFrameworkBaseline();
 }
 
 function submit(): void {
@@ -656,6 +728,7 @@ function submit(): void {
             editingFramingSource.value = null;
             form.reset();
             resetAutomaticFraming();
+            syncFrameworkBaseline();
         },
         onFinish: () => {
             submittingFromThisPage.value = false;
@@ -1048,7 +1121,7 @@ function clearFilters(): void {
                 </legend>
 
                 <SelectedMeasures
-                    :types="types"
+                    :types="activeTypes"
                     :selected="pickerSelection"
                     :removable="!editingUlid"
                     @remove="removeSelectedType"
@@ -1061,7 +1134,7 @@ function clearFilters(): void {
 
                     <MeasurePicker
                         v-model="pickerSelection"
-                        :types="types"
+                        :types="activeTypes"
                         :multiple="!editingUlid"
                         :max="editingUlid ? undefined : 10"
                     />
@@ -1075,6 +1148,7 @@ function clearFilters(): void {
                 <label class="text-sm">
                     <span class="mb-1 block text-xs text-muted-foreground">Data</span>
                     <input v-model="form.started_on" type="date" class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5" />
+                    <p v-if="frameworkNotice" class="mt-1 text-xs text-muted-foreground" role="status" data-testid="framework-notice">{{ frameworkNotice }}</p>
                     <p v-if="form.errors.started_on" class="mt-1 text-xs text-red-600">{{ form.errors.started_on }}</p>
                 </label>
                 <label class="text-sm">
@@ -1392,7 +1466,7 @@ function clearFilters(): void {
                             @change="markFramingManual"
                         >
                             <option :value="null">Não especificada</option>
-                            <option v-for="adaptation in evaluationAdaptations" :key="adaptation.value" :value="adaptation.value">{{ adaptation.label }}</option>
+                            <option v-for="adaptation in activeAdaptations" :key="adaptation.value" :value="adaptation.value">{{ adaptation.label }}</option>
                         </select>
                     </div>
                     <button v-else type="button" class="block min-h-9 text-xs text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="openManualAdaptation">
@@ -1402,7 +1476,7 @@ function clearFilters(): void {
                     <p class="text-xs font-medium text-muted-foreground uppercase">Medidas de suporte à aprendizagem</p>
                     <div v-if="form.support_measures.length" class="space-y-2">
                         <div v-for="(pair, index) in form.support_measures" :key="`${pair.level}-${pair.code}`" class="flex items-center justify-between gap-2 rounded-md bg-muted/30 px-3 py-2 text-sm">
-                            <span>{{ supportMeasureLevels.find((level) => level.value === pair.level)?.label }} — {{ supportMeasureLevels.flatMap((level) => level.measures).find((measure) => measure.value === pair.code)?.label }}</span>
+                            <span>{{ activeMeasureLevels.find((level) => level.value === pair.level)?.label }} — {{ activeMeasureLevels.flatMap((level) => level.measures).find((measure) => measure.value === pair.code)?.label }}</span>
                             <button type="button" class="text-xs text-muted-foreground hover:text-red-600" @click="removeSupportMeasure(index)">Remover</button>
                         </div>
                     </div>
@@ -1413,11 +1487,11 @@ function clearFilters(): void {
                             <span class="mb-1 block text-xs text-muted-foreground">Medida</span>
                             <select v-model="form.support_measure_code" class="w-full rounded-md border border-border bg-background px-2 py-1.5" @change="markFramingManual">
                                 <option :value="null">Não especificada</option>
-                                <optgroup v-for="level in supportMeasureLevels" :key="level.value" :label="level.label">
+                                <optgroup v-for="level in activeMeasureLevels" :key="level.value" :label="level.label">
                                     <option v-for="measure in level.measures" :key="measure.value" :value="measure.value">{{ measure.label }}</option>
                                 </optgroup>
                             </select>
-                            <p v-if="selectedMeasureLevel" class="mt-1 text-xs text-muted-foreground">{{ selectedMeasureLevel.label }}<span v-if="legalFramework"> · {{ legalFramework.title }}</span></p>
+                            <p v-if="selectedMeasureLevel" class="mt-1 text-xs text-muted-foreground">{{ selectedMeasureLevel.label }}<span v-if="activeFramework"> · {{ activeFramework.title }}<template v-if="'wording' in activeFramework && activeFramework.wording"> ({{ activeFramework.wording }})</template></span></p>
                             <p v-if="form.errors.support_measure_code" class="mt-1 text-xs text-red-600">{{ form.errors.support_measure_code }}</p>
                         </label>
                         <button type="button" class="self-end rounded-md border border-border px-3 py-2 text-sm sm:col-span-2 sm:justify-self-start" :disabled="!form.support_measure_code" @click="addSupportMeasure">Adicionar medida de suporte</button>
@@ -1609,6 +1683,8 @@ function clearFilters(): void {
                                 Rever em {{ reviewWhen(intervention.review_on) }}
                             </span>
                             <span v-if="intervention.legal_framing" class="rounded-full bg-accent px-2 py-0.5 text-accent-foreground">{{ framingLabel(intervention) }}</span>
+                            <span v-if="intervention.legal_framework_wording" class="text-muted-foreground" data-testid="legal-wording">{{ intervention.legal_framework_wording }}</span>
+                            <span v-for="measure in intervention.support_measures.filter((candidate) => candidate.current_status_label)" :key="measure.ulid" class="text-muted-foreground">{{ measure.code_label }}: {{ measure.current_status_label?.toLowerCase() }} no regime em vigor</span>
                             <span v-if="intervention.created_batch_ulid" class="rounded-full bg-muted px-2 py-0.5">Registada em conjunto</span>
                             <span v-if="intervention.origin_label" class="rounded-full bg-muted px-2 py-0.5">{{ intervention.origin_label }}</span>
                             <span v-if="intervention.available_for_reports" class="inline-flex items-center gap-1"><FileText class="size-3.5 text-emerald-500" /> Disponível para relatórios</span>

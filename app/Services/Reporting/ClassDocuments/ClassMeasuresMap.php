@@ -6,10 +6,12 @@ use App\Models\Enrollment;
 use App\Models\Intervention;
 use App\Models\InterventionTargetType;
 use App\Models\InterventionType;
+use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
 use App\Services\Documents\DocumentIdentity;
+use App\Support\Interventions\LegalFrameworkResolver;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 
@@ -51,7 +53,19 @@ use Illuminate\Support\Str;
  */
 class ClassMeasuresMap
 {
-    public function __construct(protected DocumentIdentity $identity) {}
+    /** The class's organization for the build in progress — every intervention on the sheet belongs to it. */
+    protected Organization $organization;
+
+    /**
+     * The wordings of the law the measures on this sheet were framed under,
+     * keyed by framework code. Filled while the items are built and read when
+     * they are sorted, so the legend and the markers agree.
+     *
+     * @var array<string, string>
+     */
+    protected array $wordings = [];
+
+    public function __construct(protected DocumentIdentity $identity, protected LegalFrameworkResolver $frameworks) {}
 
     /**
      * @return array<string, mixed>
@@ -59,6 +73,8 @@ class ClassMeasuresMap
     public function build(SchoolClass $class, bool $showImplemented, bool $showPlanned): array
     {
         $class->loadMissing(['subject', 'academicYear', 'organization.identity']);
+        $this->organization = $class->organization;
+        $this->wordings = [];
 
         $shown = array_values(array_filter([
             $showImplemented ? MeasureMapColumn::Implemented : null,
@@ -150,6 +166,7 @@ class ClassMeasuresMap
             'class_wide' => $classWide,
             'students' => $students,
             'excluded_note' => $this->excludedNote($this->excludedCount($class, $shown, $rosterIds)),
+            'framework_legend' => $this->frameworkLegend(),
             'criteria' => __('Implementadas: medidas em curso, concluídas ou suspensas. A implementar: medidas planeadas. Não inclui medidas canceladas.'),
             'empty_message' => __('Não existem medidas educativas registadas para os alunos desta turma no contexto selecionado.'),
             // Printing now is not finalizing (ADR-0005 §4): the sheet says so
@@ -263,12 +280,18 @@ class ClassMeasuresMap
     /**
      * One printable item plus the sort key `sorted()` consumes and strips.
      *
-     * @return array{label: string, framing: ?string, status: ?string, group: bool, sort: list<int|string>}
+     * @return array{label: string, wording: ?string, framing: ?string, status: ?string, group: bool, sort: list<int|string>}
      */
     protected function item(Intervention $intervention, MeasureMapColumn $column): array
     {
         $label = $this->label($intervention);
         $legalMeasures = $this->legalMeasures($intervention);
+
+        // Each measure is named in the wording of ITS OWN start date, not of
+        // the day the sheet is printed: a 2026 measure and a 2027 one on the
+        // same sheet each read under the text that framed them, and the level
+        // is the one STORED with it.
+        $framework = $this->frameworks->for($this->organization, $intervention->started_on);
 
         $framing = [];
 
@@ -276,9 +299,11 @@ class ClassMeasuresMap
             // «Medida seletiva» alone when the designation already IS the
             // measure's name; the level and the measure otherwise. Saying the
             // same words twice would read as two different facts.
-            $framing[] = mb_strtolower($measure['code']->label()) === mb_strtolower($label)
+            $measureLabel = $framework->measureLabel($measure['code']);
+
+            $framing[] = mb_strtolower($measureLabel) === mb_strtolower($label)
                 ? $measure['level']->label()
-                : $measure['level']->label().' — '.$measure['code']->label();
+                : $measure['level']->label().' — '.$measureLabel;
         }
 
         $firstLevel = $legalMeasures[0]['level'] ?? null;
@@ -286,8 +311,15 @@ class ClassMeasuresMap
             ? count(SupportMeasureLevel::cases())
             : (int) array_search($firstLevel, SupportMeasureLevel::cases(), true);
 
+        $wording = $legalMeasures !== [] && $framework->hasLegalTaxonomy() ? $framework->code() : null;
+
+        if ($wording !== null) {
+            $this->wordings[$wording] = $framework->wording();
+        }
+
         return [
             'label' => $label,
+            'wording' => $wording,
             'framing' => $framing === [] ? null : implode('; ', $framing),
             // The real state where the column covers several states; nothing
             // for «A implementar», whose heading already says it.
@@ -375,19 +407,56 @@ class ClassMeasuresMap
      * measure (universal, selective, additional; unframed last), then name,
      * then start date, then id. The sort key is dropped from the output.
      *
-     * @param  list<array{label: string, framing: ?string, status: ?string, group: bool, sort: list<int|string>}>  $items
+     * @param  list<array{label: string, wording: ?string, framing: ?string, status: ?string, group: bool, sort: list<int|string>}>  $items
      * @return list<array{label: string, framing: ?string, status: ?string, group: bool}>
      */
     protected function sorted(array $items): array
     {
         usort($items, fn (array $left, array $right): int => $left['sort'] <=> $right['sort']);
 
+        $codes = array_keys($this->wordings);
+        sort($codes);
+
         return array_map(fn (array $item): array => [
             'label' => $item['label'],
-            'framing' => $item['framing'],
+            // With two wordings on one sheet each measure carries a short mark
+            // the legend explains; with one, the legend alone says it.
+            'framing' => $item['framing'] !== null && count($codes) > 1 && $item['wording'] !== null
+                ? $item['framing'].' '.$this->mark((int) array_search($item['wording'], $codes, true))
+                : $item['framing'],
             'status' => $item['status'],
             'group' => $item['group'],
         ], $items);
+    }
+
+    private function mark(int $index): string
+    {
+        return ['¹', '²', '³', '⁴'][$index] ?? '('.($index + 1).')';
+    }
+
+    /**
+     * «Enquadramento: DL 54/2018, na redação do …» — one line, naming every
+     * wording present on the sheet. Null when no measure carries a legal
+     * framing.
+     */
+    protected function frameworkLegend(): ?string
+    {
+        if ($this->wordings === []) {
+            return null;
+        }
+
+        ksort($this->wordings);
+
+        if (count($this->wordings) === 1) {
+            return __('Enquadramento: :wording.', ['wording' => reset($this->wordings)]);
+        }
+
+        $parts = [];
+        foreach (array_values($this->wordings) as $index => $wording) {
+            $parts[] = $this->mark($index).' '.$wording;
+        }
+
+        return __('Enquadramento: :wordings.', ['wordings' => implode('; ', $parts)]);
     }
 
     /**

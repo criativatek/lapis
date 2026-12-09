@@ -5,11 +5,59 @@ Documento de trabalho da E13. Reúne as decisões do responsável do produto de 
 em que assentam estão na [matriz de lacunas](educacao-especial-matriz-de-lacunas.md) e na
 [validação legislativa](educacao-especial-validacao-legislativa.md).
 
-**Estatuto: POR DECIDIR.** Cada decisão traz uma recomendação; nenhuma está aprovada. Quando for
-aprovada, regista-se em [product-direction.md](product-direction.md) (secção 8) como «Decidido», e só
-então se implementa.
+**Estatuto: DECIDIDO a 2026-12-09.** O responsável do produto aprovou as quinze decisões, com
+ajustamentos. A redação aprovada está em «Decisões aprovadas», logo abaixo, e é a que vale. As
+secções D1 a D15 mais abaixo conservam a proposta original e a sua fundamentação, como registo; onde
+diferirem da redação aprovada, prevalece esta.
 
-Data: 2026-12-09.
+Data da proposta: 2026-12-09. Data da aprovação: 2026-12-09.
+
+---
+
+## Decisões aprovadas
+
+Autorizam a implementação dos incrementos A a E do [roadmap](educacao-especial-roadmap.md). Não
+autorizam a publicação: nenhuma funcionalidade da E13 é publicada sem autorização própria.
+
+| # | Decisão aprovada |
+|---|---|
+| **D1** | **Atualização legislativa.** O enquadramento das Estratégias e Medidas é atualizado para 2027, depois de confirmadas as disposições concretas nos textos oficiais. Respeitam-se as datas de produção de efeitos, as disposições transitórias e a coexistência dos instrumentos anteriores e novos. Medidas, decisões e documentos históricos não se alteram retroativamente. |
+| **D2** | **O acompanhamento é a base estrutural.** É uma relação contextual entre um profissional e um aluno, numa organização, com responsabilidade, vigência, autoria e permissões próprias. **Não é exclusivo da Educação Especial**: deve poder servir, no futuro, professores tutores, diretores de turma, gestores de apoio à inclusão e outros profissionais autorizados. Não há segunda entidade de aluno, nem turmas, disciplinas ou perfis de avaliação fictícios. |
+| **D3** | **Alunos sem turma.** Pode acompanhar-se um aluno que não esteja inscrito numa turma do professor, também no contexto pessoal. Cada aluno conta **uma única vez** para o limite de alunos do plano, seja qual for o número de turmas ou de acompanhamentos na mesma organização. Os limites comerciais não mudam. |
+| **D4** | **Identificação do aluno.** Pseudónimo, iniciais ou nome, quando exista fundamento legítimo para o tratamento. Privilegia-se a minimização; a identificação nominal nunca é obrigatória; o contexto pessoal não dispensa as obrigações de proteção de dados. |
+| **D5** | **Atribuição institucional.** O responsável da organização atribui e termina acompanhamentos, dentro das suas competências; a arquitetura fica preparada para delegação. Atribuir um acompanhamento não dá acesso indiscriminado aos dados do aluno, e os profissionais não têm pesquisa institucional irrestrita. |
+| **D6** | **Acesso de quem acompanha.** Depende da responsabilidade atribuída, da finalidade da intervenção e do tipo de informação. Consultam-se a identificação necessária, as medidas ativas, as adaptações relevantes e os registos autorizados. Não há acesso automático a todas as classificações, comentários, relatórios ou registos dos restantes professores. |
+| **D7** | **O que os professores da turma conhecem**, dentro do seu âmbito: os apoios relevantes para organizar o trabalho pedagógico; as medidas que lhes compete implementar; as estratégias pertinentes para a disciplina; as adaptações à avaliação aplicáveis; e a informação pedagógica especificamente partilhada para essa finalidade. A articulação não se reduz a indicar que existe um apoio no horário — e também não abre o diário completo, informação clínica, observações confidenciais ou outros conteúdos desnecessários. |
+| **D8** | **Titularidade e continuidade do diário.** Os registos de intervenção associados a alunos são informação pedagógica cuja continuidade se preserva. Numa instituição, a saída de um profissional não elimina o histórico autorizado do acompanhamento; preserva-se a autoria original e permite-se a continuidade por profissionais posteriormente autorizados. No contexto pessoal respeitam-se a titularidade dos dados, os direitos dos titulares e os procedimentos de encerramento, exportação e conservação. Lembretes e informação estritamente privada nunca se transferem automaticamente. |
+| **D9** | **Informação sensível, com proteção reforçada desde o início.** Nesta primeira versão: sem campos clínicos; sem recolha de diagnósticos ou documentação de saúde como requisito funcional; sem anexos sensíveis; sem IA nos acompanhamentos; campos de texto protegidos; autorização contextual no servidor; sem exposição por pesquisas, notificações, relatórios, exportações ou registos técnicos. A ausência de campos clínicos não garante que o texto livre esteja isento de categorias especiais de dados: identificam-se as condições jurídicas e de avaliação de impacto necessárias antes de se permitir o tratamento efetivo dessa informação. |
+| **D10** | **Navegação: uma área própria, «Acompanhamento».** Reúne progressivamente a visão geral, os alunos acompanhados, os horários e apoios, o diário de intervenção, as medidas e adaptações relevantes, e a agenda e pendências. Integra-se na navegação existente, com a identidade visual do Lapispro, adapta-se às funções e permissões do profissional e não duplica informação nem componentes de Alunos, Horário e Painel. A Educação Especial é uma das suas principais utilizações, não a única. |
+| **D11** | **Revisão das medidas.** Distinguem-se observação, implementação, eficácia, adequação e decisão pedagógica fundamentada. Mantém-se a linguagem de observação existente e acrescentam-se os elementos necessários à decisão. Não se apresenta como demonstrada uma eficácia que não foi avaliada, e nenhuma decisão pedagógica é automática. |
+| **D12** | **Plano comercial.** Preços, planos, subscrições e condições comerciais não mudam. Prepara-se a disponibilização experimental a colaboradores selecionados pelos mecanismos de concessão existentes. A decisão comercial definitiva fica reservada ao responsável do produto. |
+| **D13** | **Documentação legal e pedagógica.** Não se implementa ainda a produção integral de RTP, PEI, PIT e PDI. A arquitetura fica preparada para a coexistência dos instrumentos e para a produção documental a partir da informação pedagógica existente. Não se criam modelos legais rígidos antes de confirmados os requisitos aplicáveis. |
+| **D14** | **Articulação E13, E14 e E15.** E13 é Educação Especial e Inclusão; E14, articulação entre profissionais; E15, continuidade pedagógica e substituição de docentes. As E14 e E15 têm orientações aprovadas em [product-direction.md](product-direction.md) (1.3 e secção 2), que se integram na arquitetura. Não são módulos independentes. |
+| **D15** | **Validação com docentes.** Prepara-se uma primeira versão adequada à validação por professores portugueses, incluindo docentes de Educação Especial, privilegiando o telemóvel e a rapidez dos registos, com cenários de validação simples. A indisponibilidade imediata dos docentes não impede a implementação já aprovada. Não se contactam terceiros sem autorização. |
+
+### Onde a aprovação alterou a proposta
+
+- **D2:** o acompanhamento passa a ser expressamente geral (tutores, diretores de turma, gestores de
+  apoio à inclusão), e não uma peça da Educação Especial.
+- **D3:** a contagem para o limite do plano é **por aluno**, uma única vez por organização.
+- **D4:** o nome é permitido quando haja fundamento legítimo; nunca obrigatório.
+- **D7:** os professores da turma conhecem mais do que a existência do apoio — o que lhes serve para
+  implementar medidas, estratégias e adaptações —, sem acesso ao diário.
+- **D8:** numa instituição o histórico do acompanhamento sobrevive à saída do profissional e pode ser
+  continuado por quem for depois autorizado.
+- **D10:** cria-se a área «Acompanhamento» na navegação, em vez de distribuir a funcionalidade por
+  Alunos, Horário e Painel.
+- **D11:** além da decisão, distinguem-se implementação, eficácia e adequação.
+
+### Limites que se mantêm
+
+Não se publicam funcionalidades da E13 sem autorização; não se alteram planos, contratos nem
+documentos legais; a IA não entra nos novos fluxos; não há campos clínicos nem anexos sensíveis; os
+testes usam só dados fictícios; os incrementos posteriores a A–E não se implementam.
+
+---
 
 ---
 

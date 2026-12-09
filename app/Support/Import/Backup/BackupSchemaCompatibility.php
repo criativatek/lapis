@@ -7,7 +7,15 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (30) is what GenerateDataExport writes today. Version 30 adds
+ * CURRENT (31) is what GenerateDataExport writes today. Version 31 adds no
+ * field: it adds VALUES to two that exist — `interventions[].support_measure_code` and
+ * `interventions[].support_measures[].code` now also carry `psychopedagogical_tutoring`,
+ * `flexible_attendance_regime` and `additional_differentiated_curricular_paths`
+ * (Decreto-Lei n.º 208/2026, effective 2027-01-01), and `legal_framework_code` may read
+ * `pt-inclusive-education-2027`. Absent in a backup ≤30 ⇒ nothing changes, and a v≤30 file restores as
+ * before; v31 is refused by earlier code (unsupported newer), which would otherwise write a code it
+ * cannot read back. Since v31 an intervention row whose level, measure code or adaptation code this
+ * version does not know is reported (invalid row) and left out, never stored. Version 30 adds
  * `assessment_profiles[].archived_at` (ISO 8601 or null): an archived profile stays archived after a
  * restore, so it is not suggested again for new uses. Absent in a backup ≤29 ⇒ null (not archived),
  * and nothing else changes; v30 is refused by earlier code (unsupported newer), which would otherwise
@@ -188,7 +196,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 30;
+    public const int CURRENT = 31;
 
     public const int MINIMUM_SUPPORTED = 2;
 
