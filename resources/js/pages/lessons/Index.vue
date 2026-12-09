@@ -50,7 +50,7 @@ import {
     watch,
 } from 'vue';
 import ActivitySessionCard from '@/components/activity-sessions/ActivitySessionCard.vue';
-import ActivitySessionDialog from '@/components/activity-sessions/ActivitySessionDialog.vue';
+import SessionRegistrationDialog from '@/components/activity-sessions/SessionRegistrationDialog.vue';
 import CalendarConflictsBanner from '@/components/calendar-conflicts/CalendarConflictsBanner.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import InputError from '@/components/InputError.vue';
@@ -94,7 +94,7 @@ import {
 import { useSummarySearch } from '@/composables/useSummarySearch';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { compareActivitySessions } from '@/lib/activitySessions';
-import type { ActivitySessionItem } from '@/lib/activitySessions';
+import type { ActivitySessionItem, SupportOption } from '@/lib/activitySessions';
 import {
     consumeLessonsStale,
     hasPendingConfirmations,
@@ -198,9 +198,12 @@ const props = withDefaults(
         classView?: ClassViewData | null;
         /** Os limites do ano letivo selecionado — as datas do filtro da pesquisa. */
         academicYearBounds?: { start: string; end: string } | null;
+        /** Os motivos de «não se realizou» do registo do Diário — só quando a semana tem um apoio com participantes. */
+        supportReasons?: SupportOption[];
     }>(),
     {
         activitySessions: () => [],
+        supportReasons: () => [],
         classes: () => [],
         classView: null,
         academicYearBounds: null,
@@ -2831,9 +2834,11 @@ function onViewKeydown(event: KeyboardEvent, index: number): void {
             </div>
         </div>
 
-        <ActivitySessionDialog
+        <!-- Um apoio com participantes abre o registo do Diário; as outras atividades, o de sempre. -->
+        <SessionRegistrationDialog
             v-model:open="sessionDialogOpen"
             :session="openedSession"
+            :reasons="supportReasons"
         />
 
         <ActivityPostponeDialog

@@ -90,6 +90,7 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
         Route::post('capabilities/vouchers/{capabilityVoucher}/disable', [AdminCapabilityVoucherController::class, 'disable'])->name('capabilities.vouchers.disable');
         Route::post('accounts/{organization}/capability-grants', [AdminCapabilityGrantController::class, 'store'])->name('accounts.capability-grants.store');
         Route::post('accounts/{organization}/capability-grants/{grant}/revoke', [AdminCapabilityGrantController::class, 'revoke'])->name('accounts.capability-grants.revoke');
+        Route::post('accounts/{organization}/capability-grants/{grant}/renew', [AdminCapabilityGrantController::class, 'renew'])->name('accounts.capability-grants.renew');
         Route::post('commercial/payments/{payment}/confirm', [AdminCommercialController::class, 'confirmTransfer'])->name('commercial.payments.confirm');
         Route::post('commercial/payments/{payment}/refund', [AdminCommercialController::class, 'refundPayment'])->name('commercial.payments.refund');
         Route::post('commercial/payments/{payment}/void', [AdminCommercialController::class, 'voidPayment'])->name('commercial.payments.void');

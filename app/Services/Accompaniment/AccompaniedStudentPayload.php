@@ -27,6 +27,7 @@ class AccompaniedStudentPayload
         protected StudentAccess $access,
         protected AccompaniedMeasures $measures,
         protected SupportStudentSlice $supportSlice,
+        protected AccompanimentNotice $notice,
     ) {}
 
     /**
@@ -54,7 +55,7 @@ class AccompaniedStudentPayload
             'own' => $this->ownBlock($own),
             'classes' => $enrollments->map(fn (Enrollment $enrollment): array => $this->classRow($enrollment, $taught))->values()->all(),
             'measures' => $this->measures->forStudents([(int) $student->getKey()], $viewer)[(int) $student->getKey()] ?? [],
-            'accompaniments' => $this->history($student, $viewer, $own),
+            'accompaniments' => $this->history($student, $viewer),
             // Apoios previstos e intervenções realizadas (incremento D): a fatia deste
             // aluno, nunca o diário dos outros (StudentReadingTable, `SUPPORT_*`).
             'supports' => $this->supportSlice->planned($student, $viewer),
@@ -102,17 +103,23 @@ class AccompaniedStudentPayload
     /**
      * A história das atribuições deste aluno na organização: quem, com que
      * responsabilidade, entre que datas e a informação que partilhou. NUNCA a
-     * finalidade de outro profissional (StudentReadingTable::OTHERS_PURPOSE). Só
-     * lê as anteriores quem tem hoje um acompanhamento vigente — que é quem chega
-     * aqui.
+     * finalidade de outro profissional (StudentReadingTable::OTHERS_PURPOSE).
+     *
+     * As que NÃO estão terminadas (em curso ou agendadas) leem-se aqui; as já
+     * terminadas vêm do leitor único da história (`AccompanimentNotice::previous`,
+     * decisão de 2026-12-09), com o que partilharam item a item enquanto
+     * vigoravam. Quem chega aqui acompanha hoje o aluno.
      *
      * @return array<int, array<string, mixed>>
      */
-    private function history(Student $student, User $viewer, Accompaniment $own): array
+    private function history(Student $student, User $viewer): array
     {
         if (! $this->access->mayReadAccompanimentHistory($viewer, $student)) {
             return [];
         }
+
+        $previous = $this->notice->previous($student, $viewer, withKeys: true);
+        $ended = array_flip(array_column($previous, 'ulid'));
 
         /** @var Collection<int, Accompaniment> $rows */
         $rows = Accompaniment::query()
@@ -122,15 +129,25 @@ class AccompaniedStudentPayload
             ->orderByDesc('id')
             ->get();
 
-        return $rows->map(fn (Accompaniment $row): array => [
-            'ulid' => $row->ulid,
-            'professional' => (int) $row->user_id === (int) $viewer->getKey() ? (string) __('Você') : $row->professional->name,
-            'is_own' => (int) $row->user_id === (int) $viewer->getKey(),
-            'responsibility_label' => $row->responsibility->label(),
-            'starts_on' => $row->starts_on->toDateString(),
-            'ends_on' => $row->ends_on?->toDateString(),
-            'current' => $row->isCurrent(),
-            'shared_note' => $row->shared_note,
-        ])->values()->all();
+        $open = $rows
+            ->reject(fn (Accompaniment $row): bool => isset($ended[$row->ulid]) || ($row->ended_at !== null && ! $row->isCurrent()))
+            ->map(fn (Accompaniment $row): array => [
+                'ulid' => $row->ulid,
+                'professional' => (int) $row->user_id === (int) $viewer->getKey() ? (string) __('Você') : $row->professional->name,
+                'is_own' => (int) $row->user_id === (int) $viewer->getKey(),
+                'responsibility_label' => $row->responsibility->label(),
+                'starts_on' => $row->starts_on->toDateString(),
+                'ends_on' => $row->ends_on?->toDateString(),
+                'current' => $row->isCurrent(),
+                'shared_note' => $row->shared_note,
+                'shared' => [],
+            ])
+            ->values()
+            ->all();
+
+        $all = [...$open, ...$previous];
+        usort($all, fn (array $a, array $b): int => strcmp((string) $b['starts_on'], (string) $a['starts_on']));
+
+        return $all;
     }
 }

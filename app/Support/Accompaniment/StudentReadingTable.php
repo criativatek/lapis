@@ -31,6 +31,8 @@ final class StudentReadingTable
 
     public const SHARED_NOTES = 'shared_notes';
 
+    public const PREVIOUS_ACCOMPANIMENTS = 'previous_accompaniments';
+
     public const OTHERS_PURPOSE = 'others_purpose';
 
     public const CLASSIFICATIONS = 'classifications';
@@ -86,6 +88,7 @@ final class StudentReadingTable
         self::OWN_ACCOMPANIMENT => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'O que o próprio escreveu: finalidade e informação partilhada.'],
         self::OTHER_ASSIGNMENTS => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Quem acompanha, com que responsabilidade e desde quando.'],
         self::SHARED_NOTES => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'A informação que quem acompanha partilhou expressamente com os professores da turma.'],
+        self::PREVIOUS_ACCOMPANIMENTS => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Acompanhamentos já terminados (decisão de 2026-12-09): quem, com que responsabilidade, de quando a quando, a informação partilhada e as observações e próximos passos partilhados item a item enquanto vigorava. Nunca a finalidade, o diário nem o que não foi partilhado; consultar a história não dá o direito de agir.'],
         self::OTHERS_PURPOSE => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'A finalidade escrita por outro profissional nunca se lê.'],
         self::CLASSIFICATIONS => ['accompanying' => false, 'class_teacher' => true, 'reason' => 'Classificações são da turma.'],
         self::RESULTS => ['accompanying' => false, 'class_teacher' => true, 'reason' => 'Resultados e pauta são da turma.'],

@@ -101,4 +101,40 @@ describe('AccompanimentBlock', () => {
         expect(goals.text().replace(/\s+/g, ' ')).toContain('Em curso · prazo 15/12/2026 · Leitura');
         expect(goals.text()).toContain('Leitura a pares.');
     });
+
+    it('lists the previous accompaniments collapsed, with period, shared note and what was shared while they were current', () => {
+        const wrapper = mount(AccompanimentBlock, {
+            props: {
+                previous: [
+                    {
+                        professional: 'Profissional Anterior Fictícia',
+                        responsibility_label: 'Apoio direto',
+                        starts_on: '2026-09-14',
+                        ends_on: '2026-10-15',
+                        shared_note: 'Prefere tarefas curtas.',
+                        shared: [{ occurs_on: '2026-09-22', observation: 'Leu em voz alta.', next_steps: 'Continuar a leitura.' }],
+                    },
+                ],
+            },
+        });
+
+        const details = wrapper.get('[data-testid="previous-accompaniments"]');
+        expect(details.element.tagName).toBe('DETAILS');
+        expect(details.attributes('open')).toBeUndefined();
+        expect(details.get('summary').text()).toContain('Acompanhamentos anteriores (1)');
+        expect(details.text()).toContain('de 14/09/2026 a 15/10/2026');
+        expect(details.text()).toContain('Prefere tarefas curtas.');
+        expect(details.text()).toContain('22/09/2026');
+        expect(details.text()).toContain('Leu em voz alta.');
+        expect(details.text()).toContain('Continuar a leitura.');
+        // Só leitura: nenhuma ligação nem botão para agir.
+        expect(details.findAll('a')).toHaveLength(0);
+        expect(details.findAll('button')).toHaveLength(0);
+    });
+
+    it('has no previous section when there is no history', () => {
+        const wrapper = mount(AccompanimentBlock, { props: { accompaniments: [row()] } });
+
+        expect(wrapper.find('[data-testid="previous-accompaniments"]').exists()).toBe(false);
+    });
 });

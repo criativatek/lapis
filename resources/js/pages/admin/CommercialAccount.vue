@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import { Button } from '@/components/ui/button';
+import { formatDate } from '@/lib/usageFormat';
 
 /**
  * One account's commercial record.
@@ -87,7 +88,8 @@ type Payment = {
     confirmable: boolean;
 };
 type CapabilityModule={key:string;name:string};
-type CapabilityGrant={ulid:string;source:'voucher'|'direct';reason:string|null;startsAt:string;expiresAt:string;revokedAt:string|null;active:boolean;modules:CapabilityModule[]};
+type CapabilityGrant={ulid:string;source:'voucher'|'direct';reason:string|null;startsAt:string;expiresAt:string;revokedAt:string|null;active:boolean;scheduled?:boolean;modules:CapabilityModule[]};
+type CapabilityDefaults={experimentalKeys:string[];experimentalDays:number};
 
 const props = defineProps<{
     account: {
@@ -120,6 +122,7 @@ const props = defineProps<{
     founderSeat: FounderSeat | null;
     capabilityModules: CapabilityModule[];
     capabilityGrants: CapabilityGrant[];
+    capabilityDefaults?: CapabilityDefaults;
 }>();
 
 /*
@@ -180,13 +183,38 @@ const paymentForm = useForm({
 const paymentFormOpen = ref(false);
 
 const capabilityGrantForm=useForm({module_keys:[] as string[],duration_days:30,reason:''});
+const experimentalDays=computed(()=>props.capabilityDefaults?.experimentalDays ?? 90);
+const grantsExperimental=computed(()=>capabilityGrantForm.module_keys.some((key)=>(props.capabilityDefaults?.experimentalKeys ?? []).includes(key)));
+// Uma capacidade experimental (o Acompanhamento) sugere 90 dias indicativos, renováveis:
+// a duração só muda sozinha enquanto ninguém a tiver mexido (continua a 30).
+watch(grantsExperimental,(experimental)=>{
+if(experimental&&capabilityGrantForm.duration_days===30){
+capabilityGrantForm.duration_days=experimentalDays.value;
+}
+});
 function grantCapabilities():void{
 capabilityGrantForm.post(`/admin/accounts/${props.account.ulid}/capability-grants`,{preserveScroll:true,onSuccess:()=>capabilityGrantForm.reset()});
 }
 function revokeCapabilityGrant(grant:CapabilityGrant):void{
-if(confirm('Revogar esta atribuição temporária?')){
+if(confirm('Revogar esta atribuição temporária? Termina já, com as renovações agendadas das mesmas capacidades. Nenhum dado se apaga.')){
 router.post(`/admin/accounts/${props.account.ulid}/capability-grants/${grant.ulid}/revoke`,{}, {preserveScroll:true});
 }
+}
+function renewCapabilityGrant(grant:CapabilityGrant):void{
+if(confirm(`Renovar por mais ${experimentalDays.value} dias, a partir do fim atual?`)){
+router.post(`/admin/accounts/${props.account.ulid}/capability-grants/${grant.ulid}/renew`,{duration_days:experimentalDays.value}, {preserveScroll:true});
+}
+}
+function grantState(grant:CapabilityGrant):string{
+if(grant.revokedAt){
+return 'Revogada';
+}
+
+if(grant.scheduled){
+return `Começa a ${formatDate(grant.startsAt)}`;
+}
+
+return grant.active ? 'Em vigor' : 'Terminada';
 }
 
 function savePayment(): void {
@@ -618,13 +646,13 @@ const hasUnknownCondition = computed(
 
         <!-- Pagamentos -->
         <section class="space-y-4 rounded-lg border border-border p-4">
-            <div><h2 class="font-medium">Capacidades temporárias</h2><p class="text-sm text-muted-foreground">Atribua acesso sem alterar o plano ou a versão contratada.</p></div>
+            <div><h2 class="font-medium">Capacidades temporárias</h2><p class="text-sm text-muted-foreground">Atribua acesso sem alterar o plano ou a versão contratada.</p><p v-if="grantsExperimental" class="text-sm text-muted-foreground" data-testid="capability-experimental-hint">Disponibilização experimental: {{ experimentalDays }} dias indicativos, renovável e revogável. Quando termina, a área fecha e nenhum dado se apaga.</p></div>
             <form class="space-y-3" @submit.prevent="grantCapabilities">
                 <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"><label v-for="module in capabilityModules" :key="module.key" class="flex gap-2 text-sm"><input v-model="capabilityGrantForm.module_keys" type="checkbox" :value="module.key" />{{ module.name }}</label></div>
                 <div class="grid gap-3 sm:grid-cols-2"><label class="text-sm">Duração (dias)<input v-model.number="capabilityGrantForm.duration_days" required min="1" type="number" class="mt-1 w-full rounded-md border border-border px-3 py-2" /></label><label class="text-sm">Motivo obrigatório<input v-model="capabilityGrantForm.reason" required maxlength="500" class="mt-1 w-full rounded-md border border-border px-3 py-2" /></label></div>
                 <Button :disabled="capabilityGrantForm.processing">Atribuir diretamente</Button>
             </form>
-            <div class="space-y-2"><div v-for="grant in capabilityGrants" :key="grant.ulid" class="flex items-center justify-between gap-3 rounded-md bg-muted/30 p-3 text-sm"><div><p>{{ grant.modules.map((module)=>module.name).join(', ') }}</p><p class="text-xs text-muted-foreground">{{ grant.source === 'direct' ? 'Atribuição direta' : 'Código' }} · até {{ grant.expiresAt }}<span v-if="grant.reason"> · {{ grant.reason }}</span></p></div><Button v-if="grant.active" variant="outline" size="sm" @click="revokeCapabilityGrant(grant)">Revogar</Button><span v-else class="text-xs text-muted-foreground">{{ grant.revokedAt ? 'Revogada' : 'Terminada' }}</span></div><p v-if="capabilityGrants.length===0" class="text-sm text-muted-foreground">Sem atribuições.</p></div>
+            <div class="space-y-2"><div v-for="grant in capabilityGrants" :key="grant.ulid" class="flex items-center justify-between gap-3 rounded-md bg-muted/30 p-3 text-sm"><div><p>{{ grant.modules.map((module)=>module.name).join(', ') }}</p><p class="text-xs text-muted-foreground">{{ grant.source === 'direct' ? 'Atribuição direta' : 'Código' }} · até {{ formatDate(grant.expiresAt) }} · {{ grantState(grant) }}<span v-if="grant.reason"> · {{ grant.reason }}</span></p></div><div class="flex shrink-0 gap-2"><Button v-if="!grant.revokedAt && !grant.scheduled" variant="outline" size="sm" data-testid="capability-grant-renew" @click="renewCapabilityGrant(grant)">Renovar</Button><Button v-if="grant.active || grant.scheduled" variant="outline" size="sm" @click="revokeCapabilityGrant(grant)">Revogar</Button></div></div><p v-if="capabilityGrants.length===0" class="text-sm text-muted-foreground">Sem atribuições.</p></div>
         </section>
 
         <section aria-labelledby="payments-title" class="space-y-3">

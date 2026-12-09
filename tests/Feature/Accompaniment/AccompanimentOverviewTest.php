@@ -372,6 +372,40 @@ class AccompanimentOverviewTest extends TestCase
     }
 
     #[Test]
+    public function only_the_responsibilities_that_imply_support_sessions_are_flagged_without_support(): void
+    {
+        // Um aluno por responsabilidade, nenhum com apoio marcado: só o apoio direto e a
+        // coadjuvação em sala implicam sessões (decisão de 2026-12-09).
+        foreach (AccompanimentResponsibility::cases() as $responsibility) {
+            $student = $this->unenrolled($this->organization, 'Aluno '.$responsibility->label());
+            $this->accompany($this->organization, $student, $this->teacher, $this->teacher, ['responsibility' => $responsibility]);
+        }
+
+        $flagged = array_column($this->mine()['deadlines']['withoutSupport'], 'identification');
+        sort($flagged);
+
+        $this->assertSame(['Aluno Apoio direto', 'Aluno Coadjuvação em sala'], $flagged);
+    }
+
+    #[Test]
+    public function the_responsibility_mapping_of_support_sessions_is_explicit(): void
+    {
+        $this->assertSame(
+            [
+                'direct_support' => true,
+                'co_teaching' => true,
+                'tutoring' => false,
+                'class_direction' => false,
+                'plan_coordination' => false,
+                'consultation' => false,
+            ],
+            collect(AccompanimentResponsibility::cases())
+                ->mapWithKeys(fn (AccompanimentResponsibility $case): array => [$case->value => $case->involvesSupportSessions()])
+                ->all(),
+        );
+    }
+
+    #[Test]
     public function only_my_personal_calendar_events_of_the_next_days_appear(): void
     {
         $this->subscribeOrganizationTo($this->organization, 'pro');

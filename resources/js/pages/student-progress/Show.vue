@@ -17,7 +17,12 @@ import {
 import type { ChartConfiguration } from 'chart.js';
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import AccompanimentBlock from '@/components/accompaniment/AccompanimentBlock.vue';
-import type { AccompanimentNoticeRow, SharedGoalRow, SupportNotice } from '@/components/accompaniment/AccompanimentBlock.vue';
+import type {
+    AccompanimentNoticeRow,
+    PreviousAccompanimentRow,
+    SharedGoalRow,
+    SupportNotice,
+} from '@/components/accompaniment/AccompanimentBlock.vue';
 import AiReadingPanel from '@/components/ai/AiReadingPanel.vue';
 import type { AiReadingSection } from '@/components/ai/AiReadingPanel.vue';
 import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
@@ -354,6 +359,8 @@ const props = defineProps<{
     accompaniments?: AccompanimentNoticeRow[];
     supportNotice?: SupportNotice;
     sharedGoals?: SharedGoalRow[];
+    /** Acompanhamentos já terminados (decisão de 2026-12-09). Ausente quando não há. */
+    previousAccompaniments?: PreviousAccompanimentRow[];
     instrumentComments?: { instrument_title: string; applied_on: string; body: string; url: string }[];
     records: { total: number; kinds: { value: string; label: string; count: number }[]; rows: RecordRow[] };
     interventions: { total: number; individual: number; needing_review: number; rows: InterventionRow[] };
@@ -994,10 +1001,16 @@ const PURPOSE_LABEL: Record<string, string> = {
 
         <!-- E13, D7 — discreto: que o aluno é acompanhado, por quem, e o que se partilhou. -->
         <AccompanimentBlock
-            v-if="(accompaniments && accompaniments.length > 0) || supportNotice || (sharedGoals && sharedGoals.length > 0)"
+            v-if="
+                (accompaniments && accompaniments.length > 0) ||
+                supportNotice ||
+                (sharedGoals && sharedGoals.length > 0) ||
+                (previousAccompaniments && previousAccompaniments.length > 0)
+            "
             :accompaniments="accompaniments ?? []"
             :support="supportNotice ?? null"
             :goals="sharedGoals ?? []"
+            :previous="previousAccompaniments ?? []"
         />
 
         <p

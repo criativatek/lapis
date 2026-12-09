@@ -1072,6 +1072,39 @@ acompanhamentos sem turmas deixa de ser empurrado para criar turmas ou perfis. *
 primeira versão funcional (incrementos A a E).** Não há separador «Agenda e pendências»: as secções da
 visão geral são a agenda e as pendências, e um segundo ecrã só as duplicaria.
 
+**0.232.0 — ajustes à primeira versão.** Aplica as três decisões de 8.9 e quatro ajustes de uso. Os
+acompanhamentos já terminados leem-se num só sítio (`AccompanimentNotice::previous`, com a regra de
+quem lê em `StudentAccess` e o recorte do que foi partilhado em `SupportStudentSlice`): recolhidos na
+«Evolução do aluno» e na ficha do aluno acompanhado, só leitura. No Horário e em Aulas e Sumários, a
+sessão de um apoio com participantes abre o mesmo registo do Diário, pelo mesmo pedido, quando o
+módulo está concedido; sem ele, a sessão abre o registo de sempre e não se serve nenhuma identificação
+de aluno. A preparação do ano de quem só acompanha deixa disciplinas, turma e perfis num grupo
+recolhido, «Só se for lecionar turmas». O botão de fechar dos diálogos ganha área de toque de 44 px no
+telemóvel, e a vigência dos blocos do horário lê-se em datas portuguesas.
+
+### 8.9 Decisões de 2026-12-09 (consolidação) — Decidido
+
+Respondem às duas questões deixadas «por decidir» em 0.229.0 e a uma terceira, sobre o aviso de apoio
+por marcar. Registadas também em
+[educacao-especial-decisoes.md](educacao-especial-decisoes.md#adenda-de-2026-12-09-consolidação).
+
+1. **Acompanhamentos terminados continuam visíveis como história.** Os professores das turmas do aluno
+   (observadores incluídos) e quem o acompanha hoje veem que houve acompanhamentos anteriores: quem,
+   com que responsabilidade, de quando a quando, e a informação legitimamente partilhada — a nota
+   partilhada e as observações e próximos passos partilhados item a item enquanto vigorava. Nunca o
+   diário, observações por partilhar, a finalidade nem nada sensível. Consultar a história nunca dá o
+   direito de agir sobre ela.
+2. **Concessão experimental de 90 dias indicativos, renovável e revogável.** Renovar prolonga a partir
+   do fim atual; revogar termina já. Quando a concessão termina nada pedagógico se apaga: a área fica
+   indisponível e os dados seguem as regras normais de exportação, encerramento e conservação. Os
+   planos não mudam. A concessão termina em indisponibilidade (`Locked`), não em só leitura: o estado
+   só leitura existe hoje apenas para módulos que um plano deixou de incluir (ADR-0015 fixa que uma
+   concessão expirada devolve a resposta do plano). Manter a área em leitura depois do fim é uma
+   decisão por tomar.
+3. **«Sem apoio marcado» só quando a responsabilidade implica sessões de apoio** — apoio direto e
+   coadjuvação em sala. Uma só regra, `AccompanimentResponsibility::involvesSupportSessions()`; a lista
+   é uma proposta que o responsável do produto pode alargar.
+
 ---
 
 ## 9. Decisões complementares de consolidação (2026-12-08)

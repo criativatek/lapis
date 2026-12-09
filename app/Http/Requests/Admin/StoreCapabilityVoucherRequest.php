@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Support\Entitlements\ExperimentalCapabilities;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -10,6 +11,19 @@ class StoreCapabilityVoucherRequest extends FormRequest
     public function authorize(): bool
     {
         return $this->user()?->isPlatformAdmin() === true;
+    }
+
+    /**
+     * Um código que dá uma capacidade experimental (o Acompanhamento) sem duração
+     * indicada recebe a indicativa, 90 dias (ExperimentalCapabilities).
+     */
+    protected function prepareForValidation(): void
+    {
+        $duration = $this->input('duration_days');
+
+        if (($duration === null || $duration === '') && ExperimentalCapabilities::includesAny((array) $this->input('module_keys', []))) {
+            $this->merge(['duration_days' => ExperimentalCapabilities::DEFAULT_DAYS]);
+        }
     }
 
     /** @return array<string, mixed> */

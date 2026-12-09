@@ -426,11 +426,29 @@ nem versões de plano.
    (`ReferenceDataSeeder`). Só cria a linha do módulo; **não publica nenhuma versão de
    plano**, porque a composição dos planos não muda.
 2. Na ficha comercial da conta (backoffice), atribuir diretamente a capacidade
-   «Acompanhamento» com duração e motivo; ou emitir um código em `Admin > Capacidades`
-   com essa capacidade, que a organização resgata na sua página de Plano. Quando a
-   atribuição termina ou é revogada, a área fecha (403 «módulo indisponível»); os dados
-   ficam, mas nada deles é servido nem aparece no menu, no diretório ou na «Evolução do
-   aluno».
-3. O mecanismo alternativo é uma linha em `organization_module_overrides` (`enabled = true`,
-   com datas opcionais); não tem ecrã. Um override `enabled = false` em vigor é um
-   bloqueio que vence qualquer atribuição.
+   «Acompanhamento» com motivo; ou emitir um código em `Admin > Capacidades` com essa
+   capacidade, que a organização resgata na sua página de Plano. **Duração indicativa: 90
+   dias** (decisão de 2026-12-09): ao marcar «Acompanhamento» o formulário propõe 90, e um
+   pedido sem duração recebe 90 no servidor (`ExperimentalCapabilities`).
+3. **Renovar** (botão «Renovar» na lista das capacidades temporárias da ficha): acrescenta
+   mais 90 dias **a partir do fim atual** — do fim mais tardio das atribuições não revogadas
+   com as mesmas capacidades, ou de agora, se já expiraram. Uma atribuição é imutável
+   (ADR-0015), por isso renovar cria uma nova atribuição direta agendada, que a lista mostra
+   como «Começa a …». Auditado: `capability.grant_renewed`. Uma atribuição revogada não se
+   renova: atribui-se de novo, com motivo.
+4. **Revogar** termina já: a atribuição e as renovações agendadas das mesmas capacidades
+   ficam revogadas (`capability.grant_revoked`, uma por atribuição). Nada se apaga.
+5. **Quando a concessão termina** (expira ou é revogada), a área fecha (403 «módulo
+   indisponível»): a capacidade volta à resposta do plano, `Locked`. **Nada pedagógico se
+   apaga** — acompanhamentos, apoios, sessões e diário ficam na base de dados, continuam na
+   exportação pessoal («Exportar os meus dados» não depende de módulos) e seguem as regras
+   normais de encerramento e conservação; voltam a ver-se se a área for concedida de novo.
+   Enquanto a área está fechada nada deles é servido nem aparece no menu, no diretório, no
+   Horário (a sessão de um apoio abre o registo de sempre, sem alunos) ou na «Evolução do
+   aluno». O estado «só leitura» (`ReadOnly`) existe hoje só para módulos que um plano deixou
+   de incluir (`RetainedOnDowngrade`); não se aplica a concessões, cujo fim devolve a resposta
+   do plano (ADR-0015). Manter a área em leitura depois do fim de uma concessão é uma decisão
+   por tomar.
+6. O mecanismo alternativo é uma linha em `organization_module_overrides` (`enabled = true`,
+   com datas opcionais); não tem ecrã nem duração por omissão. Um override `enabled = false`
+   em vigor é um bloqueio que vence qualquer atribuição.

@@ -1160,7 +1160,16 @@ no número de alunos.
   atividades», uma só vez, se houver) e há uma única ligação «Acompanhamento: N apoios hoje ·
   M por registar». Sem o módulo, nada disto existe no payload. Quem só acompanha, sem turmas,
   não tem passos de turma ou de perfil como «próximo passo» e o cartão de primeiros passos
-  parte dispensado (continua disponível).
+  parte dispensado (continua disponível). Desde a 0.232.0 a lista de preparação mostra-lhe só
+  o ano letivo como passo; disciplinas, turma e perfis ficam num grupo recolhido, «Só se for
+  lecionar turmas», e os primeiros passos dizem o mesmo.
+- **«Ainda sem apoio marcado»** só para responsabilidades que implicam sessões de apoio
+  (`AccompanimentResponsibility::involvesSupportSessions`: apoio direto e coadjuvação em sala;
+  decisão de 2026-12-09, proposta alargável).
+- **Registar no Horário** (0.232.0). Com o módulo, o Horário e Aulas e Sumários recebem a
+  linha do Diário (`SupportDiaryPresenter::enrichSupports`) para as sessões dos apoios com
+  participantes e abrem o mesmo registo, pelo mesmo pedido (`/acompanhamento/diario/sessoes`).
+  As restantes atividades não mudam; sem o módulo nada disto vai no payload.
 - Nenhuma métrica de volume, nenhuma pontuação, nenhuma comparação.
 
 ### 10.14 Objetivos individuais (E13, EE10 e EE11)
@@ -1388,11 +1397,21 @@ declaração, e cada linha tem o seu teste:
 bloco discreto «Acompanhamento» — que o aluno é acompanhado, por quem, com que
 responsabilidade, desde quando, e a informação que quem acompanha **partilhou**. Nunca a
 finalidade. Os observadores leem-no em consulta. O bloco só existe se a organização
-tiver a área e alguém acompanhar o aluno hoje (nenhuma outra página muda).
+tiver a área e houver alguma coisa a mostrar (nenhuma outra página muda).
 
-**Continuidade** (D8). Quem tem hoje um acompanhamento vigente de um aluno lê a
-**história não privada** dos acompanhamentos anteriores dele na organização (a atribuição
-e a informação partilhada, nunca a finalidade): `StudentAccess::mayReadAccompanimentHistory`.
+**Acompanhamentos anteriores** (decisão de 2026-12-09). Os acompanhamentos já terminados
+(`Accompaniment::scopeEnded`: já vigoraram e deixaram de vigorar; um agendado e cancelado
+antes de começar não conta) leem-se num só sítio, `AccompanimentNotice::previous`: quem, com
+que responsabilidade, de quando a quando, a nota partilhada e as observações e próximos
+passos que o seu profissional partilhou item a item em sessões com o aluno enquanto vigorava
+(`SupportStudentSlice::sharedDuring`). Leem-nos os professores das turmas do aluno
+(observadores incluídos) — recolhidos no bloco da «Evolução do aluno» — e quem o acompanha
+hoje, na ficha do aluno acompanhado: `StudentAccess::mayReadAccompanimentHistory`,
+`StudentReadingTable::PREVIOUS_ACCOMPANIMENTS`. Nunca a finalidade, o diário nem o que não foi
+partilhado; nenhuma linha da história leva a editar, terminar ou registar.
+
+**Continuidade** (D8). Quem tem hoje um acompanhamento vigente de um aluno lê essa mesma
+**história não privada** dos acompanhamentos anteriores dele na organização.
 O diário de intervenção (§10.12) segue a mesma regra: quem passa a acompanhar o aluno depois lê
 a fatia dele nas sessões anteriores (presença e observação sobre ele, e a data, a modalidade e
 o estado da sessão), nunca as notas dos outros alunos.
