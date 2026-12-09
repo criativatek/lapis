@@ -17,9 +17,8 @@ import {
 import type { ChartConfiguration } from 'chart.js';
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import AccompanimentBlock from '@/components/accompaniment/AccompanimentBlock.vue';
-import StudentQuickView from '@/components/accompaniment/StudentQuickView.vue';
-import type { AccompanimentMeasureRow } from '@/pages/interventions/partials/AccompanimentMeasuresGroup.vue';
 import type { AccompanimentNoticeRow, PreviousAccompanimentRow, SupportNotice } from '@/components/accompaniment/AccompanimentBlock.vue';
+import StudentQuickView from '@/components/accompaniment/StudentQuickView.vue';
 import AiReadingPanel from '@/components/ai/AiReadingPanel.vue';
 import type { AiReadingSection } from '@/components/ai/AiReadingPanel.vue';
 import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
@@ -43,6 +42,7 @@ import { isOtherCriteria } from '@/lib/selfAssessmentReading';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
 import type { YearReading } from '@/lib/studentYear';
 import { card, INSET } from '@/lib/surfaces';
+import type { AccompanimentMeasureRow } from '@/pages/interventions/partials/AccompanimentMeasuresGroup.vue';
 
 const StatChart = defineAsyncComponent(() => import('@/components/charts/StatChart.vue'));
 
