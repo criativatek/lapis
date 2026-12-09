@@ -166,12 +166,12 @@ class SupportPortabilityTest extends TestCase
     // ------------------------------------------------------------- exportação
 
     #[Test]
-    public function the_export_is_schema_34_and_carries_the_supports_and_the_diary_of_the_exporter_only(): void
+    public function the_export_is_schema_35_and_carries_the_supports_and_the_diary_of_the_exporter_only(): void
     {
         $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
 
-        $this->assertSame(34, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(34, $backup['schema_version']);
+        $this->assertSame(35, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(35, $backup['schema_version']);
 
         $activity = $backup['timetable_activities'][0];
         $this->assertSame('group_support', $activity['modality']);

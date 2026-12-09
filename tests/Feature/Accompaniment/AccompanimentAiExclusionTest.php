@@ -5,6 +5,12 @@ namespace Tests\Feature\Accompaniment;
 use App\Models\Accompaniment;
 use App\Models\AccompanimentResponsibility;
 use App\Models\Enrollment;
+use App\Models\Intervention;
+use App\Models\InterventionDescriptionSource;
+use App\Models\InterventionDomainRelation;
+use App\Models\InterventionStatus;
+use App\Models\InterventionTargetType;
+use App\Models\InterventionType;
 use App\Models\Module;
 use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
@@ -57,6 +63,15 @@ class AccompanimentAiExclusionTest extends TestCase
 
     private const SUPPORT_SUMMARY = 'SUMARIO-DO-APOIO-NAO-PODE-SAIR';
 
+    // Medidas ancoradas no aluno (incremento F).
+    private const MEASURE_MOTIVE = 'MOTIVO-DA-MEDIDA-NAO-PODE-SAIR';
+
+    private const MEASURE_GUIDANCE = 'EM-AULA-NAO-PODE-SAIR';
+
+    private const MEASURE_CONTEXT = 'CONTEXTO-NAO-PODE-SAIR';
+
+    private const MEASURE_STRATEGY = 'ESTRATEGIA-DO-ACOMPANHAMENTO-NAO-PODE-SAIR';
+
     private User $teacher;
 
     private Organization $organization;
@@ -108,11 +123,23 @@ class AccompanimentAiExclusionTest extends TestCase
         $this->asTenant(function (): void {
             $student = $this->enrollment(1)->student;
 
-            Accompaniment::factory()->recycle($this->organization)->create([
+            $accompaniment = Accompaniment::factory()->recycle($this->organization)->create([
                 'student_id' => $student->id, 'user_id' => $this->teacher->id, 'assigned_by' => $this->teacher->id,
                 'responsibility' => AccompanimentResponsibility::PlanCoordination,
                 'purpose' => self::PURPOSE, 'shared_note' => self::NOTE,
             ]);
+
+            // Uma medida ancorada no aluno (incremento F), viva, com todo o texto livre.
+            $measure = new Intervention;
+            $measure->forceFill([
+                'class_id' => null, 'student_id' => $student->id, 'accompaniment_id' => $accompaniment->id,
+                'target_type' => InterventionTargetType::Student, 'domain_relation' => InterventionDomainRelation::None,
+                'intervention_type' => InterventionType::Other, 'title' => self::MEASURE_STRATEGY, 'strategy_label' => self::MEASURE_STRATEGY,
+                'motive_label' => self::MEASURE_MOTIVE, 'description' => self::MEASURE_MOTIVE, 'objective' => self::MEASURE_MOTIVE,
+                'class_guidance' => self::MEASURE_GUIDANCE, 'application_context' => self::MEASURE_CONTEXT,
+                'description_source' => InterventionDescriptionSource::Manual, 'status' => InterventionStatus::InProgress,
+                'started_on' => '2026-09-20', 'available_for_reports' => false, 'created_by' => $this->teacher->id,
+            ])->save();
 
             // O diário de intervenção (incremento D): um apoio com o aluno 1, uma sessão e as
             // notas. Nada disto pode chegar a um pedido ao motor de IA.
@@ -163,7 +190,7 @@ class AccompanimentAiExclusionTest extends TestCase
 
     private function assertNothingOfTheAccompanimentWasSent(string $sent): void
     {
-        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED, self::SUPPORT_NOTE, self::SUPPORT_STEPS, self::SUPPORT_SUMMARY, 'Apoio individual'] as $marker) {
+        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED, self::SUPPORT_NOTE, self::SUPPORT_STEPS, self::SUPPORT_SUMMARY, 'Apoio individual', self::MEASURE_MOTIVE, self::MEASURE_GUIDANCE, self::MEASURE_CONTEXT, self::MEASURE_STRATEGY] as $marker) {
             $this->assertStringNotContainsString($marker, $sent, "«{$marker}» chegou ao motor de IA.");
         }
 
@@ -188,7 +215,7 @@ class AccompanimentAiExclusionTest extends TestCase
             $files = is_dir($root) ? File::allFiles($root) : [new \SplFileInfo($root)];
 
             foreach ($files as $file) {
-                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers/', (string) file_get_contents($file->getPathname())) === 1) {
+                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored/', (string) file_get_contents($file->getPathname())) === 1) {
                     $offenders[] = $file->getPathname();
                 }
             }

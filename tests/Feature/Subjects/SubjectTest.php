@@ -124,7 +124,7 @@ class SubjectTest extends TestCase
                 ->contains(fn (array $key): bool => strtolower((string) last(explode('.', $key['foreign_table']))) === 'subjects'))
             ->unique()->sort()->values()->all();
 
-        $this->assertSame(['assessment_profiles', 'classes', 'domains', 'lesson_sequences', 'report_library_entries'], $tables);
+        $this->assertSame(['assessment_profiles', 'classes', 'domains', 'intervention_subjects', 'lesson_sequences', 'report_library_entries'], $tables);
     }
 
     #[Test]
