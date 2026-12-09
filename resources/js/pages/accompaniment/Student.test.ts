@@ -90,7 +90,7 @@ describe('accompaniment/Student', () => {
     it('says plainly when there are no active measures and renders no placeholder sections', () => {
         const text = mount(Student, { props: props() }).text();
 
-        expect(text).toContain('Não há medidas ou adaptações ativas registadas.');
+        expect(text).toContain('Não há medidas, estratégias ou adaptações ativas registadas.');
 
         for (const later of ['Apoios', 'Intervenções', 'Diário', 'em breve']) {
             expect(text).not.toContain(later);

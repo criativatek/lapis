@@ -28,6 +28,7 @@ const labels: Record<string, string> = {
     'accompaniment.created': 'Acompanhamento criado',
     'accompaniment.updated': 'Acompanhamento atualizado',
     'accompaniment.ended': 'Acompanhamento terminado',
+    'accompaniment.terms_updated': 'Condições do acompanhamento alteradas',
     'accompaniment.student_identification_updated': 'Identificação de aluno acompanhado alterada',
     'accompaniment.student_opened': 'Ficha de aluno acompanhado aberta',
     'enrollment.updated': 'Dados do aluno corrigidos',

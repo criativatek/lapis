@@ -17,6 +17,7 @@ export type AccompanimentRow = {
     state: 'current' | 'scheduled' | 'ended';
     classes: string[];
     can_edit: boolean;
+    can_edit_terms?: boolean;
     can_end: boolean;
 };
 
@@ -132,9 +133,12 @@ function end(row: AccompanimentRow): void {
                     {{ row.classes.join(' · ') }}
                 </p>
 
-                <div v-if="row.can_edit || row.can_end" class="flex flex-wrap gap-2">
+                <div v-if="row.can_edit || row.can_edit_terms || row.can_end" class="flex flex-wrap gap-2">
                     <Button v-if="row.can_edit" as-child variant="outline" size="sm" class="min-h-11">
                         <Link :href="`/acompanhamento/${row.ulid}/editar`">Finalidade e informação partilhada</Link>
+                    </Button>
+                    <Button v-if="row.can_edit_terms" as-child variant="outline" size="sm" class="min-h-11">
+                        <Link :href="`/acompanhamento/${row.ulid}/condicoes`">Responsabilidade e datas</Link>
                     </Button>
                     <Button v-if="row.can_end" variant="outline" size="sm" class="min-h-11" @click="end(row)">
                         Terminar

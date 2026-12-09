@@ -33,6 +33,8 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.students.identification.update' => 'idem — StudentPolicy::editIdentification',
         'accompaniment.edit' => 'quem acompanha, enquanto vigente — AccompanimentPolicy::updateContent (404 aos outros)',
         'accompaniment.update' => 'quem acompanha, enquanto vigente — AccompanimentPolicy::updateContent (404 aos outros)',
+        'accompaniment.terms.edit' => 'o titular numa conta pessoal; quem atribui numa instituição — AccompanimentPolicy::updateTerms (404 aos outros)',
+        'accompaniment.terms.update' => 'idem — AccompanimentPolicy::updateTerms',
         'accompaniment.end' => 'o próprio numa conta pessoal; o responsável numa instituição — AccompanimentPolicy::end (404 aos outros)',
         // A correção de uma presença é da aula: passa pela turma (ClassWriteAccessMatrixTest).
         'lessons.attendance.correct' => 'quem escreve na turma da aula — LessonPolicy / SchoolClassPolicy::update; o acompanhamento não a abre',

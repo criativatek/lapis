@@ -110,6 +110,7 @@ class AccompanimentController extends Controller
                     ? $classes->map(fn (Enrollment $enrollment): string => $enrollment->schoolClass->label.' · '.$enrollment->schoolClass->academicYear->label)->unique()->values()->all()
                     : [],
                 'can_edit' => Gate::forUser($user)->allows('updateContent', $accompaniment),
+                'can_edit_terms' => Gate::forUser($user)->allows('updateTerms', $accompaniment),
                 'can_end' => $accompaniment->ended_at === null && Gate::forUser($user)->allows('end', $accompaniment),
             ];
         })->values()->all();

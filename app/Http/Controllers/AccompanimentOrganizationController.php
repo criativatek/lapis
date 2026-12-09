@@ -54,6 +54,7 @@ class AccompanimentOrganizationController extends Controller
             'ends_on' => $accompaniment->ends_on?->toDateString(),
             'ended' => $accompaniment->ended_at !== null,
             'can_end' => $accompaniment->ended_at === null,
+            'can_edit_terms' => $accompaniment->ended_at === null,
         ]);
 
         return Inertia::render('accompaniment/Organization', [

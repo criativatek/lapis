@@ -10,6 +10,7 @@ use App\Models\EvidenceRecord;
 use App\Models\Intervention;
 use App\Models\InterventionStatus;
 use App\Models\InterventionTargetType;
+use App\Models\InterventionType;
 use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
 use App\Models\SchoolClass;
@@ -268,6 +269,51 @@ class StudentReadingTableTest extends TestCase
                 ->has('measures', 1)
                 ->where('measures.0.measures.0.label', $framework->measureLabel(SupportMeasureCode::PsychopedagogicalTutoring))
                 ->where('measures.0.measures.0.level', 'Medida seletiva'));
+    }
+
+    #[Test]
+    public function an_active_strategy_without_legal_framing_is_listed_by_its_type_and_never_by_its_free_text(): void
+    {
+        $other = $this->enrolled($this->school, $this->class, 'Aluno Sem Enquadramento', number: 7);
+        $this->measureFor($this->school, $this->class, $other, $this->teacher, [
+            'support_measure_level' => null,
+            'support_measure_code' => null,
+            'intervention_type' => InterventionType::TutorialSupport,
+            'status' => InterventionStatus::New,
+            'title' => 'TITULO-LIVRE-SEM-ENQUADRAMENTO',
+        ]);
+        $this->accompany($this->school, $other, $this->professional, $this->head);
+
+        $response = $this->actAs($this->professional, $this->school)->get("/acompanhamento/alunos/{$other->ulid}");
+        $response->assertInertia(fn ($page) => $page
+            ->has('measures', 1)
+            ->where('measures.0.measures.0.label', InterventionType::TutorialSupport->label())
+            ->where('measures.0.measures.0.level', null)
+            ->where('measures.0.status', 'new'));
+
+        $json = $this->propsJson($response);
+        foreach (['TITULO-LIVRE-SEM-ENQUADRAMENTO', 'MOTIVO-LIVRE-DA-MEDIDA', 'OBJETIVO-LIVRE-DA-MEDIDA', 'DESCRICAO-LIVRE-DA-MEDIDA'] as $secret) {
+            $this->assertStringNotContainsString($secret, $json);
+        }
+
+        $this->actAs($this->professional, $this->school)->get('/acompanhamento/medidas')
+            ->assertInertia(fn ($page) => $page->has('groups', 2));
+    }
+
+    #[Test]
+    public function a_planned_measure_that_starts_in_the_future_is_listed_with_its_start_date(): void
+    {
+        Intervention::query()->withoutGlobalScopes()->update(['status' => InterventionStatus::Concluded]);
+        $this->measureFor($this->school, $this->class, $this->student, $this->teacher, [
+            'status' => InterventionStatus::New,
+            'started_on' => '2026-11-20',
+            'support_measure_level' => null,
+            'support_measure_code' => null,
+            'intervention_type' => InterventionType::TutorialSupport,
+        ]);
+
+        $this->actAs($this->professional, $this->school)->get("/acompanhamento/alunos/{$this->student->ulid}")
+            ->assertInertia(fn ($page) => $page->has('measures', 1)->where('measures.0.started_on', '2026-11-20')->where('measures.0.status_label', 'Planeada'));
     }
 
     #[Test]

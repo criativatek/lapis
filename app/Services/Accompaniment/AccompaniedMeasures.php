@@ -66,10 +66,6 @@ class AccompaniedMeasures
             ->where(fn (Builder $query) => $query
                 ->whereNull('expected_end_on')
                 ->orWhereDate('expected_end_on', '>=', $today))
-            ->where(fn (Builder $query) => $query
-                ->whereNotNull('support_measure_code')
-                ->orWhereNotNull('evaluation_adaptation_code')
-                ->orWhereHas('supportMeasures'))
             ->with(['supportMeasures', 'participants', 'schoolClass.subject', 'schoolClass.academicYear'])
             ->orderBy('started_on')
             ->orderBy('id')
@@ -116,6 +112,13 @@ class AccompaniedMeasures
                 'level' => $measure->support_measure_level->label(),
                 'label' => $framework->measureLabel($measure->support_measure_code),
             ];
+        }
+
+        // UMA ESTRATÉGIA ATIVA SEM ENQUADRAMENTO LEGAL TAMBÉM SE LÊ (D6): fica com a designação do
+        // tipo do catálogo (a que ficou estampada ao registar), nunca o título, a descrição nem
+        // texto livre do professor. Sem tipo (registo antigo), uma designação neutra.
+        if ($designations === [] && $intervention->evaluation_adaptation_code === null) {
+            $designations['type'] = ['level' => null, 'label' => $intervention->typeLabel() ?? (string) __('Estratégia')];
         }
 
         $class = $intervention->schoolClass;
