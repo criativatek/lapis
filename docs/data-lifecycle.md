@@ -342,6 +342,39 @@ sessão. Ao contrário da atividade, **é texto dele**, e o ciclo de vida proteg
   (ADR-0014) lê-se, não se escreve.
 - Recuperação: [activity-sessions-recovery.md](activity-sessions-recovery.md).
 
+## Apoios e diário de intervenção (E13, incremento D)
+
+Um apoio é uma «outra atividade» com alunos; o seu diário são as sessões que ela gera. **Uma sessão
+com participantes é história do acompanhamento, não nota pessoal** (D8): o ciclo de vida muda para essas
+linhas e só para elas — uma sessão **sem** participantes continua a comportar-se exatamente como acima.
+
+- **Titularidade.** A sessão guarda a autoria (`user_id`). As linhas por aluno
+  (`timetable_activity_session_participants`) têm a chave da sessão, do aluno e da organização em
+  **`RESTRICT`**, como `lesson_attendances`: apagar a sessão — ou a conta do autor, cuja cascata chega à
+  sessão — **falha por inteiro** enquanto houver participantes. As sessões sem participantes continuam a sair
+  em cascata com a conta.
+- **Texto protegido.** `next_steps` e a observação individual são cifrados em repouso; o `summary` de uma
+  sessão com participantes guarda-se cifrado com o prefixo `lapis-enc:v1:` (as linhas antigas continuam em
+  claro e leem-se tal como estão). A partilha com os professores da turma é um ato do autor, por registo, e
+  desligado por omissão.
+- **Encerramento de conta** (`AnonymiseClosedAccount`). Conta **pessoal**: as sessões com participantes ficam
+  só como esqueleto — sumário, próximos passos, observações e partilhas eliminam-se com o resto do que o
+  professor escreveu (`support_texts`) — e as sem participantes e todas as atividades saem como sempre.
+  **Instituição**: as sessões com participantes ficam **como estão**, com a autoria original; os apoios com
+  alunos **fecham** (a vigência acaba hoje e os participantes saem com ele; `supports_closed`); as sessões
+  sem participantes e as atividades sem alunos saem como sempre.
+- **Saída ou remoção de um membro** (`CloseMemberSupports`). Os seus apoios com alunos fecham; as sessões
+  ficam. Quem passa a acompanhar um aluno depois lê a fatia dele nas sessões anteriores (D8), nunca as notas
+  dos outros alunos nem o sumário.
+- **Eliminar o bloco.** Sem registos, sai com os participantes (`CASCADE` da atividade). Com sessões com
+  registos fecha, e os participantes saem na mesma data; as sessões ficam.
+- **Um participante que sai** (data de saída, inclusiva) fica nas sessões anteriores e não nas seguintes; um
+  participante retirado da lista só se apaga se nunca esteve numa sessão — senão sai ontem.
+- **Exportação e backup**: só o que o autor escreveu (schema v34); restauro só numa conta pessoal, na conta
+  do próprio ([backup-schema.md](backup-schema.md#apoios-e-di%C3%A1rio-schema-v34)). Nunca uma notificação,
+  um email, a pesquisa global, o título de uma página nem um contexto de IA.
+- Recuperação: [activity-sessions-recovery.md](activity-sessions-recovery.md#apoios-e-diário-de-intervenção-e13-incremento-d).
+
 ## Acompanhamentos (E13, incremento C)
 
 `accompaniments` guarda a relação entre um profissional e um aluno, com a finalidade da

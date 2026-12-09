@@ -72,3 +72,63 @@ anterior — os dumps diários da base continuam válidos.
 
 Coberto por testes automáticos (`tests/Feature/Console/ActivitySessionsRecoveryCheckTest.php`): 0 sem «Clube», 1 com
 «Clube», só contagens e nunca títulos nem sumários, e nenhuma escrita.
+
+---
+
+# Apoios e diário de intervenção (E13, incremento D)
+
+Este incremento é **aditivo**: uma migração (`2026_12_14_000100_add_support_timetable_and_intervention_diary`)
+acrescenta colunas e tabelas, sem tocar nos dados existentes. O rollback é **só de código**, e só quando o
+código anterior consegue ler o que já se gravou.
+
+**O que o incremento escreve que a versão anterior não sabe ler:**
+
+| Dado novo | Como a versão anterior o trataria |
+|---|---|
+| Tabelas `timetable_activity_participants`, `timetable_activity_session_participants` e `timetable_activity_session_interventions`; colunas `modality`, `location`, `duration_minutes`, `next_steps`, `share_next_steps`, `not_held_reason`, `has_participants`, `rescheduled_from_id` | Ninguém as lê. Ficam na base, **inertes**, com os dados intactos. |
+| `timetable_activity_sessions.status = 'partial'` | **Rebenta.** O enum anterior não conhece o valor e falha ao ler a sessão (o Horário e «Aulas e Sumários» deixam de abrir). |
+| Sessões com participantes (`has_participants`): o sumário escreve-se **cifrado** (`lapis-enc:v1:…`) | O código anterior mostraria o texto cifrado, e uma edição sua devolvê-lo-ia a claro. |
+| A chave `RESTRICT` dos participantes | No código anterior, o encerramento de conta de um autor com sessões com participantes **falharia** em vez de as preservar. |
+| Backups com `schema_version` 34 | O código anterior recusa-os como mais recentes que o suportado. |
+
+**Nunca `migrate:rollback`**: a reversão da migração recusa-se, de propósito, quando há apoios com
+participantes ou diário gravados (`RuntimeException`), porque as tabelas novas são a única cópia dessa história
+e dos textos cifrados.
+
+## 1. Que cenário?
+
+```bash
+cd $APP_DIR
+php artisan lapis:support-diary-recovery-check
+```
+
+Só lê: diz, por organização e no total, quantas sessões estão «parcialmente realizadas», quantas têm
+participantes e quantos apoios têm participantes — só contagens e ids de organização, nunca títulos, nomes nem
+texto.
+
+- **sai com 0** (nem sessões parcialmente realizadas nem sessões com participantes) → o rollback só de código é
+  seguro: repor o pacote da versão anterior com o bloco de deploy de `docs/deployment.md`, **sem** `migrate` e
+  **sem** `migrate:rollback`; depois `config:cache`, `route:cache`, `view:cache`, `up`, SSR, e
+  `lapis:release-check --expect-version=… --expect-commit=…`. Os apoios e os participantes ficam inertes e
+  voltam quando se reinstalar o incremento.
+- **sai com 1** → **não se repõe código abaixo desta versão.** Corrigir para a frente numa versão seguinte (um
+  `git revert` do commit culpado que mantenha o enum com `partial` e a leitura do sumário cifrado). Voltar ao
+  código anterior só por decisão do responsável e depois de passar as sessões «parcialmente realizadas» a
+  «realizadas» à mão (o estado, nunca o texto) — e, com sessões com participantes, nunca: o código anterior não
+  as protege.
+
+## 2. O que não se faz
+
+- Repor código abaixo desta versão havendo sessões parcialmente realizadas ou com participantes.
+- `migrate:rollback`.
+- Apagar linhas de `timetable_activity_session_participants`, `timetable_activity_sessions` ou
+  `timetable_activity_participants` à mão, nem a cascata de uma conta: a base recusa-o de propósito.
+- Restaurar a base inteira a partir de um dump como recuperação normal.
+
+## 3. Ensaio
+
+Coberto por testes automáticos: `tests/Feature/Console/SupportDiaryRecoveryCheckTest.php` (0 sem dados que o
+código anterior não saiba ler, 1 com eles, só contagens, nenhuma escrita) e
+`tests/Feature/Accompaniment/SupportOwnershipTest.php` (a reversão recusa-se com dados; a base recusa apagar
+uma sessão com alunos e a conta do seu autor). A garantia de chave estrangeira repete-se em MySQL 8.0.
+

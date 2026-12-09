@@ -144,12 +144,12 @@ class AccompanimentPortabilityTest extends TestCase
     // ------------------------------------------------------------- exportação
 
     #[Test]
-    public function the_export_is_schema_33_and_carries_only_the_exporters_accompaniments_with_the_documented_shape(): void
+    public function the_export_is_schema_34_and_carries_only_the_exporters_accompaniments_with_the_documented_shape(): void
     {
         $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
 
-        $this->assertSame(33, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(33, $backup['schema_version']);
+        $this->assertSame(34, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(34, $backup['schema_version']);
         $this->assertContains('accompaniments', $backup['capabilities']);
         $this->assertCount(3, $backup['accompaniments']);
 
@@ -346,7 +346,7 @@ class AccompanimentPortabilityTest extends TestCase
         [$actor, $destination] = $this->freshPersonal();
 
         $newer = $this->rewriteBackup($file, function (array $json): array {
-            $json['schema_version'] = 34;
+            $json['schema_version'] = 35;
 
             return $json;
         });

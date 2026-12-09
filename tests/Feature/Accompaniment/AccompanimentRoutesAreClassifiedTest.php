@@ -8,7 +8,8 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * O GUARDA: nenhuma rota que leve um `{student}` ou um `{accompaniment}` entra
+ * O GUARDA: nenhuma rota que leve um `{student}`, um `{accompaniment}`, uma `{timetableActivity}` ou
+ * uma `{timetableActivitySession}` entra
  * sem ser classificada (E13, incremento C; docs/domain-model.md §12.4).
  *
  * Compara as rotas REGISTADAS com o inventário abaixo — o que cada uma exige — e
@@ -34,6 +35,16 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.edit' => 'quem acompanha, enquanto vigente — AccompanimentPolicy::updateContent (404 aos outros)',
         'accompaniment.update' => 'quem acompanha, enquanto vigente — AccompanimentPolicy::updateContent (404 aos outros)',
         'accompaniment.end' => 'o próprio numa conta pessoal; o responsável numa instituição — AccompanimentPolicy::end (404 aos outros)',
+        // Apoios e diário (incremento D): as rotas com `{timetableActivity}` e `{timetableActivitySession}`
+        // são só do AUTOR — as políticas respondem 404 a todos os outros (o responsável, os
+        // professores da turma e quem acompanha o mesmo aluno incluídos). O que os outros leem
+        // chega-lhes pela página do aluno e pela da turma (StudentReadingTable, `SUPPORT_*`), nunca por estas.
+        'accompaniment.supports.update' => 'o autor do apoio — TimetableActivityPolicy::update (404 aos outros)',
+        'accompaniment.supports.destroy' => 'o autor do apoio — TimetableActivityPolicy::delete (404 aos outros)',
+        'accompaniment.diary.sessions.update' => 'o autor da sessão — TimetableActivitySessionPolicy::update (404 aos outros)',
+        'timetable-activities.update' => 'o autor da atividade (módulo das aulas) — TimetableActivityPolicy::update (404 aos outros)',
+        'timetable-activities.destroy' => 'o autor da atividade (módulo das aulas) — TimetableActivityPolicy::delete (404 aos outros)',
+        'activity-sessions.update' => 'o autor da sessão (módulo das aulas) — TimetableActivitySessionPolicy::update (404 aos outros)',
         // A correção de uma presença é da aula: passa pela turma (ClassWriteAccessMatrixTest).
         'lessons.attendance.correct' => 'quem escreve na turma da aula — LessonPolicy / SchoolClassPolicy::update; o acompanhamento não a abre',
         // A fotografia continua a ser da turma: o acompanhamento não a abre.
@@ -46,7 +57,7 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         $unclassified = [];
 
         foreach (Route::getRoutes() as $route) {
-            if (preg_match('/\{(student|accompaniment)\??\}/', $route->uri()) !== 1) {
+            if (preg_match('/\{(student|accompaniment|timetableActivity|timetableActivitySession)\??\}/', $route->uri()) !== 1) {
                 continue;
             }
 
@@ -55,7 +66,7 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
             }
         }
 
-        $this->assertSame([], $unclassified, "Rotas com {student} ou {accompaniment} sem classificação.\nAcrescente-as a AccompanimentRoutesAreClassifiedTest::INVENTORY e à matriz.");
+        $this->assertSame([], $unclassified, "Rotas com {student}, {accompaniment}, {timetableActivity} ou {timetableActivitySession} sem classificação.\nAcrescente-as a AccompanimentRoutesAreClassifiedTest::INVENTORY e à matriz.");
     }
 
     #[Test]

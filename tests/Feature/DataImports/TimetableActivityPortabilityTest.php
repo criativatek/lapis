@@ -55,14 +55,14 @@ class TimetableActivityPortabilityTest extends TestCase
 
         $backup = $this->backupJson($this->backupUpload($this->teacher));
 
-        $this->assertSame(33, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(33, $backup['schema_version']);
+        $this->assertSame(34, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(34, $backup['schema_version']);
         $this->assertContains('timetable_activities', $backup['capabilities']);
         $this->assertCount(1, $backup['timetable_activities']);
 
         $row = $backup['timetable_activities'][0];
         $this->assertSame(
-            ['ulid', 'author_email', 'kind', 'title', 'class_ulid', 'day_of_week', 'starts_at', 'ends_at', 'starts_on', 'ends_on', 'numbering_enabled', 'numbering_start'],
+            ['ulid', 'author_email', 'kind', 'title', 'class_ulid', 'day_of_week', 'starts_at', 'ends_at', 'starts_on', 'ends_on', 'numbering_enabled', 'numbering_start', 'modality', 'location', 'participants'],
             array_keys($row),
         );
         $this->assertSame($mine->ulid, $row['ulid']);
