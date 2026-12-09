@@ -136,7 +136,7 @@ class Limits
         return Accompaniment::query()
             ->withoutGlobalScope('organization')
             ->where('organization_id', $organization->getKey())
-            ->current()
+            ->current($organization->today())
             ->select('student_id');
     }
 

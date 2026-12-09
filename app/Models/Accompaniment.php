@@ -3,6 +3,9 @@
 namespace App\Models;
 
 use App\Models\Concerns\BelongsToOrganization;
+use App\Support\Tenancy\CurrentOrganization;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Database\Factories\AccompanimentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -41,7 +44,11 @@ use Illuminate\Support\Carbon;
  * @property int|null $ended_by
  * @property Carbon|null $ended_at
  */
-#[Fillable(['student_id', 'user_id', 'responsibility', 'starts_on', 'ends_on', 'purpose', 'shared_note', 'assigned_by'])]
+// SÓ O QUE UM FORMULÁRIO PODE ESCREVER. `organization_id` (o tenant), `student_id`, `user_id`,
+// `assigned_by`, `ended_by` e `ended_at` NUNCA são atribuíveis em massa: o código fidedigno
+// (CreateAccompaniment, EndAccompaniment, WriteAccompaniments) define-os com `forceFill`, a partir do
+// aluno resolvido no âmbito da organização, do membro validado e de quem está autenticado.
+#[Fillable(['responsibility', 'starts_on', 'ends_on', 'purpose', 'shared_note'])]
 class Accompaniment extends Model
 {
     /** @use HasFactory<AccompanimentFactory> */
@@ -109,9 +116,9 @@ class Accompaniment extends Model
      *
      * @param  Builder<Accompaniment>  $query
      */
-    public function scopeCurrent(Builder $query, ?Carbon $on = null): void
+    public function scopeCurrent(Builder $query, ?CarbonInterface $on = null): void
     {
-        $day = ($on ?? Carbon::today())->toDateString();
+        $day = ($on ?? self::tenantToday())->toDateString();
 
         $query->whereNull($query->getModel()->qualifyColumn('ended_at'))
             ->whereDate($query->getModel()->qualifyColumn('starts_on'), '<=', $day)
@@ -139,12 +146,43 @@ class Accompaniment extends Model
         $query->whereNull($query->getModel()->qualifyColumn('ended_at'));
     }
 
-    public function isCurrent(?Carbon $on = null): bool
+    /**
+     * O mesmo critério do `scopeCurrent`, em memória — e, de propósito, comparado como DATAS
+     * (`Y-m-d`), exatamente como a consulta compara: nunca instantes, que dependeriam do fuso.
+     * O dia por omissão é o da ORGANIZAÇÃO do acompanhamento.
+     */
+    public function isCurrent(?CarbonInterface $on = null): bool
     {
-        $day = ($on ?? Carbon::today())->startOfDay();
+        $day = ($on ?? self::todayFor((int) $this->organization_id))->toDateString();
 
         return $this->ended_at === null
-            && ! $this->starts_on->greaterThan($day)
-            && ($this->ends_on === null || ! $this->ends_on->lessThan($day));
+            && $this->starts_on->toDateString() <= $day
+            && ($this->ends_on === null || $this->ends_on->toDateString() >= $day);
+    }
+
+    /**
+     * «HOJE» PARA UMA ORGANIZAÇÃO — a única fonte, `Organization::today()`. A organização
+     * resolvida do pedido, quando é a mesma (sem ir à base de dados), ou a lida pelo id.
+     */
+    public static function todayFor(int $organizationId): CarbonImmutable
+    {
+        $tenant = app(CurrentOrganization::class);
+
+        $organization = $tenant->isResolved() && (int) $tenant->id() === $organizationId
+            ? $tenant->get()
+            : Organization::query()->findOrFail($organizationId);
+
+        return $organization->today();
+    }
+
+    /**
+     * «Hoje» na organização resolvida; sem organização resolvida (código fora de um pedido), o
+     * dia no fuso da aplicação — nunca chega a consultar nada sem tenant.
+     */
+    public static function tenantToday(): CarbonImmutable
+    {
+        $tenant = app(CurrentOrganization::class);
+
+        return $tenant->isResolved() ? $tenant->get()->today() : CarbonImmutable::now(config('app.timezone'))->startOfDay();
     }
 }

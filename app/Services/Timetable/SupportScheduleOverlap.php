@@ -13,7 +13,8 @@ use Illuminate\Database\Eloquent\Builder;
  * É UM AVISO, nunca uma recusa: um apoio em contexto de sala coincide, por
  * natureza, com uma aula. Só olha para os tempos de aula das turmas que o
  * professor leciona — não há deteção de conflitos entre professores nem com o
- * horário de um aluno. A sobreposição entre duas atividades continua a ser
+ * horário de um aluno. Só conta as turmas que o professor leciona SEM ser como observador
+ * (decisão do responsável do produto). A sobreposição entre duas atividades continua a ser
  * recusada pela própria validação do bloco.
  */
 final class SupportScheduleOverlap
@@ -27,7 +28,7 @@ final class SupportScheduleOverlap
             ->where('day_of_week', $dayOfWeek)
             ->where('starts_at', '<', $this->seconds($endsAt))
             ->where('ends_at', '>', $this->seconds($startsAt))
-            ->whereHas('schoolClass.teachers', fn (Builder $teachers) => $teachers->whereKey($teacher->getKey()))
+            ->whereHas('schoolClass.teachers', fn (Builder $teachers) => $teachers->whereKey($teacher->getKey())->where('class_teachers.role', '!=', 'observer'))
             ->when($endsOn !== null, fn (Builder $query) => $query->where(
                 fn (Builder $inner) => $inner->whereNull('starts_on')->orWhere('starts_on', '<=', $endsOn),
             ))

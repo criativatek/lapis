@@ -73,7 +73,7 @@ class AccompanimentDiaryController extends ActivitySessionController
         ['student' => $student, 'status' => $status] = $this->supportFilters($request);
 
         $timezone = $this->currentOrganization->get()->timezone;
-        $today = CarbonImmutable::now($timezone)->startOfDay();
+        $today = $this->currentOrganization->get()->today();
         $weekStart = isset($validated['week']) ? CarbonImmutable::parse($validated['week'], $timezone)->startOfWeek() : $today->startOfWeek();
         $weekEnd = $weekStart->endOfWeek();
 

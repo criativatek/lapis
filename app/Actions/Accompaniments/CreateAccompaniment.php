@@ -94,23 +94,27 @@ class CreateAccompaniment
      */
     protected function persist(Student $student, User $professional, User $assigner, array $data): Accompaniment
     {
-        $startsOn = Carbon::parse($data['starts_on'] ?? Carbon::today())->startOfDay();
+        $startsOn = Carbon::parse($data['starts_on'] ?? Accompaniment::todayFor((int) $student->organization_id)->toDateString())->startOfDay();
         $endsOn = isset($data['ends_on']) && $data['ends_on'] !== '' ? Carbon::parse($data['ends_on'])->startOfDay() : null;
 
         if ($endsOn !== null && $endsOn->lessThan($startsOn)) {
             throw ValidationException::withMessages(['ends_on' => __('O fim não pode ser anterior ao início.')]);
         }
 
-        $accompaniment = Accompaniment::create([
-            'student_id' => $student->getKey(),
-            'user_id' => $professional->getKey(),
+        $accompaniment = (new Accompaniment)->fill([
             'responsibility' => AccompanimentResponsibility::from($data['responsibility']),
             'starts_on' => $startsOn,
             'ends_on' => $endsOn,
             'purpose' => $this->nullIfBlank($data['purpose'] ?? null),
             'shared_note' => $this->nullIfBlank($data['shared_note'] ?? null),
-            'assigned_by' => $assigner->getKey(),
         ]);
+        // As chaves nunca vêm do pedido: o aluno foi resolvido no âmbito da organização, o
+        // profissional é um membro validado e quem atribui é quem está autenticado.
+        $accompaniment->forceFill([
+            'student_id' => $student->getKey(),
+            'user_id' => $professional->getKey(),
+            'assigned_by' => $assigner->getKey(),
+        ])->save();
 
         // Sem texto nem nomes: só o tipo e os ids.
         $this->audit->record(
@@ -152,7 +156,7 @@ class CreateAccompaniment
      */
     protected function assertNotDuplicate(Student $student, User $professional, array $data): void
     {
-        $startsOn = Carbon::parse($data['starts_on'] ?? Carbon::today())->toDateString();
+        $startsOn = Carbon::parse($data['starts_on'] ?? Accompaniment::todayFor((int) $student->organization_id)->toDateString())->toDateString();
         $endsOn = isset($data['ends_on']) && $data['ends_on'] !== '' ? Carbon::parse($data['ends_on'])->toDateString() : null;
 
         $overlapping = Accompaniment::query()

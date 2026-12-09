@@ -101,6 +101,23 @@ class AccompanimentPolicy
     }
 
     /**
+     * Alterar a responsabilidade, o início e o fim previsto depois de criado. Numa conta
+     * pessoal, o titular; numa instituição, quem gere as atribuições (`assign`) — o
+     * profissional a quem foi atribuído só edita os dois textos (`updateContent`). Um
+     * acompanhamento terminado já não se altera. 404 a quem não tem esta competência.
+     */
+    public function updateTerms(User $user, Accompaniment $accompaniment): Response
+    {
+        $organization = $this->organizationOf($accompaniment);
+
+        $allowed = $organization->type === OrganizationType::Personal
+            ? (int) $accompaniment->user_id === (int) $user->getKey() && $user->owns($organization)
+            : $this->mayManageAssignments($user, $organization);
+
+        return $allowed && $accompaniment->ended_at === null ? Response::allow() : Response::denyAsNotFound();
+    }
+
+    /**
      * A organização do acompanhamento — a corrente quando é a mesma, para não ir
      * à base de dados uma vez por linha de uma lista.
      */

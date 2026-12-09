@@ -165,6 +165,13 @@ describe('reports/class-documents/MeasuresMap.vue', () => {
         expect(wrapper.text()).toContain('não é um relatório finalizado');
     });
 
+    it('names the wording of the law in the legend, and only when there is one', () => {
+        const legend = 'Enquadramento: DL 54/2018, na redação do DL 208/2026.';
+
+        expect(mountMap({ document: makeDocument({ framework_legend: legend }) }).find('[data-testid="framework-legend"]').text()).toBe(legend);
+        expect(mountMap({ document: makeDocument({ framework_legend: null }) }).find('[data-testid="framework-legend"]').exists()).toBe(false);
+    });
+
     it('stacks the same data for phones and keeps it out of print', () => {
         const wrapper = mountMap();
         const stacked = wrapper.find('ul.sm\\:hidden');

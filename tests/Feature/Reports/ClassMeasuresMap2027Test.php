@@ -18,6 +18,7 @@ use App\Services\Reporting\ClassDocuments\ClassMeasuresMap;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\View;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
@@ -83,9 +84,65 @@ class ClassMeasuresMap2027Test extends TestCase
         $framings = collect($document['students'])->flatMap(fn (array $student) => array_column($student['implemented'], 'framing'))->all();
 
         // The measure's own level, as stored, and its own designation.
-        $this->assertContains('Medida universal', $framings);
-        $this->assertContains('Medida seletiva', $framings);
-        $this->assertContains('Medida adicional', $framings);
-        $this->assertCount(3, $framings);
+        // Two wordings on one sheet: each framing carries a short mark and the
+        // legend explains both, in the order of the dates.
+        $legend = 'Enquadramento: ¹ DL 54/2018, na redação do DL 62/2023; ² DL 54/2018, na redação do DL 208/2026.';
+        $this->assertSame($legend, $document['framework_legend']);
+        $this->assertEqualsCanonicalizing(['Medida universal ¹', 'Medida seletiva ¹', 'Medida adicional ²'], $framings);
+        $this->assertStringContainsString($legend, View::make('reports.class-measures-map', ['document' => $document])->render());
+    }
+
+    #[Test]
+    public function a_sheet_with_one_wording_has_a_single_legend_line_and_no_marks(): void
+    {
+        $this->travelTo('2027-02-10 10:00:00');
+
+        $teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
+        $this->seed(DemoDataSeeder::class);
+
+        $document = app(CurrentOrganization::class)->runFor($teacher->personalOrganization(), function () use ($teacher): array {
+            $class = SchoolClass::where('label', '7.º A')->firstOrFail();
+
+            app(CreateIntervention::class)->create(
+                class: $class,
+                attributes: [
+                    'target_type' => InterventionTargetType::SchoolClass,
+                    'intervention_type' => InterventionType::Other,
+                    'intervention_type_label' => 'Apoio tutorial',
+                    'domain_relation' => InterventionDomainRelation::None,
+                    'title' => 'Apoio tutorial',
+                    'description_source' => InterventionDescriptionSource::Manual,
+                    'status' => InterventionStatus::InProgress,
+                    'started_on' => '2027-01-11',
+                    'available_for_reports' => true,
+                    'include_in_report' => true,
+                    'support_measure_level' => SupportMeasureLevel::Selective,
+                    'support_measure_code' => SupportMeasureCode::TutorialSupport,
+                    'legal_mapping_source' => LegalMappingSource::Manual,
+                    'legal_framework_code' => 'pt-inclusive-education-2027',
+                ],
+                supportMeasures: [['level' => 'selective', 'code' => 'tutorial_support']],
+                participantIds: [],
+                createdBy: $teacher,
+            );
+
+            return app(ClassMeasuresMap::class)->build($class, true, true);
+        });
+
+        $this->assertSame('Enquadramento: DL 54/2018, na redação do DL 208/2026.', $document['framework_legend']);
+        $this->assertSame(['Medida seletiva'], array_column($document['class_wide']['implemented'], 'framing'));
+    }
+
+    #[Test]
+    public function a_sheet_without_framed_measures_has_no_legend(): void
+    {
+        $this->travelTo('2027-02-10 10:00:00');
+
+        $teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
+        $this->seed(DemoDataSeeder::class);
+
+        $document = app(CurrentOrganization::class)->runFor($teacher->personalOrganization(), fn (): array => app(ClassMeasuresMap::class)->build(SchoolClass::where('label', '7.º A')->firstOrFail(), true, true));
+
+        $this->assertNull($document['framework_legend']);
     }
 }

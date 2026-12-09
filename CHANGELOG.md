@@ -25,6 +25,50 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.230.0] — 2026-12-09
+
+> **Acompanhamento: apoios no horário e diário de intervenção.** Quarto incremento do roadmap de
+> Acompanhamento (EE08 e EE09; decisões D6 a D10). Os apoios passam a ter alunos, modalidade e local, e
+> o diário parte das sessões previstas: registar uma sessão habitual com todos presentes é um só toque,
+> sem campos obrigatórios. Uma migração aditiva (`2026_12_14_000100`). Exportação pessoal v34.
+
+### Adicionado
+
+- **Separadores «Horários e apoios» e «Diário»** na área «Acompanhamento».
+- **Apoios com participantes:** um apoio do horário indica os alunos (com data de entrada e de saída),
+  a modalidade (apoio individual, em grupo, em contexto de sala, sessão de colaboração, outra) e, se
+  for útil, o local. Só se juntam alunos com quem se tem relação: de uma turma que se leciona ou de um
+  acompanhamento em curso.
+- **Diário de intervenção:** cada sessão prevista no horário regista-se a partir da agenda. «Realizada —
+  todos presentes» faz o registo num único pedido; uma falta, uma presença parcial ou uma observação
+  sobre um aluno custam um toque cada. Também: duração real, observações, próximos passos e as medidas
+  ativas trabalhadas na sessão (escolhidas, nunca reescritas).
+- **Estados distintos:** prevista, realizada, parcialmente realizada e não realizada (com motivo), e
+  faltas por aluno. Uma sessão não realizada pode ser reagendada para outro dia.
+- **Partilha com os professores das turmas, item a item:** quem escreve decide que observações e que
+  próximos passos os professores da turma do aluno podem ler, na «Evolução do aluno», junto dos apoios
+  do aluno (dia, hora, modalidade e profissional).
+- **Na página do aluno acompanhado:** «Apoios previstos» e «Intervenções realizadas».
+- **Aviso discreto** quando um apoio coincide com uma aula de uma turma que se leciona.
+
+### Alterado
+
+- **Continuidade:** uma sessão com alunos é história do acompanhamento e mantém a autoria. Numa
+  instituição não desaparece quando o profissional sai, e quem depois acompanhar o aluno lê o que lhe diz
+  respeito. Numa conta pessoal, o encerramento elimina os textos.
+- **Exportação pessoal v34:** leva os participantes dos apoios e os registos de cada sessão. Numa
+  instituição as sessões com alunos não se restauram e a pré-visualização diz porquê.
+- **Horário:** quem tem o módulo das aulas vê os mesmos apoios no Horário e no Painel, uma só vez. A área
+  «Acompanhamento» funciona também sem esse módulo.
+
+### Segurança e privacidade
+
+- As observações e os próximos passos são guardados cifrados, com a indicação de descrever
+  funcionamento, estratégias e próximos passos, não diagnósticos.
+- Quem acompanha um aluno lê só o que diz respeito a esse aluno, de qualquer autor, e nunca as notas
+  sobre outros alunos; o responsável da organização que não acompanha não lê nenhum conteúdo.
+- Nada disto entra na inteligência artificial, em emails, notificações ou pesquisas.
+
 ## [0.229.0] — 2026-12-09
 
 > **Acompanhamento: a base.** Passa a ser possível acompanhar um aluno fora das turmas que se
@@ -53,9 +97,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   quem acompanha, com que responsabilidade, desde quando e a nota partilhada.
 - **Auditoria:** criar, alterar e terminar acompanhamentos, e a abertura da página de um aluno
   acompanhado (uma vez por dia), sempre sem texto nem nomes.
+- **Alterar um acompanhamento depois de criado:** a responsabilidade, o início e o fim previsto.
+  Numa conta pessoal, o titular; numa instituição, quem atribui (o profissional só edita os dois
+  textos). Um fim anterior a hoje termina o acompanhamento; encurtar a vigência retira o acesso no
+  pedido seguinte; o início não anda para depois de registos que dependam dele.
 
 ### Alterado
 
+- **Medidas na área do acompanhamento:** passam a listar-se todas as medidas e estratégias ativas que
+  chegam ao aluno, também as sem enquadramento legal (pela designação do tipo), com nível, estado,
+  início e vigência.
 - **«Alunos»** passa a listar também os alunos que se acompanham, com a indicação da origem.
 - **Limite de alunos do plano:** cada aluno conta uma única vez por organização, tenha as turmas e os
   acompanhamentos que tiver. Os limites não mudaram.
@@ -103,6 +154,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ### Corrigido
 
+- **Mensagens de validação em português** nos formulários da medida e das revisões («vigência até», «data
+  de início», «decisão»…), e **alvos de toque de pelo menos 44 px** no formulário de acompanhamento em
+  ecrãs pequenos.
+- **Um acompanhamento sem apreciação lê-se «Não avaliada»** no histórico, na lista, na «Evolução do aluno»
+  e nos factos do relatório individual; a ausência deixa de parecer um resultado.
 - **Medida dirigida a um grupo:** deixa de aparecer, no relatório individual, na «Evolução do aluno» e
   nas sínteses, a alunos que não pertencem ao grupo; e aparece, como deve, aos que participam. O
   relatório de turma deixa de a contar como medida da turma inteira.

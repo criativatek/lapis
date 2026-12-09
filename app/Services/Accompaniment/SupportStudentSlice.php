@@ -2,6 +2,7 @@
 
 namespace App\Services\Accompaniment;
 
+use App\Models\Accompaniment;
 use App\Models\Student;
 use App\Models\TimetableActivityParticipant;
 use App\Models\TimetableActivitySession;
@@ -63,7 +64,8 @@ final class SupportStudentSlice
             return [];
         }
 
-        $now = $today ?? CarbonImmutable::today();
+        // O dia LOCAL da organização (a fonte única), não o do servidor.
+        $now = $today ?? Accompaniment::tenantToday();
         $day = $now->toDateString();
 
         /** @var Collection<int, TimetableActivityParticipant> $participants */

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Timetable;
 
+use App\Models\Accompaniment;
 use App\Models\Student;
 use App\Models\TimetableActivity;
 use App\Models\TimetableActivityParticipant;
@@ -9,7 +10,6 @@ use App\Models\TimetableActivitySessionParticipant;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Accompaniment\StudentAccess;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -109,7 +109,7 @@ final class SyncActivityParticipants
                 }
 
                 if ($this->hasHistory($activity, $row)) {
-                    $yesterday = CarbonImmutable::now()->subDay()->toDateString();
+                    $yesterday = Accompaniment::tenantToday()->subDay()->toDateString();
                     $limit = $yesterday < $row->starts_on->toDateString() ? $row->starts_on->toDateString() : $yesterday;
 
                     if ($row->ends_on === null || $row->ends_on->toDateString() > $limit) {

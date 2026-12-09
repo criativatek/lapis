@@ -58,7 +58,7 @@ describe('accompaniment/Measures', () => {
     it('says plainly when there is nothing, and counts no volume', () => {
         const wrapper = mount(Measures, { props: { groups: [], withoutMeasures: 0, area: { organization: false } } });
 
-        expect(wrapper.text()).toContain('Não há medidas ativas para mostrar.');
+        expect(wrapper.text()).toContain('Não há medidas, estratégias ou adaptações ativas para mostrar.');
     });
 
     it('mentions the accompanied students that have none, in the plural or singular', () => {

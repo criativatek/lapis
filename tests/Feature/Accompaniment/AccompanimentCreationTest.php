@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Accompaniment;
 
+use App\Http\Controllers\AccompanimentController;
 use App\Models\Accompaniment;
 use App\Models\AccompanimentResponsibility;
 use App\Models\AuditEvent;
@@ -10,6 +11,7 @@ use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
+use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -256,6 +258,42 @@ class AccompanimentCreationTest extends TestCase
             ->post("/acompanhamento/{$accompaniment->ulid}/terminar")->assertForbidden();
         $this->actAs($this->owner, $this->personal)->withSession(['impersonator_id' => 999])
             ->post('/acompanhamento', ['mode' => 'new', 'identification_kind' => 'pseudonym', 'responsibility' => 'tutoring'])->assertForbidden();
+    }
+
+    #[Test]
+    public function the_own_list_is_bounded_and_says_so(): void
+    {
+        foreach (range(1, AccompanimentController::MAX_ROWS + 3) as $ignored) {
+            $this->accompany($this->personal, $this->unenrolled($this->personal), $this->owner, $this->owner);
+        }
+
+        $this->actAs($this->owner, $this->personal)->get('/acompanhamento')
+            ->assertInertia(fn ($page) => $page->has('accompaniments', AccompanimentController::MAX_ROWS)->where('truncated', true));
+    }
+
+    #[Test]
+    public function the_keys_cannot_be_mass_assigned_from_request_input(): void
+    {
+        $other = $this->plainUser('Outra Pessoa');
+        foreach (['user_id', 'assigned_by', 'student_id', 'organization_id', 'ended_by', 'ended_at'] as $key) {
+            try {
+                (new Accompaniment)->fill([$key => $other->id]);
+                $this->fail("{$key} é atribuível em massa.");
+            } catch (MassAssignmentException) {
+                $this->addToAssertionCount(1);
+            }
+        }
+
+        // E a criação pelo pedido ignora chaves forjadas no corpo.
+        $this->actAs($this->owner, $this->personal)->post('/acompanhamento', [
+            'mode' => 'existing', 'student' => $this->student->ulid, 'responsibility' => 'tutoring',
+            'user_id' => $other->id, 'assigned_by' => $other->id, 'organization_id' => 999, 'professional_id' => $other->id,
+        ])->assertRedirect();
+
+        $row = $this->inTenant($this->personal, fn () => Accompaniment::query()->sole());
+        $this->assertSame($this->owner->id, $row->user_id);
+        $this->assertSame($this->owner->id, $row->assigned_by);
+        $this->assertSame($this->personal->id, $row->organization_id);
     }
 
     // ------------------------------------------------------------- instituição

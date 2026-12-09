@@ -13,8 +13,10 @@ use App\Models\InterventionReview;
 use App\Models\InterventionStatus;
 use App\Models\InterventionTargetType;
 use App\Models\InterventionType;
+use App\Models\Report;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Services\Reporting\Source\StudentReportSource;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Database\Seeders\EntitlementsSeeder;
@@ -335,6 +337,48 @@ class ReviewDecisionAndValidityTest extends TestCase
         $this->assertTrue($row['validity_ended']);
         $this->assertFalse($row['needs_review']);
         $this->assertSame('new', $row['status']);
+    }
+
+    #[Test]
+    public function validation_messages_name_the_fields_in_portuguese(): void
+    {
+        $intervention = $this->create();
+        $this->asTenant(fn () => $intervention->load('participants'));
+
+        $this->actingAs($this->teacher)->from('/interventions')->put("/interventions/{$intervention->ulid}", [
+            'target_type' => 'student',
+            'enrollment_ids' => $intervention->participants->pluck('id')->all(),
+            'intervention_type' => InterventionType::WritingOrganizationSupport->value,
+            'domain_relation' => 'none',
+            'started_on' => '2027-02-15',
+            'expected_end_on' => '2027-02-01',
+        ])->assertSessionHasErrors(['expected_end_on' => 'O campo vigência até tem de ser uma data igual ou posterior a data de início.']);
+
+        $this->review($intervention, ['decision' => 'cease'])
+            ->assertSessionHasErrors(['notes' => 'Escreva o fundamento da decisão «cessar».']);
+    }
+
+    #[Test]
+    public function a_review_without_appraisal_reads_not_appraised_in_the_report_facts_and_stores_nothing(): void
+    {
+        $intervention = $this->create(['available_for_reports' => true]);
+
+        $facts = function (): array {
+            $report = new Report;
+            $report->enrollment_id = $this->asTenant(fn () => Enrollment::query()->orderBy('class_number')->firstOrFail()->getKey());
+            $report->academic_period_id = null;
+            $method = new \ReflectionMethod(StudentReportSource::class, 'interventionFacts');
+
+            return $this->asTenant(fn (): array => $method->invoke(app(StudentReportSource::class), $report, $this->schoolClass()));
+        };
+
+        $this->asTenant(fn () => $intervention->forceFill(['include_in_report' => true])->save());
+        $this->assertNull($facts()['highlighted'][0]['appraisal'] ?? null);
+
+        $this->review($intervention, ['notes' => 'Só observação.'])->assertSessionHasNoErrors();
+
+        $this->assertSame('Não avaliada', $facts()['highlighted'][0]['appraisal']);
+        $this->assertNull($this->asTenant(fn () => InterventionReview::query()->firstOrFail()->effectiveness));
     }
 
     #[Test]

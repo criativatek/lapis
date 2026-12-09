@@ -12,7 +12,6 @@ use App\Support\Interventions\MeasuresReachingEnrollment;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Carbon;
 
 /**
  * As medidas ATIVAS e as adaptações à avaliação de um ou mais alunos, lidas para
@@ -56,7 +55,7 @@ class AccompaniedMeasures
         }
 
         $taught = SchoolClass::query()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
-        $today = Carbon::today();
+        $today = $this->currentOrganization->get()->today();
 
         // ESTADOS E VIGÊNCIA COMO AS ADAPTAÇÕES DA TURMA (AssessmentAdaptations): «Planeada» e
         // «Em curso», e a vigência (`expected_end_on`) ainda não terminada hoje. Assim a área
@@ -67,10 +66,6 @@ class AccompaniedMeasures
             ->where(fn (Builder $query) => $query
                 ->whereNull('expected_end_on')
                 ->orWhereDate('expected_end_on', '>=', $today))
-            ->where(fn (Builder $query) => $query
-                ->whereNotNull('support_measure_code')
-                ->orWhereNotNull('evaluation_adaptation_code')
-                ->orWhereHas('supportMeasures'))
             ->with(['supportMeasures', 'participants', 'schoolClass.subject', 'schoolClass.academicYear'])
             ->orderBy('started_on')
             ->orderBy('id')
@@ -181,6 +176,13 @@ class AccompaniedMeasures
                 'level' => $measure->support_measure_level->label(),
                 'label' => $framework->measureLabel($measure->support_measure_code),
             ];
+        }
+
+        // UMA ESTRATÉGIA ATIVA SEM ENQUADRAMENTO LEGAL TAMBÉM SE LÊ (D6): fica com a designação do
+        // tipo do catálogo (a que ficou estampada ao registar), nunca o título, a descrição nem
+        // texto livre do professor. Sem tipo (registo antigo), uma designação neutra.
+        if ($designations === [] && $intervention->evaluation_adaptation_code === null) {
+            $designations['type'] = ['level' => null, 'label' => $intervention->typeLabel() ?? (string) __('Estratégia')];
         }
 
         $class = $intervention->schoolClass;

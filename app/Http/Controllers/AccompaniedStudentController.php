@@ -116,7 +116,8 @@ class AccompaniedStudentController extends Controller
             ->where('causer_id', $user->getKey())
             ->where('subject_type', 'Student')
             ->where('subject_id', $student->getKey())
-            ->where('created_at', '>=', now()->startOfDay())
+            // «Por dia» = o dia da organização, à meia-noite local, na hora da aplicação.
+            ->where('created_at', '>=', $this->currentOrganization->get()->today()->setTimezone(config('app.timezone')))
             ->exists();
 
         if ($alreadyToday) {

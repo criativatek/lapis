@@ -147,11 +147,11 @@ function date(value: string): string {
 
             <details class="group rounded-xl border border-border" open data-testid="section-measures">
                 <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
-                    Medidas e adaptações ativas
+                    Medidas, estratégias e adaptações ativas
                     <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
                 </summary>
                 <div class="px-4 pb-4">
-                    <p v-if="measures.length === 0" class="text-sm text-muted-foreground">Não há medidas ou adaptações ativas registadas.</p>
+                    <p v-if="measures.length === 0" class="text-sm text-muted-foreground">Não há medidas, estratégias ou adaptações ativas registadas.</p>
                     <MeasureList v-else :measures="measures" />
                 </div>
             </details>

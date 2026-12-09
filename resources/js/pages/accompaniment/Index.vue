@@ -19,12 +19,14 @@ export type AccompanimentRow = {
     /** O próximo apoio do aluno (incremento D), com discrição: dia, hora e modalidade. */
     next_support?: { weekday_label: string; start_time: string; end_time: string; modality_label: string | null } | null;
     can_edit: boolean;
+    can_edit_terms?: boolean;
     can_end: boolean;
 };
 
 export type Props = {
     accompaniments: AccompanimentRow[];
     filter: 'vigentes' | 'terminados';
+    truncated?: boolean;
     canCreate: boolean;
     area: { organization: boolean };
 };
@@ -137,9 +139,12 @@ function end(row: AccompanimentRow): void {
                     Próximo apoio: {{ row.next_support.weekday_label }}, {{ row.next_support.start_time }}<template v-if="row.next_support.modality_label"> · {{ row.next_support.modality_label }}</template>
                 </p>
 
-                <div v-if="row.can_edit || row.can_end" class="flex flex-wrap gap-2">
+                <div v-if="row.can_edit || row.can_edit_terms || row.can_end" class="flex flex-wrap gap-2">
                     <Button v-if="row.can_edit" as-child variant="outline" size="sm" class="min-h-11">
                         <Link :href="`/acompanhamento/${row.ulid}/editar`">Finalidade e informação partilhada</Link>
+                    </Button>
+                    <Button v-if="row.can_edit_terms" as-child variant="outline" size="sm" class="min-h-11">
+                        <Link :href="`/acompanhamento/${row.ulid}/condicoes`">Responsabilidade e datas</Link>
                     </Button>
                     <Button v-if="row.can_end" variant="outline" size="sm" class="min-h-11" @click="end(row)">
                         Terminar
@@ -147,5 +152,7 @@ function end(row: AccompanimentRow): void {
                 </div>
             </li>
         </ul>
+
+        <p v-if="truncated" class="text-xs text-muted-foreground" data-testid="truncated-note">Mostram-se os 200 mais recentes.</p>
     </div>
 </template>

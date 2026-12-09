@@ -1733,6 +1733,8 @@ function clearFilters(): void {
                             <span v-if="intervention.effectiveness_short" class="rounded-full bg-muted px-2 py-0.5">
                                 {{ intervention.effectiveness_short }}
                             </span>
+                            <!-- Já houve acompanhamentos mas nenhum apreciou: «Não avaliada», nunca um valor negativo. -->
+                            <span v-else-if="intervention.followup_count > 0" class="rounded-full bg-muted px-2 py-0.5">Não avaliada</span>
                             <!-- The badge carries an icon and words, never colour
                                  alone (§48, §80). -->
                             <span v-if="intervention.needs_review" class="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-amber-800 dark:text-amber-400">
@@ -1762,24 +1764,24 @@ function clearFilters(): void {
                     <div v-if="canUpdate" class="flex shrink-0 items-center gap-1">
                         <button type="button" class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" title="Editar" :aria-label="`Editar intervenção de ${intervention.target_label}`" @click="edit(intervention)"><Pencil class="size-4" aria-hidden="true" /></button>
                         <button type="button" class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" title="Remover" :aria-label="`Remover intervenção de ${intervention.target_label}`" @click="remove(intervention)"><Trash2 class="size-4" aria-hidden="true" /></button>
-                        <button v-if="intervention.created_batch_ulid" type="button" class="min-h-9 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted/40 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="removeBatch(intervention)">Remover lote</button>
+                        <button v-if="intervention.created_batch_ulid" type="button" class="min-h-11 sm:min-h-9 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted/40 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="removeBatch(intervention)">Remover lote</button>
                     </div>
                 </div>
 
                 <div v-if="canUpdate" class="flex flex-wrap gap-2 text-xs">
                     <template v-if="!intervention.is_closed">
-                        <button v-if="intervention.status === 'new'" type="button" class="min-h-9 rounded-md border border-border px-2.5 py-1 hover:bg-muted/40" @click="setStatus(intervention, 'in_progress')">Marcar em curso</button>
-                        <button type="button" class="min-h-9 rounded-md border border-emerald-600 px-2.5 py-1 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950" @click="setStatus(intervention, 'concluded')">Concluir</button>
+                        <button v-if="intervention.status === 'new'" type="button" class="min-h-11 sm:min-h-9 rounded-md border border-border px-2.5 py-1 hover:bg-muted/40" @click="setStatus(intervention, 'in_progress')">Marcar em curso</button>
+                        <button type="button" class="min-h-11 sm:min-h-9 rounded-md border border-emerald-600 px-2.5 py-1 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950" @click="setStatus(intervention, 'concluded')">Concluir</button>
                         <!-- «Suspender», não «cancelar»: uma intervenção que
                              deixou de ser adequada continua a fazer parte do
                              ano (§45). -->
-                        <button v-if="intervention.status !== 'suspended'" type="button" class="min-h-9 rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted/40" @click="setStatus(intervention, 'suspended')">Suspender</button>
+                        <button v-if="intervention.status !== 'suspended'" type="button" class="min-h-11 sm:min-h-9 rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted/40" @click="setStatus(intervention, 'suspended')">Suspender</button>
                     </template>
                     <!-- Reabrir preserva a conclusão anterior no histórico (§44). -->
-                    <button v-else type="button" class="min-h-9 rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted/40" @click="setStatus(intervention, 'in_progress')">Reabrir</button>
+                    <button v-else type="button" class="min-h-11 sm:min-h-9 rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted/40" @click="setStatus(intervention, 'in_progress')">Reabrir</button>
                     <!-- Acrescentar história nunca obriga a editar a intervenção
                          (§42). -->
-                    <button v-if="openReview !== intervention.ulid" type="button" class="min-h-9 px-1 text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="openReviewFor(intervention)">+ Acompanhamento</button>
+                    <button v-if="openReview !== intervention.ulid" type="button" class="min-h-11 sm:min-h-9 px-1 text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="openReviewFor(intervention)">+ Acompanhamento</button>
                 </div>
 
                 <div class="border-t border-border pt-3">
@@ -1797,7 +1799,7 @@ function clearFilters(): void {
                                 <span v-if="review.effectiveness_label" class="block text-xs font-medium">
                                     {{ review.effectiveness_label }}<span v-if="review.effectiveness_legacy" class="font-normal text-muted-foreground"> (registo anterior)</span>
                                 </span>
-                                <span v-else-if="!review.implementation_label && !review.adequacy_label && !review.decision_label" class="block text-xs text-muted-foreground">Acompanhamento</span>
+                                <span v-else class="block text-xs font-medium">Não avaliada</span>
                                 <!-- Cada elemento só aparece quando foi registado: a
                                      ausência é «não avaliada» e nunca se mostra como
                                      um valor negativo. -->
@@ -1831,11 +1833,11 @@ function clearFilters(): void {
                         <div class="grid gap-2 sm:grid-cols-2">
                             <label class="text-sm">
                                 <span class="mb-1 block text-xs text-muted-foreground">Data da observação</span>
-                                <input v-model="reviewForm.reviewed_on" type="date" class="w-full rounded-md border border-border bg-background px-2 py-1.5" />
+                                <input v-model="reviewForm.reviewed_on" type="date" class="min-h-11 w-full sm:min-h-9 rounded-md border border-border bg-background px-2 py-1.5" />
                             </label>
                             <label class="text-sm">
                                 <span class="mb-1 block text-xs text-muted-foreground">O que observou</span>
-                                <select v-model="reviewForm.effectiveness" class="w-full rounded-md border border-border bg-background px-2 py-1.5">
+                                <select v-model="reviewForm.effectiveness" class="min-h-11 w-full sm:min-h-9 rounded-md border border-border bg-background px-2 py-1.5">
                                     <option :value="null">Ainda não avaliado</option>
                                     <option v-for="option in effectivenessOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                                 </select>
@@ -1864,7 +1866,7 @@ function clearFilters(): void {
                         <div v-if="reviewExtrasVisible" :id="`review-extras-${intervention.ulid}`" class="grid gap-2 sm:grid-cols-3">
                             <label class="text-sm">
                                 <span class="mb-1 block text-xs text-muted-foreground">A medida está a ser feita como previsto?</span>
-                                <select v-model="reviewForm.implementation" class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5">
+                                <select v-model="reviewForm.implementation" class="min-h-11 w-full sm:min-h-9 rounded-md border border-border bg-background px-2 py-1.5">
                                     <option :value="null">Não avaliada</option>
                                     <option v-for="option in implementationOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                                 </select>
@@ -1872,7 +1874,7 @@ function clearFilters(): void {
                             </label>
                             <label class="text-sm">
                                 <span class="mb-1 block text-xs text-muted-foreground">Continua adequada ao aluno?</span>
-                                <select v-model="reviewForm.adequacy" class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5">
+                                <select v-model="reviewForm.adequacy" class="min-h-11 w-full sm:min-h-9 rounded-md border border-border bg-background px-2 py-1.5">
                                     <option :value="null">Não avaliada</option>
                                     <option v-for="option in adequacyOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                                 </select>
@@ -1880,7 +1882,7 @@ function clearFilters(): void {
                             </label>
                             <label class="text-sm">
                                 <span class="mb-1 block text-xs text-muted-foreground">Decisão (fundamentada na nota)</span>
-                                <select v-model="reviewForm.decision" class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5">
+                                <select v-model="reviewForm.decision" class="min-h-11 w-full sm:min-h-9 rounded-md border border-border bg-background px-2 py-1.5">
                                     <option :value="null">Sem decisão registada</option>
                                     <option v-for="option in decisionOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                                 </select>
@@ -1889,11 +1891,11 @@ function clearFilters(): void {
                         </div>
                         <label class="block text-sm">
                             <span class="mb-1 block text-xs text-muted-foreground">Rever novamente em (opcional)</span>
-                            <input v-model="reviewForm.review_on" type="date" class="w-full rounded-md border border-border bg-background px-2 py-1.5 sm:w-56" />
+                            <input v-model="reviewForm.review_on" type="date" class="min-h-11 w-full sm:min-h-9 rounded-md border border-border bg-background px-2 py-1.5 sm:w-56" />
                         </label>
                         <div class="flex flex-wrap gap-2">
-                            <button type="button" class="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" :disabled="reviewForm.processing" @click="submitReview(intervention)">Guardar acompanhamento</button>
-                            <button type="button" class="rounded-md px-2 py-1.5 text-sm text-muted-foreground hover:underline" @click="openReview = null">Cancelar</button>
+                            <button type="button" class="min-h-11 rounded-md bg-primary px-3 py-1.5 sm:min-h-9 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" :disabled="reviewForm.processing" @click="submitReview(intervention)">Guardar acompanhamento</button>
+                            <button type="button" class="min-h-11 rounded-md px-3 py-1.5 sm:min-h-9 text-sm text-muted-foreground hover:underline" @click="openReview = null">Cancelar</button>
                         </div>
                     </div>
                 </div>

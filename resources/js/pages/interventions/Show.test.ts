@@ -837,6 +837,55 @@ describe('Estratégias e Medidas — revisão: implementação, adequação e de
         expect(field.attributes('type')).toBe('date');
         expect(wrapper.text()).toContain('Fim previsto');
     });
+
+    it('gives every control of the review form a touch target of at least 44 px on small screens, keeping desktop sizes', async () => {
+        const wrapper = render({ interventions: [intervention()] });
+
+        await buttonText(wrapper, '+ Acompanhamento')!.trigger('click');
+        await buttonText(wrapper, 'Implementação, adequação e decisão')!.trigger('click');
+
+        const form = wrapper.findAll('button').find((button) => button.text() === 'Guardar acompanhamento')!.element.closest('div.space-y-2')!;
+        const inForm = (selector: string) => wrapper.findAll(selector).filter((node) => form.contains(node.element));
+        const controls = [
+            ...inForm('input[type="date"]'),
+            ...inForm('select'),
+            buttonText(wrapper, 'Guardar acompanhamento')!,
+            buttonText(wrapper, 'Cancelar')!,
+            buttonText(wrapper, 'Concluir')!,
+        ];
+
+        expect(controls.length).toBeGreaterThanOrEqual(8);
+
+        for (const control of controls) {
+            expect(control.classes(), control.html()).toContain('min-h-11');
+            expect(control.classes().some((name) => name === 'sm:min-h-9'), control.html()).toBe(true);
+        }
+
+        expect(wrapper.find('#expected-end-on').classes()).toContain('min-h-11');
+    });
+
+    it('shows «Não avaliada» for a review that recorded no appraisal, in the history and in the list row', () => {
+        const review = {
+            ulid: 'r1',
+            reviewed_on: '2026-10-01',
+            effectiveness: null,
+            effectiveness_label: null,
+            effectiveness_legacy: false,
+            implementation: null,
+            implementation_label: null,
+            adequacy: null,
+            adequacy_label: null,
+            decision: null,
+            decision_label: null,
+            notes: null,
+        };
+        const wrapper = render({ interventions: [intervention({ followup_count: 1, reviews: [review] })] });
+
+        expect(wrapper.text().match(/Não avaliada/g)).toHaveLength(2);
+
+        const without = render({ interventions: [intervention()] });
+        expect(without.text()).not.toContain('Não avaliada');
+    });
 });
 
 describe('Estratégias e Medidas — a data de início escolhe a redação da lei', () => {

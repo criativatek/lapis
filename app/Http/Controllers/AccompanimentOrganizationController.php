@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Models\Accompaniment;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -30,7 +29,7 @@ class AccompanimentOrganizationController extends Controller
 
         abort_unless(Gate::allows('viewOrganizationAssignments', [Accompaniment::class, $organization]), 403);
 
-        $today = Carbon::today()->toDateString();
+        $today = $organization->today()->toDateString();
         $filter = $request->query('estado') === 'terminados' ? 'terminados' : 'vigentes';
 
         $page = Accompaniment::query()
@@ -54,6 +53,7 @@ class AccompanimentOrganizationController extends Controller
             'ends_on' => $accompaniment->ends_on?->toDateString(),
             'ended' => $accompaniment->ended_at !== null,
             'can_end' => $accompaniment->ended_at === null,
+            'can_edit_terms' => $accompaniment->ended_at === null,
         ]);
 
         return Inertia::render('accompaniment/Organization', [

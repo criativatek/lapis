@@ -355,7 +355,10 @@ class AssessmentAdaptationsTest extends ClassAccessTestCase
 
         $this->assertArrayNotHasKey('adaptations', $this->mapDocument());
 
-        $section = $this->mapDocument(['adaptacoes' => '1'])['adaptations'];
+        $with = $this->mapDocument(['adaptacoes' => '1']);
+        // A legenda da redação da lei e a secção convivem no mesmo documento.
+        $this->assertArrayHasKey('framework_legend', $with);
+        $section = $with['adaptations'];
         $this->assertSame('Adaptações à avaliação da turma', $section['title']);
         $this->assertSame(1, $section['count']);
         $this->assertSame(['Tempo suplementar'], $section['students'][0]['adaptations']);

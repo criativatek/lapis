@@ -13,6 +13,7 @@ use App\Http\Controllers\AccompanimentMeasuresController;
 use App\Http\Controllers\AccompanimentOrganizationController;
 use App\Http\Controllers\AccompanimentOverviewController;
 use App\Http\Controllers\AccompanimentSupportController;
+use App\Http\Controllers\AccompanimentTermsController;
 use App\Http\Controllers\AccumulatedBreakdownController;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\ActivitySessionController;
@@ -682,6 +683,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'updateIdentification'])->name('students.identification.update');
         Route::get('{accompaniment}/editar', [AccompanimentController::class, 'edit'])->name('edit');
         Route::put('{accompaniment}', [AccompanimentController::class, 'update'])->name('update');
+        Route::get('{accompaniment}/condicoes', [AccompanimentTermsController::class, 'edit'])->name('terms.edit');
+        Route::put('{accompaniment}/condicoes', [AccompanimentTermsController::class, 'update'])->name('terms.update');
         Route::post('{accompaniment}/terminar', [AccompanimentController::class, 'end'])->name('end');
     });
 

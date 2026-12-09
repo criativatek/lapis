@@ -2,11 +2,11 @@
 
 namespace App\Actions\Timetable;
 
+use App\Models\Accompaniment;
 use App\Models\TimetableActivity;
 use App\Models\TimetableActivityParticipant;
 use App\Models\TimetableActivitySession;
 use App\Models\User;
-use Carbon\CarbonImmutable;
 
 /**
  * Fecha os apoios com participantes de um profissional que deixa de poder
@@ -29,8 +29,6 @@ final class CloseMemberSupports
      */
     public function forMember(User $user, ?int $organizationId = null): int
     {
-        $today = CarbonImmutable::now()->toDateString();
-
         $withParticipants = TimetableActivityParticipant::withoutGlobalScope('organization')
             ->select('timetable_activity_id')
             ->distinct();
@@ -44,7 +42,8 @@ final class CloseMemberSupports
         $closed = 0;
 
         foreach ($activities as $activity) {
-            $endsOn = $today;
+            // O dia LOCAL da organização do apoio (a fonte única de «hoje»), nunca o do servidor.
+            $endsOn = Accompaniment::todayFor((int) $activity->organization_id)->toDateString();
 
             if ($activity->starts_on !== null && $activity->starts_on->toDateString() > $endsOn) {
                 $endsOn = $activity->starts_on->toDateString();
