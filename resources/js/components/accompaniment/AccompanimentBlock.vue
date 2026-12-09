@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { HandHeart } from '@lucide/vue';
+import { ChevronDown, HandHeart } from '@lucide/vue';
 
 /**
  * O bloco discreto «Acompanhamento» que um professor da turma lê sobre um aluno
@@ -37,14 +37,39 @@ export type SupportSharedRow = {
     next_steps: string | null;
 };
 
+/**
+ * Um acompanhamento JÁ TERMINADO (decisão de 2026-12-09): quem, com que
+ * responsabilidade, de quando a quando, a informação partilhada e o que foi
+ * partilhado item a item enquanto vigorava. Só leitura — consultar a história
+ * nunca dá o direito de agir.
+ */
+export type PreviousSharedItem = {
+    occurs_on: string;
+    observation: string | null;
+    next_steps: string | null;
+};
+
+export type PreviousAccompanimentRow = {
+    professional: string;
+    responsibility_label: string;
+    starts_on: string;
+    ends_on: string | null;
+    shared_note: string | null;
+    shared: PreviousSharedItem[];
+};
+
 export type SupportNotice = {
     supports: SupportNoticeRow[];
     shared: SupportSharedRow[];
 };
 
 withDefaults(
-    defineProps<{ accompaniments?: AccompanimentNoticeRow[]; support?: SupportNotice | null }>(),
-    { accompaniments: () => [], support: null },
+    defineProps<{
+        accompaniments?: AccompanimentNoticeRow[];
+        support?: SupportNotice | null;
+        previous?: PreviousAccompanimentRow[];
+    }>(),
+    { accompaniments: () => [], support: null, previous: () => [] },
 );
 
 function since(date: string): string {
@@ -56,7 +81,7 @@ function since(date: string): string {
 
 <template>
     <section
-        v-if="accompaniments.length > 0 || (support && (support.supports.length > 0 || support.shared.length > 0))"
+        v-if="accompaniments.length > 0 || previous.length > 0 || (support && (support.supports.length > 0 || support.shared.length > 0))"
         aria-labelledby="accompaniment-block-title"
         class="space-y-3 rounded-xl border border-border bg-muted/30 p-4"
         data-testid="accompaniment-block"
@@ -102,5 +127,34 @@ function since(date: string): string {
                 </p>
             </div>
         </div>
+
+        <!-- Recolhido por omissão: é história, não o trabalho de hoje. -->
+        <details v-if="previous.length > 0" class="group" data-testid="previous-accompaniments">
+            <summary class="flex min-h-11 cursor-pointer items-center gap-1 text-xs font-medium text-muted-foreground">
+                Acompanhamentos anteriores ({{ previous.length }})
+                <ChevronDown class="size-3.5 transition-transform group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <ul class="mt-2 space-y-3">
+                <li v-for="(row, index) in previous" :key="index" class="space-y-1 text-sm" data-testid="previous-accompaniment">
+                    <p>
+                        <span class="font-medium">{{ row.professional }}</span>
+                        <span class="text-muted-foreground">
+                            · {{ row.responsibility_label }} · de {{ since(row.starts_on) }}<template v-if="row.ends_on"> a {{ since(row.ends_on) }}</template>
+                        </span>
+                    </p>
+                    <p v-if="row.shared_note" class="whitespace-pre-line rounded-md bg-background p-3 text-sm">
+                        <span class="mb-1 block text-xs font-medium text-muted-foreground">Informação partilhada com os professores da turma</span>
+                        {{ row.shared_note }}
+                    </p>
+                    <div v-for="(item, itemIndex) in row.shared" :key="itemIndex" class="space-y-1 rounded-md bg-background p-3 text-sm">
+                        <p class="text-xs text-muted-foreground">{{ since(item.occurs_on) }}</p>
+                        <p v-if="item.observation" class="whitespace-pre-line">{{ item.observation }}</p>
+                        <p v-if="item.next_steps" class="whitespace-pre-line">
+                            <span class="text-xs font-medium text-muted-foreground">Próximos passos: </span>{{ item.next_steps }}
+                        </p>
+                    </div>
+                </li>
+            </ul>
+        </details>
     </section>
 </template>

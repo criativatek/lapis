@@ -195,9 +195,13 @@ class StudentProgressController extends Controller
         // nada: nenhuma página sem apoios muda.
         $supports = $this->supportSlice->planned($enrollment->student, $user);
         $shared = $this->supportSlice->shared($enrollment->student);
+        // Os acompanhamentos já terminados (decisão de 2026-12-09): só leitura, e
+        // só o que foi legitimamente partilhado. Ausente quando não há nenhum.
+        $previous = $this->accompanimentNotice->previous($enrollment->student, $user);
 
         return [
             ...($notice === [] ? [] : ['accompaniments' => $notice]),
+            ...($previous === [] ? [] : ['previousAccompaniments' => $previous]),
             ...($supports === [] && $shared === [] ? [] : ['supportNotice' => ['supports' => $supports, 'shared' => $shared]]),
         ];
     }

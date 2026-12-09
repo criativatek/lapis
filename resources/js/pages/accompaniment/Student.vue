@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
+import type { PreviousSharedItem } from '@/components/accompaniment/AccompanimentBlock.vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import MeasureList from '@/components/accompaniment/MeasureList.vue';
 import type { MeasureRow } from '@/components/accompaniment/MeasureList.vue';
@@ -26,6 +27,8 @@ export type HistoryRow = {
     ends_on: string | null;
     current: boolean;
     shared_note: string | null;
+    /** Só num acompanhamento terminado: o que partilhou item a item enquanto vigorava. */
+    shared?: PreviousSharedItem[];
 };
 
 export type SupportRow = {
@@ -217,6 +220,13 @@ function date(value: string): string {
                             <template v-if="row.ends_on"> até {{ date(row.ends_on) }}</template>
                         </p>
                         <p v-if="row.shared_note && row.ulid !== own.ulid" class="whitespace-pre-line rounded-md bg-muted/40 p-2 text-xs">{{ row.shared_note }}</p>
+                        <ul v-if="row.shared && row.shared.length > 0" class="space-y-1" data-testid="history-shared">
+                            <li v-for="(item, index) in row.shared" :key="index" class="space-y-0.5 rounded-md bg-muted/40 p-2 text-xs">
+                                <p class="text-muted-foreground">{{ date(item.occurs_on) }}</p>
+                                <p v-if="item.observation" class="whitespace-pre-line">{{ item.observation }}</p>
+                                <p v-if="item.next_steps" class="whitespace-pre-line"><span class="font-medium text-muted-foreground">Próximos passos: </span>{{ item.next_steps }}</p>
+                            </li>
+                        </ul>
                     </li>
                 </ul>
             </details>

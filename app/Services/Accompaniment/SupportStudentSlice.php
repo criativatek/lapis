@@ -27,6 +27,8 @@ use Illuminate\Support\Collection;
  *    Os próximos passos e o sumário só os lê o próprio autor.
  *  - `shared`: o que o autor MARCOU partilhar com os professores da turma
  *    (a observação individual e, em separado, os próximos passos da sessão).
+ *  - `sharedDuring`: o mesmo, por acompanhamento JÁ TERMINADO — só o que o seu
+ *    profissional partilhou enquanto ele vigorava (decisão de 2026-12-09).
  *
  * Quem chama já decidiu o acesso ao aluno (StudentPolicy / StudentAccess); isto
  * nunca decide quem pode ler, só o que cada leitura devolve. Todas as consultas
@@ -37,6 +39,9 @@ final class SupportStudentSlice
     private const LIMIT = 30;
 
     private const SHARED_LIMIT = 5;
+
+    /** Teto da leitura que alimenta a história dos acompanhamentos terminados. */
+    private const HISTORY_LIMIT = 100;
 
     private const WEEKDAYS = [1 => 'segunda-feira', 2 => 'terça-feira', 3 => 'quarta-feira', 4 => 'quinta-feira', 5 => 'sexta-feira', 6 => 'sábado', 7 => 'domingo'];
 
@@ -157,6 +162,71 @@ final class SupportStudentSlice
             ])
             ->filter(fn (array $item): bool => $item['observation'] !== null || $item['next_steps'] !== null)
             ->all());
+    }
+
+    /**
+     * O que cada acompanhamento JÁ TERMINADO deixou partilhado sobre o aluno
+     * (decisão de 2026-12-09): as observações individuais e os próximos passos
+     * que o profissional desse acompanhamento MARCOU partilhar, em sessões suas
+     * com o aluno entre o início e o fim do acompanhamento. Os mesmos critérios
+     * de `shared()`, recortados pela autoria e pelo período; nunca o sumário, o
+     * diário nem o que não foi marcado. Uma consulta, seja qual for o número de
+     * acompanhamentos, e poucos itens por acompanhamento.
+     *
+     * @param  Collection<int, Accompaniment>  $accompaniments  terminados, deste aluno
+     * @return array<int, list<array{occurs_on: string, observation: string|null, next_steps: string|null}>> por id do acompanhamento
+     */
+    public function sharedDuring(Student $student, Collection $accompaniments): array
+    {
+        if ($accompaniments->isEmpty()) {
+            return [];
+        }
+
+        /** @var Collection<int, TimetableActivitySessionParticipant> $rows */
+        $rows = TimetableActivitySessionParticipant::query()
+            ->select('timetable_activity_session_participants.*')
+            ->join('timetable_activity_sessions as support_sessions', 'support_sessions.id', '=', 'timetable_activity_session_participants.timetable_activity_session_id')
+            ->where('timetable_activity_session_participants.student_id', $student->getKey())
+            ->whereIn('support_sessions.user_id', $accompaniments->pluck('user_id')->unique()->values()->all())
+            ->where(fn ($inner) => $inner
+                ->where('timetable_activity_session_participants.share_with_class_teachers', true)
+                ->orWhere('support_sessions.share_next_steps', true))
+            ->with('session')
+            ->orderByDesc('support_sessions.occurs_on')
+            ->orderByDesc('support_sessions.starts_at')
+            ->orderByDesc('timetable_activity_session_participants.id')
+            ->limit(self::HISTORY_LIMIT)
+            ->get();
+
+        $result = [];
+
+        foreach ($accompaniments as $accompaniment) {
+            $from = $accompaniment->starts_on->toDateString();
+            $to = $accompaniment->lastDay()?->toDateString();
+
+            $result[(int) $accompaniment->getKey()] = array_values($rows
+                ->filter(function (TimetableActivitySessionParticipant $row) use ($accompaniment, $from, $to): bool {
+                    $session = $row->session;
+
+                    if (! $session instanceof TimetableActivitySession || (int) $session->user_id !== (int) $accompaniment->user_id) {
+                        return false;
+                    }
+
+                    $day = $session->occurs_on->toDateString();
+
+                    return $day >= $from && ($to === null || $day <= $to);
+                })
+                ->map(fn (TimetableActivitySessionParticipant $row): array => [
+                    'occurs_on' => $row->session->occurs_on->toDateString(),
+                    'observation' => $row->share_with_class_teachers && trim((string) $row->observation) !== '' ? $row->observation : null,
+                    'next_steps' => $row->session->share_next_steps && trim((string) $row->session->next_steps) !== '' ? $row->session->next_steps : null,
+                ])
+                ->filter(fn (array $item): bool => $item['observation'] !== null || $item['next_steps'] !== null)
+                ->take(self::SHARED_LIMIT)
+                ->all());
+        }
+
+        return $result;
     }
 
     /**

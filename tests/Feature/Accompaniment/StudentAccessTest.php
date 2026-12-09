@@ -115,14 +115,16 @@ class StudentAccessTest extends TestCase
     }
 
     #[Test]
-    public function history_is_read_only_by_whoever_accompanies_today(): void
+    public function history_is_read_by_the_class_teachers_and_whoever_accompanies_today_never_by_having_accompanied(): void
     {
         $this->accompany($this->school, $this->student, $this->member, $this->head, ['ended_at' => now(), 'ends_on' => '2026-10-01']);
         $access = app(StudentAccess::class);
 
         $this->inTenant($this->school, function () use ($access): void {
             $this->assertFalse($access->mayReadAccompanimentHistory($this->member, $this->student), 'Having accompanied is not accompanying.');
-            $this->assertFalse($access->mayReadAccompanimentHistory($this->teacher, $this->student));
+            $this->assertFalse($access->mayReadAccompanimentHistory($this->head, $this->student), 'Being the head is not a relation with the student.');
+            // Decisão de 2026-12-09: os professores da turma leem a história (só leitura).
+            $this->assertTrue($access->mayReadAccompanimentHistory($this->teacher, $this->student));
         });
     }
 
