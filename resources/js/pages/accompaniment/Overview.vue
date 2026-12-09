@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { activitySessionDateLabel, quickDoneSupport } from '@/lib/activitySessions';
 import type { SupportOption, SupportSessionItem } from '@/lib/activitySessions';
 import type { PendingRow, UpcomingItem } from '@/lib/dashboard';
+import type { DiaryTagLibrary } from '@/lib/diaryTags';
 import { capitalizeFirst } from '@/lib/text';
 
 /**
@@ -69,6 +70,8 @@ export type Props = {
         goals?: { ulid: string; student_ulid: string; identification: string; description: string | null; due_on: string; days_left: number; href: string }[];
     };
     reasons: SupportOption[];
+    /** As etiquetas do diário de quem regista (decisão 4). */
+    diaryTags?: DiaryTagLibrary | null;
     canCreate: boolean;
     area: { organization: boolean };
 };
@@ -278,7 +281,7 @@ const onlyManages = computed(() => !props.hasWork && props.management !== null);
                 <PendingList :items="deadlineRows" />
             </section>
 
-            <SupportSessionDialog v-model:open="dialogOpen" :session="opened" :reasons="reasons" />
+            <SupportSessionDialog v-model:open="dialogOpen" :session="opened" :reasons="reasons" :library="diaryTags ?? null" />
         </template>
     </div>
 </template>

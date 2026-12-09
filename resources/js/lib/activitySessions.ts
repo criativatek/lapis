@@ -7,6 +7,7 @@ import {
     CircleX,
 } from '@lucide/vue';
 import type { Component } from 'vue';
+import type { SessionAppraisalValue, SessionGoalOption } from '@/lib/diaryTags';
 
 /**
  * AS SESSÕES DAS «OUTRAS ATIVIDADES» (0.170.0), como o servidor as envia
@@ -76,6 +77,12 @@ export type SupportParticipant = {
     /** Partilhada com os professores da turma (desligado por omissão). */
     share: boolean;
     recorded: boolean;
+    /** Diário com etiquetas (decisão 4): a apreciação qualitativa desta sessão. */
+    appraisal?: SessionAppraisalValue | null;
+    /** Os objetivos do aluno trabalhados nesta sessão. */
+    goal_ulids?: string[];
+    /** Os objetivos que o autor pode escolher (ativos, de alunos que acompanha hoje). */
+    goal_options?: SessionGoalOption[];
 };
 
 export type SupportSessionItem = ActivitySessionItem & {
@@ -98,6 +105,8 @@ export type SupportSessionItem = ActivitySessionItem & {
     participants: SupportParticipant[];
     measure_options: { ulid: string; label: string }[];
     measure_ulids: string[];
+    /** As etiquetas da sessão, pela ordem em que foram escolhidas (só o autor as recebe). */
+    tags?: { ulid: string; label: string }[];
 };
 
 export type SupportOption = { value: string; label: string };

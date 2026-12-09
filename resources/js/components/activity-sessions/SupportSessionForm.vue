@@ -3,6 +3,7 @@ import type { RequestPayload } from '@inertiajs/core';
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, reactive, ref, watch } from 'vue';
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
+import DiaryTagPicker from '@/components/activity-sessions/DiaryTagPicker.vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -17,6 +18,13 @@ import type {
     SupportPresence,
     SupportSessionItem,
 } from '@/lib/activitySessions';
+import {
+    appendGenerated,
+    composeSessionSummary,
+    suggestedGoalUlids,
+    summaryMergeDecision,
+} from '@/lib/diaryTags';
+import type { DiaryTagLibrary, DiaryTagOption, SessionAppraisalValue } from '@/lib/diaryTags';
 import {
     clearSupportSessionDraft,
     readSupportSessionDraft,
@@ -38,12 +46,21 @@ import type { SupportSessionDraft } from '@/lib/supportSessionDraft';
  * Os textos são sobre crianças: descrevem funcionamento, estratégias e passos
  * seguintes — nunca diagnósticos nem dados de saúde — e são cifrados no
  * servidor.
+ *
+ * DIÁRIO COM ETIQUETAS (contributo 1, decisão 4), no MESMO formulário — não há segundo
+ * mecanismo de sumários: as etiquetas estão à vista; «Gerar sumário a partir das etiquetas»
+ * compõe um texto simples (sem IA) no campo do sumário, que o professor edita, e nunca apaga
+ * o que ele escreveu sem perguntar; por aluno, em «Apreciação e objetivos», a apreciação
+ * qualitativa, os objetivos trabalhados e o registo da apreciação num objetivo (um toque por
+ * objetivo, nunca automático). Nada disto é obrigatório.
  */
 const props = defineProps<{
     session: SupportSessionItem;
     reasons: SupportOption[];
     /** Onde se guarda: `POST` cria a sessão da data, `PUT` edita a existente. */
     endpoint?: string;
+    /** A biblioteca de etiquetas de quem regista; sem ela, a secção não aparece. */
+    library?: DiaryTagLibrary | null;
 }>();
 
 const emit = defineEmits<{ saved: [] }>();
@@ -64,20 +81,27 @@ const processing = ref(false);
 const errors = ref<Record<string, string>>({});
 
 function initialState(): SupportSessionDraft & {
+    tag_ulids: string[];
     participantsOpen: Record<string, boolean>;
+    detailsOpen: Record<string, boolean>;
 } {
     const participants: SupportSessionDraft['participants'] = {};
     const participantsOpen: Record<string, boolean> = {};
+    const detailsOpen: Record<string, boolean> = {};
 
     for (const participant of props.session.participants) {
         participants[participant.student] = {
             presence: participant.presence ?? 'present',
             observation: participant.observation ?? '',
             share: participant.share,
+            appraisal: participant.appraisal ?? null,
+            goals: [...(participant.goal_ulids ?? [])],
+            record_goals: [],
         };
         participantsOpen[participant.student] = Boolean(
             participant.observation,
         );
+        detailsOpen[participant.student] = Boolean(participant.appraisal) || (participant.goal_ulids ?? []).length > 0;
     }
 
     return {
@@ -87,6 +111,7 @@ function initialState(): SupportSessionDraft & {
         duration_minutes: String(props.session.duration_minutes),
         participants,
         measure_ulids: [...props.session.measure_ulids],
+        tag_ulids: (props.session.tags ?? []).map((tag) => tag.ulid),
         reason: props.session.not_held_reason ?? '',
         reschedule: {
             on: false,
@@ -95,6 +120,7 @@ function initialState(): SupportSessionDraft & {
             ends_at: props.session.end_time,
         },
         participantsOpen,
+        detailsOpen,
     };
 }
 
@@ -114,6 +140,8 @@ watch(
         Object.assign(form, initialState());
         showNotHeld.value = false;
         errors.value = {};
+        lastGenerated.value = null;
+        pendingGenerated.value = null;
         restoreDraft();
     },
 );
@@ -132,11 +160,18 @@ function restoreDraft(): void {
     form.measure_ulids = draft.measure_ulids ?? form.measure_ulids;
     form.reason = draft.reason ?? form.reason;
     form.reschedule = draft.reschedule ?? form.reschedule;
+    form.tag_ulids = draft.tag_ulids ?? form.tag_ulids;
 
     for (const [student, state] of Object.entries(draft.participants ?? {})) {
         if (form.participants[student] !== undefined) {
-            form.participants[student] = state;
+            form.participants[student] = {
+                ...state,
+                appraisal: state.appraisal ?? null,
+                goals: state.goals ?? form.participants[student].goals ?? [],
+                record_goals: state.record_goals ?? [],
+            };
             form.participantsOpen[student] = state.observation !== '';
+            form.detailsOpen[student] = Boolean(state.appraisal) || (state.goals ?? []).length > 0;
         }
     }
 }
@@ -144,8 +179,9 @@ function restoreDraft(): void {
 restoreDraft();
 
 function snapshot(source: ReturnType<typeof initialState>): string {
-    const { participantsOpen, ...rest } = source;
+    const { participantsOpen, detailsOpen, ...rest } = source;
     void participantsOpen;
+    void detailsOpen;
 
     return JSON.stringify(rest);
 }
@@ -162,14 +198,134 @@ watch(
             return;
         }
 
-        const { participantsOpen, ...draft } = form;
+        const { participantsOpen, detailsOpen, ...draft } = form;
         void participantsOpen;
+        void detailsOpen;
         writeSupportSessionDraft(draftKey.value, draft as SupportSessionDraft);
     },
 );
 
 function setPresence(student: string, presence: SupportPresence): void {
     form.participants[student].presence = presence;
+
+    // Um aluno ausente não tem apreciação desta sessão.
+    if (presence === 'absent') {
+        form.participants[student].appraisal = null;
+        form.participants[student].record_goals = [];
+    }
+}
+
+// ------------------------------------------------------------ etiquetas e sumário
+
+/** A biblioteca, mais as etiquetas criadas agora («+ nova etiqueta»). */
+const createdTags = ref<DiaryTagOption[]>([]);
+const libraryTags = computed<DiaryTagOption[]>(() => [...createdTags.value, ...(props.library?.tags ?? [])]);
+const appraisalOptions = computed(() => props.library?.appraisals ?? []);
+const hasLibrary = computed(() => props.library !== undefined && props.library !== null);
+
+function onTagCreated(tag: DiaryTagOption): void {
+    if (!libraryTags.value.some((option) => option.ulid === tag.ulid)) {
+        createdTags.value = [tag, ...createdTags.value];
+    }
+}
+
+type SummaryTag = Pick<DiaryTagOption, 'label' | 'default_sentence' | 'area'>;
+
+/** As etiquetas escolhidas, pela ordem da escolha, com o que o sumário precisa. */
+const selectedTags = computed<SummaryTag[]>(() =>
+    form.tag_ulids
+        .map((ulid): SummaryTag | null => {
+            const fromLibrary = libraryTags.value.find((tag) => tag.ulid === ulid);
+
+            if (fromLibrary !== undefined) {
+                return fromLibrary;
+            }
+
+            const fromSession = (props.session.tags ?? []).find((tag) => tag.ulid === ulid);
+
+            return fromSession === undefined ? null : { label: fromSession.label, default_sentence: null, area: null };
+        })
+        .filter((tag): tag is SummaryTag => tag !== null),
+);
+
+/** Os objetivos trabalhados, por aluno e pela ordem das opções (determinístico). */
+const workedGoals = computed(() =>
+    props.session.participants.flatMap((participant) =>
+        (participant.goal_options ?? []).filter((goal) => form.participants[participant.student]?.goals?.includes(goal.ulid)),
+    ),
+);
+
+const lastGenerated = ref<string | null>(null);
+/** O texto gerado à espera de confirmação (o campo tinha texto escrito pelo professor). */
+const pendingGenerated = ref<string | null>(null);
+const canGenerate = computed(() => selectedTags.value.length > 0 || workedGoals.value.length > 0);
+
+function generateSummary(): void {
+    const generated = composeSessionSummary(selectedTags.value, workedGoals.value);
+
+    if (generated === '') {
+        return;
+    }
+
+    const decision = summaryMergeDecision(form.summary, lastGenerated.value, generated);
+
+    if (decision === 'ask') {
+        pendingGenerated.value = generated;
+
+        return;
+    }
+
+    form.summary = generated;
+    lastGenerated.value = generated;
+    pendingGenerated.value = null;
+}
+
+function confirmGenerated(mode: 'replace' | 'append'): void {
+    if (pendingGenerated.value === null) {
+        return;
+    }
+
+    form.summary = mode === 'replace' ? pendingGenerated.value : appendGenerated(form.summary, pendingGenerated.value);
+    lastGenerated.value = form.summary;
+    pendingGenerated.value = null;
+}
+
+// ------------------------------------------------------------ por aluno
+
+function setAppraisal(student: string, value: SessionAppraisalValue): void {
+    const state = form.participants[student];
+    state.appraisal = state.appraisal === value ? null : value;
+
+    if (state.appraisal === null) {
+        state.record_goals = [];
+    }
+}
+
+function toggleGoal(student: string, ulid: string): void {
+    const state = form.participants[student];
+    const goals = state.goals ?? [];
+    state.goals = goals.includes(ulid) ? goals.filter((value) => value !== ulid) : [...goals, ulid];
+    state.record_goals = (state.record_goals ?? []).filter((value) => state.goals?.includes(value));
+}
+
+function toggleRecord(student: string, ulid: string): void {
+    const state = form.participants[student];
+    const current = state.record_goals ?? [];
+    state.record_goals = current.includes(ulid) ? current.filter((value) => value !== ulid) : [...current, ulid];
+}
+
+function suggestedFor(participant: SupportSessionItem['participants'][number]): string[] {
+    return suggestedGoalUlids(participant.goal_options ?? [], selectedTags.value);
+}
+
+function appraisalGoalLabel(student: string): string | null {
+    const value = form.participants[student]?.appraisal;
+
+    return appraisalOptions.value.find((option) => option.value === value)?.goal_label ?? null;
+}
+
+function sameSet(a: string[], b: string[]): boolean {
+    return [...a].sort().join() === [...b].sort().join();
 }
 
 const PRESENCES: { value: SupportPresence; label: string }[] = [
@@ -223,6 +379,18 @@ function payload(action: ActivitySessionAction): RequestPayload {
                 entry.share = state.share;
             }
 
+            if ((state.appraisal ?? null) !== (participant.appraisal ?? null)) {
+                entry.appraisal = state.appraisal ?? null;
+            }
+
+            if (!sameSet(state.goals ?? [], participant.goal_ulids ?? [])) {
+                entry.goals = state.goals ?? [];
+            }
+
+            if ((state.record_goals ?? []).length > 0) {
+                entry.record_goals = state.record_goals;
+            }
+
             return entry;
         })
         .filter((entry) => Object.keys(entry).length > 1);
@@ -236,6 +404,10 @@ function payload(action: ActivitySessionAction): RequestPayload {
         [...props.session.measure_ulids].sort().join()
     ) {
         data.interventions = form.measure_ulids;
+    }
+
+    if (form.tag_ulids.join() !== (props.session.tags ?? []).map((tag) => tag.ulid).join()) {
+        data.tags = form.tag_ulids;
     }
 
     if (action === 'not_held') {
@@ -337,6 +509,19 @@ const hasStudents = computed(() => props.session.participants.length > 0);
             {{ hasStudents ? 'Realizada — todos presentes' : 'Realizada' }}
         </Button>
 
+        <!-- As etiquetas à vista (o que se trabalhou); o resto do diário, por aluno, recolhido. -->
+        <section v-if="hasLibrary && library" class="space-y-2" data-testid="support-tags">
+            <DiaryTagPicker
+                v-model="form.tag_ulids"
+                :library="libraryTags"
+                :areas="library.areas"
+                :extra="session.tags ?? []"
+                :disabled="impersonating"
+                @created="onTagCreated"
+            />
+            <InputError :message="errors.tags" />
+        </section>
+
         <section v-if="hasStudents" class="space-y-2" aria-labelledby="support-students">
             <h3 id="support-students" class="text-sm font-semibold">Alunos</h3>
             <ul class="space-y-2">
@@ -365,21 +550,101 @@ const hasStudents = computed(() => props.session.participants.length > 0);
                         </div>
                     </div>
 
-                    <button
-                        type="button"
-                        class="min-h-11 text-sm text-muted-foreground underline underline-offset-4"
-                        data-testid="support-note-toggle"
-                        @click="form.participantsOpen[participant.student] = !form.participantsOpen[participant.student]"
+                    <div class="flex flex-wrap gap-x-4">
+                        <button
+                            v-if="hasLibrary && form.participants[participant.student].presence !== 'absent'"
+                            type="button"
+                            class="min-h-11 text-sm text-muted-foreground underline underline-offset-4"
+                            :aria-expanded="form.detailsOpen[participant.student]"
+                            data-testid="support-details-toggle"
+                            @click="form.detailsOpen[participant.student] = !form.detailsOpen[participant.student]"
+                        >
+                            {{ form.detailsOpen[participant.student] ? 'Esconder a apreciação' : 'Apreciação e objetivos' }}
+                        </button>
+                        <button
+                            type="button"
+                            class="min-h-11 text-sm text-muted-foreground underline underline-offset-4"
+                            data-testid="support-note-toggle"
+                            @click="form.participantsOpen[participant.student] = !form.participantsOpen[participant.student]"
+                        >
+                            {{ form.participantsOpen[participant.student] ? 'Esconder o comentário' : 'Acrescentar um comentário' }}
+                        </button>
+                    </div>
+
+                    <div
+                        v-if="hasLibrary && form.detailsOpen[participant.student] && form.participants[participant.student].presence !== 'absent'"
+                        class="space-y-3 rounded-md bg-muted/40 p-2"
+                        data-testid="support-details"
                     >
-                        {{ form.participantsOpen[participant.student] ? 'Esconder a nota' : 'Acrescentar uma nota' }}
-                    </button>
+                        <div class="space-y-1">
+                            <p :id="`appraisal-${participant.student}`" class="text-xs font-medium text-muted-foreground">
+                                Como correu a sessão (opcional)
+                            </p>
+                            <div class="grid grid-cols-2 gap-1" role="group" :aria-labelledby="`appraisal-${participant.student}`">
+                                <button
+                                    v-for="option in appraisalOptions"
+                                    :key="option.value"
+                                    type="button"
+                                    class="min-h-11 rounded-md border px-2 text-sm"
+                                    :class="form.participants[participant.student].appraisal === option.value ? 'border-primary bg-primary/10 font-semibold' : 'border-input bg-background'"
+                                    :aria-pressed="form.participants[participant.student].appraisal === option.value"
+                                    :data-appraisal="option.value"
+                                    :disabled="blocked"
+                                    @click="setAppraisal(participant.student, option.value)"
+                                >
+                                    {{ option.label }}
+                                </button>
+                            </div>
+                        </div>
+
+                        <div v-if="(participant.goal_options ?? []).length > 0" class="space-y-1" data-testid="support-goals">
+                            <p class="text-xs font-medium text-muted-foreground">Objetivos trabalhados (opcional)</p>
+                            <ul class="space-y-1">
+                                <li v-for="goal in participant.goal_options" :key="goal.ulid" class="space-y-1">
+                                    <button
+                                        type="button"
+                                        class="flex min-h-11 w-full items-center gap-2 rounded-md border px-2 text-left text-sm wrap-anywhere"
+                                        :class="form.participants[participant.student].goals?.includes(goal.ulid) ? 'border-primary bg-primary/10 font-semibold' : 'border-input bg-background'"
+                                        :aria-pressed="form.participants[participant.student].goals?.includes(goal.ulid) ?? false"
+                                        :data-goal="goal.ulid"
+                                        :disabled="blocked"
+                                        @click="toggleGoal(participant.student, goal.ulid)"
+                                    >
+                                        <span class="flex-1">{{ goal.description }}</span>
+                                        <span
+                                            v-if="suggestedFor(participant).includes(goal.ulid) && !form.participants[participant.student].goals?.includes(goal.ulid)"
+                                            class="shrink-0 rounded-full bg-muted px-2 text-xs font-normal text-muted-foreground"
+                                            data-testid="support-goal-suggested"
+                                        >sugerido pelas etiquetas</span>
+                                    </button>
+                                    <template v-if="form.participants[participant.student].goals?.includes(goal.ulid) && held">
+                                        <p v-if="goal.observed" class="pl-2 text-xs text-muted-foreground" data-testid="support-goal-observed">
+                                            Já registado neste objetivo a partir desta sessão.
+                                        </p>
+                                        <button
+                                            v-else-if="form.participants[participant.student].appraisal"
+                                            type="button"
+                                            class="min-h-11 rounded-md border border-dashed px-2 text-left text-sm"
+                                            :class="form.participants[participant.student].record_goals?.includes(goal.ulid) ? 'border-primary bg-primary/10 font-semibold' : 'border-input'"
+                                            :aria-pressed="form.participants[participant.student].record_goals?.includes(goal.ulid) ?? false"
+                                            :data-record-goal="goal.ulid"
+                                            :disabled="blocked"
+                                            @click="toggleRecord(participant.student, goal.ulid)"
+                                        >
+                                            Registar no objetivo: {{ appraisalGoalLabel(participant.student) }}
+                                        </button>
+                                    </template>
+                                </li>
+                            </ul>
+                        </div>
+                    </div>
 
                     <div v-if="form.participantsOpen[participant.student]" class="space-y-2">
                         <Textarea
                             v-model="form.participants[participant.student].observation"
                             class="min-h-24 wrap-anywhere"
                             maxlength="2000"
-                            :aria-label="`Observação sobre ${participant.identification}`"
+                            :aria-label="`Comentário sobre ${participant.identification}`"
                             :disabled="impersonating"
                             data-testid="support-observation"
                         />
@@ -415,7 +680,34 @@ const hasStudents = computed(() => props.session.participants.length > 0);
             </div>
 
             <div class="grid gap-1.5">
-                <Label for="support-summary">Observações pedagógicas</Label>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <Label for="support-summary">Observações pedagógicas</Label>
+                    <Button
+                        v-if="hasLibrary && canGenerate"
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        class="min-h-11"
+                        :disabled="impersonating"
+                        data-testid="support-generate-summary"
+                        @click="generateSummary"
+                    >
+                        Gerar sumário a partir das etiquetas
+                    </Button>
+                </div>
+                <div
+                    v-if="pendingGenerated !== null"
+                    class="space-y-2 rounded-md border border-dashed p-3 text-sm"
+                    role="alert"
+                    data-testid="support-generate-confirm"
+                >
+                    <p>O campo já tem texto escrito por si. O que fazer com o texto gerado?</p>
+                    <div class="flex flex-wrap gap-2">
+                        <Button type="button" variant="outline" class="min-h-11" data-testid="support-generate-append" @click="confirmGenerated('append')">Acrescentar no fim</Button>
+                        <Button type="button" variant="outline" class="min-h-11" data-testid="support-generate-replace" @click="confirmGenerated('replace')">Substituir</Button>
+                        <Button type="button" variant="ghost" class="min-h-11" data-testid="support-generate-cancel" @click="pendingGenerated = null">Cancelar</Button>
+                    </div>
+                </div>
                 <Textarea
                     id="support-summary"
                     v-model="form.summary"

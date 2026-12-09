@@ -54,6 +54,10 @@ export type InterventionRow = {
     presence_label: string;
     observation: string | null;
     next_steps: string | null;
+    /** Diário com etiquetas (decisão 4): a apreciação da sessão sobre este aluno. */
+    appraisal_label?: string | null;
+    /** Os objetivos dele trabalhados na sessão (descrição só quando a pode ler). */
+    worked_goals?: { description: string | null; area_label: string | null }[];
 };
 
 export type Props = {
@@ -208,6 +212,13 @@ function date(value: string): string {
                                     <template v-if="row.modality_label"> · {{ row.modality_label }}</template>
                                     · {{ row.status_label }} · {{ row.presence_label }} · {{ row.professional }}
                                 </span>
+                            </p>
+                            <p v-if="row.appraisal_label" class="text-xs" data-testid="intervention-appraisal">
+                                <span class="font-medium text-muted-foreground">Apreciação: </span>{{ row.appraisal_label }}
+                            </p>
+                            <p v-if="row.worked_goals && row.worked_goals.length > 0" class="text-xs" data-testid="intervention-goals">
+                                <span class="font-medium text-muted-foreground">Objetivos trabalhados: </span>
+                                {{ row.worked_goals.map((goal) => goal.description ?? goal.area_label ?? 'Objetivo').join('; ') }}
                             </p>
                             <p v-if="row.observation" class="whitespace-pre-line rounded-md bg-muted/40 p-2 text-xs">{{ row.observation }}</p>
                             <p v-if="row.next_steps" class="whitespace-pre-line text-xs"><span class="font-medium text-muted-foreground">Próximos passos: </span>{{ row.next_steps }}</p>

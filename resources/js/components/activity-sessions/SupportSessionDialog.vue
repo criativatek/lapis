@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import { activitySessionDateLabel } from '@/lib/activitySessions';
 import type { SupportOption, SupportSessionItem } from '@/lib/activitySessions';
+import type { DiaryTagLibrary } from '@/lib/diaryTags';
 import { capitalizeFirst } from '@/lib/text';
 
 /**
@@ -27,6 +28,8 @@ const props = defineProps<{
     reasons: SupportOption[];
     /** No Horário: o bloco ainda existe e pode ser editado a partir daqui. */
     canEditSchedule?: boolean;
+    /** As etiquetas do diário de quem regista (decisão 4). */
+    library?: DiaryTagLibrary | null;
 }>();
 
 const emit = defineEmits<{ 'update:open': [value: boolean]; 'edit-schedule': [] }>();
@@ -76,6 +79,7 @@ const description = computed(() => {
                 v-if="session"
                 :session="session"
                 :reasons="reasons"
+                :library="library ?? null"
                 @saved="emit('update:open', false)"
             />
 
