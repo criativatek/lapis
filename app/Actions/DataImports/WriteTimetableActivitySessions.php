@@ -33,6 +33,14 @@ class WriteTimetableActivitySessions
     use ResolvesWrittenReferences;
 
     /**
+     * Schema v36 — the sessions this restore wrote or found, by the FILE's ulid (also when they
+     * were written under a fresh one): the observations of the individual goals point at them.
+     *
+     * @var array<string, int>
+     */
+    public array $writtenByUlid = [];
+
+    /**
      * @param  array<int, array<string, mixed>>  $rows
      * @param  array<string, int>  $classesByUlid  new ∪ existing classes
      * @param  array<string, int>  $activitiesByUlid  new ∪ existing activities
@@ -50,6 +58,10 @@ class WriteTimetableActivitySessions
         $rescheduledFrom = [];
 
         foreach ($rows as $row) {
+            if ($row['classification'] === 'existing' && isset($row['existing_id'])) {
+                $this->writtenByUlid[(string) $row['ulid']] = (int) $row['existing_id'];
+            }
+
             if ($row['classification'] !== 'new') {
                 continue;
             }
@@ -85,6 +97,7 @@ class WriteTimetableActivitySessions
             $session->save();
             $created++;
             $idsByUlid[(string) $row['ulid']] = (int) $session->getKey();
+            $this->writtenByUlid[(string) $row['ulid']] = (int) $session->getKey();
 
             if (($detail['rescheduled_from_ulid'] ?? null) !== null) {
                 $rescheduledFrom[(int) $session->getKey()] = (string) $detail['rescheduled_from_ulid'];

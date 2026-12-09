@@ -102,6 +102,7 @@ class BuildImportPlan
         private readonly BuildTimetableActivitySessionsPlan $timetableActivitySessionsPlan,
         private readonly BuildRecordFollowupPlan $recordFollowupPlan,
         private readonly BuildAccompanimentsPlan $accompanimentsPlan,
+        private readonly BuildStudentGoalsPlan $studentGoalsPlan,
     ) {}
 
     /**
@@ -299,6 +300,16 @@ class BuildImportPlan
             $lessons['legacy_notes'],
         );
 
+        // Schema v36 (E13, EE10) — the exporter's own individual goals: after the
+        // accompaniments they anchor on and the sessions their observations may point at.
+        $studentGoals = $this->studentGoalsPlan->build(
+            $canonical['student_goals'] ?? [],
+            $destination,
+            $actor,
+            $accompaniments['rows']['accompaniments'],
+            $timetableActivitySessions['rows']['timetable_activity_occurrences'],
+        );
+
         // Schema v21 — the history of the corrections of the exporter's own lesson outcomes:
         // needs the lessons plan, because a correction is only restored with its lesson.
         $lessonOutcomeRectifications = $this->lessonOutcomeRectificationsPlan->build(
@@ -344,6 +355,7 @@ class BuildImportPlan
             $accompaniments['rows'],
             $timetableActivities['rows'],
             $timetableActivitySessions['rows'],
+            $studentGoals['rows'],
             $recordFollowups['rows'],
         );
 

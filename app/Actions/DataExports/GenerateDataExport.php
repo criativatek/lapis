@@ -291,6 +291,10 @@ class GenerateDataExport
             $user,
         );
 
+        // Schema v36 (E13, EE10) — the exporter's own individual goals, with the
+        // observations and reviews they recorded (StudentGoalBackupRows).
+        $studentGoalRows = app(StudentGoalBackupRows::class)->for($user);
+
         $evidenceRecords = EvidenceRecord::query()->whereIn('class_id', $classIds)->with('enrollment.student')->get();
 
         // Schema v15 — the follow-up cases of these same classes and every
@@ -607,11 +611,11 @@ class GenerateDataExport
             $evaluationSheetExports,
             $assessmentMoments,
         ];
-        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows);
+        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows);
         $omitSheets = $this->sheetsExceedTheReaderLimits($zip, $backupJson, $sheetBlocks, $this->readme($organization, true));
 
         if ($omitSheets) {
-            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows);
+            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows);
             $sheetBlocks = [];
         }
 
@@ -2844,6 +2848,7 @@ class GenerateDataExport
      * @param  array<string, string>  $sheetBlockOf  Pauta ulid => the zip entry that holds its payload
      * @param  bool  $omitSheets  leave out the Pautas and the moments, whole (they did not fit)
      * @param  array<int, array<string, mixed>>  $accompanimentRows  schema v33: the exporter's own accompaniments
+     * @param  list<array<string, mixed>>  $studentGoalRows  schema v36: the exporter's own individual goals
      */
     protected function technicalBackup(
         Organization $organization,
@@ -2894,6 +2899,7 @@ class GenerateDataExport
         array $sheetBlockOf = [],
         bool $omitSheets = false,
         array $accompanimentRows = [],
+        array $studentGoalRows = [],
     ): string {
         $instrumentStudentComments ??= new Collection;
         $lessonReminders ??= new Collection;
@@ -2946,6 +2952,7 @@ class GenerateDataExport
                 'timetable_activities',
                 'timetable_activity_occurrences',
                 'accompaniments',
+                'student_goals',
                 ...($omitSheets ? [] : ['evaluation_sheet_exports', 'assessment_moments']),
             ],
 
@@ -3046,6 +3053,9 @@ class GenerateDataExport
             // a PERSONAL organization, for the same account; an institution's
             // assignments are the destination's state and are never restored.
             'accompaniments' => $accompanimentRows,
+            // Schema v36 (E13, EE10) — the exporter's own individual goals, anchored on the
+            // accompaniments above. Restorable only into a PERSONAL organization, same account.
+            'student_goals' => $studentGoalRows,
             'timetable_activity_occurrences' => $timetableActivitySessions->map(fn (TimetableActivitySession $session): array => $this->timetableActivitySessionRow($session, $user, $refs))->values(),
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) ?: '{}';
     }

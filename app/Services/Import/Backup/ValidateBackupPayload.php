@@ -307,6 +307,10 @@ class ValidateBackupPayload
         // ≤30: `?? []`, zero rows, never an error.
         $canonical['accompaniments'] = $this->validAccompanimentRows($decoded, $rowIssues);
 
+        // Schema v36 (E13, EE10) — the exporter's own individual goals, with their
+        // observations and reviews. Absent in a backup ≤35: zero rows, never an error.
+        $canonical['student_goals'] = app(ValidateStudentGoalRows::class)->validate($decoded, $rowIssues);
+
         // Schema v19 — the exporter's own per-session records of those
         // activities. Absent in a backup ≤18: `?? []`, zero rows, never an error.
         $canonical['timetable_activity_occurrences'] = $this->validTimetableActivitySessionRows($decoded, $rowIssues);

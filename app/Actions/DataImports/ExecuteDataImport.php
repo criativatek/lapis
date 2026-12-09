@@ -74,6 +74,7 @@ class ExecuteDataImport
         private readonly WriteTimetableActivitySessions $timetableActivitySessionsWriter,
         private readonly WriteRecordFollowups $recordFollowupsWriter,
         private readonly WriteAccompaniments $accompanimentsWriter,
+        private readonly WriteStudentGoals $studentGoalsWriter,
         private readonly AuditLog $audit,
         private readonly CurrentOrganization $currentOrganization,
         private readonly ConvertLegacyAssessmentRecords $legacyConversion,
@@ -263,6 +264,13 @@ class ExecuteDataImport
                 $canonical['timetable_activity_occurrences'] ?? [], $studentModels['byUlid'], $organization, $supportStudents,
             );
 
+            // Schema v36 (E13, EE10) — the actor's own individual goals, AFTER the
+            // accompaniments they anchor on and the sessions their observations may point at.
+            $studentGoalsCreated = $this->studentGoalsWriter->write(
+                $rows['student_goals'] ?? [], $canonical['student_goals'] ?? [], $this->accompanimentsWriter->idsByUlid,
+                $this->timetableActivitySessionsWriter->writtenByUlid, $organization, $actor,
+            );
+
             // Schema v15 — after the logbook records, whose new ulids the
             // declarations point at. Never runs the alert threshold.
             $followupCounts = $this->recordFollowupsWriter->write(
@@ -313,6 +321,7 @@ class ExecuteDataImport
                 'instrument_student_comments_created' => $instrumentStudentCommentsCreated,
                 'class_notebook_entries_created' => $classNotebookEntriesCreated,
                 'accompaniments_created' => $accompanimentsCreated,
+                'student_goals_created' => $studentGoalsCreated,
                 'timetable_activities_created' => $timetableActivitiesCreated,
                 'timetable_activity_occurrences_created' => $timetableActivitySessionsCreated,
                 'record_followup_cases_created' => $followupCounts['cases'],

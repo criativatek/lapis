@@ -28,6 +28,14 @@ class WriteAccompaniments
 {
     use ResolvesWrittenReferences;
 
+    /**
+     * Schema v36 — the accompaniments this restore wrote or found (new ∪ existing), by the
+     * FILE's ulid: the individual goals anchor on them (WriteStudentGoals).
+     *
+     * @var array<string, int>
+     */
+    public array $idsByUlid = [];
+
     public function __construct(protected StudentEnrollmentService $students) {}
 
     /**
@@ -41,6 +49,10 @@ class WriteAccompaniments
         $created = 0;
 
         foreach ($rows as $row) {
+            if ($row['classification'] === 'existing' && isset($row['existing_id'])) {
+                $this->idsByUlid[(string) $row['ulid']] = (int) $row['existing_id'];
+            }
+
             if ($row['classification'] !== 'new') {
                 continue;
             }
@@ -76,6 +88,7 @@ class WriteAccompaniments
                 'ended_by' => $detail['ended_at'] === null ? null : $actor->getKey(),
             ]);
             $accompaniment->save();
+            $this->idsByUlid[(string) $row['ulid']] = (int) $accompaniment->getKey();
             $created++;
         }
 

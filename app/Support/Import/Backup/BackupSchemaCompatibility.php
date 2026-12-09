@@ -7,7 +7,21 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (34) is what GenerateDataExport writes today. Version 34 (E13, incremento D) extends the
+ * CURRENT (36) is what GenerateDataExport writes today. Version 36 (E13, EE10) adds the `student_goals`
+ * collection — the exporter's OWN individual goals (`StudentGoal`): `ulid`, `accompaniment_ulid` (the
+ * anchor, carried in `accompaniments`; the student is resolved through it), `author_email`, `area`,
+ * the texts (`description`, `initial_situation`, `expected_outcome`, `strategies`,
+ * `monitoring_criteria`), `starts_on`, `due_on`, the indicator (`indicator_type`, `indicator_unit`,
+ * `indicator_target`), `status`, `status_changed_on`, `share_with_class_teachers`,
+ * `exporter_responsible`, and nested `observations[]` (`ulid`, `observed_on`, `value`, `scale_level`,
+ * `autonomy_level`, `performance`, `note`, `occurrence_ulid`) and `reviews[]` (`ulid`, `reviewed_on`,
+ * `decision`, `grounds`) — only the ones the exporter recorded. Restorable only into a PERSONAL
+ * organization, for the same account; in an institution every row is `unsupported`, with the reason.
+ * An `occurrence_ulid` the destination does not have is restored as no link (the preview says how many).
+ * Absent in a backup ≤35 ⇒ zero goals, never an error; v36 is refused by earlier code (unsupported
+ * newer), which would otherwise drop them in silence. (Version 35 is reserved for a parallel
+ * increment — the measures anchored on the student — and reads here like any older version.)
+ * Version 34 (E13, incremento D) extends the
  * exporter's own `timetable_activities` and `timetable_activity_occurrences`: a support's `modality`, `location`
  * and `participants` (student, entry and exit dates), and the intervention diary on each session —
  * `duration_minutes`, `next_steps`, `share_next_steps`, `not_held_reason`, `rescheduled_from_ulid`,
@@ -219,7 +233,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 34;
+    public const int CURRENT = 36;
 
     public const int MINIMUM_SUPPORTED = 2;
 
