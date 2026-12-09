@@ -567,8 +567,8 @@ responsabilidade + início reconhece-se como `existing`: **reimportar não dupli
 
 **A pré-visualização nunca vê o texto**: as linhas do plano não levam `purpose`,
 `shared_note` nem nomes; o escritor lê-os do instantâneo canónico pelo ulid. As razões de
-recusa são frases fixas. O limite de alunos do plano não se verifica no restauro (como
-nas inscrições).
+recusa são frases fixas. O limite de alunos do plano não se verifica no restauro,
+de propósito e como nas inscrições: `ExecuteDataImport::writeStudents()` e `::writeEnrollments()` (`app/Actions/DataImports/ExecuteDataImport.php`) não consultam `Limits` — nenhum escritor do restauro o faz —, por isso um restauro pode ultrapassar o limite, que depois só bloqueia novas inscrições e novos acompanhamentos.
 
 ## Caderno da turma (schema v14)
 

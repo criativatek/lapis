@@ -72,7 +72,7 @@ class UpdateAccompanimentTerms
             );
 
             // Um fim já passado É terminar: a mesma ação, auditada como terminado.
-            if ($endsOn !== null && $endsOn->lessThan(Carbon::today())) {
+            if ($endsOn !== null && $endsOn->toDateString() < Accompaniment::todayFor((int) $accompaniment->organization_id)->toDateString()) {
                 $this->ending->end($accompaniment, $by, 'end_date_in_the_past');
             }
 

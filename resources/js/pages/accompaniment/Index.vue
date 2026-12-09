@@ -24,6 +24,7 @@ export type AccompanimentRow = {
 export type Props = {
     accompaniments: AccompanimentRow[];
     filter: 'vigentes' | 'terminados';
+    truncated?: boolean;
     canCreate: boolean;
     area: { organization: boolean };
 };
@@ -146,5 +147,7 @@ function end(row: AccompanimentRow): void {
                 </div>
             </li>
         </ul>
+
+        <p v-if="truncated" class="text-xs text-muted-foreground" data-testid="truncated-note">Mostram-se os 200 mais recentes.</p>
     </div>
 </template>

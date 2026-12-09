@@ -19,7 +19,6 @@ use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -46,6 +45,9 @@ class AccompanimentController extends Controller
 {
     use RefusesDuringImpersonation;
 
+    /** O máximo de acompanhamentos que a lista própria mostra de uma vez. */
+    public const MAX_ROWS = 200;
+
     public function __construct(
         protected CurrentOrganization $currentOrganization,
         protected CreateAccompaniment $creator,
@@ -60,7 +62,7 @@ class AccompanimentController extends Controller
         $user = $this->user($request);
         $organization = $this->currentOrganization->get();
         $filter = $request->query('estado') === 'terminados' ? 'terminados' : 'vigentes';
-        $today = Carbon::today()->toDateString();
+        $today = $organization->today()->toDateString();
 
         $accompaniments = Accompaniment::query()
             ->forProfessional($user)
@@ -72,7 +74,12 @@ class AccompanimentController extends Controller
             ->with('student.identity')
             ->orderByDesc('starts_on')
             ->orderByDesc('id')
+            // LIMITADA: a página mostra, e decifra, no máximo MAX_ROWS linhas (as mais recentes).
+            ->limit(self::MAX_ROWS + 1)
             ->get();
+
+        $truncated = $accompaniments->count() > self::MAX_ROWS;
+        $accompaniments = $accompaniments->take(self::MAX_ROWS)->values();
 
         $studentIds = $accompaniments->pluck('student_id')->unique()->all();
 
@@ -103,7 +110,7 @@ class AccompanimentController extends Controller
                 'responsibility_label' => $accompaniment->responsibility->label(),
                 'starts_on' => $accompaniment->starts_on->toDateString(),
                 'ends_on' => $accompaniment->ends_on?->toDateString(),
-                'state' => $accompaniment->ended_at !== null || ($accompaniment->ends_on !== null && $accompaniment->ends_on->lessThan(Carbon::today()))
+                'state' => $accompaniment->ended_at !== null || ($accompaniment->ends_on !== null && $accompaniment->ends_on->toDateString() < $today)
                     ? 'ended'
                     : ($current ? 'current' : 'scheduled'),
                 'classes' => $current
@@ -117,6 +124,7 @@ class AccompanimentController extends Controller
 
         return Inertia::render('accompaniment/Index', [
             'accompaniments' => $rows,
+            'truncated' => $truncated,
             'filter' => $filter,
             'canCreate' => $this->mayCreate($user, $organization),
             'area' => $this->areaFor($user, $organization),
@@ -178,7 +186,7 @@ class AccompanimentController extends Controller
                 : [],
             'canCreateStudent' => ! $institutional,
             'responsibilities' => AccompanimentResponsibility::options(),
-            'today' => Carbon::today()->toDateString(),
+            'today' => $organization->today()->toDateString(),
             'area' => $this->areaFor($user, $organization),
         ]);
     }

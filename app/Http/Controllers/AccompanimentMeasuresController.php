@@ -38,6 +38,8 @@ class AccompanimentMeasuresController extends Controller
             ->current()
             ->forProfessional($user)
             ->with('student.identity')
+            // LIMITADA, como a lista própria: as identidades só se decifram para quem tem medidas.
+            ->limit(AccompanimentController::MAX_ROWS)
             ->get()
             ->unique('student_id')
             ->values();

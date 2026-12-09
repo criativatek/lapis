@@ -11,7 +11,6 @@ use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\MeasuresReachingEnrollment;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Carbon;
 
 /**
  * As medidas ATIVAS e as adaptações à avaliação de um ou mais alunos, lidas para
@@ -55,7 +54,7 @@ class AccompaniedMeasures
         }
 
         $taught = SchoolClass::query()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
-        $today = Carbon::today();
+        $today = $this->currentOrganization->get()->today();
 
         // ESTADOS E VIGÊNCIA COMO AS ADAPTAÇÕES DA TURMA (AssessmentAdaptations): «Planeada» e
         // «Em curso», e a vigência (`expected_end_on`) ainda não terminada hoje. Assim a área

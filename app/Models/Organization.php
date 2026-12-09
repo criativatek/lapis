@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
 use Database\Factories\OrganizationFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -116,6 +117,17 @@ class Organization extends Model
         return $this->belongsToMany(User::class, 'organization_memberships')
             ->withPivot('joined_at')
             ->withTimestamps();
+    }
+
+    /**
+     * «Hoje» NA ORGANIZAÇÃO: o dia civil do relógio dela (`timezone`), à meia-noite local.
+     * É a convenção do ensino (sessões e horário leem `CarbonImmutable::now($organization->timezone)`)
+     * e a ÚNICA fonte de «hoje» dos acompanhamentos: a vigência abre e fecha à meia-noite local
+     * da organização, não à do relógio da aplicação.
+     */
+    public function today(): CarbonImmutable
+    {
+        return CarbonImmutable::now($this->timezone)->startOfDay();
     }
 
     public function isPersonal(): bool

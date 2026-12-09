@@ -43,7 +43,7 @@ trait BuildsAccompanimentFixtures
 
     protected function freezeToday(string $date = '2026-10-15'): void
     {
-        Carbon::setTestNow(Carbon::parse($date.' 10:00:00'));
+        $this->travelTo(Carbon::parse($date.' 10:00:00'));
     }
 
     protected function inTenant(Organization $organization, callable $callback): mixed
