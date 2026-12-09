@@ -7,7 +7,8 @@ Documento de trabalho da E13, pedido pelo
 [arquitetura proposta](educacao-especial-arquitetura.md). O que precisa de aprovação está em
 [decisões a aprovar](educacao-especial-decisoes.md).
 
-**Estatuto: incrementos A a E APROVADOS a 2026-12-09** e em implementação, com os ajustamentos de
+**Estatuto: incrementos A a E APROVADOS a 2026-12-09 e IMPLEMENTADOS** nas versões 0.227.0 a 0.231.0
+(registo por versão em [product-direction.md §8.8](product-direction.md)), ainda **não publicados**, com os ajustamentos de
 [decisões aprovadas](educacao-especial-decisoes.md#decisões-aprovadas): a área chama-se
 «Acompanhamento» e tem entrada própria na navegação (D10); os professores da turma conhecem os apoios,
 medidas, estratégias e adaptações que lhes dizem respeito (D7); a revisão das medidas distingue
@@ -157,7 +158,8 @@ as Estratégias e Medidas já usam. Não é uma funcionalidade nova: é manter c
 
 ## 6. Validação com docentes
 
-Pedida pelo referencial (ponto 8) e **por fazer**. Antes de fechar a especificação do incremento D:
+Pedida pelo referencial (ponto 8) e **por fazer** (D15): não se contactaram docentes sem autorização. A
+primeira versão está pronta para ser validada; os cenários estão em 6.1. Perguntas de fundo:
 
 1. Que tarefas se repetem todos os dias e quanto tempo levam.
 2. Como é hoje registada uma sessão de apoio, e onde.
@@ -167,3 +169,24 @@ Pedida pelo referencial (ponto 8) e **por fazer**. Antes de fechar a especifica�
 6. O que seria suficiente para usar a aplicação todos os dias, e o que seria só «bom de ter».
 
 Um protótipo navegável do registo da sessão no telemóvel é a melhor forma de fazer estas perguntas.
+
+### 6.1 Cenários de validação da primeira versão
+
+Para sessões curtas (20 a 30 minutos), no telemóvel do próprio docente, numa organização de
+demonstração com **dados fictícios** e o módulo «Acompanhamento» concedido. Cada cenário tem um objetivo
+observável; mede-se o tempo e anota-se onde a pessoa hesita, sem a ajudar.
+
+| # | Cenário | Quem | O que se observa |
+|---|---|---|---|
+| 1 | «Comece a acompanhar a Aluna X, que não é de nenhuma turma sua; identifique-a só pelas iniciais.» | Docente de Educação Especial, conta pessoal | Encontra a área; percebe que o nome não é obrigatório; tempo até ao acompanhamento criado |
+| 2 | «A Aluna X tem apoio individual às terças e um apoio em grupo às quintas com o Aluno Y. Ponha isso no horário.» | Idem | Modalidade, alunos e local sem ajuda; o apoio aparece no dia certo |
+| 3 | «A sessão de hoje correu como previsto e estavam todos.» | Idem | Registo em menos de 60 segundos e num só toque; se procura campos obrigatórios que não existem |
+| 4 | «Hoje o Aluno Y faltou e a Aluna X esteve só metade; deixe uma nota sobre a X e os próximos passos.» | Idem | Falta e presença parcial por aluno; nota individual; se percebe o aviso sobre diagnósticos |
+| 5 | «Partilhe com a diretora de turma da X a estratégia que está a resultar.» | Idem, e depois a diretora de turma | Encontra a partilha item a item; a diretora de turma vê-a na «Evolução do aluno» e não vê o resto |
+| 6 | «A sessão de amanhã não se vai realizar por atividade da escola; passe-a para sexta.» | Idem | Motivo e reagendamento sem ajuda |
+| 7 | «Abra a aplicação de manhã: o que tem para fazer hoje?» | Idem | A visão geral responde sem navegar; nada a empurra para criar turmas |
+| 8 | «Numa instituição: atribua a Aluna X à docente de Educação Especial e termine-o no fim do período.» | Responsável da organização | Atribuição e fim; confirma que não lê o conteúdo |
+| 9 | «Quando avalia esta turma, há alunos com adaptações à avaliação?» | Professor de uma disciplina | Encontra o aviso no elemento de avaliação; só vê designações |
+
+**No fim de cada sessão:** o que usaria todos os dias, o que faltou, o que sobrou, e se a linguagem é a da
+escola. As respostas registam-se fora do repositório; daqui só saem conclusões para a especificação seguinte.
