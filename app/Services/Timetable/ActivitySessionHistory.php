@@ -4,6 +4,7 @@ namespace App\Services\Timetable;
 
 use App\Models\AcademicYear;
 use App\Models\TimetableActivity;
+use App\Models\TimetableActivityKind;
 use App\Models\TimetableActivitySession;
 use App\Models\User;
 use Carbon\CarbonImmutable;
@@ -42,8 +43,15 @@ final class ActivitySessionHistory
     /**
      * @return Builder<TimetableActivitySession>
      */
-    public function query(User $teacher, ?string $activity, ?string $from, ?string $to): Builder
-    {
+    public function query(
+        User $teacher,
+        ?string $activity,
+        ?string $from,
+        ?string $to,
+        ?string $student = null,
+        ?string $status = null,
+        bool $supportsOnly = false,
+    ): Builder {
         $query = TimetableActivitySession::query()
             ->where('user_id', $teacher->getKey())
             ->withRecords()
@@ -51,6 +59,20 @@ final class ActivitySessionHistory
             ->orderByDesc('occurs_on')
             ->orderByDesc('starts_at')
             ->orderByDesc('id');
+
+        // O diário de intervenção (E13): só os apoios a alunos, filtráveis por
+        // aluno participante e por estado.
+        if ($supportsOnly) {
+            $query->where('activity_kind', TimetableActivityKind::StudentSupport->value);
+        }
+
+        if ($student !== null && $student !== '') {
+            $query->whereHas('participants.student', fn (Builder $students) => $students->where('ulid', $student));
+        }
+
+        if ($status !== null && $status !== '') {
+            $query->where('status', $status);
+        }
 
         if ($from !== null) {
             $query->whereDate('occurs_on', '>=', $from);

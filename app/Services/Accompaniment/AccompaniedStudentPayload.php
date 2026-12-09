@@ -18,14 +18,15 @@ use Illuminate\Support\Collection;
  *
  * NÃO DUPLICA NADA PEDAGÓGICO. Quando quem lê leciona também uma turma do aluno,
  * a ficha aponta para a «Evolução do aluno» DESSA turma em vez de repetir o que
- * lá está. Os apoios e as intervenções virão com o incremento seguinte: não há
- * secções vazias.
+ * lá está. Os apoios previstos e as intervenções realizadas são a fatia DESTE
+ * aluno nos apoios de qualquer autor (SupportStudentSlice).
  */
 class AccompaniedStudentPayload
 {
     public function __construct(
         protected StudentAccess $access,
         protected AccompaniedMeasures $measures,
+        protected SupportStudentSlice $supportSlice,
     ) {}
 
     /**
@@ -54,6 +55,10 @@ class AccompaniedStudentPayload
             'classes' => $enrollments->map(fn (Enrollment $enrollment): array => $this->classRow($enrollment, $taught))->values()->all(),
             'measures' => $this->measures->forStudents([(int) $student->getKey()], $viewer)[(int) $student->getKey()] ?? [],
             'accompaniments' => $this->history($student, $viewer, $own),
+            // Apoios previstos e intervenções realizadas (incremento D): a fatia deste
+            // aluno, nunca o diário dos outros (StudentReadingTable, `SUPPORT_*`).
+            'supports' => $this->supportSlice->planned($student, $viewer),
+            'interventions' => $this->supportSlice->interventions($student, $viewer),
         ];
     }
 

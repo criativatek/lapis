@@ -53,6 +53,17 @@ final class StudentReadingTable
 
     public const PHOTO = 'photo';
 
+    // Apoios e diário de intervenção (incremento D; D6, D7, D8).
+    public const SUPPORTS_PLANNED = 'supports_planned';
+
+    public const SUPPORT_OWN_SESSIONS = 'support_own_sessions';
+
+    public const SUPPORT_STUDENT_SLICE = 'support_student_slice';
+
+    public const SUPPORT_SHARED_NOTES = 'support_shared_notes';
+
+    public const SUPPORT_UNSHARED_AND_OTHERS = 'support_unshared_and_others';
+
     /**
      * @var array<string, array{accompanying: bool, class_teacher: bool, reason: string}>
      */
@@ -75,6 +86,11 @@ final class StudentReadingTable
         self::NOTEBOOK => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'O caderno da turma é privado do autor.'],
         self::REMINDERS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Lembretes são privados do autor.'],
         self::PHOTO => ['accompanying' => false, 'class_teacher' => true, 'reason' => 'A fotografia não faz parte da identificação necessária.'],
+        self::SUPPORTS_PLANNED => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Que o aluno tem um apoio, quando (dia e hora), em que modalidade e com que profissional: o que serve para organizar o trabalho.'],
+        self::SUPPORT_OWN_SESSIONS => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'O diário que o próprio escreveu: sumário, próximos passos, presenças e observações de todos os seus participantes.'],
+        self::SUPPORT_STUDENT_SLICE => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Quem acompanha hoje o aluno lê, das sessões de OUTROS autores, só a fatia dele: data, modalidade, estado, a presença e a observação sobre ele — também a história de quem já saiu da organização.'],
+        self::SUPPORT_SHARED_NOTES => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'As observações individuais e os próximos passos que o autor MARCOU «partilhar com os professores da turma» — por registo, desligado por omissão.'],
+        self::SUPPORT_UNSHARED_AND_OTHERS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Sumário, próximos passos não partilhados e notas sobre outros alunos de um autor que não o próprio: nunca.'],
     ];
 
     public static function accompanyingMayRead(string $type): bool

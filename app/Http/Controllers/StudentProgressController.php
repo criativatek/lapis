@@ -10,6 +10,7 @@ use App\Models\InterventionPurpose;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Accompaniment\AccompanimentNotice;
+use App\Services\Accompaniment\SupportStudentSlice;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
 use App\Services\Ai\Gateway\AiQuotaExceeded;
@@ -108,6 +109,7 @@ class StudentProgressController extends Controller
         protected BuildAssessmentTimeline $timeline,
         protected BuildStudentYear $studentYear,
         protected AccompanimentNotice $accompanimentNotice,
+        protected SupportStudentSlice $supportSlice,
     ) {}
 
     /**
@@ -176,7 +178,7 @@ class StudentProgressController extends Controller
     }
 
     /**
-     * @return array<string, array<int, array<string, mixed>>>
+     * @return array<string, mixed>
      */
     private function accompanimentProps(Request $request, Enrollment $enrollment): array
     {
@@ -188,7 +190,16 @@ class StudentProgressController extends Controller
         $user = $request->user();
         $notice = $this->accompanimentNotice->for($enrollment->student, $user);
 
-        return $notice === [] ? [] : ['accompaniments' => $notice];
+        // Os apoios do aluno e o que o autor PARTILHOU com os professores da turma
+        // (D7) — nunca o diário, nem observações por partilhar. Ausente quando não há
+        // nada: nenhuma página sem apoios muda.
+        $supports = $this->supportSlice->planned($enrollment->student, $user);
+        $shared = $this->supportSlice->shared($enrollment->student);
+
+        return [
+            ...($notice === [] ? [] : ['accompaniments' => $notice]),
+            ...($supports === [] && $shared === [] ? [] : ['supportNotice' => ['supports' => $supports, 'shared' => $shared]]),
+        ];
     }
 
     /**

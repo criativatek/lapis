@@ -4,6 +4,7 @@ namespace App\Services\Timetable;
 
 use App\Models\TimetableActivityKind;
 use App\Models\TimetableActivitySession;
+use App\Models\TimetableActivitySessionParticipant;
 use Illuminate\Support\Collection;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -37,13 +38,13 @@ final class ActivitySessionsXlsxWriter
      */
     public static function headers(): array
     {
-        return ['Data', 'Início', 'Fim', 'Atividade', 'Tipo', 'Turma', 'N.º', 'Estado', 'Sumário'];
+        return ['Data', 'Início', 'Fim', 'Atividade', 'Tipo', 'Turma', 'N.º', 'Estado', 'Sumário', 'Duração (min)', 'Motivo', 'Próximos passos', 'Participantes'];
     }
 
     /**
      * Preenche uma folha com cabeçalho já escrito na linha 1.
      *
-     * @param  Collection<int, TimetableActivitySession>  $sessions  com `schoolClass` carregada
+     * @param  Collection<int, TimetableActivitySession>  $sessions  com `schoolClass` e `participants.student.identity` carregadas
      * @return int a última linha escrita
      */
     public static function fillRows(Worksheet $sheet, Collection $sessions): int
@@ -67,10 +68,36 @@ final class ActivitySessionsXlsxWriter
             $sheet->setCellValueExplicit("I{$row}", (string) $session->summary, DataType::TYPE_STRING);
             $sheet->getStyle("I{$row}")->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_TOP);
 
+            // O diário de intervenção (E13): só o que o AUTOR escreveu e lê. As linhas
+            // por aluno são as da sua própria sessão — nunca as de um colega.
+            if ($session->duration_minutes !== null) {
+                $sheet->setCellValue("J{$row}", $session->duration_minutes);
+            }
+
+            $sheet->setCellValueExplicit("K{$row}", $session->not_held_reason?->label() ?? '', DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("L{$row}", (string) $session->next_steps, DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit("M{$row}", self::participantsCell($session), DataType::TYPE_STRING);
+            $sheet->getStyle("L{$row}:M{$row}")->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_TOP);
+
             $row++;
         }
 
         return $row - 1;
+    }
+
+    /**
+     * Uma linha por aluno: «Identificação — Presente. Observação». Texto
+     * explícito, como o resto: nada que o professor escreveu vira fórmula.
+     */
+    private static function participantsCell(TimetableActivitySession $session): string
+    {
+        return $session->participants
+            ->map(fn (TimetableActivitySessionParticipant $participant): string => trim(
+                $participant->student->identificationLabel().' — '.$participant->presence->label()
+                .(trim((string) $participant->observation) !== '' ? '. '.trim((string) $participant->observation) : ''),
+            ))
+            ->sort()
+            ->implode(chr(10));
     }
 
     /**
@@ -124,7 +151,9 @@ final class ActivitySessionsXlsxWriter
 
         // O sumário é largo e quebra: uma largura fixa, em vez de uma linha
         // de metros de comprimento.
-        $sheet->getColumnDimension($lastColumn)->setAutoSize(false)->setWidth(80);
+        $sheet->getColumnDimension('I')->setAutoSize(false)->setWidth(80);
+        $sheet->getColumnDimension('L')->setAutoSize(false)->setWidth(60);
+        $sheet->getColumnDimension($lastColumn)->setAutoSize(false)->setWidth(60);
     }
 
     private function render(Spreadsheet $spreadsheet): string

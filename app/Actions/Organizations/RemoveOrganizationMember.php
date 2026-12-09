@@ -3,6 +3,7 @@
 namespace App\Actions\Organizations;
 
 use App\Actions\Accompaniments\EndAccompaniment;
+use App\Actions\Timetable\CloseMemberSupports;
 use App\Models\Organization;
 use App\Models\OrganizationType;
 use App\Models\SchoolClass;
@@ -18,6 +19,7 @@ class RemoveOrganizationMember
         protected AuditLog $audit,
         protected CurrentOrganization $currentOrganization,
         protected EndAccompaniment $endAccompaniments,
+        protected CloseMemberSupports $closeSupports,
     ) {}
 
     public function remove(Organization $organization, User $actingOwner, User $target): void
@@ -41,6 +43,10 @@ class RemoveOrganizationMember
                 // Os acompanhamentos do membro terminam, nunca se apagam: ficam como
                 // história da instituição, com a autoria original (E13, D8).
                 $this->endAccompaniments->forProfessional($target, $actingOwner, 'member_removed');
+
+                // Os apoios com alunos fecham, e as sessões ficam como história da
+                // instituição (E13, D8): quem sai deixa de poder escrevê-los.
+                $this->closeSupports->forMember($target, (int) $lockedOrganization->getKey());
 
                 $lockedOrganization->members()->detach($target);
 

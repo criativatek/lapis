@@ -15,6 +15,7 @@ use App\Models\OrganizationType;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Accompaniment\SupportStudentSlice;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -51,6 +52,7 @@ class AccompanimentController extends Controller
         protected CreateAccompaniment $creator,
         protected EndAccompaniment $ending,
         protected UpdateAccompanimentContent $updateContent,
+        protected SupportStudentSlice $supportSlice,
     ) {}
 
     public function index(Request $request): Response
@@ -85,7 +87,13 @@ class AccompanimentController extends Controller
             ->groupBy('student_id');
         $taught = SchoolClass::query()->taughtBy($user)->pluck('id')->all();
 
-        $rows = $accompaniments->map(function (Accompaniment $accompaniment) use ($enrollments, $taught, $user): array {
+        // O próximo apoio de cada aluno, com discrição (incremento D): duas consultas para todos.
+        $nextSupports = $this->supportSlice->plannedMany(
+            $accompaniments->filter(fn (Accompaniment $accompaniment): bool => $accompaniment->isCurrent())->pluck('student_id')->unique()->map(fn ($id): int => (int) $id)->values()->all(),
+            $user,
+        );
+
+        $rows = $accompaniments->map(function (Accompaniment $accompaniment) use ($enrollments, $taught, $user, $nextSupports): array {
             $current = $accompaniment->isCurrent();
             $student = $accompaniment->student;
             $classes = $enrollments->get($accompaniment->student_id, collect());
@@ -109,6 +117,7 @@ class AccompanimentController extends Controller
                 'classes' => $current
                     ? $classes->map(fn (Enrollment $enrollment): string => $enrollment->schoolClass->label.' · '.$enrollment->schoolClass->academicYear->label)->unique()->values()->all()
                     : [],
+                'next_support' => $current ? ($nextSupports[(int) $accompaniment->student_id][0] ?? null) : null,
                 'can_edit' => Gate::forUser($user)->allows('updateContent', $accompaniment),
                 'can_end' => $accompaniment->ended_at === null && Gate::forUser($user)->allows('end', $accompaniment),
             ];

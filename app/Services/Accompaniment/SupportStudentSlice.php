@@ -1,0 +1,185 @@
+<?php
+
+namespace App\Services\Accompaniment;
+
+use App\Models\Student;
+use App\Models\TimetableActivityParticipant;
+use App\Models\TimetableActivitySession;
+use App\Models\TimetableActivitySessionParticipant;
+use App\Models\User;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
+
+/**
+ * O que se lê sobre UM aluno nos apoios e no diário de intervenção (E13,
+ * incremento D; D6, D7 e D8) — a implementação da tabela de leitura
+ * (StudentReadingTable, linhas `SUPPORT_*`).
+ *
+ * Três leitores, e cada um lê o que a sua relação com o aluno permite:
+ *
+ *  - `planned`: que o aluno tem um apoio — dia e hora, modalidade, profissional.
+ *    Lê-o quem acompanha e quem leciona uma turma do aluno. Nunca o local, o
+ *    sumário nem um nome de outro aluno.
+ *  - `interventions`: as sessões em que o aluno participou, só a FATIA dele
+ *    (presença e observação sobre ele), de qualquer autor. Lê-a quem acompanha
+ *    HOJE o aluno — também a história de quem já saiu da organização (D8).
+ *    Os próximos passos e o sumário só os lê o próprio autor.
+ *  - `shared`: o que o autor MARCOU partilhar com os professores da turma
+ *    (a observação individual e, em separado, os próximos passos da sessão).
+ *
+ * Quem chama já decidiu o acesso ao aluno (StudentPolicy / StudentAccess); isto
+ * nunca decide quem pode ler, só o que cada leitura devolve. Todas as consultas
+ * são constantes no número de linhas, e nenhuma devolve texto de outro aluno.
+ */
+final class SupportStudentSlice
+{
+    private const LIMIT = 30;
+
+    private const SHARED_LIMIT = 5;
+
+    private const WEEKDAYS = [1 => 'segunda-feira', 2 => 'terça-feira', 3 => 'quarta-feira', 4 => 'quinta-feira', 5 => 'sexta-feira', 6 => 'sábado', 7 => 'domingo'];
+
+    /**
+     * Os apoios em vigor hoje a que o aluno pertence.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function planned(Student $student, User $viewer, ?CarbonImmutable $today = null): array
+    {
+        return $this->plannedMany([(int) $student->getKey()], $viewer, $today)[(int) $student->getKey()] ?? [];
+    }
+
+    /**
+     * Os apoios em vigor hoje de VÁRIOS alunos, em duas consultas, por ordem de
+     * «o próximo primeiro» (a partir de hoje). É o que a lista «Alunos
+     * acompanhados» usa para mostrar, com discrição, o próximo apoio.
+     *
+     * @param  array<int, int>  $studentIds
+     * @return array<int, list<array<string, mixed>>>
+     */
+    public function plannedMany(array $studentIds, User $viewer, ?CarbonImmutable $today = null): array
+    {
+        if ($studentIds === []) {
+            return [];
+        }
+
+        $now = $today ?? CarbonImmutable::today();
+        $day = $now->toDateString();
+
+        /** @var Collection<int, TimetableActivityParticipant> $participants */
+        $participants = TimetableActivityParticipant::query()
+            ->whereIn('student_id', $studentIds)
+            ->on($day)
+            ->with('activity.user:id,name')
+            ->get();
+
+        $result = [];
+
+        foreach ($participants as $participant) {
+            $activity = $participant->activity;
+
+            if ($activity === null || ! $activity->isInForceOn($day)) {
+                continue;
+            }
+
+            $own = (int) $activity->user_id === (int) $viewer->getKey();
+            $result[(int) $participant->student_id][] = [
+                'weekday' => (int) $activity->day_of_week,
+                'weekday_label' => self::WEEKDAYS[(int) $activity->day_of_week] ?? '',
+                'start_time' => substr($activity->starts_at, 0, 5),
+                'end_time' => substr($activity->ends_at, 0, 5),
+                'modality_label' => $activity->modality?->label(),
+                'professional' => $own ? (string) __('Você') : ($activity->user->name ?? ''),
+                'is_own' => $own,
+                // Quantos dias faltam para a próxima ocorrência (0 = hoje): ordena «o próximo primeiro».
+                'in_days' => (((int) $activity->day_of_week - $now->dayOfWeekIso) % 7 + 7) % 7,
+            ];
+        }
+
+        foreach ($result as $studentId => $rows) {
+            usort($rows, fn (array $a, array $b): int => [$a['in_days'], $a['start_time']] <=> [$b['in_days'], $b['start_time']]);
+            $result[$studentId] = array_map(fn (array $row): array => array_diff_key($row, ['in_days' => true]), $rows);
+        }
+
+        return $result;
+    }
+
+    /**
+     * As sessões em que o aluno participou — a fatia dele — para quem o
+     * acompanha hoje.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function interventions(Student $student, User $viewer): array
+    {
+        return array_values($this->participations($student)
+            ->map(function (TimetableActivitySessionParticipant $row) use ($viewer): array {
+                $session = $row->session;
+                $own = (int) $session->user_id === (int) $viewer->getKey();
+
+                return [
+                    'occurs_on' => $session->occurs_on->toDateString(),
+                    'start_time' => substr($session->starts_at, 0, 5),
+                    'end_time' => substr($session->ends_at, 0, 5),
+                    'modality_label' => $session->activity?->modality?->label(),
+                    'status_label' => $session->status->label(),
+                    'professional' => $own ? (string) __('Você') : ($session->user->name ?? ''),
+                    'is_own' => $own,
+                    'presence' => $row->presence->value,
+                    'presence_label' => $row->presence->label(),
+                    'observation' => $row->observation,
+                    // Os próximos passos da sessão são do autor: só ele os lê aqui.
+                    'next_steps' => $own ? $session->next_steps : null,
+                ];
+            })
+            ->all());
+    }
+
+    /**
+     * O que foi partilhado com os professores da turma: observações individuais
+     * marcadas e, por sessão, os próximos passos marcados. Poucos e recentes —
+     * nunca uma cronologia (D7: não é o diário).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function shared(Student $student): array
+    {
+        return array_values($this->participations($student, shared: true)
+            ->map(fn (TimetableActivitySessionParticipant $row): array => [
+                'occurs_on' => $row->session->occurs_on->toDateString(),
+                'professional' => $row->session->user->name ?? '',
+                'observation' => $row->share_with_class_teachers && trim((string) $row->observation) !== '' ? $row->observation : null,
+                'next_steps' => $row->session->share_next_steps && trim((string) $row->session->next_steps) !== '' ? $row->session->next_steps : null,
+            ])
+            ->filter(fn (array $item): bool => $item['observation'] !== null || $item['next_steps'] !== null)
+            ->all());
+    }
+
+    /**
+     * @return Collection<int, TimetableActivitySessionParticipant>
+     */
+    private function participations(Student $student, bool $shared = false): Collection
+    {
+        $query = TimetableActivitySessionParticipant::query()
+            ->select('timetable_activity_session_participants.*')
+            ->join('timetable_activity_sessions as support_sessions', 'support_sessions.id', '=', 'timetable_activity_session_participants.timetable_activity_session_id')
+            ->where('timetable_activity_session_participants.student_id', $student->getKey())
+            ->with(['session' => fn ($sessions) => $sessions->with(['user:id,name', 'activity'])])
+            ->orderByDesc('support_sessions.occurs_on')
+            ->orderByDesc('support_sessions.starts_at')
+            ->orderByDesc('timetable_activity_session_participants.id');
+
+        if ($shared) {
+            $query->where(fn ($inner) => $inner
+                ->where('timetable_activity_session_participants.share_with_class_teachers', true)
+                ->orWhere('support_sessions.share_next_steps', true));
+        }
+
+        /** @var Collection<int, TimetableActivitySessionParticipant> $rows */
+        $rows = $query->limit($shared ? self::SHARED_LIMIT * 4 : self::LIMIT)->get();
+
+        $rows = $rows->filter(fn (TimetableActivitySessionParticipant $row): bool => $row->session instanceof TimetableActivitySession);
+
+        return $shared ? $rows->take(self::SHARED_LIMIT)->values() : $rows->values();
+    }
+}

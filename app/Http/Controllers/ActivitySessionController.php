@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Http\Requests\Timetable\ActivitySessionRequest;
 use App\Models\TimetableActivity;
 use App\Models\TimetableActivitySession;
+use App\Models\TimetableActivitySessionStatus;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Services\Timetable\ActivitySessionHistory;
@@ -18,6 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -92,8 +94,12 @@ class ActivitySessionController extends Controller implements HasMiddleware
     {
         $teacher = $this->user($request);
         [$activity, $from, $to] = $this->filters($request);
+        ['student' => $student, 'status' => $status] = $this->supportFilters($request);
 
-        $sessions = $this->history->query($teacher, $activity, $from, $to)->get();
+        $sessions = $this->history
+            ->query($teacher, $activity, $from, $to, $student, $status)
+            ->with(['participants.student.identity'])
+            ->get();
 
         $this->audit->record(
             'activity-sessions.exported',
@@ -130,6 +136,7 @@ class ActivitySessionController extends Controller implements HasMiddleware
             $request->summary(),
             $request->summaryGiven(),
             $request->sessionAction(),
+            $request->details(),
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Sessão guardada.']);
@@ -150,6 +157,7 @@ class ActivitySessionController extends Controller implements HasMiddleware
             $request->summary(),
             $request->summaryGiven(),
             $request->sessionAction(),
+            $request->details(),
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Sessão guardada.']);
@@ -158,9 +166,28 @@ class ActivitySessionController extends Controller implements HasMiddleware
     }
 
     /**
+     * Os filtros do diário de intervenção (E13): aluno participante e estado.
+     * No histórico do Horário não há campos para eles e ficam vazios.
+     *
+     * @return array{student: string|null, status: string|null}
+     */
+    protected function supportFilters(Request $request): array
+    {
+        $validated = $request->validate([
+            'student' => ['sometimes', 'nullable', 'string', 'size:26'],
+            'status' => ['sometimes', 'nullable', 'string', Rule::enum(TimetableActivitySessionStatus::class)],
+        ]);
+
+        return [
+            'student' => isset($validated['student']) && $validated['student'] !== '' ? $validated['student'] : null,
+            'status' => isset($validated['status']) && $validated['status'] !== '' ? $validated['status'] : null,
+        ];
+    }
+
+    /**
      * @return array{0: string|null, 1: string|null, 2: string|null}
      */
-    private function filters(Request $request): array
+    protected function filters(Request $request): array
     {
         $validated = $request->validate([
             'activity' => ['sometimes', 'nullable', 'string', 'max:100'],

@@ -37,10 +37,12 @@ class BuildTimetableActivitiesPlan
     /**
      * @param  array<int, array<string, mixed>>  $activitiesIn
      * @param  Collection<string, array<string, mixed>>  $classesByUlid
+     * @param  Collection<string, array<string, mixed>>|null  $studentsByUlid  the plan rows of the file's own students
      * @return array{rows: array{timetable_activities: array<int, array<string, mixed>>}}
      */
-    public function build(array $activitiesIn, Organization $destination, User $actor, Collection $classesByUlid): array
+    public function build(array $activitiesIn, Organization $destination, User $actor, Collection $classesByUlid, ?Collection $studentsByUlid = null): array
     {
+        $studentsByUlid ??= collect();
         $ulids = collect($activitiesIn)->pluck('ulid');
 
         $existingByUlid = $ulids->isEmpty()
@@ -53,7 +55,7 @@ class BuildTimetableActivitiesPlan
         $elsewhere = $this->ulidOrganizationsElsewhere(TimetableActivity::class, $ulids, $destination->getKey());
         $naturalKeys = $this->naturalKeyIndex($actor, $destination);
 
-        $rows = collect($activitiesIn)->map(function (array $row) use ($actor, $classesByUlid, $existingByUlid, $elsewhere, $naturalKeys): array {
+        $rows = collect($activitiesIn)->map(function (array $row) use ($actor, $classesByUlid, $existingByUlid, $elsewhere, $naturalKeys, $destination, $studentsByUlid): array {
             $ulid = $row['ulid'];
 
             // 1. The author first — before anything about the destination.
@@ -88,6 +90,15 @@ class BuildTimetableActivitiesPlan
                 return ['ulid' => $ulid, 'classification' => 'existing', 'reason' => null, 'existing_id' => $match];
             }
 
+            // 3b. A support with participants (schema v34): not restored into an
+            // institution, and a participant the restore cannot bring back refuses
+            // the line — never the file.
+            $verdict = SupportParticipantsVerdict::check($row['participants'] ?? [], $destination, $studentsByUlid);
+
+            if ($verdict !== null) {
+                return ['ulid' => $ulid] + $verdict;
+            }
+
             // 4. New. The class is a reference only: kept when it can be
             // resolved in this plan, dropped otherwise.
             $class = $row['class_ulid'] === null ? null : $classesByUlid->get($row['class_ulid']);
@@ -109,6 +120,8 @@ class BuildTimetableActivitiesPlan
                 'ends_on' => $row['ends_on'],
                 'numbering_enabled' => $row['numbering_enabled'] ?? false,
                 'numbering_start' => $row['numbering_start'] ?? 1,
+                'modality' => $row['modality'] ?? null,
+                'participants_count' => count($row['participants'] ?? []),
                 'notice' => null,
             ];
         })->values()->all();

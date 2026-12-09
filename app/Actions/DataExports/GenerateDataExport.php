@@ -55,7 +55,9 @@ use App\Models\StudentItemScore;
 use App\Models\Subject;
 use App\Models\TeacherAbsenceReason;
 use App\Models\TimetableActivity;
+use App\Models\TimetableActivityParticipant;
 use App\Models\TimetableActivitySession;
+use App\Models\TimetableActivitySessionParticipant;
 use App\Models\User;
 use App\Services\Assessment\BuildResultsProgression;
 use App\Services\Assessment\ScaleProposalResolver;
@@ -120,6 +122,14 @@ use ZipArchive;
  */
 class GenerateDataExport
 {
+    /**
+     * Alunos (por id) cuja identificação o exportador ainda pode ler: viaja nos
+     * apoios e nas sessões (schema v34). Preenchido em cada exportação.
+     *
+     * @var array<int, int>
+     */
+    protected array $readableSupportStudents = [];
+
     public function __construct(
         protected AuditLog $audit,
         protected RetentionPolicy $retentionPolicy,
@@ -243,6 +253,7 @@ class GenerateDataExport
         // export does not carry) is still the teacher's own timetable.
         $timetableActivities = TimetableActivity::query()
             ->where('user_id', $user->getKey())
+            ->with('participants.student.identity')
             ->orderBy('id')
             ->get();
 
@@ -255,11 +266,18 @@ class GenerateDataExport
         $timetableActivitySessions = TimetableActivitySession::query()
             ->where('user_id', $user->getKey())
             ->withRecords()
-            ->with(['schoolClass', 'activity'])
+            ->with(['schoolClass', 'activity', 'participants.student.identity', 'interventions:id,ulid', 'rescheduledFrom:id,ulid'])
             ->orderBy('occurs_on')
             ->orderBy('starts_at')
             ->orderBy('id')
             ->get();
+
+        // Schema v34 (E13, incremento D) — a student of a support (or of one of its
+        // sessions) travels with the identification the exporter chose ONLY while the
+        // exporter may still read it: the student is in one of their classes, or they
+        // accompany them today. Otherwise the pseudonym alone (D8, minimisation).
+        $this->readableSupportStudents = $students->pluck('id')->flip()->all()
+            + Accompaniment::query()->current()->where('user_id', $user->getKey())->pluck('student_id')->flip()->all();
 
         // Schema v33 (E13) — the exporter's OWN accompaniments, and only theirs: a
         // colleague's, or the ones an institution's head assigned to somebody else,
@@ -2016,6 +2034,34 @@ class GenerateDataExport
             'ends_on' => $activity->ends_on?->toDateString(),
             'numbering_enabled' => $activity->numbering_enabled,
             'numbering_start' => $activity->numbering_start,
+            // Schema v34 (E13, incremento D): a support's modality, place and
+            // participants with their entry and exit dates.
+            'modality' => $activity->modality?->value,
+            'location' => $activity->location,
+            'participants' => $activity->participants
+                ->sortBy('id')
+                ->map(fn (TimetableActivityParticipant $participant): array => [
+                    'student' => $this->supportStudentBlock($participant->student),
+                    'starts_on' => $participant->starts_on->toDateString(),
+                    'ends_on' => $participant->ends_on?->toDateString(),
+                ])
+                ->values()
+                ->all(),
+        ];
+    }
+
+    /**
+     * Schema v34 — a support student as it travels in the file: ulid, pseudonym
+     * and (while the exporter may still read it) the identification they chose.
+     *
+     * @return array{ulid: string, pseudonym_code: string, display_name: string|null}
+     */
+    protected function supportStudentBlock(Student $student): array
+    {
+        return [
+            'ulid' => $student->ulid,
+            'pseudonym_code' => $student->pseudonym_code,
+            'display_name' => isset($this->readableSupportStudents[$student->getKey()]) ? $student->identity?->display_name : null,
         ];
     }
 
@@ -2091,6 +2137,26 @@ class GenerateDataExport
             'summary' => $session->summary,
             'status' => $session->status->value,
             'sequence_number' => $session->session_number,
+            // Schema v34 (E13, incremento D): the intervention diary. Per-student
+            // lines are the exporter's own writing about their own sessions; the
+            // measures link travels by ulid and is restored only where the measure
+            // exists.
+            'duration_minutes' => $session->duration_minutes,
+            'next_steps' => $session->next_steps,
+            'share_next_steps' => $session->share_next_steps,
+            'not_held_reason' => $session->not_held_reason?->value,
+            'rescheduled_from_ulid' => $session->rescheduledFrom?->ulid,
+            'intervention_ulids' => $session->interventions->pluck('ulid')->sort()->values()->all(),
+            'participants' => $session->participants
+                ->sortBy('id')
+                ->map(fn (TimetableActivitySessionParticipant $participant): array => [
+                    'student' => $this->supportStudentBlock($participant->student),
+                    'presence' => $participant->presence->value,
+                    'observation' => $participant->observation,
+                    'share' => $participant->share_with_class_teachers,
+                ])
+                ->values()
+                ->all(),
         ];
     }
 

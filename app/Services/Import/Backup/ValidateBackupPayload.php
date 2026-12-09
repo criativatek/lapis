@@ -40,8 +40,11 @@ use App\Models\ResultsAnalysisNote;
 use App\Models\ResultState;
 use App\Models\SelfAssessmentFilledBy;
 use App\Models\SelfAssessmentStatus;
+use App\Models\SessionNotHeldReason;
+use App\Models\SessionPresence;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
+use App\Models\SupportModality;
 use App\Models\TeacherAbsenceReason;
 use App\Models\TeacherStrikeSituation;
 use App\Models\TimetableActivityKind;
@@ -2642,7 +2645,7 @@ class ValidateBackupPayload
             return [];
         }
 
-        $allowedKeys = ['ulid', 'author_email', 'kind', 'title', 'class_ulid', 'day_of_week', 'starts_at', 'ends_at', 'starts_on', 'ends_on', 'numbering_enabled', 'numbering_start'];
+        $allowedKeys = ['ulid', 'author_email', 'kind', 'title', 'class_ulid', 'day_of_week', 'starts_at', 'ends_at', 'starts_on', 'ends_on', 'numbering_enabled', 'numbering_start', 'modality', 'location', 'participants'];
         $seenUlids = [];
         $validated = [];
 
@@ -2698,12 +2701,21 @@ class ValidateBackupPayload
         $numberingOk = is_bool($numberingEnabled)
             && is_int($numberingStart) && $numberingStart >= 1 && $numberingStart <= 9999;
 
+        // Schema v34 (E13, incremento D): a support's modality, place and participants.
+        // Absent ⇒ none (a backup ≤33). Present but malformed is refused, never guessed.
+        $modality = $row['modality'] ?? null;
+        $location = $row['location'] ?? null;
+        $participants = $this->validSupportParticipants($row['participants'] ?? [], sessionRows: false);
+        $supportOk = ($modality === null || (is_string($modality) && SupportModality::tryFrom($modality) !== null))
+            && ($location === null || (is_string($location) && mb_strlen($location, 'UTF-8') <= 80))
+            && $participants !== null;
+
         // A date that is present but malformed is not «open»: it would widen
         // the validity window in silence.
         $datesOk = (($row['starts_on'] ?? null) === null || $startsOn !== null)
             && (($row['ends_on'] ?? null) === null || $endsOn !== null);
 
-        $valid = $datesOk && $numberingOk && $this->isUlid($ulid)
+        $valid = $datesOk && $numberingOk && $supportOk && $this->isUlid($ulid)
             && $kind !== null
             && $title !== null && $title !== '' && mb_strlen($title, 'UTF-8') <= 60
             && $classUlidResult['ok']
@@ -2731,7 +2743,83 @@ class ValidateBackupPayload
             'ends_on' => $endsOn,
             'numbering_enabled' => $numberingEnabled,
             'numbering_start' => $numberingStart,
+            'modality' => $modality,
+            'location' => is_string($location) && trim($location) !== '' ? trim($location) : null,
+            'participants' => $participants,
         ];
+    }
+
+    /**
+     * Schema v34 — the participants of a support (`sessionRows: false`: student, entry
+     * and exit dates) or of one session (`sessionRows: true`: student, presence, the
+     * individual observation and whether it is shared with the class teachers). `null`
+     * when ANY entry is malformed, or the same student appears twice in a session: the
+     * line is refused as a whole, never half-restored.
+     *
+     * @return list<array<string, mixed>>|null
+     */
+    private function validSupportParticipants(mixed $entries, bool $sessionRows): ?array
+    {
+        if ($entries === null || $entries === []) {
+            return [];
+        }
+
+        if (! is_array($entries) || ! array_is_list($entries) || count($entries) > 60) {
+            return null;
+        }
+
+        $valid = [];
+        $seen = [];
+
+        foreach ($entries as $entry) {
+            $student = is_array($entry) && is_array($entry['student'] ?? null) ? $entry['student'] : null;
+            $code = $student['pseudonym_code'] ?? null;
+            $name = $student['display_name'] ?? null;
+
+            if ($student === null
+                || ! $this->isUlid($student['ulid'] ?? null)
+                || ! is_string($code) || $code === '' || mb_strlen($code) > 32
+                || ($name !== null && (! is_string($name) || mb_strlen($name) > 120))) {
+                return null;
+            }
+
+            $block = ['ulid' => $student['ulid'], 'pseudonym_code' => $code, 'display_name' => $name === '' ? null : $name];
+
+            if ($sessionRows) {
+                $presence = is_string($entry['presence'] ?? null) ? SessionPresence::tryFrom($entry['presence']) : null;
+                $observation = $entry['observation'] ?? null;
+                $share = $entry['share'] ?? false;
+
+                if ($presence === null || isset($seen[$student['ulid']])
+                    || ($observation !== null && (! is_string($observation) || mb_strlen($observation) > 2000))
+                    || ! is_bool($share)) {
+                    return null;
+                }
+
+                $seen[$student['ulid']] = true;
+                $valid[] = [
+                    'student' => $block,
+                    'presence' => $presence->value,
+                    'observation' => is_string($observation) && trim($observation) !== '' ? $observation : null,
+                    'share' => $share,
+                ];
+
+                continue;
+            }
+
+            $startsOn = $this->calendarDate($entry['starts_on'] ?? null);
+            $endsOn = $this->calendarDate($entry['ends_on'] ?? null);
+
+            if ($startsOn === null
+                || (($entry['ends_on'] ?? null) !== null && $endsOn === null)
+                || ($endsOn !== null && $endsOn < $startsOn)) {
+                return null;
+            }
+
+            $valid[] = ['student' => $block, 'starts_on' => $startsOn, 'ends_on' => $endsOn];
+        }
+
+        return $valid;
     }
 
     /**
@@ -2877,7 +2965,7 @@ class ValidateBackupPayload
             return [];
         }
 
-        $allowedKeys = ['ulid', 'author_email', 'activity_ulid', 'activity_kind', 'activity_title', 'class_ulid', 'occurs_on', 'starts_at', 'ends_at', 'summary', 'status', 'sequence_number'];
+        $allowedKeys = ['ulid', 'author_email', 'activity_ulid', 'activity_kind', 'activity_title', 'class_ulid', 'occurs_on', 'starts_at', 'ends_at', 'summary', 'status', 'sequence_number', 'duration_minutes', 'next_steps', 'share_next_steps', 'not_held_reason', 'rescheduled_from_ulid', 'intervention_ulids', 'participants'];
         $seenUlids = [];
         $seenNaturalKeys = [];
         $validated = [];
@@ -2937,10 +3025,30 @@ class ValidateBackupPayload
         $summary = $row['summary'] ?? null;
         $number = $row['sequence_number'] ?? null;
 
+        // Schema v34 (E13, incremento D): the intervention diary. All optional; a
+        // backup ≤33 carries none of it.
+        $duration = $row['duration_minutes'] ?? null;
+        $nextSteps = $row['next_steps'] ?? null;
+        $shareNextSteps = $row['share_next_steps'] ?? false;
+        $reasonRaw = $row['not_held_reason'] ?? null;
+        $reason = is_string($reasonRaw) ? SessionNotHeldReason::tryFrom($reasonRaw) : null;
+        $rescheduledFromResult = $this->optionalUlidOrInvalidate($row['rescheduled_from_ulid'] ?? null);
+        $rescheduledFrom = $rescheduledFromResult['ok'] ? $rescheduledFromResult['value'] : null;
+        $interventionUlids = $row['intervention_ulids'] ?? [];
+        $participants = $this->validSupportParticipants($row['participants'] ?? [], sessionRows: true);
+        $diaryOk = ($duration === null || (is_int($duration) && $duration >= 1 && $duration <= 1440))
+            && ($nextSteps === null || (is_string($nextSteps) && mb_strlen($nextSteps, 'UTF-8') <= 4000))
+            && is_bool($shareNextSteps)
+            && ($reasonRaw === null || $reason !== null)
+            && $rescheduledFromResult['ok']
+            && is_array($interventionUlids) && count($interventionUlids) <= 20
+            && collect($interventionUlids)->every(fn (mixed $value): bool => $this->isUlid($value))
+            && $participants !== null;
+
         $realDate = $occursOn !== null
             && checkdate((int) substr($occursOn, 5, 2), (int) substr($occursOn, 8, 2), (int) substr($occursOn, 0, 4));
 
-        $valid = $this->isUlid($ulid)
+        $valid = $this->isUlid($ulid) && $diaryOk
             && $kind !== null && $status !== null
             && $title !== null && $title !== '' && mb_strlen($title, 'UTF-8') <= 60
             && $activityUlidResult['ok'] && $classUlidResult['ok']
@@ -2972,7 +3080,15 @@ class ValidateBackupPayload
             'status' => $status->value,
             // A number only means something on a session done: anywhere else it
             // is dropped, exactly as leaving «realizada» clears it.
-            'sequence_number' => $status === TimetableActivitySessionStatus::Done ? $number : null,
+            'sequence_number' => $status->wasHeld() ? $number : null,
+            'duration_minutes' => $duration,
+            'next_steps' => is_string($nextSteps) && trim($nextSteps) !== '' ? $nextSteps : null,
+            'share_next_steps' => $shareNextSteps,
+            // A reason only means something on a session that was not held.
+            'not_held_reason' => $status === TimetableActivitySessionStatus::NotHeld ? $reason?->value : null,
+            'rescheduled_from_ulid' => $rescheduledFrom,
+            'intervention_ulids' => array_values(array_unique(array_map('strval', $interventionUlids))),
+            'participants' => $participants,
         ];
     }
 

@@ -22,6 +22,8 @@ use Illuminate\Support\Carbon;
  * @property int $organization_id
  * @property int $user_id
  * @property TimetableActivityKind $kind
+ * @property SupportModality|null $modality
+ * @property string|null $location
  * @property string $title
  * @property int|null $class_id
  * @property int $day_of_week
@@ -32,7 +34,7 @@ use Illuminate\Support\Carbon;
  * @property bool $numbering_enabled
  * @property int $numbering_start
  */
-#[Fillable(['user_id', 'kind', 'title', 'class_id', 'day_of_week', 'starts_at', 'ends_at', 'starts_on', 'ends_on', 'numbering_enabled', 'numbering_start'])]
+#[Fillable(['user_id', 'kind', 'modality', 'location', 'title', 'class_id', 'day_of_week', 'starts_at', 'ends_at', 'starts_on', 'ends_on', 'numbering_enabled', 'numbering_start'])]
 class TimetableActivity extends Model
 {
     use BelongsToOrganization, HasUlids;
@@ -66,6 +68,7 @@ class TimetableActivity extends Model
     {
         return [
             'kind' => TimetableActivityKind::class,
+            'modality' => SupportModality::class,
             'day_of_week' => 'integer',
             'starts_on' => 'date',
             'ends_on' => 'date',
@@ -99,6 +102,17 @@ class TimetableActivity extends Model
     public function sessions(): HasMany
     {
         return $this->hasMany(TimetableActivitySession::class);
+    }
+
+    /**
+     * Os alunos participantes deste apoio, com as datas de entrada e de saída
+     * (E13, EE08).
+     *
+     * @return HasMany<TimetableActivityParticipant, $this>
+     */
+    public function participants(): HasMany
+    {
+        return $this->hasMany(TimetableActivityParticipant::class);
     }
 
     /**

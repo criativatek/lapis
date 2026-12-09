@@ -247,8 +247,12 @@ class ExecuteDataImport
 
             // Schema v17 — the exporter's own non-teaching activities. Only
             // needs the classes map; authorship was proved in the plan.
+            // Schema v34 — the SAME resolver for activities and sessions: a student that
+            // several supports share is created once, with no class.
+            $supportStudents = app(SupportStudentResolver::class);
             $timetableActivitiesCreated = $this->timetableActivitiesWriter->write(
                 $rows['timetable_activities'] ?? [], $classModels['byUlid'],
+                $canonical['timetable_activities'] ?? [], $studentModels['byUlid'], $organization, $supportStudents,
             );
 
             // Schema v19 — the per-session records, AFTER the activities: each
@@ -256,6 +260,7 @@ class ExecuteDataImport
             $timetableActivitySessionsCreated = $this->timetableActivitySessionsWriter->write(
                 $rows['timetable_activity_occurrences'] ?? [], $classModels['byUlid'],
                 $this->timetableActivitiesWriter->idsByUlid,
+                $canonical['timetable_activity_occurrences'] ?? [], $studentModels['byUlid'], $organization, $supportStudents,
             );
 
             // Schema v15 — after the logbook records, whose new ulids the

@@ -51,7 +51,7 @@ final class ItemState
 
     public static function forSession(string $status, CarbonImmutable $startsAt, CarbonImmutable $endsAt, CarbonImmutable $now): string
     {
-        if ($status === TimetableActivitySessionStatus::Done->value || $status === TimetableActivitySessionStatus::NotHeld->value) {
+        if (in_array($status, [TimetableActivitySessionStatus::Done->value, TimetableActivitySessionStatus::Partial->value, TimetableActivitySessionStatus::NotHeld->value], true)) {
             return self::DONE;
         }
 

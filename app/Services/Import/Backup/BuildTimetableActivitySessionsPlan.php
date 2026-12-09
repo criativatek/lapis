@@ -38,6 +38,7 @@ class BuildTimetableActivitySessionsPlan
      * @param  array<int, array<string, mixed>>  $sessionsIn
      * @param  Collection<string, array<string, mixed>>  $classesByUlid
      * @param  array<int, array<string, mixed>>  $activityRows  the plan rows of `timetable_activities`
+     * @param  Collection<string, array<string, mixed>>|null  $studentsByUlid  the plan rows of the file's own students
      * @return array{rows: array{timetable_activity_occurrences: array<int, array<string, mixed>>}}
      */
     public function build(
@@ -46,7 +47,9 @@ class BuildTimetableActivitySessionsPlan
         User $actor,
         Collection $classesByUlid,
         array $activityRows,
+        ?Collection $studentsByUlid = null,
     ): array {
+        $studentsByUlid ??= collect();
         $ulids = collect($sessionsIn)->pluck('ulid');
 
         $existingByUlid = $ulids->isEmpty()
@@ -60,7 +63,7 @@ class BuildTimetableActivitySessionsPlan
         $naturalKeys = $this->naturalKeyIndex($actor, $destination);
         $activityIds = $this->restorableActivities($activityRows);
 
-        $rows = collect($sessionsIn)->map(function (array $row) use ($actor, $classesByUlid, $existingByUlid, $elsewhere, $naturalKeys, $activityIds): array {
+        $rows = collect($sessionsIn)->map(function (array $row) use ($actor, $classesByUlid, $existingByUlid, $elsewhere, $naturalKeys, $activityIds, $destination, $studentsByUlid): array {
             $ulid = $row['ulid'];
 
             // 1. The author first — before anything about the destination.
@@ -98,6 +101,14 @@ class BuildTimetableActivitySessionsPlan
                 return ['ulid' => $ulid, 'classification' => 'existing', 'reason' => null, 'existing_id' => $match];
             }
 
+            // 3b. Per-student lines (schema v34): not restored into an institution, and
+            // a student the restore cannot bring back refuses the line — never the file.
+            $verdict = SupportParticipantsVerdict::check($row['participants'] ?? [], $destination, $studentsByUlid);
+
+            if ($verdict !== null) {
+                return ['ulid' => $ulid] + $verdict;
+            }
+
             // 4. New. The class is a reference only: kept when it can be
             // resolved in this plan, dropped otherwise. The activity is kept
             // (by its source ulid) only when it is restorable too.
@@ -117,9 +128,12 @@ class BuildTimetableActivitySessionsPlan
                 'occurs_on' => $row['occurs_on'],
                 'starts_at' => $row['starts_at'],
                 'ends_at' => $row['ends_at'],
-                'summary' => $row['summary'],
+                // O sumário de uma sessão COM alunos não viaja na pré-visualização: o escritor lê-o do instantâneo.
+                'summary' => ($row['participants'] ?? []) === [] ? $row['summary'] : null,
                 'status' => $row['status'],
                 'sequence_number' => $row['sequence_number'],
+                'status_held' => in_array($row['status'], ['done', 'partial'], true),
+                'participants_count' => count($row['participants'] ?? []),
                 'notice' => null,
             ];
         })->values()->all();

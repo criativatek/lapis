@@ -4,13 +4,16 @@ namespace App\Http\Controllers;
 
 use App\Actions\Timetable\ReconcileActivitySessions;
 use App\Actions\Timetable\RemoveTimetableActivity;
+use App\Actions\Timetable\SyncActivityParticipants;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Http\Requests\Timetable\RemoveTimetableActivityRequest;
 use App\Http\Requests\Timetable\TimetableActivityRequest;
 use App\Models\TimetableActivity;
+use App\Models\TimetableActivityKind;
 use App\Models\TimetableActivitySession;
 use App\Models\User;
 use App\Services\Lessons\ScheduleChangeNotice;
+use App\Services\Timetable\SupportScheduleOverlap;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +30,10 @@ use Inertia\Inertia;
  *
  * Editar o bloco nunca apaga nem desloca uma sessão com registos; eliminá-lo,
  * havendo sessões com registos, fecha-o em vez de o apagar.
+ *
+ * APOIOS (E13, EE08): o mesmo bloco, com modalidade, local e participantes. A
+ * lista de participantes só se toca quando o pedido a traz. Um apoio que
+ * coincide com uma aula do próprio professor guarda-se na mesma e avisa.
  */
 class TimetableActivityController extends Controller implements HasMiddleware
 {
@@ -35,6 +42,8 @@ class TimetableActivityController extends Controller implements HasMiddleware
     public function __construct(
         protected ReconcileActivitySessions $reconcile,
         protected RemoveTimetableActivity $remove,
+        protected SyncActivityParticipants $participants,
+        protected SupportScheduleOverlap $overlap,
     ) {}
 
     /**
@@ -49,9 +58,16 @@ class TimetableActivityController extends Controller implements HasMiddleware
     {
         $this->refuseDuringImpersonation($request);
 
-        TimetableActivity::create($this->attributes($request) + ['user_id' => $this->user($request)->getKey()]);
+        $activity = DB::transaction(function () use ($request): TimetableActivity {
+            $activity = TimetableActivity::create($this->attributes($request) + ['user_id' => $this->user($request)->getKey()]);
+
+            $this->syncParticipants($request, $activity);
+
+            return $activity;
+        });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Atividade adicionada ao horário.']);
+        $this->flashOverlap($request, $activity);
 
         return back();
     }
@@ -64,6 +80,7 @@ class TimetableActivityController extends Controller implements HasMiddleware
         // registos. As que têm ficam onde estavam, e o professor é avisado.
         $preserved = DB::transaction(function () use ($request, $timetableActivity): Collection {
             $timetableActivity->update($this->attributes($request, $timetableActivity));
+            $this->syncParticipants($request, $timetableActivity);
 
             return $this->reconcile->afterEdit($timetableActivity);
         });
@@ -79,6 +96,8 @@ class TimetableActivityController extends Controller implements HasMiddleware
 
         if ($notice !== null) {
             Inertia::flash('scheduleNotice', ['message' => $notice]);
+        } else {
+            $this->flashOverlap($request, $timetableActivity);
         }
 
         return back();
@@ -120,6 +139,14 @@ class TimetableActivityController extends Controller implements HasMiddleware
 
         return [
             'kind' => $validated['kind'],
+            // Modalidade e local só existem num apoio a alunos; sem a chave no pedido
+            // o que já está guardado não se toca.
+            'modality' => $validated['kind'] === TimetableActivityKind::StudentSupport->value
+                ? ($request->exists('modality') ? ($validated['modality'] ?? null) : $current?->modality?->value)
+                : null,
+            'location' => $validated['kind'] === TimetableActivityKind::StudentSupport->value
+                ? ($request->exists('location') ? $this->cleanText($validated['location'] ?? null) : $current?->location)
+                : null,
             'title' => trim((string) $validated['title']),
             'class_id' => $request->schoolClass()?->getKey(),
             'day_of_week' => $validated['day_of_week'],
@@ -132,6 +159,49 @@ class TimetableActivityController extends Controller implements HasMiddleware
             'numbering_enabled' => (bool) ($validated['numbering_enabled'] ?? ($current === null ? false : $current->numbering_enabled)),
             'numbering_start' => (int) ($validated['numbering_start'] ?? ($current === null ? 1 : $current->numbering_start)),
         ];
+    }
+
+    private function cleanText(mixed $text): ?string
+    {
+        $clean = is_string($text) ? trim($text) : '';
+
+        return $clean === '' ? null : $clean;
+    }
+
+    /**
+     * Os participantes do apoio, quando o pedido traz a lista. Só o autor
+     * escreve (a política já o garantiu) e só alunos que ele alcança.
+     */
+    private function syncParticipants(TimetableActivityRequest $request, TimetableActivity $activity): void
+    {
+        $entries = $request->participantEntries();
+
+        if ($entries !== null) {
+            $this->participants->sync($activity, $this->user($request), $entries);
+        }
+    }
+
+    /**
+     * O aviso (não uma recusa) de que um apoio coincide com uma aula do próprio.
+     */
+    private function flashOverlap(TimetableActivityRequest $request, TimetableActivity $activity): void
+    {
+        if ($activity->kind !== TimetableActivityKind::StudentSupport) {
+            return;
+        }
+
+        $notice = $this->overlap->notice($activity->title, $this->overlap->lessonsOverlapping(
+            $this->user($request),
+            (int) $activity->day_of_week,
+            $activity->starts_at,
+            $activity->ends_at,
+            $activity->starts_on?->toDateString(),
+            $activity->ends_on?->toDateString(),
+        ));
+
+        if ($notice !== null) {
+            Inertia::flash('scheduleNotice', ['message' => $notice]);
+        }
     }
 
     protected function user(Request $request): User
