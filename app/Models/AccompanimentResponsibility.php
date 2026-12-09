@@ -35,6 +35,25 @@ enum AccompanimentResponsibility: string
     }
 
     /**
+     * Esta responsabilidade implica, por natureza, sessões de apoio marcadas no
+     * horário? É a ÚNICA regra que decide o aviso «Ainda sem apoio marcado no
+     * horário» (decisão de 2026-12-09): o apoio direto e a coadjuvação em sala
+     * têm sessões; a tutoria, a direção de turma, a coordenação do plano e a
+     * consulta não ganham um aviso por não terem horário.
+     *
+     * É uma PROPOSTA que o responsável do produto pode alargar
+     * (docs/educacao-especial-decisoes.md, adenda de 2026-12-09): mudar a lista
+     * muda o aviso em todo o lado, porque não há outro sítio que o decida.
+     */
+    public function involvesSupportSessions(): bool
+    {
+        return match ($this) {
+            self::DirectSupport, self::CoTeaching => true,
+            self::Tutoring, self::ClassDirection, self::PlanCoordination, self::Consultation => false,
+        };
+    }
+
+    /**
      * @return list<array{value: string, label: string}>
      */
     public static function options(): array

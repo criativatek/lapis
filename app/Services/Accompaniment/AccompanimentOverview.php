@@ -226,10 +226,12 @@ final class AccompanimentOverview
     }
 
     /**
-     * Os acompanhamentos de APOIO DIRETO cujo aluno não está em nenhum apoio
-     * marcado do próprio (a decorrer ou por começar). Só este tipo de
-     * responsabilidade implica apoios no horário: a tutoria ou a consulta não
-     * ganham um «aviso» por não terem horário.
+     * Os acompanhamentos cuja responsabilidade IMPLICA sessões de apoio
+     * (`AccompanimentResponsibility::involvesSupportSessions`: apoio direto e
+     * coadjuvação em sala) e cujo aluno não está em nenhum apoio marcado do
+     * próprio (a decorrer ou por começar). A tutoria, a direção de turma, a
+     * coordenação do plano e a consulta não ganham um «aviso» por não terem
+     * horário.
      *
      * @param  Collection<int, Accompaniment>  $accompaniments
      * @param  list<int>  $studentIds
@@ -251,7 +253,7 @@ final class AccompanimentOverview
             ->all();
 
         return array_values($accompaniments
-            ->filter(fn (Accompaniment $accompaniment): bool => $accompaniment->responsibility === AccompanimentResponsibility::DirectSupport
+            ->filter(fn (Accompaniment $accompaniment): bool => $accompaniment->responsibility->involvesSupportSessions()
                 && ! in_array((int) $accompaniment->student_id, $scheduled, true))
             ->map(fn (Accompaniment $accompaniment): array => [
                 'ulid' => $accompaniment->ulid,
