@@ -69,6 +69,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   sobre outros alunos; o responsável da organização que não acompanha não lê nenhum conteúdo.
 - Nada disto entra na inteligência artificial, em emails, notificações ou pesquisas.
 
+### Corrigido
+
+- **Quem acompanha um aluno** passa a ler também os próximos passos que o autor de uma sessão marcou
+  como partilhados (nunca os outros).
+- **Uma atividade de outra pessoa ou inexistente** responde da mesma forma ao registar uma sessão,
+  sem revelar se existe.
+- **Formulário de atividade e de apoio:** todos os campos e botões com a altura mínima de toque em
+  ecrãs estreitos; datas de reagendamento escritas por extenso.
+
 ## [0.229.0] — 2026-12-09
 
 > **Acompanhamento: a base.** Passa a ser possível acompanhar um aluno fora das turmas que se

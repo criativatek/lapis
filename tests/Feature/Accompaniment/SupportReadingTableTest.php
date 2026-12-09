@@ -148,8 +148,11 @@ class SupportReadingTableTest extends TestCase
         $response->assertInertia(fn ($page) => $page->has('supports', 1)->where('supports.0.modality_label', 'Apoio em grupo')->where('supports.0.professional', 'Autora do Apoio')
             ->has('interventions', 2));
 
-        // O que NÃO lê: outro aluno, sumário, próximos passos do outro autor, local.
-        foreach (['OBS-DOIS-PRIVADA', 'OBS-DOIS-NAO-PARTILHADA', 'Aluna Dois', 'SUMARIO-PRIVADO', 'PASSOS-PRIVADOS', 'PASSOS-PARTILHADOS', 'LOCAL-SALA-SECRETA'] as $text) {
+        // E os próximos passos que o autor marcou como partilhados — nunca os outros.
+        $this->assertStringContainsString('PASSOS-PARTILHADOS', $body);
+
+        // O que NÃO lê: outro aluno, sumário, próximos passos não partilhados do outro autor, local.
+        foreach (['OBS-DOIS-PRIVADA', 'OBS-DOIS-NAO-PARTILHADA', 'Aluna Dois', 'SUMARIO-PRIVADO', 'PASSOS-PRIVADOS', 'LOCAL-SALA-SECRETA'] as $text) {
             $this->assertStringNotContainsString($text, $body, "O acompanhante posterior não devia ler {$text}.");
         }
     }
@@ -274,7 +277,7 @@ class SupportReadingTableTest extends TestCase
 
         // Registar numa atividade alheia: 404 a quem está na mesma organização, «não existe» a quem está fora.
         $this->actAs($this->unrelated, $this->school)->post('/acompanhamento/diario/sessoes', ['activity_ulid' => $this->support->ulid, 'occurs_on' => '2026-10-20', 'action' => 'done'])->assertNotFound();
-        $this->actAs($outsider, $own)->post('/acompanhamento/diario/sessoes', ['activity_ulid' => $this->support->ulid, 'occurs_on' => '2026-10-20', 'action' => 'done'])->assertSessionHasErrors('activity_ulid');
+        $this->actAs($outsider, $own)->post('/acompanhamento/diario/sessoes', ['activity_ulid' => $this->support->ulid, 'occurs_on' => '2026-10-20', 'action' => 'done'])->assertNotFound();
 
         // Nada mudou: a sessão do autor continua intacta.
         $this->assertSame('done', $this->sessionOf($this->school, $this->support, '2026-10-13')->status->value);

@@ -251,7 +251,13 @@ const title = computed(() =>
                 </DialogDescription>
             </DialogHeader>
 
-            <form class="space-y-3" @submit.prevent="submit">
+            <!-- Alvos de toque de pelo menos 44 px em ecrãs estreitos, em TODOS os campos e
+                 botões do formulário (também os do Horário); em ecrãs largos, o tamanho de sempre. -->
+            <form
+                class="space-y-3 [&_button:not([role=checkbox])]:min-h-11 [&_input:not([type=checkbox])]:min-h-11 [&_select]:min-h-11 sm:[&_button:not([role=checkbox])]:min-h-9 sm:[&_input:not([type=checkbox])]:min-h-9 sm:[&_select]:min-h-9"
+                data-testid="timetable-activity-form"
+                @submit.prevent="submit"
+            >
                 <div class="grid items-start gap-3 sm:grid-cols-2">
                     <div class="grid gap-1.5">
                         <Label for="timetable-activity-kind">Tipo</Label>
@@ -473,7 +479,7 @@ const title = computed(() =>
                                     (form.numbering_enabled = value === true)
                             "
                         />
-                        <Label for="timetable-activity-numbering"
+                        <Label for="timetable-activity-numbering" class="flex min-h-11 items-center sm:min-h-0"
                             >Numerar as sessões</Label
                         >
                     </div>

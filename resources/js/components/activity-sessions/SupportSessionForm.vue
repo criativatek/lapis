@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { Textarea } from '@/components/ui/textarea';
-import { supportSessionWasHeld } from '@/lib/activitySessions';
+import { activitySessionDateLabel, supportSessionWasHeld } from '@/lib/activitySessions';
 import type {
     ActivitySessionAction,
     SupportOption,
@@ -314,14 +314,14 @@ const hasStudents = computed(() => props.session.participants.length > 0);
             class="rounded-md border border-dashed p-3 text-sm text-muted-foreground"
             data-testid="support-rescheduled-from"
         >
-            Sessão reagendada: era a de {{ session.rescheduled_from.date }}.
+            Sessão reagendada: era a de {{ activitySessionDateLabel(session.rescheduled_from.date) }}.
         </p>
         <p
             v-if="session.rescheduled_to"
             class="rounded-md border border-dashed p-3 text-sm text-muted-foreground"
             data-testid="support-rescheduled-to"
         >
-            Reagendada para {{ session.rescheduled_to.date }},
+            Reagendada para {{ activitySessionDateLabel(session.rescheduled_to.date) }},
             {{ session.rescheduled_to.start_time }}–{{ session.rescheduled_to.end_time }}.
         </p>
 

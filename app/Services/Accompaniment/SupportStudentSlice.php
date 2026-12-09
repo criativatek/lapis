@@ -130,8 +130,10 @@ final class SupportStudentSlice
                     'presence' => $row->presence->value,
                     'presence_label' => $row->presence->label(),
                     'observation' => $row->observation,
-                    // Os próximos passos da sessão são do autor: só ele os lê aqui.
-                    'next_steps' => $own ? $session->next_steps : null,
+                    // Os próximos passos da sessão são do autor; quem acompanha o aluno
+                    // só os lê quando o autor os marcou como partilhados (decisão do
+                    // responsável do produto, incremento D).
+                    'next_steps' => $own || $session->share_next_steps ? $session->next_steps : null,
                 ];
             })
             ->all());

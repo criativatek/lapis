@@ -70,7 +70,7 @@ const absent = computed(
             Não realizada: {{ session.not_held_reason_label }}
         </p>
         <p v-if="session.rescheduled_to" class="text-xs text-muted-foreground">
-            Reagendada para {{ session.rescheduled_to.date }}.
+            Reagendada para {{ activitySessionDateLabel(session.rescheduled_to.date) }}.
         </p>
 
         <div class="flex flex-wrap gap-2">

@@ -124,6 +124,21 @@ describe('accompaniment/Supports', () => {
         wrapper.unmount();
     });
 
+    it('gives every field and button of the support form a 44 px target on narrow screens', async () => {
+        const wrapper = mount(Supports, { props: props({ activities: [] }), attachTo: document.body });
+
+        await wrapper.find('[data-add-support]').trigger('click');
+
+        const form = document.body.querySelector('[data-testid="timetable-activity-form"]') as HTMLFormElement;
+
+        for (const rule of ['[&_button:not([role=checkbox])]:min-h-11', '[&_input:not([type=checkbox])]:min-h-11', '[&_select]:min-h-11', 'sm:[&_select]:min-h-9']) {
+            expect(form.classList.contains(rule)).toBe(true);
+        }
+
+        expect(document.body.querySelector('label[for="timetable-activity-numbering"]')?.classList.contains('min-h-11')).toBe(true);
+        wrapper.unmount();
+    });
+
     it('edits through the accompaniment endpoint and sends the complete list of students', async () => {
         formSubmits.length = 0;
         const wrapper = mount(Supports, { props: props(), attachTo: document.body });
