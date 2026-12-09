@@ -18,7 +18,10 @@ use App\Models\EvidenceKind;
 use App\Models\HomeworkStatus;
 use App\Models\InstrumentStatus;
 use App\Models\InstrumentStudentComment;
+use App\Models\InterventionAdequacy;
+use App\Models\InterventionDecision;
 use App\Models\InterventionEffectiveness;
+use App\Models\InterventionImplementation;
 use App\Models\InterventionStatus;
 use App\Models\InterventionTargetType;
 use App\Models\LessonNotHeldCause;
@@ -233,7 +236,7 @@ class ValidateBackupPayload
             ], function (array $row) use (&$rowIssues): ?array {
                 return $this->validInterventionRow($row, $rowIssues);
             }),
-            'intervention_reviews' => $this->whitelistRows($decoded, 'intervention_reviews', ['ulid', 'intervention_ulid', 'reviewed_on', 'effectiveness', 'notes', 'reviewed_by_email'], function (array $row) use (&$rowIssues): ?array {
+            'intervention_reviews' => $this->whitelistRows($decoded, 'intervention_reviews', ['ulid', 'intervention_ulid', 'reviewed_on', 'effectiveness', 'implementation', 'adequacy', 'decision', 'notes', 'reviewed_by_email'], function (array $row) use (&$rowIssues): ?array {
                 return $this->validInterventionReviewRow($row, $rowIssues);
             }),
 
@@ -1640,6 +1643,11 @@ class ValidateBackupPayload
             'intervention_ulid' => $interventionUlid,
             'reviewed_on' => $row['reviewed_on'],
             'effectiveness' => InterventionEffectiveness::tryFrom((string) $effectiveness)?->value,
+            // v31. Absent in an older backup => null («não avaliada»); a value
+            // outside the closed list is dropped to null, never guessed.
+            'implementation' => InterventionImplementation::tryFrom((string) ($row['implementation'] ?? ''))?->value,
+            'adequacy' => InterventionAdequacy::tryFrom((string) ($row['adequacy'] ?? ''))?->value,
+            'decision' => InterventionDecision::tryFrom((string) ($row['decision'] ?? ''))?->value,
             'notes' => $this->nullableString($row['notes'] ?? null),
             'reviewed_by_email' => $this->nullableString($row['reviewed_by_email'] ?? null),
         ];

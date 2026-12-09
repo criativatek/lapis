@@ -27,10 +27,12 @@ use App\Services\Assessment\RemovedDomainContext;
 use App\Services\Assessment\WriteInstrumentResults;
 use App\Services\Audit\AuditLog;
 use App\Services\Import\Correction\WriteLapisGrid;
+use App\Services\Interventions\AssessmentAdaptations;
 use App\Support\Assessment\CorrectionWorkflowException;
 use App\Support\Assessment\EnrollmentNotAcceptingAssessmentsException;
 use App\Support\Assessment\InstrumentValidationException;
 use App\Support\Assessment\ScoreExceedsMaximumException;
+use App\Support\Entitlements\Entitlements;
 use App\Support\Help\HelpArticle;
 use App\Support\Help\HelpCenter;
 use App\Support\Tenancy\CurrentOrganization;
@@ -243,6 +245,7 @@ class InstrumentController extends Controller
         )->all();
 
         return Inertia::render('instruments/Edit', [
+            ...$this->assessmentAdaptationsProp($instrument),
             'can_delete' => ! $this->hasRecordedResults($instrument),
             'instrument' => [
                 'ulid' => $instrument->ulid,
@@ -629,6 +632,7 @@ class InstrumentController extends Controller
         );
 
         return Inertia::render('instruments/Grid', [
+            ...$this->assessmentAdaptationsProp($instrument),
             // Questions without a domain never reach the engine, so a grid full
             // of marks can still say «Por classificar» on every row. The grid
             // says why and offers the one step that fixes it — a domain per
@@ -1159,6 +1163,36 @@ class InstrumentController extends Controller
      * "Reverter anulação" (Task 4) brings it back. Shared by edit(), update(),
      * and saveScores().
      */
+    /**
+     * «N alunos desta turma têm adaptações à avaliação»: uma leitura derivada
+     * das medidas abertas (ver AssessmentAdaptations), só com designações.
+     *
+     * A chave só existe quando há algo a mostrar — nas turmas sem adaptações,
+     * ou sem o módulo Estratégias e Medidas, a página fica exatamente como era.
+     * Quem pode VER a turma vê o aviso (os observadores incluídos); nunca é
+     * escrito em páginas públicas, exportações nem contextos de IA.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    protected function assessmentAdaptationsProp(Instrument $instrument): array
+    {
+        if (! app(Entitlements::class)->canRead('interventions')) {
+            return [];
+        }
+
+        $adaptations = app(AssessmentAdaptations::class)->forClass(
+            $instrument->schoolClass,
+            $instrument->applied_on,
+            elementDated: true,
+        );
+
+        if ($adaptations['count'] === 0 && $adaptations['class_wide'] === []) {
+            return [];
+        }
+
+        return ['assessmentAdaptations' => $adaptations];
+    }
+
     protected function ensureNotCancelled(Instrument $instrument): void
     {
         abort_if(

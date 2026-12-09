@@ -261,7 +261,7 @@ class GenerateDataExport
             ->orderBy('id')
             ->get();
 
-        // Schema v31 (E13) — the exporter's OWN accompaniments, and only theirs: a
+        // Schema v32 (E13) — the exporter's OWN accompaniments, and only theirs: a
         // colleague's, or the ones an institution's head assigned to somebody else,
         // never travel in this file, whatever the exporter's role. The students
         // reached ONLY through them (no class of the exporter) travel inside the
@@ -2020,7 +2020,7 @@ class GenerateDataExport
     }
 
     /**
-     * Schema v31 (E13) — the exporter's own accompaniments. Never carries `id`,
+     * Schema v32 (E13) — the exporter's own accompaniments. Never carries `id`,
      * `organization_id`, `user_id`, `student_id`, `assigned_by` nor `ended_by`: the
      * professional travels as the exporter's email, the student as a block with
      * its ulid, pseudonym and identification.
@@ -2424,6 +2424,11 @@ class GenerateDataExport
             'intervention_ulid' => $refs['interventionsById']->get($review->intervention_id)?->ulid,
             'reviewed_on' => $review->reviewed_on->toDateString(),
             'effectiveness' => $review->effectiveness?->value,
+            // v31: three optional, independent elements of a review. The grounds
+            // of a decision are `notes`, which already travels.
+            'implementation' => $review->implementation?->value,
+            'adequacy' => $review->adequacy?->value,
+            'decision' => $review->decision?->value,
             'notes' => $review->notes,
             'reviewed_by_email' => $this->authorEmail($review->reviewed_by, $refs),
         ];
@@ -2772,7 +2777,7 @@ class GenerateDataExport
      * @param  Collection<int, AssessmentMoment>|null  $assessmentMoments
      * @param  array<string, string>  $sheetBlockOf  Pauta ulid => the zip entry that holds its payload
      * @param  bool  $omitSheets  leave out the Pautas and the moments, whole (they did not fit)
-     * @param  array<int, array<string, mixed>>  $accompanimentRows  schema v31: the exporter's own accompaniments
+     * @param  array<int, array<string, mixed>>  $accompanimentRows  schema v32: the exporter's own accompaniments
      */
     protected function technicalBackup(
         Organization $organization,
@@ -2971,7 +2976,7 @@ class GenerateDataExport
             'timetable_activities' => $timetableActivities->map(fn (TimetableActivity $activity): array => $this->timetableActivityRow($activity, $user, $refs))->values(),
 
             // Schema v19 — the exporter's own per-session records of them.
-            // Schema v31 (E13) — the exporter's own accompaniments. Restorable only into
+            // Schema v32 (E13) — the exporter's own accompaniments. Restorable only into
             // a PERSONAL organization, for the same account; an institution's
             // assignments are the destination's state and are never restored.
             'accompaniments' => $accompanimentRows,

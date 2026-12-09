@@ -257,4 +257,38 @@ describe('reports/class-documents/MeasuresMap.vue', () => {
         expect(wrapper.text()).toContain('Ainda não leciona nenhuma turma.');
         expect(wrapper.find('select').exists()).toBe(false);
     });
+
+    it('draws the adaptations section only when the document carries it, with designations only', () => {
+        const without = mountMap();
+        expect(without.find('[data-testid="adaptations-section"]').exists()).toBe(false);
+
+        const wrapper = mountMap({
+            filters: { implemented: true, planned: true, adaptations: true },
+            document: makeDocument({
+                adaptations: {
+                    title: 'Adaptações à avaliação da turma',
+                    students: [{ number: 2, name: 'Rui Costa', adaptations: ['Tempo suplementar'] }],
+                    class_wide: ['Leitura de enunciados'],
+                    count: 1,
+                    is_empty: false,
+                    empty_message: 'Sem adaptações.',
+                    criteria: 'Só a designação.',
+                },
+            }),
+        });
+        const section = wrapper.find('[data-testid="adaptations-section"]');
+
+        expect(section.text()).toContain('Adaptações à avaliação da turma');
+        expect(section.text()).toContain('N.º 2 · Rui Costa');
+        expect(section.text()).toContain('Tempo suplementar');
+        expect(section.text()).toContain('Para toda a turma: Leitura de enunciados');
+    });
+
+    it('keeps the addresses as they were unless the adaptations are asked for, and carries the flag when they are', () => {
+        const plain = mountMap();
+        expect(plain.find('a[href*="/pdf"]').attributes('href')).not.toContain('adaptacoes');
+
+        const asked = mountMap({ filters: { implemented: true, planned: true, adaptations: true } });
+        expect(asked.find('a[href*="/pdf"]').attributes('href')).toContain('&adaptacoes=1');
+    });
 });

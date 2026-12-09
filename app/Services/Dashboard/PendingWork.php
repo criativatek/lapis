@@ -337,6 +337,12 @@ final class PendingWork
                 'support_measure_level' => $intervention->support_measure_level,
                 'class' => $context->classSummary($class),
                 'href' => route('interventions.show', [$class, 'needs_review' => 1]),
+                // «Vigência terminada»: só aparece quando é verdade, para que o
+                // resto das medidas a rever fique exatamente como estava. A
+                // medida não é fechada — pede-se só que seja revista.
+                ...($intervention->validityEnded($context->now)
+                    ? ['validity_ended' => true, 'expected_end_on' => $intervention->expected_end_on?->toDateString()]
+                    : []),
             ];
         }
 

@@ -129,6 +129,51 @@ class PendingWorkTest extends TestCase
     }
 
     #[Test]
+    public function a_measure_past_its_end_of_validity_is_pending_once_and_is_not_closed(): void
+    {
+        $ana = $this->enroll('Ana Costa');
+        $this->inTenant($this->organization, function () use ($ana): void {
+            $base = [
+                'class_id' => $this->schoolClass->id, 'enrollment_id' => $ana->id, 'academic_period_id' => $this->firstPeriod->id,
+                'target_type' => InterventionTargetType::Student, 'domain_relation' => InterventionDomainRelation::None,
+                'intervention_type' => 'other', 'purpose' => 'recovery', 'description' => 'Apoio.', 'started_on' => '2026-09-01',
+                'status' => InterventionStatus::InProgress,
+            ];
+            // Vigência terminada e data de revisão também vencida: UMA só entrada.
+            $both = Intervention::create($base + ['title' => 'Vencida nas duas', 'expected_end_on' => '2026-10-15', 'review_on' => '2026-10-20']);
+            $both->participants()->attach($ana->id);
+            $ended = Intervention::create($base + ['title' => 'Só vigência', 'expected_end_on' => '2026-10-10']);
+            $ended->participants()->attach($ana->id);
+            // Revista depois do fim: a indicação já foi respondida.
+            $answered = Intervention::create($base + ['title' => 'Já revista', 'expected_end_on' => '2026-10-10']);
+            $answered->participants()->attach($ana->id);
+            $answered->reviews()->create(['reviewed_on' => '2026-10-12', 'notes' => 'Revista.']);
+            // Ainda dentro da vigência, e vigência terminada mas fechada.
+            Intervention::create($base + ['title' => 'Dentro da vigência', 'expected_end_on' => '2026-11-30']);
+            Intervention::create(array_merge($base, ['title' => 'Concluída', 'expected_end_on' => '2026-10-10', 'status' => InterventionStatus::Concluded, 'concluded_on' => '2026-10-11']));
+        });
+
+        $pending = $this->within(fn () => app(PendingWork::class)->for($this->context()));
+
+        $titles = array_column($pending['reviews'], 'title');
+        sort($titles);
+        $this->assertSame(['Só vigência', 'Vencida nas duas'], $titles);
+        $this->assertSame(2, $pending['per_class'][$this->schoolClass->id]['reviews']);
+
+        $byTitle = array_column($pending['reviews'], null, 'title');
+        $this->assertTrue($byTitle['Só vigência']['validity_ended']);
+        $this->assertSame('2026-10-10', $byTitle['Só vigência']['expected_end_on']);
+
+        // A medida não fechou sozinha.
+        $this->inTenant($this->organization, function (): void {
+            $this->assertSame(
+                InterventionStatus::InProgress,
+                Intervention::where('title', 'Só vigência')->firstOrFail()->status,
+            );
+        });
+    }
+
+    #[Test]
     public function a_base_account_keeps_everything_but_the_summaries(): void
     {
         $this->lessonFor($this->schoolClass, '2026-10-23 10:00:00');

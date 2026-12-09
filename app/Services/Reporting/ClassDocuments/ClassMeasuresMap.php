@@ -10,6 +10,8 @@ use App\Models\SchoolClass;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
 use App\Services\Documents\DocumentIdentity;
+use App\Services\Interventions\AssessmentAdaptations;
+use App\Support\Interventions\MeasuresReachingEnrollment;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
 
@@ -51,12 +53,15 @@ use Illuminate\Support\Str;
  */
 class ClassMeasuresMap
 {
-    public function __construct(protected DocumentIdentity $identity) {}
+    public function __construct(
+        protected DocumentIdentity $identity,
+        protected AssessmentAdaptations $adaptations,
+    ) {}
 
     /**
      * @return array<string, mixed>
      */
-    public function build(SchoolClass $class, bool $showImplemented, bool $showPlanned): array
+    public function build(SchoolClass $class, bool $showImplemented, bool $showPlanned, bool $showAdaptations = false): array
     {
         $class->loadMissing(['subject', 'academicYear', 'organization.identity']);
 
@@ -158,6 +163,32 @@ class ClassMeasuresMap
             'is_empty' => $students === []
                 && $classWide['implemented'] === []
                 && $classWide['planned'] === [],
+            // «Adaptações à avaliação da turma»: só quando pedida, para que o
+            // documento habitual fique exatamente como era.
+            ...($showAdaptations ? ['adaptations' => $this->adaptations($class)] : []),
+        ];
+    }
+
+    /**
+     * A secção operacional «Adaptações à avaliação da turma»: os alunos com
+     * adaptações abertas hoje e só a designação de cada uma (AssessmentAdaptations).
+     * Respeita `available_for_reports`, como o resto deste documento, porque
+     * este documento pode sair da aplicação.
+     *
+     * @return array<string, mixed>
+     */
+    protected function adaptations(SchoolClass $class): array
+    {
+        $found = $this->adaptations->forClass($class, respectReportFlag: true);
+
+        return [
+            'title' => __('Adaptações à avaliação da turma'),
+            'students' => $found['students'],
+            'class_wide' => $found['class_wide'],
+            'count' => $found['count'],
+            'is_empty' => $found['count'] === 0 && $found['class_wide'] === [],
+            'empty_message' => __('Não existem adaptações à avaliação abertas para os alunos desta turma.'),
+            'criteria' => __('Adaptações de medidas planeadas ou em curso, com início e vigência a decorrer hoje. Só a designação; não inclui medidas concluídas, suspensas ou canceladas.'),
         ];
     }
 
@@ -239,25 +270,13 @@ class ClassMeasuresMap
     }
 
     /**
-     * Who the measure names: the pivot, and for a single-student measure whose
-     * pivot is empty (older rows) the legacy `enrollment_id`. Never inferred
-     * from a NULL.
+     * Who the measure names — the shared rule, see MeasuresReachingEnrollment.
      *
      * @return list<int>
      */
     protected function participantIds(Intervention $intervention): array
     {
-        $ids = $intervention->participants->pluck('id')->map(fn ($id): int => (int) $id)->all();
-
-        if (
-            $ids === []
-            && $intervention->target_type === InterventionTargetType::Student
-            && $intervention->enrollment_id !== null
-        ) {
-            return [(int) $intervention->enrollment_id];
-        }
-
-        return array_values($ids);
+        return MeasuresReachingEnrollment::participantIds($intervention);
     }
 
     /**

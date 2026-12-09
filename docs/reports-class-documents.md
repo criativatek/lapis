@@ -149,11 +149,11 @@ documento e liga diretamente a Estratégias e Medidas para o corrigir.
   valor dos grupos). Turma inteira → bloco próprio, uma vez, e não conta alunos
   «com medidas». Grupo → em cada participante ainda ativo, assinalado «em
   grupo». Aluno que saiu → não aparece.
-  *Dívida encontrada, fora desta fatia:* `StudentReportSource::interventionFacts()`
-  e `BuildStudentProgress` ainda leem `enrollment_id IS NULL` como «turma
-  inteira», pelo que uma medida de **grupo** aparece no relatório individual e
-  no Acompanhamento de qualquer aluno da turma, mesmo de quem não está no grupo.
-  O mapa não herda esse defeito; corrigi-lo é trabalho próprio.
+  *Dívida encontrada nesta fatia, corrigida no incremento B da E13:*
+  `StudentReportSource::interventionFacts()`, `BuildStudentProgress` e o relatório
+  de turma liam `enrollment_id IS NULL` como «turma inteira». Passaram todos a
+  usar a regra única `MeasuresReachingEnrollment` (a mesma do mapa): uma medida de
+  **grupo** só chega aos seus participantes.
 - **Aluno em várias turmas:** cada medida pertence a uma `class_id`; o mapa de
   uma turma nunca lê medidas de outra, incluindo turmas de apoio.
 - **Designação: só nomes do catálogo, nunca texto do professor.**
@@ -173,6 +173,20 @@ número de processo, fotografia, blind index, ids ou ULIDs. Das medidas: sem
 descrição, motivo, objetivo, estratégia em texto livre, acompanhamentos,
 eficácia, datas, domínio ou autor. Os nomes só são desencriptados para os
 alunos que aparecem no mapa. Nenhuma IA é chamada.
+
+### Secção opcional «Adaptações à avaliação da turma»
+
+Uma variante do mesmo documento, **desligada por omissão** (`?adaptacoes=1`, tanto
+no ecrã como no PDF; o resto do documento fica exatamente como era). Lista os
+alunos ativos com adaptações à avaliação abertas hoje — medidas «Planeada» ou «Em
+curso» cuja vigência não terminou — e, à parte, as adaptações para toda a turma.
+**Só a designação do catálogo**; respeita `available_for_reports` (é um documento
+que sai da aplicação) e leva o critério impresso. O mesmo cálculo
+(`AssessmentAdaptations`) alimenta o aviso discreto «N alunos desta turma têm
+adaptações à avaliação» da grelha de correção e do formulário do elemento de
+avaliação, recolhido por omissão, visível a quem pode ver a turma (observadores
+incluídos), ausente quando não há nada a mostrar e nunca presente em páginas
+públicas, exportações nem contextos de IA. Número de consultas constante.
 
 ### Contagens
 

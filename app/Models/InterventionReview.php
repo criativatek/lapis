@@ -18,10 +18,13 @@ use Illuminate\Support\Carbon;
  * @property int $intervention_id
  * @property Carbon $reviewed_on
  * @property InterventionEffectiveness|null $effectiveness
+ * @property InterventionImplementation|null $implementation
+ * @property InterventionAdequacy|null $adequacy
+ * @property InterventionDecision|null $decision
  * @property string|null $notes
  * @property int|null $reviewed_by
  */
-#[Fillable(['intervention_id', 'reviewed_on', 'effectiveness', 'notes', 'reviewed_by'])]
+#[Fillable(['intervention_id', 'reviewed_on', 'effectiveness', 'implementation', 'adequacy', 'decision', 'notes', 'reviewed_by'])]
 class InterventionReview extends Model
 {
     use BelongsToOrganization, HasUlids;
@@ -39,6 +42,9 @@ class InterventionReview extends Model
         return [
             'reviewed_on' => 'date',
             'effectiveness' => InterventionEffectiveness::class,
+            'implementation' => InterventionImplementation::class,
+            'adequacy' => InterventionAdequacy::class,
+            'decision' => InterventionDecision::class,
         ];
     }
 }

@@ -7,7 +7,7 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (31) is what GenerateDataExport writes today. Version 31 (E13) adds the
+ * CURRENT (32) is what GenerateDataExport writes today. Version 32 (E13) adds the
  * `accompaniments` collection — the exporter's OWN accompaniments (`Accompaniment`): `ulid`,
  * `professional_email`, a `student` block (`ulid`, `pseudonym_code`, `display_name` — the
  * identification as its author chose it, null for a pseudonym-only student or one the exporter
@@ -15,8 +15,15 @@ namespace App\Support\Import\Backup;
  * `shared_note`. Restorable only into a PERSONAL organization, for the same account; an
  * institution's assignments are the destination's state and are never restored (the preview
  * reports them as not restored). A student the file does not carry is created without any
- * enrolment. Absent in a backup ≤30 ⇒ zero accompaniments, never an error; v31 is refused by
- * earlier code (unsupported newer), which would otherwise drop them in silence. Version 30 adds
+ * enrolment. Absent in a backup ≤31 ⇒ zero accompaniments, never an error; v32 is refused by
+ * earlier code (unsupported newer), which would otherwise drop them in silence.
+ *
+ * Version 31 adds, to an
+ * `intervention_reviews` row, three optional and independent elements — `implementation`,
+ * `adequacy` and `decision` (closed lists, null when not recorded; the grounds of a decision are
+ * the review's own `notes`). A backup ≤30 reads them as null and restores as before; v31 is refused by
+ * earlier code (unsupported newer), which would otherwise drop the decisions in silence.
+ * Version 30 adds
  * `assessment_profiles[].archived_at` (ISO 8601 or null): an archived profile stays archived after a
  * restore, so it is not suggested again for new uses. Absent in a backup ≤29 ⇒ null (not archived),
  * and nothing else changes; v30 is refused by earlier code (unsupported newer), which would otherwise
@@ -197,7 +204,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 31;
+    public const int CURRENT = 32;
 
     public const int MINIMUM_SUPPORTED = 2;
 

@@ -364,7 +364,7 @@ Todas as chaves são `restrict`: nem um aluno nem uma conta desaparecem levando 
 - **Encerramento de conta de um membro de uma instituição**: os acompanhamentos que tinha
   na instituição terminam (motivo `account_closed`, sem causador) e **ficam com o texto**,
   como história da instituição; a conta deixa de poder autenticar-se.
-- **Exportação e backup** (esquema v31): só os do exportador, em qualquer estado; o aluno
+- **Exportação e backup** (esquema v32): só os do exportador, em qualquer estado; o aluno
   sem turma viaja no bloco da linha, só com pseudónimo se o exportador já não lhe chega.
   **Restauro**: numa conta pessoal, para a mesma conta; numa instituição, não
   (`docs/backup-schema.md`).

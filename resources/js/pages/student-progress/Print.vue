@@ -129,6 +129,7 @@ type InterventionRow = {
     started_on: string;
     domain: string | null;
     is_individual: boolean;
+    is_group?: boolean;
     purpose_label: string | null;
     frequency: string | null;
     tracking_indicator: string | null;
@@ -560,7 +561,7 @@ function dimensionClass(state: string): string {
                         <strong>{{ row.title }}</strong>
                         <template v-if="row.purpose_label"> · {{ row.purpose_label }}</template>
                         <template v-if="row.domain"> · {{ row.domain }}</template>
-                        · {{ row.status }} · {{ row.is_individual ? 'dirigida a este aluno' : 'dirigida à turma' }}
+                        · {{ row.status }} · {{ row.is_group ? 'dirigida a um grupo em que participa' : row.is_individual ? 'dirigida a este aluno' : 'dirigida à turma' }}
                         <br />
                         <span class="doc-sub">
                             Início: {{ longDate(row.started_on) }}

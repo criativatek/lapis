@@ -268,7 +268,9 @@ class WritePedagogicalRecords
             $review = new InterventionReview;
             $review->forceFill([
                 'ulid' => $this->writableUlid($row), 'intervention_id' => $interventionId, 'reviewed_on' => $row['reviewed_on'],
-                'effectiveness' => $row['effectiveness'], 'notes' => $row['notes'], 'reviewed_by' => $row['reviewed_by'],
+                'effectiveness' => $row['effectiveness'], 'implementation' => $row['implementation'] ?? null,
+                'adequacy' => $row['adequacy'] ?? null, 'decision' => $row['decision'] ?? null,
+                'notes' => $row['notes'], 'reviewed_by' => $row['reviewed_by'],
             ]);
             $review->save();
             $created++;

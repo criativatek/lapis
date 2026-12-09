@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 31 (atual) | `Supported` | Como a v30, acrescentando `accompaniments` (E13, incremento C): os **acompanhamentos de quem exporta** — a relação entre o profissional e um aluno (`ulid`, `professional_email`, o bloco `student`, `responsibility`, `starts_on`, `ends_on`, `ended_at`, `purpose`, `shared_note`). Só saem os do exportador e só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** não se restauram — as atribuições são o estado do destino — e a pré-visualização di-lo. Um aluno que o exportador só alcança pelo acompanhamento (sem turma sua) viaja dentro da linha, com a identificação que quem o registou escolheu, e restaura-se **sem inscrição**. Ausente num backup v≤30 ⇒ zero acompanhamentos, nunca um erro. Um backup v31 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os acompanhamentos em silêncio. Ver [Acompanhamentos (schema v31)](#acompanhamentos-schema-v31) |
+| 32 (atual) | `Supported` | Como a v31, acrescentando `accompaniments` (E13, incremento C): os **acompanhamentos de quem exporta** — a relação entre o profissional e um aluno (`ulid`, `professional_email`, o bloco `student`, `responsibility`, `starts_on`, `ends_on`, `ended_at`, `purpose`, `shared_note`). Só saem os do exportador e só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** não se restauram — as atribuições são o estado do destino — e a pré-visualização di-lo. Um aluno que o exportador só alcança pelo acompanhamento (sem turma sua) viaja dentro da linha, com a identificação que quem o registou escolheu, e restaura-se **sem inscrição**. Ausente num backup v≤31 ⇒ zero acompanhamentos, nunca um erro. Um backup v32 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os acompanhamentos em silêncio. Ver [Acompanhamentos (schema v31)](#acompanhamentos-schema-v32) |
+| 31 | `LegacyCompatible` | Como a v30, acrescentando três elementos opcionais e independentes a cada revisão de uma medida (`intervention_reviews[]`, D11): `implementation` (`as_planned`, `partially`, `not_implemented`, `undetermined`), `adequacy` (`adequate`, `partly_adequate`, `no_longer_adequate`, `undetermined`) e `decision` (`maintain`, `reformulate`, `reinforce`, `reduce`, `cease`, `propose_another`), todos `null` quando não registados (= «não avaliada», nunca um valor negativo). O fundamento da decisão é `notes`, que já viajava. Um valor fora da lista fechada é descartado para `null`, nunca adivinhado. `interventions[].expected_end_on` (fim previsto) já viajava e passa a ser escrito pelos formulários. Ausentes num backup v≤30 ⇒ `null`, e nada mais muda; o valor legado `effectiveness = needs_reformulation` restaura-se como está. Um backup v31 é recusado por código anterior (`UnsupportedNewer`): senão descartaria as decisões em silêncio |
 | 30 | `LegacyCompatible` | Como a v29, acrescentando `assessment_profiles[].archived_at` (data ISO 8601, ou `null`): um **perfil arquivado** continua arquivado depois do restauro e não volta a ser sugerido para novas utilizações (9.3 de `docs/product-direction.md`). É um facto do perfil, não de uma versão: arquivar a **versão disponível** é o estado `retired` em `assessment_profile_versions[].status`, que o esquema já transportava. Quem arquivou não viaja, só o facto. Ausente num backup v≤29 ⇒ `null` (não arquivado), e nada mais muda. Um backup v30 é recusado por código anterior (`UnsupportedNewer`): senão descartaria o campo em silêncio e voltaria a sugerir um perfil arquivado |
 | 29 | `LegacyCompatible` | Como a v28, acrescentando a **origem `legacy_conversion`** aos momentos de consolidação (`assessment_moments[].origin`): o cabeçalho que integra uma Pauta guardada ou uma avaliação intercalar anteriores à consolidação, sem tocar no conteúdo — E08, conclusão (histórico anterior). Não há campos novos. Um momento convertido tem **exatamente uma pauta** (em `period_sheet_ulid` ou `accumulated_sheet_ulid`, conforme a leitura, a outra nula) **ou** a intercalar, versão 1, nunca `year_final` nem retificação; a fundamentação diz `legacy: true`. Um backup v≤28 restaura como antes (e, no fim, a conversão integra as Pautas e intercalares soltas que trouxe). Um backup v29 é recusado por código anterior (`UnsupportedNewer`). Ver [Histórico anterior à consolidação (schema v29)](#hist%C3%B3rico-anterior-%C3%A0-consolida%C3%A7%C3%A3o-schema-v29) |
 | 28 | `LegacyCompatible` | Como a v27, acrescentando às **pautas guardadas** o intervalo de um momento personalizado: `evaluation_sheet_exports[].interval_starts_on` e `interval_ends_on` — E08, conclusão (intervalos personalizados). Ambas nulas ou ambas datas com início ≤ fim; coerentes com `payload.interval` e com o momento que as guarda (`custom`, o mesmo intervalo, data de referência = data final). Um backup v25 a v27 (sem esses campos) restaura como antes. Um backup v28 é recusado por código anterior (`UnsupportedNewer`). Ver [Intervalo personalizado (schema v28)](#intervalo-personalizado-schema-v28) |
@@ -60,10 +61,10 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 | 3 | `LegacyCompatible` | Só turmas/alunos/inscrições com `enrolled_on`; elementos de avaliação e classificações não existiam ainda no formato — linhas que os precisassem seriam `unsupported` |
 | 2 | `LegacyCompatible` | Como a 3, mas sem `enrollments[].enrolled_on` — uma inscrição sem essa data não pode ser **criada** em segurança |
 | < 2 | `Invalid` | Ficheiro recusado por inteiro |
-| > 31 | `UnsupportedNewer` | Ficheiro recusado por inteiro — backup de uma versão do Lapispro mais recente do que este código entende |
+| > 32 | `UnsupportedNewer` | Ficheiro recusado por inteiro — backup de uma versão do Lapispro mais recente do que este código entende |
 
 `App\Support\Import\Backup\BackupSchemaCompatibility` é a única fonte desta
-tabela em código (`CURRENT = 31`, `MINIMUM_SUPPORTED = 2`). Não existe
+tabela em código (`CURRENT = 32`, `MINIMUM_SUPPORTED = 2`). Não existe
 ramificação em nenhum ponto do pipeline com base em `schema_version` — cada
 coleção nova simplesmente está ausente (`?? []`) num backup mais antigo, e o
 pipeline trata "ausente" e "vazio" da mesma forma. Um backup v2 ou v3 continua
@@ -129,8 +130,8 @@ aqui em vez de repetidos em cada linha da tabela:
 | `evaluation_sheet_exports`, `assessment_moments` | `ulid` | **Novo na v25.** As Pautas guardadas e os momentos de consolidação. Só `INSERT`, nunca recalculados. Ver [a secção própria](#momentos-de-consolida%C3%A7%C3%A3o-e-pautas-guardadas-schema-v25) |
 | `evidence_records` | `ulid` | "Registos pedagógicos" — um apontamento de diário, nunca entra no cálculo. Distinto de `student_item_scores`, que É avaliação. Um registo que o destino tem **eliminado** (o mesmo `ulid`, `deleted_at` preenchido) é `deleted` — nunca reposto por omissão, e já não faz falhar a importação inteira (issue #61); pode ser recuperado por escolha expressa (ver «Registos eliminados no destino e recuperação expressa»). A descrição pode vir vazia exatamente onde o formulário o aceita (`homework`, `participation`, `incident` — `EvidenceKind::allowsEmptyDescription()`); antes da 0.164.0 esses registos, todos os TPC da grelha incluídos, eram recusados |
 | `record_followup_cases`, `record_followup_confirmations` | `ulid` / chave natural | "Acompanhamento dos registos" (v15). Ver [a secção própria](#acompanhamento-dos-registos-schema-v15) |
-| `accompaniments` | `ulid` | **Novo na v31.** Os acompanhamentos do próprio, com o aluno resolvido **sem precisar de inscrição**. Ver [a secção própria](#acompanhamentos-schema-v31) |
-| `interventions` (+ participantes), `intervention_reviews` | `ulid` | "Estratégias e Medidas". Participantes ligados pelas inscrições já resolvidas |
+| `accompaniments` | `ulid` | **Novo na v32.** Os acompanhamentos do próprio, com o aluno resolvido **sem precisar de inscrição**. Ver [a secção própria](#acompanhamentos-schema-v32) |
+| `interventions` (+ participantes), `intervention_reviews` | `ulid` | "Estratégias e Medidas". Participantes ligados pelas inscrições já resolvidas. Desde a v31 cada revisão leva também `implementation`, `adequacy` e `decision` (ver a tabela de versões) |
 
 ## Documentos
 
@@ -522,10 +523,10 @@ ulid novo, um lembrete v24 da mesma aula ganha, a aula tem de ser `new` ou
 diferente ⇒ `conflict`) — sem depender de haver um sumário `new`. Num backup v24
 o sumário de `content` vazio continua recusado.
 
-## Acompanhamentos (schema v31)
+## Acompanhamentos (schema v32)
 
 O acompanhamento de UM profissional a UM aluno (`App\Models\Accompaniment`, E13,
-incremento C; ver `docs/domain-model.md` §10.11) é exportado e restaurado desde a v31.
+incremento C; ver `docs/domain-model.md` §10.11) é exportado e restaurado desde a v32.
 
 | Campo | Forma | Notas |
 |---|---|---|

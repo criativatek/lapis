@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToOrganization;
 use App\Support\Interventions\InterventionLegalFramework;
 use App\Support\Interventions\LegalMapping;
+use App\Support\Interventions\MeasuresReachingEnrollment;
 use App\Support\Interventions\PedagogicalText;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -223,37 +224,87 @@ class Intervention extends Model
     }
 
     /**
-     * Whether the teacher's own review date has arrived on something still open.
+     * Whether the teacher's own review date has arrived on something still open,
+     * or the measure's stated validity has ended without a review since.
      *
-     * THE DATE IS THE TEACHER'S AND THE ONLY SOURCE OF PENDENCY. There is no
+     * THE DATES ARE THE TEACHER'S AND THE ONLY SOURCE OF PENDENCY. There is no
      * «thirty days without a follow-up» rule anywhere in this module: an
      * intervention that has run quietly since October is not neglected, and a
      * number nobody chose would put a badge on it saying otherwise (§22, §37).
+     * The end of validity is a date the teacher also chose («Fim previsto»): it
+     * never closes the measure, it only asks for a look (see validityEnded()).
      *
      * A concluded, suspended or cancelled intervention is never pending — its
      * review date is history like the rest of it.
      */
     public function needsReview(?CarbonInterface $on = null): bool
     {
-        if ($this->review_on === null || ! $this->status->isOpen()) {
+        if (! $this->status->isOpen()) {
             return false;
         }
 
-        return ! $this->review_on->isAfter(($on ?? Carbon::now())->startOfDay());
+        $today = ($on ?? Carbon::now())->startOfDay();
+
+        if ($this->review_on !== null && ! $this->review_on->isAfter($today)) {
+            return true;
+        }
+
+        return $this->validityEndedUnreviewed($today);
     }
 
     /**
-     * Interventions whose review date has come and gone, and that are still
-     * running.
+     * Whether the stated end of validity has passed on something still open.
+     * A cue, never a state change: the measure is NOT closed automatically.
+     */
+    public function validityEnded(?CarbonInterface $on = null): bool
+    {
+        if ($this->expected_end_on === null || ! $this->status->isOpen()) {
+            return false;
+        }
+
+        return $this->expected_end_on->isBefore(($on ?? Carbon::now())->startOfDay());
+    }
+
+    /**
+     * The end of validity has passed AND nobody has reviewed the measure since.
+     * A review dated on or after the end date answers the cue: the measure
+     * enters the pending list once, and leaves it when the teacher looks at it
+     * (and, if they keep it going, sets a new end date or a review date).
+     */
+    protected function validityEndedUnreviewed(CarbonInterface $today): bool
+    {
+        if (! $this->validityEnded($today)) {
+            return false;
+        }
+
+        return ! $this->reviews->contains(
+            fn (InterventionReview $review): bool => ! $review->reviewed_on->isBefore($this->expected_end_on),
+        );
+    }
+
+    /**
+     * Interventions whose review date has come and gone, or whose validity has
+     * ended with no review since, and that are still running.
      *
      * @param  Builder<Intervention>  $query
      */
     public function scopeNeedingReview(Builder $query, ?CarbonInterface $on = null): void
     {
+        $today = ($on ?? Carbon::now())->startOfDay();
+
         $query
-            ->whereNotNull('review_on')
-            ->whereDate('review_on', '<=', ($on ?? Carbon::now())->startOfDay())
-            ->whereIn('status', [InterventionStatus::New->value, InterventionStatus::InProgress->value]);
+            ->whereIn('status', [InterventionStatus::New->value, InterventionStatus::InProgress->value])
+            ->where(function (Builder $due) use ($today): void {
+                $due
+                    ->where(fn (Builder $date) => $date
+                        ->whereNotNull('review_on')
+                        ->whereDate('review_on', '<=', $today))
+                    ->orWhere(fn (Builder $ended) => $ended
+                        ->whereNotNull('expected_end_on')
+                        ->whereDate('expected_end_on', '<', $today)
+                        ->whereDoesntHave('reviews', fn (Builder $reviews) => $reviews
+                            ->whereColumn('intervention_reviews.reviewed_on', '>=', 'interventions.expected_end_on')));
+            });
     }
 
     /**
@@ -382,19 +433,15 @@ class Intervention extends Model
     }
 
     /**
-     * Interventions that reach a given student: the ones naming them as a
-     * participant, plus every class-wide intervention of their class — a
-     * whole-class action reached them too, even though it names nobody.
+     * Interventions that reach a given student. The ONE answer to «which
+     * measures reach this enrollment?» lives in MeasuresReachingEnrollment;
+     * this scope only exposes it to a query.
      *
      * @param  Builder<Intervention>  $query
      */
     public function scopeForEnrollment(Builder $query, int $enrollmentId): void
     {
-        $query->where(function (Builder $inner) use ($enrollmentId): void {
-            $inner
-                ->whereHas('participants', fn (Builder $participants) => $participants->whereKey($enrollmentId))
-                ->orWhere('target_type', InterventionTargetType::SchoolClass);
-        });
+        MeasuresReachingEnrollment::constrain($query, $enrollmentId);
     }
 
     /**

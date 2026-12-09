@@ -1021,6 +1021,19 @@ está em [educacao-especial-decisoes.md](educacao-especial-decisoes.md#decisões
 Autorizam a implementação dos incrementos A a E do
 [roadmap](educacao-especial-roadmap.md); não autorizam a publicação.
 
+### 8.8 Aplicação — Implementado
+
+Regista-se aqui, por versão, o que cada incremento do [roadmap](educacao-especial-roadmap.md) passou
+a ser no código. Nenhum incremento é publicado sem autorização própria.
+
+**0.227.0 — incremento B (D7, D9, D11).** Há um só leitor de «que medidas chegam a esta inscrição»
+(individual, grupo pelos participantes, turma inteira), usado pelo relatório individual, pela
+«Evolução do aluno», pelas sínteses e pela deduplicação: uma medida de grupo deixou de chegar a quem
+não é do grupo. A medida tem fim de vigência, que nunca a fecha sozinha. A revisão distingue a
+apreciação observada, a implementação, a adequação e a decisão fundamentada, todas opcionais e nunca
+derivadas. As adaptações à avaliação leem-se, por derivação das medidas existentes, no elemento de
+avaliação, na grelha e no Mapa de Medidas, mostrando só designações.
+
 ---
 
 ## 9. Decisões complementares de consolidação (2026-12-08)

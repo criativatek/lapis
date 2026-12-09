@@ -13,10 +13,13 @@ use App\Models\Domain;
 use App\Models\Enrollment;
 use App\Models\EvaluationAdaptationCode;
 use App\Models\Intervention;
+use App\Models\InterventionAdequacy;
 use App\Models\InterventionContext;
+use App\Models\InterventionDecision;
 use App\Models\InterventionDescriptionSource;
 use App\Models\InterventionDomainRelation;
 use App\Models\InterventionEffectiveness;
+use App\Models\InterventionImplementation;
 use App\Models\InterventionOrigin;
 use App\Models\InterventionPurpose;
 use App\Models\InterventionReview;
@@ -306,6 +309,9 @@ class InterventionController extends Controller
             'supportMeasureLevels' => $framework->supportMeasureLevels(),
             'evaluationAdaptations' => $framework->evaluationAdaptations(),
             'effectivenessOptions' => InterventionEffectiveness::options(),
+            'implementationOptions' => InterventionImplementation::options(),
+            'adequacyOptions' => InterventionAdequacy::options(),
+            'decisionOptions' => InterventionDecision::options(),
             'statusOptions' => InterventionStatus::options(),
             // Recuperação / Consolidação / Melhoria (§8) — a real, equally
             // weighted choice of three, never pre-selected: null means «não
@@ -499,6 +505,7 @@ class InterventionController extends Controller
                         'created_batch_ulid' => $batchUlid,
                         ...$reasoning,
                         'review_on' => $validated['review_on'] ?? null,
+                        'expected_end_on' => $validated['expected_end_on'] ?? null,
                         'purpose' => $this->resolvePurpose($validated),
                         'frequency' => $this->resolveFreeText($validated['frequency'] ?? null),
                         'tracking_indicator' => $this->resolveFreeText($validated['tracking_indicator'] ?? null),
@@ -625,6 +632,7 @@ class InterventionController extends Controller
             $intervention->fill([
                 ...$reasoning,
                 'review_on' => $validated['review_on'] ?? null,
+                'expected_end_on' => $validated['expected_end_on'] ?? null,
                 'purpose' => $this->resolvePurpose($validated),
                 'frequency' => $this->resolveFreeText($validated['frequency'] ?? null),
                 'tracking_indicator' => $this->resolveFreeText($validated['tracking_indicator'] ?? null),
@@ -689,8 +697,9 @@ class InterventionController extends Controller
             // Offered when concluding, never required: a teacher who cannot yet
             // say what they observed concludes «sem avaliação registada», which
             // is an honest answer and the only alternative to inventing one
-            // (§43).
-            'effectiveness' => ['nullable', Rule::enum(InterventionEffectiveness::class)],
+            // (§43). Só os valores que uma revisão nova pode escolher: «necessita
+            // de reformulação» passou a ser uma decisão (ver InterventionDecision).
+            'effectiveness' => ['nullable', Rule::enum(InterventionEffectiveness::class)->only(InterventionEffectiveness::selectable())],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
@@ -766,7 +775,15 @@ class InterventionController extends Controller
 
         $validated = $request->validate([
             'reviewed_on' => ['required', 'date'],
-            'effectiveness' => ['nullable', Rule::enum(InterventionEffectiveness::class)],
+            // Só os valores que uma revisão nova pode escolher; o legado
+            // «necessita de reformulação» continua legível nas antigas e é
+            // agora a DECISÃO «reformular».
+            'effectiveness' => ['nullable', Rule::enum(InterventionEffectiveness::class)->only(InterventionEffectiveness::selectable())],
+            // Observação, implementação, adequação e decisão são independentes e
+            // todos opcionais: uma revisão rápida continua a ser só a data.
+            'implementation' => ['nullable', Rule::enum(InterventionImplementation::class)],
+            'adequacy' => ['nullable', Rule::enum(InterventionAdequacy::class)],
+            'decision' => ['nullable', Rule::enum(InterventionDecision::class)],
             'notes' => ['nullable', 'string', 'max:2000'],
             // Recording what was observed is also the natural moment to decide
             // when to look again. Absent means «leave it as it was»; an explicit
@@ -775,10 +792,23 @@ class InterventionController extends Controller
             'clear_review' => ['sometimes', 'boolean'],
         ]);
 
+        // A decisão que não seja «manter» tem de ser fundamentada: o fundamento
+        // é a nota desta revisão.
+        $decision = isset($validated['decision']) ? InterventionDecision::from($validated['decision']) : null;
+
+        if ($decision?->requiresGrounds() === true && trim((string) ($validated['notes'] ?? '')) === '') {
+            throw ValidationException::withMessages([
+                'notes' => __('Escreva o fundamento da decisão «:decision».', ['decision' => mb_strtolower($decision->label())]),
+            ]);
+        }
+
         $review = DB::transaction(function () use ($intervention, $validated): InterventionReview {
             $review = $intervention->reviews()->create([
                 'reviewed_on' => $validated['reviewed_on'],
                 'effectiveness' => $validated['effectiveness'] ?? null,
+                'implementation' => $validated['implementation'] ?? null,
+                'adequacy' => $validated['adequacy'] ?? null,
+                'decision' => $validated['decision'] ?? null,
                 'notes' => $validated['notes'] ?? null,
                 'reviewed_by' => $this->user()->getKey(),
             ]);
@@ -797,6 +827,9 @@ class InterventionController extends Controller
         $this->record('intervention.followup_added', $intervention->refresh(), [
             'reviewed_on' => $validated['reviewed_on'],
             'effectiveness' => $validated['effectiveness'] ?? null,
+            'implementation' => $validated['implementation'] ?? null,
+            'adequacy' => $validated['adequacy'] ?? null,
+            'decision' => $validated['decision'] ?? null,
             'has_note' => ($validated['notes'] ?? null) !== null,
         ]);
 
@@ -896,6 +929,9 @@ class InterventionController extends Controller
                 'nullable', 'string', 'max:5000',
             ],
             'started_on' => ['required', 'date'],
+            // «Fim previsto» / vigência até. Opcional; nunca fecha a medida por
+            // si — só a assinala para rever depois da data (Intervention::validityEnded()).
+            'expected_end_on' => ['nullable', 'date', 'after_or_equal:started_on'],
             // «Rever em». Never required — an intervention a teacher does not
             // plan to revisit is a complete intervention (§38).
             'review_on' => ['nullable', 'date'],
@@ -1378,6 +1414,9 @@ class InterventionController extends Controller
                 : null,
             'started_on' => $intervention->started_on->toDateString(),
             'expected_end_on' => $intervention->expected_end_on?->toDateString(),
+            // A cue, never a state change: the measure stays open until the
+            // teacher decides otherwise.
+            'validity_ended' => $intervention->validityEnded(),
             'concluded_on' => $intervention->concluded_on?->toDateString(),
             'available_for_reports' => $intervention->available_for_reports,
             // Readable, not just written: a record can now say which version of
@@ -1409,6 +1448,15 @@ class InterventionController extends Controller
                 'reviewed_on' => $review->reviewed_on->toDateString(),
                 'effectiveness' => $review->effectiveness?->value,
                 'effectiveness_label' => $review->effectiveness?->label(),
+                // Valor anterior à decisão como campo próprio: lê-se como foi
+                // escrito, com a marca de que é um registo antigo.
+                'effectiveness_legacy' => $review->effectiveness?->isLegacy() === true,
+                'implementation' => $review->implementation?->value,
+                'implementation_label' => $review->implementation?->label(),
+                'adequacy' => $review->adequacy?->value,
+                'adequacy_label' => $review->adequacy?->label(),
+                'decision' => $review->decision?->value,
+                'decision_label' => $review->decision?->label(),
                 'notes' => $review->notes,
             ])->all(),
         ];

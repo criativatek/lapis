@@ -124,6 +124,9 @@ function props(overrides: Record<string, unknown> = {}) {
         supportMeasureLevels: [],
         evaluationAdaptations: [],
         effectivenessOptions: [],
+        implementationOptions: [],
+        adequacyOptions: [],
+        decisionOptions: [],
         statusOptions: [
             { value: 'new', label: 'Planeada' },
             { value: 'in_progress', label: 'Em curso' },
