@@ -106,6 +106,7 @@ class BuildImportPlan
         private readonly BuildDiaryTagsPlan $diaryTagsPlan,
         private readonly BuildAccompanimentSynthesesPlan $synthesesPlan,
         private readonly BuildPedagogicalProfilesPlan $pedagogicalProfilesPlan,
+        private readonly BuildStudentNotebookEntriesPlan $studentNotebookPlan,
     ) {}
 
     /**
@@ -332,6 +333,17 @@ class BuildImportPlan
             $accompaniments['rows']['accompaniments'],
         );
 
+        // Schema v41 (§10.21) — the actor's own pedagogical notebook entries, after the students
+        // and the accompaniments that bring them.
+        $studentNotebook = $this->studentNotebookPlan->build(
+            $canonical['student_notebook_entries'] ?? [],
+            $destination,
+            $actor,
+            $studentsByUlid,
+            $canonical['accompaniments'] ?? [],
+            $accompaniments['rows']['accompaniments'],
+        );
+
         // Schema v21 — the history of the corrections of the exporter's own lesson outcomes:
         // needs the lessons plan, because a correction is only restored with its lesson.
         $lessonOutcomeRectifications = $this->lessonOutcomeRectificationsPlan->build(
@@ -381,6 +393,7 @@ class BuildImportPlan
             $diaryTags['rows'],
             $syntheses['rows'],
             $pedagogicalProfiles['rows'],
+            $studentNotebook['rows'],
             $recordFollowups['rows'],
         );
 

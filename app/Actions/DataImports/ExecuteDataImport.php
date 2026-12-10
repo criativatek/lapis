@@ -78,6 +78,7 @@ class ExecuteDataImport
         private readonly WriteDiaryTags $diaryTagsWriter,
         private readonly WriteAccompanimentSyntheses $synthesesWriter,
         private readonly WritePedagogicalProfiles $pedagogicalProfilesWriter,
+        private readonly WriteStudentNotebookEntries $studentNotebookWriter,
         private readonly AuditLog $audit,
         private readonly CurrentOrganization $currentOrganization,
         private readonly ConvertLegacyAssessmentRecords $legacyConversion,
@@ -299,6 +300,13 @@ class ExecuteDataImport
                 $studentModels['byUlid'], $this->accompanimentsWriter->idsByUlid, $actor,
             );
 
+            // Schema v41 (§10.21) — the actor's own pedagogical notebook entries, AFTER the
+            // students, the classes and the accompaniments their student and context point at.
+            $studentNotebookEntriesCreated = $this->studentNotebookWriter->write(
+                $rows['student_notebook_entries'] ?? [], $canonical['student_notebook_entries'] ?? [],
+                $studentModels['byUlid'], $classModels['byUlid'], $this->accompanimentsWriter->idsByUlid, $actor,
+            );
+
             // Schema v15 — after the logbook records, whose new ulids the
             // declarations point at. Never runs the alert threshold.
             $followupCounts = $this->recordFollowupsWriter->write(
@@ -354,6 +362,7 @@ class ExecuteDataImport
                 'diary_tags_created' => $diaryTagsCreated,
                 'accompaniment_syntheses_created' => $synthesesCreated,
                 'student_pedagogical_profiles_created' => $pedagogicalProfilesCreated,
+                'student_notebook_entries_created' => $studentNotebookEntriesCreated,
                 'timetable_activities_created' => $timetableActivitiesCreated,
                 'timetable_activity_occurrences_created' => $timetableActivitySessionsCreated,
                 'record_followup_cases_created' => $followupCounts['cases'],

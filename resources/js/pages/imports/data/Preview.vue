@@ -178,6 +178,7 @@ const domainGroups: {
             { key: 'diary_tags', label: 'Etiquetas do diário' },
             { key: 'accompaniment_syntheses', label: 'Sínteses de avaliação' },
             { key: 'student_pedagogical_profiles', label: 'Perfis pedagógicos' },
+            { key: 'student_notebook_entries', label: 'Caderneta pedagógica' },
             { key: 'timetable_activities', label: 'Outras atividades' },
             {
                 key: 'timetable_activity_occurrences',
@@ -290,6 +291,10 @@ const summaryGroups: {
             {
                 key: 'student_pedagogical_profiles_created',
                 label: 'Perfis pedagógicos',
+            },
+            {
+                key: 'student_notebook_entries_created',
+                label: 'Registos da caderneta pedagógica',
             },
             {
                 key: 'timetable_activities_created',

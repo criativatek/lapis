@@ -7,7 +7,19 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (39) is what GenerateDataExport writes today. Version 39 (E13, contributo 1, decisão 5 — the
+ * CURRENT (41) is what GenerateDataExport writes today. Version 41 (§10.21 — the students' pedagogical
+ * notebook) adds the `student_notebook_entries` collection: the exporter's OWN LIVE entries (a deleted one
+ * is a decision, not a fact to carry) about the students the file carries — `ulid`, `student_ulid`,
+ * `author_email`, `kind`, `body`, `occurred_on`, `context` (`class` | `accompaniment` | `general`),
+ * `class_ulid` (an exporter's class, in `classes`) or `accompaniment_ulid` (an exporter's accompaniment, in
+ * `accompaniments`), `scope` (`private` | `accompaniment` | `student_teachers`), `created_at`,
+ * `edited_at`. A context the file does not carry is written as `general`. Restorable only into a PERSONAL
+ * organization, for the same account, onto a student this restore writes or finds; the same ulid already
+ * in the destination (deleted ones included) is `existing`, never duplicated; in an institution every row
+ * is `unsupported`, with the reason. On restore a context the destination lacks becomes `general`. Absent
+ * in a backup ≤40 ⇒ none, never an error; v41 is refused by earlier code. (Version 40 is reserved for
+ * another change; this code reads a v40 file as any earlier one.)
+ * Version 39 (E13, contributo 1, decisão 5 — the
  * pedagogical profile) adds the `student_pedagogical_profiles` collection: per student the file carries
  * (a student of the exporter's classes or of one of their accompaniments), ONLY the parts the exporter
  * wrote last — `ulid`, `student_ulid`, `author_email`, `interests` and `interests_updated_at`,
@@ -271,7 +283,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 39;
+    public const int CURRENT = 41;
 
     public const int MINIMUM_SUPPORTED = 2;
 
