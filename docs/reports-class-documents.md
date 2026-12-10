@@ -740,8 +740,13 @@ que congela, a derivação, a autoria e os renderizadores de PDF e Word. O que o
   os mesmos nos três.
 - **Cabeçalho e fecho**: o documento identifica o aluno (como estava ao finalizar, `context.student`), assina
   «Profissional responsável» e fecha «Síntese finalizada por …».
-- **Acesso e rotas**: `ReportPolicy` tem a regra própria (quem acompanha hoje o aluno lê; só o autor, enquanto
-  acompanha, escreve), as rotas vivem em `acompanhamento/sinteses/…` (`AccompanimentSynthesisController`) e
+- **Conteúdo cifrado em repouso, só neste tipo**: `report_sections.body`, `.generated_body` e `.data` e
+  `reports.document` passam pelo cast `ProtectedReportContent`, que cifra quando a linha é de uma síntese (nas
+  colunas JSON, uma string JSON com o conteúdo cifrado) e lê sempre em claro. Os outros tipos guardam e leem
+  exatamente como antes; o hash do documento continua a ser o do documento em claro.
+- **Acesso e rotas**: `ReportPolicy` tem a regra própria (quem acompanha hoje o aluno lê; só o autor escreve,
+  enquanto o acompanhamento em que preparou o rascunho estiver em vigor; o autor que já não acompanha continua a
+  ler as suas enquanto a história do aluno lhe for visível), as rotas vivem em `acompanhamento/sinteses/…` (`AccompanimentSynthesisController`) e
   `Report::resolveRouteBindingQuery` impede `reports/{report}` de resolver uma síntese — incluindo
   «Aperfeiçoar redação». Nenhuma secção é reescrevível (`SectionCatalogue::NOT_REWRITABLE`).
 

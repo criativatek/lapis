@@ -1454,24 +1454,50 @@ letivos do intervalo. Foram registadas 6 sessões: 3 realizadas, 1 parcialmente 
 (motivos: Docente ausente — 1). […] Nas 4 sessões realizadas, total ou parcialmente, o aluno esteve presente
 em 2, com presença parcial em 1 e ausente em 1.»*
 
-**Quem** (`ReportPolicy`, lida no pedido, sem cache). Ler, exportar e derivar: quem **acompanha hoje** o aluno
-(o autor e os outros profissionais). Editar, regenerar, finalizar e eliminar o rascunho: **só o autor, enquanto
-acompanha**. Quem deixa de acompanhar perde o acesso a **todas**, também às que escreveu — a história fica para
-quem acompanha depois, com a autoria original (D8); numa conta pessoal o titular recupera-as ao voltar a
-acompanhar e leva as finalizadas na exportação pessoal. Os professores das turmas e o responsável da
-organização **nunca** têm acesso (podem receber o documento pelos meios do próprio profissional; a aplicação não
-o partilha). A todos os outros, 404. As rotas `reports/{report}` nunca resolvem uma síntese
-(`Report::resolveRouteBindingQuery`): nem a lista, nem os modelos, nem «Aperfeiçoar redação» de Relatórios lhe
-chegam.
+**Quem** (`ReportPolicy`, lida no pedido, sem cache):
 
-**Armazenamento.** Como os outros relatórios: texto em `report_sections` e, ao finalizar, em
-`reports.document`, com o mesmo tratamento que o motor dá ao conteúdo de qualquer relatório.
+| Quem | O que pode |
+|---|---|
+| Quem **acompanha hoje** o aluno (o autor e os outros profissionais) | Abrir, exportar e derivar todas as sínteses do aluno |
+| O **autor**, enquanto o acompanhamento em que preparou o rascunho (a âncora) estiver em vigor | Editar, regenerar, repor, finalizar e eliminar o rascunho |
+| O **autor cujo acompanhamento terminou**, enquanto a história dos acompanhamentos do aluno lhe for visível (`StudentAccess::mayReadAccompanimentHistory`, adenda C1 — hoje, enquanto leciona uma turma do aluno) | Abrir as **suas** sínteses, só para ler; exportar as **finalizadas**; eliminar os **seus rascunhos**. Nunca editar, finalizar nem derivar (uma nova versão precisa de um acompanhamento vigente que a ancore). Encontra-as na história, na linha do seu acompanhamento terminado (`AccompanimentNotice::previous`, só as do próprio) |
+| Antigos profissionais que **não são autores**, ou sem essa história; professores das turmas; responsável da organização; outra organização | Nada: 404 |
+
+Um rascunho cuja âncora terminou fica **só de leitura**, também para o autor que continua a acompanhar o aluno
+noutro acompanhamento: a página diz porquê, e uma síntese nova ancora-se no acompanhamento em vigor. **O autor
+pode eliminar esse rascunho**, enquanto o puder abrir: um rascunho não é um documento assinado, ninguém mais o
+pode concluir, e apagá-lo é guardar menos dados sobre o aluno. Uma finalizada nunca se elimina. A história fica
+para quem acompanha depois, com a autoria original (D8); numa conta pessoal o titular leva as finalizadas na
+exportação pessoal. Os professores das turmas e o responsável da organização podem receber o documento pelos
+meios do próprio profissional; a aplicação não o partilha. As rotas `reports/{report}` nunca resolvem uma
+síntese (`Report::resolveRouteBindingQuery`): nem a lista, nem os modelos, nem «Aperfeiçoar redação» de
+Relatórios lhe chegam.
+
+**Armazenamento: cifrado em repouso.** Uma síntese copia textos que no acompanhamento só existem cifrados —
+objetivos, observações, próximos passos, a identificação do aluno —; por isso o seu conteúdo também se guarda
+cifrado (`App\Casts\ProtectedReportContent`, `App\Support\Reporting\SealedReportContent`), com o prefixo
+`lapis-enc:v1:` do sumário protegido:
+
+| Coluna | Numa síntese |
+|---|---|
+| `report_sections.body`, `.generated_body` | Texto cifrado |
+| `report_sections.data` (as tabelas de factos) | Coluna JSON: guarda **uma string JSON** com o JSON cifrado — continua a ser JSON válido em MySQL |
+| `reports.document` (o documento congelado) | Idem |
+| `reports.title`, `.scope_label`, `.options`, datas, estado | Em claro: é o envelope, sem o nome do aluno nem texto dos registos |
+
+Quem decide é o tipo (`reports.type`) e, nas secções, a chave (`synthesis_*` só existe nas sínteses). **Os
+relatórios de turma não mudam**: texto e JSON em claro, no formato de sempre, sem migração de dados. O **hash**
+do documento finalizado calcula-se sobre o documento **em claro** (`Report::hashFor`), não sobre a cifra (que tem
+um vetor aleatório): continua a provar o conteúdo e a verificar-se em `isIntact()`. Ler pelo modelo devolve sempre
+o texto em claro — ecrã, PDF, Word e exportação pessoal.
 
 **Portabilidade e fim de vida.** Esquema de backup **v38** ([backup-schema.md](backup-schema.md)): só as
 **finalizadas** do exportador, com o documento congelado e o hash (os rascunhos não viajam, como os
-relatórios); restauro só numa conta pessoal, na mesma conta, copiado tal como está; numa instituição não se
-restauram; um documento alterado no ficheiro recusa-se. No encerramento de uma **conta pessoal** perdem o texto
-(secções dos rascunhos; nas finalizadas o documento passa a um esqueleto, com o hash recalculado); numa
+relatórios). No ficheiro o documento vai **em claro**, como os outros textos cifrados do acompanhamento (os
+objetivos, as observações); o restauro volta a cifrá-lo. Restauro só numa conta pessoal, na mesma conta, copiado
+tal como está; numa instituição não se restauram; um documento alterado no ficheiro recusa-se. No encerramento de
+uma **conta pessoal** perdem o texto (secções dos rascunhos; nas finalizadas o documento passa a um esqueleto,
+também cifrado, com o hash recalculado); numa
 **instituição** ficam como estão. Auditoria sem nomes: `report.created`, `report.finalized`, `report.derived`
 (títulos sem o nome do aluno), `accompaniment.synthesis.exported` (formato e estado) e
 `accompaniment.synthesis.deleted`.

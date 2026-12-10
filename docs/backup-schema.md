@@ -1020,7 +1020,7 @@ viajam):
 | `starts_on` / `ends_on` | `Y-m-d` | o intervalo, inclusivo; início ≤ fim |
 | `created_at` / `finalized_at` | ISO 8601 | `finalized_at` obrigatório |
 | `document_version` | inteiro | a forma do documento (`Report::CURRENT_DOCUMENT_VERSION`) |
-| `document` | objeto | o documento congelado, com `sections` |
+| `document` | objeto | o documento congelado, com `sections`, **em claro** — como os outros textos cifrados do acompanhamento viajam no ficheiro pessoal; na base de dados guarda-se cifrado, e o restauro volta a cifrá-lo |
 | `document_hash` | 64 hex | `Report::hashFor(document)` — tem de corresponder, ou a linha cai com «O documento desta síntese não corresponde ao que foi finalizado: não se restaura.» |
 | `based_on_ulid` | ULID ou `null` | a síntese de que esta foi derivada, quando é do exportador |
 
