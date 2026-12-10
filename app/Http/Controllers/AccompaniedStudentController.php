@@ -8,7 +8,9 @@ use App\Models\AuditEvent;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Accompaniment\AccompaniedStudentPayload;
+use App\Services\Accompaniment\AccompanimentSyntheses;
 use App\Services\Accompaniment\StudentGoalReader;
+use App\Services\Accompaniment\SynthesisIntervals;
 use App\Services\Audit\AuditLog;
 use App\Support\Accompaniment\StudentAccess;
 use App\Support\Tenancy\CurrentOrganization;
@@ -57,6 +59,9 @@ class AccompaniedStudentController extends Controller
             'canEditIdentification' => Gate::forUser($user)->allows('editIdentification', $student),
             // Objetivos individuais (EE10): os do aluno, pela regra de StudentGoalReader.
             ...app(StudentGoalReader::class)->studentPageProps($student, $user),
+            // Sínteses de avaliação (E13, decisão 1): as do aluno, de quem o acompanha hoje.
+            'syntheses' => app(AccompanimentSyntheses::class)->forStudent($student, $user),
+            'synthesisPresets' => app(SynthesisIntervals::class)->presets($this->currentOrganization->get()->today()),
         ]);
     }
 

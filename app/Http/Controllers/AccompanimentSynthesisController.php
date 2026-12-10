@@ -1,0 +1,373 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Accompaniment;
+use App\Models\Report;
+use App\Models\ReportSection;
+use App\Models\ReportType;
+use App\Models\Student;
+use App\Models\User;
+use App\Services\Accompaniment\SynthesisIntervals;
+use App\Services\Audit\AuditLog;
+use App\Services\Reporting\ComposeReport;
+use App\Services\Reporting\CreateReport;
+use App\Services\Reporting\DeriveReport;
+use App\Services\Reporting\Export\DocxRenderer;
+use App\Services\Reporting\Export\PdfRenderer;
+use App\Services\Reporting\Export\ReportDocumentBuilder;
+use App\Services\Reporting\Export\SectionTables;
+use App\Services\Reporting\FinalizeReport;
+use App\Support\Accompaniment\StudentAccess;
+use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * SÍNTESES DE AVALIAÇÃO (E13, contributo 1, decisão 1; docs/domain-model.md §10.17) — na
+ * área «Acompanhamento», sobre o MOTOR DE RELATÓRIOS (ADR-0005): uma síntese é um
+ * `Report` do tipo `accompaniment_synthesis`, com o rascunho → finalizado (congelado) →
+ * derivado, a autoria, o PDF e o Word de sempre. Não há segundo motor.
+ *
+ * QUEM: ReportPolicy, sempre lida no pedido. Abrir, exportar e derivar — quem acompanha
+ * HOJE o aluno (o autor e os outros profissionais). Editar, regenerar, finalizar e
+ * eliminar o rascunho — só o autor, enquanto acompanha. A todos os outros (quem deixou de
+ * acompanhar, os professores das turmas, o responsável da organização, outra organização,
+ * um ULID forjado) a resposta é 404, indistinguível de uma síntese que não existe.
+ *
+ * As rotas `reports/{report}` nunca resolvem uma síntese (Report::resolveRouteBindingQuery):
+ * a lista, os modelos e «Aperfeiçoar redação» (IA) de Relatórios não lhe chegam.
+ */
+class AccompanimentSynthesisController extends Controller
+{
+    public function __construct(
+        protected StudentAccess $access,
+        protected AuditLog $audit,
+        protected CurrentOrganization $currentOrganization,
+    ) {}
+
+    /** «Preparar síntese»: gera o rascunho a partir dos registos que o autor pode ler. */
+    public function store(Request $request, Student $student, SynthesisIntervals $intervals, CreateReport $creator): RedirectResponse
+    {
+        $user = $this->user($request);
+        $accompaniment = $this->access->currentAccompaniment($user, $student);
+
+        abort_if($accompaniment === null, 404);
+
+        $data = $request->validate([
+            'preset' => ['required', Rule::in(SynthesisIntervals::PRESETS)],
+            'starts_on' => ['nullable', 'required_if:preset,custom', 'date_format:Y-m-d'],
+            'ends_on' => ['nullable', 'required_if:preset,custom', 'date_format:Y-m-d'],
+        ]);
+
+        $interval = $intervals->resolve(
+            (string) $data['preset'],
+            $data['starts_on'] ?? null,
+            $data['ends_on'] ?? null,
+            $this->currentOrganization->get()->today(),
+        );
+
+        if (is_string($interval)) {
+            return back()->withErrors(['preset' => $interval]);
+        }
+
+        $synthesis = $creator->forAccompanimentSynthesis(
+            accompaniment: $accompaniment,
+            author: $user,
+            startsOn: $interval['starts_on'],
+            endsOn: $interval['ends_on'],
+            scopeLabel: $interval['label'],
+            preset: $interval['preset'],
+        );
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Rascunho da síntese preparado. Reveja cada secção antes de finalizar.']);
+
+        return redirect()->route('accompaniment.syntheses.show', $synthesis->ulid);
+    }
+
+    public function show(Request $request, string $synthesis): Response
+    {
+        $user = $this->user($request);
+        $report = $this->resolve($synthesis, $user);
+        $report->load(['student.identity', 'author:id,name', 'basedOn:id,ulid,title,type', 'sections']);
+
+        return Inertia::render('accompaniment/Synthesis', [
+            'synthesis' => [
+                'ulid' => $report->ulid,
+                'title' => $report->title,
+                'status' => $report->status->value,
+                'status_label' => $report->status->label(),
+                'scope_label' => $report->scope_label,
+                'author' => (int) $report->created_by === (int) $user->getKey() ? 'Você' : ($report->author->name ?? ''),
+                'is_own' => (int) $report->created_by === (int) $user->getKey(),
+                'created_at' => $report->created_at->toIso8601String(),
+                'finalized_at' => $report->finalized_at?->toIso8601String(),
+                'based_on' => $report->basedOn === null || ! $report->basedOn->isAccompanimentSynthesis() ? null : [
+                    'ulid' => $report->basedOn->ulid,
+                    'title' => $report->basedOn->title,
+                ],
+            ],
+            'student' => [
+                'ulid' => $report->student?->ulid,
+                'identification' => $report->student?->identificationLabel(),
+            ],
+            'sections' => $report->isFinalized() ? $this->frozenSections($report) : $this->draftSections($report),
+            'can' => [
+                'update' => Gate::forUser($user)->allows('update', $report),
+                'finalize' => Gate::forUser($user)->allows('finalize', $report),
+                'delete' => Gate::forUser($user)->allows('delete', $report),
+                'derive' => Gate::forUser($user)->allows('derive', $report),
+                'export' => Gate::forUser($user)->allows('export', $report),
+            ],
+            'area' => [
+                'organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $this->currentOrganization->get()]),
+            ],
+        ]);
+    }
+
+    /** O texto do profissional. A partir daqui a secção é dele (`edited`). */
+    public function updateSection(Request $request, string $synthesis, string $section): RedirectResponse
+    {
+        [$report, $row] = $this->writableSection($request, $synthesis, $section);
+
+        $data = $request->validate([
+            'body' => ['sometimes', 'nullable', 'string', 'max:20000'],
+            'included' => ['sometimes', 'boolean'],
+        ]);
+
+        $attributes = [];
+
+        if (array_key_exists('body', $data)) {
+            $body = trim((string) $data['body']);
+            $attributes['body'] = $body === '' ? null : $body;
+            $attributes['edited'] = $attributes['body'] !== $row->generated_body;
+        }
+
+        if (array_key_exists('included', $data)) {
+            $attributes['included'] = (bool) $data['included'];
+        }
+
+        if ($attributes !== []) {
+            $row->update($attributes);
+        }
+
+        return back();
+    }
+
+    /** Volta a ler os registos: as secções não editadas mudam; as editadas ficam. */
+    public function regenerate(Request $request, string $synthesis, ComposeReport $composer): RedirectResponse
+    {
+        $report = $this->writable($request, $synthesis);
+        $composer->generate($report);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Factos atualizados. O texto que editou ficou como estava.']);
+
+        return back();
+    }
+
+    /** Repõe o último texto composto de uma secção, sem voltar a ler nada. */
+    public function restoreSection(Request $request, string $synthesis, string $section, ComposeReport $composer): RedirectResponse
+    {
+        [, $row] = $this->writableSection($request, $synthesis, $section);
+        $composer->restore($row);
+
+        return back();
+    }
+
+    public function finalize(Request $request, string $synthesis, FinalizeReport $finalizer): RedirectResponse
+    {
+        $user = $this->user($request);
+        $report = $this->resolve($synthesis, $user);
+
+        abort_unless(Gate::forUser($user)->allows('finalize', $report), 403, __('Só o autor finaliza o rascunho, enquanto acompanha o aluno.'));
+
+        $finalizer->finalize($report, $user);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Síntese finalizada. A partir de agora não se altera; uma nova versão cria-se a partir dela.']);
+
+        return back();
+    }
+
+    /** Uma nova versão: um rascunho novo, do mesmo intervalo, com o texto editado. */
+    public function derive(Request $request, string $synthesis, DeriveReport $deriver): RedirectResponse
+    {
+        $user = $this->user($request);
+        $report = $this->resolve($synthesis, $user);
+
+        $draft = $deriver->derive($report, $user);
+
+        return redirect()->route('accompaniment.syntheses.show', $draft->ulid);
+    }
+
+    public function destroy(Request $request, string $synthesis): RedirectResponse
+    {
+        $user = $this->user($request);
+        $report = $this->resolve($synthesis, $user);
+
+        abort_unless(Gate::forUser($user)->allows('delete', $report), 403, __('Uma síntese finalizada não se elimina; só o autor elimina o seu rascunho.'));
+
+        $studentUlid = $report->student?->ulid;
+        $report->delete();
+
+        $this->audit->record(
+            'accompaniment.synthesis.deleted',
+            null,
+            $user,
+            summary: 'Rascunho de síntese de avaliação eliminado.',
+            properties: ['synthesis' => $synthesis],
+        );
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Rascunho eliminado.']);
+
+        return $studentUlid === null
+            ? redirect()->route('accompaniment.index')
+            : redirect()->route('accompaniment.students.show', $studentUlid);
+    }
+
+    public function pdf(Request $request, string $synthesis, ReportDocumentBuilder $builder, PdfRenderer $renderer): HttpResponse
+    {
+        $report = $this->exportable($request, $synthesis);
+
+        return $this->download($renderer->render($builder->build($report)), $report, 'pdf', 'application/pdf');
+    }
+
+    public function docx(Request $request, string $synthesis, ReportDocumentBuilder $builder, DocxRenderer $renderer): HttpResponse
+    {
+        $report = $this->exportable($request, $synthesis);
+
+        return $this->download(
+            $renderer->render($builder->build($report)),
+            $report,
+            'docx',
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        );
+    }
+
+    /**
+     * A síntese pelo ULID, ou 404: outro tipo de relatório, outra organização (o âmbito
+     * da organização), ou quem não acompanha hoje o aluno — o mesmo 404.
+     */
+    protected function resolve(string $ulid, User $user): Report
+    {
+        $report = Report::query()
+            ->where('type', ReportType::AccompanimentSynthesis->value)
+            ->where('ulid', $ulid)
+            ->first();
+
+        abort_if($report === null || ! Gate::forUser($user)->allows('view', $report), 404);
+
+        return $report;
+    }
+
+    protected function writable(Request $request, string $ulid): Report
+    {
+        $user = $this->user($request);
+        $report = $this->resolve($ulid, $user);
+
+        abort_unless(Gate::forUser($user)->allows('update', $report), 403, __('Só o autor edita o rascunho, enquanto acompanha o aluno. Uma síntese finalizada não se altera.'));
+
+        return $report;
+    }
+
+    /**
+     * @return array{0: Report, 1: ReportSection}
+     */
+    protected function writableSection(Request $request, string $ulid, string $sectionUlid): array
+    {
+        $report = $this->writable($request, $ulid);
+        $row = ReportSection::query()->where('report_id', $report->getKey())->where('ulid', $sectionUlid)->first();
+
+        abort_if($row === null, 404);
+
+        return [$report, $row];
+    }
+
+    protected function exportable(Request $request, string $ulid): Report
+    {
+        $user = $this->user($request);
+        $report = $this->resolve($ulid, $user);
+        $report->load(['sections', 'author', 'student.identity', 'organization.identity']);
+
+        return $report;
+    }
+
+    protected function download(string $bytes, Report $report, string $extension, string $mime): HttpResponse
+    {
+        // SEM NOMES na auditoria: o ulid, o formato e o estado chegam para o rasto.
+        $this->audit->record(
+            'accompaniment.synthesis.exported',
+            $report,
+            summary: 'Síntese de avaliação exportada em '.strtoupper($extension).'.',
+            properties: ['format' => $extension, 'status' => $report->status->value],
+        );
+
+        // O título não leva o nome do aluno: o nome do ficheiro também não.
+        $name = str($report->title)->slug()->limit(80, '')->value();
+
+        return response($bytes, 200, [
+            'Content-Type' => $mime,
+            'Content-Disposition' => 'attachment; filename="'.($name === '' ? 'sintese' : $name).'.'.$extension.'"',
+            'Cache-Control' => 'private, no-store, max-age=0',
+        ]);
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    protected function draftSections(Report $report): array
+    {
+        return array_values($report->sections
+            ->sortBy('position')
+            ->map(fn (ReportSection $section): array => [
+                'ulid' => $section->ulid,
+                'key' => $section->key,
+                'heading' => $section->heading,
+                'included' => $section->included,
+                'body' => $section->body,
+                'edited' => $section->edited,
+                'can_restore' => $section->canRestore(),
+                'tables' => SectionTables::for($section->key, $section->data),
+            ])
+            ->all());
+    }
+
+    /**
+     * @return list<array<string, mixed>>
+     */
+    protected function frozenSections(Report $report): array
+    {
+        $sections = [];
+
+        foreach ((array) data_get($report->document, 'sections', []) as $section) {
+            if (! is_array($section)) {
+                continue;
+            }
+
+            $sections[] = [
+                'ulid' => null,
+                'key' => (string) ($section['key'] ?? ''),
+                'heading' => (string) ($section['heading'] ?? ''),
+                'included' => true,
+                'body' => $section['body'] ?? null,
+                'edited' => (bool) ($section['edited'] ?? false),
+                'can_restore' => false,
+                'tables' => SectionTables::for((string) ($section['key'] ?? ''), $section['data'] ?? null),
+            ];
+        }
+
+        return $sections;
+    }
+
+    protected function user(Request $request): User
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $user;
+    }
+}

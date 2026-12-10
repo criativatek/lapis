@@ -6,10 +6,13 @@ import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue'
 import MeasureList from '@/components/accompaniment/MeasureList.vue';
 import type { MeasureRow } from '@/components/accompaniment/MeasureList.vue';
 import StudentGoalsSection from '@/components/accompaniment/StudentGoalsSection.vue';
+import SynthesisPrepareForm from '@/components/accompaniment/SynthesisPrepareForm.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { ObservationOptions, StudentGoal } from '@/lib/studentGoals';
+import { synthesisDate } from '@/lib/syntheses';
+import type { SynthesisPreset, SynthesisRow } from '@/lib/syntheses';
 
 export type ClassRow = {
     label: string;
@@ -83,6 +86,9 @@ export type Props = {
     /** Objetivos individuais (EE10) e as listas das observações em dois toques. */
     goals?: StudentGoal[];
     goalOptions?: ObservationOptions;
+    /** Sínteses de avaliação do aluno (E13, decisão 1): rascunhos e finalizadas. */
+    syntheses?: SynthesisRow[];
+    synthesisPresets?: SynthesisPreset[];
 };
 
 defineProps<Props>();
@@ -206,6 +212,28 @@ function date(value: string): string {
                 </summary>
                 <div class="px-4 pb-4">
                     <StudentGoalsSection :student-ulid="student.ulid" :goals="goals ?? []" :options="goalOptions" />
+                </div>
+            </details>
+
+            <details v-if="synthesisPresets" class="group rounded-xl border border-border" open data-testid="section-syntheses">
+                <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
+                    Sínteses de avaliação
+                    <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div class="space-y-3 px-4 pb-4">
+                    <p v-if="!syntheses || syntheses.length === 0" class="text-sm text-muted-foreground">Ainda não há sínteses deste aluno.</p>
+                    <ul v-else class="divide-y divide-border">
+                        <li v-for="row in syntheses" :key="row.ulid">
+                            <Link :href="row.href" class="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2 hover:bg-muted/60" data-testid="synthesis-row">
+                                <span class="text-sm">
+                                    <span class="font-medium">{{ synthesisDate(row.starts_on) }} a {{ synthesisDate(row.ends_on) }}</span>
+                                    <span class="text-muted-foreground"> · {{ row.author }}</span>
+                                </span>
+                                <Badge :variant="row.status === 'finalized' ? 'default' : 'secondary'">{{ row.status_label }}</Badge>
+                            </Link>
+                        </li>
+                    </ul>
+                    <SynthesisPrepareForm :presets="synthesisPresets" :student-ulid="student.ulid" />
                 </div>
             </details>
 

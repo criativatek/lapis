@@ -6,7 +6,9 @@ use App\Models\Accompaniment;
 use App\Models\SessionNotHeldReason;
 use App\Models\User;
 use App\Services\Accompaniment\AccompanimentOverview;
+use App\Services\Accompaniment\AccompanimentSyntheses;
 use App\Services\Accompaniment\DiaryTagLibrary;
+use App\Services\Accompaniment\SynthesisIntervals;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -48,6 +50,10 @@ class AccompanimentOverviewController extends Controller
             // As etiquetas do diário (decisão 4): o mesmo formulário do Diário.
             'diaryTags' => app(DiaryTagLibrary::class)->forPicker($user),
             'canCreate' => Gate::forUser($user)->allows('createOwn', [Accompaniment::class, $organization]),
+            // «Preparar síntese» (E13, decisão 1): os alunos que o próprio acompanha hoje e
+            // os atalhos de intervalo. Gerar passa pela rota do aluno (404 a quem não o acompanha).
+            'synthesisStudents' => app(AccompanimentSyntheses::class)->studentsFor($user),
+            'synthesisPresets' => app(SynthesisIntervals::class)->presets($organization->today()),
             'area' => [
                 'organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $organization]),
             ],
