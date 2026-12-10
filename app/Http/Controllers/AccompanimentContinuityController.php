@@ -14,6 +14,7 @@ use App\Models\InterventionImplementation;
 use App\Models\Student;
 use App\Models\StudentGoal;
 use App\Models\User;
+use App\Services\Accompaniment\ReassignableSupports;
 use App\Support\Accompaniment\MeasureTransition;
 use App\Support\Accompaniment\StudentAccess;
 use App\Support\Accompaniment\StudentMeasureAccess;
@@ -100,7 +101,7 @@ class AccompanimentContinuityController extends Controller
         return redirect()->route('accompaniment.goals.show', $goal->ulid);
     }
 
-    public function editReassignment(Request $request, Accompaniment $accompaniment): Response
+    public function editReassignment(Request $request, Accompaniment $accompaniment, ReassignableSupports $supports): Response
     {
         Gate::authorize('reassign', $accompaniment);
 
@@ -124,6 +125,9 @@ class AccompanimentContinuityController extends Controller
                 ->map(fn (User $member): array => ['id' => (int) $member->getKey(), 'name' => $member->name])
                 ->values()
                 ->all(),
+            // Os apoios do aluno com o profissional que sai, para escolher os que passam (§10.19):
+            // modalidade, dia e horas — nunca a designação, o local nem os outros alunos.
+            'supports' => $supports->present($accompaniment, $organization->today()),
             'today' => $organization->today()->toDateString(),
             'area' => ['organization' => true],
         ]);
@@ -140,6 +144,8 @@ class AccompanimentContinuityController extends Controller
         $validated = $request->validate([
             'professional_id' => ['required', 'integer'],
             'starts_on' => ['required', 'date'],
+            'supports' => ['sometimes', 'array', 'max:50'],
+            'supports.*' => ['string', 'size:26', 'distinct'],
         ]);
 
         $professional = $organization->members()->whereKey((int) $validated['professional_id'])->first();
@@ -148,9 +154,17 @@ class AccompanimentContinuityController extends Controller
             return back()->withErrors(['professional_id' => __('Escolha um membro da organização.')]);
         }
 
-        $reassign->reassign($organization, $accompaniment, $professional, $this->user($request), (string) $validated['starts_on']);
+        /** @var list<string> $supportUlids */
+        $supportUlids = array_values($validated['supports'] ?? []);
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Acompanhamento reatribuído.')]);
+        $reassign->reassign($organization, $accompaniment, $professional, $this->user($request), (string) $validated['starts_on'], $supportUlids);
+
+        $moved = count($supportUlids);
+        Inertia::flash('toast', ['type' => 'success', 'message' => match (true) {
+            $moved === 0 => __('Acompanhamento reatribuído.'),
+            $moved === 1 => __('Acompanhamento reatribuído. 1 apoio fica por agendar pelo novo profissional.'),
+            default => __('Acompanhamento reatribuído. :count apoios ficam por agendar pelo novo profissional.', ['count' => $moved]),
+        }]);
 
         return redirect()->route('accompaniment.organization');
     }

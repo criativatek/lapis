@@ -76,7 +76,7 @@ const nextReview = computed(() =>
             <button
                 v-if="summary.pendingReviewCount > 0"
                 type="button"
-                class="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs text-amber-900 hover:bg-amber-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:bg-amber-950 dark:text-amber-300 dark:hover:bg-amber-900"
+                class="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs text-amber-900 hover:bg-amber-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:bg-amber-950 dark:text-amber-300 dark:hover:bg-amber-900"
                 @click="emit('show-pending')"
             >
                 <CalendarClock class="size-3.5 shrink-0" aria-hidden="true" />

@@ -15,6 +15,24 @@ vi.mock('@inertiajs/vue3', () => ({
     router: { get: inertia.get, post: inertia.post },
 }));
 
+// O diálogo real teleporta para fora da árvore; aqui renderiza-se inline, e só
+// enquanto está aberto.
+vi.mock('@/components/ui/dialog', () => {
+    const passthrough = defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) });
+
+    return {
+        Dialog: defineComponent({
+            props: { open: { type: Boolean, default: false } },
+            setup: (props, { slots }) => () => (props.open ? h('div', slots.default?.()) : null),
+        }),
+        DialogContent: passthrough,
+        DialogDescription: passthrough,
+        DialogFooter: passthrough,
+        DialogHeader: passthrough,
+        DialogTitle: passthrough,
+    };
+});
+
 function props(overrides: Partial<Props> = {}): Props {
     return {
         accompaniments: {
@@ -61,10 +79,16 @@ describe('accompaniment/Organization', () => {
 
         expect(wrapper.find('a[href="/acompanhamento/novo"]').exists()).toBe(true);
 
-        vi.stubGlobal('confirm', vi.fn(() => true));
         await wrapper.findAll('button').find((button) => button.text() === 'Terminar')!.trigger('click');
-        vi.unstubAllGlobals();
+        expect(inertia.post).not.toHaveBeenCalled();
 
+        // Quem gere não lê o que se registou no acompanhamento: a frase não traz número.
+        const sentence = wrapper.get('[data-testid="end-accompaniment-goals"]').text();
+        expect(sentence).toContain('ficam «Por rever»');
+        expect(sentence).not.toMatch(/\d/);
+        expect(wrapper.get('[data-testid="end-accompaniment-dialog"]').text()).toContain('O profissional deixa de ter acesso');
+
+        await wrapper.get('[data-testid="end-accompaniment-confirm"]').trigger('click');
         expect(inertia.post).toHaveBeenCalledWith('/acompanhamento/acc-1/terminar', {}, expect.anything());
     });
 

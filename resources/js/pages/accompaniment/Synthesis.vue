@@ -129,7 +129,7 @@ function paragraphs(body: string | null): string[] {
         <div class="flex flex-wrap items-center gap-2 text-sm" data-testid="synthesis-meta">
             <Badge :variant="synthesis.status === 'finalized' ? 'default' : 'secondary'" data-testid="synthesis-status">{{ synthesis.status_label }}</Badge>
             <span class="text-muted-foreground">Autor: {{ synthesis.author }}</span>
-            <Link v-if="synthesis.based_on" :href="`/acompanhamento/sinteses/${synthesis.based_on.ulid}`" class="text-xs underline underline-offset-4">
+            <Link v-if="synthesis.based_on" :href="`/acompanhamento/sinteses/${synthesis.based_on.ulid}`" class="inline-flex min-h-11 items-center text-xs underline underline-offset-4">
                 Criada a partir de «{{ synthesis.based_on.title }}»
             </Link>
         </div>

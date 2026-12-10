@@ -15,6 +15,7 @@ use App\Models\Student;
 use App\Models\StudentGoal;
 use App\Models\StudentGoalObservation;
 use App\Models\User;
+use App\Support\Accompaniment\GoalTransition;
 use App\Support\Accompaniment\MeasureTransition;
 use App\Support\Interventions\PedagogicalText;
 use Illuminate\Support\Collection;
@@ -143,6 +144,7 @@ final class AccompanimentContinuity
             $legible = $own || $goal->share_with_class_teachers;
             $continuation = $continuations->get((int) $goal->getKey());
             $observation = $latest->get((int) $goal->getKey());
+            $toReview = GoalTransition::toReview($goal, $goal->accompaniment, $continuation !== null);
 
             $rows[] = [
                 'ulid' => $goal->ulid,
@@ -154,6 +156,8 @@ final class AccompanimentContinuity
                 'expected_outcome' => $own ? $goal->expected_outcome : null,
                 'status' => $goal->status->value,
                 'status_label' => $goal->status->label(),
+                // «Por rever» (GoalTransition): em curso quando a âncora terminou, por continuar.
+                'to_review' => $toReview,
                 'starts_on' => $goal->starts_on->toDateString(),
                 'ended_on' => $goal->accompaniment->lastDay()?->toDateString(),
                 'author' => $own ? (string) __('Você') : ($goal->author->name ?? ''),
@@ -179,6 +183,9 @@ final class AccompanimentContinuity
                 }
             }
         }
+
+        // Por rever primeiro; depois a ordem de sempre (mais recentes primeiro).
+        usort($rows, fn (array $a, array $b): int => ($b['to_review'] <=> $a['to_review']));
 
         return ['rows' => $rows, 'strategies' => $strategies];
     }
@@ -233,19 +240,30 @@ final class AccompanimentContinuity
                 'can_decide' => $toReview,
             ];
 
-            if ($last instanceof InterventionReview && $last->adequacy === InterventionAdequacy::Adequate) {
+            // «Adequada» e «Adequada em parte» contam como potencialmente úteis (decisão de produto,
+            // §10.19); a segunda leva o rótulo e as limitações escritas nessa revisão, que quem
+            // acompanha hoje o aluno já lê (ANCHORED_MEASURE_DETAIL).
+            $adequacy = $last instanceof InterventionReview ? $last->adequacy : null;
+
+            if ($adequacy === InterventionAdequacy::Adequate || $adequacy === InterventionAdequacy::PartlyAdequate) {
                 $text = PedagogicalText::meaningful($measure->strategy_label);
 
                 if ($text !== null) {
+                    $partly = $adequacy === InterventionAdequacy::PartlyAdequate;
                     $strategies[] = [
                         'text' => $text,
                         'source' => 'measure',
-                        'source_label' => (string) __('Medida que continua adequada'),
+                        'adequacy' => $adequacy->value,
+                        'source_label' => $partly ? (string) __('Medida adequada em parte') : (string) __('Medida que continua adequada'),
                         'context' => (string) ($measure->typeLabel() ?? ''),
+                        'limitations' => $partly ? PedagogicalText::meaningful($last->notes) : null,
                     ];
                 }
             }
         }
+
+        // As adequadas primeiro; as adequadas em parte depois, pela mesma ordem (usort é estável).
+        usort($strategies, fn (array $a, array $b): int => ($a['adequacy'] === InterventionAdequacy::PartlyAdequate->value) <=> ($b['adequacy'] === InterventionAdequacy::PartlyAdequate->value));
 
         // Por rever primeiro; depois a ordem de sempre (mais recentes primeiro).
         usort($rows, fn (array $a, array $b): int => ($b['to_review'] <=> $a['to_review']));

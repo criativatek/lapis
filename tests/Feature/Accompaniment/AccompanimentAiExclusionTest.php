@@ -279,7 +279,7 @@ class AccompanimentAiExclusionTest extends TestCase
             $files = is_dir($root) ? File::allFiles($root) : [new \SplFileInfo($root)];
 
             foreach ($files as $file) {
-                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored|StudentWeekSchedule|AccompaniedStudentProfile|PedagogicalProfile|pedagogical_profile|StudentExternalActivit|external_activit|SavePedagogicalProfile/', (string) file_get_contents($file->getPathname())) === 1) {
+                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored|StudentWeekSchedule|AccompaniedStudentProfile|PedagogicalProfile|pedagogical_profile|StudentExternalActivit|external_activit|SavePedagogicalProfile|SupportHandover|support_handover/', (string) file_get_contents($file->getPathname())) === 1) {
                     $offenders[] = $file->getPathname();
                 }
             }
@@ -372,7 +372,7 @@ class AccompanimentAiExclusionTest extends TestCase
 
         foreach ([app_path('Services/Ai'), app_path('Support/Privacy')] as $root) {
             foreach (File::allFiles($root) as $file) {
-                if (preg_match('/Continuity|continuity|continued_from_goal|ContinueStudentGoal|MeasureTransition|transition_decided|ReassignAccompaniment|reassign/', (string) file_get_contents($file->getPathname())) === 1) {
+                if (preg_match('/Continuity|continuity|continued_from_goal|ContinueStudentGoal|MeasureTransition|GoalTransition|transition_decided|ReassignAccompaniment|reassign|SupportHandover|support_handover|ReassignableSupports/', (string) file_get_contents($file->getPathname())) === 1) {
                     $offenders[] = $file->getPathname();
                 }
             }

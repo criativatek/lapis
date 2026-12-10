@@ -95,7 +95,7 @@ function run(): void {
                 v-for="operation in OPERATIONS"
                 :key="operation.from"
                 type="button"
-                class="min-h-9 rounded-md border border-border px-3 py-1 text-sm hover:bg-muted/40 disabled:cursor-not-allowed disabled:opacity-50"
+                class="min-h-11 rounded-md border border-border px-3 py-1 text-sm hover:bg-muted/40 disabled:cursor-not-allowed disabled:opacity-50"
                 :disabled="count(operation.from) === 0 || processing"
                 @click="open(operation.from)"
             >
@@ -115,14 +115,14 @@ function run(): void {
                 A conclusão em lote é administrativa: não constitui uma avaliação da eficácia das medidas. Os acompanhamentos e as avaliações de eficácia já registados mantêm-se, e não é criada nenhuma avaliação.
             </p>
             <details v-if="studentNames.length > 0" class="text-xs">
-                <summary class="cursor-pointer text-muted-foreground">Ver os alunos abrangidos</summary>
+                <summary class="flex min-h-11 cursor-pointer items-center text-muted-foreground">Ver os alunos abrangidos</summary>
                 <ul class="mt-1 columns-2 gap-4">
                     <li v-for="name in studentNames" :key="name">{{ name }}</li>
                 </ul>
             </details>
             <div class="flex justify-end gap-2">
-                <button type="button" class="rounded-md px-3 py-2 text-sm text-muted-foreground hover:underline" :disabled="processing" @click="cancel">Cancelar</button>
-                <button type="button" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" :disabled="processing" @click="run">
+                <button type="button" class="min-h-11 rounded-md px-3 py-2 text-sm text-muted-foreground hover:underline" :disabled="processing" @click="cancel">Cancelar</button>
+                <button type="button" class="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" :disabled="processing" @click="run">
                     {{ selectedOperation.confirm }}
                 </button>
             </div>

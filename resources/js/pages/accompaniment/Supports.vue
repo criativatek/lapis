@@ -26,11 +26,25 @@ import { capitalizeFirst } from '@/lib/text';
  *
  * O diálogo é o mesmo das «outras atividades»; aqui só muda onde guarda.
  */
+export type SupportToSchedule = {
+    ulid: string;
+    student: { ulid: string; identification: string };
+    modality: string | null;
+    modality_label: string | null;
+    since: string;
+    starts_on: string;
+};
+
 export type Props = {
     activities: TimetableActivity[];
     modalities: { value: string; label: string }[];
     classes: TimetableClassOption[];
     candidates: SupportCandidates;
+    /**
+     * APOIOS POR AGENDAR (continuidade, §10.19): alunos que passaram para si numa reatribuição.
+     * Agendar abre o apoio novo com o aluno e a modalidade; o dia, a hora e o local escolhe-os quem agenda.
+     */
+    toSchedule?: SupportToSchedule[];
     week: { start: string; end: string; is_current: boolean };
     today: string;
     area: { organization: boolean };
@@ -42,14 +56,24 @@ const KINDS = [{ value: 'student_support', label: 'Apoio a alunos' }];
 
 const dialogOpen = ref(false);
 const editing = ref<TimetableActivity | null>(null);
+const prefill = ref<{ student: { ulid: string; identification: string }; modality: string | null; starts_on: string } | null>(null);
 
 function add(): void {
     editing.value = null;
+    prefill.value = null;
     dialogOpen.value = true;
 }
 
 function edit(activity: TimetableActivity): void {
     editing.value = activity;
+    prefill.value = null;
+    dialogOpen.value = true;
+}
+
+/** Agendar um apoio por agendar: o diálogo de sempre, com o aluno e a modalidade já postos. */
+function schedule(row: SupportToSchedule): void {
+    editing.value = null;
+    prefill.value = { student: row.student, modality: row.modality, starts_on: row.starts_on };
     dialogOpen.value = true;
 }
 
@@ -90,6 +114,27 @@ function dateLabel(value: string): string {
         <AccompanimentTabs current="supports" :area="area" />
 
         <ScheduleChangeNotice />
+
+        <section
+            v-if="(toSchedule?.length ?? 0) > 0"
+            class="space-y-2 rounded-xl border border-amber-300 p-3 dark:border-amber-700"
+            aria-labelledby="supports-to-schedule"
+            data-testid="supports-to-schedule"
+        >
+            <h2 id="supports-to-schedule" class="text-sm font-semibold">Apoios por agendar</h2>
+            <p class="text-xs text-muted-foreground">
+                Alunos que passaram a acompanhar numa reatribuição, com o apoio que tinham. Escolha o dia, a hora e o local no seu horário.
+            </p>
+            <ul class="divide-y">
+                <li v-for="row in toSchedule" :key="row.ulid" class="flex flex-wrap items-center justify-between gap-2 py-2" data-testid="support-to-schedule">
+                    <span class="min-w-0 text-sm">
+                        <span class="font-medium">{{ row.student.identification }}</span>
+                        <span class="text-muted-foreground"> · {{ row.modality_label ?? 'Apoio' }} · desde {{ dateLabel(row.since) }}</span>
+                    </span>
+                    <Button type="button" variant="outline" class="min-h-11" data-testid="support-schedule" @click="schedule(row)">Agendar</Button>
+                </li>
+            </ul>
+        </section>
 
         <nav class="flex flex-wrap items-center gap-2" aria-label="Semana">
             <Button as-child variant="outline" size="sm" class="min-h-11">
@@ -135,6 +180,7 @@ function dateLabel(value: string): string {
             endpoint="/acompanhamento/horarios/atividades"
             :modalities="modalities"
             :candidates="candidates"
+            :prefill="prefill"
         />
     </div>
 </template>

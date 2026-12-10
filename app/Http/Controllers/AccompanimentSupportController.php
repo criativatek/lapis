@@ -10,6 +10,7 @@ use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\SupportHandover;
 use App\Models\SupportModality;
 use App\Models\TimetableActivity;
 use App\Models\TimetableActivityKind;
@@ -147,6 +148,9 @@ class AccompanimentSupportController extends TimetableActivityController
                 'subject' => $class->subject->name,
             ])->values(),
             'candidates' => $this->candidates($user),
+            // APOIOS POR AGENDAR (§10.19): alunos que passaram para o utilizador numa reatribuição,
+            // à espera de um apoio no seu horário. Só a identificação, a modalidade e a data.
+            'toSchedule' => $this->toSchedule($user, $today),
             'week' => [
                 'start' => $weekStart->toDateString(),
                 'end' => $weekEnd->toDateString(),
@@ -155,6 +159,29 @@ class AccompanimentSupportController extends TimetableActivityController
             'today' => $today->toDateString(),
             'area' => ['organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $this->currentOrganization->get()])],
         ]);
+    }
+
+    /**
+     * @return list<array{ulid: string, student: array{ulid: string, identification: string}, modality: string|null, modality_label: string|null, since: string, starts_on: string}>
+     */
+    private function toSchedule(User $user, CarbonImmutable $today): array
+    {
+        return array_values(SupportHandover::query()
+            ->pendingFor($user)
+            ->with('student.identity')
+            ->orderBy('starts_on')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (SupportHandover $handover): array => [
+                'ulid' => $handover->ulid,
+                'student' => ['ulid' => $handover->student->ulid, 'identification' => $handover->student->identificationLabel()],
+                'modality' => $handover->modality?->value,
+                'modality_label' => $handover->modality?->label(),
+                'since' => $handover->starts_on->toDateString(),
+                // A entrada no apoio novo: hoje — nunca antes da passagem.
+                'starts_on' => max($today->toDateString(), $handover->starts_on->toDateString()),
+            ])
+            ->all());
     }
 
     /**

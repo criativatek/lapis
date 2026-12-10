@@ -54,6 +54,12 @@ const props = defineProps<{
      */
     modalities?: { value: string; label: string }[];
     candidates?: SupportCandidates;
+    /**
+     * «AGENDAR» UM APOIO POR AGENDAR (continuidade, §10.19): numa atividade nova, o apoio já
+     * vem com o aluno, a modalidade e a data de entrada. Nunca o dia, a hora nem o local de
+     * quem acompanhava antes — esses escolhe-os quem agenda.
+     */
+    prefill?: { student: { ulid: string; identification: string }; modality: string | null; starts_on: string } | null;
 }>();
 
 const emit = defineEmits<{ 'update:open': [value: boolean] }>();
@@ -92,6 +98,11 @@ const isSupport = computed(
     () => props.modalities !== undefined && form.kind === 'student_support',
 );
 const base = computed(() => props.endpoint ?? '/timetable-activities');
+/**
+ * Alvos de toque: 44 px em ecrãs estreitos sempre; na área do Acompanhamento (com as
+ * modalidades) também em ecrãs largos. O Horário mantém o tamanho de sempre a partir de `sm:`.
+ */
+const compactFromSm = computed(() => props.modalities === undefined);
 
 const confirmingDelete = ref(false);
 const effectiveFrom = ref('');
@@ -123,6 +134,21 @@ watch(
         form.location = props.activity?.location ?? '';
         participants.value = (props.activity?.participants ?? []).map((row) => ({ ...row }));
         addStudent.value = '';
+
+        if (props.activity === null && props.prefill) {
+            form.kind = 'student_support';
+            form.modality = props.prefill.modality ?? '';
+            form.starts_on = props.prefill.starts_on;
+            participants.value = [
+                {
+                    ulid: null,
+                    student: props.prefill.student.ulid,
+                    identification: props.prefill.student.identification,
+                    starts_on: props.prefill.starts_on,
+                    ends_on: null,
+                },
+            ];
+        }
     },
     { immediate: true },
 );
@@ -254,7 +280,8 @@ const title = computed(() =>
             <!-- Alvos de toque de pelo menos 44 px em ecrãs estreitos, em TODOS os campos e
                  botões do formulário (também os do Horário); em ecrãs largos, o tamanho de sempre. -->
             <form
-                class="space-y-3 [&_button:not([role=checkbox])]:min-h-11 [&_input:not([type=checkbox])]:min-h-11 [&_select]:min-h-11 sm:[&_button:not([role=checkbox])]:min-h-9 sm:[&_input:not([type=checkbox])]:min-h-9 sm:[&_select]:min-h-9"
+                class="space-y-3 [&_button:not([role=checkbox])]:min-h-11 [&_input:not([type=checkbox])]:min-h-11 [&_select]:min-h-11"
+                :class="compactFromSm ? 'sm:[&_button:not([role=checkbox])]:min-h-9 sm:[&_input:not([type=checkbox])]:min-h-9 sm:[&_select]:min-h-9' : ''"
                 data-testid="timetable-activity-form"
                 @submit.prevent="submit"
             >
@@ -479,7 +506,7 @@ const title = computed(() =>
                                     (form.numbering_enabled = value === true)
                             "
                         />
-                        <Label for="timetable-activity-numbering" class="flex min-h-11 items-center sm:min-h-0"
+                        <Label for="timetable-activity-numbering" class="flex min-h-11 items-center" :class="compactFromSm ? 'sm:min-h-0' : ''"
                             >Numerar as sessões</Label
                         >
                     </div>
