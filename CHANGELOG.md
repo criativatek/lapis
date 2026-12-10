@@ -25,6 +25,35 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.237.0] — 2026-12-10
+
+> **Bases da continuidade pedagógica.** Quando um aluno muda de profissional, quem o passa a acompanhar vê o
+> que vem de trás — medidas, objetivos, estratégias úteis e a última síntese — e decide expressamente o que
+> continua. Nada se renova sozinho e nada privado passa de um profissional para outro. Uma migração aditiva
+> (`2026_12_20_000100`).
+
+### Adicionado
+
+- **Painel «Continuidade»** na página do aluno do Acompanhamento, para quem o acompanha hoje, quando o aluno
+  tem acompanhamentos terminados: medidas anteriores com a última revisão, objetivos anteriores (dentro das
+  regras de leitura dos objetivos), estratégias úteis (de medidas revistas como adequadas e de objetivos
+  atingidos) e a última síntese finalizada, com atalho para preparar uma nova.
+- **Medidas por rever na transição:** cada medida vinda de um acompanhamento terminado fica «por rever» até
+  uma decisão expressa — Manter, Ajustar (com fundamento) ou Terminar (com fundamento) —, registada como
+  revisão. Manter e Ajustar passam a medida para o acompanhamento atual.
+- **Continuar um objetivo** anterior: cria um objetivo novo no acompanhamento atual, ligado à origem; o
+  original não muda e o seu histórico fica onde estava.
+- **Reatribuir um acompanhamento** (responsável da organização, numa instituição): termina o atual e cria o
+  novo para outro profissional numa só operação, a partir de hoje ou de uma data futura.
+
+### Segurança e privacidade
+
+- Nunca passam na reatribuição: lembretes pessoais, etiquetas pessoais, rascunhos de sínteses, sumários das
+  sessões, próximos passos não partilhados e a finalidade do acompanhamento.
+- Um rascunho de síntese de outro autor, cujo acompanhamento terminou, deixa de ser lido por quem acompanha
+  depois.
+- Auditoria da reatribuição e da continuação de objetivos sem nomes nem textos.
+
 ## [0.236.0] — 2026-12-10
 
 > **Ficha individual e horário do aluno.** Quem acompanha um aluno passa a ter, no topo da página do aluno,
