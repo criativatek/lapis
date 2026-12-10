@@ -306,6 +306,8 @@ class ExecuteDataImport
             $studentNotebookEntriesCreated = $this->studentNotebookWriter->write(
                 $rows['student_notebook_entries'] ?? [], $canonical['student_notebook_entries'] ?? [],
                 $studentModels['byUlid'], $classModels['byUlid'], $this->accompanimentsWriter->idsByUlid, $actor,
+            );
+
             // Schema v42 (E14) — the actor's own external collaboration requests, AFTER the
             // accompaniments, classes and students their context points at.
             $collaborationRequestsCreated = $this->collaborationRequestsWriter->write(

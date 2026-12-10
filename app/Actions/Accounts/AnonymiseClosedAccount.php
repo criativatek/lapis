@@ -293,6 +293,8 @@ class AnonymiseClosedAccount
                 $removed['student_notebook_entries'] = DB::table('student_notebook_entries')
                     ->where('organization_id', $personal->getKey())
                     ->delete();
+            }
+
             // OS PEDIDOS DE COLABORAÇÃO (E14) da conta pessoal perdem o texto como o resto do
             // acompanhamento: o destinatário de fora, a finalidade, as observações, as
             // estratégias já tentadas e as notas dos eventos. Fica o esqueleto (tipo, datas,

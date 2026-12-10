@@ -132,6 +132,7 @@ final class StudentReadingTable
     public const STUDENT_NOTEBOOK_STUDENT_TEACHERS = 'student_notebook_student_teachers';
 
     public const STUDENT_NOTEBOOK_PRIVATE_OF_OTHERS = 'student_notebook_private_of_others';
+
     // Pedidos de colaboração (E14) — CollaborationRequestAccess, CollaborationRequestReader. Não
     // são uma leitura da relação com o aluno: lê-os quem é PARTE do pedido, e só isso.
     public const COLLABORATION_REQUESTS = 'collaboration_requests';

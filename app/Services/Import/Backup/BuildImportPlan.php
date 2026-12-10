@@ -343,6 +343,8 @@ class BuildImportPlan
             $studentsByUlid,
             $canonical['accompaniments'] ?? [],
             $accompaniments['rows']['accompaniments'],
+        );
+
         // Schema v42 (E14) — the exporter's own external collaboration requests: after the
         // accompaniments, classes and students their context points at.
         $collaborationRequests = $this->collaborationRequestsPlan->build(
