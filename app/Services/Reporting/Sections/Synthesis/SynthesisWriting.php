@@ -48,6 +48,19 @@ final class SynthesisWriting
     }
 
     /**
+     * Fecha uma frase com ponto final, SEM DUPLICAR A PONTUAÇÃO de um texto citado que já a
+     * traz: «fundamento: «Aplicada.»» fica assim, e não «fundamento: «Aplicada.».». Conta o
+     * que está antes das aspas de fecho: «.», «!», «?» ou «…».
+     */
+    public static function sentence(string $text): string
+    {
+        $text = rtrim($text);
+        $bare = (string) preg_replace('/[»"”’\']+$/u', '', $text);
+
+        return preg_match('/[.!?…]$/u', $bare) === 1 ? $text : $text.'.';
+    }
+
+    /**
      * @param  list<string>  $items
      */
     public static function items(array $items): string

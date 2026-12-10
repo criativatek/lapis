@@ -77,6 +77,11 @@ function saveEdit(tag: DiaryTagOption): void {
     );
 }
 
+/** O nome acessível do botão da estrela leva o nome da etiqueta: há um por linha. */
+function favouriteLabel(tag: DiaryTagOption): string {
+    return tag.favourite ? `Tirar «${tag.label}» das favoritas` : `Marcar «${tag.label}» como favorita`;
+}
+
 function setPreference(tag: DiaryTagOption, change: { favourite?: boolean; hidden?: boolean }): void {
     router.put(`/acompanhamento/etiquetas/${tag.ulid}/preferencia`, change, { preserveScroll: true });
 }
@@ -159,7 +164,7 @@ function restore(tag: DiaryTagOption): void {
                                     variant="ghost"
                                     class="min-h-11 min-w-11"
                                     :aria-pressed="tag.favourite"
-                                    :aria-label="tag.favourite ? 'Tirar das favoritas' : 'Marcar como favorita'"
+                                    :aria-label="favouriteLabel(tag)"
                                     :disabled="impersonating"
                                     data-testid="diary-tag-favourite"
                                     @click="setPreference(tag, { favourite: !tag.favourite })"
@@ -204,7 +209,7 @@ function restore(tag: DiaryTagOption): void {
                             variant="ghost"
                             class="min-h-11 min-w-11"
                             :aria-pressed="tag.favourite"
-                            :aria-label="tag.favourite ? 'Tirar das favoritas' : 'Marcar como favorita'"
+                            :aria-label="favouriteLabel(tag)"
                             :disabled="impersonating"
                             data-testid="diary-tag-favourite"
                             @click="setPreference(tag, { favourite: !tag.favourite })"

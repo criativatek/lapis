@@ -59,17 +59,17 @@ class SynthesisMeasuresComposer implements SectionComposer
                 $sentences[] = 'Sem revisão registada no intervalo; apreciação: '.self::NOT_ASSESSED.'.';
             } else {
                 foreach ($reviews as $review) {
-                    $sentences[] = 'Revisão de '.W::date($review['date'] ?? null).': '.implode('; ', [
+                    $sentences[] = W::sentence('Revisão de '.W::date($review['date'] ?? null).': '.implode('; ', [
                         'implementação — '.($review['implementation_label'] ?? 'não registada'),
                         'apreciação — '.($review['effectiveness_label'] ?? self::NOT_ASSESSED),
                         'adequação — '.($review['adequacy_label'] ?? 'não registada'),
                         'decisão — '.($review['decision_label'] ?? 'não registada'),
-                    ]).(($review['notes'] ?? null) === null ? '' : '; fundamento: '.W::quote((string) $review['notes'])).'.';
+                    ]).(($review['notes'] ?? null) === null ? '' : '; fundamento: '.W::quote((string) $review['notes'])));
                 }
             }
 
             if (($measure['strategy'] ?? null) !== null) {
-                $sentences[] = 'Estratégia registada: '.W::quote((string) $measure['strategy']).'.';
+                $sentences[] = W::sentence('Estratégia registada: '.W::quote((string) $measure['strategy']));
             }
 
             $paragraphs[] = implode(' ', $sentences);

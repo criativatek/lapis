@@ -79,6 +79,8 @@ export type Props = {
     /** «Preparar síntese» (E13, decisão 1): os alunos que acompanha hoje e os atalhos de intervalo. */
     synthesisStudents?: SynthesisStudentOption[];
     synthesisPresets?: SynthesisPreset[];
+    /** «Alunos acompanhados → Terminados», quando o próprio tem acompanhamentos terminados. */
+    endedHref?: string | null;
 };
 
 const props = defineProps<Props>();
@@ -225,8 +227,13 @@ const onlyManages = computed(() => !props.hasWork && props.management !== null);
             :description="canCreate ? 'Crie um acompanhamento para ver aqui o seu dia, os apoios e as pendências.' : 'Numa instituição, os acompanhamentos são atribuídos pelo responsável da organização.'"
             :icon="HandHeart"
         >
-            <template v-if="canCreate" #action>
-                <Button as-child class="min-h-11"><Link href="/acompanhamento/novo">Novo acompanhamento</Link></Button>
+            <template v-if="canCreate || endedHref" #action>
+                <div class="flex flex-wrap justify-center gap-2">
+                    <Button v-if="canCreate" as-child class="min-h-11"><Link href="/acompanhamento/novo">Novo acompanhamento</Link></Button>
+                    <Button v-if="endedHref" as-child variant="outline" class="min-h-11">
+                        <Link :href="endedHref" data-testid="overview-ended-link">Acompanhamentos terminados</Link>
+                    </Button>
+                </div>
             </template>
         </EmptyState>
 

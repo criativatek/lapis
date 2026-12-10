@@ -241,7 +241,10 @@ class AccompanimentSynthesisController extends Controller
 
         abort_unless(Gate::forUser($user)->allows('delete', $report), 403, __('Uma síntese finalizada não se elimina; só o autor elimina o seu rascunho.'));
 
-        $studentUlid = $report->student?->ulid;
+        $student = $report->student;
+        // Para onde voltar: a ficha do aluno só abre a quem o acompanha hoje; o autor que já
+        // não acompanha encontra as suas sínteses em «Alunos acompanhados → Terminados».
+        $accompaniesToday = $student !== null && $this->access->currentAccompaniment($user, $student) !== null;
         $report->delete();
 
         $this->audit->record(
@@ -254,9 +257,9 @@ class AccompanimentSynthesisController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Rascunho eliminado.']);
 
-        return $studentUlid === null
-            ? redirect()->route('accompaniment.index')
-            : redirect()->route('accompaniment.students.show', $studentUlid);
+        return $accompaniesToday
+            ? redirect()->route('accompaniment.students.show', $student->ulid)
+            : redirect()->route('accompaniment.list', ['estado' => 'terminados']);
     }
 
     public function pdf(Request $request, string $synthesis, ReportDocumentBuilder $builder, PdfRenderer $renderer): HttpResponse

@@ -42,7 +42,8 @@ class SynthesisInterventionsComposer implements SectionComposer
         $paragraphs = [];
 
         if ($foreseen > 0) {
-            $paragraphs[] = 'Pelo horário dos apoios, estavam previstas '.W::sessions($foreseen).' com o aluno, em dias letivos do intervalo.';
+            // O horário é o do ALUNO: os apoios de todos os profissionais, não só os do autor.
+            $paragraphs[] = 'Pelo horário dos apoios de todos os profissionais, e não só dos de quem preparou esta síntese, estavam previstas '.W::sessions($foreseen).' com o aluno, em dias letivos do intervalo.';
         }
 
         if ($recorded === 0) {
@@ -111,7 +112,7 @@ class SynthesisInterventionsComposer implements SectionComposer
         ], (array) ($sessions['rows'] ?? []));
 
         $tables = [W::table('Sessões no intervalo', ['Sessões', 'N.º'], [
-            ['Previstas pelo horário (dias letivos)', (string) $foreseen],
+            ['Previstas pelo horário (dias letivos, todos os profissionais)', (string) $foreseen],
             ['Registadas', (string) $recorded],
             ['Realizadas', (string) $done],
             ['Parcialmente realizadas', (string) $partial],

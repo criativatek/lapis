@@ -25,6 +25,30 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.235.1] — 2026-12-10
+
+> **Correções do Acompanhamento.** Sem migrações; o esquema da exportação pessoal não muda.
+
+### Corrigido
+
+- Eliminar um rascunho de síntese já não acompanhado deixava de abrir uma página: agora volta à ficha do aluno
+  (quem o acompanha hoje) ou a «Alunos acompanhados → Terminados», com a confirmação.
+- Quem preparou sínteses num acompanhamento terminado encontra-as em «Alunos acompanhados → Terminados», na
+  linha desse acompanhamento, só para leitura e só enquanto as pode abrir. A Visão geral aponta para os
+  acompanhamentos terminados quando já não acompanha nenhum aluno.
+- Na «Intervenção realizada», o texto diz que as sessões previstas pelo horário incluem os apoios de todos os
+  profissionais.
+- Uma frase que termina num texto citado já pontuado deixa de levar um segundo ponto.
+- As medidas ligadas ao aluno no acompanhamento aparecem no registo da sessão sem um travessão solto.
+- Acessibilidade: os botões de favorita das etiquetas dizem o nome da etiqueta; os filtros das sugestões de
+  objetivos têm nome próprio.
+
+### Segurança e privacidade
+
+- As etiquetas pessoais do Diário deixam de aparecer pelo nome numa síntese de avaliação, que é lida por todos
+  os que acompanham o aluno: entram apenas contadas («N registos com etiquetas pessoais»), no texto, nas tabelas,
+  no PDF e no Word. As etiquetas do sistema continuam pelo nome.
+
 ## [0.235.0] — 2026-12-10
 
 > **Sínteses de avaliação, sem inteligência artificial.** Quem acompanha um aluno prepara, revê e
