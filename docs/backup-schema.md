@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 38 (atual) | `Supported` | **Sínteses de avaliação** (E13, contributo 1, decisão 1). Como a v37, acrescentando `accompaniment_syntheses`: as **sínteses de avaliação finalizadas do exportador**, com o documento congelado e o hash (os rascunhos não viajam, como os relatórios). Restauro só numa organização **pessoal**, na conta do próprio, copiado tal como está; numa **instituição** são `unsupported`, com a razão; um documento que não corresponde ao hash recusa-se. Ausente num backup v≤37 ⇒ nenhuma, nunca um erro. Um backup v38 é recusado por código anterior (`UnsupportedNewer`). Ver [Sínteses de avaliação (schema v38)](#s%C3%ADnteses-de-avalia%C3%A7%C3%A3o-schema-v38) |
+| 42 (atual) | `Supported` | **Pedidos de colaboração** (E14, primeira versão). Como a v38, acrescentando `collaboration_requests`: os **pedidos externos que o exportador preparou** numa conta pessoal (o destinatário de fora, a finalidade, as observações, as estratégias já tentadas, o prazo, o estado e os eventos com as notas). Os pedidos internos de uma instituição não viajam. Restauro só numa organização **pessoal**, na conta do próprio, com o contexto que o restauro escreve ou encontra; numa **instituição** são `unsupported`, com a razão. Ausente num backup v≤41 ⇒ nenhum, nunca um erro. Um backup v42 é recusado por código anterior (`UnsupportedNewer`). Ver [Pedidos de colaboração (schema v42)](#pedidos-de-colabora%C3%A7%C3%A3o-schema-v42) |
+| 38 | `LegacyCompatible` | **Sínteses de avaliação** (E13, contributo 1, decisão 1). Como a v37, acrescentando `accompaniment_syntheses`: as **sínteses de avaliação finalizadas do exportador**, com o documento congelado e o hash (os rascunhos não viajam, como os relatórios). Restauro só numa organização **pessoal**, na conta do próprio, copiado tal como está; numa **instituição** são `unsupported`, com a razão; um documento que não corresponde ao hash recusa-se. Ausente num backup v≤37 ⇒ nenhuma, nunca um erro. Um backup v38 é recusado por código anterior (`UnsupportedNewer`). Ver [Sínteses de avaliação (schema v38)](#s%C3%ADnteses-de-avalia%C3%A7%C3%A3o-schema-v38) |
 | 37 | `LegacyCompatible` | **Diário com etiquetas** (E13, contributo 1, decisão 4). Como a v36, acrescentando duas coleções — `diary_tags` (as **etiquetas pessoais do exportador**, também as arquivadas, com favorita/escondida) e `diary_tag_preferences` (as marcas dele nas etiquetas **do sistema**, pelo `system_code`) — e três campos opcionais: nas sessões, `system_tag_codes` e `tag_ulids` (só quando a sessão tem etiquetas); em cada linha por aluno, `appraisal` (só quando há); em cada objetivo, `worked_in_occurrence_ulids`. Restauro só numa organização **pessoal**, na conta do próprio; numa **instituição** as etiquetas pessoais são `unsupported`, com a razão. Ausente num backup v≤36 ⇒ nada disto, nunca um erro. Um backup v37 é recusado por código anterior (`UnsupportedNewer`). Ver [Etiquetas do diário (schema v37)](#etiquetas-do-di%C3%A1rio-schema-v37) |
 | 36 | `LegacyCompatible` | Como a v35, acrescentando `student_goals` (E13, EE10): os **objetivos individuais que o exportador criou**, ancorados nos seus acompanhamentos (`accompaniment_ulid`), com as **observações** e as **revisões** que ele próprio registou (aninhadas). Só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** cada linha é `unsupported`, com a razão. Ausente num backup v≤35 ⇒ zero objetivos, nunca um erro. Um backup v36 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os objetivos em silêncio. Ver [Objetivos individuais (schema v36)](#objetivos-individuais-schema-v36) |
 | 35 | `LegacyCompatible` | Como a v34, acrescentando, a cada acompanhamento do exportador, as **medidas ancoradas no aluno** nesse acompanhamento (`accompaniments[].measures[]`, E13, incremento F): os campos da medida, o enquadramento legal e a estampa (copiados tal como estão), as disciplinas por ulid, o contexto (`application_context`), as adaptações em aula (`class_guidance`) e as revisões (`reviews[]`). Restauram-se só com o seu acompanhamento — numa organização **pessoal**, na conta do próprio; numa **instituição** são `unsupported`, com a razão. Os responsáveis nomeados não viajam. Ausentes num backup v≤34 ⇒ nenhuma, nunca um erro. Um backup v35 é recusado por código anterior (`UnsupportedNewer`). Ver [Medidas do acompanhamento (schema v35)](#medidas-do-acompanhamento-schema-v35) |
@@ -67,10 +68,10 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 | 3 | `LegacyCompatible` | Só turmas/alunos/inscrições com `enrolled_on`; elementos de avaliação e classificações não existiam ainda no formato — linhas que os precisassem seriam `unsupported` |
 | 2 | `LegacyCompatible` | Como a 3, mas sem `enrollments[].enrolled_on` — uma inscrição sem essa data não pode ser **criada** em segurança |
 | < 2 | `Invalid` | Ficheiro recusado por inteiro |
-| > 38 | `UnsupportedNewer` | Ficheiro recusado por inteiro — backup de uma versão do Lapispro mais recente do que este código entende |
+| > 42 | `UnsupportedNewer` | Ficheiro recusado por inteiro — backup de uma versão do Lapispro mais recente do que este código entende |
 
 `App\Support\Import\Backup\BackupSchemaCompatibility` é a única fonte desta
-tabela em código (`CURRENT = 38`, `MINIMUM_SUPPORTED = 2`). Não existe
+tabela em código (`CURRENT = 42`, `MINIMUM_SUPPORTED = 2`). Não existe
 ramificação em nenhum ponto do pipeline com base em `schema_version` — cada
 coleção nova simplesmente está ausente (`?? []`) num backup mais antigo, e o
 pipeline trata "ausente" e "vazio" da mesma forma. Um backup v2 ou v3 continua
@@ -1032,6 +1033,48 @@ duas vezes não duplica. Numa **instituição** cada linha é `unsupported`, com
 levam o documento.
 
 Ausente num backup v≤37 ⇒ nenhuma síntese, nunca um erro.
+
+## Pedidos de colaboração (schema v42)
+
+Os pedidos de colaboração (E14; ver `docs/domain-model.md` §10.22) viajam numa coleção própria,
+`collaboration_requests`. **Só os pedidos externos do exportador** — os que preparou numa conta pessoal para
+alguém de fora, que a aplicação nunca enviou: tudo o que lá está foi ele que escreveu. Os pedidos **internos**
+de uma instituição não viajam: têm outras partes (quem recebeu, quem assumiu) e as notas delas, que não são do
+exportador; são estado da organização, como as atribuições.
+
+`collaboration_requests[]` — quinze chaves (`id`, `organization_id`, `student_id`, `requester_id` e ids de
+utilizadores nunca viajam):
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `ulid` | ULID | identidade do pedido |
+| `author_email` | email | o exportador; só a mesma conta o restaura |
+| `accompaniment_ulid` | ULID ou `null` | o contexto, quando é um acompanhamento do exportador (viaja em `accompaniments`; o aluno resolve-se por ele) |
+| `class_ulid` / `student_ulid` | ULID | o contexto, quando é uma turma (viaja em `classes`) e o aluno (em `students`); exatamente um dos dois contextos |
+| `kind` | código | `observation`, `consultation`, `support`, `collaboration`, `needs_appraisal`, `assessment_adaptations` |
+| `external_recipient` | texto (≤200) ou `null` | a pessoa de fora, como o exportador a escreveu |
+| `purpose` / `observations` / `strategies_tried` | texto (≤2000) ou `null` | **em claro** no ficheiro, como os outros textos cifrados do acompanhamento; o restauro volta a cifrá-los |
+| `due_on` | `Y-m-d` ou `null` | o prazo pretendido |
+| `status` | código | só os de um pedido externo: `prepared`, `sent`, `answered`, `completed`, `withdrawn` |
+| `status_changed_at` / `created_at` | ISO 8601 | |
+| `events[]` | lista | `type`, `from_status`, `to_status`, `note` (em claro) e `occurred_at`; o autor é o exportador |
+
+A medida de onde o pedido partiu (`intervention_id`) não viaja.
+
+**Restauro.** Só numa organização **pessoal**, na conta do próprio (o autor primeiro). O contexto tem de chegar
+ao destino: o acompanhamento que o restauro escreve ou encontra (ou um da própria conta), ou a turma e o aluno
+do ficheiro (novos ou já existentes) — e o aluno tem de estar inscrito nessa turma; uma linha que não se resolve
+é `invalid` e nada se escreve com uma referência partida. O pedido mantém o seu ulid, salvo se esse ulid já
+existir noutra organização (então ganha um novo); os eventos ganham ulids novos e ficam em nome de quem
+restaura. **Nunca duplica**: o mesmo ulid na conta é `existing`, e o mesmo pedido sob outro ulid (restaurar duas
+vezes um ficheiro cujos ulids foram remapeados) reconhece-se pela chave natural — tipo, momento de criação e
+finalidade. Numa **instituição** cada linha é `unsupported`, com a razão. As linhas do plano nunca levam texto.
+
+**Encerramento de conta.** Numa conta pessoal os pedidos perdem o texto (destinatário de fora, finalidade,
+observações, estratégias, notas dos eventos); fica o esqueleto (tipo, datas, estado, sequência dos eventos).
+Numa instituição ficam como estão, com a autoria.
+
+Ausente num backup v≤41 ⇒ nenhum pedido, nunca um erro.
 
 ## Retificações de classificações (schema v20)
 

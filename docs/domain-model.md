@@ -1674,6 +1674,128 @@ partilhado, os objetivos e as medidas pelas suas regras e as sínteses **finaliz
 - A ligação `continued_from_goal_id` não viaja no backup pessoal. Pode acrescentar-se numa versão futura do
   esquema, se a ligação se mostrar útil depois de um restauro.
 
+### 10.22 Pedidos de colaboração (E14, primeira versão)
+
+Um **pedido de colaboração** é a articulação estruturada entre profissionais sobre **um aluno**, num
+**contexto** que já autoriza quem pede (product-direction §1.3; contributo 1 de docentes, decisão 8). Não é
+uma conversa: tem estados fechados, e cada gesto é uma transição registada como evento. **Não é o
+procedimento legal** de identificação da necessidade de medidas — a interface di-lo junto do formulário, da
+lista e de cada pedido, em linguagem neutra.
+
+**Quatro coisas que não se confundem** (product-direction §1.3, ponto 3), e onde estão:
+
+| Conceito | Onde |
+|---|---|
+| Notificação | Só uma **contagem** (`collaborationRequestsAwaiting`, partilhada pelo servidor só com a área concedida): na entrada «Acompanhamento» da navegação, um ponto no «Menu» do telemóvel e o aviso no topo de «Pedidos». Nunca conteúdo, nunca o nome de um aluno, nunca email |
+| Pedido (pendente) | `sent`, `alternative_proposed` (e `prepared` num pedido externo) |
+| Compromisso | `accepted`, `answered` |
+| Intervenção concretizada | `completed` (pode referir um acompanhamento de quem concluiu; nunca o cria) |
+
+**Esquema** (`2026_12_24_000100_create_collaboration_requests_tables`, aditiva):
+
+| Tabela / coluna | Notas |
+|---|---|
+| `collaboration_requests` | `organization_id`, `student_id`, `requester_id`, todas `restrict`. |
+| `context_class_id` / `context_accompaniment_id` | O contexto: **exatamente um** (`CHECK` em MySQL). A turma que quem pede leciona **sem ser observador** (não arquivada, com o aluno inscrito e ativo), ou o seu acompanhamento **vigente** do aluno. |
+| `intervention_id` | Opcional: a medida de onde o pedido partiu (só a vê quem pede). |
+| `kind` | `CollaborationRequestKind`: observação, consultoria, apoio, colaboração, apreciação de necessidades pedagógicas, articulação para aplicação de adaptações à avaliação. `CHECK`. |
+| `recipient_type` | `member` (um membro nomeado, `recipient_id`), `accompaniers` (a **responsabilidade competente**, `recipient_responsibility` ou qualquer uma) ou `external` (só numa conta pessoal, `external_recipient` cifrado). `CHECK` de coerência. |
+| `assignee_id` | Quem respondeu e assumiu o pedido. |
+| `purpose`, `observations`, `strategies_tried`, `external_recipient` | Texto livre **cifrado** (`encrypted`). A finalidade é obrigatória na aplicação; a coluna aceita `NULL` porque o encerramento de uma conta pessoal a elimina. |
+| `due_on`, `status`, `status_changed_at`, `completed_accompaniment_id` | Prazo pretendido (não anterior a hoje, dia da organização), estado (`CHECK`), quando mudou, e o acompanhamento referido na conclusão. |
+| `collaboration_request_events` | Um por transição e por nota de seguimento: `type`, `from_status`, `to_status`, `actor_id` (o autor; vazio só num restauro sem autor identificado), `note` **cifrada**, `occurred_at`. Nunca se edita nem se apaga. Chave do pedido `restrict`. |
+
+A reversão recusa-se com pedidos gravados (rollback só de código); está na lista `$later` de
+`AccompanimentMigrationTest`.
+
+**A responsabilidade competente — a definição mais pequena coerente.** Não há papéis nem equipas. Um pedido a
+`accompaniers` chega a **quem acompanha hoje o aluno** (`Accompaniment::scopeCurrent`) com a responsabilidade
+indicada — apoio direto, coadjuvação, tutoria, **direção de turma**, coordenação do plano do aluno, consulta —,
+ou com qualquer uma; quem pede nunca é destinatário de si próprio. Resolve-se **a cada pedido**: quem começa a
+acompanhar o aluno passa a vê-lo; quem deixa de o acompanhar deixa de o ver. Recusa-se criar um pedido a uma
+responsabilidade que ninguém (além de quem pede) detém hoje. **O primeiro a responder assume-o** (`assignee_id`)
+— aceitar, indicar indisponibilidade ou propor alternativa — e daí em diante é só dele. O «diretor de turma» não
+existe como papel na organização: é a responsabilidade `class_direction` de um acompanhamento, e é assim que se
+lhe dirige um pedido.
+
+**Estados e transições** (`TransitionCollaborationRequest`, a linha bloqueada durante a transição e a permissão
+relida depois do bloqueio):
+
+| De | Gesto | Quem | Para | Nota |
+|---|---|---|---|---|
+| `sent` | aceitar | destinatário | `accepted` | opcional |
+| `sent` | indisponível | destinatário | `unavailable` | **obrigatória** (motivo) |
+| `sent` | propor alternativa | destinatário | `alternative_proposed` | **obrigatória** (a proposta) |
+| `alternative_proposed` | aceitar a alternativa | quem pede | `accepted` | opcional |
+| `accepted` | responder | quem assumiu | `answered` | **obrigatória** (a resposta) |
+| `answered` | concluir | quem assumiu | `completed` | opcional; pode referir um acompanhamento **vigente** de quem conclui ao mesmo aluno |
+| qualquer exceto `completed`/`withdrawn` | retirar | quem pede | `withdrawn` | opcional |
+| `sent`, `alternative_proposed`, `accepted`, `answered` | nota de seguimento | quem pede | (não muda) | **obrigatória** |
+| `prepared` → `sent` → `answered` → `completed` | marcar enviado / resposta recebida / concluído | quem pede (externo) | | opcional |
+
+A contagem da navegação são os pedidos `sent` por assumir a que o utilizador pode responder e as alternativas
+propostas aos pedidos dele (com o contexto ainda em vigor). Os compromissos em curso não contam: estão na
+página, à parte.
+
+**Quem** (`CollaborationRequestAccess`, um só sítio; `CollaborationRequestPolicy`; 404 a quem não é parte,
+nunca 403; 403 com o motivo a quem é parte mas não pode fazer aquele gesto agora):
+
+| Ator | Criar sobre o aluno | Ler o pedido | Agir |
+|---|---|---|---|
+| Professor da turma (titular ou coprofessor) | Sim, com a turma como contexto | Só os seus | Os gestos de quem pede, enquanto leciona a turma sem ser observador |
+| Quem acompanha hoje o aluno | Sim, com o acompanhamento como contexto | Os seus; os dirigidos à sua responsabilidade enquanto por assumir; os que assumiu | Idem, enquanto o acompanhamento vigora |
+| Membro nomeado destinatário | Não (se não tiver outra relação com o aluno) | O que lhe foi dirigido | Os gestos de quem recebe, enquanto é membro |
+| Observador da turma, outro professor que não é parte, responsável da organização, membro sem relação, outra organização | Observador e sem relação: não (404) | Não (404) | Não |
+
+**Sem acesso novo ao aluno** (`StudentReadingTable::COLLABORATION_REQUESTS` e
+`COLLABORATION_NO_NEW_ACCESS`, ambas negadas às relações com o aluno: lê-se por ser **parte**). Quem recebe lê o
+conteúdo do pedido, os eventos, a **identificação do aluno** e o **rótulo do contexto** (turma e disciplina, ou
+«Acompanhamento — responsabilidade»). A ficha, o horário, as medidas, os resultados e os registos continuam a
+decidir-se em `StudentAccess` (404 a um destinatário sem relação); a ligação ao aluno só aparece a quem já o
+acompanha. **Deixar de lecionar a turma, terminar o acompanhamento, o fim passar ou sair da organização corta as
+ações novas no pedido seguinte** (sem cache); a história e a autoria ficam: quem pede e quem assumiu continuam a
+ler, quem detinha a responsabilidade sem ter respondido deixa de ver.
+
+**Conta pessoal.** Não se presume instituição: o destinatário é sempre **alguém de fora**, em texto livre
+cifrado (`external`). O pedido nasce `prepared`; a página mostra o **texto preparado** (composto no navegador,
+sem IA, só com o que quem pede escreveu, `composeRequestText`) para copiar ou imprimir, e o seguimento marca-se à
+mão. **A aplicação não envia nada.** Numa instituição não há pedidos externos (decisão desta versão: a
+articulação interna é entre membros; ver «Questões em aberto»).
+
+**Interface.** Separador «Pedidos» na área (Recebidos / Enviados; numa conta pessoal só a lista própria), com a
+fase de cada pedido em etiqueta e sem texto livre na lista; «Novo pedido» escolhe entre os alunos que quem pede
+já alcança; o formulário abre-se da ficha do aluno acompanhado («Pedir colaboração»), da «Evolução do aluno» de
+uma turma (só com a área e para quem a leciona sem ser observador) e de uma medida viva nas «Medidas do
+acompanhamento» (pré-preenche o tipo e o início da finalidade). Alvos de 44 px; títulos de página genéricos.
+
+**Sem fugas laterais.** Nada em emails, notificações com conteúdo, pesquisa global, títulos de página nem em
+qualquer `AiContext` (`AccompanimentAiExclusionTest`). Auditoria só com ids e códigos:
+`collaboration_request.created` (tipo, tipo de destinatário, contexto, se tem prazo ou medida),
+`collaboration_request.transitioned` (gesto, de/para, se tem nota, acompanhamento referido) e
+`collaboration_request.followed_up`.
+
+**Portabilidade e fim de vida.** Esquema de backup **v42** ([backup-schema.md](backup-schema.md)): só os pedidos
+**externos** do exportador, com os eventos; restauro só numa conta pessoal, na mesma conta, com ulids remapeados
+quando preciso e sem referências partidas; numa instituição não se restauram, e os pedidos internos não viajam.
+No encerramento de uma **conta pessoal** perdem os textos e fica o esqueleto; numa **instituição** ficam como
+estão.
+
+**Rotas.** `/acompanhamento/pedidos` (lista), `pedidos/novo` (escolher o aluno), `alunos/{student}/pedidos/novo` e
+`alunos/{student}/pedidos` (criar), `pedidos/{collaborationRequest}` (ler) e `pedidos/{collaborationRequest}/eventos`
+(gestos) — todas atrás de `module:accompaniment`, classificadas em `AccompanimentRoutesAreClassifiedTest` e
+percorridas em `CollaborationRequestRouteMatrixTest`.
+
+**Questões em aberto** (para decisão de produto):
+
+- Um pedido a uma responsabilidade é assumido pelo **primeiro** que responde, e uma indisponibilidade desse
+  primeiro fecha-o para os outros. Pode preferir-se que a indisponibilidade de um deixe o pedido aberto aos
+  restantes.
+- Pedidos externos numa instituição (por exemplo, a um serviço de fora da escola) não existem nesta versão.
+- O conteúdo do pedido não se edita depois de criado; acrescenta-se uma nota de seguimento, ou retira-se e
+  cria-se outro.
+- Prazos: o prazo pretendido é informação; não há lembretes nem avisos de prazo nesta versão.
+- A ligação de um pedido a uma medida não viaja no backup pessoal.
+
 ---
 
 ## 11. Arquivo e eliminação
@@ -1921,7 +2043,7 @@ especificado**, e este documento não o antecipa:
 | Modelos pessoal e institucional em simultâneo | Os dois tipos de organização, sobre o mesmo esquema. | Uso real do institucional; papéis na pertença. |
 | Educação Especial e inclusão | Medidas educativas com enquadramento legal versionado; caracterização; turmas de apoio; «Outras atividades» para os tempos de apoio; **o acompanhamento** (E13, incremento C, §10.11): a relação profissional–aluno, com alunos sem turma, atrás da chave de módulo `accompaniment`; **apoios no horário e diário de intervenção** (incremento D, §10.12). | Processo individual do aluno; medidas ancoradas no acompanhamento; objetivos; documentos do processo; qualquer suporte ao Decreto-Lei n.º 208/2026. |
 | Funções profissionais e permissões sobre a informação | Responsável ou membro; titular, coprofessor ou observador. | Funções profissionais acumuláveis; permissões independentes do papel na turma. |
-| Articulação pedagógica | Mensagem para copiar para o Inovar e a declaração «Registado no Inovar». | Notificações transversais, pedidos de colaboração, compromissos, comunicação entre contas. |
+| Articulação pedagógica | Mensagem para copiar para o Inovar e a declaração «Registado no Inovar»; **pedidos de colaboração** (E14, primeira versão, §10.22): pedido, compromisso e concretização, com a notificação reduzida a uma contagem. | Notificações transversais com conteúdo, comunicação entre contas, equipas e processos. |
 | Continuidade pedagógica e substituição de docentes | Reatribuição definitiva de turmas que ficaram sem professor; exportação e restauro pessoais (por professor, não por turma). | Atribuições de responsabilidade com início e fim; substituição temporária; regresso do titular; transmissão de uma turma entre contas. |
 
 Hoje, **um aluno só é alcançável através de uma inscrição numa turma**, e a
