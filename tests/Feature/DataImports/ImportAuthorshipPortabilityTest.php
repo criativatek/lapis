@@ -42,11 +42,14 @@ use App\Models\User;
 use App\Services\Assessment\ActivateProfileVersion;
 use App\Services\Assessment\CaptureInterimAssessment;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Reporting\ReportContentSealing;
+use App\Support\Reporting\SealedReportContent;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -54,6 +57,7 @@ use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\SubscribesOrganizations;
 use Tests\TestCase;
+use ZipArchive;
 
 /**
  * PORTABILITY OF A BACKUP BETWEEN ACCOUNTS.
@@ -116,6 +120,53 @@ class ImportAuthorshipPortabilityTest extends TestCase
         $classification = $this->restored(Classification::class, $destination);
         $this->assertSame(ClassificationStatus::Confirmed, $classification->status);
         $this->assertSame($teacher->id, $classification->confirmed_by);
+    }
+
+    /**
+     * A CIFRA DOS RELATÓRIOS (§10.20) NÃO VIAJA NO FICHEIRO: o documento sai em claro
+     * (o ficheiro pessoal já é a forma portátil, protegida à parte), seja a linha cifrada
+     * ou antiga, em claro — e o restauro volta a guardá-lo cifrado, com o mesmo hash.
+     */
+    #[Test]
+    public function a_report_travels_in_clear_inside_the_file_and_is_sealed_again_on_restore(): void
+    {
+        [$teacher, $source] = $this->scenario();
+        $original = $this->restored(Report::class, $source);
+        $this->assertTrue(SealedReportContent::isSealedJson(DB::table('reports')->where('id', $original->id)->value('document')));
+
+        $sealedFile = $this->backupUpload($source, $teacher);
+        $fromSealed = $this->reportRowsOf($sealedFile);
+
+        // A mesma linha devolvida a claro (a forma antiga) exporta exatamente o mesmo.
+        app(ReportContentSealing::class)->unseal();
+        $this->assertFalse(SealedReportContent::isSealedJson(DB::table('reports')->where('id', $original->id)->value('document')));
+        $fromLegacy = $this->reportRowsOf($this->backupUpload($source, $teacher));
+
+        $this->assertCount(1, $fromSealed);
+        $this->assertIsArray($fromSealed[0]['document']);
+        $this->assertSame($original->document, $fromSealed[0]['document']);
+        $this->assertSame($fromSealed[0]['document'], $fromLegacy[0]['document']);
+        $this->assertStringNotContainsString(SealedReportContent::PREFIX, (string) json_encode([$fromSealed, $fromLegacy]));
+
+        $destination = $this->secondOrganizationOf($teacher);
+        $this->confirm($destination, $teacher, $this->uploadInto($destination, $teacher, $sealedFile));
+
+        $restored = $this->restored(Report::class, $destination);
+        $this->assertTrue(SealedReportContent::isSealedJson(DB::table('reports')->where('id', $restored->id)->value('document')));
+        $this->assertTrue($restored->isIntact());
+        $this->assertSame($original->document_hash, $restored->document_hash);
+        $this->assertSame($original->document, $restored->document);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function reportRowsOf(UploadedFile $file): array
+    {
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($file->getPathname()));
+        $json = json_decode((string) $zip->getFromName('backup-lapis.json'), true);
+        $zip->close();
+
+        return array_values($json['reports'] ?? []);
     }
 
     /**

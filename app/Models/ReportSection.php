@@ -65,18 +65,15 @@ class ReportSection extends Model
         return 'ulid';
     }
 
-    /** O que, numa síntese de avaliação, se guarda cifrado (SealedReportContent). */
+    /** O que se guarda cifrado, em todos os tipos de relatório (SealedReportContent, §10.20). */
     public const PROTECTED_COLUMNS = ['body' => 'text', 'generated_body' => 'text', 'data' => 'json'];
 
     protected static function booted(): void
     {
-        // Se o texto foi atribuído antes da chave (outra ordem num fill), escreve-se de
-        // novo aqui, já a saber que a secção é de uma síntese.
+        // CIFRA PROGRESSIVA: uma secção antiga, ainda em claro, passa a cifrada na primeira
+        // vez que se grava — também quando a escrita foi a outra coluna (a ordem, a inclusão).
+        // Nunca toca no que já está cifrado.
         static::saving(function (self $section): void {
-            if (! SealedReportContent::protectsSectionKey($section->key)) {
-                return;
-            }
-
             foreach (self::PROTECTED_COLUMNS as $column => $mode) {
                 $raw = $section->getAttributes()[$column] ?? null;
                 $sealed = $mode === 'json' ? SealedReportContent::isSealedJson($raw) : SealedReportContent::isSealedText($raw);
@@ -95,10 +92,10 @@ class ReportSection extends Model
             'included' => 'boolean',
             'edited' => 'boolean',
             'sources' => 'array',
-            // Em claro num relatório de turma; cifrados numa síntese de avaliação.
-            'body' => ProtectedReportContent::class.':text,key',
-            'generated_body' => ProtectedReportContent::class.':text,key',
-            'data' => ProtectedReportContent::class.':json,key',
+            // Cifrados em todos os tipos de relatório; uma linha antiga em claro lê-se como sempre.
+            'body' => ProtectedReportContent::class.':text',
+            'generated_body' => ProtectedReportContent::class.':text',
+            'data' => ProtectedReportContent::class.':json',
         ];
     }
 

@@ -22,8 +22,8 @@ use Tests\TestCase;
  * síntese que os copia não os pode deixar em claro em `report_sections` nem em `reports`.
  *
  * A prova é a consulta crua à tabela — sem o modelo —, e corre em SQLite e em MySQL (o
- * documento é uma coluna JSON: a forma cifrada tem de continuar a ser JSON válido). Os
- * relatórios de turma ficam exatamente no formato de sempre.
+ * documento é uma coluna JSON: a forma cifrada tem de continuar a ser JSON válido). Desde
+ * a cifra dos relatórios (§10.20) os relatórios de turma guardam-se da mesma forma.
  */
 class SynthesisEncryptionAtRestTest extends TestCase
 {
@@ -156,8 +156,9 @@ class SynthesisEncryptionAtRestTest extends TestCase
     }
 
     #[Test]
-    public function a_class_report_keeps_the_format_it_always_had(): void
+    public function a_class_report_is_sealed_the_same_way_and_a_legacy_one_still_reads(): void
     {
+        // Desde a cifra dos relatórios (§10.20) todos os tipos se guardam cifrados.
         $report = $this->inTenant($this->personal, fn (): Report => Report::factory()->finalized(['sections' => [['key' => 'k', 'body' => 'TEXTO-DE-TURMA-EM-CLARO']]])->create([
             'class_id' => $this->class->id,
             'created_by' => $this->author->id,
@@ -174,11 +175,15 @@ class SynthesisEncryptionAtRestTest extends TestCase
 
         $row = DB::table('report_sections')->where('id', $section->id)->first();
         $this->assertNotNull($row);
-        $this->assertSame('CORPO-DE-TURMA', $row->body);
-        $this->assertSame(['tables' => ['X']], json_decode((string) $row->data, true));
-
-        $document = json_decode((string) DB::table('reports')->where('id', $report->id)->value('document'), true);
-        $this->assertSame('TEXTO-DE-TURMA-EM-CLARO', data_get($document, 'sections.0.body'));
+        $this->assertStringStartsWith(SealedReportContent::PREFIX, (string) $row->body);
+        $this->assertTrue(SealedReportContent::isSealedJson($row->data));
+        $this->assertTrue(SealedReportContent::isSealedJson(DB::table('reports')->where('id', $report->id)->value('document')));
         $this->assertTrue(Report::withoutGlobalScope('organization')->findOrFail($report->id)->isIntact());
+
+        // A forma antiga, em claro, continua a ler-se.
+        DB::table('report_sections')->where('id', $section->id)->update(['body' => 'CORPO-ANTIGO', 'data' => json_encode(['tables' => ['Y']])]);
+        $legacy = ReportSection::withoutGlobalScope('organization')->findOrFail($section->id);
+        $this->assertSame('CORPO-ANTIGO', $legacy->body);
+        $this->assertSame(['tables' => ['Y']], $legacy->data);
     }
 }

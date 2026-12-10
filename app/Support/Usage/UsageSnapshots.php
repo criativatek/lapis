@@ -35,13 +35,35 @@ final class UsageSnapshots
             ->orderBy('position')
             ->orderBy('id')
             ->get()
-            ->map(fn (ReportSection $section): array => $recorder->stateOf($section, ['report_id']))
+            ->map(fn (ReportSection $section): array => self::opened($recorder->stateOf($section, ['report_id']), $section, array_keys(ReportSection::PROTECTED_COLUMNS)))
             ->all();
 
+        $report = Report::query()->find($reportId);
+
         return [
-            'report' => $recorder->stateOf(Report::query()->find($reportId)),
+            'report' => $report === null ? [] : self::opened($recorder->stateOf($report), $report, ['document', 'teacher_input']),
             'sections' => $sections,
         ];
+    }
+
+    /**
+     * O conteúdo cifrado de um relatório compara-se EM CLARO (§10.20): a mesma frase
+     * cifrada duas vezes dá bytes diferentes, e uma linha antiga que passa a cifrada sem
+     * mudar de texto não é uma edição.
+     *
+     * @param  array<string, mixed>  $state
+     * @param  list<string>  $columns
+     * @return array<string, mixed>
+     */
+    private static function opened(array $state, Report|ReportSection $model, array $columns): array
+    {
+        foreach ($columns as $column) {
+            if (array_key_exists($column, $state)) {
+                $state[$column] = $model->getAttribute($column);
+            }
+        }
+
+        return $state;
     }
 
     /** @return array<string, mixed> */
