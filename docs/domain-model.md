@@ -1394,6 +1394,88 @@ qualquer `AiContext` (o teste de exclusão da IA cobre as novas tabelas). Audito
 `diary_tag.created|updated|archived|restored` (`updated` só com os nomes dos campos) e, nas sessões, as
 contagens `tags`, `appraisals`, `worked_goals`, `goal_observations`.
 
+### 10.17 Sínteses de avaliação (E13, contributo 1, decisão 1)
+
+Uma síntese de avaliação de **um aluno acompanhado, num intervalo de datas**, preparada a partir dos registos
+— sessões e presenças, atividades, objetivos e observações, apreciações, medidas e revisões —, editável e
+validada pelo profissional. **Sem IA.** Compõe, não conclui: não inventa observações, não tira conclusões que os
+registos não sustentem e não confunde frequência das intervenções com eficácia das medidas.
+
+**É um relatório do motor existente** ([ADR-0005](adr/0005-reports-are-documents-not-downloads.md);
+[reports-class-documents.md](reports-class-documents.md), «Sínteses de avaliação»), não um segundo motor:
+`reports.type = accompaniment_synthesis` (`ReportType::AccompanimentSynthesis`), com o rascunho em
+`report_sections` (texto composto + texto do profissional + factos), a finalização que congela tudo em
+`document` (com hash; imutável), a nova versão só por derivação (`based_on_report_id`), a autoria e os mesmos
+renderizadores de PDF e Word.
+
+**Esquema** (`2026_12_19_000100_anchor_reports_on_accompaniments`, aditiva): `reports.student_id` e
+`reports.accompaniment_id`, nulos, chave `restrict`; a CHECK `reports_scope_matches_type_check` (só MySQL)
+ganha o braço `accompaniment_synthesis` (aluno e acompanhamento obrigatórios, sem turma nem inscrição). Os
+quatro tipos existentes não mudam. A reversão recusa-se com sínteses gravadas (rollback só de código).
+
+**Âncora e intervalo.** O aluno e o acompanhamento **vigente** de quem a prepara. O intervalo é um atalho —
+período letivo em curso, últimos 30 dias, ano letivo (do início até hoje) — ou duas datas; conta-se no **dia da
+organização** (o seu fuso) e termina, no máximo, hoje (`SynthesisIntervals`). Datas inclusivas. O título é
+«Síntese de avaliação · dd/mm/aaaa a dd/mm/aaaa» — sem o nome do aluno, porque vai para a lista e para o nome do
+ficheiro.
+
+**O que se junta** (`AccompanimentSynthesisSource`) — só o que **o autor** pode ler, linha a linha da tabela
+de leitura (§12.4, `StudentReadingTable`), num número constante de consultas:
+
+| Factos | De onde, e com que regra |
+|---|---|
+| Sessões previstas | Ocorrências dos apoios do aluno (de qualquer profissional, `SUPPORTS_PLANNED`) em **dias letivos** do calendário (a regra do Diário), enquanto o aluno é participante |
+| Sessões registadas | As do aluno, de qualquer autor (`SUPPORT_STUDENT_SLICE`): estado (realizada, parcial, não realizada, por realizar), presença, apreciação; o motivo de uma não realizada só nas do próprio (as outras contam-se) |
+| Atividades | As etiquetas do diário só das sessões **do próprio** (`DIARY_SESSION_TAGS`), com o número de sessões |
+| Objetivos | Os ativos por inteiro (de qualquer autor); a história do próprio por inteiro; a de outro autor só com o partilhado, sem observações nem revisões (`GOALS_*`). Sessões em que foi trabalhado (`DIARY_WORKED_GOALS`), observações e revisões do intervalo |
+| Observações | As observações individuais sobre o aluno (a fatia, de qualquer autor). **Nunca o sumário** da sessão (fala do grupo) |
+| Próximos passos | Os do próprio e os que outro autor **partilhou** (`SUPPORT_SHARED_NOTES`) |
+| Medidas | As ancoradas no aluno (vivas e história, `ANCHORED_MEASURE_DETAIL/_HISTORY`) com pormenor e revisões; as da turma que lhe chegam (`MeasuresReachingEnrollment`) por inteiro só se o autor leciona a turma (`MEASURE_DETAIL`), senão só as **ativas**, com designação, estado e datas (`ACTIVE_MEASURES`). As da turma respeitam `available_for_reports` — as excluídas contam-se, nunca se listam |
+| Estratégias | As das medidas e dos objetivos que o autor pode ler |
+
+**Como se compõe** (`Sections/Synthesis/*`, funções puras dos factos, números em algarismos e datas
+dd/mm/aaaa). Sete secções, **nenhuma reescrevível pela IA** (`SectionCatalogue::NOT_REWRITABLE`):
+«Identificação e âmbito», «Intervenção realizada», «Atividades», «Objetivos e evolução observada», «Medidas,
+implementação e decisões», «Observações», «Próximos passos». Cada secção leva os **factos** (tabelas, as mesmas
+no ecrã, no PDF e no Word) e um texto editável. Regras:
+
+- Só contagens, datas, valores e o texto registado (citado entre «»). Nenhum adjetivo de apreciação.
+- «N sessões realizadas» nunca se torna «a medida foi eficaz»: a secção das medidas não fala de sessões.
+- Num objetivo, a **primeira e a última** observação do intervalo lado a lado, com os valores e níveis tal como
+  foram registados — nunca chamadas progresso.
+- Revisões das medidas como registadas: implementação, apreciação (na linguagem de observação), adequação,
+  decisão e fundamento; sem apreciação, **«Não avaliada»**.
+- «Próximos passos» parte dos **últimos** próximos passos registados no intervalo; sem registo, fica vazia.
+- Sem factos, nada se conclui: uma secção sem registos não tem texto (só «Não há sessões registadas com o aluno
+  no intervalo.» na intervenção).
+
+Exemplo («Intervenção realizada»): *«Pelo horário dos apoios, estavam previstas 10 sessões com o aluno, em dias
+letivos do intervalo. Foram registadas 6 sessões: 3 realizadas, 1 parcialmente realizada e 2 não realizadas
+(motivos: Docente ausente — 1). […] Nas 4 sessões realizadas, total ou parcialmente, o aluno esteve presente
+em 2, com presença parcial em 1 e ausente em 1.»*
+
+**Quem** (`ReportPolicy`, lida no pedido, sem cache). Ler, exportar e derivar: quem **acompanha hoje** o aluno
+(o autor e os outros profissionais). Editar, regenerar, finalizar e eliminar o rascunho: **só o autor, enquanto
+acompanha**. Quem deixa de acompanhar perde o acesso a **todas**, também às que escreveu — a história fica para
+quem acompanha depois, com a autoria original (D8); numa conta pessoal o titular recupera-as ao voltar a
+acompanhar e leva as finalizadas na exportação pessoal. Os professores das turmas e o responsável da
+organização **nunca** têm acesso (podem receber o documento pelos meios do próprio profissional; a aplicação não
+o partilha). A todos os outros, 404. As rotas `reports/{report}` nunca resolvem uma síntese
+(`Report::resolveRouteBindingQuery`): nem a lista, nem os modelos, nem «Aperfeiçoar redação» de Relatórios lhe
+chegam.
+
+**Armazenamento.** Como os outros relatórios: texto em `report_sections` e, ao finalizar, em
+`reports.document`, com o mesmo tratamento que o motor dá ao conteúdo de qualquer relatório.
+
+**Portabilidade e fim de vida.** Esquema de backup **v38** ([backup-schema.md](backup-schema.md)): só as
+**finalizadas** do exportador, com o documento congelado e o hash (os rascunhos não viajam, como os
+relatórios); restauro só numa conta pessoal, na mesma conta, copiado tal como está; numa instituição não se
+restauram; um documento alterado no ficheiro recusa-se. No encerramento de uma **conta pessoal** perdem o texto
+(secções dos rascunhos; nas finalizadas o documento passa a um esqueleto, com o hash recalculado); numa
+**instituição** ficam como estão. Auditoria sem nomes: `report.created`, `report.finalized`, `report.derived`
+(títulos sem o nome do aluno), `accompaniment.synthesis.exported` (formato e estado) e
+`accompaniment.synthesis.deleted`.
+
 ---
 
 ## 11. Arquivo e eliminação

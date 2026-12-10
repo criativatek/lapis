@@ -721,3 +721,29 @@ automática entre períodos e tendências, e a leitura de pontos fortes e dificu
 próprio documento (pré-visualização, impressão e PDF) na mesma infraestrutura documental. As grelhas
 do Base continuam como estão: factuais, sem interpretação. Ver
 [advanced-assessment-analysis.md](advanced-assessment-analysis.md).
+
+## Sínteses de avaliação do acompanhamento (E13) — o motor de relatórios com um tipo novo
+
+A síntese de avaliação de um aluno acompanhado (contributo 1, decisão 1; ver `docs/domain-model.md` §10.17)
+**não é um documento da turma**: é um `Report` do motor de sempre (ADR-0005), com o rascunho, a finalização
+que congela, a derivação, a autoria e os renderizadores de PDF e Word. O que o motor ganhou, e só isso:
+
+- **Um tipo** (`ReportType::AccompanimentSynthesis`, `accompaniment_synthesis`) com **uma âncora nova**: o
+  aluno e o acompanhamento de quem a prepara (`reports.student_id`, `reports.accompaniment_id`; turma e
+  inscrição nulas — a CHECK do âmbito ganhou o braço deste tipo). `ReportType::belongsToReports()` é falso: a
+  criação, a lista, os modelos (`ReportTemplatesSeeder`, `ReportTemplateController`) e o restauro dos
+  relatórios da turma nunca o oferecem nem o aceitam.
+- **Uma fonte** (`Source\AccompanimentSynthesisSource`), que lê só o que o autor pode ler pela tabela de
+  leitura do acompanhamento, e **sete composers** (`Sections\Synthesis\*`) que compõem sem concluir.
+- **Tabelas compostas**: as secções da síntese levam em `data.tables` as tabelas no formato neutro, e
+  `SectionTables::composed()` passa-as tal como estão ao ecrã, ao PDF e ao Word — os factos de cada secção são
+  os mesmos nos três.
+- **Cabeçalho e fecho**: o documento identifica o aluno (como estava ao finalizar, `context.student`), assina
+  «Profissional responsável» e fecha «Síntese finalizada por …».
+- **Acesso e rotas**: `ReportPolicy` tem a regra própria (quem acompanha hoje o aluno lê; só o autor, enquanto
+  acompanha, escreve), as rotas vivem em `acompanhamento/sinteses/…` (`AccompanimentSynthesisController`) e
+  `Report::resolveRouteBindingQuery` impede `reports/{report}` de resolver uma síntese — incluindo
+  «Aperfeiçoar redação». Nenhuma secção é reescrevível (`SectionCatalogue::NOT_REWRITABLE`).
+
+O que **não** mudou: os quatro tipos existentes, as suas secções, a sua política, os seus documentos e os seus
+hashes; a exportação dos relatórios da turma (a síntese tem a sua coleção, v38).
