@@ -44,8 +44,47 @@ class SectionTables
             SectionKey::ClassAttendance => self::classAttendance($data),
             SectionKey::ClassLessons => self::classLessons($data),
             SectionKey::StudentAttendance => self::studentAttendance($data),
+            // A síntese de avaliação (E13) compõe as suas tabelas no formato neutro: o
+            // ecrã, o PDF e o Word leem as mesmas linhas.
+            SectionKey::SynthesisScope, SectionKey::SynthesisInterventions, SectionKey::SynthesisActivities,
+            SectionKey::SynthesisGoals, SectionKey::SynthesisMeasures, SectionKey::SynthesisObservations,
+            SectionKey::SynthesisNextSteps => self::composed($data),
             default => [],
         };
+    }
+
+    /**
+     * Tabelas já compostas pelo composer (`data.tables`), só validadas na forma.
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<array{caption: string|null, headers: list<string>, rows: list<list<string>>}>
+     */
+    protected static function composed(array $data): array
+    {
+        $tables = [];
+
+        foreach (self::listOf($data, 'tables') as $table) {
+            $headers = array_values(array_map('strval', is_array($table['headers'] ?? null) ? $table['headers'] : []));
+            $rows = [];
+
+            foreach (is_array($table['rows'] ?? null) ? $table['rows'] : [] as $row) {
+                if (is_array($row)) {
+                    $rows[] = array_values(array_map(fn (mixed $cell): string => is_scalar($cell) ? (string) $cell : '', $row));
+                }
+            }
+
+            if ($headers === [] || $rows === []) {
+                continue;
+            }
+
+            $tables[] = [
+                'caption' => is_string($table['caption'] ?? null) ? $table['caption'] : null,
+                'headers' => $headers,
+                'rows' => $rows,
+            ];
+        }
+
+        return $tables;
     }
 
     /**

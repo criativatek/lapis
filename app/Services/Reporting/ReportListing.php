@@ -66,7 +66,9 @@ class ReportListing
     {
         $ownsOrganization = $this->ownsCurrentOrganization($user);
 
-        return Report::query()->where(function (Builder $query) use ($user, $ownsOrganization): void {
+        // A síntese de avaliação (E13) nunca entra em Relatórios: lê-se na área do
+        // acompanhamento, pela regra própria (ReportPolicy::accompaniesStudentOf).
+        return Report::query()->where('type', '!=', ReportType::AccompanimentSynthesis->value)->where(function (Builder $query) use ($user, $ownsOrganization): void {
             $query->where('created_by', $user->getKey());
 
             // Reports about a class this user teaches, whoever wrote them.
@@ -140,6 +142,7 @@ class ReportListing
                 ? 'Todas as turmas'
                 : $this->classLabel($report),
             ReportType::School => 'Toda a escola',
+            ReportType::AccompanimentSynthesis => optional($report->student)->identificationLabel() ?? '—',
         };
     }
 

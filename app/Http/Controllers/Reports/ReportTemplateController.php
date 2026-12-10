@@ -125,7 +125,8 @@ class ReportTemplateController extends Controller
     {
         $data = $request->validate([
             'kind' => ['required', Rule::enum(ReportTemplateKind::class)],
-            'report_type' => ['required', Rule::enum(ReportType::class)],
+            // Sem modelos de síntese de avaliação: a estrutura dela é fixa (E13).
+            'report_type' => ['required', Rule::enum(ReportType::class)->except([ReportType::AccompanimentSynthesis])],
             'name' => ['required', 'string', 'max:160'],
             'description' => ['nullable', 'string', 'max:1000'],
         ]);

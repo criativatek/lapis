@@ -270,7 +270,8 @@ class ReportController extends Controller
         Gate::authorize('create', Report::class);
 
         $data = $request->validate([
-            'type' => ['required', Rule::enum(ReportType::class)],
+            // A síntese de avaliação (E13) cria-se só na área do acompanhamento.
+            'type' => ['required', Rule::enum(ReportType::class)->except([ReportType::AccompanimentSynthesis])],
             // BelongsToCurrentOrganization, never a bare `exists:` — that rule
             // runs on the query builder and never sees the tenant scope.
             // A Registos report may span every class this teacher has, and a

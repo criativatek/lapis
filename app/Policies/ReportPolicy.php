@@ -2,6 +2,7 @@
 
 namespace App\Policies;
 
+use App\Models\Accompaniment;
 use App\Models\Report;
 use App\Models\ReportType;
 use App\Models\SchoolClass;
@@ -32,6 +33,14 @@ use App\Models\User;
  * this application has. Recorded as a debt in docs/adr rather than papered over
  * with an invented role.
  *
+ * A SÍNTESE DE AVALIAÇÃO (E13, D6–D8) segue outra pergunta, sempre lida da base de
+ * dados: QUEM A ABRE ACOMPANHA HOJE O ALUNO? Ler, exportar e derivar — o autor e os
+ * outros profissionais com um acompanhamento vigente do aluno. Escrever, finalizar e
+ * eliminar o rascunho — só o autor, e só enquanto acompanha. Quem deixa de acompanhar
+ * perde o acesso a todas, também às que escreveu (a história fica para quem acompanha
+ * depois; D8); os professores das turmas e o responsável da organização nunca têm
+ * acesso. As rotas respondem 404 (AccompanimentSynthesisController).
+ *
  * Tenant isolation is NOT enforced here. It is enforced one level down by the
  * global scope, which throws rather than leaking; a report from another
  * organization never reaches a policy method at all.
@@ -45,6 +54,10 @@ class ReportPolicy
 
     public function view(User $user, Report $report): bool
     {
+        if ($report->isAccompanimentSynthesis()) {
+            return $this->accompaniesStudentOf($user, $report);
+        }
+
         if ($this->authored($user, $report)) {
             return true;
         }
@@ -52,6 +65,7 @@ class ReportPolicy
         return match ($report->type) {
             ReportType::SchoolClass, ReportType::Student, ReportType::Records => $this->teachesSubjectOf($user, $report),
             ReportType::School => $this->ownsOrganization($user),
+            ReportType::AccompanimentSynthesis => false,
         };
     }
 
@@ -69,12 +83,12 @@ class ReportPolicy
      */
     public function update(User $user, Report $report): bool
     {
-        return $report->isDraft() && $this->authored($user, $report);
+        return $report->isDraft() && $this->authored($user, $report) && $this->stillAccompaniesIfSynthesis($user, $report);
     }
 
     public function finalize(User $user, Report $report): bool
     {
-        return $report->isDraft() && $this->authored($user, $report);
+        return $report->isDraft() && $this->authored($user, $report) && $this->stillAccompaniesIfSynthesis($user, $report);
     }
 
     /**
@@ -88,7 +102,7 @@ class ReportPolicy
      */
     public function delete(User $user, Report $report): bool
     {
-        return $report->isDraft() && $this->authored($user, $report);
+        return $report->isDraft() && $this->authored($user, $report) && $this->stillAccompaniesIfSynthesis($user, $report);
     }
 
     /** Whoever may read it may take it away as a file. */
@@ -109,6 +123,24 @@ class ReportPolicy
     protected function authored(User $user, Report $report): bool
     {
         return (int) $report->created_by === (int) $user->getKey();
+    }
+
+    /**
+     * Um acompanhamento VIGENTE do aluno da síntese (a mesma regra de StudentAccess e de
+     * StudentGoalPolicy). Lida no pedido, sem cache: terminar retira o acesso logo.
+     */
+    protected function accompaniesStudentOf(User $user, Report $report): bool
+    {
+        return $report->student_id !== null && Accompaniment::query()
+            ->current()
+            ->forProfessional($user)
+            ->where('student_id', $report->student_id)
+            ->exists();
+    }
+
+    protected function stillAccompaniesIfSynthesis(User $user, Report $report): bool
+    {
+        return ! $report->isAccompanimentSynthesis() || $this->accompaniesStudentOf($user, $report);
     }
 
     protected function teachesSubjectOf(User $user, Report $report): bool

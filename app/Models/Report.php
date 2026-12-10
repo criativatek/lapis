@@ -41,6 +41,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $academic_year_id
  * @property int|null $academic_period_id
  * @property int|null $interim_assessment_id
+ * @property int|null $student_id
+ * @property int|null $accompaniment_id
  * @property ReportScopeKind $scope_kind
  * @property Carbon|null $starts_on
  * @property Carbon|null $ends_on
@@ -68,12 +70,15 @@ use Illuminate\Support\Carbon;
  * @property-read AcademicYear|null $academicYear
  * @property-read AcademicPeriod|null $academicPeriod
  * @property-read InterimAssessment|null $interimAssessment
+ * @property-read Student|null $student
+ * @property-read Accompaniment|null $accompaniment
  * @property-read self|null $basedOn
  * @property-read User|null $finalizer
  */
 #[Fillable([
     'type', 'status', 'title', 'tone',
     'class_id', 'enrollment_id', 'academic_year_id', 'academic_period_id', 'interim_assessment_id',
+    'student_id', 'accompaniment_id',
     'scope_kind', 'starts_on', 'ends_on', 'scope_label',
     'options', 'teacher_input', 'teacher_input_version',
     'based_on_report_id', 'template_key', 'template_snapshot',
@@ -143,6 +148,23 @@ class Report extends Model
     public function getRouteKeyName(): string
     {
         return 'ulid';
+    }
+
+    /**
+     * `{report}` NUNCA RESOLVE UMA SÍNTESE DE AVALIAÇÃO (E13). As rotas de Relatórios
+     * — mostrar, editar, finalizar, exportar, derivar, guardar como modelo e
+     * «Aperfeiçoar redação» (IA) — respondem 404 a uma síntese: ela vive só nas rotas
+     * da área «Acompanhamento», que a resolvem por AccompanimentSynthesisController.
+     *
+     * @param  Model|Builder<$this>|\Illuminate\Database\Eloquent\Relations\Relation<$this, *, *>  $query
+     * @param  mixed  $value
+     * @param  string|null  $field
+     * @return \Illuminate\Contracts\Database\Eloquent\Builder
+     */
+    public function resolveRouteBindingQuery($query, $value, $field = null)
+    {
+        return parent::resolveRouteBindingQuery($query, $value, $field)
+            ->where($this->qualifyColumn('type'), '!=', ReportType::AccompanimentSynthesis->value);
     }
 
     protected function casts(): array
@@ -296,7 +318,10 @@ class Report extends Model
      */
     public function namesStudents(): bool
     {
-        if ($this->type === ReportType::Student) {
+        // Um documento sobre UMA pessoa nomeia-a por definição (a síntese de avaliação
+        // identifica o aluno como a sua identificação foi escolhida: pseudónimo,
+        // iniciais ou nome).
+        if ($this->type === ReportType::Student || $this->type === ReportType::AccompanimentSynthesis) {
             return true;
         }
 
@@ -325,6 +350,31 @@ class Report extends Model
     public function enrollment(): BelongsTo
     {
         return $this->belongsTo(Enrollment::class);
+    }
+
+    /**
+     * A síntese de avaliação: o aluno de que fala (E13).
+     *
+     * @return BelongsTo<Student, $this>
+     */
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(Student::class);
+    }
+
+    /**
+     * A síntese de avaliação: o acompanhamento de quem a preparou (E13).
+     *
+     * @return BelongsTo<Accompaniment, $this>
+     */
+    public function accompaniment(): BelongsTo
+    {
+        return $this->belongsTo(Accompaniment::class);
+    }
+
+    public function isAccompanimentSynthesis(): bool
+    {
+        return $this->type === ReportType::AccompanimentSynthesis;
     }
 
     /**

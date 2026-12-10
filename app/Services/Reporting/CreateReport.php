@@ -5,6 +5,7 @@ namespace App\Services\Reporting;
 use App\Domain\Reporting\SectionPlan;
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
+use App\Models\Accompaniment;
 use App\Models\Enrollment;
 use App\Models\InterimAssessment;
 use App\Models\Report;
@@ -162,6 +163,39 @@ class CreateReport
             sectionKeys: $sectionKeys,
             options: $options,
             template: $template,
+        );
+    }
+
+    /**
+     * A SÍNTESE DE AVALIAÇÃO de um aluno acompanhado (E13, contributo 1, decisão 1): um
+     * relatório deste motor ancorado no aluno e no acompanhamento VIGENTE de quem a
+     * prepara, sobre um intervalo de datas já validado (nunca para lá de hoje). O título
+     * não leva o nome do aluno — vai para a lista e para o nome do ficheiro.
+     */
+    public function forAccompanimentSynthesis(
+        Accompaniment $accompaniment,
+        User $author,
+        CarbonInterface $startsOn,
+        CarbonInterface $endsOn,
+        string $scopeLabel,
+        ?string $preset = null,
+    ): Report {
+        $range = $startsOn->format('d/m/Y').' a '.$endsOn->format('d/m/Y');
+
+        return $this->create(
+            type: ReportType::AccompanimentSynthesis,
+            author: $author,
+            attributes: [
+                'student_id' => $accompaniment->student_id,
+                'accompaniment_id' => $accompaniment->getKey(),
+                'scope_kind' => ReportScopeKind::DateRange,
+                'scope_label' => $scopeLabel,
+                'starts_on' => $startsOn->toDateString(),
+                'ends_on' => $endsOn->toDateString(),
+            ],
+            title: ReportType::AccompanimentSynthesis->label().' · '.$range,
+            tone: ReportTone::Objective,
+            options: ['preset' => $preset, 'show_logo' => false],
         );
     }
 

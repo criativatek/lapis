@@ -56,6 +56,15 @@ enum SectionKey: string
     case SchoolCharacterization = 'school_characterization';
     case SchoolComparability = 'school_comparability';
 
+    // ------------------------------------- síntese de avaliação (E13, decisão 1)
+    case SynthesisScope = 'synthesis_scope';
+    case SynthesisInterventions = 'synthesis_interventions';
+    case SynthesisActivities = 'synthesis_activities';
+    case SynthesisGoals = 'synthesis_goals';
+    case SynthesisMeasures = 'synthesis_measures';
+    case SynthesisObservations = 'synthesis_observations';
+    case SynthesisNextSteps = 'synthesis_next_steps';
+
     // ---------------------------------------------------------------- comuns
     case PlanningCompliance = 'planning_compliance';
     case InterventionsSummary = 'interventions_summary';

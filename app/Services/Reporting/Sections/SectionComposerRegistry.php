@@ -72,6 +72,16 @@ class SectionComposerRegistry
         DifficultiesComposer::class,
         ImprovementProposalsComposer::class,
         StudentsRequiringAttentionComposer::class,
+
+        // Síntese de avaliação do acompanhamento (E13) — compõe, não conclui; nenhuma
+        // destas secções é reescrevível pela IA (SectionCatalogue::NOT_REWRITABLE).
+        Synthesis\SynthesisScopeComposer::class,
+        Synthesis\SynthesisInterventionsComposer::class,
+        Synthesis\SynthesisActivitiesComposer::class,
+        Synthesis\SynthesisGoalsComposer::class,
+        Synthesis\SynthesisMeasuresComposer::class,
+        Synthesis\SynthesisObservationsComposer::class,
+        Synthesis\SynthesisNextStepsComposer::class,
     ];
 
     /** @var array<string, SectionComposer>|null */

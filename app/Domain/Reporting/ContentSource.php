@@ -62,6 +62,9 @@ enum ContentSource: string
     /** An institutional template supplied the wording (§52). */
     case InstitutionalTemplate = 'institutional_template';
 
+    /** Os registos do acompanhamento de um aluno: sessões, objetivos, apreciações (E13). */
+    case Accompaniment = 'accompaniment';
+
     public function label(): string
     {
         return match ($this) {
@@ -80,6 +83,7 @@ enum ContentSource: string
             self::TeacherText => __('Texto do professor'),
             self::Identity => __('Identidade da escola'),
             self::InstitutionalTemplate => __('Modelo institucional'),
+            self::Accompaniment => __('Registos do acompanhamento'),
         };
     }
 

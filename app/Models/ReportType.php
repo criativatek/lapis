@@ -19,6 +19,15 @@ enum ReportType: string
     case Records = 'records';
     case School = 'school';
 
+    /**
+     * A SÍNTESE DE AVALIAÇÃO de um aluno acompanhado (E13, contributo 1, decisão 1;
+     * docs/domain-model.md §10.17). Ancorada no aluno e no acompanhamento de quem a
+     * prepara — nunca numa turma. Vive na área «Acompanhamento» (rotas próprias, módulo
+     * `accompaniment`) e nunca aparece em Relatórios: a lista, a criação, os modelos e as
+     * rotas `reports/{report}` não a alcançam. Sem IA em nenhuma secção.
+     */
+    case AccompanimentSynthesis = 'accompaniment_synthesis';
+
     public function label(): string
     {
         return match ($this) {
@@ -26,6 +35,7 @@ enum ReportType: string
             self::Student => __('Relatório individual'),
             self::Records => __('Relatório por registos'),
             self::School => __('Relatório de escola'),
+            self::AccompanimentSynthesis => __('Síntese de avaliação'),
         };
     }
 
@@ -37,6 +47,7 @@ enum ReportType: string
             self::Student => __('Aluno'),
             self::Records => __('Registos'),
             self::School => __('Escola'),
+            self::AccompanimentSynthesis => __('Aluno acompanhado'),
         };
     }
 
@@ -52,6 +63,18 @@ enum ReportType: string
         return match ($this) {
             self::SchoolClass, self::Student, self::Records => 'reports',
             self::School => 'institution_reports',
+            // Pertence à área do acompanhamento, não ao plano de relatórios.
+            self::AccompanimentSynthesis => 'accompaniment',
         };
+    }
+
+    /**
+     * Criado, listado e aberto em Relatórios? Tudo menos a síntese de avaliação, que só
+     * existe na área «Acompanhamento» (e nunca chega às rotas, à lista nem aos modelos
+     * de Relatórios).
+     */
+    public function belongsToReports(): bool
+    {
+        return $this !== self::AccompanimentSynthesis;
     }
 }
