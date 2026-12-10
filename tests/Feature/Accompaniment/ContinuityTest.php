@@ -279,13 +279,24 @@ class ContinuityTest extends TestCase
     }
 
     #[Test]
-    public function useful_strategies_come_only_from_adequate_measures_and_achieved_goals_that_may_be_read(): void
+    public function useful_strategies_come_only_from_adequate_or_partly_adequate_measures_and_achieved_goals_that_may_be_read(): void
     {
-        $texts = array_column($this->continuity($this->current)['strategies'], 'text');
+        $strategies = $this->continuity($this->current)['strategies'];
+        $texts = array_column($strategies, 'text');
 
         $this->assertContains('ESTRATEGIA-DA-MEDIDA-ADEQUADA', $texts);
         $this->assertContains('ESTRATEGIA-PARTILHADA-DO-OBJETIVO', $texts);
-        $this->assertNotContains('ESTRATEGIA-POUCO-ADEQUADA', $texts);
+        // «Adequada em parte» conta como potencialmente útil (decisão de produto, §10.19), com o
+        // rótulo e as limitações escritas nessa revisão — e depois das adequadas.
+        $this->assertContains('ESTRATEGIA-POUCO-ADEQUADA', $texts);
+        $this->assertLessThan(array_search('ESTRATEGIA-POUCO-ADEQUADA', $texts, true), array_search('ESTRATEGIA-DA-MEDIDA-ADEQUADA', $texts, true));
+        $partly = $strategies[array_search('ESTRATEGIA-POUCO-ADEQUADA', $texts, true)];
+        $this->assertSame('partly_adequate', $partly['adequacy']);
+        $this->assertSame('Medida adequada em parte', $partly['source_label']);
+        $this->assertSame('FUNDAMENTO-DA-MEDIDA', $partly['limitations']);
+        $adequate = $strategies[array_search('ESTRATEGIA-DA-MEDIDA-ADEQUADA', $texts, true)];
+        $this->assertSame('adequate', $adequate['adequacy']);
+        $this->assertNull($adequate['limitations'], 'Uma medida adequada não leva limitações.');
         $this->assertNotContains('ESTRATEGIA-NAO-PARTILHADA', $texts);
         // O objetivo próprio está «Em curso»: ainda não é uma estratégia que resultou.
         $this->assertNotContains('ESTRATEGIA-PROPRIA', $texts);

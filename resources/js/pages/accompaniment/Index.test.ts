@@ -15,6 +15,24 @@ vi.mock('@inertiajs/vue3', () => ({
     router: { get: inertia.get, post: inertia.post },
 }));
 
+// O diálogo real teleporta para fora da árvore; aqui renderiza-se inline, e só
+// enquanto está aberto.
+vi.mock('@/components/ui/dialog', () => {
+    const passthrough = defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) });
+
+    return {
+        Dialog: defineComponent({
+            props: { open: { type: Boolean, default: false } },
+            setup: (props, { slots }) => () => (props.open ? h('div', slots.default?.()) : null),
+        }),
+        DialogContent: passthrough,
+        DialogDescription: passthrough,
+        DialogFooter: passthrough,
+        DialogHeader: passthrough,
+        DialogTitle: passthrough,
+    };
+});
+
 function row(overrides: Partial<AccompanimentRow> = {}): AccompanimentRow {
     return {
         ulid: 'acc-1',
@@ -105,17 +123,33 @@ describe('accompaniment/Index', () => {
         expect(inertia.get).toHaveBeenCalledWith('/acompanhamento/alunos', { estado: 'terminados' }, expect.anything());
     });
 
-    it('ends an accompaniment only after confirming', async () => {
-        const wrapper = mountPage();
+    it('ends an accompaniment only after confirming, saying how many goals stay «Por rever»', async () => {
+        const wrapper = mountPage({ accompaniments: [row({ goals_in_progress: 2 })] });
         const end = wrapper.findAll('button').find((button) => button.text() === 'Terminar')!;
 
-        vi.stubGlobal('confirm', vi.fn(() => false));
         await end.trigger('click');
         expect(inertia.post).not.toHaveBeenCalled();
+        expect(wrapper.get('[data-testid="end-accompaniment-goals"]').text()).toBe(
+            'Terminar não conclui objetivos: 2 objetivos em curso ficam «Por rever», com a autoria e as observações que têm.',
+        );
 
-        vi.stubGlobal('confirm', vi.fn(() => true));
+        await wrapper.get('[data-testid="end-accompaniment-cancel"]').trigger('click');
+        expect(wrapper.find('[data-testid="end-accompaniment-dialog"]').exists()).toBe(false);
+        expect(inertia.post).not.toHaveBeenCalled();
+
         await end.trigger('click');
+        await wrapper.get('[data-testid="end-accompaniment-confirm"]').trigger('click');
         expect(inertia.post).toHaveBeenCalledWith('/acompanhamento/acc-1/terminar', {}, expect.anything());
+    });
+
+    it('says plainly when the accompaniment has no goals in progress', async () => {
+        const wrapper = mountPage({ accompaniments: [row({ goals_in_progress: 0 })] });
+
+        await wrapper.findAll('button').find((button) => button.text() === 'Terminar')!.trigger('click');
+
+        expect(wrapper.get('[data-testid="end-accompaniment-goals"]').text()).toBe(
+            'Terminar não conclui objetivos. Este acompanhamento não tem objetivos em curso.',
+        );
     });
 
     it('says what is missing and how to start when there is nothing', () => {

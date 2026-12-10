@@ -74,6 +74,36 @@ describe('accompaniment/Reassign', () => {
         expect(mocks.forms.at(-1)!.post).toHaveBeenCalledWith('/acompanhamento/acc-1/reatribuir', expect.anything());
     });
 
+    it('lists the supports of the outgoing professional with none chosen, and sends only the ones chosen', async () => {
+        const supports = [
+            { ulid: 'sup-1', modality_label: 'Apoio individual', weekday_label: 'terça-feira', start_time: '10:00', end_time: '10:45', starts_on: '2026-09-14', ends_on: null },
+            { ulid: 'sup-2', modality_label: 'Apoio em grupo', weekday_label: 'quinta-feira', start_time: '14:00', end_time: '14:45', starts_on: '2026-09-14', ends_on: null },
+        ];
+        const wrapper = mount(Reassign, { props: { ...props, supports } });
+
+        const rows = wrapper.findAll('[data-testid="reassign-support"]');
+        expect(rows).toHaveLength(2);
+        expect(rows[0].text()).toContain('Apoio individual · terça-feira, 10:00–10:45');
+        expect(rows.every((row) => !(row.get('input').element as HTMLInputElement).checked)).toBe(true);
+        expect(rows.every((row) => row.classes().includes('min-h-11'))).toBe(true);
+        expect(wrapper.get('[data-testid="reassign-supports"]').text()).toContain('Os apoios que não escolher ficam como estão.');
+
+        await rows[1].get('input').setValue(true);
+
+        expect(mocks.forms.at(-1)!.supports).toEqual(['sup-2']);
+    });
+
+    it('shows no support selection when the outgoing professional has none with the student', () => {
+        const wrapper = mount(Reassign, { props: { ...props, supports: [] } });
+
+        expect(wrapper.find('[data-testid="reassign-supports"]').exists()).toBe(false);
+        expect(mocks.forms.at(-1)!.supports).toEqual([]);
+    });
+
+    it('says that goals in progress are not concluded and stay «Por rever»', () => {
+        expect(mount(Reassign, { props }).text()).toContain('Os objetivos em curso não ficam concluídos: ficam «Por rever»');
+    });
+
     it('keeps the targets at least 44 px tall', () => {
         const wrapper = mount(Reassign, { props });
 

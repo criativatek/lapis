@@ -5,6 +5,7 @@ namespace App\Services\Accompaniment;
 use App\Models\Accompaniment;
 use App\Models\AccompanimentResponsibility;
 use App\Models\Organization;
+use App\Models\SupportHandover;
 use App\Models\TimetableActivityKind;
 use App\Models\TimetableActivityParticipant;
 use App\Models\User;
@@ -84,7 +85,8 @@ final class AccompanimentOverview
             'pendingSupports' => [],
             'upcomingSupports' => [],
             'measuresToReview' => [],
-            'deadlines' => ['ending' => [], 'withoutSupport' => [], 'events' => [], 'goals' => []],
+            'goalsToReview' => [],
+            'deadlines' => ['ending' => [], 'withoutSupport' => [], 'toSchedule' => [], 'events' => [], 'goals' => []],
         ];
 
         if (! $hasWork) {
@@ -105,6 +107,7 @@ final class AccompanimentOverview
         $pick = fn (array $rows): array => array_values(array_map(fn (array $row): array => $byKey[(string) $row['key']], $rows));
 
         $studentIds = array_values(array_unique(array_map(fn ($id): int => (int) $id, $accompaniments->pluck('student_id')->all())));
+        $toSchedule = $this->toSchedule($user);
 
         return [
             ...$base,
@@ -113,9 +116,16 @@ final class AccompanimentOverview
             'pendingSupports' => $pick($agenda['pending']),
             'upcomingSupports' => $pick($agenda['upcoming']),
             'measuresToReview' => $this->measuresToReview($accompaniments, $studentIds, $user, $now),
+            // Objetivos «Por rever» de acompanhamentos terminados (§10.19): só o número, por aluno.
+            'goalsToReview' => $this->goals->toReviewByStudent($accompaniments->pluck('student')->unique('id')->values(), $today),
             'deadlines' => [
                 'ending' => $this->ending($accompaniments, $today),
-                'withoutSupport' => $this->withoutSupport($accompaniments, $studentIds, $user, $today),
+                // Um aluno com um apoio por agendar (reatribuição, §10.19) aparece uma vez, como tal.
+                'withoutSupport' => array_values(array_filter(
+                    $this->withoutSupport($accompaniments, $studentIds, $user, $today),
+                    fn (array $row): bool => ! in_array($row['student_ulid'], array_column($toSchedule, 'student_ulid'), true),
+                )),
+                'toSchedule' => $toSchedule,
                 'events' => $this->personalEvents($user, $today),
                 // Objetivos «em curso» com o prazo nos próximos 30 dias ou já passado (EE10).
                 'goals' => $this->goals->deadlines($studentIds, $today),
@@ -268,6 +278,33 @@ final class AccompanimentOverview
                 'href' => route('accompaniment.supports.index'),
             ])
             ->sortBy(fn (array $row): string => mb_strtolower((string) $row['identification']))
+            ->all());
+    }
+
+    /**
+     * APOIOS POR AGENDAR (§10.19): os alunos que passaram para o utilizador numa reatribuição e
+     * ainda não estão num apoio dele (SupportHandover::scopePendingFor). Uma linha por aluno.
+     *
+     * @return list<array{ulid: string, student_ulid: string, identification: string, modality_label: string|null, since: string, href: string}>
+     */
+    private function toSchedule(User $user): array
+    {
+        return array_values(SupportHandover::query()
+            ->pendingFor($user)
+            ->with('student.identity')
+            ->orderBy('starts_on')
+            ->orderBy('id')
+            ->get()
+            ->unique('student_id')
+            ->map(fn (SupportHandover $handover): array => [
+                'ulid' => $handover->ulid,
+                'student_ulid' => $handover->student->ulid,
+                'identification' => $handover->student->identificationLabel(),
+                'modality_label' => $handover->modality?->label(),
+                'since' => $handover->starts_on->toDateString(),
+                'href' => route('accompaniment.supports.index'),
+            ])
+            ->sortBy(fn (array $row): string => mb_strtolower($row['identification']))
             ->all());
     }
 
