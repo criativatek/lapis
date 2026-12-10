@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { HandHeart, Plus } from '@lucide/vue';
+import { ref } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
+import EndAccompanimentDialog from '@/components/accompaniment/EndAccompanimentDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
@@ -43,10 +45,15 @@ function setFilter(filter: Props['filter']): void {
     router.get('/acompanhamento/organizacao', { estado: filter === 'vigentes' ? undefined : filter }, { replace: true, preserveState: true });
 }
 
+/**
+ * O acompanhamento a terminar, à espera de confirmação. O responsável gere a atribuição e não lê
+ * o que se registou nela: a confirmação diz que os objetivos em curso ficam «Por rever», sem
+ * número (EndAccompanimentDialog).
+ */
+const ending = ref<OrganizationRow | null>(null);
+
 function end(row: OrganizationRow): void {
-    if (confirm('Terminar este acompanhamento? O profissional deixa de ter acesso ao aluno por esta via; o histórico fica guardado.')) {
-        router.post(`/acompanhamento/${row.ulid}/terminar`, {}, { preserveScroll: true });
-    }
+    ending.value = row;
 }
 </script>
 
@@ -102,5 +109,7 @@ function end(row: OrganizationRow): void {
                 </div>
             </li>
         </ul>
+
+        <EndAccompanimentDialog :ulid="ending?.ulid ?? null" who="professional" :goals-in-progress="null" @close="ending = null" />
     </div>
 </template>

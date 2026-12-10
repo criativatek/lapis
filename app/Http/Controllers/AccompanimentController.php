@@ -10,10 +10,12 @@ use App\Models\Accompaniment;
 use App\Models\AccompanimentResponsibility;
 use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
+use App\Models\GoalStatus;
 use App\Models\Organization;
 use App\Models\OrganizationType;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\StudentGoal;
 use App\Models\User;
 use App\Services\Accompaniment\AccompanimentSyntheses;
 use App\Services\Accompaniment\SupportStudentSlice;
@@ -119,7 +121,17 @@ class AccompanimentController extends Controller
             ->values()
             ->all());
 
-        $rows = $accompaniments->map(function (Accompaniment $accompaniment) use ($enrollments, $taught, $user, $today, $nextSupports, $ownSyntheses): array {
+        // TERMINAR NÃO CONCLUI OBJETIVOS (§10.19): os «Em curso» de cada acompanhamento que ainda
+        // se pode terminar ficam «Por rever» — a confirmação diz quantos. Uma consulta para todos;
+        // são objetivos do próprio acompanhamento de quem lê (GOALS_ACTIVE).
+        $goalsInProgress = StudentGoal::query()
+            ->whereIn('accompaniment_id', $accompaniments->whereNull('ended_at')->modelKeys())
+            ->where('status', GoalStatus::InProgress->value)
+            ->selectRaw('accompaniment_id, count(*) as total')
+            ->groupBy('accompaniment_id')
+            ->pluck('total', 'accompaniment_id');
+
+        $rows = $accompaniments->map(function (Accompaniment $accompaniment) use ($enrollments, $taught, $user, $today, $nextSupports, $ownSyntheses, $goalsInProgress): array {
             $current = $accompaniment->isCurrent();
             $student = $accompaniment->student;
             $classes = $enrollments->get($accompaniment->student_id, collect());
@@ -148,6 +160,7 @@ class AccompanimentController extends Controller
                 'can_edit' => Gate::forUser($user)->allows('updateContent', $accompaniment),
                 'can_edit_terms' => Gate::forUser($user)->allows('updateTerms', $accompaniment),
                 'can_end' => $accompaniment->ended_at === null && Gate::forUser($user)->allows('end', $accompaniment),
+                'goals_in_progress' => (int) ($goalsInProgress[$accompaniment->getKey()] ?? 0),
             ];
         })->values()->all();
 
@@ -334,7 +347,8 @@ class AccompanimentController extends Controller
 
         $this->ending->end($accompaniment, $this->user($request));
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => 'Acompanhamento terminado.']);
+        // Terminar nunca conclui objetivos: os «Em curso» ficam «Por rever» (§10.19).
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Acompanhamento terminado. Os objetivos em curso não foram concluídos: ficam «Por rever».']);
 
         return back();
     }

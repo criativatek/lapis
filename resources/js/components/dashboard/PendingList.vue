@@ -7,7 +7,11 @@ import type { PendingRow, QueueItem } from '@/lib/dashboard';
  * Todas as pendências, numa lista simples e plana: sem prioridades nem grupos,
  * na ordem em que `buildQueue` as dá. A linha inteira é a ligação.
  */
-defineProps<{ items: (QueueItem | PendingRow)[] }>();
+/**
+ * `touch`: a linha mantém 44 px também em ecrãs largos (a área do Acompanhamento, pensada para
+ * o telemóvel e o tablet). Sem ela, o Painel fica com a densidade de sempre a partir de `sm:`.
+ */
+const props = defineProps<{ items: (QueueItem | PendingRow)[]; touch?: boolean }>();
 
 /** O título já traz «— 7.º A»: a turma passa a ser um rótulo próprio, sem repetição. */
 function titleOf(item: QueueItem | PendingRow): string {
@@ -37,8 +41,8 @@ const ICONS: Record<(QueueItem | PendingRow)['kind'], typeof PenLine> = {
             <component
                 :is="item.href === null ? 'div' : Link"
                 :href="item.href ?? undefined"
-                class="grid min-h-11 grid-cols-[28px_1fr] items-center gap-x-2.5 py-2 pr-1 sm:min-h-9 sm:grid-cols-[28px_1fr_auto]"
-                :class="item.href === null ? '' : 'hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'"
+                class="grid min-h-11 grid-cols-[28px_1fr] items-center gap-x-2.5 py-2 pr-1 sm:grid-cols-[28px_1fr_auto]"
+                :class="[props.touch ? '' : 'sm:min-h-9', item.href === null ? '' : 'hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none']"
             >
                 <span class="grid size-7 place-items-center rounded-md bg-muted text-muted-foreground" aria-hidden="true">
                     <component :is="ICONS[item.kind]" class="size-[15px]" />

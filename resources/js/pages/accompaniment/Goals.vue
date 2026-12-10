@@ -3,6 +3,8 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { Target } from '@lucide/vue';
 import { ref } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
+import GoalsToReviewNotice from '@/components/accompaniment/GoalsToReviewNotice.vue';
+import type { GoalsToReviewRow } from '@/components/accompaniment/GoalsToReviewNotice.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
@@ -39,6 +41,8 @@ export type GoalRow = {
 export type Props = {
     goals: GoalRow[];
     truncated: boolean;
+    /** Objetivos «Por rever» de acompanhamentos terminados (§10.19), por aluno. */
+    toReview?: GoalsToReviewRow[];
     students: { ulid: string; identification: string }[];
     filters: { student: string | null; status: string | null };
     statuses: Option[];
@@ -66,6 +70,8 @@ function apply(): void {
         <PageHeader title="Objetivos" description="Os objetivos individuais dos alunos que acompanha." />
 
         <AccompanimentTabs current="goals" :area="area" />
+
+        <GoalsToReviewNotice :rows="toReview ?? []" />
 
         <div v-if="students.length > 0" class="grid gap-3 sm:grid-cols-2" data-testid="goal-filters">
             <div class="grid gap-1">

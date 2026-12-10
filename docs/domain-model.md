@@ -1597,8 +1597,8 @@ eles, não há painel. Num número **constante** de consultas, seja qual for a h
 | Bloco | O que mostra, e com que regra |
 |---|---|
 | Medidas anteriores (`CONTINUITY_MEASURES_TO_REVIEW`) | As medidas ancoradas no aluno em acompanhamentos terminados (`ANCHORED_MEASURE_HISTORY`), com a última revisão. As **abertas** («Planeada», «Em curso») sem decisão de transição aparecem primeiro, **«Por rever na transição»**, com a decisão expressa |
-| Objetivos anteriores (`CONTINUITY_PREVIOUS_GOALS`) | Os de acompanhamentos terminados, pela regra `GOALS_HISTORY` / `GOALS_HISTORY_DETAIL`: de outro autor, a existência, a área, o período, o estado, o autor e o **partilhado** (descrição e estratégias, se partilhado com a turma); do próprio, também o resultado pretendido e a **última observação**. Leva a «Continuar» quando o texto se pode ler |
-| Estratégias úteis (`CONTINUITY_USEFUL_STRATEGIES`) | Só texto legível: a estratégia das medidas cuja **última revisão** diz «Adequada», e as estratégias dos objetivos **atingidos** ou **parcialmente atingidos** que quem lê pode ler. Sem conclusões |
+| Objetivos anteriores (`CONTINUITY_PREVIOUS_GOALS`, `CONTINUITY_GOALS_TO_REVIEW`) | Os de acompanhamentos terminados, pela regra `GOALS_HISTORY` / `GOALS_HISTORY_DETAIL`: de outro autor, a existência, a área, o período, o estado, o autor e o **partilhado** (descrição e estratégias, se partilhado com a turma); do próprio, também o resultado pretendido e a **última observação**. Os **«Por rever»** aparecem primeiro, com a marca. Leva a «Continuar» quando o texto se pode ler |
+| Estratégias úteis (`CONTINUITY_USEFUL_STRATEGIES`) | Só texto legível: a estratégia das medidas cuja **última revisão** diz «Adequada» e, depois delas, «Adequada em parte» — esta com o rótulo **«Medida adequada em parte»** e as **limitações** escritas nessa revisão (a nota, que quem acompanha hoje já lê pela regra `ANCHORED_MEASURE_DETAIL`); e as estratégias dos objetivos **atingidos** ou **parcialmente atingidos** que quem lê pode ler. «Deixou de ser adequada» nunca entra. Sem conclusões |
 | Síntese de transição (`CONTINUITY_TRANSITION_SYNTHESIS`) | A **última síntese finalizada** do aluno que `ReportPolicy::view` deixa abrir, com a ligação; e o caminho para preparar uma nova pelo fluxo de §10.17 |
 
 **Medidas por rever na transição** (`MeasureTransition`, regra pura, sem consultas). Uma medida ancorada num
@@ -1644,7 +1644,92 @@ ou nenhuma. A data é o dia em que o novo profissional começa, no dia da organi
 conta pessoal, quem acompanha, os professores e quem não é responsável recebem 404; um acompanhamento já
 terminado não se reatribui. A página só mostra o que o responsável já lê na lista das atribuições. Auditoria sem
 nomes nem texto: `accompaniment.reassigned` (ids dos dois acompanhamentos, dos dois profissionais e do aluno,
-data, responsabilidade), além de `accompaniment.ended` e `accompaniment.created`.
+data, responsabilidade, e os ids dos apoios que passaram e das passagens criadas), além de
+`accompaniment.ended` e `accompaniment.created`.
+
+**Objetivos «Por rever»** (`GoalTransition`, regra pura, sem consultas). Um objetivo **«Em curso»** cuja âncora
+terminou (pelo dia da organização) e que **ninguém continuou** está «Por rever». É **derivado**, não um estado
+guardado: `student_goals.status` não ganha valor novo, e o objetivo nunca muda. **Terminar um acompanhamento
+nunca conclui nem dá por atingido nenhum objetivo.** Continuar o objetivo (`ContinueStudentGoal`) tira-lhe a
+marca, porque passa a ter uma continuação; um objetivo atingido, parcialmente atingido ou interrompido nunca fica
+por rever. Mostra-se:
+
+- no painel «Continuidade» (marca por objetivo, nota que explica, e o número no contador «por rever», somado às
+  medidas);
+- na ficha do aluno, na lista de objetivos de acompanhamentos terminados (que abre sozinha quando há algum por
+  rever) e na página do objetivo;
+- na página «Objetivos» e na «Visão geral» do Acompanhamento, **por aluno, só com o número** e a ligação ao
+  painel da ficha (`#seccao-continuidade`) — nunca o texto. É uma consulta agrupada por aluno, para os alunos
+  que o profissional acompanha hoje.
+
+**A confirmação de «Terminar»** (`EndAccompanimentDialog`) diz o que acontece e o que **não** acontece: o acesso
+por esta via cai, o histórico fica, e os objetivos em curso **não** ficam concluídos — ficam «Por rever». A quem
+termina o próprio acompanhamento diz **quantos** (contados no servidor, só para os acompanhamentos ainda não
+terminados da lista). O responsável de uma instituição, que gere a atribuição e não lê o que nela se registou,
+vê a mesma frase **sem número**. A mensagem final repete-o.
+
+**Apoios numa reatribuição** (`ReassignableSupports`, `SupportHandover`). O formulário de reatribuição lista os
+apoios do aluno com o profissional que sai — as participações do aluno, vigentes ou futuras, nas atividades
+`student_support` **desse** profissional —, mostrando só a modalidade, o dia e as horas (nunca a designação, o
+local, os outros alunos nem o diário). **Nenhum vem escolhido.** Para cada apoio escolhido, na mesma transação da
+reatribuição (as participações escolhidas são bloqueadas com `lockForUpdate`; um apoio forjado, de outro
+profissional ou de outro aluno recusa tudo, 422):
+
+| Passo | O quê |
+|---|---|
+| A participação antiga | Termina no **último dia** do acompanhamento atual (hoje, se termina já; a véspera, se a mudança é futura); a linha fica, com a história. Uma participação que ainda **não começou** nesse dia apaga-se (não tem história); se já tiver sessões depois da mudança, recusa-se tudo |
+| O apoio «por agendar» | Uma linha em `support_handovers`: aluno, acompanhamento novo, acompanhamento e apoio de origem, **modalidade** e data em que a passagem começa. Nada de dia, horas, sala, designação ou compromissos pessoais |
+| O que nunca muda | A atividade do profissional que sai (dia, horas, local, designação), os outros alunos dela, as suas sessões e o resto do seu horário. Os apoios **não escolhidos** ficam exatamente como estavam |
+
+Auditoria só com ids: `support.participant_removed` na atividade (`count = 1`, `via = reassignment`) e os ids no
+`accompaniment.reassigned`.
+
+*Porque uma tabela e não uma atividade sem horário.* `timetable_activities` exige dia, hora de início e de fim
+(`NOT NULL` e `CHECK` da janela), e todas as leituras do horário, das sessões e dos conflitos contam com isso.
+Uma atividade «sem horário» seria inválida em todo o lado. A alternativa coerente mais pequena é uma linha
+própria, que **não é** uma atividade: só diz que o aluno passou com esta modalidade e espera ser agendado.
+
+*Resolve-se sozinha, por derivação* (`SupportHandover::scopePendingFor`). Fica **por agendar** enquanto o
+acompanhamento novo estiver vigente e o aluno não tiver uma participação — aberta, ou que termine na data da
+passagem ou depois — numa atividade `student_support` **do novo profissional**. Não há escrita de volta: agendar
+é criar o apoio pelo diálogo de sempre. O novo profissional vê:
+
+- em «Apoios», a secção **«Apoios por agendar»**, com «Agendar» a abrir o diálogo de um apoio novo já com o aluno,
+  a modalidade e a data de entrada (o dia, a hora e o local escolhe-os ele);
+- na «Visão geral», nos prazos, «… por agendar, desde …» (e o aluno deixa de aparecer em «sem apoio marcado»,
+  para não se repetir).
+
+O profissional que sai vê, no seu apoio, a participação do aluno com a data de fim. Os dois lados ficam visíveis,
+e nenhum lê do outro mais do que já lia.
+
+**Esquema** (`2026_12_21_000200_create_support_handovers_table`, aditiva): `support_handovers` (ULID, organização,
+aluno, acompanhamento novo e de origem, apoio de origem com `nullOnDelete`, modalidade com `CHECK` em MySQL, data,
+autor). A reversão recusa-se com linhas gravadas (rollback só de código). **Backup sem alteração (v38)**: uma
+passagem só nasce de uma reatribuição, que só existe numa **instituição**; o backup pessoal nunca a tem, e uma
+instituição não se restaura por backup. A participação terminada viaja como sempre, com a data de fim.
+
+**A competência de reatribuir** fica com quem a tem hoje — o responsável da organização, numa instituição — e é
+decidida **num só sítio**: a habilidade `reassign` de `AccompanimentPolicy` (que usa `mayManageAssignments`, a
+mesma regra das atribuições). Os controladores e a página não repetem a verificação (há um teste estrutural que o
+garante).
+
+*Proposta de delegação (não implementada).* Se uma escola pedir que outra pessoa reatribua:
+
+- **Quem pode receber:** um membro ativo da instituição, escolhido pelo responsável — na prática, o coordenador
+  da Educação Especial ou de uma equipa (EMAEI). Nunca um professor por ser titular de uma turma, e nunca numa
+  conta pessoal.
+- **O que recebe:** só atribuir, terminar e reatribuir acompanhamentos **e** escolher os apoios que passam. Não
+  recebe leitura do conteúdo dos acompanhamentos («gerir não é ler»), nem a gestão da equipa ou da organização.
+- **Como se concede:** pelo responsável, na gestão da equipa, como uma concessão própria com **prazo** (por
+  omissão até ao fim do ano letivo, renovável), guardada numa tabela de delegações (organização, membro,
+  competência, desde, até, quem concedeu, quando foi revogada e por quem). Não é um papel novo nem uma coluna no
+  membro.
+- **Como se revoga:** pelo responsável, a qualquer momento, com efeito imediato; e sozinha quando o prazo acaba ou
+  quando o membro sai da organização. Revogar não desfaz nenhuma atribuição feita.
+- **Auditoria:** `accompaniment.delegation_granted` / `_renewed` / `_revoked` (ids, prazo); e cada atribuição ou
+  reatribuição feita por delegação leva `via = delegation` com o id da delegação. Sem nomes nem texto.
+- **Onde muda o código:** só em `mayManageAssignments` (ou numa habilidade irmã que ela consulte), por isso as
+  rotas, os controladores e as páginas ficam iguais.
 
 **O que nunca passa** (`CONTINUITY_NEVER_TRANSFERRED`), numa reatribuição ou numa sucessão qualquer: lembretes
 pessoais, etiquetas pessoais, **rascunhos** de sínteses, o sumário das sessões e os próximos passos **não
@@ -1657,22 +1742,21 @@ partilhado, os objetivos e as medidas pelas suas regras e as sínteses **finaliz
 (`AccompanimentAiExclusionTest`). As rotas novas estão em `AccompanimentRoutesAreClassifiedTest` e na matriz
 `AccompanimentRouteMatrixTest`.
 
-**Questões em aberto** (para decisão de produto):
+**Decisões sobre as questões que ficaram em aberto:**
 
-- Quem acompanha hoje lê, de objetivos anteriores de outro autor, só o que foi partilhado com a turma. Saber se a
-  sucessão no acompanhamento deve dar leitura do texto integral desses objetivos (e permitir continuá-los) é uma
-  decisão sobre a regra `GOALS_HISTORY`, não sobre o painel.
-- Os objetivos em curso no fim de um acompanhamento não ficam «por rever» como as medidas: continuar é opcional.
-  Pode justificar-se um estado de revisão também para eles.
-- Conta como estratégia útil a de uma medida cuja última revisão diz «Adequada». Pode alargar-se a
-  «Parcialmente adequada», ou deixar ao profissional a escolha das estratégias a retomar.
-- A reatribuição não muda os apoios do horário do profissional anterior nem a participação do aluno neles: o novo
-  profissional cria os seus. Pode oferecer-se, no mesmo gesto, a passagem do aluno para um apoio do novo
-  profissional.
-- A reatribuição é do responsável da organização, como a atribuição. A delegação dessa competência fica para o
-  incremento K.
-- A ligação `continued_from_goal_id` não viaja no backup pessoal. Pode acrescentar-se numa versão futura do
-  esquema, se a ligação se mostrar útil depois de um restauro.
+- *Leitura integral de objetivos de outro autor.* Mantém-se a regra `GOALS_HISTORY`: quem acompanha hoje lê, de
+  objetivos anteriores de outro autor, o que foi partilhado com a turma, e continua-os nessa medida. Mudar isso é
+  uma decisão sobre a regra, não sobre o painel, e não se tomou aqui.
+- *Objetivos em curso no fim de um acompanhamento.* Ficam **«Por rever»** (derivado, acima). Terminar não os
+  conclui; a confirmação de «Terminar» diz quantos ficam; continuar tira a marca.
+- *Estratégias úteis.* «Adequada em parte» conta, com o rótulo e as limitações dessa revisão, depois das
+  adequadas. «Deixou de ser adequada» não conta.
+- *Apoios numa reatribuição.* Quem reatribui escolhe os apoios que passam (nenhum por omissão); a participação
+  antiga termina com a história e o novo profissional recebe o aluno «por agendar» (acima).
+- *Delegação da reatribuição.* Fica com o responsável, numa só habilidade; a proposta de delegação está acima e
+  não se implementou.
+- *A ligação `continued_from_goal_id` no backup pessoal.* Continua sem viajar. Pode acrescentar-se numa versão
+  futura do esquema, se se mostrar útil depois de um restauro.
 
 ---
 

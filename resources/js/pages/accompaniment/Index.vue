@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { HandHeart, Plus } from '@lucide/vue';
+import { ref } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
+import EndAccompanimentDialog from '@/components/accompaniment/EndAccompanimentDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +28,8 @@ export type AccompanimentRow = {
     can_edit: boolean;
     can_edit_terms?: boolean;
     can_end: boolean;
+    /** Os objetivos em curso deste acompanhamento: ficam «Por rever» se terminar (§10.19). */
+    goals_in_progress?: number;
 };
 
 export type Props = {
@@ -54,10 +58,11 @@ function setFilter(filter: Props['filter']): void {
     router.get('/acompanhamento/alunos', { estado: filter === 'vigentes' ? undefined : filter }, { replace: true, preserveState: true });
 }
 
+/** O acompanhamento a terminar, à espera de confirmação (EndAccompanimentDialog). */
+const ending = ref<AccompanimentRow | null>(null);
+
 function end(row: AccompanimentRow): void {
-    if (confirm('Terminar este acompanhamento? Deixa de ter acesso ao aluno por esta via; o histórico fica guardado.')) {
-        router.post(`/acompanhamento/${row.ulid}/terminar`, {}, { preserveScroll: true });
-    }
+    ending.value = row;
 }
 </script>
 
@@ -169,5 +174,7 @@ function end(row: AccompanimentRow): void {
         </ul>
 
         <p v-if="truncated" class="text-xs text-muted-foreground" data-testid="truncated-note">Mostram-se os 200 mais recentes.</p>
+
+        <EndAccompanimentDialog :ulid="ending?.ulid ?? null" who="self" :goals-in-progress="ending?.goals_in_progress ?? 0" @close="ending = null" />
     </div>
 </template>

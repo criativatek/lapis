@@ -440,9 +440,9 @@ nem versões de plano.
    ficam revogadas (`capability.grant_revoked`, uma por atribuição). Nada se apaga.
 5. **Quando a concessão termina** (expira ou é revogada), a área fecha (403 «módulo
    indisponível»): a capacidade volta à resposta do plano, `Locked`. **Nada pedagógico se
-   apaga** — acompanhamentos, apoios, sessões e diário ficam na base de dados, continuam na
+   apaga** — acompanhamentos, objetivos e observações, apoios, sessões, diário e sínteses ficam na base de dados, continuam na
    exportação pessoal («Exportar os meus dados» não depende de módulos) e seguem as regras
-   normais de encerramento e conservação; voltam a ver-se se a área for concedida de novo.
+   normais de encerramento e conservação; voltam a ver-se, intactos, se a área for concedida de novo ou renovada.
    Enquanto a área está fechada nada deles é servido nem aparece no menu, no diretório, no
    Horário (a sessão de um apoio abre o registo de sempre, sem alunos) ou na «Evolução do
    aluno». O estado «só leitura» (`ReadOnly`) existe hoje só para módulos que um plano deixou
