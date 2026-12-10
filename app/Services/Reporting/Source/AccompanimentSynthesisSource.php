@@ -49,7 +49,8 @@ use Illuminate\Support\Collection;
  *  - PREVISTAS: as ocorrências dos apoios do aluno (SUPPORTS_PLANNED) em dias letivos
  *    do calendário, enquanto o aluno é participante — a mesma regra do Diário.
  *  - ETIQUETAS (DIARY_SESSION_TAGS): só as das sessões do PRÓPRIO — as de outro autor
- *    são dele, como o sumário.
+ *    são dele, como o sumário. As do sistema pelo nome; as PESSOAIS (só do dono) só
+ *    contadas — a síntese lê-a quem acompanha o aluno, e o nome não sai do dono.
  *  - OBJETIVOS (GOALS_*, DIARY_WORKED_GOALS): os ativos (âncora em vigor) por inteiro,
  *    de qualquer autor; a história por inteiro só ao seu autor; a história de outro
  *    autor só com o que foi partilhado, sem observações nem revisões.
@@ -105,6 +106,7 @@ class AccompanimentSynthesisSource implements ReportSource
             'interval' => ['from' => $from, 'to' => $to, 'label' => $report->scope_label],
             'sessions' => $sessions['summary'],
             'tags' => $sessions['tags'],
+            'personal_tag_sessions' => $sessions['personal_tag_sessions'],
             'appraisals' => $sessions['appraisals'],
             'observations' => $sessions['observations'],
             'next_steps' => $sessions['next_steps'],
@@ -116,7 +118,7 @@ class AccompanimentSynthesisSource implements ReportSource
     }
 
     /**
-     * @return array{summary: array<string, mixed>, tags: list<array{label: string, sessions: int}>, appraisals: array<string, mixed>, observations: list<array<string, mixed>>, next_steps: list<array<string, mixed>>, worked: array<int, int>}
+     * @return array{summary: array<string, mixed>, tags: list<array{label: string, sessions: int}>, personal_tag_sessions: int, appraisals: array<string, mixed>, observations: list<array<string, mixed>>, next_steps: list<array<string, mixed>>, worked: array<int, int>}
      */
     protected function sessions(Student $student, User $viewer, string $from, string $to): array
     {
@@ -171,6 +173,7 @@ class AccompanimentSynthesisSource implements ReportSource
         $reasonsNotShown = 0;
         $rows = [];
         $tagCounts = [];
+        $personalTagSessions = 0;
         $appraisalCounts = [];
         $appraisalSequence = [];
         $observations = [];
@@ -211,12 +214,26 @@ class AccompanimentSynthesisSource implements ReportSource
             if ($own) {
                 $ownSessions++;
 
+                $withPersonal = false;
+
                 foreach ($session->tags as $tag) {
+                    // UMA ETIQUETA PESSOAL É SÓ DO DONO (DIARY_*, §10.16), e a síntese lê-a
+                    // quem acompanha o aluno: entra contada, nunca pelo nome.
+                    if (! $tag->isSystem()) {
+                        $withPersonal = true;
+
+                        continue;
+                    }
+
                     $label = trim((string) $tag->label);
 
                     if ($label !== '') {
                         $tagCounts[$label] = ($tagCounts[$label] ?? 0) + 1;
                     }
+                }
+
+                if ($withPersonal) {
+                    $personalTagSessions++;
                 }
             }
 
@@ -305,6 +322,7 @@ class AccompanimentSynthesisSource implements ReportSource
                 'rows' => $rows,
             ],
             'tags' => $tags,
+            'personal_tag_sessions' => $personalTagSessions,
             'appraisals' => ['counts' => $orderedAppraisals, 'sequence' => $appraisalSequence],
             'observations' => $observations,
             // Os mais recentes primeiro: «Próximos passos» parte do último registado.

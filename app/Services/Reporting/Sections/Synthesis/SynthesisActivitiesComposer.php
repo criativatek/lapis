@@ -15,6 +15,10 @@ use App\Services\Reporting\Sections\Synthesis\SynthesisWriting as W;
  * outro profissional são dele, como o sumário — DIARY_SESSION_TAGS), com quantas sessões
  * cada uma, e as estratégias registadas nas medidas e nos objetivos que ele pode ler.
  * Listas do que foi registado; nenhuma frase sobre o resultado delas.
+ *
+ * AS ETIQUETAS PESSOAIS NUNCA PELO NOME: são só do dono (§10.16), e a síntese lê-a quem
+ * acompanha o aluno. Entram contadas — «N registos com etiquetas pessoais» —, no texto e
+ * na tabela; as do sistema, pelo nome.
  */
 class SynthesisActivitiesComposer implements SectionComposer
 {
@@ -30,14 +34,21 @@ class SynthesisActivitiesComposer implements SectionComposer
         }
 
         $tags = (array) $context->fact('tags', []);
+        $personal = (int) $context->fact('personal_tag_sessions', 0);
         $strategies = (array) $context->fact('strategies', []);
         $ownSessions = (int) $context->fact('sessions.own_sessions', 0);
         $paragraphs = [];
 
-        if ($tags !== []) {
+        if ($tags !== [] || $personal > 0) {
+            $lines = array_map(fn (array $tag): string => $tag['label'].' ('.W::sessions((int) $tag['sessions']).')', $tags);
+
+            if ($personal > 0) {
+                $lines[] = self::personalLine($personal);
+            }
+
             $paragraphs[] = Phrase::list(
                 'Atividades e estratégias assinaladas no diário, nas '.($ownSessions === 1 ? 'sessão registada' : $ownSessions.' sessões registadas').' por quem preparou esta síntese:',
-                W::lines(array_map(fn (array $tag): string => $tag['label'].' ('.W::sessions((int) $tag['sessions']).')', $tags)),
+                W::lines($lines),
             );
         }
 
@@ -50,11 +61,17 @@ class SynthesisActivitiesComposer implements SectionComposer
 
         $tables = [];
 
-        if ($tags !== []) {
-            $tables[] = W::table('Etiquetas do diário', ['Etiqueta', 'Sessões'], array_map(
+        if ($tags !== [] || $personal > 0) {
+            $rows = array_map(
                 fn (array $tag): array => [(string) $tag['label'], (string) (int) $tag['sessions']],
                 $tags,
-            ));
+            );
+
+            if ($personal > 0) {
+                $rows[] = ['Registos com etiquetas pessoais', (string) $personal];
+            }
+
+            $tables[] = W::table('Etiquetas do diário', ['Etiqueta', 'Sessões'], $rows);
         }
 
         if ($strategies !== []) {
@@ -69,5 +86,11 @@ class SynthesisActivitiesComposer implements SectionComposer
         }
 
         return ComposedSection::of(implode("\n\n", $paragraphs), [ContentSource::Accompaniment, ContentSource::Interventions], ['tables' => $tables]);
+    }
+
+    /** «1 registo com etiquetas pessoais», «3 registos com etiquetas pessoais». */
+    private static function personalLine(int $sessions): string
+    {
+        return W::count($sessions, 'registo', 'registos', feminine: false).' com etiquetas pessoais';
     }
 }
