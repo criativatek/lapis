@@ -8,6 +8,7 @@ use App\Models\SupportCategory;
 use App\Models\SupportRequest;
 use App\Models\SupportRequestStatus;
 use App\Models\User;
+use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Classes\ClassAccess;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Legal\LegalDocuments;
@@ -103,6 +104,14 @@ class HandleInertiaRequests extends Middleware
                 ->where('user_id', $user->id)
                 ->where('status', SupportRequestStatus::WaitingForUser)
                 ->count(),
+            // Pedidos de colaboração (E14): a NOTIFICAÇÃO é só esta contagem — os pedidos que
+            // esperam uma ação deste utilizador —, nunca conteúdo, nunca o nome de um aluno.
+            // A chave só existe com a área «Acompanhamento» concedida: sem ela, as props
+            // partilhadas ficam byte a byte como eram. Preguiçosa: só se conta quando a página
+            // a lê.
+            ...($user === null || ! $hasOrganization || ! app(Entitlements::class)->allows('accompaniment')
+                ? []
+                : ['collaborationRequestsAwaiting' => fn (): int => app(CollaborationRequestAccess::class)->awaitingCount($user)]),
             'auth' => [
                 'user' => $user,
                 // The ONE thing the client is told about the backoffice: whether

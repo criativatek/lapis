@@ -30,6 +30,7 @@ use App\Services\Interventions\AssessmentAdaptations;
 use App\Services\Lessons\StudentAttendanceHistory;
 use App\Services\Progress\Ai\StudentFollowupSynthesist;
 use App\Services\Reporting\Narrative\Phrase;
+use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Privacy\Pseudonyms;
 use App\Support\Privacy\SensitiveFreeTextRefused;
@@ -211,8 +212,12 @@ class StudentProgressController extends Controller
         $class = $enrollment->schoolClass;
         $quickMeasures = app(AnchoredMeasuresForClass::class)->rows($class, $user, (int) $enrollment->student_id);
         $quickAdaptations = app(AssessmentAdaptations::class)->forEnrollment($class, $enrollment);
+        // Pedidos de colaboração (E14): pedir a partir desta turma, só para quem a leciona sem
+        // ser observador e com o aluno inscrito e ativo (CollaborationRequestAccess).
+        $mayRequest = app(CollaborationRequestAccess::class)->contextClasses($user, $enrollment->student)->contains('id', $class->getKey());
 
         return [
+            ...($mayRequest ? ['collaborationRequestHref' => route('accompaniment.requests.create', ['student' => $enrollment->student->ulid, 'turma' => $class->ulid])] : []),
             ...($quickMeasures === [] && $quickAdaptations === [] ? [] : ['accompanimentQuickView' => ['measures' => $quickMeasures, 'assessment_adaptations' => $quickAdaptations]]),
             ...($notice === [] ? [] : ['accompaniments' => $notice]),
             ...($previous === [] ? [] : ['previousAccompaniments' => $previous]),

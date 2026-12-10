@@ -1,0 +1,379 @@
+<?php
+
+namespace App\Support\Accompaniment;
+
+use App\Models\Accompaniment;
+use App\Models\CollaborationRecipientType;
+use App\Models\CollaborationRequest;
+use App\Models\CollaborationRequestStatus;
+use App\Models\EnrollmentStatus;
+use App\Models\SchoolClass;
+use App\Models\Student;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * O ÚNICO SÍTIO que responde a «quem é parte deste pedido de colaboração, e o que pode
+ * fazer com ele?» (E14; docs/domain-model.md §10.22). Lê sempre da base de dados, sem
+ * cache: deixar de lecionar a turma, terminar o acompanhamento ou sair da organização
+ * corta as ações novas no pedido seguinte — a história e a autoria ficam.
+ *
+ * UM PEDIDO NÃO DÁ ACESSO NOVO AO ALUNO. Quem o recebe lê o conteúdo do PEDIDO, a
+ * identificação do aluno e o rótulo do contexto (StudentReadingTable::COLLABORATION_*);
+ * tudo o resto do aluno continua a decidir-se em StudentAccess.
+ *
+ * QUEM PEDE: um professor que leciona, SEM SER OBSERVADOR, uma turma em que o aluno tem
+ * inscrição ativa, ou quem o acompanha hoje. O contexto do pedido é essa turma ou esse
+ * acompanhamento, e é ele que tem de continuar a valer para quem pede agir depois.
+ *
+ * QUEM RECEBE: o membro nomeado; ou, sendo o destinatário a responsabilidade competente
+ * (`accompaniers`), quem acompanha HOJE o aluno com a responsabilidade indicada (ou com
+ * qualquer uma), resolvido a cada pedido. O primeiro a responder assume-o (`assignee`) e,
+ * a partir daí, é só dele. Quem pede nunca é destinatário de si próprio.
+ */
+final class CollaborationRequestAccess
+{
+    // As ações, uma a uma. As de quem pede e as de quem recebe nunca se cruzam.
+    public const ACCEPT = 'accept';
+
+    public const UNAVAILABLE = 'unavailable';
+
+    public const PROPOSE_ALTERNATIVE = 'propose_alternative';
+
+    public const ANSWER = 'answer';
+
+    public const COMPLETE = 'complete';
+
+    public const ACCEPT_ALTERNATIVE = 'accept_alternative';
+
+    public const WITHDRAW = 'withdraw';
+
+    public const FOLLOW_UP = 'follow_up';
+
+    public const MARK_SENT = 'mark_sent';
+
+    public const MARK_ANSWERED = 'mark_answered';
+
+    public const MARK_COMPLETED = 'mark_completed';
+
+    /** @var list<string> */
+    public const ACTIONS = [
+        self::ACCEPT, self::UNAVAILABLE, self::PROPOSE_ALTERNATIVE, self::ANSWER, self::COMPLETE,
+        self::ACCEPT_ALTERNATIVE, self::WITHDRAW, self::FOLLOW_UP, self::MARK_SENT, self::MARK_ANSWERED, self::MARK_COMPLETED,
+    ];
+
+    // ------------------------------------------------------------ criar
+
+    /**
+     * As turmas que autorizam um pedido sobre este aluno: lecionadas pelo utilizador SEM
+     * ser observador, não arquivadas, com o aluno inscrito e ativo.
+     *
+     * @return Collection<int, SchoolClass>
+     */
+    public function contextClasses(User $user, Student $student): Collection
+    {
+        return SchoolClass::query()
+            ->whereNull('archived_at')
+            ->whereHas('teachers', fn (Builder $teachers) => $teachers
+                ->whereKey($user->getKey())
+                ->where('class_teachers.role', '!=', 'observer'))
+            ->whereHas('enrollments', fn (Builder $enrollments) => $enrollments
+                ->where('student_id', $student->getKey())
+                ->where('status', EnrollmentStatus::Active))
+            ->with('subject:id,name')
+            ->orderBy('label')
+            ->get();
+    }
+
+    /**
+     * Os acompanhamentos VIGENTES do utilizador a este aluno (o contexto de quem acompanha).
+     *
+     * @return Collection<int, Accompaniment>
+     */
+    public function contextAccompaniments(User $user, Student $student): Collection
+    {
+        return Accompaniment::query()
+            ->current()
+            ->forProfessional($user)
+            ->where('student_id', $student->getKey())
+            ->orderBy('id')
+            ->get();
+    }
+
+    public function mayRequestAbout(User $user, Student $student): bool
+    {
+        return $this->contextClasses($user, $student)->isNotEmpty()
+            || $this->contextAccompaniments($user, $student)->isNotEmpty();
+    }
+
+    // ------------------------------------------------------------ ler
+
+    public function isRequester(User $user, CollaborationRequest $request): bool
+    {
+        return (int) $request->requester_id === (int) $user->getKey();
+    }
+
+    /**
+     * É destinatário AGORA (pode responder a um pedido ainda por assumir): o membro
+     * nomeado, ou — destinatário `accompaniers` — quem acompanha hoje o aluno com a
+     * responsabilidade pedida. Quem pede nunca é destinatário.
+     */
+    public function isRecipient(User $user, CollaborationRequest $request): bool
+    {
+        if ($this->isRequester($user, $request)) {
+            return false;
+        }
+
+        return match ($request->recipient_type) {
+            CollaborationRecipientType::Member => (int) $request->recipient_id === (int) $user->getKey(),
+            CollaborationRecipientType::Accompaniers => $this->holdsResponsibility($user, $request),
+            CollaborationRecipientType::External => false,
+        };
+    }
+
+    /**
+     * Quem lê o pedido: quem pede, o membro nomeado, quem o assumiu, e — enquanto está por
+     * assumir — quem detém hoje a responsabilidade pedida. Ninguém mais: nem o responsável
+     * da organização, nem os outros professores da turma (404).
+     */
+    public function mayView(User $user, CollaborationRequest $request): bool
+    {
+        if ($this->isRequester($user, $request)) {
+            return true;
+        }
+
+        if ($request->assignee_id !== null) {
+            return (int) $request->assignee_id === (int) $user->getKey()
+                || ($request->recipient_type === CollaborationRecipientType::Member && (int) $request->recipient_id === (int) $user->getKey());
+        }
+
+        return $this->isRecipient($user, $request);
+    }
+
+    /**
+     * O contexto de quem pede continua a valer: ainda leciona a turma sem ser observador,
+     * ou o acompanhamento do pedido continua em vigor e é dele.
+     */
+    public function contextHolds(User $user, CollaborationRequest $request): bool
+    {
+        if ($request->context_accompaniment_id !== null) {
+            return Accompaniment::query()
+                ->current()
+                ->forProfessional($user)
+                ->whereKey($request->context_accompaniment_id)
+                ->exists();
+        }
+
+        return $request->context_class_id !== null && SchoolClass::query()
+            ->whereKey($request->context_class_id)
+            ->whereHas('teachers', fn (Builder $teachers) => $teachers
+                ->whereKey($user->getKey())
+                ->where('class_teachers.role', '!=', 'observer'))
+            ->exists();
+    }
+
+    /**
+     * Quem assumiu continua a poder agir: um membro nomeado, enquanto é membro (a pertença
+     * já a garante o tenant); quem acompanha, enquanto acompanha o aluno com a
+     * responsabilidade pedida.
+     */
+    private function assigneeHolds(User $user, CollaborationRequest $request): bool
+    {
+        if ((int) $request->assignee_id !== (int) $user->getKey()) {
+            return false;
+        }
+
+        return $request->recipient_type !== CollaborationRecipientType::Accompaniers
+            || $this->holdsResponsibility($user, $request);
+    }
+
+    // ------------------------------------------------------------ agir
+
+    /**
+     * As ações que este utilizador pode fazer AGORA neste pedido. É a regra única: a
+     * política e a interface leem-na daqui.
+     *
+     * @return list<string>
+     */
+    public function actionsFor(User $user, CollaborationRequest $request): array
+    {
+        $status = $request->status;
+        $actions = [];
+
+        if ($this->isRequester($user, $request)) {
+            if (! $this->contextHolds($user, $request)) {
+                return [];
+            }
+
+            if ($request->isExternal()) {
+                if ($status === CollaborationRequestStatus::Prepared) {
+                    $actions[] = self::MARK_SENT;
+                }
+
+                if ($status === CollaborationRequestStatus::Sent) {
+                    $actions[] = self::MARK_ANSWERED;
+                }
+
+                if (in_array($status, [CollaborationRequestStatus::Sent, CollaborationRequestStatus::Answered], true)) {
+                    $actions[] = self::MARK_COMPLETED;
+                }
+
+                if (in_array($status, [CollaborationRequestStatus::Prepared, CollaborationRequestStatus::Sent, CollaborationRequestStatus::Answered], true)) {
+                    $actions[] = self::FOLLOW_UP;
+                }
+            } else {
+                if ($status === CollaborationRequestStatus::AlternativeProposed) {
+                    $actions[] = self::ACCEPT_ALTERNATIVE;
+                }
+
+                if (in_array($status, [CollaborationRequestStatus::Sent, CollaborationRequestStatus::AlternativeProposed, CollaborationRequestStatus::Accepted, CollaborationRequestStatus::Answered], true)) {
+                    $actions[] = self::FOLLOW_UP;
+                }
+            }
+
+            if (! in_array($status, [CollaborationRequestStatus::Completed, CollaborationRequestStatus::Withdrawn], true)) {
+                $actions[] = self::WITHDRAW;
+            }
+
+            return $actions;
+        }
+
+        if ($request->isExternal()) {
+            return [];
+        }
+
+        if ($status === CollaborationRequestStatus::Sent && $request->assignee_id === null && $this->isRecipient($user, $request)) {
+            return [self::ACCEPT, self::UNAVAILABLE, self::PROPOSE_ALTERNATIVE];
+        }
+
+        if ($status === CollaborationRequestStatus::Accepted && $this->assigneeHolds($user, $request)) {
+            return [self::ANSWER];
+        }
+
+        if ($status === CollaborationRequestStatus::Answered && $this->assigneeHolds($user, $request)) {
+            return [self::COMPLETE];
+        }
+
+        return [];
+    }
+
+    public function may(User $user, CollaborationRequest $request, string $action): bool
+    {
+        return in_array($action, $this->actionsFor($user, $request), true);
+    }
+
+    // ------------------------------------------------------------ listas
+
+    /**
+     * Os pedidos RECEBIDOS pelo utilizador: dirigidos a ele, assumidos por ele, ou ainda
+     * por assumir com uma responsabilidade que ele detém hoje. Nunca os que ele próprio fez.
+     *
+     * @param  Builder<CollaborationRequest>  $query
+     */
+    public function receivedBy(Builder $query, User $user): void
+    {
+        $query->where('collaboration_requests.requester_id', '!=', $user->getKey())
+            ->where('collaboration_requests.recipient_type', '!=', CollaborationRecipientType::External->value)
+            ->where(fn (Builder $inner) => $inner
+                ->where('collaboration_requests.assignee_id', $user->getKey())
+                ->orWhere(fn (Builder $member) => $member
+                    ->where('collaboration_requests.recipient_type', CollaborationRecipientType::Member->value)
+                    ->where('collaboration_requests.recipient_id', $user->getKey()))
+                ->orWhere(fn (Builder $open) => $open
+                    ->where('collaboration_requests.recipient_type', CollaborationRecipientType::Accompaniers->value)
+                    ->whereNull('collaboration_requests.assignee_id')
+                    ->where('collaboration_requests.status', CollaborationRequestStatus::Sent->value)
+                    ->whereExists($this->holdingAccompaniment($user))));
+    }
+
+    /**
+     * A CONTAGEM DA NAVEGAÇÃO (só um número, nunca conteúdo): os pedidos que esperam uma
+     * ação DESTE utilizador — os enviados a que pode responder, e as alternativas
+     * propostas aos seus pedidos (cujo contexto ainda vale). Os compromissos em curso não
+     * contam: estão na página, à parte.
+     */
+    public function awaitingCount(User $user): int
+    {
+        $toAnswer = CollaborationRequest::query()
+            ->where('status', CollaborationRequestStatus::Sent->value)
+            ->whereNull('assignee_id')
+            ->where('requester_id', '!=', $user->getKey())
+            ->where(fn (Builder $inner) => $inner
+                ->where(fn (Builder $member) => $member
+                    ->where('recipient_type', CollaborationRecipientType::Member->value)
+                    ->where('recipient_id', $user->getKey()))
+                ->orWhere(fn (Builder $open) => $open
+                    ->where('recipient_type', CollaborationRecipientType::Accompaniers->value)
+                    ->whereExists($this->holdingAccompaniment($user))))
+            ->count();
+
+        $alternatives = CollaborationRequest::query()
+            ->where('status', CollaborationRequestStatus::AlternativeProposed->value)
+            ->where('requester_id', $user->getKey())
+            ->where(fn (Builder $context) => $context
+                ->whereExists(Accompaniment::query()
+                    ->select(DB::raw(1))
+                    ->current()
+                    ->forProfessional($user)
+                    ->whereColumn('accompaniments.id', 'collaboration_requests.context_accompaniment_id')
+                    ->toBase())
+                ->orWhereExists(DB::table('class_teachers')
+                    ->select(DB::raw(1))
+                    ->whereColumn('class_teachers.class_id', 'collaboration_requests.context_class_id')
+                    ->where('class_teachers.user_id', $user->getKey())
+                    ->where('class_teachers.role', '!=', 'observer')))
+            ->count();
+
+        return $toAnswer + $alternatives;
+    }
+
+    // ------------------------------------------------------------ a responsabilidade
+
+    private function holdsResponsibility(User $user, CollaborationRequest $request): bool
+    {
+        return Accompaniment::query()
+            ->current()
+            ->forProfessional($user)
+            ->where('student_id', $request->student_id)
+            ->when($request->recipient_responsibility !== null, fn (Builder $query) => $query->where('responsibility', $request->recipient_responsibility?->value))
+            ->exists();
+    }
+
+    /**
+     * A subconsulta «o utilizador acompanha hoje o aluno do pedido, com a responsabilidade
+     * pedida (ou qualquer uma, se o pedido não a indica)» — a mesma regra de
+     * `holdsResponsibility`, sobre `Accompaniment::scopeCurrent`.
+     */
+    private function holdingAccompaniment(User $user): \Illuminate\Database\Query\Builder
+    {
+        return Accompaniment::query()
+            ->select(DB::raw(1))
+            ->current()
+            ->forProfessional($user)
+            ->whereColumn('accompaniments.student_id', 'collaboration_requests.student_id')
+            ->where(fn (Builder $responsibility) => $responsibility
+                ->whereNull('collaboration_requests.recipient_responsibility')
+                ->orWhereColumn('accompaniments.responsibility', 'collaboration_requests.recipient_responsibility'))
+            ->toBase();
+    }
+
+    /**
+     * Quem detém hoje a responsabilidade competente para um aluno (sem quem pede) — para o
+     * formulário mostrar a quem chega o pedido, e para recusar um destinatário vazio.
+     *
+     * @return Collection<int, Accompaniment>
+     */
+    public function holders(Student $student, ?string $responsibility, User $except): Collection
+    {
+        return Accompaniment::query()
+            ->current()
+            ->where('student_id', $student->getKey())
+            ->where('user_id', '!=', $except->getKey())
+            ->when($responsibility !== null, fn (Builder $query) => $query->where('responsibility', $responsibility))
+            ->with('professional:id,name')
+            ->orderBy('id')
+            ->get();
+    }
+}

@@ -1,0 +1,167 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Concerns\BelongsToOrganization;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+/**
+ * Um pedido de colaboração (E14, primeira versão; docs/domain-model.md §10.22).
+ *
+ * CONTEXTUAL: um aluno a que quem pede já chega (StudentAccess — leciona a turma sem ser
+ * observador, ou acompanha-o hoje) e o contexto que o autoriza (`context_class_id` OU
+ * `context_accompaniment_id`). Dirige-se a um membro nomeado, a quem acompanha hoje o
+ * aluno (a responsabilidade competente) ou, numa conta pessoal, a uma pessoa de fora.
+ *
+ * NÃO DÁ ACESSO NOVO AO ALUNO. Quem recebe lê o conteúdo do pedido, a identificação do
+ * aluno e o rótulo do contexto — e mais nada; o resto continua a decidir-se em
+ * StudentAccess (CollaborationRequestAccess).
+ *
+ * NÃO É UM PROCEDIMENTO LEGAL: não é a identificação da necessidade de medidas.
+ *
+ * Os textos são cifrados em repouso e nunca entram em notificações, emails, títulos de
+ * página, pesquisa, registos de auditoria nem em contexto enviado à IA.
+ *
+ * @property int $id
+ * @property string $ulid
+ * @property int $organization_id
+ * @property int $student_id
+ * @property int $requester_id
+ * @property int|null $context_class_id
+ * @property int|null $context_accompaniment_id
+ * @property int|null $intervention_id
+ * @property CollaborationRequestKind $kind
+ * @property CollaborationRecipientType $recipient_type
+ * @property int|null $recipient_id
+ * @property AccompanimentResponsibility|null $recipient_responsibility
+ * @property string|null $external_recipient
+ * @property int|null $assignee_id
+ * @property string|null $purpose
+ * @property string|null $observations
+ * @property string|null $strategies_tried
+ * @property Carbon|null $due_on
+ * @property CollaborationRequestStatus $status
+ * @property Carbon|null $status_changed_at
+ * @property int|null $completed_accompaniment_id
+ * @property Carbon $created_at
+ * @property Carbon $updated_at
+ */
+// SÓ O QUE O FORMULÁRIO ESCREVE. O aluno, o contexto, quem pede, o destinatário, o estado
+// e quem assumiu definem-nos as ações (CreateCollaborationRequest,
+// TransitionCollaborationRequest) com `forceFill`, a partir do que o servidor resolveu.
+#[Fillable(['kind', 'purpose', 'observations', 'strategies_tried', 'due_on', 'external_recipient'])]
+class CollaborationRequest extends Model
+{
+    use BelongsToOrganization, HasUlids;
+
+    /**
+     * @return list<string>
+     */
+    public function uniqueIds(): array
+    {
+        return ['ulid'];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'ulid';
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'kind' => CollaborationRequestKind::class,
+            'recipient_type' => CollaborationRecipientType::class,
+            'recipient_responsibility' => AccompanimentResponsibility::class,
+            'status' => CollaborationRequestStatus::class,
+            'external_recipient' => 'encrypted',
+            'purpose' => 'encrypted',
+            'observations' => 'encrypted',
+            'strategies_tried' => 'encrypted',
+            'due_on' => 'date',
+            'status_changed_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<Student, $this>
+     */
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(Student::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function requester(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requester_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function recipient(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recipient_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assignee_id');
+    }
+
+    /**
+     * @return BelongsTo<SchoolClass, $this>
+     */
+    public function contextClass(): BelongsTo
+    {
+        return $this->belongsTo(SchoolClass::class, 'context_class_id');
+    }
+
+    /**
+     * @return BelongsTo<Accompaniment, $this>
+     */
+    public function contextAccompaniment(): BelongsTo
+    {
+        return $this->belongsTo(Accompaniment::class, 'context_accompaniment_id');
+    }
+
+    /**
+     * @return BelongsTo<Intervention, $this>
+     */
+    public function intervention(): BelongsTo
+    {
+        return $this->belongsTo(Intervention::class);
+    }
+
+    /**
+     * @return BelongsTo<Accompaniment, $this>
+     */
+    public function completedAccompaniment(): BelongsTo
+    {
+        return $this->belongsTo(Accompaniment::class, 'completed_accompaniment_id');
+    }
+
+    /**
+     * @return HasMany<CollaborationRequestEvent, $this>
+     */
+    public function events(): HasMany
+    {
+        return $this->hasMany(CollaborationRequestEvent::class);
+    }
+
+    public function isExternal(): bool
+    {
+        return $this->recipient_type === CollaborationRecipientType::External;
+    }
+}

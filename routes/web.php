@@ -41,6 +41,7 @@ use App\Http\Controllers\ClassReassignmentController;
 use App\Http\Controllers\ClassStatisticsAnalysisController;
 use App\Http\Controllers\ClassStatisticsController;
 use App\Http\Controllers\ClassSynopsisExportController;
+use App\Http\Controllers\CollaborationRequestController;
 use App\Http\Controllers\ConfigurationSharingController;
 use App\Http\Controllers\CorrectionImportController;
 use App\Http\Controllers\DashboardController;
@@ -739,6 +740,17 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('sinteses/{synthesis}/word', [AccompanimentSynthesisController::class, 'docx'])->name('syntheses.docx');
         Route::put('sinteses/{synthesis}/seccoes/{section}', [AccompanimentSynthesisController::class, 'updateSection'])->name('syntheses.sections.update');
         Route::post('sinteses/{synthesis}/seccoes/{section}/restaurar', [AccompanimentSynthesisController::class, 'restoreSection'])->name('syntheses.sections.restore');
+        // Pedidos de colaboração (E14, primeira versão; §10.22): recebidos e enviados, sem
+        // conversa livre — cada gesto é uma transição com evento. Só as partes do pedido o
+        // leem (CollaborationRequestPolicy, 404 a todos os outros); criar exige alcançar o
+        // aluno como professor da turma (sem ser observador) ou como quem o acompanha hoje.
+        // `pedidos/…` tem dois segmentos e nunca colide com `{accompaniment}/…`.
+        Route::get('pedidos', [CollaborationRequestController::class, 'index'])->name('requests.index');
+        Route::get('pedidos/novo', [CollaborationRequestController::class, 'pick'])->name('requests.pick');
+        Route::get('alunos/{student}/pedidos/novo', [CollaborationRequestController::class, 'create'])->name('requests.create');
+        Route::post('alunos/{student}/pedidos', [CollaborationRequestController::class, 'store'])->name('requests.store');
+        Route::get('pedidos/{collaborationRequest}', [CollaborationRequestController::class, 'show'])->name('requests.show');
+        Route::post('pedidos/{collaborationRequest}/eventos', [CollaborationRequestController::class, 'transition'])->name('requests.transition');
         Route::get('{accompaniment}/editar', [AccompanimentController::class, 'edit'])->name('edit');
         Route::put('{accompaniment}', [AccompanimentController::class, 'update'])->name('update');
         Route::get('{accompaniment}/condicoes', [AccompanimentTermsController::class, 'edit'])->name('terms.edit');

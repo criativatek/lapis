@@ -113,6 +113,12 @@ final class StudentReadingTable
     // Ficha individual e horário do aluno (contributo 1, decisão 5) — StudentWeekSchedule.
     public const CLASS_TIMETABLE = 'class_timetable';
 
+    // Pedidos de colaboração (E14) — CollaborationRequestAccess, CollaborationRequestReader. Não
+    // são uma leitura da relação com o aluno: lê-os quem é PARTE do pedido, e só isso.
+    public const COLLABORATION_REQUESTS = 'collaboration_requests';
+
+    public const COLLABORATION_NO_NEW_ACCESS = 'collaboration_no_new_access';
+
     /**
      * @var array<string, array{accompanying: bool, class_teacher: bool, reason: string}>
      */
@@ -160,6 +166,8 @@ final class StudentReadingTable
         self::DIARY_WORKED_GOALS => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Os objetivos de UM aluno trabalhados numa sessão são da fatia dele: quem o acompanha hoje lê-os (a descrição segundo as regras GOALS_*). Os professores da turma leem só os objetivos partilhados, nunca as sessões em que foram trabalhados.'],
         self::DIARY_PERSONAL_TAGS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'As etiquetas pessoais são do seu dono — nem o responsável da organização nem os colegas as leem (404).'],
         self::DIARY_SYSTEM_TAGS => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'As etiquetas do sistema são vocabulário global e só de leitura — não dizem nada sobre nenhum aluno; cada pessoa as pode marcar como favoritas ou esconder.'],
+        self::COLLABORATION_REQUESTS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Um pedido de colaboração lê-o quem é PARTE dele — quem o fez, o membro nomeado, quem detém hoje a responsabilidade pedida enquanto está por assumir, e quem o assumiu —: o conteúdo do pedido (tipo, finalidade, observações, estratégias já tentadas, prazo), os eventos com as notas, a identificação do aluno e o rótulo do contexto. Lecionar a turma ou acompanhar o aluno sem ser parte do pedido não dá a sua leitura (404), e o responsável da organização também não o lê.'],
+        self::COLLABORATION_NO_NEW_ACCESS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Receber um pedido de colaboração não abre nada do aluno além da identificação e do rótulo do contexto: as medidas, os resultados, os registos, o diário, a ficha e o horário continuam a decidir-se em StudentAccess. A medida de onde o pedido partiu só a vê quem o fez. Deixar de lecionar a turma, terminar o acompanhamento ou sair da organização corta as ações novas no pedido seguinte; a história e a autoria ficam.'],
         self::CLASS_TIMETABLE => ['accompanying' => false, 'class_teacher' => true, 'reason' => 'Os tempos de aula (horário curricular) de uma turma são da turma: lê-os quem a leciona, observadores incluídos. No horário do aluno, quem só acompanha vê que a turma existe (CLASSES) e que o horário dela não lhe está disponível — nunca os tempos.'],
     ];
 
