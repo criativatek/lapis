@@ -25,6 +25,34 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.235.0] — 2026-12-10
+
+> **Sínteses de avaliação, sem inteligência artificial.** Quem acompanha um aluno prepara, revê e
+> finaliza uma síntese a partir do que já registou: sessões, presenças, etiquetas, objetivos e observações,
+> medidas e revisões, próximos passos. Uma migração aditiva (`2026_12_19_000100`). Exportação pessoal v38.
+
+### Adicionado
+
+- **Preparar síntese** na página do aluno e na Visão geral do Acompanhamento: intervalo (período em curso,
+  últimos 30 dias, ano letivo ou outro), sete secções determinísticas — identificação e âmbito, intervenção
+  realizada, atividades, objetivos e evolução observada, medidas, implementação e decisões, observações,
+  próximos passos — e tabelas de factos. Nenhuma secção tira conclusões; uma medida sem apreciação diz
+  «Não avaliada».
+- **Ciclo da síntese:** rascunho editável, finalizar (congela o documento e o hash) e derivar uma nova versão,
+  ancorada no acompanhamento vigente de quem deriva. Exportação em PDF e Word.
+
+### Segurança e privacidade
+
+- Entra apenas o que o autor pode ler; os sumários das sessões nunca entram, os motivos de não realização de
+  outros profissionais e as medidas da turma não disponíveis para relatórios são apenas contados.
+- Ver e exportar: quem acompanha hoje o aluno. O autor cujo acompanhamento terminou continua a ler as suas
+  sínteses enquanto o histórico do aluno lhe for visível, só para leitura. Professores das turmas,
+  responsável da organização e antigos profissionais que não são autores não as veem.
+- O conteúdo das sínteses é guardado cifrado; os relatórios de turma não mudam. Nenhuma secção passa pelo
+  assistente de redação.
+- **Exportação pessoal v38:** leva as sínteses finalizadas do próprio; os rascunhos não viajam. Numa
+  instituição não se restaura.
+
 ## [0.234.0] — 2026-12-10
 
 > **Objetivos individuais e Diário com etiquetas.** Dois incrementos do roadmap de Acompanhamento,
