@@ -83,6 +83,16 @@ class SchoolClassHistory
     ];
 
     /**
+     * A coluna que aponta para a turma, quando não é `class_id` (o pedido de
+     * colaboração guarda a turma como contexto, `context_class_id`).
+     *
+     * @var array<string, string>
+     */
+    protected const COLUMNS = [
+        'collaboration_requests' => 'context_class_id',
+    ];
+
+    /**
      * O que, numa turma em preparação, é configuração e não história — e sai
      * com ela (§ blockingInPreparation). As aulas estão aqui porque a vista
      * semanal as materializa a partir do horário; as que têm conteúdo são
@@ -121,7 +131,7 @@ class SchoolClassHistory
                 continue;
             }
 
-            if (DB::table($table)->where('class_id', $class->getKey())->exists()) {
+            if (DB::table($table)->where(self::COLUMNS[$table] ?? 'class_id', $class->getKey())->exists()) {
                 $found[] = $label;
             }
         }
@@ -165,7 +175,7 @@ class SchoolClassHistory
                 continue;
             }
 
-            if (DB::table($table)->where('class_id', $class->getKey())->exists()) {
+            if (DB::table($table)->where(self::COLUMNS[$table] ?? 'class_id', $class->getKey())->exists()) {
                 $found[] = $label;
             }
         }
