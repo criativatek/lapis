@@ -40,10 +40,21 @@ class AccompanimentMigrationTest extends TestCase
     public function the_reversal_works_on_an_empty_table_and_up_is_idempotent(): void
     {
         $migration = $this->migration();
-        // A migração posterior das medidas ancoradas no aluno (incremento F) tem uma
-        // chave para `accompaniments`: sai primeiro e volta depois, como num rollback real.
-        $anchored = require base_path('database/migrations/2026_12_16_000100_anchor_interventions_on_accompaniments.php');
-        $anchored->down();
+        // As migrações posteriores com chaves para `accompaniments` (diretas ou em cadeia)
+        // saem primeiro, da mais recente para a mais antiga, e voltam depois, como num
+        // rollback real. O SQLite não recusa o DROP; o MySQL recusa — daí a lista completa.
+        $later = array_map(
+            static fn (string $file): object => require base_path('database/migrations/'.$file),
+            [
+                '2026_12_18_000100_create_diary_tags_tables.php',
+                '2026_12_17_000100_create_student_goals_tables.php',
+                '2026_12_16_000100_anchor_interventions_on_accompaniments.php',
+            ],
+        );
+
+        foreach ($later as $dependent) {
+            $dependent->down();
+        }
 
         $migration->down();
         $this->assertFalse(Schema::hasTable('accompaniments'));
@@ -52,7 +63,12 @@ class AccompanimentMigrationTest extends TestCase
         $migration->up();
         $this->assertTrue(Schema::hasTable('accompaniments'));
 
-        $anchored->up();
+        foreach (array_reverse($later) as $dependent) {
+            $dependent->up();
+        }
+
         $this->assertTrue(Schema::hasColumn('interventions', 'accompaniment_id'));
+        $this->assertTrue(Schema::hasTable('student_goals'));
+        $this->assertTrue(Schema::hasTable('timetable_activity_session_goals'));
     }
 }
