@@ -1997,6 +1997,15 @@ function clearFilters(): void {
                     <!-- Acrescentar história nunca obriga a editar a intervenção
                          (§42). -->
                     <button v-if="openReview !== intervention.ulid" type="button" class="min-h-11 sm:min-h-9 px-1 text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="openReviewFor(intervention)">+ Acompanhamento</button>
+                    <!-- Pedidos de colaboração (E14): uma medida pode originar uma necessidade de
+                         articulação. Só no modo «acompanhamento», numa medida viva. -->
+                    <Link
+                        v-if="anchor && !intervention.is_closed"
+                        :href="`/acompanhamento/alunos/${anchor.student.ulid}/pedidos/novo?medida=${intervention.ulid}`"
+                        class="inline-flex min-h-11 items-center px-1 text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        data-testid="request-from-measure"
+                        >Pedir colaboração</Link
+                    >
                 </div>
 
                 <div class="border-t border-border pt-3">

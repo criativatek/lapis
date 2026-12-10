@@ -1,0 +1,103 @@
+<script setup lang="ts">
+import { Head, Link } from '@inertiajs/vue3';
+import { Send } from '@lucide/vue';
+import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
+import CollaborationRequestNotice from '@/components/accompaniment/CollaborationRequestNotice.vue';
+import EmptyState from '@/components/EmptyState.vue';
+import PageHeader from '@/components/PageHeader.vue';
+import { Button } from '@/components/ui/button';
+import { PHASES, shortDate } from '@/lib/collaborationRequests';
+import type { RequestRow } from '@/lib/collaborationRequests';
+
+/**
+ * «Acompanhamento → Pedidos» (E14): os pedidos de colaboração RECEBIDOS e ENVIADOS. Cada
+ * linha diz, com uma etiqueta, em que FASE está — pedido pendente, compromisso assumido,
+ * intervenção concretizada ou encerrado — para nunca confundir as quatro coisas. A
+ * contagem no topo é a mesma da navegação: só um número.
+ *
+ * Numa conta pessoal não há «Recebidos»: os pedidos preparam-se para alguém de fora e a
+ * aplicação não envia nada.
+ *
+ * A lista não leva texto livre (só o tipo, o estado, o aluno, o contexto e a outra parte).
+ * O título da página é genérico.
+ */
+export type Props = {
+    tab: 'received' | 'sent';
+    personal: boolean;
+    requests: RequestRow[];
+    awaiting: number;
+    area: { organization: boolean };
+};
+
+const props = defineProps<Props>();
+
+const tabs = [
+    { key: 'received', label: 'Recebidos', href: '/acompanhamento/pedidos' },
+    { key: 'sent', label: 'Enviados', href: '/acompanhamento/pedidos?separador=enviados' },
+] as const;
+
+function emptyDescription(): string {
+    if (props.personal) {
+        return 'Prepare um pedido a partir da ficha de um aluno que acompanha, ou de um aluno de uma turma sua. A aplicação não o envia: copia ou imprime o texto e regista o seguimento.';
+    }
+
+    return props.tab === 'received'
+        ? 'Quando um colega lhe pedir colaboração sobre um aluno, o pedido aparece aqui.'
+        : 'Peça colaboração a partir da ficha de um aluno que acompanha, da «Evolução do aluno» de uma turma sua, ou com «Novo pedido».';
+}
+</script>
+
+<template>
+    <Head title="Acompanhamento" />
+
+    <div class="mx-auto w-full max-w-3xl space-y-2 p-4">
+        <PageHeader title="Pedidos" :description="personal ? 'Pedidos de colaboração preparados para enviar por fora.' : 'Pedidos de colaboração entre profissionais.'">
+            <template #actions>
+                <Button as-child class="min-h-11">
+                    <Link href="/acompanhamento/pedidos/novo" data-testid="new-request">Novo pedido</Link>
+                </Button>
+            </template>
+        </PageHeader>
+
+        <AccompanimentTabs current="requests" :area="area" />
+
+        <CollaborationRequestNotice />
+
+        <p v-if="awaiting > 0" class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" data-testid="awaiting-count">
+            {{ awaiting === 1 ? '1 pedido espera uma ação sua.' : `${awaiting} pedidos esperam uma ação sua.` }}
+        </p>
+
+        <nav v-if="!personal" aria-label="Pedidos" class="flex gap-1 border-b border-border" data-testid="request-tabs">
+            <Link
+                v-for="entry in tabs"
+                :key="entry.key"
+                :href="entry.href"
+                :aria-current="entry.key === tab ? 'page' : undefined"
+                class="inline-flex min-h-11 items-center border-b-2 px-3 text-sm font-medium"
+                :class="entry.key === tab ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'"
+            >
+                {{ entry.label }}
+            </Link>
+        </nav>
+
+        <EmptyState v-if="requests.length === 0" :icon="Send" :title="tab === 'received' ? 'Sem pedidos recebidos' : 'Sem pedidos'" :description="emptyDescription()" />
+
+        <ul v-else class="space-y-3 pt-2" data-testid="request-list">
+            <li v-for="row in requests" :key="row.ulid" class="rounded-lg border border-border" :class="row.awaiting_me ? 'border-amber-400 dark:border-amber-700' : ''">
+                <Link :href="row.href" class="block min-h-11 space-y-1 p-3 hover:bg-muted/40" data-testid="request-row">
+                    <span class="flex flex-wrap items-center gap-2 text-xs">
+                        <span class="rounded-full border px-2 py-0.5 font-medium" :class="PHASES[row.phase].tone" data-testid="request-phase">{{ PHASES[row.phase].label }}</span>
+                        <span class="text-muted-foreground">{{ row.status_label }}</span>
+                        <span v-if="row.awaiting_me" class="font-medium text-amber-800 dark:text-amber-300">· Espera uma ação sua</span>
+                    </span>
+                    <p class="font-medium">{{ row.kind_label }} — {{ row.student }}</p>
+                    <p class="text-xs text-muted-foreground">
+                        {{ row.context_label }} · {{ tab === 'received' ? `De ${row.counterpart}` : `Para ${row.counterpart}` }}
+                        <template v-if="row.due_on"> · Prazo {{ shortDate(row.due_on) }}</template>
+                        · {{ shortDate(row.created_on) }}
+                    </p>
+                </Link>
+            </li>
+        </ul>
+    </div>
+</template>

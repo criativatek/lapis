@@ -365,6 +365,12 @@ const props = defineProps<{
     sharedGoals?: SharedGoalRow[];
     /** Acompanhamentos já terminados (decisão de 2026-12-09). Ausente quando não há. */
     previousAccompaniments?: PreviousAccompanimentRow[];
+    /**
+     * Pedidos de colaboração (E14): o caminho para pedir colaboração sobre este aluno, com
+     * esta turma como contexto. Só com a área «Acompanhamento» e para quem leciona a turma
+     * sem ser observador; ausente nos outros casos.
+     */
+    collaborationRequestHref?: string;
     instrumentComments?: { instrument_title: string; applied_on: string; body: string; url: string }[];
     records: { total: number; kinds: { value: string; label: string; count: number }[]; rows: RecordRow[] };
     interventions: { total: number; individual: number; needing_review: number; rows: InterventionRow[] };
@@ -1016,6 +1022,15 @@ const PURPOSE_LABEL: Record<string, string> = {
             :goals="sharedGoals ?? []"
             :previous="previousAccompaniments ?? []"
         />
+
+        <p v-if="collaborationRequestHref" class="print:hidden">
+            <Link
+                :href="collaborationRequestHref"
+                class="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4"
+                data-testid="request-collaboration"
+                >Pedir colaboração sobre este aluno</Link
+            >
+        </p>
 
         <StudentQuickView
             v-if="accompanimentQuickView"

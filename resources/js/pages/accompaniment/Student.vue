@@ -122,6 +122,10 @@ function date(value: string): string {
                 <Button v-if="canEditIdentification" as-child variant="outline" size="sm" class="min-h-11">
                     <Link :href="`/acompanhamento/alunos/${student.ulid}/identificacao`">Identificação</Link>
                 </Button>
+                <!-- Pedidos de colaboração (E14): a partir da ficha, com o acompanhamento como contexto. -->
+                <Button as-child variant="outline" size="sm" class="min-h-11">
+                    <Link :href="`/acompanhamento/alunos/${student.ulid}/pedidos/novo?acompanhamento=${own.ulid}`" data-testid="request-collaboration">Pedir colaboração</Link>
+                </Button>
                 <Button as-child variant="outline" size="sm" class="min-h-11"><Link href="/acompanhamento/alunos">Voltar</Link></Button>
             </template>
         </PageHeader>
