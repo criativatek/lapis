@@ -5,6 +5,7 @@ namespace Tests\Unit\Reporting;
 use App\Models\Report;
 use App\Models\ReportScopeKind;
 use App\Models\ReportType;
+use App\Services\Reporting\ComposedSection;
 use App\Services\Reporting\ReportCapabilities;
 use App\Services\Reporting\ReportContext;
 use App\Services\Reporting\Sections\SectionComposer;
@@ -16,6 +17,7 @@ use App\Services\Reporting\Sections\Synthesis\SynthesisNextStepsComposer;
 use App\Services\Reporting\Sections\Synthesis\SynthesisObservationsComposer;
 use App\Services\Reporting\Sections\Synthesis\SynthesisScopeComposer;
 use Illuminate\Support\Carbon;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -123,6 +125,14 @@ class SynthesisCompositionTest extends TestCase
      */
     private function body(SectionComposer $composer, array $facts): ?string
     {
+        return $this->compose($composer, $facts)->body;
+    }
+
+    /**
+     * @param  array<string, mixed>  $facts
+     */
+    private function compose(SectionComposer $composer, array $facts): ComposedSection
+    {
         $report = new Report;
         $report->type = ReportType::AccompanimentSynthesis;
         $report->scope_kind = ReportScopeKind::DateRange;
@@ -134,7 +144,7 @@ class SynthesisCompositionTest extends TestCase
             identity: [],
             capabilities: $this->createStub(ReportCapabilities::class),
             generatedOn: Carbon::parse('2026-10-15 12:00:00'),
-        ))->body;
+        ));
     }
 
     /**
@@ -152,7 +162,7 @@ class SynthesisCompositionTest extends TestCase
     public function the_interventions_are_counted_word_for_word(): void
     {
         $this->assertSame(
-            "Pelo horário dos apoios, estavam previstas 10 sessões com o aluno, em dias letivos do intervalo.\n\n"
+            "Pelo horário dos apoios de todos os profissionais, e não só dos de quem preparou esta síntese, estavam previstas 10 sessões com o aluno, em dias letivos do intervalo.\n\n"
             .'Foram registadas 6 sessões: 3 realizadas, 1 parcialmente realizada e 2 não realizadas (motivos: Docente ausente — 1). '
             ."O motivo de 1 sessão não realizada registada por outro profissional não se inclui.\n\n"
             ."4 sessões previstas pelo horário não têm registo.\n\n"
@@ -168,7 +178,7 @@ class SynthesisCompositionTest extends TestCase
             '«Ler textos curtos» — Leitura; Em curso; desde 20/09/2026; registado por Professora Fictícia. '
             .'Trabalhado em 2 sessões do intervalo. '
             .'2 observações registadas. Primeira, a 01/10/2026: escala «Emergente», autonomia «Apoio frequente». '
-            .'Última, a 12/10/2026: escala «Em desenvolvimento», autonomia «Apoio pontual», nota «Sem ajuda no início.». '
+            .'Última, a 12/10/2026: escala «Em desenvolvimento», autonomia «Apoio pontual», nota «Sem ajuda no início.» '
             .'Revisões no intervalo: 05/10/2026 — Manter (fundamento: «Manter o plano.»).',
             $this->body(new SynthesisGoalsComposer, $this->facts()),
         );
@@ -180,7 +190,7 @@ class SynthesisCompositionTest extends TestCase
         $this->assertSame(
             'Apoio tutorial específico (Seletiva) (ligada ao aluno no acompanhamento; Em curso; desde 20/09/2026, vigência até 30/06/2027). '
             .'Revisão de 10/10/2026: implementação — Como previsto; apreciação — Não avaliada; adequação — Continua adequada às necessidades; '
-            .'decisão — Manter; fundamento: «Aplicada nas duas sessões semanais.». Estratégia registada: «Leitura orientada».',
+            .'decisão — Manter; fundamento: «Aplicada nas duas sessões semanais.» Estratégia registada: «Leitura orientada».',
             $this->body(new SynthesisMeasuresComposer, $this->facts()),
         );
 
@@ -266,6 +276,58 @@ class SynthesisCompositionTest extends TestCase
         }
 
         $this->assertNull($this->body(new SynthesisScopeComposer, ['available' => false]));
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function closingPunctuation(): array
+    {
+        return [
+            'ponto' => ['Aplicada nas duas sessões.', '; fundamento: «Aplicada nas duas sessões.» Estratégia'],
+            'exclamação' => ['Resultou bem!', '; fundamento: «Resultou bem!» Estratégia'],
+            'interrogação' => ['Manter até quando?', '; fundamento: «Manter até quando?» Estratégia'],
+            'reticências' => ['A rever em janeiro…', '; fundamento: «A rever em janeiro…» Estratégia'],
+            'sem pontuação' => ['Aplicada nas duas sessões', '; fundamento: «Aplicada nas duas sessões». Estratégia'],
+        ];
+    }
+
+    #[Test]
+    #[DataProvider('closingPunctuation')]
+    public function a_quoted_ground_never_doubles_the_final_punctuation(string $grounds, string $expected): void
+    {
+        $facts = $this->facts();
+        $facts['measures'][0]['reviews'][0]['notes'] = $grounds;
+        $facts['measures'][0]['strategy'] = 'Leitura orientada.';
+
+        $body = (string) $this->body(new SynthesisMeasuresComposer, $facts);
+
+        $this->assertStringContainsString($expected, $body);
+        $this->assertStringEndsWith('Estratégia registada: «Leitura orientada.»', $body);
+        $this->assertDoesNotMatchRegularExpression('/[.!?…]»\./u', $body);
+    }
+
+    #[Test]
+    public function personal_tags_are_counted_and_never_named(): void
+    {
+        $facts = $this->facts();
+        $facts['personal_tag_sessions'] = 2;
+
+        $section = $this->compose(new SynthesisActivitiesComposer, $facts);
+
+        $this->assertSame(
+            "Atividades e estratégias assinaladas no diário, nas 4 sessões registadas por quem preparou esta síntese:\n"
+            ."— Reeducação da leitura (2 sessões).\n— Jogos de memória (1 sessão).\n— 2 registos com etiquetas pessoais.",
+            explode("\n\n", (string) $section->body)[0],
+        );
+        $this->assertSame(['Registos com etiquetas pessoais', '2'], $section->data['tables'][0]['rows'][2]);
+
+        // Só etiquetas pessoais: contam-se, sem lista de nomes.
+        $facts['tags'] = [];
+        $facts['personal_tag_sessions'] = 1;
+        $only = $this->compose(new SynthesisActivitiesComposer, $facts);
+        $this->assertStringContainsString('— 1 registo com etiquetas pessoais', (string) $only->body);
+        $this->assertSame([['Registos com etiquetas pessoais', '1']], $only->data['tables'][0]['rows']);
     }
 
     #[Test]
