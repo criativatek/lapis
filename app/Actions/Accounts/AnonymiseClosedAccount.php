@@ -122,6 +122,7 @@ class AnonymiseClosedAccount
             'diary_tag_preferences' => 0,
             'accompaniment_measure_texts' => 0,
             'accompaniment_synthesis_texts' => 0,
+            'pedagogical_profiles' => 0,
         ];
 
         // ---- Files first: their paths are attributes of rows about to go. ----
@@ -268,6 +269,19 @@ class AnonymiseClosedAccount
             // As de uma INSTITUIÇÃO ficam como história dela.
             if ($personal !== null) {
                 $removed['accompaniment_synthesis_texts'] = $this->eraseSynthesisTexts($personal);
+            }
+
+            // O PERFIL PEDAGÓGICO DOS ALUNOS (E13, decisão 5) da conta pessoal sai com a identidade:
+            // é o estado atual do que se sabe do aluno (interesses, potencialidades, atividades
+            // extraescolares), sem história a proteger, e numa conta anonimizada mais ninguém o lê.
+            // As atividades primeiro (a chave para o perfil é RESTRICT). Numa INSTITUIÇÃO o perfil
+            // é da organização e de quem trabalha hoje com o aluno: fica como está.
+            if ($personal !== null) {
+                $profiles = DB::table('student_pedagogical_profiles')->where('organization_id', $personal->getKey())->select('id');
+                DB::table('student_external_activities')->whereIn('student_pedagogical_profile_id', $profiles)->delete();
+                $removed['pedagogical_profiles'] = DB::table('student_pedagogical_profiles')
+                    ->where('organization_id', $personal->getKey())
+                    ->delete();
             }
 
             $removed['accompaniments_ended'] = $this->endOpenAccompaniments($user);
