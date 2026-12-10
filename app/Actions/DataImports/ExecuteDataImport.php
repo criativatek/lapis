@@ -77,6 +77,7 @@ class ExecuteDataImport
         private readonly WriteStudentGoals $studentGoalsWriter,
         private readonly WriteDiaryTags $diaryTagsWriter,
         private readonly WriteAccompanimentSyntheses $synthesesWriter,
+        private readonly WriteCollaborationRequests $collaborationRequestsWriter,
         private readonly AuditLog $audit,
         private readonly CurrentOrganization $currentOrganization,
         private readonly ConvertLegacyAssessmentRecords $legacyConversion,
@@ -291,6 +292,13 @@ class ExecuteDataImport
                 $rows['accompaniment_syntheses'] ?? [], $canonical['accompaniment_syntheses'] ?? [], $this->accompanimentsWriter->idsByUlid, $actor,
             );
 
+            // Schema v42 (E14) — the actor's own external collaboration requests, AFTER the
+            // accompaniments, classes and students their context points at.
+            $collaborationRequestsCreated = $this->collaborationRequestsWriter->write(
+                $rows['collaboration_requests'] ?? [], $canonical['collaboration_requests'] ?? [], $this->accompanimentsWriter->idsByUlid,
+                $classModels['byUlid'], $studentModels['byUlid'], $organization, $actor,
+            );
+
             // Schema v15 — after the logbook records, whose new ulids the
             // declarations point at. Never runs the alert threshold.
             $followupCounts = $this->recordFollowupsWriter->write(
@@ -345,6 +353,7 @@ class ExecuteDataImport
                 'student_goals_created' => $studentGoalsCreated,
                 'diary_tags_created' => $diaryTagsCreated,
                 'accompaniment_syntheses_created' => $synthesesCreated,
+                'collaboration_requests_created' => $collaborationRequestsCreated,
                 'timetable_activities_created' => $timetableActivitiesCreated,
                 'timetable_activity_occurrences_created' => $timetableActivitySessionsCreated,
                 'record_followup_cases_created' => $followupCounts['cases'],

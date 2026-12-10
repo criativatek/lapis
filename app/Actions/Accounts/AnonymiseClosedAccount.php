@@ -270,6 +270,15 @@ class AnonymiseClosedAccount
                 $removed['accompaniment_synthesis_texts'] = $this->eraseSynthesisTexts($personal);
             }
 
+            // OS PEDIDOS DE COLABORAÇÃO (E14) da conta pessoal perdem o texto como o resto do
+            // acompanhamento: o destinatário de fora, a finalidade, as observações, as
+            // estratégias já tentadas e as notas dos eventos. Fica o esqueleto (tipo, datas,
+            // estado, a sequência dos eventos). Numa INSTITUIÇÃO ficam como estão, com a
+            // autoria: são a história da articulação na organização.
+            if ($personal !== null) {
+                $removed['collaboration_request_texts'] = $this->eraseCollaborationRequestTexts($personal);
+            }
+
             $removed['accompaniments_ended'] = $this->endOpenAccompaniments($user);
 
             $this->stripIdentity($user);
@@ -355,6 +364,28 @@ class AnonymiseClosedAccount
             'application_context' => null,
             'class_guidance' => null,
             'title' => DB::raw("COALESCE(intervention_type_label, 'Medida')"),
+        ]);
+    }
+
+    /**
+     * Elimina os textos dos pedidos de colaboração da conta pessoal (e as notas dos seus
+     * eventos). Devolve quantos pedidos ficaram sem texto.
+     */
+    protected function eraseCollaborationRequestTexts(Organization $personal): int
+    {
+        $requestIds = DB::table('collaboration_requests')->where('organization_id', $personal->getKey())->pluck('id')->all();
+
+        if ($requestIds === []) {
+            return 0;
+        }
+
+        DB::table('collaboration_request_events')->whereIn('collaboration_request_id', $requestIds)->update(['note' => null]);
+
+        return DB::table('collaboration_requests')->whereIn('id', $requestIds)->update([
+            'external_recipient' => null,
+            'purpose' => null,
+            'observations' => null,
+            'strategies_tried' => null,
         ]);
     }
 

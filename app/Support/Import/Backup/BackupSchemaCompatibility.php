@@ -7,7 +7,18 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (38) is what GenerateDataExport writes today. Version 38 (E13, contributo 1, decisão 1 — the
+ * CURRENT (42) is what GenerateDataExport writes today. Version 42 (E14 — collaboration requests, first
+ * version) adds the `collaboration_requests` collection: the exporter's OWN EXTERNAL requests (prepared in a
+ * personal account, never sent by the app) — `ulid`, `author_email`, the context (`accompaniment_ulid`, carried
+ * in `accompaniments`, OR `class_ulid` + `student_ulid`, carried in `classes` and `students`), `kind`,
+ * `external_recipient`, `purpose`, `observations`, `strategies_tried`, `due_on`, `status` (prepared, sent,
+ * answered, completed, withdrawn), `status_changed_at`, `created_at` and `events[]` (`type`, `from_status`,
+ * `to_status`, `note`, `occurred_at`). Internal requests of an institution never travel (they have other
+ * parties and their notes). Restorable only into a PERSONAL organization, for the same account, with the
+ * context this restore writes or finds (never a broken reference); the request keeps its ulid unless it exists
+ * in another organization, the events get new ones; in an institution every row is `unsupported`, with the
+ * reason. Absent in a backup ≤41 ⇒ none, never an error; v42 is refused by earlier code (unsupported newer).
+ * Version 38 (E13, contributo 1, decisão 1 — the
  * evaluation syntheses) adds the `accompaniment_syntheses` collection: the exporter's OWN FINALIZED
  * syntheses (`ulid`, `accompaniment_ulid` — the anchor, carried in `accompaniments` —, `author_email`,
  * `title`, `scope_label`, `starts_on`, `ends_on`, `created_at`, `finalized_at`, `document_version`, the
@@ -260,7 +271,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 38;
+    public const int CURRENT = 42;
 
     public const int MINIMUM_SUPPORTED = 2;
 
