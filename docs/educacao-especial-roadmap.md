@@ -128,7 +128,7 @@ as Estratégias e Medidas já usam. Não é uma funcionalidade nova: é manter c
 | Incremento | Conteúdo | Depende de |
 |---|---|---|
 | F. Medidas no acompanhamento | Medida ancorada no acompanhamento, sem turma; responsáveis | C; regra de partilha com a turma |
-| G. Continuidade | Síntese de transição; «medidas do ano anterior por rever», com decisão expressa | B, F |
+| G. Continuidade | Síntese de transição; «medidas do ano anterior por rever», com decisão expressa — **bases feitas** (painel «Continuidade», decisão manter/ajustar/terminar, continuar um objetivo, reatribuição autorizada; [domain-model §10.19](domain-model.md)) | B, F |
 | H. Objetivos e progresso | Objetivo com indicador de lista curta e observações datadas; bloco na «Evolução do aluno» | C; enquadramento jurídico |
 | I. Articulação pessoal | «Necessidade de articulação»: texto preparado e registo do seguimento | C |
 | J. Documentos | Tipo «documento do aluno»; secções alimentadas pelos registos; instrumentos por versão legal | A, F, H; regulamentação e validação jurídica |
@@ -149,7 +149,7 @@ técnicas, é:
 | 3 | Diário com etiquetas | Biblioteca personalizável de atividades e estratégias, favoritos, sumário editável sem IA, apreciação qualitativa por aluno, ligação aos objetivos |
 | 4 | Monitorização e sínteses de avaliação (**P0**, sem IA) | Por aluno e intervalo: sessões, presenças, atividades, objetivos, apreciações, observações, indicadores, estratégias, medidas, revisões e decisões; motor de relatórios existente; editável e validada |
 | 5 | Ficha individual e horário do aluno | Visão transversal dentro das permissões; horário curricular, apoios e outros compromissos; conflitos de horário; sem dados clínicos |
-| 6 | Continuidade pedagógica | Objetivos e medidas anteriores, revisão, estratégias úteis, síntese de transição, reatribuição autorizada |
+| 6 | Continuidade pedagógica (**bases feitas**, [domain-model §10.19](domain-model.md)) | Objetivos e medidas anteriores, revisão, estratégias úteis, síntese de transição, reatribuição autorizada |
 | 7 | Caderneta partilhada, pedidos de colaboração e recursos | Incrementos posteriores |
 
 Ficam registados como evolução futura, sem implementação nesta fase: consulta de documentos oficiais

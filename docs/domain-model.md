@@ -1462,7 +1462,7 @@ em 2, com presença parcial em 1 e ausente em 1.»*
 
 | Quem | O que pode |
 |---|---|
-| Quem **acompanha hoje** o aluno (o autor e os outros profissionais) | Abrir, exportar e derivar todas as sínteses do aluno |
+| Quem **acompanha hoje** o aluno (o autor e os outros profissionais) | Abrir, exportar e derivar todas as sínteses do aluno — **exceto o rascunho de outro autor cuja âncora terminou** (continuidade, §10.19): enquanto a âncora vigora, lê-o quem acompanha com o autor; depois, só o autor |
 | O **autor**, enquanto o acompanhamento em que preparou o rascunho (a âncora) estiver em vigor | Editar, regenerar, repor, finalizar e eliminar o rascunho |
 | O **autor cujo acompanhamento terminou**, enquanto a história dos acompanhamentos do aluno lhe for visível (`StudentAccess::mayReadAccompanimentHistory`, adenda C1 — hoje, enquanto leciona uma turma do aluno) | Abrir as **suas** sínteses, só para ler; exportar as **finalizadas**; eliminar os **seus rascunhos**. Nunca editar, finalizar nem derivar (uma nova versão precisa de um acompanhamento vigente que a ancore). Encontra-as em «Alunos acompanhados → Terminados», na linha do acompanhamento em que as preparou, e na história da «Evolução do aluno» (`AccompanimentNotice::previous`) — só as do próprio, e só enquanto as pode abrir. A ficha do aluno acompanhado continua fechada; eliminar um rascunho volta à lista dos terminados |
 | Antigos profissionais que **não são autores**, ou sem essa história; professores das turmas; responsável da organização; outra organização | Nada: 404 |
@@ -1470,8 +1470,8 @@ em 2, com presença parcial em 1 e ausente em 1.»*
 Um rascunho cuja âncora terminou fica **só de leitura**, também para o autor que continua a acompanhar o aluno
 noutro acompanhamento: a página diz porquê, e uma síntese nova ancora-se no acompanhamento em vigor. **O autor
 pode eliminar esse rascunho**, enquanto o puder abrir: um rascunho não é um documento assinado, ninguém mais o
-pode concluir, e apagá-lo é guardar menos dados sobre o aluno. Uma finalizada nunca se elimina. A história fica
-para quem acompanha depois, com a autoria original (D8); numa conta pessoal o titular leva as finalizadas na
+pode concluir, e apagá-lo é guardar menos dados sobre o aluno. Uma finalizada nunca se elimina. A história —
+as **finalizadas** — fica para quem acompanha depois, com a autoria original (D8); um rascunho nunca passa (§10.19); numa conta pessoal o titular leva as finalizadas na
 exportação pessoal. Os professores das turmas e o responsável da organização podem receber o documento pelos
 meios do próprio profissional; a aplicação não o partilha. As rotas `reports/{report}` nunca resolvem uma
 síntese (`Report::resolveRouteBindingQuery`): nem a lista, nem os modelos, nem «Aperfeiçoar redação» de
@@ -1505,6 +1505,99 @@ também cifrado, com o hash recalculado); numa
 **instituição** ficam como estão. Auditoria sem nomes: `report.created`, `report.finalized`, `report.derived`
 (títulos sem o nome do aluno), `accompaniment.synthesis.exported` (formato e estado) e
 `accompaniment.synthesis.deleted`.
+
+### 10.19 Continuidade pedagógica (E13, EE19; ordem 6 do ajustamento de 2026-12-09)
+
+Quando um aluno muda de profissional — no fim de um acompanhamento, na mudança de ano ou por uma
+reatribuição —, quem o acompanha **hoje** encontra na ficha do aluno o que fica dos acompanhamentos
+anteriores e **decide o que continua**. **Nada se renova sozinho**, e **nada se abre de novo**: o painel lê
+pelas regras que já existiam (§10.14, §10.15, §10.17, §12.4), declaradas nas linhas `CONTINUITY_*` de
+`StudentReadingTable`.
+
+**O painel «Continuidade»** (`AccompanimentContinuity`, componente `AccompanimentContinuityPanel`). Existe só
+para quem acompanha hoje o aluno (`StudentPolicy::viewAccompanied`) e só quando o aluno tem acompanhamentos
+**terminados** na organização (`Accompaniment::scopeEnded`), de qualquer profissional — também do próprio. Sem
+eles, não há painel. Num número **constante** de consultas, seja qual for a história. Quatro blocos:
+
+| Bloco | O que mostra, e com que regra |
+|---|---|
+| Medidas anteriores (`CONTINUITY_MEASURES_TO_REVIEW`) | As medidas ancoradas no aluno em acompanhamentos terminados (`ANCHORED_MEASURE_HISTORY`), com a última revisão. As **abertas** («Planeada», «Em curso») sem decisão de transição aparecem primeiro, **«Por rever na transição»**, com a decisão expressa |
+| Objetivos anteriores (`CONTINUITY_PREVIOUS_GOALS`) | Os de acompanhamentos terminados, pela regra `GOALS_HISTORY` / `GOALS_HISTORY_DETAIL`: de outro autor, a existência, a área, o período, o estado, o autor e o **partilhado** (descrição e estratégias, se partilhado com a turma); do próprio, também o resultado pretendido e a **última observação**. Leva a «Continuar» quando o texto se pode ler |
+| Estratégias úteis (`CONTINUITY_USEFUL_STRATEGIES`) | Só texto legível: a estratégia das medidas cuja **última revisão** diz «Adequada», e as estratégias dos objetivos **atingidos** ou **parcialmente atingidos** que quem lê pode ler. Sem conclusões |
+| Síntese de transição (`CONTINUITY_TRANSITION_SYNTHESIS`) | A **última síntese finalizada** do aluno que `ReportPolicy::view` deixa abrir, com a ligação; e o caminho para preparar uma nova pelo fluxo de §10.17 |
+
+**Medidas por rever na transição** (`MeasureTransition`, regra pura, sem consultas). Uma medida ancorada num
+acompanhamento terminado, ainda aberta, está por rever **enquanto não tiver uma revisão com decisão registada
+depois do fim da âncora** (num dia posterior ao último dia; ou no próprio dia, gravada depois do instante em que
+o acompanhamento terminou). Abrir a página, o tempo passar ou um prazo vencer **não** a resolvem. A decisão é
+um gesto de quem acompanha hoje o aluno (`StudentMeasureAccess::mayDecideTransition`, a porta de «continuar»),
+registada como a revisão de sempre (`intervention_reviews`, D11), datada no **dia da organização**:
+
+| Decisão | Código guardado | O que acontece |
+|---|---|---|
+| Manter | `maintain` | A MESMA medida volta a ancorar-se no acompanhamento vigente de quem decide (como «Continuar esta medida», §10.14), com a autoria e as revisões que tinha |
+| Ajustar | `reformulate` | Idem; pede o fundamento. O ajuste faz-se depois na medida, que voltou a ser viva |
+| Terminar | `cease` | A medida fica na história com a decisão registada; pede o fundamento. O **estado não muda** — uma decisão nunca muda o estado sozinha |
+
+Uma medida decide-se **uma vez** por transição (a linha fica bloqueada durante a decisão; um segundo pedido
+recusa-se). Medidas fechadas e medidas vivas não se decidem aqui (404). Auditoria: `intervention.transition_decided`
+(decisão, se continuou, de que acompanhamento, implementação, adequação, se há fundamento — nunca o texto) e,
+quando continua, `intervention.continued` com `via = transition`.
+
+**Continuar um objetivo** (`ContinueStudentGoal`, `StudentGoalPolicy::continue`). Num objetivo da história cujo
+texto quem acompanha hoje **pode ler** (o próprio, ou de outro autor partilhado com a turma), cria um objetivo
+**NOVO** no acompanhamento vigente, com `student_goals.continued_from_goal_id` a apontar para o original. Copia a
+área, a descrição e as estratégias; o resultado pretendido e o indicador (tipo, unidade, meta) só quando o
+original é do próprio — de outro autor o indicador começa narrativo. Começa hoje (dia da organização), «Em
+curso», sem prazo, não partilhado, com quem continua como responsável. **O original nunca muda**: as observações,
+as revisões e o estado ficam nele. É idempotente (um segundo pedido leva ao objetivo já criado). Um objetivo
+vivo continua-se nele próprio (403); um objetivo de outro autor não partilhado não se continua (403); quem não
+acompanha hoje o aluno recebe 404. A página do objetivo liga um ao outro («Continua um objetivo de um
+acompanhamento anterior» / «Continuado num objetivo novo»). Auditoria: `student_goal.continued` (ids, tipo de
+indicador, se a cópia foi inteira ou só do partilhado).
+
+**Esquema** (`2026_12_20_000100_add_continued_from_goal_id_to_student_goals`, aditiva): uma coluna nula com
+chave `restrict` para `student_goals`. A reversão recusa-se com objetivos continuados gravados (rollback só de
+código). **Backup sem alteração (v38)**: a ligação não viaja; o objetivo novo é um objetivo como os outros e viaja
+com o seu texto, sem a referência à origem.
+
+**Reatribuição autorizada** (`ReassignAccompaniment`, `AccompanimentPolicy::reassign`). Numa **instituição**, o
+responsável da organização (quem gere as atribuições) termina um acompanhamento vigente e cria o mesmo — a mesma
+responsabilidade e o mesmo fim previsto — para outro membro, **numa só transação**: ou acontecem as duas coisas,
+ou nenhuma. A data é o dia em que o novo profissional começa, no dia da organização: **hoje**, o atual termina já
+(como «Terminar», motivo `reassigned`); **um dia futuro**, o atual vigora até à véspera. Nunca no passado. Uma
+conta pessoal, quem acompanha, os professores e quem não é responsável recebem 404; um acompanhamento já
+terminado não se reatribui. A página só mostra o que o responsável já lê na lista das atribuições. Auditoria sem
+nomes nem texto: `accompaniment.reassigned` (ids dos dois acompanhamentos, dos dois profissionais e do aluno,
+data, responsabilidade), além de `accompaniment.ended` e `accompaniment.created`.
+
+**O que nunca passa** (`CONTINUITY_NEVER_TRANSFERRED`), numa reatribuição ou numa sucessão qualquer: lembretes
+pessoais, etiquetas pessoais, **rascunhos** de sínteses, o sumário das sessões e os próximos passos **não
+partilhados**, as notas sobre outros alunos, a finalidade escrita pelo profissional anterior. Nada disto muda de dono nem se copia; a finalidade e a informação partilhada
+do acompanhamento novo começam vazias. O que é história lê-se pelas regras de sempre: a fatia do aluno nas
+sessões de outros autores (presença, observação e apreciação sobre ele, `SUPPORT_STUDENT_SLICE`), o que foi
+partilhado, os objetivos e as medidas pelas suas regras e as sínteses **finalizadas**.
+
+**Sem fugas laterais.** Nada da continuidade entra em IA, pesquisa, notificações, emails ou títulos de página
+(`AccompanimentAiExclusionTest`). As rotas novas estão em `AccompanimentRoutesAreClassifiedTest` e na matriz
+`AccompanimentRouteMatrixTest`.
+
+**Questões em aberto** (para decisão de produto):
+
+- Quem acompanha hoje lê, de objetivos anteriores de outro autor, só o que foi partilhado com a turma. Saber se a
+  sucessão no acompanhamento deve dar leitura do texto integral desses objetivos (e permitir continuá-los) é uma
+  decisão sobre a regra `GOALS_HISTORY`, não sobre o painel.
+- Os objetivos em curso no fim de um acompanhamento não ficam «por rever» como as medidas: continuar é opcional.
+  Pode justificar-se um estado de revisão também para eles.
+- Conta como estratégia útil a de uma medida cuja última revisão diz «Adequada». Pode alargar-se a
+  «Parcialmente adequada», ou deixar ao profissional a escolha das estratégias a retomar.
+- A reatribuição não muda os apoios do horário do profissional anterior nem a participação do aluno neles: o novo
+  profissional cria os seus. Pode oferecer-se, no mesmo gesto, a passagem do aluno para um apoio do novo
+  profissional.
+- A reatribuição é do responsável da organização, como a atribuição. A delegação dessa competência fica para o
+  incremento K.
+- A ligação `continued_from_goal_id` não viaja no backup pessoal. Pode acrescentar-se numa versão futura do
+  esquema, se a ligação se mostrar útil depois de um restauro.
 
 ---
 
@@ -1688,6 +1781,9 @@ partilhado; nenhuma linha da história leva a editar, terminar ou registar.
 O diário de intervenção (§10.12) segue a mesma regra: quem passa a acompanhar o aluno depois lê
 a fatia dele nas sessões anteriores (presença e observação sobre ele, e a data, a modalidade e
 o estado da sessão), nunca as notas dos outros alunos.
+O painel «Continuidade» (§10.19) junta, para quem acompanha hoje, os objetivos e as medidas
+anteriores, as estratégias úteis e a última síntese finalizada, sem abrir leitura nova; e a
+reatribuição autorizada não transfere nada privado.
 
 **Auditoria** (sem texto nem nomes): `accompaniment.created`, `accompaniment.updated`,
 `accompaniment.ended` e **um** `accompaniment.student_opened` por utilizador, aluno e dia
