@@ -8,12 +8,14 @@ use App\Models\DataExport;
 use App\Models\DataImport;
 use App\Models\Organization;
 use App\Models\Report;
+use App\Models\ReportSection;
 use App\Models\ReportType;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Import\Backup\BuildImportPlan;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Import\Backup\BackupSchemaCompatibility;
+use App\Support\Reporting\SealedReportContent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -185,6 +187,12 @@ class SynthesisPortabilityTest extends TestCase
             $this->assertSame((int) $actor->id, (int) $report->created_by);
             $this->assertSame((int) $report->accompaniment->student_id, (int) $report->student_id);
             $this->assertSame((int) $actor->id, (int) $report->accompaniment->user_id);
+
+            // O ficheiro levava o documento em claro; restaurado, volta a guardar-se cifrado.
+            $this->assertStringContainsString('OBS-DA-SINTESE', (string) json_encode($report->document, JSON_UNESCAPED_UNICODE));
+            $raw = (string) DB::table('reports')->where('id', $report->id)->value('document');
+            $this->assertStringNotContainsString('OBS-DA-SINTESE', $raw);
+            $this->assertStringStartsWith(SealedReportContent::PREFIX, (string) json_decode($raw, true));
         });
         $this->assertSame(1, $import->fresh()->summary['accompaniment_syntheses_created']);
 
@@ -261,6 +269,8 @@ class SynthesisPortabilityTest extends TestCase
         $this->assertTrue($report->isIntact());
         $this->assertTrue((bool) data_get($report->document, 'erased'));
         $this->assertSame('synthesis_scope', data_get($report->document, 'sections.0.key'));
+        // Até o esqueleto se guarda cifrado, como o documento que substitui.
+        $this->assertTrue(SealedReportContent::isSealedJson(DB::table('reports')->where('id', $report->id)->value('document')));
     }
 
     #[Test]
@@ -279,6 +289,9 @@ class SynthesisPortabilityTest extends TestCase
         $removed = app(AnonymiseClosedAccount::class)->execute($leaving);
 
         $this->assertSame(0, $removed['accompaniment_synthesis_texts']);
-        $this->assertStringContainsString('OBS-DA-ESCOLA', (string) DB::table('report_sections')->where('report_id', $synthesis->id)->where('key', 'synthesis_observations')->value('body'));
+        // Fica, e fica cifrada: lida pelo modelo, o texto continua lá; na tabela, não em claro.
+        $section = ReportSection::withoutGlobalScope('organization')->where('report_id', $synthesis->id)->where('key', 'synthesis_observations')->firstOrFail();
+        $this->assertStringContainsString('OBS-DA-ESCOLA', (string) $section->body);
+        $this->assertStringNotContainsString('OBS-DA-ESCOLA', (string) DB::table('report_sections')->where('id', $section->id)->value('body'));
     }
 }

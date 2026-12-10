@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Casts\ProtectedReportContent;
 use App\Models\Concerns\BelongsToOrganization;
+use App\Support\Reporting\SealedReportContent;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
@@ -63,6 +65,29 @@ class ReportSection extends Model
         return 'ulid';
     }
 
+    /** O que, numa síntese de avaliação, se guarda cifrado (SealedReportContent). */
+    public const PROTECTED_COLUMNS = ['body' => 'text', 'generated_body' => 'text', 'data' => 'json'];
+
+    protected static function booted(): void
+    {
+        // Se o texto foi atribuído antes da chave (outra ordem num fill), escreve-se de
+        // novo aqui, já a saber que a secção é de uma síntese.
+        static::saving(function (self $section): void {
+            if (! SealedReportContent::protectsSectionKey($section->key)) {
+                return;
+            }
+
+            foreach (self::PROTECTED_COLUMNS as $column => $mode) {
+                $raw = $section->getAttributes()[$column] ?? null;
+                $sealed = $mode === 'json' ? SealedReportContent::isSealedJson($raw) : SealedReportContent::isSealedText($raw);
+
+                if ($raw !== null && $raw !== '' && ! $sealed) {
+                    $section->setAttribute($column, $section->getAttribute($column));
+                }
+            }
+        });
+    }
+
     protected function casts(): array
     {
         return [
@@ -70,7 +95,10 @@ class ReportSection extends Model
             'included' => 'boolean',
             'edited' => 'boolean',
             'sources' => 'array',
-            'data' => 'array',
+            // Em claro num relatório de turma; cifrados numa síntese de avaliação.
+            'body' => ProtectedReportContent::class.':text,key',
+            'generated_body' => ProtectedReportContent::class.':text,key',
+            'data' => ProtectedReportContent::class.':json,key',
         ];
     }
 

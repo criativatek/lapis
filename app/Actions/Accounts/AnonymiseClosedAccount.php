@@ -14,6 +14,7 @@ use App\Models\ReportType;
 use App\Models\StudentIdentity;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
+use App\Support\Reporting\SealedReportContent;
 use App\Support\Retention\ClosureRetention;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonInterface;
@@ -307,7 +308,9 @@ class AnonymiseClosedAccount
                 continue;
             }
 
-            $document = (array) json_decode((string) $report->document, true);
+            // O documento de uma síntese guarda-se cifrado (SealedReportContent): lê-se
+            // em claro para tirar o esqueleto, e o esqueleto escreve-se cifrado também.
+            $document = SealedReportContent::openJson($report->document) ?? [];
             $skeleton = [
                 'version' => $document['version'] ?? Report::CURRENT_DOCUMENT_VERSION,
                 'finalized_at' => $document['finalized_at'] ?? null,
@@ -320,7 +323,7 @@ class AnonymiseClosedAccount
             ];
 
             DB::table('reports')->where('id', $report->id)->update([
-                'document' => json_encode($skeleton, JSON_UNESCAPED_UNICODE),
+                'document' => SealedReportContent::sealJson($skeleton),
                 'document_hash' => Report::hashFor($skeleton),
             ]);
         }
