@@ -7,7 +7,22 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (38) is what GenerateDataExport writes today. Version 38 (E13, contributo 1, decisão 1 — the
+ * CURRENT (40) is what GenerateDataExport writes today. Version 40 (consolidation of the accompaniment)
+ * adds two optional things and changes no existing one. On `accompaniment_syntheses`, a `status`
+ * (`finalized`, the v38 row, also when absent; or `draft`) and the exporter's OWN DRAFTS: the same
+ * envelope (`ulid`, `accompaniment_ulid`, `author_email`, `title`, `scope_label`, `starts_on`,
+ * `ends_on`, `created_at`) plus `preset`, `based_on_ulid` and `sections[]` (`key` — one of the
+ * `synthesis_*` keys —, `heading`, `position`, `included`, `body`, `generated_body`, `edited`,
+ * `sources`, `data`), never a document nor a hash. Restored as drafts, never finalized, into a
+ * PERSONAL organization for the same account (same anchor rules); the same draft under another ulid is
+ * recognised by anchor + interval + `created_at` (kept on restore). On `student_goals`,
+ * `continued_from_goal_ulid` (null unless the goal it continues is also in the file): linked after every
+ * goal is written, or restored as no link — never an invalid reference. Report contents are encrypted
+ * at rest since this version, and still travel IN CLEAR inside the file (the file is the portable form).
+ * Absent in a backup ≤39 ⇒ finalized syntheses only and no link, never an error. Nothing here depends on
+ * version 39 existing: every new field is read with a default. v40 is refused by earlier code
+ * (unsupported newer), which would otherwise drop the drafts in silence.
+ * Version 38 (E13, contributo 1, decisão 1 — the
  * evaluation syntheses) adds the `accompaniment_syntheses` collection: the exporter's OWN FINALIZED
  * syntheses (`ulid`, `accompaniment_ulid` — the anchor, carried in `accompaniments` —, `author_email`,
  * `title`, `scope_label`, `starts_on`, `ends_on`, `created_at`, `finalized_at`, `document_version`, the
@@ -260,7 +275,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 38;
+    public const int CURRENT = 40;
 
     public const int MINIMUM_SUPPORTED = 2;
 

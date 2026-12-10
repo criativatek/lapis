@@ -58,8 +58,8 @@ class ActivitySessionPortabilityTest extends TestCase
 
         $backup = $this->backupJson($this->backupUpload($this->teacher));
 
-        $this->assertSame(38, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(38, $backup['schema_version']);
+        $this->assertSame(40, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(40, $backup['schema_version']);
         $this->assertContains('timetable_activity_occurrences', $backup['capabilities']);
         $this->assertCount(1, $backup['timetable_activity_occurrences']);
 
