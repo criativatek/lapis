@@ -35,6 +35,7 @@ use Illuminate\Support\Carbon;
  * @property int $organization_id
  * @property int $student_id
  * @property int $accompaniment_id
+ * @property int|null $continued_from_goal_id
  * @property int $created_by
  * @property GoalArea|null $area
  * @property string|null $description
@@ -114,6 +115,27 @@ class StudentGoal extends Model
     public function accompaniment(): BelongsTo
     {
         return $this->belongsTo(Accompaniment::class);
+    }
+
+    /**
+     * CONTINUIDADE (§10.19): o objetivo de um acompanhamento terminado de que este é a
+     * continuação — copiado, nunca movido. O original fica com as observações e as revisões.
+     *
+     * @return BelongsTo<StudentGoal, $this>
+     */
+    public function continuedFrom(): BelongsTo
+    {
+        return $this->belongsTo(StudentGoal::class, 'continued_from_goal_id');
+    }
+
+    /**
+     * Os objetivos que continuam este (normalmente nenhum ou um).
+     *
+     * @return HasMany<StudentGoal, $this>
+     */
+    public function continuations(): HasMany
+    {
+        return $this->hasMany(StudentGoal::class, 'continued_from_goal_id');
     }
 
     /**

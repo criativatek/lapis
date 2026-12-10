@@ -2,11 +2,13 @@
 
 namespace Tests\Feature\Accompaniment;
 
+use App\Models\StudentGoal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
+use Tests\Feature\Accompaniment\Concerns\BuildsGoalFixtures;
 use Tests\TestCase;
 
 /**
@@ -16,6 +18,7 @@ use Tests\TestCase;
 class AccompanimentMigrationTest extends TestCase
 {
     use BuildsAccompanimentFixtures;
+    use BuildsGoalFixtures;
     use RefreshDatabase;
 
     private function migration(): object
@@ -46,6 +49,7 @@ class AccompanimentMigrationTest extends TestCase
         $later = array_map(
             static fn (string $file): object => require base_path('database/migrations/'.$file),
             [
+                '2026_12_20_000100_add_continued_from_goal_id_to_student_goals.php',
                 '2026_12_19_000100_anchor_reports_on_accompaniments.php',
                 '2026_12_18_000100_create_diary_tags_tables.php',
                 '2026_12_17_000100_create_student_goals_tables.php',
@@ -72,5 +76,48 @@ class AccompanimentMigrationTest extends TestCase
         $this->assertTrue(Schema::hasTable('student_goals'));
         $this->assertTrue(Schema::hasTable('timetable_activity_session_goals'));
         $this->assertTrue(Schema::hasColumn('reports', 'accompaniment_id'));
+        $this->assertTrue(Schema::hasColumn('student_goals', 'continued_from_goal_id'));
+    }
+
+    private function continuation(): object
+    {
+        return require base_path('database/migrations/2026_12_20_000100_add_continued_from_goal_id_to_student_goals.php');
+    }
+
+    #[Test]
+    public function the_continuation_column_refuses_to_go_when_a_goal_was_continued(): void
+    {
+        $this->freezeToday();
+        [$owner, $organization] = $this->personalAccount();
+        $accompaniment = $this->accompany($organization, $this->unenrolled($organization), $owner, $owner);
+        $origin = $this->goalOn($organization, $accompaniment);
+        $this->goalOn($organization, $accompaniment, null, ['continued_from_goal_id' => $origin->getKey()]);
+
+        try {
+            $this->continuation()->down();
+            $this->fail('A reversão devia recusar-se com objetivos continuados.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('não é reversível com dados', $exception->getMessage());
+        }
+
+        $this->assertTrue(Schema::hasColumn('student_goals', 'continued_from_goal_id'));
+    }
+
+    #[Test]
+    public function the_continuation_column_goes_and_comes_back_without_continued_goals(): void
+    {
+        $this->freezeToday();
+        [$owner, $organization] = $this->personalAccount();
+        $goal = $this->goalOn($organization, $this->accompany($organization, $this->unenrolled($organization), $owner, $owner));
+
+        $migration = $this->continuation();
+        $migration->down();
+        $migration->down();
+        $this->assertFalse(Schema::hasColumn('student_goals', 'continued_from_goal_id'));
+
+        $migration->up();
+        $migration->up();
+        $this->assertTrue(Schema::hasColumn('student_goals', 'continued_from_goal_id'));
+        $this->assertNull($this->inTenant($organization, fn () => StudentGoal::query()->findOrFail($goal->getKey())->continued_from_goal_id));
     }
 }
