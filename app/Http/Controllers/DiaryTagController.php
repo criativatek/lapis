@@ -53,6 +53,9 @@ class DiaryTagController extends Controller
             'areas' => GoalArea::options(),
             'limits' => ['label' => DiaryTag::LABEL_MAX, 'sentence' => DiaryTag::SENTENCE_MAX],
             'area' => ['organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $this->currentOrganization->get()])],
+            // A «Biblioteca» (EE17): as etiquetas são uma das suas secções; «Partilhados na escola»
+            // só existe numa instituição.
+            'institution' => ! $this->currentOrganization->get()->isPersonal(),
         ]);
     }
 

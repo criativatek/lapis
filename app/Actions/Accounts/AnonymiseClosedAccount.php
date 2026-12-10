@@ -120,6 +120,8 @@ class AnonymiseClosedAccount
             'accompaniment_texts' => 0,
             'diary_tag_texts' => 0,
             'diary_tag_preferences' => 0,
+            'pedagogical_resource_texts' => 0,
+            'pedagogical_resource_favourites' => 0,
             'accompaniment_measure_texts' => 0,
             'accompaniment_synthesis_texts' => 0,
         ];
@@ -249,6 +251,33 @@ class AnonymiseClosedAccount
             }
 
             $removed['diary_tag_preferences'] = DB::table('diary_tag_preferences')
+                ->where('user_id', $user->getKey())
+                ->delete();
+
+            // O BANCO DE RECURSOS E ESTRATÉGIAS (EE17, §10.23). Os recursos da conta pessoal perdem
+            // o texto (título, descrição, ligação, fonte, licença e etiquetas) e ficam arquivados —
+            // as referências nos objetivos e nas sessões continuam a apontar para eles, como
+            // esqueleto. Os favoritos são configuração pessoal: saem em TODAS as organizações.
+            // Numa instituição os recursos ficam como estão, com a autoria (e a partilha que o
+            // autor escolheu): podem estar referidos em objetivos de alunos dessa organização.
+            if ($personal !== null) {
+                $resources = DB::table('pedagogical_resources')
+                    ->where('organization_id', $personal->getKey())
+                    ->where('user_id', $user->getKey())
+                    ->pluck('id');
+
+                if ($resources->isNotEmpty()) {
+                    DB::table('pedagogical_resource_tags')->whereIn('pedagogical_resource_id', $resources)->delete();
+                    $removed['pedagogical_resource_texts'] = DB::table('pedagogical_resources')
+                        ->whereIn('id', $resources)
+                        ->update([
+                            'title' => null, 'description' => null, 'url' => null, 'source' => null, 'licence_note' => null,
+                            'shared_at' => null, 'archived_at' => now(),
+                        ]);
+                }
+            }
+
+            $removed['pedagogical_resource_favourites'] = DB::table('pedagogical_resource_favourites')
                 ->where('user_id', $user->getKey())
                 ->delete();
 

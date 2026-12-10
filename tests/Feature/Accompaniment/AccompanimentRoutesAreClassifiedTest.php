@@ -96,6 +96,16 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.diary-tags.archive' => 'idem — DiaryTagPolicy::update',
         'accompaniment.diary-tags.restore' => 'idem — DiaryTagPolicy::update',
         'accompaniment.diary-tags.preference' => 'qualquer pessoa numa do sistema; só o dono numa pessoal — DiaryTagPolicy::use (404 aos outros)',
+        // Banco de recursos e estratégias (EE17, §10.23): um recurso PRIVADO é só do seu dono —
+        // PedagogicalResourcePolicy responde 404 a todos os outros (o responsável incluído); um
+        // partilhado com a escola lê-se e marca-se por cada membro e só o dono o altera (403). A
+        // matriz está em PedagogicalResourceRouteMatrixTest.
+        'accompaniment.resources.edit' => 'o dono do recurso — PedagogicalResourcePolicy::update (404 aos outros; 403 a quem o lê partilhado)',
+        'accompaniment.resources.update' => 'idem — PedagogicalResourcePolicy::update',
+        'accompaniment.resources.archive' => 'idem — PedagogicalResourcePolicy::update',
+        'accompaniment.resources.restore' => 'idem — PedagogicalResourcePolicy::update',
+        'accompaniment.resources.share' => 'idem — PedagogicalResourcePolicy::update; partilhar só numa instituição',
+        'accompaniment.resources.favourite' => 'o dono, ou qualquer membro num recurso partilhado com a escola — PedagogicalResourcePolicy::use (404 aos outros)',
         // Sínteses de avaliação (contributo 1, decisão 1): relatórios do motor de sempre, ancorados
         // no aluno. Ler, exportar e derivar — quem acompanha HOJE o aluno; escrever — só o autor,
         // enquanto acompanha (ReportPolicy). 404 a todos os outros. A matriz está em
@@ -136,6 +146,11 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.goals.index' => 'Objetivos — qualquer membro com o módulo; lê só os objetivos ativos dos alunos que o próprio acompanha hoje',
         'accompaniment.diary-tags.index' => 'Etiquetas — qualquer membro com o módulo; lê só as do sistema e as PRÓPRIAS (nunca as de outra pessoa)',
         'accompaniment.diary-tags.store' => 'o próprio — cria uma etiqueta pessoal sua, privada',
+        'accompaniment.resources.index' => 'Biblioteca — qualquer membro com o módulo; lê só os recursos PRÓPRIOS (nunca os de outra pessoa)',
+        'accompaniment.resources.shared' => 'Partilhados na escola — qualquer membro de uma instituição com o módulo; lê só os recursos que OUTROS partilharam com a organização (nunca um privado)',
+        'accompaniment.resources.options' => 'o seletor do diário e dos objetivos — os recursos próprios e os partilhados com a organização, por arquivar',
+        'accompaniment.resources.create' => 'o próprio — o formulário de um recurso seu',
+        'accompaniment.resources.store' => 'o próprio — cria um recurso seu, privado',
     ];
 
     #[Test]
@@ -163,7 +178,7 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         $unclassified = [];
 
         foreach (Route::getRoutes() as $route) {
-            if (preg_match('/\{(student|accompaniment|timetableActivity|timetableActivitySession|studentGoal|studentGoalObservation|diaryTag|intervention|synthesis)\??\}/', $route->uri()) !== 1) {
+            if (preg_match('/\{(student|accompaniment|timetableActivity|timetableActivitySession|studentGoal|studentGoalObservation|diaryTag|pedagogicalResource|intervention|synthesis)\??\}/', $route->uri()) !== 1) {
                 continue;
             }
 

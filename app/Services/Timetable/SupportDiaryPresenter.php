@@ -3,6 +3,7 @@
 namespace App\Services\Timetable;
 
 use App\Models\DiaryTag;
+use App\Models\PedagogicalResource;
 use App\Models\StudentGoal;
 use App\Models\StudentGoalObservation;
 use App\Models\TimetableActivity;
@@ -11,6 +12,7 @@ use App\Models\TimetableActivitySession;
 use App\Models\TimetableActivitySessionParticipant;
 use App\Models\User;
 use App\Services\Accompaniment\AccompaniedMeasures;
+use App\Services\Accompaniment\PedagogicalResourceLibrary;
 use App\Services\Accompaniment\StudentGoalReader;
 use Carbon\CarbonImmutable;
 
@@ -40,6 +42,7 @@ final class SupportDiaryPresenter
     public function __construct(
         private readonly AccompaniedMeasures $measures,
         private readonly StudentGoalReader $goals,
+        private readonly PedagogicalResourceLibrary $library,
     ) {}
 
     /**
@@ -61,6 +64,8 @@ final class SupportDiaryPresenter
             ->with([
                 'participants.student.identity', 'interventions:id,ulid', 'rescheduledTo', 'rescheduledFrom',
                 'tags:id,ulid,label,archived_at', 'workedGoals:id,ulid,student_id',
+                // Os recursos referidos (EE17): só o autor os lê, como as etiquetas.
+                'resources',
             ])
             ->get()
             ->keyBy('ulid');
@@ -151,6 +156,11 @@ final class SupportDiaryPresenter
                 'measure_ulids' => array_values(array_filter($selected, fn ($ulid): bool => is_string($ulid))),
                 'tags' => $session === null ? [] : array_values($session->tags
                     ->map(fn (DiaryTag $tag): array => ['ulid' => $tag->ulid, 'label' => (string) $tag->label])
+                    ->all()),
+                'resources' => $session === null ? [] : array_values($session->resources
+                    ->filter(fn (PedagogicalResource $resource): bool => $resource->title !== null)
+                    ->map(fn (PedagogicalResource $resource): array => $this->library->reference($resource, $author))
+                    ->values()
                     ->all()),
             ];
         }

@@ -20,12 +20,15 @@ use App\Models\StudentGoal;
 use App\Models\StudentGoalObservation;
 use App\Models\User;
 use App\Services\Accompaniment\GoalSuggestions;
+use App\Services\Accompaniment\PedagogicalResourceLinks;
 use App\Services\Accompaniment\StudentGoalReader;
+use App\Services\Audit\AuditLog;
 use App\Support\Accompaniment\StudentAccess;
 use App\Support\Accompaniment\StudentGoalRules;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
@@ -54,6 +57,8 @@ class StudentGoalController extends Controller
         protected GoalSuggestions $suggestions,
         protected StudentAccess $access,
         protected CurrentOrganization $currentOrganization,
+        protected PedagogicalResourceLinks $links,
+        protected AuditLog $audit,
     ) {}
 
     public function index(Request $request): Response
@@ -106,7 +111,16 @@ class StudentGoalController extends Controller
         abort_if($anchor === null, 404);
 
         $data = StudentGoalRules::goal($request);
-        $goal = $save->create($student, $anchor, $user, $data);
+        $resources = $this->resourceUlids($data);
+        // Os recursos validam-se ANTES de gravar: um 422 nunca deixa um objetivo meio gravado.
+        $this->links->assertLinkableToGoal($user, $resources);
+
+        $goal = DB::transaction(function () use ($save, $student, $anchor, $user, $data, $resources): StudentGoal {
+            $goal = $save->create($student, $anchor, $user, $data);
+            $this->auditResources($goal, $user, $this->links->syncGoal($goal, $user, $resources));
+
+            return $goal;
+        });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Objetivo criado.']);
 
@@ -119,6 +133,8 @@ class StudentGoalController extends Controller
 
         $user = $this->user($request);
         $goal = $this->reader->one($studentGoal, $user);
+        // Os recursos referidos (EE17): título, tipo e ligação — só a quem lê o objetivo por inteiro.
+        $goal['resources'] = $goal['full'] ? $this->links->forGoal($studentGoal, $user) : [];
 
         return Inertia::render('accompaniment/Goal', [
             'goal' => $goal,
@@ -152,6 +168,7 @@ class StudentGoalController extends Controller
 
         $user = $this->user($request);
         $goal = $this->reader->one($studentGoal, $user);
+        $goal['resources'] = $this->links->forGoal($studentGoal, $user);
 
         return Inertia::render('accompaniment/GoalForm', [
             'mode' => 'edit',
@@ -172,7 +189,14 @@ class StudentGoalController extends Controller
         Gate::authorize('write', $studentGoal);
 
         $data = StudentGoalRules::goal($request, $studentGoal);
-        $save->update($studentGoal, $this->user($request), $data);
+        $user = $this->user($request);
+        $resources = $this->resourceUlids($data);
+        $this->links->assertLinkableToGoal($user, $resources, $studentGoal);
+
+        DB::transaction(function () use ($save, $studentGoal, $user, $data, $resources): void {
+            $save->update($studentGoal, $user, $data);
+            $this->auditResources($studentGoal, $user, $this->links->syncGoal($studentGoal, $user, $resources));
+        });
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Objetivo atualizado.']);
 
@@ -254,6 +278,31 @@ class StudentGoalController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Observação anulada.']);
 
         return back();
+    }
+
+    /**
+     * Os recursos pedidos (`null` = o pedido não os trouxe: não se mexe).
+     *
+     * @param  array<string, mixed>  $data
+     * @return list<string>|null
+     */
+    private function resourceUlids(array $data): ?array
+    {
+        return array_key_exists('resources', $data)
+            ? array_values(array_unique(array_map('strval', (array) $data['resources'])))
+            : null;
+    }
+
+    /**
+     * @param  array{added: int, removed: int}  $change
+     */
+    private function auditResources(StudentGoal $goal, User $user, array $change): void
+    {
+        if ($change['added'] === 0 && $change['removed'] === 0) {
+            return;
+        }
+
+        $this->audit->record('student_goal.resources_changed', $goal, $user, __('Recursos referidos no objetivo alterados.'), $change);
     }
 
     /**
