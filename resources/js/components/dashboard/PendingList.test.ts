@@ -35,6 +35,12 @@ describe('PendingList', () => {
         expect(links.every((link) => link.classes().includes('min-h-11') && link.classes().includes('sm:min-h-9'))).toBe(true);
     });
 
+    it('com `touch`, a linha mantém 44 px também em ecrãs largos', () => {
+        const links = mount(PendingList, { props: { items, touch: true } }).findAll('li a');
+
+        expect(links.every((link) => link.classes().includes('min-h-11') && !link.classes().includes('sm:min-h-9'))).toBe(true);
+    });
+
     it('a turma é um rótulo próprio e não se repete no título; sem turma, sem rótulo', () => {
         const lines = wrapper.findAll('li');
 

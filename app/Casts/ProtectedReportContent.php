@@ -8,7 +8,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * O conteúdo de um relatório, guardado cifrado (SealedReportContent; docs/domain-model.md
- * §10.20). Dois modos:
+ * §10.21). Dois modos:
  *
  *  - `text` — uma coluna de texto (`report_sections.body`, `.generated_body`);
  *  - `json` — uma coluna JSON com um array (`report_sections.data`, `reports.document`,

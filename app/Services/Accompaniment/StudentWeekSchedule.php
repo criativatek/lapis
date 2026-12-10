@@ -10,11 +10,13 @@ use App\Models\EnrollmentStatus;
 use App\Models\RecurringLessonSlot;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\StudentExternalActivity;
 use App\Models\SupportModality;
 use App\Models\TimetableActivity;
 use App\Models\TimetableActivityParticipant;
 use App\Models\User;
 use App\Services\Lessons\ScheduleOccurrences;
+use App\Support\Accompaniment\StudentAccess;
 use App\Support\Entitlements\Entitlements;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,14 +30,20 @@ use Illuminate\Support\Collection;
  * O QUE ENTRA, e por que regra (StudentReadingTable):
  *
  *  - AULAS (`CLASS_TIMETABLE`): os tempos do horário (`recurring_lesson_slots`) das
- *    turmas do aluno que QUEM LÊ leciona (observadores incluídos) — o horário de uma
- *    turma é da turma e lê-o quem a leciona. As outras turmas do aluno aparecem em
- *    `curricular.hidden`, com rótulo e disciplina (que `CLASSES` já abre), para a
- *    página dizer o que falta em vez de o inventar. Só com o módulo das aulas
- *    legível; um tempo de grupo (turnos) só se o aluno pertence ao grupo nesse dia.
+ *    turmas do aluno que QUEM LÊ leciona (observadores incluídos) e, para quem o
+ *    ACOMPANHA HOJE, também os das turmas em que o aluno está inscrito hoje (inscrição
+ *    ativa, turma não arquivada) — dessas, SÓ OS TEMPOS: dia, horas, disciplina e rótulo
+ *    da turma, sem o turno nem nada mais da turma (decisão de 2026-12-10). As turmas que
+ *    não se leem aparecem em `curricular.hidden`, com rótulo e disciplina (que `CLASSES`
+ *    já abre), para a página dizer o que falta em vez de o inventar. Só com o módulo das
+ *    aulas legível; um tempo de grupo (turnos) só se o aluno pertence ao grupo nesse dia.
  *  - APOIOS (`SUPPORTS_PLANNED`): todos os apoios em que o aluno é participante, de
  *    qualquer profissional — dia, hora, modalidade e profissional. Nunca o local, e o
  *    título só nos apoios do próprio (é texto livre de quem o escreveu).
+ *  - ATIVIDADES EXTERNAS (`EXTERNAL_ACTIVITIES`, §10.20): as atividades extraescolares do
+ *    perfil pedagógico com dia e horas, todas as semanas, como «Atividade externa» — para
+ *    quem lê o perfil (StudentAccess::keepsPedagogicalProfile). Não dependem do calendário
+ *    escolar: acontecem fora da escola.
  *
  * A SEMANA tem datas (segunda a domingo), não é uma abstração: cada tempo e cada apoio
  * conta nos dias em que está em vigor, o aluno está inscrito (ou é participante) e o
@@ -44,9 +52,10 @@ use Illuminate\Support\Collection;
  * turma do apoio, senão o ano da organização que contém a data). Num dia não letivo
  * não há aulas nem apoios, logo não há sobreposições.
  *
- * SOBREPOSIÇÃO: no mesmo dia, um apoio e outra coisa (aula ou apoio) cujos intervalos
- * se cruzam — `início < fim do outro` dos dois lados. Encostados (10:45 e 10:45) não
- * se sobrepõem. Duas aulas entre si não são assunto deste horário. Um apoio de
+ * SOBREPOSIÇÃO: no mesmo dia, um apoio ou uma atividade externa e outra coisa (aula,
+ * apoio ou atividade externa) cujos intervalos se cruzam — `início < fim do outro` dos
+ * dois lados. Encostados (10:45 e 10:45) não se sobrepõem. Duas aulas entre si não são
+ * assunto deste horário. Um apoio de
  * «intervenção em contexto de sala» coincide com a aula por natureza: fica marcado
  * como coincidência esperada e não conta como aviso.
  *
@@ -60,6 +69,8 @@ final class StudentWeekSchedule
     public function __construct(
         private readonly ScheduleOccurrences $occurrences,
         private readonly Entitlements $entitlements,
+        private readonly StudentAccess $access,
+        private readonly PedagogicalProfileReader $profiles,
     ) {}
 
     /**
@@ -75,8 +86,8 @@ final class StudentWeekSchedule
      *     week: array{starts_on: string, ends_on: string, previous: string, next: string, is_current: bool},
      *     days: list<array<string, mixed>>,
      *     conflicts: list<array<string, mixed>>,
-     *     counts: array{lessons: int, supports: int, conflicts: int, expected: int},
-     *     curricular: array{available: bool, has_classes: bool, shown: list<string>, hidden: list<array{label: string, subject: string, academic_year: string}>}
+     *     counts: array{lessons: int, supports: int, external: int, conflicts: int, expected: int},
+     *     curricular: array{available: bool, has_classes: bool, shown: list<string>, times_only: list<string>, hidden: list<array{label: string, subject: string, academic_year: string}>}
      * }
      */
     public function week(Student $student, User $viewer, CarbonImmutable $anyDay, CarbonImmutable $today): array
@@ -105,8 +116,27 @@ final class StudentWeekSchedule
             ->map(fn ($id): int => (int) $id)
             ->all();
 
+        // CLASS_TIMETABLE para quem acompanha HOJE o aluno: só as turmas em que está inscrito
+        // hoje (inscrição ativa, turma não arquivada) e só os tempos. Quem já acompanhou, nada.
+        $accompanying = $this->access->currentAccompaniment($viewer, $student) !== null;
+        $timesOnly = ! $accompanying ? [] : array_values(array_diff(
+            $inWeek
+                ->filter(fn (Enrollment $enrollment): bool => AccompaniedStudentProfile::isCurrent($enrollment))
+                ->pluck('class_id')
+                ->map(fn ($id): int => (int) $id)
+                ->unique()
+                ->values()
+                ->all(),
+            $taught,
+        ));
+
         $lessonsReadable = $this->entitlements->canRead('lessons');
-        $readableClassIds = $lessonsReadable ? $taught : [];
+        $readableClassIds = $lessonsReadable ? [...$taught, ...$timesOnly] : [];
+
+        // EXTERNAL_ACTIVITIES: as atividades do perfil com dia e horas, para quem lê o perfil.
+        $external = $accompanying || $this->access->teachesTodayAsWriter($viewer, $student)
+            ? $this->profiles->scheduledActivities($student)
+            : collect();
 
         /** @var Collection<int, RecurringLessonSlot> $slots */
         $slots = $readableClassIds === [] ? collect() : RecurringLessonSlot::query()
@@ -167,7 +197,7 @@ final class StudentWeekSchedule
         $classes = $inWeek->keyBy('class_id');
         $days = [];
         $conflicts = [];
-        $counts = ['lessons' => 0, 'supports' => 0, 'conflicts' => 0, 'expected' => 0];
+        $counts = ['lessons' => 0, 'supports' => 0, 'external' => 0, 'conflicts' => 0, 'expected' => 0];
 
         for ($date = $monday; $date->lessThanOrEqualTo($sunday); $date = $date->addDay()) {
             $day = $date->toDateString();
@@ -175,8 +205,9 @@ final class StudentWeekSchedule
             $nonTeaching = $this->nonTeaching($containing?->getKey(), $date, $exceptions);
 
             $items = [
-                ...$this->lessonsOn($date, $slots, $inWeek, $classes, $memberships, $exceptions),
+                ...$this->lessonsOn($date, $slots, $inWeek, $classes, $memberships, $exceptions, $timesOnly),
                 ...$this->supportsOn($date, $participants, $containing, $exceptions, $viewer),
+                ...$this->externalOn($date, $external),
             ];
 
             usort($items, fn (array $a, array $b): int => [$a['starts_at'], $a['type'] === 'lesson' ? 0 : 1, $a['ends_at']]
@@ -186,7 +217,11 @@ final class StudentWeekSchedule
                 $items[$index]['key'] = $day.'#'.$index;
                 $items[$index]['conflict'] = false;
                 $items[$index]['expected_overlap'] = false;
-                $counts[$item['type'] === 'lesson' ? 'lessons' : 'supports']++;
+                $counts[match ($item['type']) {
+                    'lesson' => 'lessons',
+                    'external' => 'external',
+                    default => 'supports',
+                }]++;
             }
 
             foreach ($this->overlaps($items) as [$first, $second, $expected]) {
@@ -198,7 +233,7 @@ final class StudentWeekSchedule
                 $conflicts[] = [
                     'date' => $day,
                     'weekday_label' => self::WEEKDAYS[$date->dayOfWeekIso],
-                    'kind' => $items[$first]['type'] === 'lesson' || $items[$second]['type'] === 'lesson' ? 'lesson' : 'support',
+                    'kind' => $this->conflictKind($items[$first]['type'], $items[$second]['type']),
                     'expected' => $expected,
                     'first' => $this->brief($items[$first]),
                     'second' => $this->brief($items[$second]),
@@ -220,10 +255,11 @@ final class StudentWeekSchedule
             ];
         }
 
-        // As turmas que quem lê NÃO leciona (o que falta, e porquê). Sem o módulo das aulas nada se
-        // mostra, e a página di-lo à parte.
+        // As turmas cujo horário quem lê NÃO lê (o que falta, e porquê): nem as leciona nem, por
+        // acompanhar o aluno, lhes lê os tempos. Sem o módulo das aulas nada se mostra, e a
+        // página di-lo à parte.
         $hidden = array_values($inWeek
-            ->reject(fn (Enrollment $enrollment): bool => in_array((int) $enrollment->class_id, $taught, true))
+            ->reject(fn (Enrollment $enrollment): bool => in_array((int) $enrollment->class_id, $taught, true) || in_array((int) $enrollment->class_id, $timesOnly, true))
             ->unique('class_id')
             ->map(fn (Enrollment $enrollment): array => [
                 'label' => $enrollment->schoolClass->label,
@@ -247,7 +283,13 @@ final class StudentWeekSchedule
                 'available' => $lessonsReadable,
                 'has_classes' => $inWeek->isNotEmpty(),
                 'shown' => array_values($inWeek
-                    ->filter(fn (Enrollment $enrollment): bool => in_array((int) $enrollment->class_id, $readableClassIds, true))
+                    ->filter(fn (Enrollment $enrollment): bool => $lessonsReadable && in_array((int) $enrollment->class_id, $taught, true))
+                    ->unique('class_id')
+                    ->map(fn (Enrollment $enrollment): string => $enrollment->schoolClass->label.' · '.$enrollment->schoolClass->subject->name)
+                    ->all()),
+                // As turmas de que quem acompanha lê só os tempos (não as leciona).
+                'times_only' => array_values($inWeek
+                    ->filter(fn (Enrollment $enrollment): bool => $lessonsReadable && in_array((int) $enrollment->class_id, $timesOnly, true))
                     ->unique('class_id')
                     ->map(fn (Enrollment $enrollment): string => $enrollment->schoolClass->label.' · '.$enrollment->schoolClass->subject->name)
                     ->all()),
@@ -260,7 +302,7 @@ final class StudentWeekSchedule
      * O resumo da semana corrente, para a ficha: quantas aulas e apoios se veem e quantas
      * sobreposições há a rever.
      *
-     * @return array{week_starts_on: string, lessons: int, supports: int, conflicts: int, hidden_classes: int}
+     * @return array{week_starts_on: string, lessons: int, supports: int, external: int, conflicts: int, hidden_classes: int}
      */
     public function summary(Student $student, User $viewer, CarbonImmutable $today): array
     {
@@ -270,6 +312,7 @@ final class StudentWeekSchedule
             'week_starts_on' => $week['week']['starts_on'],
             'lessons' => $week['counts']['lessons'],
             'supports' => $week['counts']['supports'],
+            'external' => $week['counts']['external'],
             'conflicts' => $week['counts']['conflicts'],
             'hidden_classes' => count($week['curricular']['hidden']),
         ];
@@ -327,9 +370,10 @@ final class StudentWeekSchedule
      * @param  Collection<int|string, Enrollment>  $classes
      * @param  Collection<int, ClassGroupMembership>  $memberships
      * @param  Collection<int, Collection<int, AcademicCalendarException>>  $exceptions
+     * @param  list<int>  $timesOnly  as turmas de que quem lê só lê os tempos (acompanha, não leciona)
      * @return list<array<string, mixed>>
      */
-    private function lessonsOn(CarbonImmutable $date, Collection $slots, Collection $inWeek, Collection $classes, Collection $memberships, Collection $exceptions): array
+    private function lessonsOn(CarbonImmutable $date, Collection $slots, Collection $inWeek, Collection $classes, Collection $memberships, Collection $exceptions, array $timesOnly): array
     {
         $day = $date->toDateString();
         $items = [];
@@ -368,12 +412,16 @@ final class StudentWeekSchedule
                 continue;
             }
 
+            // Só os tempos, para quem acompanha sem lecionar: a disciplina e o rótulo da turma,
+            // nunca o turno nem nada mais da turma.
+            $onlyTimes = in_array((int) $slot->class_id, $timesOnly, true);
+
             $items[] = [
                 'type' => 'lesson',
                 'starts_at' => substr($slot->starts_at, 0, 5),
                 'ends_at' => substr($slot->ends_at, 0, 5),
                 'label' => $class->subject->name,
-                'detail' => $class->label.($slot->classGroup !== null ? ' · '.$slot->classGroup->label : ''),
+                'detail' => $class->label.(! $onlyTimes && $slot->classGroup !== null ? ' · '.$slot->classGroup->label : ''),
                 'is_own' => false,
                 'in_class' => false,
             ];
@@ -424,8 +472,47 @@ final class StudentWeekSchedule
     }
 
     /**
-     * Os pares que se sobrepõem num dia, com pelo menos um apoio. Intervalos meio-abertos:
-     * encostados não se cruzam.
+     * As atividades externas do perfil nesse dia da semana. O rótulo é texto do perfil, que
+     * quem lê já lê; nunca a nota.
+     *
+     * @param  Collection<int, StudentExternalActivity>  $activities
+     * @return list<array<string, mixed>>
+     */
+    private function externalOn(CarbonImmutable $date, Collection $activities): array
+    {
+        $items = [];
+
+        foreach ($activities as $activity) {
+            if ($activity->weekday !== $date->dayOfWeekIso || $activity->starts_at === null || $activity->ends_at === null) {
+                continue;
+            }
+
+            $items[] = [
+                'type' => 'external',
+                'starts_at' => substr($activity->starts_at, 0, 5),
+                'ends_at' => substr($activity->ends_at, 0, 5),
+                'label' => (string) __('Atividade externa'),
+                'detail' => $activity->label,
+                'is_own' => false,
+                'in_class' => false,
+            ];
+        }
+
+        return $items;
+    }
+
+    private function conflictKind(string $first, string $second): string
+    {
+        return match (true) {
+            $first === 'lesson' || $second === 'lesson' => 'lesson',
+            $first === 'external' || $second === 'external' => 'external',
+            default => 'support',
+        };
+    }
+
+    /**
+     * Os pares que se sobrepõem num dia, com pelo menos um apoio ou uma atividade externa.
+     * Intervalos meio-abertos: encostados não se cruzam.
      *
      * @param  array<int, array<string, mixed>>  $items
      * @return list<array{int, int, bool}>

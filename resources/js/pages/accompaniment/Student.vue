@@ -14,7 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { Continuity } from '@/lib/continuity';
 import type { ObservationOptions, StudentGoal } from '@/lib/studentGoals';
-import type { StudentProfile } from '@/lib/studentProfile';
+import type { PedagogicalProfile, StudentProfile } from '@/lib/studentProfile';
 import { synthesisDate } from '@/lib/syntheses';
 import type { SynthesisPreset, SynthesisRow } from '@/lib/syntheses';
 
@@ -101,6 +101,8 @@ export type Props = {
     synthesisPresets?: SynthesisPreset[];
     /** A ficha individual (contributo 1, decisão 5): o que o servidor acrescenta para o resumo. */
     profile?: StudentProfile;
+    /** O perfil pedagógico (§10.20): interesses, potencialidades e atividades externas. */
+    pedagogicalProfile?: PedagogicalProfile | null;
 };
 
 defineProps<Props>();
@@ -145,6 +147,7 @@ function date(value: string): string {
                 :supports="supports ?? []"
                 :interventions="interventions ?? []"
                 :profile="profile"
+                :pedagogical-profile="pedagogicalProfile ?? null"
             />
 
             <details class="group rounded-xl border border-border" open data-testid="section-own">

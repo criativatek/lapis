@@ -7,7 +7,7 @@ use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\Crypt;
 
 /**
- * O CONTEÚDO DE UM RELATÓRIO GUARDA-SE CIFRADO (docs/domain-model.md §10.20). Começou nas
+ * O CONTEÚDO DE UM RELATÓRIO GUARDA-SE CIFRADO (docs/domain-model.md §10.21). Começou nas
  * sínteses de avaliação (E13, §10.17), que copiam textos que no acompanhamento só existem
  * cifrados; desde a cifra dos relatórios vale para TODOS os tipos — um relatório de turma,
  * individual ou de registos também leva o que o professor escreveu sobre alunos (a

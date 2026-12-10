@@ -65,7 +65,7 @@ class ReportSection extends Model
         return 'ulid';
     }
 
-    /** O que se guarda cifrado, em todos os tipos de relatório (SealedReportContent, §10.20). */
+    /** O que se guarda cifrado, em todos os tipos de relatório (SealedReportContent, §10.21). */
     public const PROTECTED_COLUMNS = ['body' => 'text', 'generated_body' => 'text', 'data' => 'json'];
 
     protected static function booted(): void

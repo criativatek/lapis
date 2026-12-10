@@ -6,7 +6,7 @@ use App\Models\ReportType;
 use Illuminate\Support\Facades\DB;
 
 /**
- * A conversão EM BLOCO do conteúdo dos relatórios entre as duas formas (§10.20): cifrar
+ * A conversão EM BLOCO do conteúdo dos relatórios entre as duas formas (§10.21): cifrar
  * as linhas antigas, ainda em claro (`lapis:reports-seal`), ou devolvê-las a claro antes de
  * voltar a uma versão que não lê a forma cifrada (`lapis:reports-unseal`).
  *

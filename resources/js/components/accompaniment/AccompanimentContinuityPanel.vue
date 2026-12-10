@@ -25,6 +25,9 @@ const props = defineProps<{
 
 const toReview = computed(() => props.continuity.measures.filter((measure) => measure.to_review));
 const otherMeasures = computed(() => props.continuity.measures.filter((measure) => !measure.to_review));
+/** Objetivos «Por rever»: em curso quando o acompanhamento terminou e ainda por continuar. */
+const goalsToReview = computed(() => props.continuity.goals.filter((goal) => goal.to_review).length);
+const pending = computed(() => toReview.value.length + goalsToReview.value);
 
 function goalTitle(goal: ContinuityGoal): string {
     return goal.description ?? goal.area_label ?? 'Objetivo';
@@ -36,11 +39,11 @@ function continueGoal(goal: ContinuityGoal): void {
 </script>
 
 <template>
-    <details class="group rounded-xl border border-primary/40" open data-testid="section-continuity">
+    <details id="seccao-continuidade" class="group scroll-mt-4 rounded-xl border border-primary/40" open data-testid="section-continuity">
         <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
             <span class="flex flex-wrap items-center gap-2">
                 Continuidade
-                <Badge v-if="toReview.length > 0" variant="secondary" data-testid="continuity-to-review-count">{{ toReview.length }} por rever</Badge>
+                <Badge v-if="pending > 0" variant="secondary" data-testid="continuity-to-review-count">{{ pending }} por rever</Badge>
             </span>
             <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
         </summary>
@@ -104,12 +107,17 @@ function continueGoal(goal: ContinuityGoal): void {
             <!-- Objetivos anteriores: continuar cria um objetivo novo; o original não muda. -->
             <section class="space-y-3" data-testid="continuity-goals">
                 <h3 class="text-sm font-semibold">Objetivos anteriores</h3>
+                <p v-if="goalsToReview > 0" class="text-xs text-muted-foreground" data-testid="continuity-goals-to-review-note">
+                    «Por rever»: estavam em curso quando o acompanhamento terminou. Terminar não os concluiu; continuar um deles cria um objetivo novo
+                    neste acompanhamento.
+                </p>
                 <p v-if="continuity.goals.length === 0" class="text-muted-foreground">Não há objetivos de acompanhamentos anteriores.</p>
                 <ul v-else class="space-y-3">
                     <li v-for="goal in continuity.goals" :key="goal.ulid" class="space-y-1" data-testid="continuity-goal">
                         <Link :href="goal.href" class="inline-flex min-h-11 items-center font-medium underline-offset-4 hover:underline">{{ goalTitle(goal) }}</Link>
                         <div class="flex flex-wrap items-center gap-2 text-xs">
                             <Badge variant="secondary">{{ goal.status_label }}</Badge>
+                            <Badge v-if="goal.to_review" variant="outline" class="border-amber-300 dark:border-amber-700" data-testid="continuity-goal-to-review">Por rever</Badge>
                             <span v-if="goal.area_label && goal.description" class="text-muted-foreground">{{ goal.area_label }}</span>
                             <span class="text-muted-foreground">desde {{ continuityDate(goal.starts_on) }} até {{ continuityDate(goal.ended_on) }} · {{ goal.author }}</span>
                         </div>
@@ -143,9 +151,17 @@ function continueGoal(goal: ContinuityGoal): void {
             <section v-if="continuity.strategies.length > 0" class="space-y-2" data-testid="continuity-strategies">
                 <h3 class="text-sm font-semibold">Estratégias úteis</h3>
                 <ul class="space-y-1">
-                    <li v-for="(strategy, index) in continuity.strategies" :key="index" class="rounded-md bg-muted/40 p-2">
+                    <li
+                        v-for="(strategy, index) in continuity.strategies"
+                        :key="index"
+                        class="rounded-md bg-muted/40 p-2"
+                        :data-testid="strategy.adequacy === 'partly_adequate' ? 'continuity-strategy-partly' : 'continuity-strategy'"
+                    >
                         <p class="whitespace-pre-line">{{ strategy.text }}</p>
                         <p class="text-xs text-muted-foreground">{{ strategy.source_label }}<template v-if="strategy.context"> · {{ strategy.context }}</template></p>
+                        <p v-if="strategy.limitations" class="text-xs whitespace-pre-line" data-testid="continuity-strategy-limitations">
+                            <span class="font-medium text-muted-foreground">Limitações registadas na revisão: </span>{{ strategy.limitations }}
+                        </p>
                     </li>
                 </ul>
             </section>

@@ -47,7 +47,7 @@ final class UsageSnapshots
     }
 
     /**
-     * O conteúdo cifrado de um relatório compara-se EM CLARO (§10.20): a mesma frase
+     * O conteúdo cifrado de um relatório compara-se EM CLARO (§10.21): a mesma frase
      * cifrada duas vezes dá bytes diferentes, e uma linha antiga que passa a cifrada sem
      * mudar de texto não é uma edição.
      *

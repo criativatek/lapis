@@ -123,7 +123,7 @@ class ImportAuthorshipPortabilityTest extends TestCase
     }
 
     /**
-     * A CIFRA DOS RELATÓRIOS (§10.20) NÃO VIAJA NO FICHEIRO: o documento sai em claro
+     * A CIFRA DOS RELATÓRIOS (§10.21) NÃO VIAJA NO FICHEIRO: o documento sai em claro
      * (o ficheiro pessoal já é a forma portátil, protegida à parte), seja a linha cifrada
      * ou antiga, em claro — e o restauro volta a guardá-lo cifrado, com o mesmo hash.
      */

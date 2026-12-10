@@ -72,6 +72,39 @@ final class StudentAccess
     }
 
     /**
+     * Lê e escreve o PERFIL PEDAGÓGICO do aluno (interesses, potencialidades e atividades
+     * externas; docs/domain-model.md §10.20, StudentReadingTable::PEDAGOGICAL_PROFILE): quem
+     * tem HOJE uma relação com o aluno —
+     *  - leciona, sem ser como observador, uma turma NÃO ARQUIVADA em que o aluno tem
+     *    inscrição ATIVA (quem observa não escreve na turma; uma turma arquivada só se
+     *    consulta; uma inscrição que terminou já não é uma relação de hoje); ou
+     *  - acompanha-o hoje (`Accompaniment::scopeCurrent`).
+     * Ler e escrever são a mesma porta, de propósito: o perfil é um só registo, de quem
+     * trabalha hoje com o aluno. Quem já o acompanhou, os observadores, o responsável da
+     * organização que não leciona e os colegas sem relação não o leem.
+     */
+    public function keepsPedagogicalProfile(User $user, Student $student): bool
+    {
+        return $this->teachesTodayAsWriter($user, $student) || $this->currentAccompaniment($user, $student) !== null;
+    }
+
+    /**
+     * Leciona hoje o aluno, sem ser como observador, numa turma não arquivada em que ele tem
+     * inscrição ativa.
+     */
+    public function teachesTodayAsWriter(User $user, Student $student): bool
+    {
+        return $student->enrollments()
+            ->where('status', EnrollmentStatus::Active)
+            ->whereHas('schoolClass', fn (Builder $classes) => $classes
+                ->whereNull('archived_at')
+                ->whereHas('teachers', fn (Builder $teachers) => $teachers
+                    ->whereKey($user->getKey())
+                    ->where('class_teachers.role', '!=', 'observer')))
+            ->exists();
+    }
+
+    /**
      * O acompanhamento vigente do utilizador a este aluno, se houver. Havendo
      * vários (responsabilidades diferentes), o mais antigo — o que dá acesso é o
      * mesmo.

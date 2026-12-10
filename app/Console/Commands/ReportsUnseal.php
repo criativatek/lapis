@@ -6,7 +6,7 @@ use App\Support\Reporting\ReportContentSealing;
 use Illuminate\Console\Command;
 
 /**
- * Devolve a claro o conteúdo dos relatórios (docs/domain-model.md §10.20, «Recuperação»):
+ * Devolve a claro o conteúdo dos relatórios (docs/domain-model.md §10.21, «Recuperação»):
  * o passo a dar ANTES de repor uma versão que não lê o conteúdo cifrado dos relatórios.
  * O código desta versão continua a ler as duas formas, por isso correr isto não muda nada
  * no ecrã — mas, enquanto esta versão estiver a correr, cada escrita volta a cifrar a

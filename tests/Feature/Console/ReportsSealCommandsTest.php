@@ -17,7 +17,7 @@ use Tests\Feature\Accompaniment\Concerns\BuildsSynthesisFixtures;
 use Tests\TestCase;
 
 /**
- * `lapis:reports-seal` e `lapis:reports-unseal` (docs/domain-model.md §10.20): cifrar as
+ * `lapis:reports-seal` e `lapis:reports-unseal` (docs/domain-model.md §10.21): cifrar as
  * linhas antigas que ainda estão em claro, e devolvê-las a claro antes de repor uma versão
  * que não lê a forma cifrada. Idempotentes, por blocos, `--dry-run` só conta, NUNCA
  * mostram conteúdo — e o hash de um documento finalizado continua a provar o texto depois

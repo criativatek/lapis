@@ -60,7 +60,7 @@ return new class extends Migration
             ->orderBy('id')
             ->chunkById(200, function ($rows): void {
                 foreach ($rows as $row) {
-                    // Nas duas formas (§10.20): o documento pode já estar cifrado.
+                    // Nas duas formas (§10.21): o documento pode já estar cifrado.
                     $document = SealedReportContent::openJson($row->document);
 
                     if (! is_array($document)) {

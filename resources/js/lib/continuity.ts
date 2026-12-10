@@ -59,6 +59,11 @@ export type ContinuityGoal = {
     expected_outcome: string | null;
     status: string;
     status_label: string;
+    /**
+     * «Por rever» (§10.19): em curso quando o acompanhamento terminou, e ainda por continuar.
+     * Derivado no servidor; o estado do objetivo não muda.
+     */
+    to_review: boolean;
     starts_on: string;
     ended_on: string | null;
     author: string;
@@ -72,6 +77,10 @@ export type ContinuityStrategy = {
     source: 'measure' | 'goal';
     source_label: string;
     context: string;
+    /** Só nas medidas: «adequate» ou «partly_adequate» (a última revisão). */
+    adequacy?: 'adequate' | 'partly_adequate';
+    /** «Adequada em parte»: as limitações escritas nessa revisão, se houver. */
+    limitations?: string | null;
 };
 
 export type ContinuitySynthesis = {

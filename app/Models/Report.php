@@ -183,7 +183,7 @@ class Report extends Model
             'teacher_input' => ProtectedReportContent::class.':json',
             'teacher_input_version' => 'integer',
             'template_snapshot' => 'array',
-            // Cifrado em todos os tipos (§10.20); uma linha antiga em claro lê-se como sempre.
+            // Cifrado em todos os tipos (§10.21); uma linha antiga em claro lê-se como sempre.
             'document' => ProtectedReportContent::class.':json',
             'document_version' => 'integer',
             'finalized_at' => 'datetime',

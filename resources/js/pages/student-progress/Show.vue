@@ -23,6 +23,7 @@ import type {
     SharedGoalRow,
     SupportNotice,
 } from '@/components/accompaniment/AccompanimentBlock.vue';
+import PedagogicalProfileSummary from '@/components/accompaniment/PedagogicalProfileSummary.vue';
 import StudentQuickView from '@/components/accompaniment/StudentQuickView.vue';
 import AiReadingPanel from '@/components/ai/AiReadingPanel.vue';
 import type { AiReadingSection } from '@/components/ai/AiReadingPanel.vue';
@@ -45,6 +46,7 @@ import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
 import { formatLessonNumber } from '@/lib/lessons';
 import { isOtherCriteria } from '@/lib/selfAssessmentReading';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
+import type { PedagogicalProfile } from '@/lib/studentProfile';
 import type { YearReading } from '@/lib/studentYear';
 import { card, INSET } from '@/lib/surfaces';
 import type { AccompanimentMeasureRow } from '@/pages/interventions/partials/AccompanimentMeasuresGroup.vue';
@@ -365,6 +367,8 @@ const props = defineProps<{
     sharedGoals?: SharedGoalRow[];
     /** Acompanhamentos já terminados (decisão de 2026-12-09). Ausente quando não há. */
     previousAccompaniments?: PreviousAccompanimentRow[];
+    /** Perfil pedagógico (§10.20): só para quem tem hoje uma relação com o aluno. */
+    pedagogicalProfile?: PedagogicalProfile;
     instrumentComments?: { instrument_title: string; applied_on: string; body: string; url: string }[];
     records: { total: number; kinds: { value: string; label: string; count: number }[]; rows: RecordRow[] };
     interventions: { total: number; individual: number; needing_review: number; rows: InterventionRow[] };
@@ -1016,6 +1020,9 @@ const PURPOSE_LABEL: Record<string, string> = {
             :goals="sharedGoals ?? []"
             :previous="previousAccompaniments ?? []"
         />
+
+        <!-- §10.20 — o perfil pedagógico do aluno (da organização), com a ação de editar. -->
+        <PedagogicalProfileSummary v-if="pedagogicalProfile" :profile="pedagogicalProfile" variant="section" />
 
         <StudentQuickView
             v-if="accompanimentQuickView"

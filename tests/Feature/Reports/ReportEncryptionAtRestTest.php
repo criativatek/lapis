@@ -27,7 +27,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * A CIFRA DOS RELATÓRIOS (docs/domain-model.md §10.20). Todos os tipos guardam o conteúdo
+ * A CIFRA DOS RELATÓRIOS (docs/domain-model.md §10.21). Todos os tipos guardam o conteúdo
  * cifrado — `reports.document`, `.teacher_input`, `report_sections.body`, `.generated_body`
  * e `.data` —, e uma linha antiga, em claro, continua a funcionar em todos os sítios que
  * leem relatórios: o ecrã, a edição, a regeneração, a finalização, o PDF e o Word, a

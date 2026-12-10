@@ -1496,7 +1496,7 @@ cifrado (`App\Casts\ProtectedReportContent`, `App\Support\Reporting\SealedReport
 | `reports.document` (o documento congelado) | Idem |
 | `reports.title`, `.scope_label`, `.options`, datas, estado | Em claro: é o envelope, sem o nome do aluno nem texto dos registos |
 
-As sínteses foram as primeiras; desde a **cifra dos relatórios** (§10.20) o mesmo vale para todos os
+As sínteses foram as primeiras; desde a **cifra dos relatórios** (§10.21) o mesmo vale para todos os
 relatórios — também os de turma, com os contributos do professor (`reports.teacher_input`). O **hash**
 do documento finalizado calcula-se sobre o documento **em claro** (`Report::hashFor`), não sobre a cifra (que tem
 um vetor aleatório): continua a provar o conteúdo e a verificar-se em `isIntact()`. Ler pelo modelo devolve sempre
@@ -1549,9 +1549,10 @@ organização, `Organization::today()`). Junta:
 
 - **Aulas** — os tempos do horário (`recurring_lesson_slots`) das turmas do aluno que **quem lê leciona**
   (observadores incluídos), com o módulo das aulas legível. Linha nova `CLASS_TIMETABLE` da tabela de leitura:
-  o horário de uma turma é da turma, e quem só acompanha **não** lê os tempos das turmas que não leciona. Essas
-  turmas aparecem nomeadas (rótulo, disciplina, ano letivo — o que `CLASSES` já abre) com a frase de que o seu
-  horário não está disponível e de que as sobreposições com elas não se podem verificar ali. Um tempo conta num
+  o horário de uma turma é da turma. **Alterado em §10.20:** quem acompanha hoje o aluno lê também os tempos
+  (só dia, horas, disciplina e turma) das turmas **atuais** do aluno que não leciona; ficam de fora só as
+  turmas em que o aluno já não está hoje, nomeadas (rótulo, disciplina, ano letivo — o que `CLASSES` já abre)
+  com a frase de que o seu horário não está disponível ali. Um tempo conta num
   dia quando está em vigor, o aluno está inscrito nesse dia (entrada ≤ dia ≤ saída; sem saída, só a inscrição
   ativa), o dia cabe no ano letivo da turma e não é não letivo no calendário desse ano. Um tempo de turno
   (`class_group_id`) só conta se o aluno pertence ao grupo nesse dia. As aulas mudadas só num dia (aulas
@@ -1563,7 +1564,7 @@ organização, `Organization::today()`). Junta:
 
 Num dia não letivo não há aulas nem apoios; o fim de semana só aparece se tiver alguma coisa.
 
-**Sobreposições — a regra.** No mesmo dia, um **apoio** e outra marcação (aula ou apoio) cujos intervalos se
+**Sobreposições — a regra.** No mesmo dia, um **apoio** (ou, desde §10.20, uma **atividade externa**) e outra marcação cujos intervalos se
 cruzam: `início < fim do outro`, dos dois lados (intervalos meio-abertos). **Encostados não se sobrepõem**
 (10:00–10:45 e 10:45–11:30). Duas aulas entre si não são assunto deste horário. Uma **intervenção em contexto
 de sala** sobre uma aula é uma **coincidência esperada**: mostra-se à parte e não conta como aviso. As
@@ -1584,10 +1585,9 @@ continua a custar uma consulta por turma do aluno.
 qualquer `AiContext` (`AccompanimentAiExclusionTest` cobre os dois serviços novos). Nada muda para os professores
 das turmas: não veem nenhuma das duas vistas.
 
-**Fora deste incremento** (decisões em aberto do responsável do produto): contactos dos encarregados de educação
-(fundamento e permissões por definir); atividades extraescolares e outros compromissos, incluindo terapias e
-intervenções técnicas (podem revelar dados de saúde); a leitura do horário curricular das turmas que quem
-acompanha não leciona; anexos, IA e qualquer partilha nova.
+**Fora deste incremento:** contactos dos encarregados de educação (proposta em §10.20, por implementar);
+terapias e intervenções técnicas (tipo reservado em §10.20, por abrir); anexos, IA e qualquer partilha nova. As
+atividades extraescolares e a leitura do horário curricular por quem acompanha foram decididas e estão em §10.20.
 
 ### 10.19 Continuidade pedagógica (E13, EE19; ordem 6 do ajustamento de 2026-12-09)
 
@@ -1605,8 +1605,8 @@ eles, não há painel. Num número **constante** de consultas, seja qual for a h
 | Bloco | O que mostra, e com que regra |
 |---|---|
 | Medidas anteriores (`CONTINUITY_MEASURES_TO_REVIEW`) | As medidas ancoradas no aluno em acompanhamentos terminados (`ANCHORED_MEASURE_HISTORY`), com a última revisão. As **abertas** («Planeada», «Em curso») sem decisão de transição aparecem primeiro, **«Por rever na transição»**, com a decisão expressa |
-| Objetivos anteriores (`CONTINUITY_PREVIOUS_GOALS`) | Os de acompanhamentos terminados, pela regra `GOALS_HISTORY` / `GOALS_HISTORY_DETAIL`: de outro autor, a existência, a área, o período, o estado, o autor e o **partilhado** (descrição e estratégias, se partilhado com a turma); do próprio, também o resultado pretendido e a **última observação**. Leva a «Continuar» quando o texto se pode ler |
-| Estratégias úteis (`CONTINUITY_USEFUL_STRATEGIES`) | Só texto legível: a estratégia das medidas cuja **última revisão** diz «Adequada», e as estratégias dos objetivos **atingidos** ou **parcialmente atingidos** que quem lê pode ler. Sem conclusões |
+| Objetivos anteriores (`CONTINUITY_PREVIOUS_GOALS`, `CONTINUITY_GOALS_TO_REVIEW`) | Os de acompanhamentos terminados, pela regra `GOALS_HISTORY` / `GOALS_HISTORY_DETAIL`: de outro autor, a existência, a área, o período, o estado, o autor e o **partilhado** (descrição e estratégias, se partilhado com a turma); do próprio, também o resultado pretendido e a **última observação**. Os **«Por rever»** aparecem primeiro, com a marca. Leva a «Continuar» quando o texto se pode ler |
+| Estratégias úteis (`CONTINUITY_USEFUL_STRATEGIES`) | Só texto legível: a estratégia das medidas cuja **última revisão** diz «Adequada» e, depois delas, «Adequada em parte» — esta com o rótulo **«Medida adequada em parte»** e as **limitações** escritas nessa revisão (a nota, que quem acompanha hoje já lê pela regra `ANCHORED_MEASURE_DETAIL`); e as estratégias dos objetivos **atingidos** ou **parcialmente atingidos** que quem lê pode ler. «Deixou de ser adequada» nunca entra. Sem conclusões |
 | Síntese de transição (`CONTINUITY_TRANSITION_SYNTHESIS`) | A **última síntese finalizada** do aluno que `ReportPolicy::view` deixa abrir, com a ligação; e o caminho para preparar uma nova pelo fluxo de §10.17 |
 
 **Medidas por rever na transição** (`MeasureTransition`, regra pura, sem consultas). Uma medida ancorada num
@@ -1655,7 +1655,92 @@ ou nenhuma. A data é o dia em que o novo profissional começa, no dia da organi
 conta pessoal, quem acompanha, os professores e quem não é responsável recebem 404; um acompanhamento já
 terminado não se reatribui. A página só mostra o que o responsável já lê na lista das atribuições. Auditoria sem
 nomes nem texto: `accompaniment.reassigned` (ids dos dois acompanhamentos, dos dois profissionais e do aluno,
-data, responsabilidade), além de `accompaniment.ended` e `accompaniment.created`.
+data, responsabilidade, e os ids dos apoios que passaram e das passagens criadas), além de
+`accompaniment.ended` e `accompaniment.created`.
+
+**Objetivos «Por rever»** (`GoalTransition`, regra pura, sem consultas). Um objetivo **«Em curso»** cuja âncora
+terminou (pelo dia da organização) e que **ninguém continuou** está «Por rever». É **derivado**, não um estado
+guardado: `student_goals.status` não ganha valor novo, e o objetivo nunca muda. **Terminar um acompanhamento
+nunca conclui nem dá por atingido nenhum objetivo.** Continuar o objetivo (`ContinueStudentGoal`) tira-lhe a
+marca, porque passa a ter uma continuação; um objetivo atingido, parcialmente atingido ou interrompido nunca fica
+por rever. Mostra-se:
+
+- no painel «Continuidade» (marca por objetivo, nota que explica, e o número no contador «por rever», somado às
+  medidas);
+- na ficha do aluno, na lista de objetivos de acompanhamentos terminados (que abre sozinha quando há algum por
+  rever) e na página do objetivo;
+- na página «Objetivos» e na «Visão geral» do Acompanhamento, **por aluno, só com o número** e a ligação ao
+  painel da ficha (`#seccao-continuidade`) — nunca o texto. É uma consulta agrupada por aluno, para os alunos
+  que o profissional acompanha hoje.
+
+**A confirmação de «Terminar»** (`EndAccompanimentDialog`) diz o que acontece e o que **não** acontece: o acesso
+por esta via cai, o histórico fica, e os objetivos em curso **não** ficam concluídos — ficam «Por rever». A quem
+termina o próprio acompanhamento diz **quantos** (contados no servidor, só para os acompanhamentos ainda não
+terminados da lista). O responsável de uma instituição, que gere a atribuição e não lê o que nela se registou,
+vê a mesma frase **sem número**. A mensagem final repete-o.
+
+**Apoios numa reatribuição** (`ReassignableSupports`, `SupportHandover`). O formulário de reatribuição lista os
+apoios do aluno com o profissional que sai — as participações do aluno, vigentes ou futuras, nas atividades
+`student_support` **desse** profissional —, mostrando só a modalidade, o dia e as horas (nunca a designação, o
+local, os outros alunos nem o diário). **Nenhum vem escolhido.** Para cada apoio escolhido, na mesma transação da
+reatribuição (as participações escolhidas são bloqueadas com `lockForUpdate`; um apoio forjado, de outro
+profissional ou de outro aluno recusa tudo, 422):
+
+| Passo | O quê |
+|---|---|
+| A participação antiga | Termina no **último dia** do acompanhamento atual (hoje, se termina já; a véspera, se a mudança é futura); a linha fica, com a história. Uma participação que ainda **não começou** nesse dia apaga-se (não tem história); se já tiver sessões depois da mudança, recusa-se tudo |
+| O apoio «por agendar» | Uma linha em `support_handovers`: aluno, acompanhamento novo, acompanhamento e apoio de origem, **modalidade** e data em que a passagem começa. Nada de dia, horas, sala, designação ou compromissos pessoais |
+| O que nunca muda | A atividade do profissional que sai (dia, horas, local, designação), os outros alunos dela, as suas sessões e o resto do seu horário. Os apoios **não escolhidos** ficam exatamente como estavam |
+
+Auditoria só com ids: `support.participant_removed` na atividade (`count = 1`, `via = reassignment`) e os ids no
+`accompaniment.reassigned`.
+
+*Porque uma tabela e não uma atividade sem horário.* `timetable_activities` exige dia, hora de início e de fim
+(`NOT NULL` e `CHECK` da janela), e todas as leituras do horário, das sessões e dos conflitos contam com isso.
+Uma atividade «sem horário» seria inválida em todo o lado. A alternativa coerente mais pequena é uma linha
+própria, que **não é** uma atividade: só diz que o aluno passou com esta modalidade e espera ser agendado.
+
+*Resolve-se sozinha, por derivação* (`SupportHandover::scopePendingFor`). Fica **por agendar** enquanto o
+acompanhamento novo estiver vigente e o aluno não tiver uma participação — aberta, ou que termine na data da
+passagem ou depois — numa atividade `student_support` **do novo profissional**. Não há escrita de volta: agendar
+é criar o apoio pelo diálogo de sempre. O novo profissional vê:
+
+- em «Apoios», a secção **«Apoios por agendar»**, com «Agendar» a abrir o diálogo de um apoio novo já com o aluno,
+  a modalidade e a data de entrada (o dia, a hora e o local escolhe-os ele);
+- na «Visão geral», nos prazos, «… por agendar, desde …» (e o aluno deixa de aparecer em «sem apoio marcado»,
+  para não se repetir).
+
+O profissional que sai vê, no seu apoio, a participação do aluno com a data de fim. Os dois lados ficam visíveis,
+e nenhum lê do outro mais do que já lia.
+
+**Esquema** (`2026_12_21_000200_create_support_handovers_table`, aditiva): `support_handovers` (ULID, organização,
+aluno, acompanhamento novo e de origem, apoio de origem com `nullOnDelete`, modalidade com `CHECK` em MySQL, data,
+autor). A reversão recusa-se com linhas gravadas (rollback só de código). **Backup sem alteração (v38)**: uma
+passagem só nasce de uma reatribuição, que só existe numa **instituição**; o backup pessoal nunca a tem, e uma
+instituição não se restaura por backup. A participação terminada viaja como sempre, com a data de fim.
+
+**A competência de reatribuir** fica com quem a tem hoje — o responsável da organização, numa instituição — e é
+decidida **num só sítio**: a habilidade `reassign` de `AccompanimentPolicy` (que usa `mayManageAssignments`, a
+mesma regra das atribuições). Os controladores e a página não repetem a verificação (há um teste estrutural que o
+garante).
+
+*Proposta de delegação (não implementada).* Se uma escola pedir que outra pessoa reatribua:
+
+- **Quem pode receber:** um membro ativo da instituição, escolhido pelo responsável — na prática, o coordenador
+  da Educação Especial ou de uma equipa (EMAEI). Nunca um professor por ser titular de uma turma, e nunca numa
+  conta pessoal.
+- **O que recebe:** só atribuir, terminar e reatribuir acompanhamentos **e** escolher os apoios que passam. Não
+  recebe leitura do conteúdo dos acompanhamentos («gerir não é ler»), nem a gestão da equipa ou da organização.
+- **Como se concede:** pelo responsável, na gestão da equipa, como uma concessão própria com **prazo** (por
+  omissão até ao fim do ano letivo, renovável), guardada numa tabela de delegações (organização, membro,
+  competência, desde, até, quem concedeu, quando foi revogada e por quem). Não é um papel novo nem uma coluna no
+  membro.
+- **Como se revoga:** pelo responsável, a qualquer momento, com efeito imediato; e sozinha quando o prazo acaba ou
+  quando o membro sai da organização. Revogar não desfaz nenhuma atribuição feita.
+- **Auditoria:** `accompaniment.delegation_granted` / `_renewed` / `_revoked` (ids, prazo); e cada atribuição ou
+  reatribuição feita por delegação leva `via = delegation` com o id da delegação. Sem nomes nem texto.
+- **Onde muda o código:** só em `mayManageAssignments` (ou numa habilidade irmã que ela consulte), por isso as
+  rotas, os controladores e as páginas ficam iguais.
 
 **O que nunca passa** (`CONTINUITY_NEVER_TRANSFERRED`), numa reatribuição ou numa sucessão qualquer: lembretes
 pessoais, etiquetas pessoais, **rascunhos** de sínteses, o sumário das sessões e os próximos passos **não
@@ -1668,22 +1753,151 @@ partilhado, os objetivos e as medidas pelas suas regras e as sínteses **finaliz
 (`AccompanimentAiExclusionTest`). As rotas novas estão em `AccompanimentRoutesAreClassifiedTest` e na matriz
 `AccompanimentRouteMatrixTest`.
 
+**Decisões sobre as questões que ficaram em aberto:**
+
+- *Leitura integral de objetivos de outro autor.* Mantém-se a regra `GOALS_HISTORY`: quem acompanha hoje lê, de
+  objetivos anteriores de outro autor, o que foi partilhado com a turma, e continua-os nessa medida. Mudar isso é
+  uma decisão sobre a regra, não sobre o painel, e não se tomou aqui.
+- *Objetivos em curso no fim de um acompanhamento.* Ficam **«Por rever»** (derivado, acima). Terminar não os
+  conclui; a confirmação de «Terminar» diz quantos ficam; continuar tira a marca.
+- *Estratégias úteis.* «Adequada em parte» conta, com o rótulo e as limitações dessa revisão, depois das
+  adequadas. «Deixou de ser adequada» não conta.
+- *Apoios numa reatribuição.* Quem reatribui escolhe os apoios que passam (nenhum por omissão); a participação
+  antiga termina com a história e o novo profissional recebe o aluno «por agendar» (acima).
+- *Delegação da reatribuição.* Fica com o responsável, numa só habilidade; a proposta de delegação está acima e
+  não se implementou.
+- *A ligação `continued_from_goal_id` no backup pessoal.* Viaja desde o esquema v40 (acima e §10.21), sem
+  referências inválidas nem duplicados no restauro.
+
+### 10.20 Perfil pedagógico, atividades externas e horário curricular (E13, contributo 1, decisão 5 — continuação)
+
+Três decisões do responsável do produto (2026-12-10) sobre a ficha do aluno de §10.18: um **perfil pedagógico**
+do aluno, a lista das suas **atividades extraescolares** e a leitura do **horário curricular** por quem o
+acompanha. Uma quarta — os contactos dos encarregados de educação — fica **por implementar**, com a proposta no
+fim desta secção.
+
+**O perfil pedagógico** (`student_pedagogical_profiles`, modelo `StudentPedagogicalProfile`). **Um por aluno**, da
+**organização** (não de uma turma): interesses e potencialidades, em texto livre **opcional** e **cifrado em
+repouso** (cast `encrypted`). Cada parte — interesses, potencialidades, atividades — guarda **quem a mudou por
+último e quando** (`*_updated_by`, `*_updated_at`); não há história campo a campo: o perfil é o **estado atual** do
+que se sabe do aluno, não um registo de factos. `lock_version` protege o registo inteiro de gravações cruzadas (a
+regra do caderno da turma): uma versão desatualizada recusa-se com uma mensagem que diz para copiar o texto antes
+de recarregar. Guardar sem mudar nada não grava, não sobe a versão e não audita; abrir e guardar o formulário vazio
+nunca cria um perfil.
+
+A caracterização pedagógica **da turma** (§10.7, secções `strengths` e `interests`) **mantém-se** e continua a
+mostrar-se ao lado, identificada como «Potencialidades e interesses na caracterização das turmas» e com a turma de
+cada linha. Os dois não se fundem nem se copiam: a da turma é do professor da turma, pelo seu ano; o perfil é do
+aluno.
+
+**As atividades externas** (`student_external_activities`, modelo `StudentExternalActivity`). Uma lista curta (no
+máximo 12) das atividades **extraescolares pedagogicamente relevantes**: rótulo (até 120 carateres, cifrado),
+dia da semana e horas **opcionais** e uma nota curta (até 300 carateres, cifrada). Regras: as horas vêm as duas ou
+nenhuma; horas exigem um dia; o fim é depois do início. Só o dia, sem horas, é válido (não entra no horário). O
+formulário diz, junto de cada campo, que **não se regista informação de saúde nem clínica**. Uma atividade retirada
+da lista **apaga-se** (o perfil é o estado atual; a auditoria conta as retiradas, sem texto); as que ficam mantêm o
+seu ulid, e mudar só a ordem não conta como edição.
+
+**O tipo (`kind`).** A coluna existe para que a representação aceite, um dia, outro tipo; **hoje só
+`extracurricular`** — o pedido e a importação recusam qualquer outro, e em MySQL uma restrição `CHECK` fecha a
+lista na base (com outras duas: dia entre 1 e 7; horas coerentes). Fica **reservado**, sem ser aceite, o tipo
+`technical_intervention` — terapia da fala, psicologia, fisioterapia e semelhantes, fora da escola. Se um dia se
+abrir, guarda só **a finalidade e o horário** (para o horário do aluno e as sobreposições), **nunca** diagnóstico,
+tipo de terapia, notas clínicas nem dados de saúde do prestador. Antes de o abrir têm de existir, por escrito:
+
+1. **Fundamento jurídico** para tratar a informação de que um aluno frequenta uma intervenção técnica — que, por si
+   só, pode revelar dados de saúde (categoria especial) — e a revisão da Política de Privacidade e dos termos de
+   subcontratação que o descrevem.
+2. **Quem lê**: uma linha própria em `StudentReadingTable`, mais estreita do que a das atividades extraescolares
+   (por omissão, só quem acompanha hoje o aluno; os professores da turma, no máximo, a indisponibilidade no
+   horário, sem o motivo).
+3. **Conservação**: quando se apaga (fim do acompanhamento, saída do aluno, fim do ano), com a regra escrita em
+   §11.
+4. **Exportação**: se viaja no backup pessoal e com que restrições (por omissão, não viaja), e a sua exclusão
+   explícita de qualquer `AiContext`, pesquisa, notificação e título.
+
+**Quem lê e quem escreve — a mesma relação.** `StudentAccess::keepsPedagogicalProfile` (política
+`StudentPolicy::keepPedagogicalProfile`, 404 a todos os outros): quem tem **hoje** uma relação com o aluno — um
+**acompanhamento vigente** dele, ou uma **inscrição ativa** numa turma **não arquivada** que **leciona** (dono ou
+coadjuvante; **não** como observador). Linhas `PEDAGOGICAL_PROFILE` e `EXTERNAL_ACTIVITIES` da tabela de leitura
+(`accompanying` e `class_teacher`). O responsável da organização sem relação, os observadores, quem deixou de
+acompanhar (ou cujo fim previsto já passou), o professor de uma turma arquivada ou de um aluno que saiu e outra
+organização não leem nem escrevem nada novo — e o que escreveram fica, com a autoria, para quem trabalha hoje com
+o aluno. A autorização corre **antes** da validação: um pedido inválido de quem não tem relação é 404, sem eco.
+
+**Onde se vê.** Na ficha do aluno acompanhado (bloco «Perfil pedagógico», antes da caracterização das turmas) e,
+para os professores da turma, na **«Evolução do aluno»** — com o módulo `accompaniment` legível na organização, que
+é onde vivem as rotas. Editar é uma página própria (`/acompanhamento/alunos/{aluno}/perfil`, título genérico
+«Perfil pedagógico»), de volta à ficha para quem acompanha e à Evolução para quem leciona. As duas rotas estão em
+`AccompanimentRoutesAreClassifiedTest` e na matriz `PedagogicalProfileRouteMatrixTest`. Ler o perfil custa três
+consultas, seja qual for o número de atividades.
+
+**No horário do aluno** (§10.18). As atividades com dia **e** horas aparecem todas as semanas, nesse dia, como
+blocos **«Atividade externa»** com o rótulo (nunca a nota) — fora do calendário escolar, que não as rege — para
+quem lê o perfil. Entram nas **sobreposições**: uma atividade externa que se cruze com uma aula ou com um apoio é
+um aviso, como os outros (nada é bloqueado). A ficha conta-as no resumo da semana.
+
+**O horário curricular para quem acompanha** (alteração de `CLASS_TIMETABLE`). Quem acompanha **hoje** o aluno (e
+só enquanto o módulo está legível) lê os tempos do horário de **todas as turmas atuais** do aluno — também as que
+não leciona —, mas **só os tempos**: dia, horas, disciplina e rótulo da turma. Nunca o turno (o rótulo do grupo),
+o conteúdo das aulas, sumários, presenças nem ligações; a turma e as aulas continuam a responder a quem não as
+leciona como sempre («só as minhas turmas», a mesma resposta que a qualquer colega sem relação). As turmas em que
+o aluno já não está hoje continuam fora, nomeadas. Quem deixou de acompanhar, cujo acompanhamento expirou ou não
+tem relação não vê nada disto. Os professores da turma continuam a ver só as turmas que lecionam.
+
+**Auditoria.** `student_profile.updated`: o aluno (id), as partes que mudaram, se o perfil foi criado e quantas
+atividades foram acrescentadas, alteradas e retiradas — **nunca** o texto, o rótulo nem a nota.
+
+**Sem fugas laterais.** Nada do perfil entra em pesquisas, emails, notificações, títulos de página nem em qualquer
+`AiContext` (`AccompanimentAiExclusionTest` procura os nomes novos no código de IA e prova que as marcas do perfil
+nunca chegam a um pedido ao motor). A «Evolução do aluno» mostra o perfil fora do bloco que a síntese de IA lê.
+
+**Encerramento de conta** (§11). Numa conta pessoal, os perfis e as atividades da organização pessoal **saem com a
+identidade** (são estado atual, sem história a proteger, e numa conta anonimizada mais ninguém os lê). Numa
+instituição ficam como estão, com a autoria.
+
+**Esquema** (`2026_12_21_000100_create_student_pedagogical_profiles_tables`, aditiva): duas tabelas novas, sem
+chave para `accompaniments`. A reversão recusa-se com perfis ou atividades gravados (rollback só de código).
+**Backup v39**: ver `docs/backup-schema.md` — viajam só as partes que o exportador escreveu por último; restauram-se
+numa conta pessoal, para a mesma conta, nunca por cima de um perfil que lá esteja; numa instituição não.
+
 **Questões em aberto** (para decisão de produto):
 
-- Quem acompanha hoje lê, de objetivos anteriores de outro autor, só o que foi partilhado com a turma. Saber se a
-  sucessão no acompanhamento deve dar leitura do texto integral desses objetivos (e permitir continuá-los) é uma
-  decisão sobre a regra `GOALS_HISTORY`, não sobre o painel.
-- Os objetivos em curso no fim de um acompanhamento não ficam «por rever» como as medidas: continuar é opcional.
-  Pode justificar-se um estado de revisão também para eles.
-- Conta como estratégia útil a de uma medida cuja última revisão diz «Adequada». Pode alargar-se a
-  «Parcialmente adequada», ou deixar ao profissional a escolha das estratégias a retomar.
-- A reatribuição não muda os apoios do horário do profissional anterior nem a participação do aluno neles: o novo
-  profissional cria os seus. Pode oferecer-se, no mesmo gesto, a passagem do aluno para um apoio do novo
-  profissional.
-- A reatribuição é do responsável da organização, como a atribuição. A delegação dessa competência fica para o
-  incremento K.
+- Uma atividade retirada apaga-se. Se se quiser saber, depois, que atividades o aluno teve num ano, o perfil passa
+  a precisar de história (uma data de fim por atividade em vez de a apagar).
+- Os observadores das turmas não leem o perfil. Se a leitura sem escrita lhes servir, é uma linha nova da tabela
+  de leitura, não uma exceção na política.
+- Um professor de uma turma arquivada perde o acesso no dia em que a turma se arquiva; numa mudança de ano, o
+  perfil continua para os professores das turmas novas. Pode justificar-se um período de leitura depois do fim do
+  ano letivo.
 
-### 10.20 Cifra dos relatórios
+#### Contactos dos encarregados de educação — proposta
+
+**Não implementado.** O que se propõe, para decisão:
+
+- **Onde vive.** Uma tabela própria, `student_guardian_contacts`, da organização e do aluno (como o perfil, não da
+  turma): nome, relação com o aluno (lista fechada: mãe, pai, outro familiar, tutor legal, outro), telefone e
+  email, ambos opcionais, e uma indicação de contacto preferencial. Texto cifrado em repouso, como a identidade
+  do aluno (`student_identities`) — e, como ela, apagado com a identidade quando o aluno sai da organização ou a
+  conta pessoal encerra. Nunca dados de saúde, morada, situação familiar ou financeira.
+- **Quem lê.** Uma linha `GUARDIAN_CONTACTS` em `StudentReadingTable`: por omissão, **só quem acompanha hoje** o
+  aluno e o **diretor de turma** (que ainda não existe como papel — entraria com a delegação de competências do
+  incremento K). Os professores da turma, não: o contacto com a família faz-se pela escola. Quem escreve: o
+  responsável da organização (ou quem ele delegar), nunca qualquer membro. Cada consulta fica auditada (ids, sem
+  conteúdo), como a retificação de classificações.
+- **Texto legal.** A Política de Privacidade passa a descrever uma categoria nova de titulares — os encarregados
+  de educação — com a finalidade (comunicação sobre o acompanhamento do aluno), o fundamento (o da escola
+  enquanto responsável pelo tratamento, que a Lapispro trata como subcontratante numa instituição; numa conta
+  pessoal, o do próprio professor), o prazo de conservação e os direitos. O acordo de subcontratação acrescenta a
+  categoria. Numa conta pessoal o professor declara, ao registar o primeiro contacto, que tem fundamento para o
+  fazer.
+- **Exportação.** Não viaja no backup pessoal por omissão (são dados pessoais de terceiros que o professor não
+  precisa de levar para outra conta). Na exportação da instituição, sim, para a própria instituição.
+- **Conservação.** Enquanto o aluno estiver inscrito na organização; um ano letivo depois da saída, apaga-se (o
+  mesmo prazo que se decidir para a identidade do aluno, §11). Nunca em pesquisas, notificações, emails, títulos
+  de página nem `AiContext`.
+
+### 10.21 Cifra dos relatórios
 
 O **conteúdo de todos os relatórios** guarda-se cifrado em repouso — os relatórios de turma, os derivados e as
 sínteses de avaliação (§10.17), com a mesma forma: `App\Casts\ProtectedReportContent` sobre

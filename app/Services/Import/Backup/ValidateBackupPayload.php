@@ -325,6 +325,10 @@ class ValidateBackupPayload
         // syntheses. Absent in a backup ≤37: zero rows, never an error.
         $canonical['accompaniment_syntheses'] = app(ValidateAccompanimentSynthesisRows::class)->validate($decoded, $rowIssues);
 
+        // Schema v39 (E13, contributo 1, decisão 5) — the parts of the students' pedagogical
+        // profiles the exporter wrote last. Absent in a backup ≤38: zero rows, never an error.
+        $canonical['student_pedagogical_profiles'] = app(ValidatePedagogicalProfileRows::class)->validate($decoded, $rowIssues);
+
         // Schema v19 — the exporter's own per-session records of those
         // activities. Absent in a backup ≤18: `?? []`, zero rows, never an error.
         $canonical['timetable_activity_occurrences'] = $this->validTimetableActivitySessionRows($decoded, $rowIssues);

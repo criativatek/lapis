@@ -743,7 +743,7 @@ que congela, a derivação, a autoria e os renderizadores de PDF e Word. O que o
 - **Conteúdo cifrado em repouso**: `report_sections.body`, `.generated_body` e `.data` e `reports.document`
   passam pelo cast `ProtectedReportContent`, que cifra (nas colunas JSON, uma string JSON com o conteúdo
   cifrado) e lê sempre em claro. Começou neste tipo; desde a cifra dos relatórios vale para **todos** os
-  relatórios, com `reports.teacher_input` (ver `docs/domain-model.md` §10.20). O hash do documento continua a
+  relatórios, com `reports.teacher_input` (ver `docs/domain-model.md` §10.21). O hash do documento continua a
   ser o do documento em claro.
 - **Acesso e rotas**: `ReportPolicy` tem a regra própria (quem acompanha hoje o aluno lê; só o autor escreve,
   enquanto o acompanhamento em que preparou o rascunho estiver em vigor; o autor que já não acompanha continua a

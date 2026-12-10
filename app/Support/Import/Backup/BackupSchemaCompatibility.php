@@ -22,6 +22,17 @@ namespace App\Support\Import\Backup;
  * Absent in a backup ≤39 ⇒ finalized syntheses only and no link, never an error. Nothing here depends on
  * version 39 existing: every new field is read with a default. v40 is refused by earlier code
  * (unsupported newer), which would otherwise drop the drafts in silence.
+ * Version 39 (E13, contributo 1, decisão 5 — the
+ * pedagogical profile) adds the `student_pedagogical_profiles` collection: per student the file carries
+ * (a student of the exporter's classes or of one of their accompaniments), ONLY the parts the exporter
+ * wrote last — `ulid`, `student_ulid`, `author_email`, `interests` and `interests_updated_at`,
+ * `strengths` and `strengths_updated_at`, `activities_updated_at` and nested `activities[]` (`ulid`,
+ * `kind` — only `extracurricular` —, `label`, `weekday`, `starts_at`, `ends_at`, `note`). A row with
+ * no part left is not written. Restorable only into a PERSONAL organization, for the same account, onto
+ * a student this restore writes or finds (file students, the accompaniments' students, or an existing
+ * one by ulid); a student who already has a profile keeps it (`existing`, never merged nor duplicated);
+ * in an institution every row is `unsupported`, with the reason. An activity of any other kind is left
+ * out (reported). Absent in a backup ≤38 ⇒ none, never an error; v39 is refused by earlier code.
  * Version 38 (E13, contributo 1, decisão 1 — the
  * evaluation syntheses) adds the `accompaniment_syntheses` collection: the exporter's OWN FINALIZED
  * syntheses (`ulid`, `accompaniment_ulid` — the anchor, carried in `accompaniments` —, `author_email`,

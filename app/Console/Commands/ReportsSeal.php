@@ -6,7 +6,7 @@ use App\Support\Reporting\ReportContentSealing;
 use Illuminate\Console\Command;
 
 /**
- * Cifra o conteúdo dos relatórios que ainda está em claro (docs/domain-model.md §10.20):
+ * Cifra o conteúdo dos relatórios que ainda está em claro (docs/domain-model.md §10.21):
  * `reports.document` e `.teacher_input`, `report_sections.body`, `.generated_body` e
  * `.data`, em todas as organizações. As linhas novas já se escrevem cifradas; isto trata
  * das antigas, sem esperar que voltem a ser gravadas.
