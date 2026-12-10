@@ -99,7 +99,7 @@ fase» segue as decisões de 2026-12-10 ([product-direction](product-direction.m
 | EE20 | fora desta fase | Os interesses do aluno no perfil pedagógico (§10.20) | Voz do aluno e da família; portal da família |
 | EE21 | parcial | Sínteses de avaliação por aluno e intervalo, sem IA; a última síntese finalizada no painel «Continuidade» (§10.17, §10.19) | Sínteses por medida, por objetivo, de reuniões e de final de ano como tipos próprios |
 | EE22 | fora desta fase | Nada do Acompanhamento entra em IA (`AccompanimentAiExclusionTest`) | LIA especializada |
-| EE23 | implementado | Um só ponto de acesso ao aluno (`StudentAccess`), tabela de leitura com um teste por tipo, 404 a quem não tem relação, matrizes de rotas, textos e relatórios cifrados, auditoria sem texto, nada em IA, pesquisa, emails ou títulos (§10.11–§10.24, §12.4) | Proteção de anexos, quando os houver |
+| EE23 | parcial | Um só ponto de acesso ao aluno (`StudentAccess`), tabela de leitura com um teste por tipo, 404 a quem não tem relação, matrizes de rotas, textos e relatórios cifrados, auditoria sem texto, nada em IA, pesquisa, emails ou títulos (§10.11–§10.24, §12.4) | Auditoria de acessos (leituras), não só de escritas; proteção de anexos, quando os houver |
 | EE24 | por fazer | Exportação pessoal versionada (esquema v43) com restauro numa conta pessoal ([backup-schema.md](backup-schema.md)) | Formatos estruturados de EE; integração externa |
 
 ## Matriz completa
