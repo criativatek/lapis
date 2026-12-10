@@ -23,8 +23,8 @@ import type {
     SharedGoalRow,
     SupportNotice,
 } from '@/components/accompaniment/AccompanimentBlock.vue';
-import AiReadingPanel from '@/components/ai/AiReadingPanel.vue';
 import StudentQuickView from '@/components/accompaniment/StudentQuickView.vue';
+import AiReadingPanel from '@/components/ai/AiReadingPanel.vue';
 import type { AiReadingSection } from '@/components/ai/AiReadingPanel.vue';
 import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
 import Heading from '@/components/Heading.vue';
