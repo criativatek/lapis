@@ -64,4 +64,24 @@ describe('accompaniment/DiaryTags', () => {
             { method: 'post', url: '/acompanhamento/etiquetas/mine/arquivar', data: {} },
         ]);
     });
+
+    it('names the tag in the accessible name of each favourite button', () => {
+        const wrapper = mountPage();
+        const labels = wrapper.findAll('[data-testid="diary-tag-favourite"]').map((button) => button.attributes('aria-label'));
+
+        expect(labels).toEqual(['Marcar «Leitura a pares» como favorita', 'Marcar «Reeducação da leitura» como favorita']);
+    });
+
+    it('names the tag when it is already a favourite', () => {
+        const wrapper = mount(DiaryTags, {
+            props: {
+                tags: [tag('sys', 'Reeducação da leitura', { favourite: true })],
+                areas: [],
+                limits: { label: 80, sentence: 300 },
+                area: { organization: false },
+            },
+        });
+
+        expect(wrapper.get('[data-testid="diary-tag-favourite"]').attributes('aria-label')).toBe('Tirar «Reeducação da leitura» das favoritas');
+    });
 });

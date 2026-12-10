@@ -82,6 +82,18 @@ describe('accompaniment/GoalForm', () => {
         expect(wrapper.text()).toContain('Escolher uma sugestão copia o texto');
     });
 
+    it('labels the suggestion filters, apart from the goal area', () => {
+        const wrapper = mount(GoalForm, { props: props() });
+        const area = wrapper.get('#suggestion-area');
+        const search = wrapper.get('#suggestion-q');
+
+        expect(area.attributes('aria-label')).toBe('Área das sugestões');
+        expect(search.attributes('aria-label')).toBe('Procurar nas sugestões');
+        // E o rótulo visível continua ligado ao campo.
+        expect(wrapper.find('label[for="suggestion-area"]').text()).toBe('Área');
+        expect(wrapper.find('label[for="suggestion-q"]').text()).toBe('Procurar');
+    });
+
     it('asks the server for suggestions by area', async () => {
         const wrapper = mount(GoalForm, { props: props() });
 

@@ -60,12 +60,12 @@ class SynthesisGoalsComposer implements SectionComposer
             } elseif ($observations === []) {
                 $sentences[] = 'Sem observações registadas no intervalo.';
             } elseif (count($observations) === 1) {
-                $sentences[] = 'Uma observação registada, a '.W::date($observations[0]['date'] ?? null).': '.$this->values($observations[0]).'.';
+                $sentences[] = W::sentence('Uma observação registada, a '.W::date($observations[0]['date'] ?? null).': '.$this->values($observations[0]));
             } else {
                 $first = $observations[0];
                 $last = $observations[count($observations) - 1];
-                $sentences[] = count($observations).' observações registadas. Primeira, a '.W::date($first['date'] ?? null).': '.$this->values($first)
-                    .'. Última, a '.W::date($last['date'] ?? null).': '.$this->values($last).'.';
+                $sentences[] = W::sentence(count($observations).' observações registadas. Primeira, a '.W::date($first['date'] ?? null).': '.$this->values($first))
+                    .' '.W::sentence('Última, a '.W::date($last['date'] ?? null).': '.$this->values($last));
             }
 
             if (($goal['full'] ?? false) && $reviews !== []) {

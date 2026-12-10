@@ -333,9 +333,12 @@ final class SupportDiaryPresenter
             $parts[] = (string) $measure['adaptation'];
         }
 
+        // Uma medida do acompanhamento não tem turma: sem turma, sem travessão.
+        $class = trim((string) ($measure['class_label'] ?? ''));
+
         return [
             'ulid' => (string) $measure['ulid'],
-            'label' => ($parts === [] ? (string) __('Medida') : implode(' · ', $parts)).' — '.(string) $measure['class_label'],
+            'label' => ($parts === [] ? (string) __('Medida') : implode(' · ', $parts)).($class === '' ? '' : ' — '.$class),
         ];
     }
 

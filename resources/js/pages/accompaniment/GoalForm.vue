@@ -143,14 +143,14 @@ const cancelHref = computed(() => (props.mode === 'edit' && goal ? `/acompanhame
                     <div class="grid gap-2 sm:grid-cols-2">
                         <div class="grid gap-1">
                             <label for="suggestion-area" class="text-xs text-muted-foreground">Área</label>
-                            <NativeSelect id="suggestion-area" v-model="suggestionArea" class="h-11" @change="searchSuggestions">
+                            <NativeSelect id="suggestion-area" v-model="suggestionArea" aria-label="Área das sugestões" class="h-11" @change="searchSuggestions">
                                 <option value="">Todas</option>
                                 <option v-for="option in options.areas" :key="option.value" :value="option.value">{{ option.label }}</option>
                             </NativeSelect>
                         </div>
                         <div class="grid gap-1">
                             <label for="suggestion-q" class="text-xs text-muted-foreground">Procurar</label>
-                            <input id="suggestion-q" v-model="suggestionQuery" type="search" class="h-11 rounded-md border border-border bg-transparent px-3 text-sm" @keydown.enter.prevent="searchSuggestions" />
+                            <input id="suggestion-q" v-model="suggestionQuery" type="search" aria-label="Procurar nas sugestões" class="h-11 rounded-md border border-border bg-transparent px-3 text-sm" @keydown.enter.prevent="searchSuggestions" />
                         </div>
                     </div>
                     <p v-if="suggestions.length === 0" class="text-sm text-muted-foreground">Sem sugestões para esta procura.</p>

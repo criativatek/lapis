@@ -64,6 +64,34 @@ describe('accompaniment/Index', () => {
         expect(wrapper.text()).toContain('Terminado');
     });
 
+    it('links an ended accompaniment to the own syntheses, read-only, without linking the student', () => {
+        const wrapper = mountPage({
+            filter: 'terminados',
+            accompaniments: [
+                row({
+                    student_ulid: null,
+                    state: 'ended',
+                    ends_on: '2026-10-14',
+                    syntheses: [
+                        { ulid: 'syn-1', title: 'Síntese de avaliação · 14/09/2026 a 10/10/2026', status: 'finalized', status_label: 'Finalizado', href: '/acompanhamento/sinteses/syn-1' },
+                    ],
+                }),
+            ],
+        });
+
+        const block = wrapper.get('[data-testid="ended-syntheses"]');
+        expect(block.text()).toContain('As suas sínteses de avaliação (só de leitura)');
+        expect(block.find('a[href="/acompanhamento/sinteses/syn-1"]').text()).toBe('Síntese de avaliação · 14/09/2026 a 10/10/2026');
+        expect(block.text()).toContain('Finalizado');
+        expect(wrapper.find('a[href^="/acompanhamento/alunos/"]').exists()).toBe(false);
+    });
+
+    it('shows no syntheses block when there is nothing the user may open', () => {
+        const wrapper = mountPage({ filter: 'terminados', accompaniments: [row({ student_ulid: null, state: 'ended', syntheses: [] })] });
+
+        expect(wrapper.find('[data-testid="ended-syntheses"]').exists()).toBe(false);
+    });
+
     it('offers «Novo acompanhamento» only to whoever may create one', () => {
         expect(mountPage().text()).toContain('Novo acompanhamento');
         expect(mountPage({ canCreate: false }).text()).not.toContain('Novo acompanhamento');

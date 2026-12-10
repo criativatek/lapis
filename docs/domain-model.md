@@ -1369,7 +1369,7 @@ duplica (uma observação por objetivo, sessão e autor); anula-se na página do
 | Etiquetas da sessão (como o sumário) | Lê | Não | Não | Não |
 | Apreciação da sessão sobre o aluno | Lê | Lê (na fatia do aluno, de qualquer autor) | **Não** — nem com a observação partilhada | Não |
 | Objetivos do aluno trabalhados na sessão | Lê | Lê (a descrição segundo as regras `GOALS_*`) | Não (lê só o objetivo partilhado, nunca as sessões) | Não |
-| Etiquetas pessoais | Só o dono (404 aos outros) | — | — | — |
+| Etiquetas pessoais | Só o dono (404 aos outros); numa síntese de avaliação só contadas, nunca pelo nome (§10.17) | — | — | — |
 | Etiquetas do sistema | Todos (só leitura) | Todos | Todos | Todos |
 
 **Interface.** No formulário: as etiquetas à vista (favoritas e usadas recentemente primeiro, pesquisa sem
@@ -1426,7 +1426,7 @@ de leitura (§12.4, `StudentReadingTable`), num número constante de consultas:
 |---|---|
 | Sessões previstas | Ocorrências dos apoios do aluno (de qualquer profissional, `SUPPORTS_PLANNED`) em **dias letivos** do calendário (a regra do Diário), enquanto o aluno é participante |
 | Sessões registadas | As do aluno, de qualquer autor (`SUPPORT_STUDENT_SLICE`): estado (realizada, parcial, não realizada, por realizar), presença, apreciação; o motivo de uma não realizada só nas do próprio (as outras contam-se) |
-| Atividades | As etiquetas do diário só das sessões **do próprio** (`DIARY_SESSION_TAGS`), com o número de sessões |
+| Atividades | As etiquetas do diário só das sessões **do próprio** (`DIARY_SESSION_TAGS`), com o número de sessões. As **do sistema** pelo nome; as **pessoais** só contadas (as sessões do próprio com alguma etiqueta pessoal), nunca pelo nome |
 | Objetivos | Os ativos por inteiro (de qualquer autor); a história do próprio por inteiro; a de outro autor só com o partilhado, sem observações nem revisões (`GOALS_*`). Sessões em que foi trabalhado (`DIARY_WORKED_GOALS`), observações e revisões do intervalo |
 | Observações | As observações individuais sobre o aluno (a fatia, de qualquer autor). **Nunca o sumário** da sessão (fala do grupo) |
 | Próximos passos | Os do próprio e os que outro autor **partilhou** (`SUPPORT_SHARED_NOTES`) |
@@ -1440,6 +1440,10 @@ implementação e decisões», «Observações», «Próximos passos». Cada sec
 no ecrã, no PDF e no Word) e um texto editável. Regras:
 
 - Só contagens, datas, valores e o texto registado (citado entre «»). Nenhum adjetivo de apreciação.
+- **Etiquetas pessoais: só o dono.** A síntese lê-a quem acompanha o aluno; por isso uma etiqueta pessoal
+  nunca entra pelo nome — nem no texto, nem nas tabelas, nem no PDF ou no Word — e conta-se: «N registos com
+  etiquetas pessoais». As etiquetas do sistema entram pelo nome.
+- Uma frase que termina num texto citado com a sua pontuação final («.», «!», «?», «…») não leva outro ponto.
 - «N sessões realizadas» nunca se torna «a medida foi eficaz»: a secção das medidas não fala de sessões.
 - Num objetivo, a **primeira e a última** observação do intervalo lado a lado, com os valores e níveis tal como
   foram registados — nunca chamadas progresso.
@@ -1449,8 +1453,8 @@ no ecrã, no PDF e no Word) e um texto editável. Regras:
 - Sem factos, nada se conclui: uma secção sem registos não tem texto (só «Não há sessões registadas com o aluno
   no intervalo.» na intervenção).
 
-Exemplo («Intervenção realizada»): *«Pelo horário dos apoios, estavam previstas 10 sessões com o aluno, em dias
-letivos do intervalo. Foram registadas 6 sessões: 3 realizadas, 1 parcialmente realizada e 2 não realizadas
+Exemplo («Intervenção realizada»): *«Pelo horário dos apoios de todos os profissionais, e não só dos de quem
+preparou esta síntese, estavam previstas 10 sessões com o aluno, em dias letivos do intervalo. Foram registadas 6 sessões: 3 realizadas, 1 parcialmente realizada e 2 não realizadas
 (motivos: Docente ausente — 1). […] Nas 4 sessões realizadas, total ou parcialmente, o aluno esteve presente
 em 2, com presença parcial em 1 e ausente em 1.»*
 
@@ -1460,7 +1464,7 @@ em 2, com presença parcial em 1 e ausente em 1.»*
 |---|---|
 | Quem **acompanha hoje** o aluno (o autor e os outros profissionais) | Abrir, exportar e derivar todas as sínteses do aluno |
 | O **autor**, enquanto o acompanhamento em que preparou o rascunho (a âncora) estiver em vigor | Editar, regenerar, repor, finalizar e eliminar o rascunho |
-| O **autor cujo acompanhamento terminou**, enquanto a história dos acompanhamentos do aluno lhe for visível (`StudentAccess::mayReadAccompanimentHistory`, adenda C1 — hoje, enquanto leciona uma turma do aluno) | Abrir as **suas** sínteses, só para ler; exportar as **finalizadas**; eliminar os **seus rascunhos**. Nunca editar, finalizar nem derivar (uma nova versão precisa de um acompanhamento vigente que a ancore). Encontra-as na história, na linha do seu acompanhamento terminado (`AccompanimentNotice::previous`, só as do próprio) |
+| O **autor cujo acompanhamento terminou**, enquanto a história dos acompanhamentos do aluno lhe for visível (`StudentAccess::mayReadAccompanimentHistory`, adenda C1 — hoje, enquanto leciona uma turma do aluno) | Abrir as **suas** sínteses, só para ler; exportar as **finalizadas**; eliminar os **seus rascunhos**. Nunca editar, finalizar nem derivar (uma nova versão precisa de um acompanhamento vigente que a ancore). Encontra-as em «Alunos acompanhados → Terminados», na linha do acompanhamento em que as preparou, e na história da «Evolução do aluno» (`AccompanimentNotice::previous`) — só as do próprio, e só enquanto as pode abrir. A ficha do aluno acompanhado continua fechada; eliminar um rascunho volta à lista dos terminados |
 | Antigos profissionais que **não são autores**, ou sem essa história; professores das turmas; responsável da organização; outra organização | Nada: 404 |
 
 Um rascunho cuja âncora terminou fica **só de leitura**, também para o autor que continua a acompanhar o aluno

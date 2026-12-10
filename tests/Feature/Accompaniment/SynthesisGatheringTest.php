@@ -10,14 +10,17 @@ use App\Models\Student;
 use App\Models\StudentGoal;
 use App\Models\TimetableActivity;
 use App\Models\User;
+use App\Services\Reporting\Export\ReportDocumentBuilder;
 use App\Services\Reporting\Source\AccompanimentSynthesisSource;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\View;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsDiaryTagFixtures;
 use Tests\Feature\Accompaniment\Concerns\BuildsSynthesisFixtures;
 use Tests\TestCase;
+use ZipArchive;
 
 /**
  * O QUE UMA SÍNTESE JUNTA (E13, contributo 1, decisão 1): por tipo de informação, só o
@@ -166,16 +169,80 @@ class SynthesisGatheringTest extends TestCase
         $report = $this->synthesisBy($this->author, $this->school, $this->student);
         $all = $this->everything($report);
 
-        $this->assertStringContainsString('ETIQUETA-DA-AUTORA', $all);
         $this->assertStringNotContainsString('ETIQUETA-DA-COLEGA', $all);
 
         $facts = $this->inTenant($this->school, fn () => app(AccompanimentSynthesisSource::class)->factsFor($report));
         $this->assertSame(2, collect($facts['tags'])->firstWhere('label', 'Reeducação da leitura')['sessions'] ?? null);
+        // As do sistema pelo nome; as pessoais só contadas (uma sessão da autora tem uma).
+        $this->assertSame(['Reeducação da leitura'], array_column($facts['tags'], 'label'));
+        $this->assertSame(1, $facts['personal_tag_sessions']);
 
-        // A colega lê as suas, e não as da autora.
+        // A colega conta as suas, sem as nomear, e não lê as da autora.
         $hers = $this->everything($this->synthesisBy($this->colleague, $this->school, $this->student));
-        $this->assertStringContainsString('ETIQUETA-DA-COLEGA', $hers);
+        $this->assertStringNotContainsString('ETIQUETA-DA-COLEGA', $hers);
         $this->assertStringNotContainsString('ETIQUETA-DA-AUTORA', $hers);
+        $this->assertStringContainsString('1 registo com etiquetas pessoais', $hers);
+    }
+
+    /**
+     * ETIQUETAS PESSOAIS: SÓ O DONO (§10.16). A síntese lê-a quem acompanha o aluno — o nome
+     * de uma etiqueta pessoal não chega ao texto, às tabelas, ao PDF, ao Word nem às props
+     * da página, nem para a autora nem para a outra profissional; chega a contagem.
+     */
+    #[Test]
+    public function a_personal_tag_is_counted_and_its_name_never_reaches_the_synthesis(): void
+    {
+        $report = $this->synthesisBy($this->author, $this->school, $this->student);
+        $url = "/acompanhamento/sinteses/{$report->ulid}";
+
+        $all = $this->everything($report);
+        $this->assertStringNotContainsString('ETIQUETA-DA-AUTORA', $all);
+        $this->assertStringContainsString('1 registo com etiquetas pessoais', $all);
+        $this->assertStringContainsString('"Registos com etiquetas pessoais","1"', $all);
+        $this->assertStringContainsString('Reeducação da leitura', $all);
+
+        $check = function () use ($report, $url): void {
+            foreach ([$this->author, $this->colleague] as $reader) {
+                $props = $this->propsJson($this->actAs($reader, $this->school)->get($url)->assertOk());
+                $this->assertStringNotContainsString('ETIQUETA-DA-AUTORA', $props);
+                $this->assertStringContainsString('1 registo com etiquetas pessoais', $props);
+
+                $docx = $this->actAs($reader, $this->school)->get("{$url}/word")->assertOk();
+                $xml = $this->docxText((string) $docx->getContent());
+                $this->assertStringNotContainsString('ETIQUETA-DA-AUTORA', $xml);
+                $this->assertStringContainsString('1 registo com etiquetas pessoais', $xml);
+
+                $this->actAs($reader, $this->school)->get("{$url}/pdf")->assertOk();
+            }
+
+            // O PDF imprime o HTML do mesmo documento.
+            $html = $this->inTenant($this->school, function () use ($report): string {
+                $fresh = Report::query()->with(['sections', 'author', 'student.identity', 'organization.identity'])->findOrFail($report->id);
+
+                return View::make('reports.document', ['document' => app(ReportDocumentBuilder::class)->build($fresh)])->render();
+            });
+            $this->assertStringNotContainsString('ETIQUETA-DA-AUTORA', $html);
+            $this->assertStringContainsString('1 registo com etiquetas pessoais', $html);
+        };
+
+        $check();
+
+        // Finalizada (documento congelado), o mesmo.
+        $this->actAs($this->author, $this->school)->post("{$url}/finalizar")->assertRedirect();
+        $check();
+    }
+
+    private function docxText(string $bytes): string
+    {
+        $path = tempnam(sys_get_temp_dir(), 'sintese');
+        file_put_contents($path, $bytes);
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($path));
+        $xml = (string) $zip->getFromName('word/document.xml');
+        $zip->close();
+        @unlink($path);
+
+        return $xml;
     }
 
     #[Test]
