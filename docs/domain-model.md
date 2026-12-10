@@ -1802,6 +1802,100 @@ numa conta pessoal, para a mesma conta, nunca por cima de um perfil que lá este
   mesmo prazo que se decidir para a identidade do aluno, §11). Nunca em pesquisas, notificações, emails, títulos
   de página nem `AiContext`.
 
+### 10.21 Caderneta pedagógica do aluno (contributo 1, decisão 6)
+
+Decisão do responsável do produto (2026-12-10; `docs/educacao-especial-contributos-docentes.md`, decisão 6 e a
+«caderneta interna»): uma **caderneta pedagógica partilhada** por aluno — anotações rápidas de conquistas,
+dificuldades, estratégias úteis e observações, com autoria, data, contexto e permissões. **Distinta** do diário de
+intervenção (§10.12, sessões de apoio), do caderno da turma (§10.7, o grupo, privado do autor) e dos lembretes
+pessoais. Nunca disponível automaticamente a todos os professores.
+
+**O registo** (`student_notebook_entries`, modelo `StudentNotebookEntry`). **Ancorado no aluno**, da organização —
+não de uma turma, de uma sessão nem de um acompanhamento. Cada registo tem:
+
+- **tipo** (`kind`, lista fechada, `StudentNotebookEntryKind`): conquista, dificuldade, estratégia útil, evolução
+  observada, participação, autonomia, outra observação pedagógica;
+- **texto curto** (`body`, até 1000 carateres, não vazio) **cifrado em repouso** (cast `encrypted`);
+- **data** (`occurred_on`): por omissão o **hoje da organização** (`Organization::today()`), editável, **nunca no
+  futuro**;
+- **contexto** (`context`, `StudentNotebookContext`): uma **turma** que o autor leciona hoje ao aluno sem ser
+  observador (`class_id`), o **acompanhamento** vigente do autor a esse aluno (`accompaniment_id`), ou **«geral»**.
+  Só se escolhe entre os contextos autorizados de quem escreve **no momento em que escreve**
+  (`StudentNotebookReader::contextsFor`); um contexto que deixou de o ser fica no registo (é história) e pode
+  manter-se ao editar. O contexto **não** abre nem fecha a leitura — isso é o âmbito;
+- **autor** (`author_id`) e **âmbito de partilha** (`scope`, `StudentNotebookScope`);
+- `lock_version` e `edited_at` (o bloqueio otimista e a marca de edição do conteúdo, a regra do caderno da turma) e
+  `deleted_at` (eliminar é soft delete).
+
+**O âmbito — escolha do autor, registo a registo.**
+
+| Âmbito | Quem lê, além do autor |
+|---|---|
+| `private` («Só eu») | ninguém |
+| `accompaniment` («Equipa de acompanhamento») | quem acompanha **hoje** o aluno (`Accompaniment::scopeCurrent`) |
+| `student_teachers` («Professores do aluno») | quem tem **hoje** uma relação com o aluno: leciona, sem ser observador, uma turma não arquivada em que ele tem inscrição ativa, ou acompanha-o hoje (`StudentAccess::writesStudentNotebook`, a mesma relação do perfil pedagógico) |
+
+Por omissão `private`. A escolha é **um toque** e o **último âmbito de cada autor fica lembrado**: o âmbito por
+omissão é o do último registo que esse autor criou na organização (`StudentNotebookReader::defaultScope`) —
+derivado, sem coluna nova, sem nada a exportar. **Nunca** «todos os professores da escola» e **nunca** por
+propagação automática: o âmbito nomeia uma relação com o aluno, e essa relação avalia-se **no momento da leitura**,
+sem cache. Um professor que deixa de lecionar o aluno deixa de ler os registos partilhados no pedido seguinte; quem
+começa a acompanhá-lo passa a ler os da equipa. Os observadores não leem nem escrevem (a mesma decisão do perfil).
+
+**Quem escreve, edita e elimina.** Escreve um registo novo quem tem **hoje** uma relação com o aluno
+(`StudentPolicy::writeStudentNotebook`). Abre a caderneta quem escreve hoje **ou** tem nela registos seus vivos
+(`StudentPolicy::openStudentNotebook`); a todos os outros — o responsável que não leciona nem acompanha, os
+observadores, o professor de outra turma, outra organização — 404, antes de qualquer validação. **Ninguém edita nem
+elimina o registo de outra pessoa** (`StudentNotebookEntryPolicy`, 404). O autor edita os seus enquanto trabalha
+hoje com o aluno; **depois de deixar de trabalhar com ele** (fim do acompanhamento, saída da turma) **lê só os
+seus**, e pode apenas **restringir a partilha** (descer de âmbito: `student_teachers` → `accompaniment` →
+`private`) ou **eliminar** — alargar a partilha ou mudar o texto exige uma relação de hoje. Estreitar a partilha
+não marca o registo como editado. Uma versão desatualizada recusa-se com a mensagem que diz para copiar o texto.
+
+**Tabela de leitura.** Quatro linhas novas em `StudentReadingTable`: `STUDENT_NOTEBOOK_OWN` (o autor, sempre),
+`STUDENT_NOTEBOOK_ACCOMPANIMENT` (quem acompanha hoje; não os professores da turma),
+`STUDENT_NOTEBOOK_STUDENT_TEACHERS` (quem tem hoje uma relação) e `STUDENT_NOTEBOOK_PRIVATE_OF_OTHERS` (ninguém).
+Toda a leitura passa por `StudentNotebookReader::visible` — nunca há uma consulta à caderneta sem o filtro do âmbito.
+
+**Onde se vê.** Uma página própria, `/acompanhamento/alunos/{aluno}/caderneta` (título genérico «Caderneta
+pedagógica»; módulo `accompaniment`): o registo rápido no topo — um campo de texto, o tipo em botões, «Partilhar
+com» em três botões, a data e o contexto já preenchidos —, pensado para **menos de 30 segundos no telemóvel**; por
+baixo, a lista **do mais recente para o mais antigo** (data do acontecimento, depois a da escrita), 25 por página,
+com **filtros por tipo, autor e contexto** e, em cada registo, o tipo, a data, o autor, o contexto e o **selo do
+âmbito**. O filtro de autor vai num código opaco (HMAC do id), nunca no id do utilizador. Na **ficha do aluno
+acompanhado** e na **«Evolução do aluno»** (com o módulo legível) um bloco «Caderneta pedagógica» mostra os três
+registos mais recentes que quem lê pode ler, o total e as portas «Novo registo» e «Abrir a caderneta». As quatro
+rotas estão em `AccompanimentRoutesAreClassifiedTest` e na matriz `StudentNotebookRouteMatrixTest`.
+
+**Sem notificações nem auditoria.** Nenhum email nem notificação sobre registos. Como no caderno da turma, **nenhum
+`audit_events`**: a auditoria da organização é lida pelo responsável, e um evento por registo expunha-lhe a
+existência e o ritmo das anotações sobre um aluno. Nada da caderneta entra em pesquisas, títulos de página nem em
+qualquer `AiContext` (`AccompanimentAiExclusionTest` procura `StudentNotebook`/`student_notebook` no código de IA e
+prova que o texto de um registo partilhado nunca chega a um pedido ao motor). Sem anexos, sem campos clínicos.
+
+**Encerramento de conta** (§11). Numa conta pessoal os registos da organização pessoal (eliminados incluídos)
+**saem com a identidade**. Numa instituição ficam, com a autoria: os partilhados continuam a servir a quem trabalha
+hoje com o aluno.
+
+**Esquema** (`2026_12_23_000100_create_student_notebook_entries_table`, aditiva): uma tabela nova, com chave para
+`accompaniments` (entra na lista `$later` de `AccompanimentMigrationTest`). Em MySQL, `CHECK` fecham o tipo, o
+âmbito e a coerência do contexto (turma ⇔ `class_id`, acompanhamento ⇔ `accompaniment_id`, geral ⇔ nenhum). A
+reversão recusa-se com registos gravados, também eliminados (rollback só de código). **Backup v41**: ver
+`docs/backup-schema.md` — viajam os registos vivos do exportador; restauram-se numa conta pessoal, para a mesma conta,
+nunca em duplicado; um contexto que o destino não tem passa a «geral».
+
+**Questões em aberto** (para decisão de produto):
+
+- O âmbito lembrado é o do último registo criado **na organização**, para todos os alunos. Se se preferir um por
+  aluno (por exemplo, «Equipa de acompanhamento» só para os alunos que acompanho), é uma consulta diferente, sem
+  mudar o esquema.
+- Os observadores das turmas não leem a caderneta. Se a leitura sem escrita lhes servir, é uma linha nova da tabela
+  de leitura (por omissão, só `student_teachers`).
+- Um registo «Equipa de acompanhamento» sobre um aluno que ninguém acompanha hoje fica, por agora, só com o autor —
+  e passa a ser lido por quem vier a acompanhá-lo (a relação avalia-se na leitura). O formulário di-lo nesse caso;
+  se se preferir impedir a escolha, é uma regra de validação.
+- Pesquisa no texto: não existe (o texto é cifrado); os filtros são por tipo, autor e contexto.
+
 ---
 
 ## 11. Arquivo e eliminação
