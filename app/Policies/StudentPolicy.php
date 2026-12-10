@@ -49,6 +49,20 @@ class StudentPolicy
     }
 
     /**
+     * Medidas ancoradas no aluno (E13, incremento F): ver a lista e criar uma medida
+     * nova. Quem tem hoje um acompanhamento vigente do aluno; a todos os outros — o
+     * responsável da instituição, os professores das turmas, quem já o acompanhou —
+     * responde como se o aluno não existisse. O que cada medida permite depois
+     * decide-o StudentMeasureAccess.
+     */
+    public function manageMeasures(User $user, Student $student): Response
+    {
+        return app(StudentAccess::class)->currentAccompaniment($user, $student) !== null
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
+    /**
      * Pode ser objeto de um acompanhamento criado pelo próprio (conta pessoal):
      * um aluno de uma turma que o utilizador leciona. Numa instituição quem
      * escolhe o aluno é o responsável, que não passa por aqui.

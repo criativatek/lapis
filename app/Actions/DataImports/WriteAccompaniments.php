@@ -5,8 +5,14 @@ namespace App\Actions\DataImports;
 use App\Actions\DataImports\Concerns\ResolvesWrittenReferences;
 use App\Models\Accompaniment;
 use App\Models\AccompanimentResponsibility;
+use App\Models\Intervention;
+use App\Models\InterventionDescriptionSource;
+use App\Models\InterventionDomainRelation;
+use App\Models\InterventionReview;
+use App\Models\InterventionTargetType;
 use App\Models\Organization;
 use App\Models\Student;
+use App\Models\Subject;
 use App\Models\User;
 use App\Services\StudentEnrollmentService;
 use Illuminate\Support\Carbon;
@@ -27,6 +33,15 @@ use Illuminate\Support\Carbon;
 class WriteAccompaniments
 {
     use ResolvesWrittenReferences;
+
+    /**
+     * O id escrito de cada acompanhamento NOVO, pelo ulid do ficheiro — as medidas
+     * ancoradas no aluno (schema v35) encontram aqui o seu, mesmo quando o ulid não
+     * pôde ser preservado.
+     *
+     * @var array<string, int>
+     */
+    private array $writtenBySourceUlid = [];
 
     public function __construct(protected StudentEnrollmentService $students) {}
 
@@ -76,6 +91,114 @@ class WriteAccompaniments
                 'ended_by' => $detail['ended_at'] === null ? null : $actor->getKey(),
             ]);
             $accompaniment->save();
+            $this->writtenBySourceUlid[(string) $row['ulid']] = (int) $accompaniment->getKey();
+            $created++;
+        }
+
+        return $created;
+    }
+
+    /**
+     * Schema v35 (E13, incremento F) — as medidas ancoradas no aluno, depois dos seus
+     * acompanhamentos. Só as `new` do plano (pessoal, a mesma conta); a autoria e as
+     * revisões passam a ser da conta que restaura — a única que existe numa conta
+     * pessoal —, a estampa e o nível copiam-se TAL COMO ESTÃO (nunca se recalculam),
+     * as disciplinas resolvem-se pelo ulid (uma que o destino não tem não se
+     * restaura) e os responsáveis nomeados não viajam. Nunca disponível para
+     * relatórios. Devolve quantas medidas escreveu.
+     *
+     * @param  array<int, array<string, mixed>>  $rows  as linhas do plano (`accompaniment_measures`), só percorridas
+     * @param  array<int, array<string, mixed>>  $canonical  as linhas de `accompaniments` (com `measures`)
+     * @param  array<string, int>  $subjectsByUlid
+     */
+    public function writeMeasures(array $rows, array $canonical, array $subjectsByUlid, User $actor): int
+    {
+        $details = collect($canonical)->flatMap(fn (array $row): array => $row['measures'] ?? [])->keyBy('ulid');
+        $created = 0;
+
+        foreach ($rows as $row) {
+            if ($row['classification'] !== 'new') {
+                continue;
+            }
+
+            $detail = $details->get($row['ulid']);
+            $accompanimentId = $row['existing_accompaniment_id'] ?? $this->writtenBySourceUlid[(string) $row['accompaniment_ulid']] ?? null;
+            $accompaniment = $accompanimentId === null ? null : Accompaniment::query()->whereKey((int) $accompanimentId)->first();
+
+            if ($detail === null || $accompaniment === null || (int) $accompaniment->user_id !== (int) $actor->getKey()) {
+                continue;
+            }
+
+            $measure = new Intervention;
+            $measure->forceFill([
+                'ulid' => $this->writableUlid($row),
+                'class_id' => null,
+                'student_id' => $accompaniment->student_id,
+                'accompaniment_id' => $accompaniment->getKey(),
+                'enrollment_id' => null,
+                'target_type' => InterventionTargetType::Student,
+                'domain_relation' => InterventionDomainRelation::None,
+                'intervention_type' => $detail['intervention_type'],
+                'intervention_type_label' => $detail['intervention_type_label'],
+                'purpose' => $detail['purpose'],
+                'motive_code' => $detail['motive_code'],
+                'motive_label' => $detail['motive_label'],
+                'strategy_code' => $detail['strategy_code'],
+                'strategy_label' => $detail['strategy_label'],
+                'objective' => $detail['objective'],
+                'frequency' => $detail['frequency'],
+                'tracking_indicator' => $detail['tracking_indicator'],
+                'application_context' => $detail['application_context'],
+                'class_guidance' => $detail['class_guidance'] ?? null,
+                'title' => $detail['title'],
+                'description' => $detail['description'],
+                'description_source' => InterventionDescriptionSource::Manual,
+                'status' => $detail['status'],
+                'started_on' => $detail['started_on'],
+                'expected_end_on' => $detail['expected_end_on'],
+                'review_on' => $detail['review_on'],
+                'concluded_on' => $detail['concluded_on'],
+                'support_measure_level' => $detail['support_measure_level'],
+                'support_measure_code' => $detail['support_measure_code'],
+                'evaluation_adaptation_code' => $detail['evaluation_adaptation_code'],
+                'legal_mapping_source' => $detail['legal_mapping_source'],
+                'legal_framework_code' => $detail['legal_framework_code'],
+                'available_for_reports' => false,
+                'include_in_report' => false,
+                'created_by' => $actor->getKey(),
+            ])->save();
+
+            foreach ($detail['support_measures'] as $pair) {
+                $measure->supportMeasures()->create([
+                    'support_measure_level' => $pair['level'],
+                    'support_measure_code' => $pair['code'],
+                    'legal_mapping_source' => $pair['legal_mapping_source'],
+                    'legal_framework_code' => $pair['legal_framework_code'],
+                ]);
+            }
+
+            $subjectIds = array_values(array_filter(array_map(
+                fn (string $ulid): ?int => $subjectsByUlid[$ulid] ?? (($id = Subject::query()->where('ulid', $ulid)->value('id')) === null ? null : (int) $id),
+                $detail['subject_ulids'],
+            )));
+            $measure->subjects()->sync(array_values(array_unique($subjectIds)));
+
+            foreach ($detail['reviews'] as $review) {
+                $taken = InterventionReview::query()->withoutGlobalScopes()->where('ulid', $review['ulid'])->exists();
+                $written = new InterventionReview;
+                $written->forceFill([
+                    'ulid' => $taken ? null : $review['ulid'],
+                    'intervention_id' => $measure->getKey(),
+                    'reviewed_on' => $review['reviewed_on'],
+                    'effectiveness' => $review['effectiveness'],
+                    'implementation' => $review['implementation'],
+                    'adequacy' => $review['adequacy'],
+                    'decision' => $review['decision'],
+                    'notes' => $review['notes'],
+                    'reviewed_by' => $actor->getKey(),
+                ])->save();
+            }
+
             $created++;
         }
 

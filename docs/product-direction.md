@@ -1082,6 +1082,13 @@ de aluno. A preparação do ano de quem só acompanha deixa disciplinas, turma e
 recolhido, «Só se for lecionar turmas». O botão de fechar dos diálogos ganha área de toque de 44 px no
 telemóvel, e a vigência dos blocos do horário lê-se em datas portuguesas.
 
+**0.233.0 — medidas do aluno (incremento F).** Uma medida pode ter como âncora a turma (como sempre) ou o
+aluno num acompanhamento; é o mesmo registo de Estratégias e Medidas, com o mesmo formulário, enquadramento
+legal pela data de início e revisões. Quem acompanha o aluno escreve; os professores das turmas leem o que
+se aplica à sua disciplina (designação, estratégias, adaptações em aula e à avaliação), nunca o
+fundamento nem as revisões; ninguém duplica. Uma medida de um acompanhamento terminado só se retoma por
+ato expresso («Continuar esta medida»).
+
 ### 8.9 Decisões de 2026-12-09 (consolidação) — Decidido
 
 Respondem às duas questões deixadas «por decidir» em 0.229.0 e a uma terceira, sobre o aviso de apoio

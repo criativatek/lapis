@@ -537,7 +537,10 @@ hoje são valores em memória.
 - **`interventions`**: o raciocínio do professor (necessidade, estratégia,
   objetivo, revisão), para um aluno, um grupo de alunos ou a turma
   (`target_type`). Estados: `new`, `in_progress`, `concluded`, `suspended`,
-  `cancelled`. Tem eliminação lógica e autor.
+  `cancelled`. Tem eliminação lógica e autor. **Duas âncoras, exclusivas**
+  (incremento F, §10.14): a turma (`class_id`, como sempre) ou o aluno num
+  acompanhamento (`student_id` + `accompaniment_id`, `class_id` nulo). Uma só
+  tabela, um só formulário: não há «medidas de Educação Especial» à parte.
 - **`intervention_enrollment`**: os alunos de uma medida de grupo.
 - **`intervention_support_measures`**: as medidas do catálogo legal associadas,
   com o nível e a versão do enquadramento sob a qual foram decididas.
@@ -563,7 +566,10 @@ linhas antigas sem pivô); grupo → só os participantes; turma → todas as
 inscrições. Todos os leitores por aluno a usam (relatório individual, «Evolução
 do aluno» e, a partir dela, o contexto de IA e os alertas, o relatório de turma,
 a deteção de duplicados `ActiveSupportMeasures`, a pré-visualização da
-importação, o Mapa de Medidas).
+importação, o Mapa de Medidas). Uma medida ancorada no aluno não nomeia
+inscrições e nunca é alcançada por esta regra: lê-se do lado da turma por
+`StudentAnchoredMeasures` (§10.14). `ActiveSupportMeasures` considera também a
+medida viva ancorada no mesmo aluno, para a turma não criar uma segunda.
 
 **Fim de vigência.** `interventions.expected_end_on` é escrito pelos formulários
 (opcional, nunca antes de `started_on`). Passada a data a medida **não fecha**:
@@ -580,7 +586,9 @@ suspensas e canceladas ficam de fora. Com a data do elemento de avaliação cont
 a medida já iniciada e cuja vigência não tinha terminado; sem data (ou no
 documento da turma) a referência é hoje. Só designações do catálogo; nunca
 motivo, objetivo, descrição nem notas. Uma adaptação da turma inteira vem à
-parte e não entra na contagem de alunos.
+parte e não entra na contagem de alunos. Inclui, no aviso dentro da aplicação, as
+adaptações das medidas ancoradas no aluno que se aplicam à turma (§10.14); o
+documento impresso (`respectReportFlag`) leva só as da turma.
 - **`report_library_entries`**: biblioteca de dificuldades, estratégias e
   objetivos, partilhada com os Relatórios. A medida guarda cópia do texto
   escolhido, não uma ligação.
@@ -1173,6 +1181,79 @@ no número de alunos.
 - Nenhuma métrica de volume, nenhuma pontuação, nenhuma comparação.
 
 ---
+
+### 10.14 Medidas independentes da turma (E13, incremento F)
+
+Uma medida, estratégia ou adaptação ligada **diretamente a um aluno**, no contexto
+de um acompanhamento. É a mesma `Intervention` das «Estratégias e Medidas» (§10.1),
+com a outra âncora — não uma segunda entidade.
+
+**Esquema** (`2026_12_16_000100_anchor_interventions_on_accompaniments`, aditiva):
+
+- `interventions.class_id` passa a nulo; `student_id` e `accompaniment_id`, nulos,
+  com chave `restrict`. A CHECK `interventions_anchor_check` (só MySQL) exige
+  exatamente uma âncora: turma (`class_id` e nenhum dos outros) **ou** aluno
+  (`student_id` + `accompaniment_id`, sem `class_id`, sem `enrollment_id`, alvo
+  `student`). Nenhuma linha existente é reescrita; a reversão recusa-se com
+  medidas ancoradas no aluno gravadas.
+- `application_context` (contexto curto, até 200) e `class_guidance` («Adaptações
+  necessárias em aula», até 300, o que a turma lê primeiro) — texto livre
+  **cifrado** em repouso.
+- `intervention_subjects` (pivô puro): as disciplinas da organização a que a medida
+  se aplica; nenhuma = todas.
+- `intervention_responsibles` (pivô puro): os profissionais, nomeados, que também
+  a implementam — só quem acompanha hoje o aluno ou leciona (sem ser observador)
+  uma turma em que ele está inscrito. Nunca nomes em texto.
+
+Tudo o resto reutiliza-se: fundamento (`motive_*`, descrição), objetivo,
+estratégia, vigência (`started_on`, `expected_end_on`), data de revisão
+(`review_on`), enquadramento legal pela data de início
+(`LegalFrameworkResolver::for(organização, started_on)`, estampado em
+`legal_framework_code` — uma medida de dezembro de 2026 fica na redação de 2018,
+uma de janeiro de 2027 na de 2027) e as revisões (`intervention_reviews`, D11).
+`available_for_reports` é sempre falso: nada disto alimenta relatórios.
+
+**Quem** (`StudentPolicy::manageMeasures`, `StudentMeasureAccess`; 404 a todos os
+outros, nunca 403):
+
+| | Quem acompanha hoje o aluno | Professores das turmas do aluno (observadores incluídos) | Responsável sem acompanhamento, membro sem relação, outra organização |
+|---|---|---|---|
+| Criar, editar, rever, estado, eliminar (medida viva) | Sim | Não (mantêm as suas medidas da turma) | Não |
+| Designação, nível, estado, datas, estratégia, contexto, disciplinas, responsáveis, adaptações, «em aula» | Sim | Sim, se a medida se aplica à turma (`ANCHORED_MEASURES`) | Não |
+| Motivo, descrição, objetivo, frequência, indicador, revisões | Sim (`ANCHORED_MEASURE_DETAIL`) | Não | Não |
+| História de acompanhamentos terminados | Sim, só leitura (`ANCHORED_MEASURE_HISTORY`) | Não | Não |
+
+Uma medida **aplica-se a uma turma** (`StudentAnchoredMeasures`) quando é **viva**
+(o acompanhamento a que está ancorada está em vigor), **ativa** («Planeada» ou «Em
+curso», vigência por terminar), o aluno tem inscrição **ativa** na turma e a medida
+não restringe disciplinas, ou nomeia a da turma, ou nomeia como responsável quem lê.
+
+**Onde se lê.** Quem acompanha: «Medidas e adaptações» e a ficha do aluno (com as
+medidas da turma, como antes, e o mapa de adaptações à avaliação de todas as
+origens, `AssessmentAdaptations::forStudent`), e a página própria
+`/acompanhamento/alunos/{aluno}/medidas` — o mesmo formulário de `interventions/Show`
+em modo «acompanhamento». As medidas a rever entram na visão geral com ligação
+direta à medida. Os professores da turma: grupo só leitura «Medidas do
+acompanhamento do aluno» nas «Estratégias e Medidas» e no Mapa de Medidas (só no
+ecrã; o PDF e a impressão levam só as da turma), o mapa de adaptações à avaliação
+da turma, o aviso das adaptações nos elementos (`AssessmentAdaptations`, fonte
+única) e a «consulta rápida» na «Evolução do aluno». **Uma medida, muitos
+leitores**: nunca se copia para a turma.
+
+**Fim do acompanhamento e continuidade (D8).** Terminado o acompanhamento, as suas
+medidas ficam como história, com a autoria. Quem acompanhar depois o mesmo aluno
+lê-as e pode, por um gesto expresso, «Continuar esta medida»: a **mesma** medida
+volta a ancorar-se no acompanhamento vigente de quem a continua (autoria, datas,
+enquadramento e revisões ficam; o acompanhamento anterior fica na auditoria,
+`intervention.continued`). Nunca há renovação automática; uma medida concluída ou
+suspensa não se continua.
+
+**Privacidade.** Auditoria com ids e decisões, resumo fixo, nunca texto nem nome
+(`InterventionAuditProperties`). Nada em emails, notificações, pesquisa, títulos de
+página nem IA (`AccompanimentAiExclusionTest`). Exportação pessoal, restauro e
+encerramento: [backup-schema.md](backup-schema.md) (v35); no encerramento de uma
+conta pessoal os textos das medidas e as notas das revisões apagam-se (ficam
+códigos, datas, enquadramento e decisões).
 
 ## 11. Arquivo e eliminação
 

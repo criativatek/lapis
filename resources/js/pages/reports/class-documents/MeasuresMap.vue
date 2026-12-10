@@ -58,6 +58,16 @@ type MeasuresMapDocument = {
     is_empty: boolean;
     /** Só existe quando a secção foi pedida. */
     adaptations?: AdaptationsSection;
+    /**
+     * «Medidas do acompanhamento do aluno» (E13, incremento F): só no ecrã e só quando
+     * as há — medidas ligadas diretamente ao aluno que se aplicam a esta turma. Só
+     * designações, só leitura.
+     */
+    accompaniment_measures?: {
+        title: string;
+        students: { number: number | null; name: string; measures: string[] }[];
+        criteria: string;
+    };
 };
 
 type ColumnKey = 'implemented' | 'planned';
@@ -407,6 +417,19 @@ function studentHeading(student: StudentRow): string {
                         </ul>
                     </template>
                     <p class="text-xs text-muted-foreground">{{ document.adaptations.criteria }}</p>
+                </section>
+
+                <section v-if="document.accompaniment_measures" class="mt-8 space-y-3 print:hidden" data-testid="accompaniment-measures-section">
+                    <h2 class="text-[0.95rem] leading-snug font-semibold">{{ document.accompaniment_measures.title }}</h2>
+                    <ul class="divide-y divide-border border-y border-border">
+                        <li v-for="(student, index) in document.accompaniment_measures.students" :key="index" class="grid gap-1 py-2 text-sm sm:grid-cols-[minmax(0,14rem)_1fr]">
+                            <span class="font-medium"><span v-if="student.number !== null" class="tabular-nums">{{ student.number }}. </span>{{ student.name }}</span>
+                            <ul class="space-y-0.5">
+                                <li v-for="measure in student.measures" :key="measure">{{ measure }}</li>
+                            </ul>
+                        </li>
+                    </ul>
+                    <p class="text-xs text-muted-foreground">{{ document.accompaniment_measures.criteria }}</p>
                 </section>
 
                 <div class="mt-10 space-y-1 border-t border-border pt-4 text-xs text-muted-foreground">

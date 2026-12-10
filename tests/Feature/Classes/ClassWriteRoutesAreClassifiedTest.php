@@ -60,6 +60,14 @@ class ClassWriteRoutesAreClassifiedTest extends TestCase
         'assessment-moments.rectify' => 'manageAssessmentMoments — AssessmentMomentObserverTest',
         'evaluation-sheets.inovar.confirm' => 'manageAssessmentMoments — EvaluationSheetInovarExportTest',
         'classifications.rectify' => 'ClassificationPolicy::rectify (RectificationAccess) — ClassWriteAccessConsultationTest',
+        // Medidas ancoradas no aluno (E13, incremento F): `{intervention}` sem turma; escreve
+        // quem acompanha hoje o aluno — StudentMeasureAccess — StudentAnchoredMeasuresTest.
+        // Uma medida da turma responde 404 por estas rotas.
+        'accompaniment.measures.update' => 'StudentMeasureAccess::mayWrite — StudentAnchoredMeasuresTest',
+        'accompaniment.measures.status' => 'StudentMeasureAccess::mayWrite — StudentAnchoredMeasuresTest',
+        'accompaniment.measures.reviews.store' => 'StudentMeasureAccess::mayWrite — StudentAnchoredMeasuresTest',
+        'accompaniment.measures.continue' => 'StudentMeasureAccess::mayContinue — StudentAnchoredMeasuresTest',
+        'accompaniment.measures.destroy' => 'StudentMeasureAccess::mayWrite — StudentAnchoredMeasuresTest',
     ];
 
     /**

@@ -40,6 +40,10 @@ class AccompanimentMigrationTest extends TestCase
     public function the_reversal_works_on_an_empty_table_and_up_is_idempotent(): void
     {
         $migration = $this->migration();
+        // A migração posterior das medidas ancoradas no aluno (incremento F) tem uma
+        // chave para `accompaniments`: sai primeiro e volta depois, como num rollback real.
+        $anchored = require base_path('database/migrations/2026_12_16_000100_anchor_interventions_on_accompaniments.php');
+        $anchored->down();
 
         $migration->down();
         $this->assertFalse(Schema::hasTable('accompaniments'));
@@ -47,5 +51,8 @@ class AccompanimentMigrationTest extends TestCase
         $migration->up();
         $migration->up();
         $this->assertTrue(Schema::hasTable('accompaniments'));
+
+        $anchored->up();
+        $this->assertTrue(Schema::hasColumn('interventions', 'accompaniment_id'));
     }
 }

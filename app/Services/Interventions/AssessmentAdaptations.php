@@ -3,14 +3,17 @@
 namespace App\Services\Interventions;
 
 use App\Models\Enrollment;
+use App\Models\EnrollmentStatus;
 use App\Models\Intervention;
 use App\Models\InterventionStatus;
 use App\Models\InterventionTargetType;
 use App\Models\SchoolClass;
+use App\Models\Student;
 use App\Models\SupportMeasureCode;
 use App\Support\Interventions\InterventionLegalFramework;
 use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\MeasuresReachingEnrollment;
+use App\Support\Interventions\StudentAnchoredMeasures;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -49,7 +52,10 @@ class AssessmentAdaptations
     /** @var array<string, InterventionLegalFramework> */
     private array $frameworkByDate = [];
 
-    public function __construct(private readonly LegalFrameworkResolver $frameworks) {}
+    public function __construct(
+        private readonly LegalFrameworkResolver $frameworks,
+        private readonly AnchoredMeasuresForClass $anchored,
+    ) {}
 
     /**
      * Códigos legais que são, eles próprios, uma adaptação.
@@ -74,50 +80,10 @@ class AssessmentAdaptations
         bool $respectReportFlag = false,
         bool $elementDated = false,
     ): array {
-        $reference = ($on ?? Carbon::now())->copy()->startOfDay();
-        $class->loadMissing('organization');
+        [$byEnrollment, $classWide] = $this->collect($class, $on, $respectReportFlag, $elementDated);
 
-        $interventions = Intervention::query()
-            ->forClass($class->getKey())
-            ->whereIn('status', [InterventionStatus::New->value, InterventionStatus::InProgress->value])
-            ->when($respectReportFlag, fn ($query) => $query->where('available_for_reports', true))
-            ->when($elementDated, fn ($query) => $query->whereDate('started_on', '<=', $reference))
-            ->where(fn ($query) => $query
-                ->whereNull('expected_end_on')
-                ->orWhereDate('expected_end_on', '>=', $reference))
-            ->where(fn ($query) => $query
-                ->whereNotNull('evaluation_adaptation_code')
-                ->orWhereIn('support_measure_code', $this->adaptationMeasureValues())
-                ->orWhereHas('supportMeasures', fn ($measures) => $measures
-                    ->whereIn('support_measure_code', $this->adaptationMeasureValues())))
-            ->with(['participants:enrollments.id', 'supportMeasures'])
-            ->get();
-
-        if ($interventions->isEmpty()) {
+        if ($byEnrollment === [] && $classWide === []) {
             return ['count' => 0, 'students' => [], 'class_wide' => []];
-        }
-
-        $classWide = [];
-        $byEnrollment = [];
-
-        foreach ($interventions as $intervention) {
-            $designations = $this->designations($class, $intervention);
-
-            if ($designations === []) {
-                continue;
-            }
-
-            if ($intervention->target_type === InterventionTargetType::SchoolClass) {
-                array_push($classWide, ...$designations);
-
-                continue;
-            }
-
-            foreach (MeasuresReachingEnrollment::participantIds($intervention) as $enrollmentId) {
-                foreach ($designations as $designation) {
-                    $byEnrollment[$enrollmentId][$designation] = true;
-                }
-            }
         }
 
         // Quem está na turma hoje: uma adaptação de quem já saiu não é um
@@ -147,11 +113,187 @@ class AssessmentAdaptations
     }
 
     /**
+     * O cálculo único: as designações por inscrição e as da turma inteira.
+     *
+     * @return array{0: array<int, array<string, true>>, 1: list<string>}
+     */
+    protected function collect(SchoolClass $class, ?CarbonInterface $on, bool $respectReportFlag, bool $elementDated, bool $withAnchored = true): array
+    {
+        $reference = ($on ?? Carbon::now())->copy()->startOfDay();
+        $class->loadMissing('organization');
+
+        $interventions = Intervention::query()
+            ->forClass($class->getKey())
+            ->whereIn('status', [InterventionStatus::New->value, InterventionStatus::InProgress->value])
+            ->when($respectReportFlag, fn ($query) => $query->where('available_for_reports', true))
+            ->when($elementDated, fn ($query) => $query->whereDate('started_on', '<=', $reference))
+            ->where(fn ($query) => $query
+                ->whereNull('expected_end_on')
+                ->orWhereDate('expected_end_on', '>=', $reference))
+            ->where(fn ($query) => $query
+                ->whereNotNull('evaluation_adaptation_code')
+                ->orWhereIn('support_measure_code', $this->adaptationMeasureValues())
+                ->orWhereHas('supportMeasures', fn ($measures) => $measures
+                    ->whereIn('support_measure_code', $this->adaptationMeasureValues())))
+            ->with(['participants:enrollments.id', 'supportMeasures'])
+            ->get();
+
+        // AS ADAPTAÇÕES LIGADAS AO ALUNO NUM ACOMPANHAMENTO (E13, incremento F): a mesma
+        // regra (estado, vigência, data do elemento) e só as que se aplicam a esta
+        // turma. Só no aviso dentro da aplicação: o documento impresso
+        // (`respectReportFlag`) leva só as medidas da turma, como os relatórios.
+        $anchored = $respectReportFlag || ! $withAnchored ? [] : $this->anchoredAdaptations($class, $reference, $elementDated);
+
+        if ($interventions->isEmpty() && $anchored === []) {
+            return [[], []];
+        }
+
+        $classWide = [];
+        $byEnrollment = $anchored;
+
+        foreach ($interventions as $intervention) {
+            $designations = $this->designations($class, $intervention);
+
+            if ($designations === []) {
+                continue;
+            }
+
+            if ($intervention->target_type === InterventionTargetType::SchoolClass) {
+                array_push($classWide, ...$designations);
+
+                continue;
+            }
+
+            foreach (MeasuresReachingEnrollment::participantIds($intervention) as $enrollmentId) {
+                foreach ($designations as $designation) {
+                    $byEnrollment[$enrollmentId][$designation] = true;
+                }
+            }
+        }
+
+        return [$byEnrollment, $classWide];
+    }
+
+    /**
+     * As adaptações à avaliação de UM aluno nesta turma — as da turma (individual,
+     * grupo, turma inteira) e as ligadas ao aluno no acompanhamento que se aplicam a
+     * ela (E13, incremento F) —, só as designações. A «consulta rápida» da Evolução do
+     * aluno lê daqui, a mesma fonte do aviso.
+     *
+     * @return list<string>
+     */
+    public function forEnrollment(SchoolClass $class, Enrollment $enrollment, ?CarbonInterface $on = null): array
+    {
+        [$byEnrollment, $classWide] = $this->collect($class, $on, false, false);
+
+        return $this->sorted([...array_map('strval', array_keys($byEnrollment[(int) $enrollment->getKey()] ?? [])), ...$classWide]);
+    }
+
+    /**
+     * O MAPA DE ADAPTAÇÕES AO PROCESSO DE AVALIAÇÃO de um aluno, para quem o acompanha
+     * hoje (página do aluno no acompanhamento): por cada turma em que está inscrito, as
+     * adaptações das medidas da turma (a mesma recolha do aviso, sem as do
+     * acompanhamento) e, à parte, as ligadas ao aluno no acompanhamento, com o âmbito
+     * (disciplinas, contexto) e a vigência. Só designações — nunca motivo nem notas.
+     * Uma consulta por turma do aluno, mais duas.
+     *
+     * @return list<array{designation: string, scope: string, anchor: string, started_on: string|null, expected_end_on: string|null}>
+     */
+    public function forStudent(Student $student, ?CarbonInterface $on = null): array
+    {
+        $rows = [];
+        $enrollments = $student->enrollments()
+            ->where('status', EnrollmentStatus::Active)
+            ->with(['schoolClass.subject', 'schoolClass.organization'])
+            ->get();
+
+        foreach ($enrollments as $enrollment) {
+            $class = $enrollment->schoolClass;
+            [$byEnrollment, $classWide] = $this->collect($class, $on, false, false, withAnchored: false);
+
+            foreach ($this->sorted([...array_map('strval', array_keys($byEnrollment[(int) $enrollment->getKey()] ?? [])), ...$classWide]) as $designation) {
+                $rows[] = ['designation' => $designation, 'scope' => $class->label.' · '.$class->subject->name, 'anchor' => 'class', 'started_on' => null, 'expected_end_on' => null];
+            }
+        }
+
+        $query = Intervention::query()->where('student_id', $student->getKey());
+        $today = ($on ?? Carbon::now())->copy()->startOfDay();
+        StudentAnchoredMeasures::constrainLive($query);
+        StudentAnchoredMeasures::constrainActive($query, $today);
+        $anchored = $query->with(['supportMeasures', 'subjects:id,name'])->orderBy('started_on')->orderBy('id')->get();
+        $student->loadMissing('organization');
+
+        foreach ($anchored as $intervention) {
+            $framework = $this->frameworkByDate[$intervention->started_on->toDateString()] ??= $this->frameworks->for($student->organization, $intervention->started_on);
+            $scope = $intervention->subjects->isEmpty() ? (string) __('Todas as disciplinas') : $intervention->subjects->pluck('name')->implode(', ');
+
+            if ($intervention->application_context !== null) {
+                $scope .= ' · '.$intervention->application_context;
+            }
+
+            foreach ($this->labelsUnder($framework, $intervention) as $designation) {
+                $rows[] = [
+                    'designation' => $designation,
+                    'scope' => $scope,
+                    'anchor' => 'accompaniment',
+                    'started_on' => $intervention->started_on->toDateString(),
+                    'expected_end_on' => $intervention->expected_end_on?->toDateString(),
+                ];
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * As adaptações das medidas ancoradas no aluno que se aplicam a esta turma, por id
+     * de inscrição ATIVA na turma. Duas consultas, qualquer que seja o tamanho da turma.
+     *
+     * @return array<int, array<string, true>>
+     */
+    protected function anchoredAdaptations(SchoolClass $class, CarbonInterface $reference, bool $elementDated): array
+    {
+        $measures = $this->anchored->measures($class, on: $reference)
+            ->filter(fn (Intervention $intervention): bool => ! $elementDated || ! $intervention->started_on->isAfter($reference));
+
+        if ($measures->isEmpty()) {
+            return [];
+        }
+
+        $enrollments = $class->activeEnrollments()
+            ->whereIn('student_id', $measures->pluck('student_id')->unique()->values()->all())
+            ->pluck('id', 'student_id');
+        $byEnrollment = [];
+
+        foreach ($measures as $intervention) {
+            $enrollmentId = $enrollments->get((int) $intervention->student_id);
+
+            if ($enrollmentId === null) {
+                continue;
+            }
+
+            foreach ($this->designations($class, $intervention) as $designation) {
+                $byEnrollment[(int) $enrollmentId][$designation] = true;
+            }
+        }
+
+        return $byEnrollment;
+    }
+
+    /**
      * As designações do catálogo desta medida, nunca texto do professor.
      *
      * @return list<string>
      */
     protected function designations(SchoolClass $class, Intervention $intervention): array
+    {
+        return $this->labelsUnder($this->frameworkFor($class, $intervention), $intervention);
+    }
+
+    /**
+     * @return list<string>
+     */
+    protected function labelsUnder(InterventionLegalFramework $framework, Intervention $intervention): array
     {
         $labels = [];
 
@@ -169,7 +311,7 @@ class AssessmentAdaptations
             if (in_array($code, self::ADAPTATION_MEASURES, true)) {
                 // Na redação da lei da data de início da própria medida: uma
                 // medida de 2026 lê-se como em 2026, uma de 2027 como em 2027.
-                $labels[] = $this->frameworkFor($class, $intervention)->measureLabel($code);
+                $labels[] = $framework->measureLabel($code);
             }
         }
 

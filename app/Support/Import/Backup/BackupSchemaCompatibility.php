@@ -7,7 +7,14 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (34) is what GenerateDataExport writes today. Version 34 (E13, incremento D) extends the
+ * CURRENT (35) is what GenerateDataExport writes today. Version 35 (E13, incremento F) adds, to each of
+ * the exporter's own `accompaniments`, the measures ANCHORED ON THE STUDENT in that accompaniment
+ * (`accompaniments[].measures[]`: the measure's own fields, its legal framing and stamp, the subjects it
+ * applies to by ulid, the short `application_context`, and its `reviews[]`). Restorable only with its
+ * accompaniment — into a PERSONAL organization, for the same account; in an institution they are
+ * `unsupported`, with the reason. The named responsible professionals do not travel (they are the
+ * destination's state). Absent in a backup ≤34 ⇒ none, never an error; v35 is refused by earlier code
+ * (unsupported newer), which would otherwise drop them in silence. Version 34 (E13, incremento D) extends the
  * exporter's own `timetable_activities` and `timetable_activity_occurrences`: a support's `modality`, `location`
  * and `participants` (student, entry and exit dates), and the intervention diary on each session —
  * `duration_minutes`, `next_steps`, `share_next_steps`, `not_held_reason`, `rescheduled_from_ulid`,
@@ -219,7 +226,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 34;
+    public const int CURRENT = 35;
 
     public const int MINIMUM_SUPPORTED = 2;
 

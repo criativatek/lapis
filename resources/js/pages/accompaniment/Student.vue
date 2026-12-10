@@ -66,6 +66,8 @@ export type Props = {
     };
     classes: ClassRow[];
     measures: MeasureRow[];
+    /** O mapa de adaptações ao processo de avaliação (incremento F): da turma e do acompanhamento. */
+    assessmentAdaptations?: { designation: string; scope: string; anchor: 'class' | 'accompaniment'; started_on: string | null; expected_end_on: string | null }[];
     accompaniments: HistoryRow[];
     /** Apoios previstos e intervenções realizadas: a fatia DESTE aluno (incremento D). */
     supports?: SupportRow[];
@@ -153,9 +155,38 @@ function date(value: string): string {
                     Medidas, estratégias e adaptações ativas
                     <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
                 </summary>
-                <div class="px-4 pb-4">
+                <div class="space-y-3 px-4 pb-4">
                     <p v-if="measures.length === 0" class="text-sm text-muted-foreground">Não há medidas, estratégias ou adaptações ativas registadas.</p>
                     <MeasureList v-else :measures="measures" />
+                    <div v-if="assessmentAdaptations && assessmentAdaptations.length > 0" class="space-y-1" data-testid="assessment-adaptations-map">
+                        <h3 class="text-sm font-semibold">Adaptações ao processo de avaliação</h3>
+                        <ul class="divide-y divide-border text-sm">
+                            <li v-for="(row, index) in assessmentAdaptations" :key="index" class="py-1.5">
+                                <span class="font-medium">{{ row.designation }}</span>
+                                <span class="text-muted-foreground"> · {{ row.scope }}</span>
+                                <span v-if="row.expected_end_on" class="text-muted-foreground"> · até {{ row.expected_end_on.split('-').reverse().join('/') }}</span>
+                            </li>
+                        </ul>
+                    </div>
+                    <!-- Medidas ligadas diretamente ao aluno (incremento F): criam-se, revêem-se
+                         e continuam-se na página própria, com o formulário das «Estratégias e
+                         Medidas». -->
+                    <div class="flex flex-wrap gap-2">
+                        <Link
+                            :href="`/acompanhamento/alunos/${student.ulid}/medidas`"
+                            class="inline-flex min-h-11 items-center rounded-md border border-primary px-3 text-sm font-medium text-primary hover:bg-primary/5"
+                            data-testid="new-measure"
+                        >
+                            Nova medida
+                        </Link>
+                        <Link
+                            :href="`/acompanhamento/alunos/${student.ulid}/medidas`"
+                            class="inline-flex min-h-11 items-center px-1 text-sm underline underline-offset-4"
+                            data-testid="manage-measures"
+                        >
+                            Medidas do acompanhamento e história
+                        </Link>
+                    </div>
                 </div>
             </details>
 

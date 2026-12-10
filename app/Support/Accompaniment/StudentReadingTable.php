@@ -66,6 +66,15 @@ final class StudentReadingTable
 
     public const SUPPORT_UNSHARED_AND_OTHERS = 'support_unshared_and_others';
 
+    // Medidas ancoradas no aluno, num acompanhamento (incremento F; D6, D7, D8).
+    public const ANCHORED_MEASURES = 'anchored_measures';
+
+    public const ANCHORED_MEASURE_DETAIL = 'anchored_measure_detail';
+
+    public const ANCHORED_MEASURE_HISTORY = 'anchored_measure_history';
+
+    public const ANCHORED_MEASURE_WRITE = 'anchored_measure_write';
+
     /**
      * @var array<string, array{accompanying: bool, class_teacher: bool, reason: string}>
      */
@@ -93,6 +102,10 @@ final class StudentReadingTable
         self::SUPPORT_OWN_SESSIONS => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'O diário que o próprio escreveu: sumário, próximos passos, presenças e observações de todos os seus participantes.'],
         self::SUPPORT_STUDENT_SLICE => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Quem acompanha hoje o aluno lê, das sessões de OUTROS autores, só a fatia dele: data, modalidade, estado, a presença e a observação sobre ele — também a história de quem já saiu da organização.'],
         self::SUPPORT_SHARED_NOTES => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'As observações individuais e os próximos passos que o autor MARCOU «partilhar com os professores da turma» — por registo, desligado por omissão.'],
+        self::ANCHORED_MEASURES => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Medidas ancoradas no aluno, vivas e ativas, que se aplicam à turma (sem disciplinas indicadas, com a disciplina da turma, ou com quem lê nomeado responsável): primeiro as adaptações necessárias em aula, depois designação, nível, estado, datas, estratégia, contexto, disciplinas, responsáveis e adaptações à avaliação — o que serve para as implementar e para avaliar (D7). Só leitura na turma; observadores incluídos.'],
+        self::ANCHORED_MEASURE_DETAIL => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Motivo, descrição, objetivo, frequência, indicador e as revisões (notas, implementação, adequação, decisões) de uma medida ancorada no aluno: só quem o acompanha hoje (o autor incluído, enquanto acompanha).'],
+        self::ANCHORED_MEASURE_HISTORY => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'As medidas de acompanhamentos já terminados ficam como história, com a autoria original: lê-as quem acompanha hoje o aluno (D8), e só um «Continuar esta medida» expresso as volta a aplicar.'],
+        self::ANCHORED_MEASURE_WRITE => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Criar, editar, rever, mudar o estado ou eliminar uma medida ancorada no aluno: só quem o acompanha hoje, nas medidas vivas. Os professores das turmas mantêm as suas medidas da turma como sempre.'],
         self::SUPPORT_UNSHARED_AND_OTHERS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Sumário, próximos passos não partilhados e notas sobre outros alunos de um autor que não o próprio: nunca.'],
     ];
 

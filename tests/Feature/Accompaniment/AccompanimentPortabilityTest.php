@@ -144,18 +144,18 @@ class AccompanimentPortabilityTest extends TestCase
     // ------------------------------------------------------------- exportação
 
     #[Test]
-    public function the_export_is_schema_34_and_carries_only_the_exporters_accompaniments_with_the_documented_shape(): void
+    public function the_export_is_schema_35_and_carries_only_the_exporters_accompaniments_with_the_documented_shape(): void
     {
         $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
 
-        $this->assertSame(34, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(34, $backup['schema_version']);
+        $this->assertSame(35, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(35, $backup['schema_version']);
         $this->assertContains('accompaniments', $backup['capabilities']);
         $this->assertCount(3, $backup['accompaniments']);
 
         $row = collect($backup['accompaniments'])->firstWhere('purpose', 'FINALIDADE-A');
         $this->assertSame(
-            ['ulid', 'professional_email', 'student', 'responsibility', 'starts_on', 'ends_on', 'ended_at', 'purpose', 'shared_note'],
+            ['ulid', 'professional_email', 'student', 'responsibility', 'starts_on', 'ends_on', 'ended_at', 'purpose', 'shared_note', 'measures'],
             array_keys($row),
         );
         $this->assertSame($this->owner->email, $row['professional_email']);
@@ -346,7 +346,7 @@ class AccompanimentPortabilityTest extends TestCase
         [$actor, $destination] = $this->freshPersonal();
 
         $newer = $this->rewriteBackup($file, function (array $json): array {
-            $json['schema_version'] = 35;
+            $json['schema_version'] = BackupSchemaCompatibility::CURRENT + 1;
 
             return $json;
         });

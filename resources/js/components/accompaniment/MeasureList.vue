@@ -5,19 +5,30 @@ import { Badge } from '@/components/ui/badge';
  * As medidas ativas e as adaptações à avaliação de UM aluno, como as lê quem o
  * acompanha (E13, D6): designação, nível, estado, datas e a turma a que se
  * aplicam. O motivo e o objetivo só chegam (`detail`) quando quem lê leciona
- * essa turma. Só leitura — as medidas vivem em «Estratégias e Medidas».
+ * essa turma — ou, numa medida ligada diretamente ao aluno (incremento F), a quem
+ * o acompanha hoje. Só leitura: as da turma vivem em «Estratégias e Medidas», as do
+ * aluno na página «Medidas do acompanhamento».
  */
 export type MeasureRow = {
     ulid: string;
+    /** `class`: medida de uma turma do aluno. `accompaniment`: ligada diretamente ao aluno (incremento F). */
+    anchor?: 'class' | 'accompaniment';
     measures: { level: string | null; label: string }[];
     adaptation: string | null;
     status: string;
     status_label: string;
     started_on: string;
     expected_end_on: string | null;
-    class_label: string;
-    subject: string;
-    academic_year: string;
+    /** Nulos numa medida ligada ao aluno, que não tem turma. */
+    class_label: string | null;
+    subject: string | null;
+    academic_year: string | null;
+    /** Só numa medida ligada ao aluno: a estratégia, o contexto, as disciplinas e os responsáveis. */
+    strategy?: string | null;
+    class_guidance?: string | null;
+    context?: string | null;
+    subjects?: string[];
+    responsibles?: string[];
     detail?: { motive: string | null; objective: string | null };
 };
 
@@ -46,10 +57,18 @@ function date(value: string): string {
                 </div>
                 <Badge variant="secondary">{{ measure.status_label }}</Badge>
             </div>
-            <p class="text-xs text-muted-foreground">
+            <p v-if="measure.anchor === 'accompaniment'" class="text-xs text-muted-foreground" data-testid="anchored-row">
+                Do acompanhamento · {{ measure.subjects && measure.subjects.length > 0 ? measure.subjects.join(', ') : 'todas as disciplinas' }} · desde {{ date(measure.started_on) }}
+                <template v-if="measure.expected_end_on"> · vigência até {{ date(measure.expected_end_on) }}</template>
+            </p>
+            <p v-else class="text-xs text-muted-foreground">
                 {{ measure.class_label }} · {{ measure.subject }} · {{ measure.academic_year }} · desde {{ date(measure.started_on) }}
                 <template v-if="measure.expected_end_on"> · vigência até {{ date(measure.expected_end_on) }}</template>
             </p>
+            <p v-if="measure.class_guidance" class="text-xs"><span class="font-medium">Em aula:</span> {{ measure.class_guidance }}</p>
+            <p v-if="measure.strategy" class="text-xs"><span class="font-medium">Estratégia:</span> {{ measure.strategy }}</p>
+            <p v-if="measure.context" class="text-xs"><span class="font-medium">Contexto:</span> {{ measure.context }}</p>
+            <p v-if="measure.responsibles && measure.responsibles.length > 0" class="text-xs text-muted-foreground">Também a implementam: {{ measure.responsibles.join(', ') }}</p>
             <div v-if="measure.detail && (measure.detail.motive || measure.detail.objective)" class="space-y-1 pt-1 text-xs">
                 <p v-if="measure.detail.motive"><span class="font-medium">Motivo:</span> {{ measure.detail.motive }}</p>
                 <p v-if="measure.detail.objective"><span class="font-medium">Objetivo:</span> {{ measure.detail.objective }}</p>
