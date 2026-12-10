@@ -22,9 +22,11 @@ use App\Models\Report;
 use App\Models\ReportType;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\StudentExternalActivity;
 use App\Models\StudentGoal;
 use App\Models\StudentGoalObservation;
 use App\Models\StudentGoalReview;
+use App\Models\StudentPedagogicalProfile;
 use App\Models\SubscriptionStatus;
 use App\Models\TimetableActivity;
 use App\Models\TimetableActivityParticipant;
@@ -90,6 +92,13 @@ class AccompanimentAiExclusionTest extends TestCase
     private const MEASURE_CONTEXT = 'CONTEXTO-NAO-PODE-SAIR';
 
     private const MEASURE_STRATEGY = 'ESTRATEGIA-DO-ACOMPANHAMENTO-NAO-PODE-SAIR';
+
+    // O perfil pedagógico (§10.20): interesses, potencialidades e uma atividade extraescolar.
+    private const PROFILE_INTERESTS = 'INTERESSES-DO-PERFIL-NAO-PODEM-SAIR';
+
+    private const PROFILE_STRENGTHS = 'POTENCIALIDADES-DO-PERFIL-NAO-PODEM-SAIR';
+
+    private const PROFILE_ACTIVITY = 'ATIVIDADE-EXTRAESCOLAR-NAO-PODE-SAIR';
 
     private User $teacher;
 
@@ -205,6 +214,18 @@ class AccompanimentAiExclusionTest extends TestCase
             $session->tags()->attach($tag->id);
             $session->workedGoals()->attach($goal->id);
 
+            // O perfil pedagógico do aluno 1 (§10.20), com uma atividade no horário.
+            $profile = new StudentPedagogicalProfile;
+            $profile->forceFill([
+                'student_id' => $student->id, 'interests' => self::PROFILE_INTERESTS, 'strengths' => self::PROFILE_STRENGTHS,
+                'interests_updated_by' => $this->teacher->id, 'interests_updated_at' => now(), 'created_by' => $this->teacher->id,
+            ])->save();
+            (new StudentExternalActivity)->forceFill([
+                'student_pedagogical_profile_id' => $profile->id, 'kind' => 'extracurricular', 'label' => self::PROFILE_ACTIVITY,
+                'weekday' => 3, 'starts_at' => '17:00', 'ends_at' => '18:00', 'note' => self::PROFILE_ACTIVITY, 'position' => 0,
+                'created_by' => $this->teacher->id,
+            ])->save();
+
             $alone = Student::factory()->recycle($this->organization)->create();
             $alone->identity()->create(['organization_id' => $this->organization->id, 'display_name' => self::UNENROLLED]);
             Accompaniment::factory()->recycle($this->organization)->create([
@@ -233,7 +254,7 @@ class AccompanimentAiExclusionTest extends TestCase
 
     private function assertNothingOfTheAccompanimentWasSent(string $sent): void
     {
-        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED, self::SUPPORT_NOTE, self::SUPPORT_STEPS, self::SUPPORT_SUMMARY, 'Apoio individual', self::GOAL, self::GOAL_STRATEGIES, self::GOAL_NOTE, self::GOAL_GROUNDS, 'Apoio pontual', self::DIARY_TAG, 'Com dificuldade', self::MEASURE_MOTIVE, self::MEASURE_GUIDANCE, self::MEASURE_CONTEXT, self::MEASURE_STRATEGY] as $marker) {
+        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED, self::SUPPORT_NOTE, self::SUPPORT_STEPS, self::SUPPORT_SUMMARY, 'Apoio individual', self::GOAL, self::GOAL_STRATEGIES, self::GOAL_NOTE, self::GOAL_GROUNDS, 'Apoio pontual', self::DIARY_TAG, 'Com dificuldade', self::MEASURE_MOTIVE, self::MEASURE_GUIDANCE, self::MEASURE_CONTEXT, self::MEASURE_STRATEGY, self::PROFILE_INTERESTS, self::PROFILE_STRENGTHS, self::PROFILE_ACTIVITY] as $marker) {
             $this->assertStringNotContainsString($marker, $sent, "«{$marker}» chegou ao motor de IA.");
         }
 
@@ -258,7 +279,7 @@ class AccompanimentAiExclusionTest extends TestCase
             $files = is_dir($root) ? File::allFiles($root) : [new \SplFileInfo($root)];
 
             foreach ($files as $file) {
-                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored|StudentWeekSchedule|AccompaniedStudentProfile/', (string) file_get_contents($file->getPathname())) === 1) {
+                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored|StudentWeekSchedule|AccompaniedStudentProfile|PedagogicalProfile|pedagogical_profile|StudentExternalActivit|external_activit|SavePedagogicalProfile/', (string) file_get_contents($file->getPathname())) === 1) {
                     $offenders[] = $file->getPathname();
                 }
             }

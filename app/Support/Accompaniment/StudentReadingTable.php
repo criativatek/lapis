@@ -113,6 +113,12 @@ final class StudentReadingTable
     // Ficha individual e horário do aluno (contributo 1, decisão 5) — StudentWeekSchedule.
     public const CLASS_TIMETABLE = 'class_timetable';
 
+    // Perfil pedagógico e atividades externas (contributo 1, decisão 5; §10.20) —
+    // PedagogicalProfileReader, StudentWeekSchedule.
+    public const PEDAGOGICAL_PROFILE = 'pedagogical_profile';
+
+    public const EXTERNAL_ACTIVITIES = 'external_activities';
+
     /**
      * @var array<string, array{accompanying: bool, class_teacher: bool, reason: string}>
      */
@@ -160,7 +166,9 @@ final class StudentReadingTable
         self::DIARY_WORKED_GOALS => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Os objetivos de UM aluno trabalhados numa sessão são da fatia dele: quem o acompanha hoje lê-os (a descrição segundo as regras GOALS_*). Os professores da turma leem só os objetivos partilhados, nunca as sessões em que foram trabalhados.'],
         self::DIARY_PERSONAL_TAGS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'As etiquetas pessoais são do seu dono — nem o responsável da organização nem os colegas as leem (404).'],
         self::DIARY_SYSTEM_TAGS => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'As etiquetas do sistema são vocabulário global e só de leitura — não dizem nada sobre nenhum aluno; cada pessoa as pode marcar como favoritas ou esconder.'],
-        self::CLASS_TIMETABLE => ['accompanying' => false, 'class_teacher' => true, 'reason' => 'Os tempos de aula (horário curricular) de uma turma são da turma: lê-os quem a leciona, observadores incluídos. No horário do aluno, quem só acompanha vê que a turma existe (CLASSES) e que o horário dela não lhe está disponível — nunca os tempos.'],
+        self::CLASS_TIMETABLE => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Os tempos de aula (horário curricular) das turmas do aluno: lê-os quem leciona a turma (observadores incluídos) e quem acompanha HOJE o aluno (decisão de 2026-12-10). Quem acompanha lê só as turmas em que o aluno está inscrito hoje e só os tempos — dia da semana, horas, disciplina e rótulo da turma —, no horário do aluno. Nunca o conteúdo das aulas, os sumários, as presenças, ligações à turma nem nada mais da turma (que continua a responder-lhe como a qualquer não professor). Quem já acompanhou não lê.'],
+        self::PEDAGOGICAL_PROFILE => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'O perfil pedagógico do aluno na organização — interesses e potencialidades, com quem mudou cada parte e quando: lê-o e escreve-o quem tem HOJE uma relação com o aluno (leciona uma turma em que está inscrito hoje, sem ser como observador, ou acompanha-o hoje). Os observadores, quem já acompanhou e o responsável que não leciona não o leem. A caracterização de cada turma continua à parte, pela regra CHARACTERISATION. Nunca dados de saúde.'],
+        self::EXTERNAL_ACTIVITIES => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'As atividades extraescolares pedagogicamente relevantes do perfil (rótulo, dia, horas e nota curta): a mesma regra do perfil. Com dia e horas entram no horário do aluno como «Atividade externa» e nos avisos de sobreposição. Só o tipo «extraescolar»: terapias e intervenções técnicas não se registam.'],
     ];
 
     public static function accompanyingMayRead(string $type): bool

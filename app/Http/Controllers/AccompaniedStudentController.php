@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Accompaniment\AccompaniedStudentPayload;
 use App\Services\Accompaniment\AccompanimentContinuity;
 use App\Services\Accompaniment\AccompanimentSyntheses;
+use App\Services\Accompaniment\PedagogicalProfileReader;
 use App\Services\Accompaniment\StudentGoalReader;
 use App\Services\Accompaniment\StudentWeekSchedule;
 use App\Services\Accompaniment\SynthesisIntervals;
@@ -67,6 +68,9 @@ class AccompaniedStudentController extends Controller
             'synthesisPresets' => app(SynthesisIntervals::class)->presets($this->currentOrganization->get()->today()),
             // Continuidade (EE19, §10.19): só quando o aluno tem acompanhamentos terminados.
             'continuity' => app(AccompanimentContinuity::class)->forStudent($student, $user),
+            // Perfil pedagógico (§10.20): interesses, potencialidades e atividades externas, pela
+            // regra PEDAGOGICAL_PROFILE — quem acompanha hoje o aluno lê-o e escreve-o.
+            'pedagogicalProfile' => app(PedagogicalProfileReader::class)->forViewer($student, $user),
         ]);
     }
 
