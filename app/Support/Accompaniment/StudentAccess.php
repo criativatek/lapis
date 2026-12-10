@@ -5,9 +5,11 @@ namespace App\Support\Accompaniment;
 use App\Models\Accompaniment;
 use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
+use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * O ÚNICO SÍTIO onde se responde a «como se relaciona este utilizador com este
@@ -86,6 +88,42 @@ final class StudentAccess
     public function keepsPedagogicalProfile(User $user, Student $student): bool
     {
         return $this->teachesTodayAsWriter($user, $student) || $this->currentAccompaniment($user, $student) !== null;
+    }
+
+    /**
+     * Escreve na CADERNETA PEDAGÓGICA do aluno (docs/domain-model.md §10.21) — e lê os registos
+     * partilhados com «os professores do aluno»: quem tem HOJE uma relação com ele, a mesma
+     * relação do perfil pedagógico (leciona, sem ser como observador, uma turma não arquivada em
+     * que o aluno tem inscrição ativa, ou acompanha-o hoje). Avalia-se em cada pedido, sem cache:
+     * quem deixa de lecionar o aluno, ou de o acompanhar, deixa de escrever e de ler o que foi
+     * partilhado no pedido seguinte — fica-lhe só o que ele próprio escreveu
+     * (StudentNotebookReader).
+     */
+    public function writesStudentNotebook(User $user, Student $student): bool
+    {
+        return $this->keepsPedagogicalProfile($user, $student);
+    }
+
+    /**
+     * As turmas que o utilizador leciona HOJE ao aluno, sem ser como observador: não arquivadas,
+     * com o aluno inscrito e ativo. São os contextos «turma» em que pode escrever na caderneta.
+     *
+     * @return Collection<int, SchoolClass>
+     */
+    public function classesTaughtTodayAsWriter(User $user, Student $student): Collection
+    {
+        return SchoolClass::query()
+            ->whereNull('archived_at')
+            ->whereHas('enrollments', fn (Builder $enrollments) => $enrollments
+                ->where('student_id', $student->getKey())
+                ->where('status', EnrollmentStatus::Active))
+            ->whereHas('teachers', fn (Builder $teachers) => $teachers
+                ->whereKey($user->getKey())
+                ->where('class_teachers.role', '!=', 'observer'))
+            ->with('subject:id,name')
+            ->orderBy('label')
+            ->orderBy('id')
+            ->get();
     }
 
     /**

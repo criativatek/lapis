@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\OrganizationType;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Accompaniment\StudentNotebookReader;
 use App\Support\Accompaniment\StudentAccess;
 use Illuminate\Auth\Access\Response;
 
@@ -73,6 +74,30 @@ class StudentPolicy
     public function keepPedagogicalProfile(User $user, Student $student): Response
     {
         return app(StudentAccess::class)->keepsPedagogicalProfile($user, $student)
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
+    /**
+     * Abrir a CADERNETA PEDAGÓGICA do aluno (docs/domain-model.md §10.21): quem trabalha hoje com
+     * ele (StudentAccess::writesStudentNotebook) ou quem lá tem registos seus — esse lê só os
+     * seus (StudentNotebookReader). A todos os outros — o responsável que não leciona, os
+     * observadores, um colega, outra organização — responde como se o aluno não existisse (404).
+     */
+    public function openStudentNotebook(User $user, Student $student): Response
+    {
+        return app(StudentNotebookReader::class)->mayOpen($user, $student)
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
+    /**
+     * Escrever um registo novo na caderneta: só quem tem HOJE uma relação com o aluno — leciona
+     * uma turma atual dele sem ser observador, ou acompanha-o hoje. 404 aos outros.
+     */
+    public function writeStudentNotebook(User $user, Student $student): Response
+    {
+        return app(StudentAccess::class)->writesStudentNotebook($user, $student)
             ? Response::allow()
             : Response::denyAsNotFound();
     }

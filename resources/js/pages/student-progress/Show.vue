@@ -24,6 +24,7 @@ import type {
     SupportNotice,
 } from '@/components/accompaniment/AccompanimentBlock.vue';
 import PedagogicalProfileSummary from '@/components/accompaniment/PedagogicalProfileSummary.vue';
+import StudentNotebookSummary from '@/components/accompaniment/StudentNotebookSummary.vue';
 import StudentQuickView from '@/components/accompaniment/StudentQuickView.vue';
 import AiReadingPanel from '@/components/ai/AiReadingPanel.vue';
 import type { AiReadingSection } from '@/components/ai/AiReadingPanel.vue';
@@ -46,6 +47,7 @@ import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
 import { formatLessonNumber } from '@/lib/lessons';
 import { isOtherCriteria } from '@/lib/selfAssessmentReading';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
+import type { NotebookSummary } from '@/lib/studentNotebook';
 import type { PedagogicalProfile } from '@/lib/studentProfile';
 import type { YearReading } from '@/lib/studentYear';
 import { card, INSET } from '@/lib/surfaces';
@@ -369,6 +371,8 @@ const props = defineProps<{
     previousAccompaniments?: PreviousAccompanimentRow[];
     /** Perfil pedagógico (§10.20): só para quem tem hoje uma relação com o aluno. */
     pedagogicalProfile?: PedagogicalProfile;
+    /** A caderneta pedagógica do aluno (§10.21): os registos mais recentes que quem leciona lê. */
+    studentNotebook?: NotebookSummary;
     instrumentComments?: { instrument_title: string; applied_on: string; body: string; url: string }[];
     records: { total: number; kinds: { value: string; label: string; count: number }[]; rows: RecordRow[] };
     interventions: { total: number; individual: number; needing_review: number; rows: InterventionRow[] };
@@ -1023,6 +1027,7 @@ const PURPOSE_LABEL: Record<string, string> = {
 
         <!-- §10.20 — o perfil pedagógico do aluno (da organização), com a ação de editar. -->
         <PedagogicalProfileSummary v-if="pedagogicalProfile" :profile="pedagogicalProfile" variant="section" />
+        <StudentNotebookSummary v-if="studentNotebook" :notebook="studentNotebook" variant="section" />
 
         <StudentQuickView
             v-if="accompanimentQuickView"
