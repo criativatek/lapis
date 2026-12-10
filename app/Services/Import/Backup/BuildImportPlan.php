@@ -105,6 +105,7 @@ class BuildImportPlan
         private readonly BuildStudentGoalsPlan $studentGoalsPlan,
         private readonly BuildDiaryTagsPlan $diaryTagsPlan,
         private readonly BuildAccompanimentSynthesesPlan $synthesesPlan,
+        private readonly BuildPedagogicalResourcesPlan $resourcesPlan,
     ) {}
 
     /**
@@ -320,6 +321,10 @@ class BuildImportPlan
         // syntheses, after the accompaniments they anchor on.
         $syntheses = $this->synthesesPlan->build($canonical['accompaniment_syntheses'] ?? [], $destination, $actor, $accompaniments['rows']['accompaniments']);
 
+        // Schema v43 (E13, EE17) — the exporter's own resources and strategies: personal, restored
+        // only into a PERSONAL organization, for the same account. The references follow them.
+        $resources = $this->resourcesPlan->build($canonical['pedagogical_resources'] ?? [], $destination, $actor);
+
         // Schema v21 — the history of the corrections of the exporter's own lesson outcomes:
         // needs the lessons plan, because a correction is only restored with its lesson.
         $lessonOutcomeRectifications = $this->lessonOutcomeRectificationsPlan->build(
@@ -368,6 +373,7 @@ class BuildImportPlan
             $studentGoals['rows'],
             $diaryTags['rows'],
             $syntheses['rows'],
+            $resources['rows'],
             $recordFollowups['rows'],
         );
 

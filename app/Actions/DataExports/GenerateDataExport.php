@@ -308,6 +308,10 @@ class GenerateDataExport
         // syntheses, frozen document and hash (AccompanimentSynthesisBackupRows).
         $synthesisRows = app(AccompanimentSynthesisBackupRows::class)->for($user);
 
+        // Schema v43 (E13, EE17) — the exporter's own resources and strategies, and their
+        // references in the exporter's goals and sessions (PedagogicalResourceBackupRows).
+        $resourceRows = app(PedagogicalResourceBackupRows::class)->for($user);
+
         $evidenceRecords = EvidenceRecord::query()->whereIn('class_id', $classIds)->with('enrollment.student')->get();
 
         // Schema v15 — the follow-up cases of these same classes and every
@@ -624,11 +628,11 @@ class GenerateDataExport
             $evaluationSheetExports,
             $assessmentMoments,
         ];
-        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows);
+        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, resourceRows: $resourceRows);
         $omitSheets = $this->sheetsExceedTheReaderLimits($zip, $backupJson, $sheetBlocks, $this->readme($organization, true));
 
         if ($omitSheets) {
-            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows);
+            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, resourceRows: $resourceRows);
             $sheetBlocks = [];
         }
 
@@ -2930,6 +2934,7 @@ class GenerateDataExport
      * @param  list<array<string, mixed>>  $studentGoalRows  schema v36: the exporter's own individual goals
      * @param  array{diary_tags: list<array<string, mixed>>, diary_tag_preferences: list<array<string, mixed>>}|null  $diaryTagRows  schema v37
      * @param  list<array<string, mixed>>  $synthesisRows  schema v38: the exporter's own finalized evaluation syntheses
+     * @param  array{pedagogical_resources: list<array<string, mixed>>, pedagogical_resource_links: list<array<string, mixed>>}|null  $resourceRows  schema v43
      */
     protected function technicalBackup(
         Organization $organization,
@@ -2983,6 +2988,7 @@ class GenerateDataExport
         array $studentGoalRows = [],
         ?array $diaryTagRows = null,
         array $synthesisRows = [],
+        ?array $resourceRows = null,
     ): string {
         $instrumentStudentComments ??= new Collection;
         $lessonReminders ??= new Collection;
@@ -3039,6 +3045,8 @@ class GenerateDataExport
                 'diary_tags',
                 'diary_tag_preferences',
                 'accompaniment_syntheses',
+                'pedagogical_resources',
+                'pedagogical_resource_links',
                 ...($omitSheets ? [] : ['evaluation_sheet_exports', 'assessment_moments']),
             ],
 
@@ -3150,6 +3158,11 @@ class GenerateDataExport
             // syntheses, anchored on the accompaniments above: the frozen document and its hash,
             // never the draft rows. Restorable only into a PERSONAL organization, same account.
             'accompaniment_syntheses' => $synthesisRows,
+            // Schema v43 (E13, EE17) — the exporter's own resources and strategies (never a
+            // colleague's), with their tags, and the references to them in the exporter's goals and
+            // sessions carried above. Restorable only into a PERSONAL organization, same account.
+            'pedagogical_resources' => $resourceRows['pedagogical_resources'] ?? [],
+            'pedagogical_resource_links' => $resourceRows['pedagogical_resource_links'] ?? [],
             'timetable_activity_occurrences' => $timetableActivitySessions->map(fn (TimetableActivitySession $session): array => $this->timetableActivitySessionRow($session, $user, $refs))->values(),
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) ?: '{}';
     }

@@ -177,6 +177,7 @@ const domainGroups: {
             { key: 'student_goals', label: 'Objetivos individuais' },
             { key: 'diary_tags', label: 'Etiquetas do diário' },
             { key: 'accompaniment_syntheses', label: 'Sínteses de avaliação' },
+            { key: 'pedagogical_resources', label: 'Recursos e estratégias da biblioteca' },
             { key: 'timetable_activities', label: 'Outras atividades' },
             {
                 key: 'timetable_activity_occurrences',
@@ -286,6 +287,8 @@ const summaryGroups: {
             { key: 'student_goals_created', label: 'Objetivos individuais' },
             { key: 'diary_tags_created', label: 'Etiquetas do diário' },
             { key: 'accompaniment_syntheses_created', label: 'Sínteses de avaliação' },
+            { key: 'pedagogical_resources_created', label: 'Recursos e estratégias da biblioteca' },
+            { key: 'pedagogical_resource_links_created', label: 'Recursos referidos em objetivos e sessões' },
             {
                 key: 'timetable_activities_created',
                 label: 'Outras atividades do horário',

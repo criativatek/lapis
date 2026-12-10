@@ -29,6 +29,14 @@ class WriteStudentGoals
     use ResolvesWrittenReferences;
 
     /**
+     * Schema v43 — the goals this restore wrote or found, by the FILE's ulid (also when they were
+     * written under a fresh one): the references to the library resources point at them.
+     *
+     * @var array<string, int>
+     */
+    public array $writtenByUlid = [];
+
+    /**
      * @param  array<int, array<string, mixed>>  $rows  the plan rows
      * @param  array<int, array<string, mixed>>  $canonical  the snapshot's goals
      * @param  array<string, int>  $accompanimentsByUlid  the accompaniments this restore wrote or found, by the file's ulid
@@ -40,6 +48,10 @@ class WriteStudentGoals
         $created = 0;
 
         foreach ($rows as $row) {
+            if ($row['classification'] === 'existing' && isset($row['existing_id'])) {
+                $this->writtenByUlid[(string) $row['ulid']] = (int) $row['existing_id'];
+            }
+
             if ($row['classification'] !== 'new') {
                 continue;
             }
@@ -82,6 +94,7 @@ class WriteStudentGoals
                 'share_with_class_teachers' => $detail['share_with_class_teachers'],
             ]);
             $goal->save();
+            $this->writtenByUlid[(string) $row['ulid']] = (int) $goal->getKey();
 
             if ($detail['exporter_responsible']) {
                 $goal->responsibles()->attach($actor->getKey());
