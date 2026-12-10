@@ -105,6 +105,8 @@ class BuildImportPlan
         private readonly BuildStudentGoalsPlan $studentGoalsPlan,
         private readonly BuildDiaryTagsPlan $diaryTagsPlan,
         private readonly BuildAccompanimentSynthesesPlan $synthesesPlan,
+        private readonly BuildPedagogicalProfilesPlan $pedagogicalProfilesPlan,
+        private readonly BuildStudentNotebookEntriesPlan $studentNotebookPlan,
         private readonly BuildCollaborationRequestsPlan $collaborationRequestsPlan,
     ) {}
 
@@ -321,6 +323,26 @@ class BuildImportPlan
         // syntheses, after the accompaniments they anchor on.
         $syntheses = $this->synthesesPlan->build($canonical['accompaniment_syntheses'] ?? [], $destination, $actor, $accompaniments['rows']['accompaniments']);
 
+        // Schema v39 (E13, contributo 1, decisão 5) — the students' pedagogical profiles, after
+        // the students and the accompaniments that bring them.
+        $pedagogicalProfiles = $this->pedagogicalProfilesPlan->build(
+            $canonical['student_pedagogical_profiles'] ?? [],
+            $destination,
+            $actor,
+            $studentsByUlid,
+            $canonical['accompaniments'] ?? [],
+            $accompaniments['rows']['accompaniments'],
+        );
+
+        // Schema v41 (§10.22) — the actor's own pedagogical notebook entries, after the students
+        // and the accompaniments that bring them.
+        $studentNotebook = $this->studentNotebookPlan->build(
+            $canonical['student_notebook_entries'] ?? [],
+            $destination,
+            $actor,
+            $studentsByUlid,
+            $canonical['accompaniments'] ?? [],
+            $accompaniments['rows']['accompaniments'],
         // Schema v42 (E14) — the exporter's own external collaboration requests: after the
         // accompaniments, classes and students their context points at.
         $collaborationRequests = $this->collaborationRequestsPlan->build(
@@ -375,6 +397,8 @@ class BuildImportPlan
             $studentGoals['rows'],
             $diaryTags['rows'],
             $syntheses['rows'],
+            $pedagogicalProfiles['rows'],
+            $studentNotebook['rows'],
             $collaborationRequests['rows'],
             $recordFollowups['rows'],
         );

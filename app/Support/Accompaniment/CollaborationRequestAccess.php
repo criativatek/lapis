@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * O ÚNICO SÍTIO que responde a «quem é parte deste pedido de colaboração, e o que pode
- * fazer com ele?» (E14; docs/domain-model.md §10.22). Lê sempre da base de dados, sem
+ * fazer com ele?» (E14; docs/domain-model.md §10.23). Lê sempre da base de dados, sem
  * cache: deixar de lecionar a turma, terminar o acompanhamento ou sair da organização
  * corta as ações novas no pedido seguinte — a história e a autoria ficam.
  *

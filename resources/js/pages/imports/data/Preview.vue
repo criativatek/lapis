@@ -177,6 +177,8 @@ const domainGroups: {
             { key: 'student_goals', label: 'Objetivos individuais' },
             { key: 'diary_tags', label: 'Etiquetas do diário' },
             { key: 'accompaniment_syntheses', label: 'Sínteses de avaliação' },
+            { key: 'student_pedagogical_profiles', label: 'Perfis pedagógicos' },
+            { key: 'student_notebook_entries', label: 'Caderneta pedagógica' },
             { key: 'collaboration_requests', label: 'Pedidos de colaboração' },
             { key: 'timetable_activities', label: 'Outras atividades' },
             {
@@ -288,6 +290,14 @@ const summaryGroups: {
             { key: 'diary_tags_created', label: 'Etiquetas do diário' },
             { key: 'accompaniment_syntheses_created', label: 'Sínteses de avaliação' },
             { key: 'collaboration_requests_created', label: 'Pedidos de colaboração' },
+            {
+                key: 'student_pedagogical_profiles_created',
+                label: 'Perfis pedagógicos',
+            },
+            {
+                key: 'student_notebook_entries_created',
+                label: 'Registos da caderneta pedagógica',
+            },
             {
                 key: 'timetable_activities_created',
                 label: 'Outras atividades do horário',

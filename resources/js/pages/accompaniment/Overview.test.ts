@@ -165,10 +165,33 @@ describe('accompaniment/Overview', () => {
         expect(text).toContain('Reunião pessoal');
     });
 
+    it('lists the goals «Por rever» per student and the supports to schedule, each with its way in', () => {
+        const wrapper = mount(Overview, {
+            props: props({
+                goalsToReview: [{ student_ulid: 'stu-1', identification: 'Aluno Um', count: 2, href: '/acompanhamento/alunos/stu-1#seccao-continuidade' }],
+                deadlines: {
+                    ending: [],
+                    withoutSupport: [],
+                    toSchedule: [{ ulid: 'hand-1', student_ulid: 'stu-2', identification: 'Aluno Dois', modality_label: 'Apoio individual', since: '2026-10-15', href: '/acompanhamento/horarios' }],
+                    events: [],
+                },
+            }),
+        });
+
+        const goals = wrapper.get('[data-testid="overview-goals-to-review"]');
+        expect(goals.text()).toContain('Objetivos por rever');
+        expect(goals.text()).toContain('2 objetivos em curso de acompanhamentos anteriores, por rever');
+        expect(goals.find('a').attributes('href')).toBe('/acompanhamento/alunos/stu-1#seccao-continuidade');
+
+        const deadlines = wrapper.get('[data-testid="overview-deadlines"]');
+        expect(deadlines.text()).toContain('Apoio individual por agendar, desde 15/10/2026');
+        expect(deadlines.text()).toContain('Agendar');
+    });
+
     it('hides the sections that ask for nothing instead of showing zeros', () => {
         const wrapper = mount(Overview, { props: props({ pendingSupports: [] }) });
 
-        for (const hidden of ['overview-pending', 'overview-measures', 'overview-deadlines']) {
+        for (const hidden of ['overview-pending', 'overview-measures', 'overview-deadlines', 'overview-goals-to-review']) {
             expect(wrapper.find(`[data-testid="${hidden}"]`).exists()).toBe(false);
         }
     });
@@ -230,6 +253,7 @@ describe('accompaniment/Overview', () => {
 
         expect(wrapper.find('[data-testid="overview-student"]').classes()).toContain('min-h-11');
         expect(wrapper.html()).not.toContain('overflow-x-scroll');
+        expect(wrapper.html()).not.toContain('sm:min-h-9');
     });
 
     it('has no ranking, score or volume metric anywhere', () => {

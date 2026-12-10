@@ -122,6 +122,8 @@ class AnonymiseClosedAccount
             'diary_tag_preferences' => 0,
             'accompaniment_measure_texts' => 0,
             'accompaniment_synthesis_texts' => 0,
+            'pedagogical_profiles' => 0,
+            'student_notebook_entries' => 0,
         ];
 
         // ---- Files first: their paths are attributes of rows about to go. ----
@@ -270,6 +272,27 @@ class AnonymiseClosedAccount
                 $removed['accompaniment_synthesis_texts'] = $this->eraseSynthesisTexts($personal);
             }
 
+            // O PERFIL PEDAGÓGICO DOS ALUNOS (E13, decisão 5) da conta pessoal sai com a identidade:
+            // é o estado atual do que se sabe do aluno (interesses, potencialidades, atividades
+            // extraescolares), sem história a proteger, e numa conta anonimizada mais ninguém o lê.
+            // As atividades primeiro (a chave para o perfil é RESTRICT). Numa INSTITUIÇÃO o perfil
+            // é da organização e de quem trabalha hoje com o aluno: fica como está.
+            if ($personal !== null) {
+                $profiles = DB::table('student_pedagogical_profiles')->where('organization_id', $personal->getKey())->select('id');
+                DB::table('student_external_activities')->whereIn('student_pedagogical_profile_id', $profiles)->delete();
+                $removed['pedagogical_profiles'] = DB::table('student_pedagogical_profiles')
+                    ->where('organization_id', $personal->getKey())
+                    ->delete();
+            }
+
+            // A CADERNETA PEDAGÓGICA (§10.22) da conta pessoal sai com a identidade, como o perfil:
+            // só o próprio a escreveu e lia, e numa conta anonimizada mais ninguém a lê (eliminadas
+            // incluídas). Numa INSTITUIÇÃO os registos ficam, com a autoria: os partilhados
+            // continuam a servir a quem trabalha hoje com o aluno.
+            if ($personal !== null) {
+                $removed['student_notebook_entries'] = DB::table('student_notebook_entries')
+                    ->where('organization_id', $personal->getKey())
+                    ->delete();
             // OS PEDIDOS DE COLABORAÇÃO (E14) da conta pessoal perdem o texto como o resto do
             // acompanhamento: o destinatário de fora, a finalidade, as observações, as
             // estratégias já tentadas e as notas dos eventos. Fica o esqueleto (tipo, datas,

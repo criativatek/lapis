@@ -8,7 +8,7 @@ use App\Support\Accompaniment\CollaborationRequestAccess;
 use Illuminate\Auth\Access\Response;
 
 /**
- * Quem lê e quem age num pedido de colaboração (E14; docs/domain-model.md §10.22). A
+ * Quem lê e quem age num pedido de colaboração (E14; docs/domain-model.md §10.23). A
  * regra vive em CollaborationRequestAccess; aqui só se traduz em respostas.
  *
  *  - `view`: as partes do pedido (quem pede, o membro nomeado, quem o assumiu e, enquanto

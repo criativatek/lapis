@@ -30,7 +30,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * «Acompanhamento → Pedidos» (E14, primeira versão; docs/domain-model.md §10.22): os
+ * «Acompanhamento → Pedidos» (E14, primeira versão; docs/domain-model.md §10.23): os
  * pedidos de colaboração RECEBIDOS e ENVIADOS, a criação a partir da ficha do aluno, da
  * «Evolução do aluno» ou de uma medida, e as transições (sem conversa livre).
  *

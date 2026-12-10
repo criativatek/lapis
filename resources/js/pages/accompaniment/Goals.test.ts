@@ -81,6 +81,23 @@ describe('accompaniment/Goals', () => {
         expect(router.get).toHaveBeenLastCalledWith('/acompanhamento/objetivos', { aluno: 'stu-1', estado: 'in_progress' }, expect.anything());
     });
 
+    it('points to the goals «Por rever» of each student, by number and never by text', () => {
+        const wrapper = mount(Goals, {
+            props: props({ toReview: [{ student_ulid: 'stu-1', identification: 'A. B.', count: 1, href: '/acompanhamento/alunos/stu-1#seccao-continuidade' }] }),
+        });
+
+        const notice = wrapper.get('[data-testid="goals-to-review"]');
+        expect(notice.text()).toContain('Objetivos por rever');
+        const link = notice.get('[data-testid="goals-to-review-row"]');
+        expect(link.text()).toBe('A. B. · 1 objetivo');
+        expect(link.attributes('href')).toBe('/acompanhamento/alunos/stu-1#seccao-continuidade');
+        expect(link.classes()).toContain('min-h-11');
+    });
+
+    it('shows no «Por rever» notice when there is none', () => {
+        expect(mount(Goals, { props: props({ toReview: [] }) }).find('[data-testid="goals-to-review"]').exists()).toBe(false);
+    });
+
     it('says what to do when there are no goals', () => {
         const wrapper = mount(Goals, { props: props({ goals: [], students: [] }) });
 

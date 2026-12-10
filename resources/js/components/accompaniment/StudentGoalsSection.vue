@@ -21,6 +21,8 @@ const props = defineProps<{
 
 const active = computed(() => props.goals.filter((goal) => goal.active));
 const history = computed(() => props.goals.filter((goal) => !goal.active));
+/** «Por rever» (§10.19): em curso quando o acompanhamento terminou, ainda por continuar. */
+const toReview = computed(() => history.value.filter((goal) => goal.to_review).length);
 </script>
 
 <template>
@@ -63,11 +65,15 @@ const history = computed(() => props.goals.filter((goal) => !goal.active));
             </p>
         </article>
 
-        <details v-if="history.length > 0" class="group rounded-lg border border-border" data-testid="goal-history">
-            <summary class="flex min-h-11 cursor-pointer items-center px-3 text-sm font-medium">Objetivos de acompanhamentos terminados ({{ history.length }})</summary>
+        <details v-if="history.length > 0" class="group rounded-lg border border-border" :open="toReview > 0" data-testid="goal-history">
+            <summary class="flex min-h-11 cursor-pointer flex-wrap items-center gap-2 px-3 text-sm font-medium">
+                Objetivos de acompanhamentos terminados ({{ history.length }})
+                <Badge v-if="toReview > 0" variant="outline" class="border-amber-300 dark:border-amber-700">{{ toReview }} por rever</Badge>
+            </summary>
             <ul class="space-y-2 px-3 pb-3 text-sm">
                 <li v-for="goal in history" :key="goal.ulid">
                     <Link :href="`/acompanhamento/objetivos/${goal.ulid}`" class="inline-flex min-h-11 items-center underline-offset-4 hover:underline">{{ goalTitle(goal) }}</Link>
+                    <Badge v-if="goal.to_review" variant="outline" class="border-amber-300 dark:border-amber-700" data-testid="goal-to-review">Por rever</Badge>
                     <p class="text-xs text-muted-foreground">
                         {{ goal.status_label }} · desde {{ shortDate(goal.starts_on) }}<template v-if="goal.due_on"> · prazo {{ shortDate(goal.due_on) }}</template> · {{ goal.author }}
                     </p>

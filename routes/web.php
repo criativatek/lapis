@@ -114,6 +114,8 @@ use App\Http\Controllers\SelfAssessmentController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\StudentDirectoryController;
 use App\Http\Controllers\StudentGoalController;
+use App\Http\Controllers\StudentNotebookController;
+use App\Http\Controllers\StudentPedagogicalProfileController;
 use App\Http\Controllers\StudentPhotoController;
 use App\Http\Controllers\StudentProgressController;
 use App\Http\Controllers\SubjectController;
@@ -707,6 +709,19 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('alunos/{student}', [AccompaniedStudentController::class, 'show'])->name('students.show');
         // O horário do aluno (contributo 1, decisão 5): só leitura, a mesma porta da ficha.
         Route::get('alunos/{student}/horario', [AccompaniedStudentController::class, 'schedule'])->name('students.schedule');
+        // O perfil pedagógico do aluno (contributo 1, decisão 5; §10.20): interesses, potencialidades
+        // e atividades externas. Lê e escreve quem tem HOJE uma relação com o aluno — leciona uma
+        // turma atual dele (sem ser observador) ou acompanha-o hoje (StudentPolicy::keepPedagogicalProfile).
+        Route::get('alunos/{student}/perfil', [StudentPedagogicalProfileController::class, 'edit'])->name('students.profile.edit');
+        Route::put('alunos/{student}/perfil', [StudentPedagogicalProfileController::class, 'update'])->name('students.profile.update');
+        // A caderneta pedagógica do aluno (§10.21): anotações rápidas com autor, data, contexto e
+        // âmbito de partilha. Abre-a quem trabalha HOJE com o aluno ou quem lá tem registos seus
+        // (StudentPolicy::openStudentNotebook); escreve quem trabalha hoje com ele; edita e elimina
+        // só o autor (StudentNotebookEntryPolicy). 404 a todos os outros.
+        Route::get('alunos/{student}/caderneta', [StudentNotebookController::class, 'index'])->name('students.notebook.index');
+        Route::post('alunos/{student}/caderneta', [StudentNotebookController::class, 'store'])->name('students.notebook.store');
+        Route::put('alunos/{student}/caderneta/{studentNotebookEntry}', [StudentNotebookController::class, 'update'])->name('students.notebook.update');
+        Route::delete('alunos/{student}/caderneta/{studentNotebookEntry}', [StudentNotebookController::class, 'destroy'])->name('students.notebook.destroy');
         Route::get('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'editIdentification'])->name('students.identification.edit');
         Route::put('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'updateIdentification'])->name('students.identification.update');
         // Objetivos individuais (EE10, EE11). Só quem acompanha HOJE o aluno lê e escreve
@@ -740,7 +755,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('sinteses/{synthesis}/word', [AccompanimentSynthesisController::class, 'docx'])->name('syntheses.docx');
         Route::put('sinteses/{synthesis}/seccoes/{section}', [AccompanimentSynthesisController::class, 'updateSection'])->name('syntheses.sections.update');
         Route::post('sinteses/{synthesis}/seccoes/{section}/restaurar', [AccompanimentSynthesisController::class, 'restoreSection'])->name('syntheses.sections.restore');
-        // Pedidos de colaboração (E14, primeira versão; §10.22): recebidos e enviados, sem
+        // Pedidos de colaboração (E14, primeira versão; §10.23): recebidos e enviados, sem
         // conversa livre — cada gesto é uma transição com evento. Só as partes do pedido o
         // leem (CollaborationRequestPolicy, 404 a todos os outros); criar exige alcançar o
         // aluno como professor da turma (sem ser observador) ou como quem o acompanha hoje.

@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Pedidos de colaboração (E14, primeira versão; docs/domain-model.md §10.22).
+ * Pedidos de colaboração (E14, primeira versão; docs/domain-model.md §10.23).
  *
  * UM PEDIDO É CONTEXTUAL: um aluno a que quem pede JÁ chega (leciona a turma sem ser
  * observador, ou acompanha-o hoje) e o contexto que o autoriza — a turma OU o

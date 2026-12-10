@@ -156,8 +156,8 @@ class CollaborationRequestPortabilityTest extends TestCase
     {
         $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
 
-        $this->assertSame(42, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(42, $backup['schema_version']);
+        $this->assertGreaterThanOrEqual(42, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(BackupSchemaCompatibility::CURRENT, $backup['schema_version']);
         $this->assertContains('collaboration_requests', $backup['capabilities']);
         $this->assertCount(2, $backup['collaboration_requests']);
 

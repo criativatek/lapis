@@ -89,6 +89,10 @@ final class StudentReadingTable
 
     public const CONTINUITY_NEVER_TRANSFERRED = 'continuity_never_transferred';
 
+    public const CONTINUITY_GOALS_TO_REVIEW = 'continuity_goals_to_review';
+
+    public const CONTINUITY_SUPPORT_HANDOVER = 'continuity_support_handover';
+
     // Diário com etiquetas (contributo 1, decisão 4) — SupportDiaryPresenter, SupportStudentSlice,
     // DiaryTagLibrary.
     public const DIARY_SESSION_TAGS = 'diary_session_tags';
@@ -113,6 +117,21 @@ final class StudentReadingTable
     // Ficha individual e horário do aluno (contributo 1, decisão 5) — StudentWeekSchedule.
     public const CLASS_TIMETABLE = 'class_timetable';
 
+    // Perfil pedagógico e atividades externas (contributo 1, decisão 5; §10.20) —
+    // PedagogicalProfileReader, StudentWeekSchedule.
+    public const PEDAGOGICAL_PROFILE = 'pedagogical_profile';
+
+    public const EXTERNAL_ACTIVITIES = 'external_activities';
+
+    // Caderneta pedagógica do aluno (§10.22) — StudentNotebookReader. O âmbito é a escolha do
+    // autor, registo a registo; a relação de quem lê avalia-se no momento da leitura.
+    public const STUDENT_NOTEBOOK_OWN = 'student_notebook_own';
+
+    public const STUDENT_NOTEBOOK_ACCOMPANIMENT = 'student_notebook_accompaniment';
+
+    public const STUDENT_NOTEBOOK_STUDENT_TEACHERS = 'student_notebook_student_teachers';
+
+    public const STUDENT_NOTEBOOK_PRIVATE_OF_OTHERS = 'student_notebook_private_of_others';
     // Pedidos de colaboração (E14) — CollaborationRequestAccess, CollaborationRequestReader. Não
     // são uma leitura da relação com o aluno: lê-os quem é PARTE do pedido, e só isso.
     public const COLLABORATION_REQUESTS = 'collaboration_requests';
@@ -158,17 +177,25 @@ final class StudentReadingTable
         self::GOALS_HISTORY_DETAIL => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'O conteúdo não partilhado de um objetivo que é história lê-o só quem o escreveu; nunca se escreve.'],
         self::CONTINUITY_PREVIOUS_GOALS => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: os objetivos de acompanhamentos terminados, pelas regras GOALS_HISTORY e GOALS_HISTORY_DETAIL — de outro autor, a existência, a área, o período, o estado, o autor e o partilhado; do próprio, também o texto e a última observação. «Continuar» copia só o que quem continua pode ler, para um objetivo NOVO; o original não muda.'],
         self::CONTINUITY_MEASURES_TO_REVIEW => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: as medidas ancoradas no aluno em acompanhamentos terminados, com a última revisão (ANCHORED_MEASURE_HISTORY). Uma medida ainda aberta, sem decisão depois do fim da sua âncora, está «por rever na transição»: decide-se (manter, ajustar, terminar) por um gesto expresso de quem acompanha hoje — nada se renova sozinho.'],
-        self::CONTINUITY_USEFUL_STRATEGIES => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: as estratégias das medidas anteriores cuja última revisão diz «continua adequada» e dos objetivos anteriores alcançados ou parcialmente alcançados — só texto que as linhas acima já deixam ler.'],
+        self::CONTINUITY_USEFUL_STRATEGIES => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: as estratégias das medidas anteriores cuja última revisão diz «continua adequada» ou «adequada em parte» (esta com o rótulo e as limitações escritas nessa revisão, depois das adequadas) e dos objetivos anteriores alcançados ou parcialmente alcançados — só texto que as linhas acima já deixam ler.'],
         self::CONTINUITY_TRANSITION_SYNTHESIS => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: a última síntese de avaliação FINALIZADA do aluno que quem acompanha hoje pode abrir (ReportPolicy). Um rascunho de outro autor cuja âncora terminou não se transfere.'],
         self::CONTINUITY_NEVER_TRANSFERRED => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Numa transição ou reatribuição nunca passam para quem chega: lembretes pessoais, etiquetas pessoais, rascunhos de sínteses de outro autor cuja âncora terminou, o sumário das sessões e os próximos passos não partilhados, as notas sobre outros alunos, a finalidade escrita pelo profissional anterior. A fatia do aluno nas sessões (SUPPORT_STUDENT_SLICE) é história, não transferência.'],
+        self::CONTINUITY_GOALS_TO_REVIEW => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: um objetivo «Em curso» cuja âncora terminou e que ninguém continuou fica «Por rever» (GoalTransition) — derivado, nunca um estado guardado: terminar um acompanhamento não conclui nem dá por alcançado nenhum objetivo. Quem acompanha hoje o aluno vê a marca e o número, pelas regras GOALS_HISTORY; continuar o objetivo tira-lhe a marca. O responsável que termina uma atribuição lê só que os objetivos em curso ficam por rever, sem número.'],
+        self::CONTINUITY_SUPPORT_HANDOVER => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: numa reatribuição, o responsável vê os apoios do aluno com o profissional que sai — modalidade, dia e horas, como SUPPORTS_PLANNED; nunca a designação, o local, os outros alunos nem o diário — e escolhe os que passam. O novo profissional lê o aluno «por agendar» com a modalidade e a data (SupportHandover) e agenda-o no seu horário; nada do horário de quem saía se copia, e a participação antiga fica como história.'],
         self::DIARY_SESSION_TAGS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'As etiquetas de uma sessão são do autor, como o sumário: dizem o que se trabalhou com o grupo, não sobre um aluno — quem acompanha lê a fatia do aluno, não o registo da sessão.'],
         self::DIARY_APPRAISAL => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'A apreciação da sessão sobre UM aluno é da fatia dele: lê-a quem o acompanha hoje (de qualquer autor). Não se partilha com os professores da turma — nem por omissão, nem com a observação partilhada.'],
         self::DIARY_WORKED_GOALS => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Os objetivos de UM aluno trabalhados numa sessão são da fatia dele: quem o acompanha hoje lê-os (a descrição segundo as regras GOALS_*). Os professores da turma leem só os objetivos partilhados, nunca as sessões em que foram trabalhados.'],
         self::DIARY_PERSONAL_TAGS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'As etiquetas pessoais são do seu dono — nem o responsável da organização nem os colegas as leem (404).'],
         self::DIARY_SYSTEM_TAGS => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'As etiquetas do sistema são vocabulário global e só de leitura — não dizem nada sobre nenhum aluno; cada pessoa as pode marcar como favoritas ou esconder.'],
+        self::CLASS_TIMETABLE => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Os tempos de aula (horário curricular) das turmas do aluno: lê-os quem leciona a turma (observadores incluídos) e quem acompanha HOJE o aluno (decisão de 2026-12-10). Quem acompanha lê só as turmas em que o aluno está inscrito hoje e só os tempos — dia da semana, horas, disciplina e rótulo da turma —, no horário do aluno. Nunca o conteúdo das aulas, os sumários, as presenças, ligações à turma nem nada mais da turma (que continua a responder-lhe como a qualquer não professor). Quem já acompanhou não lê.'],
+        self::PEDAGOGICAL_PROFILE => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'O perfil pedagógico do aluno na organização — interesses e potencialidades, com quem mudou cada parte e quando: lê-o e escreve-o quem tem HOJE uma relação com o aluno (leciona uma turma em que está inscrito hoje, sem ser como observador, ou acompanha-o hoje). Os observadores, quem já acompanhou e o responsável que não leciona não o leem. A caracterização de cada turma continua à parte, pela regra CHARACTERISATION. Nunca dados de saúde.'],
+        self::EXTERNAL_ACTIVITIES => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'As atividades extraescolares pedagogicamente relevantes do perfil (rótulo, dia, horas e nota curta): a mesma regra do perfil. Com dia e horas entram no horário do aluno como «Atividade externa» e nos avisos de sobreposição. Só o tipo «extraescolar»: terapias e intervenções técnicas não se registam.'],
+        self::STUDENT_NOTEBOOK_OWN => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Os registos da caderneta pedagógica que o próprio escreveu: lê-os sempre, também depois de deixar de lecionar ou de acompanhar o aluno — e então só estreita a partilha ou elimina; escrever um registo novo exige uma relação de hoje (leciona uma turma atual do aluno sem ser observador, ou acompanha-o hoje).'],
+        self::STUDENT_NOTEBOOK_ACCOMPANIMENT => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Um registo da caderneta partilhado com a «Equipa de acompanhamento»: lê-o quem acompanha HOJE o aluno (de qualquer autor). Os professores da turma que não o acompanham, quem já o acompanhou e o responsável que não acompanha não o leem.'],
+        self::STUDENT_NOTEBOOK_STUDENT_TEACHERS => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Um registo da caderneta partilhado com os «Professores do aluno»: lê-o quem tem HOJE uma relação com o aluno — leciona uma turma em que está inscrito hoje (sem ser observador) ou acompanha-o hoje. Nunca todos os professores da escola; quem deixa de lecionar o aluno deixa de o ler no pedido seguinte.'],
+        self::STUDENT_NOTEBOOK_PRIVATE_OF_OTHERS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Um registo da caderneta marcado «Só eu» é do autor: ninguém mais o lê — nem quem acompanha, nem os professores da turma, nem o responsável da organização. Ninguém edita nem elimina o registo de outra pessoa.'],
         self::COLLABORATION_REQUESTS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Um pedido de colaboração lê-o quem é PARTE dele — quem o fez, o membro nomeado, quem detém hoje a responsabilidade pedida enquanto está por assumir, e quem o assumiu —: o conteúdo do pedido (tipo, finalidade, observações, estratégias já tentadas, prazo), os eventos com as notas, a identificação do aluno e o rótulo do contexto. Lecionar a turma ou acompanhar o aluno sem ser parte do pedido não dá a sua leitura (404), e o responsável da organização também não o lê.'],
         self::COLLABORATION_NO_NEW_ACCESS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Receber um pedido de colaboração não abre nada do aluno além da identificação e do rótulo do contexto: as medidas, os resultados, os registos, o diário, a ficha e o horário continuam a decidir-se em StudentAccess. A medida de onde o pedido partiu só a vê quem o fez. Deixar de lecionar a turma, terminar o acompanhamento ou sair da organização corta as ações novas no pedido seguinte; a história e a autoria ficam.'],
-        self::CLASS_TIMETABLE => ['accompanying' => false, 'class_teacher' => true, 'reason' => 'Os tempos de aula (horário curricular) de uma turma são da turma: lê-os quem a leciona, observadores incluídos. No horário do aluno, quem só acompanha vê que a turma existe (CLASSES) e que o horário dela não lhe está disponível — nunca os tempos.'],
     ];
 
     public static function accompanyingMayRead(string $type): bool

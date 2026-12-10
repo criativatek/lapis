@@ -77,6 +77,8 @@ class ExecuteDataImport
         private readonly WriteStudentGoals $studentGoalsWriter,
         private readonly WriteDiaryTags $diaryTagsWriter,
         private readonly WriteAccompanimentSyntheses $synthesesWriter,
+        private readonly WritePedagogicalProfiles $pedagogicalProfilesWriter,
+        private readonly WriteStudentNotebookEntries $studentNotebookWriter,
         private readonly WriteCollaborationRequests $collaborationRequestsWriter,
         private readonly AuditLog $audit,
         private readonly CurrentOrganization $currentOrganization,
@@ -292,6 +294,18 @@ class ExecuteDataImport
                 $rows['accompaniment_syntheses'] ?? [], $canonical['accompaniment_syntheses'] ?? [], $this->accompanimentsWriter->idsByUlid, $actor,
             );
 
+            // Schema v39 (E13, contributo 1, decisão 5) — the students' pedagogical profiles,
+            // AFTER the students and the accompaniments that bring them. Never over an existing one.
+            $pedagogicalProfilesCreated = $this->pedagogicalProfilesWriter->write(
+                $rows['student_pedagogical_profiles'] ?? [], $canonical['student_pedagogical_profiles'] ?? [],
+                $studentModels['byUlid'], $this->accompanimentsWriter->idsByUlid, $actor,
+            );
+
+            // Schema v41 (§10.22) — the actor's own pedagogical notebook entries, AFTER the
+            // students, the classes and the accompaniments their student and context point at.
+            $studentNotebookEntriesCreated = $this->studentNotebookWriter->write(
+                $rows['student_notebook_entries'] ?? [], $canonical['student_notebook_entries'] ?? [],
+                $studentModels['byUlid'], $classModels['byUlid'], $this->accompanimentsWriter->idsByUlid, $actor,
             // Schema v42 (E14) — the actor's own external collaboration requests, AFTER the
             // accompaniments, classes and students their context points at.
             $collaborationRequestsCreated = $this->collaborationRequestsWriter->write(
@@ -353,6 +367,8 @@ class ExecuteDataImport
                 'student_goals_created' => $studentGoalsCreated,
                 'diary_tags_created' => $diaryTagsCreated,
                 'accompaniment_syntheses_created' => $synthesesCreated,
+                'student_pedagogical_profiles_created' => $pedagogicalProfilesCreated,
+                'student_notebook_entries_created' => $studentNotebookEntriesCreated,
                 'collaboration_requests_created' => $collaborationRequestsCreated,
                 'timetable_activities_created' => $timetableActivitiesCreated,
                 'timetable_activity_occurrences_created' => $timetableActivitySessionsCreated,

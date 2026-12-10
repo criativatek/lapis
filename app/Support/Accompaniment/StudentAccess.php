@@ -5,9 +5,11 @@ namespace App\Support\Accompaniment;
 use App\Models\Accompaniment;
 use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
+use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * O ÚNICO SÍTIO onde se responde a «como se relaciona este utilizador com este
@@ -69,6 +71,75 @@ final class StudentAccess
             ->exists();
 
         return $teachesAsWriter || $this->currentAccompaniment($user, $student) !== null;
+    }
+
+    /**
+     * Lê e escreve o PERFIL PEDAGÓGICO do aluno (interesses, potencialidades e atividades
+     * externas; docs/domain-model.md §10.20, StudentReadingTable::PEDAGOGICAL_PROFILE): quem
+     * tem HOJE uma relação com o aluno —
+     *  - leciona, sem ser como observador, uma turma NÃO ARQUIVADA em que o aluno tem
+     *    inscrição ATIVA (quem observa não escreve na turma; uma turma arquivada só se
+     *    consulta; uma inscrição que terminou já não é uma relação de hoje); ou
+     *  - acompanha-o hoje (`Accompaniment::scopeCurrent`).
+     * Ler e escrever são a mesma porta, de propósito: o perfil é um só registo, de quem
+     * trabalha hoje com o aluno. Quem já o acompanhou, os observadores, o responsável da
+     * organização que não leciona e os colegas sem relação não o leem.
+     */
+    public function keepsPedagogicalProfile(User $user, Student $student): bool
+    {
+        return $this->teachesTodayAsWriter($user, $student) || $this->currentAccompaniment($user, $student) !== null;
+    }
+
+    /**
+     * Escreve na CADERNETA PEDAGÓGICA do aluno (docs/domain-model.md §10.22) — e lê os registos
+     * partilhados com «os professores do aluno»: quem tem HOJE uma relação com ele, a mesma
+     * relação do perfil pedagógico (leciona, sem ser como observador, uma turma não arquivada em
+     * que o aluno tem inscrição ativa, ou acompanha-o hoje). Avalia-se em cada pedido, sem cache:
+     * quem deixa de lecionar o aluno, ou de o acompanhar, deixa de escrever e de ler o que foi
+     * partilhado no pedido seguinte — fica-lhe só o que ele próprio escreveu
+     * (StudentNotebookReader).
+     */
+    public function writesStudentNotebook(User $user, Student $student): bool
+    {
+        return $this->keepsPedagogicalProfile($user, $student);
+    }
+
+    /**
+     * As turmas que o utilizador leciona HOJE ao aluno, sem ser como observador: não arquivadas,
+     * com o aluno inscrito e ativo. São os contextos «turma» em que pode escrever na caderneta.
+     *
+     * @return Collection<int, SchoolClass>
+     */
+    public function classesTaughtTodayAsWriter(User $user, Student $student): Collection
+    {
+        return SchoolClass::query()
+            ->whereNull('archived_at')
+            ->whereHas('enrollments', fn (Builder $enrollments) => $enrollments
+                ->where('student_id', $student->getKey())
+                ->where('status', EnrollmentStatus::Active))
+            ->whereHas('teachers', fn (Builder $teachers) => $teachers
+                ->whereKey($user->getKey())
+                ->where('class_teachers.role', '!=', 'observer'))
+            ->with('subject:id,name')
+            ->orderBy('label')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Leciona hoje o aluno, sem ser como observador, numa turma não arquivada em que ele tem
+     * inscrição ativa.
+     */
+    public function teachesTodayAsWriter(User $user, Student $student): bool
+    {
+        return $student->enrollments()
+            ->where('status', EnrollmentStatus::Active)
+            ->whereHas('schoolClass', fn (Builder $classes) => $classes
+                ->whereNull('archived_at')
+                ->whereHas('teachers', fn (Builder $teachers) => $teachers
+                    ->whereKey($user->getKey())
+                    ->where('class_teachers.role', '!=', 'observer')))
+            ->exists();
     }
 
     /**

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * Um pedido de colaboração (E14, primeira versão; docs/domain-model.md §10.22).
+ * Um pedido de colaboração (E14, primeira versão; docs/domain-model.md §10.23).
  *
  * CONTEXTUAL: um aluno a que quem pede já chega (StudentAccess — leciona a turma sem ser
  * observador, ou acompanha-o hoje) e o contexto que o autoriza (`context_class_id` OU

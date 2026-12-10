@@ -7,6 +7,8 @@ use App\Models\AcademicYear;
 use App\Models\ClassGroup;
 use App\Models\ClassGroupMembership;
 use App\Models\Enrollment;
+use App\Models\Lesson;
+use App\Models\LessonStatus;
 use App\Models\Module;
 use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
@@ -190,7 +192,7 @@ class StudentScheduleTest extends TestCase
     // ------------------------------------------------------- curricular lessons
 
     #[Test]
-    public function the_lessons_of_a_class_the_viewer_teaches_appear_and_the_others_are_named_as_missing(): void
+    public function who_accompanies_today_reads_the_times_of_every_current_class_and_only_the_times(): void
     {
         $this->slot($this->mathematics, 2, '09:00', '09:50');
         $this->slot($this->portuguese, 2, '11:00', '11:50');
@@ -198,15 +200,117 @@ class StudentScheduleTest extends TestCase
         $schedule = $this->schedule();
         $tuesday = $this->itemsOn($schedule, '2026-10-13');
 
-        $this->assertCount(1, $tuesday);
+        // Matemática é lecionada; Português não — mas quem acompanha hoje o aluno lê-lhe os
+        // tempos (CLASS_TIMETABLE, decisão de 2026-12-10): dia, horas, disciplina e turma.
+        $this->assertCount(2, $tuesday);
         $this->assertSame(['lesson', '09:00', '09:50', 'Matemática'], [$tuesday[0]['type'], $tuesday[0]['starts_at'], $tuesday[0]['ends_at'], $tuesday[0]['label']]);
+        $this->assertSame(['lesson', '11:00', '11:50', 'Português', '7.º A'], [$tuesday[1]['type'], $tuesday[1]['starts_at'], $tuesday[1]['ends_at'], $tuesday[1]['label'], $tuesday[1]['detail']]);
 
-        // Português existe (CLASSES) mas o seu horário não se lê (CLASS_TIMETABLE): diz-se, não se inventa.
         $this->assertSame(['7.º A · Matemática'], $schedule['curricular']['shown']);
-        $this->assertSame([['label' => '7.º A', 'subject' => 'Português', 'academic_year' => '2026/2027']], $schedule['curricular']['hidden']);
-        $this->assertStringNotContainsString('11:00', (string) json_encode($schedule));
-        $this->assertFalse(StudentReadingTable::accompanyingMayRead(StudentReadingTable::CLASS_TIMETABLE));
+        $this->assertSame(['7.º A · Português'], $schedule['curricular']['times_only']);
+        $this->assertSame([], $schedule['curricular']['hidden']);
+        $this->assertTrue(StudentReadingTable::accompanyingMayRead(StudentReadingTable::CLASS_TIMETABLE));
         $this->assertTrue(StudentReadingTable::classTeacherMayRead(StudentReadingTable::CLASS_TIMETABLE));
+
+        // Só as chaves de sempre de um tempo: nada de ligações, sumários nem presenças da turma.
+        $this->assertSame(['type', 'starts_at', 'ends_at', 'label', 'detail', 'is_own', 'in_class', 'key', 'conflict', 'expected_overlap'], array_keys($tuesday[1]));
+    }
+
+    #[Test]
+    public function the_times_of_a_class_the_student_is_no_longer_in_today_stay_hidden_from_who_only_accompanies(): void
+    {
+        $this->accompany($this->school, $this->student, $this->colleague, $this->head);
+        $this->slot($this->portuguese, 1, '11:00', '11:50');
+        // O aluno saiu de Português na quarta-feira: a turma deixa de ser atual.
+        $this->inTenant($this->school, fn () => Enrollment::query()->where('class_id', $this->portuguese->id)->where('student_id', $this->student->id)
+            ->update(['status' => 'left', 'left_on' => '2026-10-14']));
+
+        $schedule = $this->schedule($this->colleague);
+
+        $this->assertSame([], $this->itemsOn($schedule, '2026-10-12'));
+        $this->assertSame(['7.º A · Matemática'], $schedule['curricular']['times_only']);
+        $this->assertSame(['Português'], array_column($schedule['curricular']['hidden'], 'subject'));
+    }
+
+    #[Test]
+    public function a_group_label_is_never_read_through_the_accompaniment(): void
+    {
+        $this->accompany($this->school, $this->student, $this->colleague, $this->head);
+        $group = $this->inTenant($this->school, function (): ClassGroup {
+            $group = ClassGroup::create(['class_id' => $this->portuguese->id, 'label' => 'Turno Secreto', 'position' => 1]);
+            $enrollment = Enrollment::query()->where('class_id', $this->portuguese->id)->where('student_id', $this->student->id)->firstOrFail();
+            ClassGroupMembership::create(['class_group_id' => $group->id, 'enrollment_id' => $enrollment->id, 'effective_from' => '2026-09-14']);
+
+            return $group;
+        });
+        $this->slot($this->portuguese, 4, '08:00', '08:50', ['class_group_id' => $group->id]);
+
+        $thursday = $this->itemsOn($this->schedule($this->colleague), '2026-10-15');
+
+        $this->assertSame([['08:00', '7.º A']], array_map(fn (array $item): array => [$item['starts_at'], $item['detail']], $thursday));
+        $this->assertStringNotContainsString('Turno Secreto', (string) json_encode($this->schedule($this->colleague), JSON_UNESCAPED_UNICODE));
+    }
+
+    #[Test]
+    public function who_accompanies_reads_the_times_but_never_opens_the_class_nor_its_lessons(): void
+    {
+        $this->accompany($this->school, $this->student, $this->colleague, $this->head);
+        $this->slot($this->portuguese, 2, '11:00', '11:50');
+
+        $this->assertSame(['11:00'], array_column($this->itemsOn($this->schedule($this->colleague), '2026-10-13'), 'starts_at'));
+
+        $lesson = $this->inTenant($this->school, fn (): Lesson => Lesson::create([
+            'class_id' => $this->portuguese->id, 'starts_at' => '2026-10-13 11:00:00', 'ends_at' => '2026-10-13 11:50:00',
+            'status' => LessonStatus::Preparation, 'created_by' => $this->teacher->id,
+        ]));
+        $class = $this->portuguese->ulid;
+
+        // A turma e as suas aulas continuam fechadas a quem só acompanha, EXATAMENTE como a
+        // qualquer não professor da turma («só as minhas turmas», SchoolClassPolicy::view e
+        // LessonPolicy): ler os tempos no horário do aluno não abre nenhuma rota da turma.
+        $statuses = [];
+
+        foreach ([
+            'a turma' => "/classes/{$class}",
+            'a caracterização da turma' => "/classes/{$class}/characterisation",
+            'uma aula' => "/lessons/{$lesson->ulid}",
+        ] as $what => $uri) {
+            $statuses[$what] = $this->actAs($this->colleague, $this->school)->get($uri)->getStatusCode();
+        }
+
+        $this->assertSame(['a turma' => 403, 'a caracterização da turma' => 403, 'uma aula' => 403], $statuses);
+        $this->assertSame($statuses, $this->classStatusesFor($this->unrelated, $class, $lesson->ulid), 'Quem só acompanha devia receber o mesmo que um colega sem relação.');
+
+        // E a semana de aulas de quem acompanha não ganha a aula de uma turma que não leciona.
+        $this->actAs($this->colleague, $this->school)->get('/lessons?semana=2026-10-12')->assertOk();
+        $this->assertStringNotContainsString($lesson->ulid, $this->actAs($this->colleague, $this->school)->get('/lessons?semana=2026-10-12')->getContent());
+    }
+
+    /**
+     * @return array<string, int>
+     */
+    private function classStatusesFor(User $actor, string $class, string $lesson): array
+    {
+        return [
+            'a turma' => $this->actAs($actor, $this->school)->get("/classes/{$class}")->getStatusCode(),
+            'a caracterização da turma' => $this->actAs($actor, $this->school)->get("/classes/{$class}/characterisation")->getStatusCode(),
+            'uma aula' => $this->actAs($actor, $this->school)->get("/lessons/{$lesson}")->getStatusCode(),
+        ];
+    }
+
+    #[Test]
+    public function after_the_accompaniment_ends_the_times_are_gone_with_the_schedule(): void
+    {
+        $former = $this->plainUser('Antiga Acompanhante Fictícia');
+        $this->school->members()->attach($former->id, ['joined_at' => now()]);
+        $accompaniment = $this->accompany($this->school, $this->student, $former, $this->head);
+        $this->slot($this->portuguese, 2, '11:00', '11:50');
+
+        $this->assertCount(1, $this->itemsOn($this->schedule($former), '2026-10-13'));
+
+        $this->actAs($this->head, $this->school)->post("/acompanhamento/{$accompaniment->ulid}/terminar")->assertRedirect();
+
+        $this->open($former)->assertNotFound();
     }
 
     #[Test]
@@ -224,8 +328,9 @@ class StudentScheduleTest extends TestCase
 
         $this->assertFalse($schedule['curricular']['available']);
         $this->assertSame(['support'], array_column($this->itemsOn($schedule, '2026-10-13'), 'type'));
-        // Só Português é «de outra pessoa»; Matemática é lecionada, mas o módulo está fechado.
-        $this->assertSame(['Português'], array_column($schedule['curricular']['hidden'], 'subject'));
+        // Nenhuma turma se lê sem o módulo das aulas, lecionada ou só acompanhada.
+        $this->assertSame([], $schedule['curricular']['shown']);
+        $this->assertSame([], $schedule['curricular']['times_only']);
     }
 
     #[Test]
@@ -238,7 +343,7 @@ class StudentScheduleTest extends TestCase
     }
 
     #[Test]
-    public function a_professional_who_teaches_none_of_the_classes_sees_only_the_supports_and_is_told_why(): void
+    public function a_professional_who_teaches_none_of_the_classes_reads_their_times_through_the_accompaniment(): void
     {
         $this->accompany($this->school, $this->student, $this->colleague, $this->head);
         $this->slot($this->mathematics, 2, '09:00', '09:50');
@@ -246,9 +351,10 @@ class StudentScheduleTest extends TestCase
 
         $schedule = $this->schedule($this->colleague);
 
-        $this->assertSame(['support'], array_column($this->itemsOn($schedule, '2026-10-13'), 'type'));
+        $this->assertSame(['lesson', 'support'], array_column($this->itemsOn($schedule, '2026-10-13'), 'type'));
         $this->assertSame([], $schedule['curricular']['shown']);
-        $this->assertCount(2, $schedule['curricular']['hidden']);
+        $this->assertSame(['7.º A · Matemática', '7.º A · Português'], $schedule['curricular']['times_only']);
+        $this->assertSame([], $schedule['curricular']['hidden']);
     }
 
     #[Test]

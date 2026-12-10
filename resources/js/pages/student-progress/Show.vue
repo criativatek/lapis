@@ -23,6 +23,8 @@ import type {
     SharedGoalRow,
     SupportNotice,
 } from '@/components/accompaniment/AccompanimentBlock.vue';
+import PedagogicalProfileSummary from '@/components/accompaniment/PedagogicalProfileSummary.vue';
+import StudentNotebookSummary from '@/components/accompaniment/StudentNotebookSummary.vue';
 import StudentQuickView from '@/components/accompaniment/StudentQuickView.vue';
 import AiReadingPanel from '@/components/ai/AiReadingPanel.vue';
 import type { AiReadingSection } from '@/components/ai/AiReadingPanel.vue';
@@ -45,6 +47,8 @@ import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
 import { formatLessonNumber } from '@/lib/lessons';
 import { isOtherCriteria } from '@/lib/selfAssessmentReading';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
+import type { NotebookSummary } from '@/lib/studentNotebook';
+import type { PedagogicalProfile } from '@/lib/studentProfile';
 import type { YearReading } from '@/lib/studentYear';
 import { card, INSET } from '@/lib/surfaces';
 import type { AccompanimentMeasureRow } from '@/pages/interventions/partials/AccompanimentMeasuresGroup.vue';
@@ -365,6 +369,10 @@ const props = defineProps<{
     sharedGoals?: SharedGoalRow[];
     /** Acompanhamentos já terminados (decisão de 2026-12-09). Ausente quando não há. */
     previousAccompaniments?: PreviousAccompanimentRow[];
+    /** Perfil pedagógico (§10.20): só para quem tem hoje uma relação com o aluno. */
+    pedagogicalProfile?: PedagogicalProfile;
+    /** A caderneta pedagógica do aluno (§10.22): os registos mais recentes que quem leciona lê. */
+    studentNotebook?: NotebookSummary;
     /**
      * Pedidos de colaboração (E14): o caminho para pedir colaboração sobre este aluno, com
      * esta turma como contexto. Só com a área «Acompanhamento» e para quem leciona a turma
@@ -1023,6 +1031,9 @@ const PURPOSE_LABEL: Record<string, string> = {
             :previous="previousAccompaniments ?? []"
         />
 
+        <!-- §10.20 — o perfil pedagógico do aluno (da organização), com a ação de editar. -->
+        <PedagogicalProfileSummary v-if="pedagogicalProfile" :profile="pedagogicalProfile" variant="section" />
+        <StudentNotebookSummary v-if="studentNotebook" :notebook="studentNotebook" variant="section" />
         <p v-if="collaborationRequestHref" class="print:hidden">
             <Link
                 :href="collaborationRequestHref"

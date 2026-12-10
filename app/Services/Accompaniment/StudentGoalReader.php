@@ -13,6 +13,7 @@ use App\Models\StudentGoal;
 use App\Models\StudentGoalObservation;
 use App\Models\StudentGoalReview;
 use App\Models\User;
+use App\Support\Accompaniment\GoalTransition;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -59,6 +60,7 @@ final class StudentGoalReader
                 'observations' => fn ($query) => $query->with(['author:id,name', 'session:id,occurs_on'])->orderByDesc('observed_on')->orderByDesc('id'),
                 'reviews' => fn ($query) => $query->with('reviewer:id,name')->orderByDesc('reviewed_on')->orderByDesc('id'),
             ])
+            ->withExists('continuations')
             ->orderBy('id')
             ->get();
 
@@ -98,6 +100,7 @@ final class StudentGoalReader
             'observations' => fn ($query) => $query->with(['author:id,name', 'session:id,occurs_on'])->orderByDesc('observed_on')->orderByDesc('id'),
             'reviews' => fn ($query) => $query->with('reviewer:id,name')->orderByDesc('reviewed_on')->orderByDesc('id'),
         ]);
+        $goal->loadExists('continuations');
 
         return $this->present($goal, $viewer, null);
     }
@@ -107,7 +110,7 @@ final class StudentGoalReader
      * acompanha hoje (os seus e os de quem acompanha com ele), com filtros por aluno e
      * por estado. Sem observações nem textos privados: só o necessário para escolher.
      *
-     * @return array{rows: list<array<string, mixed>>, truncated: bool, students: list<array{ulid: string, identification: string}>}
+     * @return array{rows: list<array<string, mixed>>, truncated: bool, toReview: list<array{student_ulid: string, identification: string, count: int, href: string}>, students: list<array{ulid: string, identification: string}>}
      */
     public function listFor(User $user, ?string $studentUlid, ?GoalStatus $status): array
     {
@@ -154,6 +157,9 @@ final class StudentGoalReader
         return [
             'rows' => $rows,
             'truncated' => $truncated,
+            // Os objetivos de acompanhamentos terminados que ficaram «Por rever» (§10.19): não
+            // entram na lista (não se escrevem), mas contam-se, por aluno, com a ligação à ficha.
+            'toReview' => $this->toReviewByStudent($students, Accompaniment::tenantToday()),
             'students' => array_values($students
                 ->map(fn (Student $student): array => ['ulid' => $student->ulid, 'identification' => $student->identificationLabel()])
                 ->sortBy(fn (array $row): string => mb_strtolower($row['identification']))
@@ -198,6 +204,44 @@ final class StudentGoalReader
                 'href' => route('accompaniment.goals.show', $goal->ulid),
             ])
             ->sortBy(fn (array $row): string => $row['due_on'].'|'.mb_strtolower((string) $row['identification']).'|'.$row['ulid'])
+            ->all());
+    }
+
+    /**
+     * «POR REVER» (§10.19, GoalTransition) dos alunos que o utilizador acompanha hoje: quantos
+     * objetivos «Em curso» de acompanhamentos TERMINADOS ninguém continuou, por aluno. Quem
+     * acompanha hoje lê a existência desses objetivos (GOALS_HISTORY); aqui só se contam. Uma
+     * consulta, seja qual for o número de alunos.
+     *
+     * @param  Collection<int, Student>  $students  os alunos que o utilizador acompanha hoje
+     * @return list<array{student_ulid: string, identification: string, count: int, href: string}>
+     */
+    public function toReviewByStudent(Collection $students, CarbonImmutable $today): array
+    {
+        $studentIds = $students->map(fn (Student $student): int => (int) $student->getKey())->values()->all();
+
+        if ($studentIds === []) {
+            return [];
+        }
+
+        $counts = StudentGoal::query()
+            ->whereIn('student_id', $studentIds)
+            ->where('status', GoalStatus::InProgress->value)
+            ->whereIn('accompaniment_id', Accompaniment::query()->ended($today)->select('id'))
+            ->whereDoesntHave('continuations')
+            ->selectRaw('student_id, count(*) as total')
+            ->groupBy('student_id')
+            ->pluck('total', 'student_id');
+
+        return array_values($students
+            ->filter(fn (Student $student): bool => (int) ($counts[$student->getKey()] ?? 0) > 0)
+            ->map(fn (Student $student): array => [
+                'student_ulid' => $student->ulid,
+                'identification' => $student->identificationLabel(),
+                'count' => (int) $counts[$student->getKey()],
+                'href' => route('accompaniment.students.show', $student->ulid).'#seccao-continuidade',
+            ])
+            ->sortBy(fn (array $row): string => mb_strtolower($row['identification']))
             ->all());
     }
 
@@ -321,6 +365,8 @@ final class StudentGoalReader
             'status' => $goal->status->value,
             'status_label' => $goal->status->label(),
             'status_changed_on' => $goal->status_changed_on?->toDateString(),
+            // «Por rever» (§10.19): em curso, da história e por continuar — derivado, nunca guardado.
+            'to_review' => GoalTransition::toReview($goal, $goal->accompaniment, (bool) $goal->getAttribute('continuations_exists')),
             'shared' => $shared,
             'author' => $own ? (string) __('Você') : ($goal->author->name ?? ''),
             'indicator' => [
