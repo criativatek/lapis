@@ -10,7 +10,7 @@ use Illuminate\Auth\Access\Response;
 
 /**
  * Quem lê e escreve os objetivos individuais de um aluno (E13; D6, D7, D8;
- * docs/domain-model.md §10.14). A pergunta é sempre a mesma, lida da base de dados no
+ * docs/domain-model.md §10.15). A pergunta é sempre a mesma, lida da base de dados no
  * pedido: ESTE UTILIZADOR TEM HOJE UM ACOMPANHAMENTO VIGENTE DO ALUNO? Sem ele, 404 —
  * o professor da turma (que lê só o partilhado, pela «Evolução do aluno»), o responsável
  * da organização que não acompanha, um colega ou outra organização são indistinguíveis de

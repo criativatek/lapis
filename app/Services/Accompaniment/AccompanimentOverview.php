@@ -181,20 +181,23 @@ final class AccompanimentOverview
                 }
 
                 $reviewDue = $measure['review_on'] !== null && $measure['review_on'] <= $now->toDateString();
-                $actionable = $measure['teaches'] === true && $mayOpen;
+                // Uma medida ancorada no aluno (incremento F) revê-se na página das medidas do
+                // aluno no acompanhamento, onde quem acompanha a escreve.
+                $manageHref = $measure['manage_href'] ?? null;
+                $actionable = $manageHref !== null || ($measure['teaches'] === true && $mayOpen);
                 $rows[] = [
                     'ulid' => $measure['ulid'].'-'.$accompaniment->student->ulid,
                     'student_ulid' => $accompaniment->student->ulid,
                     'identification' => $accompaniment->student->identificationLabel(),
                     'designation' => $parts === [] ? (string) __('Medida') : implode(' · ', $parts),
-                    'class_label' => $measure['class_label'],
+                    'class_label' => $measure['class_label'] ?? (string) __('Acompanhamento'),
                     // A data que pede a revisão: a que o professor marcou, se já chegou; senão o fim da vigência.
                     'due_on' => $reviewDue ? $measure['review_on'] : $measure['expected_end_on'],
                     'reason' => $reviewDue ? 'review_due' : 'validity_ended',
                     'actionable' => $actionable,
-                    'href' => $actionable
+                    'href' => $manageHref ?? ($actionable
                         ? route('interventions.show', ['class' => $measure['class_ulid'], 'needs_review' => 1])
-                        : null,
+                        : null),
                 ];
             }
         }

@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * Um objetivo individual de um aluno (E13, contributo 1, decisão 3; EE10;
- * docs/domain-model.md §10.14).
+ * docs/domain-model.md §10.15).
  *
  * ANCORADO NUM ACOMPANHAMENTO. Nasce do acompanhamento VIGENTE de quem o cria
  * (`accompaniment_id`), com a autoria preservada (`created_by`). Enquanto essa âncora está

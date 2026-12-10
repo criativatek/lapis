@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Schema;
 /**
  * Objetivos individuais (E13, contributo 1, decisão 3; EE10, EE11): o objetivo de UM
  * aluno, ancorado num acompanhamento VIGENTE de quem o cria, com observações datadas e
- * revisões fundamentadas. docs/domain-model.md §10.14.
+ * revisões fundamentadas. docs/domain-model.md §10.15.
  *
  * UM SÓ REGISTO, VÁRIOS LEITORES. O objetivo é do aluno, na organização; quem o
  * acompanha hoje lê-o e escreve-o, nunca uma cópia. A autoria (`created_by`) e a âncora

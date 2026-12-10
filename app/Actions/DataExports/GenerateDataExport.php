@@ -287,7 +287,11 @@ class GenerateDataExport
         // row, with the identification as their author chose it — see
         // accompanimentRows().
         $accompanimentRows = $this->accompanimentRows(
-            Accompaniment::query()->where('user_id', $user->getKey())->with('student.identity')->orderBy('id')->get(),
+            Accompaniment::query()->where('user_id', $user->getKey())
+                // Schema v35 (E13, incremento F): the measures anchored on the student in
+                // each of the exporter's accompaniments travel inside its row.
+                ->with(['student.identity', 'measures' => fn ($query) => $query->orderBy('id'), 'measures.supportMeasures', 'measures.subjects:id,ulid', 'measures.reviews', 'measures.creator:id,email'])
+                ->orderBy('id')->get(),
             $students,
             $user,
         );
@@ -2117,8 +2121,66 @@ class GenerateDataExport
                 'ended_at' => $accompaniment->ended_at?->toIso8601String(),
                 'purpose' => $accompaniment->purpose,
                 'shared_note' => $accompaniment->shared_note,
+                // Schema v35 (E13, incremento F).
+                'measures' => $accompaniment->measures->map(fn (Intervention $measure): array => $this->anchoredMeasureRow($measure))->values()->all(),
             ];
         })->values()->all();
+    }
+
+    /**
+     * Schema v35 (E13, incremento F) — a measure anchored on the student in one of the
+     * exporter's accompaniments. Never `id`, `organization_id`, `student_id`,
+     * `accompaniment_id` nor the named responsible professionals (destination state);
+     * the subjects travel by ulid, the reviews nested, oldest first.
+     *
+     * @return array<string, mixed>
+     */
+    protected function anchoredMeasureRow(Intervention $measure): array
+    {
+        return [
+            'ulid' => $measure->ulid,
+            'intervention_type' => $measure->intervention_type?->value,
+            'intervention_type_label' => $measure->intervention_type_label,
+            'purpose' => $measure->purpose?->value,
+            'motive_code' => $measure->motive_code,
+            'motive_label' => $measure->motive_label,
+            'strategy_code' => $measure->strategy_code,
+            'strategy_label' => $measure->strategy_label,
+            'objective' => $measure->objective,
+            'frequency' => $measure->frequency,
+            'tracking_indicator' => $measure->tracking_indicator,
+            'application_context' => $measure->application_context,
+            'class_guidance' => $measure->class_guidance,
+            'title' => $measure->title,
+            'description' => $measure->description,
+            'status' => $measure->status->value,
+            'started_on' => $measure->started_on->toDateString(),
+            'expected_end_on' => $measure->expected_end_on?->toDateString(),
+            'review_on' => $measure->review_on?->toDateString(),
+            'concluded_on' => $measure->concluded_on?->toDateString(),
+            'support_measure_level' => $measure->support_measure_level?->value,
+            'support_measure_code' => $measure->support_measure_code?->value,
+            'evaluation_adaptation_code' => $measure->evaluation_adaptation_code?->value,
+            'legal_mapping_source' => $measure->legal_mapping_source?->value,
+            'legal_framework_code' => $measure->legal_framework_code,
+            'support_measures' => $measure->supportMeasures->map(fn (InterventionSupportMeasure $pair): array => [
+                'level' => $pair->support_measure_level->value,
+                'code' => $pair->support_measure_code->value,
+                'legal_mapping_source' => $pair->legal_mapping_source?->value,
+                'legal_framework_code' => $pair->legal_framework_code,
+            ])->values()->all(),
+            'subject_ulids' => $measure->subjects->pluck('ulid')->sort()->values()->all(),
+            'created_by_email' => $measure->creator?->email,
+            'reviews' => $measure->reviews->sortBy([['reviewed_on', 'asc'], ['id', 'asc']])->map(fn (InterventionReview $review): array => [
+                'ulid' => $review->ulid,
+                'reviewed_on' => $review->reviewed_on->toDateString(),
+                'effectiveness' => $review->effectiveness?->value,
+                'implementation' => $review->implementation?->value,
+                'adequacy' => $review->adequacy?->value,
+                'decision' => $review->decision?->value,
+                'notes' => $review->notes,
+            ])->values()->all(),
+        ];
     }
 
     /**

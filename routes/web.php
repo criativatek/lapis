@@ -12,6 +12,7 @@ use App\Http\Controllers\AccompanimentDiaryController;
 use App\Http\Controllers\AccompanimentMeasuresController;
 use App\Http\Controllers\AccompanimentOrganizationController;
 use App\Http\Controllers\AccompanimentOverviewController;
+use App\Http\Controllers\AccompanimentStudentMeasureController;
 use App\Http\Controllers\AccompanimentSupportController;
 use App\Http\Controllers\AccompanimentTermsController;
 use App\Http\Controllers\AccumulatedBreakdownController;
@@ -688,6 +689,18 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('etiquetas/{diaryTag}/arquivar', [DiaryTagController::class, 'archive'])->name('diary-tags.archive');
         Route::post('etiquetas/{diaryTag}/reativar', [DiaryTagController::class, 'restore'])->name('diary-tags.restore');
         Route::put('etiquetas/{diaryTag}/preferencia', [DiaryTagController::class, 'preference'])->name('diary-tags.preference');
+        // Medidas ancoradas no aluno (incremento F): a MESMA `Intervention` das
+        // «Estratégias e Medidas», com a âncora no acompanhamento em vez da turma. Só
+        // quem acompanha hoje o aluno (StudentPolicy::manageMeasures,
+        // StudentMeasureAccess) — 404 a todos os outros. `medidas/…` tem dois
+        // segmentos e nunca colide com `{accompaniment}`.
+        Route::get('alunos/{student}/medidas', [AccompanimentStudentMeasureController::class, 'index'])->name('students.measures.index');
+        Route::post('alunos/{student}/medidas', [AccompanimentStudentMeasureController::class, 'store'])->name('students.measures.store');
+        Route::put('medidas/{intervention}', [AccompanimentStudentMeasureController::class, 'update'])->name('measures.update');
+        Route::patch('medidas/{intervention}', [AccompanimentStudentMeasureController::class, 'updateStatus'])->name('measures.status');
+        Route::post('medidas/{intervention}/revisoes', [AccompanimentStudentMeasureController::class, 'addReview'])->name('measures.reviews.store');
+        Route::post('medidas/{intervention}/continuar', [AccompanimentStudentMeasureController::class, 'continue'])->name('measures.continue');
+        Route::delete('medidas/{intervention}', [AccompanimentStudentMeasureController::class, 'destroy'])->name('measures.destroy');
         Route::get('alunos/{student}', [AccompaniedStudentController::class, 'show'])->name('students.show');
         Route::get('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'editIdentification'])->name('students.identification.edit');
         Route::put('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'updateIdentification'])->name('students.identification.update');

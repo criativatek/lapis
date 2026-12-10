@@ -24,6 +24,7 @@ import type {
     SupportNotice,
 } from '@/components/accompaniment/AccompanimentBlock.vue';
 import AiReadingPanel from '@/components/ai/AiReadingPanel.vue';
+import StudentQuickView from '@/components/accompaniment/StudentQuickView.vue';
 import type { AiReadingSection } from '@/components/ai/AiReadingPanel.vue';
 import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
 import Heading from '@/components/Heading.vue';
@@ -46,6 +47,7 @@ import { isOtherCriteria } from '@/lib/selfAssessmentReading';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
 import type { YearReading } from '@/lib/studentYear';
 import { card, INSET } from '@/lib/surfaces';
+import type { AccompanimentMeasureRow } from '@/pages/interventions/partials/AccompanimentMeasuresGroup.vue';
 
 const StatChart = defineAsyncComponent(() => import('@/components/charts/StatChart.vue'));
 
@@ -357,6 +359,8 @@ const props = defineProps<{
     // Ausente quando não há nenhum: a secção não aparece.
     // E13, D7: ausente quando a organização não tem a área ou ninguém acompanha o aluno hoje.
     accompaniments?: AccompanimentNoticeRow[];
+    /** «Consulta rápida» (E13, incremento F): só quando há o que mostrar. */
+    accompanimentQuickView?: { measures: AccompanimentMeasureRow[]; assessment_adaptations: string[] };
     supportNotice?: SupportNotice;
     sharedGoals?: SharedGoalRow[];
     /** Acompanhamentos já terminados (decisão de 2026-12-09). Ausente quando não há. */
@@ -1011,6 +1015,12 @@ const PURPOSE_LABEL: Record<string, string> = {
             :support="supportNotice ?? null"
             :goals="sharedGoals ?? []"
             :previous="previousAccompaniments ?? []"
+        />
+
+        <StudentQuickView
+            v-if="accompanimentQuickView"
+            :measures="accompanimentQuickView.measures"
+            :assessment-adaptations="accompanimentQuickView.assessment_adaptations"
         />
 
         <p

@@ -23,8 +23,11 @@ use App\Models\InterventionAdequacy;
 use App\Models\InterventionDecision;
 use App\Models\InterventionEffectiveness;
 use App\Models\InterventionImplementation;
+use App\Models\InterventionPurpose;
 use App\Models\InterventionStatus;
 use App\Models\InterventionTargetType;
+use App\Models\InterventionType;
+use App\Models\LegalMappingSource;
 use App\Models\LessonNotHeldCause;
 use App\Models\LessonOutcome;
 use App\Models\LessonOutcomeRectification;
@@ -2858,7 +2861,7 @@ class ValidateBackupPayload
             return [];
         }
 
-        $allowedKeys = ['ulid', 'professional_email', 'student', 'responsibility', 'starts_on', 'ends_on', 'ended_at', 'purpose', 'shared_note'];
+        $allowedKeys = ['ulid', 'professional_email', 'student', 'responsibility', 'starts_on', 'ends_on', 'ended_at', 'purpose', 'shared_note', 'measures'];
         $seen = [];
         $validated = [];
 
@@ -2938,7 +2941,142 @@ class ValidateBackupPayload
             'ended_at' => $endedAt,
             'purpose' => $purpose === '' ? null : $purpose,
             'shared_note' => $note === '' ? null : $note,
+            // Schema v35 (E13, incremento F). Absent in a backup ≤34 ⇒ none.
+            'measures' => $this->validAnchoredMeasureRows($row['measures'] ?? [], $rowIssues),
         ];
+    }
+
+    /**
+     * Schema v35 (E13, incremento F) — the measures anchored on the student in one
+     * accompaniment. Whitelisted key by key; a measure that is not whole is reported
+     * with a FIXED sentence (never its text) and left out, and its accompaniment still
+     * restores. A code this version does not know refuses the measure, never the file.
+     *
+     * @param  list<array{domain: string, ulid: string|null, reason: string}>  $rowIssues
+     * @return list<array<string, mixed>>
+     */
+    private function validAnchoredMeasureRows(mixed $measuresIn, array &$rowIssues): array
+    {
+        if (! is_array($measuresIn)) {
+            return [];
+        }
+
+        $valid = [];
+        $seen = [];
+
+        foreach ($measuresIn as $measure) {
+            if (! is_array($measure)) {
+                continue;
+            }
+
+            $ulid = $measure['ulid'] ?? null;
+            $text = static fn (mixed $value, int $max): bool => $value === null || (is_string($value) && mb_strlen($value) <= $max);
+            $whole = $this->isUlid($ulid)
+                && is_string($measure['title'] ?? null) && $measure['title'] !== '' && mb_strlen($measure['title']) <= 255
+                && InterventionStatus::tryFrom((string) ($measure['status'] ?? '')) !== null
+                && $this->calendarDate($measure['started_on'] ?? null) !== null
+                && (($measure['intervention_type'] ?? null) === null || InterventionType::tryFrom((string) $measure['intervention_type']) !== null)
+                && (($measure['purpose'] ?? null) === null || InterventionPurpose::tryFrom((string) $measure['purpose']) !== null)
+                && (($measure['legal_mapping_source'] ?? null) === null || LegalMappingSource::tryFrom((string) $measure['legal_mapping_source']) !== null)
+                && $text($measure['intervention_type_label'] ?? null, 255)
+                && $text($measure['motive_code'] ?? null, 64) && $text($measure['motive_label'] ?? null, 300)
+                && $text($measure['strategy_code'] ?? null, 64) && $text($measure['strategy_label'] ?? null, 300)
+                && $text($measure['objective'] ?? null, 1000) && $text($measure['frequency'] ?? null, 200)
+                && $text($measure['tracking_indicator'] ?? null, 300) && $text($measure['application_context'] ?? null, 200) && $text($measure['class_guidance'] ?? null, 300)
+                && $text($measure['description'] ?? null, 5000) && $text($measure['legal_framework_code'] ?? null, 64)
+                // A present-but-malformed date is not «none».
+                && (($measure['expected_end_on'] ?? null) === null || $this->calendarDate($measure['expected_end_on']) !== null)
+                && (($measure['review_on'] ?? null) === null || $this->calendarDate($measure['review_on']) !== null)
+                && (($measure['concluded_on'] ?? null) === null || $this->calendarDate($measure['concluded_on']) !== null);
+
+            if (! $whole) {
+                $rowIssues[] = ['domain' => 'accompaniment_measures', 'ulid' => $this->isUlid($ulid) ? (string) $ulid : null, 'reason' => $this->t('Medida do acompanhamento com campos em falta ou inválidos.')];
+
+                continue;
+            }
+
+            if (! $this->legalFramingIsKnown($measure)) {
+                $rowIssues[] = ['domain' => 'accompaniment_measures', 'ulid' => (string) $ulid, 'reason' => $this->t('Medida de suporte ou adaptação com um código que esta versão do Lapispro não conhece.')];
+
+                continue;
+            }
+
+            if (isset($seen[$ulid])) {
+                $rowIssues[] = ['domain' => 'accompaniment_measures', 'ulid' => (string) $ulid, 'reason' => $this->t('Medida do acompanhamento duplicada neste ficheiro.')];
+
+                continue;
+            }
+
+            $seen[$ulid] = true;
+            $pairs = [];
+
+            foreach (is_array($measure['support_measures'] ?? null) ? $measure['support_measures'] : [] as $pair) {
+                $pairs[] = [
+                    'level' => $pair['level'],
+                    'code' => $pair['code'],
+                    'legal_mapping_source' => LegalMappingSource::tryFrom((string) ($pair['legal_mapping_source'] ?? ''))?->value,
+                    'legal_framework_code' => is_string($pair['legal_framework_code'] ?? null) && mb_strlen($pair['legal_framework_code']) <= 64 ? $pair['legal_framework_code'] : null,
+                ];
+            }
+
+            $reviews = [];
+
+            foreach (is_array($measure['reviews'] ?? null) ? $measure['reviews'] : [] as $review) {
+                if (! is_array($review) || ! $this->isUlid($review['ulid'] ?? null) || $this->calendarDate($review['reviewed_on'] ?? null) === null
+                    || ! (($review['notes'] ?? null) === null || (is_string($review['notes']) && mb_strlen($review['notes']) <= 2000))) {
+                    $rowIssues[] = ['domain' => 'accompaniment_measures', 'ulid' => (string) $ulid, 'reason' => $this->t('Revisão de uma medida do acompanhamento com campos em falta ou inválidos.')];
+
+                    continue;
+                }
+
+                $reviews[] = [
+                    'ulid' => $review['ulid'],
+                    'reviewed_on' => $this->calendarDate($review['reviewed_on']),
+                    'effectiveness' => InterventionEffectiveness::tryFrom((string) ($review['effectiveness'] ?? ''))?->value,
+                    'implementation' => InterventionImplementation::tryFrom((string) ($review['implementation'] ?? ''))?->value,
+                    'adequacy' => InterventionAdequacy::tryFrom((string) ($review['adequacy'] ?? ''))?->value,
+                    'decision' => InterventionDecision::tryFrom((string) ($review['decision'] ?? ''))?->value,
+                    'notes' => $this->nullableString($review['notes'] ?? null),
+                ];
+            }
+
+            $subjects = is_array($measure['subject_ulids'] ?? null)
+                ? array_values(array_unique(array_filter($measure['subject_ulids'], fn (mixed $value): bool => $this->isUlid($value))))
+                : [];
+
+            $valid[] = [
+                'ulid' => $ulid,
+                'intervention_type' => $this->nullableString($measure['intervention_type'] ?? null),
+                'intervention_type_label' => $this->nullableString($measure['intervention_type_label'] ?? null),
+                'purpose' => $this->nullableString($measure['purpose'] ?? null),
+                'motive_code' => $this->nullableString($measure['motive_code'] ?? null),
+                'motive_label' => $this->nullableString($measure['motive_label'] ?? null),
+                'strategy_code' => $this->nullableString($measure['strategy_code'] ?? null),
+                'strategy_label' => $this->nullableString($measure['strategy_label'] ?? null),
+                'objective' => $this->nullableString($measure['objective'] ?? null),
+                'frequency' => $this->nullableString($measure['frequency'] ?? null),
+                'tracking_indicator' => $this->nullableString($measure['tracking_indicator'] ?? null),
+                'application_context' => $this->nullableString($measure['application_context'] ?? null),
+                'class_guidance' => $this->nullableString($measure['class_guidance'] ?? null),
+                'title' => $measure['title'],
+                'description' => $this->nullableString($measure['description'] ?? null),
+                'status' => $measure['status'],
+                'started_on' => $this->calendarDate($measure['started_on']),
+                'expected_end_on' => $this->calendarDate($measure['expected_end_on'] ?? null),
+                'review_on' => $this->calendarDate($measure['review_on'] ?? null),
+                'concluded_on' => $this->calendarDate($measure['concluded_on'] ?? null),
+                'support_measure_level' => $this->nullableString($measure['support_measure_level'] ?? null),
+                'support_measure_code' => $this->nullableString($measure['support_measure_code'] ?? null),
+                'evaluation_adaptation_code' => $this->nullableString($measure['evaluation_adaptation_code'] ?? null),
+                'legal_mapping_source' => $this->nullableString($measure['legal_mapping_source'] ?? null),
+                'legal_framework_code' => $this->nullableString($measure['legal_framework_code'] ?? null),
+                'support_measures' => $pairs,
+                'subject_ulids' => $subjects,
+                'reviews' => $reviews,
+            ];
+        }
+
+        return $valid;
     }
 
     /**

@@ -30,7 +30,7 @@ defineProps<Props>();
         <EmptyState
             v-if="groups.length === 0"
             title="Não há medidas, estratégias ou adaptações ativas para mostrar."
-            description="Aparecem aqui as medidas e adaptações ativas registadas pelos professores das turmas dos alunos que acompanha."
+            description="Aparecem aqui as medidas e adaptações ativas dos alunos que acompanha: as registadas pelos professores das turmas e as que regista no acompanhamento."
             :icon="ClipboardList"
         />
 

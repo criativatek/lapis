@@ -155,7 +155,7 @@ class AccompanimentPortabilityTest extends TestCase
 
         $row = collect($backup['accompaniments'])->firstWhere('purpose', 'FINALIDADE-A');
         $this->assertSame(
-            ['ulid', 'professional_email', 'student', 'responsibility', 'starts_on', 'ends_on', 'ended_at', 'purpose', 'shared_note'],
+            ['ulid', 'professional_email', 'student', 'responsibility', 'starts_on', 'ends_on', 'ended_at', 'purpose', 'shared_note', 'measures'],
             array_keys($row),
         );
         $this->assertSame($this->owner->email, $row['professional_email']);

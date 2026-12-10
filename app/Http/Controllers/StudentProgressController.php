@@ -25,6 +25,8 @@ use App\Services\Assessment\Progress\BuildStudentStrengths;
 use App\Services\Assessment\Progress\StudentProgressNarrative;
 use App\Services\Classes\ClassPickerList;
 use App\Services\Interventions\Ai\InterventionStrategySuggester;
+use App\Services\Interventions\AnchoredMeasuresForClass;
+use App\Services\Interventions\AssessmentAdaptations;
 use App\Services\Lessons\StudentAttendanceHistory;
 use App\Services\Progress\Ai\StudentFollowupSynthesist;
 use App\Services\Reporting\Narrative\Phrase;
@@ -203,8 +205,15 @@ class StudentProgressController extends Controller
         // Os objetivos individuais que quem acompanha MARCOU «partilhar» (D7): descrição,
         // área, prazo, estado e estratégias. Ausente quando não há nenhum.
         $goals = app(StudentGoalReader::class)->sharedWithClassTeachers($enrollment->student);
+        // «Consulta rápida» (incremento F): as medidas ligadas ao aluno no acompanhamento
+        // que se aplicam a esta turma (primeiro as adaptações em aula) e as adaptações à
+        // avaliação dele nesta turma, de todas as origens. Só leitura; ausente sem nada.
+        $class = $enrollment->schoolClass;
+        $quickMeasures = app(AnchoredMeasuresForClass::class)->rows($class, $user, (int) $enrollment->student_id);
+        $quickAdaptations = app(AssessmentAdaptations::class)->forEnrollment($class, $enrollment);
 
         return [
+            ...($quickMeasures === [] && $quickAdaptations === [] ? [] : ['accompanimentQuickView' => ['measures' => $quickMeasures, 'assessment_adaptations' => $quickAdaptations]]),
             ...($notice === [] ? [] : ['accompaniments' => $notice]),
             ...($previous === [] ? [] : ['previousAccompaniments' => $previous]),
             ...($supports === [] && $shared === [] ? [] : ['supportNotice' => ['supports' => $supports, 'shared' => $shared]]),

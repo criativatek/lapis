@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 
 /**
- * Uma etiqueta do diário (E13, contributo 1, decisão 4; docs/domain-model.md §10.15): uma
+ * Uma etiqueta do diário (E13, contributo 1, decisão 4; docs/domain-model.md §10.16): uma
  * atividade ou estratégia frequente — «Reeducação da leitura», «Exercícios com dinheiro» —
  * que se marca numa sessão em vez de a escrever.
  *

@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 
 /**
- * Diário com etiquetas (E13, contributo 1 de docentes, decisão 4; docs/domain-model.md §10.15).
+ * Diário com etiquetas (E13, contributo 1 de docentes, decisão 4; docs/domain-model.md §10.16).
  *
  * UMA BIBLIOTECA PEQUENA E PRÓPRIA, NÃO A BIBLIOTECA PEDAGÓGICA. As etiquetas são o
  * vocabulário de trabalho de cada profissional — «Reeducação da leitura», «Exercícios com

@@ -32,9 +32,15 @@ namespace App\Support\Import\Backup;
  * organization, for the same account; in an institution every row is `unsupported`, with the reason.
  * An `occurrence_ulid` the destination does not have is restored as no link (the preview says how many).
  * Absent in a backup ≤35 ⇒ zero goals, never an error; v36 is refused by earlier code (unsupported
- * newer), which would otherwise drop them in silence. (Version 35 is reserved for a parallel
- * increment — the measures anchored on the student — and reads here like any older version.)
- * Version 34 (E13, incremento D) extends the
+ * newer), which would otherwise drop them in silence.
+ * Version 35 (E13, incremento F) adds, to each of
+ * the exporter's own `accompaniments`, the measures ANCHORED ON THE STUDENT in that accompaniment
+ * (`accompaniments[].measures[]`: the measure's own fields, its legal framing and stamp, the subjects it
+ * applies to by ulid, the short `application_context`, and its `reviews[]`). Restorable only with its
+ * accompaniment — into a PERSONAL organization, for the same account; in an institution they are
+ * `unsupported`, with the reason. The named responsible professionals do not travel (they are the
+ * destination's state). Absent in a backup ≤34 ⇒ none, never an error; v35 is refused by earlier code
+ * (unsupported newer), which would otherwise drop them in silence. Version 34 (E13, incremento D) extends the
  * exporter's own `timetable_activities` and `timetable_activity_occurrences`: a support's `modality`, `location`
  * and `participants` (student, entry and exit dates), and the intervention diary on each session —
  * `duration_minutes`, `next_steps`, `share_next_steps`, `not_held_reason`, `rescheduled_from_ulid`,

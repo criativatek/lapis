@@ -49,6 +49,21 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'activity-sessions.update' => 'o autor da sessão (módulo das aulas) — TimetableActivitySessionPolicy::update (404 aos outros)',
         // A correção de uma presença é da aula: passa pela turma (ClassWriteAccessMatrixTest).
         'lessons.attendance.correct' => 'quem escreve na turma da aula — LessonPolicy / SchoolClassPolicy::update; o acompanhamento não a abre',
+        // Medidas ancoradas no aluno (incremento F): só quem acompanha hoje o aluno; a MESMA
+        // `Intervention` não se alcança pelas rotas da turma (404), e as da turma não se
+        // alcançam por estas (404).
+        'accompaniment.students.measures.index' => 'quem tem um acompanhamento vigente do aluno — StudentPolicy::manageMeasures (404 a todos os outros)',
+        'accompaniment.students.measures.store' => 'idem — StudentPolicy::manageMeasures; ancora no acompanhamento vigente de quem cria',
+        'accompaniment.measures.update' => 'quem acompanha hoje o aluno, numa medida viva — StudentMeasureAccess::mayWrite (404 aos outros e às medidas da turma)',
+        'accompaniment.measures.status' => 'idem — StudentMeasureAccess::mayWrite',
+        'accompaniment.measures.reviews.store' => 'idem — StudentMeasureAccess::mayWrite',
+        'accompaniment.measures.destroy' => 'idem — StudentMeasureAccess::mayWrite',
+        'accompaniment.measures.continue' => 'quem acompanha hoje o aluno, numa medida aberta de um acompanhamento terminado — StudentMeasureAccess::mayContinue (404 aos outros)',
+        'interventions.update' => 'quem escreve na turma da medida — SchoolClassPolicy::update; uma medida ancorada no aluno responde 404',
+        'interventions.status.update' => 'idem — SchoolClassPolicy::update; ancorada no aluno → 404',
+        'interventions.reviews.store' => 'idem — SchoolClassPolicy::update; ancorada no aluno → 404',
+        'interventions.destroy' => 'idem — SchoolClassPolicy::update; ancorada no aluno → 404',
+        'interventions.batch.destroy' => 'idem — SchoolClassPolicy::update; ancorada no aluno → 404',
         // A fotografia continua a ser da turma: o acompanhamento não a abre.
         'students.photo' => 'quem leciona uma turma ativa do aluno — StudentPolicy::viewPhoto',
         // Objetivos individuais (EE10, EE11): só quem acompanha HOJE o aluno — StudentGoalPolicy
@@ -124,7 +139,7 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         $unclassified = [];
 
         foreach (Route::getRoutes() as $route) {
-            if (preg_match('/\{(student|accompaniment|timetableActivity|timetableActivitySession|studentGoal|studentGoalObservation|diaryTag)\??\}/', $route->uri()) !== 1) {
+            if (preg_match('/\{(student|accompaniment|timetableActivity|timetableActivitySession|studentGoal|studentGoalObservation|diaryTag|intervention)\??\}/', $route->uri()) !== 1) {
                 continue;
             }
 

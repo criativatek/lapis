@@ -974,3 +974,115 @@ describe('Estratégias e Medidas — a data de início escolhe a redação da le
         expect(wrapper.find('[data-testid="legal-wording"]').text()).toBe('DL 54/2018, na redação do DL 62/2023');
     });
 });
+
+describe('Medidas do acompanhamento (E13, incremento F)', () => {
+    const ANCHOR = {
+        kind: 'accompaniment' as const,
+        student: { ulid: 'stu-1', identification: 'A. M.' },
+        endpoints: { store: '/acompanhamento/alunos/stu-1/medidas', measure: '/acompanhamento/medidas' },
+        subjects: [
+            { id: 10, name: 'Matemática' },
+            { id: 11, name: 'Português' },
+        ],
+        professionals: [{ id: 5, name: 'Professor da Turma' }],
+    };
+
+    function anchoredProps(overrides: Record<string, unknown> = {}) {
+        return { schoolClass: null, anchor: ANCHOR, enrollments: [], activeEnrollmentIds: [], domains: [], targetTypes: [], domainRelations: [], bulkStatus: {}, ...overrides };
+    }
+
+    function anchoredIntervention(overrides: Record<string, unknown> = {}) {
+        return intervention({
+            anchor: 'accompaniment',
+            target_label: 'A. M.',
+            target_enrollment_ulid: null,
+            participant_ids: [],
+            application_context: 'Recreio',
+            class_guidance: 'Enunciados curtos',
+            subject_ids: [10],
+            subject_names: ['Matemática'],
+            responsible_ids: [],
+            responsible_names: [],
+            is_live: true,
+            can_write: true,
+            can_continue: false,
+            ...overrides,
+        });
+    }
+
+    it('hides what only a class has and shows the scope of application', () => {
+        const wrapper = render(anchoredProps());
+
+        expect(wrapper.text()).not.toContain('Destinatário');
+        expect(wrapper.text()).not.toContain('Domínio');
+        expect(wrapper.find('[data-testid="anchored-scope"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="class-guidance"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain('Professor da Turma');
+    });
+
+    it('sends the scope to the accompaniment route, and never to a class route', async () => {
+        const wrapper = render(anchoredProps());
+        const form = mainForm();
+
+        form.class_guidance = 'Sentar perto do quadro';
+        form.subject_ids = [10];
+        await wrapper.find('form').trigger('submit');
+
+        expect(form.post).toHaveBeenCalledWith('/acompanhamento/alunos/stu-1/medidas', expect.anything());
+        expect(payloadOf(form)).toMatchObject({ class_guidance: 'Sentar perto do quadro', subject_ids: [10] });
+    });
+
+    it('keeps the class payload exactly as it was', async () => {
+        const wrapper = render();
+        const form = mainForm();
+
+        await wrapper.find('form').trigger('submit');
+
+        expect(payloadOf(form)).not.toHaveProperty('class_guidance');
+        expect(payloadOf(form)).not.toHaveProperty('subject_ids');
+    });
+
+    it('shows a measure of an ended accompaniment as history, with only «Continuar esta medida»', async () => {
+        const wrapper = render(anchoredProps({ interventions: [anchoredIntervention({ is_live: false, can_write: false, can_continue: true, anchor_professional: 'Outra Docente' })] }));
+
+        expect(wrapper.find('[data-testid="anchored-history"]').text()).toContain('Outra Docente');
+        expect(wrapper.find('[aria-label^="Editar"]').exists()).toBe(false);
+
+        vi.spyOn(window, 'confirm').mockReturnValue(true);
+        await wrapper.find('[data-testid="continue-measure"]').trigger('click');
+
+        expect(mocks.post).toHaveBeenCalledWith('/acompanhamento/medidas/int-1/continuar', {}, expect.anything());
+    });
+
+    it('filters by subject: a measure with no subjects applies to all', async () => {
+        const wrapper = render(anchoredProps({
+            interventions: [
+                anchoredIntervention({ ulid: 'm-mat', subject_ids: [10] }),
+                anchoredIntervention({ ulid: 'm-all', subject_ids: [] }),
+            ],
+        }));
+
+        await wrapper.find('[data-testid="anchored-subject-filter"]').setValue('11');
+
+        expect(wrapper.find('#medida-m-mat').exists()).toBe(false);
+        expect(wrapper.find('#medida-m-all').exists()).toBe(true);
+    });
+
+    it('shows, on a class page, the accompaniment measures read-only and in-class guidance first', () => {
+        const wrapper = render({
+            accompanimentMeasures: [{
+                ulid: 'a-1', student_name: 'Ana Martins', class_number: 1, class_guidance: 'Enunciados curtos',
+                measures: [{ level: 'Medida seletiva', label: 'Apoio tutorial' }], adaptation: null, status: 'in_progress',
+                status_label: 'Em curso', started_on: '2026-09-20', expected_end_on: null, strategy: 'Leitura orientada',
+                context: null, subjects: [], responsibles: [], viewer_is_responsible: false,
+            }],
+            assessmentAdaptationsMap: [{ number: 1, name: 'Ana Martins', adaptations: ['Tempo suplementar'] }],
+        });
+
+        const group = wrapper.find('[data-testid="accompaniment-measures"]');
+        expect(group.text()).toContain('Medidas do acompanhamento do aluno');
+        expect(group.find('[data-testid="class-guidance"]').text()).toContain('Enunciados curtos');
+        expect(group.find('button').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="assessment-adaptations-map"]').text()).toContain('Tempo suplementar');
+    });
+});

@@ -166,7 +166,7 @@ class SupportPortabilityTest extends TestCase
     // ------------------------------------------------------------- exportação
 
     #[Test]
-    public function the_export_is_schema_34_and_carries_the_supports_and_the_diary_of_the_exporter_only(): void
+    public function the_export_is_schema_35_and_carries_the_supports_and_the_diary_of_the_exporter_only(): void
     {
         $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
 

@@ -2,13 +2,17 @@
 
 namespace App\Services\Accompaniment;
 
+use App\Models\Accompaniment;
 use App\Models\Enrollment;
 use App\Models\Intervention;
 use App\Models\InterventionStatus;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Support\Interventions\LegalFrameworkResolver;
+use App\Support\Interventions\MeasureDesignations;
 use App\Support\Interventions\MeasuresReachingEnrollment;
+use App\Support\Interventions\PedagogicalText;
+use App\Support\Interventions\StudentAnchoredMeasures;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -46,16 +50,18 @@ class AccompaniedMeasures
             return [];
         }
 
+        $today = $this->currentOrganization->get()->today();
+        $anchored = $this->anchoredForStudents($studentIds, $viewer, $today);
+
         $enrollments = Enrollment::query()
             ->whereIn('student_id', $studentIds)
             ->get(['id', 'student_id', 'class_id']);
 
         if ($enrollments->isEmpty()) {
-            return [];
+            return $anchored;
         }
 
         $taught = SchoolClass::query()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
-        $today = $this->currentOrganization->get()->today();
 
         // ESTADOS E VIGÊNCIA COMO AS ADAPTAÇÕES DA TURMA (AssessmentAdaptations): «Planeada» e
         // «Em curso», e a vigência (`expected_end_on`) ainda não terminada hoje. Assim a área
@@ -86,7 +92,7 @@ class AccompaniedMeasures
             }
         }
 
-        return array_map('array_values', $result);
+        return $this->merged(array_map('array_values', $result), $anchored);
     }
 
     /**
@@ -109,12 +115,14 @@ class AccompaniedMeasures
             return [];
         }
 
+        $anchored = $this->anchoredForStudents($studentIds, $viewer, $on, needingReview: true);
+
         $enrollments = Enrollment::query()
             ->whereIn('student_id', $studentIds)
             ->get(['id', 'student_id', 'class_id']);
 
         if ($enrollments->isEmpty()) {
-            return [];
+            return $anchored;
         }
 
         $taught = SchoolClass::query()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
@@ -150,7 +158,113 @@ class AccompaniedMeasures
             }
         }
 
-        return array_map('array_values', $result);
+        return $this->merged(array_map('array_values', $result), $anchored);
+    }
+
+    /**
+     * AS MEDIDAS ANCORADAS NO ALUNO (E13, incremento F), lidas por quem o acompanha HOJE:
+     * só dos alunos que o próprio acompanha, só as vivas (o acompanhamento a que estão
+     * ancoradas continua em vigor) e, conforme o pedido, as ativas ou as que pedem
+     * revisão. Com o pormenor (motivo e objetivo): quem acompanha hoje o aluno lê-o
+     * (StudentReadingTable::ANCHORED_MEASURE_DETAIL). Um número constante de consultas.
+     *
+     * @param  array<int, int>  $studentIds
+     * @return array<int, list<array<string, mixed>>>
+     */
+    private function anchoredForStudents(array $studentIds, User $viewer, CarbonInterface $on, bool $needingReview = false): array
+    {
+        $accompanied = Accompaniment::query()
+            ->current()
+            ->forProfessional($viewer)
+            ->whereIn('student_id', $studentIds)
+            ->pluck('student_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if ($accompanied === []) {
+            return [];
+        }
+
+        $query = Intervention::query()->whereIn('student_id', $accompanied);
+        StudentAnchoredMeasures::constrainLive($query);
+
+        if ($needingReview) {
+            $query->needingReview($on)->orderBy('review_on');
+        } else {
+            StudentAnchoredMeasures::constrainActive($query, $on);
+            $query->orderBy('started_on');
+        }
+
+        $interventions = $query
+            ->with(['supportMeasures', 'subjects:id,name', 'responsibles:id,name', 'student:id,ulid'])
+            ->orderBy('id')
+            ->get();
+
+        $result = [];
+
+        foreach ($interventions as $intervention) {
+            $row = $this->anchoredRow($intervention);
+
+            if ($needingReview) {
+                $row += [
+                    'teaches' => false,
+                    'class_ulid' => null,
+                    // Direto à medida, na página das medidas do aluno no acompanhamento.
+                    'manage_href' => route('accompaniment.students.measures.index', $intervention->student->ulid).'#medida-'.$intervention->ulid,
+                    'review_on' => $intervention->review_on?->toDateString(),
+                    'validity_ended' => $intervention->validityEnded($on),
+                ];
+            }
+
+            $result[(int) $intervention->student_id][] = $row;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @param  array<int, list<array<string, mixed>>>  $byClass
+     * @param  array<int, list<array<string, mixed>>>  $anchored
+     * @return array<int, list<array<string, mixed>>>
+     */
+    private function merged(array $byClass, array $anchored): array
+    {
+        foreach ($anchored as $studentId => $rows) {
+            $byClass[$studentId] = [...($byClass[$studentId] ?? []), ...$rows];
+        }
+
+        return $byClass;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function anchoredRow(Intervention $intervention): array
+    {
+        return [
+            'ulid' => $intervention->ulid,
+            'anchor' => 'accompaniment',
+            'measures' => $this->designations($intervention),
+            'adaptation' => $intervention->evaluation_adaptation_code?->label(),
+            'status' => $intervention->status->value,
+            'status_label' => $intervention->status->label(),
+            'started_on' => $intervention->started_on->toDateString(),
+            'expected_end_on' => $intervention->expected_end_on?->toDateString(),
+            'class_label' => null,
+            'subject' => null,
+            'academic_year' => null,
+            'strategy' => PedagogicalText::meaningful($intervention->strategy_label),
+            'class_guidance' => $intervention->class_guidance,
+            'context' => $intervention->application_context,
+            'subjects' => $intervention->subjects->pluck('name')->values()->all(),
+            'responsibles' => $intervention->responsibles->pluck('name')->values()->all(),
+            'detail' => [
+                'motive' => $intervention->motive_label,
+                'objective' => $intervention->objective,
+            ],
+        ];
     }
 
     /**
@@ -158,38 +272,12 @@ class AccompaniedMeasures
      */
     private function row(Intervention $intervention, bool $teachesIt): array
     {
-        // CADA MEDIDA LÊ-SE NA REDAÇÃO DA SUA DATA DE INÍCIO, nunca na de hoje, e o nível é o
-        // que ficou ESTAMPADO com ela — como no Mapa de Medidas da turma. Uma medida de 2026 e
-        // uma de 2027 lêem-se, cada uma, sob o texto que a enquadrou.
-        $framework = $this->frameworks->for($this->currentOrganization->get(), $intervention->started_on);
-        $designations = [];
-
-        if ($intervention->support_measure_code !== null) {
-            $designations[$intervention->support_measure_code->value] = [
-                'level' => $intervention->support_measure_level?->label(),
-                'label' => $framework->measureLabel($intervention->support_measure_code),
-            ];
-        }
-
-        foreach ($intervention->supportMeasures as $measure) {
-            $designations[$measure->support_measure_code->value] ??= [
-                'level' => $measure->support_measure_level->label(),
-                'label' => $framework->measureLabel($measure->support_measure_code),
-            ];
-        }
-
-        // UMA ESTRATÉGIA ATIVA SEM ENQUADRAMENTO LEGAL TAMBÉM SE LÊ (D6): fica com a designação do
-        // tipo do catálogo (a que ficou estampada ao registar), nunca o título, a descrição nem
-        // texto livre do professor. Sem tipo (registo antigo), uma designação neutra.
-        if ($designations === [] && $intervention->evaluation_adaptation_code === null) {
-            $designations['type'] = ['level' => null, 'label' => $intervention->typeLabel() ?? (string) __('Estratégia')];
-        }
-
         $class = $intervention->schoolClass;
 
         $row = [
             'ulid' => $intervention->ulid,
-            'measures' => array_values($designations),
+            'anchor' => 'class',
+            'measures' => $this->designations($intervention),
             'adaptation' => $intervention->evaluation_adaptation_code?->label(),
             'status' => $intervention->status->value,
             'status_label' => $intervention->status->label(),
@@ -209,5 +297,15 @@ class AccompaniedMeasures
         }
 
         return $row;
+    }
+
+    /**
+     * @return list<array{level: string|null, label: string}>
+     */
+    private function designations(Intervention $intervention): array
+    {
+        // CADA MEDIDA LÊ-SE NA REDAÇÃO DA SUA DATA DE INÍCIO, nunca na de hoje, e o nível é o
+        // que ficou ESTAMPADO com ela — como no Mapa de Medidas da turma.
+        return MeasureDesignations::for($intervention, $this->frameworks->for($this->currentOrganization->get(), $intervention->started_on));
     }
 }

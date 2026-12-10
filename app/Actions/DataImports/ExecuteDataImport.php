@@ -171,6 +171,11 @@ class ExecuteDataImport
             $accompanimentsCreated = $this->accompanimentsWriter->write(
                 $rows['accompaniments'] ?? [], $canonical['accompaniments'] ?? [], $studentModels['byUlid'], $organization, $actor,
             );
+            // Schema v35 (E13, incremento F) — the measures anchored on the student, with
+            // (and only with) their accompaniments.
+            $accompanimentMeasuresCreated = $this->accompanimentsWriter->writeMeasures(
+                $rows['accompaniment_measures'] ?? [], $canonical['accompaniments'] ?? [], $structure['subjectsByUlid'], $actor,
+            );
 
             $dataResult = $this->dataWriter->write(
                 $rows['instruments'], $rows['instrument_groups'], $rows['instrument_items'], $rows['item_domain_allocations'],
@@ -329,6 +334,7 @@ class ExecuteDataImport
                 'instrument_student_comments_created' => $instrumentStudentCommentsCreated,
                 'class_notebook_entries_created' => $classNotebookEntriesCreated,
                 'accompaniments_created' => $accompanimentsCreated,
+                'accompaniment_measures_created' => $accompanimentMeasuresCreated,
                 'student_goals_created' => $studentGoalsCreated,
                 'diary_tags_created' => $diaryTagsCreated,
                 'timetable_activities_created' => $timetableActivitiesCreated,

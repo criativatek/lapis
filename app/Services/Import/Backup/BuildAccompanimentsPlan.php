@@ -3,6 +3,7 @@
 namespace App\Services\Import\Backup;
 
 use App\Models\Accompaniment;
+use App\Models\Intervention;
 use App\Models\Organization;
 use App\Models\OrganizationType;
 use App\Models\Student;
@@ -50,15 +51,17 @@ class BuildAccompanimentsPlan
     public function build(array $rowsIn, Organization $destination, User $actor, Collection $studentsByUlid): array
     {
         if ($rowsIn === []) {
-            return ['rows' => ['accompaniments' => []]];
+            return ['rows' => ['accompaniments' => [], 'accompaniment_measures' => []]];
         }
 
         if ($destination->type !== OrganizationType::Personal) {
-            return ['rows' => ['accompaniments' => collect($rowsIn)->map(fn (array $row): array => [
+            $rows = collect($rowsIn)->map(fn (array $row): array => [
                 'ulid' => $row['ulid'],
                 'classification' => 'unsupported',
                 'reason' => $this->t('Numa instituição os acompanhamentos são atribuídos pelo responsável da organização: os do ficheiro não se restauram.'),
-            ])->values()->all()]];
+            ])->values()->all();
+
+            return ['rows' => ['accompaniments' => $rows, 'accompaniment_measures' => $this->measureRows($rowsIn, $rows, $destination)]];
         }
 
         $ulids = collect($rowsIn)->pluck('ulid');
@@ -156,7 +159,78 @@ class BuildAccompanimentsPlan
             ];
         })->values()->all();
 
-        return ['rows' => ['accompaniments' => $rows]];
+        return ['rows' => ['accompaniments' => $rows, 'accompaniment_measures' => $this->measureRows($rowsIn, $rows, $destination)]];
+    }
+
+    /**
+     * Schema v35 (E13, incremento F) — the measures anchored on the student travel
+     * with their accompaniment and restore ONLY with it: into a personal organization,
+     * for the same account. In an institution they are `unsupported`, with the reason;
+     * a measure whose accompaniment is not restored is `invalid`. The same ulid already
+     * in the destination (also a removed one) is `existing`: re-importing never
+     * duplicates. The plan never carries the text: the writer reads it by ulid.
+     *
+     * @param  array<int, array<string, mixed>>  $rowsIn
+     * @param  array<int, array<string, mixed>>  $accompanimentRows
+     * @return list<array<string, mixed>>
+     */
+    private function measureRows(array $rowsIn, array $accompanimentRows, Organization $destination): array
+    {
+        $measureUlids = collect($rowsIn)->flatMap(fn (array $row): array => array_column($row['measures'] ?? [], 'ulid'))->values();
+
+        if ($measureUlids->isEmpty()) {
+            return [];
+        }
+
+        $parents = collect($accompanimentRows)->keyBy('ulid');
+        $institution = $destination->type !== OrganizationType::Personal;
+        $existing = $institution ? collect() : Intervention::withTrashed()
+            ->where('organization_id', $destination->getKey())
+            ->whereIn('ulid', $measureUlids)
+            ->pluck('id', 'ulid');
+        $elsewhere = $institution ? collect() : $this->ulidOrganizationsElsewhere(Intervention::class, $measureUlids, $destination->getKey());
+        // Com ulids novos (o ficheiro veio de outra organização), a mesma medida reconhece-se
+        // no acompanhamento já existente pelo início, tipo e título: reimportar não duplica.
+        $parentIds = collect($accompanimentRows)->where('classification', 'existing')->pluck('existing_id')->filter()->values();
+        $naturalKeys = $parentIds->isEmpty() ? collect() : Intervention::withTrashed()
+            ->where('organization_id', $destination->getKey())
+            ->whereIn('accompaniment_id', $parentIds)
+            ->get(['id', 'accompaniment_id', 'started_on', 'intervention_type', 'title'])
+            ->mapWithKeys(fn (Intervention $measure): array => [$this->measureKey((int) $measure->accompaniment_id, $measure->started_on->toDateString(), $measure->intervention_type?->value, $measure->title) => (int) $measure->getKey()]);
+        $rows = [];
+
+        foreach ($rowsIn as $row) {
+            $parent = $parents->get($row['ulid']);
+
+            foreach ($row['measures'] ?? [] as $measure) {
+                $ulid = $measure['ulid'];
+
+                if ($institution) {
+                    $rows[] = ['ulid' => $ulid, 'classification' => 'unsupported', 'reason' => $this->t('Numa instituição as medidas de um acompanhamento não se restauram: acompanham o acompanhamento, que o responsável da organização atribui.')];
+                } elseif (! in_array($parent['classification'] ?? null, ['new', 'existing'], true)) {
+                    $rows[] = ['ulid' => $ulid, 'classification' => 'invalid', 'reason' => $this->t('O acompanhamento desta medida não é restaurado, e a medida também não.')];
+                } elseif ($existing->has($ulid)) {
+                    $rows[] = ['ulid' => $ulid, 'classification' => 'existing', 'reason' => null, 'existing_id' => (int) $existing->get($ulid)];
+                } elseif ($parent['classification'] === 'existing'
+                    && ($match = $naturalKeys->get($this->measureKey((int) ($parent['existing_id'] ?? 0), (string) $measure['started_on'], $measure['intervention_type'] ?? null, (string) $measure['title']))) !== null) {
+                    $rows[] = ['ulid' => $ulid, 'classification' => 'existing', 'reason' => null, 'existing_id' => (int) $match];
+                } else {
+                    $rows[] = [
+                        'ulid' => $ulid, 'classification' => 'new', 'reason' => null,
+                        'preserve_ulid' => ! $elsewhere->has($ulid),
+                        'accompaniment_ulid' => $row['ulid'],
+                        'existing_accompaniment_id' => $parent['classification'] === 'existing' ? ($parent['existing_id'] ?? null) : null,
+                    ];
+                }
+            }
+        }
+
+        return $rows;
+    }
+
+    private function measureKey(int $accompanimentId, string $startedOn, ?string $type, string $title): string
+    {
+        return $accompanimentId.'|'.substr($startedOn, 0, 10).'|'.($type ?? '').'|'.$title;
     }
 
     private function naturalKey(int $studentId, string $responsibility, string $startsOn): string

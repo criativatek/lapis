@@ -37,6 +37,8 @@ class SubjectUsage
         'domains' => 'domínios',
         'lesson_sequences' => 'sequências de aulas',
         'report_library_entries' => 'estratégias da biblioteca',
+        // As disciplinas a que uma medida ancorada no aluno se aplica (E13, incremento F).
+        'intervention_subjects' => 'medidas do acompanhamento',
     ];
 
     /**
