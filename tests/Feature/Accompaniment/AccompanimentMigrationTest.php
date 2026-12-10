@@ -50,6 +50,7 @@ class AccompanimentMigrationTest extends TestCase
         $later = array_map(
             static fn (string $file): object => require base_path('database/migrations/'.$file),
             [
+                '2026_12_23_000100_create_student_notebook_entries_table.php',
                 '2026_12_21_000200_create_support_handovers_table.php',
                 '2026_12_20_000100_add_continued_from_goal_id_to_student_goals.php',
                 '2026_12_19_000100_anchor_reports_on_accompaniments.php',
@@ -79,6 +80,7 @@ class AccompanimentMigrationTest extends TestCase
         $this->assertTrue(Schema::hasTable('timetable_activity_session_goals'));
         $this->assertTrue(Schema::hasColumn('reports', 'accompaniment_id'));
         $this->assertTrue(Schema::hasColumn('student_goals', 'continued_from_goal_id'));
+        $this->assertTrue(Schema::hasColumn('student_notebook_entries', 'accompaniment_id'));
         $this->assertTrue(Schema::hasTable('support_handovers'));
     }
 

@@ -26,6 +26,7 @@ use App\Models\StudentExternalActivity;
 use App\Models\StudentGoal;
 use App\Models\StudentGoalObservation;
 use App\Models\StudentGoalReview;
+use App\Models\StudentNotebookEntry;
 use App\Models\StudentPedagogicalProfile;
 use App\Models\SubscriptionStatus;
 use App\Models\TimetableActivity;
@@ -99,6 +100,10 @@ class AccompanimentAiExclusionTest extends TestCase
     private const PROFILE_STRENGTHS = 'POTENCIALIDADES-DO-PERFIL-NAO-PODEM-SAIR';
 
     private const PROFILE_ACTIVITY = 'ATIVIDADE-EXTRAESCOLAR-NAO-PODE-SAIR';
+
+    // A caderneta pedagógica (§10.22): um registo partilhado com os professores do aluno — o
+    // caminho mais largo de leitura que existe para ela.
+    private const NOTEBOOK_ENTRY = 'REGISTO-DA-CADERNETA-NAO-PODE-SAIR';
 
     private User $teacher;
 
@@ -226,6 +231,13 @@ class AccompanimentAiExclusionTest extends TestCase
                 'created_by' => $this->teacher->id,
             ])->save();
 
+            // A caderneta pedagógica do aluno 1 (§10.22), partilhada com os professores do aluno.
+            (new StudentNotebookEntry)->forceFill([
+                'student_id' => $student->id, 'author_id' => $this->teacher->id, 'kind' => 'achievement',
+                'body' => self::NOTEBOOK_ENTRY, 'occurred_on' => '2026-10-14', 'context' => 'accompaniment',
+                'accompaniment_id' => $accompaniment->id, 'scope' => 'student_teachers',
+            ])->save();
+
             $alone = Student::factory()->recycle($this->organization)->create();
             $alone->identity()->create(['organization_id' => $this->organization->id, 'display_name' => self::UNENROLLED]);
             Accompaniment::factory()->recycle($this->organization)->create([
@@ -254,7 +266,7 @@ class AccompanimentAiExclusionTest extends TestCase
 
     private function assertNothingOfTheAccompanimentWasSent(string $sent): void
     {
-        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED, self::SUPPORT_NOTE, self::SUPPORT_STEPS, self::SUPPORT_SUMMARY, 'Apoio individual', self::GOAL, self::GOAL_STRATEGIES, self::GOAL_NOTE, self::GOAL_GROUNDS, 'Apoio pontual', self::DIARY_TAG, 'Com dificuldade', self::MEASURE_MOTIVE, self::MEASURE_GUIDANCE, self::MEASURE_CONTEXT, self::MEASURE_STRATEGY, self::PROFILE_INTERESTS, self::PROFILE_STRENGTHS, self::PROFILE_ACTIVITY] as $marker) {
+        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED, self::SUPPORT_NOTE, self::SUPPORT_STEPS, self::SUPPORT_SUMMARY, 'Apoio individual', self::GOAL, self::GOAL_STRATEGIES, self::GOAL_NOTE, self::GOAL_GROUNDS, 'Apoio pontual', self::DIARY_TAG, 'Com dificuldade', self::MEASURE_MOTIVE, self::MEASURE_GUIDANCE, self::MEASURE_CONTEXT, self::MEASURE_STRATEGY, self::PROFILE_INTERESTS, self::PROFILE_STRENGTHS, self::PROFILE_ACTIVITY, self::NOTEBOOK_ENTRY] as $marker) {
             $this->assertStringNotContainsString($marker, $sent, "«{$marker}» chegou ao motor de IA.");
         }
 
@@ -279,7 +291,7 @@ class AccompanimentAiExclusionTest extends TestCase
             $files = is_dir($root) ? File::allFiles($root) : [new \SplFileInfo($root)];
 
             foreach ($files as $file) {
-                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored|StudentWeekSchedule|AccompaniedStudentProfile|PedagogicalProfile|pedagogical_profile|StudentExternalActivit|external_activit|SavePedagogicalProfile|SupportHandover|support_handover/', (string) file_get_contents($file->getPathname())) === 1) {
+                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored|StudentWeekSchedule|AccompaniedStudentProfile|PedagogicalProfile|pedagogical_profile|StudentExternalActivit|external_activit|SavePedagogicalProfile|StudentNotebook|student_notebook|SupportHandover|support_handover/', (string) file_get_contents($file->getPathname())) === 1) {
                     $offenders[] = $file->getPathname();
                 }
             }

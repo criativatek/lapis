@@ -12,6 +12,7 @@ use App\Services\Accompaniment\AccompanimentContinuity;
 use App\Services\Accompaniment\AccompanimentSyntheses;
 use App\Services\Accompaniment\PedagogicalProfileReader;
 use App\Services\Accompaniment\StudentGoalReader;
+use App\Services\Accompaniment\StudentNotebookReader;
 use App\Services\Accompaniment\StudentWeekSchedule;
 use App\Services\Accompaniment\SynthesisIntervals;
 use App\Services\Audit\AuditLog;
@@ -71,6 +72,8 @@ class AccompaniedStudentController extends Controller
             // Perfil pedagógico (§10.20): interesses, potencialidades e atividades externas, pela
             // regra PEDAGOGICAL_PROFILE — quem acompanha hoje o aluno lê-o e escreve-o.
             'pedagogicalProfile' => app(PedagogicalProfileReader::class)->forViewer($student, $user),
+            // Caderneta pedagógica (§10.22): os registos mais recentes que quem acompanha lê.
+            'studentNotebook' => app(StudentNotebookReader::class)->summary($student, $user),
         ]);
     }
 

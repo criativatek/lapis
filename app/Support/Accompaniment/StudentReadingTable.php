@@ -123,6 +123,16 @@ final class StudentReadingTable
 
     public const EXTERNAL_ACTIVITIES = 'external_activities';
 
+    // Caderneta pedagógica do aluno (§10.22) — StudentNotebookReader. O âmbito é a escolha do
+    // autor, registo a registo; a relação de quem lê avalia-se no momento da leitura.
+    public const STUDENT_NOTEBOOK_OWN = 'student_notebook_own';
+
+    public const STUDENT_NOTEBOOK_ACCOMPANIMENT = 'student_notebook_accompaniment';
+
+    public const STUDENT_NOTEBOOK_STUDENT_TEACHERS = 'student_notebook_student_teachers';
+
+    public const STUDENT_NOTEBOOK_PRIVATE_OF_OTHERS = 'student_notebook_private_of_others';
+
     /**
      * @var array<string, array{accompanying: bool, class_teacher: bool, reason: string}>
      */
@@ -175,6 +185,10 @@ final class StudentReadingTable
         self::CLASS_TIMETABLE => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Os tempos de aula (horário curricular) das turmas do aluno: lê-os quem leciona a turma (observadores incluídos) e quem acompanha HOJE o aluno (decisão de 2026-12-10). Quem acompanha lê só as turmas em que o aluno está inscrito hoje e só os tempos — dia da semana, horas, disciplina e rótulo da turma —, no horário do aluno. Nunca o conteúdo das aulas, os sumários, as presenças, ligações à turma nem nada mais da turma (que continua a responder-lhe como a qualquer não professor). Quem já acompanhou não lê.'],
         self::PEDAGOGICAL_PROFILE => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'O perfil pedagógico do aluno na organização — interesses e potencialidades, com quem mudou cada parte e quando: lê-o e escreve-o quem tem HOJE uma relação com o aluno (leciona uma turma em que está inscrito hoje, sem ser como observador, ou acompanha-o hoje). Os observadores, quem já acompanhou e o responsável que não leciona não o leem. A caracterização de cada turma continua à parte, pela regra CHARACTERISATION. Nunca dados de saúde.'],
         self::EXTERNAL_ACTIVITIES => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'As atividades extraescolares pedagogicamente relevantes do perfil (rótulo, dia, horas e nota curta): a mesma regra do perfil. Com dia e horas entram no horário do aluno como «Atividade externa» e nos avisos de sobreposição. Só o tipo «extraescolar»: terapias e intervenções técnicas não se registam.'],
+        self::STUDENT_NOTEBOOK_OWN => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Os registos da caderneta pedagógica que o próprio escreveu: lê-os sempre, também depois de deixar de lecionar ou de acompanhar o aluno — e então só estreita a partilha ou elimina; escrever um registo novo exige uma relação de hoje (leciona uma turma atual do aluno sem ser observador, ou acompanha-o hoje).'],
+        self::STUDENT_NOTEBOOK_ACCOMPANIMENT => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Um registo da caderneta partilhado com a «Equipa de acompanhamento»: lê-o quem acompanha HOJE o aluno (de qualquer autor). Os professores da turma que não o acompanham, quem já o acompanhou e o responsável que não acompanha não o leem.'],
+        self::STUDENT_NOTEBOOK_STUDENT_TEACHERS => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Um registo da caderneta partilhado com os «Professores do aluno»: lê-o quem tem HOJE uma relação com o aluno — leciona uma turma em que está inscrito hoje (sem ser observador) ou acompanha-o hoje. Nunca todos os professores da escola; quem deixa de lecionar o aluno deixa de o ler no pedido seguinte.'],
+        self::STUDENT_NOTEBOOK_PRIVATE_OF_OTHERS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Um registo da caderneta marcado «Só eu» é do autor: ninguém mais o lê — nem quem acompanha, nem os professores da turma, nem o responsável da organização. Ninguém edita nem elimina o registo de outra pessoa.'],
     ];
 
     public static function accompanyingMayRead(string $type): bool

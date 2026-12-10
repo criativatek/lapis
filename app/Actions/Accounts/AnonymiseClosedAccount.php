@@ -123,6 +123,7 @@ class AnonymiseClosedAccount
             'accompaniment_measure_texts' => 0,
             'accompaniment_synthesis_texts' => 0,
             'pedagogical_profiles' => 0,
+            'student_notebook_entries' => 0,
         ];
 
         // ---- Files first: their paths are attributes of rows about to go. ----
@@ -280,6 +281,16 @@ class AnonymiseClosedAccount
                 $profiles = DB::table('student_pedagogical_profiles')->where('organization_id', $personal->getKey())->select('id');
                 DB::table('student_external_activities')->whereIn('student_pedagogical_profile_id', $profiles)->delete();
                 $removed['pedagogical_profiles'] = DB::table('student_pedagogical_profiles')
+                    ->where('organization_id', $personal->getKey())
+                    ->delete();
+            }
+
+            // A CADERNETA PEDAGÓGICA (§10.22) da conta pessoal sai com a identidade, como o perfil:
+            // só o próprio a escreveu e lia, e numa conta anonimizada mais ninguém a lê (eliminadas
+            // incluídas). Numa INSTITUIÇÃO os registos ficam, com a autoria: os partilhados
+            // continuam a servir a quem trabalha hoje com o aluno.
+            if ($personal !== null) {
+                $removed['student_notebook_entries'] = DB::table('student_notebook_entries')
                     ->where('organization_id', $personal->getKey())
                     ->delete();
             }

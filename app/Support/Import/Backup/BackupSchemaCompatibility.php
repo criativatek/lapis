@@ -7,7 +7,18 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (40) is what GenerateDataExport writes today. Version 40 (consolidation of the accompaniment)
+ * CURRENT (41) is what GenerateDataExport writes today. Version 41 (§10.22 — the students' pedagogical
+ * notebook) adds the `student_notebook_entries` collection: the exporter's OWN LIVE entries (a deleted one
+ * is a decision, not a fact to carry) about the students the file carries — `ulid`, `student_ulid`,
+ * `author_email`, `kind`, `body`, `occurred_on`, `context` (`class` | `accompaniment` | `general`),
+ * `class_ulid` (an exporter's class, in `classes`) or `accompaniment_ulid` (an exporter's accompaniment, in
+ * `accompaniments`), `scope` (`private` | `accompaniment` | `student_teachers`), `created_at`,
+ * `edited_at`. A context the file does not carry is written as `general`. Restorable only into a PERSONAL
+ * organization, for the same account, onto a student this restore writes or finds; the same ulid already
+ * in the destination (deleted ones included) is `existing`, never duplicated; in an institution every row
+ * is `unsupported`, with the reason. On restore a context the destination lacks becomes `general`. Absent
+ * in a backup ≤40 ⇒ none, never an error; v41 is refused by earlier code.
+ * Version 40 (consolidation of the accompaniment)
  * adds two optional things and changes no existing one. On `accompaniment_syntheses`, a `status`
  * (`finalized`, the v38 row, also when absent; or `draft`) and the exporter's OWN DRAFTS: the same
  * envelope (`ulid`, `accompaniment_ulid`, `author_email`, `title`, `scope_label`, `starts_on`,
@@ -19,8 +30,8 @@ namespace App\Support\Import\Backup;
  * `continued_from_goal_ulid` (null unless the goal it continues is also in the file): linked after every
  * goal is written, or restored as no link — never an invalid reference. Report contents are encrypted
  * at rest since this version, and still travel IN CLEAR inside the file (the file is the portable form).
- * Absent in a backup ≤39 ⇒ finalized syntheses only and no link, never an error. Nothing here depends on
- * version 39 existing: every new field is read with a default. v40 is refused by earlier code
+ * Absent in a backup ≤39 ⇒ finalized syntheses only and no link, never an error. Every new field is read
+ * with a default. v40 is refused by earlier code
  * (unsupported newer), which would otherwise drop the drafts in silence.
  * Version 39 (E13, contributo 1, decisão 5 — the
  * pedagogical profile) adds the `student_pedagogical_profiles` collection: per student the file carries
@@ -286,7 +297,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 40;
+    public const int CURRENT = 41;
 
     public const int MINIMUM_SUPPORTED = 2;
 
