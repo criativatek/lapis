@@ -47,6 +47,12 @@ class LegalFrameworkVersioningTest extends TestCase
 
         $byLevel = [];
         foreach (SupportMeasureCode::cases() as $measure) {
+            if ($measure->belongsToLaterRegime()) {
+                // 0.219.2: read-only here, named by a later wording — see
+                // LaterRegimeMeasuresReadTest.
+                continue;
+            }
+
             $byLevel[$framework->levelFor($measure)->value][] = $measure->value;
         }
 
@@ -87,6 +93,12 @@ class LegalFrameworkVersioningTest extends TestCase
         ];
 
         foreach (SupportMeasureCode::cases() as $measure) {
+            if ($measure->belongsToLaterRegime()) {
+                // 0.219.2: read-only here, named by a later wording — see
+                // LaterRegimeMeasuresReadTest.
+                continue;
+            }
+
             $reference = $framework->legalReferenceFor($measure);
 
             $this->assertNotNull($reference, $measure->value);

@@ -223,6 +223,12 @@ class InterventionCatalogueTest extends TestCase
     public function a_measure_always_agrees_with_its_own_level(): void
     {
         foreach (SupportMeasureCode::cases() as $measure) {
+            if ($measure->belongsToLaterRegime()) {
+                // 0.219.2: read-only here, named by a later wording — see
+                // LaterRegimeMeasuresReadTest.
+                continue;
+            }
+
             $this->assertContains($measure, SupportMeasureCode::forLevel($measure->level()));
         }
     }
