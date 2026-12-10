@@ -7,7 +7,15 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (37) is what GenerateDataExport writes today. Version 37 (E13, contributo 1, decisão 4 — the
+ * CURRENT (38) is what GenerateDataExport writes today. Version 38 (E13, contributo 1, decisão 1 — the
+ * evaluation syntheses) adds the `accompaniment_syntheses` collection: the exporter's OWN FINALIZED
+ * syntheses (`ulid`, `accompaniment_ulid` — the anchor, carried in `accompaniments` —, `author_email`,
+ * `title`, `scope_label`, `starts_on`, `ends_on`, `created_at`, `finalized_at`, `document_version`, the
+ * frozen `document` and its `document_hash`, `based_on_ulid`). Drafts never travel (like reports). The
+ * hash must match the document, or the row is refused. Restorable only into a PERSONAL organization, for
+ * the same account, copied as frozen (never recomposed); in an institution every row is `unsupported`,
+ * with the reason. Absent in a backup ≤37 ⇒ none, never an error; v38 is refused by earlier code.
+ * Version 37 (E13, contributo 1, decisão 4 — the
  * diary with tags) adds two collections and three optional fields. `diary_tags`: the exporter's OWN
  * personal tags (`ulid`, `author_email`, `label`, `area`, `default_sentence`, `archived`, `favourite`,
  * `hidden`); `diary_tag_preferences`: the exporter's favourite/hidden marks on the SYSTEM set, by the
@@ -252,7 +260,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 37;
+    public const int CURRENT = 38;
 
     public const int MINIMUM_SUPPORTED = 2;
 

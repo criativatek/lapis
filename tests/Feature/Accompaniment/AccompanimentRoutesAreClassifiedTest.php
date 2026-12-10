@@ -86,6 +86,20 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.diary-tags.archive' => 'idem — DiaryTagPolicy::update',
         'accompaniment.diary-tags.restore' => 'idem — DiaryTagPolicy::update',
         'accompaniment.diary-tags.preference' => 'qualquer pessoa numa do sistema; só o dono numa pessoal — DiaryTagPolicy::use (404 aos outros)',
+        // Sínteses de avaliação (contributo 1, decisão 1): relatórios do motor de sempre, ancorados
+        // no aluno. Ler, exportar e derivar — quem acompanha HOJE o aluno; escrever — só o autor,
+        // enquanto acompanha (ReportPolicy). 404 a todos os outros. A matriz está em
+        // SynthesisRouteMatrixTest; as rotas `reports/{report}` nunca resolvem uma síntese.
+        'accompaniment.syntheses.store' => 'quem acompanha hoje o aluno — StudentAccess::currentAccompaniment (404 aos outros)',
+        'accompaniment.syntheses.show' => 'quem acompanha hoje o aluno da síntese — ReportPolicy::view (404 aos outros, também a quem deixou de acompanhar)',
+        'accompaniment.syntheses.pdf' => 'idem — ReportPolicy::export; auditado sem nomes',
+        'accompaniment.syntheses.docx' => 'idem — ReportPolicy::export; auditado sem nomes',
+        'accompaniment.syntheses.derive' => 'idem — ReportPolicy::derive; o rascunho novo é de quem deriva',
+        'accompaniment.syntheses.regenerate' => 'o autor, enquanto acompanha, num rascunho — ReportPolicy::update (403 a quem lê; 404 aos outros)',
+        'accompaniment.syntheses.finalize' => 'idem — ReportPolicy::finalize',
+        'accompaniment.syntheses.destroy' => 'idem, só o rascunho — ReportPolicy::delete',
+        'accompaniment.syntheses.sections.update' => 'idem — ReportPolicy::update; a secção tem de ser desta síntese (404)',
+        'accompaniment.syntheses.sections.restore' => 'idem — ReportPolicy::update',
     ];
 
     /**
@@ -139,7 +153,7 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         $unclassified = [];
 
         foreach (Route::getRoutes() as $route) {
-            if (preg_match('/\{(student|accompaniment|timetableActivity|timetableActivitySession|studentGoal|studentGoalObservation|diaryTag|intervention)\??\}/', $route->uri()) !== 1) {
+            if (preg_match('/\{(student|accompaniment|timetableActivity|timetableActivitySession|studentGoal|studentGoalObservation|diaryTag|intervention|synthesis)\??\}/', $route->uri()) !== 1) {
                 continue;
             }
 

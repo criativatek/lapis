@@ -104,6 +104,7 @@ class BuildImportPlan
         private readonly BuildAccompanimentsPlan $accompanimentsPlan,
         private readonly BuildStudentGoalsPlan $studentGoalsPlan,
         private readonly BuildDiaryTagsPlan $diaryTagsPlan,
+        private readonly BuildAccompanimentSynthesesPlan $synthesesPlan,
     ) {}
 
     /**
@@ -315,6 +316,10 @@ class BuildImportPlan
         // restored only into a PERSONAL organization, for the same account.
         $diaryTags = $this->diaryTagsPlan->build($canonical['diary_tags'] ?? [], $destination, $actor);
 
+        // Schema v38 (E13, contributo 1, decisão 1) — the exporter's own finalized evaluation
+        // syntheses, after the accompaniments they anchor on.
+        $syntheses = $this->synthesesPlan->build($canonical['accompaniment_syntheses'] ?? [], $destination, $actor, $accompaniments['rows']['accompaniments']);
+
         // Schema v21 — the history of the corrections of the exporter's own lesson outcomes:
         // needs the lessons plan, because a correction is only restored with its lesson.
         $lessonOutcomeRectifications = $this->lessonOutcomeRectificationsPlan->build(
@@ -362,6 +367,7 @@ class BuildImportPlan
             $timetableActivitySessions['rows'],
             $studentGoals['rows'],
             $diaryTags['rows'],
+            $syntheses['rows'],
             $recordFollowups['rows'],
         );
 

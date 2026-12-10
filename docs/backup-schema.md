@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 37 (atual) | `Supported` | **Diário com etiquetas** (E13, contributo 1, decisão 4). Como a v36, acrescentando duas coleções — `diary_tags` (as **etiquetas pessoais do exportador**, também as arquivadas, com favorita/escondida) e `diary_tag_preferences` (as marcas dele nas etiquetas **do sistema**, pelo `system_code`) — e três campos opcionais: nas sessões, `system_tag_codes` e `tag_ulids` (só quando a sessão tem etiquetas); em cada linha por aluno, `appraisal` (só quando há); em cada objetivo, `worked_in_occurrence_ulids`. Restauro só numa organização **pessoal**, na conta do próprio; numa **instituição** as etiquetas pessoais são `unsupported`, com a razão. Ausente num backup v≤36 ⇒ nada disto, nunca um erro. Um backup v37 é recusado por código anterior (`UnsupportedNewer`). Ver [Etiquetas do diário (schema v37)](#etiquetas-do-di%C3%A1rio-schema-v37) |
+| 38 (atual) | `Supported` | **Sínteses de avaliação** (E13, contributo 1, decisão 1). Como a v37, acrescentando `accompaniment_syntheses`: as **sínteses de avaliação finalizadas do exportador**, com o documento congelado e o hash (os rascunhos não viajam, como os relatórios). Restauro só numa organização **pessoal**, na conta do próprio, copiado tal como está; numa **instituição** são `unsupported`, com a razão; um documento que não corresponde ao hash recusa-se. Ausente num backup v≤37 ⇒ nenhuma, nunca um erro. Um backup v38 é recusado por código anterior (`UnsupportedNewer`). Ver [Sínteses de avaliação (schema v38)](#s%C3%ADnteses-de-avalia%C3%A7%C3%A3o-schema-v38) |
+| 37 | `LegacyCompatible` | **Diário com etiquetas** (E13, contributo 1, decisão 4). Como a v36, acrescentando duas coleções — `diary_tags` (as **etiquetas pessoais do exportador**, também as arquivadas, com favorita/escondida) e `diary_tag_preferences` (as marcas dele nas etiquetas **do sistema**, pelo `system_code`) — e três campos opcionais: nas sessões, `system_tag_codes` e `tag_ulids` (só quando a sessão tem etiquetas); em cada linha por aluno, `appraisal` (só quando há); em cada objetivo, `worked_in_occurrence_ulids`. Restauro só numa organização **pessoal**, na conta do próprio; numa **instituição** as etiquetas pessoais são `unsupported`, com a razão. Ausente num backup v≤36 ⇒ nada disto, nunca um erro. Um backup v37 é recusado por código anterior (`UnsupportedNewer`). Ver [Etiquetas do diário (schema v37)](#etiquetas-do-di%C3%A1rio-schema-v37) |
 | 36 | `LegacyCompatible` | Como a v35, acrescentando `student_goals` (E13, EE10): os **objetivos individuais que o exportador criou**, ancorados nos seus acompanhamentos (`accompaniment_ulid`), com as **observações** e as **revisões** que ele próprio registou (aninhadas). Só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** cada linha é `unsupported`, com a razão. Ausente num backup v≤35 ⇒ zero objetivos, nunca um erro. Um backup v36 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os objetivos em silêncio. Ver [Objetivos individuais (schema v36)](#objetivos-individuais-schema-v36) |
 | 35 | `LegacyCompatible` | Como a v34, acrescentando, a cada acompanhamento do exportador, as **medidas ancoradas no aluno** nesse acompanhamento (`accompaniments[].measures[]`, E13, incremento F): os campos da medida, o enquadramento legal e a estampa (copiados tal como estão), as disciplinas por ulid, o contexto (`application_context`), as adaptações em aula (`class_guidance`) e as revisões (`reviews[]`). Restauram-se só com o seu acompanhamento — numa organização **pessoal**, na conta do próprio; numa **instituição** são `unsupported`, com a razão. Os responsáveis nomeados não viajam. Ausentes num backup v≤34 ⇒ nenhuma, nunca um erro. Um backup v35 é recusado por código anterior (`UnsupportedNewer`). Ver [Medidas do acompanhamento (schema v35)](#medidas-do-acompanhamento-schema-v35) |
 | 34 | `LegacyCompatible` | Como a v33, acrescentando, às **outras atividades** do exportador, a **modalidade**, o **local** e os **participantes** de um apoio (`timetable_activities[].modality`, `.location`, `.participants[]`), e, às suas **sessões**, o **diário de intervenção** (`timetable_activity_occurrences[].duration_minutes`, `next_steps`, `share_next_steps`, `not_held_reason`, `rescheduled_from_ulid`, `intervention_ulids`, `participants[]`) e o estado **`partial`** (E13, incremento D). Os alunos de um apoio viajam como o bloco `student` dos acompanhamentos (`ulid`, `pseudonym_code`, `display_name` — este só enquanto o exportador ainda o pode ler). Só saem os do exportador e só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** as linhas que levam alunos não se restauram (`unsupported`, com a razão). Ausentes num backup v≤33 ⇒ nenhum apoio com participantes, nenhuma sessão com alunos, nunca um erro. Um backup v34 é recusado por código anterior (`UnsupportedNewer`): senão descartaria o diário em silêncio. Ver [Apoios e diário (schema v34)](#apoios-e-di%C3%A1rio-schema-v34) |
@@ -66,10 +67,10 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 | 3 | `LegacyCompatible` | Só turmas/alunos/inscrições com `enrolled_on`; elementos de avaliação e classificações não existiam ainda no formato — linhas que os precisassem seriam `unsupported` |
 | 2 | `LegacyCompatible` | Como a 3, mas sem `enrollments[].enrolled_on` — uma inscrição sem essa data não pode ser **criada** em segurança |
 | < 2 | `Invalid` | Ficheiro recusado por inteiro |
-| > 37 | `UnsupportedNewer` | Ficheiro recusado por inteiro — backup de uma versão do Lapispro mais recente do que este código entende |
+| > 38 | `UnsupportedNewer` | Ficheiro recusado por inteiro — backup de uma versão do Lapispro mais recente do que este código entende |
 
 `App\Support\Import\Backup\BackupSchemaCompatibility` é a única fonte desta
-tabela em código (`CURRENT = 37`, `MINIMUM_SUPPORTED = 2`). Não existe
+tabela em código (`CURRENT = 38`, `MINIMUM_SUPPORTED = 2`). Não existe
 ramificação em nenhum ponto do pipeline com base em `schema_version` — cada
 coleção nova simplesmente está ausente (`?? []`) num backup mais antigo, e o
 pipeline trata "ausente" e "vazio" da mesma forma. Um backup v2 ou v3 continua
@@ -997,6 +998,40 @@ ligam** (nunca desfazem uma favorita ou uma escondida que a pessoa já tinha no 
 nunca vê o texto**: as linhas do plano levam só o ulid e a classificação. **Ordem**: acompanhamentos →
 outras atividades → **etiquetas** → sessões (que se ligam às etiquetas) → objetivos (que se ligam às sessões).
 Um backup v≤36 restaura-se como antes: sem etiquetas, sem apreciações, sem objetivos trabalhados.
+
+## Sínteses de avaliação (schema v38)
+
+As sínteses de avaliação (E13, contributo 1, decisão 1; ver `docs/domain-model.md` §10.17) são relatórios do
+motor de relatórios ancorados num aluno acompanhado. Viajam numa coleção própria, `accompaniment_syntheses`
+— **nunca** em `reports`, que continua a ser só dos relatórios das turmas (uma linha de `reports` com o tipo
+`accompaniment_synthesis` é recusada). **Só as finalizadas do exportador**, como os relatórios: o rascunho é
+trabalho em curso e não viaja. Nunca as de outro profissional.
+
+`accompaniment_syntheses[]` — treze chaves (`id`, `organization_id`, `student_id` e ids de utilizadores nunca
+viajam):
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `ulid` | ULID | identidade da síntese |
+| `accompaniment_ulid` | ULID | a âncora, que viaja em `accompaniments`; o aluno resolve-se por ela |
+| `author_email` | email | o exportador; só a mesma conta a restaura |
+| `title` | texto (≤200) | sem o nome do aluno |
+| `scope_label` | texto (≤200) | o intervalo, como foi escolhido |
+| `starts_on` / `ends_on` | `Y-m-d` | o intervalo, inclusivo; início ≤ fim |
+| `created_at` / `finalized_at` | ISO 8601 | `finalized_at` obrigatório |
+| `document_version` | inteiro | a forma do documento (`Report::CURRENT_DOCUMENT_VERSION`) |
+| `document` | objeto | o documento congelado, com `sections`, **em claro** — como os outros textos cifrados do acompanhamento viajam no ficheiro pessoal; na base de dados guarda-se cifrado, e o restauro volta a cifrá-lo |
+| `document_hash` | 64 hex | `Report::hashFor(document)` — tem de corresponder, ou a linha cai com «O documento desta síntese não corresponde ao que foi finalizado: não se restaura.» |
+| `based_on_ulid` | ULID ou `null` | a síntese de que esta foi derivada, quando é do exportador |
+
+**Restauro.** Só numa organização **pessoal**, na conta do próprio (o autor primeiro; depois a âncora — um
+acompanhamento do mesmo ficheiro que o restauro escreve ou encontra, ou um da própria conta). O documento
+copia-se **tal como está**, com o seu hash: o restauro nunca recompõe nem regenera. A proveniência liga-se entre
+sínteses do mesmo restauro. O mesmo ulid, ou o mesmo documento (hash) da mesma conta, é `existing` — restaurar
+duas vezes não duplica. Numa **instituição** cada linha é `unsupported`, com a razão. As linhas do plano nunca
+levam o documento.
+
+Ausente num backup v≤37 ⇒ nenhuma síntese, nunca um erro.
 
 ## Retificações de classificações (schema v20)
 

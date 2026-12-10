@@ -1,7 +1,15 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { defineComponent, h } from 'vue';
 import AccompanimentBlock from './AccompanimentBlock.vue';
 import type { AccompanimentNoticeRow } from './AccompanimentBlock.vue';
+
+vi.mock('@inertiajs/vue3', () => ({
+    Link: defineComponent({
+        inheritAttrs: false,
+        setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()),
+    }),
+}));
 
 function row(overrides: Partial<AccompanimentNoticeRow> = {}): AccompanimentNoticeRow {
     return {
@@ -130,6 +138,38 @@ describe('AccompanimentBlock', () => {
         // Só leitura: nenhuma ligação nem botão para agir.
         expect(details.findAll('a')).toHaveLength(0);
         expect(details.findAll('button')).toHaveLength(0);
+    });
+
+    it('links the reader to the syntheses they prepared in their own ended accompaniment, read-only', () => {
+        const wrapper = mount(AccompanimentBlock, {
+            props: {
+                previous: [
+                    {
+                        professional: 'Você',
+                        responsibility_label: 'Apoio direto',
+                        starts_on: '2026-09-14',
+                        ends_on: '2026-10-15',
+                        shared_note: null,
+                        shared: [],
+                        syntheses: [
+                            {
+                                ulid: 'syn-1',
+                                title: 'Síntese de avaliação · 14/09/2026 a 15/10/2026',
+                                status: 'finalized',
+                                status_label: 'Finalizado',
+                                href: '/acompanhamento/sinteses/syn-1',
+                            },
+                        ],
+                    },
+                ],
+            },
+        });
+
+        const syntheses = wrapper.get('[data-testid="previous-syntheses"]');
+        expect(syntheses.text()).toContain('As suas sínteses de avaliação (só de leitura)');
+        expect(syntheses.get('a').attributes('href')).toBe('/acompanhamento/sinteses/syn-1');
+        expect(syntheses.text()).toContain('Finalizado');
+        expect(wrapper.findAll('button')).toHaveLength(0);
     });
 
     it('has no previous section when there is no history', () => {

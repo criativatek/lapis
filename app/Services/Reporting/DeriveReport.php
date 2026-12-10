@@ -12,6 +12,7 @@ use App\Models\ReportSection;
 use App\Models\ReportStatus;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
+use App\Support\Accompaniment\StudentAccess;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -68,6 +69,9 @@ class DeriveReport
                 'tone' => $source->tone,
                 'class_id' => $source->class_id,
                 'enrollment_id' => $source->enrollment_id,
+                // A síntese de avaliação (E13): o mesmo aluno, ancorada no acompanhamento
+                // VIGENTE de quem deriva (a política exige que o tenha).
+                ...$this->synthesisAnchor($source, $author),
                 'academic_year_id' => $source->academic_year_id,
                 // The new moment, or the same one when none was chosen. `->`
                 // rather than `?->`: ?? already tolerates a null object.
@@ -191,6 +195,24 @@ class DeriveReport
             'starts_on' => $source->starts_on,
             'ends_on' => $source->ends_on,
         ];
+    }
+
+    /**
+     * @return array<string, int|null>
+     */
+    protected function synthesisAnchor(Report $source, User $author): array
+    {
+        if (! $source->isAccompanimentSynthesis() || $source->student === null) {
+            return [];
+        }
+
+        $accompaniment = app(StudentAccess::class)->currentAccompaniment($author, $source->student);
+
+        if ($accompaniment === null) {
+            throw new \LogicException('Só quem acompanha hoje o aluno cria uma nova versão da síntese.');
+        }
+
+        return ['student_id' => (int) $source->student_id, 'accompaniment_id' => (int) $accompaniment->getKey()];
     }
 
     protected function derivedTitle(Report $source, ?AcademicPeriod $period, ?InterimAssessment $interim): string

@@ -114,7 +114,8 @@ class ReportCapabilities
     {
         return array_values(array_filter(
             ReportType::cases(),
-            fn (ReportType $type) => $this->allowsType($type),
+            // A síntese de avaliação cria-se só na área do acompanhamento.
+            fn (ReportType $type) => $type->belongsToReports() && $this->allowsType($type),
         ));
     }
 

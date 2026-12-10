@@ -76,6 +76,7 @@ class ExecuteDataImport
         private readonly WriteAccompaniments $accompanimentsWriter,
         private readonly WriteStudentGoals $studentGoalsWriter,
         private readonly WriteDiaryTags $diaryTagsWriter,
+        private readonly WriteAccompanimentSyntheses $synthesesWriter,
         private readonly AuditLog $audit,
         private readonly CurrentOrganization $currentOrganization,
         private readonly ConvertLegacyAssessmentRecords $legacyConversion,
@@ -284,6 +285,12 @@ class ExecuteDataImport
                 $this->timetableActivitySessionsWriter->writtenByUlid, $organization, $actor,
             );
 
+            // Schema v38 (E13, contributo 1, decisão 1) — the actor's own finalized evaluation
+            // syntheses, AFTER the accompaniments they anchor on. Copied as frozen, never recomposed.
+            $synthesesCreated = $this->synthesesWriter->write(
+                $rows['accompaniment_syntheses'] ?? [], $canonical['accompaniment_syntheses'] ?? [], $this->accompanimentsWriter->idsByUlid, $actor,
+            );
+
             // Schema v15 — after the logbook records, whose new ulids the
             // declarations point at. Never runs the alert threshold.
             $followupCounts = $this->recordFollowupsWriter->write(
@@ -337,6 +344,7 @@ class ExecuteDataImport
                 'accompaniment_measures_created' => $accompanimentMeasuresCreated,
                 'student_goals_created' => $studentGoalsCreated,
                 'diary_tags_created' => $diaryTagsCreated,
+                'accompaniment_syntheses_created' => $synthesesCreated,
                 'timetable_activities_created' => $timetableActivitiesCreated,
                 'timetable_activity_occurrences_created' => $timetableActivitySessionsCreated,
                 'record_followup_cases_created' => $followupCounts['cases'],

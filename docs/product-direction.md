@@ -1096,6 +1096,13 @@ sistema), porque a biblioteca pedagógica é por organização e as etiquetas pe
 sumário gerado é composição determinística das seleções, nunca IA, e nunca apaga texto escrito. A apreciação
 de um aluno numa sessão pode ser registada como observação do objetivo trabalhado, por ato expresso.
 
+**0.235.0 — sínteses de avaliação** (contributo docente, decisão 5; P0 sem IA). A síntese reutiliza o motor
+de relatórios com um tipo próprio, ancorado no aluno e no acompanhamento, mas nunca aparece em Relatórios. A
+recolha respeita o mesmo ponto único de acesso (`StudentReadingTable`) e a composição é determinística: junta
+factos e textos já escritos, não avalia. Como copia textos que no acompanhamento só existem cifrados, o
+conteúdo das sínteses também se guarda cifrado. O autor que deixa de acompanhar o aluno mantém a leitura das
+suas sínteses nos termos do histórico de acompanhamentos terminados.
+
 ### 8.9 Decisões de 2026-12-09 (consolidação) — Decidido
 
 Respondem às duas questões deixadas «por decidir» em 0.229.0 e a uma terceira, sobre o aviso de apoio

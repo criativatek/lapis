@@ -59,6 +59,15 @@ class SectionCatalogue
      *                    the one way a fabricated number could sneak into an
      *                    otherwise mechanical count.
      *
+     *   synthesis_*      (a síntese de avaliação do acompanhamento, E13) — TODAS as
+     *                    secções. Dados sobre um aluno acompanhado nunca chegam a
+     *                    um motor de IA (D9), e cada frase é a composição
+     *                    determinística do que foi registado: reescrevê-la é a
+     *                    maneira de uma conclusão que os registos não sustentam
+     *                    entrar no documento. Coberto também por
+     *                    AccompanimentAiExclusionTest e por `{report}` nunca
+     *                    resolver uma síntese.
+     *
      * A key not on this list is rewritable. The list is short because the
      * question «is this prose?» has an obvious answer for everything else.
      *
@@ -73,6 +82,13 @@ class SectionCatalogue
         SectionKey::ClassAttendance,
         SectionKey::ClassLessons,
         SectionKey::StudentAttendance,
+        SectionKey::SynthesisScope,
+        SectionKey::SynthesisInterventions,
+        SectionKey::SynthesisActivities,
+        SectionKey::SynthesisGoals,
+        SectionKey::SynthesisMeasures,
+        SectionKey::SynthesisObservations,
+        SectionKey::SynthesisNextSteps,
     ];
 
     /** Whether the writing assistant may be offered for this section at all. */
@@ -107,6 +123,7 @@ class SectionCatalogue
             ReportType::Student => self::studentSections(),
             ReportType::Records => self::recordsSections(),
             ReportType::School => self::schoolSections(),
+            ReportType::AccompanimentSynthesis => self::synthesisSections(),
         };
     }
 
@@ -344,6 +361,27 @@ class SectionCatalogue
             // what could not be compared and why (§26).
             new SectionDefinition(SectionKey::SchoolComparability, 'Notas de comparabilidade'),
             new SectionDefinition(SectionKey::FinalSynthesis, 'Síntese final', defaultIncluded: false),
+        ];
+    }
+
+    /**
+     * A SÍNTESE DE AVALIAÇÃO (E13, contributo 1, decisão 1). Compõe, não conclui: cada
+     * secção é a frase determinística do que foi registado no intervalo, ao lado dos
+     * factos que a sustentam, e o profissional edita-a antes de finalizar. Todas
+     * Base dentro do módulo `accompaniment`; nenhuma reescrevível pela IA.
+     *
+     * @return list<SectionDefinition>
+     */
+    protected static function synthesisSections(): array
+    {
+        return [
+            new SectionDefinition(SectionKey::SynthesisScope, 'Identificação e âmbito'),
+            new SectionDefinition(SectionKey::SynthesisInterventions, 'Intervenção realizada'),
+            new SectionDefinition(SectionKey::SynthesisActivities, 'Atividades'),
+            new SectionDefinition(SectionKey::SynthesisGoals, 'Objetivos e evolução observada'),
+            new SectionDefinition(SectionKey::SynthesisMeasures, 'Medidas, implementação e decisões'),
+            new SectionDefinition(SectionKey::SynthesisObservations, 'Observações'),
+            new SectionDefinition(SectionKey::SynthesisNextSteps, 'Próximos passos'),
         ];
     }
 

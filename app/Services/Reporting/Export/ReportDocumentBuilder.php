@@ -100,6 +100,8 @@ class ReportDocumentBuilder
                 data_get($document, 'context.class.label'),
                 data_get($document, 'context.class.subject'),
                 data_get($document, 'context.enrollment.name'),
+                // A síntese de avaliação (E13): o aluno, como estava identificado ao finalizar.
+                data_get($document, 'context.student.identification'),
                 data_get($document, 'report.scope_label', $report->scope_label),
             ],
         );
@@ -131,10 +133,11 @@ class ReportDocumentBuilder
                 'finalized_by' => data_get($document, 'finalized_by'),
                 'scope_label' => (string) data_get($document, 'report.scope_label', $report->scope_label),
                 'status' => 'finalized',
-                'signature_caption' => self::SIGNATURE_CAPTION,
+                'signature_caption' => $this->signatureCaption($report),
                 'closing' => $this->closing(
                     data_get($document, 'finalized_by'),
                     data_get($document, 'finalized_at'),
+                    $report,
                 ),
             ],
         ];
@@ -164,7 +167,7 @@ class ReportDocumentBuilder
                 'finalized_by' => null,
                 'scope_label' => $report->scope_label,
                 'status' => 'draft',
-                'signature_caption' => self::SIGNATURE_CAPTION,
+                'signature_caption' => $this->signatureCaption($report),
                 'closing' => null,
             ],
         ];
@@ -186,6 +189,7 @@ class ReportDocumentBuilder
             $report->schoolClass?->label,
             $report->schoolClass?->subject->name,
             $report->enrollment === null ? null : optional($report->enrollment->student->identity)->display_name,
+            $report->isAccompanimentSynthesis() ? $report->student?->identificationLabel() : null,
             $report->scope_label,
         ];
     }
@@ -199,9 +203,18 @@ class ReportDocumentBuilder
      * exactly the kind of detail a teacher notices on a document they are about
      * to send to a família.
      */
-    protected function closing(mixed $finalizedBy, mixed $finalizedAt): string
+    /**
+     * Quem assina: o docente num relatório; o profissional que acompanha numa síntese de
+     * avaliação (pode não ser docente).
+     */
+    protected function signatureCaption(Report $report): string
     {
-        $parts = ['Relatório finalizado'];
+        return $report->isAccompanimentSynthesis() ? 'Profissional responsável' : self::SIGNATURE_CAPTION;
+    }
+
+    protected function closing(mixed $finalizedBy, mixed $finalizedAt, ?Report $report = null): string
+    {
+        $parts = [$report?->isAccompanimentSynthesis() ? 'Síntese finalizada' : 'Relatório finalizado'];
 
         if (is_string($finalizedBy) && trim($finalizedBy) !== '') {
             $parts[] = 'por '.trim($finalizedBy);

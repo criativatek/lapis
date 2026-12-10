@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Accompaniment;
 
+use App\Domain\Reporting\SectionCatalogue;
 use App\Models\Accompaniment;
 use App\Models\AccompanimentResponsibility;
 use App\Models\DiaryTag;
@@ -17,6 +18,8 @@ use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
 use App\Models\OrganizationSubscription;
 use App\Models\Plan;
+use App\Models\Report;
+use App\Models\ReportType;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentGoal;
@@ -309,5 +312,31 @@ class AccompanimentAiExclusionTest extends TestCase
         ])->assertRedirect();
 
         $this->assertNothingOfTheAccompanimentWasSent($this->sent($engine));
+    }
+
+    #[Test]
+    public function no_section_of_an_evaluation_synthesis_reaches_the_writing_assistant(): void
+    {
+        $engine = $this->engine('Texto reescrito.');
+        $student = $this->asTenant(fn () => $this->enrollment(1)->student);
+
+        $this->actingAs($this->teacher)
+            ->post("/acompanhamento/alunos/{$student->ulid}/sinteses", ['preset' => 'custom', 'starts_on' => '2026-09-14', 'ends_on' => '2027-06-30'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $synthesis = $this->asTenant(fn () => Report::query()->where('type', ReportType::AccompanimentSynthesis->value)->with('sections')->sole());
+        $this->assertStringContainsString(self::SUPPORT_NOTE, (string) $synthesis->sections->firstWhere('key', 'synthesis_observations')?->body);
+
+        // Nenhuma secção é reescrevível, e a rota de «Aperfeiçoar redação» nem resolve a síntese.
+        $this->assertSame([], SectionCatalogue::rewritableKeysFor(ReportType::AccompanimentSynthesis));
+
+        foreach ($synthesis->sections as $section) {
+            $this->actingAs($this->teacher)
+                ->post("/reports/{$synthesis->ulid}/seccoes/{$section->ulid}/aperfeicoar", ['mode' => 'clarity'])
+                ->assertNotFound();
+        }
+
+        $this->assertNull($engine->lastRequest(), 'Uma síntese de avaliação chegou ao motor de IA.');
     }
 }

@@ -3,6 +3,7 @@ import { Head, Link, usePage } from '@inertiajs/vue3';
 import { HandHeart, Plus } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
+import SynthesisPrepareForm from '@/components/accompaniment/SynthesisPrepareForm.vue';
 import SupportSessionCard from '@/components/activity-sessions/SupportSessionCard.vue';
 import SupportSessionDialog from '@/components/activity-sessions/SupportSessionDialog.vue';
 import PendingList from '@/components/dashboard/PendingList.vue';
@@ -14,6 +15,7 @@ import { activitySessionDateLabel, quickDoneSupport } from '@/lib/activitySessio
 import type { SupportOption, SupportSessionItem } from '@/lib/activitySessions';
 import type { PendingRow, UpcomingItem } from '@/lib/dashboard';
 import type { DiaryTagLibrary } from '@/lib/diaryTags';
+import type { SynthesisPreset, SynthesisStudentOption } from '@/lib/syntheses';
 import { capitalizeFirst } from '@/lib/text';
 
 /**
@@ -74,6 +76,9 @@ export type Props = {
     diaryTags?: DiaryTagLibrary | null;
     canCreate: boolean;
     area: { organization: boolean };
+    /** «Preparar síntese» (E13, decisão 1): os alunos que acompanha hoje e os atalhos de intervalo. */
+    synthesisStudents?: SynthesisStudentOption[];
+    synthesisPresets?: SynthesisPreset[];
 };
 
 const props = defineProps<Props>();
@@ -241,6 +246,11 @@ const onlyManages = computed(() => !props.hasWork && props.management !== null);
                         </Link>
                     </li>
                 </ul>
+                <SynthesisPrepareForm
+                    v-if="synthesisPresets && synthesisStudents && synthesisStudents.length > 0"
+                    :presets="synthesisPresets"
+                    :students="synthesisStudents"
+                />
             </section>
 
             <section class="space-y-2 pt-4" aria-labelledby="overview-today" data-testid="overview-today">

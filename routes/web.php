@@ -14,6 +14,7 @@ use App\Http\Controllers\AccompanimentOrganizationController;
 use App\Http\Controllers\AccompanimentOverviewController;
 use App\Http\Controllers\AccompanimentStudentMeasureController;
 use App\Http\Controllers\AccompanimentSupportController;
+use App\Http\Controllers\AccompanimentSynthesisController;
 use App\Http\Controllers\AccompanimentTermsController;
 use App\Http\Controllers\AccumulatedBreakdownController;
 use App\Http\Controllers\ActivityController;
@@ -716,6 +717,20 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('objetivos/{studentGoal}/revisoes', [StudentGoalController::class, 'review'])->name('goals.reviews.store');
         Route::post('objetivos/{studentGoal}/observacoes', [StudentGoalController::class, 'storeObservation'])->name('goals.observations.store');
         Route::delete('objetivos/{studentGoal}/observacoes/{studentGoalObservation}', [StudentGoalController::class, 'destroyObservation'])->name('goals.observations.destroy');
+        // Sínteses de avaliação (E13, contributo 1, decisão 1): relatórios do motor de
+        // sempre, ancorados no aluno. Abrir, exportar e derivar — quem acompanha HOJE o
+        // aluno; escrever e finalizar — só o autor, enquanto acompanha (ReportPolicy). 404
+        // a todos os outros. `sinteses/…` tem dois segmentos e nunca colide com os curingas.
+        Route::post('alunos/{student}/sinteses', [AccompanimentSynthesisController::class, 'store'])->name('syntheses.store');
+        Route::get('sinteses/{synthesis}', [AccompanimentSynthesisController::class, 'show'])->name('syntheses.show');
+        Route::delete('sinteses/{synthesis}', [AccompanimentSynthesisController::class, 'destroy'])->name('syntheses.destroy');
+        Route::post('sinteses/{synthesis}/gerar', [AccompanimentSynthesisController::class, 'regenerate'])->name('syntheses.regenerate');
+        Route::post('sinteses/{synthesis}/finalizar', [AccompanimentSynthesisController::class, 'finalize'])->name('syntheses.finalize');
+        Route::post('sinteses/{synthesis}/derivar', [AccompanimentSynthesisController::class, 'derive'])->name('syntheses.derive');
+        Route::get('sinteses/{synthesis}/pdf', [AccompanimentSynthesisController::class, 'pdf'])->name('syntheses.pdf');
+        Route::get('sinteses/{synthesis}/word', [AccompanimentSynthesisController::class, 'docx'])->name('syntheses.docx');
+        Route::put('sinteses/{synthesis}/seccoes/{section}', [AccompanimentSynthesisController::class, 'updateSection'])->name('syntheses.sections.update');
+        Route::post('sinteses/{synthesis}/seccoes/{section}/restaurar', [AccompanimentSynthesisController::class, 'restoreSection'])->name('syntheses.sections.restore');
         Route::get('{accompaniment}/editar', [AccompanimentController::class, 'edit'])->name('edit');
         Route::put('{accompaniment}', [AccompanimentController::class, 'update'])->name('update');
         Route::get('{accompaniment}/condicoes', [AccompanimentTermsController::class, 'edit'])->name('terms.edit');

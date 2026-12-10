@@ -5,6 +5,7 @@ namespace App\Services\Reporting;
 use App\Models\Report;
 use App\Models\ReportType;
 use App\Services\Documents\DocumentIdentity;
+use App\Services\Reporting\Source\AccompanimentSynthesisSource;
 use App\Services\Reporting\Source\ClassReportSource;
 use App\Services\Reporting\Source\RecordsReportSource;
 use App\Services\Reporting\Source\ReportSource;
@@ -30,6 +31,7 @@ class ReportContextFactory
         protected StudentReportSource $studentSource,
         protected RecordsReportSource $recordsSource,
         protected SchoolReportSource $schoolSource,
+        protected AccompanimentSynthesisSource $synthesisSource,
         protected DocumentIdentity $identity,
         protected ReportCapabilities $capabilities,
     ) {}
@@ -60,6 +62,7 @@ class ReportContextFactory
             ReportType::Student => $this->studentSource,
             ReportType::Records => $this->recordsSource,
             ReportType::School => $this->schoolSource,
+            ReportType::AccompanimentSynthesis => $this->synthesisSource,
         };
     }
 }

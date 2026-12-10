@@ -3,6 +3,8 @@
 namespace App\Services\Accompaniment;
 
 use App\Models\Accompaniment;
+use App\Models\Report;
+use App\Models\ReportType;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\Accompaniment\StudentAccess;
@@ -84,6 +86,7 @@ class AccompanimentNotice
         }
 
         $shared = $this->supportSlice->sharedDuring($student, $ended);
+        $syntheses = $this->ownSyntheses($ended, $viewer);
 
         return array_values($ended->map(fn (Accompaniment $accompaniment): array => [
             ...($withKeys ? ['ulid' => $accompaniment->ulid] : []),
@@ -95,6 +98,50 @@ class AccompanimentNotice
             'current' => false,
             'shared_note' => $accompaniment->shared_note,
             'shared' => $shared[(int) $accompaniment->getKey()] ?? [],
+            ...(isset($syntheses[(int) $accompaniment->getKey()]) ? ['syntheses' => $syntheses[(int) $accompaniment->getKey()]] : []),
         ])->all());
+    }
+
+    /**
+     * AS SÍNTESES DE AVALIAÇÃO QUE O PRÓPRIO PREPAROU nos seus acompanhamentos terminados
+     * (adenda C1; ReportPolicy): continua a abri-las, só para ler, enquanto lê esta
+     * história. Só as do leitor — nunca as de outro profissional —, sem o conteúdo, numa
+     * consulta.
+     *
+     * @param  Collection<int, Accompaniment>  $ended
+     * @return array<int, list<array{ulid: string, title: string, status: string, status_label: string, href: string}>>
+     */
+    private function ownSyntheses(Collection $ended, User $viewer): array
+    {
+        $own = $ended
+            ->filter(fn (Accompaniment $accompaniment): bool => (int) $accompaniment->user_id === (int) $viewer->getKey())
+            ->map(fn (Accompaniment $accompaniment): int => (int) $accompaniment->getKey())
+            ->values()
+            ->all();
+
+        if ($own === []) {
+            return [];
+        }
+
+        $byAccompaniment = [];
+
+        Report::query()
+            ->where('type', ReportType::AccompanimentSynthesis->value)
+            ->where('created_by', $viewer->getKey())
+            ->whereIn('accompaniment_id', $own)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get(['id', 'ulid', 'title', 'status', 'accompaniment_id', 'created_at'])
+            ->each(function (Report $report) use (&$byAccompaniment): void {
+                $byAccompaniment[(int) $report->accompaniment_id][] = [
+                    'ulid' => $report->ulid,
+                    'title' => $report->title,
+                    'status' => $report->status->value,
+                    'status_label' => $report->status->label(),
+                    'href' => route('accompaniment.syntheses.show', $report->ulid),
+                ];
+            });
+
+        return $byAccompaniment;
     }
 }

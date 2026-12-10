@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Casts\ProtectedReportContent;
 use App\Models\Concerns\BelongsToOrganization;
 use App\Support\Hashing\CanonicalPayload;
+use App\Support\Reporting\SealedReportContent;
 use Database\Factories\ReportFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -41,6 +43,8 @@ use Illuminate\Support\Carbon;
  * @property int|null $academic_year_id
  * @property int|null $academic_period_id
  * @property int|null $interim_assessment_id
+ * @property int|null $student_id
+ * @property int|null $accompaniment_id
  * @property ReportScopeKind $scope_kind
  * @property Carbon|null $starts_on
  * @property Carbon|null $ends_on
@@ -68,12 +72,15 @@ use Illuminate\Support\Carbon;
  * @property-read AcademicYear|null $academicYear
  * @property-read AcademicPeriod|null $academicPeriod
  * @property-read InterimAssessment|null $interimAssessment
+ * @property-read Student|null $student
+ * @property-read Accompaniment|null $accompaniment
  * @property-read self|null $basedOn
  * @property-read User|null $finalizer
  */
 #[Fillable([
     'type', 'status', 'title', 'tone',
     'class_id', 'enrollment_id', 'academic_year_id', 'academic_period_id', 'interim_assessment_id',
+    'student_id', 'accompaniment_id',
     'scope_kind', 'starts_on', 'ends_on', 'scope_label',
     'options', 'teacher_input', 'teacher_input_version',
     'based_on_report_id', 'template_key', 'template_snapshot',
@@ -109,6 +116,18 @@ class Report extends Model
 
     protected static function booted(): void
     {
+        // A SÍNTESE GUARDA O DOCUMENTO CIFRADO (SealedReportContent). O cast cifra ao
+        // escrever quando já sabe o tipo; se o documento foi atribuído antes do tipo (um
+        // forceFill com outra ordem), volta-se a escrever aqui, já com o tipo. Corre antes
+        // da guarda abaixo e nunca toca num documento que já está cifrado.
+        static::saving(function (self $report): void {
+            $raw = $report->getAttributes()['document'] ?? null;
+
+            if ($raw !== null && $report->isAccompanimentSynthesis() && ! SealedReportContent::isSealedJson($raw)) {
+                $report->document = $report->document;
+            }
+        });
+
         // FINALIZATION IS ENFORCED, NOT TRUSTED (§37). A finalized report whose
         // content could still be edited is not finalized; it is a draft with a
         // badge. The one legitimate way to change a finished report is to
@@ -145,6 +164,23 @@ class Report extends Model
         return 'ulid';
     }
 
+    /**
+     * `{report}` NUNCA RESOLVE UMA SÍNTESE DE AVALIAÇÃO (E13). As rotas de Relatórios
+     * — mostrar, editar, finalizar, exportar, derivar, guardar como modelo e
+     * «Aperfeiçoar redação» (IA) — respondem 404 a uma síntese: ela vive só nas rotas
+     * da área «Acompanhamento», que a resolvem por AccompanimentSynthesisController.
+     *
+     * @param  Model|Builder<$this>|\Illuminate\Database\Eloquent\Relations\Relation<$this, *, *>  $query
+     * @param  mixed  $value
+     * @param  string|null  $field
+     * @return \Illuminate\Contracts\Database\Eloquent\Builder
+     */
+    public function resolveRouteBindingQuery($query, $value, $field = null)
+    {
+        return parent::resolveRouteBindingQuery($query, $value, $field)
+            ->where($this->qualifyColumn('type'), '!=', ReportType::AccompanimentSynthesis->value);
+    }
+
     protected function casts(): array
     {
         return [
@@ -158,7 +194,8 @@ class Report extends Model
             'teacher_input' => 'array',
             'teacher_input_version' => 'integer',
             'template_snapshot' => 'array',
-            'document' => 'array',
+            // Em claro num relatório de turma (o formato de sempre); cifrado numa síntese.
+            'document' => ProtectedReportContent::class.':json,type',
             'document_version' => 'integer',
             'finalized_at' => 'datetime',
         ];
@@ -296,7 +333,10 @@ class Report extends Model
      */
     public function namesStudents(): bool
     {
-        if ($this->type === ReportType::Student) {
+        // Um documento sobre UMA pessoa nomeia-a por definição (a síntese de avaliação
+        // identifica o aluno como a sua identificação foi escolhida: pseudónimo,
+        // iniciais ou nome).
+        if ($this->type === ReportType::Student || $this->type === ReportType::AccompanimentSynthesis) {
             return true;
         }
 
@@ -325,6 +365,31 @@ class Report extends Model
     public function enrollment(): BelongsTo
     {
         return $this->belongsTo(Enrollment::class);
+    }
+
+    /**
+     * A síntese de avaliação: o aluno de que fala (E13).
+     *
+     * @return BelongsTo<Student, $this>
+     */
+    public function student(): BelongsTo
+    {
+        return $this->belongsTo(Student::class);
+    }
+
+    /**
+     * A síntese de avaliação: o acompanhamento de quem a preparou (E13).
+     *
+     * @return BelongsTo<Accompaniment, $this>
+     */
+    public function accompaniment(): BelongsTo
+    {
+        return $this->belongsTo(Accompaniment::class);
+    }
+
+    public function isAccompanimentSynthesis(): bool
+    {
+        return $this->type === ReportType::AccompanimentSynthesis;
     }
 
     /**

@@ -127,6 +127,8 @@ class FinalizeReport
                 'enrollment' => $context->fact('enrollment'),
                 'roster' => $context->fact('roster'),
                 'period_label' => $context->fact('period_label'),
+                // A síntese de avaliação (E13): o aluno, como estava identificado.
+                'student' => $context->fact('student'),
             ],
             'identity' => $this->identitySnapshot($report, $context),
             'sections' => $sections->map(fn (ReportSection $section) => [
