@@ -35,7 +35,12 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (! Schema::hasTable('pedagogical_resources')) {
+        // As CHECK só se acrescentam às tabelas criadas AGORA: correr `up()` duas vezes nunca
+        // tenta repetir uma restrição que já existe.
+        $createdResources = ! Schema::hasTable('pedagogical_resources');
+        $createdTags = ! Schema::hasTable('pedagogical_resource_tags');
+
+        if ($createdResources) {
             Schema::create('pedagogical_resources', function (Blueprint $table): void {
                 $table->id();
                 $table->ulid('ulid')->unique();
@@ -56,7 +61,7 @@ return new class extends Migration
             });
         }
 
-        if (! Schema::hasTable('pedagogical_resource_tags')) {
+        if ($createdTags) {
             Schema::create('pedagogical_resource_tags', function (Blueprint $table): void {
                 $table->id();
                 $table->foreignId('pedagogical_resource_id')->constrained('pedagogical_resources', 'id', 'prt_resource_fk')->cascadeOnDelete();
@@ -108,9 +113,14 @@ return new class extends Migration
         // Listas fechadas, na base de produção. (O SQLite dos testes não as aplica; os pedidos e
         // as ações validam em qualquer motor.)
         if (in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
-            DB::statement("ALTER TABLE pedagogical_resources ADD CONSTRAINT pedagogical_resources_kind_check CHECK (kind IN ('strategy','activity','material','external_link','template'))");
-            DB::statement("ALTER TABLE pedagogical_resources ADD CONSTRAINT pedagogical_resources_url_check CHECK (url IS NULL OR url LIKE 'http://%' OR url LIKE 'https://%')");
-            DB::statement("ALTER TABLE pedagogical_resource_tags ADD CONSTRAINT pedagogical_resource_tags_facet_check CHECK (facet IN ('area','need','competence','objective','free'))");
+            if ($createdResources) {
+                DB::statement("ALTER TABLE pedagogical_resources ADD CONSTRAINT pedagogical_resources_kind_check CHECK (kind IN ('strategy','activity','material','external_link','template'))");
+                DB::statement("ALTER TABLE pedagogical_resources ADD CONSTRAINT pedagogical_resources_url_check CHECK (url IS NULL OR url LIKE 'http://%' OR url LIKE 'https://%')");
+            }
+
+            if ($createdTags) {
+                DB::statement("ALTER TABLE pedagogical_resource_tags ADD CONSTRAINT pedagogical_resource_tags_facet_check CHECK (facet IN ('area','need','competence','objective','free'))");
+            }
         }
     }
 
