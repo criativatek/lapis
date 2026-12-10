@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * Um recurso do BANCO DE RECURSOS E ESTRATÉGIAS (E13, EE17, primeira versão; docs/domain-model.md
- * §10.23): uma estratégia, atividade, material, ligação/referência externa ou modelo que um
+ * §10.24): uma estratégia, atividade, material, ligação/referência externa ou modelo que um
  * profissional guarda para reutilizar no diário e nos objetivos.
  *
  * NÃO É SOBRE ALUNOS. Nenhum campo leva dados de um aluno (a interface di-lo), e a aplicação nunca

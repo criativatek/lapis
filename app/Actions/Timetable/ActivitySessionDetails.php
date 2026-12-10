@@ -21,7 +21,7 @@ use App\Models\SessionPresence;
  * (`goals`, `null`/ausente = não mexer) e os objetivos em que a apreciação se REGISTA como
  * observação (`record_goals`, um toque por objetivo — nunca automático).
  *
- * BANCO DE RECURSOS E ESTRATÉGIAS (EE17, §10.23): `resourceUlids` (`null` = não mexer) são os
+ * BANCO DE RECURSOS E ESTRATÉGIAS (EE17, §10.24): `resourceUlids` (`null` = não mexer) são os
  * recursos referidos na sessão — do autor ou partilhados com a escola.
  */
 final readonly class ActivitySessionDetails

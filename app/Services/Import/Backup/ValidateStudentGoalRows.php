@@ -134,6 +134,11 @@ final class ValidateStudentGoalRows
             'reviews' => $this->reviews($row['reviews'] ?? [], (string) $ulid, $rowIssues),
             // Schema v37 — the exporter's sessions where the goal was worked (absent ⇒ none).
             'worked_in_occurrence_ulids' => $this->ulidList($row['worked_in_occurrence_ulids'] ?? []),
+            // Schema v40 — the goal this one continues (§10.19). Absent, malformed or itself ⇒ none:
+            // an optional link never fails the row, it is just not restored.
+            'continued_from_goal_ulid' => $this->isUlid($row['continued_from_goal_ulid'] ?? null) && $row['continued_from_goal_ulid'] !== $ulid
+                ? $row['continued_from_goal_ulid']
+                : null,
         ];
     }
 

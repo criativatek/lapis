@@ -23,6 +23,12 @@ use App\Models\User;
  * ulid (as linhas do plano, que chegam à pré-visualização, nunca os levam). Uma sessão do
  * diário liga-se se este restauro a escreveu, ou se o destino já a tem com esse ulid; senão a observação fica sem
  * ligação (a pré-visualização já o disse).
+ *
+ * Schema v40 — A CONTINUAÇÃO (`continued_from_goal_id`, §10.19) liga-se DEPOIS de escritos
+ * todos os objetivos, pelo ulid do ficheiro: ao objetivo que este restauro escreveu ou que já
+ * encontrou. Se a origem não veio no ficheiro (ou não se escreveu), se é de outro aluno, ou
+ * se a ligação fecharia um ciclo, o objetivo restaura-se SEM ligação — nunca uma referência
+ * inválida. Um objetivo que já existia nunca se reescreve.
  */
 class WriteStudentGoals
 {
@@ -46,9 +52,14 @@ class WriteStudentGoals
     {
         $details = collect($canonical)->keyBy('ulid');
         $created = 0;
+        /** @var array<string, int> $idsByFileUlid the goals this restore wrote or found, by the file's ulid */
+        $idsByFileUlid = [];
+        /** @var array<string, int> $writtenByFileUlid */
+        $writtenByFileUlid = [];
 
         foreach ($rows as $row) {
             if ($row['classification'] === 'existing' && isset($row['existing_id'])) {
+                $idsByFileUlid[(string) $row['ulid']] = (int) $row['existing_id'];
                 $this->writtenByUlid[(string) $row['ulid']] = (int) $row['existing_id'];
             }
 
@@ -94,6 +105,8 @@ class WriteStudentGoals
                 'share_with_class_teachers' => $detail['share_with_class_teachers'],
             ]);
             $goal->save();
+            $idsByFileUlid[(string) $row['ulid']] = (int) $goal->getKey();
+            $writtenByFileUlid[(string) $row['ulid']] = (int) $goal->getKey();
             $this->writtenByUlid[(string) $row['ulid']] = (int) $goal->getKey();
 
             if ($detail['exporter_responsible']) {
@@ -152,7 +165,61 @@ class WriteStudentGoals
             $created++;
         }
 
+        $this->linkContinuations($writtenByFileUlid, $idsByFileUlid, $details->all());
+
         return $created;
+    }
+
+    /**
+     * Schema v40 — liga cada objetivo escrito ao objetivo que continua, quando esse objetivo
+     * existe agora neste destino (escrito ou encontrado por este restauro), é do mesmo aluno
+     * e a ligação não fecha um ciclo. Senão fica null.
+     *
+     * @param  array<string, int>  $written
+     * @param  array<string, int>  $idsByFileUlid
+     * @param  array<array-key, array<string, mixed>>  $details
+     */
+    private function linkContinuations(array $written, array $idsByFileUlid, array $details): void
+    {
+        foreach ($written as $fileUlid => $goalId) {
+            $from = $details[$fileUlid]['continued_from_goal_ulid'] ?? null;
+            $targetId = is_string($from) ? ($idsByFileUlid[$from] ?? null) : null;
+
+            if ($targetId === null || $targetId === $goalId) {
+                continue;
+            }
+
+            $goal = StudentGoal::query()->whereKey($goalId)->first(['id', 'student_id']);
+            $target = StudentGoal::query()->whereKey($targetId)->first(['id', 'student_id']);
+
+            if ($goal === null || $target === null || (int) $goal->student_id !== (int) $target->student_id || $this->reaches($targetId, $goalId)) {
+                continue;
+            }
+
+            StudentGoal::query()->whereKey($goalId)->toBase()->update(['continued_from_goal_id' => $targetId]);
+        }
+    }
+
+    /** Se, subindo a cadeia de continuações a partir de `$from`, se chega a `$goalId`. */
+    private function reaches(int $from, int $goalId): bool
+    {
+        $current = $from;
+
+        for ($hops = 0; $hops < 100; $hops++) {
+            $next = StudentGoal::query()->whereKey($current)->value('continued_from_goal_id');
+
+            if ($next === null) {
+                return false;
+            }
+
+            if ((int) $next === $goalId) {
+                return true;
+            }
+
+            $current = (int) $next;
+        }
+
+        return true;
     }
 
     /**

@@ -19,6 +19,54 @@ namespace App\Support\Import\Backup;
  * `existing` (never duplicated). A reference is restored only when BOTH the resource and its target were
  * written or found by the same restore, otherwise it is dropped — never an invalid reference. Absent in
  * a backup ≤42 ⇒ none of it, never an error; v43 is refused by earlier code (unsupported newer).
+ * Version 42 (E14 — collaboration requests, first
+ * version) adds the `collaboration_requests` collection: the exporter's OWN EXTERNAL requests (prepared in a
+ * personal account, never sent by the app) — `ulid`, `author_email`, the context (`accompaniment_ulid`, carried
+ * in `accompaniments`, OR `class_ulid` + `student_ulid`, carried in `classes` and `students`), `kind`,
+ * `external_recipient`, `purpose`, `observations`, `strategies_tried`, `due_on`, `status` (prepared, sent,
+ * answered, completed, withdrawn), `status_changed_at`, `created_at` and `events[]` (`type`, `from_status`,
+ * `to_status`, `note`, `occurred_at`). Internal requests of an institution never travel (they have other
+ * parties and their notes). Restorable only into a PERSONAL organization, for the same account, with the
+ * context this restore writes or finds (never a broken reference); the request keeps its ulid unless it exists
+ * in another organization, the events get new ones; in an institution every row is `unsupported`, with the
+ * reason. Absent in a backup ≤41 ⇒ none, never an error; v42 is refused by earlier code (unsupported newer).
+ * Version 41 (§10.22 — the students' pedagogical
+ * notebook) adds the `student_notebook_entries` collection: the exporter's OWN LIVE entries (a deleted one
+ * is a decision, not a fact to carry) about the students the file carries — `ulid`, `student_ulid`,
+ * `author_email`, `kind`, `body`, `occurred_on`, `context` (`class` | `accompaniment` | `general`),
+ * `class_ulid` (an exporter's class, in `classes`) or `accompaniment_ulid` (an exporter's accompaniment, in
+ * `accompaniments`), `scope` (`private` | `accompaniment` | `student_teachers`), `created_at`,
+ * `edited_at`. A context the file does not carry is written as `general`. Restorable only into a PERSONAL
+ * organization, for the same account, onto a student this restore writes or finds; the same ulid already
+ * in the destination (deleted ones included) is `existing`, never duplicated; in an institution every row
+ * is `unsupported`, with the reason. On restore a context the destination lacks becomes `general`. Absent
+ * in a backup ≤40 ⇒ none, never an error; v41 is refused by earlier code.
+ * Version 40 (consolidation of the accompaniment)
+ * adds two optional things and changes no existing one. On `accompaniment_syntheses`, a `status`
+ * (`finalized`, the v38 row, also when absent; or `draft`) and the exporter's OWN DRAFTS: the same
+ * envelope (`ulid`, `accompaniment_ulid`, `author_email`, `title`, `scope_label`, `starts_on`,
+ * `ends_on`, `created_at`) plus `preset`, `based_on_ulid` and `sections[]` (`key` — one of the
+ * `synthesis_*` keys —, `heading`, `position`, `included`, `body`, `generated_body`, `edited`,
+ * `sources`, `data`), never a document nor a hash. Restored as drafts, never finalized, into a
+ * PERSONAL organization for the same account (same anchor rules); the same draft under another ulid is
+ * recognised by anchor + interval + `created_at` (kept on restore). On `student_goals`,
+ * `continued_from_goal_ulid` (null unless the goal it continues is also in the file): linked after every
+ * goal is written, or restored as no link — never an invalid reference. Report contents are encrypted
+ * at rest since this version, and still travel IN CLEAR inside the file (the file is the portable form).
+ * Absent in a backup ≤39 ⇒ finalized syntheses only and no link, never an error. Every new field is read
+ * with a default. v40 is refused by earlier code
+ * (unsupported newer), which would otherwise drop the drafts in silence.
+ * Version 39 (E13, contributo 1, decisão 5 — the
+ * pedagogical profile) adds the `student_pedagogical_profiles` collection: per student the file carries
+ * (a student of the exporter's classes or of one of their accompaniments), ONLY the parts the exporter
+ * wrote last — `ulid`, `student_ulid`, `author_email`, `interests` and `interests_updated_at`,
+ * `strengths` and `strengths_updated_at`, `activities_updated_at` and nested `activities[]` (`ulid`,
+ * `kind` — only `extracurricular` —, `label`, `weekday`, `starts_at`, `ends_at`, `note`). A row with
+ * no part left is not written. Restorable only into a PERSONAL organization, for the same account, onto
+ * a student this restore writes or finds (file students, the accompaniments' students, or an existing
+ * one by ulid); a student who already has a profile keeps it (`existing`, never merged nor duplicated);
+ * in an institution every row is `unsupported`, with the reason. An activity of any other kind is left
+ * out (reported). Absent in a backup ≤38 ⇒ none, never an error; v39 is refused by earlier code.
  * Version 38 (E13, contributo 1, decisão 1 — the
  * evaluation syntheses) adds the `accompaniment_syntheses` collection: the exporter's OWN FINALIZED
  * syntheses (`ulid`, `accompaniment_ulid` — the anchor, carried in `accompaniments` —, `author_email`,

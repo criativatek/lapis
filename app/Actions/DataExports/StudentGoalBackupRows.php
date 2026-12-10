@@ -23,6 +23,10 @@ use App\Models\User;
  * Schema v37: `worked_in_occurrence_ulids` — as sessões do diário DO EXPORTADOR em que o
  * objetivo foi trabalhado (a ligação restaura-se onde a sessão existir).
  *
+ * Schema v40: `continued_from_goal_ulid` — o objetivo de que este é a continuação
+ * (§10.19), só quando esse objetivo também viaja no ficheiro (é do exportador); senão null.
+ * O restauro liga-o depois de escrever todos os objetivos, ou deixa-o sem ligação.
+ *
  * Os textos são do próprio e viajam em claro no ficheiro, como o resto da exportação
  * pessoal (os acompanhamentos, os sumários).
  */
@@ -37,6 +41,7 @@ class StudentGoalBackupRows
             ->where('created_by', $user->getKey())
             ->with([
                 'accompaniment:id,ulid',
+                'continuedFrom:id,ulid,created_by',
                 'responsibles:id',
                 'observations' => fn ($query) => $query->where('created_by', $user->getKey())->with('session:id,ulid,user_id')->orderBy('observed_on')->orderBy('id'),
                 'reviews' => fn ($query) => $query->where('reviewed_by', $user->getKey())->orderBy('reviewed_on')->orderBy('id'),
@@ -78,6 +83,10 @@ class StudentGoalBackupRows
                     : null,
             ])->values()->all(),
             'worked_in_occurrence_ulids' => array_values($goal->workedInSessions->pluck('ulid')->all()),
+            // Schema v40 — a continuação (§10.19), só quando a origem também viaja.
+            'continued_from_goal_ulid' => $goal->continuedFrom !== null && (int) $goal->continuedFrom->created_by === (int) $user->getKey()
+                ? $goal->continuedFrom->ulid
+                : null,
             'reviews' => $goal->reviews->map(fn (StudentGoalReview $review): array => [
                 'ulid' => $review->ulid,
                 'reviewed_on' => $review->reviewed_on->toDateString(),

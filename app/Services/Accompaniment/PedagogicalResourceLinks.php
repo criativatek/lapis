@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * As REFERÊNCIAS a recursos do banco de recursos e estratégias num objetivo individual ou numa
- * sessão do diário (E13, EE17; docs/domain-model.md §10.23) — a partilha contextual.
+ * sessão do diário (E13, EE17; docs/domain-model.md §10.24) — a partilha contextual.
  *
  * O QUE SE PODE REFERIR (`resolve`): um recurso do próprio ou partilhado com a escola, por
  * arquivar. Um recurso privado de outra pessoa, de outra organização, desconhecido, ou arquivado e

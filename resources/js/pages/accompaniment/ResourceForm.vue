@@ -14,7 +14,7 @@ import { Textarea } from '@/components/ui/textarea';
 import type { Option, ResourceKind } from '@/lib/pedagogicalResources';
 
 /**
- * Criar ou editar um recurso da biblioteca (E13, EE17; §10.23). Só o tipo e o título são
+ * Criar ou editar um recurso da biblioteca (E13, EE17; §10.24). Só o tipo e o título são
  * obrigatórios. Organiza-se por áreas, necessidades pedagógicas, competências e objetivos — nunca
  * por diagnóstico — e por etiquetas livres.
  *

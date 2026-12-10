@@ -74,9 +74,26 @@ class SchoolClassHistory
         // que um colega dono da turma não consiga, ao eliminá-la, apagar os
         // registos que outro escreveu — o que o caderno promete que não acontece.
         'class_notebook_entries' => 'registos do caderno da turma',
+        // A caderneta pedagógica do aluno (§10.22) com o contexto desta turma: anotações de um
+        // professor sobre um aluno, partilhadas ou não. Pela mesma razão do caderno da turma,
+        // eliminar a turma não as pode apagar nem deixar sem contexto em silêncio.
+        'student_notebook_entries' => 'registos da caderneta pedagógica',
         // Alertas e confirmações «Registado no Inovar» — declarações do
         // professor sobre os registos, história como eles.
         'record_followup_cases' => 'acompanhamento dos registos',
+        // Pedidos de colaboração (E14) com esta turma como contexto: história da
+        // articulação, com autoria — nunca se apagam com a turma.
+        'collaboration_requests' => 'pedidos de colaboração',
+    ];
+
+    /**
+     * A coluna que aponta para a turma, quando não é `class_id` (o pedido de
+     * colaboração guarda a turma como contexto, `context_class_id`).
+     *
+     * @var array<string, string>
+     */
+    protected const COLUMNS = [
+        'collaboration_requests' => 'context_class_id',
     ];
 
     /**
@@ -118,7 +135,7 @@ class SchoolClassHistory
                 continue;
             }
 
-            if (DB::table($table)->where('class_id', $class->getKey())->exists()) {
+            if (DB::table($table)->where(self::COLUMNS[$table] ?? 'class_id', $class->getKey())->exists()) {
                 $found[] = $label;
             }
         }
@@ -162,7 +179,7 @@ class SchoolClassHistory
                 continue;
             }
 
-            if (DB::table($table)->where('class_id', $class->getKey())->exists()) {
+            if (DB::table($table)->where(self::COLUMNS[$table] ?? 'class_id', $class->getKey())->exists()) {
                 $found[] = $label;
             }
         }

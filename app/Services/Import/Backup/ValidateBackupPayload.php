@@ -325,6 +325,17 @@ class ValidateBackupPayload
         // syntheses. Absent in a backup ≤37: zero rows, never an error.
         $canonical['accompaniment_syntheses'] = app(ValidateAccompanimentSynthesisRows::class)->validate($decoded, $rowIssues);
 
+        // Schema v39 (E13, contributo 1, decisão 5) — the parts of the students' pedagogical
+        // profiles the exporter wrote last. Absent in a backup ≤38: zero rows, never an error.
+        $canonical['student_pedagogical_profiles'] = app(ValidatePedagogicalProfileRows::class)->validate($decoded, $rowIssues);
+
+        // Schema v41 (§10.22) — the exporter's own pedagogical notebook entries. Absent in a
+        // backup ≤40: zero rows, never an error.
+        $canonical['student_notebook_entries'] = app(ValidateStudentNotebookRows::class)->validate($decoded, $rowIssues);
+        // Schema v42 (E14) — the exporter's own external collaboration requests, with their
+        // events. Absent in a backup ≤41: zero rows, never an error.
+        $canonical['collaboration_requests'] = app(ValidateCollaborationRequestRows::class)->validate($decoded, $rowIssues);
+
         // Schema v43 (E13, EE17) — the exporter's own resources and strategies and the references to
         // them in the exporter's goals and sessions. Absent in a backup ≤42: zero rows, never an error.
         $resources = app(ValidatePedagogicalResourceRows::class)->validate($decoded, $rowIssues);

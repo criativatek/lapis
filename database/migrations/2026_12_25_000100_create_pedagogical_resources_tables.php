@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Banco de recursos e estratégias (E13, EE17, primeira versão; docs/domain-model.md §10.23).
+ * Banco de recursos e estratégias (E13, EE17, primeira versão; docs/domain-model.md §10.24).
  *
  * A BIBLIOTECA PESSOAL DE QUEM ACOMPANHA, AO LADO DAS ETIQUETAS DO DIÁRIO. Um recurso é uma
  * estratégia, atividade, material, ligação/referência externa ou modelo que o profissional

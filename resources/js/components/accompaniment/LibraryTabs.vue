@@ -3,7 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
 
 /**
- * As secções da «Biblioteca» do Acompanhamento (E13, EE17; §10.23): UMA biblioteca pedagógica
+ * As secções da «Biblioteca» do Acompanhamento (E13, EE17; §10.24): UMA biblioteca pedagógica
  * pessoal, não duas — os recursos e estratégias, os partilhados na escola (só numa instituição) e
  * as etiquetas do diário. Os mesmos padrões de favoritos e pesquisa nas três.
  *

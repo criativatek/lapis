@@ -19,7 +19,7 @@ use Tests\Feature\Accompaniment\Concerns\BuildsResourceFixtures;
 use Tests\TestCase;
 
 /**
- * O BANCO DE RECURSOS E ESTRATÉGIAS (E13, EE17, primeira versão; §10.23): criar, editar, organizar
+ * O BANCO DE RECURSOS E ESTRATÉGIAS (E13, EE17, primeira versão; §10.24): criar, editar, organizar
  * por facetas, arquivar e reativar; pesquisar e filtrar dentro do que cada um pode ler; favoritos
  * primeiro; partilhar com a escola (só numa instituição) e deixar de partilhar; a secção
  * «Partilhados na escola»; o encerramento de uma conta. SÓ DADOS FICTÍCIOS.

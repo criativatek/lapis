@@ -161,7 +161,7 @@ class TimetableActivitySession extends Model
     }
 
     /**
-     * Os recursos do banco de recursos e estratégias REFERIDOS na sessão (EE17, §10.23). Só o
+     * Os recursos do banco de recursos e estratégias REFERIDOS na sessão (EE17, §10.24). Só o
      * autor os lê, como o sumário e as etiquetas.
      *
      * @return BelongsToMany<PedagogicalResource, $this>

@@ -9,12 +9,13 @@ import { conflictSentence, dayMonth, dayMonthYear } from '@/lib/studentProfile';
 import type { StudentWeek } from '@/lib/studentProfile';
 
 /**
- * O HORÁRIO DO ALUNO numa semana (E13, contributo 1, decisão 5): as aulas das turmas que
- * quem lê leciona e todos os apoios do aluno, dia a dia, com as sobreposições à vista.
- * Só leitura; uma sobreposição é um aviso e nunca bloqueia nem decide nada.
+ * O HORÁRIO DO ALUNO numa semana (E13, contributo 1, decisão 5): as aulas das turmas atuais
+ * do aluno (das que quem lê não leciona, só os tempos), todos os apoios e as atividades
+ * externas do perfil pedagógico (§10.20), dia a dia, com as sobreposições à vista. Só
+ * leitura; uma sobreposição é um aviso e nunca bloqueia nem decide nada.
  *
  * No telemóvel é uma lista por dia; em ecrã largo, os dias lado a lado. O que o servidor
- * não abre (o horário das turmas que quem lê não leciona) diz-se em texto, sem inventar.
+ * não abre diz-se em texto, sem inventar.
  */
 export type Props = {
     student: { ulid: string; identification: string };
@@ -28,6 +29,7 @@ const props = defineProps<Props>();
 const base = computed(() => `/acompanhamento/alunos/${props.student.ulid}/horario`);
 const warnings = computed(() => props.schedule.conflicts.filter((conflict) => !conflict.expected));
 const expected = computed(() => props.schedule.conflicts.filter((conflict) => conflict.expected));
+const withExternal = computed(() => warnings.value.some((conflict) => conflict.first.type === 'external' || conflict.second.type === 'external'));
 </script>
 
 <template>
@@ -79,7 +81,11 @@ const expected = computed(() => props.schedule.conflicts.filter((conflict) => co
             <ul class="list-disc space-y-0.5 pl-5">
                 <li v-for="(conflict, index) in warnings" :key="index">{{ conflictSentence(conflict) }}</li>
             </ul>
-            <p class="text-xs">É só um aviso: nada foi alterado. Se for preciso, quem marcou o apoio ajusta-o no seu horário.</p>
+            <p class="text-xs">
+                É só um aviso: nada foi alterado. Se for preciso, quem marcou o apoio ajusta-o no seu horário{{
+                    withExternal ? '; uma atividade externa ajusta-se no perfil pedagógico do aluno' : ''
+                }}.
+            </p>
         </section>
 
         <section v-if="expected.length > 0" class="space-y-1 rounded-xl border border-border p-3 text-sm" data-testid="schedule-expected">
@@ -112,7 +118,7 @@ const expected = computed(() => props.schedule.conflicts.filter((conflict) => co
                         :key="item.key"
                         class="min-h-11 rounded-lg border-l-4 px-3 py-2 text-sm"
                         :class="[
-                            item.type === 'lesson' ? 'border-l-slate-400 bg-muted/40' : 'border-l-primary bg-primary/5',
+                            item.type === 'lesson' ? 'border-l-slate-400 bg-muted/40' : item.type === 'external' ? 'border-l-emerald-500 bg-emerald-500/5' : 'border-l-primary bg-primary/5',
                             item.conflict ? 'ring-2 ring-amber-400' : '',
                         ]"
                         :data-type="item.type"
@@ -146,10 +152,14 @@ const expected = computed(() => props.schedule.conflicts.filter((conflict) => co
                 <p v-if="schedule.curricular.shown.length > 0" class="text-muted-foreground" data-testid="coverage-shown">
                     Aulas das turmas que leciona: {{ schedule.curricular.shown.join('; ') }}.
                 </p>
+                <p v-if="schedule.curricular.times_only && schedule.curricular.times_only.length > 0" class="text-muted-foreground" data-testid="coverage-times-only">
+                    Tempos das outras turmas do aluno, porque o acompanha: {{ schedule.curricular.times_only.join('; ') }}. Só o dia, a hora, a disciplina e a turma —
+                    nada mais dessas turmas.
+                </p>
                 <div v-if="schedule.curricular.hidden.length > 0" class="space-y-1" data-testid="coverage-hidden">
                     <p>
-                        O horário destas turmas do aluno não aparece, porque só o leem os professores que as lecionam. As sobreposições com as aulas delas não
-                        podem ser verificadas aqui:
+                        O horário destas turmas não aparece: o aluno já não está nelas hoje, e só o leem os professores que as lecionam. As sobreposições com as
+                        aulas delas não podem ser verificadas aqui:
                     </p>
                     <ul class="list-disc pl-5 text-muted-foreground">
                         <li v-for="(row, index) in schedule.curricular.hidden" :key="index">{{ row.label }} · {{ row.subject }} · {{ row.academic_year }}</li>
@@ -158,7 +168,7 @@ const expected = computed(() => props.schedule.conflicts.filter((conflict) => co
             </template>
             <p class="text-xs text-muted-foreground">
                 As aulas vêm dos tempos do horário de cada turma; uma aula mudada só num dia não aparece aqui. Os apoios mostram a modalidade e o profissional, nunca o
-                local.
+                local. As atividades externas vêm do perfil pedagógico do aluno, quando têm dia e horas.
             </p>
         </section>
     </div>

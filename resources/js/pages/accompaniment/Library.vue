@@ -14,7 +14,7 @@ import { resourceHost, safeResourceUrl } from '@/lib/pedagogicalResources';
 import type { Option, PedagogicalResourceRow } from '@/lib/pedagogicalResources';
 
 /**
- * «Acompanhamento → Biblioteca» (E13, EE17, primeira versão; docs/domain-model.md §10.23): o banco de
+ * «Acompanhamento → Biblioteca» (E13, EE17, primeira versão; docs/domain-model.md §10.24): o banco de
  * recursos e estratégias de quem acompanha — os seus (privados por omissão) e, numa instituição, os
  * que colegas partilharam com a escola, só leitura e com o nome do autor. Pesquisa e filtros por
  * tipo, área, etiqueta e favoritos; favoritos primeiro. Nunca por diagnóstico.

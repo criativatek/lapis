@@ -30,9 +30,23 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
      */
     public const INVENTORY = [
         'accompaniment.students.show' => 'quem tem um acompanhamento vigente do aluno — StudentPolicy::viewAccompanied (404 a todos os outros)',
-        // O horário do aluno (contributo 1, decisão 5): a mesma porta da ficha. As aulas que mostra
-        // são só as das turmas que quem lê leciona (StudentReadingTable::CLASS_TIMETABLE).
+        // O horário do aluno (contributo 1, decisão 5): a mesma porta da ficha. Mostra as horas das
+        // turmas atuais do aluno — só as horas (StudentReadingTable::CLASS_TIMETABLE) — e as
+        // atividades externas com dia e hora; nunca abre a turma nem as aulas.
         'accompaniment.students.schedule' => 'quem tem um acompanhamento vigente do aluno — StudentPolicy::viewAccompanied (404 a todos os outros)',
+        // O perfil pedagógico (§10.20): interesses, potencialidades e atividades extraescolares.
+        // Lê-o e escreve-o quem trabalha HOJE com o aluno — acompanhamento vigente ou uma turma ativa
+        // do aluno que leciona (não como observador). A matriz está em PedagogicalProfileRouteMatrixTest.
+        'accompaniment.students.profile.edit' => 'quem acompanha hoje o aluno ou leciona uma turma ativa dele — StudentPolicy::keepPedagogicalProfile (404 a todos os outros)',
+        'accompaniment.students.profile.update' => 'idem — StudentPolicy::keepPedagogicalProfile; a autorização corre antes da validação (404 sem eco)',
+        // A caderneta pedagógica (§10.22): abre-a quem trabalha HOJE com o aluno (acompanhamento
+        // vigente ou turma ativa que leciona, sem ser observador) ou quem lá tem registos seus; o que
+        // cada um lê é o âmbito de cada registo (StudentNotebookReader). Só o autor muda um registo.
+        // A matriz está em StudentNotebookRouteMatrixTest.
+        'accompaniment.students.notebook.index' => 'quem trabalha hoje com o aluno, ou o autor de registos vivos — StudentPolicy::openStudentNotebook (404 a todos os outros)',
+        'accompaniment.students.notebook.store' => 'quem trabalha hoje com o aluno — StudentPolicy::writeStudentNotebook; a autorização corre antes da validação (404 sem eco)',
+        'accompaniment.students.notebook.update' => 'o autor do registo deste aluno — StudentPolicy::openStudentNotebook + StudentNotebookEntryPolicy::update (404 aos outros); sem relação hoje, só estreita a partilha',
+        'accompaniment.students.notebook.destroy' => 'o autor do registo deste aluno — StudentPolicy::openStudentNotebook + StudentNotebookEntryPolicy::delete (404 aos outros); soft delete',
         'accompaniment.students.identification.edit' => 'o próprio numa conta pessoal, com acompanhamento vigente de um aluno sem turmas — StudentPolicy::editIdentification (404 aos outros)',
         'accompaniment.students.identification.update' => 'idem — StudentPolicy::editIdentification',
         'accompaniment.edit' => 'quem acompanha, enquanto vigente — AccompanimentPolicy::updateContent (404 aos outros)',
@@ -96,7 +110,7 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.diary-tags.archive' => 'idem — DiaryTagPolicy::update',
         'accompaniment.diary-tags.restore' => 'idem — DiaryTagPolicy::update',
         'accompaniment.diary-tags.preference' => 'qualquer pessoa numa do sistema; só o dono numa pessoal — DiaryTagPolicy::use (404 aos outros)',
-        // Banco de recursos e estratégias (EE17, §10.23): um recurso PRIVADO é só do seu dono —
+        // Banco de recursos e estratégias (EE17, §10.24): um recurso PRIVADO é só do seu dono —
         // PedagogicalResourcePolicy responde 404 a todos os outros (o responsável incluído); um
         // partilhado com a escola lê-se e marca-se por cada membro e só o dono o altera (403). A
         // matriz está em PedagogicalResourceRouteMatrixTest.
@@ -120,6 +134,15 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.syntheses.destroy' => 'idem, só o rascunho — ReportPolicy::delete',
         'accompaniment.syntheses.sections.update' => 'idem — ReportPolicy::update; a secção tem de ser desta síntese (404)',
         'accompaniment.syntheses.sections.restore' => 'idem — ReportPolicy::update',
+        // Pedidos de colaboração (E14): criar exige alcançar o aluno como professor da turma SEM
+        // ser observador, ou como quem o acompanha hoje (CollaborationRequestAccess) — 404 aos
+        // outros, observadores e responsável incluídos. Um pedido lê-o só quem é parte dele
+        // (CollaborationRequestPolicy::view, 404 aos outros); agir exige a ação permitida agora
+        // (403 com o motivo a quem é parte). A matriz está em CollaborationRequestRouteMatrixTest.
+        'accompaniment.requests.create' => 'quem leciona uma turma do aluno sem ser observador (inscrição ativa) ou o acompanha hoje — CollaborationRequestAccess::contextClasses/contextAccompaniments (404 aos outros)',
+        'accompaniment.requests.store' => 'idem; o contexto, o destinatário e a medida validam-se no servidor',
+        'accompaniment.requests.show' => 'as partes do pedido — CollaborationRequestPolicy::view (404 aos outros); a leitura é a do pedido, nunca do resto do aluno',
+        'accompaniment.requests.transition' => 'as partes do pedido — CollaborationRequestPolicy::view (404) e ::act (403 com o motivo); deixar a turma, terminar o acompanhamento ou sair corta as ações',
     ];
 
     /**
@@ -146,6 +169,8 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.goals.index' => 'Objetivos — qualquer membro com o módulo; lê só os objetivos ativos dos alunos que o próprio acompanha hoje',
         'accompaniment.diary-tags.index' => 'Etiquetas — qualquer membro com o módulo; lê só as do sistema e as PRÓPRIAS (nunca as de outra pessoa)',
         'accompaniment.diary-tags.store' => 'o próprio — cria uma etiqueta pessoal sua, privada',
+        'accompaniment.requests.index' => 'Pedidos — qualquer membro com o módulo; lê só os pedidos de que o próprio é parte (recebidos e enviados), sem texto livre na lista',
+        'accompaniment.requests.pick' => 'Novo pedido — qualquer membro com o módulo; lista só os alunos que o próprio já alcança (turmas que leciona sem ser observador, acompanhamentos vigentes)',
         'accompaniment.resources.index' => 'Biblioteca — qualquer membro com o módulo; lê só os recursos PRÓPRIOS (nunca os de outra pessoa)',
         'accompaniment.resources.shared' => 'Partilhados na escola — qualquer membro de uma instituição com o módulo; lê só os recursos que OUTROS partilharam com a organização (nunca um privado)',
         'accompaniment.resources.options' => 'o seletor do diário e dos objetivos — os recursos próprios e os partilhados com a organização, por arquivar',
@@ -178,7 +203,7 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         $unclassified = [];
 
         foreach (Route::getRoutes() as $route) {
-            if (preg_match('/\{(student|accompaniment|timetableActivity|timetableActivitySession|studentGoal|studentGoalObservation|diaryTag|pedagogicalResource|intervention|synthesis)\??\}/', $route->uri()) !== 1) {
+            if (preg_match('/\{(student|accompaniment|timetableActivity|timetableActivitySession|studentGoal|studentGoalObservation|diaryTag|intervention|synthesis|studentNotebookEntry|collaborationRequest|pedagogicalResource)\??\}/', $route->uri()) !== 1) {
                 continue;
             }
 

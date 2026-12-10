@@ -124,6 +124,8 @@ class AnonymiseClosedAccount
             'pedagogical_resource_favourites' => 0,
             'accompaniment_measure_texts' => 0,
             'accompaniment_synthesis_texts' => 0,
+            'pedagogical_profiles' => 0,
+            'student_notebook_entries' => 0,
         ];
 
         // ---- Files first: their paths are attributes of rows about to go. ----
@@ -254,7 +256,7 @@ class AnonymiseClosedAccount
                 ->where('user_id', $user->getKey())
                 ->delete();
 
-            // O BANCO DE RECURSOS E ESTRATÉGIAS (EE17, §10.23). Os recursos da conta pessoal perdem
+            // O BANCO DE RECURSOS E ESTRATÉGIAS (EE17, §10.24). Os recursos da conta pessoal perdem
             // o texto (título, descrição, ligação, fonte, licença e etiquetas) e ficam arquivados —
             // as referências nos objetivos e nas sessões continuam a apontar para eles, como
             // esqueleto. Os favoritos são configuração pessoal: saem em TODAS as organizações.
@@ -297,6 +299,38 @@ class AnonymiseClosedAccount
             // As de uma INSTITUIÇÃO ficam como história dela.
             if ($personal !== null) {
                 $removed['accompaniment_synthesis_texts'] = $this->eraseSynthesisTexts($personal);
+            }
+
+            // O PERFIL PEDAGÓGICO DOS ALUNOS (E13, decisão 5) da conta pessoal sai com a identidade:
+            // é o estado atual do que se sabe do aluno (interesses, potencialidades, atividades
+            // extraescolares), sem história a proteger, e numa conta anonimizada mais ninguém o lê.
+            // As atividades primeiro (a chave para o perfil é RESTRICT). Numa INSTITUIÇÃO o perfil
+            // é da organização e de quem trabalha hoje com o aluno: fica como está.
+            if ($personal !== null) {
+                $profiles = DB::table('student_pedagogical_profiles')->where('organization_id', $personal->getKey())->select('id');
+                DB::table('student_external_activities')->whereIn('student_pedagogical_profile_id', $profiles)->delete();
+                $removed['pedagogical_profiles'] = DB::table('student_pedagogical_profiles')
+                    ->where('organization_id', $personal->getKey())
+                    ->delete();
+            }
+
+            // A CADERNETA PEDAGÓGICA (§10.22) da conta pessoal sai com a identidade, como o perfil:
+            // só o próprio a escreveu e lia, e numa conta anonimizada mais ninguém a lê (eliminadas
+            // incluídas). Numa INSTITUIÇÃO os registos ficam, com a autoria: os partilhados
+            // continuam a servir a quem trabalha hoje com o aluno.
+            if ($personal !== null) {
+                $removed['student_notebook_entries'] = DB::table('student_notebook_entries')
+                    ->where('organization_id', $personal->getKey())
+                    ->delete();
+            }
+
+            // OS PEDIDOS DE COLABORAÇÃO (E14) da conta pessoal perdem o texto como o resto do
+            // acompanhamento: o destinatário de fora, a finalidade, as observações, as
+            // estratégias já tentadas e as notas dos eventos. Fica o esqueleto (tipo, datas,
+            // estado, a sequência dos eventos). Numa INSTITUIÇÃO ficam como estão, com a
+            // autoria: são a história da articulação na organização.
+            if ($personal !== null) {
+                $removed['collaboration_request_texts'] = $this->eraseCollaborationRequestTexts($personal);
             }
 
             $removed['accompaniments_ended'] = $this->endOpenAccompaniments($user);
@@ -384,6 +418,28 @@ class AnonymiseClosedAccount
             'application_context' => null,
             'class_guidance' => null,
             'title' => DB::raw("COALESCE(intervention_type_label, 'Medida')"),
+        ]);
+    }
+
+    /**
+     * Elimina os textos dos pedidos de colaboração da conta pessoal (e as notas dos seus
+     * eventos). Devolve quantos pedidos ficaram sem texto.
+     */
+    protected function eraseCollaborationRequestTexts(Organization $personal): int
+    {
+        $requestIds = DB::table('collaboration_requests')->where('organization_id', $personal->getKey())->pluck('id')->all();
+
+        if ($requestIds === []) {
+            return 0;
+        }
+
+        DB::table('collaboration_request_events')->whereIn('collaboration_request_id', $requestIds)->update(['note' => null]);
+
+        return DB::table('collaboration_requests')->whereIn('id', $requestIds)->update([
+            'external_recipient' => null,
+            'purpose' => null,
+            'observations' => null,
+            'strategies_tried' => null,
         ]);
     }
 

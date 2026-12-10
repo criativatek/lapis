@@ -84,4 +84,15 @@ describe('StudentGoalsSection', () => {
         expect(wrapper.find('[data-testid="goal-quick-add"]').exists()).toBe(false);
         expect(wrapper.text()).toContain('Ainda não há objetivos em curso');
     });
+
+    it('opens the history and flags the goals left in progress when an accompaniment ended as «Por rever»', () => {
+        const toReview = goal({ ulid: 'goal-2', active: false, full: false, can_write: false, description: null, observations: [], to_review: true });
+        const achieved = goal({ ulid: 'goal-3', active: false, full: false, can_write: false, description: null, observations: [], status: 'achieved', status_label: 'Atingido', to_review: false });
+        const wrapper = mount(StudentGoalsSection, { props: { studentUlid: 'stu-1', goals: [toReview, achieved], options } });
+
+        const details = wrapper.get('[data-testid="goal-history"]');
+        expect(details.attributes('open')).toBeDefined();
+        expect(details.text()).toContain('1 por rever');
+        expect(wrapper.findAll('[data-testid="goal-to-review"]')).toHaveLength(1);
+    });
 });

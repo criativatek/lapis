@@ -105,6 +105,9 @@ class BuildImportPlan
         private readonly BuildStudentGoalsPlan $studentGoalsPlan,
         private readonly BuildDiaryTagsPlan $diaryTagsPlan,
         private readonly BuildAccompanimentSynthesesPlan $synthesesPlan,
+        private readonly BuildPedagogicalProfilesPlan $pedagogicalProfilesPlan,
+        private readonly BuildStudentNotebookEntriesPlan $studentNotebookPlan,
+        private readonly BuildCollaborationRequestsPlan $collaborationRequestsPlan,
         private readonly BuildPedagogicalResourcesPlan $resourcesPlan,
     ) {}
 
@@ -321,6 +324,34 @@ class BuildImportPlan
         // syntheses, after the accompaniments they anchor on.
         $syntheses = $this->synthesesPlan->build($canonical['accompaniment_syntheses'] ?? [], $destination, $actor, $accompaniments['rows']['accompaniments']);
 
+        // Schema v39 (E13, contributo 1, decisão 5) — the students' pedagogical profiles, after
+        // the students and the accompaniments that bring them.
+        $pedagogicalProfiles = $this->pedagogicalProfilesPlan->build(
+            $canonical['student_pedagogical_profiles'] ?? [],
+            $destination,
+            $actor,
+            $studentsByUlid,
+            $canonical['accompaniments'] ?? [],
+            $accompaniments['rows']['accompaniments'],
+        );
+
+        // Schema v41 (§10.22) — the actor's own pedagogical notebook entries, after the students
+        // and the accompaniments that bring them.
+        $studentNotebook = $this->studentNotebookPlan->build(
+            $canonical['student_notebook_entries'] ?? [],
+            $destination,
+            $actor,
+            $studentsByUlid,
+            $canonical['accompaniments'] ?? [],
+            $accompaniments['rows']['accompaniments'],
+        );
+
+        // Schema v42 (E14) — the exporter's own external collaboration requests: after the
+        // accompaniments, classes and students their context points at.
+        $collaborationRequests = $this->collaborationRequestsPlan->build(
+            $canonical['collaboration_requests'] ?? [], $destination, $actor, $accompaniments['rows']['accompaniments'], $classesByUlid, $studentsByUlid,
+        );
+
         // Schema v43 (E13, EE17) — the exporter's own resources and strategies: personal, restored
         // only into a PERSONAL organization, for the same account. The references follow them.
         $resources = $this->resourcesPlan->build($canonical['pedagogical_resources'] ?? [], $destination, $actor);
@@ -373,6 +404,9 @@ class BuildImportPlan
             $studentGoals['rows'],
             $diaryTags['rows'],
             $syntheses['rows'],
+            $pedagogicalProfiles['rows'],
+            $studentNotebook['rows'],
+            $collaborationRequests['rows'],
             $resources['rows'],
             $recordFollowups['rows'],
         );

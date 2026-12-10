@@ -5,6 +5,8 @@ namespace Tests\Feature\Accompaniment;
 use App\Domain\Reporting\SectionCatalogue;
 use App\Models\Accompaniment;
 use App\Models\AccompanimentResponsibility;
+use App\Models\CollaborationRequest;
+use App\Models\CollaborationRequestEvent;
 use App\Models\DiaryTag;
 use App\Models\Enrollment;
 use App\Models\Intervention;
@@ -23,9 +25,12 @@ use App\Models\Report;
 use App\Models\ReportType;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\StudentExternalActivity;
 use App\Models\StudentGoal;
 use App\Models\StudentGoalObservation;
 use App\Models\StudentGoalReview;
+use App\Models\StudentNotebookEntry;
+use App\Models\StudentPedagogicalProfile;
 use App\Models\SubscriptionStatus;
 use App\Models\TimetableActivity;
 use App\Models\TimetableActivityParticipant;
@@ -94,6 +99,17 @@ class AccompanimentAiExclusionTest extends TestCase
     private const MEASURE_CONTEXT = 'CONTEXTO-NAO-PODE-SAIR';
 
     private const MEASURE_STRATEGY = 'ESTRATEGIA-DO-ACOMPANHAMENTO-NAO-PODE-SAIR';
+
+    // O perfil pedagógico (§10.20): interesses, potencialidades e uma atividade extraescolar.
+    private const PROFILE_INTERESTS = 'INTERESSES-DO-PERFIL-NAO-PODEM-SAIR';
+
+    private const PROFILE_STRENGTHS = 'POTENCIALIDADES-DO-PERFIL-NAO-PODEM-SAIR';
+
+    private const PROFILE_ACTIVITY = 'ATIVIDADE-EXTRAESCOLAR-NAO-PODE-SAIR';
+
+    // A caderneta pedagógica (§10.22): um registo partilhado com os professores do aluno — o
+    // caminho mais largo de leitura que existe para ela.
+    private const NOTEBOOK_ENTRY = 'REGISTO-DA-CADERNETA-NAO-PODE-SAIR';
 
     private User $teacher;
 
@@ -209,6 +225,25 @@ class AccompanimentAiExclusionTest extends TestCase
             $session->tags()->attach($tag->id);
             $session->workedGoals()->attach($goal->id);
 
+            // O perfil pedagógico do aluno 1 (§10.20), com uma atividade no horário.
+            $profile = new StudentPedagogicalProfile;
+            $profile->forceFill([
+                'student_id' => $student->id, 'interests' => self::PROFILE_INTERESTS, 'strengths' => self::PROFILE_STRENGTHS,
+                'interests_updated_by' => $this->teacher->id, 'interests_updated_at' => now(), 'created_by' => $this->teacher->id,
+            ])->save();
+            (new StudentExternalActivity)->forceFill([
+                'student_pedagogical_profile_id' => $profile->id, 'kind' => 'extracurricular', 'label' => self::PROFILE_ACTIVITY,
+                'weekday' => 3, 'starts_at' => '17:00', 'ends_at' => '18:00', 'note' => self::PROFILE_ACTIVITY, 'position' => 0,
+                'created_by' => $this->teacher->id,
+            ])->save();
+
+            // A caderneta pedagógica do aluno 1 (§10.22), partilhada com os professores do aluno.
+            (new StudentNotebookEntry)->forceFill([
+                'student_id' => $student->id, 'author_id' => $this->teacher->id, 'kind' => 'achievement',
+                'body' => self::NOTEBOOK_ENTRY, 'occurred_on' => '2026-10-14', 'context' => 'accompaniment',
+                'accompaniment_id' => $accompaniment->id, 'scope' => 'student_teachers',
+            ])->save();
+
             // O banco de recursos e estratégias (EE17): um recurso, referido no objetivo e na sessão.
             $resource = new PedagogicalResource;
             $resource->forceFill([
@@ -247,7 +282,7 @@ class AccompanimentAiExclusionTest extends TestCase
 
     private function assertNothingOfTheAccompanimentWasSent(string $sent): void
     {
-        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED, self::SUPPORT_NOTE, self::SUPPORT_STEPS, self::SUPPORT_SUMMARY, 'Apoio individual', self::GOAL, self::GOAL_STRATEGIES, self::GOAL_NOTE, self::GOAL_GROUNDS, 'Apoio pontual', self::DIARY_TAG, self::RESOURCE, 'exemplo.test', 'Com dificuldade', self::MEASURE_MOTIVE, self::MEASURE_GUIDANCE, self::MEASURE_CONTEXT, self::MEASURE_STRATEGY] as $marker) {
+        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED, self::SUPPORT_NOTE, self::SUPPORT_STEPS, self::SUPPORT_SUMMARY, 'Apoio individual', self::GOAL, self::GOAL_STRATEGIES, self::GOAL_NOTE, self::GOAL_GROUNDS, 'Apoio pontual', self::DIARY_TAG, 'Com dificuldade', self::MEASURE_MOTIVE, self::MEASURE_GUIDANCE, self::MEASURE_CONTEXT, self::MEASURE_STRATEGY, self::PROFILE_INTERESTS, self::PROFILE_STRENGTHS, self::PROFILE_ACTIVITY, self::NOTEBOOK_ENTRY, self::RESOURCE, 'exemplo.test'] as $marker) {
             $this->assertStringNotContainsString($marker, $sent, "«{$marker}» chegou ao motor de IA.");
         }
 
@@ -272,7 +307,7 @@ class AccompanimentAiExclusionTest extends TestCase
             $files = is_dir($root) ? File::allFiles($root) : [new \SplFileInfo($root)];
 
             foreach ($files as $file) {
-                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored|StudentWeekSchedule|AccompaniedStudentProfile|PedagogicalResource|pedagogical_resource/', (string) file_get_contents($file->getPathname())) === 1) {
+                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored|StudentWeekSchedule|AccompaniedStudentProfile|PedagogicalProfile|pedagogical_profile|StudentExternalActivit|external_activit|SavePedagogicalProfile|StudentNotebook|student_notebook|SupportHandover|support_handover|PedagogicalResource|pedagogical_resource/', (string) file_get_contents($file->getPathname())) === 1) {
                     $offenders[] = $file->getPathname();
                 }
             }
@@ -365,7 +400,7 @@ class AccompanimentAiExclusionTest extends TestCase
 
         foreach ([app_path('Services/Ai'), app_path('Support/Privacy')] as $root) {
             foreach (File::allFiles($root) as $file) {
-                if (preg_match('/Continuity|continuity|continued_from_goal|ContinueStudentGoal|MeasureTransition|transition_decided|ReassignAccompaniment|reassign/', (string) file_get_contents($file->getPathname())) === 1) {
+                if (preg_match('/Continuity|continuity|continued_from_goal|ContinueStudentGoal|MeasureTransition|GoalTransition|transition_decided|ReassignAccompaniment|reassign|SupportHandover|support_handover|ReassignableSupports/', (string) file_get_contents($file->getPathname())) === 1) {
                     $offenders[] = $file->getPathname();
                 }
             }
@@ -416,5 +451,71 @@ class AccompanimentAiExclusionTest extends TestCase
         $this->assertStringNotContainsString($marker, $sent);
         $this->assertStringNotContainsString($grounds, $sent);
         $this->assertNothingOfTheAccompanimentWasSent($sent);
+    }
+
+    /**
+     * PEDIDOS DE COLABORAÇÃO (E14): nem o código de IA lê os pedidos, nem um pedido com texto
+     * sobre o aluno chega ao motor pela «Evolução do aluno» — o fluxo de IA que lê UM aluno.
+     */
+    #[Test]
+    public function nothing_of_the_collaboration_requests_reaches_the_ai(): void
+    {
+        $offenders = [];
+
+        foreach ([app_path('Services/Ai'), app_path('Support/Privacy')] as $root) {
+            foreach (File::allFiles($root) as $file) {
+                if (preg_match('/CollaborationRequest|collaboration_request|CollaborationRecipient|external_recipient|strategies_tried/', (string) file_get_contents($file->getPathname())) === 1) {
+                    $offenders[] = $file->getPathname();
+                }
+            }
+        }
+
+        $this->assertSame([], $offenders, 'Código de IA que lê os pedidos de colaboração.');
+
+        $purpose = 'FINALIDADE-DO-PEDIDO-NAO-PODE-SAIR';
+        $tried = 'ESTRATEGIAS-TENTADAS-NAO-PODEM-SAIR';
+        $note = 'NOTA-DO-PEDIDO-NAO-PODE-SAIR';
+
+        $this->asTenant(function () use ($purpose, $tried, $note): void {
+            $request = new CollaborationRequest;
+            $request->forceFill([
+                'student_id' => $this->enrollment(1)->student_id, 'requester_id' => $this->teacher->id,
+                'context_class_id' => $this->schoolClass()->id, 'kind' => 'observation', 'recipient_type' => 'external',
+                'external_recipient' => $purpose, 'purpose' => $purpose, 'observations' => $purpose, 'strategies_tried' => $tried,
+                'status' => 'sent', 'status_changed_at' => now(),
+            ])->save();
+
+            $event = new CollaborationRequestEvent;
+            $event->forceFill([
+                'collaboration_request_id' => $request->id, 'type' => 'follow_up', 'actor_id' => $this->teacher->id,
+                'note' => $note, 'occurred_at' => now(),
+            ])->save();
+        });
+
+        $engine = $this->engine(implode("\n", [
+            'SINTESE: Os resultados deste período mostram um desempenho globalmente positivo.',
+            'PADROES: - Os resultados concentram-se nos níveis intermédios.',
+            'FORTES: - A Leitura reúne evidência consistente.',
+            'POSITIVOS: - A Leitura reúne evidência consistente.',
+            'ATENCAO: - A Escrita apresenta maior dispersão entre alunos.',
+            'MUDOU: - Não existe período anterior comparável.',
+            'SUGESTOES: - Pode ser útil considerar tarefas de escrita mais frequentes.',
+            'PROXIMO: - Pode ser útil verificar com o aluno o que sente na escrita.',
+            'CAUTELAS: - Alguns resultados assentam apenas em parte dos elementos previstos.',
+        ]));
+
+        $class = $this->schoolClass();
+        $enrollment = $this->enrollment(1);
+
+        $this->actingAs($this->teacher)
+            ->from("/classes/{$class->ulid}/evolucao/{$enrollment->ulid}")
+            ->post("/classes/{$class->ulid}/evolucao/{$enrollment->ulid}/sintese-ia")
+            ->assertRedirect();
+
+        $sent = $this->sent($engine);
+
+        foreach ([$purpose, $tried, $note] as $marker) {
+            $this->assertStringNotContainsString($marker, $sent);
+        }
     }
 }

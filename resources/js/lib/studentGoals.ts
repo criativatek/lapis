@@ -55,6 +55,8 @@ export type StudentGoal = {
     status: string;
     status_label: string;
     status_changed_on: string | null;
+    /** «Por rever» (§10.19): em curso, de um acompanhamento terminado, por continuar. */
+    to_review?: boolean;
     shared: boolean;
     author: string;
     indicator: GoalIndicator;

@@ -7,6 +7,7 @@ import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue'
 import MeasureList from '@/components/accompaniment/MeasureList.vue';
 import type { MeasureRow } from '@/components/accompaniment/MeasureList.vue';
 import StudentGoalsSection from '@/components/accompaniment/StudentGoalsSection.vue';
+import StudentNotebookSummary from '@/components/accompaniment/StudentNotebookSummary.vue';
 import StudentProfileCard from '@/components/accompaniment/StudentProfileCard.vue';
 import SynthesisPrepareForm from '@/components/accompaniment/SynthesisPrepareForm.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -14,7 +15,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { Continuity } from '@/lib/continuity';
 import type { ObservationOptions, StudentGoal } from '@/lib/studentGoals';
-import type { StudentProfile } from '@/lib/studentProfile';
+import type { NotebookSummary } from '@/lib/studentNotebook';
+import type { PedagogicalProfile, StudentProfile } from '@/lib/studentProfile';
 import { synthesisDate } from '@/lib/syntheses';
 import type { SynthesisPreset, SynthesisRow } from '@/lib/syntheses';
 
@@ -101,6 +103,10 @@ export type Props = {
     synthesisPresets?: SynthesisPreset[];
     /** A ficha individual (contributo 1, decisão 5): o que o servidor acrescenta para o resumo. */
     profile?: StudentProfile;
+    /** O perfil pedagógico (§10.20): interesses, potencialidades e atividades externas. */
+    pedagogicalProfile?: PedagogicalProfile | null;
+    /** A caderneta pedagógica (§10.22): os registos mais recentes que quem acompanha lê. */
+    studentNotebook?: NotebookSummary | null;
 };
 
 defineProps<Props>();
@@ -121,6 +127,10 @@ function date(value: string): string {
             <template #actions>
                 <Button v-if="canEditIdentification" as-child variant="outline" size="sm" class="min-h-11">
                     <Link :href="`/acompanhamento/alunos/${student.ulid}/identificacao`">Identificação</Link>
+                </Button>
+                <!-- Pedidos de colaboração (E14): a partir da ficha, com o acompanhamento como contexto. -->
+                <Button as-child variant="outline" size="sm" class="min-h-11">
+                    <Link :href="`/acompanhamento/alunos/${student.ulid}/pedidos/novo?acompanhamento=${own.ulid}`" data-testid="request-collaboration">Pedir colaboração</Link>
                 </Button>
                 <Button as-child variant="outline" size="sm" class="min-h-11"><Link href="/acompanhamento/alunos">Voltar</Link></Button>
             </template>
@@ -145,6 +155,7 @@ function date(value: string): string {
                 :supports="supports ?? []"
                 :interventions="interventions ?? []"
                 :profile="profile"
+                :pedagogical-profile="pedagogicalProfile ?? null"
             />
 
             <details class="group rounded-xl border border-border" open data-testid="section-own">
@@ -166,6 +177,16 @@ function date(value: string): string {
                     <Button as-child variant="outline" size="sm" class="min-h-11">
                         <Link :href="`/acompanhamento/${own.ulid}/editar`">Editar</Link>
                     </Button>
+                </div>
+            </details>
+
+            <details v-if="studentNotebook" id="seccao-caderneta" class="group scroll-mt-4 rounded-xl border border-border" open data-testid="section-notebook">
+                <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
+                    Caderneta pedagógica
+                    <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div class="px-4 pb-4">
+                    <StudentNotebookSummary :notebook="studentNotebook" />
                 </div>
             </details>
 

@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Casts\ProtectedReportContent;
 use App\Models\Concerns\BelongsToOrganization;
 use App\Support\Hashing\CanonicalPayload;
-use App\Support\Reporting\SealedReportContent;
 use Database\Factories\ReportFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -116,18 +115,6 @@ class Report extends Model
 
     protected static function booted(): void
     {
-        // A SÍNTESE GUARDA O DOCUMENTO CIFRADO (SealedReportContent). O cast cifra ao
-        // escrever quando já sabe o tipo; se o documento foi atribuído antes do tipo (um
-        // forceFill com outra ordem), volta-se a escrever aqui, já com o tipo. Corre antes
-        // da guarda abaixo e nunca toca num documento que já está cifrado.
-        static::saving(function (self $report): void {
-            $raw = $report->getAttributes()['document'] ?? null;
-
-            if ($raw !== null && $report->isAccompanimentSynthesis() && ! SealedReportContent::isSealedJson($raw)) {
-                $report->document = $report->document;
-            }
-        });
-
         // FINALIZATION IS ENFORCED, NOT TRUSTED (§37). A finalized report whose
         // content could still be edited is not finalized; it is a draft with a
         // badge. The one legitimate way to change a finished report is to
@@ -191,11 +178,13 @@ class Report extends Model
             'starts_on' => 'date',
             'ends_on' => 'date',
             'options' => 'array',
-            'teacher_input' => 'array',
+            // A caracterização do professor: observações, dificuldades e notas sobre alunos
+            // concretos (`students_requiring_attention.*.note`) — texto livre, cifrado.
+            'teacher_input' => ProtectedReportContent::class.':json',
             'teacher_input_version' => 'integer',
             'template_snapshot' => 'array',
-            // Em claro num relatório de turma (o formato de sempre); cifrado numa síntese.
-            'document' => ProtectedReportContent::class.':json,type',
+            // Cifrado em todos os tipos (§10.21); uma linha antiga em claro lê-se como sempre.
+            'document' => ProtectedReportContent::class.':json',
             'document_version' => 'integer',
             'finalized_at' => 'datetime',
         ];

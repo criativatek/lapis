@@ -22,7 +22,7 @@ use Tests\Feature\Accompaniment\Concerns\BuildsSupportFixtures;
 use Tests\TestCase;
 
 /**
- * A REUTILIZAÇÃO DOS RECURSOS NAS INTERVENÇÕES (E13, EE17; §10.23): referir recursos num objetivo e
+ * A REUTILIZAÇÃO DOS RECURSOS NAS INTERVENÇÕES (E13, EE17; §10.24): referir recursos num objetivo e
  * numa sessão do diário, e a PARTILHA CONTEXTUAL — quem lê o objetivo por inteiro vê o título, o tipo
  * e a ligação de cada recurso referido, só por causa da referência. Linhas `RESOURCES_*` de
  * StudentReadingTable, uma a uma. SÓ DADOS FICTÍCIOS.

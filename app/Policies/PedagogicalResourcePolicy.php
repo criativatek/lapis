@@ -7,7 +7,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\Response;
 
 /**
- * Quem mexe num recurso do banco de recursos e estratégias (E13, EE17; §10.23). O âmbito global
+ * Quem mexe num recurso do banco de recursos e estratégias (E13, EE17; §10.24). O âmbito global
  * já esconde os de outra organização.
  *
  *  - `use` (ler na biblioteca, marcar como favorito, referir num objetivo ou numa sessão): o dono,

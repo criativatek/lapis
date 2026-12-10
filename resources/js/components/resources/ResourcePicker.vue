@@ -8,7 +8,7 @@ import { fetchResourceOptions, needsPrivateNotice, resourceHost, safeResourceUrl
 import type { ResourceOption, ResourceReference } from '@/lib/pedagogicalResources';
 
 /**
- * REFERIR RECURSOS DA BIBLIOTECA num objetivo ou numa sessão do diário (E13, EE17; §10.23). A página
+ * REFERIR RECURSOS DA BIBLIOTECA num objetivo ou numa sessão do diário (E13, EE17; §10.24). A página
  * não traz a biblioteca: o painel pede-a só quando se abre (rápido no telemóvel). Os escolhidos
  * aparecem por cima, cada um com o botão para o retirar.
  *

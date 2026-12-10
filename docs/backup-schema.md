@@ -29,8 +29,12 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 43 (atual) | `Supported` | **Banco de recursos e estratégias** (E13, EE17). Como a v38, acrescentando duas coleções — `pedagogical_resources` (os **recursos e estratégias do exportador** nesta organização, também os arquivados, com as etiquetas, o favorito e se estavam partilhados) e `pedagogical_resource_links` (as **referências** a esses recursos nos objetivos e nas sessões do exportador). Os recursos de colegas nunca viajam. Restauro só numa organização **pessoal**, na conta do próprio (um recurso que vinha partilhado volta privado); numa **instituição** os recursos são `unsupported`, com a razão. Uma referência só se restaura quando o recurso **e** o alvo voltam no mesmo restauro. Ausente num backup v≤42 ⇒ nada disto, nunca um erro. Um backup v43 é recusado por código anterior (`UnsupportedNewer`). Ver [Banco de recursos e estratégias (schema v43)](#banco-de-recursos-e-estrat%C3%A9gias-schema-v43) |
-| 38 | `LegacyCompatible` | **Sínteses de avaliação** (E13, contributo 1, decisão 1). Como a v37, acrescentando `accompaniment_syntheses`: as **sínteses de avaliação finalizadas do exportador**, com o documento congelado e o hash (os rascunhos não viajam, como os relatórios). Restauro só numa organização **pessoal**, na conta do próprio, copiado tal como está; numa **instituição** são `unsupported`, com a razão; um documento que não corresponde ao hash recusa-se. Ausente num backup v≤37 ⇒ nenhuma, nunca um erro. Um backup v38 é recusado por código anterior (`UnsupportedNewer`). Ver [Sínteses de avaliação (schema v38)](#s%C3%ADnteses-de-avalia%C3%A7%C3%A3o-schema-v38) |
+| 43 (atual) | `Supported` | **Banco de recursos e estratégias** (E13, EE17). Como a v42, acrescentando duas coleções — `pedagogical_resources` (os **recursos e estratégias do exportador** nesta organização, também os arquivados, com as etiquetas, o favorito e se estavam partilhados) e `pedagogical_resource_links` (as **referências** a esses recursos nos objetivos e nas sessões do exportador). Os recursos de colegas nunca viajam. Restauro só numa organização **pessoal**, na conta do próprio (um recurso que vinha partilhado volta privado); numa **instituição** os recursos são `unsupported`, com a razão. Uma referência só se restaura quando o recurso **e** o alvo voltam no mesmo restauro. Ausente num backup v≤42 ⇒ nada disto, nunca um erro. Um backup v43 é recusado por código anterior (`UnsupportedNewer`). Ver [Banco de recursos e estratégias (schema v43)](#banco-de-recursos-e-estrat%C3%A9gias-schema-v43) |
+| 42 | `LegacyCompatible` | **Pedidos de colaboração** (E14, primeira versão). Como a v41, acrescentando `collaboration_requests`: os **pedidos externos que o exportador preparou** numa conta pessoal (o destinatário de fora, a finalidade, as observações, as estratégias já tentadas, o prazo, o estado e os eventos com as notas). Os pedidos internos de uma instituição não viajam. Restauro só numa organização **pessoal**, na conta do próprio, com o contexto que o restauro escreve ou encontra; numa **instituição** são `unsupported`, com a razão. Ausente num backup v≤41 ⇒ nenhum, nunca um erro. Um backup v42 é recusado por código anterior (`UnsupportedNewer`). Ver [Pedidos de colaboração (schema v42)](#pedidos-de-colabora%C3%A7%C3%A3o-schema-v42) |
+| 41 | `LegacyCompatible` | **Caderneta pedagógica do aluno** (§10.22). Como a v40, acrescentando `student_notebook_entries`: os **registos da caderneta pedagógica que o exportador escreveu**, vivos (os eliminados não viajam), sobre os alunos do ficheiro, com o tipo, o texto, a data, o contexto (a turma ou o acompanhamento por ulid, ou «geral») e o âmbito de partilha. Restauro só numa organização **pessoal**, na conta do próprio, nunca em duplicado; um contexto que o destino não tem passa a «geral»; numa **instituição** são `unsupported`, com a razão. Ausente num backup v≤40 ⇒ nenhum, nunca um erro. Um backup v41 é recusado por código anterior (`UnsupportedNewer`). (A v40 está reservada para outra alteração; este código lê um ficheiro v40 como qualquer anterior.) Ver [Caderneta pedagógica (schema v41)](#caderneta-pedag%C3%B3gica-schema-v41) |
+| 40 | `LegacyCompatible` | **Rascunhos de síntese e continuação dos objetivos** (E13; cifra dos relatórios). Como a anterior, acrescentando: em `accompaniment_syntheses`, o campo `status` (`finalized` ou `draft`) e os **rascunhos de síntese do próprio exportador**, ancorados nos seus acompanhamentos, com as secções (`sections`) — restauram-se **como rascunhos**, nunca finalizados; em cada objetivo, `continued_from_goal_ulid` (só quando a origem também viaja), religado por ulid no fim do restauro ou deixado sem ligação. O conteúdo dos relatórios passa a guardar-se cifrado na base de dados, mas **viaja em claro** no ficheiro e volta a cifrar-se no restauro. Uma linha de síntese sem `status` é uma finalizada (v38); ausente ⇒ nada disto, nunca um erro. Um backup v40 é recusado por código anterior (`UnsupportedNewer`). Ver [Rascunhos de síntese e continuação dos objetivos (schema v40)](#rascunhos-de-s%C3%ADntese-e-continua%C3%A7%C3%A3o-dos-objetivos-schema-v40) |
+| 39 | `LegacyCompatible` | **Perfil pedagógico do aluno** (E13, contributo 1, decisão 5). Como a v38, acrescentando `student_pedagogical_profiles`: os **perfis pedagógicos** dos alunos do ficheiro (os das turmas e os dos acompanhamentos do exportador), **só com as partes que o exportador escreveu por último** — interesses, potencialidades, atividades extraescolares —, com as atividades aninhadas. Restauro só numa organização **pessoal**, na conta do próprio, nunca por cima de um perfil que lá esteja; numa **instituição** são `unsupported`, com a razão; uma atividade de outro tipo que não `extracurricular` cai com um aviso. Ausente num backup v≤38 ⇒ nenhum, nunca um erro. Um backup v39 é recusado por código anterior (`UnsupportedNewer`). Ver [Perfil pedagógico (schema v39)](#perfil-pedag%C3%B3gico-schema-v39) |
+| 38 | `LegacyCompatible` | **Sínteses de avaliação** (E13, contributo 1, decisão 1). Como a v37, acrescentando `accompaniment_syntheses`: as **sínteses de avaliação finalizadas do exportador**, com o documento congelado e o hash (na v38 os rascunhos não viajavam; viajam desde a v40). Restauro só numa organização **pessoal**, na conta do próprio, copiado tal como está; numa **instituição** são `unsupported`, com a razão; um documento que não corresponde ao hash recusa-se. Ausente num backup v≤37 ⇒ nenhuma, nunca um erro. Um backup v38 é recusado por código anterior (`UnsupportedNewer`). Ver [Sínteses de avaliação (schema v38)](#s%C3%ADnteses-de-avalia%C3%A7%C3%A3o-schema-v38) |
 | 37 | `LegacyCompatible` | **Diário com etiquetas** (E13, contributo 1, decisão 4). Como a v36, acrescentando duas coleções — `diary_tags` (as **etiquetas pessoais do exportador**, também as arquivadas, com favorita/escondida) e `diary_tag_preferences` (as marcas dele nas etiquetas **do sistema**, pelo `system_code`) — e três campos opcionais: nas sessões, `system_tag_codes` e `tag_ulids` (só quando a sessão tem etiquetas); em cada linha por aluno, `appraisal` (só quando há); em cada objetivo, `worked_in_occurrence_ulids`. Restauro só numa organização **pessoal**, na conta do próprio; numa **instituição** as etiquetas pessoais são `unsupported`, com a razão. Ausente num backup v≤36 ⇒ nada disto, nunca um erro. Um backup v37 é recusado por código anterior (`UnsupportedNewer`). Ver [Etiquetas do diário (schema v37)](#etiquetas-do-di%C3%A1rio-schema-v37) |
 | 36 | `LegacyCompatible` | Como a v35, acrescentando `student_goals` (E13, EE10): os **objetivos individuais que o exportador criou**, ancorados nos seus acompanhamentos (`accompaniment_ulid`), com as **observações** e as **revisões** que ele próprio registou (aninhadas). Só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** cada linha é `unsupported`, com a razão. Ausente num backup v≤35 ⇒ zero objetivos, nunca um erro. Um backup v36 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os objetivos em silêncio. Ver [Objetivos individuais (schema v36)](#objetivos-individuais-schema-v36) |
 | 35 | `LegacyCompatible` | Como a v34, acrescentando, a cada acompanhamento do exportador, as **medidas ancoradas no aluno** nesse acompanhamento (`accompaniments[].measures[]`, E13, incremento F): os campos da medida, o enquadramento legal e a estampa (copiados tal como estão), as disciplinas por ulid, o contexto (`application_context`), as adaptações em aula (`class_guidance`) e as revisões (`reviews[]`). Restauram-se só com o seu acompanhamento — numa organização **pessoal**, na conta do próprio; numa **instituição** são `unsupported`, com a razão. Os responsáveis nomeados não viajam. Ausentes num backup v≤34 ⇒ nenhuma, nunca um erro. Um backup v35 é recusado por código anterior (`UnsupportedNewer`). Ver [Medidas do acompanhamento (schema v35)](#medidas-do-acompanhamento-schema-v35) |
@@ -68,10 +72,10 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 | 3 | `LegacyCompatible` | Só turmas/alunos/inscrições com `enrolled_on`; elementos de avaliação e classificações não existiam ainda no formato — linhas que os precisassem seriam `unsupported` |
 | 2 | `LegacyCompatible` | Como a 3, mas sem `enrollments[].enrolled_on` — uma inscrição sem essa data não pode ser **criada** em segurança |
 | < 2 | `Invalid` | Ficheiro recusado por inteiro |
-| > 38 | `UnsupportedNewer` | Ficheiro recusado por inteiro — backup de uma versão do Lapispro mais recente do que este código entende |
+| > 42 | `UnsupportedNewer` | Ficheiro recusado por inteiro — backup de uma versão do Lapispro mais recente do que este código entende |
 
 `App\Support\Import\Backup\BackupSchemaCompatibility` é a única fonte desta
-tabela em código (`CURRENT = 38`, `MINIMUM_SUPPORTED = 2`). Não existe
+tabela em código (`CURRENT = 42`, `MINIMUM_SUPPORTED = 2`). Não existe
 ramificação em nenhum ponto do pipeline com base em `schema_version` — cada
 coleção nova simplesmente está ausente (`?? []`) num backup mais antigo, e o
 pipeline trata "ausente" e "vazio" da mesma forma. Um backup v2 ou v3 continua
@@ -147,7 +151,7 @@ aqui em vez de repetidos em cada linha da tabela:
 
 | Coleção | Forma | Notas |
 |---|---|---|
-| `reports` | `ulid` | **Só relatórios `status = Finalized` são alguma vez exportados** — um rascunho recalcula-se a partir dos dados atuais, nunca é um facto congelado. `document`/`document_hash` copiados byte a byte, nunca regenerados — não há nenhuma chamada de IA em todo o pipeline de exportação/importação |
+| `reports` | `ulid` | **Só relatórios `status = Finalized` são alguma vez exportados** — um rascunho recalcula-se a partir dos dados atuais, nunca é um facto congelado. `document`/`document_hash` copiados tal como estão, nunca regenerados — não há nenhuma chamada de IA em todo o pipeline de exportação/importação. Na base de dados o conteúdo guarda-se cifrado (v40, §10.21 do `docs/domain-model.md`); no ficheiro viaja **em claro** e o restauro volta a cifrá-lo |
 
 `ReportSection` (conteúdo de rascunho) e `ReportTemplate`/`ReportLibraryEntry`
 ficam deliberadamente fora desta fatia — o `template_snapshot` de um
@@ -1006,8 +1010,8 @@ Um backup v≤36 restaura-se como antes: sem etiquetas, sem apreciações, sem o
 As sínteses de avaliação (E13, contributo 1, decisão 1; ver `docs/domain-model.md` §10.17) são relatórios do
 motor de relatórios ancorados num aluno acompanhado. Viajam numa coleção própria, `accompaniment_syntheses`
 — **nunca** em `reports`, que continua a ser só dos relatórios das turmas (uma linha de `reports` com o tipo
-`accompaniment_synthesis` é recusada). **Só as finalizadas do exportador**, como os relatórios: o rascunho é
-trabalho em curso e não viaja. Nunca as de outro profissional.
+`accompaniment_synthesis` é recusada). **Só as finalizadas do exportador**, como os relatórios: na v38 o rascunho
+não viajava (desde a v40 viaja o do próprio — ver [schema v40](#rascunhos-de-s%C3%ADntese-e-continua%C3%A7%C3%A3o-dos-objetivos-schema-v40)). Nunca as de outro profissional.
 
 `accompaniment_syntheses[]` — treze chaves (`id`, `organization_id`, `student_id` e ids de utilizadores nunca
 viajam):
@@ -1035,12 +1039,163 @@ levam o documento.
 
 Ausente num backup v≤37 ⇒ nenhuma síntese, nunca um erro.
 
+## Perfil pedagógico (schema v39)
+
+O perfil pedagógico do aluno (E13, contributo 1, decisão 5; ver `docs/domain-model.md` §10.20) é da
+organização e de quem trabalha hoje com o aluno. No backup pessoal viaja numa coleção própria,
+`student_pedagogical_profiles`, com **um perfil por aluno do ficheiro** — os alunos das turmas exportadas e os dos
+acompanhamentos do exportador — e, de cada perfil, **só as partes que o exportador escreveu por último**: os
+interesses se foi ele o último a mudá-los, as potencialidades idem, e as atividades que ele criou ou alterou por
+último. O que outra pessoa escreveu não viaja. Um perfil sem nenhuma parte do exportador não viaja.
+
+`student_pedagogical_profiles[]` — nove chaves (`id`, `organization_id`, `student_id` e ids de utilizadores
+nunca viajam):
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `ulid` | ULID | identidade do perfil |
+| `student_ulid` | ULID | o aluno — de `students` ou de `accompaniments` do mesmo ficheiro, ou um que já exista no destino |
+| `author_email` | email | o exportador; só a mesma conta restaura |
+| `interests` / `strengths` | texto (≤2000) ou `null` | `null` quando a parte não é do exportador; **em claro** no ficheiro, cifrado na base |
+| `interests_updated_at` / `strengths_updated_at` / `activities_updated_at` | ISO 8601 ou `null` | quando a parte mudou pela última vez |
+| `activities` | lista | as atividades do exportador, pela ordem do perfil |
+
+Cada atividade: `ulid`, `kind` (só `extracurricular`; outro valor cai com um aviso, a atividade não se restaura),
+`label` (≤120), `weekday` (1–7 ou `null`), `starts_at` / `ends_at` (`HH:MM` ou `null`; as duas ou nenhuma, exigem
+o dia, fim depois do início) e `note` (≤300 ou `null`). Uma atividade inválida cai sozinha, com um aviso; o resto
+do perfil restaura-se.
+
+**Restauro.** Só numa organização **pessoal**, na conta do próprio (o autor primeiro). O aluno resolve-se, por esta
+ordem: um aluno do ficheiro que o restauro escreve ou encontra; o aluno de um acompanhamento do ficheiro que o
+restauro escreve ou encontra; um aluno do destino com o mesmo ulid. Sem nenhum, a linha é `invalid`. O mesmo ulid
+no destino, ou um aluno que **já tem perfil**, é `existing` — o perfil que lá está **fica como está** (nunca se
+funde nem se escreve por cima), e restaurar duas vezes não duplica. O perfil restaurado é da conta que restaura
+(autora das partes que traz), com as datas do ficheiro e a versão 0; os ulids voltam quando estão livres. Numa
+**instituição** cada linha é `unsupported`, com a razão. As linhas do plano nunca levam texto.
+
+Ausente num backup v≤38 ⇒ nenhum perfil, nunca um erro.
+
+## Rascunhos de síntese e continuação dos objetivos (schema v40)
+
+**Rascunhos de síntese.** A coleção `accompaniment_syntheses` ganha `status`. Uma linha `finalized` é a da v38,
+tal e qual; uma linha **sem** `status` lê-se como `finalized` (ficheiros v38). Uma linha `draft` é um **rascunho
+do próprio exportador** (criado por ele, ancorado num acompanhamento dele) — nunca o de outro profissional:
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `ulid`, `accompaniment_ulid`, `author_email`, `title`, `scope_label`, `starts_on`, `ends_on`, `created_at`, `based_on_ulid` | como na v38 | |
+| `status` | `draft` | |
+| `preset` | texto ou `null` | o intervalo escolhido (`SynthesisIntervals::PRESETS`) |
+| `sections[]` | lista (1 a 7) | `key` (`synthesis_*`, sem repetir), `heading` (≤200), `position`, `included`, `edited`, `body` e `generated_body` (texto ou `null`, **em claro**), `data` (objeto ou `null`), `sources` (lista de códigos ou `null`) |
+
+Um rascunho **nunca** leva `document` nem `document_hash`: uma linha `draft` com eles é recusada, como a que
+tem campos em falta ou inválidos («Rascunho de síntese com campos em falta ou inválidos.» — a razão nunca
+leva o texto). **Restauro:** como as finalizadas (só numa organização pessoal, na conta do próprio; numa
+instituição `unsupported`, com a razão), mas o rascunho **volta rascunho** — com as secções como estavam (o
+texto editado também), a data de criação do ficheiro e o conteúdo cifrado na base de dados; nunca se
+finaliza nem regenera no restauro. O mesmo ulid, ou o mesmo rascunho da mesma conta (âncora, intervalo e data
+de criação), é `existing`: restaurar duas vezes não duplica.
+
+**Continuação dos objetivos.** Cada objetivo pode levar `continued_from_goal_ulid` — o objetivo de que este é a
+continuação (§10.19 do `docs/domain-model.md`), só quando a origem **também** viaja no ficheiro (é do mesmo
+exportador). Um ulid malformado, ou igual ao do próprio objetivo, lê-se como sem ligação. No restauro, a ligação
+refaz-se **depois** de escritos todos os objetivos, pelo ulid: origem que não ficou escrita nem existia, de outro
+aluno, ou que fecharia um ciclo ⇒ fica **sem ligação** (`NULL`), nunca uma referência inválida; repetir o
+restauro não duplica nada.
+
+**Relatórios cifrados em repouso.** Desde esta versão o conteúdo de todos os relatórios (documento, secções e
+contributos do professor) guarda-se cifrado na base de dados (`docs/domain-model.md` §10.21). O ficheiro de cópia
+leva-o **em claro**, como os outros textos cifrados; o restauro volta a cifrá-lo. O `document_hash` calcula-se
+sobre o texto em claro e não muda com a cifra.
+
+Ausente num backup v≤38 ⇒ nenhum rascunho e nenhuma continuação, nunca um erro.
+
+## Caderneta pedagógica (schema v41)
+
+A caderneta pedagógica do aluno (ver `docs/domain-model.md` §10.22) são anotações rápidas, com autor, data,
+contexto e âmbito de partilha. No backup pessoal viaja numa coleção própria, `student_notebook_entries`, com **os
+registos que o exportador escreveu** — nunca os de um colega, partilhados com ele ou não —, **vivos** (um registo
+eliminado é uma decisão, não um facto a levar), e só dos alunos que o ficheiro já leva (os das turmas exportadas e
+os dos acompanhamentos do exportador).
+
+`student_notebook_entries[]` — doze chaves (`id`, `organization_id`, `student_id`, `author_id`, `class_id`,
+`accompaniment_id` e `lock_version` nunca viajam):
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `ulid` | ULID | identidade do registo |
+| `student_ulid` | ULID | o aluno — de `students` ou de `accompaniments` do mesmo ficheiro, ou um que já exista no destino |
+| `author_email` | email | o exportador; só a mesma conta restaura |
+| `kind` | `achievement` · `difficulty` · `useful_strategy` · `observed_progress` · `participation` · `autonomy` · `other_observation` | lista fechada |
+| `body` | texto (1–1000, não vazio) | **em claro** no ficheiro, cifrado na base |
+| `occurred_on` | `AAAA-MM-DD` | a data do acontecimento |
+| `context` | `class` · `accompaniment` · `general` | um contexto que o ficheiro não leva sai como `general` |
+| `class_ulid` | ULID ou `null` | só com `context = class`: uma turma do exportador, em `classes` |
+| `accompaniment_ulid` | ULID ou `null` | só com `context = accompaniment`: um acompanhamento do exportador, em `accompaniments` |
+| `scope` | `private` · `accompaniment` · `student_teachers` | com quem o autor partilhou |
+| `created_at` / `edited_at` | ISO 8601 ou `null` | quando foi escrito e, se foi, editado |
+
+Uma linha que não respeita a lista branca (tipo ou âmbito desconhecidos, texto vazio ou longo demais, data
+inválida, contexto sem a referência certa) cai sozinha, com um aviso; o resto restaura-se.
+
+**Restauro.** Só numa organização **pessoal**, na conta do próprio (o autor primeiro). O aluno resolve-se como no
+perfil pedagógico: um aluno do ficheiro que o restauro escreve ou encontra; o aluno de um acompanhamento do ficheiro
+que o restauro escreve ou encontra; um aluno do destino com o mesmo ulid. Sem nenhum, a linha é `invalid`. O mesmo
+ulid no destino (também eliminado) é `existing`; o mesmo registo restaurado antes com outro ulid (o ulid do ficheiro
+pertencia a outra organização) reconhece-se pelo aluno, data, tipo, texto e instante de criação e também é
+`existing` — restaurar duas vezes nunca duplica. O contexto volta quando a turma (escrita ou encontrada por este
+restauro) ou o acompanhamento (da conta que restaura, do mesmo aluno) existem no destino; senão o registo fica
+«geral» — o texto não se perde por causa do contexto. O registo restaurado é da conta que restaura, com as datas do
+ficheiro e a versão 0. Numa **instituição** cada linha é `unsupported`, com a razão. As linhas do plano nunca levam
+texto.
+
+Ausente num backup v≤40 ⇒ nenhum registo, nunca um erro.
+
+## Pedidos de colaboração (schema v42)
+
+Os pedidos de colaboração (E14; ver `docs/domain-model.md` §10.23) viajam numa coleção própria,
+`collaboration_requests`. **Só os pedidos externos do exportador** — os que preparou numa conta pessoal para
+alguém de fora, que a aplicação nunca enviou: tudo o que lá está foi ele que escreveu. Os pedidos **internos**
+de uma instituição não viajam: têm outras partes (quem recebeu, quem assumiu) e as notas delas, que não são do
+exportador; são estado da organização, como as atribuições.
+
+`collaboration_requests[]` — quinze chaves (`id`, `organization_id`, `student_id`, `requester_id` e ids de
+utilizadores nunca viajam):
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `ulid` | ULID | identidade do pedido |
+| `author_email` | email | o exportador; só a mesma conta o restaura |
+| `accompaniment_ulid` | ULID ou `null` | o contexto, quando é um acompanhamento do exportador (viaja em `accompaniments`; o aluno resolve-se por ele) |
+| `class_ulid` / `student_ulid` | ULID | o contexto, quando é uma turma (viaja em `classes`) e o aluno (em `students`); exatamente um dos dois contextos |
+| `kind` | código | `observation`, `consultation`, `support`, `collaboration`, `needs_appraisal`, `assessment_adaptations` |
+| `external_recipient` | texto (≤200) ou `null` | a pessoa de fora, como o exportador a escreveu |
+| `purpose` / `observations` / `strategies_tried` | texto (≤2000) ou `null` | **em claro** no ficheiro, como os outros textos cifrados do acompanhamento; o restauro volta a cifrá-los |
+| `due_on` | `Y-m-d` ou `null` | o prazo pretendido |
+| `status` | código | só os de um pedido externo: `prepared`, `sent`, `answered`, `completed`, `withdrawn` |
+| `status_changed_at` / `created_at` | ISO 8601 | |
+| `events[]` | lista | `type`, `from_status`, `to_status`, `note` (em claro) e `occurred_at`; o autor é o exportador |
+
+A medida de onde o pedido partiu (`intervention_id`) não viaja.
+
+**Restauro.** Só numa organização **pessoal**, na conta do próprio (o autor primeiro). O contexto tem de chegar
+ao destino: o acompanhamento que o restauro escreve ou encontra (ou um da própria conta), ou a turma e o aluno
+do ficheiro (novos ou já existentes) — e o aluno tem de estar inscrito nessa turma; uma linha que não se resolve
+é `invalid` e nada se escreve com uma referência partida. O pedido mantém o seu ulid, salvo se esse ulid já
+existir noutra organização (então ganha um novo); os eventos ganham ulids novos e ficam em nome de quem
+restaura. **Nunca duplica**: o mesmo ulid na conta é `existing`, e o mesmo pedido sob outro ulid (restaurar duas
+vezes um ficheiro cujos ulids foram remapeados) reconhece-se pela chave natural — tipo, momento de criação e
+finalidade. Numa **instituição** cada linha é `unsupported`, com a razão. As linhas do plano nunca levam texto.
+
+**Encerramento de conta.** Numa conta pessoal os pedidos perdem o texto (destinatário de fora, finalidade,
+observações, estratégias, notas dos eventos); fica o esqueleto (tipo, datas, estado, sequência dos eventos).
+Numa instituição ficam como estão, com a autoria.
+
+Ausente num backup v≤41 ⇒ nenhum pedido, nunca um erro.
+
 ## Banco de recursos e estratégias (schema v43)
 
-> **Número de esquema: 43.** Os números 39–42 ficam para os incrementos que correm em paralelo; o
-> coordenador renumera na integração, se for preciso.
-
-O banco de recursos e estratégias (E13, EE17; ver `docs/domain-model.md` §10.23). **Só viajam os recursos do
+O banco de recursos e estratégias (E13, EE17; ver `docs/domain-model.md` §10.24). **Só viajam os recursos do
 exportador** nesta organização — nunca os que colegas partilharam com a escola, nem os favoritos que ele marcou
 nesses (não são dele, e o destino pode não os ter). Um recurso cujo texto saiu com o encerramento de uma conta
 (título nulo) não viaja. A aplicação não guarda ficheiros: um recurso é só texto e uma ligação.

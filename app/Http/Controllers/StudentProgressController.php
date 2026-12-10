@@ -10,7 +10,9 @@ use App\Models\InterventionPurpose;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Accompaniment\AccompanimentNotice;
+use App\Services\Accompaniment\PedagogicalProfileReader;
 use App\Services\Accompaniment\StudentGoalReader;
+use App\Services\Accompaniment\StudentNotebookReader;
 use App\Services\Accompaniment\SupportStudentSlice;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
@@ -30,6 +32,7 @@ use App\Services\Interventions\AssessmentAdaptations;
 use App\Services\Lessons\StudentAttendanceHistory;
 use App\Services\Progress\Ai\StudentFollowupSynthesist;
 use App\Services\Reporting\Narrative\Phrase;
+use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Privacy\Pseudonyms;
 use App\Support\Privacy\SensitiveFreeTextRefused;
@@ -211,8 +214,24 @@ class StudentProgressController extends Controller
         $class = $enrollment->schoolClass;
         $quickMeasures = app(AnchoredMeasuresForClass::class)->rows($class, $user, (int) $enrollment->student_id);
         $quickAdaptations = app(AssessmentAdaptations::class)->forEnrollment($class, $enrollment);
+        // O perfil pedagógico do aluno (§10.20): só para quem tem HOJE uma relação com ele —
+        // aqui, quem leciona uma turma atual dele sem ser como observador. Ausente para os
+        // outros (observadores, quem já não o tem em turmas atuais). FORA DE `$progress`, como o
+        // resto deste bloco: nada disto chega à síntese nem às propostas de IA.
+        $pedagogicalProfile = app(PedagogicalProfileReader::class)->forViewer($enrollment->student, $user);
+        // A caderneta pedagógica do aluno (§10.22): os registos mais recentes que quem leciona lê,
+        // pelo âmbito de cada um. Ausente para quem não a abre (observadores, quem já não o tem em
+        // turmas atuais e não lá escreveu). Fora de `$progress`: nada disto chega à IA.
+        $notebook = app(StudentNotebookReader::class)->summary($enrollment->student, $user);
+
+        // Pedidos de colaboração (E14): pedir a partir desta turma, só para quem a leciona sem
+        // ser observador e com o aluno inscrito e ativo (CollaborationRequestAccess).
+        $mayRequest = app(CollaborationRequestAccess::class)->contextClasses($user, $enrollment->student)->contains('id', $class->getKey());
 
         return [
+            ...($pedagogicalProfile === null ? [] : ['pedagogicalProfile' => $pedagogicalProfile]),
+            ...($notebook === null ? [] : ['studentNotebook' => $notebook]),
+            ...($mayRequest ? ['collaborationRequestHref' => route('accompaniment.requests.create', ['student' => $enrollment->student->ulid, 'turma' => $class->ulid])] : []),
             ...($quickMeasures === [] && $quickAdaptations === [] ? [] : ['accompanimentQuickView' => ['measures' => $quickMeasures, 'assessment_adaptations' => $quickAdaptations]]),
             ...($notice === [] ? [] : ['accompaniments' => $notice]),
             ...($previous === [] ? [] : ['previousAccompaniments' => $previous]),

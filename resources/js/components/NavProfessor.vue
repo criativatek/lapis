@@ -4,6 +4,7 @@ import {
     SidebarGroup,
     SidebarGroupLabel,
     SidebarMenu,
+    SidebarMenuBadge,
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
@@ -13,9 +14,18 @@ import type { SharedNavSection } from '@/types';
 
 import type { SharedNavItem } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     section: SharedNavSection;
+    /**
+     * Uma CONTAGEM por entrada (chave → número), só apresentação: hoje só «Acompanhamento»,
+     * com os pedidos de colaboração que esperam uma ação de quem lê (E14). Nunca conteúdo.
+     */
+    badges?: Record<string, number>;
 }>();
+
+function badge(item: SharedNavItem): number {
+    return Math.max(0, Number(props.badges?.[item.key] ?? 0));
+}
 
 const { isCurrentUrl, currentUrl } = useCurrentUrl();
 
@@ -108,8 +118,16 @@ const priorityClasses =
                     >
                         <component :is="navIcon(item.icon)" />
                         <span>{{ item.label }}</span>
+                        <span v-if="badge(item) > 0" class="sr-only">({{ badge(item) === 1 ? '1 pedido à espera de ação sua' : `${badge(item)} pedidos à espera de ação sua` }})</span>
                     </Link>
                 </SidebarMenuButton>
+                <SidebarMenuBadge
+                    v-if="item.href && badge(item) > 0"
+                    class="rounded-full bg-blue-400 text-[11px] font-semibold text-slate-950"
+                    aria-hidden="true"
+                    :data-testid="`nav-badge-${item.key}`"
+                    >{{ badge(item) }}</SidebarMenuBadge
+                >
                 <SidebarMenuButton
                     v-else
                     :tooltip="`${hint(item)} — em breve`"

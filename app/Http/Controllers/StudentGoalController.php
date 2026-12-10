@@ -72,6 +72,7 @@ class StudentGoalController extends Controller
         return Inertia::render('accompaniment/Goals', [
             'goals' => $list['rows'],
             'truncated' => $list['truncated'],
+            'toReview' => $list['toReview'],
             'students' => $list['students'],
             'filters' => ['student' => $studentUlid, 'status' => $status?->value],
             'statuses' => GoalStatus::options(),

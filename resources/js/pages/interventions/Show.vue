@@ -1249,7 +1249,7 @@ function clearFilters(): void {
                     <label
                         v-for="targetType in targetTypes"
                         :key="targetType.value"
-                        class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 text-xs has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
+                        class="inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 text-xs has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring"
                         :class="form.target_type === targetType.value ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-muted/40'"
                     >
                         <input
@@ -1268,7 +1268,7 @@ function clearFilters(): void {
 
             <label v-if="!anchor && form.target_type === 'student'" class="block text-sm">
                 <span class="mb-1 block text-xs text-muted-foreground">Aluno</span>
-                <select v-model="form.enrollment_ids[0]" class="w-full rounded-md border border-border bg-background px-2 py-1.5">
+                <select v-model="form.enrollment_ids[0]" class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5">
                     <option :value="undefined" disabled>Escolher…</option>
                     <option v-for="enrollment in selectableEnrollments" :key="enrollment.id" :value="enrollment.id">{{ enrollment.name }}</option>
                 </select>
@@ -1276,11 +1276,11 @@ function clearFilters(): void {
 
             <div v-if="!anchor && form.target_type === 'group'" class="rounded-md border border-border p-2">
                 <div class="mb-1 flex items-center justify-between text-xs">
-                    <button type="button" class="text-primary hover:underline" @click="selectAllEnrollments">Selecionar todos</button>
-                    <button type="button" class="text-muted-foreground hover:underline" @click="clearSelectedEnrollments">Limpar seleção</button>
+                    <button type="button" class="inline-flex min-h-11 items-center text-primary hover:underline" @click="selectAllEnrollments">Selecionar todos</button>
+                    <button type="button" class="inline-flex min-h-11 items-center text-muted-foreground hover:underline" @click="clearSelectedEnrollments">Limpar seleção</button>
                 </div>
                 <div class="max-h-48 space-y-1 overflow-y-auto">
-                    <label v-for="enrollment in selectableEnrollments" :key="enrollment.id" class="flex items-center gap-2 text-sm">
+                    <label v-for="enrollment in selectableEnrollments" :key="enrollment.id" class="flex min-h-11 items-center gap-2 text-sm">
                         <input v-model="form.enrollment_ids" type="checkbox" :value="enrollment.id" class="rounded border-border" />
                         {{ enrollment.name }}
                     </label>
@@ -1332,13 +1332,13 @@ function clearFilters(): void {
                 </label>
                 <label v-if="!anchor" class="text-sm">
                     <span class="mb-1 block text-xs text-muted-foreground">Domínio</span>
-                    <select v-model="form.domain_relation" class="w-full rounded-md border border-border bg-background px-2 py-1.5">
+                    <select v-model="form.domain_relation" class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5">
                         <option v-for="relation in domainRelations" :key="relation.value" :value="relation.value">{{ relation.label }}</option>
                     </select>
                 </label>
                 <label v-if="!anchor && form.domain_relation === 'specific'" class="text-sm">
                     <span class="mb-1 block text-xs text-muted-foreground">Domínio específico</span>
-                    <select v-model="form.domain_id" class="w-full rounded-md border border-border bg-background px-2 py-1.5">
+                    <select v-model="form.domain_id" class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5">
                         <option :value="null" disabled>Escolher…</option>
                         <option v-for="domain in domains" :key="domain.id" :value="domain.id">{{ domain.name }}</option>
                     </select>
@@ -1426,7 +1426,7 @@ function clearFilters(): void {
                             v-for="entry in library.difficulties"
                             :key="entry.code ?? entry.label"
                             type="button"
-                            class="rounded-full border px-3 py-1 text-xs"
+                            class="inline-flex min-h-11 items-center rounded-full border px-3 py-1 text-xs"
                             :class="form.motive_code === entry.code
                                 ? 'border-primary bg-primary/10'
                                 : 'border-border text-muted-foreground hover:bg-muted/40'"
@@ -1442,7 +1442,7 @@ function clearFilters(): void {
                         v-model="form.motive_label"
                         type="text"
                         maxlength="300"
-                        class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                        class="min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
                         placeholder="Ex.: dificuldade na planificação da escrita"
                         @input="form.motive_code = null"
                     />
@@ -1463,7 +1463,7 @@ function clearFilters(): void {
                             v-for="entry in suggestedStrategies"
                             :key="entry.code ?? entry.label"
                             type="button"
-                            class="rounded-full border px-3 py-1 text-xs"
+                            class="inline-flex min-h-11 items-center rounded-full border px-3 py-1 text-xs"
                             :class="form.strategy_code === entry.code
                                 ? 'border-primary bg-primary/10'
                                 : 'border-border text-muted-foreground hover:bg-muted/40'"
@@ -1479,7 +1479,7 @@ function clearFilters(): void {
                         v-model="form.strategy_label"
                         type="text"
                         maxlength="300"
-                        class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                        class="min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
                         placeholder="Ex.: escrita orientada com guião de planificação"
                         @input="form.strategy_code = null"
                     />
@@ -1585,11 +1585,11 @@ function clearFilters(): void {
                         <label
                             v-for="option in purposeOptions"
                             :key="option.value"
-                            class="flex cursor-pointer flex-col gap-0.5 rounded-lg border p-2.5 text-xs"
+                            class="flex min-h-11 cursor-pointer flex-col gap-0.5 rounded-lg border p-2.5 text-xs"
                             :class="form.purpose === option.value ? 'border-primary bg-primary/5' : 'border-border'"
                         >
                             <span class="flex items-center gap-2">
-                                <input v-model="form.purpose" type="radio" :value="option.value" class="size-3.5" />
+                                <input v-model="form.purpose" type="radio" :value="option.value" class="size-4" />
                                 <span class="font-medium">{{ option.label }}</span>
                             </span>
                             <span class="text-muted-foreground">{{ option.description }}</span>
@@ -1598,7 +1598,7 @@ function clearFilters(): void {
                     <button
                         v-if="form.purpose !== null"
                         type="button"
-                        class="text-xs text-muted-foreground hover:underline"
+                        class="inline-flex min-h-11 items-center text-xs text-muted-foreground hover:underline"
                         @click="form.purpose = null"
                     >
                         Limpar seleção — não especificada
@@ -1614,7 +1614,7 @@ function clearFilters(): void {
                             v-model="form.frequency"
                             type="text"
                             maxlength="200"
-                            class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                            class="min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
                             placeholder="Ex.: 2x por semana"
                         />
                         <p v-if="form.errors.frequency" class="text-xs text-red-600">{{ form.errors.frequency }}</p>
@@ -1629,7 +1629,7 @@ function clearFilters(): void {
                             v-model="form.tracking_indicator"
                             type="text"
                             maxlength="300"
-                            class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                            class="min-h-11 w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
                             placeholder="Ex.: n.º de leituras concluídas por semana"
                         />
                         <p v-if="form.errors.tracking_indicator" class="text-xs text-red-600">{{ form.errors.tracking_indicator }}</p>
@@ -1667,16 +1667,16 @@ function clearFilters(): void {
             <div v-else-if="selectedMapping?.mode === 'direct'" class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                 <CheckCircle2 class="size-4 text-emerald-600" />
                 <span>Enquadramento sugerido pelo sistema: {{ [selectedMapping.level_label, selectedMapping.measure_label].filter(Boolean).join(' — ') }}</span>
-                <button type="button" class="text-primary hover:underline" @click="openManualMeasure">Alterar</button>
-                <button type="button" class="text-muted-foreground hover:underline" @click="removeFraming">Remover enquadramento</button>
+                <button type="button" class="inline-flex min-h-11 items-center text-primary hover:underline" @click="openManualMeasure">Alterar</button>
+                <button type="button" class="inline-flex min-h-11 items-center text-muted-foreground hover:underline" @click="removeFraming">Remover enquadramento</button>
             </div>
 
             <div v-else-if="selectedMapping?.mode === 'contextual'" class="space-y-2 rounded-md bg-muted/30 p-3 text-xs">
                 <p class="text-muted-foreground">Possível enquadramento: {{ [selectedMapping.level_label, selectedMapping.measure_label].filter(Boolean).join(' — ') }}</p>
                 <div class="flex flex-wrap gap-2">
-                    <button type="button" class="min-h-9 rounded-md border border-emerald-600 px-2.5 py-1 text-emerald-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-emerald-400" @click="chooseContextualFraming('confirm')">Confirmar</button>
-                    <button type="button" class="min-h-9 rounded-md border border-border px-2.5 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="chooseContextualFraming('manual')">Alterar</button>
-                    <button type="button" class="min-h-9 rounded-md border border-border px-2.5 py-1 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="chooseContextualFraming('none')">Sem enquadramento</button>
+                    <button type="button" class="min-h-11 rounded-md border border-emerald-600 px-2.5 py-1 text-emerald-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:text-emerald-400" @click="chooseContextualFraming('confirm')">Confirmar</button>
+                    <button type="button" class="min-h-11 rounded-md border border-border px-2.5 py-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="chooseContextualFraming('manual')">Alterar</button>
+                    <button type="button" class="min-h-11 rounded-md border border-border px-2.5 py-1 text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="chooseContextualFraming('none')">Sem enquadramento</button>
                 </div>
                 <p v-if="form.confirm_suggested_framing" class="text-emerald-700 dark:text-emerald-400">Sugestão confirmada.</p>
                 <p v-else-if="form.legal_framing === 'none'" class="text-muted-foreground">Sem enquadramento selecionado.</p>
@@ -1688,10 +1688,10 @@ function clearFilters(): void {
                 <p class="mt-1 ml-6">Nível da medida não especificado.</p>
             </div>
 
-            <details v-if="editingUlid || form.intervention_types.length === 1" ref="framingDetails" class="rounded-md border border-border p-3">
-                <summary class="cursor-pointer text-sm font-medium">Enquadramento pedagógico/legal</summary>
+            <details v-if="editingUlid || form.intervention_types.length === 1" ref="framingDetails" class="rounded-md border border-border px-3">
+                <summary class="min-h-11 cursor-pointer py-3 text-sm font-medium">Enquadramento pedagógico/legal</summary>
 
-                <div class="mt-3 space-y-4">
+                <div class="space-y-4 pb-3">
                     <div v-if="isPedagogicalStrategy" class="text-xs">
                         <p>Enquadramento: <span class="font-medium">Estratégia pedagógica</span></p>
                         <p class="mt-0.5 text-muted-foreground">Esta intervenção não necessita de enquadramento formal.</p>
@@ -1704,19 +1704,19 @@ function clearFilters(): void {
                              sitting empty on "Não especificada". -->
                         <div v-if="!adaptationEditable" class="flex flex-wrap items-center gap-2 text-sm">
                             <span>{{ selectedMapping?.evaluation_adaptation_label }}</span>
-                            <button type="button" class="text-xs text-primary hover:underline" @click="editAdaptation">Alterar adaptação</button>
+                            <button type="button" class="inline-flex min-h-11 items-center text-xs text-primary hover:underline" @click="editAdaptation">Alterar adaptação</button>
                         </div>
                         <select
                             v-else
                             v-model="form.evaluation_adaptation_code"
-                            class="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm sm:max-w-sm"
+                            class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm sm:max-w-sm"
                             @change="markFramingManual"
                         >
                             <option :value="null">Não especificada</option>
                             <option v-for="adaptation in activeAdaptations" :key="adaptation.value" :value="adaptation.value">{{ adaptation.label }}</option>
                         </select>
                     </div>
-                    <button v-else type="button" class="block min-h-9 text-xs text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="openManualAdaptation">
+                    <button v-else type="button" class="block min-h-11 text-xs text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="openManualAdaptation">
                         + Associar adaptação no processo de avaliação
                     </button>
 
@@ -1724,7 +1724,7 @@ function clearFilters(): void {
                     <div v-if="form.support_measures.length" class="space-y-2">
                         <div v-for="(pair, index) in form.support_measures" :key="`${pair.level}-${pair.code}`" class="flex items-center justify-between gap-2 rounded-md bg-muted/30 px-3 py-2 text-sm">
                             <span>{{ activeMeasureLevels.find((level) => level.value === pair.level)?.label }} — {{ activeMeasureLevels.flatMap((level) => level.measures).find((measure) => measure.value === pair.code)?.label }}</span>
-                            <button type="button" class="text-xs text-muted-foreground hover:text-red-600" @click="removeSupportMeasure(index)">Remover</button>
+                            <button type="button" class="inline-flex min-h-11 shrink-0 items-center text-xs text-muted-foreground hover:text-red-600" @click="removeSupportMeasure(index)">Remover</button>
                         </div>
                     </div>
                     <p v-if="!manualMeasureOpen && !selectedMappingHasMeasure" class="-mt-3 text-xs text-muted-foreground">Nenhuma medida associada.</p>
@@ -1732,7 +1732,7 @@ function clearFilters(): void {
                     <div v-if="manualMeasureOpen" class="grid gap-3 sm:grid-cols-2">
                         <label class="text-sm sm:col-span-2">
                             <span class="mb-1 block text-xs text-muted-foreground">Medida</span>
-                            <select v-model="form.support_measure_code" class="w-full rounded-md border border-border bg-background px-2 py-1.5" @change="markFramingManual">
+                            <select v-model="form.support_measure_code" class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5" @change="markFramingManual">
                                 <option :value="null">Não especificada</option>
                                 <optgroup v-for="level in activeMeasureLevels" :key="level.value" :label="level.label">
                                     <option v-for="measure in level.measures" :key="measure.value" :value="measure.value">{{ measure.label }}</option>
@@ -1741,16 +1741,16 @@ function clearFilters(): void {
                             <p v-if="selectedMeasureLevel" class="mt-1 text-xs text-muted-foreground">{{ selectedMeasureLevel.label }}<span v-if="activeFramework"> · {{ activeFramework.title }}<template v-if="'wording' in activeFramework && activeFramework.wording"> ({{ activeFramework.wording }})</template></span></p>
                             <p v-if="form.errors.support_measure_code" class="mt-1 text-xs text-red-600">{{ form.errors.support_measure_code }}</p>
                         </label>
-                        <button type="button" class="self-end rounded-md border border-border px-3 py-2 text-sm sm:col-span-2 sm:justify-self-start" :disabled="!form.support_measure_code" @click="addSupportMeasure">Adicionar medida de suporte</button>
+                        <button type="button" class="min-h-11 self-end rounded-md border border-border px-3 py-2 text-sm sm:col-span-2 sm:justify-self-start" :disabled="!form.support_measure_code" @click="addSupportMeasure">Adicionar medida de suporte</button>
                     </div>
-                    <button v-else type="button" class="min-h-9 text-xs text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="openManualMeasure">
+                    <button v-else type="button" class="min-h-11 text-xs text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="openManualMeasure">
                         Associar medida de suporte à aprendizagem
                     </button>
 
                     <button
                         v-if="manualMeasureOpen || manualAdaptationOpen || selectedMapping"
                         type="button"
-                        class="block min-h-9 text-xs text-muted-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        class="block min-h-11 text-xs text-muted-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         @click="removeFraming"
                     >
                         Remover enquadramento
@@ -1759,8 +1759,8 @@ function clearFilters(): void {
             </details>
 
             <div class="flex items-center justify-end gap-2">
-                <button v-if="editingUlid" type="button" class="rounded-md px-3 py-2 text-sm text-muted-foreground hover:underline" @click="cancelEdit">Cancelar</button>
-                <button type="submit" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" :disabled="form.processing || !canSubmit">
+                <button v-if="editingUlid" type="button" class="min-h-11 rounded-md px-3 py-2 text-sm text-muted-foreground hover:underline" @click="cancelEdit">Cancelar</button>
+                <button type="submit" class="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" :disabled="form.processing || !canSubmit">
                     {{ editingUlid ? 'Guardar alterações' : 'Adicionar intervenção' }}
                 </button>
             </div>
@@ -1773,7 +1773,7 @@ function clearFilters(): void {
         <section v-if="!anchor" class="space-y-2 rounded-lg border border-border p-3" aria-labelledby="interventions-filters-heading">
             <div class="flex items-center justify-between gap-2">
                 <h2 id="interventions-filters-heading" class="text-xs font-semibold tracking-wide text-muted-foreground uppercase">Filtrar</h2>
-                <button type="button" class="min-h-9 text-xs text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="clearFilters">Limpar filtros</button>
+                <button type="button" class="min-h-11 text-xs text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="clearFilters">Limpar filtros</button>
             </div>
 
             <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
@@ -1844,7 +1844,7 @@ function clearFilters(): void {
             <button
                 v-if="filterNeedsReview"
                 type="button"
-                class="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs text-amber-900 hover:bg-amber-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:bg-amber-950 dark:text-amber-300 dark:hover:bg-amber-900"
+                class="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs text-amber-900 hover:bg-amber-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none dark:bg-amber-950 dark:text-amber-300 dark:hover:bg-amber-900"
                 @click="filterNeedsReview = false; applyFilters()"
             >
                 <CalendarClock class="size-3.5 shrink-0" aria-hidden="true" />
@@ -1885,7 +1885,7 @@ function clearFilters(): void {
                             <Link
                                 v-if="intervention.target_enrollment_ulid && schoolClass"
                                 :href="`/classes/${schoolClass.ulid}/evolucao/${intervention.target_enrollment_ulid}`"
-                                class="text-sm font-medium text-primary hover:underline"
+                                class="inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline"
                             >
                                 {{ intervention.target_label }}
                             </Link>
@@ -1975,7 +1975,7 @@ function clearFilters(): void {
                     <div v-if="mayWrite(intervention)" class="flex shrink-0 items-center gap-1">
                         <button type="button" class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" title="Editar" :aria-label="`Editar intervenção de ${intervention.target_label}`" @click="edit(intervention)"><Pencil class="size-4" aria-hidden="true" /></button>
                         <button type="button" class="flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:bg-muted/40 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" title="Remover" :aria-label="`Remover intervenção de ${intervention.target_label}`" @click="remove(intervention)"><Trash2 class="size-4" aria-hidden="true" /></button>
-                        <button v-if="intervention.created_batch_ulid" type="button" class="min-h-11 sm:min-h-9 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted/40 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="removeBatch(intervention)">Remover lote</button>
+                        <button v-if="intervention.created_batch_ulid" type="button" class="min-h-11 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted/40 hover:text-red-600 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="removeBatch(intervention)">Remover lote</button>
                     </div>
                 </div>
 
@@ -1985,18 +1985,27 @@ function clearFilters(): void {
 
                 <div v-if="mayWrite(intervention)" class="flex flex-wrap gap-2 text-xs">
                     <template v-if="!intervention.is_closed">
-                        <button v-if="intervention.status === 'new'" type="button" class="min-h-11 sm:min-h-9 rounded-md border border-border px-2.5 py-1 hover:bg-muted/40" @click="setStatus(intervention, 'in_progress')">Marcar em curso</button>
-                        <button type="button" class="min-h-11 sm:min-h-9 rounded-md border border-emerald-600 px-2.5 py-1 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950" @click="setStatus(intervention, 'concluded')">Concluir</button>
+                        <button v-if="intervention.status === 'new'" type="button" class="min-h-11 rounded-md border border-border px-2.5 py-1 hover:bg-muted/40" @click="setStatus(intervention, 'in_progress')">Marcar em curso</button>
+                        <button type="button" class="min-h-11 rounded-md border border-emerald-600 px-2.5 py-1 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950" @click="setStatus(intervention, 'concluded')">Concluir</button>
                         <!-- «Suspender», não «cancelar»: uma intervenção que
                              deixou de ser adequada continua a fazer parte do
                              ano (§45). -->
-                        <button v-if="intervention.status !== 'suspended'" type="button" class="min-h-11 sm:min-h-9 rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted/40" @click="setStatus(intervention, 'suspended')">Suspender</button>
+                        <button v-if="intervention.status !== 'suspended'" type="button" class="min-h-11 rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted/40" @click="setStatus(intervention, 'suspended')">Suspender</button>
                     </template>
                     <!-- Reabrir preserva a conclusão anterior no histórico (§44). -->
-                    <button v-else type="button" class="min-h-11 sm:min-h-9 rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted/40" @click="setStatus(intervention, 'in_progress')">Reabrir</button>
+                    <button v-else type="button" class="min-h-11 rounded-md border border-border px-2.5 py-1 text-muted-foreground hover:bg-muted/40" @click="setStatus(intervention, 'in_progress')">Reabrir</button>
                     <!-- Acrescentar história nunca obriga a editar a intervenção
                          (§42). -->
-                    <button v-if="openReview !== intervention.ulid" type="button" class="min-h-11 sm:min-h-9 px-1 text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="openReviewFor(intervention)">+ Acompanhamento</button>
+                    <button v-if="openReview !== intervention.ulid" type="button" class="min-h-11 px-1 text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="openReviewFor(intervention)">+ Acompanhamento</button>
+                    <!-- Pedidos de colaboração (E14): uma medida pode originar uma necessidade de
+                         articulação. Só no modo «acompanhamento», numa medida viva. -->
+                    <Link
+                        v-if="anchor && !intervention.is_closed"
+                        :href="`/acompanhamento/alunos/${anchor.student.ulid}/pedidos/novo?medida=${intervention.ulid}`"
+                        class="inline-flex min-h-11 items-center px-1 text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        data-testid="request-from-measure"
+                        >Pedir colaboração</Link
+                    >
                 </div>
 
                 <div class="border-t border-border pt-3">
@@ -2048,11 +2057,11 @@ function clearFilters(): void {
                         <div class="grid gap-2 sm:grid-cols-2">
                             <label class="text-sm">
                                 <span class="mb-1 block text-xs text-muted-foreground">Data da observação</span>
-                                <input v-model="reviewForm.reviewed_on" type="date" class="min-h-11 w-full sm:min-h-9 rounded-md border border-border bg-background px-2 py-1.5" />
+                                <input v-model="reviewForm.reviewed_on" type="date" class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5" />
                             </label>
                             <label class="text-sm">
                                 <span class="mb-1 block text-xs text-muted-foreground">O que observou</span>
-                                <select v-model="reviewForm.effectiveness" class="min-h-11 w-full sm:min-h-9 rounded-md border border-border bg-background px-2 py-1.5">
+                                <select v-model="reviewForm.effectiveness" class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5">
                                     <option :value="null">Ainda não avaliado</option>
                                     <option v-for="option in effectivenessOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                                 </select>
@@ -2081,7 +2090,7 @@ function clearFilters(): void {
                         <div v-if="reviewExtrasVisible" :id="`review-extras-${intervention.ulid}`" class="grid gap-2 sm:grid-cols-3">
                             <label class="text-sm">
                                 <span class="mb-1 block text-xs text-muted-foreground">A medida está a ser feita como previsto?</span>
-                                <select v-model="reviewForm.implementation" class="min-h-11 w-full sm:min-h-9 rounded-md border border-border bg-background px-2 py-1.5">
+                                <select v-model="reviewForm.implementation" class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5">
                                     <option :value="null">Não avaliada</option>
                                     <option v-for="option in implementationOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                                 </select>
@@ -2089,7 +2098,7 @@ function clearFilters(): void {
                             </label>
                             <label class="text-sm">
                                 <span class="mb-1 block text-xs text-muted-foreground">Continua adequada ao aluno?</span>
-                                <select v-model="reviewForm.adequacy" class="min-h-11 w-full sm:min-h-9 rounded-md border border-border bg-background px-2 py-1.5">
+                                <select v-model="reviewForm.adequacy" class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5">
                                     <option :value="null">Não avaliada</option>
                                     <option v-for="option in adequacyOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                                 </select>
@@ -2097,7 +2106,7 @@ function clearFilters(): void {
                             </label>
                             <label class="text-sm">
                                 <span class="mb-1 block text-xs text-muted-foreground">Decisão (fundamentada na nota)</span>
-                                <select v-model="reviewForm.decision" class="min-h-11 w-full sm:min-h-9 rounded-md border border-border bg-background px-2 py-1.5">
+                                <select v-model="reviewForm.decision" class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5">
                                     <option :value="null">Sem decisão registada</option>
                                     <option v-for="option in decisionOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                                 </select>
@@ -2106,11 +2115,11 @@ function clearFilters(): void {
                         </div>
                         <label class="block text-sm">
                             <span class="mb-1 block text-xs text-muted-foreground">Rever novamente em (opcional)</span>
-                            <input v-model="reviewForm.review_on" type="date" class="min-h-11 w-full sm:min-h-9 rounded-md border border-border bg-background px-2 py-1.5 sm:w-56" />
+                            <input v-model="reviewForm.review_on" type="date" class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5 sm:w-56" />
                         </label>
                         <div class="flex flex-wrap gap-2">
-                            <button type="button" class="min-h-11 rounded-md bg-primary px-3 py-1.5 sm:min-h-9 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" :disabled="reviewForm.processing" @click="submitReview(intervention)">Guardar acompanhamento</button>
-                            <button type="button" class="min-h-11 rounded-md px-3 py-1.5 sm:min-h-9 text-sm text-muted-foreground hover:underline" @click="openReview = null">Cancelar</button>
+                            <button type="button" class="min-h-11 rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" :disabled="reviewForm.processing" @click="submitReview(intervention)">Guardar acompanhamento</button>
+                            <button type="button" class="min-h-11 rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:underline" @click="openReview = null">Cancelar</button>
                         </div>
                     </div>
                 </div>

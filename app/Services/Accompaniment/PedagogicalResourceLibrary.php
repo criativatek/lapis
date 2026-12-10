@@ -13,7 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
- * O BANCO DE RECURSOS E ESTRATÉGIAS como UMA pessoa o lê (E13, EE17; docs/domain-model.md §10.23).
+ * O BANCO DE RECURSOS E ESTRATÉGIAS como UMA pessoa o lê (E13, EE17; docs/domain-model.md §10.24).
  *
  *  - `mine()`: a página «Biblioteca → Recursos e estratégias» — os recursos do próprio (também os
  *    arquivados, à parte), com pesquisa e filtros.

@@ -3,6 +3,7 @@
 namespace Tests\Feature\Accompaniment;
 
 use App\Models\StudentGoal;
+use App\Models\SupportHandover;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
@@ -50,6 +51,9 @@ class AccompanimentMigrationTest extends TestCase
             static fn (string $file): object => require base_path('database/migrations/'.$file),
             [
                 '2026_12_25_000100_create_pedagogical_resources_tables.php',
+                '2026_12_24_000100_create_collaboration_requests_tables.php',
+                '2026_12_23_000100_create_student_notebook_entries_table.php',
+                '2026_12_21_000200_create_support_handovers_table.php',
                 '2026_12_20_000100_add_continued_from_goal_id_to_student_goals.php',
                 '2026_12_19_000100_anchor_reports_on_accompaniments.php',
                 '2026_12_18_000100_create_diary_tags_tables.php',
@@ -79,6 +83,10 @@ class AccompanimentMigrationTest extends TestCase
         $this->assertTrue(Schema::hasColumn('reports', 'accompaniment_id'));
         $this->assertTrue(Schema::hasColumn('student_goals', 'continued_from_goal_id'));
         $this->assertTrue(Schema::hasTable('student_goal_resources'));
+        $this->assertTrue(Schema::hasColumn('student_notebook_entries', 'accompaniment_id'));
+        $this->assertTrue(Schema::hasTable('support_handovers'));
+        $this->assertTrue(Schema::hasTable('collaboration_requests'));
+        $this->assertTrue(Schema::hasTable('collaboration_request_events'));
     }
 
     private function continuation(): object
@@ -121,5 +129,45 @@ class AccompanimentMigrationTest extends TestCase
         $migration->up();
         $this->assertTrue(Schema::hasColumn('student_goals', 'continued_from_goal_id'));
         $this->assertNull($this->inTenant($organization, fn () => StudentGoal::query()->findOrFail($goal->getKey())->continued_from_goal_id));
+    }
+
+    private function handovers(): object
+    {
+        return require base_path('database/migrations/2026_12_21_000200_create_support_handovers_table.php');
+    }
+
+    #[Test]
+    public function the_support_handovers_table_refuses_to_go_with_rows_and_goes_and_comes_back_empty(): void
+    {
+        $this->freezeToday();
+        [$owner, $organization] = $this->personalAccount();
+        $accompaniment = $this->accompany($organization, $this->unenrolled($organization), $owner, $owner);
+
+        $migration = $this->handovers();
+        $migration->down();
+        $migration->down();
+        $this->assertFalse(Schema::hasTable('support_handovers'));
+
+        $migration->up();
+        $migration->up();
+        $this->assertTrue(Schema::hasTable('support_handovers'));
+
+        $this->inTenant($organization, fn () => (new SupportHandover)->forceFill([
+            'student_id' => $accompaniment->student_id,
+            'accompaniment_id' => $accompaniment->getKey(),
+            'from_accompaniment_id' => $accompaniment->getKey(),
+            'modality' => 'individual_support',
+            'starts_on' => '2026-10-15',
+            'created_by' => $owner->getKey(),
+        ])->save());
+
+        try {
+            $migration->down();
+            $this->fail('A reversão devia recusar-se com apoios por agendar gravados.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('não é reversível com dados', $exception->getMessage());
+        }
+
+        $this->assertTrue(Schema::hasTable('support_handovers'));
     }
 }

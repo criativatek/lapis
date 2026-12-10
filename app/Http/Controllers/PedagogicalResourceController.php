@@ -26,7 +26,7 @@ use Inertia\Response;
 
 /**
  * «Acompanhamento → Biblioteca → Recursos e estratégias» (E13, EE17, primeira versão;
- * docs/domain-model.md §10.23): o banco PESSOAL de estratégias, atividades, materiais, ligações e
+ * docs/domain-model.md §10.24): o banco PESSOAL de estratégias, atividades, materiais, ligações e
  * modelos de quem acompanha, com a partilha OPCIONAL com a escola numa instituição.
  *
  * PRIVADO POR OMISSÃO. Cada pessoa lê os seus e os que colegas partilharam com a organização;

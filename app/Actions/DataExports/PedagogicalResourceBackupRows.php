@@ -9,7 +9,7 @@ use App\Models\User;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Schema v43 (E13, EE17; docs/domain-model.md §10.23) — o banco de recursos e estratégias DO
+ * Schema v43 (E13, EE17; docs/domain-model.md §10.24) — o banco de recursos e estratégias DO
  * EXPORTADOR, nesta organização:
  *
  *  - `pedagogical_resources`: os seus recursos (também os arquivados), com as etiquetas

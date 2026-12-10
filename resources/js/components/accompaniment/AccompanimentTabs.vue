@@ -15,8 +15,12 @@ import { computed } from 'vue';
  *
  * Os alvos têm no mínimo 44 px de altura (telemóvel) e a faixa desliza na
  * horizontal em vez de quebrar.
+ *
+ * «Pedidos» (E14): os pedidos de colaboração recebidos e enviados. A contagem dos que
+ * esperam uma ação de quem lê está na entrada «Acompanhamento» da navegação (só o
+ * número, nunca conteúdo) e no topo da própria página.
  */
-type Tab = 'overview' | 'students' | 'supports' | 'diary' | 'measures' | 'goals' | 'library' | 'organization';
+type Tab = 'overview' | 'students' | 'supports' | 'diary' | 'measures' | 'goals' | 'requests' | 'library' | 'organization';
 
 const props = defineProps<{
     current: Tab;
@@ -32,6 +36,8 @@ const tabs = computed(() => {
         { key: 'measures', label: 'Medidas e adaptações', href: '/acompanhamento/medidas' },
         // Objetivos individuais (EE10): os dos alunos que acompanho hoje.
         { key: 'goals', label: 'Objetivos', href: '/acompanhamento/objetivos' },
+        // Pedidos de colaboração (E14): recebidos e enviados.
+        { key: 'requests', label: 'Pedidos', href: '/acompanhamento/pedidos' },
         // A biblioteca pessoal (EE17): recursos e estratégias, e as etiquetas do diário.
         { key: 'library', label: 'Biblioteca', href: '/acompanhamento/biblioteca' },
     ];

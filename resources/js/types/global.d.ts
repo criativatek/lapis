@@ -49,6 +49,11 @@ declare module '@inertiajs/core' {
             selectableAcademicYears: SelectableAcademicYear[];
             /** Pedidos de suporte do próprio utilizador com resposta por ler (contagem). */
             supportAwaitingReply: number;
+            /**
+             * Pedidos de colaboração à espera de uma ação do próprio (E14): só a contagem, e só
+             * com a área «Acompanhamento» concedida — sem ela, a chave não existe.
+             */
+            collaborationRequestsAwaiting?: number;
             sidebarOpen: boolean;
             accountClosure: ClosureStatus | null;
             organizationClosure: OrganizationClosureStatus | null;

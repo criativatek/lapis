@@ -1,5 +1,5 @@
 /**
- * O BANCO DE RECURSOS E ESTRATÉGIAS (E13, EE17; docs/domain-model.md §10.23): estratégias,
+ * O BANCO DE RECURSOS E ESTRATÉGIAS (E13, EE17; docs/domain-model.md §10.24): estratégias,
  * atividades, materiais, ligações e modelos que um profissional guarda para reutilizar no diário e
  * nos objetivos. Privados por omissão; numa instituição o dono pode partilhá-los com a escola.
  *

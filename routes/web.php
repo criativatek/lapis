@@ -41,6 +41,7 @@ use App\Http\Controllers\ClassReassignmentController;
 use App\Http\Controllers\ClassStatisticsAnalysisController;
 use App\Http\Controllers\ClassStatisticsController;
 use App\Http\Controllers\ClassSynopsisExportController;
+use App\Http\Controllers\CollaborationRequestController;
 use App\Http\Controllers\ConfigurationSharingController;
 use App\Http\Controllers\CorrectionImportController;
 use App\Http\Controllers\DashboardController;
@@ -114,6 +115,8 @@ use App\Http\Controllers\SelfAssessmentController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\StudentDirectoryController;
 use App\Http\Controllers\StudentGoalController;
+use App\Http\Controllers\StudentNotebookController;
+use App\Http\Controllers\StudentPedagogicalProfileController;
 use App\Http\Controllers\StudentPhotoController;
 use App\Http\Controllers\StudentProgressController;
 use App\Http\Controllers\SubjectController;
@@ -692,7 +695,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('etiquetas/{diaryTag}/arquivar', [DiaryTagController::class, 'archive'])->name('diary-tags.archive');
         Route::post('etiquetas/{diaryTag}/reativar', [DiaryTagController::class, 'restore'])->name('diary-tags.restore');
         Route::put('etiquetas/{diaryTag}/preferencia', [DiaryTagController::class, 'preference'])->name('diary-tags.preference');
-        // Banco de recursos e estratégias (EE17, §10.23) — a «Biblioteca», com as etiquetas acima.
+        // Banco de recursos e estratégias (EE17, §10.24) — a «Biblioteca», com as etiquetas acima.
         // Privado por omissão; numa instituição o dono pode partilhar com a escola.
         // PedagogicalResourcePolicy responde 404 a quem tente abrir o recurso privado de outra
         // pessoa. Os literais antes do curinga.
@@ -722,6 +725,19 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('alunos/{student}', [AccompaniedStudentController::class, 'show'])->name('students.show');
         // O horário do aluno (contributo 1, decisão 5): só leitura, a mesma porta da ficha.
         Route::get('alunos/{student}/horario', [AccompaniedStudentController::class, 'schedule'])->name('students.schedule');
+        // O perfil pedagógico do aluno (contributo 1, decisão 5; §10.20): interesses, potencialidades
+        // e atividades externas. Lê e escreve quem tem HOJE uma relação com o aluno — leciona uma
+        // turma atual dele (sem ser observador) ou acompanha-o hoje (StudentPolicy::keepPedagogicalProfile).
+        Route::get('alunos/{student}/perfil', [StudentPedagogicalProfileController::class, 'edit'])->name('students.profile.edit');
+        Route::put('alunos/{student}/perfil', [StudentPedagogicalProfileController::class, 'update'])->name('students.profile.update');
+        // A caderneta pedagógica do aluno (§10.21): anotações rápidas com autor, data, contexto e
+        // âmbito de partilha. Abre-a quem trabalha HOJE com o aluno ou quem lá tem registos seus
+        // (StudentPolicy::openStudentNotebook); escreve quem trabalha hoje com ele; edita e elimina
+        // só o autor (StudentNotebookEntryPolicy). 404 a todos os outros.
+        Route::get('alunos/{student}/caderneta', [StudentNotebookController::class, 'index'])->name('students.notebook.index');
+        Route::post('alunos/{student}/caderneta', [StudentNotebookController::class, 'store'])->name('students.notebook.store');
+        Route::put('alunos/{student}/caderneta/{studentNotebookEntry}', [StudentNotebookController::class, 'update'])->name('students.notebook.update');
+        Route::delete('alunos/{student}/caderneta/{studentNotebookEntry}', [StudentNotebookController::class, 'destroy'])->name('students.notebook.destroy');
         Route::get('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'editIdentification'])->name('students.identification.edit');
         Route::put('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'updateIdentification'])->name('students.identification.update');
         // Objetivos individuais (EE10, EE11). Só quem acompanha HOJE o aluno lê e escreve
@@ -755,6 +771,17 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('sinteses/{synthesis}/word', [AccompanimentSynthesisController::class, 'docx'])->name('syntheses.docx');
         Route::put('sinteses/{synthesis}/seccoes/{section}', [AccompanimentSynthesisController::class, 'updateSection'])->name('syntheses.sections.update');
         Route::post('sinteses/{synthesis}/seccoes/{section}/restaurar', [AccompanimentSynthesisController::class, 'restoreSection'])->name('syntheses.sections.restore');
+        // Pedidos de colaboração (E14, primeira versão; §10.23): recebidos e enviados, sem
+        // conversa livre — cada gesto é uma transição com evento. Só as partes do pedido o
+        // leem (CollaborationRequestPolicy, 404 a todos os outros); criar exige alcançar o
+        // aluno como professor da turma (sem ser observador) ou como quem o acompanha hoje.
+        // `pedidos/…` tem dois segmentos e nunca colide com `{accompaniment}/…`.
+        Route::get('pedidos', [CollaborationRequestController::class, 'index'])->name('requests.index');
+        Route::get('pedidos/novo', [CollaborationRequestController::class, 'pick'])->name('requests.pick');
+        Route::get('alunos/{student}/pedidos/novo', [CollaborationRequestController::class, 'create'])->name('requests.create');
+        Route::post('alunos/{student}/pedidos', [CollaborationRequestController::class, 'store'])->name('requests.store');
+        Route::get('pedidos/{collaborationRequest}', [CollaborationRequestController::class, 'show'])->name('requests.show');
+        Route::post('pedidos/{collaborationRequest}/eventos', [CollaborationRequestController::class, 'transition'])->name('requests.transition');
         Route::get('{accompaniment}/editar', [AccompanimentController::class, 'edit'])->name('edit');
         Route::put('{accompaniment}', [AccompanimentController::class, 'update'])->name('update');
         Route::get('{accompaniment}/condicoes', [AccompanimentTermsController::class, 'edit'])->name('terms.edit');

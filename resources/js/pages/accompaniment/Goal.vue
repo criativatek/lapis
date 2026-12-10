@@ -102,6 +102,7 @@ function removeObservation(ulid: string): void {
         <p v-if="!goal.active" class="rounded-lg border border-border bg-muted/40 p-3 text-sm" data-testid="goal-history-notice">
             Este objetivo pertence a um acompanhamento que já terminou: só se consulta.
             <template v-if="!goal.full"> Mostra-se a existência, o período, o estado e o que foi partilhado com a turma.</template>
+            <template v-if="goal.to_review"> Estava em curso quando o acompanhamento terminou e ficou «Por rever»: terminar não o concluiu.</template>
         </p>
 
         <div v-if="continuity && (continuity.from || continuity.continued_in || continuity.can_continue)" class="flex flex-wrap items-center gap-2 text-sm" data-testid="goal-continuity">
@@ -119,6 +120,7 @@ function removeObservation(ulid: string): void {
         <section class="space-y-3 rounded-xl border border-border p-4 text-sm" data-testid="goal-details">
             <div class="flex flex-wrap items-center gap-2 text-xs">
                 <Badge variant="secondary">{{ goal.status_label }}</Badge>
+                <Badge v-if="goal.to_review" variant="outline" class="border-amber-300 dark:border-amber-700" data-testid="goal-to-review">Por rever</Badge>
                 <span v-if="goal.status_changed_on" class="text-muted-foreground">desde {{ shortDate(goal.status_changed_on) }}</span>
                 <span v-if="goal.area_label" class="text-muted-foreground">· {{ goal.area_label }}</span>
                 <span class="text-muted-foreground">· início {{ shortDate(goal.starts_on) }}</span>

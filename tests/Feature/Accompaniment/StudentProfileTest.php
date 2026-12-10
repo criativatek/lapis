@@ -228,7 +228,8 @@ class StudentProfileTest extends TestCase
 
         $schedule = $this->props()['profile']['schedule'];
 
-        $this->assertSame(['week_starts_on' => '2026-10-12', 'lessons' => 0, 'supports' => 2, 'conflicts' => 1, 'hidden_classes' => 1], $schedule);
+        // As duas turmas são atuais: quem acompanha lê-lhes os tempos (CLASS_TIMETABLE), e nenhuma fica por mostrar.
+        $this->assertSame(['week_starts_on' => '2026-10-12', 'lessons' => 0, 'supports' => 2, 'external' => 0, 'conflicts' => 1, 'hidden_classes' => 0], $schedule);
     }
 
     #[Test]

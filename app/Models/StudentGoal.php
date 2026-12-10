@@ -184,7 +184,7 @@ class StudentGoal extends Model
     }
 
     /**
-     * Os recursos do banco de recursos e estratégias REFERIDOS neste objetivo (EE17, §10.23): quem
+     * Os recursos do banco de recursos e estratégias REFERIDOS neste objetivo (EE17, §10.24): quem
      * lê o objetivo por inteiro vê o título, o tipo e a ligação de cada um, por causa da
      * referência. Pela ordem em que foram escolhidos.
      *

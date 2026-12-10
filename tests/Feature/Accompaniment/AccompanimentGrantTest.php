@@ -3,20 +3,28 @@
 namespace Tests\Feature\Accompaniment;
 
 use App\Actions\Entitlements\GrantCapabilitiesDirectly;
+use App\Actions\Entitlements\RenewCapabilityGrant;
+use App\Actions\Entitlements\RevokeCapabilityGrant;
 use App\Models\Accompaniment;
 use App\Models\AuditEvent;
 use App\Models\CapabilityGrant;
 use App\Models\DataExport;
 use App\Models\Organization;
+use App\Models\Report;
+use App\Models\StudentGoal;
+use App\Models\StudentGoalObservation;
+use App\Models\TimetableActivityParticipant;
 use App\Models\TimetableActivitySession;
+use App\Models\TimetableActivitySessionParticipant;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Entitlements\ExperimentalCapabilities;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
-use Tests\Feature\Accompaniment\Concerns\BuildsSupportFixtures;
+use Tests\Feature\Accompaniment\Concerns\BuildsSynthesisFixtures;
 use Tests\TestCase;
 use ZipArchive;
 
@@ -31,7 +39,7 @@ use ZipArchive;
  */
 class AccompanimentGrantTest extends TestCase
 {
-    use BuildsSupportFixtures;
+    use BuildsSynthesisFixtures;
     use RefreshDatabase;
 
     private User $admin;
@@ -204,5 +212,67 @@ class AccompanimentGrantTest extends TestCase
         $zip->close();
 
         $this->assertSame(['FINALIDADE-EXPERIMENTAL'], array_column($json['accompaniments'], 'purpose'));
+    }
+
+    /**
+     * O FIM DE UMA CONCESSÃO NUNCA APAGA (decisão de produto, §10.19 e docs/backoffice.md): revogar
+     * ou deixar expirar fecha a área; o acompanhamento, os objetivos e as observações, as sessões
+     * e as sínteses ficam como estavam, e voltam INTACTOS quando se volta a atribuir (depois de uma
+     * revogação) ou se renova (depois de expirar).
+     */
+    #[Test]
+    public function revoking_or_expiring_keeps_goals_sessions_and_syntheses_and_they_come_back_intact(): void
+    {
+        app(GrantCapabilitiesDirectly::class)->handle($this->organization, $this->admin, ['accompaniment'], ExperimentalCapabilities::DEFAULT_DAYS, 'Piloto');
+        $first = $this->onlyGrant();
+        $this->assertSame(90, (int) round($first->starts_at->diffInDays($first->expires_at)), 'A duração por omissão é de 90 dias.');
+
+        $student = $this->unenrolled($this->organization, 'Aluno Fictício Concessão');
+        $accompaniment = $this->accompany($this->organization, $student, $this->teacher, $this->teacher, ['purpose' => 'FINALIDADE-CONCESSAO']);
+        $goal = $this->goalOn($this->organization, $accompaniment, $this->teacher, ['description' => 'OBJETIVO-CONCESSAO']);
+        $this->observationOn($this->organization, $goal, $this->teacher, ['note' => 'OBSERVACAO-CONCESSAO']);
+        $support = $this->support($this->teacher, $this->organization);
+        $this->join($this->organization, $support, $student);
+        $this->saveSession($this->teacher, $this->organization, $support, '2026-10-13', 'done', [
+            'participants' => [['student' => $student->ulid, 'observation' => 'SESSAO-CONCESSAO']],
+        ])->assertSessionHasNoErrors();
+        $synthesis = $this->synthesisBy($this->teacher, $this->organization, $student);
+
+        $snapshot = fn (): array => $this->inTenant($this->organization, fn (): array => [
+            'accompaniment' => [Accompaniment::query()->findOrFail($accompaniment->id)->purpose, Accompaniment::query()->findOrFail($accompaniment->id)->ended_at],
+            'goal' => [StudentGoal::query()->findOrFail($goal->id)->description, StudentGoal::query()->findOrFail($goal->id)->status->value],
+            'observations' => StudentGoalObservation::query()->pluck('note')->all(),
+            'sessions' => TimetableActivitySession::query()->count(),
+            'session_notes' => TimetableActivitySessionParticipant::query()->pluck('observation')->all(),
+            'syntheses' => Report::query()->whereKey($synthesis->id)->pluck('status')->map(fn ($status): string => $status instanceof \BackedEnum ? (string) $status->value : (string) $status)->all(),
+            'participants' => TimetableActivityParticipant::query()->count(),
+        ]);
+        $before = $snapshot();
+        $this->assertSame(['OBSERVACAO-CONCESSAO'], $before['observations']);
+        $this->assertSame(['SESSAO-CONCESSAO'], $before['session_notes']);
+
+        // Revogar: a área fecha já; nada se apaga. Volta-se a atribuir (uma revogada não se renova).
+        app(RevokeCapabilityGrant::class)->handle($first, $this->admin);
+        $this->assertSame(403, $this->areaStatus());
+        $this->assertEquals($before, $snapshot());
+
+        app(GrantCapabilitiesDirectly::class)->handle($this->organization, $this->admin, ['accompaniment'], ExperimentalCapabilities::DEFAULT_DAYS, 'Piloto retomado');
+        $this->assertSame(200, $this->areaStatus());
+        $this->assertEquals($before, $snapshot());
+        $page = $this->actAs($this->teacher, $this->organization)->get("/acompanhamento/alunos/{$student->ulid}")->assertOk();
+        $this->assertStringContainsString('OBJETIVO-CONCESSAO', $this->propsJson($page));
+
+        // Expirar: passa o fim; a área fecha; nada se apaga. Renovar (a partir de agora) devolve-a.
+        $this->travelTo(Carbon::parse('2027-02-20 10:00:00'));
+        $this->assertSame(403, $this->areaStatus());
+        $this->assertEquals($before, $snapshot());
+
+        $second = $this->grants()->whereNull('revoked_at')->sole();
+        app(RenewCapabilityGrant::class)->handle($second, $this->admin);
+        $this->assertSame(200, $this->areaStatus());
+        $this->assertEquals($before, $snapshot());
+        $page = $this->actAs($this->teacher, $this->organization)->get("/acompanhamento/alunos/{$student->ulid}")->assertOk();
+        $this->assertStringContainsString('OBJETIVO-CONCESSAO', $this->propsJson($page));
+        $this->actAs($this->teacher, $this->organization)->get("/acompanhamento/sinteses/{$synthesis->ulid}")->assertOk();
     }
 }

@@ -308,6 +308,17 @@ class GenerateDataExport
         // syntheses, frozen document and hash (AccompanimentSynthesisBackupRows).
         $synthesisRows = app(AccompanimentSynthesisBackupRows::class)->for($user);
 
+        // Schema v39 (E13, contributo 1, decisão 5) — the pedagogical profiles of the students this
+        // file carries, only the parts the exporter wrote last (PedagogicalProfileBackupRows).
+        $pedagogicalProfileRows = app(PedagogicalProfileBackupRows::class)->for($user, $students);
+
+        // Schema v41 (§10.22) — the exporter's OWN live entries of the students' pedagogical
+        // notebook, for the students this file carries (StudentNotebookBackupRows).
+        $studentNotebookRows = app(StudentNotebookBackupRows::class)->for($user, $students, $classes);
+        // Schema v42 (E14) — the exporter's own EXTERNAL collaboration requests (prepared in a
+        // personal account), with their events (CollaborationRequestBackupRows).
+        $collaborationRequestRows = app(CollaborationRequestBackupRows::class)->for($user);
+
         // Schema v43 (E13, EE17) — the exporter's own resources and strategies, and their
         // references in the exporter's goals and sessions (PedagogicalResourceBackupRows).
         $resourceRows = app(PedagogicalResourceBackupRows::class)->for($user);
@@ -628,11 +639,11 @@ class GenerateDataExport
             $evaluationSheetExports,
             $assessmentMoments,
         ];
-        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, resourceRows: $resourceRows);
+        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows);
         $omitSheets = $this->sheetsExceedTheReaderLimits($zip, $backupJson, $sheetBlocks, $this->readme($organization, true));
 
         if ($omitSheets) {
-            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, resourceRows: $resourceRows);
+            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows);
             $sheetBlocks = [];
         }
 
@@ -2934,6 +2945,9 @@ class GenerateDataExport
      * @param  list<array<string, mixed>>  $studentGoalRows  schema v36: the exporter's own individual goals
      * @param  array{diary_tags: list<array<string, mixed>>, diary_tag_preferences: list<array<string, mixed>>}|null  $diaryTagRows  schema v37
      * @param  list<array<string, mixed>>  $synthesisRows  schema v38: the exporter's own finalized evaluation syntheses
+     * @param  list<array<string, mixed>>  $pedagogicalProfileRows  schema v39: the pedagogical profiles, only the exporter's parts
+     * @param  list<array<string, mixed>>  $studentNotebookRows  schema v41: the exporter's own pedagogical notebook entries
+     * @param  list<array<string, mixed>>  $collaborationRequestRows  schema v42: the exporter's own external collaboration requests
      * @param  array{pedagogical_resources: list<array<string, mixed>>, pedagogical_resource_links: list<array<string, mixed>>}|null  $resourceRows  schema v43
      */
     protected function technicalBackup(
@@ -2988,6 +3002,9 @@ class GenerateDataExport
         array $studentGoalRows = [],
         ?array $diaryTagRows = null,
         array $synthesisRows = [],
+        array $pedagogicalProfileRows = [],
+        array $studentNotebookRows = [],
+        array $collaborationRequestRows = [],
         ?array $resourceRows = null,
     ): string {
         $instrumentStudentComments ??= new Collection;
@@ -3045,6 +3062,9 @@ class GenerateDataExport
                 'diary_tags',
                 'diary_tag_preferences',
                 'accompaniment_syntheses',
+                'student_pedagogical_profiles',
+                'student_notebook_entries',
+                'collaboration_requests',
                 'pedagogical_resources',
                 'pedagogical_resource_links',
                 ...($omitSheets ? [] : ['evaluation_sheet_exports', 'assessment_moments']),
@@ -3158,6 +3178,17 @@ class GenerateDataExport
             // syntheses, anchored on the accompaniments above: the frozen document and its hash,
             // never the draft rows. Restorable only into a PERSONAL organization, same account.
             'accompaniment_syntheses' => $synthesisRows,
+            // Schema v39 (E13, contributo 1, decisão 5) — the pedagogical profiles of the students this
+            // file carries: only the parts the exporter wrote last. Restorable only into a PERSONAL
+            // organization, same account, onto a student that has no profile yet.
+            'student_pedagogical_profiles' => $pedagogicalProfileRows,
+            // Schema v41 (§10.22) — the exporter's OWN live entries of the students' pedagogical
+            // notebook. Restorable only into a PERSONAL organization, same account, never twice.
+            'student_notebook_entries' => $studentNotebookRows,
+            // Schema v42 (E14) — the exporter's own EXTERNAL collaboration requests (personal
+            // account): the prepared text, the state and the events. Internal requests of an
+            // institution never travel. Restorable only into a PERSONAL organization, same account.
+            'collaboration_requests' => $collaborationRequestRows,
             // Schema v43 (E13, EE17) — the exporter's own resources and strategies (never a
             // colleague's), with their tags, and the references to them in the exporter's goals and
             // sessions carried above. Restorable only into a PERSONAL organization, same account.

@@ -7,17 +7,18 @@ use Illuminate\Contracts\Database\Eloquent\CastsAttributes;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * O conteúdo de um relatório que, numa síntese de avaliação, se guarda cifrado (E13;
- * SealedReportContent). Dois modos:
+ * O conteúdo de um relatório, guardado cifrado (SealedReportContent; docs/domain-model.md
+ * §10.21). Dois modos:
  *
  *  - `text` — uma coluna de texto (`report_sections.body`, `.generated_body`);
- *  - `json` — uma coluna JSON com um array (`report_sections.data`, `reports.document`),
- *    lida e escrita como o cast `array` de sempre quando não é protegida.
+ *  - `json` — uma coluna JSON com um array (`report_sections.data`, `reports.document`,
+ *    `reports.teacher_input`), lida e escrita como o cast `array` de sempre.
  *
- * E o discriminador: `type` (a linha de `reports`) ou `key` (a secção). Ler devolve sempre
- * o valor em claro, seja qual for a forma guardada. Escrever cifra quando a linha é de uma
- * síntese — e, se o discriminador ainda não estava preenchido no momento da escrita, o
- * `saving` do modelo volta a escrever (Report::booted, ReportSection::booted).
+ * LER devolve sempre o valor em claro, seja qual for a forma guardada (a antiga, em claro,
+ * ou a cifrada). ESCREVER cifra sempre, seja qual for o tipo de relatório — e, quando o
+ * valor é o mesmo que a linha já guarda cifrado, devolve a forma guardada: reescrever o
+ * mesmo texto não gera uma cifra nova (a cifra tem um vetor aleatório), e o atributo não
+ * fica «alterado» só por isso.
  *
  * @implements CastsAttributes<mixed, mixed>
  */
@@ -25,7 +26,6 @@ final class ProtectedReportContent implements CastsAttributes
 {
     public function __construct(
         private readonly string $mode = 'text',
-        private readonly string $discriminator = 'type',
     ) {}
 
     /**
@@ -49,23 +49,24 @@ final class ProtectedReportContent implements CastsAttributes
             return null;
         }
 
-        $protected = self::protects($this->discriminator, $attributes[$this->discriminator] ?? null);
+        $current = $attributes[$key] ?? null;
 
         if ($this->mode === 'json') {
-            $array = (array) $value;
+            $json = (string) json_encode((array) $value);
 
-            return $protected ? SealedReportContent::sealJson($array) : (string) json_encode($array);
+            return SealedReportContent::openJsonText($current) === $json
+                ? (string) $current
+                : SealedReportContent::sealJsonText($json);
         }
 
         $text = (string) $value;
 
-        return $protected && $text !== '' ? SealedReportContent::sealText($text) : $text;
-    }
+        if ($text === '') {
+            return $text;
+        }
 
-    public static function protects(string $discriminator, mixed $value): bool
-    {
-        return $discriminator === 'key'
-            ? SealedReportContent::protectsSectionKey($value)
-            : SealedReportContent::protectsType($value);
+        return SealedReportContent::isSealedText($current) && SealedReportContent::openText($current) === $text
+            ? (string) $current
+            : SealedReportContent::sealText($text);
     }
 }

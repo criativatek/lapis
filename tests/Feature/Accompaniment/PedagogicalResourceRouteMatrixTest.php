@@ -14,7 +14,7 @@ use Tests\Feature\Accompaniment\Concerns\BuildsResourceFixtures;
 use Tests\TestCase;
 
 /**
- * A MATRIZ das rotas com `{pedagogicalResource}` (E13, EE17; §10.23), contra todos os atores: a dona,
+ * A MATRIZ das rotas com `{pedagogicalResource}` (E13, EE17; §10.24), contra todos os atores: a dona,
  * uma colega, o responsável da instituição e alguém de outra organização — para um recurso PRIVADO
  * e para um PARTILHADO com a escola.
  *

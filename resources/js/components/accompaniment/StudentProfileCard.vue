@@ -3,10 +3,11 @@ import { Link } from '@inertiajs/vue3';
 import { TriangleAlert } from '@lucide/vue';
 import { computed } from 'vue';
 import type { MeasureRow } from '@/components/accompaniment/MeasureList.vue';
+import PedagogicalProfileSummary from '@/components/accompaniment/PedagogicalProfileSummary.vue';
 import { goalTitle, observationSummary } from '@/lib/studentGoals';
 import type { StudentGoal } from '@/lib/studentGoals';
 import { dayMonthYear, plural } from '@/lib/studentProfile';
-import type { StudentProfile } from '@/lib/studentProfile';
+import type { PedagogicalProfile, StudentProfile } from '@/lib/studentProfile';
 
 /**
  * A FICHA INDIVIDUAL do aluno acompanhado (E13, contributo 1, decisão 5): a vista
@@ -15,6 +16,10 @@ import type { StudentProfile } from '@/lib/studentProfile';
  * servidor acrescenta para ela (`profile`: ano, potencialidades e interesses das turmas que
  * quem lê leciona, contagens do diário e o resumo do horário). Cada bloco leva ao sítio onde
  * o assunto se trata. Sem pontuações nem comparações: contagens são contagens.
+ *
+ * O PERFIL PEDAGÓGICO (§10.20) é a única parte que se edita a partir daqui: interesses,
+ * potencialidades e atividades extraescolares do aluno, da organização. A caracterização de
+ * cada turma continua ao lado, identificada pela turma.
  */
 type ClassLike = { label: string; subject: string; grade_level?: string | null; current?: boolean };
 type SupportLike = { weekday_label: string; start_time: string; end_time: string; modality_label: string | null; professional: string };
@@ -32,6 +37,8 @@ const props = defineProps<{
     supports: SupportLike[];
     interventions: InterventionLike[];
     profile: StudentProfile;
+    /** O perfil pedagógico (§10.20); ausente para quem não o lê. */
+    pedagogicalProfile?: PedagogicalProfile | null;
 }>();
 
 const GOALS_SHOWN = 3;
@@ -90,8 +97,15 @@ const schedule = computed(() => props.profile.schedule);
                 </dd>
             </div>
 
+            <div v-if="pedagogicalProfile" class="space-y-1 sm:col-span-2" data-testid="profile-pedagogical">
+                <dt class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Perfil pedagógico</dt>
+                <dd>
+                    <PedagogicalProfileSummary :profile="pedagogicalProfile" />
+                </dd>
+            </div>
+
             <div class="space-y-1 sm:col-span-2" data-testid="profile-characterisation">
-                <dt class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Potencialidades e interesses</dt>
+                <dt class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Potencialidades e interesses na caracterização das turmas</dt>
                 <dd>
                     <p v-if="!profile.characterisation.teaches" class="text-muted-foreground">
                         Vêm da caracterização pedagógica, que é escrita e lida pelos professores das turmas do aluno.
@@ -169,13 +183,16 @@ const schedule = computed(() => props.profile.schedule);
             <div class="space-y-1" data-testid="profile-schedule">
                 <dt class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Horário desta semana</dt>
                 <dd class="space-y-1">
-                    <p>{{ plural(schedule.lessons, 'aula', 'aulas') }} e {{ plural(schedule.supports, 'apoio', 'apoios') }}</p>
+                    <p>
+                        {{ plural(schedule.lessons, 'aula', 'aulas') }} e {{ plural(schedule.supports, 'apoio', 'apoios')
+                        }}<template v-if="schedule.external">; {{ plural(schedule.external, 'atividade externa', 'atividades externas') }}</template>
+                    </p>
                     <p v-if="schedule.conflicts > 0" class="flex items-start gap-1.5 font-medium text-amber-800 dark:text-amber-300" data-testid="profile-schedule-conflicts">
                         <TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                         {{ schedule.conflicts === 1 ? '1 sobreposição a rever' : `${schedule.conflicts} sobreposições a rever` }}
                     </p>
                     <p v-if="schedule.hidden_classes > 0" class="text-xs text-muted-foreground">
-                        Sem o horário de {{ plural(schedule.hidden_classes, 'turma que não leciona', 'turmas que não leciona') }}.
+                        Sem o horário de {{ plural(schedule.hidden_classes, 'turma que já não é atual', 'turmas que já não são atuais') }} para o aluno.
                     </p>
                     <Link
                         :href="`/acompanhamento/alunos/${studentUlid}/horario`"
