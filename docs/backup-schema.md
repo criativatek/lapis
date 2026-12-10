@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 38 (atual) | `Supported` | **Sínteses de avaliação** (E13, contributo 1, decisão 1). Como a v37, acrescentando `accompaniment_syntheses`: as **sínteses de avaliação finalizadas do exportador**, com o documento congelado e o hash (os rascunhos não viajam, como os relatórios). Restauro só numa organização **pessoal**, na conta do próprio, copiado tal como está; numa **instituição** são `unsupported`, com a razão; um documento que não corresponde ao hash recusa-se. Ausente num backup v≤37 ⇒ nenhuma, nunca um erro. Um backup v38 é recusado por código anterior (`UnsupportedNewer`). Ver [Sínteses de avaliação (schema v38)](#s%C3%ADnteses-de-avalia%C3%A7%C3%A3o-schema-v38) |
+| 43 (atual) | `Supported` | **Banco de recursos e estratégias** (E13, EE17). Como a v38, acrescentando duas coleções — `pedagogical_resources` (os **recursos e estratégias do exportador** nesta organização, também os arquivados, com as etiquetas, o favorito e se estavam partilhados) e `pedagogical_resource_links` (as **referências** a esses recursos nos objetivos e nas sessões do exportador). Os recursos de colegas nunca viajam. Restauro só numa organização **pessoal**, na conta do próprio (um recurso que vinha partilhado volta privado); numa **instituição** os recursos são `unsupported`, com a razão. Uma referência só se restaura quando o recurso **e** o alvo voltam no mesmo restauro. Ausente num backup v≤42 ⇒ nada disto, nunca um erro. Um backup v43 é recusado por código anterior (`UnsupportedNewer`). Ver [Banco de recursos e estratégias (schema v43)](#banco-de-recursos-e-estrat%C3%A9gias-schema-v43) |
+| 38 | `LegacyCompatible` | **Sínteses de avaliação** (E13, contributo 1, decisão 1). Como a v37, acrescentando `accompaniment_syntheses`: as **sínteses de avaliação finalizadas do exportador**, com o documento congelado e o hash (os rascunhos não viajam, como os relatórios). Restauro só numa organização **pessoal**, na conta do próprio, copiado tal como está; numa **instituição** são `unsupported`, com a razão; um documento que não corresponde ao hash recusa-se. Ausente num backup v≤37 ⇒ nenhuma, nunca um erro. Um backup v38 é recusado por código anterior (`UnsupportedNewer`). Ver [Sínteses de avaliação (schema v38)](#s%C3%ADnteses-de-avalia%C3%A7%C3%A3o-schema-v38) |
 | 37 | `LegacyCompatible` | **Diário com etiquetas** (E13, contributo 1, decisão 4). Como a v36, acrescentando duas coleções — `diary_tags` (as **etiquetas pessoais do exportador**, também as arquivadas, com favorita/escondida) e `diary_tag_preferences` (as marcas dele nas etiquetas **do sistema**, pelo `system_code`) — e três campos opcionais: nas sessões, `system_tag_codes` e `tag_ulids` (só quando a sessão tem etiquetas); em cada linha por aluno, `appraisal` (só quando há); em cada objetivo, `worked_in_occurrence_ulids`. Restauro só numa organização **pessoal**, na conta do próprio; numa **instituição** as etiquetas pessoais são `unsupported`, com a razão. Ausente num backup v≤36 ⇒ nada disto, nunca um erro. Um backup v37 é recusado por código anterior (`UnsupportedNewer`). Ver [Etiquetas do diário (schema v37)](#etiquetas-do-di%C3%A1rio-schema-v37) |
 | 36 | `LegacyCompatible` | Como a v35, acrescentando `student_goals` (E13, EE10): os **objetivos individuais que o exportador criou**, ancorados nos seus acompanhamentos (`accompaniment_ulid`), com as **observações** e as **revisões** que ele próprio registou (aninhadas). Só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** cada linha é `unsupported`, com a razão. Ausente num backup v≤35 ⇒ zero objetivos, nunca um erro. Um backup v36 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os objetivos em silêncio. Ver [Objetivos individuais (schema v36)](#objetivos-individuais-schema-v36) |
 | 35 | `LegacyCompatible` | Como a v34, acrescentando, a cada acompanhamento do exportador, as **medidas ancoradas no aluno** nesse acompanhamento (`accompaniments[].measures[]`, E13, incremento F): os campos da medida, o enquadramento legal e a estampa (copiados tal como estão), as disciplinas por ulid, o contexto (`application_context`), as adaptações em aula (`class_guidance`) e as revisões (`reviews[]`). Restauram-se só com o seu acompanhamento — numa organização **pessoal**, na conta do próprio; numa **instituição** são `unsupported`, com a razão. Os responsáveis nomeados não viajam. Ausentes num backup v≤34 ⇒ nenhuma, nunca um erro. Um backup v35 é recusado por código anterior (`UnsupportedNewer`). Ver [Medidas do acompanhamento (schema v35)](#medidas-do-acompanhamento-schema-v35) |
@@ -139,6 +140,7 @@ aqui em vez de repetidos em cada linha da tabela:
 | `accompaniments` | `ulid` | **Novo na v33.** Os acompanhamentos do próprio, com o aluno resolvido **sem precisar de inscrição**. Ver [a secção própria](#acompanhamentos-schema-v33) |
 | `student_goals` (+ `observations[]`, `reviews[]`) | `ulid` | **Novo na v36.** Os objetivos individuais do próprio; o aluno resolve-se pelo acompanhamento-âncora. Ver [a secção própria](#objetivos-individuais-schema-v36) |
 | `diary_tags`, `diary_tag_preferences` | `ulid` / `system_code` | **Novo na v37.** As etiquetas pessoais do diário e as marcas nas do sistema. Ver [a secção própria](#etiquetas-do-di%C3%A1rio-schema-v37) |
+| `pedagogical_resources`, `pedagogical_resource_links` | `ulid` / (recurso, alvo) | **Novo na v43.** Os recursos e estratégias do próprio e as referências a eles nos seus objetivos e sessões. Ver [a secção própria](#banco-de-recursos-e-estrat%C3%A9gias-schema-v43) |
 | `interventions` (+ participantes), `intervention_reviews` | `ulid` | "Estratégias e Medidas". Participantes ligados pelas inscrições já resolvidas. Desde a v31 cada revisão leva também `implementation`, `adequacy` e `decision` (ver a tabela de versões) |
 
 ## Documentos
@@ -1032,6 +1034,50 @@ duas vezes não duplica. Numa **instituição** cada linha é `unsupported`, com
 levam o documento.
 
 Ausente num backup v≤37 ⇒ nenhuma síntese, nunca um erro.
+
+## Banco de recursos e estratégias (schema v43)
+
+> **Número de esquema: 43.** Os números 39–42 ficam para os incrementos que correm em paralelo; o
+> coordenador renumera na integração, se for preciso.
+
+O banco de recursos e estratégias (E13, EE17; ver `docs/domain-model.md` §10.23). **Só viajam os recursos do
+exportador** nesta organização — nunca os que colegas partilharam com a escola, nem os favoritos que ele marcou
+nesses (não são dele, e o destino pode não os ter). Um recurso cujo texto saiu com o encerramento de uma conta
+(título nulo) não viaja. A aplicação não guarda ficheiros: um recurso é só texto e uma ligação.
+
+`pedagogical_resources[]` — doze chaves (`id`, `organization_id` e `user_id` nunca viajam):
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `ulid` | ULID | |
+| `author_email` | texto | O exportador. No restauro tem de ser a conta que importa, senão a linha é `invalid`. |
+| `kind` | `strategy`, `activity`, `material`, `external_link`, `template` | |
+| `title` | texto 1–150 | Obrigatório (espaços repetidos reduzem-se a um). |
+| `description` | texto até 2000, ou `null` | |
+| `url` | texto até 2048, ou `null` | **Só `http://` ou `https://`**, com servidor. Outra coisa (`javascript:`, `data:`, `file:`) recusa a linha inteira. |
+| `source`, `licence_note` | texto até 300, ou `null` | A fonte ou autoria e a nota de licença, escritas pelo próprio. |
+| `tags` | lista de `{facet, value}` | `facet` ∈ `area` (o valor é um código de `GoalArea`), `need`, `competence`, `objective`, `free`; valor até 60. Sem repetições. Nunca um diagnóstico. |
+| `shared`, `archived`, `favourite` | booleanos | |
+
+`pedagogical_resource_links[]` — `{resource_ulid, target, target_ulid}`: `target` é `student_goal` (um objetivo
+de `student_goals`) ou `occurrence` (uma sessão de `timetable_activity_occurrences`; o nome evita «session», que o
+`SecretScanner` recusa). Só referências a recursos **do exportador**, em objetivos que ele criou e sessões que ele
+registou. Uma referência malformada, ou a um recurso que o ficheiro não traz, cai **sem ruído**.
+
+**Instituição**: cada linha de `pedagogical_resources` é `unsupported` («Numa instituição os recursos pessoais da
+biblioteca não se restauram.»), e as referências caem com eles. **Conta pessoal**: o autor primeiro (outra conta
+⇒ `invalid`); o mesmo ulid desta conta, ou um recurso desta conta com o mesmo tipo, título e ligação (sem
+diferença de maiúsculas, o ativo primeiro), é `existing` — as referências do ficheiro passam a apontar para ele;
+um recurso repetido no próprio ficheiro é `invalid`. Um recurso que vinha **partilhado volta privado** (numa conta
+pessoal não há com quem partilhar). O favorito restaura-se com o recurso. **A pré-visualização nunca vê o texto**:
+as linhas do plano levam só o ulid e a classificação.
+
+**Referências**: escrevem-se **depois** dos objetivos e das sessões, e só quando o recurso **e** o alvo foram
+escritos ou encontrados por este restauro — senão a referência cai (nunca uma referência inválida). A ligação é
+única: restaurar duas vezes não duplica nada. O resumo conta `pedagogical_resources_created` e
+`pedagogical_resource_links_created`. **Ordem**: … → objetivos → sínteses → **recursos → referências**.
+
+Um backup v≤42 restaura-se como antes: sem recursos e sem referências.
 
 ## Retificações de classificações (schema v20)
 
