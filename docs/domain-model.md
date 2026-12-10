@@ -1880,7 +1880,9 @@ hoje com o aluno.
 **Esquema** (`2026_12_23_000100_create_student_notebook_entries_table`, aditiva): uma tabela nova, com chave para
 `accompaniments` (entra na lista `$later` de `AccompanimentMigrationTest`). Em MySQL, `CHECK` fecham o tipo, o
 âmbito e a coerência do contexto (turma ⇔ `class_id`, acompanhamento ⇔ `accompaniment_id`, geral ⇔ nenhum). A
-reversão recusa-se com registos gravados, também eliminados (rollback só de código). **Backup v41**: ver
+reversão recusa-se com registos gravados, também eliminados (rollback só de código). A chave para `classes` é RESTRICT e
+entra em `SchoolClassHistory::RELATIONS`: uma turma com registos da caderneta no seu contexto não se elimina em
+definitivo (como com o caderno da turma, eliminar a turma não apaga o que outro professor escreveu). **Backup v41**: ver
 `docs/backup-schema.md` — viajam os registos vivos do exportador; restauram-se numa conta pessoal, para a mesma conta,
 nunca em duplicado; um contexto que o destino não tem passa a «geral».
 

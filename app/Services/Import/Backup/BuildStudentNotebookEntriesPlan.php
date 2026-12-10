@@ -96,7 +96,8 @@ class BuildStudentNotebookEntriesPlan
             ->map(fn ($id): int => (int) $id)
             ->filter()
             ->unique()
-            ->values();
+            ->values()
+            ->all();
         $clones = $this->cloneIndex($knownStudentIds, $actor);
 
         $rows = collect($rowsIn)->map(function (array $row) use ($actor, $existingByUlid, $elsewhere, $studentsByUlid, $studentIdsByUlid, $viaAccompaniment, $clones): array {
@@ -155,12 +156,12 @@ class BuildStudentNotebookEntriesPlan
      * Os registos da conta que restaura, nestes alunos do destino (eliminados incluídos), pela
      * chave natural. O texto é cifrado: compara-se em PHP, nunca numa consulta.
      *
-     * @param  Collection<int, int>  $studentIds
+     * @param  array<int, int>  $studentIds
      * @return Collection<string, int>
      */
-    private function cloneIndex(Collection $studentIds, User $actor): Collection
+    private function cloneIndex(array $studentIds, User $actor): Collection
     {
-        if ($studentIds->isEmpty()) {
+        if ($studentIds === []) {
             return collect();
         }
 
