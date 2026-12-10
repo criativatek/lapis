@@ -81,6 +81,8 @@ class AccompanimentRouteMatrixTest extends TestCase
 
         return [
             'student page' => ['GET', "/acompanhamento/alunos/{$stu}", []],
+            // O horário do aluno (decisão 5): a mesma porta da ficha.
+            'student schedule' => ['GET', "/acompanhamento/alunos/{$stu}/horario", []],
             'edit content' => ['GET', "/acompanhamento/{$acc}/editar", []],
             'update content' => ['PUT', "/acompanhamento/{$acc}", ['purpose' => 'x', 'shared_note' => 'y']],
             'end' => ['POST', "/acompanhamento/{$acc}/terminar", []],
@@ -170,13 +172,13 @@ class AccompanimentRouteMatrixTest extends TestCase
     {
         [$outsider, $own] = $this->personalAccount('Profissional de Fora');
 
-        $this->assertMatrix($outsider, $own, ['student page' => 404, 'edit content' => 404, 'update content' => 404, 'end' => 404]);
+        $this->assertMatrix($outsider, $own, ['student page' => 404, 'student schedule' => 404, 'edit content' => 404, 'update content' => 404, 'end' => 404]);
     }
 
     #[Test]
     public function an_unrelated_member_of_the_same_organization_gets_404(): void
     {
-        $this->assertMatrix($this->unrelated, $this->school, ['student page' => 404, 'edit content' => 404, 'update content' => 404, 'end' => 404]);
+        $this->assertMatrix($this->unrelated, $this->school, ['student page' => 404, 'student schedule' => 404, 'edit content' => 404, 'update content' => 404, 'end' => 404]);
     }
 
     #[Test]
@@ -206,13 +208,13 @@ class AccompanimentRouteMatrixTest extends TestCase
     #[Test]
     public function a_class_teacher_gets_404_on_the_accompaniment_routes_and_reads_only_the_class_block(): void
     {
-        $this->assertMatrix($this->teacher, $this->school, ['student page' => 404, 'edit content' => 404, 'update content' => 404, 'end' => 404]);
+        $this->assertMatrix($this->teacher, $this->school, ['student page' => 404, 'student schedule' => 404, 'edit content' => 404, 'update content' => 404, 'end' => 404]);
     }
 
     #[Test]
     public function an_observer_of_the_class_gets_404_on_the_accompaniment_routes(): void
     {
-        $this->assertMatrix($this->observer, $this->school, ['student page' => 404, 'edit content' => 404, 'update content' => 404, 'end' => 404]);
+        $this->assertMatrix($this->observer, $this->school, ['student page' => 404, 'student schedule' => 404, 'edit content' => 404, 'update content' => 404, 'end' => 404]);
     }
 
     #[Test]
@@ -220,6 +222,7 @@ class AccompanimentRouteMatrixTest extends TestCase
     {
         $this->assertMatrix($this->professional, $this->school, [
             'student page' => 200,
+            'student schedule' => 200,
             'edit content' => 200,
             'update content' => 302,
             // In an institution the professional does not end what was assigned.
@@ -234,7 +237,7 @@ class AccompanimentRouteMatrixTest extends TestCase
 
         $this->actAs($this->head, $this->school)->post("/acompanhamento/{$this->accompaniment->ulid}/terminar")->assertRedirect();
 
-        $this->assertMatrix($this->professional, $this->school, ['student page' => 404, 'edit content' => 404, 'update content' => 404, 'end' => 404]);
+        $this->assertMatrix($this->professional, $this->school, ['student page' => 404, 'student schedule' => 404, 'edit content' => 404, 'update content' => 404, 'end' => 404]);
     }
 
     #[Test]
@@ -268,6 +271,7 @@ class AccompanimentRouteMatrixTest extends TestCase
 
         foreach ([$this->professional, $this->head, $this->teacher, $this->unrelated] as $actor) {
             $this->assertSame(404, $this->statusOf($actor, $this->school, 'GET', "/acompanhamento/alunos/{$forged}"));
+            $this->assertSame(404, $this->statusOf($actor, $this->school, 'GET', "/acompanhamento/alunos/{$forged}/horario"));
             $this->assertSame(404, $this->statusOf($actor, $this->school, 'GET', "/acompanhamento/{$forged}/editar"));
             $this->assertSame(404, $this->statusOf($actor, $this->school, 'PUT', "/acompanhamento/{$forged}", ['purpose' => 'x']));
             $this->assertSame(404, $this->statusOf($actor, $this->school, 'POST', "/acompanhamento/{$forged}/terminar"));

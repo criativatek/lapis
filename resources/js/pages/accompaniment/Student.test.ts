@@ -157,6 +157,29 @@ describe('accompaniment/Student', () => {
         expect(wrapper.text()).toContain('desde 20/09/2026');
     });
 
+    it('opens with the individual profile when the server sends it, and not before', () => {
+        expect(mount(Student, { props: props() }).find('[data-testid="student-profile"]').exists()).toBe(false);
+
+        const wrapper = mount(Student, {
+            props: props({
+                profile: {
+                    grade_levels_label: '7.º ano',
+                    characterisation: { teaches: false, rows: [] },
+                    diary: { from: '2026-09-16', to: '2026-10-15', days: 30, registered: 0, done: 0, partial: 0, not_held: 0, present: 0, partial_presence: 0, absent: 0, last_on: null },
+                    schedule: { week_starts_on: '2026-10-12', lessons: 0, supports: 0, conflicts: 0, hidden_classes: 0 },
+                },
+            }),
+        });
+        const profile = wrapper.get('[data-testid="student-profile"]');
+
+        expect(profile.text()).toContain('Ficha individual');
+        expect(profile.text()).toContain('7.º ano');
+        // A ficha vem antes do resto, e as secções que ela aponta têm a âncora.
+        expect(wrapper.html().indexOf('data-testid="student-profile"')).toBeLessThan(wrapper.html().indexOf('data-testid="section-own"'));
+        expect(wrapper.find('#seccao-medidas').exists()).toBe(true);
+        expect(wrapper.find('#seccao-intervencoes').exists()).toBe(true);
+    });
+
     it('lists the syntheses of the student with the interval, the author and the state, and offers to prepare one', () => {
         const wrapper = mount(Student, {
             props: props({
