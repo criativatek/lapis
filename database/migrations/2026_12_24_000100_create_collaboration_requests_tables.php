@@ -31,7 +31,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (! Schema::hasTable('collaboration_requests')) {
+        // As CHECK só se acrescentam a tabelas acabadas de criar: correr `up()` duas vezes
+        // não as tenta acrescentar de novo (o MySQL recusaria o nome repetido).
+        $created = ! Schema::hasTable('collaboration_requests');
+
+        if ($created) {
             Schema::create('collaboration_requests', function (Blueprint $table): void {
                 $table->id();
                 $table->ulid('ulid')->unique();
@@ -88,7 +92,7 @@ return new class extends Migration
 
         // Listas fechadas e coerência, na base de produção (o SQLite dos testes não as
         // aplica; os pedidos e as ações validam em qualquer motor).
-        if (in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
+        if ($created && in_array(DB::connection()->getDriverName(), ['mysql', 'mariadb'], true)) {
             $responsibilities = "'direct_support','co_teaching','tutoring','class_direction','plan_coordination','consultation'";
             $statuses = "'prepared','sent','accepted','unavailable','alternative_proposed','answered','completed','withdrawn'";
 
