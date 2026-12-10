@@ -239,8 +239,12 @@ class VouchersMysqlGuaranteesTest extends TestCase
         // passes' worth of migrations sitting after vouchers — not just how many
         // exist today. A tight number here is exactly what silently broke the
         // first time a single migration (temporary capability grants) landed
-        // after vouchers with zero margin to spare.
-        for ($passo = 0; $passo < 40; $passo++) {
+        // after vouchers with zero margin to spare — and broke again with a
+        // fixed cap of 40 once 80 migrations sat after vouchers. The cap now
+        // follows the migrations folder: one step per migration, per pass.
+        $limite = 2 * count(glob(database_path('migrations/*.php')) ?: []);
+
+        for ($passo = 0; $passo < $limite; $passo++) {
             if (! $this->scratch()->getSchemaBuilder()->hasTable('vouchers')) {
                 return;
             }

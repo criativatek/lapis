@@ -1110,6 +1110,11 @@ para decisão os contactos dos encarregados de educação, as atividades extraes
 (pela sensibilidade, quando revelam dados de saúde) e a leitura do horário curricular por quem acompanha sem
 lecionar a turma.
 
+**0.237.0 — bases da continuidade pedagógica** (EE19; ordem 6 do ajustamento). A transição é uma decisão,
+não uma cópia: as medidas vindas de trás ficam por rever até uma decisão expressa, os objetivos continuam-se
+um a um como objetivos novos ligados à origem, e a reatribuição só leva o que é institucional. Os rascunhos,
+as etiquetas pessoais e o que nunca foi partilhado ficam com quem os escreveu.
+
 ### 8.9 Decisões de 2026-12-09 (consolidação) — Decidido
 
 Respondem às duas questões deixadas «por decidir» em 0.229.0 e a uma terceira, sobre o aviso de apoio

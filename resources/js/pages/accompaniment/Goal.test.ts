@@ -5,7 +5,7 @@ import type { StudentGoal } from '@/lib/studentGoals';
 import Goal from './Goal.vue';
 import type { Props } from './Goal.vue';
 
-const mocks = vi.hoisted(() => ({ forms: [] as Record<string, unknown>[], router: { delete: vi.fn() } }));
+const mocks = vi.hoisted(() => ({ forms: [] as Record<string, unknown>[], router: { delete: vi.fn(), post: vi.fn() } }));
 
 vi.mock('@inertiajs/vue3', () => ({
     router: mocks.router,
@@ -115,5 +115,27 @@ describe('accompaniment/Goal', () => {
         expect(wrapper.find('[data-testid="goal-status-section"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="goal-observations-section"]').exists()).toBe(false);
         expect(wrapper.text()).toContain('Objetivo de Leitura');
+    });
+
+    it('links a continued goal to its origin and offers to continue a goal of the history only when allowed', async () => {
+        const continued = mount(Goal, {
+            props: props({ continuity: { from: { ulid: 'old', href: '/acompanhamento/objetivos/old' }, continued_in: null, can_continue: false } }),
+        });
+        expect(continued.get('[data-testid="goal-continuity"]').text()).toContain('Continua um objetivo de um acompanhamento anterior');
+        expect(continued.find('[data-testid="goal-continue"]').exists()).toBe(false);
+
+        expect(mount(Goal, { props: props({ continuity: { from: null, continued_in: null, can_continue: false } }) }).find('[data-testid="goal-continuity"]').exists()).toBe(false);
+
+        const history = mount(Goal, { props: props({ goal: goal({ active: false }), continuity: { from: null, continued_in: null, can_continue: true } }) });
+        const button = history.get('[data-testid="goal-continue"]');
+        expect(button.classes()).toContain('min-h-11');
+        await button.trigger('click');
+        expect(mocks.router.post).toHaveBeenCalledWith('/acompanhamento/objetivos/goal-1/continuar', {}, expect.objectContaining({ preserveScroll: true }));
+
+        const done = mount(Goal, {
+            props: props({ goal: goal({ active: false }), continuity: { from: null, continued_in: { ulid: 'new', href: '/acompanhamento/objetivos/new' }, can_continue: false } }),
+        });
+        expect(done.get('[data-testid="goal-continuity"]').text()).toContain('Continuado num objetivo novo');
+        expect(done.find('[data-testid="goal-continue"]').exists()).toBe(false);
     });
 });

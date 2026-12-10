@@ -8,6 +8,7 @@ use App\Models\AuditEvent;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Accompaniment\AccompaniedStudentPayload;
+use App\Services\Accompaniment\AccompanimentContinuity;
 use App\Services\Accompaniment\AccompanimentSyntheses;
 use App\Services\Accompaniment\StudentGoalReader;
 use App\Services\Accompaniment\StudentWeekSchedule;
@@ -64,6 +65,8 @@ class AccompaniedStudentController extends Controller
             // Sínteses de avaliação (E13, decisão 1): as do aluno, de quem o acompanha hoje.
             'syntheses' => app(AccompanimentSyntheses::class)->forStudent($student, $user),
             'synthesisPresets' => app(SynthesisIntervals::class)->presets($this->currentOrganization->get()->today()),
+            // Continuidade (EE19, §10.19): só quando o aluno tem acompanhamentos terminados.
+            'continuity' => app(AccompanimentContinuity::class)->forStudent($student, $user),
         ]);
     }
 

@@ -54,6 +54,8 @@ class AccompanimentOrganizationController extends Controller
             'ended' => $accompaniment->ended_at !== null,
             'can_end' => $accompaniment->ended_at === null,
             'can_edit_terms' => $accompaniment->ended_at === null,
+            // Reatribuir (continuidade, §10.19): terminar e criar para outro profissional.
+            'can_reassign' => Gate::allows('reassign', $accompaniment),
         ]);
 
         return Inertia::render('accompaniment/Organization', [

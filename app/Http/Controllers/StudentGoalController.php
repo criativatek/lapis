@@ -126,7 +126,24 @@ class StudentGoalController extends Controller
             'options' => $this->formOptions(),
             'today' => Accompaniment::tenantToday()->toDateString(),
             'area' => $this->area($user),
+            // Continuidade (§10.19): de onde veio, onde continua, e se se pode continuar.
+            'continuity' => $this->continuityOf($studentGoal, $user),
         ]);
+    }
+
+    /**
+     * @return array{from: array{ulid: string, href: string}|null, continued_in: array{ulid: string, href: string}|null, can_continue: bool}
+     */
+    private function continuityOf(StudentGoal $goal, User $user): array
+    {
+        $from = $goal->continued_from_goal_id === null ? null : $goal->continuedFrom()->first(['id', 'ulid']);
+        $continuedIn = $goal->continuations()->orderByDesc('id')->first(['id', 'ulid']);
+
+        return [
+            'from' => $from === null ? null : ['ulid' => $from->ulid, 'href' => route('accompaniment.goals.show', $from->ulid)],
+            'continued_in' => $continuedIn === null ? null : ['ulid' => $continuedIn->ulid, 'href' => route('accompaniment.goals.show', $continuedIn->ulid)],
+            'can_continue' => $continuedIn === null && Gate::forUser($user)->allows('continue', $goal),
+        ];
     }
 
     public function edit(Request $request, StudentGoal $studentGoal): Response

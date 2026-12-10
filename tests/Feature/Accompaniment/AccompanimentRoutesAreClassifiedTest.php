@@ -40,6 +40,9 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.terms.edit' => 'o titular numa conta pessoal; quem atribui numa instituição — AccompanimentPolicy::updateTerms (404 aos outros)',
         'accompaniment.terms.update' => 'idem — AccompanimentPolicy::updateTerms',
         'accompaniment.end' => 'o próprio numa conta pessoal; o responsável numa instituição — AccompanimentPolicy::end (404 aos outros)',
+        // Reatribuir (continuidade, §10.19): terminar e criar para outro profissional num só ato.
+        'accompaniment.reassign.edit' => 'o responsável de uma instituição, num acompanhamento por terminar — AccompanimentPolicy::reassign (404 aos outros; nunca numa conta pessoal)',
+        'accompaniment.reassign' => 'idem — AccompanimentPolicy::reassign; numa transação, sem copiar nada privado',
         // Apoios e diário (incremento D): as rotas com `{timetableActivity}` e `{timetableActivitySession}`
         // são só do AUTOR — as políticas respondem 404 a todos os outros (o responsável, os
         // professores da turma e quem acompanha o mesmo aluno incluídos). O que os outros leem
@@ -62,6 +65,8 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.measures.reviews.store' => 'idem — StudentMeasureAccess::mayWrite',
         'accompaniment.measures.destroy' => 'idem — StudentMeasureAccess::mayWrite',
         'accompaniment.measures.continue' => 'quem acompanha hoje o aluno, numa medida aberta de um acompanhamento terminado — StudentMeasureAccess::mayContinue (404 aos outros)',
+        // Continuidade (§10.19): a decisão de transição é a revisão de sempre com uma decisão.
+        'accompaniment.measures.transition' => 'quem acompanha hoje o aluno, numa medida aberta de um acompanhamento terminado — StudentMeasureAccess::mayDecideTransition (404 aos outros); uma decisão por transição',
         'interventions.update' => 'quem escreve na turma da medida — SchoolClassPolicy::update; uma medida ancorada no aluno responde 404',
         'interventions.status.update' => 'idem — SchoolClassPolicy::update; ancorada no aluno → 404',
         'interventions.reviews.store' => 'idem — SchoolClassPolicy::update; ancorada no aluno → 404',
@@ -82,6 +87,8 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.goals.reviews.store' => 'idem — StudentGoalPolicy::write; a revisão nunca muda o estado',
         'accompaniment.goals.observations.store' => 'idem — StudentGoalPolicy::write',
         'accompaniment.goals.observations.destroy' => 'idem, e só o autor da observação (404 aos outros)',
+        // Continuidade (§10.19): continuar cria um objetivo NOVO; o original não muda.
+        'accompaniment.goals.continue' => 'quem acompanha hoje o aluno, num objetivo que é história e cujo texto lê — StudentGoalPolicy::continue (404 aos outros; 403 com o motivo a quem só o consulta)',
         // Etiquetas do diário (decisão 4): uma etiqueta PESSOAL é só do seu dono — DiaryTagPolicy
         // responde 404 a todos os outros (o responsável incluído); uma do sistema marca-se (favorita,
         // escondida) por cada um e nunca se edita (403). A matriz está em DiaryTagRouteMatrixTest.

@@ -210,4 +210,10 @@ describe('accompaniment/Student', () => {
         expect(row.text()).toContain('Finalizado');
         expect(section.find('[data-testid="synthesis-open"]').exists()).toBe(true);
     });
+
+    it('shows no continuity panel when the student has no previous accompaniments', () => {
+        const wrapper = mount(Student, { props: props({ continuity: null }) });
+
+        expect(wrapper.find('[data-testid="section-continuity"]').exists()).toBe(false);
+    });
 });

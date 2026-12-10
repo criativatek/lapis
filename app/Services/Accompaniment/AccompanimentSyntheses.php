@@ -4,6 +4,7 @@ namespace App\Services\Accompaniment;
 
 use App\Models\Accompaniment;
 use App\Models\Report;
+use App\Models\ReportStatus;
 use App\Models\ReportType;
 use App\Models\Student;
 use App\Models\User;
@@ -25,6 +26,12 @@ final class AccompanimentSyntheses
         return array_values(Report::query()
             ->where('type', ReportType::AccompanimentSynthesis->value)
             ->where('student_id', $student->getKey())
+            // O rascunho de outro autor cuja âncora terminou não passa para quem chega depois
+            // (continuidade, §10.19 — a mesma regra de ReportPolicy::view).
+            ->where(fn ($query) => $query
+                ->where('status', ReportStatus::Finalized->value)
+                ->orWhere('created_by', $viewer->getKey())
+                ->orWhereIn('accompaniment_id', Accompaniment::query()->current()->select('id')))
             ->with('author:id,name')
             ->orderByDesc('created_at')
             ->orderByDesc('id')

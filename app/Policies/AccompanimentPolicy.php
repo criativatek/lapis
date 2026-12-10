@@ -90,6 +90,24 @@ class AccompanimentPolicy
     }
 
     /**
+     * REATRIBUIR (continuidade, §10.19): terminar este acompanhamento e criar o mesmo, com
+     * outro profissional, num só ato. É a soma das duas competências que já existem — terminar
+     * e atribuir —, por isso só numa instituição e só a quem gere as atribuições. Um
+     * acompanhamento já terminado não se reatribui (atribui-se de novo). 404 aos outros.
+     */
+    public function reassign(User $user, Accompaniment $accompaniment): Response
+    {
+        $organization = $this->organizationOf($accompaniment);
+
+        $allowed = $organization->type === OrganizationType::Institutional
+            && $this->mayManageAssignments($user, $organization)
+            && $accompaniment->ended_at === null
+            && ($accompaniment->ends_on === null || $accompaniment->ends_on->toDateString() >= $organization->today()->toDateString());
+
+        return $allowed ? Response::allow() : Response::denyAsNotFound();
+    }
+
+    /**
      * Escrever a finalidade e a informação partilhada: só quem acompanha, e só
      * enquanto o acompanhamento está em vigor. Nem o responsável que o atribuiu.
      */
