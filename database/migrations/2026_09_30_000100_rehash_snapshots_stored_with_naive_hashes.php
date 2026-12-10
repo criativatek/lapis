@@ -2,6 +2,7 @@
 
 use App\Models\InterimAssessment;
 use App\Models\Report;
+use App\Support\Reporting\SealedReportContent;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Support\Facades\DB;
 
@@ -59,7 +60,8 @@ return new class extends Migration
             ->orderBy('id')
             ->chunkById(200, function ($rows): void {
                 foreach ($rows as $row) {
-                    $document = json_decode((string) $row->document, true);
+                    // Nas duas formas (§10.21): o documento pode já estar cifrado.
+                    $document = SealedReportContent::openJson($row->document);
 
                     if (! is_array($document)) {
                         continue;

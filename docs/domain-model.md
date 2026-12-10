@@ -1354,6 +1354,13 @@ O texto vai para o campo do sumário que já existia, para o professor editar; *
 escreveu sem perguntar (substituir, acrescentar no fim, ou cancelar). O servidor nunca gera nem toca no
 sumário por causa das etiquetas.
 
+**Etiqueta privada, conteúdo intacto.** O sumário composto com uma etiqueta pessoal é **texto do professor**:
+fica como está quando a etiqueta muda de nome, é arquivada ou sai da sessão; viaja inteiro na cópia de segurança
+e volta inteiro no restauro, também quando a etiqueta não se restaura (assinada por outra conta). O
+que é privado é a **etiqueta** — o nome só aparece ao dono; a síntese (§10.17) lê da sessão a observação e os
+próximos passos como sempre e só **conta** as etiquetas pessoais
+(`PersonalTagsKeepPedagogicalContentTest`).
+
 **Apreciação → observação do objetivo.** Para um objetivo trabalhado, com a apreciação escolhida e a sessão
 realizada (com o aluno presente e a data não futura), um toque («Registar no objetivo») cria **uma**
 `StudentGoalObservation` pela ação de sempre (`RecordGoalObservation`), com a **data da sessão** e a ligação
@@ -1489,15 +1496,16 @@ cifrado (`App\Casts\ProtectedReportContent`, `App\Support\Reporting\SealedReport
 | `reports.document` (o documento congelado) | Idem |
 | `reports.title`, `.scope_label`, `.options`, datas, estado | Em claro: é o envelope, sem o nome do aluno nem texto dos registos |
 
-Quem decide é o tipo (`reports.type`) e, nas secções, a chave (`synthesis_*` só existe nas sínteses). **Os
-relatórios de turma não mudam**: texto e JSON em claro, no formato de sempre, sem migração de dados. O **hash**
+As sínteses foram as primeiras; desde a **cifra dos relatórios** (§10.21) o mesmo vale para todos os
+relatórios — também os de turma, com os contributos do professor (`reports.teacher_input`). O **hash**
 do documento finalizado calcula-se sobre o documento **em claro** (`Report::hashFor`), não sobre a cifra (que tem
 um vetor aleatório): continua a provar o conteúdo e a verificar-se em `isIntact()`. Ler pelo modelo devolve sempre
 o texto em claro — ecrã, PDF, Word e exportação pessoal.
 
-**Portabilidade e fim de vida.** Esquema de backup **v38** ([backup-schema.md](backup-schema.md)): só as
-**finalizadas** do exportador, com o documento congelado e o hash (os rascunhos não viajam, como os
-relatórios). No ficheiro o documento vai **em claro**, como os outros textos cifrados do acompanhamento (os
+**Portabilidade e fim de vida.** Esquema de backup **v38** ([backup-schema.md](backup-schema.md)): as
+**finalizadas** do exportador, com o documento congelado e o hash; desde a **v40**, também os **rascunhos do
+próprio exportador** (ancorados nos seus acompanhamentos, com as secções), que se restauram como rascunhos —
+nunca finalizados — e não se duplicam num segundo restauro. No ficheiro o documento e as secções vão **em claro**, como os outros textos cifrados do acompanhamento (os
 objetivos, as observações); o restauro volta a cifrá-lo. Restauro só numa conta pessoal, na mesma conta, copiado
 tal como está; numa instituição não se restauram; um documento alterado no ficheiro recusa-se. No encerramento de
 uma **conta pessoal** perdem o texto (secções dos rascunhos; nas finalizadas o documento passa a um esqueleto,
@@ -1633,8 +1641,11 @@ indicador, se a cópia foi inteira ou só do partilhado).
 
 **Esquema** (`2026_12_20_000100_add_continued_from_goal_id_to_student_goals`, aditiva): uma coluna nula com
 chave `restrict` para `student_goals`. A reversão recusa-se com objetivos continuados gravados (rollback só de
-código). **Backup sem alteração (v38)**: a ligação não viaja; o objetivo novo é um objetivo como os outros e viaja
-com o seu texto, sem a referência à origem.
+código). **Backup v40**: a ligação viaja como `continued_from_goal_ulid` quando a origem também está no ficheiro
+(é do mesmo exportador); no restauro refaz-se pelo ulid depois de escritos todos os objetivos. Uma origem que não
+ficou escrita, de outro aluno ou que fecharia um ciclo fica **sem ligação** (`NULL`) — nunca uma referência
+inválida —, e repetir o restauro não duplica nada. Num ficheiro v≤39 o objetivo novo restaura-se sem a ligação,
+como antes.
 
 **Reatribuição autorizada** (`ReassignAccompaniment`, `AccompanimentPolicy::reassign`). Numa **instituição**, o
 responsável da organização (quem gere as atribuições) termina um acompanhamento vigente e cria o mesmo — a mesma
@@ -1755,8 +1766,8 @@ partilhado, os objetivos e as medidas pelas suas regras e as sínteses **finaliz
   antiga termina com a história e o novo profissional recebe o aluno «por agendar» (acima).
 - *Delegação da reatribuição.* Fica com o responsável, numa só habilidade; a proposta de delegação está acima e
   não se implementou.
-- *A ligação `continued_from_goal_id` no backup pessoal.* Continua sem viajar. Pode acrescentar-se numa versão
-  futura do esquema, se se mostrar útil depois de um restauro.
+- *A ligação `continued_from_goal_id` no backup pessoal.* Viaja desde o esquema v40 (acima e §10.21), sem
+  referências inválidas nem duplicados no restauro.
 
 ### 10.20 Perfil pedagógico, atividades externas e horário curricular (E13, contributo 1, decisão 5 — continuação)
 
@@ -1885,6 +1896,50 @@ numa conta pessoal, para a mesma conta, nunca por cima de um perfil que lá este
 - **Conservação.** Enquanto o aluno estiver inscrito na organização; um ano letivo depois da saída, apaga-se (o
   mesmo prazo que se decidir para a identidade do aluno, §11). Nunca em pesquisas, notificações, emails, títulos
   de página nem `AiContext`.
+
+### 10.21 Cifra dos relatórios
+
+O **conteúdo de todos os relatórios** guarda-se cifrado em repouso — os relatórios de turma, os derivados e as
+sínteses de avaliação (§10.17), com a mesma forma: `App\Casts\ProtectedReportContent` sobre
+`App\Support\Reporting\SealedReportContent`, prefixo `lapis-enc:v1:` (o do sumário protegido).
+
+| Coluna | Forma guardada |
+|---|---|
+| `reports.document` (o documento congelado) | Coluna JSON: **uma string JSON** com o JSON cifrado — continua a ser JSON válido em MySQL |
+| `reports.teacher_input` (os contributos do professor: observação, nota final, dificuldades, alunos a acompanhar com a nota de cada um) | Idem — é texto livre sobre alunos |
+| `report_sections.body`, `.generated_body` | Texto cifrado |
+| `report_sections.data` | Coluna JSON, como `document` |
+| `reports.title`, `.scope_label`, `.options`, `.document_hash`, datas, estado | Em claro: é o envelope |
+
+**Tolerância e cifra progressiva.** Ler pelo modelo devolve sempre o texto em claro, esteja a linha cifrada ou
+**ainda em claro** (as linhas anteriores a esta versão; não há conversão em massa na migração). Uma linha antiga
+cifra-se quando volta a ser guardada: os contributos ao editá-los, as secções ao guardar qualquer coisa nelas
+(também ao regenerar ou ao finalizar). Guardar o mesmo texto não reescreve a cifra. O documento de um relatório
+finalizado não muda pelo modelo (`EDITABLE_AFTER_FINALIZING`): fica como estava até ao comando de cifra. Nenhuma
+consulta filtra nem pesquisa estas colunas em SQL; quem lê em bruto (`UsageSnapshots`, a migração de rehash) abre
+o conteúdo antes de o comparar. O **hash** calcula-se sobre o documento em claro (`Report::hashFor`) e não muda
+com a cifra: `isIntact()` continua a verificar-se, antes e depois.
+
+**Comandos** (`App\Support\Reporting\ReportContentSealing`). Idempotentes, por blocos (`--chunk`, 200 por
+omissão, cada bloco numa transação), com `--dry-run` que só conta; escrevem **só contagens** por tabela — linhas
+lidas, linhas e valores alterados, já na forma pedida, ilegíveis —, nunca conteúdo.
+
+- `php artisan lapis:reports-seal` cifra o que ainda está em claro, finalizados incluídos. O documento cifrado
+  abre-se no mesmo texto: o hash continua certo.
+- `php artisan lapis:reports-unseal` devolve a claro. As **sínteses ficam cifradas** — nasceram cifradas e nenhuma
+  versão que as conheça as lê em claro de outra forma —, exceto com `--include-syntheses`. Um valor que não abre
+  com a chave desta instalação nunca se reescreve: conta-se como ilegível e o comando termina com erro.
+
+**Recuperação.** Uma versão anterior a esta lê o conteúdo cifrado como texto ilegível. Antes de voltar a uma
+dessas versões (rollback de código ou restauro de uma cópia do código), com a aplicação em manutenção, corre-se
+`php artisan lapis:reports-unseal --dry-run` para ver as contagens e depois `php artisan lapis:reports-unseal`
+**imediatamente antes** de trocar o código; se a versão de destino já conhece as sínteses cifradas, não é preciso
+`--include-syntheses`. Depois de voltar a esta versão (ou a uma posterior), `php artisan lapis:reports-seal` cifra
+de novo o que ficou em claro. Seal → unseal → seal deixa o mesmo texto e os mesmos hashes. Sem a `APP_KEY` da
+instalação o conteúdo cifrado não se recupera — como o dos outros textos cifrados.
+
+**Cópia de segurança.** No ficheiro (esquema v40) o conteúdo viaja **em claro**, como os outros textos cifrados
+da exportação pessoal; o restauro volta a cifrá-lo. Os ficheiros anteriores restauram como antes.
 
 ---
 

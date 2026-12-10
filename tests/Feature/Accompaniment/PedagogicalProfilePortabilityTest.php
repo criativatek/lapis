@@ -155,8 +155,8 @@ class PedagogicalProfilePortabilityTest extends TestCase
     {
         $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
 
-        $this->assertSame(39, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(39, $backup['schema_version']);
+        $this->assertSame(40, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(40, $backup['schema_version']);
         $this->assertContains('student_pedagogical_profiles', $backup['capabilities']);
         $this->assertCount(2, $backup['student_pedagogical_profiles']);
 

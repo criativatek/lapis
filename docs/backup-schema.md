@@ -29,8 +29,9 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 39 (atual) | `Supported` | **Perfil pedagógico do aluno** (E13, contributo 1, decisão 5). Como a v38, acrescentando `student_pedagogical_profiles`: os **perfis pedagógicos** dos alunos do ficheiro (os das turmas e os dos acompanhamentos do exportador), **só com as partes que o exportador escreveu por último** — interesses, potencialidades, atividades extraescolares —, com as atividades aninhadas. Restauro só numa organização **pessoal**, na conta do próprio, nunca por cima de um perfil que lá esteja; numa **instituição** são `unsupported`, com a razão; uma atividade de outro tipo que não `extracurricular` cai com um aviso. Ausente num backup v≤38 ⇒ nenhum, nunca um erro. Um backup v39 é recusado por código anterior (`UnsupportedNewer`). Ver [Perfil pedagógico (schema v39)](#perfil-pedag%C3%B3gico-schema-v39) |
-| 38 | `LegacyCompatible` | **Sínteses de avaliação** (E13, contributo 1, decisão 1). Como a v37, acrescentando `accompaniment_syntheses`: as **sínteses de avaliação finalizadas do exportador**, com o documento congelado e o hash (os rascunhos não viajam, como os relatórios). Restauro só numa organização **pessoal**, na conta do próprio, copiado tal como está; numa **instituição** são `unsupported`, com a razão; um documento que não corresponde ao hash recusa-se. Ausente num backup v≤37 ⇒ nenhuma, nunca um erro. Um backup v38 é recusado por código anterior (`UnsupportedNewer`). Ver [Sínteses de avaliação (schema v38)](#s%C3%ADnteses-de-avalia%C3%A7%C3%A3o-schema-v38) |
+| 40 (atual) | `Supported` | **Rascunhos de síntese e continuação dos objetivos** (E13; cifra dos relatórios). Como a anterior, acrescentando: em `accompaniment_syntheses`, o campo `status` (`finalized` ou `draft`) e os **rascunhos de síntese do próprio exportador**, ancorados nos seus acompanhamentos, com as secções (`sections`) — restauram-se **como rascunhos**, nunca finalizados; em cada objetivo, `continued_from_goal_ulid` (só quando a origem também viaja), religado por ulid no fim do restauro ou deixado sem ligação. O conteúdo dos relatórios passa a guardar-se cifrado na base de dados, mas **viaja em claro** no ficheiro e volta a cifrar-se no restauro. Uma linha de síntese sem `status` é uma finalizada (v38); ausente ⇒ nada disto, nunca um erro. Um backup v40 é recusado por código anterior (`UnsupportedNewer`). Ver [Rascunhos de síntese e continuação dos objetivos (schema v40)](#rascunhos-de-s%C3%ADntese-e-continua%C3%A7%C3%A3o-dos-objetivos-schema-v40) |
+| 39 | `LegacyCompatible` | **Perfil pedagógico do aluno** (E13, contributo 1, decisão 5). Como a v38, acrescentando `student_pedagogical_profiles`: os **perfis pedagógicos** dos alunos do ficheiro (os das turmas e os dos acompanhamentos do exportador), **só com as partes que o exportador escreveu por último** — interesses, potencialidades, atividades extraescolares —, com as atividades aninhadas. Restauro só numa organização **pessoal**, na conta do próprio, nunca por cima de um perfil que lá esteja; numa **instituição** são `unsupported`, com a razão; uma atividade de outro tipo que não `extracurricular` cai com um aviso. Ausente num backup v≤38 ⇒ nenhum, nunca um erro. Um backup v39 é recusado por código anterior (`UnsupportedNewer`). Ver [Perfil pedagógico (schema v39)](#perfil-pedag%C3%B3gico-schema-v39) |
+| 38 | `LegacyCompatible` | **Sínteses de avaliação** (E13, contributo 1, decisão 1). Como a v37, acrescentando `accompaniment_syntheses`: as **sínteses de avaliação finalizadas do exportador**, com o documento congelado e o hash (na v38 os rascunhos não viajavam; viajam desde a v40). Restauro só numa organização **pessoal**, na conta do próprio, copiado tal como está; numa **instituição** são `unsupported`, com a razão; um documento que não corresponde ao hash recusa-se. Ausente num backup v≤37 ⇒ nenhuma, nunca um erro. Um backup v38 é recusado por código anterior (`UnsupportedNewer`). Ver [Sínteses de avaliação (schema v38)](#s%C3%ADnteses-de-avalia%C3%A7%C3%A3o-schema-v38) |
 | 37 | `LegacyCompatible` | **Diário com etiquetas** (E13, contributo 1, decisão 4). Como a v36, acrescentando duas coleções — `diary_tags` (as **etiquetas pessoais do exportador**, também as arquivadas, com favorita/escondida) e `diary_tag_preferences` (as marcas dele nas etiquetas **do sistema**, pelo `system_code`) — e três campos opcionais: nas sessões, `system_tag_codes` e `tag_ulids` (só quando a sessão tem etiquetas); em cada linha por aluno, `appraisal` (só quando há); em cada objetivo, `worked_in_occurrence_ulids`. Restauro só numa organização **pessoal**, na conta do próprio; numa **instituição** as etiquetas pessoais são `unsupported`, com a razão. Ausente num backup v≤36 ⇒ nada disto, nunca um erro. Um backup v37 é recusado por código anterior (`UnsupportedNewer`). Ver [Etiquetas do diário (schema v37)](#etiquetas-do-di%C3%A1rio-schema-v37) |
 | 36 | `LegacyCompatible` | Como a v35, acrescentando `student_goals` (E13, EE10): os **objetivos individuais que o exportador criou**, ancorados nos seus acompanhamentos (`accompaniment_ulid`), com as **observações** e as **revisões** que ele próprio registou (aninhadas). Só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** cada linha é `unsupported`, com a razão. Ausente num backup v≤35 ⇒ zero objetivos, nunca um erro. Um backup v36 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os objetivos em silêncio. Ver [Objetivos individuais (schema v36)](#objetivos-individuais-schema-v36) |
 | 35 | `LegacyCompatible` | Como a v34, acrescentando, a cada acompanhamento do exportador, as **medidas ancoradas no aluno** nesse acompanhamento (`accompaniments[].measures[]`, E13, incremento F): os campos da medida, o enquadramento legal e a estampa (copiados tal como estão), as disciplinas por ulid, o contexto (`application_context`), as adaptações em aula (`class_guidance`) e as revisões (`reviews[]`). Restauram-se só com o seu acompanhamento — numa organização **pessoal**, na conta do próprio; numa **instituição** são `unsupported`, com a razão. Os responsáveis nomeados não viajam. Ausentes num backup v≤34 ⇒ nenhuma, nunca um erro. Um backup v35 é recusado por código anterior (`UnsupportedNewer`). Ver [Medidas do acompanhamento (schema v35)](#medidas-do-acompanhamento-schema-v35) |
@@ -146,7 +147,7 @@ aqui em vez de repetidos em cada linha da tabela:
 
 | Coleção | Forma | Notas |
 |---|---|---|
-| `reports` | `ulid` | **Só relatórios `status = Finalized` são alguma vez exportados** — um rascunho recalcula-se a partir dos dados atuais, nunca é um facto congelado. `document`/`document_hash` copiados byte a byte, nunca regenerados — não há nenhuma chamada de IA em todo o pipeline de exportação/importação |
+| `reports` | `ulid` | **Só relatórios `status = Finalized` são alguma vez exportados** — um rascunho recalcula-se a partir dos dados atuais, nunca é um facto congelado. `document`/`document_hash` copiados tal como estão, nunca regenerados — não há nenhuma chamada de IA em todo o pipeline de exportação/importação. Na base de dados o conteúdo guarda-se cifrado (v40, §10.21 do `docs/domain-model.md`); no ficheiro viaja **em claro** e o restauro volta a cifrá-lo |
 
 `ReportSection` (conteúdo de rascunho) e `ReportTemplate`/`ReportLibraryEntry`
 ficam deliberadamente fora desta fatia — o `template_snapshot` de um
@@ -1005,8 +1006,8 @@ Um backup v≤36 restaura-se como antes: sem etiquetas, sem apreciações, sem o
 As sínteses de avaliação (E13, contributo 1, decisão 1; ver `docs/domain-model.md` §10.17) são relatórios do
 motor de relatórios ancorados num aluno acompanhado. Viajam numa coleção própria, `accompaniment_syntheses`
 — **nunca** em `reports`, que continua a ser só dos relatórios das turmas (uma linha de `reports` com o tipo
-`accompaniment_synthesis` é recusada). **Só as finalizadas do exportador**, como os relatórios: o rascunho é
-trabalho em curso e não viaja. Nunca as de outro profissional.
+`accompaniment_synthesis` é recusada). **Só as finalizadas do exportador**, como os relatórios: na v38 o rascunho
+não viajava (desde a v40 viaja o do próprio — ver [schema v40](#rascunhos-de-s%C3%ADntese-e-continua%C3%A7%C3%A3o-dos-objetivos-schema-v40)). Nunca as de outro profissional.
 
 `accompaniment_syntheses[]` — treze chaves (`id`, `organization_id`, `student_id` e ids de utilizadores nunca
 viajam):
@@ -1069,6 +1070,41 @@ funde nem se escreve por cima), e restaurar duas vezes não duplica. O perfil re
 **instituição** cada linha é `unsupported`, com a razão. As linhas do plano nunca levam texto.
 
 Ausente num backup v≤38 ⇒ nenhum perfil, nunca um erro.
+
+## Rascunhos de síntese e continuação dos objetivos (schema v40)
+
+**Rascunhos de síntese.** A coleção `accompaniment_syntheses` ganha `status`. Uma linha `finalized` é a da v38,
+tal e qual; uma linha **sem** `status` lê-se como `finalized` (ficheiros v38). Uma linha `draft` é um **rascunho
+do próprio exportador** (criado por ele, ancorado num acompanhamento dele) — nunca o de outro profissional:
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `ulid`, `accompaniment_ulid`, `author_email`, `title`, `scope_label`, `starts_on`, `ends_on`, `created_at`, `based_on_ulid` | como na v38 | |
+| `status` | `draft` | |
+| `preset` | texto ou `null` | o intervalo escolhido (`SynthesisIntervals::PRESETS`) |
+| `sections[]` | lista (1 a 7) | `key` (`synthesis_*`, sem repetir), `heading` (≤200), `position`, `included`, `edited`, `body` e `generated_body` (texto ou `null`, **em claro**), `data` (objeto ou `null`), `sources` (lista de códigos ou `null`) |
+
+Um rascunho **nunca** leva `document` nem `document_hash`: uma linha `draft` com eles é recusada, como a que
+tem campos em falta ou inválidos («Rascunho de síntese com campos em falta ou inválidos.» — a razão nunca
+leva o texto). **Restauro:** como as finalizadas (só numa organização pessoal, na conta do próprio; numa
+instituição `unsupported`, com a razão), mas o rascunho **volta rascunho** — com as secções como estavam (o
+texto editado também), a data de criação do ficheiro e o conteúdo cifrado na base de dados; nunca se
+finaliza nem regenera no restauro. O mesmo ulid, ou o mesmo rascunho da mesma conta (âncora, intervalo e data
+de criação), é `existing`: restaurar duas vezes não duplica.
+
+**Continuação dos objetivos.** Cada objetivo pode levar `continued_from_goal_ulid` — o objetivo de que este é a
+continuação (§10.19 do `docs/domain-model.md`), só quando a origem **também** viaja no ficheiro (é do mesmo
+exportador). Um ulid malformado, ou igual ao do próprio objetivo, lê-se como sem ligação. No restauro, a ligação
+refaz-se **depois** de escritos todos os objetivos, pelo ulid: origem que não ficou escrita nem existia, de outro
+aluno, ou que fecharia um ciclo ⇒ fica **sem ligação** (`NULL`), nunca uma referência inválida; repetir o
+restauro não duplica nada.
+
+**Relatórios cifrados em repouso.** Desde esta versão o conteúdo de todos os relatórios (documento, secções e
+contributos do professor) guarda-se cifrado na base de dados (`docs/domain-model.md` §10.21). O ficheiro de cópia
+leva-o **em claro**, como os outros textos cifrados; o restauro volta a cifrá-lo. O `document_hash` calcula-se
+sobre o texto em claro e não muda com a cifra.
+
+Ausente num backup v≤38 ⇒ nenhum rascunho e nenhuma continuação, nunca um erro.
 
 ## Retificações de classificações (schema v20)
 
