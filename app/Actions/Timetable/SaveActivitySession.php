@@ -17,6 +17,7 @@ use App\Models\TimetableActivitySessionParticipant;
 use App\Models\TimetableActivitySessionStatus;
 use App\Models\User;
 use App\Services\Accompaniment\AccompaniedMeasures;
+use App\Services\Accompaniment\PedagogicalResourceLinks;
 use App\Services\Accompaniment\StudentGoalReader;
 use App\Services\Audit\AuditLog;
 use App\Services\Timetable\ActivityOccurrences;
@@ -80,6 +81,7 @@ final class SaveActivitySession
         private readonly AccompaniedMeasures $measures,
         private readonly StudentGoalReader $goals,
         private readonly RecordGoalObservation $observations,
+        private readonly PedagogicalResourceLinks $resources,
     ) {}
 
     /**
@@ -242,6 +244,8 @@ final class SaveActivitySession
         $rescheduled = $this->syncReschedule($session, $activity, $status, $details);
         $this->syncInterventions($session, $details);
         $counts['tags'] = $this->syncTags($session, $details);
+        // Os recursos referidos (EE17): do autor ou partilhados com a escola; os que já estavam ficam.
+        $counts['resources'] = $this->resources->syncSession($session, $details->resourceUlids);
         $diary = $this->syncWorkedGoals($session, $details, $status);
         $counts['worked_goals'] = $diary['worked_goals'];
         $counts['goal_observations'] = $diary['goal_observations'];
@@ -682,7 +686,7 @@ final class SaveActivitySession
     }
 
     /**
-     * @param  array{participants: int, absent: int, partial: int, notes: int, shared: int, appraisals: int, tags: int, worked_goals: int, goal_observations: int}  $counts
+     * @param  array{participants: int, absent: int, partial: int, notes: int, shared: int, appraisals: int, tags: int, resources: int, worked_goals: int, goal_observations: int}  $counts
      */
     private function auditChange(
         TimetableActivitySession $session,

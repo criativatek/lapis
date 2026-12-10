@@ -105,6 +105,15 @@ final class StudentReadingTable
 
     public const DIARY_SYSTEM_TAGS = 'diary_system_tags';
 
+    // Banco de recursos e estratégias (EE17; §10.24) — PedagogicalResourceLibrary,
+    // PedagogicalResourceLinks. Um recurso não é sobre um aluno; estas linhas dizem o que se lê de
+    // um recurso POR CAUSA de uma referência num objetivo ou numa sessão do aluno.
+    public const RESOURCES_PRIVATE = 'resources_private';
+
+    public const RESOURCES_GOAL_REFERENCES = 'resources_goal_references';
+
+    public const RESOURCES_SESSION_REFERENCES = 'resources_session_references';
+
     // Medidas ancoradas no aluno, num acompanhamento (incremento F; D6, D7, D8).
     public const ANCHORED_MEASURES = 'anchored_measures';
 
@@ -197,6 +206,9 @@ final class StudentReadingTable
         self::STUDENT_NOTEBOOK_PRIVATE_OF_OTHERS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Um registo da caderneta marcado «Só eu» é do autor: ninguém mais o lê — nem quem acompanha, nem os professores da turma, nem o responsável da organização. Ninguém edita nem elimina o registo de outra pessoa.'],
         self::COLLABORATION_REQUESTS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Um pedido de colaboração lê-o quem é PARTE dele — quem o fez, o membro nomeado, quem detém hoje a responsabilidade pedida enquanto está por assumir, e quem o assumiu —: o conteúdo do pedido (tipo, finalidade, observações, estratégias já tentadas, prazo), os eventos com as notas, a identificação do aluno e o rótulo do contexto. Lecionar a turma ou acompanhar o aluno sem ser parte do pedido não dá a sua leitura (404), e o responsável da organização também não o lê.'],
         self::COLLABORATION_NO_NEW_ACCESS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Receber um pedido de colaboração não abre nada do aluno além da identificação e do rótulo do contexto: as medidas, os resultados, os registos, o diário, a ficha e o horário continuam a decidir-se em StudentAccess. A medida de onde o pedido partiu só a vê quem o fez. Deixar de lecionar a turma, terminar o acompanhamento ou sair da organização corta as ações novas no pedido seguinte; a história e a autoria ficam.'],
+        self::RESOURCES_PRIVATE => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Um recurso do banco de recursos e estratégias é privado do seu dono: nem o responsável da organização nem os colegas o leem na biblioteca (404), salvo se o dono o partilhou com a escola — e então só leitura, com o nome do autor. Nada privado se partilha sozinho.'],
+        self::RESOURCES_GOAL_REFERENCES => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Os recursos REFERIDOS num objetivo: quem lê o objetivo por inteiro (quem acompanha hoje o aluno; da história, só o autor) vê o título, o tipo e a ligação de cada um, por causa da referência — mesmo que o recurso seja privado de um colega. Nunca a descrição, a fonte nem as etiquetas. Retirar a referência acaba com isso no pedido seguinte; arquivar o recurso não. Os professores da turma não os leem, nem num objetivo partilhado.'],
+        self::RESOURCES_SESSION_REFERENCES => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Os recursos referidos numa sessão do diário são do autor, como o sumário e as etiquetas: quem acompanha lê a fatia do aluno, não o registo da sessão.'],
     ];
 
     public static function accompanyingMayRead(string $type): bool

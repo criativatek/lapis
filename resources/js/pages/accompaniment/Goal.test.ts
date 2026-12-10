@@ -73,6 +73,28 @@ describe('accompaniment/Goal', () => {
         mocks.forms.length = 0;
     });
 
+    it('shows the referenced library resources: title, kind and a safe link, nothing else', () => {
+        const wrapper = mount(Goal, {
+            props: props({
+                goal: goal({
+                    resources: [
+                        { ulid: 'r1', title: 'Pictogramas da rotina', kind: 'material', kind_label: 'Material', url: 'https://exemplo.test/p', archived: false, private: true, own: false },
+                        { ulid: 'r2', title: 'Jogo antigo', kind: 'activity', kind_label: 'Atividade', url: 'javascript:alert(1)', archived: true, private: false, own: true },
+                    ],
+                }),
+            }),
+        });
+
+        const block = wrapper.get('[data-testid="goal-resources"]');
+        const links = block.findAll('a');
+        expect(links).toHaveLength(1);
+        expect(links[0].attributes('href')).toBe('https://exemplo.test/p');
+        expect(links[0].attributes('rel')).toBe('noopener noreferrer');
+        expect(block.text()).toContain('Material');
+        expect(block.text()).toContain('Jogo antigo');
+        expect(block.text()).toContain('arquivado');
+    });
+
     it('keeps the title generic and shows the three readings of each observation separately', () => {
         const wrapper = mount(Goal, { props: props() });
 

@@ -336,6 +336,12 @@ class ValidateBackupPayload
         // events. Absent in a backup ≤41: zero rows, never an error.
         $canonical['collaboration_requests'] = app(ValidateCollaborationRequestRows::class)->validate($decoded, $rowIssues);
 
+        // Schema v43 (E13, EE17) — the exporter's own resources and strategies and the references to
+        // them in the exporter's goals and sessions. Absent in a backup ≤42: zero rows, never an error.
+        $resources = app(ValidatePedagogicalResourceRows::class)->validate($decoded, $rowIssues);
+        $canonical['pedagogical_resources'] = $resources['pedagogical_resources'];
+        $canonical['pedagogical_resource_links'] = $resources['pedagogical_resource_links'];
+
         // Schema v19 — the exporter's own per-session records of those
         // activities. Absent in a backup ≤18: `?? []`, zero rows, never an error.
         $canonical['timetable_activity_occurrences'] = $this->validTimetableActivitySessionRows($decoded, $rowIssues);

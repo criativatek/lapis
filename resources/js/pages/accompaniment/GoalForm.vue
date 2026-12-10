@@ -6,9 +6,11 @@ import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue'
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import ResourcePicker from '@/components/resources/ResourcePicker.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import type { ResourceReference } from '@/lib/pedagogicalResources';
 import { isNumericIndicator } from '@/lib/studentGoals';
 import type { Option, StudentGoal } from '@/lib/studentGoals';
 
@@ -22,6 +24,10 @@ import type { Option, StudentGoal } from '@/lib/studentGoals';
  * Sem quantificação artificial: o indicador por omissão é «sem indicador (narrativa)»; a
  * unidade só existe na frequência e o valor-alvo só nos indicadores numéricos. O servidor
  * valida tudo (StudentGoalRules).
+ *
+ * RECURSOS DA BIBLIOTECA (EE17): nas estratégias, referem-se recursos do banco de recursos e
+ * estratégias. Quem lê o objetivo vê o título, o tipo e a ligação de cada um; referir um recurso
+ * PRIVADO pede confirmação antes.
  */
 export type Suggestion = { text: string; source: string };
 
@@ -57,10 +63,13 @@ const form = useForm({
     responsibles: [...props.defaults.responsibles],
 });
 
+// Os recursos referidos: guardam-se os objetos para os mostrar; vão para o servidor só os ulids.
+const resources = ref<ResourceReference[]>([...(goal?.resources ?? [])]);
+
 // Em edição, os detalhes abrem se já houver algum preenchido; na criação começa-se pela descrição.
 const details = ref(
     props.mode === 'edit' &&
-        Boolean(goal?.area || goal?.initial_situation || goal?.expected_outcome || goal?.due_on || goal?.strategies || goal?.monitoring_criteria || goal?.shared || goal?.indicator.type !== 'narrative'),
+        Boolean(goal?.area || goal?.initial_situation || goal?.expected_outcome || goal?.due_on || goal?.strategies || goal?.monitoring_criteria || goal?.shared || goal?.indicator.type !== 'narrative' || (goal?.resources ?? []).length > 0),
 );
 
 const suggestionArea = ref<string>(props.suggestionFilters.area ?? '');
@@ -97,6 +106,7 @@ function submit(): void {
         ...data,
         indicator_unit: data.indicator_type === 'frequency' ? data.indicator_unit : '',
         indicator_target: isNumericIndicator(data.indicator_type) ? data.indicator_target : '',
+        resources: resources.value.map((resource) => resource.ulid),
     }));
 
     if (props.mode === 'create') {
@@ -202,6 +212,14 @@ const cancelHref = computed(() => (props.mode === 'edit' && goal ? `/acompanhame
                     <p class="text-xs text-muted-foreground">{{ field.help }}</p>
                     <InputError :message="form.errors[field.key]" />
                 </div>
+
+                <ResourcePicker
+                    v-model="resources"
+                    warn-private
+                    note="Quem lê este objetivo — os profissionais que acompanham hoje o aluno — vê o título, o tipo e a ligação dos recursos referidos. Os professores da turma não os veem."
+                    private-notice="Ao referi-lo neste objetivo, quem lê o objetivo passa a ver o título, o tipo e a ligação. A descrição, a fonte e as etiquetas continuam só suas."
+                    :error="(form.errors as Record<string, string | undefined>).resources"
+                />
 
                 <fieldset class="space-y-3 rounded-lg border border-border p-3">
                     <legend class="px-1 text-sm font-medium">Indicador</legend>

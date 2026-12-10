@@ -8,6 +8,7 @@ use App\Models\GoalAutonomyLevel;
 use App\Models\GoalIndicatorType;
 use App\Models\GoalPerformance;
 use App\Models\GoalScaleLevel;
+use App\Models\PedagogicalResource;
 use App\Models\StudentGoal;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
@@ -51,6 +52,9 @@ final class StudentGoalRules
             'share_with_class_teachers' => ['nullable', 'boolean'],
             'responsibles' => ['nullable', 'array', 'max:20'],
             'responsibles.*' => ['integer'],
+            // Banco de recursos e estratégias (EE17): os recursos referidos (ausente = não mexer).
+            'resources' => ['sometimes', 'array', 'max:'.PedagogicalResource::LINKS_MAX],
+            'resources.*' => ['string', 'size:26'],
         ]);
 
         $validator->after(function (ValidatorInstance $validator) use ($request, $type, $existing): void {

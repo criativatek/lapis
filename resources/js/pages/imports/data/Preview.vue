@@ -180,6 +180,7 @@ const domainGroups: {
             { key: 'student_pedagogical_profiles', label: 'Perfis pedagógicos' },
             { key: 'student_notebook_entries', label: 'Caderneta pedagógica' },
             { key: 'collaboration_requests', label: 'Pedidos de colaboração' },
+            { key: 'pedagogical_resources', label: 'Recursos e estratégias da biblioteca' },
             { key: 'timetable_activities', label: 'Outras atividades' },
             {
                 key: 'timetable_activity_occurrences',
@@ -298,6 +299,8 @@ const summaryGroups: {
                 key: 'student_notebook_entries_created',
                 label: 'Registos da caderneta pedagógica',
             },
+            { key: 'pedagogical_resources_created', label: 'Recursos e estratégias da biblioteca' },
+            { key: 'pedagogical_resource_links_created', label: 'Recursos referidos em objetivos e sessões' },
             {
                 key: 'timetable_activities_created',
                 label: 'Outras atividades do horário',

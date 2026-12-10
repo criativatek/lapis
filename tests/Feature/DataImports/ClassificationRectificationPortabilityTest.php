@@ -84,8 +84,8 @@ class ClassificationRectificationPortabilityTest extends TestCase
     {
         $json = $this->sourceBackupJson();
 
-        $this->assertSame(42, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(42, $json['schema_version']);
+        $this->assertSame(43, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(43, $json['schema_version']);
 
         $ana = $this->rowsOf($json, 'Ana');
         $this->assertCount(3, $ana);

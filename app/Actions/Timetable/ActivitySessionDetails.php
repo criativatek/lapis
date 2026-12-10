@@ -20,6 +20,9 @@ use App\Models\SessionPresence;
  * etiquetas da sessão; por aluno, a apreciação (`appraisal`), os objetivos trabalhados
  * (`goals`, `null`/ausente = não mexer) e os objetivos em que a apreciação se REGISTA como
  * observação (`record_goals`, um toque por objetivo — nunca automático).
+ *
+ * BANCO DE RECURSOS E ESTRATÉGIAS (EE17, §10.24): `resourceUlids` (`null` = não mexer) são os
+ * recursos referidos na sessão — do autor ou partilhados com a escola.
  */
 final readonly class ActivitySessionDetails
 {
@@ -28,6 +31,7 @@ final readonly class ActivitySessionDetails
      * @param  list<string>|null  $interventionUlids
      * @param  array{date: string, starts_at: string, ends_at: string}|null  $reschedule
      * @param  list<string>|null  $tagUlids
+     * @param  list<string>|null  $resourceUlids
      */
     public function __construct(
         public bool $nextStepsGiven = false,
@@ -40,6 +44,7 @@ final readonly class ActivitySessionDetails
         public array $participants = [],
         public ?array $interventionUlids = null,
         public ?array $tagUlids = null,
+        public ?array $resourceUlids = null,
     ) {}
 
     /**
@@ -51,6 +56,7 @@ final readonly class ActivitySessionDetails
             || $this->participants !== []
             || ($this->durationGiven && $this->durationMinutes !== null)
             || ($this->interventionUlids !== null && $this->interventionUlids !== [])
-            || ($this->tagUlids !== null && $this->tagUlids !== []);
+            || ($this->tagUlids !== null && $this->tagUlids !== [])
+            || ($this->resourceUlids !== null && $this->resourceUlids !== []);
     }
 }

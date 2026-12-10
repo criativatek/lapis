@@ -7,7 +7,19 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (42) is what GenerateDataExport writes today. Version 42 (E14 — collaboration requests, first
+ * CURRENT (43) is what GenerateDataExport writes today. Version 43 (E13, EE17 — the bank of resources
+ * and strategies) adds two collections. `pedagogical_resources`: the exporter's OWN resources in the
+ * organization (`ulid`, `author_email`, `kind`, `title`, `description`, `url` — http/https only —,
+ * `source`, `licence_note`, `tags[]` of `{facet, value}`, `shared`, `archived`, `favourite`), never a
+ * colleague's; `pedagogical_resource_links`: the references to THOSE resources in the exporter's own
+ * goals (`target = student_goal`) and diary sessions (`target = occurrence`), by ulid
+ * (`resource_ulid`, `target`, `target_ulid`). Restorable only into a PERSONAL organization, for the
+ * same account (a resource that was shared comes back private); in an institution every resource row is
+ * `unsupported`, with the reason. Same ulid of this account, or the same kind + title + link, is
+ * `existing` (never duplicated). A reference is restored only when BOTH the resource and its target were
+ * written or found by the same restore, otherwise it is dropped — never an invalid reference. Absent in
+ * a backup ≤42 ⇒ none of it, never an error; v43 is refused by earlier code (unsupported newer).
+ * Version 42 (E14 — collaboration requests, first
  * version) adds the `collaboration_requests` collection: the exporter's OWN EXTERNAL requests (prepared in a
  * personal account, never sent by the app) — `ulid`, `author_email`, the context (`accompaniment_ulid`, carried
  * in `accompaniments`, OR `class_ulid` + `student_ulid`, carried in `classes` and `students`), `kind`,
@@ -308,7 +320,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 42;
+    public const int CURRENT = 43;
 
     public const int MINIMUM_SUPPORTED = 2;
 

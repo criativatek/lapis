@@ -184,6 +184,21 @@ class StudentGoal extends Model
     }
 
     /**
+     * Os recursos do banco de recursos e estratégias REFERIDOS neste objetivo (EE17, §10.24): quem
+     * lê o objetivo por inteiro vê o título, o tipo e a ligação de cada um, por causa da
+     * referência. Pela ordem em que foram escolhidos.
+     *
+     * @return BelongsToMany<PedagogicalResource, $this>
+     */
+    public function resources(): BelongsToMany
+    {
+        return $this->belongsToMany(PedagogicalResource::class, 'student_goal_resources', 'student_goal_id', 'pedagogical_resource_id')
+            ->withTimestamps()
+            ->withPivot('added_by')
+            ->orderBy('student_goal_resources.id');
+    }
+
+    /**
      * ATIVO: a âncora está em vigor. Um objetivo de um acompanhamento terminado é
      * história — consulta-se, não se escreve.
      */

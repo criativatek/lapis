@@ -161,6 +161,19 @@ class TimetableActivitySession extends Model
     }
 
     /**
+     * Os recursos do banco de recursos e estratégias REFERIDOS na sessão (EE17, §10.24). Só o
+     * autor os lê, como o sumário e as etiquetas.
+     *
+     * @return BelongsToMany<PedagogicalResource, $this>
+     */
+    public function resources(): BelongsToMany
+    {
+        return $this->belongsToMany(PedagogicalResource::class, 'timetable_activity_session_resources', 'timetable_activity_session_id', 'pedagogical_resource_id')
+            ->withTimestamps()
+            ->orderBy('timetable_activity_session_resources.id');
+    }
+
+    /**
      * Os objetivos individuais TRABALHADOS na sessão, de cada aluno participante — escolhidos,
      * nunca pré-selecionados. O aluno é o do objetivo.
      *
@@ -209,7 +222,8 @@ class TimetableActivitySession extends Model
             || $this->rescheduled_from_id !== null
             || $this->has_participants
             || trim((string) $this->next_steps) !== ''
-            || ($this->exists && DB::table('timetable_activity_session_tags')->where('timetable_activity_session_id', $this->getKey())->exists());
+            || ($this->exists && DB::table('timetable_activity_session_tags')->where('timetable_activity_session_id', $this->getKey())->exists())
+            || ($this->exists && DB::table('timetable_activity_session_resources')->where('timetable_activity_session_id', $this->getKey())->exists());
     }
 
     /**
@@ -225,6 +239,9 @@ class TimetableActivitySession extends Model
                 // Pela tabela de ligação, sem o âmbito das etiquetas: corre também sem organização resolvida.
                 ->orWhereExists(fn ($tags) => $tags->select(DB::raw(1))->from('timetable_activity_session_tags')
                     ->whereColumn('timetable_activity_session_tags.timetable_activity_session_id', 'timetable_activity_sessions.id'))
+                // Os recursos referidos (EE17) contam como as etiquetas.
+                ->orWhereExists(fn ($resources) => $resources->select(DB::raw(1))->from('timetable_activity_session_resources')
+                    ->whereColumn('timetable_activity_session_resources.timetable_activity_session_id', 'timetable_activity_sessions.id'))
                 ->orWhere(function (Builder $text): void {
                     $text->whereNotNull('summary')->where('summary', '!=', '');
                 })
@@ -245,6 +262,8 @@ class TimetableActivitySession extends Model
             ->where('has_participants', false)
             ->whereNotExists(fn ($tags) => $tags->select(DB::raw(1))->from('timetable_activity_session_tags')
                 ->whereColumn('timetable_activity_session_tags.timetable_activity_session_id', 'timetable_activity_sessions.id'))
+            ->whereNotExists(fn ($resources) => $resources->select(DB::raw(1))->from('timetable_activity_session_resources')
+                ->whereColumn('timetable_activity_session_resources.timetable_activity_session_id', 'timetable_activity_sessions.id'))
             ->where(function (Builder $inner): void {
                 $inner->whereNull('summary')->orWhere('summary', '');
             })

@@ -5,6 +5,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
 import DiaryTagPicker from '@/components/activity-sessions/DiaryTagPicker.vue';
 import InputError from '@/components/InputError.vue';
+import ResourcePicker from '@/components/resources/ResourcePicker.vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -25,6 +26,7 @@ import {
     summaryMergeDecision,
 } from '@/lib/diaryTags';
 import type { DiaryTagLibrary, DiaryTagOption, SessionAppraisalValue } from '@/lib/diaryTags';
+import type { ResourceReference } from '@/lib/pedagogicalResources';
 import {
     clearSupportSessionDraft,
     readSupportSessionDraft,
@@ -82,6 +84,7 @@ const errors = ref<Record<string, string>>({});
 
 function initialState(): SupportSessionDraft & {
     tag_ulids: string[];
+    resources: ResourceReference[];
     participantsOpen: Record<string, boolean>;
     detailsOpen: Record<string, boolean>;
 } {
@@ -112,6 +115,7 @@ function initialState(): SupportSessionDraft & {
         participants,
         measure_ulids: [...props.session.measure_ulids],
         tag_ulids: (props.session.tags ?? []).map((tag) => tag.ulid),
+        resources: [...(props.session.resources ?? [])],
         reason: props.session.not_held_reason ?? '',
         reschedule: {
             on: false,
@@ -161,6 +165,7 @@ function restoreDraft(): void {
     form.reason = draft.reason ?? form.reason;
     form.reschedule = draft.reschedule ?? form.reschedule;
     form.tag_ulids = draft.tag_ulids ?? form.tag_ulids;
+    form.resources = draft.resources ?? form.resources;
 
     for (const [student, state] of Object.entries(draft.participants ?? {})) {
         if (form.participants[student] !== undefined) {
@@ -410,6 +415,11 @@ function payload(action: ActivitySessionAction): RequestPayload {
         data.tags = form.tag_ulids;
     }
 
+    // Os recursos referidos (EE17): só quando mudaram.
+    if (form.resources.map((resource) => resource.ulid).join() !== (props.session.resources ?? []).map((resource) => resource.ulid).join()) {
+        data.resources = form.resources.map((resource) => resource.ulid);
+    }
+
     if (action === 'not_held') {
         data.not_held_reason = form.reason;
 
@@ -520,6 +530,16 @@ const hasStudents = computed(() => props.session.participants.length > 0);
                 @created="onTagCreated"
             />
             <InputError :message="errors.tags" />
+        </section>
+
+        <!-- Os recursos da biblioteca usados na sessão (EE17): o painel pede-os só quando se abre. -->
+        <section v-if="hasLibrary" class="space-y-2" data-testid="support-resources">
+            <ResourcePicker
+                v-model="form.resources"
+                note="Só você vê os recursos referidos nesta sessão, como o sumário."
+                :disabled="impersonating"
+                :error="errors.resources"
+            />
         </section>
 
         <section v-if="hasStudents" class="space-y-2" aria-labelledby="support-students">

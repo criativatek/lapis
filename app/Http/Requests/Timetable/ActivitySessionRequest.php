@@ -96,16 +96,19 @@ class ActivitySessionRequest extends FormRequest
             'interventions.*' => ['string', 'size:26'],
             'tags' => ['sometimes', 'array', 'max:20'],
             'tags.*' => ['string', 'size:26'],
+            // Banco de recursos e estratégias (EE17): os recursos referidos na sessão.
+            'resources' => ['sometimes', 'array', 'max:20'],
+            'resources.*' => ['string', 'size:26'],
         ];
 
         // As etiquetas, a apreciação e os objetivos trabalhados são do diário do Acompanhamento:
         // pelas rotas das «outras atividades» (módulo das aulas) recusam-se.
         if (! $this->routeIs('accompaniment.*')) {
-            foreach (['tags', 'participants.*.appraisal', 'participants.*.goals', 'participants.*.record_goals'] as $field) {
+            foreach (['tags', 'resources', 'participants.*.appraisal', 'participants.*.goals', 'participants.*.record_goals'] as $field) {
                 $rules[$field] = ['prohibited'];
             }
 
-            unset($rules['tags.*'], $rules['participants.*.goals.*'], $rules['participants.*.record_goals.*']);
+            unset($rules['tags.*'], $rules['resources.*'], $rules['participants.*.goals.*'], $rules['participants.*.record_goals.*']);
         }
 
         if ($this->route('timetableActivitySession') instanceof TimetableActivitySession) {
@@ -143,6 +146,7 @@ class ActivitySessionRequest extends FormRequest
             'participants.*.observation' => 'comentário',
             'participants.*.appraisal' => 'apreciação',
             'tags' => 'etiquetas',
+            'resources' => 'recursos',
         ];
     }
 
@@ -221,6 +225,7 @@ class ActivitySessionRequest extends FormRequest
             participants: $participants,
             interventionUlids: array_key_exists('interventions', $validated) ? array_values(array_map('strval', (array) $validated['interventions'])) : null,
             tagUlids: array_key_exists('tags', $validated) ? array_values(array_unique(array_map('strval', (array) $validated['tags']))) : null,
+            resourceUlids: array_key_exists('resources', $validated) ? array_values(array_unique(array_map('strval', (array) $validated['resources']))) : null,
         );
     }
 

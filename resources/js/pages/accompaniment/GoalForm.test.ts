@@ -73,6 +73,28 @@ describe('accompaniment/GoalForm', () => {
         }
     });
 
+    it('offers the library resources in the details and sends only their ulids', async () => {
+        const goal = {
+            ulid: 'goal-1', active: true, full: true, can_write: true, area: null, area_label: null, starts_on: '2026-09-20', due_on: null,
+            overdue: false, status: 'in_progress', status_label: 'Em curso', status_changed_on: null, shared: false, author: 'Você',
+            indicator: { type: 'narrative', label: 'Narrativa', unit: null, target: null, target_label: null }, observations_count: 0,
+            description: 'Ler.', strategies: null, initial_situation: null, expected_outcome: null, monitoring_criteria: null,
+            responsibles: [], responsible_ids: [], observations: [], reviews: [],
+            resources: [{ ulid: 'r1', title: 'Pictogramas', kind: 'material', kind_label: 'Material', url: null, archived: false, private: true, own: true }],
+        } as StudentGoal;
+        const wrapper = mount(GoalForm, { props: props({ mode: 'edit', goal }) });
+
+        // Com recursos referidos, os detalhes abrem já.
+        const picker = wrapper.get('[data-testid="resource-picker"]');
+        expect(picker.text()).toContain('Pictogramas');
+        expect(picker.text()).toContain('Os professores da turma não os veem.');
+
+        await wrapper.get('[data-testid="goal-form"]').trigger('submit');
+        const form = mocks.forms[0] as { transform: ReturnType<typeof vi.fn> };
+        const transform = form.transform.mock.calls[0][0] as (data: Record<string, unknown>) => Record<string, unknown>;
+        expect(transform({ indicator_type: 'narrative', indicator_unit: '', indicator_target: '' }).resources).toEqual(['r1']);
+    });
+
     it('copies a library suggestion into the description, editable, never a link', async () => {
         const wrapper = mount(GoalForm, { props: props() });
 

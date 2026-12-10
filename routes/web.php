@@ -95,6 +95,7 @@ use App\Http\Controllers\NationalHolidaySuggestionController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\OrganizationMembershipController;
+use App\Http\Controllers\PedagogicalResourceController;
 use App\Http\Controllers\PrivacyNoticeController;
 use App\Http\Controllers\PublicSelfAssessmentController;
 use App\Http\Controllers\PublicSupportController;
@@ -694,6 +695,21 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('etiquetas/{diaryTag}/arquivar', [DiaryTagController::class, 'archive'])->name('diary-tags.archive');
         Route::post('etiquetas/{diaryTag}/reativar', [DiaryTagController::class, 'restore'])->name('diary-tags.restore');
         Route::put('etiquetas/{diaryTag}/preferencia', [DiaryTagController::class, 'preference'])->name('diary-tags.preference');
+        // Banco de recursos e estratégias (EE17, §10.24) — a «Biblioteca», com as etiquetas acima.
+        // Privado por omissão; numa instituição o dono pode partilhar com a escola.
+        // PedagogicalResourcePolicy responde 404 a quem tente abrir o recurso privado de outra
+        // pessoa. Os literais antes do curinga.
+        Route::get('biblioteca', [PedagogicalResourceController::class, 'index'])->name('resources.index');
+        Route::get('biblioteca/escola', [PedagogicalResourceController::class, 'shared'])->name('resources.shared');
+        Route::get('biblioteca/opcoes', [PedagogicalResourceController::class, 'options'])->name('resources.options');
+        Route::get('biblioteca/novo', [PedagogicalResourceController::class, 'create'])->name('resources.create');
+        Route::post('biblioteca', [PedagogicalResourceController::class, 'store'])->name('resources.store');
+        Route::get('biblioteca/{pedagogicalResource}/editar', [PedagogicalResourceController::class, 'edit'])->name('resources.edit');
+        Route::put('biblioteca/{pedagogicalResource}', [PedagogicalResourceController::class, 'update'])->name('resources.update');
+        Route::post('biblioteca/{pedagogicalResource}/arquivar', [PedagogicalResourceController::class, 'archive'])->name('resources.archive');
+        Route::post('biblioteca/{pedagogicalResource}/reativar', [PedagogicalResourceController::class, 'restore'])->name('resources.restore');
+        Route::put('biblioteca/{pedagogicalResource}/partilha', [PedagogicalResourceController::class, 'share'])->name('resources.share');
+        Route::put('biblioteca/{pedagogicalResource}/favorito', [PedagogicalResourceController::class, 'favourite'])->name('resources.favourite');
         // Medidas ancoradas no aluno (incremento F): a MESMA `Intervention` das
         // «Estratégias e Medidas», com a âncora no acompanhamento em vez da turma. Só
         // quem acompanha hoje o aluno (StudentPolicy::manageMeasures,

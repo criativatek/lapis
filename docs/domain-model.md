@@ -2159,6 +2159,107 @@ percorridas em `CollaborationRequestRouteMatrixTest`.
 - Prazos: o prazo pretendido é informação; não há lembretes nem avisos de prazo nesta versão.
 - A ligação de um pedido a uma medida não viaja no backup pessoal.
 
+### 10.24 Banco de recursos e estratégias (E13, EE17, primeira versão)
+
+Uma **biblioteca pedagógica pessoal** de quem acompanha — estratégias, atividades, materiais, ligações e
+referências externas, modelos — para reutilizar no diário e nos objetivos, com a partilha **opcional** com a
+escola numa instituição. **Evolui a biblioteca que já existia** em vez de criar outra: a área «Biblioteca» do
+Acompanhamento junta, em secções, os **recursos e estratégias** (`/acompanhamento/biblioteca`), os **partilhados
+na escola** (`/acompanhamento/biblioteca/escola`, só numa instituição) e as **etiquetas do diário**
+(`/acompanhamento/etiquetas`, §10.16), com os mesmos padrões de favoritos e de pesquisa.
+
+**Não é sobre alunos.** Um recurso serve qualquer aluno; nenhum campo leva dados de um aluno (a interface di-lo
+no formulário). **Sem ficheiros nem anexos**: a aplicação nunca guarda o ficheiro nem copia conteúdo externo —
+regista a ligação (só `http`/`https`, aberta noutra janela com `rel="noopener noreferrer"`) e a **fonte ou autoria**
+e a **nota de licença** que o próprio escreve (direitos de autor: refere-se e liga-se ao original).
+
+| Tabela / coluna | Notas |
+|---|---|
+| `pedagogical_resources` | De **uma pessoa** numa organização (`user_id`, `organization_id`, `restrict`). `kind` (`PedagogicalResourceKind`: estratégia, atividade, material, ligação ou referência externa, modelo; `CHECK` em MySQL), `title` (150; obrigatório na aplicação, `NULL` só depois do encerramento de uma conta pessoal), `description` (2000), `url` (2048; `CHECK` http/https em MySQL e validação no pedido e no restauro), `source` e `licence_note` (300). `shared_at` (partilhado com a organização; `NULL` = privado, por omissão), `archived_at` (arquivar nunca apaga). Texto em claro, como as etiquetas do diário e a biblioteca pedagógica: é vocabulário de trabalho, não um registo sobre um aluno. |
+| `pedagogical_resource_tags` | A organização por **facetas** (`PedagogicalResourceFacet`): `area` (a lista `GoalArea` dos objetivos e do diário), `need` (necessidade pedagógica — sugestões das dificuldades da biblioteca pedagógica, `ReportLibraryEntry`), `competence`, `objective` (o objetivo pedagógico que serve, nunca o de um aluno) e `free` (etiqueta livre: DUA, pictogramas, rotinas…). Até 10 por faceta, 60 caracteres. **Não há faceta nem filtro de diagnóstico.** Recurso `cascade`. |
+| `pedagogical_resource_favourites` | Favorito por pessoa e organização — também num recurso partilhado por um colega. Configuração pessoal. |
+| `student_goal_resources` | A **referência** a um recurso num objetivo individual (§10.15), com `added_by`. Objetivo `cascade`, recurso `restrict`. |
+| `timetable_activity_session_resources` | A referência a um recurso numa sessão do diário (§10.16). Sessão `cascade` (como as etiquetas), recurso `restrict`. Uma sessão só com recursos conta como «com registos». |
+
+**Quem lê o quê** — `PedagogicalResourcePolicy`, `PedagogicalResourceLibrary`, `PedagogicalResourceLinks`; linhas
+`RESOURCES_*` de `StudentReadingTable`, um teste por tipo:
+
+| Informação | Dono | Colega da mesma instituição | Quem lê o objetivo por inteiro | Professor da turma | Responsável |
+|---|---|---|---|---|---|
+| Recurso privado, na biblioteca | Lê e escreve | **404** | — | — | **404** |
+| Recurso partilhado com a escola, na biblioteca | Lê e escreve (e deixa de partilhar) | Lê (só leitura, com o nome do autor), favorito, refere; alterar → 403 | — | — | Lê, como qualquer membro |
+| Recurso referido num objetivo (`RESOURCES_GOAL_REFERENCES`) | — | — | **Título, tipo e ligação**, por causa da referência, mesmo que o recurso seja privado de um colega; nunca a descrição, a fonte nem as etiquetas | **Não** (nem num objetivo partilhado) | Não (404 ao objetivo) |
+| Recurso referido numa sessão (`RESOURCES_SESSION_REFERENCES`) | Lê (o autor da sessão) | — | Não (lê a fatia do aluno, não o registo) | Não | Não |
+
+Quem lê o objetivo por inteiro é quem acompanha hoje o aluno (objetivo ativo) ou o autor (na história) — as
+regras `GOALS_*` de sempre; a história de outro autor não mostra as referências. Outra organização: 404 sempre
+(âmbito global).
+
+**Referir** (partilha contextual). No formulário do objetivo («Recursos da biblioteca», nos detalhes) e no do
+diário (`SupportSessionForm`, o mesmo do Horário e de Aulas e Sumários), um seletor pede a biblioteca **só quando
+se abre** (`GET /acompanhamento/biblioteca/opcoes`, favoritos primeiro) — as páginas não a trazem. Pode referir-se
+um recurso **do próprio** ou **partilhado com a escola**, por arquivar; um privado de outra pessoa, desconhecido,
+de outra organização, ou arquivado e ainda não referido ali responde «O recurso indicado não existe.» e nada se
+grava (o objetivo valida as referências antes de se gravar). Uma referência que **já estava** fica, seja qual for
+o estado do recurso: uma colega que guarda o objetivo mantém a referência privada da autora, mas não acrescenta
+outra. **Antes de confirmar** um recurso **privado** num objetivo, a interface diz que quem lê o objetivo passa a
+ver o título, o tipo e a ligação (e que a descrição, a fonte e as etiquetas continuam só do dono); numa sessão, que
+só o autor lê, não há aviso. **Retirar a referência** acaba com a leitura no pedido seguinte; **arquivar** o recurso
+mantém as referências legíveis como história (marcadas «arquivado»), mas um arquivado não se refere de novo;
+**deixar de partilhar** não retira as referências que colegas já fizeram. Pedido: `resources[]` (ulids; ausente =
+não mexer) no objetivo (`StudentGoalRules`) e na sessão (`ActivitySessionRequest`; `prohibited` pelas rotas das
+«outras atividades» do módulo das aulas).
+
+**Partilhar com a escola** é um gesto expresso do dono, recurso a recurso, só numa **instituição** (numa conta
+pessoal recusa-se: não há com quem); privado por omissão, e nada privado se partilha sozinho. Arquivar deixa de
+partilhar; reativar volta privado. Os colegas veem «Partilhados na escola» (só os de outros autores; os do próprio
+ficam em «Os meus», marcados).
+
+**Pesquisa e filtros** (`?q=`, `tipo`, `area`, `etiqueta=faceta:valor`, `favoritos=1`), sempre dentro do que quem
+lê pode ler: título, descrição e etiquetas; favoritos primeiro, depois por título; até 200 por página (a pesquisa
+encontra os outros). Um número constante de consultas, seja qual for o número de recursos. No máximo 500 recursos
+por pessoa e organização; até 20 referências por objetivo ou sessão.
+
+**Portabilidade e fim de vida.** Esquema de backup **v43** ([backup-schema.md](backup-schema.md)): os recursos do
+exportador (com etiquetas, favorito, arquivado e partilhado) e as referências a eles nos objetivos e sessões dele;
+restauro só numa conta pessoal, na mesma conta, sem duplicar; uma referência só volta com o recurso **e** o alvo.
+No encerramento de uma **conta pessoal** os recursos perdem o texto (título, descrição, ligação, fonte, licença e
+etiquetas) e ficam arquivados e privados — as referências ficam como esqueleto; os favoritos saem em **todas** as
+organizações. Numa **instituição** os recursos ficam como estão, com a autoria e a partilha que o autor escolheu
+(podem estar referidos em objetivos de alunos da organização).
+
+**Sem fugas laterais.** Nada disto entra em IA (`AccompanimentAiExclusionTest` cobre as tabelas e o modelo novos),
+emails, notificações, pesquisa global nem títulos de página («Biblioteca»). Auditoria sem texto:
+`pedagogical_resource.created` (tipo, número de etiquetas, se tem ligação), `.updated` (só os nomes dos campos),
+`.archived`, `.restored`, `.shared`, `.unshared`; `student_goal.resources_changed` (contagens acrescentadas e
+retiradas); nas sessões, a contagem `resources`. Rotas atrás de `module:accompaniment`, classificadas em
+`AccompanimentRoutesAreClassifiedTest`; a matriz dos atores está em `PedagogicalResourceRouteMatrixTest`.
+
+**Proposta (não implementada): biblioteca institucional curada.** Hoje a partilha é de pessoa para a escola, sem
+curadoria. Uma biblioteca institucional — a seleção que a escola recomenda — poderia assentar no que existe sem
+mudar a regra «nada privado se partilha sozinho»:
+
+- **Quem cura**: uma competência própria, `PedagogicalResourcePolicy::curate`, por omissão o responsável da
+  organização, delegável (como a atribuição de acompanhamentos, incremento K) a uma equipa (por exemplo, a EMAEI
+  ou a coordenação da Educação Especial).
+- **Como entra**: o autor **propõe** um recurso já partilhado; quem cura **aprova** ou **devolve** com uma nota.
+  A aprovação **copia** o recurso para um registo institucional (dono: a organização, com `approved_by`,
+  `approved_at` e a referência ao original), para que o autor possa continuar a editar o seu sem mudar o
+  aprovado; uma revisão do original propõe-se de novo.
+- **Leitura**: uma secção «Biblioteca da escola», só leitura para todos os membros, separada de «Partilhados na
+  escola»; as referências a um recurso aprovado sobrevivem à saída do autor.
+- **Fim de vida**: retirar da biblioteca institucional arquiva (nunca apaga), e o backup institucional — não o
+  pessoal — leva-a.
+
+**Questões em aberto** (para decisão de produto):
+
+- Os professores da turma não veem os recursos referidos num objetivo, mesmo partilhado («estratégias» partilhadas
+  são o texto do objetivo). Mostrar-lhes o título e a ligação dos recursos de um objetivo partilhado seria uma
+  linha nova de `StudentReadingTable`.
+- Quando um membro sai de uma instituição, os seus recursos partilhados continuam partilhados (com a autoria). Pode
+  preferir-se que deixem de o ser, ou que passem a uma biblioteca institucional curada.
+- O seletor oferece até 40 recursos por pesquisa; uma biblioteca grande pode pedir paginação.
+
 ---
 
 ## 11. Arquivo e eliminação

@@ -8,6 +8,7 @@ import {
 } from '@lucide/vue';
 import type { Component } from 'vue';
 import type { SessionAppraisalValue, SessionGoalOption } from '@/lib/diaryTags';
+import type { ResourceReference } from '@/lib/pedagogicalResources';
 
 /**
  * AS SESSÕES DAS «OUTRAS ATIVIDADES» (0.170.0), como o servidor as envia
@@ -107,6 +108,8 @@ export type SupportSessionItem = ActivitySessionItem & {
     measure_ulids: string[];
     /** As etiquetas da sessão, pela ordem em que foram escolhidas (só o autor as recebe). */
     tags?: { ulid: string; label: string }[];
+    /** Os recursos da biblioteca referidos na sessão (EE17) — só o autor os lê. */
+    resources?: ResourceReference[];
 };
 
 export type SupportOption = { value: string; label: string };

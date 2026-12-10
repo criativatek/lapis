@@ -80,6 +80,7 @@ class ExecuteDataImport
         private readonly WritePedagogicalProfiles $pedagogicalProfilesWriter,
         private readonly WriteStudentNotebookEntries $studentNotebookWriter,
         private readonly WriteCollaborationRequests $collaborationRequestsWriter,
+        private readonly WritePedagogicalResources $resourcesWriter,
         private readonly AuditLog $audit,
         private readonly CurrentOrganization $currentOrganization,
         private readonly ConvertLegacyAssessmentRecords $legacyConversion,
@@ -315,6 +316,16 @@ class ExecuteDataImport
                 $classModels['byUlid'], $studentModels['byUlid'], $organization, $actor,
             );
 
+            // Schema v43 (E13, EE17) — the actor's own resources and strategies, then their references
+            // in the goals and sessions written or found above (only where both ends exist here).
+            $resourcesCreated = $this->resourcesWriter->write(
+                $rows['pedagogical_resources'] ?? [], $canonical['pedagogical_resources'] ?? [], $organization, $actor,
+            );
+            $resourceLinksCreated = $this->resourcesWriter->writeLinks(
+                $canonical['pedagogical_resource_links'] ?? [], $this->studentGoalsWriter->writtenByUlid,
+                $this->timetableActivitySessionsWriter->writtenByUlid, $actor,
+            );
+
             // Schema v15 — after the logbook records, whose new ulids the
             // declarations point at. Never runs the alert threshold.
             $followupCounts = $this->recordFollowupsWriter->write(
@@ -372,6 +383,8 @@ class ExecuteDataImport
                 'student_pedagogical_profiles_created' => $pedagogicalProfilesCreated,
                 'student_notebook_entries_created' => $studentNotebookEntriesCreated,
                 'collaboration_requests_created' => $collaborationRequestsCreated,
+                'pedagogical_resources_created' => $resourcesCreated,
+                'pedagogical_resource_links_created' => $resourceLinksCreated,
                 'timetable_activities_created' => $timetableActivitiesCreated,
                 'timetable_activity_occurrences_created' => $timetableActivitySessionsCreated,
                 'record_followup_cases_created' => $followupCounts['cases'],
