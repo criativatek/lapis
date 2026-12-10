@@ -133,6 +133,12 @@ final class StudentReadingTable
 
     public const STUDENT_NOTEBOOK_PRIVATE_OF_OTHERS = 'student_notebook_private_of_others';
 
+    // Pedidos de colaboração (E14) — CollaborationRequestAccess, CollaborationRequestReader. Não
+    // são uma leitura da relação com o aluno: lê-os quem é PARTE do pedido, e só isso.
+    public const COLLABORATION_REQUESTS = 'collaboration_requests';
+
+    public const COLLABORATION_NO_NEW_ACCESS = 'collaboration_no_new_access';
+
     /**
      * @var array<string, array{accompanying: bool, class_teacher: bool, reason: string}>
      */
@@ -189,6 +195,8 @@ final class StudentReadingTable
         self::STUDENT_NOTEBOOK_ACCOMPANIMENT => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Um registo da caderneta partilhado com a «Equipa de acompanhamento»: lê-o quem acompanha HOJE o aluno (de qualquer autor). Os professores da turma que não o acompanham, quem já o acompanhou e o responsável que não acompanha não o leem.'],
         self::STUDENT_NOTEBOOK_STUDENT_TEACHERS => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Um registo da caderneta partilhado com os «Professores do aluno»: lê-o quem tem HOJE uma relação com o aluno — leciona uma turma em que está inscrito hoje (sem ser observador) ou acompanha-o hoje. Nunca todos os professores da escola; quem deixa de lecionar o aluno deixa de o ler no pedido seguinte.'],
         self::STUDENT_NOTEBOOK_PRIVATE_OF_OTHERS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Um registo da caderneta marcado «Só eu» é do autor: ninguém mais o lê — nem quem acompanha, nem os professores da turma, nem o responsável da organização. Ninguém edita nem elimina o registo de outra pessoa.'],
+        self::COLLABORATION_REQUESTS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Um pedido de colaboração lê-o quem é PARTE dele — quem o fez, o membro nomeado, quem detém hoje a responsabilidade pedida enquanto está por assumir, e quem o assumiu —: o conteúdo do pedido (tipo, finalidade, observações, estratégias já tentadas, prazo), os eventos com as notas, a identificação do aluno e o rótulo do contexto. Lecionar a turma ou acompanhar o aluno sem ser parte do pedido não dá a sua leitura (404), e o responsável da organização também não o lê.'],
+        self::COLLABORATION_NO_NEW_ACCESS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Receber um pedido de colaboração não abre nada do aluno além da identificação e do rótulo do contexto: as medidas, os resultados, os registos, o diário, a ficha e o horário continuam a decidir-se em StudentAccess. A medida de onde o pedido partiu só a vê quem o fez. Deixar de lecionar a turma, terminar o acompanhamento ou sair da organização corta as ações novas no pedido seguinte; a história e a autoria ficam.'],
     ];
 
     public static function accompanyingMayRead(string $type): bool

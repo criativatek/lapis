@@ -315,6 +315,9 @@ class GenerateDataExport
         // Schema v41 (§10.22) — the exporter's OWN live entries of the students' pedagogical
         // notebook, for the students this file carries (StudentNotebookBackupRows).
         $studentNotebookRows = app(StudentNotebookBackupRows::class)->for($user, $students, $classes);
+        // Schema v42 (E14) — the exporter's own EXTERNAL collaboration requests (prepared in a
+        // personal account), with their events (CollaborationRequestBackupRows).
+        $collaborationRequestRows = app(CollaborationRequestBackupRows::class)->for($user);
 
         $evidenceRecords = EvidenceRecord::query()->whereIn('class_id', $classIds)->with('enrollment.student')->get();
 
@@ -632,11 +635,11 @@ class GenerateDataExport
             $evaluationSheetExports,
             $assessmentMoments,
         ];
-        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows);
+        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows);
         $omitSheets = $this->sheetsExceedTheReaderLimits($zip, $backupJson, $sheetBlocks, $this->readme($organization, true));
 
         if ($omitSheets) {
-            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows);
+            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows);
             $sheetBlocks = [];
         }
 
@@ -2940,6 +2943,7 @@ class GenerateDataExport
      * @param  list<array<string, mixed>>  $synthesisRows  schema v38: the exporter's own finalized evaluation syntheses
      * @param  list<array<string, mixed>>  $pedagogicalProfileRows  schema v39: the pedagogical profiles, only the exporter's parts
      * @param  list<array<string, mixed>>  $studentNotebookRows  schema v41: the exporter's own pedagogical notebook entries
+     * @param  list<array<string, mixed>>  $collaborationRequestRows  schema v42: the exporter's own external collaboration requests
      */
     protected function technicalBackup(
         Organization $organization,
@@ -2995,6 +2999,7 @@ class GenerateDataExport
         array $synthesisRows = [],
         array $pedagogicalProfileRows = [],
         array $studentNotebookRows = [],
+        array $collaborationRequestRows = [],
     ): string {
         $instrumentStudentComments ??= new Collection;
         $lessonReminders ??= new Collection;
@@ -3053,6 +3058,7 @@ class GenerateDataExport
                 'accompaniment_syntheses',
                 'student_pedagogical_profiles',
                 'student_notebook_entries',
+                'collaboration_requests',
                 ...($omitSheets ? [] : ['evaluation_sheet_exports', 'assessment_moments']),
             ],
 
@@ -3171,6 +3177,10 @@ class GenerateDataExport
             // Schema v41 (§10.22) — the exporter's OWN live entries of the students' pedagogical
             // notebook. Restorable only into a PERSONAL organization, same account, never twice.
             'student_notebook_entries' => $studentNotebookRows,
+            // Schema v42 (E14) — the exporter's own EXTERNAL collaboration requests (personal
+            // account): the prepared text, the state and the events. Internal requests of an
+            // institution never travel. Restorable only into a PERSONAL organization, same account.
+            'collaboration_requests' => $collaborationRequestRows,
             'timetable_activity_occurrences' => $timetableActivitySessions->map(fn (TimetableActivitySession $session): array => $this->timetableActivitySessionRow($session, $user, $refs))->values(),
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) ?: '{}';
     }

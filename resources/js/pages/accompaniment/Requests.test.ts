@@ -1,0 +1,94 @@
+import { mount } from '@vue/test-utils';
+import { describe, expect, it, vi } from 'vitest';
+import { defineComponent, h } from 'vue';
+import type { RequestRow } from '@/lib/collaborationRequests';
+import Requests from './Requests.vue';
+import type { Props } from './Requests.vue';
+
+vi.mock('@inertiajs/vue3', () => ({
+    Head: defineComponent({
+        props: { title: { type: String, default: '' } },
+        setup: (props) => () => h('div', { 'data-head': props.title }),
+    }),
+    Link: defineComponent({
+        inheritAttrs: false,
+        setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()),
+    }),
+}));
+
+function row(overrides: Partial<RequestRow> = {}): RequestRow {
+    return {
+        ulid: 'req-1',
+        href: '/acompanhamento/pedidos/req-1',
+        kind_label: 'Observação',
+        status: 'sent',
+        status_label: 'Enviado — a aguardar resposta',
+        phase: 'request',
+        student: 'Aluna Fictícia',
+        context_label: '8.º B · Português',
+        counterpart: 'Diretora de Turma Fictícia',
+        due_on: '2026-10-30',
+        created_on: '2026-10-15',
+        external: false,
+        awaiting_me: true,
+        ...overrides,
+    };
+}
+
+function props(overrides: Partial<Props> = {}): Props {
+    return { tab: 'received', personal: false, requests: [row()], awaiting: 1, area: { organization: false }, ...overrides };
+}
+
+describe('accompaniment/Requests', () => {
+    it('keeps the title generic, marks the «Pedidos» tab and says it is not the legal procedure', () => {
+        const wrapper = mount(Requests, { props: props() });
+
+        expect(wrapper.get('[data-head]').attributes('data-head')).toBe('Acompanhamento');
+        expect(wrapper.get('[data-testid="accompaniment-tabs"] [aria-current="page"]').text()).toBe('Pedidos');
+        expect(wrapper.get('[data-testid="collaboration-request-notice"]').text()).toContain('Não é o procedimento de identificação');
+    });
+
+    it('shows the phase of each request so a request, a commitment and a completed intervention never look alike', () => {
+        const wrapper = mount(Requests, {
+            props: props({
+                requests: [
+                    row(),
+                    row({ ulid: 'req-2', phase: 'commitment', status_label: 'Aceite — compromisso assumido', awaiting_me: false }),
+                    row({ ulid: 'req-3', phase: 'completed', status_label: 'Concluído — intervenção concretizada', awaiting_me: false }),
+                ],
+            }),
+        });
+
+        expect(wrapper.findAll('[data-testid="request-phase"]').map((badge) => badge.text())).toEqual([
+            'Pedido pendente',
+            'Compromisso assumido',
+            'Intervenção concretizada',
+        ]);
+        expect(wrapper.text()).toContain('Espera uma ação sua');
+        expect(wrapper.get('[data-testid="awaiting-count"]').text()).toBe('1 pedido espera uma ação sua.');
+    });
+
+    it('offers received and sent in an institution, and only the own list in a personal account', () => {
+        const school = mount(Requests, { props: props() });
+        expect(school.findAll('[data-testid="request-tabs"] a').map((link) => link.text())).toEqual(['Recebidos', 'Enviados']);
+
+        const personal = mount(Requests, { props: props({ personal: true, tab: 'sent', awaiting: 0, requests: [row({ external: true, awaiting_me: false })] }) });
+        expect(personal.find('[data-testid="request-tabs"]').exists()).toBe(false);
+        expect(personal.find('[data-testid="awaiting-count"]').exists()).toBe(false);
+        expect(personal.text()).toContain('Para Diretora de Turma Fictícia');
+    });
+
+    it('keeps every target at least 44 px tall', () => {
+        const wrapper = mount(Requests, { props: props() });
+
+        for (const target of [...wrapper.findAll('[data-testid="request-row"]'), ...wrapper.findAll('[data-testid="request-tabs"] a')]) {
+            expect(target.classes()).toContain('min-h-11');
+        }
+    });
+
+    it('explains how to start when there is nothing', () => {
+        const wrapper = mount(Requests, { props: props({ requests: [], awaiting: 0, tab: 'sent' }) });
+
+        expect(wrapper.text()).toContain('Sem pedidos');
+    });
+});

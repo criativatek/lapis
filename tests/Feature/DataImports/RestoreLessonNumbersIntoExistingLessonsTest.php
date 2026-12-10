@@ -216,7 +216,7 @@ class RestoreLessonNumbersIntoExistingLessonsTest extends TestCase
         $this->activity();
 
         $file = $this->backupUpload();
-        $this->assertSame(41, $this->backupJson($file)['schema_version']);
+        $this->assertSame(42, $this->backupJson($file)['schema_version']);
 
         $this->removeLessons([$manual]);
         $this->inTenant(fn () => TimetableActivity::query()->delete());

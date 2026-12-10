@@ -69,6 +69,10 @@ function isActive(entry: Slot): boolean {
 }
 
 const columns = computed(() => `repeat(${slots.value.length + 1}, minmax(0, 1fr))`);
+
+// Pedidos de colaboração à espera de uma ação de quem lê (E14): só a contagem. O «Menu»
+// leva um ponto, porque a entrada «Acompanhamento» (com o número) está dentro dele.
+const awaiting = computed(() => Number(page.props.collaborationRequestsAwaiting ?? 0));
 </script>
 
 <template>
@@ -98,8 +102,12 @@ const columns = computed(() => `repeat(${slots.value.length + 1}, minmax(0, 1fr)
                     data-testid="mobile-nav-menu"
                     @click="setOpenMobile(true)"
                 >
-                    <Menu class="size-5" aria-hidden="true" />
+                    <span class="relative">
+                        <Menu class="size-5" aria-hidden="true" />
+                        <span v-if="awaiting > 0" class="absolute -top-1 -right-1.5 size-2.5 rounded-full bg-primary ring-2 ring-background" aria-hidden="true" data-testid="mobile-nav-awaiting" />
+                    </span>
                     <span>Menu</span>
+                    <span v-if="awaiting > 0" class="sr-only">({{ awaiting === 1 ? '1 pedido à espera de ação sua' : `${awaiting} pedidos à espera de ação sua` }})</span>
                 </button>
             </li>
         </ul>

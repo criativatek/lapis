@@ -332,6 +332,9 @@ class ValidateBackupPayload
         // Schema v41 (§10.22) — the exporter's own pedagogical notebook entries. Absent in a
         // backup ≤40: zero rows, never an error.
         $canonical['student_notebook_entries'] = app(ValidateStudentNotebookRows::class)->validate($decoded, $rowIssues);
+        // Schema v42 (E14) — the exporter's own external collaboration requests, with their
+        // events. Absent in a backup ≤41: zero rows, never an error.
+        $canonical['collaboration_requests'] = app(ValidateCollaborationRequestRows::class)->validate($decoded, $rowIssues);
 
         // Schema v19 — the exporter's own per-session records of those
         // activities. Absent in a backup ≤18: `?? []`, zero rows, never an error.

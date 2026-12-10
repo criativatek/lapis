@@ -79,6 +79,7 @@ class ExecuteDataImport
         private readonly WriteAccompanimentSyntheses $synthesesWriter,
         private readonly WritePedagogicalProfiles $pedagogicalProfilesWriter,
         private readonly WriteStudentNotebookEntries $studentNotebookWriter,
+        private readonly WriteCollaborationRequests $collaborationRequestsWriter,
         private readonly AuditLog $audit,
         private readonly CurrentOrganization $currentOrganization,
         private readonly ConvertLegacyAssessmentRecords $legacyConversion,
@@ -307,6 +308,13 @@ class ExecuteDataImport
                 $studentModels['byUlid'], $classModels['byUlid'], $this->accompanimentsWriter->idsByUlid, $actor,
             );
 
+            // Schema v42 (E14) — the actor's own external collaboration requests, AFTER the
+            // accompaniments, classes and students their context points at.
+            $collaborationRequestsCreated = $this->collaborationRequestsWriter->write(
+                $rows['collaboration_requests'] ?? [], $canonical['collaboration_requests'] ?? [], $this->accompanimentsWriter->idsByUlid,
+                $classModels['byUlid'], $studentModels['byUlid'], $organization, $actor,
+            );
+
             // Schema v15 — after the logbook records, whose new ulids the
             // declarations point at. Never runs the alert threshold.
             $followupCounts = $this->recordFollowupsWriter->write(
@@ -363,6 +371,7 @@ class ExecuteDataImport
                 'accompaniment_syntheses_created' => $synthesesCreated,
                 'student_pedagogical_profiles_created' => $pedagogicalProfilesCreated,
                 'student_notebook_entries_created' => $studentNotebookEntriesCreated,
+                'collaboration_requests_created' => $collaborationRequestsCreated,
                 'timetable_activities_created' => $timetableActivitiesCreated,
                 'timetable_activity_occurrences_created' => $timetableActivitySessionsCreated,
                 'record_followup_cases_created' => $followupCounts['cases'],

@@ -373,6 +373,12 @@ const props = defineProps<{
     pedagogicalProfile?: PedagogicalProfile;
     /** A caderneta pedagógica do aluno (§10.22): os registos mais recentes que quem leciona lê. */
     studentNotebook?: NotebookSummary;
+    /**
+     * Pedidos de colaboração (E14): o caminho para pedir colaboração sobre este aluno, com
+     * esta turma como contexto. Só com a área «Acompanhamento» e para quem leciona a turma
+     * sem ser observador; ausente nos outros casos.
+     */
+    collaborationRequestHref?: string;
     instrumentComments?: { instrument_title: string; applied_on: string; body: string; url: string }[];
     records: { total: number; kinds: { value: string; label: string; count: number }[]; rows: RecordRow[] };
     interventions: { total: number; individual: number; needing_review: number; rows: InterventionRow[] };
@@ -1028,6 +1034,14 @@ const PURPOSE_LABEL: Record<string, string> = {
         <!-- §10.20 — o perfil pedagógico do aluno (da organização), com a ação de editar. -->
         <PedagogicalProfileSummary v-if="pedagogicalProfile" :profile="pedagogicalProfile" variant="section" />
         <StudentNotebookSummary v-if="studentNotebook" :notebook="studentNotebook" variant="section" />
+        <p v-if="collaborationRequestHref" class="print:hidden">
+            <Link
+                :href="collaborationRequestHref"
+                class="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4"
+                data-testid="request-collaboration"
+                >Pedir colaboração sobre este aluno</Link
+            >
+        </p>
 
         <StudentQuickView
             v-if="accompanimentQuickView"

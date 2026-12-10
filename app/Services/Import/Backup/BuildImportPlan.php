@@ -107,6 +107,7 @@ class BuildImportPlan
         private readonly BuildAccompanimentSynthesesPlan $synthesesPlan,
         private readonly BuildPedagogicalProfilesPlan $pedagogicalProfilesPlan,
         private readonly BuildStudentNotebookEntriesPlan $studentNotebookPlan,
+        private readonly BuildCollaborationRequestsPlan $collaborationRequestsPlan,
     ) {}
 
     /**
@@ -344,6 +345,12 @@ class BuildImportPlan
             $accompaniments['rows']['accompaniments'],
         );
 
+        // Schema v42 (E14) — the exporter's own external collaboration requests: after the
+        // accompaniments, classes and students their context points at.
+        $collaborationRequests = $this->collaborationRequestsPlan->build(
+            $canonical['collaboration_requests'] ?? [], $destination, $actor, $accompaniments['rows']['accompaniments'], $classesByUlid, $studentsByUlid,
+        );
+
         // Schema v21 — the history of the corrections of the exporter's own lesson outcomes:
         // needs the lessons plan, because a correction is only restored with its lesson.
         $lessonOutcomeRectifications = $this->lessonOutcomeRectificationsPlan->build(
@@ -394,6 +401,7 @@ class BuildImportPlan
             $syntheses['rows'],
             $pedagogicalProfiles['rows'],
             $studentNotebook['rows'],
+            $collaborationRequests['rows'],
             $recordFollowups['rows'],
         );
 

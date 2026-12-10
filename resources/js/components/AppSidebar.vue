@@ -24,6 +24,11 @@ const footerSection = computed(() => ({
     label: null,
     items: nav.value.footer,
 }));
+// Só uma CONTAGEM por entrada (E14: os pedidos de colaboração à espera de uma ação de quem
+// lê). A chave só vem do servidor com a área «Acompanhamento»; sem ela, nada muda.
+const badges = computed<Record<string, number>>(() => ({
+    accompaniment: Number(page.props.collaborationRequestsAwaiting ?? 0),
+}));
 </script>
 
 <template>
@@ -56,6 +61,7 @@ const footerSection = computed(() => ({
                 v-for="(section, index) in nav.sections"
                 :key="index"
                 :section="section"
+                :badges="badges"
             />
         </SidebarContent>
 

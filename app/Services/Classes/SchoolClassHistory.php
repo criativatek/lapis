@@ -81,6 +81,19 @@ class SchoolClassHistory
         // Alertas e confirmações «Registado no Inovar» — declarações do
         // professor sobre os registos, história como eles.
         'record_followup_cases' => 'acompanhamento dos registos',
+        // Pedidos de colaboração (E14) com esta turma como contexto: história da
+        // articulação, com autoria — nunca se apagam com a turma.
+        'collaboration_requests' => 'pedidos de colaboração',
+    ];
+
+    /**
+     * A coluna que aponta para a turma, quando não é `class_id` (o pedido de
+     * colaboração guarda a turma como contexto, `context_class_id`).
+     *
+     * @var array<string, string>
+     */
+    protected const COLUMNS = [
+        'collaboration_requests' => 'context_class_id',
     ];
 
     /**
@@ -122,7 +135,7 @@ class SchoolClassHistory
                 continue;
             }
 
-            if (DB::table($table)->where('class_id', $class->getKey())->exists()) {
+            if (DB::table($table)->where(self::COLUMNS[$table] ?? 'class_id', $class->getKey())->exists()) {
                 $found[] = $label;
             }
         }
@@ -166,7 +179,7 @@ class SchoolClassHistory
                 continue;
             }
 
-            if (DB::table($table)->where('class_id', $class->getKey())->exists()) {
+            if (DB::table($table)->where(self::COLUMNS[$table] ?? 'class_id', $class->getKey())->exists()) {
                 $found[] = $label;
             }
         }
