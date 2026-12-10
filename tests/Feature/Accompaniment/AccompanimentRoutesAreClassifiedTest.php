@@ -30,6 +30,9 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
      */
     public const INVENTORY = [
         'accompaniment.students.show' => 'quem tem um acompanhamento vigente do aluno — StudentPolicy::viewAccompanied (404 a todos os outros)',
+        // O horário do aluno (contributo 1, decisão 5): a mesma porta da ficha. As aulas que mostra
+        // são só as das turmas que quem lê leciona (StudentReadingTable::CLASS_TIMETABLE).
+        'accompaniment.students.schedule' => 'quem tem um acompanhamento vigente do aluno — StudentPolicy::viewAccompanied (404 a todos os outros)',
         'accompaniment.students.identification.edit' => 'o próprio numa conta pessoal, com acompanhamento vigente de um aluno sem turmas — StudentPolicy::editIdentification (404 aos outros)',
         'accompaniment.students.identification.update' => 'idem — StudentPolicy::editIdentification',
         'accompaniment.edit' => 'quem acompanha, enquanto vigente — AccompanimentPolicy::updateContent (404 aos outros)',

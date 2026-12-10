@@ -110,6 +110,9 @@ final class StudentReadingTable
 
     public const ANCHORED_MEASURE_WRITE = 'anchored_measure_write';
 
+    // Ficha individual e horário do aluno (contributo 1, decisão 5) — StudentWeekSchedule.
+    public const CLASS_TIMETABLE = 'class_timetable';
+
     /**
      * @var array<string, array{accompanying: bool, class_teacher: bool, reason: string}>
      */
@@ -157,6 +160,7 @@ final class StudentReadingTable
         self::DIARY_WORKED_GOALS => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Os objetivos de UM aluno trabalhados numa sessão são da fatia dele: quem o acompanha hoje lê-os (a descrição segundo as regras GOALS_*). Os professores da turma leem só os objetivos partilhados, nunca as sessões em que foram trabalhados.'],
         self::DIARY_PERSONAL_TAGS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'As etiquetas pessoais são do seu dono — nem o responsável da organização nem os colegas as leem (404).'],
         self::DIARY_SYSTEM_TAGS => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'As etiquetas do sistema são vocabulário global e só de leitura — não dizem nada sobre nenhum aluno; cada pessoa as pode marcar como favoritas ou esconder.'],
+        self::CLASS_TIMETABLE => ['accompanying' => false, 'class_teacher' => true, 'reason' => 'Os tempos de aula (horário curricular) de uma turma são da turma: lê-os quem a leciona, observadores incluídos. No horário do aluno, quem só acompanha vê que a turma existe (CLASSES) e que o horário dela não lhe está disponível — nunca os tempos.'],
     ];
 
     public static function accompanyingMayRead(string $type): bool

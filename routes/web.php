@@ -704,6 +704,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('medidas/{intervention}/continuar', [AccompanimentStudentMeasureController::class, 'continue'])->name('measures.continue');
         Route::delete('medidas/{intervention}', [AccompanimentStudentMeasureController::class, 'destroy'])->name('measures.destroy');
         Route::get('alunos/{student}', [AccompaniedStudentController::class, 'show'])->name('students.show');
+        // O horário do aluno (contributo 1, decisão 5): só leitura, a mesma porta da ficha.
+        Route::get('alunos/{student}/horario', [AccompaniedStudentController::class, 'schedule'])->name('students.schedule');
         Route::get('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'editIdentification'])->name('students.identification.edit');
         Route::put('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'updateIdentification'])->name('students.identification.update');
         // Objetivos individuais (EE10, EE11). Só quem acompanha HOJE o aluno lê e escreve

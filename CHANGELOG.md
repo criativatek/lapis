@@ -25,6 +25,33 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.236.0] — 2026-12-10
+
+> **Ficha individual e horário do aluno.** Quem acompanha um aluno passa a ter, no topo da página do aluno,
+> uma ficha só de leitura com o essencial, e uma página com o horário da semana do aluno que assinala
+> sobreposições entre apoios e aulas. Sem migrações nem dados novos: tudo se lê do que já existe e dentro
+> das regras de acesso em vigor.
+
+### Adicionado
+
+- **Ficha individual** (página do aluno no Acompanhamento): identificação, ano e turmas de hoje,
+  potencialidades e interesses da caracterização pedagógica (só das turmas que quem lê leciona), medidas e
+  adaptações, objetivos em curso com a última observação, apoios, Diário dos últimos 30 dias (contagens e
+  observações recentes, nunca os sumários) e resumo do horário da semana.
+- **Horário do aluno** (`/acompanhamento/alunos/{aluno}/horario`): semana com datas, navegável; aulas das
+  turmas que quem lê leciona, com vigências, inscrições, turnos e calendário escolar; apoios de todos os
+  profissionais em que o aluno participa (sem local, e sem título nos apoios de outros profissionais); dias
+  não letivos assinalados. Lista por dia no telemóvel, colunas em ecrã largo.
+- **Sobreposições:** um apoio que se cruza com uma aula ou com outro apoio é assinalado na ficha e no
+  horário, como aviso, sem bloquear nem alterar nada. Marcações encostadas não contam; uma intervenção em
+  contexto de sala durante a própria aula é apresentada como coincidência esperada.
+
+### Segurança e privacidade
+
+- Ficha e horário só para quem acompanha hoje o aluno; professores das turmas, responsável da organização e
+  antigos profissionais não os veem. As turmas que quem lê não leciona aparecem só pelo nome, com a
+  indicação de que o horário não está disponível ali. Sem contactos, sem dados de saúde, sem IA.
+
 ## [0.235.1] — 2026-12-10
 
 > **Correções do Acompanhamento.** Sem migrações; o esquema da exportação pessoal não muda.

@@ -152,6 +152,22 @@ técnicas, é:
 | 6 | Continuidade pedagógica (**bases feitas**, [domain-model §10.19](domain-model.md)) | Objetivos e medidas anteriores, revisão, estratégias úteis, síntese de transição, reatribuição autorizada |
 | 7 | Caderneta partilhada, pedidos de colaboração e recursos | Incrementos posteriores |
 
+**Passo 5 — estado (2026-12-10): implementado, por publicar.** Primeira versão só de leitura, sem esquema novo
+([domain-model §10.18](domain-model.md)): a **ficha individual** no topo da página do aluno acompanhado
+(identificação, ano e turmas de hoje, potencialidades e interesses da caracterização já existente — só das
+turmas que quem lê leciona —, medidas e adaptações, objetivos em curso, apoios, contagens do diário e o resumo
+do horário) e o **horário do aluno**, uma semana com datas que junta as aulas das turmas que quem lê leciona e
+todos os apoios do aluno, com as sobreposições como aviso (nunca bloqueia nem decide). Só para quem acompanha
+hoje o aluno; nada muda para os professores das turmas.
+
+Ficam como decisões em aberto do passo 5, por decidir pelo responsável do produto:
+
+- **Contactos dos encarregados de educação** — fundamento, finalidade e quem os lê.
+- **Atividades extraescolares e outros compromissos**, incluindo terapias e intervenções técnicas — como
+  descrevê-los pela finalidade pedagógica sem revelar dados de saúde, e quem os regista e lê.
+- **Horário curricular das turmas que quem acompanha não leciona** — hoje não se lê (o horário de uma turma é
+  de quem a leciona); abri-lo, só os tempos e com que âmbito, é uma regra de leitura nova.
+
 Ficam registados como evolução futura, sem implementação nesta fase: consulta de documentos oficiais
 (depois de definidas as regras de anexos), sem relatórios médicos; e o assistente de Inclusão (LIA),
 sem reativar a IA.

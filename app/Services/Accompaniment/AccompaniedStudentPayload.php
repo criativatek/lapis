@@ -30,6 +30,7 @@ class AccompaniedStudentPayload
         protected SupportStudentSlice $supportSlice,
         protected AssessmentAdaptations $adaptations,
         protected AccompanimentNotice $notice,
+        protected AccompaniedStudentProfile $profile,
     ) {}
 
     /**
@@ -65,6 +66,10 @@ class AccompaniedStudentPayload
             // aluno, nunca o diário dos outros (StudentReadingTable, `SUPPORT_*`).
             'supports' => $this->supportSlice->planned($student, $viewer),
             'interventions' => $this->supportSlice->interventions($student, $viewer),
+            // A ficha individual (contributo 1, decisão 5): o que faltava resumir — ano,
+            // potencialidades e interesses das turmas que quem lê leciona, contagens do diário
+            // e o horário da semana. O resto da ficha compõe-se, no ecrã, dos blocos acima.
+            'profile' => $this->profile->for($student, $viewer, $enrollments, $taught, Accompaniment::tenantToday()),
         ];
     }
 
@@ -98,6 +103,9 @@ class AccompaniedStudentPayload
             'label' => $class->label,
             'subject' => $class->subject->name,
             'academic_year' => $class->academicYear->label,
+            'grade_level' => $class->grade_level,
+            // Inscrição de hoje (ativa, turma não arquivada): é o «ano e turma» da ficha.
+            'current' => AccompaniedStudentProfile::isCurrent($enrollment),
             'status_label' => $enrollment->status->label(),
             'teachers' => $class->teachers->pluck('name')->values()->all(),
             // Leciona esta turma: a leitura pedagógica vive lá, não aqui.

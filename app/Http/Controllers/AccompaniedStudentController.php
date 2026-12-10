@@ -11,10 +11,12 @@ use App\Services\Accompaniment\AccompaniedStudentPayload;
 use App\Services\Accompaniment\AccompanimentContinuity;
 use App\Services\Accompaniment\AccompanimentSyntheses;
 use App\Services\Accompaniment\StudentGoalReader;
+use App\Services\Accompaniment\StudentWeekSchedule;
 use App\Services\Accompaniment\SynthesisIntervals;
 use App\Services\Audit\AuditLog;
 use App\Support\Accompaniment\StudentAccess;
 use App\Support\Tenancy\CurrentOrganization;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -65,6 +67,47 @@ class AccompaniedStudentController extends Controller
             'synthesisPresets' => app(SynthesisIntervals::class)->presets($this->currentOrganization->get()->today()),
             // Continuidade (EE19, §10.19): só quando o aluno tem acompanhamentos terminados.
             'continuity' => app(AccompanimentContinuity::class)->forStudent($student, $user),
+        ]);
+    }
+
+    /**
+     * O horário do aluno numa semana (contributo 1, decisão 5): as aulas das turmas que
+     * quem lê leciona e todos os apoios do aluno, com as sobreposições à vista. A mesma
+     * porta da ficha (404 a quem não acompanha hoje o aluno). `?semana=AAAA-MM-DD` escolhe
+     * a semana que contém essa data; sem ela, ou com uma data inválida, a semana de hoje —
+     * o hoje da organização.
+     */
+    public function schedule(Request $request, Student $student, StudentWeekSchedule $schedule): Response
+    {
+        Gate::authorize('viewAccompanied', $student);
+
+        /** @var User $user */
+        $user = $request->user();
+        $own = $this->access->currentAccompaniment($user, $student);
+
+        abort_if($own === null, 404);
+
+        $this->recordOpening($user, $student);
+
+        $organization = $this->currentOrganization->get();
+        $today = $organization->today();
+        $requested = is_string($request->query('semana')) ? (string) $request->query('semana') : '';
+        $anyDay = preg_match('/^\d{4}-\d{2}-\d{2}$/', $requested) === 1 && checkdate((int) substr($requested, 5, 2), (int) substr($requested, 8, 2), (int) substr($requested, 0, 4))
+            ? CarbonImmutable::parse($requested, $organization->timezone)->startOfDay()
+            : $today;
+
+        $student->loadMissing('identity');
+
+        return Inertia::render('accompaniment/StudentSchedule', [
+            'student' => [
+                'ulid' => $student->ulid,
+                'identification' => $student->identificationLabel(),
+            ],
+            'responsibilityLabel' => $own->responsibility->label(),
+            'schedule' => $schedule->week($student, $user, $anyDay, $today),
+            'area' => [
+                'organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $organization]),
+            ],
         ]);
     }
 
