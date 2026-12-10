@@ -114,6 +114,8 @@ class AnonymiseClosedAccount
             'lesson_reminders' => 0,
             'accompaniments_ended' => 0,
             'accompaniment_texts' => 0,
+            'diary_tag_texts' => 0,
+            'diary_tag_preferences' => 0,
             'accompaniment_measure_texts' => 0,
         ];
 
@@ -170,6 +172,15 @@ class AnonymiseClosedAccount
             // esqueleto — a mesma regra dos acompanhamentos.
             $removed['support_texts'] = $this->eraseSupportTexts($user, $personal);
 
+            // Uma observação de um objetivo (E13, EE10) que aponte para uma sessão que vai
+            // sair perde só a referência (a chave é RESTRICT): a observação é do objetivo.
+            DB::table('student_goal_observations')
+                ->whereIn('timetable_activity_session_id', DB::table('timetable_activity_sessions')
+                    ->where('user_id', $user->getKey())
+                    ->whereNotIn('id', DB::table('timetable_activity_session_participants')->select('timetable_activity_session_id'))
+                    ->select('id'))
+                ->update(['timetable_activity_session_id' => null]);
+
             $removed['timetable_activity_sessions'] = DB::table('timetable_activity_sessions')
                 ->where('user_id', $user->getKey())
                 ->whereNotIn('id', DB::table('timetable_activity_session_participants')->select('timetable_activity_session_id'))
@@ -209,6 +220,32 @@ class AnonymiseClosedAccount
                     ->where(fn ($query) => $query->whereNotNull('purpose')->orWhereNotNull('shared_note'))
                     ->update(['purpose' => null, 'shared_note' => null]);
             }
+
+            // OS OBJETIVOS INDIVIDUAIS (E13, EE10). Na conta pessoal perdem os textos —
+            // descrição, situação inicial, resultado, estratégias, critérios, notas das
+            // observações e fundamentos das revisões — e a partilha; fica o esqueleto (área,
+            // datas, estado, níveis), como nos acompanhamentos e no diário. Numa instituição
+            // ficam como estão, com a autoria: são história do aluno na organização.
+            if ($personal !== null) {
+                $removed['goal_texts'] = $this->eraseGoalTexts($personal);
+            }
+
+            // O DIÁRIO COM ETIQUETAS (decisão 4 do contributo 1). As etiquetas pessoais da conta
+            // pessoal perdem o texto (nome e frase) e ficam arquivadas — as sessões continuam a
+            // apontar para elas, como esqueleto; as apreciações saem com os outros textos das
+            // sessões (eraseSupportTexts). As favoritas e escondidas são configuração pessoal:
+            // saem em TODAS as organizações. Numa instituição as etiquetas ficam como estão,
+            // com as sessões que as usaram.
+            if ($personal !== null) {
+                $removed['diary_tag_texts'] = DB::table('diary_tags')
+                    ->where('organization_id', $personal->getKey())
+                    ->where('user_id', $user->getKey())
+                    ->update(['label' => null, 'default_sentence' => null, 'archived_at' => now()]);
+            }
+
+            $removed['diary_tag_preferences'] = DB::table('diary_tag_preferences')
+                ->where('user_id', $user->getKey())
+                ->delete();
 
             // AS MEDIDAS ANCORADAS NO ALUNO (E13, incremento F) da conta pessoal perdem o
             // texto como o resto do acompanhamento: motivo, estratégia, objetivo,
@@ -260,6 +297,32 @@ class AnonymiseClosedAccount
     }
 
     /**
+     * Elimina os textos dos objetivos individuais da conta pessoal (e das suas
+     * observações e revisões). Devolve quantos objetivos ficaram sem texto.
+     */
+    protected function eraseGoalTexts(Organization $personal): int
+    {
+        $goalIds = DB::table('student_goals')->where('organization_id', $personal->getKey())->pluck('id')->all();
+
+        if ($goalIds === []) {
+            return 0;
+        }
+
+        DB::table('student_goal_observations')->whereIn('student_goal_id', $goalIds)->update(['note' => null]);
+        DB::table('student_goal_reviews')->whereIn('student_goal_id', $goalIds)->update(['grounds' => null]);
+
+        return DB::table('student_goals')->whereIn('id', $goalIds)->update([
+            'description' => null,
+            'initial_situation' => null,
+            'expected_outcome' => null,
+            'strategies' => null,
+            'monitoring_criteria' => null,
+            'indicator_unit' => null,
+            'share_with_class_teachers' => false,
+        ]);
+    }
+
+    /**
      * Elimina os textos das sessões com participantes que o utilizador escreveu
      * na sua conta pessoal. As de uma instituição ficam como estão.
      */
@@ -282,7 +345,7 @@ class AnonymiseClosedAccount
 
         DB::table('timetable_activity_session_participants')
             ->whereIn('timetable_activity_session_id', $sessionIds)
-            ->update(['observation' => null, 'share_with_class_teachers' => false]);
+            ->update(['observation' => null, 'appraisal' => null, 'share_with_class_teachers' => false]);
 
         return DB::table('timetable_activity_sessions')
             ->whereIn('id', $sessionIds)

@@ -152,12 +152,12 @@ class StudentAnchoredMeasuresPortabilityTest extends TestCase
     }
 
     #[Test]
-    public function the_export_is_schema_35_and_carries_the_measures_inside_their_accompaniment(): void
+    public function the_export_is_the_current_schema_and_carries_the_measures_inside_their_accompaniment(): void
     {
         $backup = $this->backupJson($this->backupUpload());
 
-        $this->assertSame(35, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(35, $backup['schema_version']);
+        $this->assertSame(37, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(37, $backup['schema_version']);
         $row = $backup['accompaniments'][0]['measures'][0];
         $this->assertSame($this->measure->ulid, $row['ulid']);
         $this->assertSame(self::GUIDANCE, $row['class_guidance']);

@@ -13,6 +13,7 @@ use App\Models\TimetableActivitySession;
 use App\Models\TimetableActivitySessionParticipant;
 use App\Models\TimetableActivitySessionStatus;
 use App\Models\User;
+use App\Services\Accompaniment\DiaryTagLibrary;
 use App\Services\Audit\AuditLog;
 use App\Services\Timetable\ActivitySessionHistory;
 use App\Services\Timetable\ActivitySessionPresenter;
@@ -126,6 +127,8 @@ class AccompanimentDiaryController extends ActivitySessionController
                 TimetableActivitySessionStatus::cases(),
             ),
             'reasons' => SessionNotHeldReason::options(),
+            // As etiquetas do diário de quem regista (decisão 4): favoritas e recentes primeiro.
+            'diaryTags' => app(DiaryTagLibrary::class)->forPicker($user),
             'presences' => array_map(
                 fn (SessionPresence $case): array => ['value' => $case->value, 'label' => $case->label()],
                 SessionPresence::cases(),

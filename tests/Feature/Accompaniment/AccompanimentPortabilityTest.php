@@ -144,12 +144,12 @@ class AccompanimentPortabilityTest extends TestCase
     // ------------------------------------------------------------- exportação
 
     #[Test]
-    public function the_export_is_schema_35_and_carries_only_the_exporters_accompaniments_with_the_documented_shape(): void
+    public function the_export_is_the_current_schema_and_carries_only_the_exporters_accompaniments_with_the_documented_shape(): void
     {
         $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
 
-        $this->assertSame(35, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(35, $backup['schema_version']);
+        $this->assertSame(37, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(37, $backup['schema_version']);
         $this->assertContains('accompaniments', $backup['capabilities']);
         $this->assertCount(3, $backup['accompaniments']);
 

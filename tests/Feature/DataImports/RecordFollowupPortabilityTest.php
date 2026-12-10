@@ -286,8 +286,8 @@ class RecordFollowupPortabilityTest extends TestCase
 
         $json = $this->backupJson($this->backupUpload());
 
-        $this->assertSame(35, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(35, $json['schema_version']);
+        $this->assertSame(37, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(37, $json['schema_version']);
         $this->assertContains('record_followup_cases', $json['capabilities']);
         $this->assertContains('record_followup_confirmations', $json['capabilities']);
 

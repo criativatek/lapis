@@ -12,6 +12,7 @@ use App\Models\SchoolClass;
 use App\Models\SessionNotHeldReason;
 use App\Models\TeacherAbsenceReason;
 use App\Models\User;
+use App\Services\Accompaniment\DiaryTagLibrary;
 use App\Services\Lessons\ClassLessonsView;
 use App\Services\Lessons\LessonSummarySearch;
 use App\Services\Lessons\NextLessonDay;
@@ -106,7 +107,11 @@ class LessonWeekController extends Controller implements HasMiddleware
             // a semana nunca cria uma sessão.
             'activitySessions' => $activitySessions,
             // Só quando a semana tem um apoio com participantes: as restantes páginas não mudam.
-            ...($supportReasons === null ? [] : ['supportReasons' => $supportReasons]),
+            ...($supportReasons === null ? [] : [
+                'supportReasons' => $supportReasons,
+                // As etiquetas do diário de quem regista (decisão 4): o mesmo formulário do Diário.
+                'supportDiaryTags' => app(DiaryTagLibrary::class)->forPicker($teacher),
+            ]),
             // Todas as turmas do professor neste ano (arquivadas marcadas), com
             // a cor de identidade que ele lhes deu e os grupos ativos.
             'classes' => $classes,

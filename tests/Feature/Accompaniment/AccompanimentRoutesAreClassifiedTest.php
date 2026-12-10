@@ -66,6 +66,26 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'interventions.batch.destroy' => 'idem — SchoolClassPolicy::update; ancorada no aluno → 404',
         // A fotografia continua a ser da turma: o acompanhamento não a abre.
         'students.photo' => 'quem leciona uma turma ativa do aluno — StudentPolicy::viewPhoto',
+        // Objetivos individuais (EE10, EE11): só quem acompanha HOJE o aluno — StudentGoalPolicy
+        // (404 a todos os outros, o responsável e os professores da turma incluídos). Escrever
+        // exige ainda a âncora do objetivo em vigor (403 com o motivo a quem já o lê). A matriz
+        // está em StudentGoalRouteMatrixTest.
+        'accompaniment.goals.create' => 'quem acompanha hoje o aluno — StudentGoalPolicy::create (404 aos outros)',
+        'accompaniment.goals.store' => 'idem — StudentGoalPolicy::create',
+        'accompaniment.goals.show' => 'quem acompanha hoje o aluno do objetivo — StudentGoalPolicy::view (404 aos outros); a história lê-se reduzida (StudentGoalReader)',
+        'accompaniment.goals.edit' => 'quem acompanha hoje o aluno, com a âncora em vigor — StudentGoalPolicy::write',
+        'accompaniment.goals.update' => 'idem — StudentGoalPolicy::write',
+        'accompaniment.goals.status' => 'idem — StudentGoalPolicy::write; o estado só muda por este pedido',
+        'accompaniment.goals.reviews.store' => 'idem — StudentGoalPolicy::write; a revisão nunca muda o estado',
+        'accompaniment.goals.observations.store' => 'idem — StudentGoalPolicy::write',
+        'accompaniment.goals.observations.destroy' => 'idem, e só o autor da observação (404 aos outros)',
+        // Etiquetas do diário (decisão 4): uma etiqueta PESSOAL é só do seu dono — DiaryTagPolicy
+        // responde 404 a todos os outros (o responsável incluído); uma do sistema marca-se (favorita,
+        // escondida) por cada um e nunca se edita (403). A matriz está em DiaryTagRouteMatrixTest.
+        'accompaniment.diary-tags.update' => 'o dono da etiqueta pessoal — DiaryTagPolicy::update (404 aos outros; 403 numa do sistema)',
+        'accompaniment.diary-tags.archive' => 'idem — DiaryTagPolicy::update',
+        'accompaniment.diary-tags.restore' => 'idem — DiaryTagPolicy::update',
+        'accompaniment.diary-tags.preference' => 'qualquer pessoa numa do sistema; só o dono numa pessoal — DiaryTagPolicy::use (404 aos outros)',
     ];
 
     /**
@@ -89,6 +109,9 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.diary.index' => 'Diário — qualquer membro com o módulo; lê só as sessões do próprio',
         'accompaniment.diary.export' => 'idem — só as sessões do próprio',
         'accompaniment.diary.sessions.store' => 'o próprio — guarda uma sessão de um apoio SEU (a atividade tem de ser dele, senão 404)',
+        'accompaniment.goals.index' => 'Objetivos — qualquer membro com o módulo; lê só os objetivos ativos dos alunos que o próprio acompanha hoje',
+        'accompaniment.diary-tags.index' => 'Etiquetas — qualquer membro com o módulo; lê só as do sistema e as PRÓPRIAS (nunca as de outra pessoa)',
+        'accompaniment.diary-tags.store' => 'o próprio — cria uma etiqueta pessoal sua, privada',
     ];
 
     #[Test]
@@ -116,7 +139,7 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         $unclassified = [];
 
         foreach (Route::getRoutes() as $route) {
-            if (preg_match('/\{(student|accompaniment|timetableActivity|timetableActivitySession|intervention)\??\}/', $route->uri()) !== 1) {
+            if (preg_match('/\{(student|accompaniment|timetableActivity|timetableActivitySession|studentGoal|studentGoalObservation|diaryTag|intervention)\??\}/', $route->uri()) !== 1) {
                 continue;
             }
 

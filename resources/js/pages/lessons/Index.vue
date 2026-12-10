@@ -104,6 +104,7 @@ import {
     withConfirmedSummaries,
     withConfirmedSummary,
 } from '@/lib/confirmedSummaries';
+import type { DiaryTagLibrary } from '@/lib/diaryTags';
 import {
     addDays,
     dayHeading,
@@ -200,10 +201,13 @@ const props = withDefaults(
         academicYearBounds?: { start: string; end: string } | null;
         /** Os motivos de «não se realizou» do registo do Diário — só quando a semana tem um apoio com participantes. */
         supportReasons?: SupportOption[];
+        /** As etiquetas do diário de quem regista (decisão 4) — nas mesmas condições. */
+        supportDiaryTags?: DiaryTagLibrary | null;
     }>(),
     {
         activitySessions: () => [],
         supportReasons: () => [],
+        supportDiaryTags: null,
         classes: () => [],
         classView: null,
         academicYearBounds: null,
@@ -2839,6 +2843,7 @@ function onViewKeydown(event: KeyboardEvent, index: number): void {
             v-model:open="sessionDialogOpen"
             :session="openedSession"
             :reasons="supportReasons"
+            :library="supportDiaryTags"
         />
 
         <ActivityPostponeDialog

@@ -4,11 +4,13 @@ namespace App\Actions\DataImports;
 
 use App\Actions\DataImports\Concerns\ResolvesWrittenReferences;
 use App\Models\AcademicYear;
+use App\Models\DiaryTag;
 use App\Models\Intervention;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\TimetableActivitySession;
 use App\Models\TimetableActivitySessionParticipant;
+use Illuminate\Support\Collection;
 
 /**
  * Writes the `timetable_activity_occurrences` tier a validated backup's plan
@@ -33,6 +35,22 @@ class WriteTimetableActivitySessions
     use ResolvesWrittenReferences;
 
     /**
+     * Schema v36 — the sessions this restore wrote or found, by the FILE's ulid (also when they
+     * were written under a fresh one): the observations of the individual goals point at them.
+     *
+     * @var array<string, int>
+     */
+    public array $writtenByUlid = [];
+
+    /**
+     * Schema v37 — the personal diary tags this restore wrote or found, by the FILE's ulid
+     * (WriteDiaryTags runs first). A system tag is resolved by its stable code.
+     *
+     * @var array<string, int>
+     */
+    public array $diaryTagsByUlid = [];
+
+    /**
      * @param  array<int, array<string, mixed>>  $rows
      * @param  array<string, int>  $classesByUlid  new ∪ existing classes
      * @param  array<string, int>  $activitiesByUlid  new ∪ existing activities
@@ -50,6 +68,10 @@ class WriteTimetableActivitySessions
         $rescheduledFrom = [];
 
         foreach ($rows as $row) {
+            if ($row['classification'] === 'existing' && isset($row['existing_id'])) {
+                $this->writtenByUlid[(string) $row['ulid']] = (int) $row['existing_id'];
+            }
+
             if ($row['classification'] !== 'new') {
                 continue;
             }
@@ -85,6 +107,7 @@ class WriteTimetableActivitySessions
             $session->save();
             $created++;
             $idsByUlid[(string) $row['ulid']] = (int) $session->getKey();
+            $this->writtenByUlid[(string) $row['ulid']] = (int) $session->getKey();
 
             if (($detail['rescheduled_from_ulid'] ?? null) !== null) {
                 $rescheduledFrom[(int) $session->getKey()] = (string) $detail['rescheduled_from_ulid'];
@@ -99,6 +122,8 @@ class WriteTimetableActivitySessions
                         'presence' => $participant['presence'],
                         'observation' => $participant['observation'],
                         'share_with_class_teachers' => $participant['share'],
+                        // Schema v37 — the qualitative appraisal (absent in a backup ≤36).
+                        'appraisal' => $participant['appraisal'] ?? null,
                     ])->save();
                 }
 
@@ -111,6 +136,10 @@ class WriteTimetableActivitySessions
             }
         }
 
+        // Schema v37 — the diary tags of the sessions written here: the system ones by code, the
+        // exporter's own through the map WriteDiaryTags built. Nothing is guessed.
+        $this->attachTags($details, $idsByUlid);
+
         // A rescheduled session points at the one it came from — written in this same
         // restore. The link is dropped when the original was not (never guessed).
         foreach ($rescheduledFrom as $sessionId => $originalUlid) {
@@ -120,6 +149,44 @@ class WriteTimetableActivitySessions
         }
 
         return $created;
+    }
+
+    /**
+     * @param  Collection<string, array<string, mixed>>  $details
+     * @param  array<string, int>  $idsByUlid  sessions written here, by the file's ulid
+     */
+    private function attachTags(Collection $details, array $idsByUlid): void
+    {
+        $codes = [];
+
+        foreach ($idsByUlid as $fileUlid => $sessionId) {
+            foreach ((array) ($details->get($fileUlid)['system_tag_codes'] ?? []) as $code) {
+                $codes[(string) $code] = true;
+            }
+        }
+
+        $system = $codes === [] ? collect() : DiaryTag::query()->whereNull('user_id')->whereIn('code', array_keys($codes))->pluck('id', 'code');
+
+        foreach ($idsByUlid as $fileUlid => $sessionId) {
+            $detail = $details->get($fileUlid) ?? [];
+            $ids = [];
+
+            foreach ((array) ($detail['system_tag_codes'] ?? []) as $code) {
+                if ($system->has((string) $code)) {
+                    $ids[] = (int) $system->get((string) $code);
+                }
+            }
+
+            foreach ((array) ($detail['tag_ulids'] ?? []) as $ulid) {
+                if (isset($this->diaryTagsByUlid[(string) $ulid])) {
+                    $ids[] = $this->diaryTagsByUlid[(string) $ulid];
+                }
+            }
+
+            if ($ids !== []) {
+                TimetableActivitySession::query()->whereKey($sessionId)->firstOrFail()->tags()->syncWithoutDetaching(array_values(array_unique($ids)));
+            }
+        }
     }
 
     private function academicYearId(?int $classId, string $date): ?int

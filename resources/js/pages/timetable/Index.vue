@@ -27,6 +27,7 @@ import type {
 import { Button } from '@/components/ui/button';
 import { compareActivitySessions } from '@/lib/activitySessions';
 import type { ActivitySessionItem, SupportOption } from '@/lib/activitySessions';
+import type { DiaryTagLibrary } from '@/lib/diaryTags';
 import { capitalizeFirst } from '@/lib/text';
 import type { TurmaTone } from './timetable';
 import {
@@ -51,12 +52,15 @@ const props = withDefaults(
         today?: string;
         /** Os motivos de «não se realizou» do registo do Diário — só quando a semana tem um apoio com participantes. */
         supportReasons?: SupportOption[];
+        /** As etiquetas do diário de quem regista (decisão 4) — nas mesmas condições. */
+        supportDiaryTags?: DiaryTagLibrary | null;
     }>(),
     {
         activities: () => [],
         detachedSessions: () => [],
         activityKinds: () => [],
         supportReasons: () => [],
+        supportDiaryTags: null,
     },
 );
 
@@ -770,6 +774,7 @@ function badgeOf(ulid: string): string {
             v-model:open="sessionDialogOpen"
             :session="openedSession"
             :reasons="supportReasons"
+            :library="supportDiaryTags"
             :can-edit-schedule="openedSessionActivity !== null"
             @edit-schedule="editScheduleOfOpenedSession"
         />

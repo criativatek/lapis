@@ -4,6 +4,7 @@ namespace Tests\Feature\Accompaniment;
 
 use App\Models\Accompaniment;
 use App\Models\AccompanimentResponsibility;
+use App\Models\DiaryTag;
 use App\Models\Enrollment;
 use App\Models\Intervention;
 use App\Models\InterventionDescriptionSource;
@@ -18,6 +19,9 @@ use App\Models\OrganizationSubscription;
 use App\Models\Plan;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\StudentGoal;
+use App\Models\StudentGoalObservation;
+use App\Models\StudentGoalReview;
 use App\Models\SubscriptionStatus;
 use App\Models\TimetableActivity;
 use App\Models\TimetableActivityParticipant;
@@ -62,6 +66,18 @@ class AccompanimentAiExclusionTest extends TestCase
     private const SUPPORT_STEPS = 'PROXIMOS-PASSOS-NAO-PODEM-SAIR';
 
     private const SUPPORT_SUMMARY = 'SUMARIO-DO-APOIO-NAO-PODE-SAIR';
+
+    // Objetivos individuais (EE10): o objetivo, a observação e a revisão — e partilhado com a
+    // turma, que é o caminho mais perto de uma página que a IA lê.
+    private const GOAL = 'OBJETIVO-INDIVIDUAL-NAO-PODE-SAIR';
+
+    private const GOAL_STRATEGIES = 'ESTRATEGIAS-DO-OBJETIVO-NAO-PODEM-SAIR';
+
+    private const GOAL_NOTE = 'OBSERVACAO-DO-OBJETIVO-NAO-PODE-SAIR';
+
+    private const GOAL_GROUNDS = 'FUNDAMENTO-DA-REVISAO-NAO-PODE-SAIR';
+
+    private const DIARY_TAG = 'ETIQUETA-PESSOAL-NAO-PODE-SAIR';
 
     // Medidas ancoradas no aluno (incremento F).
     private const MEASURE_MOTIVE = 'MOTIVO-DA-MEDIDA-NAO-PODE-SAIR';
@@ -129,6 +145,21 @@ class AccompanimentAiExclusionTest extends TestCase
                 'purpose' => self::PURPOSE, 'shared_note' => self::NOTE,
             ]);
 
+            $goal = new StudentGoal;
+            $goal->forceFill([
+                'student_id' => $student->id, 'accompaniment_id' => $accompaniment->id, 'created_by' => $this->teacher->id,
+                'area' => 'reading', 'description' => self::GOAL, 'strategies' => self::GOAL_STRATEGIES, 'initial_situation' => self::GOAL,
+                'starts_on' => '2026-09-20', 'indicator_type' => 'narrative', 'status' => 'in_progress', 'share_with_class_teachers' => true,
+            ])->save();
+            (new StudentGoalObservation)->forceFill([
+                'student_goal_id' => $goal->id, 'observed_on' => '2026-10-01', 'autonomy_level' => 'occasional_support',
+                'note' => self::GOAL_NOTE, 'created_by' => $this->teacher->id,
+            ])->save();
+            (new StudentGoalReview)->forceFill([
+                'student_goal_id' => $goal->id, 'reviewed_on' => '2026-10-05', 'decision' => 'keep',
+                'grounds' => self::GOAL_GROUNDS, 'reviewed_by' => $this->teacher->id,
+            ])->save();
+
             // Uma medida ancorada no aluno (incremento F), viva, com todo o texto livre.
             $measure = new Intervention;
             $measure->forceFill([
@@ -159,8 +190,17 @@ class AccompanimentAiExclusionTest extends TestCase
             ])->save();
             (new TimetableActivitySessionParticipant)->forceFill([
                 'timetable_activity_session_id' => $session->id, 'student_id' => $student->id, 'presence' => 'present',
-                'observation' => self::SUPPORT_NOTE, 'share_with_class_teachers' => true,
+                'observation' => self::SUPPORT_NOTE, 'share_with_class_teachers' => true, 'appraisal' => 'with_difficulty',
             ])->save();
+
+            // O diário com etiquetas (decisão 4): uma etiqueta pessoal e um objetivo trabalhado.
+            $tag = new DiaryTag;
+            $tag->forceFill([
+                'organization_id' => $this->organization->id, 'user_id' => $this->teacher->id,
+                'label' => self::DIARY_TAG, 'default_sentence' => self::DIARY_TAG,
+            ])->save();
+            $session->tags()->attach($tag->id);
+            $session->workedGoals()->attach($goal->id);
 
             $alone = Student::factory()->recycle($this->organization)->create();
             $alone->identity()->create(['organization_id' => $this->organization->id, 'display_name' => self::UNENROLLED]);
@@ -190,7 +230,7 @@ class AccompanimentAiExclusionTest extends TestCase
 
     private function assertNothingOfTheAccompanimentWasSent(string $sent): void
     {
-        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED, self::SUPPORT_NOTE, self::SUPPORT_STEPS, self::SUPPORT_SUMMARY, 'Apoio individual', self::MEASURE_MOTIVE, self::MEASURE_GUIDANCE, self::MEASURE_CONTEXT, self::MEASURE_STRATEGY] as $marker) {
+        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED, self::SUPPORT_NOTE, self::SUPPORT_STEPS, self::SUPPORT_SUMMARY, 'Apoio individual', self::GOAL, self::GOAL_STRATEGIES, self::GOAL_NOTE, self::GOAL_GROUNDS, 'Apoio pontual', self::DIARY_TAG, 'Com dificuldade', self::MEASURE_MOTIVE, self::MEASURE_GUIDANCE, self::MEASURE_CONTEXT, self::MEASURE_STRATEGY] as $marker) {
             $this->assertStringNotContainsString($marker, $sent, "«{$marker}» chegou ao motor de IA.");
         }
 
@@ -215,7 +255,7 @@ class AccompanimentAiExclusionTest extends TestCase
             $files = is_dir($root) ? File::allFiles($root) : [new \SplFileInfo($root)];
 
             foreach ($files as $file) {
-                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored/', (string) file_get_contents($file->getPathname())) === 1) {
+                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored/', (string) file_get_contents($file->getPathname())) === 1) {
                     $offenders[] = $file->getPathname();
                 }
             }

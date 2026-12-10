@@ -16,7 +16,7 @@ import { computed } from 'vue';
  * Os alvos têm no mínimo 44 px de altura (telemóvel) e a faixa desliza na
  * horizontal em vez de quebrar.
  */
-type Tab = 'overview' | 'students' | 'supports' | 'diary' | 'measures' | 'organization';
+type Tab = 'overview' | 'students' | 'supports' | 'diary' | 'measures' | 'goals' | 'organization';
 
 const props = defineProps<{
     current: Tab;
@@ -30,6 +30,8 @@ const tabs = computed(() => {
         { key: 'supports', label: 'Horários e apoios', href: '/acompanhamento/horarios' },
         { key: 'diary', label: 'Diário', href: '/acompanhamento/diario' },
         { key: 'measures', label: 'Medidas e adaptações', href: '/acompanhamento/medidas' },
+        // Objetivos individuais (EE10): os dos alunos que acompanho hoje.
+        { key: 'goals', label: 'Objetivos', href: '/acompanhamento/objetivos' },
     ];
 
     if (props.area.organization) {

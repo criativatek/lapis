@@ -174,6 +174,8 @@ const domainGroups: {
             { key: 'intervention_reviews', label: 'Revisões de estratégias' },
             { key: 'class_notebook_entries', label: 'Caderno da turma' },
             { key: 'accompaniments', label: 'Acompanhamentos' },
+            { key: 'student_goals', label: 'Objetivos individuais' },
+            { key: 'diary_tags', label: 'Etiquetas do diário' },
             { key: 'timetable_activities', label: 'Outras atividades' },
             {
                 key: 'timetable_activity_occurrences',
@@ -280,6 +282,8 @@ const summaryGroups: {
                 label: 'Registos do caderno da turma',
             },
             { key: 'accompaniments_created', label: 'Acompanhamentos' },
+            { key: 'student_goals_created', label: 'Objetivos individuais' },
+            { key: 'diary_tags_created', label: 'Etiquetas do diário' },
             {
                 key: 'timetable_activities_created',
                 label: 'Outras atividades do horário',

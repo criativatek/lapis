@@ -4,6 +4,7 @@ namespace App\Http\Requests\Timetable;
 
 use App\Actions\Timetable\ActivitySessionAction;
 use App\Actions\Timetable\ActivitySessionDetails;
+use App\Models\SessionAppraisal;
 use App\Models\SessionNotHeldReason;
 use App\Models\SessionPresence;
 use App\Models\TimetableActivity;
@@ -85,9 +86,27 @@ class ActivitySessionRequest extends FormRequest
             'participants.*.presence' => ['sometimes', 'string', Rule::enum(SessionPresence::class)],
             'participants.*.observation' => ['sometimes', 'nullable', 'string', 'max:2000'],
             'participants.*.share' => ['sometimes', 'boolean'],
+            // Diário com etiquetas (decisão 4): tudo opcional, nada obrigatório.
+            'participants.*.appraisal' => ['sometimes', 'nullable', 'string', Rule::enum(SessionAppraisal::class)],
+            'participants.*.goals' => ['sometimes', 'array', 'max:20'],
+            'participants.*.goals.*' => ['string', 'size:26'],
+            'participants.*.record_goals' => ['sometimes', 'array', 'max:20'],
+            'participants.*.record_goals.*' => ['string', 'size:26'],
             'interventions' => ['sometimes', 'array', 'max:20'],
             'interventions.*' => ['string', 'size:26'],
+            'tags' => ['sometimes', 'array', 'max:20'],
+            'tags.*' => ['string', 'size:26'],
         ];
+
+        // As etiquetas, a apreciação e os objetivos trabalhados são do diário do Acompanhamento:
+        // pelas rotas das «outras atividades» (módulo das aulas) recusam-se.
+        if (! $this->routeIs('accompaniment.*')) {
+            foreach (['tags', 'participants.*.appraisal', 'participants.*.goals', 'participants.*.record_goals'] as $field) {
+                $rules[$field] = ['prohibited'];
+            }
+
+            unset($rules['tags.*'], $rules['participants.*.goals.*'], $rules['participants.*.record_goals.*']);
+        }
 
         if ($this->route('timetableActivitySession') instanceof TimetableActivitySession) {
             return $rules;
@@ -121,7 +140,9 @@ class ActivitySessionRequest extends FormRequest
             'reschedule.date' => 'nova data',
             'reschedule.starts_at' => 'novo início',
             'reschedule.ends_at' => 'novo fim',
-            'participants.*.observation' => 'observação',
+            'participants.*.observation' => 'comentário',
+            'participants.*.appraisal' => 'apreciação',
+            'tags' => 'etiquetas',
         ];
     }
 
@@ -164,6 +185,20 @@ class ActivitySessionRequest extends FormRequest
                 $spec['share'] = (bool) $entry['share'];
             }
 
+            if (array_key_exists('appraisal', $entry)) {
+                $spec['appraisal'] = is_string($entry['appraisal']) && $entry['appraisal'] !== ''
+                    ? SessionAppraisal::from($entry['appraisal'])
+                    : null;
+            }
+
+            if (array_key_exists('goals', $entry)) {
+                $spec['goals'] = array_values(array_unique(array_map('strval', (array) $entry['goals'])));
+            }
+
+            if (array_key_exists('record_goals', $entry)) {
+                $spec['record_goals'] = array_values(array_unique(array_map('strval', (array) $entry['record_goals'])));
+            }
+
             $participants[(string) $entry['student']] = $spec;
         }
 
@@ -185,6 +220,7 @@ class ActivitySessionRequest extends FormRequest
             reschedule: $reschedule,
             participants: $participants,
             interventionUlids: array_key_exists('interventions', $validated) ? array_values(array_map('strval', (array) $validated['interventions'])) : null,
+            tagUlids: array_key_exists('tags', $validated) ? array_values(array_unique(array_map('strval', (array) $validated['tags']))) : null,
         );
     }
 

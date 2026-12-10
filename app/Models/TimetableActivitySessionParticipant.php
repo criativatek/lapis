@@ -19,6 +19,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * por registo, desligado por omissão: só com ele ligado os professores da turma
  * do aluno a leem (D7).
  *
+ * A APRECIAÇÃO (`appraisal`, decisão 4 do contributo 1) é qualitativa e opcional: uma lista
+ * fechada e curta (SessionAppraisal). Segue as regras da fatia do aluno — o autor e quem
+ * acompanha hoje o aluno leem-na; os professores da turma não.
+ *
  * Uma linha daqui faz da sessão HISTÓRIA DO ACOMPANHAMENTO (a chave da sessão é
  * RESTRICT: não se apaga com a conta do autor).
  *
@@ -28,6 +32,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $timetable_activity_session_id
  * @property int $student_id
  * @property SessionPresence $presence
+ * @property SessionAppraisal|null $appraisal
  * @property string|null $observation
  * @property bool $share_with_class_teachers
  */
@@ -53,6 +58,7 @@ class TimetableActivitySessionParticipant extends Model
     {
         return [
             'presence' => SessionPresence::class,
+            'appraisal' => SessionAppraisal::class,
             'observation' => 'encrypted',
             'share_with_class_teachers' => 'boolean',
         ];

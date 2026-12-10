@@ -6,6 +6,7 @@ use App\Models\Accompaniment;
 use App\Models\SessionNotHeldReason;
 use App\Models\User;
 use App\Services\Accompaniment\AccompanimentOverview;
+use App\Services\Accompaniment\DiaryTagLibrary;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -44,6 +45,8 @@ class AccompanimentOverviewController extends Controller
 
         return Inertia::render('accompaniment/Overview', $this->overview->for($user, $organization, $now) + [
             'reasons' => SessionNotHeldReason::options(),
+            // As etiquetas do diário (decisão 4): o mesmo formulário do Diário.
+            'diaryTags' => app(DiaryTagLibrary::class)->forPicker($user),
             'canCreate' => Gate::forUser($user)->allows('createOwn', [Accompaniment::class, $organization]),
             'area' => [
                 'organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $organization]),

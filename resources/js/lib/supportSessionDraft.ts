@@ -19,8 +19,13 @@ export type SupportSessionDraft = {
             presence: 'present' | 'absent' | 'partial';
             observation: string;
             share: boolean;
+            /** Diário com etiquetas (decisão 4). Ausentes num rascunho anterior. */
+            appraisal?: string | null;
+            goals?: string[];
+            record_goals?: string[];
         }
     >;
+    tag_ulids?: string[];
     measure_ulids: string[];
     reason: string;
     reschedule: { on: boolean; date: string; starts_at: string; ends_at: string };

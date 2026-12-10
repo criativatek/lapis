@@ -9,6 +9,7 @@ use App\Models\TimetableActivity;
 use App\Models\TimetableActivityKind;
 use App\Models\TimetableActivitySession;
 use App\Models\User;
+use App\Services\Accompaniment\DiaryTagLibrary;
 use App\Services\Classes\ClassArchivalWindow;
 use App\Services\Classes\ClassIdentityTones;
 use App\Services\Timetable\ActivitySessionWeek;
@@ -271,7 +272,11 @@ class TeacherTimetableController extends Controller implements HasMiddleware
             ],
             'today' => $today->toDateString(),
             // Só quando a semana tem um apoio com participantes: as restantes páginas não mudam.
-            ...($supportReasons === null ? [] : ['supportReasons' => $supportReasons]),
+            ...($supportReasons === null ? [] : [
+                'supportReasons' => $supportReasons,
+                // As etiquetas do diário de quem regista (decisão 4): o mesmo formulário do Diário.
+                'supportDiaryTags' => app(DiaryTagLibrary::class)->forPicker($teacher),
+            ]),
         ]);
     }
 

@@ -63,13 +63,28 @@ export type SupportNotice = {
     shared: SupportSharedRow[];
 };
 
+/**
+ * Os objetivos individuais que quem acompanha MARCOU «partilhar com os professores da
+ * turma» (E13, EE10; D7): descrição, área, prazo, estado e estratégias. Nunca a situação
+ * inicial, os critérios, as observações nem as revisões. Recolhidos por omissão.
+ */
+export type SharedGoalRow = {
+    description: string | null;
+    area_label: string | null;
+    due_on: string | null;
+    status_label: string;
+    strategies: string | null;
+    professional: string;
+};
+
 withDefaults(
     defineProps<{
         accompaniments?: AccompanimentNoticeRow[];
         support?: SupportNotice | null;
+        goals?: SharedGoalRow[];
         previous?: PreviousAccompanimentRow[];
     }>(),
-    { accompaniments: () => [], support: null, previous: () => [] },
+    { accompaniments: () => [], support: null, goals: () => [], previous: () => [] },
 );
 
 function since(date: string): string {
@@ -81,7 +96,12 @@ function since(date: string): string {
 
 <template>
     <section
-        v-if="accompaniments.length > 0 || previous.length > 0 || (support && (support.supports.length > 0 || support.shared.length > 0))"
+        v-if="
+            accompaniments.length > 0 ||
+            goals.length > 0 ||
+            previous.length > 0 ||
+            (support && (support.supports.length > 0 || support.shared.length > 0))
+        "
         aria-labelledby="accompaniment-block-title"
         class="space-y-3 rounded-xl border border-border bg-muted/30 p-4"
         data-testid="accompaniment-block"
@@ -127,6 +147,26 @@ function since(date: string): string {
                 </p>
             </div>
         </div>
+
+        <details v-if="goals.length > 0" class="group rounded-md bg-background" data-testid="shared-goals">
+            <summary class="flex min-h-11 cursor-pointer items-center px-3 text-xs font-medium text-muted-foreground">
+                Objetivos partilhados ({{ goals.length }})
+            </summary>
+            <ul class="space-y-3 px-3 pb-3">
+                <li v-for="(goal, index) in goals" :key="index" class="space-y-1 text-sm">
+                    <p class="font-medium">{{ goal.description }}</p>
+                    <p class="text-xs text-muted-foreground">
+                        {{ goal.status_label }}
+                        <template v-if="goal.due_on"> · prazo {{ since(goal.due_on) }}</template>
+                        <template v-if="goal.area_label"> · {{ goal.area_label }}</template>
+                        · {{ goal.professional }}
+                    </p>
+                    <p v-if="goal.strategies" class="whitespace-pre-line text-sm">
+                        <span class="text-xs font-medium text-muted-foreground">Estratégias: </span>{{ goal.strategies }}
+                    </p>
+                </li>
+            </ul>
+        </details>
 
         <!-- Recolhido por omissão: é história, não o trabalho de hoje. -->
         <details v-if="previous.length > 0" class="group" data-testid="previous-accompaniments">

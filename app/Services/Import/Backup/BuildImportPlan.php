@@ -102,6 +102,8 @@ class BuildImportPlan
         private readonly BuildTimetableActivitySessionsPlan $timetableActivitySessionsPlan,
         private readonly BuildRecordFollowupPlan $recordFollowupPlan,
         private readonly BuildAccompanimentsPlan $accompanimentsPlan,
+        private readonly BuildStudentGoalsPlan $studentGoalsPlan,
+        private readonly BuildDiaryTagsPlan $diaryTagsPlan,
     ) {}
 
     /**
@@ -299,6 +301,20 @@ class BuildImportPlan
             $lessons['legacy_notes'],
         );
 
+        // Schema v36 (E13, EE10) — the exporter's own individual goals: after the
+        // accompaniments they anchor on and the sessions their observations may point at.
+        $studentGoals = $this->studentGoalsPlan->build(
+            $canonical['student_goals'] ?? [],
+            $destination,
+            $actor,
+            $accompaniments['rows']['accompaniments'],
+            $timetableActivitySessions['rows']['timetable_activity_occurrences'],
+        );
+
+        // Schema v37 (E13, contributo 1, decisão 4) — the exporter's own diary tags: personal,
+        // restored only into a PERSONAL organization, for the same account.
+        $diaryTags = $this->diaryTagsPlan->build($canonical['diary_tags'] ?? [], $destination, $actor);
+
         // Schema v21 — the history of the corrections of the exporter's own lesson outcomes:
         // needs the lessons plan, because a correction is only restored with its lesson.
         $lessonOutcomeRectifications = $this->lessonOutcomeRectificationsPlan->build(
@@ -344,6 +360,8 @@ class BuildImportPlan
             $accompaniments['rows'],
             $timetableActivities['rows'],
             $timetableActivitySessions['rows'],
+            $studentGoals['rows'],
+            $diaryTags['rows'],
             $recordFollowups['rows'],
         );
 

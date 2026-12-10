@@ -5,9 +5,11 @@ import type { PreviousSharedItem } from '@/components/accompaniment/Accompanimen
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import MeasureList from '@/components/accompaniment/MeasureList.vue';
 import type { MeasureRow } from '@/components/accompaniment/MeasureList.vue';
+import StudentGoalsSection from '@/components/accompaniment/StudentGoalsSection.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import type { ObservationOptions, StudentGoal } from '@/lib/studentGoals';
 
 export type ClassRow = {
     label: string;
@@ -52,6 +54,10 @@ export type InterventionRow = {
     presence_label: string;
     observation: string | null;
     next_steps: string | null;
+    /** Diário com etiquetas (decisão 4): a apreciação da sessão sobre este aluno. */
+    appraisal_label?: string | null;
+    /** Os objetivos dele trabalhados na sessão (descrição só quando a pode ler). */
+    worked_goals?: { description: string | null; area_label: string | null }[];
 };
 
 export type Props = {
@@ -74,6 +80,9 @@ export type Props = {
     interventions?: InterventionRow[];
     area: { organization: boolean };
     canEditIdentification?: boolean;
+    /** Objetivos individuais (EE10) e as listas das observações em dois toques. */
+    goals?: StudentGoal[];
+    goalOptions?: ObservationOptions;
 };
 
 defineProps<Props>();
@@ -190,6 +199,16 @@ function date(value: string): string {
                 </div>
             </details>
 
+            <details v-if="goalOptions" class="group rounded-xl border border-border" open data-testid="section-goals">
+                <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
+                    Objetivos
+                    <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div class="px-4 pb-4">
+                    <StudentGoalsSection :student-ulid="student.ulid" :goals="goals ?? []" :options="goalOptions" />
+                </div>
+            </details>
+
             <details class="group rounded-xl border border-border" open data-testid="section-supports">
                 <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
                     Apoios previstos
@@ -224,6 +243,13 @@ function date(value: string): string {
                                     <template v-if="row.modality_label"> · {{ row.modality_label }}</template>
                                     · {{ row.status_label }} · {{ row.presence_label }} · {{ row.professional }}
                                 </span>
+                            </p>
+                            <p v-if="row.appraisal_label" class="text-xs" data-testid="intervention-appraisal">
+                                <span class="font-medium text-muted-foreground">Apreciação: </span>{{ row.appraisal_label }}
+                            </p>
+                            <p v-if="row.worked_goals && row.worked_goals.length > 0" class="text-xs" data-testid="intervention-goals">
+                                <span class="font-medium text-muted-foreground">Objetivos trabalhados: </span>
+                                {{ row.worked_goals.map((goal) => goal.description ?? goal.area_label ?? 'Objetivo').join('; ') }}
                             </p>
                             <p v-if="row.observation" class="whitespace-pre-line rounded-md bg-muted/40 p-2 text-xs">{{ row.observation }}</p>
                             <p v-if="row.next_steps" class="whitespace-pre-line text-xs"><span class="font-medium text-muted-foreground">Próximos passos: </span>{{ row.next_steps }}</p>

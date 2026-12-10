@@ -7,7 +7,33 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (35) is what GenerateDataExport writes today. Version 35 (E13, incremento F) adds, to each of
+ * CURRENT (37) is what GenerateDataExport writes today. Version 37 (E13, contributo 1, decisão 4 — the
+ * diary with tags) adds two collections and three optional fields. `diary_tags`: the exporter's OWN
+ * personal tags (`ulid`, `author_email`, `label`, `area`, `default_sentence`, `archived`, `favourite`,
+ * `hidden`); `diary_tag_preferences`: the exporter's favourite/hidden marks on the SYSTEM set, by the
+ * stable `system_code` (system tags never travel: every destination has them). On
+ * `timetable_activity_occurrences`, ONLY when the session has tags: `system_tag_codes` and `tag_ulids`
+ * (personal, carried in `diary_tags`); on each per-student line, ONLY when set: `appraisal`
+ * (`with_difficulty`, `with_some_support`, `as_expected`, `above_expected`). On each `student_goals`
+ * row: `worked_in_occurrence_ulids` — the exporter's sessions where the goal was worked. Tags and
+ * preferences restore only into a PERSONAL organization, for the same account; in an institution every
+ * row is `unsupported`, with the reason, and a session restored there keeps only its system tags. A
+ * system code or a session the destination does not have is dropped (never guessed). Absent in a backup
+ * ≤36 ⇒ none of it, never an error; v37 is refused by earlier code (unsupported newer).
+ * Version 36 (E13, EE10) adds the `student_goals`
+ * collection — the exporter's OWN individual goals (`StudentGoal`): `ulid`, `accompaniment_ulid` (the
+ * anchor, carried in `accompaniments`; the student is resolved through it), `author_email`, `area`,
+ * the texts (`description`, `initial_situation`, `expected_outcome`, `strategies`,
+ * `monitoring_criteria`), `starts_on`, `due_on`, the indicator (`indicator_type`, `indicator_unit`,
+ * `indicator_target`), `status`, `status_changed_on`, `share_with_class_teachers`,
+ * `exporter_responsible`, and nested `observations[]` (`ulid`, `observed_on`, `value`, `scale_level`,
+ * `autonomy_level`, `performance`, `note`, `occurrence_ulid`) and `reviews[]` (`ulid`, `reviewed_on`,
+ * `decision`, `grounds`) — only the ones the exporter recorded. Restorable only into a PERSONAL
+ * organization, for the same account; in an institution every row is `unsupported`, with the reason.
+ * An `occurrence_ulid` the destination does not have is restored as no link (the preview says how many).
+ * Absent in a backup ≤35 ⇒ zero goals, never an error; v36 is refused by earlier code (unsupported
+ * newer), which would otherwise drop them in silence.
+ * Version 35 (E13, incremento F) adds, to each of
  * the exporter's own `accompaniments`, the measures ANCHORED ON THE STUDENT in that accompaniment
  * (`accompaniments[].measures[]`: the measure's own fields, its legal framing and stamp, the subjects it
  * applies to by ulid, the short `application_context`, and its `reviews[]`). Restorable only with its
@@ -226,7 +252,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 35;
+    public const int CURRENT = 37;
 
     public const int MINIMUM_SUPPORTED = 2;
 

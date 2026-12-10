@@ -10,6 +10,7 @@ use App\Models\InterventionPurpose;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Accompaniment\AccompanimentNotice;
+use App\Services\Accompaniment\StudentGoalReader;
 use App\Services\Accompaniment\SupportStudentSlice;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiUnavailable;
@@ -201,6 +202,9 @@ class StudentProgressController extends Controller
         // só o que foi legitimamente partilhado. Ausente quando não há nenhum.
         $previous = $this->accompanimentNotice->previous($enrollment->student, $user);
 
+        // Os objetivos individuais que quem acompanha MARCOU «partilhar» (D7): descrição,
+        // área, prazo, estado e estratégias. Ausente quando não há nenhum.
+        $goals = app(StudentGoalReader::class)->sharedWithClassTeachers($enrollment->student);
         // «Consulta rápida» (incremento F): as medidas ligadas ao aluno no acompanhamento
         // que se aplicam a esta turma (primeiro as adaptações em aula) e as adaptações à
         // avaliação dele nesta turma, de todas as origens. Só leitura; ausente sem nada.
@@ -213,6 +217,7 @@ class StudentProgressController extends Controller
             ...($notice === [] ? [] : ['accompaniments' => $notice]),
             ...($previous === [] ? [] : ['previousAccompaniments' => $previous]),
             ...($supports === [] && $shared === [] ? [] : ['supportNotice' => ['supports' => $supports, 'shared' => $shared]]),
+            ...($goals === [] ? [] : ['sharedGoals' => $goals]),
         ];
     }
 

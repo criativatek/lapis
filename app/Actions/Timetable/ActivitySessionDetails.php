@@ -2,6 +2,7 @@
 
 namespace App\Actions\Timetable;
 
+use App\Models\SessionAppraisal;
 use App\Models\SessionNotHeldReason;
 use App\Models\SessionPresence;
 
@@ -14,13 +15,19 @@ use App\Models\SessionPresence;
  * professor mexeu (a presença, a observação individual, a partilha com os
  * professores da turma). `interventionUlids` (`null` = não mexer) são as
  * medidas ativas dos participantes a que a sessão se liga.
+ *
+ * DIÁRIO COM ETIQUETAS (decisão 4 do contributo 1): `tagUlids` (`null` = não mexer) são as
+ * etiquetas da sessão; por aluno, a apreciação (`appraisal`), os objetivos trabalhados
+ * (`goals`, `null`/ausente = não mexer) e os objetivos em que a apreciação se REGISTA como
+ * observação (`record_goals`, um toque por objetivo — nunca automático).
  */
 final readonly class ActivitySessionDetails
 {
     /**
-     * @param  array<string, array{presence?: SessionPresence, observation?: string|null, share?: bool}>  $participants
+     * @param  array<string, array{presence?: SessionPresence, observation?: string|null, share?: bool, appraisal?: SessionAppraisal|null, goals?: list<string>, record_goals?: list<string>}>  $participants
      * @param  list<string>|null  $interventionUlids
      * @param  array{date: string, starts_at: string, ends_at: string}|null  $reschedule
+     * @param  list<string>|null  $tagUlids
      */
     public function __construct(
         public bool $nextStepsGiven = false,
@@ -32,6 +39,7 @@ final readonly class ActivitySessionDetails
         public ?array $reschedule = null,
         public array $participants = [],
         public ?array $interventionUlids = null,
+        public ?array $tagUlids = null,
     ) {}
 
     /**
@@ -42,6 +50,7 @@ final readonly class ActivitySessionDetails
         return ($this->nextStepsGiven && $this->nextSteps !== null)
             || $this->participants !== []
             || ($this->durationGiven && $this->durationMinutes !== null)
-            || ($this->interventionUlids !== null && $this->interventionUlids !== []);
+            || ($this->interventionUlids !== null && $this->interventionUlids !== [])
+            || ($this->tagUlids !== null && $this->tagUlids !== []);
     }
 }

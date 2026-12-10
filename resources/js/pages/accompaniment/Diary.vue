@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { Download, NotebookPen } from '@lucide/vue';
+import { Download, NotebookPen, Tags } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import SupportSessionCard from '@/components/activity-sessions/SupportSessionCard.vue';
@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { quickDoneSupport } from '@/lib/activitySessions';
 import type { SupportOption, SupportSessionItem } from '@/lib/activitySessions';
+import type { DiaryTagLibrary } from '@/lib/diaryTags';
 
 /**
  * «Acompanhamento → Diário» (E13, incremento D; EE09). O diário NASCE DO
@@ -42,6 +43,8 @@ export type Props = {
     studentOptions: { ulid: string; identification: string }[];
     statusOptions: SupportOption[];
     reasons: SupportOption[];
+    /** As etiquetas do diário de quem regista (decisão 4). */
+    diaryTags?: DiaryTagLibrary | null;
     week: { start: string; end: string; is_current: boolean };
     todayDate: string;
     exportUrl: string;
@@ -112,6 +115,9 @@ const nothingToRegister = computed(
     <div class="mx-auto w-full max-w-4xl space-y-2 p-4">
         <PageHeader title="Acompanhamento" description="O diário das sessões de apoio.">
             <template #actions>
+                <Button as-child variant="outline" size="sm" class="min-h-11">
+                    <Link href="/acompanhamento/etiquetas" data-testid="diary-tags-link"><Tags class="size-4" aria-hidden="true" /> Etiquetas</Link>
+                </Button>
                 <Button as-child variant="outline" size="sm" class="min-h-11">
                     <a :href="exportUrl" data-testid="diary-export"><Download class="size-4" aria-hidden="true" /> Exportar (Excel)</a>
                 </Button>
@@ -226,6 +232,6 @@ const nothingToRegister = computed(
             </nav>
         </section>
 
-        <SupportSessionDialog v-model:open="dialogOpen" :session="opened" :reasons="reasons" />
+        <SupportSessionDialog v-model:open="dialogOpen" :session="opened" :reasons="reasons" :library="diaryTags ?? null" />
     </div>
 </template>

@@ -35,13 +35,14 @@ class WriteAccompaniments
     use ResolvesWrittenReferences;
 
     /**
-     * O id escrito de cada acompanhamento NOVO, pelo ulid do ficheiro — as medidas
-     * ancoradas no aluno (schema v35) encontram aqui o seu, mesmo quando o ulid não
-     * pôde ser preservado.
+     * Schema v36 — the accompaniments this restore wrote or found (new ∪ existing), by the
+     * FILE's ulid (even when the ulid could not be preserved): the individual goals (v36,
+     * WriteStudentGoals) and the measures anchored on the student (v35, writeMeasures) anchor
+     * on them.
      *
      * @var array<string, int>
      */
-    private array $writtenBySourceUlid = [];
+    public array $idsByUlid = [];
 
     public function __construct(protected StudentEnrollmentService $students) {}
 
@@ -56,6 +57,10 @@ class WriteAccompaniments
         $created = 0;
 
         foreach ($rows as $row) {
+            if ($row['classification'] === 'existing' && isset($row['existing_id'])) {
+                $this->idsByUlid[(string) $row['ulid']] = (int) $row['existing_id'];
+            }
+
             if ($row['classification'] !== 'new') {
                 continue;
             }
@@ -91,7 +96,7 @@ class WriteAccompaniments
                 'ended_by' => $detail['ended_at'] === null ? null : $actor->getKey(),
             ]);
             $accompaniment->save();
-            $this->writtenBySourceUlid[(string) $row['ulid']] = (int) $accompaniment->getKey();
+            $this->idsByUlid[(string) $row['ulid']] = (int) $accompaniment->getKey();
             $created++;
         }
 
@@ -122,7 +127,7 @@ class WriteAccompaniments
             }
 
             $detail = $details->get($row['ulid']);
-            $accompanimentId = $row['existing_accompaniment_id'] ?? $this->writtenBySourceUlid[(string) $row['accompaniment_ulid']] ?? null;
+            $accompanimentId = $row['existing_accompaniment_id'] ?? $this->idsByUlid[(string) $row['accompaniment_ulid']] ?? null;
             $accompaniment = $accompanimentId === null ? null : Accompaniment::query()->whereKey((int) $accompanimentId)->first();
 
             if ($detail === null || $accompaniment === null || (int) $accompaniment->user_id !== (int) $actor->getKey()) {

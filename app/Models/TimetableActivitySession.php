@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * O registo de UMA sessão de uma «outra atividade» do horário de um professor
@@ -146,6 +147,32 @@ class TimetableActivitySession extends Model
     }
 
     /**
+     * As etiquetas da sessão (diário com etiquetas, decisão 4 do contributo 1): do sistema ou
+     * pessoais do autor. Só o autor as lê, como o sumário.
+     *
+     * @return BelongsToMany<DiaryTag, $this>
+     */
+    public function tags(): BelongsToMany
+    {
+        // Pela ordem em que foram escolhidas: é a ordem do sumário gerado.
+        return $this->belongsToMany(DiaryTag::class, 'timetable_activity_session_tags', 'timetable_activity_session_id', 'diary_tag_id')
+            ->withTimestamps()
+            ->orderBy('timetable_activity_session_tags.id');
+    }
+
+    /**
+     * Os objetivos individuais TRABALHADOS na sessão, de cada aluno participante — escolhidos,
+     * nunca pré-selecionados. O aluno é o do objetivo.
+     *
+     * @return BelongsToMany<StudentGoal, $this>
+     */
+    public function workedGoals(): BelongsToMany
+    {
+        return $this->belongsToMany(StudentGoal::class, 'timetable_activity_session_goals', 'timetable_activity_session_id', 'student_goal_id')
+            ->withTimestamps();
+    }
+
+    /**
      * A sessão original, quando esta foi criada ao reagendar uma que não se
      * realizou.
      *
@@ -181,7 +208,8 @@ class TimetableActivitySession extends Model
             || $this->status !== TimetableActivitySessionStatus::Planned
             || $this->rescheduled_from_id !== null
             || $this->has_participants
-            || trim((string) $this->next_steps) !== '';
+            || trim((string) $this->next_steps) !== ''
+            || ($this->exists && DB::table('timetable_activity_session_tags')->where('timetable_activity_session_id', $this->getKey())->exists());
     }
 
     /**
@@ -194,6 +222,9 @@ class TimetableActivitySession extends Model
             $inner->where('status', '!=', TimetableActivitySessionStatus::Planned->value)
                 ->orWhereNotNull('rescheduled_from_id')
                 ->orWhere('has_participants', true)
+                // Pela tabela de ligação, sem o âmbito das etiquetas: corre também sem organização resolvida.
+                ->orWhereExists(fn ($tags) => $tags->select(DB::raw(1))->from('timetable_activity_session_tags')
+                    ->whereColumn('timetable_activity_session_tags.timetable_activity_session_id', 'timetable_activity_sessions.id'))
                 ->orWhere(function (Builder $text): void {
                     $text->whereNotNull('summary')->where('summary', '!=', '');
                 })
@@ -212,6 +243,8 @@ class TimetableActivitySession extends Model
         return $query->where('status', TimetableActivitySessionStatus::Planned->value)
             ->whereNull('rescheduled_from_id')
             ->where('has_participants', false)
+            ->whereNotExists(fn ($tags) => $tags->select(DB::raw(1))->from('timetable_activity_session_tags')
+                ->whereColumn('timetable_activity_session_tags.timetable_activity_session_id', 'timetable_activity_sessions.id'))
             ->where(function (Builder $inner): void {
                 $inner->whereNull('summary')->orWhere('summary', '');
             })

@@ -16,6 +16,7 @@ use App\Models\Classification;
 use App\Models\ClassificationScope;
 use App\Models\ClassNotebookEntry;
 use App\Models\DataExport;
+use App\Models\DiaryTag;
 use App\Models\Domain;
 use App\Models\Enrollment;
 use App\Models\EvaluationSheetExport;
@@ -266,7 +267,7 @@ class GenerateDataExport
         $timetableActivitySessions = TimetableActivitySession::query()
             ->where('user_id', $user->getKey())
             ->withRecords()
-            ->with(['schoolClass', 'activity', 'participants.student.identity', 'interventions:id,ulid', 'rescheduledFrom:id,ulid'])
+            ->with(['schoolClass', 'activity', 'participants.student.identity', 'interventions:id,ulid', 'rescheduledFrom:id,ulid', 'tags:id,ulid,code,user_id'])
             ->orderBy('occurs_on')
             ->orderBy('starts_at')
             ->orderBy('id')
@@ -294,6 +295,14 @@ class GenerateDataExport
             $students,
             $user,
         );
+
+        // Schema v36 (E13, EE10) — the exporter's own individual goals, with the
+        // observations and reviews they recorded (StudentGoalBackupRows).
+        $studentGoalRows = app(StudentGoalBackupRows::class)->for($user);
+
+        // Schema v37 (E13, contributo 1, decisão 4) — the exporter's own diary tags and their
+        // favourites/hidden marks on the system set (DiaryTagBackupRows).
+        $diaryTagRows = app(DiaryTagBackupRows::class)->for($user);
 
         $evidenceRecords = EvidenceRecord::query()->whereIn('class_id', $classIds)->with('enrollment.student')->get();
 
@@ -611,11 +620,11 @@ class GenerateDataExport
             $evaluationSheetExports,
             $assessmentMoments,
         ];
-        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows);
+        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows);
         $omitSheets = $this->sheetsExceedTheReaderLimits($zip, $backupJson, $sheetBlocks, $this->readme($organization, true));
 
         if ($omitSheets) {
-            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows);
+            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows);
             $sheetBlocks = [];
         }
 
@@ -2216,9 +2225,17 @@ class GenerateDataExport
                     'presence' => $participant->presence->value,
                     'observation' => $participant->observation,
                     'share' => $participant->share_with_class_teachers,
+                    // Schema v37: the qualitative appraisal, only when there is one.
+                    ...($participant->appraisal === null ? [] : ['appraisal' => $participant->appraisal->value]),
                 ])
                 ->values()
                 ->all(),
+            // Schema v37: the session's diary tags, only when it has any — the system ones by
+            // their stable code, the exporter's own by ulid (carried in `diary_tags`).
+            ...($session->tags->isEmpty() ? [] : [
+                'system_tag_codes' => array_values($session->tags->filter(fn (DiaryTag $tag): bool => $tag->isSystem())->pluck('code')->all()),
+                'tag_ulids' => array_values($session->tags->reject(fn (DiaryTag $tag): bool => $tag->isSystem())->pluck('ulid')->all()),
+            ]),
         ];
     }
 
@@ -2906,6 +2923,8 @@ class GenerateDataExport
      * @param  array<string, string>  $sheetBlockOf  Pauta ulid => the zip entry that holds its payload
      * @param  bool  $omitSheets  leave out the Pautas and the moments, whole (they did not fit)
      * @param  array<int, array<string, mixed>>  $accompanimentRows  schema v33: the exporter's own accompaniments
+     * @param  list<array<string, mixed>>  $studentGoalRows  schema v36: the exporter's own individual goals
+     * @param  array{diary_tags: list<array<string, mixed>>, diary_tag_preferences: list<array<string, mixed>>}|null  $diaryTagRows  schema v37
      */
     protected function technicalBackup(
         Organization $organization,
@@ -2956,6 +2975,8 @@ class GenerateDataExport
         array $sheetBlockOf = [],
         bool $omitSheets = false,
         array $accompanimentRows = [],
+        array $studentGoalRows = [],
+        ?array $diaryTagRows = null,
     ): string {
         $instrumentStudentComments ??= new Collection;
         $lessonReminders ??= new Collection;
@@ -3008,6 +3029,9 @@ class GenerateDataExport
                 'timetable_activities',
                 'timetable_activity_occurrences',
                 'accompaniments',
+                'student_goals',
+                'diary_tags',
+                'diary_tag_preferences',
                 ...($omitSheets ? [] : ['evaluation_sheet_exports', 'assessment_moments']),
             ],
 
@@ -3108,6 +3132,13 @@ class GenerateDataExport
             // a PERSONAL organization, for the same account; an institution's
             // assignments are the destination's state and are never restored.
             'accompaniments' => $accompanimentRows,
+            // Schema v36 (E13, EE10) — the exporter's own individual goals, anchored on the
+            // accompaniments above. Restorable only into a PERSONAL organization, same account.
+            'student_goals' => $studentGoalRows,
+            // Schema v37 (E13, contributo 1, decisão 4) — the exporter's own diary tags (personal,
+            // private) and the favourites/hidden marks they set on the system set (by `system_code`).
+            'diary_tags' => $diaryTagRows['diary_tags'] ?? [],
+            'diary_tag_preferences' => $diaryTagRows['diary_tag_preferences'] ?? [],
             'timetable_activity_occurrences' => $timetableActivitySessions->map(fn (TimetableActivitySession $session): array => $this->timetableActivitySessionRow($session, $user, $refs))->values(),
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) ?: '{}';
     }

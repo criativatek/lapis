@@ -4,6 +4,7 @@ namespace App\Services\Accompaniment;
 
 use App\Models\Accompaniment;
 use App\Models\Student;
+use App\Models\StudentGoal;
 use App\Models\TimetableActivityParticipant;
 use App\Models\TimetableActivitySession;
 use App\Models\TimetableActivitySessionParticipant;
@@ -24,6 +25,10 @@ use Illuminate\Support\Collection;
  *  - `interventions`: as sessões em que o aluno participou, só a FATIA dele
  *    (presença e observação sobre ele), de qualquer autor. Lê-a quem acompanha
  *    HOJE o aluno — também a história de quem já saiu da organização (D8).
+ *    Com o diário com etiquetas (decisão 4), a fatia leva também a APRECIAÇÃO da sessão
+ *    sobre esse aluno e os OBJETIVOS dele trabalhados nela (a descrição só quando quem lê
+ *    a pode ler: o objetivo está ativo, é seu, ou foi partilhado). As etiquetas da sessão
+ *    são do autor, como o sumário. Os professores da turma não leem nada disto.
  *    Os próximos passos e o sumário só os lê o próprio autor.
  *  - `shared`: o que o autor MARCOU partilhar com os professores da turma
  *    (a observação individual e, em separado, os próximos passos da sessão).
@@ -119,7 +124,9 @@ final class SupportStudentSlice
      */
     public function interventions(Student $student, User $viewer): array
     {
-        return array_values($this->participations($student)
+        $rows = $this->participations($student, workedGoalsOf: (int) $student->getKey());
+
+        return array_values($rows
             ->map(function (TimetableActivitySessionParticipant $row) use ($viewer): array {
                 $session = $row->session;
                 $own = (int) $session->user_id === (int) $viewer->getKey();
@@ -135,6 +142,16 @@ final class SupportStudentSlice
                     'presence' => $row->presence->value,
                     'presence_label' => $row->presence->label(),
                     'observation' => $row->observation,
+                    'appraisal' => $row->appraisal?->value,
+                    'appraisal_label' => $row->appraisal?->label(),
+                    'worked_goals' => $session->relationLoaded('workedGoals')
+                        ? array_values($session->workedGoals->map(fn (StudentGoal $goal): array => [
+                            'description' => $goal->accompaniment->isCurrent() || (int) $goal->created_by === (int) $viewer->getKey() || $goal->share_with_class_teachers
+                                ? $goal->description
+                                : null,
+                            'area_label' => $goal->area?->label(),
+                        ])->all())
+                        : [],
                     // Os próximos passos da sessão são do autor; quem acompanha o aluno
                     // só os lê quando o autor os marcou como partilhados (decisão do
                     // responsável do produto, incremento D).
@@ -232,13 +249,17 @@ final class SupportStudentSlice
     /**
      * @return Collection<int, TimetableActivitySessionParticipant>
      */
-    private function participations(Student $student, bool $shared = false): Collection
+    private function participations(Student $student, bool $shared = false, ?int $workedGoalsOf = null): Collection
     {
         $query = TimetableActivitySessionParticipant::query()
             ->select('timetable_activity_session_participants.*')
             ->join('timetable_activity_sessions as support_sessions', 'support_sessions.id', '=', 'timetable_activity_session_participants.timetable_activity_session_id')
             ->where('timetable_activity_session_participants.student_id', $student->getKey())
-            ->with(['session' => fn ($sessions) => $sessions->with(['user:id,name', 'activity'])])
+            ->with(['session' => fn ($sessions) => $sessions->with([
+                'user:id,name', 'activity',
+                // Só os objetivos DESTE aluno trabalhados na sessão (nunca os de outro aluno).
+                ...($workedGoalsOf === null ? [] : ['workedGoals' => fn ($goals) => $goals->where('student_goals.student_id', $workedGoalsOf)->with('accompaniment')]),
+            ])])
             ->orderByDesc('support_sessions.occurs_on')
             ->orderByDesc('support_sessions.starts_at')
             ->orderByDesc('timetable_activity_session_participants.id');

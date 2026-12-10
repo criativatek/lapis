@@ -1089,6 +1089,13 @@ se aplica à sua disciplina (designação, estratégias, adaptações em aula e 
 fundamento nem as revisões; ninguém duplica. Uma medida de um acompanhamento terminado só se retoma por
 ato expresso («Continuar esta medida»).
 
+**0.234.0 — objetivos individuais e Diário com etiquetas** (contributo docente, decisões 3 e 4). Um objetivo
+pertence ao aluno no contexto de um acompanhamento; observações datadas guardam autonomia e desempenho em
+separado, sem pontuação global. As etiquetas do Diário são uma biblioteca pequena e própria (pessoal e do
+sistema), porque a biblioteca pedagógica é por organização e as etiquetas pessoais têm de ser privadas; o
+sumário gerado é composição determinística das seleções, nunca IA, e nunca apaga texto escrito. A apreciação
+de um aluno numa sessão pode ser registada como observação do objetivo trabalhado, por ato expresso.
+
 ### 8.9 Decisões de 2026-12-09 (consolidação) — Decidido
 
 Respondem às duas questões deixadas «por decidir» em 0.229.0 e a uma terceira, sobre o aviso de apoio

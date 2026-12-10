@@ -24,9 +24,9 @@ Marcas usadas: **[C]** confirmado no código ou no GitHub nesta revisão;
 
 | Item | Valor | Fonte |
 |---|---|---|
-| Versão em `main` | 0.233.0 (2026-12-09) | [C] changelog e Git |
+| Versão em `main` | 0.234.0 (2026-12-10) | [C] changelog e Git |
 | Versão em produção | 0.219.1, instalada a 2026-12-08 em [lapispro.com](https://lapispro.com) (antigos alunos e autorizações excecionais, E09; uma migração aditiva, `2026_12_09_000100`). As condições comerciais dos Termos estão em vigor desde 2026-12-08 e a versão dos textos legais que identifica o fornecedor de IA desde 2026-12-07 ([legal.md](legal.md)). As versões 0.220.0 a 0.222.0 estão em `main` e não em produção. A anterior, 0.215.0, foi instalada a 2026-12-07 (só código); a 0.214.1, a 2026-12-04, com as oito migrações da consolidação histórica da avaliação; os registos anteriores à consolidação foram convertidos no mesmo dia (`lapis:assessment-moments:convert-legacy`) | [O] |
-| Esquema da exportação pessoal | v35 (medidas do aluno no acompanhamento; antes, v34: apoios com participantes e diário de intervenção; antes, v33: acompanhamentos; v32: implementação, adequação e decisão nas revisões das medidas; antes, v31: medidas da redação de 2027; v30: arquivo dos perfis de avaliação; v29: momentos e Pautas guardadas, com o estado anulado, a avaliação contínua do final do ano, o intervalo dos momentos personalizados e os momentos convertidos do histórico anterior, E08) | [C] `BackupSchemaCompatibility::CURRENT` |
+| Esquema da exportação pessoal | v37 (objetivos do aluno e Diário com etiquetas; antes, v35: medidas do aluno no acompanhamento; antes, v34: apoios com participantes e diário de intervenção; antes, v33: acompanhamentos; v32: implementação, adequação e decisão nas revisões das medidas; antes, v31: medidas da redação de 2027; v30: arquivo dos perfis de avaliação; v29: momentos e Pautas guardadas, com o estado anulado, a avaliação contínua do final do ano, o intervalo dos momentos personalizados e os momentos convertidos do histórico anterior, E08) | [C] `BackupSchemaCompatibility::CURRENT` |
 | Bases de dados | Produção MySQL 8.0; CI MySQL 9.7; testes locais em SQLite | [O] |
 | Planos | Base (8 turmas e 300 alunos ativos), Pro e Institucional (sem limites) | [C] `EntitlementsSeeder` |
 

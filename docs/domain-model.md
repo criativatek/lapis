@@ -1180,8 +1180,6 @@ no número de alunos.
   As restantes atividades não mudam; sem o módulo nada disto vai no payload.
 - Nenhuma métrica de volume, nenhuma pontuação, nenhuma comparação.
 
----
-
 ### 10.14 Medidas independentes da turma (E13, incremento F)
 
 Uma medida, estratégia ou adaptação ligada **diretamente a um aluno**, no contexto
@@ -1254,6 +1252,149 @@ página nem IA (`AccompanimentAiExclusionTest`). Exportação pessoal, restauro 
 encerramento: [backup-schema.md](backup-schema.md) (v35); no encerramento de uma
 conta pessoal os textos das medidas e as notas das revisões apagam-se (ficam
 códigos, datas, enquadramento e decisões).
+
+### 10.15 Objetivos individuais (E13, EE10 e EE11)
+
+Primeira versão funcional dos **objetivos individuais** (contributo 1 de docentes, decisão 3).
+Um objetivo é de **um aluno**, na organização, e nasce ancorado no acompanhamento **vigente**
+de quem o cria — com a autoria preservada para sempre. Não há segunda biblioteca, nem gráficos,
+nem pontuações: a leitura da evolução vem depois; os dados ficam prontos agora.
+
+| Tabela / coluna | Notas |
+|---|---|
+| `student_goals` | `organization_id`, `student_id`, `accompaniment_id` (a âncora) e `created_by` — todas `restrict`. `area` (lista fechada `GoalArea`: comunicação, linguagem, leitura, escrita, matemática, autonomia, organização, métodos de trabalho, competências sociais, autorregulação, participação, competências funcionais, transição, outra). `description`, `initial_situation`, `expected_outcome`, `strategies`, `monitoring_criteria` são **cifrados** (`encrypted`); só a descrição é obrigatória (na aplicação; a coluna aceita `NULL` porque o encerramento de uma conta pessoal a elimina). `starts_on`, `due_on` (`CHECK due_on >= starts_on` em MySQL). Indicador: `indicator_type` (`GoalIndicatorType`: narrativa, escala qualitativa, frequência, percentagem, duração, nível de autonomia), `indicator_unit` (só frequência), `indicator_target` (`DECIMAL(8,2)`, só nos numéricos). Estado: `status` (`GoalStatus`: em curso, alcançado, parcialmente alcançado, não alcançado, suspenso, revisto/substituído), `status_changed_on`, `status_changed_by`. `share_with_class_teachers` (por objetivo, desligado por omissão). |
+| `student_goal_responsibles` | Os responsáveis: **utilizadores**, nunca nomes em texto livre. Só profissionais que acompanham hoje o aluno (ou que já eram responsáveis do objetivo); por omissão, quem cria. Objetivo `cascade`, utilizador `restrict`. |
+| `student_goal_observations` | Observação **datada** (`observed_on`, nunca no futuro). Três leituras **separadas**: o valor do indicador (`value` `DECIMAL(8,2)` só nos numéricos e dentro dos limites do tipo; `scale_level` só na escala qualitativa: ainda não iniciado, emergente, em desenvolvimento, consolidado), a **autonomia / necessidade de apoio** (`autonomy_level`: sem apoio, apoio pontual, apoio frequente, apoio total) e a **apreciação do desempenho** (`performance`: abaixo, dentro, acima do esperado). `note` cifrada (evidência descrita, sem ficheiros). `timetable_activity_session_id` opcional (`restrict`) prepara o registo a partir do Diário; o formulário do diário não muda neste incremento. Uma observação vazia é recusada; nenhuma substitui outra; só o autor a anula. |
+| `student_goal_reviews` | Revisão datada: `decision` (manter, reformular, concluir, suspender) e `grounds` cifrado. |
+
+**Nada é automático.** Uma observação, um prazo passado ou um valor acima do alvo **nunca** mudam o
+estado; uma revisão — mesmo «concluir» — regista a decisão e o fundamento e **não** muda o estado.
+Mudar o estado é um pedido próprio (`PUT …/estado`), com a sua data. Não há pontuação global, médias
+entre objetivos, nem ordenação por desempenho. O tipo de indicador não muda depois de haver valores
+registados (reformula-se com um objetivo novo).
+
+**Quem lê e escreve** (D6, D7, D8) — `StudentGoalPolicy` decide o acesso (404 a quem não acompanha hoje
+o aluno), `StudentGoalReader` o que se lê, declarado nas linhas `GOALS_*` de `StudentReadingTable`, um
+teste por tipo:
+
+| Informação | Quem acompanha o aluno hoje | Professor/observador da turma | Responsável que não acompanha |
+|---|---|---|---|
+| Objetivo **ativo** (âncora em vigor), por inteiro, de qualquer autor — um só registo, lido e escrito por todos os que acompanham | Lê e escreve | Não | Não (404) |
+| Objetivo ativo **marcado «partilhar»**: descrição, área, prazo, estado e estratégias | Lê | Lê (bloco «Acompanhamento» da «Evolução do aluno», recolhido) | Não |
+| Situação inicial, resultado pretendido, critérios, indicador, observações (valores, níveis, notas), revisões (decisões, fundamentos) | Lê | **Nunca**, mesmo partilhado | Não |
+| Objetivo que é **história** (a âncora terminou): existência, área, período, estado, autor e o partilhado | Lê (só consulta) | Não | Não |
+| O resto de um objetivo-história | Só o autor, se voltar a acompanhar o aluno (só consulta) | Não | Não |
+
+Terminar um acompanhamento retira, no pedido seguinte, toda a leitura de quem o tinha (sem outro
+vigente) e torna os objetivos ancorados nele história. A partilha é a regra mais simples coerente com
+D7: **um** interruptor por objetivo, que abre a descrição, a área, o prazo, o estado e as estratégias
+— e nada das observações nem das revisões.
+
+**Biblioteca.** Ao criar, sugerem-se textos da biblioteca pedagógica existente (`ReportLibraryEntry`):
+as entradas `KIND_OBJECTIVE` e o `objective` das estratégias, no âmbito da biblioteca (comuns do
+sistema e da organização corrente — nunca de outra), filtradas por área (as dificuldades a que as
+estratégias respondem, ou as etiquetas de uma entrada de objetivo) e por texto (`GoalSuggestions`).
+Escolher **copia** o texto para a descrição; nunca há ligação.
+
+**Interface.** Separador «Objetivos» na área (lista dos objetivos ativos dos alunos que acompanho, com
+filtros por aluno e estado, sem contagens), secção «Objetivos» na ficha do aluno acompanhado (observação
+em **dois toques**: um nível e «Registar»; nota e outro dia em «Mais»), página do objetivo (observações
+por ordem cronológica, revisões, estado) e formulário **progressivo** (a descrição primeiro; «Mais
+detalhes» abre o resto). Títulos de página genéricos. Na «Visão geral», «Prazos» inclui os objetivos em
+curso com o prazo nos próximos 30 dias ou já passado (uma consulta, constante no número de alunos).
+
+**Portabilidade e fim de vida.** Esquema de backup **v36** (`student_goals`, ver
+[backup-schema.md](backup-schema.md)): só os objetivos do exportador, com as suas observações e revisões;
+restauro só numa conta pessoal, na mesma conta; numa instituição não se restauram. No encerramento de uma
+**conta pessoal** os textos eliminam-se e fica o esqueleto (área, datas, estado, níveis); numa
+**instituição** ficam como estão, com a autoria.
+
+**Auditoria** sem texto: `student_goal.created`, `.updated` (só os nomes dos campos), `.status_changed`
+(códigos de/para), `.reviewed` (código da decisão), `.observation_added` / `.observation_removed`
+(contagens). Nada dos objetivos entra na pesquisa global, emails, notificações, títulos de página ou
+qualquer `AiContext` (o teste de exclusão da IA cobre as novas tabelas).
+
+### 10.16 Diário com etiquetas, sumário gerado e apreciações (E13, contributo 1, decisão 4)
+
+O registo de uma sessão de apoio ganha **etiquetas** (atividades e estratégias frequentes), um **sumário
+gerado das seleções, sem IA**, uma **apreciação qualitativa por aluno** e os **objetivos trabalhados** — no
+**mesmo** formulário do Diário (o mesmo do Horário e de Aulas e Sumários, `SupportSessionForm`), pelo mesmo
+pedido (`SaveActivitySession`). Não há segundo mecanismo de sumários, e nada disto é obrigatório.
+
+| Tabela / coluna | Notas |
+|---|---|
+| `diary_tags` | A biblioteca. **Do sistema** (`organization_id` e `user_id` `NULL`, `code` estável e único; só leitura, global) ou **pessoal** (`organization_id` e `user_id` preenchidos; **privada** do dono). `label` (80, obrigatório na aplicação; `NULL` só depois do encerramento de uma conta pessoal), `area` (a lista `GoalArea` dos objetivos — por área e necessidade, **nunca por diagnóstico**), `default_sentence` (300, opcional), `sort_order`, `archived_at` (arquivar nunca apaga). `CHECK` em MySQL: dono coerente e área da lista. O conjunto do sistema — exatamente os quinze exemplos aprovados, sem frases inventadas — entra pela migração, em todos os ambientes. |
+| `diary_tag_preferences` | Favorita / escondida, por pessoa e organização (`organization_id`, `user_id`, `diary_tag_id`, único). Também nas do sistema, que não se editam. Configuração pessoal. |
+| `timetable_activity_session_tags` | As etiquetas de uma sessão, pela ordem da escolha (o `id` da ligação). Sessão `cascade` (uma sessão sem alunos ainda se apaga com a conta), etiqueta `restrict`. Uma sessão só com etiquetas conta como «com registos» (`withRecords`), por uma subconsulta à tabela de ligação — sem o âmbito das etiquetas, porque corre também sem organização resolvida. |
+| `timetable_activity_session_goals` | Os objetivos **trabalhados** na sessão; o aluno é o do objetivo. Sessão `cascade`, objetivo `restrict`. |
+| `timetable_activity_session_participants.appraisal` | A apreciação da sessão para esse aluno, opcional, lista fechada (`SessionAppraisal`): com dificuldade, com algum apoio, conforme esperado, acima do esperado. `CHECK` em MySQL. Um aluno ausente não tem apreciação. |
+
+**Reutilizar a biblioteca pedagógica?** Não. `ReportLibraryEntry` é por **organização** (numa instituição,
+partilhada por todos os membros) e alimenta os relatórios; as etiquetas pessoais são **privadas** de cada
+pessoa e têm favoritas e escondidas **por pessoa**. Seria preciso um filtro por autor que contrariasse o âmbito
+dessa tabela, uma tabela de preferências à mesma, e um tipo novo que as consultas e os ecrãs da biblioteca
+teriam de excluir. Uma tabela pequena e própria é mais simples e não muda nada do que existe. As etiquetas são
+o primeiro passo do banco de recursos e estratégias (EE17), que poderá reunir as duas.
+
+**O pedido.** Além do que já existia: `tags[]` (ulids; `null`/ausente = não mexer) e, por aluno em
+`participants[]`, `appraisal`, `goals[]` (objetivos trabalhados; ausente = não mexer) e `record_goals[]`.
+Uma etiqueta que não é do sistema nem do autor, desconhecida, ou arquivada e ainda não ligada à sessão
+responde «A etiqueta indicada não existe.»; um objetivo que o autor não pode ler para esse aluno, «O objetivo
+indicado não existe para este aluno.». Só se escolhem objetivos **ativos** de alunos que o autor **acompanha
+hoje** (`StudentGoalReader::workableInSessions`, a regra de `StudentGoalPolicy`); uma ligação a um objetivo que
+entretanto passou a história **fica** (nunca se apaga por omissão). Pelas rotas das «outras atividades»
+(módulo das aulas) estes campos são `prohibited`. **«Realizada — todos presentes» não muda**: um pedido,
+nenhum campo.
+
+**Sumário gerado, sem IA.** «Gerar sumário a partir das etiquetas» compõe, **no navegador**
+(`composeSessionSummary`), um texto determinístico pela ordem da escolha: as frases das etiquetas que as têm;
+as restantes numa só frase («Atividades e estratégias: A; B.»); os objetivos trabalhados numa linha própria
+(«Objetivos trabalhados: X; Y.»). Só entram textos que alguém escreveu — as etiquetas do sistema não têm frase.
+O texto vai para o campo do sumário que já existia, para o professor editar; **nunca** substitui o que ele
+escreveu sem perguntar (substituir, acrescentar no fim, ou cancelar). O servidor nunca gera nem toca no
+sumário por causa das etiquetas.
+
+**Apreciação → observação do objetivo.** Para um objetivo trabalhado, com a apreciação escolhida e a sessão
+realizada (com o aluno presente e a data não futura), um toque («Registar no objetivo») cria **uma**
+`StudentGoalObservation` pela ação de sempre (`RecordGoalObservation`), com a **data da sessão** e a ligação
+`timetable_activity_session_id`, escrevendo **uma só** das leituras separadas: «Com dificuldade» → desempenho
+abaixo do esperado; «Com algum apoio» → autonomia, apoio pontual; «Conforme esperado» → dentro do esperado;
+«Acima do esperado» → acima do esperado. Nunca automático, nunca em todos os objetivos; repetir o pedido não
+duplica (uma observação por objetivo, sessão e autor); anula-se na página do objetivo, como as outras.
+
+**Quem lê o quê** — linhas `DIARY_*` de `StudentReadingTable`, um teste por tipo:
+
+| Informação | Autor | Quem acompanha o aluno hoje | Professor da turma | Responsável que não acompanha |
+|---|---|---|---|---|
+| Etiquetas da sessão (como o sumário) | Lê | Não | Não | Não |
+| Apreciação da sessão sobre o aluno | Lê | Lê (na fatia do aluno, de qualquer autor) | **Não** — nem com a observação partilhada | Não |
+| Objetivos do aluno trabalhados na sessão | Lê | Lê (a descrição segundo as regras `GOALS_*`) | Não (lê só o objetivo partilhado, nunca as sessões) | Não |
+| Etiquetas pessoais | Só o dono (404 aos outros) | — | — | — |
+| Etiquetas do sistema | Todos (só leitura) | Todos | Todos | Todos |
+
+**Interface.** No formulário: as etiquetas à vista (favoritas e usadas recentemente primeiro, pesquisa sem
+acentos, «+ nova etiqueta» sem sair do registo); por aluno, recolhido em «Apreciação e objetivos», a escala
+(quatro botões de 44 px), os objetivos (os da área das etiquetas escolhidas marcados «sugerido», nunca
+pré-escolhidos) e o registo no objetivo; a nota individual passa a chamar-se «comentário». Uma sessão
+habitual — três etiquetas, o sumário gerado e uma apreciação — custa **sete toques e um pedido** (teste de
+Vitest). Página «Etiquetas» (`/acompanhamento/etiquetas`, a partir do Diário): criar, editar, arquivar,
+reativar, favorita, esconder. A biblioteca vai na página (`diaryTags` no Diário e na Visão geral;
+`supportDiaryTags` no Horário e em Aulas e Sumários, nas mesmas condições de `supportReasons`); a lista do
+Diário custa as mesmas consultas, haja as etiquetas, objetivos e apreciações que houver.
+
+**Portabilidade e fim de vida.** Esquema de backup **v37** ([backup-schema.md](backup-schema.md)): etiquetas
+pessoais e marcas, etiquetas das sessões (as do sistema pelo código), apreciações e objetivos trabalhados;
+restauro só numa conta pessoal, na mesma conta; numa instituição as etiquetas pessoais não se restauram. No
+encerramento de uma **conta pessoal** as etiquetas pessoais perdem o texto (nome e frase) e ficam arquivadas, as
+apreciações saem com os outros textos das sessões, as ligações ficam (esqueleto); as favoritas e escondidas
+saem em todas as organizações. Numa **instituição** ficam como estão.
+
+**Sem fugas laterais.** Nada disto entra em emails, notificações, pesquisa global, títulos de página nem em
+qualquer `AiContext` (o teste de exclusão da IA cobre as novas tabelas). Auditoria sem texto:
+`diary_tag.created|updated|archived|restored` (`updated` só com os nomes dos campos) e, nas sessões, as
+contagens `tags`, `appraisals`, `worked_goals`, `goal_observations`.
+
+---
 
 ## 11. Arquivo e eliminação
 
@@ -1449,7 +1590,8 @@ escreveu, nem em qualquer `AiContext` (há um teste de regressão).
 `AccompanimentRoutesAreClassifiedTest`, e as matrizes `AccompanimentRouteMatrixTest` e
 `SupportRouteMatrixTest` percorrem-as contra outra organização, um membro sem
 relação, o responsável que não acompanha, o professor e o observador da turma, e quem
-acompanha (vigente, terminado e com o fim já passado).
+acompanha (vigente, terminado e com o fim já passado). Os objetivos individuais (§10.15)
+acrescentam `{studentGoal}` e `{studentGoalObservation}`, percorridos em `StudentGoalRouteMatrixTest`.
 
 ---
 

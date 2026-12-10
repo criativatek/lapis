@@ -63,6 +63,9 @@ const absent = computed(
         <p v-if="names" class="text-sm wrap-anywhere" data-testid="support-card-students">
             {{ names }}
         </p>
+        <p v-if="session.tags && session.tags.length > 0" class="text-xs text-muted-foreground wrap-anywhere" data-testid="support-card-tags">
+            {{ session.tags.map((tag) => tag.label).join(' · ') }}
+        </p>
         <p v-if="absent > 0" class="text-xs text-muted-foreground" data-testid="support-card-absences">
             {{ absent === 1 ? '1 ausência' : `${absent} ausências` }}
         </p>

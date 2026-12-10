@@ -4,6 +4,7 @@ import ActivitySessionDialog from '@/components/activity-sessions/ActivitySessio
 import SupportSessionDialog from '@/components/activity-sessions/SupportSessionDialog.vue';
 import { isSupportSession } from '@/lib/activitySessions';
 import type { ActivitySessionItem, SupportOption, SupportSessionItem } from '@/lib/activitySessions';
+import type { DiaryTagLibrary } from '@/lib/diaryTags';
 
 /**
  * QUE REGISTO SE ABRE para a sessão de uma «outra atividade» no Horário e em
@@ -24,8 +25,10 @@ const props = withDefaults(
         /** Os motivos de «não se realizou» — só vêm quando a semana tem um apoio. */
         reasons?: SupportOption[];
         canEditSchedule?: boolean;
+        /** As etiquetas do diário de quem regista — só vêm com um apoio na semana. */
+        library?: DiaryTagLibrary | null;
     }>(),
-    { reasons: () => [], canEditSchedule: false },
+    { reasons: () => [], canEditSchedule: false, library: null },
 );
 
 const emit = defineEmits<{
@@ -44,6 +47,7 @@ const support = computed<SupportSessionItem | null>(() =>
         :open="open"
         :session="support"
         :reasons="reasons"
+        :library="library"
         :can-edit-schedule="canEditSchedule"
         @update:open="(value) => emit('update:open', value)"
         @edit-schedule="emit('edit-schedule')"

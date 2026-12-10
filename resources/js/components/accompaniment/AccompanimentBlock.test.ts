@@ -78,6 +78,30 @@ describe('AccompanimentBlock', () => {
         expect(wrapper.find('[data-testid="accompaniment-block"]').exists()).toBe(false);
     });
 
+    it('lists the goals shared with the class teachers, collapsed, with state, deadline and strategies only', () => {
+        const wrapper = mount(AccompanimentBlock, {
+            props: {
+                goals: [
+                    {
+                        description: 'Ler instruções curtas.',
+                        area_label: 'Leitura',
+                        due_on: '2026-12-15',
+                        status_label: 'Em curso',
+                        strategies: 'Leitura a pares.',
+                        professional: 'Profissional Fictícia',
+                    },
+                ],
+            },
+        });
+
+        const goals = wrapper.get('[data-testid="shared-goals"]');
+        expect(goals.element.tagName).toBe('DETAILS');
+        expect(goals.attributes('open')).toBeUndefined();
+        expect(goals.text()).toContain('Objetivos partilhados (1)');
+        expect(goals.text().replace(/\s+/g, ' ')).toContain('Em curso · prazo 15/12/2026 · Leitura');
+        expect(goals.text()).toContain('Leitura a pares.');
+    });
+
     it('lists the previous accompaniments collapsed, with period, shared note and what was shared while they were current', () => {
         const wrapper = mount(AccompanimentBlock, {
             props: {
