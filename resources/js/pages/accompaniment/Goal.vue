@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
+import { ExternalLink } from '@lucide/vue';
 import { computed } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import GoalObservationQuickAdd from '@/components/accompaniment/GoalObservationQuickAdd.vue';
@@ -9,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { safeResourceUrl } from '@/lib/pedagogicalResources';
 import { goalTitle, observationSummary, shortDate } from '@/lib/studentGoals';
 import type { Option, StudentGoal } from '@/lib/studentGoals';
 
@@ -139,6 +141,28 @@ function removeObservation(ulid: string): void {
                 <div v-if="goal.strategies">
                     <dt class="text-xs font-medium text-muted-foreground">Estratégias</dt>
                     <dd class="whitespace-pre-line">{{ goal.strategies }}</dd>
+                </div>
+                <div v-if="(goal.resources ?? []).length > 0" data-testid="goal-resources">
+                    <dt class="text-xs font-medium text-muted-foreground">Recursos da biblioteca</dt>
+                    <dd>
+                        <ul class="space-y-1">
+                            <li v-for="resource in goal.resources" :key="resource.ulid" class="wrap-anywhere">
+                                <a
+                                    v-if="safeResourceUrl(resource.url)"
+                                    :href="safeResourceUrl(resource.url) ?? undefined"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    class="inline-flex min-h-11 items-center gap-1.5 font-medium text-primary underline-offset-4 hover:underline"
+                                >
+                                    {{ resource.title }} <ExternalLink class="size-3.5" aria-hidden="true" /><span class="sr-only">(abre noutra janela)</span>
+                                </a>
+                                <span v-else class="inline-flex min-h-11 items-center font-medium">{{ resource.title }}</span>
+                                <span class="text-xs text-muted-foreground">
+                                    · {{ resource.kind_label }}<template v-if="resource.archived"> · arquivado</template>
+                                </span>
+                            </li>
+                        </ul>
+                    </dd>
                 </div>
                 <div v-if="goal.monitoring_criteria">
                     <dt class="text-xs font-medium text-muted-foreground">Critérios de acompanhamento</dt>

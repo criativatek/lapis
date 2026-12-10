@@ -5,7 +5,7 @@ import { computed } from 'vue';
 /**
  * A sub-navegação da área «Acompanhamento» (E13, D10). SÓ mostra os separadores
  * que existem: «Visão geral» (a porta da área), «Alunos acompanhados», «Horários
- * e apoios», «Diário» e «Medidas e adaptações», e «Acompanhamentos da
+ * e apoios», «Diário», «Medidas e adaptações», «Objetivos» e «Biblioteca», e «Acompanhamentos da
  * organização» para quem gere as atribuições de uma instituição.
  *
  * NÃO HÁ UM SEPARADOR «AGENDA E PENDÊNCIAS»: a agenda do dia, o que está por
@@ -16,7 +16,7 @@ import { computed } from 'vue';
  * Os alvos têm no mínimo 44 px de altura (telemóvel) e a faixa desliza na
  * horizontal em vez de quebrar.
  */
-type Tab = 'overview' | 'students' | 'supports' | 'diary' | 'measures' | 'goals' | 'organization';
+type Tab = 'overview' | 'students' | 'supports' | 'diary' | 'measures' | 'goals' | 'library' | 'organization';
 
 const props = defineProps<{
     current: Tab;
@@ -32,6 +32,8 @@ const tabs = computed(() => {
         { key: 'measures', label: 'Medidas e adaptações', href: '/acompanhamento/medidas' },
         // Objetivos individuais (EE10): os dos alunos que acompanho hoje.
         { key: 'goals', label: 'Objetivos', href: '/acompanhamento/objetivos' },
+        // A biblioteca pessoal (EE17): recursos e estratégias, e as etiquetas do diário.
+        { key: 'library', label: 'Biblioteca', href: '/acompanhamento/biblioteca' },
     ];
 
     if (props.area.organization) {

@@ -1,3 +1,5 @@
+import type { ResourceReference } from '@/lib/pedagogicalResources';
+
 /**
  * Os tipos dos objetivos individuais (E13, EE10, EE11), partilhados pelas páginas da área
  * «Acompanhamento». O servidor decide o que cada pessoa lê (StudentGoalReader): um objetivo
@@ -66,6 +68,8 @@ export type StudentGoal = {
     responsible_ids: number[];
     observations: GoalObservation[];
     reviews: GoalReview[];
+    /** Os recursos da biblioteca referidos (EE17): só na página do objetivo, a quem o lê por inteiro. */
+    resources?: ResourceReference[];
 };
 
 export type ObservationOptions = {

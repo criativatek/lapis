@@ -1,3 +1,5 @@
+import type { ResourceReference } from '@/lib/pedagogicalResources';
+
 /**
  * O RASCUNHO DO FORMULÁRIO DE UMA SESSÃO DE APOIO (E13, incremento D): o que o
  * professor já escreveu sobrevive a um recarregamento da página (um telefone que
@@ -26,6 +28,8 @@ export type SupportSessionDraft = {
         }
     >;
     tag_ulids?: string[];
+    /** Os recursos da biblioteca referidos (EE17): título, tipo e ligação. Ausentes num rascunho anterior. */
+    resources?: ResourceReference[];
     measure_ulids: string[];
     reason: string;
     reschedule: { on: boolean; date: string; starts_at: string; ends_at: string };

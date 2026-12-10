@@ -3,6 +3,7 @@ import { Head, router, usePage } from '@inertiajs/vue3';
 import { Archive, EyeOff, Eye, Pencil, RotateCcw, Star, Tags } from '@lucide/vue';
 import { computed, reactive, ref } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
+import LibraryTabs from '@/components/accompaniment/LibraryTabs.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
@@ -20,12 +21,16 @@ import type { DiaryTagOption } from '@/lib/diaryTags';
  * arquivam-se. Arquivar nunca apaga: as sessões que a usaram continuam a mostrá-la.
  *
  * Organizadas por área (a mesma lista dos objetivos), nunca por diagnóstico. Sem anexos.
+ *
+ * É uma secção da «Biblioteca» (EE17), ao lado dos recursos e estratégias.
  */
 export type Props = {
     tags: DiaryTagOption[];
     areas: { value: string; label: string }[];
     limits: { label: number; sentence: number };
     area: { organization: boolean };
+    /** «Partilhados na escola» só existe numa instituição (a biblioteca, EE17). */
+    institution?: boolean;
 };
 
 const props = defineProps<Props>();
@@ -102,7 +107,9 @@ function restore(tag: DiaryTagOption): void {
     <div class="mx-auto w-full max-w-4xl space-y-4 p-4">
         <PageHeader title="Acompanhamento" description="As atividades e estratégias que marca nas sessões do Diário." />
 
-        <AccompanimentTabs current="diary" :area="area" />
+        <AccompanimentTabs current="library" :area="area" />
+
+        <LibraryTabs current="tags" :institution="institution ?? false" />
 
         <section class="space-y-3 rounded-xl border border-border p-4" aria-labelledby="tags-new" data-testid="diary-tags-create">
             <h2 id="tags-new" class="flex items-center gap-2 text-sm font-semibold">
