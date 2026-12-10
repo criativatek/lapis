@@ -379,6 +379,18 @@ final class StudentGoalReader
     }
 
     /**
+     * Uma observação apresentada como na ficha, só para consulta (o painel «Continuidade»,
+     * §10.19). Quem chama já decidiu que a pode ler: um objetivo-história lido por inteiro,
+     * isto é, escrito por quem lê (GOALS_HISTORY_DETAIL).
+     *
+     * @return array<string, mixed>
+     */
+    public function observationForReading(StudentGoal $goal, StudentGoalObservation $observation, User $viewer): array
+    {
+        return $this->observationRow($goal, $observation, $viewer, false);
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function observationRow(StudentGoal $goal, StudentGoalObservation $observation, User $viewer, bool $active): array

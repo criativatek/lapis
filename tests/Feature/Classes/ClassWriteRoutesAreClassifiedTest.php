@@ -67,6 +67,7 @@ class ClassWriteRoutesAreClassifiedTest extends TestCase
         'accompaniment.measures.status' => 'StudentMeasureAccess::mayWrite — StudentAnchoredMeasuresTest',
         'accompaniment.measures.reviews.store' => 'StudentMeasureAccess::mayWrite — StudentAnchoredMeasuresTest',
         'accompaniment.measures.continue' => 'StudentMeasureAccess::mayContinue — StudentAnchoredMeasuresTest',
+        'accompaniment.measures.transition' => 'StudentMeasureAccess::mayDecideTransition — ContinuityTest',
         'accompaniment.measures.destroy' => 'StudentMeasureAccess::mayWrite — StudentAnchoredMeasuresTest',
     ];
 

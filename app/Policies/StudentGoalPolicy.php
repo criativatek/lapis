@@ -22,6 +22,8 @@ use Illuminate\Auth\Access\Response;
  *  - `write`: quem acompanha hoje o aluno, e só enquanto a âncora do objetivo está em
  *    vigor. Um objetivo de um acompanhamento terminado consulta-se, não se escreve (403
  *    com o motivo: quem pergunta já o pode ler).
+ *  - `continue`: quem acompanha hoje o aluno, num objetivo que é história e cujo texto lê —
+ *    cria um objetivo novo, nunca altera o original (continuidade, §10.19).
  */
 class StudentGoalPolicy
 {
@@ -48,6 +50,29 @@ class StudentGoalPolicy
         return $goal->isActive()
             ? Response::allow()
             : Response::deny((string) __('Este objetivo pertence a um acompanhamento que já terminou: só se consulta.'));
+    }
+
+    /**
+     * CONTINUAR um objetivo da história (§10.19): quem acompanha hoje o aluno, num objetivo
+     * cuja âncora terminou e cujo texto pode ler (o próprio autor, ou o partilhado com a
+     * turma — GOALS_HISTORY). Cria um objetivo NOVO; o original nunca se escreve. 404 a quem
+     * não acompanha; 403 com o motivo a quem já o lê.
+     */
+    public function continue(User $user, StudentGoal $goal): Response
+    {
+        if (! $this->accompaniesToday($user, (int) $goal->student_id)) {
+            return Response::denyAsNotFound();
+        }
+
+        if ($goal->isActive()) {
+            return Response::deny((string) __('Este objetivo está em curso: continua-se nele próprio.'));
+        }
+
+        $legible = (int) $goal->created_by === (int) $user->getKey() || $goal->share_with_class_teachers;
+
+        return $legible && trim((string) $goal->description) !== ''
+            ? Response::allow()
+            : Response::deny((string) __('Só se continua um objetivo cujo texto pode ler.'));
     }
 
     /**

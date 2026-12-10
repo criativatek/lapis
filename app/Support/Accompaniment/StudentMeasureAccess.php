@@ -23,6 +23,8 @@ use App\Models\User;
  *    acompanhamentos terminados (D8, continuidade).
  *  - CONTINUAR: uma medida da história (acompanhamento terminado), ainda aberta,
  *    por quem acompanha hoje o aluno — só por um gesto expresso, nunca sozinha.
+ *  - DECIDIR NA TRANSIÇÃO (manter, ajustar, terminar): a mesma porta de continuar; é a
+ *    única escrita sobre uma medida da história, e só acrescenta uma revisão (§10.19).
  *
  * O QUE NÃO DÁ ACESSO: pertencer à organização, ser o seu responsável, ter
  * acompanhado o aluno no passado, ser o autor de uma medida cujo acompanhamento
@@ -66,6 +68,16 @@ final class StudentMeasureAccess
             && ! $this->isLive($intervention)
             && $intervention->status->isOpen()
             && $this->mayRead($user, $intervention);
+    }
+
+    /**
+     * DECIDIR NA TRANSIÇÃO (§10.19): manter, ajustar ou terminar uma medida da história ainda
+     * aberta — a mesma porta de «continuar» (quem acompanha hoje o aluno, gesto expresso).
+     * Se já há decisão depois do fim da âncora, decide-o MeasureTransition, não a porta.
+     */
+    public function mayDecideTransition(User $user, Intervention $intervention): bool
+    {
+        return $this->mayContinue($user, $intervention);
     }
 
     private function studentOf(Intervention $intervention): ?Student

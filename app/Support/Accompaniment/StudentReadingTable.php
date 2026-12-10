@@ -77,6 +77,18 @@ final class StudentReadingTable
 
     public const GOALS_HISTORY_DETAIL = 'goals_history_detail';
 
+    // Continuidade pedagógica (EE19; §10.19) — AccompanimentContinuity. Não abre nada de novo:
+    // junta, para quem acompanha HOJE o aluno, o que as linhas acima já lhe deixam ler.
+    public const CONTINUITY_PREVIOUS_GOALS = 'continuity_previous_goals';
+
+    public const CONTINUITY_MEASURES_TO_REVIEW = 'continuity_measures_to_review';
+
+    public const CONTINUITY_USEFUL_STRATEGIES = 'continuity_useful_strategies';
+
+    public const CONTINUITY_TRANSITION_SYNTHESIS = 'continuity_transition_synthesis';
+
+    public const CONTINUITY_NEVER_TRANSFERRED = 'continuity_never_transferred';
+
     // Diário com etiquetas (contributo 1, decisão 4) — SupportDiaryPresenter, SupportStudentSlice,
     // DiaryTagLibrary.
     public const DIARY_SESSION_TAGS = 'diary_session_tags';
@@ -135,6 +147,11 @@ final class StudentReadingTable
         self::GOALS_PRIVATE_DETAIL => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Situação inicial, resultado pretendido, critérios, indicador, observações (valores, níveis e notas) e revisões (decisões e fundamentos): nunca saem com a partilha.'],
         self::GOALS_HISTORY => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Um objetivo cuja âncora terminou é história: quem acompanha hoje o aluno lê a existência, a área, o período, o estado, o autor e o que foi partilhado — como a história dos acompanhamentos.'],
         self::GOALS_HISTORY_DETAIL => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'O conteúdo não partilhado de um objetivo que é história lê-o só quem o escreveu; nunca se escreve.'],
+        self::CONTINUITY_PREVIOUS_GOALS => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: os objetivos de acompanhamentos terminados, pelas regras GOALS_HISTORY e GOALS_HISTORY_DETAIL — de outro autor, a existência, a área, o período, o estado, o autor e o partilhado; do próprio, também o texto e a última observação. «Continuar» copia só o que quem continua pode ler, para um objetivo NOVO; o original não muda.'],
+        self::CONTINUITY_MEASURES_TO_REVIEW => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: as medidas ancoradas no aluno em acompanhamentos terminados, com a última revisão (ANCHORED_MEASURE_HISTORY). Uma medida ainda aberta, sem decisão depois do fim da sua âncora, está «por rever na transição»: decide-se (manter, ajustar, terminar) por um gesto expresso de quem acompanha hoje — nada se renova sozinho.'],
+        self::CONTINUITY_USEFUL_STRATEGIES => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: as estratégias das medidas anteriores cuja última revisão diz «continua adequada» e dos objetivos anteriores alcançados ou parcialmente alcançados — só texto que as linhas acima já deixam ler.'],
+        self::CONTINUITY_TRANSITION_SYNTHESIS => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: a última síntese de avaliação FINALIZADA do aluno que quem acompanha hoje pode abrir (ReportPolicy). Um rascunho de outro autor cuja âncora terminou não se transfere.'],
+        self::CONTINUITY_NEVER_TRANSFERRED => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Numa transição ou reatribuição nunca passam para quem chega: lembretes pessoais, etiquetas pessoais, rascunhos de sínteses de outro autor cuja âncora terminou, o sumário das sessões e os próximos passos não partilhados, as notas sobre outros alunos, a finalidade escrita pelo profissional anterior. A fatia do aluno nas sessões (SUPPORT_STUDENT_SLICE) é história, não transferência.'],
         self::DIARY_SESSION_TAGS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'As etiquetas de uma sessão são do autor, como o sumário: dizem o que se trabalhou com o grupo, não sobre um aluno — quem acompanha lê a fatia do aluno, não o registo da sessão.'],
         self::DIARY_APPRAISAL => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'A apreciação da sessão sobre UM aluno é da fatia dele: lê-a quem o acompanha hoje (de qualquer autor). Não se partilha com os professores da turma — nem por omissão, nem com a observação partilhada.'],
         self::DIARY_WORKED_GOALS => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Os objetivos de UM aluno trabalhados numa sessão são da fatia dele: quem o acompanha hoje lê-os (a descrição segundo as regras GOALS_*). Os professores da turma leem só os objetivos partilhados, nunca as sessões em que foram trabalhados.'],

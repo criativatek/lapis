@@ -169,9 +169,14 @@ class SynthesisRouteMatrixTest extends TestCase
         $this->actAs($this->former, $this->school)->get("/acompanhamento/sinteses/{$this->formersOwn->ulid}/pdf")->assertNotFound();
         $this->actAs($this->former, $this->school)->delete("/acompanhamento/sinteses/{$this->formersOwn->ulid}")->assertNotFound();
 
-        // Quem acompanha hoje lê-a — a história fica para quem continua (D8) —, sem a editar.
-        $this->actAs($this->author, $this->school)->get("/acompanhamento/sinteses/{$this->formersOwn->ulid}")->assertOk();
-        $this->actAs($this->author, $this->school)->post("/acompanhamento/sinteses/{$this->formersOwn->ulid}/finalizar")->assertForbidden();
+        // Quem acompanha hoje lê as FINALIZADAS de quem saiu — a história fica para quem continua
+        // (D8) —, sem as editar. Um RASCUNHO de quem saiu não passa para ninguém (continuidade,
+        // §10.19): não é um documento, é trabalho do autor.
+        $this->actAs($this->author, $this->school)->get("/acompanhamento/sinteses/{$this->formerTeachersFinalized->ulid}")->assertOk();
+        $this->actAs($this->author, $this->school)->post("/acompanhamento/sinteses/{$this->formerTeachersFinalized->ulid}/finalizar")->assertForbidden();
+        $this->actAs($this->author, $this->school)->get("/acompanhamento/sinteses/{$this->formersOwn->ulid}")->assertNotFound();
+        $this->actAs($this->author, $this->school)->get("/acompanhamento/sinteses/{$this->formersOwn->ulid}/pdf")->assertNotFound();
+        $this->actAs($this->author, $this->school)->post("/acompanhamento/sinteses/{$this->formersOwn->ulid}/derivar")->assertNotFound();
     }
 
     #[Test]
@@ -367,7 +372,7 @@ class SynthesisRouteMatrixTest extends TestCase
         $section = $this->draft->sections->first();
         $this->actAs($this->author, $this->school)->put("/acompanhamento/sinteses/{$this->draft->ulid}/seccoes/{$forged}", ['body' => 'X'])->assertNotFound();
         // Uma secção de outra síntese não se alcança pelo ULID desta.
-        $this->actAs($this->author, $this->school)->put("/acompanhamento/sinteses/{$this->formersOwn->ulid}/seccoes/{$section->ulid}", ['body' => 'X'])->assertStatus(403);
+        $this->actAs($this->author, $this->school)->put("/acompanhamento/sinteses/{$this->formerTeachersFinalized->ulid}/seccoes/{$section->ulid}", ['body' => 'X'])->assertStatus(403);
     }
 
     #[Test]

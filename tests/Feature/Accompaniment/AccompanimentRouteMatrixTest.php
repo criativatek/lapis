@@ -3,6 +3,7 @@
 namespace Tests\Feature\Accompaniment;
 
 use App\Models\Accompaniment;
+use App\Models\GoalStatus;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Student;
@@ -12,6 +13,7 @@ use Illuminate\Support\Str;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
+use Tests\Feature\Accompaniment\Concerns\BuildsSynthesisFixtures;
 use Tests\TestCase;
 
 /**
@@ -27,6 +29,7 @@ use Tests\TestCase;
 class AccompanimentRouteMatrixTest extends TestCase
 {
     use BuildsAccompanimentFixtures;
+    use BuildsSynthesisFixtures;
     use RefreshDatabase;
 
     private User $head;
@@ -292,5 +295,54 @@ class AccompanimentRouteMatrixTest extends TestCase
     public function the_student_photo_is_not_opened_by_an_accompaniment(): void
     {
         $this->assertSame(403, $this->statusOf($this->professional, $this->school, 'GET', "/students/{$this->student->ulid}/photo"));
+    }
+
+    /**
+     * AS ROTAS DA CONTINUIDADE (§10.19), contra cada ator: decidir uma medida anterior e
+     * continuar um objetivo são de quem acompanha hoje o aluno; reatribuir é do responsável.
+     * Os pedidos que passariam a porta levam dados que a validação recusa (302 sem efeito),
+     * para que a matriz não mude nada.
+     */
+    #[Test]
+    public function the_continuity_routes_answer_each_actor(): void
+    {
+        $history = $this->accompany($this->school, $this->student, $this->professional, $this->head, ['ends_on' => '2026-10-01']);
+        $measure = $this->anchoredMeasure($this->school, $history);
+        $goal = $this->goalOn($this->school, $history, null, ['status' => GoalStatus::Achieved]);
+        $acc = $this->accompaniment->ulid;
+
+        $routes = [
+            'decide' => ['POST', "/acompanhamento/medidas/{$measure->ulid}/transicao", ['decision' => 'cease']],
+            'continue goal' => ['POST', "/acompanhamento/objetivos/{$goal->ulid}/continuar", []],
+            'reassign form' => ['GET', "/acompanhamento/{$acc}/reatribuir", []],
+            'reassign' => ['POST', "/acompanhamento/{$acc}/reatribuir", ['professional_id' => $this->unrelated->id, 'starts_on' => '2026-10-01']],
+        ];
+
+        [$outsider, $own] = $this->personalAccount('Profissional de Fora');
+        $actors = [
+            'another organization' => [$outsider, $own, ['decide' => 404, 'continue goal' => 404, 'reassign form' => 404, 'reassign' => 404]],
+            'unrelated member' => [$this->unrelated, $this->school, ['decide' => 404, 'continue goal' => 404, 'reassign form' => 404, 'reassign' => 404]],
+            'class teacher' => [$this->teacher, $this->school, ['decide' => 404, 'continue goal' => 404, 'reassign form' => 404, 'reassign' => 404]],
+            'observer' => [$this->observer, $this->school, ['decide' => 404, 'continue goal' => 404, 'reassign form' => 404, 'reassign' => 404]],
+            'responsible' => [$this->head, $this->school, ['decide' => 404, 'continue goal' => 404, 'reassign form' => 200, 'reassign' => 302]],
+            'professional' => [$this->professional, $this->school, ['decide' => 302, 'continue goal' => 302, 'reassign form' => 404, 'reassign' => 404]],
+        ];
+
+        foreach ($actors as $label => [$actor, $organization, $expected]) {
+            foreach ($routes as $name => [$method, $uri, $data]) {
+                $status = $this->statusOf($actor, $organization, $method, $uri, $data);
+                $this->assertSame($expected[$name], $status, "{$name} como {$label} deu {$status}.");
+            }
+        }
+
+        // Nada mudou com a matriz, além do objetivo continuado pelo profissional.
+        $this->assertNull($this->accompaniment->fresh()->ended_at);
+        $this->assertCount(0, $this->inTenant($this->school, fn () => $measure->reviews()->get()));
+
+        // Terminado o acompanhamento, o profissional recebe 404 no pedido seguinte.
+        $this->actAs($this->head, $this->school)->post("/acompanhamento/{$acc}/terminar")->assertRedirect();
+        $this->assertSame(404, $this->statusOf($this->professional, $this->school, 'POST', "/acompanhamento/medidas/{$measure->ulid}/transicao", ['decision' => 'cease']));
+        $this->assertSame(404, $this->statusOf($this->professional, $this->school, 'POST', "/acompanhamento/objetivos/{$goal->ulid}/continuar"));
+        $this->assertSame(404, $this->statusOf($this->head, $this->school, 'GET', "/acompanhamento/{$acc}/reatribuir"));
     }
 }

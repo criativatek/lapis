@@ -39,7 +39,9 @@ use App\Support\Accompaniment\StudentAccess;
  * sempre lida da base de dados — QUEM A ABRE ACOMPANHA HOJE O ALUNO? —, com uma exceção:
  *
  *  - quem acompanha hoje o aluno (o autor e os outros profissionais) abre, exporta e
- *    deriva todas as sínteses do aluno;
+ *    deriva todas as sínteses do aluno — EXCETO o rascunho de outro autor cuja âncora já
+ *    terminou: um rascunho não é um documento e nunca passa para quem chega depois
+ *    (continuidade, §10.19; StudentReadingTable::CONTINUITY_NEVER_TRANSFERRED);
  *  - O AUTOR CUJO ACOMPANHAMENTO TERMINOU continua a abrir as SUAS, só para ler, enquanto
  *    a história dos acompanhamentos do aluno lhe for visível
  *    (StudentAccess::mayReadAccompanimentHistory — hoje, enquanto leciona uma turma do
@@ -70,6 +72,10 @@ class ReportPolicy
     public function view(User $user, Report $report): bool
     {
         if ($report->isAccompanimentSynthesis()) {
+            if ($this->untransferredDraft($user, $report)) {
+                return false;
+            }
+
             return $this->accompaniesStudentOf($user, $report) || $this->authorReadsHistory($user, $report);
         }
 
@@ -131,6 +137,10 @@ class ReportPolicy
     public function export(User $user, Report $report): bool
     {
         if ($report->isAccompanimentSynthesis()) {
+            if ($this->untransferredDraft($user, $report)) {
+                return false;
+            }
+
             return $this->accompaniesStudentOf($user, $report)
                 || ($report->isFinalized() && $this->authorReadsHistory($user, $report));
         }
@@ -146,7 +156,7 @@ class ReportPolicy
     {
         // A nova versão de uma síntese ancora-se no acompanhamento vigente de quem deriva.
         if ($report->isAccompanimentSynthesis()) {
-            return $this->accompaniesStudentOf($user, $report);
+            return ! $this->untransferredDraft($user, $report) && $this->accompaniesStudentOf($user, $report);
         }
 
         return $this->view($user, $report);
@@ -183,6 +193,23 @@ class ReportPolicy
         $student = Student::query()->find($report->student_id);
 
         return $student instanceof Student && app(StudentAccess::class)->mayReadAccompanimentHistory($user, $student);
+    }
+
+    /**
+     * O RASCUNHO DE OUTRO AUTOR CUJA ÂNCORA TERMINOU não passa para ninguém (continuidade,
+     * §10.19): enquanto a âncora vigora, quem acompanha com o autor lê-o, como sempre; depois,
+     * só o autor. Uma finalizada continua a ler-se por quem acompanha hoje o aluno.
+     */
+    protected function untransferredDraft(User $user, Report $report): bool
+    {
+        if (! $report->isDraft() || $this->authored($user, $report)) {
+            return false;
+        }
+
+        return $report->accompaniment_id === null || ! Accompaniment::query()
+            ->current()
+            ->whereKey($report->accompaniment_id)
+            ->exists();
     }
 
     /**

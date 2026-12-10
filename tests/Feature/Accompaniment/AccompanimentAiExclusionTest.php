@@ -339,4 +339,68 @@ class AccompanimentAiExclusionTest extends TestCase
 
         $this->assertNull($engine->lastRequest(), 'Uma síntese de avaliação chegou ao motor de IA.');
     }
+
+    /**
+     * CONTINUIDADE (§10.19): o painel, a decisão de transição de uma medida, o objetivo
+     * continuado e a reatribuição não têm porta para a IA — nem no código, nem num pedido.
+     */
+    #[Test]
+    public function nothing_of_the_continuity_reaches_the_ai(): void
+    {
+        $offenders = [];
+
+        foreach ([app_path('Services/Ai'), app_path('Support/Privacy')] as $root) {
+            foreach (File::allFiles($root) as $file) {
+                if (preg_match('/Continuity|continuity|continued_from_goal|ContinueStudentGoal|MeasureTransition|transition_decided|ReassignAccompaniment|reassign/', (string) file_get_contents($file->getPathname())) === 1) {
+                    $offenders[] = $file->getPathname();
+                }
+            }
+        }
+
+        $this->assertSame([], $offenders, 'Código de IA que lê a continuidade.');
+
+        $marker = 'OBJETIVO-CONTINUADO-NAO-PODE-SAIR';
+        $grounds = 'FUNDAMENTO-DA-TRANSICAO-NAO-PODE-SAIR';
+
+        $this->asTenant(function () use ($marker, $grounds): void {
+            $origin = StudentGoal::query()->sole();
+            $continued = new StudentGoal;
+            $continued->forceFill([
+                'student_id' => $origin->student_id, 'accompaniment_id' => $origin->accompaniment_id, 'continued_from_goal_id' => $origin->id,
+                'created_by' => $this->teacher->id, 'area' => 'reading', 'description' => $marker, 'strategies' => $marker,
+                'starts_on' => '2027-06-01', 'indicator_type' => 'narrative', 'status' => 'in_progress', 'share_with_class_teachers' => true,
+            ])->save();
+
+            $measure = Intervention::query()->whereNotNull('accompaniment_id')->firstOrFail();
+            $measure->reviews()->create([
+                'reviewed_on' => '2027-06-01', 'implementation' => 'as_planned', 'adequacy' => 'adequate',
+                'decision' => 'cease', 'notes' => $grounds, 'reviewed_by' => $this->teacher->id,
+            ]);
+        });
+
+        $engine = $this->engine(implode("\n", [
+            'SINTESE: Os resultados deste período mostram um desempenho globalmente positivo.',
+            'PADROES: - Os resultados concentram-se nos níveis intermédios.',
+            'FORTES: - A Leitura reúne evidência consistente.',
+            'POSITIVOS: - A Leitura reúne evidência consistente.',
+            'ATENCAO: - A Escrita apresenta maior dispersão entre alunos.',
+            'MUDOU: - Não existe período anterior comparável.',
+            'SUGESTOES: - Pode ser útil considerar tarefas de escrita mais frequentes.',
+            'PROXIMO: - Pode ser útil verificar com o aluno o que sente na escrita.',
+            'CAUTELAS: - Alguns resultados assentam apenas em parte dos elementos previstos.',
+        ]));
+
+        $class = $this->schoolClass();
+        $enrollment = $this->enrollment(1);
+
+        $this->actingAs($this->teacher)
+            ->from("/classes/{$class->ulid}/evolucao/{$enrollment->ulid}")
+            ->post("/classes/{$class->ulid}/evolucao/{$enrollment->ulid}/sintese-ia")
+            ->assertRedirect();
+
+        $sent = $this->sent($engine);
+        $this->assertStringNotContainsString($marker, $sent);
+        $this->assertStringNotContainsString($grounds, $sent);
+        $this->assertNothingOfTheAccompanimentWasSent($sent);
+    }
 }

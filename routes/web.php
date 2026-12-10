@@ -7,6 +7,7 @@ use App\Http\Controllers\AcademicYearContextController;
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AcademicYearPrepareController;
 use App\Http\Controllers\AccompaniedStudentController;
+use App\Http\Controllers\AccompanimentContinuityController;
 use App\Http\Controllers\AccompanimentController;
 use App\Http\Controllers\AccompanimentDiaryController;
 use App\Http\Controllers\AccompanimentMeasuresController;
@@ -717,6 +718,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('objetivos/{studentGoal}/revisoes', [StudentGoalController::class, 'review'])->name('goals.reviews.store');
         Route::post('objetivos/{studentGoal}/observacoes', [StudentGoalController::class, 'storeObservation'])->name('goals.observations.store');
         Route::delete('objetivos/{studentGoal}/observacoes/{studentGoalObservation}', [StudentGoalController::class, 'destroyObservation'])->name('goals.observations.destroy');
+        // Continuidade pedagógica (EE19, §10.19): gestos expressos sobre a história de
+        // acompanhamentos terminados — continuar um objetivo (cópia nova) e decidir uma medida
+        // anterior (manter, ajustar, terminar). Só quem acompanha HOJE o aluno; 404 aos outros.
+        Route::post('objetivos/{studentGoal}/continuar', [AccompanimentContinuityController::class, 'continueGoal'])->name('goals.continue');
+        Route::post('medidas/{intervention}/transicao', [AccompanimentContinuityController::class, 'decideMeasure'])->name('measures.transition');
         // Sínteses de avaliação (E13, contributo 1, decisão 1): relatórios do motor de
         // sempre, ancorados no aluno. Abrir, exportar e derivar — quem acompanha HOJE o
         // aluno; escrever e finalizar — só o autor, enquanto acompanha (ReportPolicy). 404
@@ -736,6 +742,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('{accompaniment}/condicoes', [AccompanimentTermsController::class, 'edit'])->name('terms.edit');
         Route::put('{accompaniment}/condicoes', [AccompanimentTermsController::class, 'update'])->name('terms.update');
         Route::post('{accompaniment}/terminar', [AccompanimentController::class, 'end'])->name('end');
+        // Reatribuir (EE19, D5): terminar e criar para outro profissional num só ato — só o
+        // responsável de uma instituição (AccompanimentPolicy::reassign, 404 aos outros).
+        Route::get('{accompaniment}/reatribuir', [AccompanimentContinuityController::class, 'editReassignment'])->name('reassign.edit');
+        Route::post('{accompaniment}/reatribuir', [AccompanimentContinuityController::class, 'reassign'])->name('reassign');
     });
 
     Route::middleware(['module:lessons', 'usage:lessons'])->group(function () {
