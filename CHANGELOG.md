@@ -25,6 +25,80 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.234.0] — 2026-12-10
+
+> **Objetivos individuais e Diário com etiquetas.** Dois incrementos do roadmap de Acompanhamento,
+> ajustados ao primeiro contributo de uma professora de Educação Especial: objetivos do aluno com
+> observações de evolução, e um Diário mais rápido com etiquetas de atividades, sumário gerado sem IA e
+> apreciação qualitativa por aluno. Duas migrações aditivas (`2026_12_17_000100`, `2026_12_18_000100`).
+> Exportação pessoal v37.
+
+### Adicionado
+
+- **Objetivos do aluno** (separador «Objetivos» e secção na página do aluno): área, descrição (o único campo
+  obrigatório), situação inicial, resultado pretendido, prazo, estratégias, responsáveis, critérios de
+  acompanhamento, indicador (narrativa, escala qualitativa, frequência, percentagem, duração ou nível de
+  autonomia), estado e revisões com decisão fundamentada — nenhuma automática.
+- **Observações de evolução em dois toques**, com autonomia (necessidade de apoio) e desempenho em campos
+  separados, valor só quando o indicador o pede e nota opcional. Sem pontuação global nem comparações.
+- **Sugestões de objetivos** a partir da biblioteca pedagógica existente (o texto é copiado).
+- **Partilha de um objetivo** com os professores das turmas do aluno (descrição, área, prazo, estado e
+  estratégias), por decisão de quem o escreve.
+- **Etiquetas do Diário:** 15 atividades e estratégias frequentes predefinidas (atenção, organização do
+  caderno, reeducação da leitura e da escrita, regulação de emoções e de comportamentos, cálculo, treino de
+  leitura, interpretação orientada, problemas do quotidiano, objetivos a curto e médio prazo, dinheiro,
+  estudo autónomo, comunicação em sociedade, autoconhecimento), etiquetas próprias, favoritas e escondidas.
+- **No registo da sessão:** várias etiquetas por sessão, objetivos trabalhados por aluno (sugeridos, nunca
+  escolhidos sozinhos), «Gerar sumário a partir das etiquetas» sem IA e sem apagar o que já se escreveu, e
+  apreciação qualitativa por aluno, que pode ficar registada no objetivo num toque.
+- **Prazos de objetivos** na visão geral.
+
+### Alterado
+
+- «Realizada — todos presentes» continua a ser um só toque; uma sessão habitual com etiquetas, sumário gerado e
+  uma apreciação fica em 7 toques.
+- **Exportação pessoal v37:** leva objetivos, observações, revisões, etiquetas próprias e o que cada sessão
+  registou; numa instituição não se restaura e a pré-visualização diz porquê.
+
+### Segurança e privacidade
+
+- Os textos dos objetivos e das observações são guardados cifrados; as etiquetas próprias são privadas; a
+  apreciação de um aluno não se partilha com os professores da turma; nada entra na inteligência artificial.
+
+## [0.233.0] — 2026-12-09
+
+> **Medidas e adaptações do aluno, independentes da turma.** Uma medida, estratégia ou adaptação pode
+> ser associada diretamente ao aluno, no contexto de um acompanhamento, com o mesmo sistema de
+> Estratégias e Medidas — sem um segundo sistema nem duplicação. Uma migração aditiva
+> (`2026_12_16_000100`). Exportação pessoal v35.
+
+### Adicionado
+
+- **Medidas do aluno no Acompanhamento:** «Nova medida» na página do aluno acompanhado, com o mesmo
+  formulário das medidas da turma: tipo e enquadramento legal pela data de início, fundamento, vigência,
+  data de revisão, estratégias, **adaptações necessárias em aula** (um resumo curto, mostrado primeiro a
+  quem leciona), contexto de aplicação, disciplinas a que se aplica e responsáveis.
+- **Mapa de adaptações ao processo de avaliação** do aluno, reunindo as da turma e as do acompanhamento
+  numa só fonte, na página do aluno e na página de medidas da turma.
+- **Consulta rápida na «Evolução do aluno»:** medidas, adaptações em aula e adaptações à avaliação do
+  aluno, só de leitura, para os professores autorizados.
+- **Na turma:** as medidas do acompanhamento que se aplicam à disciplina aparecem num grupo só de leitura
+  em Estratégias e Medidas e no Mapa de Medidas (no ecrã), e as adaptações à avaliação entram no aviso dos
+  elementos de avaliação.
+- **«Continuar esta medida»:** quem passa a acompanhar o aluno pode retomar, de forma expressa, uma medida
+  de um acompanhamento terminado; nada se renova sozinho.
+- **Medidas a rever** do acompanhamento aparecem na visão geral, com ligação direta.
+
+### Segurança e privacidade
+
+- Quem acompanha o aluno lê e escreve as medidas do aluno; os professores das turmas leem só a designação,
+  o nível, o estado, as datas, as estratégias, o contexto e as adaptações do que se aplica à sua
+  disciplina, nunca o fundamento, a descrição nem as revisões. O responsável da organização que não
+  acompanha não lê nada.
+- Os textos novos são guardados cifrados; nada entra na inteligência artificial.
+- **Exportação pessoal v35:** as medidas do aluno viajam com o acompanhamento; numa instituição não se
+  restauram e a pré-visualização diz porquê.
+
 ## [0.232.0] — 2026-12-09
 
 > **Acompanhamento: ajustes à primeira versão.** Três decisões de 2026-12-09 (história dos acompanhamentos
