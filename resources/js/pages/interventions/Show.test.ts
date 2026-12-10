@@ -838,7 +838,7 @@ describe('Estratégias e Medidas — revisão: implementação, adequação e de
         expect(wrapper.text()).toContain('Fim previsto');
     });
 
-    it('gives every control of the review form a touch target of at least 44 px on small screens, keeping desktop sizes', async () => {
+    it('gives every control of the review form a touch target of at least 44 px at every width', async () => {
         const wrapper = render({ interventions: [intervention()] });
 
         await buttonText(wrapper, '+ Acompanhamento')!.trigger('click');
@@ -858,10 +858,11 @@ describe('Estratégias e Medidas — revisão: implementação, adequação e de
 
         for (const control of controls) {
             expect(control.classes(), control.html()).toContain('min-h-11');
-            expect(control.classes().some((name) => name === 'sm:min-h-9'), control.html()).toBe(true);
+            expect(control.classes().some((name) => name.startsWith('sm:min-h-')), control.html()).toBe(false);
         }
 
         expect(wrapper.find('#expected-end-on').classes()).toContain('min-h-11');
+        expect(wrapper.html()).not.toMatch(/(^|[\s"])(sm:)?min-h-9([\s"]|$)/);
     });
 
     it('shows «Não avaliada» for a review that recorded no appraisal, in the history and in the list row', () => {
