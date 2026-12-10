@@ -91,7 +91,7 @@ final class StudentAccess
     }
 
     /**
-     * Escreve na CADERNETA PEDAGÓGICA do aluno (docs/domain-model.md §10.21) — e lê os registos
+     * Escreve na CADERNETA PEDAGÓGICA do aluno (docs/domain-model.md §10.22) — e lê os registos
      * partilhados com «os professores do aluno»: quem tem HOJE uma relação com ele, a mesma
      * relação do perfil pedagógico (leciona, sem ser como observador, uma turma não arquivada em
      * que o aluno tem inscrição ativa, ou acompanha-o hoje). Avalia-se em cada pedido, sem cache:

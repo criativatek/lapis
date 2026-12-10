@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Caderneta pedagógica do aluno (docs/domain-model.md §10.21): anotações rápidas ancoradas no
+ * Caderneta pedagógica do aluno (docs/domain-model.md §10.22): anotações rápidas ancoradas no
  * ALUNO — conquistas, dificuldades, estratégias úteis, evolução observada, participação,
  * autonomia, outras observações pedagógicas —, com autor, data, contexto e âmbito de partilha.
  *

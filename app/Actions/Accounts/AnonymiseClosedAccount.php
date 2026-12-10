@@ -285,7 +285,7 @@ class AnonymiseClosedAccount
                     ->delete();
             }
 
-            // A CADERNETA PEDAGÓGICA (§10.21) da conta pessoal sai com a identidade, como o perfil:
+            // A CADERNETA PEDAGÓGICA (§10.22) da conta pessoal sai com a identidade, como o perfil:
             // só o próprio a escreveu e lia, e numa conta anonimizada mais ninguém a lê (eliminadas
             // incluídas). Numa INSTITUIÇÃO os registos ficam, com a autoria: os partilhados
             // continuam a servir a quem trabalha hoje com o aluno.

@@ -1,5 +1,5 @@
 /**
- * A CADERNETA PEDAGÓGICA do aluno (docs/domain-model.md §10.21): os tipos que o servidor envia
+ * A CADERNETA PEDAGÓGICA do aluno (docs/domain-model.md §10.22): os tipos que o servidor envia
  * e as pequenas regras de apresentação partilhadas pela página, pelo formulário e pelo resumo
  * da ficha e da «Evolução do aluno».
  *

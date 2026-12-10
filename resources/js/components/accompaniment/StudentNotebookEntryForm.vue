@@ -10,7 +10,7 @@ import { narrowerOrEqualScopes } from '@/lib/studentNotebook';
 import type { NotebookEntry, NotebookFormOptions, NotebookOption, NotebookScope } from '@/lib/studentNotebook';
 
 /**
- * O FORMULÁRIO de um registo da caderneta pedagógica (§10.21): um campo de texto, o tipo em
+ * O FORMULÁRIO de um registo da caderneta pedagógica (§10.22): um campo de texto, o tipo em
  * botões (um toque), com quem partilhar (um toque) e, por baixo, a data e o contexto — já
  * preenchidos (hoje, e o primeiro contexto de quem escreve). Feito para registar em menos de
  * 30 segundos no telemóvel.

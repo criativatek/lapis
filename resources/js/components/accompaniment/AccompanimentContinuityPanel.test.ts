@@ -52,6 +52,7 @@ function goal(overrides: Partial<ContinuityGoal> = {}): ContinuityGoal {
         author: 'Profissional Anterior',
         last_observation: null,
         continued: null,
+        to_review: false,
         can_continue: true,
         ...overrides,
     };
@@ -181,6 +182,54 @@ describe('AccompanimentContinuityPanel', () => {
         expect(wrapper.get('[data-testid="continuity-strategies"]').text()).toContain('Leitura a pares.');
         expect(wrapper.get('[data-testid="continuity-synthesis-link"]').attributes('href')).toBe('/acompanhamento/sinteses/sintese-1');
         expect(wrapper.get('[data-testid="continuity-prepare-synthesis"]').attributes('href')).toBe('#seccao-sinteses');
+    });
+
+    it('flags goals left in progress as «Por rever», explains it, and counts them with the measures', () => {
+        const wrapper = mount(AccompanimentContinuityPanel, {
+            props: {
+                continuity: continuity({
+                    measures: [measure()],
+                    goals: [goal({ ulid: 'objetivo-2', status: 'in_progress', status_label: 'Em curso', to_review: true }), goal()],
+                }),
+            },
+        });
+
+        expect(wrapper.get('[data-testid="continuity-to-review-count"]').text()).toBe('2 por rever');
+        expect(wrapper.findAll('[data-testid="continuity-goal-to-review"]')).toHaveLength(1);
+        expect(wrapper.findAll('[data-testid="continuity-goal"]')[0].text()).toContain('Por rever');
+        expect(wrapper.get('[data-testid="continuity-goals-to-review-note"]').text()).toContain('Terminar não os concluiu');
+    });
+
+    it('shows no «Por rever» note when no goal was left in progress', () => {
+        const wrapper = mount(AccompanimentContinuityPanel, { props: { continuity: continuity({ measures: [] }) } });
+
+        expect(wrapper.find('[data-testid="continuity-goals-to-review-note"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="continuity-to-review-count"]').exists()).toBe(false);
+    });
+
+    it('labels a partly adequate strategy and shows the limitations recorded in that review', () => {
+        const wrapper = mount(AccompanimentContinuityPanel, {
+            props: {
+                continuity: continuity({
+                    strategies: [
+                        { text: 'Leitura a pares.', source: 'measure', source_label: 'Medida que continua adequada', context: 'Outra', adequacy: 'adequate', limitations: null },
+                        {
+                            text: 'Tempo extra nas fichas.',
+                            source: 'measure',
+                            source_label: 'Medida adequada em parte',
+                            context: 'Outra',
+                            adequacy: 'partly_adequate',
+                            limitations: 'Só resulta com enunciados curtos.',
+                        },
+                    ],
+                }),
+            },
+        });
+
+        expect(wrapper.find('[data-testid="continuity-strategy"] [data-testid="continuity-strategy-limitations"]').exists()).toBe(false);
+        const partly = wrapper.get('[data-testid="continuity-strategy-partly"]');
+        expect(partly.text()).toContain('Medida adequada em parte');
+        expect(partly.get('[data-testid="continuity-strategy-limitations"]').text()).toBe('Limitações registadas na revisão: Só resulta com enunciados curtos.');
     });
 
     it('without a finalized synthesis or strategies, says so plainly', () => {

@@ -371,7 +371,7 @@ const props = defineProps<{
     previousAccompaniments?: PreviousAccompanimentRow[];
     /** Perfil pedagógico (§10.20): só para quem tem hoje uma relação com o aluno. */
     pedagogicalProfile?: PedagogicalProfile;
-    /** A caderneta pedagógica do aluno (§10.21): os registos mais recentes que quem leciona lê. */
+    /** A caderneta pedagógica do aluno (§10.22): os registos mais recentes que quem leciona lê. */
     studentNotebook?: NotebookSummary;
     instrumentComments?: { instrument_title: string; applied_on: string; body: string; url: string }[];
     records: { total: number; kinds: { value: string; label: string; count: number }[]; rows: RecordRow[] };

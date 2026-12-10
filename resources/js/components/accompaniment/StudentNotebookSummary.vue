@@ -5,7 +5,7 @@ import { notebookDate, scopeBadgeClass } from '@/lib/studentNotebook';
 import type { NotebookSummary } from '@/lib/studentNotebook';
 
 /**
- * A CADERNETA PEDAGÓGICA do aluno, em resumo (§10.21): os registos mais recentes que quem lê
+ * A CADERNETA PEDAGÓGICA do aluno, em resumo (§10.22): os registos mais recentes que quem lê
  * pode ler, cada um com o autor, a data, o contexto e com quem foi partilhado, e as portas
  * para registar e para a caderneta inteira. O servidor só o envia a quem abre a caderneta.
  *

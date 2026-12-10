@@ -1354,6 +1354,13 @@ O texto vai para o campo do sumário que já existia, para o professor editar; *
 escreveu sem perguntar (substituir, acrescentar no fim, ou cancelar). O servidor nunca gera nem toca no
 sumário por causa das etiquetas.
 
+**Etiqueta privada, conteúdo intacto.** O sumário composto com uma etiqueta pessoal é **texto do professor**:
+fica como está quando a etiqueta muda de nome, é arquivada ou sai da sessão; viaja inteiro na cópia de segurança
+e volta inteiro no restauro, também quando a etiqueta não se restaura (assinada por outra conta). O
+que é privado é a **etiqueta** — o nome só aparece ao dono; a síntese (§10.17) lê da sessão a observação e os
+próximos passos como sempre e só **conta** as etiquetas pessoais
+(`PersonalTagsKeepPedagogicalContentTest`).
+
 **Apreciação → observação do objetivo.** Para um objetivo trabalhado, com a apreciação escolhida e a sessão
 realizada (com o aluno presente e a data não futura), um toque («Registar no objetivo») cria **uma**
 `StudentGoalObservation` pela ação de sempre (`RecordGoalObservation`), com a **data da sessão** e a ligação
@@ -1489,15 +1496,16 @@ cifrado (`App\Casts\ProtectedReportContent`, `App\Support\Reporting\SealedReport
 | `reports.document` (o documento congelado) | Idem |
 | `reports.title`, `.scope_label`, `.options`, datas, estado | Em claro: é o envelope, sem o nome do aluno nem texto dos registos |
 
-Quem decide é o tipo (`reports.type`) e, nas secções, a chave (`synthesis_*` só existe nas sínteses). **Os
-relatórios de turma não mudam**: texto e JSON em claro, no formato de sempre, sem migração de dados. O **hash**
+As sínteses foram as primeiras; desde a **cifra dos relatórios** (§10.21) o mesmo vale para todos os
+relatórios — também os de turma, com os contributos do professor (`reports.teacher_input`). O **hash**
 do documento finalizado calcula-se sobre o documento **em claro** (`Report::hashFor`), não sobre a cifra (que tem
 um vetor aleatório): continua a provar o conteúdo e a verificar-se em `isIntact()`. Ler pelo modelo devolve sempre
 o texto em claro — ecrã, PDF, Word e exportação pessoal.
 
-**Portabilidade e fim de vida.** Esquema de backup **v38** ([backup-schema.md](backup-schema.md)): só as
-**finalizadas** do exportador, com o documento congelado e o hash (os rascunhos não viajam, como os
-relatórios). No ficheiro o documento vai **em claro**, como os outros textos cifrados do acompanhamento (os
+**Portabilidade e fim de vida.** Esquema de backup **v38** ([backup-schema.md](backup-schema.md)): as
+**finalizadas** do exportador, com o documento congelado e o hash; desde a **v40**, também os **rascunhos do
+próprio exportador** (ancorados nos seus acompanhamentos, com as secções), que se restauram como rascunhos —
+nunca finalizados — e não se duplicam num segundo restauro. No ficheiro o documento e as secções vão **em claro**, como os outros textos cifrados do acompanhamento (os
 objetivos, as observações); o restauro volta a cifrá-lo. Restauro só numa conta pessoal, na mesma conta, copiado
 tal como está; numa instituição não se restauram; um documento alterado no ficheiro recusa-se. No encerramento de
 uma **conta pessoal** perdem o texto (secções dos rascunhos; nas finalizadas o documento passa a um esqueleto,
@@ -1597,8 +1605,8 @@ eles, não há painel. Num número **constante** de consultas, seja qual for a h
 | Bloco | O que mostra, e com que regra |
 |---|---|
 | Medidas anteriores (`CONTINUITY_MEASURES_TO_REVIEW`) | As medidas ancoradas no aluno em acompanhamentos terminados (`ANCHORED_MEASURE_HISTORY`), com a última revisão. As **abertas** («Planeada», «Em curso») sem decisão de transição aparecem primeiro, **«Por rever na transição»**, com a decisão expressa |
-| Objetivos anteriores (`CONTINUITY_PREVIOUS_GOALS`) | Os de acompanhamentos terminados, pela regra `GOALS_HISTORY` / `GOALS_HISTORY_DETAIL`: de outro autor, a existência, a área, o período, o estado, o autor e o **partilhado** (descrição e estratégias, se partilhado com a turma); do próprio, também o resultado pretendido e a **última observação**. Leva a «Continuar» quando o texto se pode ler |
-| Estratégias úteis (`CONTINUITY_USEFUL_STRATEGIES`) | Só texto legível: a estratégia das medidas cuja **última revisão** diz «Adequada», e as estratégias dos objetivos **atingidos** ou **parcialmente atingidos** que quem lê pode ler. Sem conclusões |
+| Objetivos anteriores (`CONTINUITY_PREVIOUS_GOALS`, `CONTINUITY_GOALS_TO_REVIEW`) | Os de acompanhamentos terminados, pela regra `GOALS_HISTORY` / `GOALS_HISTORY_DETAIL`: de outro autor, a existência, a área, o período, o estado, o autor e o **partilhado** (descrição e estratégias, se partilhado com a turma); do próprio, também o resultado pretendido e a **última observação**. Os **«Por rever»** aparecem primeiro, com a marca. Leva a «Continuar» quando o texto se pode ler |
+| Estratégias úteis (`CONTINUITY_USEFUL_STRATEGIES`) | Só texto legível: a estratégia das medidas cuja **última revisão** diz «Adequada» e, depois delas, «Adequada em parte» — esta com o rótulo **«Medida adequada em parte»** e as **limitações** escritas nessa revisão (a nota, que quem acompanha hoje já lê pela regra `ANCHORED_MEASURE_DETAIL`); e as estratégias dos objetivos **atingidos** ou **parcialmente atingidos** que quem lê pode ler. «Deixou de ser adequada» nunca entra. Sem conclusões |
 | Síntese de transição (`CONTINUITY_TRANSITION_SYNTHESIS`) | A **última síntese finalizada** do aluno que `ReportPolicy::view` deixa abrir, com a ligação; e o caminho para preparar uma nova pelo fluxo de §10.17 |
 
 **Medidas por rever na transição** (`MeasureTransition`, regra pura, sem consultas). Uma medida ancorada num
@@ -1633,8 +1641,11 @@ indicador, se a cópia foi inteira ou só do partilhado).
 
 **Esquema** (`2026_12_20_000100_add_continued_from_goal_id_to_student_goals`, aditiva): uma coluna nula com
 chave `restrict` para `student_goals`. A reversão recusa-se com objetivos continuados gravados (rollback só de
-código). **Backup sem alteração (v38)**: a ligação não viaja; o objetivo novo é um objetivo como os outros e viaja
-com o seu texto, sem a referência à origem.
+código). **Backup v40**: a ligação viaja como `continued_from_goal_ulid` quando a origem também está no ficheiro
+(é do mesmo exportador); no restauro refaz-se pelo ulid depois de escritos todos os objetivos. Uma origem que não
+ficou escrita, de outro aluno ou que fecharia um ciclo fica **sem ligação** (`NULL`) — nunca uma referência
+inválida —, e repetir o restauro não duplica nada. Num ficheiro v≤39 o objetivo novo restaura-se sem a ligação,
+como antes.
 
 **Reatribuição autorizada** (`ReassignAccompaniment`, `AccompanimentPolicy::reassign`). Numa **instituição**, o
 responsável da organização (quem gere as atribuições) termina um acompanhamento vigente e cria o mesmo — a mesma
@@ -1644,7 +1655,92 @@ ou nenhuma. A data é o dia em que o novo profissional começa, no dia da organi
 conta pessoal, quem acompanha, os professores e quem não é responsável recebem 404; um acompanhamento já
 terminado não se reatribui. A página só mostra o que o responsável já lê na lista das atribuições. Auditoria sem
 nomes nem texto: `accompaniment.reassigned` (ids dos dois acompanhamentos, dos dois profissionais e do aluno,
-data, responsabilidade), além de `accompaniment.ended` e `accompaniment.created`.
+data, responsabilidade, e os ids dos apoios que passaram e das passagens criadas), além de
+`accompaniment.ended` e `accompaniment.created`.
+
+**Objetivos «Por rever»** (`GoalTransition`, regra pura, sem consultas). Um objetivo **«Em curso»** cuja âncora
+terminou (pelo dia da organização) e que **ninguém continuou** está «Por rever». É **derivado**, não um estado
+guardado: `student_goals.status` não ganha valor novo, e o objetivo nunca muda. **Terminar um acompanhamento
+nunca conclui nem dá por atingido nenhum objetivo.** Continuar o objetivo (`ContinueStudentGoal`) tira-lhe a
+marca, porque passa a ter uma continuação; um objetivo atingido, parcialmente atingido ou interrompido nunca fica
+por rever. Mostra-se:
+
+- no painel «Continuidade» (marca por objetivo, nota que explica, e o número no contador «por rever», somado às
+  medidas);
+- na ficha do aluno, na lista de objetivos de acompanhamentos terminados (que abre sozinha quando há algum por
+  rever) e na página do objetivo;
+- na página «Objetivos» e na «Visão geral» do Acompanhamento, **por aluno, só com o número** e a ligação ao
+  painel da ficha (`#seccao-continuidade`) — nunca o texto. É uma consulta agrupada por aluno, para os alunos
+  que o profissional acompanha hoje.
+
+**A confirmação de «Terminar»** (`EndAccompanimentDialog`) diz o que acontece e o que **não** acontece: o acesso
+por esta via cai, o histórico fica, e os objetivos em curso **não** ficam concluídos — ficam «Por rever». A quem
+termina o próprio acompanhamento diz **quantos** (contados no servidor, só para os acompanhamentos ainda não
+terminados da lista). O responsável de uma instituição, que gere a atribuição e não lê o que nela se registou,
+vê a mesma frase **sem número**. A mensagem final repete-o.
+
+**Apoios numa reatribuição** (`ReassignableSupports`, `SupportHandover`). O formulário de reatribuição lista os
+apoios do aluno com o profissional que sai — as participações do aluno, vigentes ou futuras, nas atividades
+`student_support` **desse** profissional —, mostrando só a modalidade, o dia e as horas (nunca a designação, o
+local, os outros alunos nem o diário). **Nenhum vem escolhido.** Para cada apoio escolhido, na mesma transação da
+reatribuição (as participações escolhidas são bloqueadas com `lockForUpdate`; um apoio forjado, de outro
+profissional ou de outro aluno recusa tudo, 422):
+
+| Passo | O quê |
+|---|---|
+| A participação antiga | Termina no **último dia** do acompanhamento atual (hoje, se termina já; a véspera, se a mudança é futura); a linha fica, com a história. Uma participação que ainda **não começou** nesse dia apaga-se (não tem história); se já tiver sessões depois da mudança, recusa-se tudo |
+| O apoio «por agendar» | Uma linha em `support_handovers`: aluno, acompanhamento novo, acompanhamento e apoio de origem, **modalidade** e data em que a passagem começa. Nada de dia, horas, sala, designação ou compromissos pessoais |
+| O que nunca muda | A atividade do profissional que sai (dia, horas, local, designação), os outros alunos dela, as suas sessões e o resto do seu horário. Os apoios **não escolhidos** ficam exatamente como estavam |
+
+Auditoria só com ids: `support.participant_removed` na atividade (`count = 1`, `via = reassignment`) e os ids no
+`accompaniment.reassigned`.
+
+*Porque uma tabela e não uma atividade sem horário.* `timetable_activities` exige dia, hora de início e de fim
+(`NOT NULL` e `CHECK` da janela), e todas as leituras do horário, das sessões e dos conflitos contam com isso.
+Uma atividade «sem horário» seria inválida em todo o lado. A alternativa coerente mais pequena é uma linha
+própria, que **não é** uma atividade: só diz que o aluno passou com esta modalidade e espera ser agendado.
+
+*Resolve-se sozinha, por derivação* (`SupportHandover::scopePendingFor`). Fica **por agendar** enquanto o
+acompanhamento novo estiver vigente e o aluno não tiver uma participação — aberta, ou que termine na data da
+passagem ou depois — numa atividade `student_support` **do novo profissional**. Não há escrita de volta: agendar
+é criar o apoio pelo diálogo de sempre. O novo profissional vê:
+
+- em «Apoios», a secção **«Apoios por agendar»**, com «Agendar» a abrir o diálogo de um apoio novo já com o aluno,
+  a modalidade e a data de entrada (o dia, a hora e o local escolhe-os ele);
+- na «Visão geral», nos prazos, «… por agendar, desde …» (e o aluno deixa de aparecer em «sem apoio marcado»,
+  para não se repetir).
+
+O profissional que sai vê, no seu apoio, a participação do aluno com a data de fim. Os dois lados ficam visíveis,
+e nenhum lê do outro mais do que já lia.
+
+**Esquema** (`2026_12_21_000200_create_support_handovers_table`, aditiva): `support_handovers` (ULID, organização,
+aluno, acompanhamento novo e de origem, apoio de origem com `nullOnDelete`, modalidade com `CHECK` em MySQL, data,
+autor). A reversão recusa-se com linhas gravadas (rollback só de código). **Backup sem alteração (v38)**: uma
+passagem só nasce de uma reatribuição, que só existe numa **instituição**; o backup pessoal nunca a tem, e uma
+instituição não se restaura por backup. A participação terminada viaja como sempre, com a data de fim.
+
+**A competência de reatribuir** fica com quem a tem hoje — o responsável da organização, numa instituição — e é
+decidida **num só sítio**: a habilidade `reassign` de `AccompanimentPolicy` (que usa `mayManageAssignments`, a
+mesma regra das atribuições). Os controladores e a página não repetem a verificação (há um teste estrutural que o
+garante).
+
+*Proposta de delegação (não implementada).* Se uma escola pedir que outra pessoa reatribua:
+
+- **Quem pode receber:** um membro ativo da instituição, escolhido pelo responsável — na prática, o coordenador
+  da Educação Especial ou de uma equipa (EMAEI). Nunca um professor por ser titular de uma turma, e nunca numa
+  conta pessoal.
+- **O que recebe:** só atribuir, terminar e reatribuir acompanhamentos **e** escolher os apoios que passam. Não
+  recebe leitura do conteúdo dos acompanhamentos («gerir não é ler»), nem a gestão da equipa ou da organização.
+- **Como se concede:** pelo responsável, na gestão da equipa, como uma concessão própria com **prazo** (por
+  omissão até ao fim do ano letivo, renovável), guardada numa tabela de delegações (organização, membro,
+  competência, desde, até, quem concedeu, quando foi revogada e por quem). Não é um papel novo nem uma coluna no
+  membro.
+- **Como se revoga:** pelo responsável, a qualquer momento, com efeito imediato; e sozinha quando o prazo acaba ou
+  quando o membro sai da organização. Revogar não desfaz nenhuma atribuição feita.
+- **Auditoria:** `accompaniment.delegation_granted` / `_renewed` / `_revoked` (ids, prazo); e cada atribuição ou
+  reatribuição feita por delegação leva `via = delegation` com o id da delegação. Sem nomes nem texto.
+- **Onde muda o código:** só em `mayManageAssignments` (ou numa habilidade irmã que ela consulte), por isso as
+  rotas, os controladores e as páginas ficam iguais.
 
 **O que nunca passa** (`CONTINUITY_NEVER_TRANSFERRED`), numa reatribuição ou numa sucessão qualquer: lembretes
 pessoais, etiquetas pessoais, **rascunhos** de sínteses, o sumário das sessões e os próximos passos **não
@@ -1657,22 +1753,21 @@ partilhado, os objetivos e as medidas pelas suas regras e as sínteses **finaliz
 (`AccompanimentAiExclusionTest`). As rotas novas estão em `AccompanimentRoutesAreClassifiedTest` e na matriz
 `AccompanimentRouteMatrixTest`.
 
-**Questões em aberto** (para decisão de produto):
+**Decisões sobre as questões que ficaram em aberto:**
 
-- Quem acompanha hoje lê, de objetivos anteriores de outro autor, só o que foi partilhado com a turma. Saber se a
-  sucessão no acompanhamento deve dar leitura do texto integral desses objetivos (e permitir continuá-los) é uma
-  decisão sobre a regra `GOALS_HISTORY`, não sobre o painel.
-- Os objetivos em curso no fim de um acompanhamento não ficam «por rever» como as medidas: continuar é opcional.
-  Pode justificar-se um estado de revisão também para eles.
-- Conta como estratégia útil a de uma medida cuja última revisão diz «Adequada». Pode alargar-se a
-  «Parcialmente adequada», ou deixar ao profissional a escolha das estratégias a retomar.
-- A reatribuição não muda os apoios do horário do profissional anterior nem a participação do aluno neles: o novo
-  profissional cria os seus. Pode oferecer-se, no mesmo gesto, a passagem do aluno para um apoio do novo
-  profissional.
-- A reatribuição é do responsável da organização, como a atribuição. A delegação dessa competência fica para o
-  incremento K.
-- A ligação `continued_from_goal_id` não viaja no backup pessoal. Pode acrescentar-se numa versão futura do
-  esquema, se a ligação se mostrar útil depois de um restauro.
+- *Leitura integral de objetivos de outro autor.* Mantém-se a regra `GOALS_HISTORY`: quem acompanha hoje lê, de
+  objetivos anteriores de outro autor, o que foi partilhado com a turma, e continua-os nessa medida. Mudar isso é
+  uma decisão sobre a regra, não sobre o painel, e não se tomou aqui.
+- *Objetivos em curso no fim de um acompanhamento.* Ficam **«Por rever»** (derivado, acima). Terminar não os
+  conclui; a confirmação de «Terminar» diz quantos ficam; continuar tira a marca.
+- *Estratégias úteis.* «Adequada em parte» conta, com o rótulo e as limitações dessa revisão, depois das
+  adequadas. «Deixou de ser adequada» não conta.
+- *Apoios numa reatribuição.* Quem reatribui escolhe os apoios que passam (nenhum por omissão); a participação
+  antiga termina com a história e o novo profissional recebe o aluno «por agendar» (acima).
+- *Delegação da reatribuição.* Fica com o responsável, numa só habilidade; a proposta de delegação está acima e
+  não se implementou.
+- *A ligação `continued_from_goal_id` no backup pessoal.* Viaja desde o esquema v40 (acima e §10.21), sem
+  referências inválidas nem duplicados no restauro.
 
 ### 10.20 Perfil pedagógico, atividades externas e horário curricular (E13, contributo 1, decisão 5 — continuação)
 
@@ -1802,7 +1897,51 @@ numa conta pessoal, para a mesma conta, nunca por cima de um perfil que lá este
   mesmo prazo que se decidir para a identidade do aluno, §11). Nunca em pesquisas, notificações, emails, títulos
   de página nem `AiContext`.
 
-### 10.21 Caderneta pedagógica do aluno (contributo 1, decisão 6)
+### 10.21 Cifra dos relatórios
+
+O **conteúdo de todos os relatórios** guarda-se cifrado em repouso — os relatórios de turma, os derivados e as
+sínteses de avaliação (§10.17), com a mesma forma: `App\Casts\ProtectedReportContent` sobre
+`App\Support\Reporting\SealedReportContent`, prefixo `lapis-enc:v1:` (o do sumário protegido).
+
+| Coluna | Forma guardada |
+|---|---|
+| `reports.document` (o documento congelado) | Coluna JSON: **uma string JSON** com o JSON cifrado — continua a ser JSON válido em MySQL |
+| `reports.teacher_input` (os contributos do professor: observação, nota final, dificuldades, alunos a acompanhar com a nota de cada um) | Idem — é texto livre sobre alunos |
+| `report_sections.body`, `.generated_body` | Texto cifrado |
+| `report_sections.data` | Coluna JSON, como `document` |
+| `reports.title`, `.scope_label`, `.options`, `.document_hash`, datas, estado | Em claro: é o envelope |
+
+**Tolerância e cifra progressiva.** Ler pelo modelo devolve sempre o texto em claro, esteja a linha cifrada ou
+**ainda em claro** (as linhas anteriores a esta versão; não há conversão em massa na migração). Uma linha antiga
+cifra-se quando volta a ser guardada: os contributos ao editá-los, as secções ao guardar qualquer coisa nelas
+(também ao regenerar ou ao finalizar). Guardar o mesmo texto não reescreve a cifra. O documento de um relatório
+finalizado não muda pelo modelo (`EDITABLE_AFTER_FINALIZING`): fica como estava até ao comando de cifra. Nenhuma
+consulta filtra nem pesquisa estas colunas em SQL; quem lê em bruto (`UsageSnapshots`, a migração de rehash) abre
+o conteúdo antes de o comparar. O **hash** calcula-se sobre o documento em claro (`Report::hashFor`) e não muda
+com a cifra: `isIntact()` continua a verificar-se, antes e depois.
+
+**Comandos** (`App\Support\Reporting\ReportContentSealing`). Idempotentes, por blocos (`--chunk`, 200 por
+omissão, cada bloco numa transação), com `--dry-run` que só conta; escrevem **só contagens** por tabela — linhas
+lidas, linhas e valores alterados, já na forma pedida, ilegíveis —, nunca conteúdo.
+
+- `php artisan lapis:reports-seal` cifra o que ainda está em claro, finalizados incluídos. O documento cifrado
+  abre-se no mesmo texto: o hash continua certo.
+- `php artisan lapis:reports-unseal` devolve a claro. As **sínteses ficam cifradas** — nasceram cifradas e nenhuma
+  versão que as conheça as lê em claro de outra forma —, exceto com `--include-syntheses`. Um valor que não abre
+  com a chave desta instalação nunca se reescreve: conta-se como ilegível e o comando termina com erro.
+
+**Recuperação.** Uma versão anterior a esta lê o conteúdo cifrado como texto ilegível. Antes de voltar a uma
+dessas versões (rollback de código ou restauro de uma cópia do código), com a aplicação em manutenção, corre-se
+`php artisan lapis:reports-unseal --dry-run` para ver as contagens e depois `php artisan lapis:reports-unseal`
+**imediatamente antes** de trocar o código; se a versão de destino já conhece as sínteses cifradas, não é preciso
+`--include-syntheses`. Depois de voltar a esta versão (ou a uma posterior), `php artisan lapis:reports-seal` cifra
+de novo o que ficou em claro. Seal → unseal → seal deixa o mesmo texto e os mesmos hashes. Sem a `APP_KEY` da
+instalação o conteúdo cifrado não se recupera — como o dos outros textos cifrados.
+
+**Cópia de segurança.** No ficheiro (esquema v40) o conteúdo viaja **em claro**, como os outros textos cifrados
+da exportação pessoal; o restauro volta a cifrá-lo. Os ficheiros anteriores restauram como antes.
+
+### 10.22 Caderneta pedagógica do aluno (contributo 1, decisão 6)
 
 Decisão do responsável do produto (2026-12-10; `docs/educacao-especial-contributos-docentes.md`, decisão 6 e a
 «caderneta interna»): uma **caderneta pedagógica partilhada** por aluno — anotações rápidas de conquistas,

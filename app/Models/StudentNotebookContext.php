@@ -4,7 +4,7 @@ namespace App\Models;
 
 /**
  * O contexto em que o autor de um registo da caderneta pedagógica trabalha com o aluno
- * (docs/domain-model.md §10.21): uma turma que leciona, o seu acompanhamento do aluno, ou
+ * (docs/domain-model.md §10.22): uma turma que leciona, o seu acompanhamento do aluno, ou
  * «geral». Só se escolhe entre os contextos autorizados de quem escreve, no momento em que
  * escreve (StudentNotebookReader::contextsFor); o contexto não abre nem fecha a leitura —
  * isso é o âmbito.

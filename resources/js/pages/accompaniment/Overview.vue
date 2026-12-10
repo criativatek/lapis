@@ -64,9 +64,13 @@ export type Props = {
     pendingSupports: OverviewSession[];
     upcomingSupports: OverviewSession[];
     measuresToReview: MeasureToReview[];
+    /** Objetivos «Por rever» de acompanhamentos terminados (§10.19): só o número, por aluno. */
+    goalsToReview?: { student_ulid: string; identification: string; count: number; href: string }[];
     deadlines: {
         ending: { ulid: string; student_ulid: string; identification: string; ends_on: string; days_left: number; href: string }[];
         withoutSupport: { ulid: string; student_ulid: string; identification: string; href: string }[];
+        /** Apoios por agendar (reatribuição, §10.19): o aluno passou com um apoio que ainda não tem horário. */
+        toSchedule?: { ulid: string; student_ulid: string; identification: string; modality_label: string | null; since: string; href: string }[];
         events: UpcomingItem[];
         /** Objetivos «em curso» com o prazo nos próximos 30 dias ou já passado (EE10). */
         goals?: { ulid: string; student_ulid: string; identification: string; description: string | null; due_on: string; days_left: number; href: string }[];
@@ -144,6 +148,21 @@ const measureRows = computed<PendingRow[]>(() =>
     })),
 );
 
+const goalReviewRows = computed<PendingRow[]>(() =>
+    (props.goalsToReview ?? []).map((row) => ({
+        key: `goals-to-review-${row.student_ulid}`,
+        kind: 'deadline',
+        title: row.identification,
+        detail:
+            row.count === 1
+                ? '1 objetivo em curso de um acompanhamento anterior, por rever'
+                : `${row.count} objetivos em curso de acompanhamentos anteriores, por rever`,
+        action: 'Rever',
+        href: row.href,
+        class: null,
+    })),
+);
+
 const deadlineRows = computed<PendingRow[]>(() => [
     ...props.deadlines.ending.map((row): PendingRow => ({
         key: `ending-${row.ulid}`,
@@ -160,6 +179,15 @@ const deadlineRows = computed<PendingRow[]>(() => [
         title: row.identification,
         detail: 'Ainda sem apoio marcado no horário',
         action: 'Marcar apoio',
+        href: row.href,
+        class: null,
+    })),
+    ...(props.deadlines.toSchedule ?? []).map((row): PendingRow => ({
+        key: `to-schedule-${row.ulid}`,
+        kind: 'deadline',
+        title: row.identification,
+        detail: `${row.modality_label ?? 'Apoio'} por agendar, desde ${date(row.since)}`,
+        action: 'Agendar',
         href: row.href,
         class: null,
     })),
@@ -241,7 +269,7 @@ const onlyManages = computed(() => !props.hasWork && props.management !== null);
             <section class="space-y-2" aria-labelledby="overview-accompanied" data-testid="overview-accompanied">
                 <SectionHeading id="overview-accompanied" title="Alunos acompanhados">
                     <template #aside>
-                        <Link href="/acompanhamento/alunos" class="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline sm:min-h-0">Ver a lista</Link>
+                        <Link href="/acompanhamento/alunos" class="inline-flex min-h-11 items-center text-sm font-semibold text-primary hover:underline">Ver a lista</Link>
                     </template>
                 </SectionHeading>
                 <p v-if="accompanied.length === 0" class="text-sm text-muted-foreground">Não tem acompanhamentos em curso.</p>
@@ -285,17 +313,22 @@ const onlyManages = computed(() => !props.hasWork && props.management !== null);
             <section class="space-y-2 pt-4" aria-labelledby="overview-upcoming" data-testid="overview-upcoming">
                 <SectionHeading id="overview-upcoming" title="Próximas sessões" />
                 <p v-if="upcomingRows.length === 0" class="text-sm text-muted-foreground">Sem sessões previstas nos próximos 7 dias.</p>
-                <PendingList v-else :items="upcomingRows" />
+                <PendingList v-else :items="upcomingRows" touch />
             </section>
 
             <section v-if="measureRows.length > 0" class="space-y-2 pt-4" aria-labelledby="overview-measures" data-testid="overview-measures">
                 <SectionHeading id="overview-measures" title="Medidas a rever" />
-                <PendingList :items="measureRows" />
+                <PendingList :items="measureRows" touch />
+            </section>
+
+            <section v-if="goalReviewRows.length > 0" class="space-y-2 pt-4" aria-labelledby="overview-goals-to-review" data-testid="overview-goals-to-review">
+                <SectionHeading id="overview-goals-to-review" title="Objetivos por rever" />
+                <PendingList :items="goalReviewRows" touch />
             </section>
 
             <section v-if="hasDeadlines" class="space-y-2 pt-4" aria-labelledby="overview-deadlines" data-testid="overview-deadlines">
                 <SectionHeading id="overview-deadlines" title="Prazos e pendências" />
-                <PendingList :items="deadlineRows" />
+                <PendingList :items="deadlineRows" touch />
             </section>
 
             <SupportSessionDialog v-model:open="dialogOpen" :session="opened" :reasons="reasons" :library="diaryTags ?? null" />

@@ -27,7 +27,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * A CADERNETA PEDAGÓGICA do aluno (docs/domain-model.md §10.21): anotações rápidas ancoradas no
+ * A CADERNETA PEDAGÓGICA do aluno (docs/domain-model.md §10.22): anotações rápidas ancoradas no
  * aluno, com autor, data, contexto e âmbito de partilha.
  *
  * Autorização, em TODAS as operações, antes de qualquer validação (404 em qualquer falha):

@@ -12,7 +12,7 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
- * Um registo novo na caderneta pedagógica (docs/domain-model.md §10.21). A autorização é da
+ * Um registo novo na caderneta pedagógica (docs/domain-model.md §10.22). A autorização é da
  * política (StudentPolicy::writeStudentNotebook), pedida em `authorize` ANTES das regras: um
  * pedido de quem não trabalha hoje com o aluno é um 404, nunca um erro de validação que
  * confirmasse que o aluno existe.

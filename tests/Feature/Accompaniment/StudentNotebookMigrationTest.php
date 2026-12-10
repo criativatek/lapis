@@ -14,7 +14,7 @@ use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
 use Tests\TestCase;
 
 /**
- * A migração da caderneta pedagógica (§10.21) nunca perde o que se escreveu: com um registo
+ * A migração da caderneta pedagógica (§10.22) nunca perde o que se escreveu: com um registo
  * gravado — também eliminado — a reversão recusa-se (o rollback é só de código); sem registos
  * desfaz-se, e `up()` corre duas vezes sem erro. Em MySQL as listas fechadas e a coerência do
  * contexto valem na base.

@@ -12,7 +12,7 @@ import { notebookDate, scopeBadgeClass } from '@/lib/studentNotebook';
 import type { NotebookEntry, NotebookFormOptions, NotebookOption } from '@/lib/studentNotebook';
 
 /**
- * A CADERNETA PEDAGÓGICA do aluno (§10.21): registar depressa (um texto, o tipo e com quem
+ * A CADERNETA PEDAGÓGICA do aluno (§10.22): registar depressa (um texto, o tipo e com quem
  * partilhar) e consultar por ordem cronológica, do mais recente, com filtros por tipo, autor e
  * contexto. Cada registo mostra o autor, a data, o contexto e com quem foi partilhado.
  *

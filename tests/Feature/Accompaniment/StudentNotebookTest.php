@@ -24,7 +24,7 @@ use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
 use Tests\TestCase;
 
 /**
- * A CADERNETA PEDAGÓGICA DO ALUNO (docs/domain-model.md §10.21): anotações rápidas ancoradas no
+ * A CADERNETA PEDAGÓGICA DO ALUNO (docs/domain-model.md §10.22): anotações rápidas ancoradas no
  * aluno, com autor, data, contexto e âmbito de partilha.
  *
  * Escreve quem trabalha hoje com o aluno; cada registo lê-o o autor e, pelo âmbito, quem tem

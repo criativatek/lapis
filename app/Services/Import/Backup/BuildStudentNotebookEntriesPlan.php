@@ -13,7 +13,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * Schema v41 (docs/domain-model.md §10.21) — o plano dos `student_notebook_entries`: os
+ * Schema v41 (docs/domain-model.md §10.22) — o plano dos `student_notebook_entries`: os
  * registos da caderneta pedagógica que o exportador escreveu.
  *
  * As mesmas regras do perfil pedagógico: numa INSTITUIÇÃO não se restaura (a caderneta é de

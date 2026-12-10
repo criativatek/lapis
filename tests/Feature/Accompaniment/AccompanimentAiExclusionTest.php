@@ -101,7 +101,7 @@ class AccompanimentAiExclusionTest extends TestCase
 
     private const PROFILE_ACTIVITY = 'ATIVIDADE-EXTRAESCOLAR-NAO-PODE-SAIR';
 
-    // A caderneta pedagógica (§10.21): um registo partilhado com os professores do aluno — o
+    // A caderneta pedagógica (§10.22): um registo partilhado com os professores do aluno — o
     // caminho mais largo de leitura que existe para ela.
     private const NOTEBOOK_ENTRY = 'REGISTO-DA-CADERNETA-NAO-PODE-SAIR';
 
@@ -231,7 +231,7 @@ class AccompanimentAiExclusionTest extends TestCase
                 'created_by' => $this->teacher->id,
             ])->save();
 
-            // A caderneta pedagógica do aluno 1 (§10.21), partilhada com os professores do aluno.
+            // A caderneta pedagógica do aluno 1 (§10.22), partilhada com os professores do aluno.
             (new StudentNotebookEntry)->forceFill([
                 'student_id' => $student->id, 'author_id' => $this->teacher->id, 'kind' => 'achievement',
                 'body' => self::NOTEBOOK_ENTRY, 'occurred_on' => '2026-10-14', 'context' => 'accompaniment',
@@ -291,7 +291,7 @@ class AccompanimentAiExclusionTest extends TestCase
             $files = is_dir($root) ? File::allFiles($root) : [new \SplFileInfo($root)];
 
             foreach ($files as $file) {
-                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored|StudentWeekSchedule|AccompaniedStudentProfile|PedagogicalProfile|pedagogical_profile|StudentExternalActivit|external_activit|SavePedagogicalProfile|StudentNotebook|student_notebook/', (string) file_get_contents($file->getPathname())) === 1) {
+                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored|StudentWeekSchedule|AccompaniedStudentProfile|PedagogicalProfile|pedagogical_profile|StudentExternalActivit|external_activit|SavePedagogicalProfile|StudentNotebook|student_notebook|SupportHandover|support_handover/', (string) file_get_contents($file->getPathname())) === 1) {
                     $offenders[] = $file->getPathname();
                 }
             }
@@ -384,7 +384,7 @@ class AccompanimentAiExclusionTest extends TestCase
 
         foreach ([app_path('Services/Ai'), app_path('Support/Privacy')] as $root) {
             foreach (File::allFiles($root) as $file) {
-                if (preg_match('/Continuity|continuity|continued_from_goal|ContinueStudentGoal|MeasureTransition|transition_decided|ReassignAccompaniment|reassign/', (string) file_get_contents($file->getPathname())) === 1) {
+                if (preg_match('/Continuity|continuity|continued_from_goal|ContinueStudentGoal|MeasureTransition|GoalTransition|transition_decided|ReassignAccompaniment|reassign|SupportHandover|support_handover|ReassignableSupports/', (string) file_get_contents($file->getPathname())) === 1) {
                     $offenders[] = $file->getPathname();
                 }
             }

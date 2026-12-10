@@ -26,7 +26,7 @@ use Tests\TestCase;
 use ZipArchive;
 
 /**
- * A caderneta pedagógica na exportação pessoal, no restauro e no encerramento de conta (§10.21;
+ * A caderneta pedagógica na exportação pessoal, no restauro e no encerramento de conta (§10.22;
  * esquema v41). Viajam só os registos vivos que o exportador escreveu; restauram-se numa conta
  * pessoal, para a mesma conta, com o contexto remapeado e sem nunca duplicar; numa instituição
  * não; um ficheiro anterior restaura como antes. Encerrar uma conta pessoal apaga-os.

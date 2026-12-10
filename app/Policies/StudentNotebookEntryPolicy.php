@@ -7,7 +7,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\Response;
 
 /**
- * Um registo da caderneta pedagógica (docs/domain-model.md §10.21) só o muda o seu AUTOR.
+ * Um registo da caderneta pedagógica (docs/domain-model.md §10.22) só o muda o seu AUTOR.
  * Ninguém edita nem elimina o registo de outra pessoa — nem quem o lê por partilha: a esses,
  * e a todos os outros, responde 404 (a existência do registo não se confirma por aqui).
  *

@@ -333,7 +333,7 @@ class BuildImportPlan
             $accompaniments['rows']['accompaniments'],
         );
 
-        // Schema v41 (§10.21) — the actor's own pedagogical notebook entries, after the students
+        // Schema v41 (§10.22) — the actor's own pedagogical notebook entries, after the students
         // and the accompaniments that bring them.
         $studentNotebook = $this->studentNotebookPlan->build(
             $canonical['student_notebook_entries'] ?? [],

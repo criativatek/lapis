@@ -15,7 +15,7 @@ use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
 use Tests\TestCase;
 
 /**
- * A MATRIZ DAS ROTAS DA CADERNETA PEDAGÓGICA (§10.21), contra cada ator: o autor; quem acompanha
+ * A MATRIZ DAS ROTAS DA CADERNETA PEDAGÓGICA (§10.22), contra cada ator: o autor; quem acompanha
  * o aluno; outro professor do aluno; o observador da turma; o professor de outra turma; o
  * responsável que não leciona nem acompanha; quem já acompanhou (terminado, ou com a data de
  * fim já passada); outra organização. Quem não abre a caderneta recebe 404 — nunca 403, nunca

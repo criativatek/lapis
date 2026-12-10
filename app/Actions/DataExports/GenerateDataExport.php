@@ -312,7 +312,7 @@ class GenerateDataExport
         // file carries, only the parts the exporter wrote last (PedagogicalProfileBackupRows).
         $pedagogicalProfileRows = app(PedagogicalProfileBackupRows::class)->for($user, $students);
 
-        // Schema v41 (§10.21) — the exporter's OWN live entries of the students' pedagogical
+        // Schema v41 (§10.22) — the exporter's OWN live entries of the students' pedagogical
         // notebook, for the students this file carries (StudentNotebookBackupRows).
         $studentNotebookRows = app(StudentNotebookBackupRows::class)->for($user, $students, $classes);
 
@@ -3168,7 +3168,7 @@ class GenerateDataExport
             // file carries: only the parts the exporter wrote last. Restorable only into a PERSONAL
             // organization, same account, onto a student that has no profile yet.
             'student_pedagogical_profiles' => $pedagogicalProfileRows,
-            // Schema v41 (§10.21) — the exporter's OWN live entries of the students' pedagogical
+            // Schema v41 (§10.22) — the exporter's OWN live entries of the students' pedagogical
             // notebook. Restorable only into a PERSONAL organization, same account, never twice.
             'student_notebook_entries' => $studentNotebookRows,
             'timetable_activity_occurrences' => $timetableActivitySessions->map(fn (TimetableActivitySession $session): array => $this->timetableActivitySessionRow($session, $user, $refs))->values(),

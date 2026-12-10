@@ -89,6 +89,10 @@ final class StudentReadingTable
 
     public const CONTINUITY_NEVER_TRANSFERRED = 'continuity_never_transferred';
 
+    public const CONTINUITY_GOALS_TO_REVIEW = 'continuity_goals_to_review';
+
+    public const CONTINUITY_SUPPORT_HANDOVER = 'continuity_support_handover';
+
     // Diário com etiquetas (contributo 1, decisão 4) — SupportDiaryPresenter, SupportStudentSlice,
     // DiaryTagLibrary.
     public const DIARY_SESSION_TAGS = 'diary_session_tags';
@@ -119,7 +123,7 @@ final class StudentReadingTable
 
     public const EXTERNAL_ACTIVITIES = 'external_activities';
 
-    // Caderneta pedagógica do aluno (§10.21) — StudentNotebookReader. O âmbito é a escolha do
+    // Caderneta pedagógica do aluno (§10.22) — StudentNotebookReader. O âmbito é a escolha do
     // autor, registo a registo; a relação de quem lê avalia-se no momento da leitura.
     public const STUDENT_NOTEBOOK_OWN = 'student_notebook_own';
 
@@ -168,9 +172,11 @@ final class StudentReadingTable
         self::GOALS_HISTORY_DETAIL => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'O conteúdo não partilhado de um objetivo que é história lê-o só quem o escreveu; nunca se escreve.'],
         self::CONTINUITY_PREVIOUS_GOALS => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: os objetivos de acompanhamentos terminados, pelas regras GOALS_HISTORY e GOALS_HISTORY_DETAIL — de outro autor, a existência, a área, o período, o estado, o autor e o partilhado; do próprio, também o texto e a última observação. «Continuar» copia só o que quem continua pode ler, para um objetivo NOVO; o original não muda.'],
         self::CONTINUITY_MEASURES_TO_REVIEW => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: as medidas ancoradas no aluno em acompanhamentos terminados, com a última revisão (ANCHORED_MEASURE_HISTORY). Uma medida ainda aberta, sem decisão depois do fim da sua âncora, está «por rever na transição»: decide-se (manter, ajustar, terminar) por um gesto expresso de quem acompanha hoje — nada se renova sozinho.'],
-        self::CONTINUITY_USEFUL_STRATEGIES => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: as estratégias das medidas anteriores cuja última revisão diz «continua adequada» e dos objetivos anteriores alcançados ou parcialmente alcançados — só texto que as linhas acima já deixam ler.'],
+        self::CONTINUITY_USEFUL_STRATEGIES => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: as estratégias das medidas anteriores cuja última revisão diz «continua adequada» ou «adequada em parte» (esta com o rótulo e as limitações escritas nessa revisão, depois das adequadas) e dos objetivos anteriores alcançados ou parcialmente alcançados — só texto que as linhas acima já deixam ler.'],
         self::CONTINUITY_TRANSITION_SYNTHESIS => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: a última síntese de avaliação FINALIZADA do aluno que quem acompanha hoje pode abrir (ReportPolicy). Um rascunho de outro autor cuja âncora terminou não se transfere.'],
         self::CONTINUITY_NEVER_TRANSFERRED => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Numa transição ou reatribuição nunca passam para quem chega: lembretes pessoais, etiquetas pessoais, rascunhos de sínteses de outro autor cuja âncora terminou, o sumário das sessões e os próximos passos não partilhados, as notas sobre outros alunos, a finalidade escrita pelo profissional anterior. A fatia do aluno nas sessões (SUPPORT_STUDENT_SLICE) é história, não transferência.'],
+        self::CONTINUITY_GOALS_TO_REVIEW => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: um objetivo «Em curso» cuja âncora terminou e que ninguém continuou fica «Por rever» (GoalTransition) — derivado, nunca um estado guardado: terminar um acompanhamento não conclui nem dá por alcançado nenhum objetivo. Quem acompanha hoje o aluno vê a marca e o número, pelas regras GOALS_HISTORY; continuar o objetivo tira-lhe a marca. O responsável que termina uma atribuição lê só que os objetivos em curso ficam por rever, sem número.'],
+        self::CONTINUITY_SUPPORT_HANDOVER => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Continuidade: numa reatribuição, o responsável vê os apoios do aluno com o profissional que sai — modalidade, dia e horas, como SUPPORTS_PLANNED; nunca a designação, o local, os outros alunos nem o diário — e escolhe os que passam. O novo profissional lê o aluno «por agendar» com a modalidade e a data (SupportHandover) e agenda-o no seu horário; nada do horário de quem saía se copia, e a participação antiga fica como história.'],
         self::DIARY_SESSION_TAGS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'As etiquetas de uma sessão são do autor, como o sumário: dizem o que se trabalhou com o grupo, não sobre um aluno — quem acompanha lê a fatia do aluno, não o registo da sessão.'],
         self::DIARY_APPRAISAL => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'A apreciação da sessão sobre UM aluno é da fatia dele: lê-a quem o acompanha hoje (de qualquer autor). Não se partilha com os professores da turma — nem por omissão, nem com a observação partilhada.'],
         self::DIARY_WORKED_GOALS => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Os objetivos de UM aluno trabalhados numa sessão são da fatia dele: quem o acompanha hoje lê-os (a descrição segundo as regras GOALS_*). Os professores da turma leem só os objetivos partilhados, nunca as sessões em que foram trabalhados.'],

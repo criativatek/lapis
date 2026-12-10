@@ -218,7 +218,7 @@ class StudentProgressController extends Controller
         // outros (observadores, quem já não o tem em turmas atuais). FORA DE `$progress`, como o
         // resto deste bloco: nada disto chega à síntese nem às propostas de IA.
         $pedagogicalProfile = app(PedagogicalProfileReader::class)->forViewer($enrollment->student, $user);
-        // A caderneta pedagógica do aluno (§10.21): os registos mais recentes que quem leciona lê,
+        // A caderneta pedagógica do aluno (§10.22): os registos mais recentes que quem leciona lê,
         // pelo âmbito de cada um. Ausente para quem não a abre (observadores, quem já não o tem em
         // turmas atuais e não lá escreveu). Fora de `$progress`: nada disto chega à IA.
         $notebook = app(StudentNotebookReader::class)->summary($enrollment->student, $user);

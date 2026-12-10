@@ -72,7 +72,7 @@ class AccompaniedStudentController extends Controller
             // Perfil pedagógico (§10.20): interesses, potencialidades e atividades externas, pela
             // regra PEDAGOGICAL_PROFILE — quem acompanha hoje o aluno lê-o e escreve-o.
             'pedagogicalProfile' => app(PedagogicalProfileReader::class)->forViewer($student, $user),
-            // Caderneta pedagógica (§10.21): os registos mais recentes que quem acompanha lê.
+            // Caderneta pedagógica (§10.22): os registos mais recentes que quem acompanha lê.
             'studentNotebook' => app(StudentNotebookReader::class)->summary($student, $user),
         ]);
     }

@@ -11,7 +11,7 @@ use App\Models\User;
 use Illuminate\Support\Collection;
 
 /**
- * Schema v41 (docs/domain-model.md §10.21) — os registos da CADERNETA PEDAGÓGICA QUE O
+ * Schema v41 (docs/domain-model.md §10.22) — os registos da CADERNETA PEDAGÓGICA QUE O
  * EXPORTADOR ESCREVEU, e só esses: nunca os de um colega, partilhados com ele ou não. Só os
  * vivos — um registo eliminado é uma decisão, não um facto a levar —, e só dos alunos que o
  * ficheiro já leva (os das turmas do exportador e os dos seus acompanhamentos).

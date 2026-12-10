@@ -10,7 +10,7 @@ use App\Models\StudentNotebookScope;
 use Illuminate\Support\Str;
 
 /**
- * Schema v41 (docs/domain-model.md §10.21) — valida a coleção `student_notebook_entries` de um
+ * Schema v41 (docs/domain-model.md §10.22) — valida a coleção `student_notebook_entries` de um
  * backup: a lista branca é exatamente o que StudentNotebookBackupRows escreve. Ausente num
  * backup ≤40 ⇒ nenhuma linha, nunca um erro.
  *

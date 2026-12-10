@@ -300,7 +300,7 @@ class ExecuteDataImport
                 $studentModels['byUlid'], $this->accompanimentsWriter->idsByUlid, $actor,
             );
 
-            // Schema v41 (§10.21) — the actor's own pedagogical notebook entries, AFTER the
+            // Schema v41 (§10.22) — the actor's own pedagogical notebook entries, AFTER the
             // students, the classes and the accompaniments their student and context point at.
             $studentNotebookEntriesCreated = $this->studentNotebookWriter->write(
                 $rows['student_notebook_entries'] ?? [], $canonical['student_notebook_entries'] ?? [],

@@ -186,7 +186,7 @@ class StudentGoalPortabilityTest extends TestCase
             'ulid', 'accompaniment_ulid', 'author_email', 'area', 'description', 'initial_situation', 'expected_outcome',
             'starts_on', 'due_on', 'strategies', 'monitoring_criteria', 'indicator_type', 'indicator_unit', 'indicator_target',
             'status', 'status_changed_on', 'share_with_class_teachers', 'exporter_responsible', 'observations',
-            'worked_in_occurrence_ulids', 'reviews',
+            'worked_in_occurrence_ulids', 'continued_from_goal_ulid', 'reviews',
         ], array_keys($row));
         $this->assertSame($this->accompaniment->ulid, $row['accompaniment_ulid']);
         $this->assertSame('DESCRICAO-DO-OBJETIVO', $row['description']);
@@ -330,6 +330,105 @@ class StudentGoalPortabilityTest extends TestCase
         $this->assertSame(1, $plan['counts']['student_goals']['existing']);
         $this->assertSame(0, $plan['counts']['student_goals']['new']);
         $this->assertSame(1, $this->inTenant($destination, fn (): int => StudentGoal::query()->count()));
+    }
+
+    // ------------------------------------------------ continuação (schema v40)
+
+    /** Um objetivo que continua o do setUp, no mesmo acompanhamento (como «Continuar», §10.19). */
+    private function continuation(): StudentGoal
+    {
+        return $this->goalOn($this->personal, $this->accompaniment, attributes: [
+            'description' => 'CONTINUACAO-DO-OBJETIVO', 'starts_on' => '2026-11-02', 'continued_from_goal_id' => $this->goal->id,
+        ]);
+    }
+
+    #[Test]
+    public function a_continued_goal_carries_its_origin_and_is_linked_again_on_restore_without_duplicates(): void
+    {
+        $continued = $this->continuation();
+        $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
+
+        $rows = collect($backup['student_goals'])->keyBy('ulid');
+        $this->assertNull($rows[$this->goal->ulid]['continued_from_goal_ulid']);
+        $this->assertSame($this->goal->ulid, $rows[$continued->ulid]['continued_from_goal_ulid']);
+
+        [$actor, $destination] = $this->freshPersonal('conta-dona@example.test');
+        $file = $this->signedBy($this->backupUpload($this->owner, $this->personal), $actor);
+        $this->confirm($destination, $actor, $this->upload($destination, $actor, $file));
+
+        $this->inTenant($destination, function (): void {
+            $original = StudentGoal::query()->whereDate('starts_on', '2026-09-20')->sole();
+            $copy = StudentGoal::query()->whereDate('starts_on', '2026-11-02')->sole();
+
+            $this->assertSame('CONTINUACAO-DO-OBJETIVO', $copy->description);
+            $this->assertSame((int) $original->id, (int) $copy->continued_from_goal_id);
+            $this->assertNull($original->continued_from_goal_id);
+        });
+
+        // Um segundo restauro não duplica nem mexe na ligação.
+        $second = $this->upload($destination, $actor, $file);
+        $this->assertSame(2, $this->planFor($second, $actor, $destination)['counts']['student_goals']['existing']);
+        $this->confirm($destination, $actor, $second);
+        $this->assertSame(2, $this->inTenant($destination, fn (): int => StudentGoal::query()->count()));
+        $this->assertSame(1, $this->inTenant($destination, fn (): int => StudentGoal::query()->whereNotNull('continued_from_goal_id')->count()));
+    }
+
+    #[Test]
+    public function an_origin_that_is_not_in_the_file_is_restored_as_no_link(): void
+    {
+        $continued = $this->continuation();
+        [$actor, $destination] = $this->freshPersonal('conta-dona@example.test');
+        $file = $this->signedBy($this->backupUpload($this->owner, $this->personal), $actor, function (array $json) use ($continued): array {
+            // Só a continuação viaja; a origem ficou de fora do ficheiro.
+            $json['student_goals'] = array_values(array_filter($json['student_goals'], fn (array $row): bool => $row['ulid'] === $continued->ulid));
+
+            return $json;
+        });
+
+        $import = $this->upload($destination, $actor, $file);
+        $this->assertSame(1, $this->planFor($import, $actor, $destination)['counts']['student_goals']['new']);
+        $this->confirm($destination, $actor, $import);
+
+        $this->inTenant($destination, function (): void {
+            $copy = StudentGoal::query()->sole();
+            $this->assertSame('CONTINUACAO-DO-OBJETIVO', $copy->description);
+            $this->assertNull($copy->continued_from_goal_id);
+        });
+    }
+
+    #[Test]
+    public function a_malformed_or_circular_continuation_never_becomes_an_invalid_reference(): void
+    {
+        $continued = $this->continuation();
+        [$actor, $destination] = $this->freshPersonal('conta-dona@example.test');
+        $original = $this->goal;
+        $file = $this->signedBy($this->backupUpload($this->owner, $this->personal), $actor, function (array $json) use ($continued, $original): array {
+            foreach ($json['student_goals'] as &$row) {
+                // Um ficheiro editado à mão: cada um diz que continua o outro.
+                $row['continued_from_goal_ulid'] = $row['ulid'] === $continued->ulid ? $original->ulid : $continued->ulid;
+            }
+            unset($row);
+
+            return $json;
+        });
+
+        $this->confirm($destination, $actor, $this->upload($destination, $actor, $file));
+
+        $links = $this->inTenant($destination, fn () => StudentGoal::query()->whereNotNull('continued_from_goal_id')->get(['id', 'continued_from_goal_id']));
+        $this->assertCount(1, $links, 'Um ciclo nunca se fecha: uma das duas ligações fica de fora.');
+        $this->assertNotSame((int) $links->sole()->id, (int) $links->sole()->continued_from_goal_id);
+
+        // Uma referência malformada, ou a si próprio, lê-se como nenhuma.
+        [$other, $elsewhere] = $this->freshPersonal('outra-conta@example.test');
+        $broken = $this->signedBy($this->backupUpload($this->owner, $this->personal), $other, function (array $json): array {
+            $json['student_goals'][0]['continued_from_goal_ulid'] = 'nao-e-um-ulid';
+            $json['student_goals'][1]['continued_from_goal_ulid'] = $json['student_goals'][1]['ulid'];
+
+            return $json;
+        });
+        $this->confirm($elsewhere, $other, $this->upload($elsewhere, $other, $broken));
+        $this->assertSame(2, $this->inTenant($elsewhere, fn (): int => StudentGoal::query()->count()));
+        $this->assertSame(0, $this->inTenant($elsewhere, fn (): int => StudentGoal::query()->whereNotNull('continued_from_goal_id')->count()));
     }
 
     #[Test]

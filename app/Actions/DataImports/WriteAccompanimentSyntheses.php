@@ -6,6 +6,7 @@ use App\Actions\DataImports\Concerns\ResolvesWrittenReferences;
 use App\Models\Accompaniment;
 use App\Models\Report;
 use App\Models\ReportScopeKind;
+use App\Models\ReportSection;
 use App\Models\ReportStatus;
 use App\Models\ReportTone;
 use App\Models\ReportType;
@@ -19,7 +20,12 @@ use Illuminate\Support\Carbon;
  *
  * O DOCUMENTO CONGELADO COPIA-SE TAL COMO ESTÁ, com o seu hash (o validador já o
  * conferiu): um restauro nunca recompõe, nunca regenera e nunca reescreve uma síntese
- * finalizada. O aluno é o do acompanhamento-âncora. Nada de linhas de rascunho.
+ * finalizada. O aluno é o do acompanhamento-âncora.
+ *
+ * Schema v40 — um RASCUNHO do exportador volta como RASCUNHO (nunca finalizado), com as
+ * secções tal como estavam — o texto composto, o do profissional, os factos, a inclusão e a
+ * ordem —, cifradas ao gravar como qualquer relatório, e com o instante em que foi criado
+ * (é por ele que um segundo restauro o reconhece). Não se regenera: o profissional decide.
  */
 class WriteAccompanimentSyntheses
 {
@@ -52,6 +58,13 @@ class WriteAccompanimentSyntheses
             $anchor = $anchorId === null ? null : Accompaniment::query()->whereKey((int) $anchorId)->first();
 
             if ($anchor === null || (int) $anchor->user_id !== (int) $actor->getKey()) {
+                continue;
+            }
+
+            if (($detail['status'] ?? ReportStatus::Finalized->value) === ReportStatus::Draft->value) {
+                $writtenByUlid[(string) $row['ulid']] = $this->writeDraft($row, $detail, $anchor, $actor);
+                $created++;
+
                 continue;
             }
 
@@ -93,5 +106,54 @@ class WriteAccompanimentSyntheses
         }
 
         return $created;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row  the plan row
+     * @param  array<string, mixed>  $detail  the snapshot's draft
+     */
+    private function writeDraft(array $row, array $detail, Accompaniment $anchor, User $actor): int
+    {
+        $report = new Report;
+        $report->forceFill([
+            'ulid' => $this->writableUlid($row),
+            'type' => ReportType::AccompanimentSynthesis,
+            'status' => ReportStatus::Draft,
+            'title' => $detail['title'],
+            'tone' => ReportTone::Objective,
+            'student_id' => $anchor->student_id,
+            'accompaniment_id' => $anchor->getKey(),
+            'scope_kind' => ReportScopeKind::DateRange,
+            'scope_label' => $detail['scope_label'],
+            'starts_on' => $detail['starts_on'],
+            'ends_on' => $detail['ends_on'],
+            'options' => ['preset' => $detail['preset'] ?? null, 'show_logo' => false],
+            'teacher_input_version' => Report::CURRENT_TEACHER_INPUT_VERSION,
+            'created_by' => $actor->getKey(),
+        ]);
+
+        if (is_string($detail['created_at'] ?? null)) {
+            $report->created_at = Carbon::parse($detail['created_at']);
+        }
+
+        $report->save();
+
+        foreach ((array) ($detail['sections'] ?? []) as $section) {
+            $line = new ReportSection;
+            $line->forceFill([
+                'report_id' => $report->getKey(),
+                'key' => $section['key'],
+                'heading' => $section['heading'],
+                'position' => $section['position'],
+                'included' => $section['included'],
+                'edited' => $section['edited'],
+                'sources' => $section['sources'],
+                'body' => $section['body'],
+                'generated_body' => $section['generated_body'],
+                'data' => $section['data'],
+            ])->save();
+        }
+
+        return (int) $report->getKey();
     }
 }

@@ -124,18 +124,23 @@ describe('accompaniment/Supports', () => {
         wrapper.unmount();
     });
 
-    it('gives every field and button of the support form a 44 px target on narrow screens', async () => {
+    it('gives every field and button of the support form a 44 px target at every width', async () => {
         const wrapper = mount(Supports, { props: props({ activities: [] }), attachTo: document.body });
 
         await wrapper.find('[data-add-support]').trigger('click');
 
         const form = document.body.querySelector('[data-testid="timetable-activity-form"]') as HTMLFormElement;
 
-        for (const rule of ['[&_button:not([role=checkbox])]:min-h-11', '[&_input:not([type=checkbox])]:min-h-11', '[&_select]:min-h-11', 'sm:[&_select]:min-h-9']) {
+        for (const rule of ['[&_button:not([role=checkbox])]:min-h-11', '[&_input:not([type=checkbox])]:min-h-11', '[&_select]:min-h-11']) {
             expect(form.classList.contains(rule)).toBe(true);
         }
 
-        expect(document.body.querySelector('label[for="timetable-activity-numbering"]')?.classList.contains('min-h-11')).toBe(true);
+        // Na área do Acompanhamento, os alvos não encolhem em ecrãs largos (o Horário mantém-se).
+        expect([...form.classList].some((rule) => rule.startsWith('sm:') && rule.includes('min-h-9'))).toBe(false);
+
+        const numbering = document.body.querySelector('label[for="timetable-activity-numbering"]');
+        expect(numbering?.classList.contains('min-h-11')).toBe(true);
+        expect(numbering?.classList.contains('sm:min-h-0')).toBe(false);
         wrapper.unmount();
     });
 
@@ -151,6 +156,56 @@ describe('accompaniment/Supports', () => {
         expect(formSubmits[0].method).toBe('put');
         expect(formSubmits[0].url).toBe('/acompanhamento/horarios/atividades/act-1');
         expect(formSubmits[0].data.participants).toEqual([]);
+        wrapper.unmount();
+    });
+
+    it('lists the supports to schedule and opens a new support with the student and modality, never a time or place', async () => {
+        formSubmits.length = 0;
+        const wrapper = mount(Supports, {
+            props: props({
+                activities: [],
+                toSchedule: [
+                    {
+                        ulid: 'hand-1',
+                        student: { ulid: 'stu-9', identification: 'Aluno Acompanhado' },
+                        modality: 'individual_support',
+                        modality_label: 'Apoio individual',
+                        since: '2026-10-15',
+                        starts_on: '2026-10-15',
+                    },
+                ],
+            }),
+            attachTo: document.body,
+        });
+
+        const section = wrapper.get('[data-testid="supports-to-schedule"]');
+        expect(section.text()).toContain('Apoios por agendar');
+        expect(section.text()).toContain('Aluno Acompanhado · Apoio individual · desde 15/10/2026');
+
+        await wrapper.get('[data-testid="support-schedule"]').trigger('click');
+
+        const body = document.body;
+        expect((body.querySelector('#timetable-activity-modality') as HTMLSelectElement).value).toBe('individual_support');
+        expect((body.querySelector('#timetable-activity-location') as HTMLInputElement).value).toBe('');
+        expect((body.querySelector('#timetable-activity-starts-on') as HTMLInputElement).value).toBe('2026-10-15');
+        expect(body.querySelectorAll('[data-testid="support-participant-row"]')).toHaveLength(1);
+        expect(body.querySelector('[data-testid="support-participant-row"]')?.textContent).toContain('Aluno Acompanhado');
+
+        (body.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+
+        expect(formSubmits[0].method).toBe('post');
+        expect(formSubmits[0].data).toMatchObject({
+            kind: 'student_support',
+            modality: 'individual_support',
+            participants: [{ ulid: null, student: 'stu-9', starts_on: '2026-10-15', ends_on: null }],
+        });
+        wrapper.unmount();
+    });
+
+    it('shows no «Apoios por agendar» section when there is nothing to schedule', () => {
+        const wrapper = mount(Supports, { props: props({ toSchedule: [] }) });
+
+        expect(wrapper.find('[data-testid="supports-to-schedule"]').exists()).toBe(false);
         wrapper.unmount();
     });
 });

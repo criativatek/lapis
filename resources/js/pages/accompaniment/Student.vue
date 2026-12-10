@@ -105,7 +105,7 @@ export type Props = {
     profile?: StudentProfile;
     /** O perfil pedagógico (§10.20): interesses, potencialidades e atividades externas. */
     pedagogicalProfile?: PedagogicalProfile | null;
-    /** A caderneta pedagógica (§10.21): os registos mais recentes que quem acompanha lê. */
+    /** A caderneta pedagógica (§10.22): os registos mais recentes que quem acompanha lê. */
     studentNotebook?: NotebookSummary | null;
 };
 

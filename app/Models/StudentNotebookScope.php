@@ -3,7 +3,7 @@
 namespace App\Models;
 
 /**
- * Com quem se partilha um registo da caderneta pedagógica (docs/domain-model.md §10.21). Uma
+ * Com quem se partilha um registo da caderneta pedagógica (docs/domain-model.md §10.22). Uma
  * escolha do AUTOR, registo a registo; por omissão `private`. Nunca «todos os professores da
  * escola» e nunca por propagação automática: o âmbito diz QUE RELAÇÃO com o aluno abre o
  * registo, e essa relação avalia-se no momento da leitura (StudentNotebookReader).

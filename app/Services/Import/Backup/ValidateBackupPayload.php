@@ -329,7 +329,7 @@ class ValidateBackupPayload
         // profiles the exporter wrote last. Absent in a backup ≤38: zero rows, never an error.
         $canonical['student_pedagogical_profiles'] = app(ValidatePedagogicalProfileRows::class)->validate($decoded, $rowIssues);
 
-        // Schema v41 (§10.21) — the exporter's own pedagogical notebook entries. Absent in a
+        // Schema v41 (§10.22) — the exporter's own pedagogical notebook entries. Absent in a
         // backup ≤40: zero rows, never an error.
         $canonical['student_notebook_entries'] = app(ValidateStudentNotebookRows::class)->validate($decoded, $rowIssues);
 

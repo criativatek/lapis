@@ -7,7 +7,7 @@ use App\Models\StudentNotebookEntry;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Editar um registo da caderneta pedagógica (docs/domain-model.md §10.21). A porta, por esta
+ * Editar um registo da caderneta pedagógica (docs/domain-model.md §10.22). A porta, por esta
  * ordem e ANTES das regras: abrir a caderneta do aluno (StudentPolicy::openStudentNotebook), o
  * registo ser deste aluno e ser do próprio (StudentNotebookEntryPolicy::update) — 404 em
  * qualquer falha, sem eco. O que o autor pode mudar sem trabalhar hoje com o aluno (só

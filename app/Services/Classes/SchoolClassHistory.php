@@ -74,7 +74,7 @@ class SchoolClassHistory
         // que um colega dono da turma não consiga, ao eliminá-la, apagar os
         // registos que outro escreveu — o que o caderno promete que não acontece.
         'class_notebook_entries' => 'registos do caderno da turma',
-        // A caderneta pedagógica do aluno (§10.21) com o contexto desta turma: anotações de um
+        // A caderneta pedagógica do aluno (§10.22) com o contexto desta turma: anotações de um
         // professor sobre um aluno, partilhadas ou não. Pela mesma razão do caderno da turma,
         // eliminar a turma não as pode apagar nem deixar sem contexto em silêncio.
         'student_notebook_entries' => 'registos da caderneta pedagógica',

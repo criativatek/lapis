@@ -3,7 +3,7 @@
 namespace App\Models;
 
 /**
- * O tipo de um registo da CADERNETA PEDAGÓGICA do aluno (docs/domain-model.md §10.21). Uma
+ * O tipo de um registo da CADERNETA PEDAGÓGICA do aluno (docs/domain-model.md §10.22). Uma
  * lista fechada e curta, escolhida num toque: o que se anota rapidamente sobre o aluno para
  * quem trabalha com ele. Nenhum tipo é clínico, disciplinar nem de classificação — a
  * caderneta nunca entra no cálculo, nos relatórios da turma nem em contexto de IA.

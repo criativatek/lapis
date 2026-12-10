@@ -39,7 +39,7 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         // do aluno que leciona (não como observador). A matriz está em PedagogicalProfileRouteMatrixTest.
         'accompaniment.students.profile.edit' => 'quem acompanha hoje o aluno ou leciona uma turma ativa dele — StudentPolicy::keepPedagogicalProfile (404 a todos os outros)',
         'accompaniment.students.profile.update' => 'idem — StudentPolicy::keepPedagogicalProfile; a autorização corre antes da validação (404 sem eco)',
-        // A caderneta pedagógica (§10.21): abre-a quem trabalha HOJE com o aluno (acompanhamento
+        // A caderneta pedagógica (§10.22): abre-a quem trabalha HOJE com o aluno (acompanhamento
         // vigente ou turma ativa que leciona, sem ser observador) ou quem lá tem registos seus; o que
         // cada um lê é o âmbito de cada registo (StudentNotebookReader). Só o autor muda um registo.
         // A matriz está em StudentNotebookRouteMatrixTest.

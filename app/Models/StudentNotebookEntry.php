@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 /**
- * Um registo da CADERNETA PEDAGÓGICA do aluno (docs/domain-model.md §10.21): uma anotação
+ * Um registo da CADERNETA PEDAGÓGICA do aluno (docs/domain-model.md §10.22): uma anotação
  * rápida — uma conquista, uma dificuldade, uma estratégia que resultou… — ANCORADA NO ALUNO,
  * não numa turma nem numa sessão. Distinta do diário de intervenção (sessões de apoio), do
  * caderno da turma (o grupo) e dos lembretes pessoais.

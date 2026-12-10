@@ -79,7 +79,7 @@ class StudentPolicy
     }
 
     /**
-     * Abrir a CADERNETA PEDAGÓGICA do aluno (docs/domain-model.md §10.21): quem trabalha hoje com
+     * Abrir a CADERNETA PEDAGÓGICA do aluno (docs/domain-model.md §10.22): quem trabalha hoje com
      * ele (StudentAccess::writesStudentNotebook) ou quem lá tem registos seus — esse lê só os
      * seus (StudentNotebookReader). A todos os outros — o responsável que não leciona, os
      * observadores, um colega, outra organização — responde como se o aluno não existisse (404).

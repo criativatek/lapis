@@ -131,7 +131,7 @@ function toggle(type: PresentedType): void {
         <div v-if="allGroups.length > 1" class="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar por natureza">
             <button
                 type="button"
-                class="min-h-9 rounded-full border px-3 py-1.5 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                class="min-h-11 rounded-full border px-3 py-1.5 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 :class="familyFilter === null ? 'border-primary bg-primary/10 font-medium' : 'border-border text-muted-foreground hover:bg-muted/40'"
                 :aria-pressed="familyFilter === null"
                 @click="familyFilter = null"
@@ -142,7 +142,7 @@ function toggle(type: PresentedType): void {
                 v-for="group in allGroups"
                 :key="group.family"
                 type="button"
-                class="inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 :class="familyFilter === group.family ? 'border-primary bg-primary/10 font-medium' : 'border-border text-muted-foreground hover:bg-muted/40'"
                 :aria-pressed="familyFilter === group.family"
                 @click="familyFilter = familyFilter === group.family ? null : group.family"

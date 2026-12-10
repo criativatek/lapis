@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
- * O LEITOR ÚNICO da CADERNETA PEDAGÓGICA do aluno (docs/domain-model.md §10.21;
+ * O LEITOR ÚNICO da CADERNETA PEDAGÓGICA do aluno (docs/domain-model.md §10.22;
  * StudentReadingTable::NOTEBOOK_*): que registos lê quem pede, e com que contextos pode
  * escrever. Toda a leitura da caderneta passa por `visible()` — nunca há uma consulta à
  * caderneta sem o filtro do âmbito.
