@@ -10,6 +10,7 @@ use App\Models\InterventionPurpose;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Accompaniment\AccompanimentNotice;
+use App\Services\Accompaniment\PedagogicalProfileReader;
 use App\Services\Accompaniment\StudentGoalReader;
 use App\Services\Accompaniment\SupportStudentSlice;
 use App\Services\Ai\AiRequestFailed;
@@ -211,8 +212,14 @@ class StudentProgressController extends Controller
         $class = $enrollment->schoolClass;
         $quickMeasures = app(AnchoredMeasuresForClass::class)->rows($class, $user, (int) $enrollment->student_id);
         $quickAdaptations = app(AssessmentAdaptations::class)->forEnrollment($class, $enrollment);
+        // O perfil pedagógico do aluno (§10.20): só para quem tem HOJE uma relação com ele —
+        // aqui, quem leciona uma turma atual dele sem ser como observador. Ausente para os
+        // outros (observadores, quem já não o tem em turmas atuais). FORA DE `$progress`, como o
+        // resto deste bloco: nada disto chega à síntese nem às propostas de IA.
+        $pedagogicalProfile = app(PedagogicalProfileReader::class)->forViewer($enrollment->student, $user);
 
         return [
+            ...($pedagogicalProfile === null ? [] : ['pedagogicalProfile' => $pedagogicalProfile]),
             ...($quickMeasures === [] && $quickAdaptations === [] ? [] : ['accompanimentQuickView' => ['measures' => $quickMeasures, 'assessment_adaptations' => $quickAdaptations]]),
             ...($notice === [] ? [] : ['accompaniments' => $notice]),
             ...($previous === [] ? [] : ['previousAccompaniments' => $previous]),

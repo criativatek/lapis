@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 38 (atual) | `Supported` | **Sínteses de avaliação** (E13, contributo 1, decisão 1). Como a v37, acrescentando `accompaniment_syntheses`: as **sínteses de avaliação finalizadas do exportador**, com o documento congelado e o hash (os rascunhos não viajam, como os relatórios). Restauro só numa organização **pessoal**, na conta do próprio, copiado tal como está; numa **instituição** são `unsupported`, com a razão; um documento que não corresponde ao hash recusa-se. Ausente num backup v≤37 ⇒ nenhuma, nunca um erro. Um backup v38 é recusado por código anterior (`UnsupportedNewer`). Ver [Sínteses de avaliação (schema v38)](#s%C3%ADnteses-de-avalia%C3%A7%C3%A3o-schema-v38) |
+| 39 (atual) | `Supported` | **Perfil pedagógico do aluno** (E13, contributo 1, decisão 5). Como a v38, acrescentando `student_pedagogical_profiles`: os **perfis pedagógicos** dos alunos do ficheiro (os das turmas e os dos acompanhamentos do exportador), **só com as partes que o exportador escreveu por último** — interesses, potencialidades, atividades extraescolares —, com as atividades aninhadas. Restauro só numa organização **pessoal**, na conta do próprio, nunca por cima de um perfil que lá esteja; numa **instituição** são `unsupported`, com a razão; uma atividade de outro tipo que não `extracurricular` cai com um aviso. Ausente num backup v≤38 ⇒ nenhum, nunca um erro. Um backup v39 é recusado por código anterior (`UnsupportedNewer`). Ver [Perfil pedagógico (schema v39)](#perfil-pedag%C3%B3gico-schema-v39) |
+| 38 | `LegacyCompatible` | **Sínteses de avaliação** (E13, contributo 1, decisão 1). Como a v37, acrescentando `accompaniment_syntheses`: as **sínteses de avaliação finalizadas do exportador**, com o documento congelado e o hash (os rascunhos não viajam, como os relatórios). Restauro só numa organização **pessoal**, na conta do próprio, copiado tal como está; numa **instituição** são `unsupported`, com a razão; um documento que não corresponde ao hash recusa-se. Ausente num backup v≤37 ⇒ nenhuma, nunca um erro. Um backup v38 é recusado por código anterior (`UnsupportedNewer`). Ver [Sínteses de avaliação (schema v38)](#s%C3%ADnteses-de-avalia%C3%A7%C3%A3o-schema-v38) |
 | 37 | `LegacyCompatible` | **Diário com etiquetas** (E13, contributo 1, decisão 4). Como a v36, acrescentando duas coleções — `diary_tags` (as **etiquetas pessoais do exportador**, também as arquivadas, com favorita/escondida) e `diary_tag_preferences` (as marcas dele nas etiquetas **do sistema**, pelo `system_code`) — e três campos opcionais: nas sessões, `system_tag_codes` e `tag_ulids` (só quando a sessão tem etiquetas); em cada linha por aluno, `appraisal` (só quando há); em cada objetivo, `worked_in_occurrence_ulids`. Restauro só numa organização **pessoal**, na conta do próprio; numa **instituição** as etiquetas pessoais são `unsupported`, com a razão. Ausente num backup v≤36 ⇒ nada disto, nunca um erro. Um backup v37 é recusado por código anterior (`UnsupportedNewer`). Ver [Etiquetas do diário (schema v37)](#etiquetas-do-di%C3%A1rio-schema-v37) |
 | 36 | `LegacyCompatible` | Como a v35, acrescentando `student_goals` (E13, EE10): os **objetivos individuais que o exportador criou**, ancorados nos seus acompanhamentos (`accompaniment_ulid`), com as **observações** e as **revisões** que ele próprio registou (aninhadas). Só se restauram numa organização **pessoal**, na conta do próprio; numa **instituição** cada linha é `unsupported`, com a razão. Ausente num backup v≤35 ⇒ zero objetivos, nunca um erro. Um backup v36 é recusado por código anterior (`UnsupportedNewer`): senão descartaria os objetivos em silêncio. Ver [Objetivos individuais (schema v36)](#objetivos-individuais-schema-v36) |
 | 35 | `LegacyCompatible` | Como a v34, acrescentando, a cada acompanhamento do exportador, as **medidas ancoradas no aluno** nesse acompanhamento (`accompaniments[].measures[]`, E13, incremento F): os campos da medida, o enquadramento legal e a estampa (copiados tal como estão), as disciplinas por ulid, o contexto (`application_context`), as adaptações em aula (`class_guidance`) e as revisões (`reviews[]`). Restauram-se só com o seu acompanhamento — numa organização **pessoal**, na conta do próprio; numa **instituição** são `unsupported`, com a razão. Os responsáveis nomeados não viajam. Ausentes num backup v≤34 ⇒ nenhuma, nunca um erro. Um backup v35 é recusado por código anterior (`UnsupportedNewer`). Ver [Medidas do acompanhamento (schema v35)](#medidas-do-acompanhamento-schema-v35) |
@@ -1032,6 +1033,42 @@ duas vezes não duplica. Numa **instituição** cada linha é `unsupported`, com
 levam o documento.
 
 Ausente num backup v≤37 ⇒ nenhuma síntese, nunca um erro.
+
+## Perfil pedagógico (schema v39)
+
+O perfil pedagógico do aluno (E13, contributo 1, decisão 5; ver `docs/domain-model.md` §10.20) é da
+organização e de quem trabalha hoje com o aluno. No backup pessoal viaja numa coleção própria,
+`student_pedagogical_profiles`, com **um perfil por aluno do ficheiro** — os alunos das turmas exportadas e os dos
+acompanhamentos do exportador — e, de cada perfil, **só as partes que o exportador escreveu por último**: os
+interesses se foi ele o último a mudá-los, as potencialidades idem, e as atividades que ele criou ou alterou por
+último. O que outra pessoa escreveu não viaja. Um perfil sem nenhuma parte do exportador não viaja.
+
+`student_pedagogical_profiles[]` — nove chaves (`id`, `organization_id`, `student_id` e ids de utilizadores
+nunca viajam):
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `ulid` | ULID | identidade do perfil |
+| `student_ulid` | ULID | o aluno — de `students` ou de `accompaniments` do mesmo ficheiro, ou um que já exista no destino |
+| `author_email` | email | o exportador; só a mesma conta restaura |
+| `interests` / `strengths` | texto (≤2000) ou `null` | `null` quando a parte não é do exportador; **em claro** no ficheiro, cifrado na base |
+| `interests_updated_at` / `strengths_updated_at` / `activities_updated_at` | ISO 8601 ou `null` | quando a parte mudou pela última vez |
+| `activities` | lista | as atividades do exportador, pela ordem do perfil |
+
+Cada atividade: `ulid`, `kind` (só `extracurricular`; outro valor cai com um aviso, a atividade não se restaura),
+`label` (≤120), `weekday` (1–7 ou `null`), `starts_at` / `ends_at` (`HH:MM` ou `null`; as duas ou nenhuma, exigem
+o dia, fim depois do início) e `note` (≤300 ou `null`). Uma atividade inválida cai sozinha, com um aviso; o resto
+do perfil restaura-se.
+
+**Restauro.** Só numa organização **pessoal**, na conta do próprio (o autor primeiro). O aluno resolve-se, por esta
+ordem: um aluno do ficheiro que o restauro escreve ou encontra; o aluno de um acompanhamento do ficheiro que o
+restauro escreve ou encontra; um aluno do destino com o mesmo ulid. Sem nenhum, a linha é `invalid`. O mesmo ulid
+no destino, ou um aluno que **já tem perfil**, é `existing` — o perfil que lá está **fica como está** (nunca se
+funde nem se escreve por cima), e restaurar duas vezes não duplica. O perfil restaurado é da conta que restaura
+(autora das partes que traz), com as datas do ficheiro e a versão 0; os ulids voltam quando estão livres. Numa
+**instituição** cada linha é `unsupported`, com a razão. As linhas do plano nunca levam texto.
+
+Ausente num backup v≤38 ⇒ nenhum perfil, nunca um erro.
 
 ## Retificações de classificações (schema v20)
 

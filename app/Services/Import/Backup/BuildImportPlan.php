@@ -105,6 +105,7 @@ class BuildImportPlan
         private readonly BuildStudentGoalsPlan $studentGoalsPlan,
         private readonly BuildDiaryTagsPlan $diaryTagsPlan,
         private readonly BuildAccompanimentSynthesesPlan $synthesesPlan,
+        private readonly BuildPedagogicalProfilesPlan $pedagogicalProfilesPlan,
     ) {}
 
     /**
@@ -320,6 +321,17 @@ class BuildImportPlan
         // syntheses, after the accompaniments they anchor on.
         $syntheses = $this->synthesesPlan->build($canonical['accompaniment_syntheses'] ?? [], $destination, $actor, $accompaniments['rows']['accompaniments']);
 
+        // Schema v39 (E13, contributo 1, decisão 5) — the students' pedagogical profiles, after
+        // the students and the accompaniments that bring them.
+        $pedagogicalProfiles = $this->pedagogicalProfilesPlan->build(
+            $canonical['student_pedagogical_profiles'] ?? [],
+            $destination,
+            $actor,
+            $studentsByUlid,
+            $canonical['accompaniments'] ?? [],
+            $accompaniments['rows']['accompaniments'],
+        );
+
         // Schema v21 — the history of the corrections of the exporter's own lesson outcomes:
         // needs the lessons plan, because a correction is only restored with its lesson.
         $lessonOutcomeRectifications = $this->lessonOutcomeRectificationsPlan->build(
@@ -368,6 +380,7 @@ class BuildImportPlan
             $studentGoals['rows'],
             $diaryTags['rows'],
             $syntheses['rows'],
+            $pedagogicalProfiles['rows'],
             $recordFollowups['rows'],
         );
 

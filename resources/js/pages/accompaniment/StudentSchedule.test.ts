@@ -156,6 +156,27 @@ describe('accompaniment/StudentSchedule', () => {
         expect(away.find('[data-testid="week-current"]').attributes('href')).toBe('/acompanhamento/alunos/stu-1/horario');
     });
 
+    it('shows an external activity as its own block, and the times of the other current classes', () => {
+        const schedule = week();
+        schedule.days[2].items = [item({ key: '2026-10-14#0', type: 'external', starts_at: '17:30', ends_at: '19:00', label: 'Atividade externa', detail: 'Futebol no clube' })];
+        schedule.curricular = { ...schedule.curricular, times_only: ['7.º A · Português'] };
+        const wrapper = mount(StudentSchedule, { props: props({ schedule }) });
+        const wednesday = wrapper.findAll('[data-testid="schedule-day"]')[2];
+
+        expect(wednesday.text()).toContain('17:30–19:00 · Atividade externa');
+        expect(wednesday.text()).toContain('Futebol no clube');
+        expect(wednesday.text()).not.toContain('Aula de');
+        expect(wrapper.find('[data-testid="coverage-times-only"]').text()).toContain('7.º A · Português');
+        expect(wrapper.find('[data-testid="schedule-conflicts"]').text()).not.toContain('perfil pedagógico');
+
+        const withExternal = week({
+            conflicts: [{ ...week().conflicts[0], kind: 'external', second: { type: 'external', label: 'Atividade externa', detail: 'Futebol no clube', starts_at: '10:30', ends_at: '11:15' } }],
+        });
+        expect(mount(StudentSchedule, { props: props({ schedule: withExternal }) }).find('[data-testid="schedule-conflicts"]').text()).toContain(
+            'uma atividade externa ajusta-se no perfil pedagógico do aluno',
+        );
+    });
+
     it('lays the days side by side only on a wide screen', () => {
         const list = mount(StudentSchedule, { props: props() }).find('[data-testid="schedule-days"]');
 

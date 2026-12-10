@@ -30,9 +30,15 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
      */
     public const INVENTORY = [
         'accompaniment.students.show' => 'quem tem um acompanhamento vigente do aluno — StudentPolicy::viewAccompanied (404 a todos os outros)',
-        // O horário do aluno (contributo 1, decisão 5): a mesma porta da ficha. As aulas que mostra
-        // são só as das turmas que quem lê leciona (StudentReadingTable::CLASS_TIMETABLE).
+        // O horário do aluno (contributo 1, decisão 5): a mesma porta da ficha. Mostra as horas das
+        // turmas atuais do aluno — só as horas (StudentReadingTable::CLASS_TIMETABLE) — e as
+        // atividades externas com dia e hora; nunca abre a turma nem as aulas.
         'accompaniment.students.schedule' => 'quem tem um acompanhamento vigente do aluno — StudentPolicy::viewAccompanied (404 a todos os outros)',
+        // O perfil pedagógico (§10.20): interesses, potencialidades e atividades extraescolares.
+        // Lê-o e escreve-o quem trabalha HOJE com o aluno — acompanhamento vigente ou uma turma ativa
+        // do aluno que leciona (não como observador). A matriz está em PedagogicalProfileRouteMatrixTest.
+        'accompaniment.students.profile.edit' => 'quem acompanha hoje o aluno ou leciona uma turma ativa dele — StudentPolicy::keepPedagogicalProfile (404 a todos os outros)',
+        'accompaniment.students.profile.update' => 'idem — StudentPolicy::keepPedagogicalProfile; a autorização corre antes da validação (404 sem eco)',
         'accompaniment.students.identification.edit' => 'o próprio numa conta pessoal, com acompanhamento vigente de um aluno sem turmas — StudentPolicy::editIdentification (404 aos outros)',
         'accompaniment.students.identification.update' => 'idem — StudentPolicy::editIdentification',
         'accompaniment.edit' => 'quem acompanha, enquanto vigente — AccompanimentPolicy::updateContent (404 aos outros)',

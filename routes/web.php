@@ -113,6 +113,7 @@ use App\Http\Controllers\SelfAssessmentController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\StudentDirectoryController;
 use App\Http\Controllers\StudentGoalController;
+use App\Http\Controllers\StudentPedagogicalProfileController;
 use App\Http\Controllers\StudentPhotoController;
 use App\Http\Controllers\StudentProgressController;
 use App\Http\Controllers\SubjectController;
@@ -706,6 +707,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('alunos/{student}', [AccompaniedStudentController::class, 'show'])->name('students.show');
         // O horário do aluno (contributo 1, decisão 5): só leitura, a mesma porta da ficha.
         Route::get('alunos/{student}/horario', [AccompaniedStudentController::class, 'schedule'])->name('students.schedule');
+        // O perfil pedagógico do aluno (contributo 1, decisão 5; §10.20): interesses, potencialidades
+        // e atividades externas. Lê e escreve quem tem HOJE uma relação com o aluno — leciona uma
+        // turma atual dele (sem ser observador) ou acompanha-o hoje (StudentPolicy::keepPedagogicalProfile).
+        Route::get('alunos/{student}/perfil', [StudentPedagogicalProfileController::class, 'edit'])->name('students.profile.edit');
+        Route::put('alunos/{student}/perfil', [StudentPedagogicalProfileController::class, 'update'])->name('students.profile.update');
         Route::get('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'editIdentification'])->name('students.identification.edit');
         Route::put('alunos/{student}/identificacao', [AccompaniedStudentController::class, 'updateIdentification'])->name('students.identification.update');
         // Objetivos individuais (EE10, EE11). Só quem acompanha HOJE o aluno lê e escreve

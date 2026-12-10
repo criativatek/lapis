@@ -213,9 +213,37 @@ describe('StudentProfileCard', () => {
         const link = block.find('[data-testid="open-schedule"]');
 
         expect(block.find('[data-testid="profile-schedule-conflicts"]').text()).toContain('2 sobreposições a rever');
-        expect(block.text()).toContain('Sem o horário de 1 turma que não leciona.');
+        expect(block.text()).toContain('Sem o horário de 1 turma que já não é atual para o aluno.');
         expect(link.attributes('href')).toBe('/acompanhamento/alunos/stu-1/horario');
         expect(link.classes()).toContain('min-h-11');
+    });
+
+    it('counts the external activities of the week next to lessons and supports', () => {
+        const block = mountCard({ profile: profile({ schedule: { week_starts_on: '2026-10-12', lessons: 3, supports: 1, external: 2, conflicts: 0, hidden_classes: 0 } }) }).find(
+            '[data-testid="profile-schedule"]',
+        );
+
+        expect(block.text()).toContain('2 atividades externas');
+    });
+
+    it('shows the pedagogical profile next to the characterisation of the classes, with its edit action', () => {
+        const wrapper = mountCard({
+            pedagogicalProfile: {
+                student_ulid: 'stu-1',
+                exists: true,
+                interests: 'Gosta de música.',
+                strengths: null,
+                activities: [],
+                changes: { interests: { by: 'Você', on: '2026-10-14' }, strengths: null, activities: null },
+                lock_version: 1,
+                edit_href: '/acompanhamento/alunos/stu-1/perfil',
+            },
+        });
+        const block = wrapper.find('[data-testid="profile-pedagogical"]');
+
+        expect(block.text()).toContain('Gosta de música.');
+        expect(block.find('[data-testid="edit-pedagogical-profile"]').attributes('href')).toBe('/acompanhamento/alunos/stu-1/perfil');
+        expect(wrapper.find('[data-testid="profile-characterisation"]').text()).toContain('caracterização das turmas');
     });
 
     it('shows no warning when nothing overlaps', () => {

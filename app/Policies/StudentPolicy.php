@@ -63,6 +63,21 @@ class StudentPolicy
     }
 
     /**
+     * O perfil pedagógico do aluno (interesses, potencialidades, atividades externas;
+     * docs/domain-model.md §10.20): ler e escrever. Quem tem HOJE uma relação com o aluno
+     * (StudentAccess::keepsPedagogicalProfile) — leciona uma turma atual dele sem ser como
+     * observador, ou acompanha-o hoje. A todos os outros — quem já o acompanhou, os
+     * observadores, o responsável que não leciona, um colega, outra organização — responde
+     * como se o aluno não existisse (404).
+     */
+    public function keepPedagogicalProfile(User $user, Student $student): Response
+    {
+        return app(StudentAccess::class)->keepsPedagogicalProfile($user, $student)
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
+    /**
      * Pode ser objeto de um acompanhamento criado pelo próprio (conta pessoal):
      * um aluno de uma turma que o utilizador leciona. Numa instituição quem
      * escolhe o aluno é o responsável, que não passa por aqui.
