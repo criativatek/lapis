@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Accompaniment;
 
+use App\Models\Accompaniment;
 use App\Models\Organization;
 use App\Models\SessionNotHeldReason;
 use App\Models\TimetableActivity;
@@ -9,7 +10,7 @@ use App\Models\TimetableActivityParticipant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
-use Tests\Feature\Accompaniment\Concerns\BuildsSupportFixtures;
+use Tests\Feature\Accompaniment\Concerns\BuildsSynthesisFixtures;
 use Tests\TestCase;
 
 /**
@@ -23,7 +24,7 @@ use Tests\TestCase;
  */
 class TimetableSupportRegistrationTest extends TestCase
 {
-    use BuildsSupportFixtures;
+    use BuildsSynthesisFixtures;
     use RefreshDatabase;
 
     private User $teacher;
@@ -169,6 +170,21 @@ class TimetableSupportRegistrationTest extends TestCase
             'kind' => 'student_support', 'title' => 'Apoio Tutorial', 'day_of_week' => 2, 'starts_at' => '10:00', 'ends_at' => '10:45',
             'participants' => [['student' => $this->unenrolled($this->organization, 'Aluno Novo')->ulid, 'starts_on' => '2026-10-15']],
         ])->assertSessionHasErrors('participants');
+    }
+
+    #[Test]
+    public function a_measure_of_the_accompaniment_has_no_class_and_no_dangling_dash(): void
+    {
+        $one = $this->inTenant($this->organization, fn () => TimetableActivityParticipant::query()->orderBy('id')->firstOrFail()->student);
+        $anchor = $this->inTenant($this->organization, fn (): Accompaniment => Accompaniment::query()->where('student_id', $one->id)->firstOrFail());
+        $measure = $this->anchoredMeasure($this->organization, $anchor, ['started_on' => '2026-09-01']);
+
+        $options = collect($this->timetable()['activities'])->firstWhere('ulid', $this->support->ulid)['occurrence']['measure_options'];
+        $option = collect($options)->firstWhere('ulid', $measure->ulid);
+
+        $this->assertNotNull($option);
+        $this->assertSame('Outro', $option['label']);
+        $this->assertStringNotContainsString('—', $option['label']);
     }
 
     #[Test]
