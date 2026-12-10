@@ -321,6 +321,10 @@ class ValidateBackupPayload
         $canonical['diary_tags'] = $diaryTags['diary_tags'];
         $canonical['diary_tag_preferences'] = $diaryTags['diary_tag_preferences'];
 
+        // Schema v38 (E13, contributo 1, decisão 1) — the exporter's own finalized evaluation
+        // syntheses. Absent in a backup ≤37: zero rows, never an error.
+        $canonical['accompaniment_syntheses'] = app(ValidateAccompanimentSynthesisRows::class)->validate($decoded, $rowIssues);
+
         // Schema v19 — the exporter's own per-session records of those
         // activities. Absent in a backup ≤18: `?? []`, zero rows, never an error.
         $canonical['timetable_activity_occurrences'] = $this->validTimetableActivitySessionRows($decoded, $rowIssues);
@@ -1733,6 +1737,9 @@ class ValidateBackupPayload
 
         if (! $this->isUlid($ulid)
             || ReportType::tryFrom((string) ($row['type'] ?? '')) === null
+            // A síntese de avaliação nunca viaja nos relatórios da turma: tem a sua
+            // própria coleção (`accompaniment_syntheses`, schema v38).
+            || ReportType::tryFrom((string) ($row['type'] ?? '')) === ReportType::AccompanimentSynthesis
             || ! is_string($row['title'] ?? null) || $row['title'] === ''
             || ReportTone::tryFrom((string) ($row['tone'] ?? '')) === null
             || ReportScopeKind::tryFrom((string) ($row['scope_kind'] ?? '')) === null

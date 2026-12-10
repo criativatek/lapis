@@ -304,6 +304,10 @@ class GenerateDataExport
         // favourites/hidden marks on the system set (DiaryTagBackupRows).
         $diaryTagRows = app(DiaryTagBackupRows::class)->for($user);
 
+        // Schema v38 (E13, contributo 1, decisão 1) — the exporter's own FINALIZED evaluation
+        // syntheses, frozen document and hash (AccompanimentSynthesisBackupRows).
+        $synthesisRows = app(AccompanimentSynthesisBackupRows::class)->for($user);
+
         $evidenceRecords = EvidenceRecord::query()->whereIn('class_id', $classIds)->with('enrollment.student')->get();
 
         // Schema v15 — the follow-up cases of these same classes and every
@@ -620,11 +624,11 @@ class GenerateDataExport
             $evaluationSheetExports,
             $assessmentMoments,
         ];
-        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows);
+        $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows);
         $omitSheets = $this->sheetsExceedTheReaderLimits($zip, $backupJson, $sheetBlocks, $this->readme($organization, true));
 
         if ($omitSheets) {
-            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows);
+            $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: [], omitSheets: true, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows);
             $sheetBlocks = [];
         }
 
@@ -2925,6 +2929,7 @@ class GenerateDataExport
      * @param  array<int, array<string, mixed>>  $accompanimentRows  schema v33: the exporter's own accompaniments
      * @param  list<array<string, mixed>>  $studentGoalRows  schema v36: the exporter's own individual goals
      * @param  array{diary_tags: list<array<string, mixed>>, diary_tag_preferences: list<array<string, mixed>>}|null  $diaryTagRows  schema v37
+     * @param  list<array<string, mixed>>  $synthesisRows  schema v38: the exporter's own finalized evaluation syntheses
      */
     protected function technicalBackup(
         Organization $organization,
@@ -2977,6 +2982,7 @@ class GenerateDataExport
         array $accompanimentRows = [],
         array $studentGoalRows = [],
         ?array $diaryTagRows = null,
+        array $synthesisRows = [],
     ): string {
         $instrumentStudentComments ??= new Collection;
         $lessonReminders ??= new Collection;
@@ -3032,6 +3038,7 @@ class GenerateDataExport
                 'student_goals',
                 'diary_tags',
                 'diary_tag_preferences',
+                'accompaniment_syntheses',
                 ...($omitSheets ? [] : ['evaluation_sheet_exports', 'assessment_moments']),
             ],
 
@@ -3139,6 +3146,10 @@ class GenerateDataExport
             // private) and the favourites/hidden marks they set on the system set (by `system_code`).
             'diary_tags' => $diaryTagRows['diary_tags'] ?? [],
             'diary_tag_preferences' => $diaryTagRows['diary_tag_preferences'] ?? [],
+            // Schema v38 (E13, contributo 1, decisão 1) — the exporter's own FINALIZED evaluation
+            // syntheses, anchored on the accompaniments above: the frozen document and its hash,
+            // never the draft rows. Restorable only into a PERSONAL organization, same account.
+            'accompaniment_syntheses' => $synthesisRows,
             'timetable_activity_occurrences' => $timetableActivitySessions->map(fn (TimetableActivitySession $session): array => $this->timetableActivitySessionRow($session, $user, $refs))->values(),
         ], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) ?: '{}';
     }

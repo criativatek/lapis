@@ -8,6 +8,9 @@ use App\Actions\Usage\ForgetUsageData;
 use App\Models\Accompaniment;
 use App\Models\Organization;
 use App\Models\OrganizationType;
+use App\Models\Report;
+use App\Models\ReportStatus;
+use App\Models\ReportType;
 use App\Models\StudentIdentity;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
@@ -117,6 +120,7 @@ class AnonymiseClosedAccount
             'diary_tag_texts' => 0,
             'diary_tag_preferences' => 0,
             'accompaniment_measure_texts' => 0,
+            'accompaniment_synthesis_texts' => 0,
         ];
 
         // ---- Files first: their paths are attributes of rows about to go. ----
@@ -256,6 +260,15 @@ class AnonymiseClosedAccount
                 $removed['accompaniment_measure_texts'] = $this->eraseAnchoredMeasureTexts($personal);
             }
 
+            // AS SÍNTESES DE AVALIAÇÃO (E13, decisão 1) da conta pessoal perdem o texto como o
+            // resto do acompanhamento: as secções dos rascunhos e, nas finalizadas, o documento
+            // congelado — fica o esqueleto (o tipo, o intervalo, as datas e os títulos das
+            // secções), com o hash recalculado sobre ele para o documento continuar íntegro.
+            // As de uma INSTITUIÇÃO ficam como história dela.
+            if ($personal !== null) {
+                $removed['accompaniment_synthesis_texts'] = $this->eraseSynthesisTexts($personal);
+            }
+
             $removed['accompaniments_ended'] = $this->endOpenAccompaniments($user);
 
             $this->stripIdentity($user);
@@ -267,6 +280,52 @@ class AnonymiseClosedAccount
         $this->recordExecution($user, $personal, $removed);
 
         return $removed;
+    }
+
+    /**
+     * Elimina os textos das sínteses de avaliação da conta pessoal. Pela tabela, sem o
+     * modelo: uma síntese finalizada recusa qualquer escrita pelo modelo (é o que a
+     * protege), e o encerramento da conta é a única exceção, decidida pelo titular.
+     */
+    protected function eraseSynthesisTexts(Organization $personal): int
+    {
+        $reports = DB::table('reports')
+            ->where('organization_id', $personal->getKey())
+            ->where('type', ReportType::AccompanimentSynthesis->value)
+            ->get(['id', 'status', 'document']);
+
+        if ($reports->isEmpty()) {
+            return 0;
+        }
+
+        DB::table('report_sections')
+            ->whereIn('report_id', $reports->pluck('id'))
+            ->update(['body' => null, 'generated_body' => null, 'data' => null, 'sources' => null, 'edited' => false]);
+
+        foreach ($reports as $report) {
+            if ($report->status !== ReportStatus::Finalized->value || $report->document === null) {
+                continue;
+            }
+
+            $document = (array) json_decode((string) $report->document, true);
+            $skeleton = [
+                'version' => $document['version'] ?? Report::CURRENT_DOCUMENT_VERSION,
+                'finalized_at' => $document['finalized_at'] ?? null,
+                'erased' => true,
+                'report' => array_intersect_key((array) ($document['report'] ?? []), array_flip(['ulid', 'type', 'type_label', 'title', 'scope_kind', 'scope_label', 'starts_on', 'ends_on', 'created_at'])),
+                'sections' => array_values(array_map(
+                    fn (mixed $section): array => array_intersect_key((array) $section, array_flip(['key', 'heading', 'position'])),
+                    (array) ($document['sections'] ?? []),
+                )),
+            ];
+
+            DB::table('reports')->where('id', $report->id)->update([
+                'document' => json_encode($skeleton, JSON_UNESCAPED_UNICODE),
+                'document_hash' => Report::hashFor($skeleton),
+            ]);
+        }
+
+        return $reports->count();
     }
 
     protected function eraseAnchoredMeasureTexts(Organization $personal): int
