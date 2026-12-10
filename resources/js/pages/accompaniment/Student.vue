@@ -2,6 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
 import type { PreviousSharedItem } from '@/components/accompaniment/AccompanimentBlock.vue';
+import AccompanimentContinuityPanel from '@/components/accompaniment/AccompanimentContinuityPanel.vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import MeasureList from '@/components/accompaniment/MeasureList.vue';
 import type { MeasureRow } from '@/components/accompaniment/MeasureList.vue';
@@ -10,6 +11,7 @@ import SynthesisPrepareForm from '@/components/accompaniment/SynthesisPrepareFor
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import type { Continuity } from '@/lib/continuity';
 import type { ObservationOptions, StudentGoal } from '@/lib/studentGoals';
 import { synthesisDate } from '@/lib/syntheses';
 import type { SynthesisPreset, SynthesisRow } from '@/lib/syntheses';
@@ -83,6 +85,8 @@ export type Props = {
     interventions?: InterventionRow[];
     area: { organization: boolean };
     canEditIdentification?: boolean;
+    /** Continuidade (EE19): só quando o aluno tem acompanhamentos terminados. */
+    continuity?: Continuity | null;
     /** Objetivos individuais (EE10) e as listas das observações em dois toques. */
     goals?: StudentGoal[];
     goalOptions?: ObservationOptions;
@@ -142,6 +146,9 @@ function date(value: string): string {
                     </Button>
                 </div>
             </details>
+
+            <!-- Continuidade (EE19): o que fica de acompanhamentos anteriores, para decidir. -->
+            <AccompanimentContinuityPanel v-if="continuity" :continuity="continuity" />
 
             <details class="group rounded-xl border border-border" open data-testid="section-classes">
                 <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
@@ -215,7 +222,7 @@ function date(value: string): string {
                 </div>
             </details>
 
-            <details v-if="synthesisPresets" class="group rounded-xl border border-border" open data-testid="section-syntheses">
+            <details v-if="synthesisPresets" id="seccao-sinteses" class="group scroll-mt-4 rounded-xl border border-border" open data-testid="section-syntheses">
                 <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
                     Sínteses de avaliação
                     <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />

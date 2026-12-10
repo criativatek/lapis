@@ -1,0 +1,109 @@
+<script setup lang="ts">
+import { Head, Link, useForm } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
+import InputError from '@/components/InputError.vue';
+import PageHeader from '@/components/PageHeader.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import NativeSelect from '@/components/ui/NativeSelect.vue';
+
+/**
+ * REATRIBUIR um acompanhamento (E13, EE19, D5; §10.19) — só o responsável de uma instituição.
+ * Termina o atual e cria o mesmo para outro profissional, num só ato. O responsável lê aqui o
+ * que já lê na lista das atribuições (quem, aluno, responsabilidade, datas) e nada do conteúdo.
+ * O servidor valida tudo de novo (ReassignAccompaniment).
+ */
+export type Props = {
+    accompaniment: {
+        ulid: string;
+        professional: string;
+        identification: string;
+        responsibility_label: string;
+        starts_on: string;
+        ends_on: string | null;
+    };
+    members: { id: number; name: string }[];
+    today: string;
+    area: { organization: boolean };
+};
+
+const props = defineProps<Props>();
+
+const form = useForm<{ professional_id: number | null; starts_on: string }>({
+    professional_id: null,
+    starts_on: props.today,
+});
+
+const ready = computed(() => form.professional_id !== null && form.starts_on !== '');
+
+function date(value: string): string {
+    const [year, month, day] = value.split('-');
+
+    return `${day}/${month}/${year}`;
+}
+
+function submit(): void {
+    if (!ready.value) {
+        return;
+    }
+
+    form.post(`/acompanhamento/${props.accompaniment.ulid}/reatribuir`, { preserveScroll: true });
+}
+</script>
+
+<template>
+    <Head title="Reatribuir acompanhamento" />
+
+    <div class="mx-auto w-full max-w-2xl space-y-2 p-4">
+        <PageHeader title="Reatribuir acompanhamento" description="Termina o acompanhamento atual e cria o mesmo para outro profissional, num só passo." />
+
+        <AccompanimentTabs current="organization" :area="area" />
+
+        <div class="space-y-1 rounded-xl border border-border p-4 text-sm" data-testid="reassign-current">
+            <p class="font-medium">{{ accompaniment.identification }}</p>
+            <p class="text-muted-foreground">
+                {{ accompaniment.professional }} · {{ accompaniment.responsibility_label }} · desde {{ date(accompaniment.starts_on) }}
+                <template v-if="accompaniment.ends_on"> até {{ date(accompaniment.ends_on) }}</template>
+            </p>
+        </div>
+
+        <form class="space-y-6" @submit.prevent="submit">
+            <div class="grid gap-2">
+                <Label for="reassign-professional">Novo profissional</Label>
+                <NativeSelect id="reassign-professional" v-model="form.professional_id" class="min-h-11" data-testid="reassign-professional">
+                    <option :value="null" disabled>Escolha um membro da organização</option>
+                    <option v-for="member in members" :key="member.id" :value="member.id">{{ member.name }}</option>
+                </NativeSelect>
+                <InputError :message="form.errors.professional_id" />
+            </div>
+
+            <div class="grid gap-2">
+                <Label for="reassign-starts-on">A partir de</Label>
+                <Input id="reassign-starts-on" v-model="form.starts_on" type="date" :min="today" class="h-11" data-testid="reassign-starts-on" />
+                <InputError :message="form.errors.starts_on" />
+                <p class="text-xs text-muted-foreground">
+                    Hoje: o acompanhamento atual termina já. Um dia futuro: o atual vigora até à véspera e o novo começa nesse dia.
+                </p>
+            </div>
+
+            <div class="space-y-1 rounded-lg bg-muted/40 p-3 text-xs" data-testid="reassign-what-passes">
+                <p class="font-medium">O que acontece</p>
+                <p>
+                    O novo profissional passa a acompanhar o aluno com a mesma responsabilidade e vê o que fica dos acompanhamentos anteriores: medidas
+                    por rever, objetivos, estratégias e sínteses finalizadas. Decide o que continua.
+                </p>
+                <p>
+                    Não passam: lembretes e etiquetas pessoais, rascunhos de sínteses, o sumário das sessões e os próximos passos não partilhados, nem a finalidade
+                    escrita pelo profissional anterior.
+                </p>
+            </div>
+
+            <div class="flex flex-wrap gap-2">
+                <Button type="submit" class="min-h-11" :disabled="!ready || form.processing" data-testid="reassign-submit">Reatribuir</Button>
+                <Button as-child variant="ghost" class="min-h-11"><Link href="/acompanhamento/organizacao">Voltar</Link></Button>
+            </div>
+        </form>
+    </div>
+</template>

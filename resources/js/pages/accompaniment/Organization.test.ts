@@ -89,4 +89,23 @@ describe('accompaniment/Organization', () => {
 
         expect(wrapper.text()).toContain('Ainda não há acompanhamentos atribuídos.');
     });
+
+    it('offers «Reatribuir» only on the rows the server allows', () => {
+        const base = props().accompaniments.data[0];
+        const wrapper = mount(Organization, {
+            props: props({
+                accompaniments: {
+                    data: [
+                        { ...base, ulid: 'acc-1', can_reassign: true },
+                        { ...base, ulid: 'acc-2', can_reassign: false },
+                    ],
+                    links: [],
+                    total: 2,
+                },
+            }),
+        });
+
+        expect(wrapper.find('a[href="/acompanhamento/acc-1/reatribuir"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/acompanhamento/acc-2/reatribuir"]').exists()).toBe(false);
+    });
 });

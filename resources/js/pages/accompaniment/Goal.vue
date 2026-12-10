@@ -35,6 +35,12 @@ export type Props = {
     };
     today: string;
     area: { organization: boolean };
+    /** Continuidade (§10.19): de onde veio, onde continua, e se se pode continuar. */
+    continuity?: {
+        from: { ulid: string; href: string } | null;
+        continued_in: { ulid: string; href: string } | null;
+        can_continue: boolean;
+    };
 };
 
 const props = defineProps<Props>();
@@ -58,6 +64,10 @@ function review(): void {
         preserveScroll: true,
         onSuccess: () => reviewForm.reset(),
     });
+}
+
+function continueGoal(): void {
+    router.post(`/acompanhamento/objetivos/${props.goal.ulid}/continuar`, {}, { preserveScroll: true });
 }
 
 function removeObservation(ulid: string): void {
@@ -91,6 +101,18 @@ function removeObservation(ulid: string): void {
             Este objetivo pertence a um acompanhamento que já terminou: só se consulta.
             <template v-if="!goal.full"> Mostra-se a existência, o período, o estado e o que foi partilhado com a turma.</template>
         </p>
+
+        <div v-if="continuity && (continuity.from || continuity.continued_in || continuity.can_continue)" class="flex flex-wrap items-center gap-2 text-sm" data-testid="goal-continuity">
+            <Link v-if="continuity.from" :href="continuity.from.href" class="inline-flex min-h-11 items-center underline underline-offset-4">
+                Continua um objetivo de um acompanhamento anterior
+            </Link>
+            <Link v-if="continuity.continued_in" :href="continuity.continued_in.href" class="inline-flex min-h-11 items-center underline underline-offset-4">
+                Continuado num objetivo novo
+            </Link>
+            <Button v-else-if="continuity.can_continue" type="button" variant="outline" size="sm" class="min-h-11" data-testid="goal-continue" @click="continueGoal">
+                Continuar este objetivo
+            </Button>
+        </div>
 
         <section class="space-y-3 rounded-xl border border-border p-4 text-sm" data-testid="goal-details">
             <div class="flex flex-wrap items-center gap-2 text-xs">
