@@ -185,6 +185,18 @@ describe('accompaniment/Overview', () => {
 
         expect(wrapper.text()).toContain('atribuídos pelo responsável da organização');
         expect(wrapper.find('a[href="/acompanhamento/novo"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="overview-ended-link"]').exists()).toBe(false);
+    });
+
+    it('points whoever no longer accompanies anyone to the ended accompaniments', () => {
+        const wrapper = mount(Overview, {
+            props: props({ hasWork: false, accompanied: [], todaySupports: [], pendingSupports: [], upcomingSupports: [], canCreate: false, endedHref: '/acompanhamento/alunos?estado=terminados' }),
+        });
+
+        expect(wrapper.text()).toContain('Ainda não acompanha nenhum aluno.');
+        const link = wrapper.get('[data-testid="overview-ended-link"]');
+        expect(link.attributes('href')).toBe('/acompanhamento/alunos?estado=terminados');
+        expect(link.text()).toBe('Acompanhamentos terminados');
     });
 
     it('shows the responsible who accompanies nobody only what they manage', () => {

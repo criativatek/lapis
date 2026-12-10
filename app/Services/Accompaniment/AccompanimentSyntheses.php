@@ -47,6 +47,44 @@ final class AccompanimentSyntheses
     }
 
     /**
+     * AS SÍNTESES QUE O PRÓPRIO PREPAROU nos acompanhamentos dados, por acompanhamento (a
+     * âncora), das mais recentes para as mais antigas: só as do leitor — nunca as de outro
+     * profissional —, sem o conteúdo, numa consulta. Quem chama já decidiu que o leitor as
+     * abre (ReportPolicy: acompanha hoje o aluno, ou é o autor e lê a história do aluno —
+     * StudentAccess::mayReadAccompanimentHistory).
+     *
+     * @param  array<int, int>  $accompanimentIds
+     * @return array<int, list<array{ulid: string, title: string, status: string, status_label: string, href: string}>>
+     */
+    public function ownByAccompaniment(User $viewer, array $accompanimentIds): array
+    {
+        if ($accompanimentIds === []) {
+            return [];
+        }
+
+        $byAccompaniment = [];
+
+        Report::query()
+            ->where('type', ReportType::AccompanimentSynthesis->value)
+            ->where('created_by', $viewer->getKey())
+            ->whereIn('accompaniment_id', $accompanimentIds)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->get(['id', 'ulid', 'title', 'status', 'accompaniment_id', 'created_at'])
+            ->each(function (Report $report) use (&$byAccompaniment): void {
+                $byAccompaniment[(int) $report->accompaniment_id][] = [
+                    'ulid' => $report->ulid,
+                    'title' => $report->title,
+                    'status' => $report->status->value,
+                    'status_label' => $report->status->label(),
+                    'href' => route('accompaniment.syntheses.show', $report->ulid),
+                ];
+            });
+
+        return $byAccompaniment;
+    }
+
+    /**
      * Os alunos que o utilizador acompanha hoje, para o diálogo «Preparar síntese» da
      * «Visão geral» (só a identificação, ordenados por ela).
      *

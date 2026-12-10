@@ -3,8 +3,6 @@
 namespace App\Services\Accompaniment;
 
 use App\Models\Accompaniment;
-use App\Models\Report;
-use App\Models\ReportType;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\Accompaniment\StudentAccess;
@@ -119,29 +117,6 @@ class AccompanimentNotice
             ->values()
             ->all();
 
-        if ($own === []) {
-            return [];
-        }
-
-        $byAccompaniment = [];
-
-        Report::query()
-            ->where('type', ReportType::AccompanimentSynthesis->value)
-            ->where('created_by', $viewer->getKey())
-            ->whereIn('accompaniment_id', $own)
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
-            ->get(['id', 'ulid', 'title', 'status', 'accompaniment_id', 'created_at'])
-            ->each(function (Report $report) use (&$byAccompaniment): void {
-                $byAccompaniment[(int) $report->accompaniment_id][] = [
-                    'ulid' => $report->ulid,
-                    'title' => $report->title,
-                    'status' => $report->status->value,
-                    'status_label' => $report->status->label(),
-                    'href' => route('accompaniment.syntheses.show', $report->ulid),
-                ];
-            });
-
-        return $byAccompaniment;
+        return app(AccompanimentSyntheses::class)->ownByAccompaniment($viewer, $own);
     }
 }

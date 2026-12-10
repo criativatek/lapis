@@ -54,6 +54,11 @@ class AccompanimentOverviewController extends Controller
             // os atalhos de intervalo. Gerar passa pela rota do aluno (404 a quem não o acompanha).
             'synthesisStudents' => app(AccompanimentSyntheses::class)->studentsFor($user),
             'synthesisPresets' => app(SynthesisIntervals::class)->presets($organization->today()),
+            // Quem já não acompanha ninguém encontra os acompanhamentos terminados (e as suas
+            // sínteses, só de leitura) a partir do estado vazio.
+            'endedHref' => Accompaniment::query()->forProfessional($user)->ended()->exists()
+                ? route('accompaniment.list', ['estado' => 'terminados'])
+                : null,
             'area' => [
                 'organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $organization]),
             ],

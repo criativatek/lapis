@@ -3,6 +3,7 @@
 namespace App\Support\Accompaniment;
 
 use App\Models\Accompaniment;
+use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
 use App\Models\Student;
 use App\Models\User;
@@ -101,6 +102,38 @@ final class StudentAccess
     public function mayReadAccompanimentHistory(User $user, Student $student): bool
     {
         return $this->teaches($user, $student) || $this->currentAccompaniment($user, $student) !== null;
+    }
+
+    /**
+     * A MESMA REGRA de `mayReadAccompanimentHistory`, para vários alunos de uma vez (duas
+     * consultas, seja qual for o número de alunos): os ids dos alunos cuja história o
+     * utilizador lê — leciona (ou observa) uma turma em que o aluno tem ou teve inscrição,
+     * ou acompanha-o hoje.
+     *
+     * @param  array<int, int>  $studentIds
+     * @return array<int, true> id do aluno → true
+     */
+    public function readsAccompanimentHistoryOf(User $user, array $studentIds): array
+    {
+        if ($studentIds === []) {
+            return [];
+        }
+
+        $taught = Enrollment::query()
+            ->whereIn('student_id', $studentIds)
+            ->whereHas('schoolClass.teachers', fn (Builder $teachers) => $teachers->whereKey($user->getKey()))
+            ->pluck('student_id');
+
+        $accompanied = Accompaniment::query()
+            ->current()
+            ->forProfessional($user)
+            ->whereIn('student_id', $studentIds)
+            ->pluck('student_id');
+
+        return array_fill_keys(
+            $taught->merge($accompanied)->map(fn ($id): int => (int) $id)->unique()->values()->all(),
+            true,
+        );
     }
 
     /**

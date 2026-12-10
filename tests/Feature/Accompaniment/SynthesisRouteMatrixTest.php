@@ -246,6 +246,86 @@ class SynthesisRouteMatrixTest extends TestCase
         $this->assertNull($this->inTenant($this->school, fn () => Report::query()->find($this->formerTeachersDraft->id)));
     }
 
+    /**
+     * ELIMINAR VOLTA A UMA PÁGINA QUE ABRE: quem acompanha hoje volta à ficha do aluno; o
+     * autor que já não acompanha (a ficha dava-lhe 404) volta a «Alunos acompanhados →
+     * Terminados», onde encontra as suas sínteses. Em ambos, a confirmação.
+     */
+    #[Test]
+    public function deleting_a_draft_returns_to_a_page_the_user_can_open(): void
+    {
+        $other = $this->synthesisBy($this->author, $this->school, $this->student);
+        $back = $this->actAs($this->author, $this->school)->delete("/acompanhamento/sinteses/{$other->ulid}")
+            ->assertRedirect("/acompanhamento/alunos/{$this->student->ulid}");
+        $this->assertSame('Rascunho eliminado.', session('inertia.flash_data')['toast']['message'] ?? null);
+        $this->actAs($this->author, $this->school)->get((string) $back->headers->get('Location'))->assertOk();
+
+        $back = $this->actAs($this->formerTeacher, $this->school)->delete("/acompanhamento/sinteses/{$this->formerTeachersDraft->ulid}")
+            ->assertRedirect('/acompanhamento/alunos?estado=terminados');
+        $this->assertSame('Rascunho eliminado.', session('inertia.flash_data')['toast']['message'] ?? null);
+        $this->actAs($this->formerTeacher, $this->school)->get((string) $back->headers->get('Location'))->assertOk();
+    }
+
+    /**
+     * O CAMINHO NA INTERFACE ATÉ ÀS SUAS SÍNTESES: na lista «Terminados», a linha do
+     * acompanhamento terminado leva as sínteses que o PRÓPRIO preparou nele — só quando as
+     * pode abrir (lê a história do aluno). Quem não pode não vê a ligação nem o conteúdo, e
+     * a ficha do aluno continua fechada a antigos profissionais.
+     */
+    #[Test]
+    public function the_ended_list_links_to_the_own_syntheses_only_when_they_can_be_opened(): void
+    {
+        // Quem lê a história: as suas, finalizada e rascunho, e cada ligação abre.
+        $row = $this->endedRow($this->formerTeacher);
+        $this->assertNull($row['student_ulid']);
+        $this->assertEqualsCanonicalizing(
+            [$this->formerTeachersFinalized->ulid, $this->formerTeachersDraft->ulid],
+            array_column($row['syntheses'], 'ulid'),
+        );
+        foreach ($row['syntheses'] as $synthesis) {
+            $this->actAs($this->formerTeacher, $this->school)->get($synthesis['href'])->assertOk();
+        }
+        $this->actAs($this->formerTeacher, $this->school)->get("/acompanhamento/alunos/{$this->student->ulid}")->assertNotFound();
+
+        // Sem a história: nem a ligação, nem o título, nem o ulid — e a síntese dá 404.
+        $row = $this->endedRow($this->former);
+        $this->assertSame([], $row['syntheses']);
+        $page = $this->propsJson($this->actAs($this->former, $this->school)->get('/acompanhamento/alunos?estado=terminados')->assertOk());
+        $this->assertStringNotContainsString($this->formersOwn->ulid, $page);
+        $this->assertStringNotContainsString('Síntese de avaliação', $page);
+        $this->actAs($this->former, $this->school)->get("/acompanhamento/sinteses/{$this->formersOwn->ulid}")->assertNotFound();
+
+        // Nunca as de outro profissional: a antiga profissional que leciona não vê a da outra.
+        $this->assertStringNotContainsString(
+            $this->formersOwn->ulid,
+            $this->propsJson($this->actAs($this->formerTeacher, $this->school)->get('/acompanhamento/alunos?estado=terminados')->assertOk()),
+        );
+    }
+
+    #[Test]
+    public function the_overview_of_someone_without_current_accompaniments_points_to_the_ended_ones(): void
+    {
+        $this->actAs($this->formerTeacher, $this->school)->get('/acompanhamento')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('endedHref', route('accompaniment.list', ['estado' => 'terminados'])));
+
+        // Quem nunca acompanhou ninguém não recebe o atalho.
+        $this->actAs($this->unrelated, $this->school)->get('/acompanhamento')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('endedHref', null));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function endedRow(User $user): array
+    {
+        $rows = $this->actAs($user, $this->school)->get('/acompanhamento/alunos?estado=terminados')->assertOk()->viewData('page')['props']['accompaniments'];
+        $this->assertCount(1, $rows);
+
+        return $rows[0];
+    }
+
     #[Test]
     public function a_draft_is_read_only_once_its_own_accompaniment_ended_even_if_the_author_still_accompanies(): void
     {

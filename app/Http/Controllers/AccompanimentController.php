@@ -15,7 +15,9 @@ use App\Models\OrganizationType;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Accompaniment\AccompanimentSyntheses;
 use App\Services\Accompaniment\SupportStudentSlice;
+use App\Support\Accompaniment\StudentAccess;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -55,6 +57,8 @@ class AccompanimentController extends Controller
         protected EndAccompaniment $ending,
         protected UpdateAccompanimentContent $updateContent,
         protected SupportStudentSlice $supportSlice,
+        protected StudentAccess $access,
+        protected AccompanimentSyntheses $syntheses,
     ) {}
 
     public function index(Request $request): Response
@@ -100,7 +104,22 @@ class AccompanimentController extends Controller
             $user,
         );
 
-        $rows = $accompaniments->map(function (Accompaniment $accompaniment) use ($enrollments, $taught, $user, $today, $nextSupports): array {
+        // AS SÍNTESES DO PRÓPRIO nos acompanhamentos já não vigentes (adenda C1; ReportPolicy):
+        // abre-as, só para ler, enquanto lê a história do aluno (StudentAccess). Sem essa
+        // história, nem a ligação — a ficha do aluno continua fechada. Três consultas para
+        // todos.
+        $past = $accompaniments->reject(fn (Accompaniment $accompaniment): bool => $accompaniment->isCurrent());
+        $readable = $this->access->readsAccompanimentHistoryOf(
+            $user,
+            $past->pluck('student_id')->map(fn ($id): int => (int) $id)->unique()->values()->all(),
+        );
+        $ownSyntheses = $this->syntheses->ownByAccompaniment($user, $past
+            ->filter(fn (Accompaniment $accompaniment): bool => isset($readable[(int) $accompaniment->student_id]))
+            ->map(fn (Accompaniment $accompaniment): int => (int) $accompaniment->getKey())
+            ->values()
+            ->all());
+
+        $rows = $accompaniments->map(function (Accompaniment $accompaniment) use ($enrollments, $taught, $user, $today, $nextSupports, $ownSyntheses): array {
             $current = $accompaniment->isCurrent();
             $student = $accompaniment->student;
             $classes = $enrollments->get($accompaniment->student_id, collect());
@@ -125,6 +144,7 @@ class AccompanimentController extends Controller
                     ? $classes->map(fn (Enrollment $enrollment): string => $enrollment->schoolClass->label.' · '.$enrollment->schoolClass->academicYear->label)->unique()->values()->all()
                     : [],
                 'next_support' => $current ? ($nextSupports[(int) $accompaniment->student_id][0] ?? null) : null,
+                'syntheses' => $current ? [] : ($ownSyntheses[(int) $accompaniment->getKey()] ?? []),
                 'can_edit' => Gate::forUser($user)->allows('updateContent', $accompaniment),
                 'can_edit_terms' => Gate::forUser($user)->allows('updateTerms', $accompaniment),
                 'can_end' => $accompaniment->ended_at === null && Gate::forUser($user)->allows('end', $accompaniment),

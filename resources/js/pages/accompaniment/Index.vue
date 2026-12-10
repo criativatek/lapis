@@ -18,6 +18,11 @@ export type AccompanimentRow = {
     classes: string[];
     /** O próximo apoio do aluno (incremento D), com discrição: dia, hora e modalidade. */
     next_support?: { weekday_label: string; start_time: string; end_time: string; modality_label: string | null } | null;
+    /**
+     * As sínteses de avaliação que o PRÓPRIO preparou neste acompanhamento, já terminado
+     * (adenda C1): só quando ainda lê a história do aluno, e só para ler.
+     */
+    syntheses?: { ulid: string; title: string; status: 'draft' | 'finalized'; status_label: string; href: string }[];
     can_edit: boolean;
     can_edit_terms?: boolean;
     can_end: boolean;
@@ -138,6 +143,16 @@ function end(row: AccompanimentRow): void {
                 <p v-if="row.next_support" class="text-xs text-muted-foreground" data-testid="next-support">
                     Próximo apoio: {{ row.next_support.weekday_label }}, {{ row.next_support.start_time }}<template v-if="row.next_support.modality_label"> · {{ row.next_support.modality_label }}</template>
                 </p>
+
+                <div v-if="row.syntheses && row.syntheses.length > 0" class="space-y-1 rounded-md bg-muted/40 p-3 text-sm" data-testid="ended-syntheses">
+                    <p class="text-xs font-medium text-muted-foreground">As suas sínteses de avaliação (só de leitura)</p>
+                    <ul class="space-y-1">
+                        <li v-for="synthesis in row.syntheses" :key="synthesis.ulid">
+                            <Link :href="synthesis.href" class="inline-flex min-h-11 items-center underline underline-offset-4">{{ synthesis.title }}</Link>
+                            <span class="text-xs text-muted-foreground"> · {{ synthesis.status_label }}</span>
+                        </li>
+                    </ul>
+                </div>
 
                 <div v-if="row.can_edit || row.can_edit_terms || row.can_end" class="flex flex-wrap gap-2">
                     <Button v-if="row.can_edit" as-child variant="outline" size="sm" class="min-h-11">
