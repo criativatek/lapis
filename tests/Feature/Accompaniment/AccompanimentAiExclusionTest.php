@@ -258,7 +258,7 @@ class AccompanimentAiExclusionTest extends TestCase
             $files = is_dir($root) ? File::allFiles($root) : [new \SplFileInfo($root)];
 
             foreach ($files as $file) {
-                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored/', (string) file_get_contents($file->getPathname())) === 1) {
+                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored|StudentWeekSchedule|AccompaniedStudentProfile/', (string) file_get_contents($file->getPathname())) === 1) {
                     $offenders[] = $file->getPathname();
                 }
             }

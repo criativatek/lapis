@@ -1103,6 +1103,13 @@ factos e textos já escritos, não avalia. Como copia textos que no acompanhamen
 conteúdo das sínteses também se guarda cifrado. O autor que deixa de acompanhar o aluno mantém a leitura das
 suas sínteses nos termos do histórico de acompanhamentos terminados.
 
+**0.236.0 — ficha individual e horário do aluno** (contributo docente, decisão 5). Uma vista consolidada e
+só de leitura, sem dados novos: reutiliza o ponto único de acesso e acrescenta-lhe uma linha para o horário
+das turmas (lê-o quem leciona a turma). A deteção de sobreposições é um aviso, nunca uma decisão. Ficam
+para decisão os contactos dos encarregados de educação, as atividades extraescolares e outros compromissos
+(pela sensibilidade, quando revelam dados de saúde) e a leitura do horário curricular por quem acompanha sem
+lecionar a turma.
+
 ### 8.9 Decisões de 2026-12-09 (consolidação) — Decidido
 
 Respondem às duas questões deixadas «por decidir» em 0.229.0 e a uma terceira, sobre o aviso de apoio

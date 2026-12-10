@@ -1506,6 +1506,81 @@ também cifrado, com o hash recalculado); numa
 (títulos sem o nome do aluno), `accompaniment.synthesis.exported` (formato e estado) e
 `accompaniment.synthesis.deleted`.
 
+### 10.18 Ficha individual e horário do aluno (E13, contributo 1, decisão 5)
+
+Duas vistas **só de leitura** para quem acompanha hoje o aluno: a **ficha individual**, no topo da página do
+aluno (`/acompanhamento/alunos/{aluno}`), e o **horário do aluno** (`/acompanhamento/alunos/{aluno}/horario`).
+**Sem esquema novo**: nenhuma tabela, coluna ou migração; tudo se lê do que já existe, pelas regras de sempre.
+
+**Quem.** A mesma porta da ficha (`StudentPolicy::viewAccompanied`): só quem tem hoje um acompanhamento vigente
+do aluno. Os professores e observadores das turmas, o responsável da organização, quem já o acompanhou e outra
+organização recebem **404**; terminar o acompanhamento corta as duas vistas no pedido seguinte. As duas rotas
+estão em `AccompanimentRoutesAreClassifiedTest` e na matriz `AccompanimentRouteMatrixTest`. Abrir o horário
+regista o mesmo `accompaniment.student_opened` da ficha (um por utilizador, aluno e dia).
+
+**A ficha** (`AccompaniedStudentProfile` + `StudentProfileCard.vue`) não é uma leitura nova: resume os blocos que
+a página já recebia e acrescenta só o que faltava, cada parte pela sua linha de `StudentReadingTable`:
+
+| Bloco | De onde | Regra |
+|---|---|---|
+| Identificação | `Student::identificationLabel()` e o pseudónimo | `IDENTIFICATION` |
+| Ano e turmas | Inscrições **de hoje** (ativas, turma não arquivada): rótulo, disciplina e o `grade_level` das turmas («7.º ano») | `CLASSES` |
+| Potencialidades e interesses | As secções `strengths` e `interests` **já existentes** da caracterização pedagógica, só das inscrições de hoje em turmas que **quem lê leciona** (observadores incluídos) e com o módulo das turmas legível. As outras secções nunca. Quem só acompanha lê uma frase a dizer de onde viriam | `CHARACTERISATION` (quem só acompanha: não) |
+| Medidas e adaptações | Contagem das medidas ativas, as «adaptações necessárias em aula» e as adaptações à avaliação, com ligação à secção | `ACTIVE_MEASURES`, `ANCHORED_MEASURES`, `AssessmentAdaptations::forStudent` |
+| Objetivos em curso | Até três, com a data e as leituras da última observação, tal como foram registadas | `GOALS_ACTIVE` |
+| Apoios | Dia, hora, modalidade e profissional (`SupportStudentSlice::planned`) | `SUPPORTS_PLANNED` |
+| Diário (últimos 30 dias, no dia da organização) | **Contagens** da fatia do aluno, de qualquer autor: sessões registadas por estado (realizada, parcialmente, não realizada) e, nas realizadas, por presença; data do último registo; as duas observações individuais mais recentes já presentes na página. Nunca o sumário. Uma consulta agregada | `SUPPORT_STUDENT_SLICE` |
+| Horário desta semana | Número de aulas e apoios, sobreposições a rever e turmas sem horário legível, com ligação ao horário | ver abaixo |
+
+Contagens são contagens: nada de médias, pontuações, comparações nem «progresso». O número de sessões não diz
+nada da eficácia de uma medida.
+
+**O horário** (`StudentWeekSchedule` + `StudentSchedule.vue`) é uma **semana com datas** (segunda a domingo;
+`?semana=AAAA-MM-DD` escolhe a semana que contém a data, e uma data inválida dá a semana de hoje — o hoje da
+organização, `Organization::today()`). Junta:
+
+- **Aulas** — os tempos do horário (`recurring_lesson_slots`) das turmas do aluno que **quem lê leciona**
+  (observadores incluídos), com o módulo das aulas legível. Linha nova `CLASS_TIMETABLE` da tabela de leitura:
+  o horário de uma turma é da turma, e quem só acompanha **não** lê os tempos das turmas que não leciona. Essas
+  turmas aparecem nomeadas (rótulo, disciplina, ano letivo — o que `CLASSES` já abre) com a frase de que o seu
+  horário não está disponível e de que as sobreposições com elas não se podem verificar ali. Um tempo conta num
+  dia quando está em vigor, o aluno está inscrito nesse dia (entrada ≤ dia ≤ saída; sem saída, só a inscrição
+  ativa), o dia cabe no ano letivo da turma e não é não letivo no calendário desse ano. Um tempo de turno
+  (`class_group_id`) só conta se o aluno pertence ao grupo nesse dia. As aulas mudadas só num dia (aulas
+  materializadas) não entram: é o horário, não o registo das aulas.
+- **Apoios** — todos aqueles em que o aluno é participante nesse dia, de qualquer profissional: hora,
+  modalidade e profissional (`SUPPORTS_PLANNED`). Nunca o local; o título (texto livre) só nos apoios do
+  próprio. O calendário é o do diário: o ano da turma do apoio, se a tiver, senão o ano da organização que
+  contém a data.
+
+Num dia não letivo não há aulas nem apoios; o fim de semana só aparece se tiver alguma coisa.
+
+**Sobreposições — a regra.** No mesmo dia, um **apoio** e outra marcação (aula ou apoio) cujos intervalos se
+cruzam: `início < fim do outro`, dos dois lados (intervalos meio-abertos). **Encostados não se sobrepõem**
+(10:00–10:45 e 10:45–11:30). Duas aulas entre si não são assunto deste horário. Uma **intervenção em contexto
+de sala** sobre uma aula é uma **coincidência esperada**: mostra-se à parte e não conta como aviso. As
+sobreposições são **só um aviso**, visível na ficha e no horário: nada é bloqueado, alterado nem decidido — quem
+marcou o apoio ajusta-o, se for preciso, no seu horário (onde a sobreposição de duas atividades do mesmo
+professor continua recusada, §10.12). Só se detetam sobreposições entre o que quem lê pode ver.
+
+**Interface.** No telemóvel, uma lista por dia com alvos de 44 px; em ecrã largo, os cinco dias lado a lado. O
+título da página é genérico («Horário do aluno»); o nome nunca vai para o título.
+
+**Consultas constantes.** A ficha acrescenta à página uma consulta para a caracterização, uma agregada para o
+diário e as do horário da semana; o horário lê tudo de uma vez para a semana (inscrições, turmas lecionadas,
+tempos, turnos, participantes, anos letivos e exceções do calendário), seja qual for o número de turmas, tempos,
+apoios ou dias (`StudentScheduleTest`, `StudentProfileTest`). O mapa de adaptações à avaliação, que já existia,
+continua a custar uma consulta por turma do aluno.
+
+**Sem fugas laterais.** Nada disto entra na pesquisa global, em emails, notificações, títulos de página nem em
+qualquer `AiContext` (`AccompanimentAiExclusionTest` cobre os dois serviços novos). Nada muda para os professores
+das turmas: não veem nenhuma das duas vistas.
+
+**Fora deste incremento** (decisões em aberto do responsável do produto): contactos dos encarregados de educação
+(fundamento e permissões por definir); atividades extraescolares e outros compromissos, incluindo terapias e
+intervenções técnicas (podem revelar dados de saúde); a leitura do horário curricular das turmas que quem
+acompanha não leciona; anexos, IA e qualquer partilha nova.
+
 ---
 
 ## 11. Arquivo e eliminação
@@ -1665,6 +1740,7 @@ declaração, e cada linha tem o seu teste:
 | Classificações, resultados, grelhas, comentários, relatórios, registos, caracterização | **Não** | Lê (como sempre) |
 | Caderno da turma, lembretes de outros | **Nunca** | **Nunca** (privados do autor) |
 | Fotografia | **Não** (não faz parte da identificação necessária) | Lê |
+| Horário curricular (tempos de aula) das turmas do aluno | **Não** — só das turmas que também leciona (§10.18) | Lê (da sua turma) |
 
 **O que os professores da turma leem** (D7): na «Evolução do aluno» da sua turma, um
 bloco discreto «Acompanhamento» — que o aluno é acompanhado, por quem, com que
@@ -1703,7 +1779,8 @@ escreveu, nem em qualquer `AiContext` (há um teste de regressão).
 `SupportRouteMatrixTest` percorrem-as contra outra organização, um membro sem
 relação, o responsável que não acompanha, o professor e o observador da turma, e quem
 acompanha (vigente, terminado e com o fim já passado). Os objetivos individuais (§10.15)
-acrescentam `{studentGoal}` e `{studentGoalObservation}`, percorridos em `StudentGoalRouteMatrixTest`.
+acrescentam `{studentGoal}` e `{studentGoalObservation}`, percorridos em `StudentGoalRouteMatrixTest`. O horário
+do aluno (§10.18, `alunos/{student}/horario`) tem a porta da ficha e entra na matriz com ela.
 
 ---
 

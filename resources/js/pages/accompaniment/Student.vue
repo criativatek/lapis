@@ -6,11 +6,13 @@ import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue'
 import MeasureList from '@/components/accompaniment/MeasureList.vue';
 import type { MeasureRow } from '@/components/accompaniment/MeasureList.vue';
 import StudentGoalsSection from '@/components/accompaniment/StudentGoalsSection.vue';
+import StudentProfileCard from '@/components/accompaniment/StudentProfileCard.vue';
 import SynthesisPrepareForm from '@/components/accompaniment/SynthesisPrepareForm.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { ObservationOptions, StudentGoal } from '@/lib/studentGoals';
+import type { StudentProfile } from '@/lib/studentProfile';
 import { synthesisDate } from '@/lib/syntheses';
 import type { SynthesisPreset, SynthesisRow } from '@/lib/syntheses';
 
@@ -18,6 +20,10 @@ export type ClassRow = {
     label: string;
     subject: string;
     academic_year: string;
+    /** Ano de escolaridade da turma (ex.: «7.º»), se registado. */
+    grade_level?: string | null;
+    /** Inscrição de hoje: ativa, numa turma não arquivada. */
+    current?: boolean;
     status_label: string;
     teachers: string[];
     evolution_href: string | null;
@@ -89,6 +95,8 @@ export type Props = {
     /** Sínteses de avaliação do aluno (E13, decisão 1): rascunhos e finalizadas. */
     syntheses?: SynthesisRow[];
     synthesisPresets?: SynthesisPreset[];
+    /** A ficha individual (contributo 1, decisão 5): o que o servidor acrescenta para o resumo. */
+    profile?: StudentProfile;
 };
 
 defineProps<Props>();
@@ -121,6 +129,20 @@ function date(value: string): string {
             identificação e pelo que escreveu, e cada bloco abre quando se precisa.
         -->
         <div class="space-y-3">
+            <StudentProfileCard
+                v-if="profile"
+                :student-ulid="student.ulid"
+                :identification="student.identification"
+                :pseudonym="student.pseudonym"
+                :classes="classes"
+                :measures="measures"
+                :assessment-adaptations="assessmentAdaptations ?? []"
+                :goals="goals ?? []"
+                :supports="supports ?? []"
+                :interventions="interventions ?? []"
+                :profile="profile"
+            />
+
             <details class="group rounded-xl border border-border" open data-testid="section-own">
                 <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
                     O meu acompanhamento
@@ -165,7 +187,7 @@ function date(value: string): string {
                 </div>
             </details>
 
-            <details class="group rounded-xl border border-border" open data-testid="section-measures">
+            <details id="seccao-medidas" class="group scroll-mt-4 rounded-xl border border-border" open data-testid="section-measures">
                 <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
                     Medidas, estratégias e adaptações ativas
                     <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
@@ -205,7 +227,7 @@ function date(value: string): string {
                 </div>
             </details>
 
-            <details v-if="goalOptions" class="group rounded-xl border border-border" open data-testid="section-goals">
+            <details v-if="goalOptions" id="seccao-objetivos" class="group scroll-mt-4 rounded-xl border border-border" open data-testid="section-goals">
                 <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
                     Objetivos
                     <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
@@ -256,7 +278,7 @@ function date(value: string): string {
                 </div>
             </details>
 
-            <details class="group rounded-xl border border-border" data-testid="section-interventions">
+            <details id="seccao-intervencoes" class="group scroll-mt-4 rounded-xl border border-border" data-testid="section-interventions">
                 <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
                     Intervenções realizadas
                     <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
