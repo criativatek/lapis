@@ -6,7 +6,9 @@ use App\Models\Accompaniment;
 use App\Models\Report;
 use App\Models\ReportType;
 use App\Models\SchoolClass;
+use App\Models\Student;
 use App\Models\User;
+use App\Support\Accompaniment\StudentAccess;
 
 /**
  * Who may read, write, finish and export a report (§63, §64).
@@ -33,13 +35,26 @@ use App\Models\User;
  * this application has. Recorded as a debt in docs/adr rather than papered over
  * with an invented role.
  *
- * A SÍNTESE DE AVALIAÇÃO (E13, D6–D8) segue outra pergunta, sempre lida da base de
- * dados: QUEM A ABRE ACOMPANHA HOJE O ALUNO? Ler, exportar e derivar — o autor e os
- * outros profissionais com um acompanhamento vigente do aluno. Escrever, finalizar e
- * eliminar o rascunho — só o autor, e só enquanto acompanha. Quem deixa de acompanhar
- * perde o acesso a todas, também às que escreveu (a história fica para quem acompanha
- * depois; D8); os professores das turmas e o responsável da organização nunca têm
- * acesso. As rotas respondem 404 (AccompanimentSynthesisController).
+ * A SÍNTESE DE AVALIAÇÃO (E13, D6–D8; adenda de 2026-12-09, C1) segue outra pergunta,
+ * sempre lida da base de dados — QUEM A ABRE ACOMPANHA HOJE O ALUNO? —, com uma exceção:
+ *
+ *  - quem acompanha hoje o aluno (o autor e os outros profissionais) abre, exporta e
+ *    deriva todas as sínteses do aluno;
+ *  - O AUTOR CUJO ACOMPANHAMENTO TERMINOU continua a abrir as SUAS, só para ler, enquanto
+ *    a história dos acompanhamentos do aluno lhe for visível
+ *    (StudentAccess::mayReadAccompanimentHistory — hoje, enquanto leciona uma turma do
+ *    aluno). Exporta só as finalizadas; não deriva (uma nova versão precisa de um
+ *    acompanhamento vigente que a ancore);
+ *  - escrever e finalizar o rascunho — só o autor, e só enquanto o acompanhamento em que
+ *    o preparou estiver em vigor. Terminado esse acompanhamento, o rascunho fica só de
+ *    leitura;
+ *  - eliminar o rascunho — o autor, enquanto o puder abrir, também depois de o
+ *    acompanhamento terminar: um rascunho não é um documento assinado, ninguém mais o
+ *    pode concluir, e apagá-lo é guardar menos dados sobre o aluno.
+ *
+ * Os antigos profissionais que não são autores, os professores das turmas e o responsável
+ * da organização nunca abrem uma síntese. As rotas respondem 404
+ * (AccompanimentSynthesisController).
  *
  * Tenant isolation is NOT enforced here. It is enforced one level down by the
  * global scope, which throws rather than leaking; a report from another
@@ -55,7 +70,7 @@ class ReportPolicy
     public function view(User $user, Report $report): bool
     {
         if ($report->isAccompanimentSynthesis()) {
-            return $this->accompaniesStudentOf($user, $report);
+            return $this->accompaniesStudentOf($user, $report) || $this->authorReadsHistory($user, $report);
         }
 
         if ($this->authored($user, $report)) {
@@ -83,12 +98,12 @@ class ReportPolicy
      */
     public function update(User $user, Report $report): bool
     {
-        return $report->isDraft() && $this->authored($user, $report) && $this->stillAccompaniesIfSynthesis($user, $report);
+        return $report->isDraft() && $this->authored($user, $report) && $this->anchorStillCurrentIfSynthesis($user, $report);
     }
 
     public function finalize(User $user, Report $report): bool
     {
-        return $report->isDraft() && $this->authored($user, $report) && $this->stillAccompaniesIfSynthesis($user, $report);
+        return $report->isDraft() && $this->authored($user, $report) && $this->anchorStillCurrentIfSynthesis($user, $report);
     }
 
     /**
@@ -102,12 +117,24 @@ class ReportPolicy
      */
     public function delete(User $user, Report $report): bool
     {
-        return $report->isDraft() && $this->authored($user, $report) && $this->stillAccompaniesIfSynthesis($user, $report);
+        if ($report->isAccompanimentSynthesis()) {
+            return $report->isDraft() && $this->authored($user, $report) && $this->view($user, $report);
+        }
+
+        return $report->isDraft() && $this->authored($user, $report);
     }
 
-    /** Whoever may read it may take it away as a file. */
+    /**
+     * Whoever may read it may take it away as a file. A síntese: quem acompanha hoje o
+     * aluno, qualquer uma; o autor que já não acompanha, só as suas finalizadas.
+     */
     public function export(User $user, Report $report): bool
     {
+        if ($report->isAccompanimentSynthesis()) {
+            return $this->accompaniesStudentOf($user, $report)
+                || ($report->isFinalized() && $this->authorReadsHistory($user, $report));
+        }
+
         return $this->view($user, $report);
     }
 
@@ -117,6 +144,11 @@ class ReportPolicy
      */
     public function derive(User $user, Report $report): bool
     {
+        // A nova versão de uma síntese ancora-se no acompanhamento vigente de quem deriva.
+        if ($report->isAccompanimentSynthesis()) {
+            return $this->accompaniesStudentOf($user, $report);
+        }
+
         return $this->view($user, $report);
     }
 
@@ -138,9 +170,36 @@ class ReportPolicy
             ->exists();
     }
 
-    protected function stillAccompaniesIfSynthesis(User $user, Report $report): bool
+    /**
+     * O autor de uma síntese, já sem acompanhamento vigente do aluno, que ainda lê a
+     * história dos acompanhamentos dele (adenda C1: a mesma regra, lida de StudentAccess).
+     */
+    protected function authorReadsHistory(User $user, Report $report): bool
     {
-        return ! $report->isAccompanimentSynthesis() || $this->accompaniesStudentOf($user, $report);
+        if (! $this->authored($user, $report) || $report->student_id === null) {
+            return false;
+        }
+
+        $student = Student::query()->find($report->student_id);
+
+        return $student instanceof Student && app(StudentAccess::class)->mayReadAccompanimentHistory($user, $student);
+    }
+
+    /**
+     * O rascunho de uma síntese só se escreve enquanto o acompanhamento em que foi
+     * preparado (a âncora) estiver em vigor e for de quem escreve.
+     */
+    protected function anchorStillCurrentIfSynthesis(User $user, Report $report): bool
+    {
+        if (! $report->isAccompanimentSynthesis()) {
+            return true;
+        }
+
+        return $report->accompaniment_id !== null && Accompaniment::query()
+            ->current()
+            ->forProfessional($user)
+            ->whereKey($report->accompaniment_id)
+            ->exists();
     }
 
     protected function teachesSubjectOf(User $user, Report $report): bool

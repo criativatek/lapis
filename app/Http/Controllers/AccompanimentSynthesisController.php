@@ -35,10 +35,14 @@ use Inertia\Response;
  * derivado, a autoria, o PDF e o Word de sempre. Não há segundo motor.
  *
  * QUEM: ReportPolicy, sempre lida no pedido. Abrir, exportar e derivar — quem acompanha
- * HOJE o aluno (o autor e os outros profissionais). Editar, regenerar, finalizar e
- * eliminar o rascunho — só o autor, enquanto acompanha. A todos os outros (quem deixou de
- * acompanhar, os professores das turmas, o responsável da organização, outra organização,
- * um ULID forjado) a resposta é 404, indistinguível de uma síntese que não existe.
+ * HOJE o aluno (o autor e os outros profissionais). O autor cujo acompanhamento terminou
+ * continua a abrir as suas, só para ler, enquanto a história dos acompanhamentos do aluno
+ * lhe for visível (adenda C1): exporta as finalizadas e elimina os seus rascunhos, nunca
+ * edita, finaliza nem deriva. Editar, regenerar e finalizar o rascunho — só o autor,
+ * enquanto o acompanhamento em que o preparou estiver em vigor. A todos os outros (antigos
+ * profissionais que não são autores, os professores das turmas, o responsável da
+ * organização, outra organização, um ULID forjado) a resposta é 404, indistinguível de uma
+ * síntese que não existe.
  *
  * As rotas `reports/{report}` nunca resolvem uma síntese (Report::resolveRouteBindingQuery):
  * a lista, os modelos e «Aperfeiçoar redação» (IA) de Relatórios não lhe chegam.
@@ -95,6 +99,9 @@ class AccompanimentSynthesisController extends Controller
         $user = $this->user($request);
         $report = $this->resolve($synthesis, $user);
         $report->load(['student.identity', 'author:id,name', 'basedOn:id,ulid,title,type', 'sections']);
+        $student = $report->student;
+        $accompaniesToday = $student !== null && $this->access->currentAccompaniment($user, $student) !== null;
+        $canUpdate = Gate::forUser($user)->allows('update', $report);
 
         return Inertia::render('accompaniment/Synthesis', [
             'synthesis' => [
@@ -113,12 +120,15 @@ class AccompanimentSynthesisController extends Controller
                 ],
             ],
             'student' => [
-                'ulid' => $report->student?->ulid,
-                'identification' => $report->student?->identificationLabel(),
+                'ulid' => $student?->ulid,
+                'identification' => $student?->identificationLabel(),
+                // A ficha do aluno acompanhado só abre a quem o acompanha hoje.
+                'href' => $accompaniesToday ? route('accompaniment.students.show', $student->ulid) : null,
             ],
+            'readOnlyNote' => $this->readOnlyNote($report, $user, $accompaniesToday, $canUpdate),
             'sections' => $report->isFinalized() ? $this->frozenSections($report) : $this->draftSections($report),
             'can' => [
-                'update' => Gate::forUser($user)->allows('update', $report),
+                'update' => $canUpdate,
                 'finalize' => Gate::forUser($user)->allows('finalize', $report),
                 'delete' => Gate::forUser($user)->allows('delete', $report),
                 'derive' => Gate::forUser($user)->allows('derive', $report),
@@ -128,6 +138,24 @@ class AccompanimentSynthesisController extends Controller
                 'organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $this->currentOrganization->get()]),
             ],
         ]);
+    }
+
+    /**
+     * Porque é que um rascunho do próprio, ou uma síntese aberta pela história, está só
+     * para leitura (adenda C1). Nada a dizer a quem pode editar, nem numa finalizada que
+     * se abre enquanto se acompanha.
+     */
+    protected function readOnlyNote(Report $report, User $user, bool $accompaniesToday, bool $canUpdate): ?string
+    {
+        if (! $accompaniesToday) {
+            return 'Já não acompanha este aluno: a síntese fica para consulta, só de leitura.';
+        }
+
+        if ($report->isDraft() && ! $canUpdate && (int) $report->created_by === (int) $user->getKey()) {
+            return 'O acompanhamento em que preparou este rascunho terminou: fica só de leitura. Pode eliminá-lo ou preparar uma síntese nova.';
+        }
+
+        return null;
     }
 
     /** O texto do profissional. A partir daqui a secção é dele (`edited`). */
@@ -184,7 +212,7 @@ class AccompanimentSynthesisController extends Controller
         $user = $this->user($request);
         $report = $this->resolve($synthesis, $user);
 
-        abort_unless(Gate::forUser($user)->allows('finalize', $report), 403, __('Só o autor finaliza o rascunho, enquanto acompanha o aluno.'));
+        abort_unless(Gate::forUser($user)->allows('finalize', $report), 403, __('Só o autor finaliza o rascunho, enquanto o acompanhamento em que o preparou estiver em vigor.'));
 
         $finalizer->finalize($report, $user);
 
@@ -198,6 +226,8 @@ class AccompanimentSynthesisController extends Controller
     {
         $user = $this->user($request);
         $report = $this->resolve($synthesis, $user);
+
+        abort_unless(Gate::forUser($user)->allows('derive', $report), 403, __('Uma nova versão prepara-se enquanto acompanha o aluno.'));
 
         $draft = $deriver->derive($report, $user);
 
@@ -269,7 +299,7 @@ class AccompanimentSynthesisController extends Controller
         $user = $this->user($request);
         $report = $this->resolve($ulid, $user);
 
-        abort_unless(Gate::forUser($user)->allows('update', $report), 403, __('Só o autor edita o rascunho, enquanto acompanha o aluno. Uma síntese finalizada não se altera.'));
+        abort_unless(Gate::forUser($user)->allows('update', $report), 403, __('Só o autor edita o rascunho, enquanto o acompanhamento em que o preparou estiver em vigor. Uma síntese finalizada não se altera.'));
 
         return $report;
     }
@@ -291,6 +321,9 @@ class AccompanimentSynthesisController extends Controller
     {
         $user = $this->user($request);
         $report = $this->resolve($ulid, $user);
+
+        abort_unless(Gate::forUser($user)->allows('export', $report), 403, __('Depois de o acompanhamento terminar, exportam-se só as sínteses finalizadas.'));
+
         $report->load(['sections', 'author', 'student.identity', 'organization.identity']);
 
         return $report;

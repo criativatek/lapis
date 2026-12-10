@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Link } from '@inertiajs/vue3';
 import { ChevronDown, HandHeart } from '@lucide/vue';
 
 /**
@@ -49,6 +50,18 @@ export type PreviousSharedItem = {
     next_steps: string | null;
 };
 
+/**
+ * As sínteses de avaliação que O PRÓPRIO preparou num acompanhamento seu já terminado
+ * (adenda C1): abrem-se só para ler. Só vêm na linha do próprio.
+ */
+export type PreviousSynthesisLink = {
+    ulid: string;
+    title: string;
+    status: 'draft' | 'finalized';
+    status_label: string;
+    href: string;
+};
+
 export type PreviousAccompanimentRow = {
     professional: string;
     responsibility_label: string;
@@ -56,6 +69,7 @@ export type PreviousAccompanimentRow = {
     ends_on: string | null;
     shared_note: string | null;
     shared: PreviousSharedItem[];
+    syntheses?: PreviousSynthesisLink[];
 };
 
 export type SupportNotice = {
@@ -186,6 +200,15 @@ function since(date: string): string {
                         <span class="mb-1 block text-xs font-medium text-muted-foreground">Informação partilhada com os professores da turma</span>
                         {{ row.shared_note }}
                     </p>
+                    <div v-if="row.syntheses && row.syntheses.length > 0" class="space-y-1 rounded-md bg-background p-3 text-sm" data-testid="previous-syntheses">
+                        <p class="text-xs font-medium text-muted-foreground">As suas sínteses de avaliação (só de leitura)</p>
+                        <ul class="space-y-1">
+                            <li v-for="synthesis in row.syntheses" :key="synthesis.ulid">
+                                <Link :href="synthesis.href" class="inline-flex min-h-11 items-center underline underline-offset-4">{{ synthesis.title }}</Link>
+                                <span class="text-xs text-muted-foreground"> · {{ synthesis.status_label }}</span>
+                            </li>
+                        </ul>
+                    </div>
                     <div v-for="(item, itemIndex) in row.shared" :key="itemIndex" class="space-y-1 rounded-md bg-background p-3 text-sm">
                         <p class="text-xs text-muted-foreground">{{ since(item.occurs_on) }}</p>
                         <p v-if="item.observation" class="whitespace-pre-line">{{ item.observation }}</p>

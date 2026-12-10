@@ -30,7 +30,10 @@ export type Props = {
         finalized_at: string | null;
         based_on: { ulid: string; title: string } | null;
     };
-    student: { ulid: string | null; identification: string | null };
+    /** `href` só para quem acompanha hoje o aluno: a ficha não abre a mais ninguém. */
+    student: { ulid: string | null; identification: string | null; href?: string | null };
+    /** Porque está só de leitura (acompanhamento terminado; adenda C1). */
+    readOnlyNote?: string | null;
     sections: SynthesisSection[];
     can: { update: boolean; finalize: boolean; delete: boolean; derive: boolean; export: boolean };
     area?: { organization: boolean };
@@ -115,8 +118,8 @@ function paragraphs(body: string | null): string[] {
     <div class="mx-auto w-full max-w-3xl space-y-3 p-4">
         <PageHeader :title="synthesis.title" :description="`${student.identification ?? ''} · ${synthesis.scope_label}`">
             <template #actions>
-                <Button v-if="student.ulid" as-child variant="outline" size="sm" class="min-h-11">
-                    <Link :href="`/acompanhamento/alunos/${student.ulid}`">Voltar ao aluno</Link>
+                <Button v-if="student.href" as-child variant="outline" size="sm" class="min-h-11">
+                    <Link :href="student.href">Voltar ao aluno</Link>
                 </Button>
             </template>
         </PageHeader>
@@ -131,7 +134,11 @@ function paragraphs(body: string | null): string[] {
             </Link>
         </div>
 
-        <p v-if="synthesis.status === 'draft'" class="rounded-md bg-muted/50 p-3 text-xs text-muted-foreground" data-testid="synthesis-draft-note">
+        <p v-if="readOnlyNote" class="rounded-md border border-border bg-muted/50 p-3 text-sm" role="status" data-testid="synthesis-read-only">
+            {{ readOnlyNote }}
+        </p>
+
+        <p v-if="synthesis.status === 'draft' && can.update" class="rounded-md bg-muted/50 p-3 text-xs text-muted-foreground" data-testid="synthesis-draft-note">
             Rascunho composto a partir dos registos, sem conclusões: em cada secção estão os factos registados e um texto que pode
             reescrever. Diga por palavras suas o que os registos significam — a síntese só diz o que foi registado.
         </p>

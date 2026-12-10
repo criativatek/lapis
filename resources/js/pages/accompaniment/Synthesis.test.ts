@@ -48,7 +48,7 @@ function props(overrides: Partial<Props> = {}): Props {
             finalized_at: null,
             based_on: null,
         },
-        student: { ulid: 'stu-1', identification: 'A. B.' },
+        student: { ulid: 'stu-1', identification: 'A. B.', href: '/acompanhamento/alunos/stu-1' },
         sections: [section()],
         can: { update: true, finalize: true, delete: true, derive: true, export: true },
         area: { organization: false },
@@ -123,6 +123,39 @@ describe('accompaniment/Synthesis', () => {
         expect(wrapper.find('[data-testid="synthesis-regenerate"]').exists()).toBe(false);
         expect(wrapper.find('[data-testid="synthesis-pdf"]').exists()).toBe(true);
         expect(wrapper.text()).toContain('Autor: Colega Fictícia');
+    });
+
+    it('opens a finalized synthesis read-only to its author after the accompaniment ended, with no way back to the student page', () => {
+        const wrapper = mount(Synthesis, {
+            props: props({
+                synthesis: { ...props().synthesis, status: 'finalized', status_label: 'Finalizado', finalized_at: '2026-10-15T10:00:00+01:00' },
+                student: { ulid: 'stu-1', identification: 'A. B.', href: null },
+                readOnlyNote: 'Já não acompanha este aluno: a síntese fica para consulta, só de leitura.',
+                sections: [section({ ulid: null })],
+                can: { update: false, finalize: false, delete: false, derive: false, export: true },
+            }),
+        });
+
+        expect(wrapper.get('[data-testid="synthesis-read-only"]').text()).toContain('Já não acompanha este aluno');
+        expect(wrapper.text()).not.toContain('Voltar ao aluno');
+        expect(wrapper.find('[data-testid="synthesis-derive"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="synthesis-body"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="synthesis-pdf"]').exists()).toBe(true);
+    });
+
+    it('keeps a draft of an ended accompaniment read-only, offering only to delete it', () => {
+        const wrapper = mount(Synthesis, {
+            props: props({
+                readOnlyNote: 'O acompanhamento em que preparou este rascunho terminou: fica só de leitura.',
+                can: { update: false, finalize: false, delete: true, derive: false, export: true },
+            }),
+        });
+
+        expect(wrapper.get('[data-testid="synthesis-read-only"]').text()).toContain('terminou');
+        expect(wrapper.find('[data-testid="synthesis-draft-note"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="synthesis-body"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="synthesis-finalize"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="synthesis-delete"]').exists()).toBe(true);
     });
 
     it('offers to restore the composed text of an edited section', async () => {
