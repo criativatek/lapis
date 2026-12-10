@@ -77,6 +77,9 @@ class SchoolClassHistory
         // Alertas e confirmações «Registado no Inovar» — declarações do
         // professor sobre os registos, história como eles.
         'record_followup_cases' => 'acompanhamento dos registos',
+        // Pedidos de colaboração (E14) com esta turma como contexto: história da
+        // articulação, com autoria — nunca se apagam com a turma.
+        'collaboration_requests' => 'pedidos de colaboração',
     ];
 
     /**
