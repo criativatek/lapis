@@ -67,6 +67,41 @@ em «Solução sugerida» de cada item, não ao item inteiro do referencial. A o
 são decididos no [roadmap](educacao-especial-roadmap.md) e nas
 [decisões a aprovar](educacao-especial-decisoes.md).
 
+## Estado em 0.238.0 (2026-12-10)
+
+Atualização do estado, não da análise: a leitura rápida acima e a matriz completa abaixo são as de
+2026-12-09, sobre a 0.225.0, e não se reescrevem. Esta tabela diz o que existe hoje em `main` segundo o
+[modelo de domínio](domain-model.md) (as referências «§» são dele), nada mais. Nada disto está disponível a
+utilizadores reais: o módulo «Acompanhamento» está fora dos planos e só se abre por concessão. «Fora desta
+fase» segue as decisões de 2026-12-10 ([product-direction](product-direction.md) 8.10).
+
+| EE | Estado agora | O que existe | O que falta |
+|---|---|---|---|
+| EE01 | parcial | O acompanhamento: relação profissional–aluno com responsabilidade, vigência e autoria, segunda origem de acesso, acumulável com turmas; atribuição e reatribuição pelo responsável numa instituição (§10.11, §10.19, §12.4) | Funções nomeadas; delegação da atribuição e da reatribuição (proposta, §10.19) |
+| EE02 | parcial | Visão geral da área (agenda do dia, por registar, próximas sessões, medidas a rever, prazos, objetivos «Por rever», apoios «por agendar»), linha no Painel do professor e contagem dos pedidos na navegação (§10.13, §10.19, §10.23) | Reuniões, documentos e tarefas institucionais |
+| EE03 | parcial | Lista dos alunos acompanhados, com os acompanhamentos terminados; aluno sem turma numa conta pessoal (§10.11, §10.13) | Lista transversal com os filtros do referencial (escola, ciclo, medidas, modalidade, responsáveis, revisão) e grupos |
+| EE04 | parcial | Ficha só de leitura do aluno acompanhado; horário do aluno; perfil pedagógico (interesses, potencialidades, atividades extraescolares); caderneta; painel «Continuidade» (§10.18–§10.20, §10.22) | Contactos dos encarregados de educação (proposta, §10.20); documentos e evidências |
+| EE05 | implementado | Medida ancorada na turma ou no aluno num acompanhamento: enquadramento pela data de início, fundamento, vigência e fim, disciplinas, contexto, estratégias, responsáveis nomeados, adaptações em aula, revisões com decisão (§10.1, §10.14) | Recursos ligados à medida (os recursos referem-se só em objetivos e sessões, §10.24) |
+| EE06 | parcial | ACNS/ACS como medidas do catálogo legal, lidas nas adaptações à avaliação (§10.1) | Conteúdo estruturado da adaptação (aprendizagens, conteúdos, competências) e ligação aos elementos de avaliação |
+| EE07 | parcial | Adaptações à avaliação derivadas das medidas, de todas as origens, no aviso do elemento de avaliação, no Mapa de Medidas e nos mapas da turma e do aluno (§10.1, §10.14) | Validade própria por prova; distinção entre avaliação interna e externa |
+| EE08 | implementado | Apoios como «outras atividades» com participantes datados, modalidade e local; reagendamento; horário do aluno com sobreposições como aviso; atividades externas; apoios «por agendar» numa reatribuição (§10.12, §10.18–§10.20) | Modalidade própria para CAA (hoje cabe em «outra») |
+| EE09 | implementado | Sessão com presença por aluno, estado parcial, motivo, duração, próximos passos, ligação a medidas, etiquetas, sumário gerado sem IA, apreciação, objetivos trabalhados e recursos referidos (§10.12, §10.16, §10.24) | — |
+| EE10 | implementado | Objetivos com área, situação inicial, resultado, prazo, critérios, indicador tipado, estratégias, responsáveis, observações datadas, revisões e estado; continuação; recursos referidos (§10.15, §10.19, §10.24) | Evidências em ficheiro (sem anexos nesta fase) |
+| EE11 | parcial | Observações datadas com valor, autonomia e desempenho separados; a primeira e a última do intervalo na síntese (§10.15, §10.17) | Gráficos e histórico por competência (sem pontuação nem «progresso» calculado) |
+| EE12 | implementado | Revisão com apreciação, implementação, adequação e decisão fundamentada; decisão de transição; «Adequada em parte» nas estratégias úteis (§10.1, §10.19) | — |
+| EE13 | fora desta fase | Motor de relatórios com rascunho, finalizado e derivado, PDF e Word, conteúdo cifrado (§10.17, §10.21) | RTP, PEI, PIT, PDI e documentos oficiais automáticos |
+| EE14 | parcial | Pedidos de colaboração com tipo, contexto, destinatário, prazo, estados, notas de seguimento e histórico; caderneta partilhada (§10.22, §10.23) | Lembretes de prazo; pedidos externos numa instituição; consolidação de contributos |
+| EE15 | por fazer | Responsabilidades do acompanhamento, incluindo a coordenação do plano do aluno (§10.11) | Sinalizações, processos, tarefas, reuniões e decisões de equipa |
+| EE16 | fora desta fase | Observações dos objetivos com a evidência descrita em texto, sem ficheiros (§10.15) | Produções e evidências em ficheiro (anexos) |
+| EE17 | parcial | Banco de recursos e estratégias pessoal, por facetas e nunca por diagnóstico, com favoritos, pesquisa, partilha opcional com a escola e referências em objetivos e sessões; etiquetas do Diário (§10.16, §10.24) | Biblioteca institucional curada (proposta, §10.24); materiais em ficheiro |
+| EE18 | parcial | Visão geral como agenda e pendências do profissional (§10.13) | Tarefas institucionais distintas dos lembretes privados |
+| EE19 | implementado | Painel «Continuidade», decisão de transição das medidas, continuar objetivos, objetivos «Por rever», estratégias úteis, síntese de transição, reatribuição com apoios «por agendar» e o que nunca passa (§10.19, §12.4) | Delegação da reatribuição (proposta); leitura integral de objetivos anteriores de outros autores (por decidir) |
+| EE20 | fora desta fase | Os interesses do aluno no perfil pedagógico (§10.20) | Voz do aluno e da família; portal da família |
+| EE21 | parcial | Sínteses de avaliação por aluno e intervalo, sem IA; a última síntese finalizada no painel «Continuidade» (§10.17, §10.19) | Sínteses por medida, por objetivo, de reuniões e de final de ano como tipos próprios |
+| EE22 | fora desta fase | Nada do Acompanhamento entra em IA (`AccompanimentAiExclusionTest`) | LIA especializada |
+| EE23 | implementado | Um só ponto de acesso ao aluno (`StudentAccess`), tabela de leitura com um teste por tipo, 404 a quem não tem relação, matrizes de rotas, textos e relatórios cifrados, auditoria sem texto, nada em IA, pesquisa, emails ou títulos (§10.11–§10.24, §12.4) | Proteção de anexos, quando os houver |
+| EE24 | por fazer | Exportação pessoal versionada (esquema v43) com restauro numa conta pessoal ([backup-schema.md](backup-schema.md)) | Formatos estruturados de EE; integração externa |
+
 ## Matriz completa
 
 ### EE01 — Perfil profissional

@@ -25,6 +25,108 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.238.0] — 2026-12-10
+
+> **Consolidação do Acompanhamento e colaboração pedagógica.** Completa a continuidade pedagógica, dá à
+> ficha do aluno um perfil pedagógico, cifra todos os relatórios em repouso e acrescenta a caderneta
+> pedagógica partilhada, os pedidos de colaboração e o banco de recursos e estratégias. A área
+> «Acompanhamento» continua fora de todos os planos e só se abre por concessão. Cinco migrações aditivas
+> (`2026_12_21_000100`, `2026_12_21_000200`, `2026_12_23_000100`, `2026_12_24_000100`,
+> `2026_12_25_000100`). Exportação pessoal v43.
+
+### Adicionado
+
+- **Objetivos «Por rever»:** um objetivo em curso cujo acompanhamento terminou e que ninguém continuou fica
+  marcado «Por rever» — derivado, nunca um estado guardado — no painel «Continuidade», na ficha, na página do
+  objetivo e, só com o número por aluno, em «Objetivos» e na visão geral. Terminar um acompanhamento nunca
+  conclui objetivos, e a confirmação de «Terminar» diz quantos ficam por rever.
+- **Apoios numa reatribuição:** quem reatribui escolhe os apoios que passam (nenhum por omissão). A
+  participação antiga termina com a sua história e o novo profissional recebe o aluno **«por agendar»**, só
+  com a modalidade e a data — sem copiar dia, horas, local nem designação —, em «Apoios» e nos prazos da
+  visão geral.
+- **Perfil pedagógico do aluno:** interesses, potencialidades e uma lista curta de atividades extraescolares,
+  na ficha do aluno acompanhado e na «Evolução do aluno». Lê-o e escreve-o quem acompanha hoje o aluno ou lhe
+  leciona uma turma (não como observador); cada parte guarda quem a mudou por último. A caracterização
+  pedagógica das turmas mantém-se, ao lado.
+- **Atividades externas no horário do aluno:** as atividades extraescolares com dia e horas aparecem como
+  «Atividade externa» e entram nas sobreposições, como aviso.
+- **Horário curricular para quem acompanha:** quem acompanha hoje o aluno lê os tempos (dia, horas, disciplina
+  e turma) de todas as turmas atuais dele, também das que não leciona — nunca o conteúdo das aulas, os
+  sumários nem as presenças.
+- **Caderneta pedagógica** do aluno: anotações rápidas de conquistas, dificuldades, estratégias úteis,
+  evolução, participação e autonomia, com data, contexto (turma, acompanhamento ou geral) e autor, e a partilha
+  escolhida registo a registo — **«Só eu»**, **«Equipa de acompanhamento»** ou **«Professores do aluno»**; o
+  último âmbito usado fica lembrado. Página própria com filtros por tipo, autor e contexto, e os três registos
+  mais recentes na ficha e na «Evolução do aluno».
+- **Pedidos de colaboração** (separador «Pedidos»): observação, consultoria, apoio, colaboração, apreciação de
+  necessidades pedagógicas e articulação para adaptações à avaliação, sobre um aluno, a partir de uma turma ou
+  de um acompanhamento, dirigidos a um membro ou a quem detém hoje uma responsabilidade (o primeiro a responder
+  assume-o). Estados fechados — enviado, aceite, indisponível, alternativa proposta, respondido, concluído,
+  retirado — e notas de seguimento. Numa conta pessoal os pedidos são **externos e manuais**: a aplicação
+  prepara o texto para copiar ou imprimir e o seguimento marca-se à mão; nada é enviado. Um pedido não é o
+  procedimento legal de identificação da necessidade de medidas, e a interface di-lo.
+- **Banco de recursos e estratégias** na área «Biblioteca» (que reúne também as etiquetas do Diário):
+  estratégias, atividades, materiais, ligações e referências externas e modelos, organizados por área,
+  necessidade pedagógica, competência, objetivo e etiquetas livres — **nunca por diagnóstico** —, com
+  favoritos, pesquisa e arquivo. Numa instituição, partilha opcional com a escola, recurso a recurso. Os
+  recursos referem-se nos objetivos e nas sessões do Diário.
+
+### Alterado
+
+- **Estratégias úteis da continuidade:** as medidas cuja última revisão diz «Adequada em parte» entram depois
+  das adequadas, como potencialmente úteis, com o rótulo e as limitações escritas nessa revisão.
+- **Competência de reatribuir** decidida numa só regra (o responsável da organização, numa instituição). A
+  proposta de delegação está documentada e não se implementou.
+- Alvos de toque de 44 px em todas as larguras na página de medidas (da turma e do aluno) e na ligação «com
+  base em» da síntese.
+
+### Segurança e privacidade
+
+- **Todos os relatórios cifrados em repouso** — os de turma e os derivados, como já as sínteses: documento,
+  secções e contributos do professor. As linhas anteriores leem-se como estão e cifram-se quando voltam a ser guardadas;
+  o hash dos documentos finalizados calcula-se sobre o texto em claro e não muda. Comandos
+  `php artisan lapis:reports-seal` (cifra o que ficou em claro) e `php artisan lapis:reports-unseal` (devolve a
+  claro, a correr antes de voltar a uma versão anterior), idempotentes, com `--dry-run` e só contagens.
+- **Etiquetas pessoais privadas sem apagar o sumário:** o sumário escrito ou gerado com uma etiqueta pessoal
+  fica intacto quando a etiqueta muda de nome, é arquivada ou sai da sessão, e viaja inteiro na cópia de
+  segurança; o nome da etiqueta só aparece à dona.
+- Perfil pedagógico, caderneta e pedidos: texto cifrado, sem informação de saúde nem clínica. Os observadores
+  das turmas, o responsável da organização sem relação com o aluno e quem deixou de trabalhar com ele não leem
+  nada de novo. Os contactos dos encarregados de educação não se implementaram (proposta documentada) e as
+  terapias e intervenções técnicas ficam só preparadas, sem serem aceites.
+- Caderneta: nunca partilhada com todos os professores nem por propagação automática; a relação com o aluno
+  avalia-se em cada leitura; sem notificações nem eventos de auditoria por registo.
+- Pedidos: a notificação é só uma contagem na navegação — nunca conteúdo, o nome do aluno nem email; quem
+  recebe um pedido não ganha acesso novo ao aluno.
+- Recursos: sem ficheiros nem anexos (só a ligação, a fonte e a nota de licença); privados por omissão. Um
+  recurso privado referido num objetivo mostra a quem lê o objetivo só o título, o tipo e a ligação, com aviso
+  antes de confirmar.
+- Nada do perfil, da caderneta, dos pedidos nem dos recursos entra em IA, pesquisa global, emails ou títulos de
+  página; auditoria só com ids, códigos e contagens.
+
+### Dados e migrações
+
+- Cinco migrações aditivas; a reversão de cada uma recusa-se com dados gravados (rollback só de código):
+  - `2026_12_21_000100` — perfis pedagógicos e atividades externas;
+  - `2026_12_21_000200` — apoios «por agendar» de uma reatribuição;
+  - `2026_12_23_000100` — caderneta pedagógica;
+  - `2026_12_24_000100` — pedidos de colaboração e os seus eventos;
+  - `2026_12_25_000100` — recursos, etiquetas, favoritos e referências nos objetivos e nas sessões.
+- **Exportação pessoal, esquemas v39 a v43:** v39 perfil pedagógico; v40 rascunhos de síntese do autor e a
+  ligação de continuação dos objetivos (o conteúdo dos relatórios viaja em claro e volta a cifrar-se no
+  restauro); v41 caderneta pedagógica; v42 pedidos de colaboração externos; v43 recursos e referências. Tudo se
+  restaura só numa conta pessoal, na conta do próprio; numa instituição não. Os ficheiros anteriores restauram
+  como antes; código anterior recusa um ficheiro v43.
+- Antes de um rollback de código para uma versão anterior a esta, `php artisan lapis:reports-unseal`
+  (`docs/domain-model.md` §10.21).
+
+### Documentação
+
+- `docs/domain-model.md` §10.19–§10.24 e `docs/backup-schema.md` (v39–v43).
+- `docs/product-direction.md` §8.10, com as decisões de 2026-12-10; adenda de 2026-12-10 em
+  `docs/educacao-especial-decisoes.md`, com as propostas por decidir; estado EE01–EE24 em 0.238.0 na matriz de
+  lacunas; roadmap e contributos de docentes atualizados.
+
 ## [0.237.0] — 2026-12-10
 
 > **Bases da continuidade pedagógica.** Quando um aluno muda de profissional, quem o passa a acompanhar vê o

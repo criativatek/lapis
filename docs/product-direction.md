@@ -1115,6 +1115,17 @@ não uma cópia: as medidas vindas de trás ficam por rever até uma decisão ex
 um a um como objetivos novos ligados à origem, e a reatribuição só leva o que é institucional. Os rascunhos,
 as etiquetas pessoais e o que nunca foi partilhado ficam com quem os escreveu.
 
+**0.238.0 — consolidação do Acompanhamento e colaboração pedagógica** (contributo docente, decisões 5 a 8;
+EE17, EE19 e E14; ordem 7 do ajustamento). A continuidade completa-se sem nada automático: os objetivos em
+curso de um acompanhamento terminado ficam «Por rever» por derivação, as medidas «Adequada em parte» contam
+como estratégias potencialmente úteis, com as suas limitações, e os apoios só passam numa reatribuição quando
+quem reatribui os escolhe, «por agendar». A ficha ganha um perfil pedagógico do aluno — da organização, não de
+uma turma — e quem acompanha lê os tempos de todas as turmas atuais do aluno. A caderneta, os pedidos e os
+recursos assentam nas duas relações com o aluno que já existiam (§12.4 do modelo de domínio): a partilha
+nomeia sempre uma relação, avaliada em cada leitura, e nunca abre leitura nova por si; um pedido lê-se por se
+ser parte dele. Todos os relatórios passam a guardar-se cifrados. Os contactos dos encarregados de educação, a
+delegação da reatribuição e a biblioteca institucional curada ficam como propostas por decidir (8.10).
+
 ### 8.9 Decisões de 2026-12-09 (consolidação) — Decidido
 
 Respondem às duas questões deixadas «por decidir» em 0.229.0 e a uma terceira, sobre o aviso de apoio
@@ -1137,6 +1148,43 @@ por marcar. Registadas também em
 3. **«Sem apoio marcado» só quando a responsabilidade implica sessões de apoio** — apoio direto e
    coadjuvação em sala. Uma só regra, `AccompanimentResponsibility::involvesSupportSessions()`; a lista
    é uma proposta que o responsável do produto pode alargar.
+
+### 8.10 Decisões de 2026-12-10 — consolidação do Acompanhamento e colaboração pedagógica — Decidido
+
+Decisões do responsável do produto de 2026-12-10, aplicadas na 0.238.0 (8.8). Registadas também em
+[educacao-especial-decisoes.md](educacao-especial-decisoes.md#adenda-de-2026-12-10), com as propostas que
+ficaram por decidir.
+
+1. **Continuidade sem conclusões automáticas.** Um objetivo em curso cujo acompanhamento termina fica «Por
+   rever» — derivado, nunca um estado guardado —; terminar não o conclui. As medidas cuja última revisão diz
+   «Adequada em parte» contam como estratégias potencialmente úteis, com as limitações registadas; «Deixou de
+   ser adequada» não conta. Numa reatribuição, quem reatribui escolhe os apoios que passam, e passam «por
+   agendar», sem copiar horários. A competência de reatribuir fica numa só regra; a delegação fica como
+   proposta documentada. Os controlos de toque têm 44 px.
+2. **Ficha do aluno.** Um perfil pedagógico — interesses, potencialidades, atividades extraescolares —, do aluno
+   e não de uma turma, cifrado; as atividades externas com dia e horas entram no horário do aluno; quem
+   acompanha hoje lê o horário curricular, só os tempos, de todas as turmas atuais do aluno. As terapias e
+   intervenções técnicas ficam só preparadas, e os contactos dos encarregados de educação não se implementam:
+   ficam como proposta documentada ([domain-model.md §10.20](domain-model.md)).
+3. **Relatórios cifrados em repouso**, todos, com comandos para cifrar e devolver a claro e um percurso de
+   recuperação. A exportação pessoal leva os rascunhos de síntese do autor e a ligação de continuação dos
+   objetivos. As etiquetas pessoais são privadas, mas o sumário que as usou é texto do professor e nunca se
+   apaga por causa delas.
+4. **Caderneta pedagógica partilhada**, distinta do Diário, do caderno da turma e dos lembretes, com três
+   âmbitos escolhidos pelo autor registo a registo: «Só eu», «Equipa de acompanhamento» e «Professores do
+   aluno». Nunca todos os professores da escola, nunca por propagação automática.
+5. **Pedidos de colaboração (E14).** Tipos e estados fechados; a notificação é só uma contagem; numa conta
+   pessoal os pedidos são externos e manuais (texto preparado, seguimento marcado à mão). Não são o
+   procedimento legal de identificação da necessidade de medidas.
+6. **Banco de recursos e estratégias (EE17).** Evolução da «Biblioteca» existente: pessoal, com partilha
+   opcional com a escola, referido em objetivos e sessões, sem ficheiros, organizado por necessidades e nunca
+   por diagnóstico.
+7. **Disponibilização.** O módulo «Acompanhamento» continua fora de todos os planos e só se abre por
+   concessão. As concessões experimentais são de 90 dias, renováveis e revogáveis, e o seu termo não apaga
+   dados (confirma 8.9, ponto 2). O módulo não se disponibiliza a utilizadores reais sem as condições
+   necessárias.
+8. **Fora desta fase:** documentos oficiais automáticos, documentação clínica, portal da família, LIA
+   especializada, anexos e IA.
 
 ---
 

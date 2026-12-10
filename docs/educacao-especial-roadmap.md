@@ -150,7 +150,7 @@ técnicas, é:
 | 4 | Monitorização e sínteses de avaliação (**P0**, sem IA) | Por aluno e intervalo: sessões, presenças, atividades, objetivos, apreciações, observações, indicadores, estratégias, medidas, revisões e decisões; motor de relatórios existente; editável e validada |
 | 5 | Ficha individual e horário do aluno | Visão transversal dentro das permissões; horário curricular, apoios e outros compromissos; conflitos de horário; sem dados clínicos |
 | 6 | Continuidade pedagógica (**bases feitas**, [domain-model §10.19](domain-model.md)) | Objetivos e medidas anteriores, revisão, estratégias úteis, síntese de transição, reatribuição autorizada |
-| 7 | Caderneta partilhada, pedidos de colaboração e recursos | Incrementos posteriores |
+| 7 | Caderneta partilhada, pedidos de colaboração e recursos (**primeira versão em 0.238.0**, [domain-model §10.22–§10.24](domain-model.md)) | Incrementos posteriores |
 
 **Passo 5 — estado (2026-12-10): implementado, por publicar.** Primeira versão só de leitura, sem esquema novo
 ([domain-model §10.18](domain-model.md)): a **ficha individual** no topo da página do aluno acompanhado
@@ -171,6 +171,26 @@ Ficam como decisões em aberto do passo 5, por decidir pelo responsável do prod
 Ficam registados como evolução futura, sem implementação nesta fase: consulta de documentos oficiais
 (depois de definidas as regras de anexos), sem relatórios médicos; e o assistente de Inclusão (LIA),
 sem reativar a IA.
+
+**Passos 5 a 7 — o que a 0.238.0 acrescentou (2026-12-10): em `main`, por publicar.** As decisões de
+2026-12-10 ([product-direction](product-direction.md) 8.10) responderam às três questões do passo 5: estão
+implementados o **perfil pedagógico** com as atividades extraescolares e a leitura do **horário curricular**,
+só os tempos, por quem acompanha ([domain-model §10.20](domain-model.md)); os contactos dos encarregados de
+educação ficaram como proposta e as terapias só preparadas. O passo 6 ganhou as regras de continuidade que faltavam (objetivos «Por
+rever», «Adequada em parte», apoios «por agendar» na reatribuição; §10.19). O passo 7 tem a primeira versão
+das três partes:
+
+- **Caderneta pedagógica partilhada** (§10.22): registos com tipo, data, contexto e autor, e três âmbitos de
+  partilha escolhidos pelo autor.
+- **Pedidos de colaboração** (E14, §10.23): entre membros de uma instituição, dirigidos a um membro ou a uma
+  responsabilidade; numa conta pessoal, externos e manuais.
+- **Banco de recursos e estratégias** (EE17, §10.24): biblioteca pessoal, partilha opcional com a escola,
+  referências em objetivos e sessões, sem ficheiros.
+
+Fica para depois do passo 7: a biblioteca institucional curada, os lembretes de prazo dos pedidos, os pedidos
+externos numa instituição e as restantes propostas da
+[adenda de 2026-12-10](educacao-especial-decisoes.md#adenda-de-2026-12-10); e, como antes, documentos, anexos,
+equipas, família e IA.
 
 ## 4. Transversal a todos os incrementos
 

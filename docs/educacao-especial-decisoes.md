@@ -197,3 +197,73 @@ Decorre de orientações já aprovadas e fica como está: os perfis profissionai
 nesta fase; não se antecipa o menu; medidas e intervenções não se renovam indiscriminadamente; a IA
 não trata dados de Educação Especial; os planos não se alteram; nada da E13 é publicado sem
 autorização própria.
+
+---
+
+## Adenda de 2026-12-10
+
+Decisões do responsável do produto de 2026-12-10, aplicadas na 0.238.0; síntese em
+[product-direction.md](product-direction.md) 8.10. As referências «§10.x» são do
+[modelo de domínio](domain-model.md).
+
+### Decisões tomadas
+
+- **Continuidade:** objetivos em curso de um acompanhamento terminado ficam «Por rever» (derivado; terminar
+  não conclui); «Adequada em parte» conta como estratégia potencialmente útil, com as limitações; numa
+  reatribuição escolhem-se os apoios que passam, «por agendar», sem copiar horários; a competência de
+  reatribuir fica numa só regra (§10.19).
+- **Ficha:** perfil pedagógico do aluno (interesses, potencialidades, atividades extraescolares), cifrado;
+  atividades externas no horário do aluno; horário curricular, só os tempos, para quem acompanha hoje; terapias
+  só preparadas; contactos dos encarregados de educação não implementados (§10.18, §10.20).
+- **Relatórios:** todos cifrados em repouso, com comandos para cifrar e devolver a claro (§10.21); a exportação
+  pessoal leva os rascunhos de síntese do autor e a continuação dos objetivos; etiquetas pessoais privadas sem
+  apagar o sumário que as usou (§10.16).
+- **Caderneta pedagógica partilhada** com três âmbitos escolhidos pelo autor: «Só eu», «Equipa de
+  acompanhamento», «Professores do aluno» (§10.22).
+- **Pedidos de colaboração (E14):** tipos e estados fechados, notificação só por contagem, pedidos externos e
+  manuais numa conta pessoal; não são o procedimento legal de identificação (§10.23).
+- **Banco de recursos e estratégias (EE17):** «Biblioteca» pessoal com partilha opcional com a escola,
+  referida em objetivos e sessões, sem ficheiros, nunca por diagnóstico (§10.24).
+- **Disponibilização:** módulo fora dos planos; concessões experimentais de 90 dias, renováveis e revogáveis,
+  cujo termo não apaga dados; não se disponibiliza a utilizadores reais sem as condições necessárias.
+- **Fora desta fase:** documentos oficiais automáticos, documentação clínica, portal da família, LIA
+  especializada, anexos e IA.
+
+### Propostas por decidir
+
+1. **Contactos dos encarregados de educação.** Tabela própria do aluno, cifrada; leem só quem acompanha hoje e
+   o diretor de turma, escreve o responsável; não viaja no backup pessoal; apaga-se um ano letivo depois da
+   saída do aluno (§10.20, «Contactos dos encarregados de educação — proposta»).
+2. **Observadores das turmas a ler o perfil pedagógico e a caderneta**, sem escrever: uma linha nova da tabela
+   de leitura (na caderneta, só os registos «Professores do aluno»), nunca uma exceção na política (§10.20,
+   §10.22).
+3. **História das atividades extraescolares:** uma data de fim por atividade, em vez de apagar a retirada, se
+   se quiser saber que atividades o aluno teve num ano (§10.20).
+4. **Período de leitura do perfil depois do fim do ano letivo** para o professor de uma turma que se arquiva,
+   que hoje perde o acesso nesse dia (§10.20).
+5. **Número de objetivos «Por rever» para o responsável** da instituição na confirmação de «Terminar»: hoje vê
+   a frase sem número, porque gere a atribuição e não lê o que nela se registou (§10.19).
+6. **Leitura integral de objetivos anteriores de outros autores** por quem acompanha hoje o aluno: hoje lê só o
+   que foi partilhado com a turma (regra `GOALS_HISTORY`), e continua-os nessa medida (§10.19).
+7. **Delegação da reatribuição:** concessão própria, com prazo e revogável, do responsável a um membro (por
+   exemplo, a coordenação da Educação Especial); só gerir, nunca ler o conteúdo; auditada (§10.19, «Proposta
+   de delegação»).
+8. **Última escolha de partilha da caderneta por aluno**, em vez de uma só por autor na organização; é uma
+   consulta diferente, sem mudar o esquema (§10.22).
+9. **«Equipa de acompanhamento» sem acompanhante:** hoje o registo fica só com o autor (e o formulário di-lo);
+   pode impedir-se a escolha com uma regra de validação (§10.22).
+10. **Responsabilidade competente nos pedidos:** o primeiro a responder assume o pedido, e a sua
+    indisponibilidade fecha-o para os outros; pode preferir-se que fique aberto aos restantes (§10.23).
+11. **Lembretes de prazo dos pedidos:** o prazo pretendido é hoje só informação, sem lembretes nem avisos
+    (§10.23).
+12. **Pedidos externos numa instituição** (por exemplo, a um serviço de fora da escola), que nesta versão só
+    existem numa conta pessoal (§10.23).
+13. **Recursos referidos visíveis aos professores da turma:** o título e a ligação dos recursos de um objetivo
+    partilhado, por uma linha nova da tabela de leitura (§10.24).
+14. **Recursos partilhados de quem sai da instituição:** hoje continuam partilhados, com a autoria; podem deixar
+    de o ser ou passar a uma biblioteca institucional curada (§10.24).
+15. **Biblioteca institucional curada:** quem cura aprova recursos propostos pelos autores, copiados para um
+    registo da organização, numa secção «Biblioteca da escola» só de leitura (§10.24, «Proposta»).
+16. **Reposição de versões anteriores e cifra das sínteses:** antes de voltar a uma versão anterior à cifra
+    dos relatórios corre-se `lapis:reports-unseal`; as sínteses ficam cifradas, salvo com
+    `--include-syntheses` — confirmar este percurso como o de reposição (§10.21).
