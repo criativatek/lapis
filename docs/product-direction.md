@@ -183,6 +183,9 @@ Nenhuma está especificada nem aprovada.
   validar em [legal.md](legal.md) (dados de menores, categorias especiais em
   texto livre, repartição responsável/subcontratante).
 
+As decisões a tomar sobre a articulação entre profissionais estão redigidas em
+[articulacao-e-continuidade-decisoes.md](articulacao-e-continuidade-decisoes.md).
+
 ### 1.8 Ligações ao que já existe
 
 Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
@@ -300,13 +303,17 @@ Nenhuma destas ideias está especificada nem aprovada.
 - **Planeamento e atividades futuras:** as sequências de aulas não viajam hoje
   na exportação pessoal.
 
+As decisões a tomar sobre a continuidade pedagógica e a substituição estão
+redigidas em
+[articulacao-e-continuidade-decisoes.md](articulacao-e-continuidade-decisoes.md).
+
 ### 2.5 Ligações ao que já existe
 
 Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
 
 | Tema | Onde está hoje | Relevância |
 |---|---|---|
-| Reatribuição de turmas | [membership-lifecycle.md](membership-lifecycle.md) («Class reassignment»), página «Turmas a Reatribuir» | Já existe para turmas que ficaram sem professor quando um membro sai ou é removido. É um estado derivado, definitivo, e não cobre a ausência temporária nem o regresso. Desde a aplicação pontual de 2.6, a ligação removida deixa um período terminado no histórico da responsabilidade pela turma, e a página diz ao responsável quem lecionava a turma e até quando. |
+| Reatribuição de turmas | [membership-lifecycle.md](membership-lifecycle.md) («Class reassignment»), página «Turmas a Reatribuir» | Já existe para turmas que ficaram sem professor quando um membro sai ou é removido. É um estado derivado, definitivo, e não cobre a ausência temporária nem o regresso. Desde a 0.240.0 (aplicação pontual de 2.6), a ligação removida deixa um período terminado no histórico da responsabilidade pela turma, e a página diz ao responsável quem lecionava a turma e até quando. |
 | Papéis na turma | Titular, coprofessor, observador | Base provável para o acesso de um substituto. |
 | Lembretes pessoais das aulas (antes «Notas privadas») | Issue #76, resolvida na 0.203.0; [domain-model.md §10.6](domain-model.md) | Cada professor tem os seus, e só ele os lê; a reatribuição da turma não os transfere. Resolvido independentemente da substituição (ponto 9 de 2.1): um substituto não recebe os lembretes do titular. |
 | Dados reservados ao autor | Caderno da turma, sessões das «Outras atividades», sequências, especificação da greve, comentários nos elementos | Já são do autor; falta decidir o que acontece a cada um numa substituição. |
@@ -315,7 +322,7 @@ Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
 | Documentos da turma | [reports-class-documents.md](reports-class-documents.md), «Preparar reunião» | Material de consulta já gerável por turma; ponto de partida para a síntese de transição. |
 | Autoria no restauro | [adr/0018-rectification-of-published-classifications.md](adr/0018-rectification-of-published-classifications.md) | Regra já assumida: a autoria nunca passa para quem importa. |
 
-### 2.6 Aplicação pontual: histórico da responsabilidade pela turma — Implementado
+### 2.6 Aplicação pontual (0.240.0): histórico da responsabilidade pela turma — Implementado
 
 Sem responder às questões de 2.4, que continuam por decidir, foi aplicada a parte
 do ponto 8 de 2.1 que não depende delas: **preservar o histórico dos profissionais
@@ -344,7 +351,9 @@ mostrado do período de ausência; quem inicia e quem autoriza uma substituiçã
 transmissão de uma turma entre contas pessoais; e o que cada uma das quatro
 categorias de informação de 2.1 permite a quem teve, ou vai ter, a
 responsabilidade por uma turma. O histórico anterior a esta aplicação não foi
-reconstruído.
+reconstruído. As propostas correspondentes, redigidas para decisão, estão em
+[articulacao-e-continuidade-decisoes.md](articulacao-e-continuidade-decisoes.md)
+(E15-1 a E15-8).
 
 ---
 
