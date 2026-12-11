@@ -62,7 +62,7 @@ ocorreu; continua a não criar nada.
 Os prazos são hoje só etiqueta e pendência. *Proposta:* manter assim até existir um mecanismo
 transversal de notificações (pergunta aberta em 1.7 de product-direction); nunca email com conteúdo.
 
-**E14-7. Quem assumiu e deixou de ter a responsabilidade.**
+**E14-7. Quem assumiu e deixou de acompanhar o aluno.**
 Hoje perde todas as ações e o pedido fica «aceite» até quem pede o retirar. *Proposta:* poder ainda
 cancelar o compromisso, e só isso.
 
@@ -89,7 +89,7 @@ pedido é sempre sobre um aluno.
 | Regresso do titular | Por fazer | — |
 | Síntese de passagem de testemunho | Parcial | Documentos da turma e «Preparar reunião» servem de consulta; não há síntese própria |
 | Quatro categorias de informação | Parcial | Decididas por tipo de dado no acompanhamento (tabela de leitura); por atribuir aos dados da turma |
-| Transmissão segura no modelo pessoal | Por fazer | A exportação é por professor e o restauro é para a mesma conta |
+| Transmissão segura no modelo pessoal | Por fazer | A exportação é por professor e não por turma; o restauro noutra conta existe, sem autoria, mas não é uma transmissão por turma |
 | Continuidade no acompanhamento individual | Feito (E13) | Painel «Continuidade», reatribuição com apoios «por agendar» (§10.19) |
 
 ### 2.2 Decisões a tomar
