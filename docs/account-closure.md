@@ -243,7 +243,10 @@ transferir a responsabilidade primeiro). Logo, na execução, a pessoa só pode
 ser membro — e a saída de um membro não pode levar as turmas, os alunos nem
 as avaliações de uma escola. **A membership fica deliberadamente**: a conta já
 não consegue autenticar-se, e remover a linha deixaria `class_teachers`
-(também RESTRICT) órfão para aulas que aconteceram mesmo.
+(também RESTRICT) órfão para aulas que aconteceram mesmo. Pela mesma razão, os
+períodos dessa pessoa no histórico da responsabilidade pelas turmas
+(`class_teaching_periods`) ficam como estão: guardam só identificadores, e uma
+conta anonimizada já não identifica ninguém.
 
 > **A armadilha que isto já apanhou.** `StudentIdentity` **não** usa
 > `BelongsToOrganization`: tem coluna `organization_id` mas nenhum scope

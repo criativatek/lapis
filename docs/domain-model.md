@@ -130,7 +130,24 @@ responsável. O mesmo esquema serve os dois tipos.
   `is_support_class` (turma de apoio, que reutiliza alunos de outras turmas).
 - **`class_teachers`**: liga professores à turma com um papel: `owner`
   (titular), `co_teacher` (coprofessor) ou `observer` (observador). Guarda também
-  a cor da turma para esse professor.
+  a cor da turma para esse professor. É a única fonte de «quem leciona hoje» e
+  de todas as permissões sobre a turma (§12.1).
+- **`class_teaching_periods`** (modelo `ClassTeachingPeriod`): o **histórico da
+  responsabilidade** pela turma. Uma linha é um período em que uma pessoa esteve
+  ligada à turma, com o papel desse período, `started_at`, `ended_at` (nulo = em
+  vigor), a razão do início (`class_created`, `assigned`, `restored`,
+  `role_changed`, `backfilled`, `other`), a razão do fim (`member_left`,
+  `member_removed`, `role_changed`, `other`) e quem praticou cada ato, quando se
+  sabe (`started_by`, `ended_by`). Só identificadores, sem nomes; a organização
+  resolve-se pela turma. Um período em vigor corresponde a uma linha de
+  `class_teachers`; quando a ligação é apagada (saída ou remoção de um membro) o
+  período termina e fica. **É registo, não regra:** nenhuma política o lê e um
+  período terminado não dá acesso a nada. Escreve-se num só sítio, pelos eventos do
+  modelo pivot `ClassTeacher`, com a razão e o autor dados pelo caminho
+  (`ClassTeachingHistory`). A turma é `CASCADE` e as pessoas são `RESTRICT`, como
+  em `class_teachers`. Não viaja na exportação pessoal; o restauro abre um período
+  novo (`restored`). A única leitura é a página «Turmas a Reatribuir»
+  ([membership-lifecycle.md](membership-lifecycle.md)).
 - **`students`**: só um código pseudónimo. **`student_identities`** (uma por
   aluno): nome e número cifrados, data de nascimento, fotografia. A separação é o
   que permite esvaziar a identidade sem apagar a história (§11).
@@ -2333,7 +2350,7 @@ mudar a regra «nada privado se partilha sozinho»:
 | **Eliminação lógica** | `assessment_profiles`, `instruments`, `evidence_records`, `interventions`, `class_notebook_entries`. A linha fica na base. |
 | **Anulação por estado** | Classificações (`superseded`), elementos (`cancelled`), pontuações (`annulled`), aulas eliminadas (`cancelled_lesson_occurrences`). |
 | **Arquivo** | Anos letivos, períodos, turmas. Reversível; preserva tudo. |
-| **Fim com história** | `accompaniments`: terminar preenche `ended_at`/`ends_on` e nunca apaga (§10.11). |
+| **Fim com história** | `accompaniments`: terminar preenche `ended_at`/`ends_on` e nunca apaga (§10.11). `class_teaching_periods`: quando a ligação professor–turma é apagada, o período termina (`ended_at`, razão) e fica (§2.2). |
 
 Regras por entidade:
 
@@ -2570,8 +2587,8 @@ especificado**, e este documento não o antecipa:
 | Educação Especial e inclusão | Medidas educativas com enquadramento legal versionado; caracterização; turmas de apoio; «Outras atividades» para os tempos de apoio; **o acompanhamento** (E13, incremento C, §10.11): a relação profissional–aluno, com alunos sem turma, atrás da chave de módulo `accompaniment`; **apoios no horário e diário de intervenção** (incremento D, §10.12). | Processo individual do aluno; medidas ancoradas no acompanhamento; objetivos; documentos do processo; qualquer suporte ao Decreto-Lei n.º 208/2026. |
 | Funções profissionais e permissões sobre a informação | Responsável ou membro; titular, coprofessor ou observador. | Funções profissionais acumuláveis; permissões independentes do papel na turma. |
 | Articulação pedagógica | Mensagem para copiar para o Inovar e a declaração «Registado no Inovar»; **pedidos de colaboração** (E14, primeira versão, §10.23): pedido, compromisso e concretização, com a notificação reduzida a uma contagem. | Notificações transversais com conteúdo, comunicação entre contas, equipas e processos. |
-| Continuidade pedagógica e substituição de docentes | Reatribuição definitiva de turmas que ficaram sem professor; exportação e restauro pessoais (por professor, não por turma). | Atribuições de responsabilidade com início e fim; substituição temporária; regresso do titular; transmissão de uma turma entre contas. |
+| Continuidade pedagógica e substituição de docentes | Reatribuição definitiva de turmas que ficaram sem professor; **o histórico da responsabilidade pela turma** (`class_teaching_periods`, §2.2): quem esteve ligado a cada turma, com que papel, desde quando e até quando; exportação e restauro pessoais (por professor, não por turma). | Substituição temporária; atribuições com fim previsto; regresso do titular; transmissão de uma turma entre contas; qualquer acesso que decorra do histórico. |
 
-Hoje, **um aluno só é alcançável através de uma inscrição numa turma**, e a
-ligação professor–turma não guarda histórico (não fica registo de quem lecionava
-antes). São os dois pontos do modelo que mais condicionam estas orientações.
+A ligação professor–turma passou a guardar histórico (§2.2), mas só como registo:
+o que um período terminado ou futuro permite fazer continua por decidir. O acesso
+a um aluno continua a ter só as duas origens de §12.1.

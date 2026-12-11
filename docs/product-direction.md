@@ -306,7 +306,7 @@ Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
 
 | Tema | Onde está hoje | Relevância |
 |---|---|---|
-| Reatribuição de turmas | [membership-lifecycle.md](membership-lifecycle.md) («Class reassignment»), página «Turmas a Reatribuir» | Já existe para turmas que ficaram sem professor quando um membro sai ou é removido. É um estado derivado, definitivo, e não cobre a ausência temporária nem o regresso. Não fica registo de quem lecionava a turma antes: a ligação professor–turma é removida sem histórico, o que o princípio da responsabilidade delimitada no tempo (ponto 8 de 2.1) terá de resolver. |
+| Reatribuição de turmas | [membership-lifecycle.md](membership-lifecycle.md) («Class reassignment»), página «Turmas a Reatribuir» | Já existe para turmas que ficaram sem professor quando um membro sai ou é removido. É um estado derivado, definitivo, e não cobre a ausência temporária nem o regresso. Desde a aplicação pontual de 2.6, a ligação removida deixa um período terminado no histórico da responsabilidade pela turma, e a página diz ao responsável quem lecionava a turma e até quando. |
 | Papéis na turma | Titular, coprofessor, observador | Base provável para o acesso de um substituto. |
 | Lembretes pessoais das aulas (antes «Notas privadas») | Issue #76, resolvida na 0.203.0; [domain-model.md §10.6](domain-model.md) | Cada professor tem os seus, e só ele os lê; a reatribuição da turma não os transfere. Resolvido independentemente da substituição (ponto 9 de 2.1): um substituto não recebe os lembretes do titular. |
 | Dados reservados ao autor | Caderno da turma, sessões das «Outras atividades», sequências, especificação da greve, comentários nos elementos | Já são do autor; falta decidir o que acontece a cada um numa substituição. |
@@ -314,6 +314,37 @@ Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
 | Partilha de configuração | «Partilhar / Importar configuração» (Pro) | Precedente de um pacote transmitido entre contas, limitado a configuração e sem dados de alunos. |
 | Documentos da turma | [reports-class-documents.md](reports-class-documents.md), «Preparar reunião» | Material de consulta já gerável por turma; ponto de partida para a síntese de transição. |
 | Autoria no restauro | [adr/0018-rectification-of-published-classifications.md](adr/0018-rectification-of-published-classifications.md) | Regra já assumida: a autoria nunca passa para quem importa. |
+
+### 2.6 Aplicação pontual: histórico da responsabilidade pela turma — Implementado
+
+Sem responder às questões de 2.4, que continuam por decidir, foi aplicada a parte
+do ponto 8 de 2.1 que não depende delas: **preservar o histórico dos profissionais
+envolvidos**.
+
+- **O que existe.** Um registo por período em que uma pessoa esteve ligada a uma
+  turma: o papel, o início, o fim, a razão de cada um (lista fechada) e quem
+  praticou o ato, quando se sabe. Escreve-se sozinho em todos os caminhos que
+  ligam ou desligam um professor de uma turma — criar a turma, reatribuí-la,
+  restaurar uma cópia, sair da organização e ser removido dela. As ligações que
+  já existiam ficaram com um período em vigor, a contar da data da ligação. Ver
+  [domain-model.md §2.2](domain-model.md) e
+  [membership-lifecycle.md](membership-lifecycle.md).
+- **É registo, não regra de acesso.** Quem leciona hoje, e tudo o que isso
+  permite, continua a decidir-se como antes. Um período terminado não dá acesso
+  a nada.
+- **Uma só leitura.** Em «Turmas a Reatribuir», o responsável da organização vê,
+  por turma, quem a lecionou por último e até que dia. Só o nome e a data; quando
+  a pessoa já não é identificável, a página não a nomeia.
+- **O que não viaja.** O histórico é da organização e não entra na exportação
+  pessoal; uma turma restaurada começa um período novo.
+
+Continuam por decidir, e sem implementação: a substituição temporária e o papel do
+substituto; atribuições com fim previsto; o regresso do titular e o que lhe é
+mostrado do período de ausência; quem inicia e quem autoriza uma substituição; a
+transmissão de uma turma entre contas pessoais; e o que cada uma das quatro
+categorias de informação de 2.1 permite a quem teve, ou vai ter, a
+responsabilidade por uma turma. O histórico anterior a esta aplicação não foi
+reconstruído.
 
 ---
 
