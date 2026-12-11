@@ -730,7 +730,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // turma atual dele (sem ser observador) ou acompanha-o hoje (StudentPolicy::keepPedagogicalProfile).
         Route::get('alunos/{student}/perfil', [StudentPedagogicalProfileController::class, 'edit'])->name('students.profile.edit');
         Route::put('alunos/{student}/perfil', [StudentPedagogicalProfileController::class, 'update'])->name('students.profile.update');
-        // A caderneta pedagógica do aluno (§10.21): anotações rápidas com autor, data, contexto e
+        // A caderneta pedagógica do aluno (§10.22): anotações rápidas com autor, data, contexto e
         // âmbito de partilha. Abre-a quem trabalha HOJE com o aluno ou quem lá tem registos seus
         // (StudentPolicy::openStudentNotebook); escreve quem trabalha hoje com ele; edita e elimina
         // só o autor (StudentNotebookEntryPolicy). 404 a todos os outros.
