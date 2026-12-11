@@ -23,14 +23,16 @@ use Illuminate\Support\Facades\DB;
  * (ver a filosofia de EnrollmentHistory: "NÃO APAGA NADA EM CASCATA"). Eliminar
  * definitivamente recusa nesse caso, com uma frase que diz o que fica.
  *
- * QUATRO TABELAS SÃO `cascadeOnDelete()` e ficam DE FORA desta lista, de
- * propósito: `class_teachers`, `calendar_event_school_class`,
- * `correction_imports` e `cancelled_lesson_occurrences` são arrumação
- * organizativa/pivô sem conteúdo pedagógico próprio — a base de dados já as
- * limpa sozinha, e não há nada aqui para o professor decidir. A última é a
- * marca de «esta ocorrência do horário foi eliminada de propósito»: diz à
- * materialização para não criar uma aula, e a ausência de uma aula não é
- * história que se proteja.
+ * CINCO TABELAS SÃO `cascadeOnDelete()` e ficam DE FORA desta lista, de
+ * propósito: `class_teachers`, `class_teaching_periods`,
+ * `calendar_event_school_class`, `correction_imports` e
+ * `cancelled_lesson_occurrences` são arrumação organizativa/pivô sem conteúdo
+ * pedagógico próprio — a base de dados já as limpa sozinha, e não há nada aqui
+ * para o professor decidir. A segunda é o histórico de quem teve a
+ * responsabilidade pela turma: é memória de `class_teachers` e sai com a turma
+ * pela mesma razão que ela. A última é a marca de «esta ocorrência do horário
+ * foi eliminada de propósito»: diz à materialização para não criar uma aula, e
+ * a ausência de uma aula não é história que se proteja.
  *
  * E DUAS SÃO `nullOnDelete()`: `timetable_activities.class_id` (0.168.0) e
  * `timetable_activity_sessions.class_id` (0.170.0). Uma outra atividade («DT 6.º

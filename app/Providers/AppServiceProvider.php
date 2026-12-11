@@ -9,6 +9,7 @@ use App\Services\Ai\Gateway\AiQuota;
 use App\Services\Ai\Providers\ChatCompletionsProvider;
 use App\Services\Ai\Providers\FakeAiTextProvider;
 use App\Services\Ai\Providers\GeminiProvider;
+use App\Services\Classes\ClassTeachingHistory;
 use App\Services\Import\Correction\CorrectionGridParserRegistry;
 use App\Services\Import\Correction\GenericSpreadsheetParser;
 use App\Services\Import\Correction\IntuitivoXlsxParser;
@@ -57,6 +58,8 @@ class AppServiceProvider extends ServiceProvider
         // worker (docs/usage-insights.md, «Ativação e desativação»).
         $this->app->scoped(UsageRecorder::class);
         $this->app->scoped(PrivacyVersionMemo::class);
+        // A razão e o autor de uma operação sobre `class_teachers` valem só enquanto ela corre.
+        $this->app->scoped(ClassTeachingHistory::class);
 
         // THE SEAM FOR THE VERSIONED LEGAL CATALOGUE. Characterisation imports
         // read school shorthand — «MS b) + ACNS» — through this interface and

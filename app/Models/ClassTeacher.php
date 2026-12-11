@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Classes\ClassIdentityTones;
+use App\Services\Classes\ClassTeachingHistory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 
@@ -16,6 +17,13 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * O `attach()` de uma relação com pivot personalizado grava pelo modelo e por
  * isso dispara este evento; um `insert` à mão em `class_teachers` não — não o
  * faças. Um tom passado explicitamente é respeitado.
+ *
+ * O HISTÓRICO DA RESPONSABILIDADE (`class_teaching_periods`) escreve-se aqui também, e só
+ * aqui: `created` abre um período, `deleted` fecha o que estava em vigor, e uma mudança de
+ * `role` fecha um e abre outro. O `attach()` e o `detach()` de uma relação com pivot
+ * personalizado passam pelo modelo e por isso disparam estes eventos. A razão e o autor do ato
+ * vêm do caminho (`ClassTeachingHistory::starting()` / `ending()`). Esta tabela continua a ser
+ * a única fonte de «quem leciona hoje» e de todas as permissões.
  *
  * @property int $id
  * @property int $class_id
@@ -48,6 +56,16 @@ class ClassTeacher extends Pivot
 
             if ($class !== null) {
                 $pivot->identity_tone = app(ClassIdentityTones::class)->nextFor((int) $pivot->user_id, $class);
+            }
+        });
+
+        static::created(fn (self $pivot) => app(ClassTeachingHistory::class)->opened($pivot));
+
+        static::deleted(fn (self $pivot) => app(ClassTeachingHistory::class)->closed($pivot));
+
+        static::updated(function (self $pivot): void {
+            if ($pivot->wasChanged('role')) {
+                app(ClassTeachingHistory::class)->roleChanged($pivot);
             }
         });
     }

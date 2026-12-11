@@ -11,6 +11,7 @@ use App\Actions\Users\DeleteUserAccount;
 use App\Http\Controllers\Controller;
 use App\Models\AssessmentProfile;
 use App\Models\AuditEvent;
+use App\Models\ClassTeachingPeriod;
 use App\Models\Enrollment;
 use App\Models\EvidenceRecord;
 use App\Models\Instrument;
@@ -789,6 +790,18 @@ class AdminAccountController extends Controller
             ->withoutGlobalScope('organization')
             ->where('causer_id', $owner->getKey())
             ->whereNot('organization_id', $organization->getKey())
+            ->count();
+
+        // O histórico da responsabilidade pelas turmas (`class_teaching_periods`) também é
+        // RESTRICT para as pessoas: quem lecionou uma turma de outra organização, ou
+        // atribuiu/removeu alguém, fica nesse registo depois de sair dela. As turmas desta
+        // organização não contam aqui — os períodos delas saem com elas.
+        $counts['Histórico de turmas noutras organizações'] = ClassTeachingPeriod::query()
+            ->where(fn ($query) => $query
+                ->where('user_id', $owner->getKey())
+                ->orWhere('started_by', $owner->getKey())
+                ->orWhere('ended_by', $owner->getKey()))
+            ->whereNotIn('class_id', DB::table('classes')->where('organization_id', $organization->getKey())->select('id'))
             ->count();
 
         // A second organization means «remove the person» and «remove the

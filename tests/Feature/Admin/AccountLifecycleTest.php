@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\AuditEvent;
+use App\Models\ClassTeachingPeriod;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\User;
@@ -286,6 +287,31 @@ class AccountLifecycleTest extends TestCase
 
         $this->actingAs($this->admin())->delete("/admin/accounts/{$organization->ulid}")
             ->assertSessionHasErrors('account');
+    }
+
+    #[Test]
+    public function an_account_that_taught_a_class_elsewhere_is_refused_with_the_reason(): void
+    {
+        // Quem lecionou uma turma de uma instituição e foi removido dela já não é membro,
+        // mas fica no histórico da responsabilidade pela turma (RESTRICT): a recusa diz
+        // porquê, em vez de acabar num erro de chave estrangeira.
+        [$teacher, $organization] = $this->targetAccount();
+        $director = User::factory()->withoutOrganization()->create();
+        $institution = Organization::factory()->institutional()->withMember($director)->create(['owner_id' => $director->id]);
+
+        app(CurrentOrganization::class)->runFor($institution, function () use ($institution, $teacher): void {
+            $class = SchoolClass::factory()->recycle($institution)->create();
+            $class->teachers()->attach($teacher, ['role' => 'owner']);
+            $class->teachers()->detach($teacher);
+        });
+
+        $this->assertSame(1, ClassTeachingPeriod::query()->where('user_id', $teacher->id)->ended()->count());
+
+        $this->actingAs($this->admin())->delete("/admin/accounts/{$organization->ulid}")
+            ->assertSessionHasErrors(['account' => 'Esta conta tem dados associados e não pode ser apagada (histórico de turmas noutras organizações: 1). Desative-a em vez de a apagar.']);
+
+        $this->assertDatabaseHas('users', ['id' => $teacher->id]);
+        $this->assertDatabaseHas('organizations', ['id' => $organization->id]);
     }
 
     #[Test]

@@ -5,11 +5,18 @@ import Heading from '@/components/Heading.vue';
 import TableShell from '@/components/TableShell.vue';
 import { Button } from '@/components/ui/button';
 
+/** Quem lecionou a turma por último; sem nome quando a pessoa já não é identificável. */
+type PreviousTeacher = {
+    name: string | null;
+    until: string | null;
+};
+
 type ClassNeedingReassignment = {
     ulid: string;
     label: string;
     subject: string | null;
     academic_year: string;
+    previous_teachers?: PreviousTeacher[];
 };
 
 type Member = {
@@ -21,6 +28,19 @@ type Member = {
 const props = defineProps<{ classes: ClassNeedingReassignment[]; members: Member[] }>();
 
 const selected = ref<Record<string, number | null>>({});
+
+/** «2027-01-12» → «12/01/2027». */
+function shortDate(value: string): string {
+    const [year, month, day] = value.slice(0, 10).split('-');
+
+    return `${day}/${month}/${year}`;
+}
+
+function previousTeacherLabel(teacher: PreviousTeacher): string {
+    const who = teacher.name ?? 'um professor que já não está na organização';
+
+    return teacher.until ? `Lecionada por ${who} até ${shortDate(teacher.until)}` : `Lecionada por ${who}`;
+}
 
 function assign(schoolClass: ClassNeedingReassignment): void {
     const memberId = selected.value[schoolClass.ulid];
@@ -54,7 +74,17 @@ function assign(schoolClass: ClassNeedingReassignment): void {
             </template>
             <template #body>
                     <tr v-for="schoolClass in props.classes" :key="schoolClass.ulid">
-                        <td class="px-3 py-2 font-medium">{{ schoolClass.label }}</td>
+                        <td class="px-3 py-2">
+                            <span class="font-medium">{{ schoolClass.label }}</span>
+                            <span
+                                v-for="(teacher, index) in schoolClass.previous_teachers ?? []"
+                                :key="index"
+                                class="block text-xs text-muted-foreground"
+                                data-testid="previous-teacher"
+                            >
+                                {{ previousTeacherLabel(teacher) }}
+                            </span>
+                        </td>
                         <td class="px-3 py-2 text-muted-foreground">{{ schoolClass.subject ?? '—' }}</td>
                         <td class="px-3 py-2 text-muted-foreground">{{ schoolClass.academic_year }}</td>
                         <td class="px-3 py-2">

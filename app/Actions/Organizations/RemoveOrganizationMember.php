@@ -4,11 +4,13 @@ namespace App\Actions\Organizations;
 
 use App\Actions\Accompaniments\EndAccompaniment;
 use App\Actions\Timetable\CloseMemberSupports;
+use App\Models\ClassTeachingEndReason;
 use App\Models\Organization;
 use App\Models\OrganizationType;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
+use App\Services\Classes\ClassTeachingHistory;
 use App\Support\Organizations\MembershipException;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +22,7 @@ class RemoveOrganizationMember
         protected CurrentOrganization $currentOrganization,
         protected EndAccompaniment $endAccompaniments,
         protected CloseMemberSupports $closeSupports,
+        protected ClassTeachingHistory $teachingHistory,
     ) {}
 
     public function remove(Organization $organization, User $actingOwner, User $target): void
@@ -35,10 +38,16 @@ class RemoveOrganizationMember
             $this->guard($lockedOrganization, $actingOwner, $target);
 
             $this->currentOrganization->runFor($lockedOrganization, function () use ($lockedOrganization, $actingOwner, $target): void {
-                SchoolClass::query()
-                    ->whereHas('teachers', fn ($query) => $query->whereKey($target->getKey()))
-                    ->get()
-                    ->each(fn (SchoolClass $class) => $class->teachers()->detach($target));
+                // A ligação sai; o período fica no histórico da responsabilidade, terminado
+                // agora, com a razão e quem removeu.
+                $this->teachingHistory->ending(
+                    ClassTeachingEndReason::MemberRemoved,
+                    $actingOwner,
+                    fn () => SchoolClass::query()
+                        ->whereHas('teachers', fn ($query) => $query->whereKey($target->getKey()))
+                        ->get()
+                        ->each(fn (SchoolClass $class) => $class->teachers()->detach($target)),
+                );
 
                 // Os acompanhamentos do membro terminam, nunca se apagam: ficam como
                 // história da instituição, com a autoria original (E13, D8).

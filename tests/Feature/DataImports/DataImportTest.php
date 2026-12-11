@@ -5,6 +5,8 @@ namespace Tests\Feature\DataImports;
 use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
 use App\Models\AuditEvent;
+use App\Models\ClassTeachingPeriod;
+use App\Models\ClassTeachingStartReason;
 use App\Models\DataExport;
 use App\Models\DataImport;
 use App\Models\Enrollment;
@@ -219,6 +221,76 @@ class DataImportTest extends TestCase
             $sourceOrg,
             fn () => AuditEvent::where('event', 'data_import.completed')->exists(),
         ));
+    }
+
+    #[Test]
+    public function the_teaching_history_never_travels_and_a_restore_opens_a_fresh_restored_period(): void
+    {
+        // O relógio fixa-se antes de criar dados.
+        $this->travelTo(Carbon::parse('2027-01-11 10:00:00', 'Europe/Lisbon'));
+        Storage::fake('local');
+        $sourceUser = User::factory()->create();
+        $sourceOrg = $sourceUser->personalOrganization();
+        $class = $this->classWithEnrollment($sourceOrg, $sourceUser);
+        $this->assertSame(1, ClassTeachingPeriod::query()->where('class_id', $class->id)->count());
+
+        $file = $this->backupUpload($sourceOrg, $sourceUser);
+
+        // O histórico da responsabilidade é registo da organização: não entra na cópia, e a
+        // versão do esquema não mudou por causa dele.
+        $json = $this->backupJson($file);
+        $this->assertArrayNotHasKey('class_teaching_periods', $json);
+        $this->assertStringNotContainsString('teaching_period', (string) json_encode($json));
+        $this->assertStringNotContainsString('start_reason', (string) json_encode($json));
+
+        $this->deletePedagogicalData($sourceOrg, $class);
+        // Eliminada a turma, o histórico dela saiu com ela (cascata).
+        $this->assertSame(0, ClassTeachingPeriod::query()->where('class_id', $class->id)->count());
+
+        $this->travelTo(Carbon::parse('2027-01-20 15:00:00', 'Europe/Lisbon'));
+        $import = $this->uploadInto($sourceOrg, $sourceUser, $file);
+        $this->actingAs($sourceUser)->withSession(['organization_id' => $sourceOrg->id])
+            ->post("/data-imports/{$import->ulid}/confirm")
+            ->assertRedirect();
+        $this->assertSame('imported', $import->fresh()->status->value);
+
+        $restoredClass = $this->onlyClassIn($sourceOrg);
+        $periods = ClassTeachingPeriod::query()->where('class_id', $restoredClass->id)->get();
+
+        $this->assertCount(1, $periods);
+        $this->assertSame($sourceUser->id, $periods[0]->user_id);
+        $this->assertSame('owner', $periods[0]->role);
+        $this->assertSame(ClassTeachingStartReason::Restored, $periods[0]->start_reason);
+        $this->assertSame($sourceUser->id, $periods[0]->started_by);
+        // Conta a partir do restauro, não da turma original.
+        $this->assertTrue($periods[0]->started_at->equalTo(now()));
+        $this->assertTrue($periods[0]->isCurrent());
+    }
+
+    #[Test]
+    public function an_institutional_restore_opens_no_period_until_the_class_is_assigned(): void
+    {
+        Storage::fake('local');
+        [$sourceOrg, $sourceOwner] = $this->institutionalOrganization();
+        $class = $this->classWithEnrollment($sourceOrg, $sourceOwner);
+        $file = $this->backupUpload($sourceOrg, $sourceOwner);
+        $this->deletePedagogicalData($sourceOrg, $class);
+
+        $import = $this->uploadInto($sourceOrg, $sourceOwner, $file);
+        $this->actingAs($sourceOwner)->withSession(['organization_id' => $sourceOrg->id])
+            ->post("/data-imports/{$import->ulid}/confirm")
+            ->assertRedirect();
+
+        $restoredClass = $this->onlyClassIn($sourceOrg);
+        $this->assertSame(0, ClassTeachingPeriod::query()->where('class_id', $restoredClass->id)->count());
+
+        $this->actingAs($sourceOwner)->withSession(['organization_id' => $sourceOrg->id])
+            ->post("/classes/reassignment/{$restoredClass->ulid}/assign", ['member' => $sourceOwner->id])
+            ->assertRedirect();
+
+        $period = ClassTeachingPeriod::query()->where('class_id', $restoredClass->id)->sole();
+        $this->assertSame(ClassTeachingStartReason::Assigned, $period->start_reason);
+        $this->assertSame($sourceOwner->id, $period->started_by);
     }
 
     #[Test]

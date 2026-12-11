@@ -4,6 +4,7 @@ namespace App\Actions\DataImports;
 
 use App\Actions\DataImports\Concerns\ResolvesWrittenReferences;
 use App\Models\AssessmentProfile;
+use App\Models\ClassTeachingStartReason;
 use App\Models\DataImport;
 use App\Models\DataImportStatus;
 use App\Models\Enrollment;
@@ -16,6 +17,7 @@ use App\Models\Student;
 use App\Models\User;
 use App\Services\Assessment\Moments\ConvertLegacyAssessmentRecords;
 use App\Services\Audit\AuditLog;
+use App\Services\Classes\ClassTeachingHistory;
 use App\Services\Import\Backup\BuildImportPlan;
 use App\Support\Assessment\SelfAssessmentReadOnlyException;
 use App\Support\Assessment\SelfAssessmentWrites;
@@ -564,7 +566,13 @@ class ExecuteDataImport
                 $class->save();
 
                 if ($organization->isPersonal()) {
-                    $class->teachers()->attach($actor, ['role' => 'owner']);
+                    // O histórico da responsabilidade não viaja na cópia: o restauro abre um
+                    // período novo, a contar de agora, com a razão «restaurada».
+                    app(ClassTeachingHistory::class)->starting(
+                        ClassTeachingStartReason::Restored,
+                        $actor,
+                        fn () => $class->teachers()->attach($actor, ['role' => 'owner']),
+                    );
                 } else {
                     $needingReassignment++;
                 }

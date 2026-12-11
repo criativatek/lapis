@@ -4,11 +4,13 @@ namespace App\Actions\Organizations;
 
 use App\Actions\Accompaniments\EndAccompaniment;
 use App\Actions\Timetable\CloseMemberSupports;
+use App\Models\ClassTeachingEndReason;
 use App\Models\Organization;
 use App\Models\OrganizationType;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
+use App\Services\Classes\ClassTeachingHistory;
 use App\Support\Organizations\MembershipException;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +22,7 @@ class LeaveOrganization
         protected CurrentOrganization $currentOrganization,
         protected EndAccompaniment $endAccompaniments,
         protected CloseMemberSupports $closeSupports,
+        protected ClassTeachingHistory $teachingHistory,
     ) {}
 
     public function leave(Organization $organization, User $user): void
@@ -38,10 +41,16 @@ class LeaveOrganization
             $this->guardNotOwner($lockedOrganization, $user);
 
             $this->currentOrganization->runFor($lockedOrganization, function () use ($lockedOrganization, $user): void {
-                SchoolClass::query()
-                    ->whereHas('teachers', fn ($query) => $query->whereKey($user->getKey()))
-                    ->get()
-                    ->each(fn (SchoolClass $class) => $class->teachers()->detach($user));
+                // A ligação sai; o período fica no histórico da responsabilidade, terminado
+                // agora e com a razão (a ligação continua a ser a única fonte de acesso).
+                $this->teachingHistory->ending(
+                    ClassTeachingEndReason::MemberLeft,
+                    $user,
+                    fn () => SchoolClass::query()
+                        ->whereHas('teachers', fn ($query) => $query->whereKey($user->getKey()))
+                        ->get()
+                        ->each(fn (SchoolClass $class) => $class->teachers()->detach($user)),
+                );
 
                 // Os acompanhamentos terminam, nunca se apagam: ficam como história
                 // da instituição, com a autoria original (E13, D8).
