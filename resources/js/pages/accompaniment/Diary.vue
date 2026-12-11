@@ -113,7 +113,7 @@ const nothingToRegister = computed(
     <Head title="Diário de acompanhamento" />
 
     <div class="mx-auto w-full max-w-4xl space-y-2 p-4">
-        <PageHeader title="Acompanhamento" description="O diário das sessões de apoio.">
+        <PageHeader title="Educação Especial e Inclusão" description="O diário das sessões de apoio.">
             <template #actions>
                 <Button as-child variant="outline" size="sm" class="min-h-11">
                     <Link href="/acompanhamento/etiquetas" data-testid="diary-tags-link"><Tags class="size-4" aria-hidden="true" /> Etiquetas</Link>

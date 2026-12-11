@@ -25,7 +25,7 @@ function submit(): void {
 </script>
 
 <template>
-    <Head title="Acompanhamento" />
+    <Head title="Educação Especial e Inclusão" />
 
     <div class="mx-auto w-full max-w-2xl space-y-2 p-4">
         <PageHeader title="Finalidade e informação partilhada" :description="accompaniment.responsibility_label" />

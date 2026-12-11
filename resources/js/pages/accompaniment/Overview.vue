@@ -219,10 +219,10 @@ const onlyManages = computed(() => !props.hasWork && props.management !== null);
 
 <template>
     <!-- Título genérico: nenhum nome de aluno vai para o título da página. -->
-    <Head title="Acompanhamento" />
+    <Head title="Educação Especial e Inclusão" />
 
     <div class="mx-auto w-full max-w-4xl space-y-2 p-4">
-        <PageHeader title="Acompanhamento" description="O seu dia, o que ficou por registar e o que se aproxima.">
+        <PageHeader title="Educação Especial e Inclusão" description="O seu dia, o que ficou por registar e o que se aproxima.">
             <template v-if="canCreate" #actions>
                 <Button as-child class="min-h-11">
                     <Link href="/acompanhamento/novo"><Plus class="size-4" aria-hidden="true" /> Novo acompanhamento</Link>

@@ -48,7 +48,7 @@ function emptyDescription(): string {
 </script>
 
 <template>
-    <Head title="Acompanhamento" />
+    <Head title="Educação Especial e Inclusão" />
 
     <div class="mx-auto w-full max-w-3xl space-y-2 p-4">
         <PageHeader title="Pedidos" :description="personal ? 'Pedidos de colaboração preparados para enviar por fora.' : 'Pedidos de colaboração entre profissionais.'">

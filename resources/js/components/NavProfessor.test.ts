@@ -120,3 +120,32 @@ describe('NavProfessor — «em breve» só para páginas por construir', () => 
         expect(wrapper.text().match(/em breve/g)).toHaveLength(1);
     });
 });
+
+describe('NavProfessor — o módulo de Educação Especial e Inclusão', () => {
+    it('mostra o rótulo curto «EE/Inclusão» e o nome completo no título da ligação', () => {
+        currentUrl.value = '/dashboard';
+        const wrapper = mount({
+            render: () =>
+                h(SidebarProvider, { defaultOpen: true }, () =>
+                    h(NavProfessor, {
+                        section: {
+                            label: null,
+                            items: [
+                                item({
+                                    key: 'accompaniment',
+                                    label: 'EE/Inclusão',
+                                    description: 'Educação Especial e Inclusão: alunos que acompanha, medidas e adaptações.',
+                                    href: '/acompanhamento',
+                                }),
+                            ],
+                        },
+                    }),
+                ),
+        });
+
+        const link = wrapper.get('a[href="/acompanhamento"]');
+        expect(link.text()).toBe('EE/Inclusão');
+        expect(link.attributes('title')).toContain('Educação Especial e Inclusão');
+        expect(wrapper.text()).not.toContain('Acompanhamento');
+    });
+});

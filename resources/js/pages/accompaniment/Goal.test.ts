@@ -98,7 +98,7 @@ describe('accompaniment/Goal', () => {
     it('keeps the title generic and shows the three readings of each observation separately', () => {
         const wrapper = mount(Goal, { props: props() });
 
-        expect(wrapper.get('[data-head]').attributes('data-head')).toBe('Acompanhamento');
+        expect(wrapper.get('[data-head]').attributes('data-head')).toBe('Educação Especial e Inclusão');
         expect(wrapper.get('[data-testid="goal-observation-list"]').text()).toContain('75 % · Apoio total · Acima do esperado');
         expect(wrapper.text()).toContain('alvo 80 %');
     });

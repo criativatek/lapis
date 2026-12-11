@@ -234,7 +234,7 @@ function restoreReadiness(): void {
         <template v-if="readiness.can_work">
             <!-- HOJE — a régua do dia (Pro, com horário) ou, na Base, o lugar é da
                  régua do período com os acontecimentos de hoje: nada fica vazio. -->
-            <DayRuler v-if="data.day.available" :day="data.day" :now="data.context.now" :lessons-href="hasLessons ? data.week.href : (data.accompaniment?.href ?? data.week.href)" :link-label="hasLessons ? undefined : 'Abrir o Acompanhamento'" />
+            <DayRuler v-if="data.day.available" :day="data.day" :now="data.context.now" :lessons-href="hasLessons ? data.week.href : (data.accompaniment?.href ?? data.week.href)" :link-label="hasLessons ? undefined : 'Abrir Educação Especial e Inclusão'" />
             <PeriodRuler
                 v-else-if="data.period"
                 :ruler="data.period"

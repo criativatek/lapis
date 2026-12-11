@@ -43,7 +43,7 @@ describe('accompaniment/Requests', () => {
     it('keeps the title generic, marks the «Pedidos» tab and says it is not the legal procedure', () => {
         const wrapper = mount(Requests, { props: props() });
 
-        expect(wrapper.get('[data-head]').attributes('data-head')).toBe('Acompanhamento');
+        expect(wrapper.get('[data-head]').attributes('data-head')).toBe('Educação Especial e Inclusão');
         expect(wrapper.get('[data-testid="accompaniment-tabs"] [aria-current="page"]').text()).toBe('Pedidos');
         expect(wrapper.get('[data-testid="collaboration-request-notice"]').text()).toContain('Não é o procedimento de identificação');
     });

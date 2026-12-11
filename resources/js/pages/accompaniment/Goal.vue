@@ -83,7 +83,7 @@ function removeObservation(ulid: string): void {
 
 <template>
     <!-- Título genérico: nem o nome do aluno nem o texto do objetivo vão para o título. -->
-    <Head title="Acompanhamento" />
+    <Head title="Educação Especial e Inclusão" />
 
     <div class="mx-auto w-full max-w-3xl space-y-2 p-4">
         <PageHeader :title="goalTitle(goal)" :description="student.identification">

@@ -105,7 +105,7 @@ function dateLabel(value: string): string {
     <Head title="Horários e apoios" />
 
     <div class="mx-auto w-full max-w-4xl space-y-2 p-4">
-        <PageHeader title="Acompanhamento" description="Os apoios do teu horário.">
+        <PageHeader title="Educação Especial e Inclusão" description="Os apoios do teu horário.">
             <template #actions>
                 <Button class="min-h-11" data-add-support @click="add"><Plus class="size-4" aria-hidden="true" /> Novo apoio</Button>
             </template>

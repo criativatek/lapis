@@ -89,7 +89,7 @@ describe('accompaniment/Overview', () => {
     it('never puts a student in the page title', () => {
         const wrapper = mount(Overview, { props: props() });
 
-        expect(wrapper.find('[data-head]').attributes('data-head')).toBe('Acompanhamento');
+        expect(wrapper.find('[data-head]').attributes('data-head')).toBe('Educação Especial e Inclusão');
     });
 
     it('is the first tab of the area and links each accompanied student to the individual page', () => {

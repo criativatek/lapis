@@ -76,7 +76,7 @@ class AccompanimentModuleTest extends TestCase
 
         $this->actAs($user, $organization)->get('/dashboard')->assertOk()
             ->assertInertia(fn ($page) => $page
-                ->where('nav.sections', fn ($sections) => collect($sections)->flatMap(fn ($section) => $section['items'])->contains(fn ($item) => $item['key'] === 'accompaniment' && $item['label'] === 'Acompanhamento'))
+                ->where('nav.sections', fn ($sections) => collect($sections)->flatMap(fn ($section) => $section['items'])->contains(fn ($item) => $item['key'] === 'accompaniment' && $item['label'] === 'EE/Inclusão'))
                 ->where('modules', fn ($modules) => collect($modules)->contains('accompaniment')));
     }
 
