@@ -10,7 +10,9 @@ use App\Models\CollaborationRequestStatus;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Accompaniment\CollaborationRequestAccess;
+use Carbon\CarbonInterface;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -21,7 +23,10 @@ use Illuminate\Validation\ValidationException;
  *   enviado → aceite (compromisso) | indisponível (motivo) | alternativa proposta (proposta)
  *   alternativa proposta → aceite (quem pede aceita a alternativa)
  *   aceite → respondido (resposta) → concluído (intervenção concretizada)
- *   quem pede: retirar enquanto não concluído; nota de seguimento nos estados abertos
+ *   aceite → indisponível (quem assumiu desiste do compromisso; motivo obrigatório)
+ *   quem pede: retirar enquanto não concluído; nota de seguimento nos estados abertos;
+ *              alterar ou retirar o prazo enquanto o pedido não fechou (não muda o estado;
+ *              a nota do evento é uma frase determinística com o prazo anterior e o novo)
  *   externo (conta pessoal): preparado → enviado → respondido → concluído, tudo à mão
  *
  * A linha bloqueia-se durante a transição e a permissão volta a ler-se depois do bloqueio:
@@ -38,6 +43,7 @@ class TransitionCollaborationRequest
         CollaborationRequestAccess::PROPOSE_ALTERNATIVE,
         CollaborationRequestAccess::ANSWER,
         CollaborationRequestAccess::FOLLOW_UP,
+        CollaborationRequestAccess::CANCEL_COMMITMENT,
     ];
 
     public function __construct(
@@ -45,20 +51,29 @@ class TransitionCollaborationRequest
         protected AuditLog $audit,
     ) {}
 
-    public function apply(CollaborationRequest $request, User $actor, string $action, ?string $note, ?Accompaniment $completedWith = null): CollaborationRequest
+    /**
+     * @param  CarbonInterface|null  $dueOn  só em `change_due`: o prazo novo, ou nulo para o retirar
+     */
+    public function apply(CollaborationRequest $request, User $actor, string $action, ?string $note, ?Accompaniment $completedWith = null, ?CarbonInterface $dueOn = null): CollaborationRequest
     {
         $note = $note === null || trim($note) === '' ? null : trim($note);
+
+        // Alterar o prazo não leva texto livre: a nota do evento compõe-se aqui, das datas.
+        if ($action === CollaborationRequestAccess::CHANGE_DUE) {
+            $note = null;
+        }
 
         if ($note === null && in_array($action, self::NOTE_REQUIRED, true)) {
             throw ValidationException::withMessages(['note' => (string) match ($action) {
                 CollaborationRequestAccess::UNAVAILABLE => __('Indique o motivo da indisponibilidade.'),
                 CollaborationRequestAccess::PROPOSE_ALTERNATIVE => __('Descreva a alternativa que propõe.'),
                 CollaborationRequestAccess::ANSWER => __('Escreva a resposta.'),
+                CollaborationRequestAccess::CANCEL_COMMITMENT => __('Indique o motivo por que cancela o compromisso.'),
                 default => __('Escreva a nota de seguimento.'),
             }]);
         }
 
-        return DB::transaction(function () use ($request, $actor, $action, $note, $completedWith): CollaborationRequest {
+        return DB::transaction(function () use ($request, $actor, $action, $note, $completedWith, $dueOn): CollaborationRequest {
             /** @var CollaborationRequest $locked */
             $locked = CollaborationRequest::query()->whereKey($request->getKey())->lockForUpdate()->firstOrFail();
 
@@ -86,6 +101,25 @@ class TransitionCollaborationRequest
                 $changes['completed_accompaniment_id'] = $completedWith->getKey();
             }
 
+            if ($action === CollaborationRequestAccess::CHANGE_DUE) {
+                $previous = $locked->due_on?->toDateString();
+                $new = $dueOn?->toDateString();
+
+                if ($previous === $new) {
+                    throw ValidationException::withMessages(['due_on' => (string) ($new === null
+                        ? __('Este pedido já não tem prazo.')
+                        : __('O prazo indicado é o que o pedido já tem.'))]);
+                }
+
+                // «Hoje» é o dia da organização do pedido, relido com a linha bloqueada.
+                if ($new !== null && $new < $locked->organization->today()->toDateString()) {
+                    throw ValidationException::withMessages(['due_on' => (string) __('O prazo não pode ser anterior a hoje.')]);
+                }
+
+                $changes['due_on'] = $new;
+                $note = $this->dueChangeNote($previous, $new);
+            }
+
             if ($to !== $from) {
                 $changes['status'] = $to;
                 $changes['status_changed_at'] = now();
@@ -109,23 +143,45 @@ class TransitionCollaborationRequest
             ])->save();
 
             $this->audit->record(
-                $action === CollaborationRequestAccess::FOLLOW_UP ? 'collaboration_request.followed_up' : 'collaboration_request.transitioned',
+                match ($action) {
+                    CollaborationRequestAccess::FOLLOW_UP => 'collaboration_request.followed_up',
+                    CollaborationRequestAccess::CHANGE_DUE => 'collaboration_request.due_changed',
+                    default => 'collaboration_request.transitioned',
+                },
                 $locked,
                 causer: $actor,
-                summary: $action === CollaborationRequestAccess::FOLLOW_UP
-                    ? __('Nota de seguimento num pedido de colaboração.')
-                    : __('Estado de um pedido de colaboração alterado.'),
+                summary: match ($action) {
+                    CollaborationRequestAccess::FOLLOW_UP => __('Nota de seguimento num pedido de colaboração.'),
+                    CollaborationRequestAccess::CHANGE_DUE => __('Prazo de um pedido de colaboração alterado.'),
+                    default => __('Estado de um pedido de colaboração alterado.'),
+                },
                 properties: [
                     'action' => $action,
                     'from' => $from->value,
                     'to' => $to->value,
-                    'has_note' => $note !== null,
+                    // Só texto escrito por alguém conta como nota: a frase do prazo é derivada.
+                    'has_note' => $action !== CollaborationRequestAccess::CHANGE_DUE && $note !== null,
                     'completed_accompaniment_id' => $changes['completed_accompaniment_id'] ?? null,
+                    ...($action === CollaborationRequestAccess::CHANGE_DUE ? ['has_due_on' => $locked->due_on !== null] : []),
                 ],
             );
 
             return $locked;
         });
+    }
+
+    /**
+     * A nota de um evento `due_changed`: determinística, só com as datas (dia/mês/ano).
+     */
+    private function dueChangeNote(?string $previous, ?string $new): string
+    {
+        $format = fn (string $date): string => Carbon::createFromFormat('!Y-m-d', $date)?->format('d/m/Y') ?? $date;
+
+        return (string) match (true) {
+            $previous === null => __('Prazo definido: :new.', ['new' => $format((string) $new)]),
+            $new === null => __('Prazo retirado (era :previous).', ['previous' => $format($previous)]),
+            default => __('Prazo alterado de :previous para :new.', ['previous' => $format($previous), 'new' => $format($new)]),
+        };
     }
 
     /**
@@ -143,6 +199,8 @@ class TransitionCollaborationRequest
             CollaborationRequestAccess::WITHDRAW => [CollaborationRequestStatus::Withdrawn, CollaborationRequestEventType::Withdrawn],
             CollaborationRequestAccess::MARK_SENT => [CollaborationRequestStatus::Sent, CollaborationRequestEventType::MarkedSent],
             CollaborationRequestAccess::FOLLOW_UP => [$from, CollaborationRequestEventType::FollowUp],
+            CollaborationRequestAccess::CANCEL_COMMITMENT => [CollaborationRequestStatus::Unavailable, CollaborationRequestEventType::CommitmentCancelled],
+            CollaborationRequestAccess::CHANGE_DUE => [$from, CollaborationRequestEventType::DueChanged],
             default => throw new \InvalidArgumentException("Ação desconhecida: {$action}"),
         };
     }

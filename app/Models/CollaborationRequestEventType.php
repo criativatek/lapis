@@ -5,6 +5,10 @@ namespace App\Models;
 /**
  * Cada transição de um pedido de colaboração é um evento, com autor, hora e uma nota
  * opcional cifrada. `follow_up` é a nota de seguimento de quem pede: não muda o estado.
+ *
+ * `commitment_cancelled` é quem assumiu a desistir do compromisso (aceite → indisponível,
+ * com o motivo); `due_changed` é quem pede a alterar ou a retirar o prazo — não muda o
+ * estado, e a nota é uma frase determinística com o prazo anterior e o novo.
  */
 enum CollaborationRequestEventType: string
 {
@@ -18,6 +22,8 @@ enum CollaborationRequestEventType: string
     case Completed = 'completed';
     case Withdrawn = 'withdrawn';
     case FollowUp = 'follow_up';
+    case CommitmentCancelled = 'commitment_cancelled';
+    case DueChanged = 'due_changed';
 
     public function label(): string
     {
@@ -32,6 +38,8 @@ enum CollaborationRequestEventType: string
             self::Completed => __('Concluído'),
             self::Withdrawn => __('Retirado'),
             self::FollowUp => __('Nota de seguimento'),
+            self::CommitmentCancelled => __('Compromisso cancelado'),
+            self::DueChanged => __('Prazo alterado'),
         };
     }
 }

@@ -10,6 +10,7 @@ use App\Models\CollaborationRequestEvent;
 use App\Models\CollaborationRequestEventType;
 use App\Models\CollaborationRequestKind;
 use App\Models\CollaborationRequestStatus;
+use App\Models\Instrument;
 use App\Models\Intervention;
 use App\Models\SchoolClass;
 use App\Models\Student;
@@ -32,7 +33,7 @@ class CreateCollaborationRequest
     public function __construct(protected AuditLog $audit) {}
 
     /**
-     * @param  array{kind: CollaborationRequestKind, purpose: string, observations: ?string, strategies_tried: ?string, due_on: ?string, recipient_type: CollaborationRecipientType, recipient: ?User, recipient_responsibility: ?AccompanimentResponsibility, external_recipient: ?string, intervention: ?Intervention}  $data
+     * @param  array{kind: CollaborationRequestKind, purpose: string, observations: ?string, strategies_tried: ?string, due_on: ?string, recipient_type: CollaborationRecipientType, recipient: ?User, recipient_responsibility: ?AccompanimentResponsibility, external_recipient: ?string, intervention: ?Intervention, instrument?: ?Instrument}  $data
      */
     public function create(Student $student, SchoolClass|Accompaniment $context, User $requester, array $data): CollaborationRequest
     {
@@ -48,6 +49,7 @@ class CreateCollaborationRequest
                 'context_class_id' => $context instanceof SchoolClass ? $context->getKey() : null,
                 'context_accompaniment_id' => $context instanceof Accompaniment ? $context->getKey() : null,
                 'intervention_id' => $data['intervention']?->getKey(),
+                'instrument_id' => ($data['instrument'] ?? null)?->getKey(),
                 'kind' => $data['kind'],
                 'recipient_type' => $data['recipient_type'],
                 'recipient_id' => $data['recipient']?->getKey(),
@@ -86,6 +88,8 @@ class CreateCollaborationRequest
                     'student_id' => $student->getKey(),
                     'has_due_on' => $data['due_on'] !== null,
                     'from_measure' => $data['intervention'] !== null,
+                    'from_instrument' => ($data['instrument'] ?? null) !== null,
+                    'instrument_id' => ($data['instrument'] ?? null)?->getKey(),
                 ],
             );
 

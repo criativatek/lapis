@@ -35,6 +35,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $context_class_id
  * @property int|null $context_accompaniment_id
  * @property int|null $intervention_id
+ * @property int|null $instrument_id
  * @property CollaborationRequestKind $kind
  * @property CollaborationRecipientType $recipient_type
  * @property int|null $recipient_id
@@ -142,6 +143,16 @@ class CollaborationRequest extends Model
     public function intervention(): BelongsTo
     {
         return $this->belongsTo(Intervention::class);
+    }
+
+    /**
+     * O elemento de avaliação de onde o pedido partiu (opcional). Só quem pede o lê.
+     *
+     * @return BelongsTo<Instrument, $this>
+     */
+    public function instrument(): BelongsTo
+    {
+        return $this->belongsTo(Instrument::class);
     }
 
     /**

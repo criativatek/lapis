@@ -17,7 +17,16 @@ export type RequestAction =
     | 'follow_up'
     | 'mark_sent'
     | 'mark_answered'
-    | 'mark_completed';
+    | 'mark_completed'
+    | 'cancel_commitment'
+    | 'change_due';
+
+/**
+ * O prazo como pendência DERIVADA (calculada no servidor com o dia da organização, só em
+ * pedidos que ainda não fecharam): ultrapassado, hoje, ou nos próximos 7 dias. Não há
+ * lembretes: é só uma etiqueta.
+ */
+export type RequestDeadline = { state: 'overdue' | 'today' | 'soon'; days: number; label: string };
 
 export type RequestRow = {
     ulid: string;
@@ -30,6 +39,7 @@ export type RequestRow = {
     context_label: string;
     counterpart: string;
     due_on: string | null;
+    deadline?: RequestDeadline | null;
     created_on: string;
     external: boolean;
     awaiting_me: boolean;
@@ -62,9 +72,14 @@ export type RequestDetail = {
     observations: string | null;
     strategies_tried: string | null;
     due_on: string | null;
+    deadline?: RequestDeadline | null;
+    /** O dia da organização: o mínimo de um prazo novo. */
+    today?: string;
     created_at: string;
     is_requester: boolean;
     measure: { label: string | null } | null;
+    /** O elemento de avaliação de onde o pedido partiu: só para quem pede; a ligação só enquanto o puder abrir. */
+    instrument?: { label: string; href: string | null } | null;
     completed_with: string | null;
     events: RequestEvent[];
     actions: RequestAction[];
@@ -84,8 +99,17 @@ export const PHASES: Record<RequestPhase, { label: string; tone: string }> = {
     closed: { label: 'Encerrado', tone: 'border-border bg-muted text-muted-foreground' },
 };
 
-/** O texto de cada gesto e se pede (ou exige) uma nota. */
-export const ACTIONS: Record<RequestAction, { label: string; note: 'required' | 'optional' | 'none'; noteLabel: string; tone: 'primary' | 'outline' | 'danger' }> = {
+export const DEADLINE_TONES: Record<RequestDeadline['state'], string> = {
+    overdue: 'border-red-300 bg-red-50 text-red-900 dark:border-red-800 dark:bg-red-950 dark:text-red-100',
+    today: 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100',
+    soon: 'border-border bg-muted text-foreground',
+};
+
+/**
+ * O texto de cada gesto e se pede (ou exige) uma nota. `date` é o gesto de alterar o prazo:
+ * pede uma data (vazia para o retirar) e nenhum texto.
+ */
+export const ACTIONS: Record<RequestAction, { label: string; note: 'required' | 'optional' | 'none' | 'date'; noteLabel: string; tone: 'primary' | 'outline' | 'danger' }> = {
     accept: { label: 'Aceitar', note: 'optional', noteLabel: 'Nota (opcional): o que se compromete a fazer, quando', tone: 'primary' },
     unavailable: { label: 'Indicar indisponibilidade', note: 'required', noteLabel: 'Motivo', tone: 'outline' },
     propose_alternative: { label: 'Propor alternativa', note: 'required', noteLabel: 'A alternativa que propõe', tone: 'outline' },
@@ -97,6 +121,8 @@ export const ACTIONS: Record<RequestAction, { label: string; note: 'required' | 
     mark_sent: { label: 'Marcar como enviado', note: 'optional', noteLabel: 'Nota (opcional): como e quando enviou', tone: 'primary' },
     mark_answered: { label: 'Registar a resposta recebida', note: 'optional', noteLabel: 'Resposta recebida (opcional)', tone: 'primary' },
     mark_completed: { label: 'Marcar como concluído', note: 'optional', noteLabel: 'Nota (opcional)', tone: 'outline' },
+    cancel_commitment: { label: 'Cancelar o compromisso', note: 'required', noteLabel: 'Motivo (quem pediu vai lê-lo)', tone: 'danger' },
+    change_due: { label: 'Alterar o prazo', note: 'date', noteLabel: 'Novo prazo (deixe vazio para retirar o prazo)', tone: 'outline' },
 };
 
 export function shortDate(value: string): string {

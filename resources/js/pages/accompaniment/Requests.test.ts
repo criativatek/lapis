@@ -91,4 +91,18 @@ describe('accompaniment/Requests', () => {
 
         expect(wrapper.text()).toContain('Sem pedidos');
     });
+
+    it('labels a deadline that is near or past, and nothing on the other rows', () => {
+        const wrapper = mount(Requests, {
+            props: props({
+                requests: [
+                    row({ deadline: { state: 'overdue', days: -1, label: 'Prazo ultrapassado' } }),
+                    row({ ulid: 'req-2', deadline: { state: 'soon', days: 3, label: 'Prazo em 3 dias' } }),
+                    row({ ulid: 'req-3', deadline: null }),
+                ],
+            }),
+        });
+
+        expect(wrapper.findAll('[data-testid="request-deadline"]').map((label) => label.text())).toEqual(['Prazo ultrapassado', 'Prazo em 3 dias']);
+    });
 });

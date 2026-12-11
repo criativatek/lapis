@@ -10,6 +10,7 @@ use App\Models\EnrollmentStatus;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -58,11 +59,21 @@ final class CollaborationRequestAccess
 
     public const MARK_COMPLETED = 'mark_completed';
 
+    /** Quem assumiu desiste do compromisso (aceite → indisponível, com o motivo). */
+    public const CANCEL_COMMITMENT = 'cancel_commitment';
+
+    /** Quem pede altera ou retira o prazo de um pedido que ainda não fechou. */
+    public const CHANGE_DUE = 'change_due';
+
     /** @var list<string> */
     public const ACTIONS = [
         self::ACCEPT, self::UNAVAILABLE, self::PROPOSE_ALTERNATIVE, self::ANSWER, self::COMPLETE,
         self::ACCEPT_ALTERNATIVE, self::WITHDRAW, self::FOLLOW_UP, self::MARK_SENT, self::MARK_ANSWERED, self::MARK_COMPLETED,
+        self::CANCEL_COMMITMENT, self::CHANGE_DUE,
     ];
+
+    /** Quantos dias à frente um prazo conta como «a chegar» (etiqueta e pendência). */
+    public const DUE_SOON_DAYS = 7;
 
     // ------------------------------------------------------------ criar
 
@@ -74,17 +85,38 @@ final class CollaborationRequestAccess
      */
     public function contextClasses(User $user, Student $student): Collection
     {
-        return SchoolClass::query()
-            ->whereNull('archived_at')
-            ->whereHas('teachers', fn (Builder $teachers) => $teachers
-                ->whereKey($user->getKey())
-                ->where('class_teachers.role', '!=', 'observer'))
+        return $this->requestableClasses($user)
             ->whereHas('enrollments', fn (Builder $enrollments) => $enrollments
                 ->where('student_id', $student->getKey())
                 ->where('status', EnrollmentStatus::Active))
             ->with('subject:id,name')
             ->orderBy('label')
             ->get();
+    }
+
+    /**
+     * As turmas que podem ser contexto de um pedido deste utilizador: não arquivadas e
+     * lecionadas por ele SEM ser observador. (Falta o aluno: inscrição ativa nela.)
+     *
+     * @return Builder<SchoolClass>
+     */
+    private function requestableClasses(User $user): Builder
+    {
+        return SchoolClass::query()
+            ->whereNull('archived_at')
+            ->whereHas('teachers', fn (Builder $teachers) => $teachers
+                ->whereKey($user->getKey())
+                ->where('class_teachers.role', '!=', 'observer'));
+    }
+
+    /**
+     * Esta turma pode ser o contexto de um pedido deste utilizador sobre um aluno com
+     * inscrição ATIVA nela? A mesma regra de `contextClasses`, sem o aluno — para decidir
+     * de uma vez as sugestões de um elemento de avaliação (uma consulta, não uma por aluno).
+     */
+    public function mayRequestInClass(User $user, SchoolClass $class): bool
+    {
+        return $this->requestableClasses($user)->whereKey($class->getKey())->exists();
     }
 
     /**
@@ -233,6 +265,11 @@ final class CollaborationRequestAccess
                 }
             }
 
+            // O prazo é de quem pede: altera-se ou retira-se enquanto o pedido não fechou.
+            if (! $status->isClosed()) {
+                $actions[] = self::CHANGE_DUE;
+            }
+
             if (! in_array($status, [CollaborationRequestStatus::Completed, CollaborationRequestStatus::Withdrawn], true)) {
                 $actions[] = self::WITHDRAW;
             }
@@ -249,7 +286,8 @@ final class CollaborationRequestAccess
         }
 
         if ($status === CollaborationRequestStatus::Accepted && $this->assigneeHolds($user, $request)) {
-            return [self::ANSWER];
+            // Responder, ou desistir do compromisso (com o motivo): o pedido fecha como indisponível.
+            return [self::ANSWER, self::CANCEL_COMMITMENT];
         }
 
         if ($status === CollaborationRequestStatus::Answered && $this->assigneeHolds($user, $request)) {
@@ -312,7 +350,23 @@ final class CollaborationRequestAccess
         $alternatives = CollaborationRequest::query()
             ->where('status', CollaborationRequestStatus::AlternativeProposed->value)
             ->where('requester_id', $user->getKey())
-            ->where(fn (Builder $context) => $context
+            ->where($this->requesterContextHolds($user))
+            ->count();
+
+        return $toAnswer + $alternatives;
+    }
+
+    /**
+     * «O contexto de quem pede continua a valer», como condição de consulta (a mesma regra
+     * de `contextHolds`): o acompanhamento do pedido continua vigente e é dele, ou ainda
+     * leciona a turma sem ser observador.
+     *
+     * @return \Closure(Builder<CollaborationRequest>): void
+     */
+    private function requesterContextHolds(User $user): \Closure
+    {
+        return function (Builder $context) use ($user): void {
+            $context
                 ->whereExists(Accompaniment::query()
                     ->select(DB::raw(1))
                     ->current()
@@ -323,10 +377,43 @@ final class CollaborationRequestAccess
                     ->select(DB::raw(1))
                     ->whereColumn('class_teachers.class_id', 'collaboration_requests.context_class_id')
                     ->where('class_teachers.user_id', $user->getKey())
-                    ->where('class_teachers.role', '!=', 'observer')))
+                    ->where('class_teachers.role', '!=', 'observer'));
+        };
+    }
+
+    /**
+     * OS PRAZOS COMO PENDÊNCIA DERIVADA (só números, nunca conteúdo nem alunos; nada se
+     * guarda, nada se envia): os COMPROMISSOS que o utilizador assumiu (`accepted`,
+     * `answered`) e em que ainda pode agir, com o prazo ultrapassado ou nos próximos
+     * DUE_SOON_DAYS dias; e os pedidos DELE ainda abertos (contexto em vigor) com o prazo
+     * ultrapassado. Não entra na contagem da navegação (`awaitingCount`).
+     *
+     * @return array{commitments: int, overdue_sent: int}
+     */
+    public function deadlineCounts(User $user, CarbonInterface $today): array
+    {
+        $commitments = CollaborationRequest::query()
+            ->where('assignee_id', $user->getKey())
+            ->whereIn('status', [CollaborationRequestStatus::Accepted->value, CollaborationRequestStatus::Answered->value])
+            ->whereNotNull('due_on')
+            ->whereDate('due_on', '<=', $today->copy()->addDays(self::DUE_SOON_DAYS)->toDateString())
+            ->where(fn (Builder $holds) => $holds
+                ->where('recipient_type', '!=', CollaborationRecipientType::Accompaniers->value)
+                ->orWhereExists($this->holdingAccompaniment($user)))
             ->count();
 
-        return $toAnswer + $alternatives;
+        $overdueSent = CollaborationRequest::query()
+            ->where('requester_id', $user->getKey())
+            ->whereNotIn('status', array_map(
+                fn (CollaborationRequestStatus $status): string => $status->value,
+                array_values(array_filter(CollaborationRequestStatus::cases(), fn (CollaborationRequestStatus $status): bool => $status->isClosed())),
+            ))
+            ->whereNotNull('due_on')
+            ->whereDate('due_on', '<', $today->toDateString())
+            ->where($this->requesterContextHolds($user))
+            ->count();
+
+        return ['commitments' => $commitments, 'overdue_sent' => $overdueSent];
     }
 
     // ------------------------------------------------------------ a responsabilidade

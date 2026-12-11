@@ -464,7 +464,7 @@ class AccompanimentAiExclusionTest extends TestCase
 
         foreach ([app_path('Services/Ai'), app_path('Support/Privacy')] as $root) {
             foreach (File::allFiles($root) as $file) {
-                if (preg_match('/CollaborationRequest|collaboration_request|CollaborationRecipient|external_recipient|strategies_tried/', (string) file_get_contents($file->getPathname())) === 1) {
+                if (preg_match('/CollaborationRequest|collaboration_request|CollaborationRecipient|external_recipient|strategies_tried|ElementCollaboration|forClassWithEnrollments/', (string) file_get_contents($file->getPathname())) === 1) {
                     $offenders[] = $file->getPathname();
                 }
             }

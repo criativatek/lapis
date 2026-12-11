@@ -156,8 +156,8 @@ class StudentAnchoredMeasuresPortabilityTest extends TestCase
     {
         $backup = $this->backupJson($this->backupUpload());
 
-        $this->assertSame(43, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(43, $backup['schema_version']);
+        $this->assertSame(44, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(44, $backup['schema_version']);
         $row = $backup['accompaniments'][0]['measures'][0];
         $this->assertSame($this->measure->ulid, $row['ulid']);
         $this->assertSame(self::GUIDANCE, $row['class_guidance']);

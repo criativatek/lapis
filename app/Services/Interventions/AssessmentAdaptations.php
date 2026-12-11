@@ -80,6 +80,33 @@ class AssessmentAdaptations
         bool $respectReportFlag = false,
         bool $elementDated = false,
     ): array {
+        $detailed = $this->forClassWithEnrollments($class, $on, $respectReportFlag, $elementDated);
+
+        return [
+            'count' => $detailed['count'],
+            'students' => array_map(fn (array $row): array => [
+                'number' => $row['number'],
+                'name' => $row['name'],
+                'adaptations' => $row['adaptations'],
+            ], $detailed['students']),
+            'class_wide' => $detailed['class_wide'],
+        ];
+    }
+
+    /**
+     * A mesma leitura de `forClass`, com a inscrição e o aluno de cada linha — para quem,
+     * NO SERVIDOR, precisa de decidir algo por aluno (a sugestão de pedido de colaboração
+     * no elemento de avaliação, §10.23). Estas chaves internas nunca vão para a página:
+     * quem as usa escolhe o que serve.
+     *
+     * @return array{count: int, students: list<array{number: int|null, name: string, adaptations: list<string>, enrollment_id: int, student_id: int, student_ulid: string}>, class_wide: list<string>}
+     */
+    public function forClassWithEnrollments(
+        SchoolClass $class,
+        ?CarbonInterface $on = null,
+        bool $respectReportFlag = false,
+        bool $elementDated = false,
+    ): array {
         [$byEnrollment, $classWide] = $this->collect($class, $on, $respectReportFlag, $elementDated);
 
         if ($byEnrollment === [] && $classWide === []) {
@@ -102,6 +129,9 @@ class AssessmentAdaptations
                 'number' => $enrollment->class_number,
                 'name' => (string) ($enrollment->student->identity->display_name ?? __('(sem identidade)')),
                 'adaptations' => $this->sorted(array_map('strval', array_keys($byEnrollment[$enrollment->id]))),
+                'enrollment_id' => (int) $enrollment->id,
+                'student_id' => (int) $enrollment->student_id,
+                'student_ulid' => (string) $enrollment->student->ulid,
             ];
         }
 

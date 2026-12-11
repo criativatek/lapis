@@ -97,6 +97,11 @@ class CollaborationRequestRouteMatrixTest extends TestCase
             'store' => ['POST', "/acompanhamento/alunos/{$stu}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->unrelated->id])],
             'show member' => ['GET', "/acompanhamento/pedidos/{$this->toMember->ulid}", []],
             'show holders' => ['GET', "/acompanhamento/pedidos/{$this->toHolders->ulid}", []],
+            // Os gestos da 0.239.0, na mesma rota e ANTES de alguém aceitar (o pedido está `sent`):
+            // alterar o prazo é de quem pede; cancelar o compromisso é de quem o assumiu, e ainda
+            // ninguém assumiu — 403 às partes, 404 a quem não é parte.
+            'change due member' => ['POST', "/acompanhamento/pedidos/{$this->toMember->ulid}/eventos", ['action' => 'change_due', 'due_on' => '2026-10-28']],
+            'cancel member' => ['POST', "/acompanhamento/pedidos/{$this->toMember->ulid}/eventos", ['action' => 'cancel_commitment', 'note' => 'Motivo fictício.']],
             'accept member' => ['POST', "/acompanhamento/pedidos/{$this->toMember->ulid}/eventos", ['action' => 'accept']],
             'accept holders' => ['POST', "/acompanhamento/pedidos/{$this->toHolders->ulid}/eventos", ['action' => 'accept']],
         ];
@@ -154,6 +159,7 @@ class CollaborationRequestRouteMatrixTest extends TestCase
         $this->assertMatrix($this->coTeacher, $this->school, [
             'create' => 200, 'store' => 302,
             'show member' => 404, 'show holders' => 404, 'accept member' => 404, 'accept holders' => 404,
+            'change due member' => 404, 'cancel member' => 404,
         ]);
     }
 
@@ -163,7 +169,9 @@ class CollaborationRequestRouteMatrixTest extends TestCase
         $this->assertMatrix($this->requester, $this->school, [
             'create' => 200, 'store' => 302,
             'show member' => 200, 'show holders' => 200, 'accept member' => 403, 'accept holders' => 403,
+            'change due member' => 302, 'cancel member' => 403,
         ]);
+        $this->assertSame('2026-10-28', $this->fresh($this->school, $this->toMember)->due_on?->toDateString());
     }
 
     #[Test]
@@ -172,6 +180,7 @@ class CollaborationRequestRouteMatrixTest extends TestCase
         $this->assertMatrix($this->recipient, $this->school, [
             'create' => 404, 'store' => 404,
             'show member' => 200, 'show holders' => 404, 'accept member' => 302, 'accept holders' => 404,
+            'change due member' => 403, 'cancel member' => 403,
         ]);
 
         // Being the recipient opens nothing else about the student.
@@ -188,6 +197,7 @@ class CollaborationRequestRouteMatrixTest extends TestCase
         $this->assertMatrix($this->holder, $this->school, [
             'create' => 200, 'store' => 302,
             'show member' => 404, 'show holders' => 200, 'accept member' => 404, 'accept holders' => 302,
+            'change due member' => 404, 'cancel member' => 404,
         ]);
     }
 
