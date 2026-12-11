@@ -94,3 +94,29 @@ describe('NavProfessor — prioridade de «Aulas e Sumários»', () => {
         expect(lessons.attributes('tabindex')).toBeUndefined();
     });
 });
+
+describe('NavProfessor — «em breve» só para páginas por construir', () => {
+    it('um link sem contador não ganha a cópia inativa «em breve»', () => {
+        const wrapper = menu('/dashboard');
+
+        expect(wrapper.findAll('a')).toHaveLength(2);
+        expect(wrapper.text()).not.toContain('em breve');
+        expect(wrapper.findAll('[aria-disabled="true"]')).toHaveLength(0);
+    });
+
+    it('uma entrada sem página aparece uma vez, inativa e marcada «em breve»', () => {
+        currentUrl.value = '/dashboard';
+        const wrapper = mount({
+            render: () =>
+                h(SidebarProvider, { defaultOpen: true }, () =>
+                    h(NavProfessor, {
+                        section: { label: null, items: [item({ key: 'later', label: 'Mais tarde', href: null, built: false })] },
+                    }),
+                ),
+        });
+
+        expect(wrapper.findAll('a')).toHaveLength(0);
+        expect(wrapper.findAll('[aria-disabled="true"]')).toHaveLength(1);
+        expect(wrapper.text().match(/em breve/g)).toHaveLength(1);
+    });
+});

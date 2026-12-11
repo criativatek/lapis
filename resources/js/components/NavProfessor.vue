@@ -128,8 +128,12 @@ const priorityClasses =
                     :data-testid="`nav-badge-${item.key}`"
                     >{{ badge(item) }}</SidebarMenuBadge
                 >
+                <!-- `v-if`, NOT `v-else`: the badge above sits between the two
+                     buttons, so a `v-else` here would pair with the badge and
+                     draw the inert copy under every link without a badge (the
+                     duplicated menu of 0.238.0). -->
                 <SidebarMenuButton
-                    v-else
+                    v-if="!item.href"
                     :tooltip="`${hint(item)} — em breve`"
                     class="cursor-default opacity-55"
                     aria-disabled="true"
