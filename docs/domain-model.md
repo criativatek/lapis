@@ -1178,6 +1178,10 @@ no número de alunos.
   linha do Diário (`SupportDiaryPresenter::enrichSupports`) para as sessões dos apoios com
   participantes e abrem o mesmo registo, pelo mesmo pedido (`/acompanhamento/diario/sessoes`).
   As restantes atividades não mudam; sem o módulo nada disto vai no payload.
+- **Prazos dos pedidos de colaboração** (0.239.0; §10.23). Em «Prazos e pendências», uma linha **só com
+  contagem** para os compromissos do utilizador com o prazo nos próximos 7 dias ou ultrapassado, e outra para os
+  pedidos seus, ainda abertos, com o prazo ultrapassado — nunca alunos nem texto. Aparecem também a quem não
+  acompanha ninguém (um professor que pede a partir de uma turma). Sem lembretes.
 - Nenhuma métrica de volume, nenhuma pontuação, nenhuma comparação.
 
 ### 10.14 Medidas independentes da turma (E13, incremento F)
@@ -2054,22 +2058,27 @@ lista e de cada pedido, em linguagem neutra.
 | Compromisso | `accepted`, `answered` |
 | Intervenção concretizada | `completed` (pode referir um acompanhamento de quem concluiu; nunca o cria) |
 
-**Esquema** (`2026_12_24_000100_create_collaboration_requests_tables`, aditiva):
+**Esquema** (`2026_12_24_000100_create_collaboration_requests_tables`, aditiva; a 0.239.0 acrescenta
+`instrument_id` e dois tipos de evento com `2026_12_27_000200_link_collaboration_requests_to_instruments`, também
+aditiva):
 
 | Tabela / coluna | Notas |
 |---|---|
 | `collaboration_requests` | `organization_id`, `student_id`, `requester_id`, todas `restrict`. |
 | `context_class_id` / `context_accompaniment_id` | O contexto: **exatamente um** (`CHECK` em MySQL). A turma que quem pede leciona **sem ser observador** (não arquivada, com o aluno inscrito e ativo), ou o seu acompanhamento **vigente** do aluno. |
 | `intervention_id` | Opcional: a medida de onde o pedido partiu (só a vê quem pede). |
+| `instrument_id` | Opcional (0.239.0): o **elemento de avaliação** de onde o pedido partiu. Só o vê quem pede — quem recebe lê apenas o que quem pede escreveu. Chave para `instruments` com `nullOnDelete`: eliminar um elemento nunca é bloqueado por um pedido (o pedido fica, sem a ligação; um elemento no lixo deixa simplesmente de aparecer no pedido). |
 | `kind` | `CollaborationRequestKind`: observação, consultoria, apoio, colaboração, apreciação de necessidades pedagógicas, articulação para aplicação de adaptações à avaliação. `CHECK`. |
 | `recipient_type` | `member` (um membro nomeado, `recipient_id`), `accompaniers` (a **responsabilidade competente**, `recipient_responsibility` ou qualquer uma) ou `external` (só numa conta pessoal, `external_recipient` cifrado). `CHECK` de coerência. |
 | `assignee_id` | Quem respondeu e assumiu o pedido. |
 | `purpose`, `observations`, `strategies_tried`, `external_recipient` | Texto livre **cifrado** (`encrypted`). A finalidade é obrigatória na aplicação; a coluna aceita `NULL` porque o encerramento de uma conta pessoal a elimina. |
-| `due_on`, `status`, `status_changed_at`, `completed_accompaniment_id` | Prazo pretendido (não anterior a hoje, dia da organização), estado (`CHECK`), quando mudou, e o acompanhamento referido na conclusão. |
-| `collaboration_request_events` | Um por transição e por nota de seguimento: `type`, `from_status`, `to_status`, `actor_id` (o autor; vazio só num restauro sem autor identificado), `note` **cifrada**, `occurred_at`. Nunca se edita nem se apaga. Chave do pedido `restrict`. |
+| `due_on`, `status`, `status_changed_at`, `completed_accompaniment_id` | Prazo pretendido (não anterior a hoje, dia da organização; quem pede pode alterá-lo ou retirá-lo enquanto o pedido não fecha), estado (`CHECK`), quando mudou, e o acompanhamento referido na conclusão. |
+| `collaboration_request_events` | Um por transição, por nota de seguimento e por alteração do prazo: `type` (lista fechada, `CHECK`; a 0.239.0 acrescenta `commitment_cancelled` e `due_changed`), `from_status`, `to_status`, `actor_id` (o autor; vazio só num restauro sem autor identificado), `note` **cifrada**, `occurred_at`. Nunca se edita nem se apaga. Chave do pedido `restrict`. |
 
 A reversão recusa-se com pedidos gravados (rollback só de código); está na lista `$later` de
-`AccompanimentMigrationTest`.
+`AccompanimentMigrationTest`. A migração da 0.239.0 também lá está, e a sua reversão recusa-se enquanto houver
+pedidos ligados a um elemento ou eventos dos dois tipos novos (a lista antiga não os aceitaria); sem eles, retira a
+coluna e repõe a `CHECK` anterior.
 
 **A responsabilidade competente — a definição mais pequena coerente.** Não há papéis nem equipas. Um pedido a
 `accompaniers` chega a **quem acompanha hoje o aluno** (`Accompaniment::scopeCurrent`) com a responsabilidade
@@ -2091,14 +2100,56 @@ relida depois do bloqueio):
 | `sent` | propor alternativa | destinatário | `alternative_proposed` | **obrigatória** (a proposta) |
 | `alternative_proposed` | aceitar a alternativa | quem pede | `accepted` | opcional |
 | `accepted` | responder | quem assumiu | `answered` | **obrigatória** (a resposta) |
+| `accepted` | cancelar o compromisso | quem assumiu | `unavailable` | **obrigatória** (motivo); evento `commitment_cancelled` — quem pede vê-o na lista e no histórico |
 | `answered` | concluir | quem assumiu | `completed` | opcional; pode referir um acompanhamento **vigente** de quem conclui ao mesmo aluno |
 | qualquer exceto `completed`/`withdrawn` | retirar | quem pede | `withdrawn` | opcional |
 | `sent`, `alternative_proposed`, `accepted`, `answered` | nota de seguimento | quem pede | (não muda) | **obrigatória** |
+| qualquer que não esteja fechado (também `prepared` e os externos) | alterar ou retirar o prazo | quem pede | (não muda) | sem texto livre: evento `due_changed` com uma frase **determinística** («Prazo alterado de … para …», «Prazo definido: …», «Prazo retirado (era …)»), que as duas partes leem no histórico |
 | `prepared` → `sent` → `answered` → `completed` | marcar enviado / resposta recebida / concluído | quem pede (externo) | | opcional |
+
+Cancelar o compromisso só existe em `accepted`: depois de respondido, conclui-se. O prazo novo não pode ser
+anterior a hoje (dia da organização, relido com a linha bloqueada) nem igual ao que o pedido já tem; o resto do
+conteúdo continua a não se editar. Os dois gestos passam pela mesma rota e pelas mesmas regras — 404 a quem não é
+parte, 403 com o motivo a quem é parte e não o pode fazer agora — e quem deixou de lecionar a turma, ou de
+acompanhar o aluno, deixa de os poder fazer como qualquer outro.
 
 A contagem da navegação são os pedidos `sent` por assumir a que o utilizador pode responder e as alternativas
 propostas aos pedidos dele (com o contexto ainda em vigor). Os compromissos em curso não contam: estão na
 página, à parte.
+
+**Prazos como pendência derivada (0.239.0) — sem lembretes.** Nada se guarda e nada se envia: nem email, nem
+notificação, nem alteração à contagem da navegação. Num pedido **que ainda não fechou** e tem prazo, o servidor
+calcula, com o dia da organização (`Organization::today()`), uma etiqueta — «Prazo ultrapassado», «Prazo hoje»,
+«Prazo amanhã» ou «Prazo em N dias» (até 7) — que aparece nas listas e na página do pedido, a quem pede e a quem
+recebe. **Ordem das listas:** os pedidos com essa etiqueta sobem ao topo, do prazo mais antigo para o mais
+distante; todos os outros ficam como sempre estiveram, pelos de movimento mais recente (um prazo distante não
+altera a ordem). Na «Visão geral» (§10.13) há uma pendência **só com contagens** — os compromissos que o
+utilizador assumiu (`accepted`, `answered`) com o prazo nos próximos 7 dias ou ultrapassado, e os pedidos seus
+ainda abertos com o prazo ultrapassado —, nunca com alunos nem texto, também para quem pede a partir de uma
+turma e não acompanha ninguém (`CollaborationRequestAccess::deadlineCounts`).
+
+**Articulação com a avaliação (0.239.0)** (product-direction §1.3, ponto 5, e §1.6). O aviso de adaptações de um
+elemento de avaliação (formulário e grelha; `AssessmentAdaptations`, só designações) passa a poder trazer, por
+aluno com adaptações individuais, a ligação **«Pedir colaboração»** e o estado dos pedidos que **quem vê** já fez
+a partir desse elemento (`ElementCollaboration`).
+
+- **É uma sugestão, nunca uma condição.** A adaptação aplica-se haja ou não pedido e seja qual for a resposta; a
+  frase que o diz acompanha a sugestão, o formulário e o pedido. Um pedido indisponível, retirado ou inexistente
+  não muda o aviso.
+- **O servidor decide.** A ligação existe para quem pode pedir com **essa turma como contexto** — a regra única
+  de `CollaborationRequestAccess` (leciona-a sem ser observador, turma não arquivada, aluno com inscrição ativa) —
+  e com a área concedida. Sem a área, o aviso fica exatamente como era e não serve nenhuma identificação nova do
+  aluno; um observador vê o aviso de sempre.
+- **O formulário** recebe `turma` e `elemento`, e valida que o elemento é dessa turma, não está anulado e que quem
+  pede o pode ver (qualquer outro é ignorado na abertura e recusado na gravação). Pré-seleciona o tipo
+  «articulação para aplicação de adaptações à avaliação», propõe o início da finalidade — texto determinístico,
+  sem IA, com o título e a data do elemento e as designações das adaptações do aluno, que quem pede edita — e o
+  prazo igual à data do elemento, quando ainda não passou.
+- **Depois de pedir**, o aviso mostra a quem pediu a fase e o estado de cada pedido seu ligado ao elemento, com a
+  ligação para o abrir — nunca texto livre, nunca os pedidos de outro professor. Enquanto tiver um pedido aberto
+  para esse aluno e esse elemento, «Pedir colaboração» dá lugar a «Ver pedido» (não é uma unicidade imposta: é só
+  o que a interface oferece).
+- **Conta pessoal:** o mesmo percurso prepara um pedido externo (`prepared`), sem regras novas.
 
 **Quem** (`CollaborationRequestAccess`, um só sítio; `CollaborationRequestPolicy`; 404 a quem não é parte,
 nunca 403; 403 com o motivo a quem é parte mas não pode fazer aquele gesto agora):
@@ -2128,18 +2179,23 @@ articulação interna é entre membros; ver «Questões em aberto»).
 **Interface.** Separador «Pedidos» na área (Recebidos / Enviados; numa conta pessoal só a lista própria), com a
 fase de cada pedido em etiqueta e sem texto livre na lista; «Novo pedido» escolhe entre os alunos que quem pede
 já alcança; o formulário abre-se da ficha do aluno acompanhado («Pedir colaboração»), da «Evolução do aluno» de
-uma turma (só com a área e para quem a leciona sem ser observador) e de uma medida viva nas «Medidas do
-acompanhamento» (pré-preenche o tipo e o início da finalidade). Alvos de 44 px; títulos de página genéricos.
+uma turma (só com a área e para quem a leciona sem ser observador), de uma medida viva nas «Medidas do
+acompanhamento» (pré-preenche o tipo e o início da finalidade) e do aviso de adaptações de um elemento de
+avaliação (0.239.0). Alvos de 44 px; títulos de página genéricos.
 
 **Sem fugas laterais.** Nada em emails, notificações com conteúdo, pesquisa global, títulos de página nem em
 qualquer `AiContext` (`AccompanimentAiExclusionTest`). Auditoria só com ids e códigos:
-`collaboration_request.created` (tipo, tipo de destinatário, contexto, se tem prazo ou medida),
-`collaboration_request.transitioned` (gesto, de/para, se tem nota, acompanhamento referido) e
-`collaboration_request.followed_up`.
+`collaboration_request.created` (tipo, tipo de destinatário, contexto, se tem prazo ou medida, se partiu de um
+elemento de avaliação e o id desse elemento), `collaboration_request.transitioned` (gesto, de/para, se tem nota,
+acompanhamento referido), `collaboration_request.followed_up` e `collaboration_request.due_changed` (se ficou
+com prazo; nunca as datas nem texto).
 
 **Portabilidade e fim de vida.** Esquema de backup **v42** ([backup-schema.md](backup-schema.md)): só os pedidos
 **externos** do exportador, com os eventos; restauro só numa conta pessoal, na mesma conta, com ulids remapeados
 quando preciso e sem referências partidas; numa instituição não se restauram, e os pedidos internos não viajam.
+A **v44** (0.239.0) não acrescenta campos: os eventos passam a poder ser `due_changed`, um valor novo num campo
+que já existia — por isso a versão sobe e o código anterior recusa o ficheiro, em vez de descartar o evento em
+silêncio. A ligação a um elemento de avaliação **não viaja**, como a ligação a uma medida.
 No encerramento de uma **conta pessoal** perdem os textos e fica o esqueleto; numa **instituição** ficam como
 estão.
 
@@ -2156,8 +2212,14 @@ percorridas em `CollaborationRequestRouteMatrixTest`.
 - Pedidos externos numa instituição (por exemplo, a um serviço de fora da escola) não existem nesta versão.
 - O conteúdo do pedido não se edita depois de criado; acrescenta-se uma nota de seguimento, ou retira-se e
   cria-se outro.
-- Prazos: o prazo pretendido é informação; não há lembretes nem avisos de prazo nesta versão.
-- A ligação de um pedido a uma medida não viaja no backup pessoal.
+- Prazos: desde a 0.239.0 o prazo é uma pendência derivada (etiqueta nas listas e no pedido, contagem na «Visão
+  geral»); continua **sem lembretes** — nada é enviado nem agendado.
+- A ligação de um pedido a uma medida ou a um elemento de avaliação não viaja no backup pessoal.
+- Quem assumiu um pedido e deixou de acompanhar o aluno não pode cancelar o compromisso (como não pode fazer
+  nenhum outro gesto): o pedido fica aceite até quem pede o retirar. Pode preferir-se que o cancelamento continue
+  possível nesse caso.
+- A sugestão a partir do elemento de avaliação só existe para as adaptações **individuais** de um aluno; uma
+  adaptação da turma inteira não sugere um pedido.
 
 ### 10.24 Banco de recursos e estratégias (E13, EE17, primeira versão)
 

@@ -25,6 +25,59 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.239.0] — 2026-12-11
+
+> **Pedidos de colaboração articulados com a avaliação.** O aviso de adaptações de um elemento de avaliação
+> passa a sugerir um pedido de colaboração por aluno; os prazos dos pedidos tornam-se uma pendência visível,
+> sem lembretes; quem assumiu um pedido pode cancelar o compromisso e quem pede pode alterar o prazo. **A
+> aplicação de uma adaptação nunca depende da resposta a um pedido.** A área «Educação Especial e Inclusão»
+> continua fora de todos os planos e só se abre por concessão. Uma migração aditiva (`2026_12_27_000200`) e uma
+> migração de dados que só muda um nome no catálogo (`2026_12_27_000100`). Exportação pessoal v44.
+
+### Adicionado
+
+- **«Pedir colaboração» a partir de um elemento de avaliação:** no aviso de adaptações do elemento (formulário
+  e grelha), cada aluno com adaptações individuais traz a ligação para pedir colaboração, para quem pode pedir
+  com a turma como contexto — leciona-a sem ser observador, a turma não está arquivada e a área está concedida.
+  O formulário abre com o tipo «articulação para aplicação de adaptações à avaliação», o início da finalidade já
+  escrito (o título e a data do elemento e as designações das adaptações do aluno; texto fixo, sem IA, que se
+  pode editar) e o prazo igual à data do elemento, quando ainda não passou. O servidor confirma que o elemento é
+  dessa turma. Sem a área, o aviso fica exatamente como era.
+- **Estado dos pedidos no aviso:** quem pediu vê, por aluno, a fase e o estado dos seus pedidos ligados ao
+  elemento, com a ligação para os abrir; com um pedido ainda aberto, «Pedir colaboração» dá lugar a «Ver
+  pedido». Nunca texto livre nem pedidos de outros professores.
+- **Ligação ao elemento só para quem pede:** a página do pedido mostra-lhe «Elemento de avaliação: título ·
+  data», com ligação enquanto o puder abrir. Quem recebe lê apenas o que quem pede escreveu.
+- **Prazos como pendência:** nas listas de «Pedidos» e em cada pedido aberto, a etiqueta «Prazo ultrapassado»,
+  «Prazo hoje», «Prazo amanhã» ou «Prazo em N dias» (até 7), calculada com o dia da organização; os pedidos com
+  essa etiqueta aparecem primeiro, do prazo mais antigo para o mais distante. Na «Visão geral», uma linha só com
+  a contagem dos compromissos com o prazo a chegar ou ultrapassado e dos pedidos próprios com o prazo
+  ultrapassado. Sem lembretes, sem emails e sem alterar o contador do menu.
+- **Cancelar o compromisso:** quem aceitou um pedido pode desistir do compromisso, com o motivo; o pedido fica
+  «Indisponível» e quem pediu vê-o na lista e no histórico.
+- **Alterar o prazo:** quem pede pode alterar ou retirar o prazo de um pedido que ainda não fechou (nunca para
+  antes de hoje). A alteração fica no histórico, com o prazo anterior e o novo, visível para as duas partes; o
+  resto do pedido continua a não se editar.
+
+### Alterado
+
+- Os textos junto da sugestão, do formulário e do pedido dizem que a adaptação se aplica independentemente da
+  resposta: o pedido serve só para articular a sua aplicação com outro profissional.
+- **Exportação pessoal v44:** sem campos novos; os eventos de um pedido externo podem ser do tipo «alteração do
+  prazo». Um ficheiro v44 é recusado por versões anteriores, e os ficheiros anteriores restauram-se como antes.
+  A ligação de um pedido a um elemento de avaliação não viaja, como a ligação a uma medida.
+- **Terminologia:** a capacidade de síntese com IA da Evolução de um aluno passa a chamar-se «IA na Evolução do
+  Aluno» (era «IA no Acompanhamento») — migração de dados `2026_12_27_000100`, que só muda o nome no catálogo;
+  chave, permissões e planos ficam. A mensagem do Horário sobre participantes de um apoio sem a área passa a
+  nomeá-la «Educação Especial e Inclusão».
+
+### Notas
+
+- `2026_12_27_000200_link_collaboration_requests_to_instruments`: coluna opcional
+  `collaboration_requests.instrument_id` (eliminar um elemento de avaliação nunca é travado por um pedido) e dois
+  tipos de evento novos na lista fechada dos eventos. Aditiva; a reversão recusa-se enquanto existirem pedidos
+  ligados a elementos ou eventos dos tipos novos.
+
 ## [0.238.2] — 2026-12-11
 
 > **Novo nome do módulo.** O módulo até aqui chamado «Acompanhamento» passa a chamar-se «Educação Especial
