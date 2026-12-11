@@ -16,6 +16,7 @@ use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
 use App\Models\User;
 use App\Policies\SchoolClassPolicy;
+use App\Services\Accompaniment\ElementCollaboration;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
 use App\Services\Assessment\AssignGroupDomains;
 use App\Services\Assessment\CompleteCorrection;
@@ -1172,6 +1173,12 @@ class InstrumentController extends Controller
      * Quem pode VER a turma vê o aviso (os observadores incluídos); nunca é
      * escrito em páginas públicas, exportações nem contextos de IA.
      *
+     * ARTICULAÇÃO COM OS PEDIDOS DE COLABORAÇÃO (E14; §10.23): só com a área concedida,
+     * cada aluno pode levar `collaboration` — a ligação para pedir colaboração a partir
+     * deste elemento (a quem pode pedir com esta turma como contexto) e o estado dos pedidos
+     * que quem vê já fez (ElementCollaboration). Sem a área a chave não existe e o aviso é o
+     * de sempre. A adaptação aplica-se haja ou não pedido.
+     *
      * @return array<string, array<string, mixed>>
      */
     protected function assessmentAdaptationsProp(Instrument $instrument): array
@@ -1180,7 +1187,7 @@ class InstrumentController extends Controller
             return [];
         }
 
-        $adaptations = app(AssessmentAdaptations::class)->forClass(
+        $adaptations = app(AssessmentAdaptations::class)->forClassWithEnrollments(
             $instrument->schoolClass,
             $instrument->applied_on,
             elementDated: true,
@@ -1189,6 +1196,17 @@ class InstrumentController extends Controller
         if ($adaptations['count'] === 0 && $adaptations['class_wide'] === []) {
             return [];
         }
+
+        $collaboration = app(ElementCollaboration::class)->forElement($instrument, $this->user(), $adaptations['students']);
+
+        // As chaves internas (inscrição, aluno) ficam no servidor: a página recebe o de sempre
+        // e, só quando há, `collaboration`.
+        $adaptations['students'] = array_map(fn (array $row): array => [
+            'number' => $row['number'],
+            'name' => $row['name'],
+            'adaptations' => $row['adaptations'],
+            ...(isset($collaboration[$row['enrollment_id']]) ? ['collaboration' => $collaboration[$row['enrollment_id']]] : []),
+        ], $adaptations['students']);
 
         return ['assessmentAdaptations' => $adaptations];
     }

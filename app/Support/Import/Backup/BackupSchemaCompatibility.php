@@ -7,7 +7,17 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (43) is what GenerateDataExport writes today. Version 43 (E13, EE17 — the bank of resources
+ * CURRENT (44) is what GenerateDataExport writes today. Version 44 (E14 — collaboration requests and
+ * assessment) adds NO field and NO collection: it adds VALUES to one that already existed. An event of
+ * a collaboration request (`collaboration_requests[].events[].type`) can now be `due_changed` (the
+ * requester changed or removed the due date; `from_status`/`to_status` do not change and `note` is a
+ * fixed sentence with the dates) or `commitment_cancelled` (only in internal requests, which never
+ * travel — listed because the validator accepts the whole closed list). Why the version goes up: a
+ * new value in an existing field is a fact a v≤43 reader cannot read (it would drop the event in
+ * silence), like v31 — so earlier code refuses a v44 backup (unsupported newer). The link from a
+ * request to the assessment element it started from (`instrument_id`) does NOT travel, like the link
+ * to a measure. A backup ≤43 restores exactly as before.
+ * Version 43 (E13, EE17 — the bank of resources
  * and strategies) adds two collections. `pedagogical_resources`: the exporter's OWN resources in the
  * organization (`ulid`, `author_email`, `kind`, `title`, `description`, `url` — http/https only —,
  * `source`, `licence_note`, `tags[]` of `{facet, value}`, `shared`, `archived`, `favourite`), never a
@@ -320,7 +330,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 43;
+    public const int CURRENT = 44;
 
     public const int MINIMUM_SUPPORTED = 2;
 

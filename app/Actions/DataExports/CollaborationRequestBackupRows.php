@@ -16,7 +16,8 @@ use App\Models\User;
  *
  * O contexto viaja pelo ulid: `accompaniment_ulid` (na coleção `accompaniments` do mesmo
  * ficheiro; o aluno resolve-se por ele) ou `class_ulid` + `student_ulid` (nas coleções `classes`
- * e `students`). A medida de onde o pedido partiu não viaja. Nunca `id`, `organization_id`,
+ * e `students`). A medida e o elemento de avaliação de onde o pedido partiu não viajam (v44:
+ * os eventos podem ser `due_changed`). Nunca `id`, `organization_id`,
  * `student_id` nem ids de utilizadores; o autor viaja como o email do exportador.
  */
 class CollaborationRequestBackupRows

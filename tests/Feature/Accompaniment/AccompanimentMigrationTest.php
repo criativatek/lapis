@@ -50,6 +50,7 @@ class AccompanimentMigrationTest extends TestCase
         $later = array_map(
             static fn (string $file): object => require base_path('database/migrations/'.$file),
             [
+                '2026_12_27_000200_link_collaboration_requests_to_instruments.php',
                 '2026_12_25_000100_create_pedagogical_resources_tables.php',
                 '2026_12_24_000100_create_collaboration_requests_tables.php',
                 '2026_12_23_000100_create_student_notebook_entries_table.php',
@@ -87,6 +88,28 @@ class AccompanimentMigrationTest extends TestCase
         $this->assertTrue(Schema::hasTable('support_handovers'));
         $this->assertTrue(Schema::hasTable('collaboration_requests'));
         $this->assertTrue(Schema::hasTable('collaboration_request_events'));
+        $this->assertTrue(Schema::hasColumn('collaboration_requests', 'instrument_id'));
+    }
+
+    /**
+     * A ligação dos pedidos de colaboração aos elementos de avaliação (0.239.0), sem dados:
+     * `up()` duas vezes não faz nada de novo, e a reversão retira a coluna e volta a pô-la.
+     */
+    #[Test]
+    public function the_link_from_requests_to_assessment_elements_is_idempotent_and_reversible_without_data(): void
+    {
+        $migration = require base_path('database/migrations/2026_12_27_000200_link_collaboration_requests_to_instruments.php');
+
+        $migration->up();
+        $this->assertTrue(Schema::hasColumn('collaboration_requests', 'instrument_id'));
+
+        $migration->down();
+        $this->assertFalse(Schema::hasColumn('collaboration_requests', 'instrument_id'));
+        $migration->down();
+
+        $migration->up();
+        $migration->up();
+        $this->assertTrue(Schema::hasColumn('collaboration_requests', 'instrument_id'));
     }
 
     private function continuation(): object

@@ -263,4 +263,38 @@ describe('accompaniment/Overview', () => {
             expect(text).not.toContain(forbidden);
         }
     });
+
+    it('lists the deadlines of collaboration requests as counts only, among the other deadlines', () => {
+        const wrapper = mount(Overview, {
+            props: props({
+                requestDeadlines: { commitments: 2, overdue_sent: 1, commitments_href: '/acompanhamento/pedidos', sent_href: '/acompanhamento/pedidos?separador=enviados' },
+            }),
+        });
+
+        const section = wrapper.get('[data-testid="overview-deadlines"]');
+        expect(section.text()).toContain('2 compromissos seus com o prazo a chegar ou ultrapassado');
+        expect(section.text()).toContain('1 pedido seu, ainda aberto, com o prazo ultrapassado');
+        expect(section.findAll('a').map((link) => link.attributes('href'))).toEqual(expect.arrayContaining(['/acompanhamento/pedidos', '/acompanhamento/pedidos?separador=enviados']));
+        expect(wrapper.find('[data-testid="overview-request-deadlines"]').exists()).toBe(false);
+    });
+
+    it('shows those counts to someone who accompanies nobody, and nothing when there are none', () => {
+        const without = mount(Overview, { props: props({ hasWork: false, accompanied: [], todaySupports: [], pendingSupports: [], upcomingSupports: [] }) });
+        expect(without.find('[data-testid="overview-request-deadlines"]').exists()).toBe(false);
+
+        const wrapper = mount(Overview, {
+            props: props({
+                hasWork: false,
+                accompanied: [],
+                todaySupports: [],
+                pendingSupports: [],
+                upcomingSupports: [],
+                requestDeadlines: { commitments: 0, overdue_sent: 1, commitments_href: '/acompanhamento/pedidos', sent_href: '/acompanhamento/pedidos?separador=enviados' },
+            }),
+        });
+
+        const section = wrapper.get('[data-testid="overview-request-deadlines"]');
+        expect(section.text()).toContain('1 pedido seu, ainda aberto, com o prazo ultrapassado');
+        expect(section.text()).not.toContain('compromisso');
+    });
 });

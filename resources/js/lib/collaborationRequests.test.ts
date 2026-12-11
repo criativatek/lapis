@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACTIONS, PHASES, composeRequestText, shortDate } from './collaborationRequests';
+import { ACTIONS, DEADLINE_TONES, PHASES, composeRequestText, shortDate } from './collaborationRequests';
 
 describe('collaborationRequests', () => {
     it('keeps the four things apart: a pending request, a commitment, a completed intervention and a closed request', () => {
@@ -15,7 +15,12 @@ describe('collaborationRequests', () => {
             .map(([key]) => key)
             .sort();
 
-        expect(required).toEqual(['answer', 'follow_up', 'propose_alternative', 'unavailable']);
+        expect(required).toEqual(['answer', 'cancel_commitment', 'follow_up', 'propose_alternative', 'unavailable']);
+    });
+
+    it('asks for a date, and no free text, to change the due date', () => {
+        expect(ACTIONS.change_due.note).toBe('date');
+        expect(Object.keys(DEADLINE_TONES)).toEqual(['overdue', 'today', 'soon']);
     });
 
     it('composes the prepared text deterministically, only from what was written, in the order of the form', () => {

@@ -19,6 +19,10 @@ import NativeSelect from '@/components/ui/NativeSelect.vue';
  *
  * Numa conta pessoal o destinatário é alguém de fora, em texto livre: a aplicação prepara o
  * texto para copiar ou imprimir, e não envia nada.
+ *
+ * A PARTIR DE UM ELEMENTO DE AVALIAÇÃO (o aviso de adaptações): o servidor pré-seleciona o
+ * tipo, propõe o início da finalidade (texto determinístico, que quem pede edita) e o prazo
+ * (a data do elemento). A adaptação aplica-se haja ou não resposta: o formulário di-lo.
  */
 type Option = { value: string; label: string };
 
@@ -26,7 +30,9 @@ export type Props = {
     student: { ulid: string; identification: string };
     personal: boolean;
     contexts: Option[];
-    defaults: { context: string | null; kind: string | null; purpose: string; intervention_ulid: string | null };
+    defaults: { context: string | null; kind: string | null; purpose: string; intervention_ulid: string | null; instrument_ulid?: string | null; due_on?: string | null };
+    /** O elemento de avaliação de onde o pedido parte (só o título e a data). */
+    instrument?: { title: string; applied_on: string } | null;
     kinds: Option[];
     responsibilities: Option[];
     holders: { name: string; responsibility: string; responsibility_label: string }[];
@@ -47,9 +53,16 @@ const form = useForm({
     purpose: props.defaults.purpose,
     observations: '',
     strategies_tried: '',
-    due_on: '',
+    due_on: props.defaults.due_on ?? '',
     intervention_ulid: props.defaults.intervention_ulid ?? '',
+    instrument_ulid: props.defaults.instrument_ulid ?? '',
 });
+
+function shortDate(value: string): string {
+    const [year, month, day] = value.split('-');
+
+    return `${day}/${month}/${year}`;
+}
 
 /** Quem receberá um pedido à «responsabilidade competente», com a escolha feita. */
 const reached = computed(() =>
@@ -67,6 +80,7 @@ function submit(): void {
         external_recipient: data.recipient_type === 'external' ? data.external_recipient : null,
         due_on: data.due_on === '' ? null : data.due_on,
         intervention_ulid: data.intervention_ulid === '' ? null : data.intervention_ulid,
+        instrument_ulid: data.instrument_ulid === '' ? null : data.instrument_ulid,
     })).post(`/acompanhamento/alunos/${props.student.ulid}/pedidos`, { preserveScroll: true });
 }
 </script>
@@ -81,6 +95,13 @@ function submit(): void {
 
         <form class="space-y-6" data-testid="request-form" @submit.prevent="submit">
             <CollaborationRequestNotice />
+
+            <div v-if="instrument" class="space-y-1 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm" data-testid="request-instrument">
+                <p><span class="text-muted-foreground">Elemento de avaliação:</span> {{ instrument.title }} · {{ shortDate(instrument.applied_on) }}</p>
+                <p class="text-xs text-muted-foreground">
+                    As adaptações à avaliação aplicam-se independentemente da resposta a este pedido: o pedido serve só para articular a sua aplicação com outro profissional. Só você vê esta ligação ao elemento; quem recebe lê apenas o que escrever.
+                </p>
+            </div>
 
             <div v-if="contexts.length > 1" class="grid gap-2">
                 <Label for="request-context">Contexto</Label>
@@ -196,6 +217,7 @@ function submit(): void {
             </details>
 
             <InputError :message="form.errors.intervention_ulid" />
+            <InputError :message="form.errors.instrument_ulid" />
 
             <div class="flex flex-wrap gap-2">
                 <Button type="submit" class="min-h-11" :disabled="form.processing" data-testid="request-submit">{{ personal ? 'Preparar pedido' : 'Enviar pedido' }}</Button>

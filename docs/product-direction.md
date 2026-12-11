@@ -147,6 +147,10 @@ Nenhuma está especificada nem aprovada.
   sugerir um pedido de colaboração ao profissional responsável. Este confirma a
   disponibilidade, indica indisponibilidade ou propõe uma alternativa, e o
   professor que pediu é informado da resposta.
+  *Nota (0.239.0):* a sugestão a partir do elemento de avaliação passou a
+  existir — no aviso de adaptações do elemento, por aluno, para quem pode pedir
+  com a turma como contexto (8.8; modelo de domínio §10.23). É uma sugestão: a
+  aplicação da adaptação nunca fica condicionada à aceitação de um pedido.
 - **Processo individual do aluno** como unidade de trabalho do acompanhamento,
   com profissionais associados.
 - **Suporte ao Plano de Desenvolvimento Integral** e aos mecanismos de
@@ -1125,6 +1129,17 @@ recursos assentam nas duas relações com o aluno que já existiam (§12.4 do mo
 nomeia sempre uma relação, avaliada em cada leitura, e nunca abre leitura nova por si; um pedido lê-se por se
 ser parte dele. Todos os relatórios passam a guardar-se cifrados. Os contactos dos encarregados de educação, a
 delegação da reatribuição e a biblioteca institucional curada ficam como propostas por decidir (8.10).
+
+**0.239.0 — articulação dos pedidos de colaboração com a avaliação** (E14; 1.3, pontos 3 e 5; 1.6). Os pedidos
+passam a ligar-se ao trabalho de avaliação sem se tornarem condição dele. No aviso de adaptações de um elemento
+de avaliação, quem pode pedir com a turma como contexto encontra, por aluno, «Pedir colaboração»: o formulário
+abre com o tipo, o início da finalidade (texto determinístico, sem IA) e o prazo propostos a partir do elemento,
+e o aviso passa a mostrar a quem pediu o estado dos seus pedidos. **A adaptação aplica-se independentemente da
+resposta**, e a interface di-lo. O prazo deixa de ser só informação: é uma pendência derivada — etiqueta nas
+listas e no pedido, contagem na «Visão geral» —, sem lembretes, sem emails e sem mexer na contagem da navegação.
+O compromisso pode ser cancelado por quem o assumiu, com o motivo, e o prazo pode ser alterado ou retirado por
+quem pede; cada gesto é um evento que as duas partes leem. A ligação ao elemento só a vê quem pede. O módulo, os
+planos e as concessões não mudam.
 
 ### 8.9 Decisões de 2026-12-09 (consolidação) — Decidido
 

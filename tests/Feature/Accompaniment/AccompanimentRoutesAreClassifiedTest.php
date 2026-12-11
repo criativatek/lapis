@@ -139,10 +139,10 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         // outros, observadores e responsável incluídos. Um pedido lê-o só quem é parte dele
         // (CollaborationRequestPolicy::view, 404 aos outros); agir exige a ação permitida agora
         // (403 com o motivo a quem é parte). A matriz está em CollaborationRequestRouteMatrixTest.
-        'accompaniment.requests.create' => 'quem leciona uma turma do aluno sem ser observador (inscrição ativa) ou o acompanha hoje — CollaborationRequestAccess::contextClasses/contextAccompaniments (404 aos outros)',
+        'accompaniment.requests.create' => 'quem leciona uma turma do aluno sem ser observador (inscrição ativa) ou o acompanha hoje — CollaborationRequestAccess::contextClasses/contextAccompaniments (404 aos outros); o `elemento` só conta se for dessa turma e quem pede o puder ver',
         'accompaniment.requests.store' => 'idem; o contexto, o destinatário e a medida validam-se no servidor',
         'accompaniment.requests.show' => 'as partes do pedido — CollaborationRequestPolicy::view (404 aos outros); a leitura é a do pedido, nunca do resto do aluno',
-        'accompaniment.requests.transition' => 'as partes do pedido — CollaborationRequestPolicy::view (404) e ::act (403 com o motivo); deixar a turma, terminar o acompanhamento ou sair corta as ações',
+        'accompaniment.requests.transition' => 'as partes do pedido — CollaborationRequestPolicy::view (404) e ::act (403 com o motivo), também para cancelar o compromisso (quem assumiu) e alterar o prazo (quem pede); deixar a turma, terminar o acompanhamento ou sair corta as ações',
     ];
 
     /**

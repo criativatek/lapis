@@ -183,11 +183,14 @@ das três partes:
 - **Caderneta pedagógica partilhada** (§10.22): registos com tipo, data, contexto e autor, e três âmbitos de
   partilha escolhidos pelo autor.
 - **Pedidos de colaboração** (E14, §10.23): entre membros de uma instituição, dirigidos a um membro ou a uma
-  responsabilidade; numa conta pessoal, externos e manuais.
+  responsabilidade; numa conta pessoal, externos e manuais. Desde a 0.239.0 articulam-se com a avaliação
+  (sugestão no aviso de adaptações de um elemento, sem condicionar a adaptação), os prazos são uma pendência
+  derivada, o compromisso pode ser cancelado por quem o assumiu e o prazo alterado por quem pede.
 - **Banco de recursos e estratégias** (EE17, §10.24): biblioteca pessoal, partilha opcional com a escola,
   referências em objetivos e sessões, sem ficheiros.
 
-Fica para depois do passo 7: a biblioteca institucional curada, os lembretes de prazo dos pedidos, os pedidos
+Fica para depois do passo 7: a biblioteca institucional curada, os lembretes de prazo dos pedidos (a 0.239.0
+mostra os prazos como pendência, sem enviar nada), os pedidos
 externos numa instituição e as restantes propostas da
 [adenda de 2026-12-10](educacao-especial-decisoes.md#adenda-de-2026-12-10); e, como antes, documentos, anexos,
 equipas, família e IA.

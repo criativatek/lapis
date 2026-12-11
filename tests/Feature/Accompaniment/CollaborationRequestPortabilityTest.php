@@ -3,12 +3,14 @@
 namespace Tests\Feature\Accompaniment;
 
 use App\Actions\Accounts\AnonymiseClosedAccount;
+use App\Models\AcademicPeriod;
 use App\Models\Accompaniment;
 use App\Models\CollaborationRequest;
 use App\Models\CollaborationRequestEvent;
 use App\Models\CollaborationRequestStatus;
 use App\Models\DataExport;
 use App\Models\DataImport;
+use App\Models\Instrument;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Student;
@@ -276,6 +278,65 @@ class CollaborationRequestPortabilityTest extends TestCase
 
         $this->assertSame(2, $plan['counts']['collaboration_requests']['unsupported']);
         $this->assertStringContainsString('instituição', (string) $plan['rows']['collaboration_requests'][0]['reason']);
+    }
+
+    #[Test]
+    public function a_due_date_change_travels_as_an_event_and_restores_and_the_link_to_an_element_never_travels(): void
+    {
+        // Schema v44: um valor novo num campo que já existia (`events[].type = due_changed`).
+        $this->act($this->owner, $this->personal, $this->byClass, 'change_due', ['due_on' => '2026-11-09'])->assertRedirect();
+        // Uma ligação a um elemento de avaliação, posta à mão: não pode sair no ficheiro.
+        $element = $this->inTenant($this->personal, fn (): Instrument => Instrument::factory()->recycle($this->personal)->create([
+            'class_id' => $this->class->id,
+            'academic_period_id' => AcademicPeriod::factory()->recycle($this->personal)->create(['academic_year_id' => $this->class->academic_year_id])->id,
+            'title' => 'ELEMENTO-QUE-NAO-VIAJA',
+        ]));
+        DB::table('collaboration_requests')->where('id', $this->byClass->id)->update(['instrument_id' => $element->id]);
+
+        $upload = $this->backupUpload($this->owner, $this->personal);
+        $backup = $this->backupJson($upload);
+
+        $this->assertGreaterThanOrEqual(44, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(BackupSchemaCompatibility::CURRENT, $backup['schema_version']);
+
+        $row = collect($backup['collaboration_requests'])->firstWhere('ulid', $this->byClass->ulid);
+        $this->assertSame('2026-11-09', $row['due_on']);
+        $this->assertSame(['created', 'marked_sent', 'follow_up', 'due_changed'], array_column($row['events'], 'type'));
+        $this->assertSame('Prazo alterado de 02/11/2026 para 09/11/2026.', $row['events'][3]['note']);
+        $this->assertNull($row['events'][3]['to_status']);
+        $this->assertArrayNotHasKey('instrument_ulid', $row);
+        $this->assertStringNotContainsString('instrument', (string) json_encode($backup['collaboration_requests']));
+
+        [$actor, $destination] = $this->freshPersonal();
+        $import = $this->upload($destination, $actor, $this->signedBy($upload, $actor));
+        $this->actAs($actor, $destination)->post("/data-imports/{$import->ulid}/confirm")->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->inTenant($destination, function (): void {
+            $restored = CollaborationRequest::query()->whereNotNull('context_class_id')->sole();
+
+            $this->assertSame('2026-11-09', $restored->due_on?->toDateString());
+            $this->assertNull($restored->instrument_id);
+            $events = $restored->events()->orderBy('id')->get();
+            $this->assertSame(['created', 'marked_sent', 'follow_up', 'due_changed'], $events->map(fn (CollaborationRequestEvent $event) => $event->type->value)->all());
+            $this->assertSame('Prazo alterado de 02/11/2026 para 09/11/2026.', $events[3]->note);
+        });
+    }
+
+    #[Test]
+    public function a_file_of_the_previous_version_restores_as_before(): void
+    {
+        [$actor, $destination] = $this->freshPersonal();
+        $previous = $this->signedBy($this->backupUpload($this->owner, $this->personal), $actor, function (array $json): array {
+            $json['schema_version'] = 43;
+
+            return $json;
+        });
+
+        $import = $this->upload($destination, $actor, $previous);
+        $this->assertSame(2, $this->planFor($import, $actor, $destination)['counts']['collaboration_requests']['new']);
+        $this->actAs($actor, $destination)->post("/data-imports/{$import->ulid}/confirm")->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertSame(2, $this->inTenant($destination, fn () => CollaborationRequest::query()->count()));
     }
 
     #[Test]

@@ -16,6 +16,10 @@ use Illuminate\Support\Str;
  * Só pedidos EXTERNOS viajam: os estados possíveis são os de um pedido externo (preparado,
  * enviado, respondido, concluído, retirado). O contexto é exatamente um — o acompanhamento,
  * ou a turma com o aluno. Os motivos nunca levam o texto nem o nome do aluno.
+ *
+ * Schema v44 — os eventos podem ser `due_changed` (quem pede alterou ou retirou o prazo). A
+ * lista fechada é a do enum; um tipo que esta versão não conhece (de um ficheiro posterior,
+ * que de resto é recusado antes) deixa o evento de fora, nunca o grava.
  */
 final class ValidateCollaborationRequestRows
 {

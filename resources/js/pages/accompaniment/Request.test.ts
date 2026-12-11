@@ -131,4 +131,59 @@ describe('accompaniment/Request', () => {
             expect(button.classes()).toContain('min-h-11');
         }
     });
+
+    it('shows the derived deadline label beside the phase, only when the server sends one', () => {
+        expect(mount(Request, { props: props() }).find('[data-testid="request-deadline"]').exists()).toBe(false);
+
+        const wrapper = mount(Request, { props: props({ deadline: { state: 'overdue', days: -2, label: 'Prazo ultrapassado' } }) });
+
+        expect(wrapper.get('[data-testid="request-deadline"]').text()).toBe('Prazo ultrapassado');
+    });
+
+    it('asks for the reason before cancelling a commitment', async () => {
+        const wrapper = mount(Request, { props: props({ status: 'accepted', phase: 'commitment', actions: ['answer', 'cancel_commitment'] }) });
+
+        expect(wrapper.findAll('[data-testid^="action-"]').map((button) => button.text())).toEqual(['Registar resposta', 'Cancelar o compromisso']);
+
+        await wrapper.get('[data-testid="action-cancel_commitment"]').trigger('click');
+        expect(wrapper.get('#action-note').attributes('required')).toBeDefined();
+        expect(wrapper.get('[data-testid="action-form"]').text()).toContain('Motivo');
+
+        await wrapper.get('#action-note').setValue('Deixei de ter esse tempo livre.');
+        await wrapper.get('[data-testid="action-form"]').trigger('submit');
+
+        expect(mocks.forms[0].action).toBe('cancel_commitment');
+    });
+
+    it('changes the due date with a date and no free text, starting from the current one', async () => {
+        const wrapper = mount(Request, { props: props({ is_requester: true, today: '2026-10-15', actions: ['follow_up', 'change_due', 'withdraw'] }) });
+
+        await wrapper.get('[data-testid="action-change_due"]').trigger('click');
+
+        const input = wrapper.get('[data-testid="due-input"]');
+        expect((input.element as HTMLInputElement).value).toBe('2026-10-30');
+        expect(input.attributes('min')).toBe('2026-10-15');
+        expect(wrapper.find('#action-note').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="action-form"]').text()).toContain('deixe vazio para retirar o prazo');
+
+        await input.setValue('2026-11-05');
+        await wrapper.get('[data-testid="action-form"]').trigger('submit');
+
+        const form = mocks.forms[0];
+        expect(form.action).toBe('change_due');
+        expect(form.due_on).toBe('2026-11-05');
+        expect(form.post).toHaveBeenCalledWith('/acompanhamento/pedidos/req-1/eventos', expect.objectContaining({ preserveScroll: true }));
+    });
+
+    it('shows the assessment element only when the server sends it, with a link only while it can be opened', () => {
+        expect(mount(Request, { props: props() }).find('[data-testid="request-instrument"]').exists()).toBe(false);
+
+        const linked = mount(Request, { props: props({ is_requester: true, instrument: { label: 'Teste de leitura · 20/10/2026', href: '/instruments/el-1' } }) });
+        expect(linked.get('[data-testid="request-instrument"] a').attributes('href')).toBe('/instruments/el-1');
+        expect(linked.get('[data-testid="adaptation-independence"]').text()).toContain('aplicam-se independentemente da resposta');
+
+        const plain = mount(Request, { props: props({ is_requester: true, instrument: { label: 'Teste de leitura · 20/10/2026', href: null } }) });
+        expect(plain.get('[data-testid="request-instrument"]').text()).toBe('Teste de leitura · 20/10/2026');
+        expect(plain.find('[data-testid="request-instrument"] a').exists()).toBe(false);
+    });
 });

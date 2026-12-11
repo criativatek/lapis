@@ -118,4 +118,43 @@ describe('accompaniment/RequestForm', () => {
             expect(label.classes()).toContain('min-h-11');
         }
     });
+
+    it('starts from an assessment element with the type, purpose and due date the server proposes, and says the adaptation applies anyway', async () => {
+        const wrapper = mount(RequestForm, {
+            props: props({
+                defaults: {
+                    context: 'class:cls-1',
+                    kind: 'observation',
+                    purpose: 'Articulação para aplicar adaptações à avaliação no elemento «Teste de leitura», previsto para 20/10/2026: Tempo suplementar. ',
+                    intervention_ulid: null,
+                    instrument_ulid: 'el-1',
+                    due_on: '2026-10-20',
+                },
+                instrument: { title: 'Teste de leitura', applied_on: '2026-10-20' },
+            }),
+        });
+        const form = mocks.forms[0];
+
+        const block = wrapper.get('[data-testid="request-instrument"]');
+        expect(block.text()).toContain('Teste de leitura · 20/10/2026');
+        expect(block.text()).toContain('aplicam-se independentemente da resposta');
+        expect((wrapper.get('#request-purpose').element as HTMLTextAreaElement).value).toContain('Tempo suplementar');
+        expect((wrapper.get('#request-due').element as HTMLInputElement).value).toBe('2026-10-20');
+        // O prazo proposto vê-se: a secção «Mais» abre.
+        expect(wrapper.get('details').attributes('open')).toBeDefined();
+
+        await wrapper.get('[data-testid="request-form"]').trigger('submit');
+
+        expect(form.transformed).toMatchObject({ instrument_ulid: 'el-1', due_on: '2026-10-20', kind: 'observation' });
+    });
+
+    it('shows no element block and sends no element in the ordinary form', async () => {
+        const wrapper = mount(RequestForm, { props: props() });
+
+        expect(wrapper.find('[data-testid="request-instrument"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="request-form"]').trigger('submit');
+
+        expect(mocks.forms[0].transformed).toMatchObject({ instrument_ulid: null, due_on: null });
+    });
 });

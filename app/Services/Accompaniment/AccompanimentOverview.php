@@ -11,6 +11,7 @@ use App\Models\TimetableActivityParticipant;
 use App\Models\User;
 use App\Services\Dashboard\UpcomingEvents;
 use App\Services\Timetable\SupportDiaryPresenter;
+use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Entitlements\Entitlements;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -54,6 +55,7 @@ final class AccompanimentOverview
         private readonly UpcomingEvents $events,
         private readonly Entitlements $entitlements,
         private readonly StudentGoalReader $goals,
+        private readonly CollaborationRequestAccess $requests,
     ) {}
 
     /**
@@ -87,6 +89,9 @@ final class AccompanimentOverview
             'measuresToReview' => [],
             'goalsToReview' => [],
             'deadlines' => ['ending' => [], 'withoutSupport' => [], 'toSchedule' => [], 'events' => [], 'goals' => []],
+            // Prazos dos pedidos de colaboração (§10.23): SÓ CONTAGENS — nunca alunos nem texto.
+            // Fora de `hasWork`: quem pede a partir de uma turma pode não acompanhar ninguém.
+            'requestDeadlines' => $this->requestDeadlines($user, $today),
         ];
 
         if (! $hasWork) {
@@ -130,6 +135,28 @@ final class AccompanimentOverview
                 // Objetivos «em curso» com o prazo nos próximos 30 dias ou já passado (EE10).
                 'goals' => $this->goals->deadlines($studentIds, $today),
             ],
+        ];
+    }
+
+    /**
+     * Os prazos dos pedidos de colaboração como pendência derivada: quantos COMPROMISSOS do
+     * utilizador têm o prazo a chegar (7 dias) ou ultrapassado, e quantos pedidos SEUS, ainda
+     * abertos, têm o prazo ultrapassado. Nula quando não há nenhum. Nada se guarda nem se envia.
+     *
+     * @return array{commitments: int, overdue_sent: int, commitments_href: string, sent_href: string}|null
+     */
+    private function requestDeadlines(User $user, CarbonImmutable $today): ?array
+    {
+        $counts = $this->requests->deadlineCounts($user, $today);
+
+        if ($counts['commitments'] === 0 && $counts['overdue_sent'] === 0) {
+            return null;
+        }
+
+        return [
+            ...$counts,
+            'commitments_href' => route('accompaniment.requests.index'),
+            'sent_href' => route('accompaniment.requests.index', ['separador' => 'enviados']),
         ];
     }
 

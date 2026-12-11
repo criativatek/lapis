@@ -9,7 +9,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
-import { ACTIONS, PHASES, composeRequestText, dateTime, shortDate } from '@/lib/collaborationRequests';
+import { ACTIONS, DEADLINE_TONES, PHASES, composeRequestText, dateTime, shortDate } from '@/lib/collaborationRequests';
 import type { RequestAction, RequestDetail } from '@/lib/collaborationRequests';
 
 /**
@@ -17,7 +17,11 @@ import type { RequestAction, RequestDetail } from '@/lib/collaborationRequests';
  * intervenção concretizada ou encerrado), a história dos eventos e SÓ os gestos que o
  * servidor deixa fazer agora a quem lê (`actions`). Não há conversa livre: cada gesto é uma
  * transição com uma nota opcional (obrigatória no motivo, na alternativa, na resposta e na
- * nota de seguimento).
+ * nota de seguimento). Quem assumiu pode cancelar o compromisso (com o motivo); quem pede
+ * pode alterar ou retirar o prazo — uma data, sem texto.
+ *
+ * O prazo de um pedido aberto leva uma etiqueta derivada («Prazo hoje», «Prazo em N dias»,
+ * «Prazo ultrapassado»), calculada no servidor. Não há lembretes.
  *
  * Um pedido EXTERNO (conta pessoal) mostra o texto preparado para copiar ou imprimir — a
  * aplicação não o envia — e o seguimento marca-se à mão.
@@ -34,7 +38,7 @@ const props = defineProps<Props>();
 const chosen = ref<RequestAction | null>(null);
 const copied = ref(false);
 
-const form = useForm({ action: '' as string, note: '', accompaniment: '' });
+const form = useForm({ action: '' as string, note: '', accompaniment: '', due_on: '' });
 
 const preparedText = computed(() => (props.request.external ? composeRequestText(props.request) : ''));
 
@@ -42,6 +46,7 @@ function choose(action: RequestAction): void {
     form.clearErrors();
     form.note = '';
     form.accompaniment = '';
+    form.due_on = action === 'change_due' ? (props.request.due_on ?? '') : '';
 
     if (ACTIONS[action].note === 'none') {
         submit(action);
@@ -54,7 +59,7 @@ function choose(action: RequestAction): void {
 
 function submit(action: RequestAction): void {
     form.action = action;
-    form.transform((data) => ({ ...data, accompaniment: data.accompaniment === '' ? null : data.accompaniment })).post(
+    form.transform((data) => ({ ...data, accompaniment: data.accompaniment === '' ? null : data.accompaniment, due_on: data.due_on === '' ? null : data.due_on })).post(
         `/acompanhamento/pedidos/${props.request.ulid}/eventos`,
         {
             preserveScroll: true,
@@ -98,6 +103,9 @@ function print(): void {
             <p class="flex flex-wrap items-center gap-2 text-sm">
                 <span class="rounded-full border px-2 py-0.5 text-xs font-medium" :class="PHASES[request.phase].tone" data-testid="request-phase">{{ PHASES[request.phase].label }}</span>
                 <span class="text-muted-foreground" data-testid="request-status">{{ request.status_label }}</span>
+                <span v-if="request.deadline" class="rounded-full border px-2 py-0.5 text-xs font-medium" :class="DEADLINE_TONES[request.deadline.state]" data-testid="request-deadline">{{
+                    request.deadline.label
+                }}</span>
             </p>
 
             <dl class="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[10rem_1fr]">
@@ -124,6 +132,13 @@ function print(): void {
                     <dt class="text-muted-foreground">A partir da medida</dt>
                     <dd>{{ request.measure.label }}</dd>
                 </template>
+                <template v-if="request.instrument">
+                    <dt class="text-muted-foreground">Elemento de avaliação</dt>
+                    <dd data-testid="request-instrument">
+                        <Link v-if="request.instrument.href" :href="request.instrument.href" class="inline-flex min-h-11 items-center underline underline-offset-4">{{ request.instrument.label }}</Link>
+                        <template v-else>{{ request.instrument.label }}</template>
+                    </dd>
+                </template>
                 <template v-if="request.completed_with">
                     <dt class="text-muted-foreground">Concretizado no acompanhamento</dt>
                     <dd>{{ request.completed_with }}</dd>
@@ -144,6 +159,10 @@ function print(): void {
                     <p class="text-sm whitespace-pre-line">{{ request.strategies_tried }}</p>
                 </div>
             </div>
+
+            <p v-if="request.instrument || request.kind === 'assessment_adaptations'" class="text-xs text-muted-foreground" data-testid="adaptation-independence">
+                As adaptações à avaliação aplicam-se independentemente da resposta a este pedido: o pedido serve só para articular a sua aplicação com outro profissional.
+            </p>
 
             <CollaborationRequestNotice />
         </section>
@@ -178,7 +197,13 @@ function print(): void {
             </div>
 
             <form v-if="chosen" class="space-y-3 rounded-lg border border-border p-3" data-testid="action-form" @submit.prevent="submit(chosen)">
-                <div class="grid gap-2">
+                <div v-if="ACTIONS[chosen].note === 'date'" class="grid gap-2">
+                    <Label for="action-due">{{ ACTIONS[chosen].noteLabel }}</Label>
+                    <input id="action-due" v-model="form.due_on" type="date" :min="request.today" class="h-11 w-48 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="due-input" />
+                    <p class="text-xs text-muted-foreground">A alteração fica no histórico, visível para as duas partes. O resto do pedido não se altera.</p>
+                    <InputError :message="form.errors.due_on" />
+                </div>
+                <div v-else class="grid gap-2">
                     <Label for="action-note">{{ ACTIONS[chosen].noteLabel }}</Label>
                     <textarea
                         id="action-note"

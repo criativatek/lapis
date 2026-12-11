@@ -85,6 +85,12 @@ export type Props = {
     synthesisPresets?: SynthesisPreset[];
     /** «Alunos acompanhados → Terminados», quando o próprio tem acompanhamentos terminados. */
     endedHref?: string | null;
+    /**
+     * Prazos dos pedidos de colaboração (§10.23): SÓ CONTAGENS, calculadas no servidor — os
+     * compromissos de quem lê com o prazo a chegar (7 dias) ou ultrapassado, e os pedidos seus,
+     * ainda abertos, com o prazo ultrapassado. Nunca alunos nem texto; não há lembretes.
+     */
+    requestDeadlines?: { commitments: number; overdue_sent: number; commitments_href: string; sent_href: string } | null;
 };
 
 const props = defineProps<Props>();
@@ -163,7 +169,48 @@ const goalReviewRows = computed<PendingRow[]>(() =>
     })),
 );
 
+const requestDeadlineRows = computed<PendingRow[]>(() => {
+    const counts = props.requestDeadlines;
+
+    if (!counts) {
+        return [];
+    }
+
+    return [
+        ...(counts.commitments > 0
+            ? [
+                  {
+                      key: 'request-commitments',
+                      kind: 'deadline',
+                      title: 'Pedidos de colaboração',
+                      detail:
+                          counts.commitments === 1
+                              ? '1 compromisso seu com o prazo a chegar ou ultrapassado'
+                              : `${counts.commitments} compromissos seus com o prazo a chegar ou ultrapassado`,
+                      action: 'Ver pedidos',
+                      href: counts.commitments_href,
+                      class: null,
+                  } satisfies PendingRow,
+              ]
+            : []),
+        ...(counts.overdue_sent > 0
+            ? [
+                  {
+                      key: 'request-overdue-sent',
+                      kind: 'deadline',
+                      title: 'Pedidos de colaboração',
+                      detail: counts.overdue_sent === 1 ? '1 pedido seu, ainda aberto, com o prazo ultrapassado' : `${counts.overdue_sent} pedidos seus, ainda abertos, com o prazo ultrapassado`,
+                      action: 'Ver pedidos',
+                      href: counts.sent_href,
+                      class: null,
+                  } satisfies PendingRow,
+              ]
+            : []),
+    ];
+});
+
 const deadlineRows = computed<PendingRow[]>(() => [
+    ...requestDeadlineRows.value,
     ...props.deadlines.ending.map((row): PendingRow => ({
         key: `ending-${row.ulid}`,
         kind: 'deadline',
@@ -264,6 +311,12 @@ const onlyManages = computed(() => !props.hasWork && props.management !== null);
                 </div>
             </template>
         </EmptyState>
+
+        <!-- Quem pede a partir de uma turma pode não acompanhar ninguém: os prazos dos seus pedidos aparecem na mesma. -->
+        <section v-if="!hasWork && requestDeadlineRows.length > 0" class="space-y-2 pt-4" aria-labelledby="overview-request-deadlines" data-testid="overview-request-deadlines">
+            <SectionHeading id="overview-request-deadlines" title="Prazos e pendências" />
+            <PendingList :items="requestDeadlineRows" touch />
+        </section>
 
         <template v-if="hasWork">
             <section class="space-y-2" aria-labelledby="overview-accompanied" data-testid="overview-accompanied">

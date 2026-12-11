@@ -7,11 +7,17 @@ use App\Models\CollaborationRecipientType;
 use App\Models\CollaborationRequest;
 use App\Models\CollaborationRequestEvent;
 use App\Models\CollaborationRequestStatus;
+use App\Models\Instrument;
 use App\Models\User;
 use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Accompaniment\StudentAccess;
+use App\Support\Entitlements\Entitlements;
+use App\Support\Tenancy\CurrentOrganization;
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * O que se lê de um pedido de colaboração (E14; StudentReadingTable::COLLABORATION_*).
@@ -20,7 +26,16 @@ use Illuminate\Database\Eloquent\Collection;
  * estratégias já tentadas, prazo, a história dos eventos — mais a identificação do aluno e
  * o rótulo do contexto (a turma e a disciplina, ou «Acompanhamento — responsabilidade»). Nada
  * mais do aluno: as suas medidas, resultados, registos ou o diário continuam a decidir-se em
- * StudentAccess, e a medida de onde o pedido partiu só a vê quem pede.
+ * StudentAccess, e a medida ou o elemento de avaliação de onde o pedido partiu só os vê quem
+ * pede.
+ *
+ * O PRAZO COMO PENDÊNCIA DERIVADA: num pedido que ainda não fechou, a etiqueta «Prazo
+ * ultrapassado», «Prazo hoje» ou «Prazo em N dias» (até DUE_SOON_DAYS) calcula-se aqui, com o
+ * dia da organização. Nada se guarda e nada se envia: não há lembretes.
+ *
+ * A ORDEM DAS LISTAS: os pedidos com essa etiqueta sobem ao topo, do prazo mais antigo para o
+ * mais distante; todos os outros ficam como sempre estiveram — os de movimento mais recente
+ * primeiro.
  *
  * As listas não levam texto livre (só o tipo, o estado, o aluno, o contexto e a outra parte)
  * e custam um número constante de consultas, haja os pedidos que houver.
@@ -33,6 +48,8 @@ class CollaborationRequestReader
     public function __construct(
         protected CollaborationRequestAccess $access,
         protected StudentAccess $students,
+        protected CurrentOrganization $currentOrganization,
+        protected Entitlements $entitlements,
     ) {}
 
     /**
@@ -79,7 +96,15 @@ class CollaborationRequestReader
      */
     private function rows(Collection $requests, User $user, bool $received): array
     {
-        return array_values($requests->map(function (CollaborationRequest $request) use ($user, $received): array {
+        $today = $this->currentOrganization->get()->today();
+
+        // Os que têm o prazo a chegar ou ultrapassado primeiro (o mais antigo à cabeça); os
+        // restantes na ordem em que vieram. A ordenação é estável.
+        $requests = $requests->sortBy(fn (CollaborationRequest $request): string => $this->deadline($request, $today) === null
+            ? '9999-99-99'
+            : (string) $request->due_on?->toDateString())->values();
+
+        return array_values($requests->map(function (CollaborationRequest $request) use ($user, $received, $today): array {
             $awaiting = $received
                 ? $request->status === CollaborationRequestStatus::Sent && $request->assignee_id === null
                 : $request->status === CollaborationRequestStatus::AlternativeProposed;
@@ -95,6 +120,7 @@ class CollaborationRequestReader
                 'context_label' => $this->contextLabel($request),
                 'counterpart' => $received ? $request->requester->name : $this->recipientLabel($request, $user),
                 'due_on' => $request->due_on?->toDateString(),
+                'deadline' => $this->deadline($request, $today),
                 'created_on' => $request->created_at->toDateString(),
                 'external' => $request->isExternal(),
                 'awaiting_me' => $awaiting,
@@ -119,6 +145,7 @@ class CollaborationRequestReader
 
         $isRequester = $this->access->isRequester($viewer, $request);
         $actions = $this->access->actionsFor($viewer, $request);
+        $today = $this->currentOrganization->get()->today();
 
         /** @var Collection<int, CollaborationRequestEvent> $events */
         $events = $request->events()->with('actor:id,name')->orderBy('occurred_at')->orderBy('id')->get();
@@ -149,12 +176,17 @@ class CollaborationRequestReader
             'observations' => $request->observations,
             'strategies_tried' => $request->strategies_tried,
             'due_on' => $request->due_on?->toDateString(),
+            'deadline' => $this->deadline($request, $today),
+            'today' => $today->toDateString(),
             'created_at' => $request->created_at->toIso8601String(),
             'is_requester' => $isRequester,
             // A medida de onde o pedido partiu: só para quem pede (é o seu contexto de trabalho).
             'measure' => $isRequester && $request->intervention_id !== null
                 ? ['label' => $request->intervention()->first()?->displayTitle()]
                 : null,
+            // O elemento de avaliação de onde o pedido partiu: só para quem pede, e a ligação só
+            // enquanto ele o puder abrir. Quem recebe lê apenas o que quem pede escreveu.
+            'instrument' => $isRequester ? $this->instrument($request, $viewer) : null,
             'completed_with' => $request->completedAccompaniment === null ? null : $request->completedAccompaniment->responsibility->label(),
             'events' => $events->map(fn (CollaborationRequestEvent $event): array => [
                 'ulid' => $event->ulid,
@@ -178,6 +210,54 @@ class CollaborationRequestReader
             'blocked_reason' => $actions === [] && ! $request->status->isClosed()
                 ? $this->blockedReason($request, $viewer, $isRequester)
                 : null,
+        ];
+    }
+
+    /**
+     * A etiqueta derivada do prazo de um pedido que ainda não fechou: ultrapassado, hoje, ou
+     * nos próximos DUE_SOON_DAYS dias. Nula em todos os outros casos (sem prazo, prazo
+     * distante, pedido fechado).
+     *
+     * @return array{state: 'overdue'|'today'|'soon', days: int, label: string}|null
+     */
+    public function deadline(CollaborationRequest $request, CarbonInterface $today): ?array
+    {
+        if ($request->due_on === null || $request->status->isClosed()) {
+            return null;
+        }
+
+        $days = (int) CarbonImmutable::parse($today->toDateString())->diffInDays(CarbonImmutable::parse($request->due_on->toDateString()), false);
+
+        return match (true) {
+            $days < 0 => ['state' => 'overdue', 'days' => $days, 'label' => (string) __('Prazo ultrapassado')],
+            $days === 0 => ['state' => 'today', 'days' => 0, 'label' => (string) __('Prazo hoje')],
+            $days === 1 => ['state' => 'soon', 'days' => 1, 'label' => (string) __('Prazo amanhã')],
+            $days <= CollaborationRequestAccess::DUE_SOON_DAYS => ['state' => 'soon', 'days' => $days, 'label' => (string) __('Prazo em :days dias', ['days' => $days])],
+            default => null,
+        };
+    }
+
+    /**
+     * @return array{label: string, href: string|null}|null
+     */
+    private function instrument(CollaborationRequest $request, User $viewer): ?array
+    {
+        if ($request->instrument_id === null) {
+            return null;
+        }
+
+        /** @var Instrument|null $instrument */
+        $instrument = $request->instrument()->with('schoolClass')->first();
+
+        if ($instrument === null) {
+            return null;
+        }
+
+        $mayOpen = $this->entitlements->canRead('instruments') && Gate::forUser($viewer)->allows('view', $instrument->schoolClass);
+
+        return [
+            'label' => $instrument->title.' · '.$instrument->applied_on->format('d/m/Y'),
+            'href' => $mayOpen ? route('instruments.show', $instrument->ulid) : null,
         ];
     }
 

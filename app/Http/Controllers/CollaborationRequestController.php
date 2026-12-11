@@ -12,13 +12,18 @@ use App\Models\CollaborationRequest;
 use App\Models\CollaborationRequestKind;
 use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
+use App\Models\Instrument;
+use App\Models\InstrumentStatus;
 use App\Models\Intervention;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Accompaniment\CollaborationRequestReader;
+use App\Services\Interventions\AssessmentAdaptations;
 use App\Support\Accompaniment\CollaborationRequestAccess;
+use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,7 +37,8 @@ use Inertia\Response;
 /**
  * «Acompanhamento → Pedidos» (E14, primeira versão; docs/domain-model.md §10.23): os
  * pedidos de colaboração RECEBIDOS e ENVIADOS, a criação a partir da ficha do aluno, da
- * «Evolução do aluno» ou de uma medida, e as transições (sem conversa livre).
+ * «Evolução do aluno», de uma medida ou do aviso de adaptações de um elemento de avaliação,
+ * e as transições (sem conversa livre).
  *
  * AUTORIZAÇÃO NO SERVIDOR, ANTES DA VALIDAÇÃO: quem não alcança o aluno (ou não é parte do
  * pedido) recebe 404 — nunca um 422 que confirme que existe. Um pedido não dá acesso novo
@@ -138,15 +144,40 @@ class CollaborationRequestController extends Controller
             $wanted = 'accompaniment:'.$accompaniments->first()->ulid;
         }
 
+        // O elemento de avaliação de onde o pedido parte (`elemento`): só o da turma pedida
+        // em `turma`, que quem pede leciona. Qualquer outro é ignorado, como uma medida alheia.
+        $instrument = is_string($request->query('turma'))
+            ? $this->instrumentFor($request->query('elemento'), $user, $classes->where('ulid', $request->query('turma'))->values())
+            : null;
+        $today = $organization->today();
+
         return Inertia::render('accompaniment/RequestForm', [
             'student' => ['ulid' => $student->ulid, 'identification' => $student->identificationLabel()],
             'personal' => $organization->isPersonal(),
             'contexts' => $contexts,
             'defaults' => [
                 'context' => in_array($wanted, $values, true) ? $wanted : ($values[0] ?? null),
-                'kind' => $measure === null ? null : ($measure->evaluation_adaptation_code !== null ? CollaborationRequestKind::AssessmentAdaptations->value : CollaborationRequestKind::Collaboration->value),
-                'purpose' => $measure === null ? '' : (string) __('A propósito da medida «:measure»: ', ['measure' => $measure->displayTitle()]),
-                'intervention_ulid' => $measure?->ulid,
+                'kind' => match (true) {
+                    $instrument !== null => CollaborationRequestKind::AssessmentAdaptations->value,
+                    $measure === null => null,
+                    default => $measure->evaluation_adaptation_code !== null ? CollaborationRequestKind::AssessmentAdaptations->value : CollaborationRequestKind::Collaboration->value,
+                },
+                'purpose' => match (true) {
+                    $instrument !== null => $this->instrumentPurpose($instrument, $student),
+                    $measure === null => '',
+                    default => (string) __('A propósito da medida «:measure»: ', ['measure' => $measure->displayTitle()]),
+                },
+                'intervention_ulid' => $instrument === null ? $measure?->ulid : null,
+                'instrument_ulid' => $instrument?->ulid,
+                // O prazo proposto é a data do elemento, quando ainda não passou (dia da organização).
+                'due_on' => $instrument !== null && $instrument->applied_on->toDateString() >= $today->toDateString()
+                    ? $instrument->applied_on->toDateString()
+                    : null,
+            ],
+            // O elemento de onde o pedido parte: só o título e a data, para quem pede se orientar.
+            'instrument' => $instrument === null ? null : [
+                'title' => $instrument->title,
+                'applied_on' => $instrument->applied_on->toDateString(),
             ],
             'kinds' => CollaborationRequestKind::options(),
             'responsibilities' => AccompanimentResponsibility::options(),
@@ -164,7 +195,7 @@ class CollaborationRequestController extends Controller
                 ->get(['users.id', 'users.name'])
                 ->map(fn (User $member): array => ['id' => (int) $member->getKey(), 'name' => $member->name])
                 ->values()->all(),
-            'today' => $organization->today()->toDateString(),
+            'today' => $today->toDateString(),
             'area' => $this->area($user),
         ]);
     }
@@ -192,6 +223,7 @@ class CollaborationRequestController extends Controller
             'external_recipient' => ['nullable', 'required_if:recipient_type,external', 'string', 'max:200'],
             'due_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:'.$organization->today()->toDateString()],
             'intervention_ulid' => ['nullable', 'string', 'max:26'],
+            'instrument_ulid' => ['nullable', 'string', 'max:26'],
         ], [
             'recipient_type.in' => $organization->isPersonal()
                 ? __('Numa conta pessoal o pedido prepara-se para alguém de fora: a aplicação não o envia.')
@@ -230,6 +262,20 @@ class CollaborationRequestController extends Controller
             }
         }
 
+        $instrument = null;
+
+        if (isset($validated['instrument_ulid'])) {
+            // O elemento tem de ser DA TURMA que é o contexto do pedido (e essa turma já é uma
+            // das que quem pede leciona sem ser observador, com o aluno inscrito e ativo).
+            $instrument = $context instanceof SchoolClass
+                ? $this->instrumentFor($validated['instrument_ulid'], $user, $classes->where('id', $context->getKey())->values())
+                : null;
+
+            if ($instrument === null) {
+                throw ValidationException::withMessages(['instrument_ulid' => __('O elemento de avaliação indicado não existe.')]);
+            }
+        }
+
         $created = $create->create($student, $context, $user, [
             'kind' => CollaborationRequestKind::from((string) $validated['kind']),
             'purpose' => trim((string) $validated['purpose']),
@@ -241,6 +287,7 @@ class CollaborationRequestController extends Controller
             'recipient_responsibility' => $responsibility,
             'external_recipient' => $type === CollaborationRecipientType::External ? $this->text($validated['external_recipient'] ?? null) : null,
             'intervention' => $measure,
+            'instrument' => $instrument,
         ]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => $type === CollaborationRecipientType::External
@@ -273,6 +320,7 @@ class CollaborationRequestController extends Controller
             'action' => ['required', Rule::in(CollaborationRequestAccess::ACTIONS)],
             'note' => ['nullable', 'string', 'max:2000'],
             'accompaniment' => ['nullable', 'string', 'max:26'],
+            'due_on' => ['nullable', 'date_format:Y-m-d'],
         ]);
 
         Gate::authorize('act', [$collaborationRequest, (string) $validated['action']]);
@@ -288,11 +336,24 @@ class CollaborationRequestController extends Controller
             }
         }
 
-        $transition->apply($collaborationRequest, $user, (string) $validated['action'], $validated['note'] ?? null, $completedWith);
+        $dueOn = null;
+
+        if ($validated['action'] === CollaborationRequestAccess::CHANGE_DUE && ($validated['due_on'] ?? null) !== null) {
+            $dueOn = CarbonImmutable::createFromFormat('!Y-m-d', (string) $validated['due_on']);
+
+            // Não anterior a hoje — o dia da organização (a ação volta a conferi-lo com a linha bloqueada).
+            if ($dueOn === null || $dueOn->toDateString() < $this->currentOrganization->get()->today()->toDateString()) {
+                throw ValidationException::withMessages(['due_on' => __('O prazo não pode ser anterior a hoje.')]);
+            }
+        }
+
+        $transition->apply($collaborationRequest, $user, (string) $validated['action'], $validated['note'] ?? null, $completedWith, $dueOn);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => match ($validated['action']) {
             CollaborationRequestAccess::FOLLOW_UP => 'Nota de seguimento registada.',
             CollaborationRequestAccess::WITHDRAW => 'Pedido retirado.',
+            CollaborationRequestAccess::CANCEL_COMMITMENT => 'Compromisso cancelado. Quem pediu vê o motivo no pedido.',
+            CollaborationRequestAccess::CHANGE_DUE => $dueOn === null ? 'Prazo retirado.' : 'Prazo alterado.',
             default => 'Pedido atualizado.',
         }]);
 
@@ -367,6 +428,59 @@ class CollaborationRequestController extends Controller
             || $measure->participants()->where('enrollments.student_id', $student->getKey())->exists();
 
         return $classes->contains('id', $measure->class_id) && $reachesStudent ? $measure : null;
+    }
+
+    /**
+     * O elemento de avaliação de onde o pedido parte (opcional): um elemento NÃO anulado de
+     * uma das turmas dadas (as que quem pede leciona sem ser observador, com o aluno inscrito
+     * e ativo) e que ele pode ver. Qualquer outro responde como inexistente.
+     *
+     * @param  Collection<int, SchoolClass>  $classes
+     */
+    private function instrumentFor(mixed $ulid, User $user, $classes): ?Instrument
+    {
+        if (! is_string($ulid) || $ulid === '' || $classes->isEmpty()) {
+            return null;
+        }
+
+        $instrument = Instrument::query()->where('ulid', $ulid)->first();
+
+        if ($instrument === null || $instrument->status === InstrumentStatus::Cancelled) {
+            return null;
+        }
+
+        /** @var SchoolClass|null $class */
+        $class = $classes->firstWhere('id', $instrument->class_id);
+
+        return $class !== null && Gate::forUser($user)->allows('view', $class) ? $instrument : null;
+    }
+
+    /**
+     * O INÍCIO DA FINALIDADE de um pedido que parte de um elemento de avaliação:
+     * determinístico, sem IA — o título e a data do elemento e as DESIGNAÇÕES das adaptações
+     * individuais do aluno nessa data (a mesma leitura do aviso do elemento, e só para quem
+     * lê as Estratégias e Medidas). Quem pede edita-o à vontade antes de enviar.
+     */
+    private function instrumentPurpose(Instrument $instrument, Student $student): string
+    {
+        $designations = [];
+
+        if (app(Entitlements::class)->canRead('interventions')) {
+            $rows = app(AssessmentAdaptations::class)->forClassWithEnrollments($instrument->schoolClass, $instrument->applied_on, elementDated: true)['students'];
+
+            foreach ($rows as $row) {
+                if ($row['student_id'] === (int) $student->getKey()) {
+                    $designations = $row['adaptations'];
+                }
+            }
+        }
+
+        $base = (string) __('Articulação para aplicar adaptações à avaliação no elemento «:title», previsto para :date', [
+            'title' => $instrument->title,
+            'date' => $instrument->applied_on->format('d/m/Y'),
+        ]);
+
+        return $designations === [] ? $base.'. ' : $base.': '.implode('; ', $designations).'. ';
     }
 
     private function text(mixed $value): ?string

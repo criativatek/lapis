@@ -6,7 +6,7 @@ import CollaborationRequestNotice from '@/components/accompaniment/Collaboration
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
-import { PHASES, shortDate } from '@/lib/collaborationRequests';
+import { DEADLINE_TONES, PHASES, shortDate } from '@/lib/collaborationRequests';
 import type { RequestRow } from '@/lib/collaborationRequests';
 
 /**
@@ -17,6 +17,10 @@ import type { RequestRow } from '@/lib/collaborationRequests';
  *
  * Numa conta pessoal não há «Recebidos»: os pedidos preparam-se para alguém de fora e a
  * aplicação não envia nada.
+ *
+ * O PRAZO É UMA PENDÊNCIA DERIVADA: um pedido aberto com o prazo a chegar (7 dias) ou
+ * ultrapassado leva uma etiqueta calculada no servidor e sobe ao topo da lista, o prazo mais
+ * antigo primeiro; os outros ficam pelos de movimento mais recente. Não há lembretes.
  *
  * A lista não leva texto livre (só o tipo, o estado, o aluno, o contexto e a outra parte).
  * O título da página é genérico.
@@ -89,6 +93,9 @@ function emptyDescription(): string {
                         <span class="rounded-full border px-2 py-0.5 font-medium" :class="PHASES[row.phase].tone" data-testid="request-phase">{{ PHASES[row.phase].label }}</span>
                         <span class="text-muted-foreground">{{ row.status_label }}</span>
                         <span v-if="row.awaiting_me" class="font-medium text-amber-800 dark:text-amber-300">· Espera uma ação sua</span>
+                        <span v-if="row.deadline" class="rounded-full border px-2 py-0.5 font-medium" :class="DEADLINE_TONES[row.deadline.state]" data-testid="request-deadline">{{
+                            row.deadline.label
+                        }}</span>
                     </span>
                     <p class="font-medium">{{ row.kind_label }} — {{ row.student }}</p>
                     <p class="text-xs text-muted-foreground">
