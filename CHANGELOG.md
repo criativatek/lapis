@@ -25,6 +25,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.238.1] — 2026-12-11
+
+> **Correção do menu do professor.** Na 0.238.0, cada entrada do menu lateral aparecia duas vezes — o link e,
+> por baixo, uma cópia inativa marcada «em breve». O contador de pedidos de colaboração ficou entre as duas
+> variantes da entrada e a variante «em breve» passou a depender dele em vez de depender de a página existir.
+> Volta a aparecer só para páginas ainda por construir. Sem migrações nem alterações de dados.
+
+### Corrigido
+
+- Menu lateral do professor: as entradas deixam de aparecer duplicadas com «em breve».
+
 ## [0.238.0] — 2026-12-10
 
 > **Consolidação do Acompanhamento e colaboração pedagógica.** Completa a continuidade pedagógica, dá à
