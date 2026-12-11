@@ -152,7 +152,7 @@ class TimetableActivityRequest extends FormRequest
 
         // Os alunos de um apoio são do Acompanhamento: sem a área, a lista não se aceita.
         if ($this->input('participants', []) !== [] && ! app(Entitlements::class)->allows('accompaniment')) {
-            $validator->errors()->add('participants', __('Os participantes de um apoio precisam da área do Acompanhamento.'));
+            $validator->errors()->add('participants', __('Os participantes de um apoio precisam da área Educação Especial e Inclusão.'));
 
             return;
         }
