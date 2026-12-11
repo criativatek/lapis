@@ -137,3 +137,23 @@ importância.
 | RTP, PEI, PIT, PDI — consulta | Documentação | Depois de definidas as regras de anexos. |
 | Relatórios de diagnóstico | — | Fora desta fase (documentação clínica). |
 | Assistente especializado | LIA — Inclusão | Evolução futura; não se implementa nesta fase. |
+
+### 1.4 Estado (2026-12-10)
+
+Os passos 1 a 7 do [ajustamento do roadmap](educacao-especial-roadmap.md) estão implementados em `main`, da
+0.233.0 à 0.238.0. **Ainda não estão disponíveis a utilizadores reais**: o módulo «Acompanhamento» está fora
+dos planos e só se abre por concessão.
+
+| Passo | Versão | Onde |
+|---|---|---|
+| 1. Medidas e adaptações independentes da turma | 0.233.0 | [domain-model §10.14](domain-model.md) |
+| 2. Objetivos individuais | 0.234.0 | §10.15 |
+| 3. Diário com etiquetas | 0.234.0 | §10.16 |
+| 4. Sínteses de avaliação (sem IA) | 0.235.0 | §10.17 |
+| 5. Ficha individual e horário do aluno | 0.236.0; perfil pedagógico, atividades externas e horário curricular na 0.238.0 | §10.18, §10.20 |
+| 6. Continuidade pedagógica | 0.237.0; regras de continuidade na 0.238.0 | §10.19 |
+| 7. Caderneta partilhada, pedidos de colaboração e recursos | 0.238.0 | §10.22–§10.24 |
+
+Do contributo ficam por fazer: os contactos dos encarregados de educação (proposta em §10.20), as terapias e
+intervenções técnicas (só preparadas), os avisos ativos de revisão, a consulta de documentos oficiais e os
+relatórios de diagnóstico (fora desta fase) e o assistente especializado (evolução futura).
