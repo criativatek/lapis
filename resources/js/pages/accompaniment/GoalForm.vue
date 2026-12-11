@@ -120,7 +120,7 @@ const cancelHref = computed(() => (props.mode === 'edit' && goal ? `/acompanhame
 </script>
 
 <template>
-    <Head title="Acompanhamento" />
+    <Head title="Educação Especial e Inclusão" />
 
     <div class="mx-auto w-full max-w-2xl space-y-2 p-4">
         <PageHeader :title="mode === 'create' ? 'Novo objetivo' : 'Editar objetivo'" :description="student.identification" />

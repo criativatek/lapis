@@ -105,7 +105,7 @@ function restore(tag: DiaryTagOption): void {
     <Head title="Etiquetas do diário" />
 
     <div class="mx-auto w-full max-w-4xl space-y-4 p-4">
-        <PageHeader title="Acompanhamento" description="As atividades e estratégias que marca nas sessões do Diário." />
+        <PageHeader title="Educação Especial e Inclusão" description="As atividades e estratégias que marca nas sessões do Diário." />
 
         <AccompanimentTabs current="library" :area="area" />
 

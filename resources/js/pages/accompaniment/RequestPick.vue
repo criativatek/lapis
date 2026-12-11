@@ -34,7 +34,7 @@ const shown = computed(() => {
 </script>
 
 <template>
-    <Head title="Acompanhamento" />
+    <Head title="Educação Especial e Inclusão" />
 
     <div class="mx-auto w-full max-w-2xl space-y-2 p-4">
         <PageHeader title="Novo pedido" description="Escolha o aluno sobre quem quer pedir colaboração." />

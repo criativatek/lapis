@@ -53,7 +53,7 @@ const tabs = computed(() => {
 <template>
     <!-- Em ecrãs estreitos os separadores passam à linha seguinte: todos à vista,
          nunca escondidos numa faixa que desliza sem indicação. -->
-    <nav aria-label="Acompanhamento" class="-mx-4 mb-6 border-b border-border px-4">
+    <nav aria-label="Educação Especial e Inclusão" class="-mx-4 mb-6 border-b border-border px-4">
         <ul class="flex flex-wrap gap-x-1" data-testid="accompaniment-tabs">
             <li v-for="tab in tabs" :key="tab.key">
                 <Link

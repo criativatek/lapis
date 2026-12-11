@@ -20,7 +20,7 @@ const text = computed(() => {
         return '';
     }
 
-    return `Acompanhamento: ${glance.today} ${glance.today === 1 ? 'apoio' : 'apoios'} hoje · ${glance.pending} por registar`;
+    return `Educação Especial e Inclusão: ${glance.today} ${glance.today === 1 ? 'apoio' : 'apoios'} hoje · ${glance.pending} por registar`;
 });
 </script>
 

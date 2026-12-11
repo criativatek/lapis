@@ -25,6 +25,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.238.2] — 2026-12-11
+
+> **Novo nome do módulo.** O módulo até aqui chamado «Acompanhamento» passa a chamar-se «Educação Especial
+> e Inclusão» e, no menu lateral, aparece como «EE/Inclusão». Uma migração de dados só muda o nome no
+> catálogo de módulos do backoffice (`2026_12_26_000100`). Endereços, chaves e dados não mudam, e
+> «acompanhamento» continua a designar o caso de um aluno.
+
+### Alterado
+
+- O módulo passa a chamar-se «Educação Especial e Inclusão» nos títulos das páginas, no cartão do Painel e
+  no backoffice, e aparece no menu como «EE/Inclusão».
+- Migração de dados que só muda o nome no catálogo de módulos.
+
 ## [0.238.1] — 2026-12-11
 
 > **Correção do menu do professor.** Na 0.238.0, cada entrada do menu lateral aparecia duas vezes — o link e,

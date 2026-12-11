@@ -67,10 +67,10 @@ function end(row: AccompanimentRow): void {
 </script>
 
 <template>
-    <Head title="Acompanhamento" />
+    <Head title="Educação Especial e Inclusão" />
 
     <div class="w-full space-y-2 p-4">
-        <PageHeader title="Acompanhamento" description="Os alunos que acompanha.">
+        <PageHeader title="Educação Especial e Inclusão" description="Os alunos que acompanha.">
             <template v-if="canCreate" #actions>
                 <Button as-child class="min-h-11">
                     <Link href="/acompanhamento/novo"><Plus class="size-4" /> Novo acompanhamento</Link>

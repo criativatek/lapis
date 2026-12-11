@@ -20,7 +20,7 @@ describe('AccompanimentGlance', () => {
     it('is one discreet line that leads to the overview and repeats no list', () => {
         const wrapper = mount(AccompanimentGlance, { props: { glance: { has_work: true, today: 2, pending: 3, href: '/acompanhamento' } } });
 
-        expect(wrapper.text()).toBe('Acompanhamento: 2 apoios hoje · 3 por registar');
+        expect(wrapper.text()).toBe('Educação Especial e Inclusão: 2 apoios hoje · 3 por registar');
         expect(wrapper.find('a').attributes('href')).toBe('/acompanhamento');
         expect(wrapper.find('a').classes()).toContain('min-h-11');
         expect(wrapper.findAll('li')).toHaveLength(0);
@@ -29,7 +29,7 @@ describe('AccompanimentGlance', () => {
     it('says «1 apoio» in the singular', () => {
         const wrapper = mount(AccompanimentGlance, { props: { glance: { has_work: true, today: 1, pending: 0, href: '/acompanhamento' } } });
 
-        expect(wrapper.text()).toBe('Acompanhamento: 1 apoio hoje · 0 por registar');
+        expect(wrapper.text()).toBe('Educação Especial e Inclusão: 1 apoio hoje · 0 por registar');
     });
 
     it('does not exist without the module or without anything to follow', () => {

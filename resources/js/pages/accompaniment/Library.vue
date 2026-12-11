@@ -106,7 +106,7 @@ function favouriteLabel(resource: PedagogicalResourceRow): string {
     <Head title="Biblioteca" />
 
     <div class="mx-auto w-full max-w-4xl space-y-4 p-4">
-        <PageHeader title="Acompanhamento" description="Recursos e estratégias para reutilizar no diário e nos objetivos." />
+        <PageHeader title="Educação Especial e Inclusão" description="Recursos e estratégias para reutilizar no diário e nos objetivos." />
 
         <AccompanimentTabs current="library" :area="area" />
 

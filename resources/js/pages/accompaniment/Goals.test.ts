@@ -57,7 +57,7 @@ describe('accompaniment/Goals', () => {
     it('keeps the page title generic and marks the «Objetivos» tab', () => {
         const wrapper = mount(Goals, { props: props() });
 
-        expect(wrapper.get('[data-head]').attributes('data-head')).toBe('Acompanhamento');
+        expect(wrapper.get('[data-head]').attributes('data-head')).toBe('Educação Especial e Inclusão');
         expect(wrapper.get('[aria-current="page"]').text()).toBe('Objetivos');
     });
 
