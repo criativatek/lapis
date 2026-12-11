@@ -2,9 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\ClassTeachingStartReason;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Services\Classes\ClassTeachingHistory;
 use App\Support\Limits\LimitKey;
 use App\Support\Limits\Limits;
 use App\Support\Tenancy\CurrentOrganization;
@@ -25,6 +27,7 @@ class ClassService
     public function __construct(
         protected Limits $limits,
         protected CurrentOrganization $currentOrganization,
+        protected ClassTeachingHistory $teachingHistory,
     ) {}
 
     /**
@@ -47,7 +50,12 @@ class ClassService
 
             $class = SchoolClass::create($attributes);
 
-            $class->teachers()->attach($owner, ['role' => 'owner']);
+            // O histórico da responsabilidade regista que a turma nasceu com este titular.
+            $this->teachingHistory->starting(
+                ClassTeachingStartReason::ClassCreated,
+                $owner,
+                fn () => $class->teachers()->attach($owner, ['role' => 'owner']),
+            );
 
             return $class;
         });

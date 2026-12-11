@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
 use App\Models\AssessmentProfileVersion;
+use App\Models\ClassTeachingStartReason;
 use App\Models\Domain;
 use App\Models\InstrumentType;
 use App\Models\ResultState;
@@ -16,6 +17,7 @@ use App\Services\Assessment\ActivateProfileVersion;
 use App\Services\Assessment\InstrumentBuilder;
 use App\Services\Assessment\ProfileBuilder;
 use App\Services\Assessment\RecordScores;
+use App\Services\Classes\ClassTeachingHistory;
 use App\Services\StudentEnrollmentService;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Seeder;
@@ -114,7 +116,11 @@ class DemoDataSeeder extends Seeder
         );
 
         if ($class->teachers()->count() === 0) {
-            $class->teachers()->attach($teacher, ['role' => 'owner']);
+            app(ClassTeachingHistory::class)->starting(
+                ClassTeachingStartReason::ClassCreated,
+                $teacher,
+                fn () => $class->teachers()->attach($teacher, ['role' => 'owner']),
+            );
         }
 
         if ($class->enrollments()->count() > 0) {

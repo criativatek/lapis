@@ -375,6 +375,11 @@ plataforma — esta fatia também nunca escreve:
   restaurada
 - Chamadas a IA — não existem em nenhum ponto deste pipeline
 - `ReportSection`, `ReportTemplate`, `ReportLibraryEntry`
+- O histórico da responsabilidade pelas turmas (`class_teaching_periods`,
+  [domain-model.md §2.2](domain-model.md)) — é registo da organização, não dado
+  pedagógico do professor: não é exportado nem importado, e não mudou a versão
+  do esquema. A turma que o restauro associa ao professor começa um período
+  novo, com a razão `restored`, a contar do restauro
 
 ## Observações dos Resultados (schema v13)
 

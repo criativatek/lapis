@@ -11,6 +11,8 @@ Inclusão (EE01–EE24) está em
 é referência para decisões de arquitetura. A análise que pede (matriz de lacunas, validação
 legislativa, arquitetura, roadmap e decisões a aprovar) está feita e indicada na secção 8.6 de
 [product-direction.md](product-direction.md); nada dele está implementado.
+O ponto de situação da articulação entre profissionais (E14) e da continuidade pedagógica (E15), com as
+decisões a tomar, está em [articulacao-e-continuidade-decisoes.md](articulacao-e-continuidade-decisoes.md).
 
 **Revisto a 2026-12-02**, sobre `origin/main` em `bfd9e4ce` (código da 0.201.1). Este documento é
 uma visão de conjunto: não lista versões nem repete o changelog. O modelo de
@@ -24,7 +26,7 @@ Marcas usadas: **[C]** confirmado no código ou no GitHub nesta revisão;
 
 | Item | Valor | Fonte |
 |---|---|---|
-| Versão em `main` | 0.239.0 (2026-12-11) | [C] changelog e Git |
+| Versão em `main` | 0.240.0 (2026-12-11) | [C] changelog e Git |
 | Versão em produção | 0.238.2, instalada a 2026-12-11 em [lapispro.com](https://lapispro.com): o módulo passa a chamar-se «Educação Especial e Inclusão» (no menu, «EE/Inclusão»), com uma migração de dados que só muda o nome no catálogo de módulos; endereços, chaves e dados não mudam. A 0.238.1, do mesmo dia, corrigiu o menu do professor, que na 0.238.0 mostrava uma cópia inativa «em breve» por baixo de cada ligação. A 0.238.0, também do mesmo dia, trouxe o módulo (então «Acompanhamento», 0.229.0–0.238.0) com doze migrações aditivas, de `2026_12_13_000100` a `2026_12_25_000100`, e cifra dos conteúdos dos relatórios ao gravar. O módulo continua fora de todos os planos: só fica disponível a uma conta por concessão temporária atribuída no backoffice; os relatórios gravados antes da instalação continuam em claro até se correr `lapis:reports-seal`. A versão anterior, 0.228.0, foi instalada a 2026-12-10 (consolidação E09–E12, redação de 2027 das medidas de suporte e correção da visibilidade das medidas de grupo); repor o código dessa versão exige primeiro `lapis:reports-unseal`. As condições comerciais dos Termos estão em vigor desde 2026-12-08 e a versão dos textos legais que identifica o fornecedor de IA desde 2026-12-07 ([legal.md](legal.md)) | [O] |
 | Esquema da exportação pessoal | v44 (alteração do prazo nos eventos dos pedidos de colaboração externos, sem campos novos; v43: recursos e estratégias e as suas referências; v42: pedidos de colaboração externos; v41: caderneta pedagógica; v40: rascunhos de síntese e continuação dos objetivos; v39: perfil pedagógico; antes, v38: sínteses de avaliação finalizadas; antes, v37: objetivos do aluno e Diário com etiquetas; antes, v35: medidas do aluno no acompanhamento; antes, v34: apoios com participantes e diário de intervenção; antes, v33: acompanhamentos; v32: implementação, adequação e decisão nas revisões das medidas; antes, v31: medidas da redação de 2027; v30: arquivo dos perfis de avaliação; v29: momentos e Pautas guardadas, com o estado anulado, a avaliação contínua do final do ano, o intervalo dos momentos personalizados e os momentos convertidos do histórico anterior, E08) | [C] `BackupSchemaCompatibility::CURRENT` |
 | Bases de dados | Produção MySQL 8.0; CI MySQL 9.7; testes locais em SQLite | [O] |
@@ -65,7 +67,7 @@ Tudo o que se segue está em `main` [C]. A coluna «Plano» é o plano mínimo.
 | IA | Reescreve texto; nunca é fonte de dados nem de cálculo. | Pro | [ADR-0006](adr/0006-ai-rewrites-text-it-is-never-the-source.md), [ADR-0007](adr/0007-ai-core-one-gateway-one-policy.md), [ai-core-contract.md](ai-core-contract.md) |
 | Painel do Professor | O dia, a semana, as pendências e as turmas; barra superior com o contexto; navegação inferior no telemóvel. | Todos | changelog 0.179.0 a 0.184.0 |
 | Dados do professor | Exportação pessoal; restauro com pré-visualização. | Exportar: todos; restaurar: Pro | [backup-schema.md](backup-schema.md), [data-import.md](data-import.md) |
-| Organização e equipa | Convites, saída e remoção de membros, transferência de responsabilidade, turmas a reatribuir, encerramento de conta. | Institucional | [membership-lifecycle.md](membership-lifecycle.md), [account-closure.md](account-closure.md) |
+| Organização e equipa | Convites, saída e remoção de membros, transferência de responsabilidade, turmas a reatribuir (com o histórico de quem teve a responsabilidade por cada turma), encerramento de conta. | Institucional | [membership-lifecycle.md](membership-lifecycle.md), [account-closure.md](account-closure.md) |
 | Auditoria | Registo imutável; «Minha atividade» e auditoria da organização. | Todos / Institucional | [domain-model.md §10.5](domain-model.md) |
 | Planos e comercial | Planos versionados, lugares Fundador, vouchers, concessões temporárias, pagamentos registados à mão. | Backoffice | [ADR-0008](adr/0008-plan-versions.md), [ADR-0009](adr/0009-founder-seats.md), [ADR-0015](adr/0015-temporary-capability-grants.md), [backoffice.md](backoffice.md) |
 | Suporte | Central de Suporte, acesso técnico auditado, exportação de reportes (desligada por configuração). | Todos | [ADR-0011](adr/0011-support-centre.md), [ADR-0013](adr/0013-issue-export.md), [ADR-0014](adr/0014-technical-support-access.md) |

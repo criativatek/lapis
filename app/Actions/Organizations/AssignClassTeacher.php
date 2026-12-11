@@ -2,17 +2,22 @@
 
 namespace App\Actions\Organizations;
 
+use App\Models\ClassTeachingStartReason;
 use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
+use App\Services\Classes\ClassTeachingHistory;
 use App\Support\Organizations\MembershipException;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 
 class AssignClassTeacher
 {
-    public function __construct(protected AuditLog $audit) {}
+    public function __construct(
+        protected AuditLog $audit,
+        protected ClassTeachingHistory $teachingHistory,
+    ) {}
 
     public function assign(SchoolClass $class, User $target): void
     {
@@ -35,9 +40,14 @@ class AssignClassTeacher
                 throw MembershipException::notAMember();
             }
 
-            $lockedClass->teachers()->attach($target, ['role' => 'owner']);
-
             $causer = Auth::user();
+
+            // O histórico da responsabilidade regista a atribuição e quem a fez.
+            $this->teachingHistory->starting(
+                ClassTeachingStartReason::Assigned,
+                $causer instanceof User ? $causer : null,
+                fn () => $lockedClass->teachers()->attach($target, ['role' => 'owner']),
+            );
 
             $this->audit->record(
                 'class.reassigned',

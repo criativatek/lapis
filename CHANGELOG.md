@@ -25,6 +25,44 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.240.0] — 2026-12-11
+
+> **Histórico da responsabilidade pela turma.** Passa a ficar registado quem teve a responsabilidade por cada
+> turma, com que papel, desde quando e até quando — o que até aqui se perdia quando um membro saía ou era
+> removido da organização. **É um registo, não uma regra de acesso:** quem leciona hoje, e tudo o que isso
+> permite, decide-se exatamente como antes. Uma migração aditiva (`2026_12_28_000100`), com preenchimento
+> inicial. A exportação pessoal não muda (continua na v44).
+
+### Adicionado
+
+- **Histórico da responsabilidade pela turma** (`class_teaching_periods`): um período por pessoa e turma, com o
+  papel, o início, o fim, a razão de cada um (lista fechada) e quem praticou o ato, quando se sabe. Escreve-se
+  sozinho em todos os caminhos que ligam ou desligam um professor de uma turma: criar a turma, reatribuí-la,
+  restaurar uma cópia, sair da organização e ser removido dela. A mesma pessoa que sai e volta a receber a
+  turma fica com dois períodos. Guarda só identificadores, nunca nomes.
+- **«Turmas a Reatribuir» diz quem lecionava:** por cada turma sem professor, o responsável da organização vê
+  «Lecionada por {nome} até {data}» — o último titular ou coprofessor. Só o nome e o dia; se a conta dessa
+  pessoa já foi encerrada e anonimizada, a página diz «um professor que já não está na organização». Uma turma
+  que ficou sem professor antes desta versão não mostra nada.
+
+### Alterado
+
+- **Eliminação de uma conta no backoffice:** uma conta que lecionou turmas de outra organização passa a ser
+  recusada com a razão («histórico de turmas noutras organizações»), como já acontecia com as contas com
+  registo de atividade. Desativar continua a ser a alternativa.
+
+### Notas
+
+- `2026_12_28_000100_create_class_teaching_periods_table`: tabela nova, com um período em vigor por cada ligação
+  professor–turma que já existia, a contar da data dessa ligação. Aditiva; a reversão recusa-se quando existem
+  períodos terminados, que não se reconstroem.
+- Nenhuma permissão mudou: um período terminado não dá acesso a nada. A eliminação definitiva de uma turma leva
+  o histórico dela; a anonimização de uma conta encerrada deixa-o como está.
+- O histórico não entra na exportação pessoal; uma turma restaurada começa um período novo.
+- Continuam sem implementação a substituição temporária, as atribuições com fim previsto, o regresso do titular
+  e a transmissão de uma turma entre contas. O ponto de situação e as decisões a tomar estão em
+  `docs/articulacao-e-continuidade-decisoes.md`.
+
 ## [0.239.0] — 2026-12-11
 
 > **Pedidos de colaboração articulados com a avaliação.** O aviso de adaptações de um elemento de avaliação
