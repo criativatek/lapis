@@ -148,7 +148,7 @@ class EntitlementsSeeder extends Seeder
         'help_assistant' => 'Assistente do Centro de Ajuda',
         'ai_pedagogical_analysis' => 'Análise Pedagógica da Turma (IA)',
         'ai_assessment' => 'IA na Avaliação',
-        'ai_followup' => 'IA no Acompanhamento',
+        'ai_followup' => 'IA na Evolução do Aluno',
         'ai_strategies' => 'IA em Estratégias e Medidas',
         'ai_reports' => 'IA nos Relatórios',
         'ai_governance' => 'Governação de IA',
