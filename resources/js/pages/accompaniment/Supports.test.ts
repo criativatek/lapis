@@ -208,4 +208,38 @@ describe('accompaniment/Supports', () => {
         expect(wrapper.find('[data-testid="supports-to-schedule"]').exists()).toBe(false);
         wrapper.unmount();
     });
+    it('opens the dialog in the support presentation: «Novo apoio», the accompanied students first', async () => {
+        const wrapper = mount(Supports, { props: props({ activities: [] }), attachTo: document.body });
+
+        await wrapper.find('[data-add-support]').trigger('click');
+
+        const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement;
+        expect(dialog.querySelector('h2')?.textContent).toBe('Novo apoio');
+        expect(dialog.textContent).toContain('Não é preciso que tenham turma consigo.');
+        expect(dialog.querySelector('form input, form select, form button[role="checkbox"]')?.getAttribute('id')).toBe('support-student-stu-9');
+        wrapper.unmount();
+    });
+
+    it('«Marcar apoio» from the student page (?aluno=) opens a new support with that student already chosen', async () => {
+        window.history.replaceState({}, '', '/acompanhamento/horarios?aluno=stu-9');
+        const wrapper = mount(Supports, { props: props({ activities: [] }), attachTo: document.body });
+        await wrapper.vm.$nextTick();
+
+        const rows = document.body.querySelectorAll('[data-testid="support-participant-row"]');
+        expect(rows).toHaveLength(1);
+        expect(rows[0].textContent).toContain('Aluno Acompanhado');
+        // O pedido serviu e sai do endereço: recarregar não reabre o diálogo.
+        expect(window.location.search).toBe('');
+        wrapper.unmount();
+    });
+
+    it('ignores ?aluno= for a student the teacher does not accompany today', async () => {
+        window.history.replaceState({}, '', '/acompanhamento/horarios?aluno=stu-1');
+        const wrapper = mount(Supports, { props: props({ activities: [] }), attachTo: document.body });
+        await wrapper.vm.$nextTick();
+
+        expect(document.body.querySelector('[role="dialog"]')).toBeNull();
+        window.history.replaceState({}, '', '/acompanhamento/horarios');
+        wrapper.unmount();
+    });
 });

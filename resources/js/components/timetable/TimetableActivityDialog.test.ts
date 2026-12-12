@@ -274,3 +274,192 @@ describe('TimetableActivityDialog no Horário geral (caracterização)', () => {
         wrapper.unmount();
     });
 });
+
+describe('TimetableActivityDialog aberto de «Educação Especial e Inclusão» (variante dos apoios)', () => {
+    const SUPPORT = {
+        variant: 'support',
+        kinds: [{ value: 'student_support', label: 'Apoio a alunos' }],
+        classes: [],
+        endpoint: '/acompanhamento/horarios/atividades',
+        modalities: [
+            { value: 'individual_support', label: 'Apoio individual' },
+            { value: 'co_teaching', label: 'Coadjuvação' },
+        ],
+        candidates: {
+            accompanied: [
+                { ulid: 'stu-9', identification: 'Aluno Sem Turma' },
+                { ulid: 'stu-8', identification: 'Aluna Acompanhada' },
+            ],
+            classes: [],
+        },
+    };
+
+    function fieldIds(): string[] {
+        return [...document.body.querySelectorAll('form input, form select, form button[role="checkbox"]')].map((control) => control.getAttribute('id') ?? '');
+    }
+
+    it('fala de apoios: título e descrição próprios, e a modalidade é «do apoio»', async () => {
+        const wrapper = await open(SUPPORT);
+        const dialog = document.body.querySelector('[role="dialog"]') as HTMLElement;
+
+        expect(text(dialog.querySelector('h2'))).toBe('Novo apoio');
+        expect(text(dialog.querySelector('p'))).toBe('Marque no horário o apoio a um ou mais alunos que acompanha. Não é preciso que tenham turma consigo.');
+        expect(text(dialog.querySelector('label[for="timetable-activity-modality"]'))).toBe('Modalidade do apoio');
+        expect(dialog.textContent).not.toContain('Adicionar outra atividade');
+        expect(dialog.textContent).not.toContain('Direção de turma');
+        wrapper.unmount();
+    });
+
+    it('editar diz «Editar apoio»', async () => {
+        const wrapper = await open({ ...SUPPORT, activity: { ...ACTIVITY, kind: 'student_support', title: 'Apoio Tutorial', school_class: null, modality: 'individual_support', location: null, participants: [] } });
+
+        expect(text(document.body.querySelector('[role="dialog"] h2'))).toBe('Editar apoio');
+        wrapper.unmount();
+    });
+
+    it('põe primeiro os alunos que acompanha; depois modalidade, dia e horas, local e vigência; o resto em «Mais opções»', async () => {
+        const wrapper = await open(SUPPORT);
+
+        expect(fieldIds()).toEqual([
+            'support-student-stu-9',
+            'support-student-stu-8',
+            'timetable-activity-modality',
+            'timetable-activity-day',
+            'timetable-activity-start',
+            'timetable-activity-end',
+            'timetable-activity-location',
+            'timetable-activity-starts-on',
+            'timetable-activity-ends-on',
+            'timetable-activity-title',
+            'timetable-activity-numbering',
+        ]);
+
+        // O tipo de atividade não se escolhe: um apoio é sempre um apoio a alunos.
+        expect(document.body.querySelector('#timetable-activity-kind')).toBeNull();
+        // Sem turmas, o campo da turma nem aparece.
+        expect(document.body.querySelector('#timetable-activity-class')).toBeNull();
+
+        const more = document.body.querySelector('[data-testid="support-more-options"]') as HTMLDetailsElement;
+        expect(more.contains(document.body.querySelector('#timetable-activity-title'))).toBe(true);
+        expect(more.open).toBe(false);
+        wrapper.unmount();
+    });
+
+    it('com turmas, a turma (opcional) vai para «Mais opções»', async () => {
+        const wrapper = await open({ ...SUPPORT, classes: CLASSES });
+        const more = document.body.querySelector('[data-testid="support-more-options"]') as HTMLDetailsElement;
+
+        expect(more.contains(document.body.querySelector('#timetable-activity-class'))).toBe(true);
+        wrapper.unmount();
+    });
+
+    it('o nome no horário vem preenchido e acompanha a modalidade até alguém escrever outro', async () => {
+        const wrapper = await open(SUPPORT);
+        const title = document.body.querySelector('#timetable-activity-title') as HTMLInputElement;
+        const modality = document.body.querySelector('#timetable-activity-modality') as HTMLSelectElement;
+
+        expect(title.value).toBe('Apoio');
+
+        modality.value = 'co_teaching';
+        modality.dispatchEvent(new Event('change'));
+        await nextTick();
+        expect(title.value).toBe('Coadjuvação');
+
+        title.value = 'Apoio de 3.ª feira';
+        title.dispatchEvent(new Event('input'));
+        await nextTick();
+        modality.value = 'individual_support';
+        modality.dispatchEvent(new Event('change'));
+        await nextTick();
+        expect(title.value).toBe('Apoio de 3.ª feira');
+        wrapper.unmount();
+    });
+
+    it('cria um apoio para um aluno acompanhado sem turma com um toque — o MESMO pedido de sempre', async () => {
+        const wrapper = await open(SUPPORT);
+        const body = document.body;
+
+        (body.querySelector('#support-student-stu-9') as HTMLButtonElement).click();
+        await nextTick();
+
+        expect(body.querySelectorAll('[data-testid="support-participant-row"]')).toHaveLength(1);
+        expect(text(body.querySelector('[data-testid="support-participant-row"]'))).toContain('Aluno Sem Turma');
+
+        const modality = body.querySelector('#timetable-activity-modality') as HTMLSelectElement;
+        modality.value = 'individual_support';
+        modality.dispatchEvent(new Event('change'));
+        (body.querySelector('#timetable-activity-start') as HTMLInputElement).value = '10:00';
+        (body.querySelector('#timetable-activity-start') as HTMLInputElement).dispatchEvent(new Event('input'));
+        (body.querySelector('#timetable-activity-end') as HTMLInputElement).value = '10:45';
+        (body.querySelector('#timetable-activity-end') as HTMLInputElement).dispatchEvent(new Event('input'));
+        await nextTick();
+        (body.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+
+        expect(formSubmits).toHaveLength(1);
+        expect(formSubmits[0].method).toBe('post');
+        expect(formSubmits[0].url).toBe('/acompanhamento/horarios/atividades');
+        expect(formSubmits[0].data).toMatchObject({
+            kind: 'student_support',
+            title: 'Apoio individual',
+            class_ulid: null,
+            day_of_week: 1,
+            starts_at: '10:00',
+            ends_at: '10:45',
+            modality: 'individual_support',
+            location: null,
+            participants: [{ ulid: null, student: 'stu-9', starts_on: '2026-10-15', ends_on: null }],
+        });
+        // As mesmas chaves do pedido do Horário geral, mais as três que um apoio sempre levou.
+        expect(Object.keys(formSubmits[0].data).filter((key) => !['errors', 'processing', 'clearErrors', 'transform', 'post', 'put'].includes(key)).sort()).toEqual(
+            ['class_ulid', 'day_of_week', 'ends_at', 'ends_on', 'kind', 'location', 'modality', 'numbering_enabled', 'numbering_start', 'participants', 'starts_at', 'starts_on', 'title'],
+        );
+        wrapper.unmount();
+    });
+
+    it('desmarcar o aluno tira-o do apoio', async () => {
+        const wrapper = await open(SUPPORT);
+        const check = document.body.querySelector('#support-student-stu-8') as HTMLButtonElement;
+
+        check.click();
+        await nextTick();
+        expect(document.body.querySelectorAll('[data-testid="support-participant-row"]')).toHaveLength(1);
+
+        check.click();
+        await nextTick();
+        expect(document.body.querySelectorAll('[data-testid="support-participant-row"]')).toHaveLength(0);
+        wrapper.unmount();
+    });
+
+    it('sem alunos acompanhados, diz o passo seguinte e leva a «Alunos acompanhados»', async () => {
+        const wrapper = await open({ ...SUPPORT, candidates: { accompanied: [], classes: [] } });
+        const empty = document.body.querySelector('[data-testid="support-no-accompanied"]') as HTMLElement;
+
+        expect(text(empty)).toContain('Ainda não acompanha nenhum aluno.');
+        expect(empty.querySelector('[data-testid="support-go-to-students"]')?.getAttribute('href')).toBe('/acompanhamento/alunos');
+        expect(empty.querySelector('[data-testid="support-go-to-students"]')?.classList.contains('min-h-11')).toBe(true);
+        wrapper.unmount();
+    });
+
+    it('os alunos das turmas continuam a poder ser acrescentados, depois dos acompanhados', async () => {
+        const wrapper = await open({
+            ...SUPPORT,
+            candidates: { accompanied: SUPPORT.candidates.accompanied, classes: [{ label: '5.º A', students: [{ ulid: 'stu-1', identification: 'Aluno Um' }] }] },
+        });
+        const select = document.body.querySelector('[data-testid="support-add-select"]') as HTMLSelectElement;
+
+        // Os acompanhados escolhem-se à vista: na lista de acrescentar só ficam os das turmas.
+        expect([...select.querySelectorAll('optgroup')].map((group) => group.getAttribute('label'))).toEqual(['5.º A']);
+        wrapper.unmount();
+    });
+
+    it('todos os alvos têm pelo menos 44 px: a linha de cada aluno é uma etiqueta alta', async () => {
+        const wrapper = await open(SUPPORT);
+
+        for (const label of document.body.querySelectorAll('[data-testid="support-accompanied"] label')) {
+            expect(label.classList.contains('min-h-11')).toBe(true);
+        }
+
+        expect(document.body.querySelector('[data-testid="support-more-options"] summary')?.classList.contains('min-h-11')).toBe(true);
+        wrapper.unmount();
+    });
+});
