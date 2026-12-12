@@ -9,7 +9,15 @@ import { Label } from '@/components/ui/label';
 
 type Option = { value: string; label: string; description?: string };
 
-type ClassRow = { id: number; ulid: string; label: string; subject: string; academic_year: string };
+type ClassRow = {
+    id: number;
+    ulid: string;
+    label: string;
+    subject: string;
+    academic_year: string;
+    // E15-6: leciona a turma sem ser observador — pode preparar a passagem de testemunho.
+    can_handover?: boolean;
+};
 
 type CatalogueRow = {
     key: string;
@@ -62,11 +70,29 @@ const props = defineProps<{
     preselected: Preselected | null;
     // Whether there is a logo at all to offer putting on the document (§50).
     hasSchoolLogo: boolean;
+    // E15-6: o dia de hoje na organização — o limite da data final da passagem de testemunho.
+    today?: string;
 }>();
+
+// E15-6: a passagem de testemunho só se prepara nas turmas que se leciona sem ser observador.
+const handoverType = 'class_handover';
+const selectableClasses = computed(() =>
+    props.type === handoverType ? props.classes.filter((row) => row.can_handover !== false) : props.classes,
+);
+
+function initialClassId(): number | null {
+    const preselected = props.preselected?.class_id ?? null;
+
+    if (preselected !== null && selectableClasses.value.some((row) => row.id === preselected)) {
+        return preselected;
+    }
+
+    return selectableClasses.value[0]?.id ?? null;
+}
 
 const form = useForm({
     type: props.type,
-    class_id: props.preselected?.class_id ?? props.classes[0]?.id ?? null,
+    class_id: initialClassId(),
     academic_year_id: props.academicYears[0]?.id ?? null,
     academic_period_id: props.preselected?.academic_period_id ?? null,
     enrollment_id: props.preselected?.enrollment_id ?? null,
@@ -85,6 +111,8 @@ const form = useForm({
     starts_on: '',
     ends_on: '',
     detailed: false,
+    // Passagem de testemunho só: a nota de quem passa a turma.
+    handover_note: '',
 });
 
 const context = ref<ContextPayload>({ periods: [], enrollments: [], interimAssessments: [] });
@@ -153,6 +181,8 @@ const isStudentReport = computed(() => form.type === 'student');
 const isRecordsReport = computed(() => form.type === 'records');
 // A school-wide report has no class: it aggregates across all of them (§24).
 const isSchoolReport = computed(() => form.type === 'school');
+// E15-6: a síntese de passagem de testemunho — um intervalo de datas, sem tom nem modelo.
+const isHandover = computed(() => form.type === handoverType);
 
 // The detailed chronology is the section that lists records one by one, so the
 // checkbox and the section have to agree — ticking one without the other would
@@ -290,10 +320,21 @@ function submit() {
                         class="h-9 rounded-md border border-border bg-background px-2 text-sm"
                     >
                         <option v-if="isRecordsReport" :value="null">Todas as minhas turmas</option>
-                        <option v-for="schoolClass in classes" :key="schoolClass.id" :value="schoolClass.id">
+                        <option v-for="schoolClass in selectableClasses" :key="schoolClass.id" :value="schoolClass.id">
                             {{ schoolClass.label }} · {{ schoolClass.subject }} · {{ schoolClass.academic_year }}
                         </option>
                     </select>
+                    <p v-if="isHandover && selectableClasses.length === 0" class="text-xs text-muted-foreground" data-testid="handover-no-classes">
+                        A passagem de testemunho prepara-se nas turmas que leciona como titular ou coprofessor. Numa
+                        turma que só observa, pode ler a que o professor da turma preparar.
+                    </p>
+                    <p v-else-if="isHandover" class="text-xs text-muted-foreground" data-testid="handover-intro">
+                        Para quem vai assumir a turma: a situação da turma, a matéria lecionada, a avaliação feita e
+                        por fazer, as medidas em curso, os alunos a acompanhar e as pendências — só o que está
+                        registado, sem inteligência artificial. Nunca entram lembretes pessoais, o caderno da turma,
+                        comentários privados, sequências de aulas, motivos de ausência nem o acompanhamento individual
+                        dos alunos.
+                    </p>
                 </div>
 
                 <div v-if="isStudentReport" class="grid gap-2">
@@ -316,25 +357,61 @@ function submit() {
                 </div>
 
                 <div v-if="!isSchoolReport" class="grid gap-2">
-                    <Label for="period">Período</Label>
+                    <Label for="period">{{ isHandover ? 'Período de referência' : 'Período' }}</Label>
                     <select
                         id="period"
                         v-model.number="form.academic_period_id"
                         class="h-9 rounded-md border border-border bg-background px-2 text-sm"
                         :disabled="loadingContext || form.interim_assessment_id !== null"
                     >
-                        <option :value="null">Ano letivo até ao momento</option>
+                        <option :value="null">
+                            {{ isHandover ? 'Do início do ano letivo até hoje' : 'Ano letivo até ao momento' }}
+                        </option>
                         <option v-for="period in context.periods" :key="period.id" :value="period.id">
                             {{ period.label }}
                         </option>
                     </select>
-                    <p class="text-xs text-muted-foreground">
+                    <p v-if="isHandover" class="text-xs text-muted-foreground">
+                        Um período que ainda decorre lê-se até hoje. Em alternativa, indique as duas datas abaixo.
+                    </p>
+                    <p v-else class="text-xs text-muted-foreground">
                         O relatório indica sempre o âmbito temporal. Se o resultado que responde por este momento
                         for o acumulado, a frase di-lo pelo nome — «Média Ponderada Acumulada».
                     </p>
                 </div>
 
-                <div v-if="context.interimAssessments.length > 0 && !isStudentReport" class="grid gap-2">
+                <!-- E15-6: o intervalo da passagem de testemunho. As datas, se vierem,
+                     prevalecem sobre o período; a final nunca passa de hoje. -->
+                <div v-if="isHandover" class="grid gap-4 sm:grid-cols-2">
+                    <div class="grid gap-2">
+                        <Label for="handover-starts-on">De (opcional)</Label>
+                        <Input
+                            id="handover-starts-on"
+                            v-model="form.starts_on"
+                            type="date"
+                            :max="form.ends_on || today"
+                            :aria-invalid="form.errors.starts_on ? 'true' : undefined"
+                        />
+                        <p v-if="form.errors.starts_on" class="text-xs text-destructive" role="alert">
+                            {{ form.errors.starts_on }}
+                        </p>
+                    </div>
+                    <div class="grid gap-2">
+                        <Label for="handover-ends-on">Até (opcional)</Label>
+                        <Input
+                            id="handover-ends-on"
+                            v-model="form.ends_on"
+                            type="date"
+                            :max="today"
+                            :aria-invalid="form.errors.ends_on ? 'true' : undefined"
+                        />
+                        <p v-if="form.errors.ends_on" class="text-xs text-destructive" role="alert">
+                            {{ form.errors.ends_on }}
+                        </p>
+                    </div>
+                </div>
+
+                <div v-if="context.interimAssessments.length > 0 && !isStudentReport && !isHandover" class="grid gap-2">
                     <Label for="interim">Ou partir de uma avaliação intercalar</Label>
                     <select
                         id="interim"
@@ -471,7 +548,10 @@ function submit() {
                                     Pode identificar alunos
                                 </span>
                             </span>
-                            <span v-if="row.needs_teacher_input" class="mt-0.5 block text-xs text-muted-foreground">
+                            <span v-if="row.needs_teacher_input && isHandover" class="mt-0.5 block text-xs text-muted-foreground">
+                                É o texto que escrever abaixo ou, depois, no rascunho. Sem nota, a secção não aparece.
+                            </span>
+                            <span v-else-if="row.needs_teacher_input" class="mt-0.5 block text-xs text-muted-foreground">
                                 Depende do que indicar na caracterização — não é inferida dos dados.
                             </span>
                         </label>
@@ -488,7 +568,11 @@ function submit() {
                             <input v-model="form.name_students" type="checkbox" class="size-4" />
                             Permitir identificar alunos pelo nome
                         </span>
-                        <span class="mt-1 block text-xs text-muted-foreground">
+                        <span v-if="isHandover" class="mt-1 block text-xs text-muted-foreground">
+                            Sem isto, as medidas e os alertas saem contados, sem identificar alunos. Com isto, o
+                            documento lista os alunos com medidas, com adaptações à avaliação e com alertas por tratar.
+                        </span>
+                        <span v-else class="mt-1 block text-xs text-muted-foreground">
                             Sem isto, as secções selecionadas descrevem situações sem identificar quem. Um relatório
                             de turma é agregado por omissão.
                         </span>
@@ -511,8 +595,36 @@ function submit() {
                 </div>
             </section>
 
+            <!-- E15-6: a nota de quem passa a turma, já aqui (pode escrevê-la depois). -->
+            <section v-if="isHandover" class="space-y-3">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    {{ templates.length > 0 ? '5.' : '4.' }} Nota de quem passa a turma
+                </h2>
+
+                <div class="grid gap-2">
+                    <Label for="handover-note">Nota (opcional)</Label>
+                    <textarea
+                        id="handover-note"
+                        v-model="form.handover_note"
+                        rows="5"
+                        maxlength="5000"
+                        class="w-full rounded-md border border-border bg-background px-3 py-2 text-sm"
+                        placeholder="O que quem assume a turma precisa de saber e os registos não dizem."
+                        :aria-invalid="form.errors.handover_note ? 'true' : undefined"
+                    />
+                    <p v-if="form.errors.handover_note" class="text-xs text-destructive" role="alert">
+                        {{ form.errors.handover_note }}
+                    </p>
+                    <p class="text-xs text-muted-foreground">
+                        Texto seu, tal como o escrever. Fica guardado cifrado e lê-o quem leciona a turma; nunca é
+                        enviado a um motor de inteligência artificial.
+                    </p>
+                </div>
+            </section>
+
             <!-- 5 ---------------------------------------------------- registo -->
-            <section v-if="tones.length > 1" class="space-y-3">
+            <section v-if="tones.length > 1 && !isHandover" class="space-y-3">
+
                 <h2 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     {{ templates.length > 0 ? '5.' : '4.' }} Registo
                 </h2>

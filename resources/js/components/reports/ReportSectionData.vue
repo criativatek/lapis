@@ -160,9 +160,58 @@ function lessonOutcomeLabel(outcome: unknown): string {
 function attendanceStatusLabel(status: unknown): string {
     return status === 'present' ? 'Presente' : status === 'absent' ? 'Falta' : 'Assiduidade não registada';
 }
+
+type ComposedTable = { caption: string | null; headers: string[]; rows: string[][] };
+
+// A passagem de testemunho (E15-6) traz as tabelas JÁ COMPOSTAS pelo servidor
+// (`data.tables`, o formato neutro de SectionTables::composed): o ecrã, o PDF e o
+// Word desenham as mesmas linhas, e aqui nada se calcula nem se reordena.
+const composedTables = computed<ComposedTable[]>(() => {
+    if (!props.sectionKey.startsWith('handover_') || !Array.isArray(props.data?.tables)) {
+        return [];
+    }
+
+    return (props.data.tables as Record<string, unknown>[])
+        .map((table) => ({
+            caption: typeof table.caption === 'string' ? table.caption : null,
+            headers: Array.isArray(table.headers) ? table.headers.map((header) => String(header)) : [],
+            rows: Array.isArray(table.rows)
+                ? table.rows
+                      .filter((row): row is unknown[] => Array.isArray(row))
+                      .map((row) => row.map((cell) => (cell === null || cell === undefined ? '' : String(cell))))
+                : [],
+        }))
+        .filter((table) => table.headers.length > 0 && table.rows.length > 0);
+});
 </script>
 
 <template>
+    <div
+        v-for="(table, tableIndex) in composedTables"
+        :key="`composed-${tableIndex}`"
+        class="mt-3 overflow-x-auto"
+        data-testid="composed-table"
+    >
+        <table class="w-full min-w-[20rem] text-sm">
+            <caption v-if="table.caption" class="pb-1 text-left text-xs font-medium text-muted-foreground">
+                {{ table.caption }}
+            </caption>
+            <thead>
+                <tr class="border-b border-border text-left text-xs text-muted-foreground">
+                    <th v-for="(header, headerIndex) in table.headers" :key="headerIndex" scope="col" class="py-1.5 pr-3 font-medium">
+                        {{ header }}
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="(row, rowIndex) in table.rows" :key="rowIndex" class="border-b border-border/50 align-top last:border-0">
+                    <td v-for="(cell, cellIndex) in row" :key="cellIndex" class="py-1.5 pr-3">{{ cell }}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+
     <!-- Wide content scrolls inside its own box; the page never scrolls sideways. -->
     <div v-if="distributionRows.length > 0" class="mt-3 overflow-x-auto">
         <table class="w-full min-w-[20rem] text-sm">
