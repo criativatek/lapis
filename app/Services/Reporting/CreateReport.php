@@ -218,7 +218,9 @@ class CreateReport
         array $options = [],
         ?string $title = null,
     ): Report {
-        $range = $startsOn->format('d/m/Y').' a '.$endsOn->format('d/m/Y');
+        // O intervalo vai no título com as palavras do âmbito («de … a …»): assim o
+        // cabeçalho do documento reconhece-o e não o repete (DocumentHeading).
+        $range = 'de '.$startsOn->format('d/m/Y').' a '.$endsOn->format('d/m/Y');
 
         return $this->create(
             type: ReportType::ClassHandover,

@@ -76,7 +76,7 @@ class ClassHandoverCompositionTest extends TestCase
         $this->assertTrue($report->type->belongsToReports());
         $this->assertFalse($report->type->hasTemplates());
         $this->assertSame('reports', $report->type->module(), 'o plano mínimo dos relatórios da turma');
-        $this->assertSame('Passagem de testemunho · 7.º A · 01/09/2026 a 26/10/2026', $report->title);
+        $this->assertSame('Passagem de testemunho · 7.º A · de 01/09/2026 a 26/10/2026', $report->title);
         $this->assertSame('De 01/09/2026 a 26/10/2026', $report->scope_label);
         $this->assertSame($this->schoolClass->id, $report->class_id);
         $this->assertNull($report->enrollment_id);

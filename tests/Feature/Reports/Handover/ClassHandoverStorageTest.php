@@ -218,7 +218,7 @@ class ClassHandoverStorageTest extends TestCase
 
         // O envelope fica em claro e não leva conteúdo: a turma e as datas.
         $envelope = (array) DB::table('reports')->where('id', $finalized->id)->first(['title', 'scope_label', 'options']);
-        $this->assertSame('Passagem de testemunho · 7.º A · 14/09/2026 a 15/10/2026', $envelope['title']);
+        $this->assertSame('Passagem de testemunho · 7.º A · de 14/09/2026 a 15/10/2026', $envelope['title']);
         $this->assertStringNotContainsString(self::STUDENT, (string) json_encode($envelope, JSON_UNESCAPED_UNICODE));
     }
 

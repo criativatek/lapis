@@ -1777,7 +1777,7 @@ class ValidateBackupPayload
                 || ($row['enrollment_ulid'] ?? null) !== null
                 || Report::hashFor($document) !== $row['document_hash'])
         ) {
-            $rowIssues[] = ['domain' => 'reports', 'ulid' => $ulid, 'reason' => $this->t('A síntese de passagem de testemunho não tem a turma, traz uma inscrição ou o documento não corresponde ao seu selo.')];
+            $rowIssues[] = ['domain' => 'reports', 'ulid' => is_string($ulid) ? $ulid : null, 'reason' => $this->t('A síntese de passagem de testemunho não tem a turma, traz uma inscrição ou o documento não corresponde ao seu selo.')];
 
             return null;
         }

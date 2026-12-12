@@ -550,7 +550,9 @@ class ReportController extends Controller
             'characterisation' => $this->characterisationOptions($report),
             // §14: what a difficulty can be, and which strategies answer each
             // one. Only sent when the plan includes the sections that use it.
-            'library' => $this->capabilities->allowsPedagogicalAnalysis() ? [
+            // Nem a biblioteca nem a lista de alunos vão para o ecrã de uma passagem de
+            // testemunho: não tem as secções que as usam.
+            'library' => $this->capabilities->allowsPedagogicalAnalysis() && ! $report->isClassHandover() ? [
                 'difficulties' => $this->library->difficulties($report->schoolClass?->subject_id),
                 'strategies' => $this->library->strategiesByDifficulty(),
                 // The domains a difficulty may be associated with are this
@@ -560,7 +562,7 @@ class ReportController extends Controller
             ] : null,
             // The roster, for the section that may name students — and only for
             // that. Nothing else on this page needs it.
-            'enrollments' => $this->capabilities->allowsPedagogicalAnalysis()
+            'enrollments' => $this->capabilities->allowsPedagogicalAnalysis() && ! $report->isClassHandover()
                 ? $this->rosterOf($report)
                 : [],
             'can' => [

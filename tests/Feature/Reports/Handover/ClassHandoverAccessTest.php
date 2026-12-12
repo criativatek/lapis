@@ -125,7 +125,7 @@ class ClassHandoverAccessTest extends TestCase
         $this->assertSame((int) $this->titular->id, (int) $report->created_by);
         $this->assertSame('2026-09-14', $report->starts_on->toDateString(), 'o início do ano letivo');
         $this->assertSame('2026-10-15', $report->ends_on->toDateString(), 'hoje, no relógio da organização');
-        $this->assertSame('Passagem de testemunho · 8.º B · 14/09/2026 a 15/10/2026', $report->title);
+        $this->assertSame('Passagem de testemunho · 8.º B · de 14/09/2026 a 15/10/2026', $report->title);
         $this->assertTrue($report->isDraft());
 
         $this->actAs($this->titular, $this->school)->get("/reports/{$report->ulid}")
@@ -134,10 +134,16 @@ class ClassHandoverAccessTest extends TestCase
                 ->component('reports/Show')
                 ->where('report.is_handover', true)
                 ->where('report.type_label', 'Passagem de testemunho')
+                // O cabeçalho do documento: o nome, e por baixo a turma e o intervalo, sem
+                // repetir nenhum dos dois.
+                ->where('heading.title', 'Passagem de testemunho')
+                ->where('heading.subtitle', fn (string $subtitle) => str_starts_with($subtitle, '8.º B · ') && str_ends_with($subtitle, ' · De 14/09/2026 a 15/10/2026'))
                 ->where('can.update', true)
                 ->where('can.finalize', true)
                 ->where('canSaveTemplate', ['personal' => false, 'institutional' => false])
                 ->where('comparison', null)
+                ->where('library', null)
+                ->where('enrollments', [])
                 ->where('characterisation.available', false));
     }
 

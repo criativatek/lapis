@@ -47,6 +47,8 @@ vi.mock('@inertiajs/vue3', async () => {
     };
 });
 
+type Block = { kind: 'paragraph'; text: string } | { kind: 'list'; lead: string | null; items: string[] };
+
 const wrappers: VueWrapper[] = [];
 
 function section(overrides: Record<string, unknown> = {}) {
@@ -57,7 +59,7 @@ function section(overrides: Record<string, unknown> = {}) {
         position: 30,
         included: true,
         body: 'Entre 01/09/2026 e 26/10/2026 estavam previstas 7 aulas.',
-        blocks: [{ kind: 'paragraph', text: 'Entre 01/09/2026 e 26/10/2026 estavam previstas 7 aulas.' }],
+        blocks: [{ kind: 'paragraph', text: 'Entre 01/09/2026 e 26/10/2026 estavam previstas 7 aulas.' }] as Block[],
         edited: false,
         can_restore: false,
         has_content: true,
@@ -77,7 +79,7 @@ function handoverProps(report: Record<string, unknown> = {}, extra: Record<strin
     return {
         report: {
             ulid: 'report-1',
-            title: 'Passagem de testemunho · 7.º A · 01/09/2026 a 26/10/2026',
+            title: 'Passagem de testemunho · 7.º A · de 01/09/2026 a 26/10/2026',
             type: 'class_handover',
             type_label: 'Passagem de testemunho',
             status: 'draft',

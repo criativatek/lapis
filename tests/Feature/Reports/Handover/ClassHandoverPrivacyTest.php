@@ -233,7 +233,7 @@ class ClassHandoverPrivacyTest extends TestCase
         // do ficheiro: a turma e as datas, nunca um aluno nem a nota.
         $row = (array) DB::table('reports')->where('id', $report->id)->first();
 
-        $this->assertSame('Passagem de testemunho · 7.º A · 01/09/2026 a 26/10/2026', $row['title']);
+        $this->assertSame('Passagem de testemunho · 7.º A · de 01/09/2026 a 26/10/2026', $row['title']);
         $this->assertSame('De 01/09/2026 a 26/10/2026', $row['scope_label']);
         $this->assertStringNotContainsString('Ana Costa', (string) json_encode($row, JSON_UNESCAPED_UNICODE));
         $this->assertStringNotContainsString('NOTA-DE-QUEM-PASSA-SECRETA', (string) json_encode($row, JSON_UNESCAPED_UNICODE));
