@@ -37,16 +37,20 @@ use App\Services\Reporting\ReportCapabilities;
 use App\Services\Reporting\ReportComparison;
 use App\Services\Reporting\ReportLibraryProvider;
 use App\Services\Reporting\ReportListing;
+use App\Services\Reporting\Sections\Handover\HandoverNoteComposer;
 use App\Services\Reporting\Templates\TemplateResolver;
 use App\Services\Reporting\Writing\ReportWritingAssistant;
 use App\Services\Reporting\Writing\WritingMode;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageEventType;
+
 use App\Support\Usage\UsageRecorder;
 use App\Support\Usage\UsageSnapshots;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -72,6 +76,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class ReportController extends Controller
 {
+    /** O tamanho máximo da nota de quem passa a turma (E15-6). */
+    public const HANDOVER_NOTE_MAX = 5000;
+
+
     public function __construct(
         protected ReportListing $listing,
         protected ReportCapabilities $capabilities,
@@ -175,6 +183,9 @@ class ReportController extends Controller
             // §50: the logo question is only worth asking of a school that has
             // one. Its absence is not an empty checkbox — it is no checkbox.
             'hasSchoolLogo' => $this->identity->forCurrentOrganization()['has_logo'] === true,
+            // A passagem de testemunho (E15-6) termina, no máximo, hoje — o dia da
+            // organização, que o formulário usa como limite da data final.
+            'today' => $this->organizationToday()->toDateString(),
         ]);
     }
 
@@ -303,6 +314,9 @@ class ReportController extends Controller
             'title' => ['nullable', 'string', 'max:200'],
             'sections' => ['nullable', 'array'],
             'sections.*' => ['string', 'max:64'],
+            // A nota de quem passa a turma (E15-6), já na criação. Só a passagem de
+            // testemunho a lê; cifrada em repouso com os outros contributos do professor.
+            'handover_note' => ['nullable', 'string', 'max:'.self::HANDOVER_NOTE_MAX],
             // §28, §57: naming students on a class-wide document is an explicit
             // decision, never a default.
             'name_students' => ['nullable', 'boolean'],
@@ -342,6 +356,10 @@ class ReportController extends Controller
             'show_logo' => (bool) ($data['show_logo'] ?? false),
         ];
         $template = $this->templates->resolve($this->user(), $type, $data['template'] ?? null);
+
+        if ($type === ReportType::ClassHandover) {
+            return $this->storeClassHandover($this->requireClass($class), $period, $data, $options, $usage);
+        }
 
         $report = match ($type) {
             ReportType::Student => $this->creator->forStudent(
@@ -402,6 +420,90 @@ class ReportController extends Controller
     }
 
     /**
+     * A SÍNTESE DE PASSAGEM DE TESTEMUNHO (E15-6).
+     *
+     * QUEM A PREPARA: quem leciona a turma sem ser observador
+     * (`SchoolClassPolicy::prepareHandover`). Ler é de quem leciona a turma, como
+     * qualquer relatório dela — o observador consulta, não prepara.
+     *
+     * O INTERVALO: as duas datas, se vierem; senão o período escolhido; senão do início
+     * do ano letivo até hoje. «Hoje» é o dia da organização, e o intervalo nunca termina
+     * depois dele: um período que ainda decorre lê-se até hoje.
+     *
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $options
+     */
+    protected function storeClassHandover(
+        SchoolClass $class,
+        ?AcademicPeriod $period,
+        array $data,
+        array $options,
+        UsageRecorder $usage,
+    ): RedirectResponse {
+        Gate::authorize('prepareHandover', $class);
+
+        $today = $this->organizationToday();
+        $yearStart = CarbonImmutable::parse($class->academicYear->starts_on->toDateString(), $today->getTimezone());
+
+        $startsOn = match (true) {
+            ($data['starts_on'] ?? null) !== null => CarbonImmutable::parse((string) $data['starts_on'], $today->getTimezone())->startOfDay(),
+            $period !== null => CarbonImmutable::parse($period->starts_on->toDateString(), $today->getTimezone()),
+            default => $yearStart,
+        };
+
+        $endsOn = match (true) {
+            ($data['ends_on'] ?? null) !== null => CarbonImmutable::parse((string) $data['ends_on'], $today->getTimezone())->startOfDay(),
+            $period !== null => CarbonImmutable::parse($period->ends_on->toDateString(), $today->getTimezone()),
+            default => $today,
+        };
+
+        // Um período que ainda decorre lê-se até hoje; uma data final escolhida à mão
+        // para lá de hoje recusa-se, com a razão.
+        if (($data['ends_on'] ?? null) === null && $endsOn->greaterThan($today)) {
+            $endsOn = $today;
+        }
+
+        if ($endsOn->greaterThan($today)) {
+            return back()->withErrors(['ends_on' => 'O período de referência termina, no máximo, hoje.'])->withInput();
+        }
+
+        if ($startsOn->greaterThan($endsOn)) {
+            return back()->withErrors(['starts_on' => 'O período de referência começa antes de terminar: a data inicial não pode ser posterior à final.'])->withInput();
+        }
+
+        $report = $this->creator->forClassHandover(
+            class: $class,
+            author: $this->user(),
+            startsOn: $startsOn,
+            endsOn: $endsOn,
+            sectionKeys: $data['sections'] ?? null,
+            options: $options,
+            title: $data['title'] ?? null,
+        );
+
+        $note = trim((string) ($data['handover_note'] ?? ''));
+
+        if ($note !== '') {
+            $report->update([
+                'teacher_input' => [HandoverNoteComposer::INPUT_KEY => $note],
+                'teacher_input_version' => Report::CURRENT_TEACHER_INPUT_VERSION,
+            ]);
+
+            $this->composer->generate($report->fresh() ?? $report);
+        }
+
+        $usage->action(UsageEventType::ReportCreated, $report);
+
+        return redirect()->route('reports.show', $report);
+    }
+
+    /** «Hoje» na organização em que se trabalha (o seu fuso), à meia-noite local. */
+    protected function organizationToday(): CarbonImmutable
+    {
+        return app(CurrentOrganization::class)->get()->today();
+    }
+
+    /**
      * The report itself: the editor for a draft, the frozen document for a
      * finalized one.
      */
@@ -443,7 +545,8 @@ class ReportController extends Controller
             // and the movement between them. Computed only when the plan
             // includes it, so a Base report's props carry no comparison at all
             // rather than one the page would have to hide.
-            'comparison' => $this->capabilities->allowsAnalytics()
+            // A passagem de testemunho não compara resultados: não os tem.
+            'comparison' => $this->capabilities->allowsAnalytics() && ! $report->isClassHandover()
                 ? $comparison->for($report)
                 : null,
             'characterisation' => $this->characterisationOptions($report),
@@ -471,14 +574,17 @@ class ReportController extends Controller
             ],
             // §18: which kinds of template this teacher may save the draft's
             // arrangement into. Both false on Base, where the panel is hidden.
+            // A passagem de testemunho tem estrutura fixa: não se guarda como modelo.
             'canSaveTemplate' => [
-                'personal' => Gate::allows('createKind', [ReportTemplate::class, ReportTemplateKind::Personal]),
-                'institutional' => Gate::allows('createKind', [ReportTemplate::class, ReportTemplateKind::Institutional]),
+                'personal' => $report->type->hasTemplates() && Gate::allows('createKind', [ReportTemplate::class, ReportTemplateKind::Personal]),
+                'institutional' => $report->type->hasTemplates() && Gate::allows('createKind', [ReportTemplate::class, ReportTemplateKind::Institutional]),
             ],
             // The writing assistant, and why it is off when it is off. A button
             // that can only fail is never shown (§41 of the IA brief).
             'ai' => [
-                'available' => $this->assistant->isAvailable(),
+                // Nunca numa passagem de testemunho (E15-6): nenhuma secção dela chega a
+                // um motor de IA, e o ecrã nem oferece o assistente.
+                'available' => ! $report->isClassHandover() && $this->assistant->isAvailable(),
                 'reason' => $this->assistant->unavailableReason(),
                 'modes' => WritingMode::options(),
             ],
@@ -597,6 +703,9 @@ class ReportController extends Controller
             'teacher_input.planning.recovery_plan' => ['nullable', 'string', 'max:500'],
             'teacher_input.planning.note' => ['nullable', 'string', 'max:1000'],
             'teacher_input.final_note' => ['nullable', 'string', 'max:2000'],
+            // E15-6: a nota de quem passa a turma. Texto livre do autor, cifrado em
+            // repouso com o resto de `teacher_input`; nunca enviado a um motor de IA.
+            'teacher_input.handover_note' => ['nullable', 'string', 'max:'.self::HANDOVER_NOTE_MAX],
             // §14: difficulties, and the strategies chosen against each one.
             'teacher_input.difficulties' => ['nullable', 'array'],
             'teacher_input.difficulties.*.code' => ['nullable', 'string', 'max:64'],
@@ -748,6 +857,17 @@ class ReportController extends Controller
             $this->guardBelongsToClass($report->schoolClass, $period, $interim);
         }
 
+        // Uma passagem de testemunho deriva-se com o MESMO intervalo de datas: não tem
+        // período nem avaliação intercalar a trocar. E só a deriva quem a poderia
+        // preparar — quem leciona a turma sem ser observador.
+        if ($report->isClassHandover()) {
+            abort_if($report->schoolClass === null, 404);
+            Gate::authorize('prepareHandover', $report->schoolClass);
+
+            $period = null;
+            $interim = null;
+        }
+
         $draft = $deriver->derive($report, $this->user(), $period, $interim);
 
         return redirect()->route('reports.show', $draft);
@@ -868,6 +988,10 @@ class ReportController extends Controller
                 'ulid' => $report->basedOn->ulid,
                 'title' => $report->basedOn->title,
             ],
+            // E15-6: a passagem de testemunho tem um editor mais simples — sem tom, sem
+            // caracterização, sem modelos e sem IA —, com a nota de quem passa a turma.
+            'is_handover' => $report->isClassHandover(),
+            'handover_note_max' => self::HANDOVER_NOTE_MAX,
         ];
     }
 
@@ -891,6 +1015,12 @@ class ReportController extends Controller
         );
 
         $asks = fn (SectionKey $key): bool => in_array($key, $keys, strict: true);
+
+        // A passagem de testemunho não pergunta nada disto: o único contributo do autor
+        // é a nota, que tem o seu próprio campo.
+        if ($report->isClassHandover()) {
+            return ['available' => false, 'asks_planning' => false, 'planning' => []];
+        }
 
         if (! $this->capabilities->allowsPedagogicalAnalysis()) {
             return [
@@ -1016,6 +1146,9 @@ class ReportController extends Controller
     {
         return array_values(SchoolClass::query()
             ->whereHas('teachers', fn ($query) => $query->whereKey($this->user()->getKey()))
+            ->withExists(['teachers as writable' => fn ($teachers) => $teachers
+                ->whereKey($this->user()->getKey())
+                ->where('class_teachers.role', '!=', 'observer')])
             ->with(['subject', 'academicYear'])
             ->orderByDesc('created_at')
             ->get()
@@ -1025,6 +1158,9 @@ class ReportController extends Controller
                 'label' => $class->label,
                 'subject' => $class->subject->name,
                 'academic_year' => $class->academicYear->label,
+                // E15-6: só quem leciona a turma sem ser observador prepara a passagem
+                // de testemunho; o formulário só oferece essas turmas para esse tipo.
+                'can_handover' => (bool) $class->getAttribute('writable'),
             ])
             ->all());
     }

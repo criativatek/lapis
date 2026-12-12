@@ -65,6 +65,17 @@ enum SectionKey: string
     case SynthesisObservations = 'synthesis_observations';
     case SynthesisNextSteps = 'synthesis_next_steps';
 
+    // ------------------------------ passagem de testemunho da turma (E15-6)
+    case HandoverScope = 'handover_scope';
+    case HandoverClass = 'handover_class';
+    case HandoverWork = 'handover_work';
+    case HandoverAssessment = 'handover_assessment';
+    case HandoverMeasures = 'handover_measures';
+    case HandoverStudents = 'handover_students';
+    case HandoverPending = 'handover_pending';
+    case HandoverNote = 'handover_note';
+
+
     // ---------------------------------------------------------------- comuns
     case PlanningCompliance = 'planning_compliance';
     case InterventionsSummary = 'interventions_summary';

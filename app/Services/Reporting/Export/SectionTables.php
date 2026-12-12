@@ -49,6 +49,11 @@ class SectionTables
             SectionKey::SynthesisScope, SectionKey::SynthesisInterventions, SectionKey::SynthesisActivities,
             SectionKey::SynthesisGoals, SectionKey::SynthesisMeasures, SectionKey::SynthesisObservations,
             SectionKey::SynthesisNextSteps => self::composed($data),
+            // A passagem de testemunho (E15-6) usa o mesmo formato neutro.
+            SectionKey::HandoverScope, SectionKey::HandoverClass, SectionKey::HandoverWork,
+            SectionKey::HandoverAssessment, SectionKey::HandoverMeasures, SectionKey::HandoverStudents,
+            SectionKey::HandoverPending => self::composed($data),
+
             default => [],
         };
     }

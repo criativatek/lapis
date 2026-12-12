@@ -39,7 +39,7 @@ class ReportTemplatesSeeder extends Seeder
         foreach (ReportType::cases() as $type) {
             // A síntese de avaliação (E13) não tem modelos: a estrutura dela é fixa e vive
             // na área do acompanhamento.
-            if (! $type->belongsToReports()) {
+            if (! $type->hasTemplates()) {
                 continue;
             }
 
@@ -101,7 +101,8 @@ class ReportTemplatesSeeder extends Seeder
             ReportType::Student => 'A estrutura habitual de um relatório individual, do desempenho por domínio à síntese final.',
             ReportType::Records => 'Síntese dos registos do período, com a cronologia detalhada disponível como opção.',
             ReportType::School => 'Leitura agregada da escola, com a cobertura dos dados antes dos resultados e as notas de comparabilidade no fim.',
-            ReportType::AccompanimentSynthesis => '',
+            ReportType::AccompanimentSynthesis, ReportType::ClassHandover => '',
+
         };
     }
 }

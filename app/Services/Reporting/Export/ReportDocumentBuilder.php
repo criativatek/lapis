@@ -214,7 +214,12 @@ class ReportDocumentBuilder
 
     protected function closing(mixed $finalizedBy, mixed $finalizedAt, ?Report $report = null): string
     {
-        $parts = [$report?->isAccompanimentSynthesis() ? 'Síntese finalizada' : 'Relatório finalizado'];
+        $parts = [match (true) {
+            $report?->isAccompanimentSynthesis() => 'Síntese finalizada',
+            $report?->isClassHandover() => 'Síntese de passagem de testemunho finalizada',
+            default => 'Relatório finalizado',
+        }];
+
 
         if (is_string($finalizedBy) && trim($finalizedBy) !== '') {
             $parts[] = 'por '.trim($finalizedBy);

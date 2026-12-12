@@ -68,6 +68,13 @@ class SectionCatalogue
      *                    AccompanimentAiExclusionTest e por `{report}` nunca
      *                    resolver uma síntese.
      *
+     *   handover_*       (a síntese de passagem de testemunho, E15-6) — TODAS as
+     *                    secções. É um documento sobre a turma inteira, com sumários,
+     *                    medidas e, se o autor o escolher, nomes de alunos; compõe-se
+     *                    sem IA e nenhuma parte dele é enviada a um motor — nem a nota
+     *                    de quem passa a turma, que é texto livre sobre alunos.
+     *                    ReportWritingAssistant recusa o tipo inteiro, além desta lista.
+     *
      * A key not on this list is rewritable. The list is short because the
      * question «is this prose?» has an obvious answer for everything else.
      *
@@ -89,6 +96,14 @@ class SectionCatalogue
         SectionKey::SynthesisMeasures,
         SectionKey::SynthesisObservations,
         SectionKey::SynthesisNextSteps,
+        SectionKey::HandoverScope,
+        SectionKey::HandoverClass,
+        SectionKey::HandoverWork,
+        SectionKey::HandoverAssessment,
+        SectionKey::HandoverMeasures,
+        SectionKey::HandoverStudents,
+        SectionKey::HandoverPending,
+        SectionKey::HandoverNote,
     ];
 
     /** Whether the writing assistant may be offered for this section at all. */
@@ -124,6 +139,7 @@ class SectionCatalogue
             ReportType::Records => self::recordsSections(),
             ReportType::School => self::schoolSections(),
             ReportType::AccompanimentSynthesis => self::synthesisSections(),
+            ReportType::ClassHandover => self::handoverSections(),
         };
     }
 
@@ -386,7 +402,31 @@ class SectionCatalogue
     }
 
     /**
+     * A SÍNTESE DE PASSAGEM DE TESTEMUNHO (E15-6). Para quem assume a turma: o que está
+     * registado, pela ordem em que se precisa — o que é a turma, o que se deu, como está
+     * a avaliação, que medidas correm, quem precisa de atenção, o que ficou por fazer —
+     * e, no fim, a nota de quem a passa. Compõe, não conclui, e não usa IA. Cada bloco
+     * pede o módulo de onde lê: sem ele, o bloco não existe (em vez de sair vazio).
+     *
+     * @return list<SectionDefinition>
+     */
+    protected static function handoverSections(): array
+    {
+        return [
+            new SectionDefinition(SectionKey::HandoverScope, 'Identificação e período de referência'),
+            new SectionDefinition(SectionKey::HandoverClass, 'Situação da turma'),
+            new SectionDefinition(SectionKey::HandoverWork, 'Trabalho realizado', module: 'lessons'),
+            new SectionDefinition(SectionKey::HandoverAssessment, 'Avaliação', module: 'instruments'),
+            new SectionDefinition(SectionKey::HandoverMeasures, 'Medidas e estratégias em curso', module: 'interventions', mayNameStudents: true),
+            new SectionDefinition(SectionKey::HandoverStudents, 'Alunos a acompanhar', module: 'records', mayNameStudents: true),
+            new SectionDefinition(SectionKey::HandoverPending, 'Pendências conhecidas'),
+            new SectionDefinition(SectionKey::HandoverNote, 'Nota de quem passa a turma', needsTeacherInput: true),
+        ];
+    }
+
+    /**
      * The definition of one section within one type, or null when that type
+
      * does not have it.
      */
     public static function find(ReportType $type, SectionKey $key): ?SectionDefinition
