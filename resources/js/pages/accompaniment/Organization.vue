@@ -100,7 +100,7 @@ function end(row: OrganizationRow): void {
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <Button v-if="row.can_edit_terms" as-child variant="outline" size="sm" class="min-h-11">
-                        <Link :href="`/acompanhamento/${row.ulid}/condicoes`">Responsabilidade e datas</Link>
+                        <Link :href="`/acompanhamento/${row.ulid}/condicoes`">Responsabilidades e datas</Link>
                     </Button>
                     <Button v-if="row.can_reassign" as-child variant="outline" size="sm" class="min-h-11">
                         <Link :href="`/acompanhamento/${row.ulid}/reatribuir`">Reatribuir</Link>

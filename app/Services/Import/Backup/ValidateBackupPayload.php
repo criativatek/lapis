@@ -5,6 +5,7 @@ namespace App\Services\Import\Backup;
 use App\Models\AcademicPeriodKind;
 use App\Models\AcademicPeriodStatus;
 use App\Models\AcademicYearStatus;
+use App\Models\Accompaniment;
 use App\Models\AccompanimentResponsibility;
 use App\Models\ActivityEvaluation;
 use App\Models\AttendanceStatus;
@@ -3009,7 +3010,7 @@ class ValidateBackupPayload
             return null;
         }
 
-        return \App\Models\Accompaniment::normaliseResponsibilities($given);
+        return Accompaniment::normaliseResponsibilities($given);
     }
 
     /**

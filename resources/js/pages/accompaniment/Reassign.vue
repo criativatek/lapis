@@ -129,7 +129,7 @@ function submit(): void {
             <div class="space-y-1 rounded-lg bg-muted/40 p-3 text-xs" data-testid="reassign-what-passes">
                 <p class="font-medium">O que acontece</p>
                 <p>
-                    O novo profissional passa a acompanhar o aluno com a mesma responsabilidade e vê o que fica dos acompanhamentos anteriores: medidas
+                    O novo profissional passa a acompanhar o aluno com as mesmas responsabilidades e vê o que fica dos acompanhamentos anteriores: medidas
                     por rever, objetivos, estratégias e sínteses finalizadas. Decide o que continua.
                 </p>
                 <p>

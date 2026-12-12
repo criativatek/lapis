@@ -164,7 +164,7 @@ function end(row: AccompanimentRow): void {
                         <Link :href="`/acompanhamento/${row.ulid}/editar`">Finalidade e informação partilhada</Link>
                     </Button>
                     <Button v-if="row.can_edit_terms" as-child variant="outline" size="sm" class="min-h-11">
-                        <Link :href="`/acompanhamento/${row.ulid}/condicoes`">Responsabilidade e datas</Link>
+                        <Link :href="`/acompanhamento/${row.ulid}/condicoes`">Responsabilidades e datas</Link>
                     </Button>
                     <Button v-if="row.can_end" variant="outline" size="sm" class="min-h-11" @click="end(row)">
                         Terminar

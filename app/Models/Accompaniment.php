@@ -189,7 +189,12 @@ class Accompaniment extends Model
             ->all();
 
         if ($held === []) {
-            return $this->responsibility === null ? [] : [$this->responsibility];
+            // Sem linhas (gravado por código anterior, ou ainda por gravar): a coluna antiga,
+            // lida crua — numa consulta que não a selecionou não há o que devolver.
+            $legacy = $this->getAttributes()['responsibility'] ?? null;
+            $principal = is_string($legacy) ? AccompanimentResponsibility::tryFrom($legacy) : null;
+
+            return $principal === null ? [] : [$principal];
         }
 
         return array_values(array_filter(
