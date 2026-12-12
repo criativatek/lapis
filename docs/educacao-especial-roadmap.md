@@ -195,6 +195,19 @@ externos numa instituição e as restantes propostas da
 [adenda de 2026-12-10](educacao-especial-decisoes.md#adenda-de-2026-12-10); e, como antes, documentos, anexos,
 equipas, família e IA.
 
+### Validação experimental de 2026-12-12 — contributo 2
+
+A validação experimental do módulo por uma professora de Educação Especial, numa conta pessoal, trouxe
+quatro dificuldades de utilização ([contributo 2](educacao-especial-contributos-docentes.md)), tratadas em
+intervenções próprias, sem alterar planos nem concessões. As três primeiras linhas não têm esquema novo:
+
+| Dificuldade | Estado |
+|---|---|
+| Perda de texto por guardar nos formulários da área | Feito: a guarda de alterações por guardar das Aulas cobre todos os formulários da área ([domain-model §10.12](domain-model.md)). |
+| Marcar um apoio a um aluno acompanhado sem turma | Feito: o diálogo dos apoios, aberto da área, põe primeiro os alunos acompanhados (§10.12). |
+| Começar uma medida a partir de «Medidas e adaptações» | Feito: ação «Registar medida», com o formulário da ficha do aluno (§10.14). |
+| Mais de uma responsabilidade no mesmo acompanhamento | Em curso. |
+
 ## 4. Transversal a todos os incrementos
 
 - **Testes:** isolamento entre organizações, matriz de rotas por relação com o aluno, exportação e

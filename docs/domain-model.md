@@ -1161,6 +1161,38 @@ as novas tabelas). A auditoria só leva contagens e vocabulário fechado:
 inscrição **ativa** numa turma que o autor leciona **sem ser como observador**, ou que o
 autor acompanha hoje. Quem não cumpre responde como um aluno que não existe.
 
+**O diálogo dos apoios** ([contributo 2](educacao-especial-contributos-docentes.md), dificuldade 3). O
+diálogo que cria e edita um apoio é o das «outras atividades» (`TimetableActivityDialog`) — um só
+componente, um só pedido (`TimetableActivityRequest`), as mesmas regras de sobreposição. Aberto a partir
+de «Educação Especial e Inclusão» («Horários e apoios», «Apoios por agendar» e «Marcar apoio» na ficha
+do aluno, que leva a `/acompanhamento/horarios?aluno={aluno}`) muda **só a apresentação**
+(`variant="support"`): chama-se «Novo apoio» / «Editar apoio»; os **alunos que o profissional acompanha
+hoje** vêm primeiro, à vista e com um toque cada, tenham ou não turma com ele; seguem-se a **modalidade
+do apoio**, o dia e as horas, o local e a vigência; o tipo de atividade não se escolhe (é sempre «apoio
+a alunos») e o que é do Horário geral — o nome com que aparece no horário (obrigatório, já preenchido com
+a modalidade ou «Apoio»), a turma e a numeração — fica recolhido em «Mais opções». Os alunos das turmas
+que leciona continuam a poder ser acrescentados. Sem alunos acompanhados, o diálogo di-lo e leva a
+«Alunos acompanhados». O nome no horário não leva o nome do aluno. Quem pode participar decide-o sempre o
+servidor (`StudentAccess::maySupport`); no Horário geral o diálogo é exatamente o de antes
+(`TimetableActivityDialog.test.ts` guarda o retrato). A **modalidade** é do apoio, não do
+acompanhamento: a responsabilidade do profissional para com o aluno é outra coisa (§10.11).
+
+**Alterações por guardar** (contributo 2, dificuldade 2; vale para toda a área). Sair de um formulário
+mexido pergunta primeiro. Não há mecanismo novo: é a guarda das Aulas e Sumários
+(`useUnsavedChangesGuard`) e o seu diálogo «Tens alterações por guardar»
+(`components/UnsavedChangesDialog.vue`, agora fora da pasta das aulas). Cada formulário regista-se
+(`useUnsavedForms`: `useUnsavedForm` para um `useForm` do Inertia, `useUnsavedSource` para os outros) e
+**uma** guarda, montada no esqueleto da aplicação (`UnsavedFormsGuard`), responde por todos: suspende as
+visitas do Inertia (ligações, menus, «Novidades», mudar de organização, terminar a sessão), trava o
+«voltar» do browser e pede a proteção nativa ao fechar ou recarregar o separador; fechar um diálogo ou
+cancelar uma edição com texto mexido passa pela mesma pergunta. A gravação do próprio formulário nunca é
+interrogada; um formulário intacto não avisa; depois de uma gravação aceite, também não. Estão
+registados: novo/editar acompanhamento, condições, identificação e reatribuição; objetivo, revisão e
+observação de um objetivo; decisão sobre uma medida anterior; medidas do aluno (formulário e revisão);
+perfil pedagógico; pedido de colaboração e a nota de cada gesto; recurso e etiquetas da biblioteca;
+caderneta; texto das secções de uma síntese; registo de uma sessão de apoio (que mantém, além disso, o
+seu rascunho do separador); e o diálogo de um apoio.
+
 ### 10.13 Visão geral da área e ligação do Painel (E13, incremento E)
 
 A porta da área é a **Visão geral** (`/acompanhamento`); a lista dos alunos acompanhados
@@ -1246,6 +1278,16 @@ Uma medida **aplica-se a uma turma** (`StudentAnchoredMeasures`) quando é **viv
 (o acompanhamento a que está ancorada está em vigor), **ativa** («Planeada» ou «Em
 curso», vigência por terminar), o aluno tem inscrição **ativa** na turma e a medida
 não restringe disciplinas, ou nomeia a da turma, ou nomeia como responsável quem lê.
+
+**Onde se regista** ([contributo 2](educacao-especial-contributos-docentes.md), dificuldade 4). O
+formulário é um só — a página `/acompanhamento/alunos/{aluno}/medidas` — e chega-se a ele por dois
+lados: pela ficha do aluno e, desde o contributo 2, pelo separador «Medidas e adaptações», com a ação
+**«Registar medida»**. O separador recebe `students`, os alunos que o utilizador acompanha **hoje**
+(os mesmos a quem `StudentPolicy::manageMeasures` abre o formulário); com um só, a ação vai direta, com
+vários escolhe-se o aluno. A ligação leva `?voltar=medidas` — um valor fixo, nunca um endereço —, que
+faz a ligação «Voltar» e o redirecionamento depois de registar apontarem ao separador, onde a medida
+nova já aparece no grupo do aluno. Não há rota nem permissão novas: a lista serve para escolher, nunca
+para autorizar, e quem não acompanha o aluno recebe 404 no formulário e no registo, venha de onde vier.
 
 **Onde se lê.** Quem acompanha: «Medidas e adaptações» e a ficha do aluno (com as
 medidas da turma, como antes, e o mapa de adaptações à avaliação de todas as
