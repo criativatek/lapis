@@ -624,7 +624,6 @@ function submit() {
 
             <!-- 5 ---------------------------------------------------- registo -->
             <section v-if="tones.length > 1 && !isHandover" class="space-y-3">
-
                 <h2 class="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     {{ templates.length > 0 ? '5.' : '4.' }} Registo
                 </h2>

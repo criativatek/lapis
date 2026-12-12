@@ -211,7 +211,6 @@ const composedTables = computed<ComposedTable[]>(() => {
         </table>
     </div>
 
-
     <!-- Wide content scrolls inside its own box; the page never scrolls sideways. -->
     <div v-if="distributionRows.length > 0" class="mt-3 overflow-x-auto">
         <table class="w-full min-w-[20rem] text-sm">

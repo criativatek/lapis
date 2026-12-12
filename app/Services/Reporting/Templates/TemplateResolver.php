@@ -40,7 +40,6 @@ class TemplateResolver
             return collect();
         }
 
-
         return ReportTemplate::query()
             ->visibleTo($user)
             ->active()

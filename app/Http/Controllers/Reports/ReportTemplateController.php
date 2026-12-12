@@ -91,7 +91,6 @@ class ReportTemplateController extends Controller
     }
 
     /** The editor: name, description, tone, sections and their order (§27). */
-
     public function edit(ReportTemplate $template): Response
     {
         Gate::authorize('view', $template);
@@ -293,7 +292,6 @@ class ReportTemplateController extends Controller
 
         // A passagem de testemunho tem estrutura fixa: não se guarda como modelo.
         abort_unless($report->type->hasTemplates(), 404);
-
 
         $data = $request->validate([
             'kind' => ['required', Rule::enum(ReportTemplateKind::class)],

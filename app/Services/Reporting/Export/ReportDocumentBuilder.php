@@ -220,7 +220,6 @@ class ReportDocumentBuilder
             default => 'Relatório finalizado',
         }];
 
-
         if (is_string($finalizedBy) && trim($finalizedBy) !== '') {
             $parts[] = 'por '.trim($finalizedBy);
         }

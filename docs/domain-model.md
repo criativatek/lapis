@@ -997,6 +997,31 @@ Dívida conhecida: `Report::isIntact()` devolve falso para todos os relatórios
 finalizados em MySQL, porque a base reordena as chaves do JSON assinado. Não
 serve hoje para detetar adulteração (ver [status.md](status.md)).
 
+**Síntese de passagem de testemunho** (E15-6; [reports-class-documents.md](reports-class-documents.md),
+«Síntese de passagem de testemunho»). Um documento da turma para quem a vai assumir, **no motor de relatórios
+existente**: `reports.type = class_handover` (`ReportType::ClassHandover`), ancorado na turma e num intervalo de
+datas (`scope_kind = date_range`; o intervalo termina, no máximo, no hoje da organização). Rascunho em
+`report_sections`, finalização que congela em `document` com hash, derivação e os mesmos renderizadores — nada
+de novo no ciclo de vida. Compõe-se **sem IA** a partir do que já está registado, sempre pelos leitores
+existentes (`ClassLessonRecord`, `InstrumentCompleteness`, `ClassMeasuresMap` com `AssessmentAdaptations`,
+`RecordFollowupCaseBook`, `PendingWork`, `SuggestFormalMoments`), em oito secções fixas: identificação e
+período de referência, situação da turma, trabalho realizado, avaliação, medidas e estratégias em curso, alunos
+a acompanhar, pendências conhecidas e a **nota de quem passa a turma** (`teacher_input.handover_note`, texto
+livre do autor). **Esquema** (`2026_12_31_000100_allow_class_handover_reports`, aditiva): nenhuma coluna nova;
+a CHECK `reports_scope_matches_type_check` (só MySQL) ganha o braço do tipo — turma obrigatória, sem
+inscrição, aluno nem acompanhamento —, e a reversão recusa-se com sínteses gravadas. **Quem**: prepara quem
+leciona a turma sem ser observador (`SchoolClassPolicy::prepareHandover`, também numa turma arquivada, como
+qualquer relatório da turma); lê e exporta quem leciona a turma, edita e finaliza só o autor (`ReportPolicy`,
+sem regra nova) — é a leitura por quem leciona que faz o documento chegar ao substituto. **Nunca entram**
+lembretes pessoais, caderno da turma, comentários privados e notas internas dos elementos, sequências e
+planos de aula, motivos de ausência e causas de aulas não realizadas (essas aulas saem somadas), nem nada do
+acompanhamento individual (§12.4); os nomes dos alunos só com `name_students`. **Sem modelos**
+(`ReportType::hasTemplates()`) e **sem IA** em secção alguma (`SectionCatalogue::NOT_REWRITABLE`;
+`ReportWritingAssistant` recusa o tipo). O conteúdo — secções, nota e documento — guarda-se cifrado (§10.21); a
+finalizada viaja na coleção `reports` da exportação pessoal ([backup-schema.md](backup-schema.md)). Numa conta
+pessoal serve para imprimir ou exportar e entregar por fora (primeira fase de E15-7): **não há** pacote
+importável nem transmissão entre contas.
+
 ### 10.9 Calendário
 
 - **`calendar_events`**: acontecimentos do professor (`user_id`), ligados a zero

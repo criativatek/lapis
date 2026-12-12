@@ -19,7 +19,6 @@ use App\Services\Ai\Providers\FakeAiTextProvider;
 use Database\Seeders\ReportTemplatesSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
-
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;

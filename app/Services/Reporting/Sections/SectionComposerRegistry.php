@@ -95,7 +95,6 @@ class SectionComposerRegistry
         Handover\HandoverNoteComposer::class,
     ];
 
-
     /** @var array<string, SectionComposer>|null */
     protected ?array $resolved = null;
 

@@ -154,6 +154,15 @@ aqui em vez de repetidos em cada linha da tabela:
 |---|---|---|
 | `reports` | `ulid` | **Só relatórios `status = Finalized` são alguma vez exportados** — um rascunho recalcula-se a partir dos dados atuais, nunca é um facto congelado. `document`/`document_hash` copiados tal como estão, nunca regenerados — não há nenhuma chamada de IA em todo o pipeline de exportação/importação. Na base de dados o conteúdo guarda-se cifrado (v40, §10.21 do `docs/domain-model.md`); no ficheiro viaja **em claro** e o restauro volta a cifrá-lo |
 
+**Síntese de passagem de testemunho** (E15-6). É um relatório da turma como os outros e viaja **nesta
+coleção**, sem campos novos: uma linha com `type = class_handover`, `scope_kind = date_range`, as duas datas
+do intervalo, `class_ulid` e o documento congelado com o hash (a nota de quem passa a turma vai dentro do
+documento, em `teacher_input.handover_note`). Só a **finalizada**; o rascunho nunca viaja. O restauro copia-a
+tal como está, volta a cifrá-la e não a duplica. Uma linha deste tipo sem `class_ulid`, com `enrollment_ulid`
+ou cujo documento não corresponde ao hash recusa-se (fica nos problemas por linha), e as restantes restauram
+na mesma. Um ficheiro sem nenhuma restaura como sempre. Código anterior a este tipo não reconhece o valor e
+recusa a linha («Campos obrigatórios em falta ou inválidos.»), sem afetar o resto do ficheiro.
+
 `ReportSection` (conteúdo de rascunho) e `ReportTemplate`/`ReportLibraryEntry`
 ficam deliberadamente fora desta fatia — o `template_snapshot` de um
 relatório finalizado já congela tudo o que esse relatório precisa para se

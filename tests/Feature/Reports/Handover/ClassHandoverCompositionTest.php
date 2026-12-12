@@ -500,7 +500,6 @@ class ClassHandoverCompositionTest extends TestCase
         $queriesToCompose();
         $small = $queriesToCompose();
 
-
         $populate(12, 100);
         $large = $queriesToCompose();
 

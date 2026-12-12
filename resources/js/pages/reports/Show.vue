@@ -1128,7 +1128,6 @@ function print(): void {
                             <SectionRewrite
                                 v-if="!report.is_handover"
                                 :can-rewrite="section.can_rewrite === true"
-
                                 :may-name-students="section.may_name_students === true"
                                 :available="ai.available"
                                 :reason="ai.reason"

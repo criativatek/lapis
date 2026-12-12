@@ -44,13 +44,12 @@ use App\Services\Reporting\Writing\WritingMode;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageEventType;
-
 use App\Support\Usage\UsageRecorder;
 use App\Support\Usage\UsageSnapshots;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -78,7 +77,6 @@ class ReportController extends Controller
 {
     /** O tamanho máximo da nota de quem passa a turma (E15-6). */
     public const HANDOVER_NOTE_MAX = 5000;
-
 
     public function __construct(
         protected ReportListing $listing,

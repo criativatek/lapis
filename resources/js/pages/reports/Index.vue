@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { ArrowRightLeft, ChevronRight, ClipboardList, FileText, LayoutTemplate, Plus } from '@lucide/vue';
-
 import { computed, ref, watch } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
@@ -127,7 +126,6 @@ function formatDate(value: string): string {
         </Link>
 
         <!-- Documentos de turma «imprimir agora»: gerados na hora a partir do que
-
              está registado, nunca guardados como relatório. Por isso vivem aqui
              ao lado dos relatórios, mas numa secção própria — não aparecem na
              lista abaixo. -->

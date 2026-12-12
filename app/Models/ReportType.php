@@ -102,5 +102,4 @@ enum ReportType: string
             self::AccompanimentSynthesis, self::ClassHandover => false,
         };
     }
-
 }

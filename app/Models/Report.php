@@ -387,7 +387,6 @@ class Report extends Model
         return $this->type === ReportType::ClassHandover;
     }
 
-
     /**
      * @return BelongsTo<AcademicYear, $this>
      */

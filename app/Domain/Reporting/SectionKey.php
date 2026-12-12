@@ -75,7 +75,6 @@ enum SectionKey: string
     case HandoverPending = 'handover_pending';
     case HandoverNote = 'handover_note';
 
-
     // ---------------------------------------------------------------- comuns
     case PlanningCompliance = 'planning_compliance';
     case InterventionsSummary = 'interventions_summary';

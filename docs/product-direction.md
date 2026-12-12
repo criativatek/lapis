@@ -439,6 +439,31 @@ pessoal — as sequências de aulas são modelos por disciplina e ano, sem liga�
 uma turma, e continuam pessoais; a proposta está em
 [domain-model.md §12.5](domain-model.md).
 
+### 2.8 Aplicação: síntese de passagem de testemunho (E15-6) e primeira fase de E15-7 — Implementado
+
+Das decisões de 2026-12-12 sobre a continuidade
+([articulacao-e-continuidade-decisoes.md](articulacao-e-continuidade-decisoes.md)), foi aplicada a **E15-6** e,
+com ela, a **primeira fase de E15-7**.
+
+- **O que existe.** Em Relatórios, um tipo novo — «Passagem de testemunho» —: um documento da turma para quem a
+  vai assumir, ou para o titular deixar preparado antes de uma ausência. Diz a situação da turma, a matéria
+  lecionada (aulas e últimos sumários), a avaliação feita e por fazer, as medidas em curso, os alunos a
+  acompanhar e as pendências, num intervalo de datas, e fecha com uma nota livre de quem passa a turma. É
+  composto sem inteligência artificial, só a partir do que está registado e pelos leitores que os outros
+  ecrãs já usam; revê-se, finaliza-se, imprime-se e exporta-se em PDF e Word como qualquer relatório. Ver
+  [reports-class-documents.md](reports-class-documents.md) e [domain-model.md §10.8](domain-model.md).
+- **Sem mecanismo novo de acesso.** Prepara-a quem leciona a turma sem ser observador; lê-a quem leciona a
+  turma — e é por isso que chega a quem passa a lecioná-la numa substituição. Editar e finalizar é só do autor.
+- **As quatro categorias de 2.1, aplicadas.** Entra o que é necessário à continuidade e é da turma. Não entram
+  os dados reservados ao autor (lembretes pessoais, caderno da turma, comentários privados, sequências e planos
+  de aula), os motivos de ausência e as causas de aulas não realizadas, nem nada do acompanhamento individual
+  de um aluno. Os nomes dos alunos só entram se o autor o escolher.
+- **Modelo pessoal (primeira fase de E15-7): só documentação.** Numa conta pessoal o documento imprime-se ou
+  exporta-se e entrega-se por fora da aplicação. Nenhum dado é transmitido entre contas.
+
+Continuam sem implementação: a segunda fase de E15-7 (um pacote «turma» importável por outro professor), que
+depende de enquadramento próprio; e a opção de incluir no documento uma tabela de resultados por aluno.
+
 ---
 
 ## 3. Consolidação histórica da avaliação
