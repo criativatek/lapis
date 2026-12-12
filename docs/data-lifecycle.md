@@ -207,6 +207,7 @@ e nas ações correspondentes, em `main`.
 | Identidade de uma conta pessoal encerrada (professor, identidades e fotografias dos alunos, identidade da escola, texto dos acompanhamentos); as linhas pedagógicas ficam | Fim da janela de 60 dias | `retention:execute`, diariamente às 03:40 → `AnonymiseClosedAccount` |
 | Pedidos de suporte: lembrete aos 23 dias, resolução automática aos 30, esvaziamento aos 24 meses | Ver a matriz da Central de Suporte | `support:retention`, diariamente |
 | Métricas de utilização: eventos (35 dias), agregados (180 dias) | Por antiguidade | `usage:prune`, de hora a hora |
+| Registos de consumo de IA (`ai_usage_events`): 13 meses de calendário, contando o corrente (`retention.ai_usage_months`) | Por antiguidade | `ai-usage:prune`, diariamente às 03:20 |
 | Métricas de utilização de quem se opõe ou pede o encerramento | No próprio momento | `ForgetUsageData` |
 | Ficheiros temporários: exportações pessoais, restauros por confirmar, importações de lista de turma e de grelha, exportações para o Inovar | Depois de expirarem | `data-exports:prune`, `data-imports:prune`, `roster-imports:prune`, `correction-imports:prune`, `inovar-exports:prune`, de hora a hora |
 | Uma turma, definitivamente | Por ação do titular, nas condições descritas acima | Ação manual |

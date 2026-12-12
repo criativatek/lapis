@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 
 /**
@@ -92,6 +92,13 @@ const props = defineProps<{
     capabilities: Capability[];
     usage: Usage;
 }>();
+
+// The per-person reading needs its own authorization. Hiding the link is
+// presentation: the server refuses the route to anybody without it.
+const page = usePage();
+const canViewUsage = computed(
+    () => (page.props.auth as { can_view_usage_insights?: boolean } | undefined)?.can_view_usage_insights === true,
+);
 
 /** Only the capabilities that can actually reach an engine get quota fields. */
 const meteredCapabilities = computed(() => props.capabilities.filter((capability) => capability.metered));
@@ -458,7 +465,12 @@ function probeCapability(): void {
 
         <!-- ------------------------------------------------------------ uso -->
         <section aria-labelledby="uso-ia" class="rounded-lg border border-border p-4">
-            <h2 id="uso-ia" class="text-sm font-medium">Utilização em {{ monthLabel }}</h2>
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="uso-ia" class="text-sm font-medium">Utilização em {{ monthLabel }}</h2>
+                <Link v-if="canViewUsage" href="/admin/ai/users" class="text-sm font-medium text-primary hover:underline">
+                    Consumo por utilizador
+                </Link>
+            </div>
             <p class="mt-1 text-xs text-muted-foreground">
                 Todas as organizações desta instalação, mais os testes de ligação feitos daqui. Contagens e tokens —
                 nunca perguntas, respostas, nomes ou conteúdo pedagógico: não existe coluna que os pudesse guardar.

@@ -25,6 +25,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.248.0] — 2026-12-12
+
+> **Consumo de IA por utilizador, para o operador da plataforma.** Administração → Inteligência Artificial passa
+> a ter uma leitura mensal por pessoa, só para quem já tem a autorização de utilização e acompanhamento.
+
+### Adicionado
+
+- Ecrã «Consumo de IA por utilizador» (`/admin/ai/users`): por mês, pedidos, com sucesso, falhados,
+  bloqueados, tokens de entrada e de saída, custo estimado, funcionalidades usadas e último uso, por pessoa e
+  conta, com os totais e a divisão por modelo. Exportação em CSV.
+- Preço de tabela por modelo em `config/lapis.php`, para o custo estimado. Um modelo sem preço aparece sem
+  valor, e o total diz que o exclui.
+- Consulta e exportação ficam registadas na auditoria da plataforma.
+- Prazo de conservação dos registos de consumo de IA: 13 meses de calendário por omissão
+  (`retention.ai_usage_months`), aplicado diariamente por `ai-usage:prune`. O mês corrente nunca é apagado.
+
+### Sem alterações
+
+- O ecrã institucional de IA continua sem valores por pessoa (ADR-0019). Limites e textos legais não mudam.
+
 ## [0.247.0] — 2026-12-12
 
 > **Motor de texto Claude.** A Administração → Inteligência Artificial passa a permitir escolher o Claude

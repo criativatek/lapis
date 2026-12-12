@@ -263,6 +263,16 @@ return [
 
         'model' => env('LAPIS_AI_MODEL'),
 
+        /*
+         | Preço de tabela por modelo, em USD por milhão de tokens. Serve só para
+         | ESTIMAR o custo no ecrã do operador; um modelo sem entrada aqui não
+         | tem custo estimado, e nunca conta como zero.
+         */
+        'prices' => [
+            'claude-sonnet-5-5' => ['input' => 2.0, 'output' => 10.0],
+            'claude-opus-5-5' => ['input' => 4.0, 'output' => 20.0],
+        ],
+
         // Seconds. Short on purpose: a teacher waiting on a rephrase would
         // rather be told it failed than watch a spinner (§27).
         'timeout' => (int) env('LAPIS_AI_TIMEOUT', 20),

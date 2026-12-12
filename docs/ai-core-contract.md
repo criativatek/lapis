@@ -404,6 +404,11 @@ use case, provider, modelo, tokens (entrada/saída/total), duração, estado
 **Não existe coluna** para prompt, resposta, texto de secção, aluno, resultado ou
 classificação. Não é uma regra que alguém siga — é o esquema.
 
+As linhas guardam-se `retention.ai_usage_months` meses de calendário (13 por
+omissão, o corrente nunca é apagado) e saem por `ai-usage:prune`. A leitura por
+pessoa existe só para o operador da plataforma — ver
+[ADR-0019](adr/0019-leitura-do-consumo-de-ia-por-utilizador.md).
+
 Auditoria de negócio (quem aceitou uma sugestão, o quê) continua a ser
 responsabilidade da funcionalidade, via `AuditLog::record()`, seguindo o padrão
 de `ReportWritingAssistant::record()`: métricas e hashes, nunca o texto.
