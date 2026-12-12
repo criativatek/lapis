@@ -13,11 +13,16 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * «Acompanhamento → Medidas e adaptações»: só leitura. As medidas ativas e as
- * adaptações à avaliação dos alunos que o utilizador acompanha HOJE, agrupadas
- * por aluno, com o que a tabela de leitura permite (designação, nível, estado e
- * datas). Nada se escreve aqui: as medidas continuam a viver em «Estratégias e
- * Medidas», nas turmas.
+ * «Acompanhamento → Medidas e adaptações»: as medidas ativas e as adaptações à
+ * avaliação dos alunos que o utilizador acompanha HOJE, agrupadas por aluno, com
+ * o que a tabela de leitura permite (designação, nível, estado e datas).
+ *
+ * NADA SE ESCREVE AQUI. As medidas das turmas continuam a viver em «Estratégias e
+ * Medidas»; as do aluno, no formulário da sua ficha (AccompanimentStudentMeasureController).
+ * O separador só diz DE ONDE se pode começar uma: `students` são os alunos que o
+ * utilizador acompanha hoje — exatamente aqueles a quem StudentPolicy::manageMeasures
+ * abre esse formulário — e «Registar medida» leva lá. Quem decide é sempre essa
+ * porta: a lista serve para escolher, nunca para autorizar.
  */
 class AccompanimentMeasuresController extends Controller
 {
@@ -59,6 +64,17 @@ class AccompanimentMeasuresController extends Controller
         return Inertia::render('accompaniment/Measures', [
             'groups' => $groups,
             'withoutMeasures' => $accompaniments->count() - count($groups),
+            // «Registar medida»: os alunos acompanhados hoje, pela identificação. O formulário é
+            // o da ficha do aluno, e volta a este separador depois de gravar (`voltar=medidas`).
+            'students' => $accompaniments
+                ->sortBy(fn (Accompaniment $accompaniment): string => $accompaniment->student->identificationLabel())
+                ->map(fn (Accompaniment $accompaniment): array => [
+                    'ulid' => $accompaniment->student->ulid,
+                    'identification' => $accompaniment->student->identificationLabel(),
+                    'href' => route('accompaniment.students.measures.index', [$accompaniment->student->ulid, 'voltar' => AccompanimentStudentMeasureController::RETURN_TO_TAB]),
+                ])
+                ->values()
+                ->all(),
             'area' => [
                 'organization' => $this->mayManage($user, $organization),
             ],

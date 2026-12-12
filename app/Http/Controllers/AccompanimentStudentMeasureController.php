@@ -74,6 +74,14 @@ class AccompanimentStudentMeasureController extends Controller
     /** Quantas medidas a página lista no máximo, como «Estratégias e Medidas». */
     private const MAX_ROWS = 200;
 
+    /**
+     * `?voltar=medidas`: o formulário foi aberto a partir do separador «Medidas e adaptações»
+     * («Registar medida») e é para lá que se volta — pela ligação «Voltar» e depois de
+     * registar. Um valor fixo, nunca um endereço: não há redirecionamento para onde o pedido
+     * mandar. Não muda quem pode: a porta continua a ser StudentPolicy::manageMeasures.
+     */
+    public const RETURN_TO_TAB = 'medidas';
+
     public function __construct(
         protected LegalFrameworkResolver $frameworks,
         protected ReportLibraryProvider $library,
@@ -89,6 +97,7 @@ class AccompanimentStudentMeasureController extends Controller
         $user = $this->user();
         $student->loadMissing('identity');
         $framework = $this->frameworkFor(Carbon::now());
+        $fromTab = $this->cameFromTheMeasuresTab($request);
 
         $measures = Intervention::query()
             ->studentAnchored()
@@ -105,7 +114,7 @@ class AccompanimentStudentMeasureController extends Controller
                 'kind' => 'accompaniment',
                 'student' => ['ulid' => $student->ulid, 'identification' => $student->identificationLabel()],
                 'endpoints' => [
-                    'store' => route('accompaniment.students.measures.store', $student->ulid),
+                    'store' => route('accompaniment.students.measures.store', $fromTab ? [$student->ulid, 'voltar' => self::RETURN_TO_TAB] : [$student->ulid]),
                     'measure' => url('acompanhamento/medidas'),
                 ],
                 'subjects' => Subject::query()->orderBy('name')->get(['id', 'name'])
@@ -162,11 +171,19 @@ class AccompanimentStudentMeasureController extends Controller
             'interventions' => $measures->map(fn (Intervention $intervention): array => $this->presentAnchored($intervention, $student, $user))->values()->all(),
             'bulkStatus' => [],
             'prefill' => null,
-            'backTo' => [
+            'backTo' => $fromTab ? [
+                'label' => __('Voltar a Medidas e adaptações'),
+                'href' => route('accompaniment.measures'),
+            ] : [
                 'label' => __('Voltar ao aluno'),
                 'href' => route('accompaniment.students.show', $student->ulid),
             ],
         ]);
+    }
+
+    private function cameFromTheMeasuresTab(Request $request): bool
+    {
+        return $request->query('voltar') === self::RETURN_TO_TAB;
     }
 
     public function store(Request $request, Student $student): RedirectResponse
@@ -223,7 +240,11 @@ class AccompanimentStudentMeasureController extends Controller
             ? __('Medida registada.')
             : __(':count medidas registadas.', ['count' => count($created)])]);
 
-        return back();
+        // Registada a partir do separador «Medidas e adaptações»: volta-se a ele, onde a
+        // medida nova já aparece no grupo do aluno.
+        return $this->cameFromTheMeasuresTab($request)
+            ? redirect()->route('accompaniment.measures')
+            : back();
     }
 
     public function update(Request $request, Intervention $intervention): RedirectResponse
