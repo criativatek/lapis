@@ -417,8 +417,13 @@ class SectionCatalogue
             new SectionDefinition(SectionKey::HandoverClass, 'Situação da turma'),
             new SectionDefinition(SectionKey::HandoverWork, 'Trabalho realizado', module: 'lessons'),
             new SectionDefinition(SectionKey::HandoverAssessment, 'Avaliação', module: 'instruments'),
-            new SectionDefinition(SectionKey::HandoverMeasures, 'Medidas e estratégias em curso', module: 'interventions', mayNameStudents: true),
-            new SectionDefinition(SectionKey::HandoverStudents, 'Alunos a acompanhar', module: 'records', mayNameStudents: true),
+            // SEM `mayNameStudents`, de propósito. Estas duas secções vêm ligadas por
+            // omissão e, por omissão, só CONTAM: os nomes só existem nos factos quando o
+            // autor ligou `name_students` (ClassHandoverSource). A regra do catálogo —
+            // uma secção que pode identificar alunos nunca vem ligada (§28, §57) —
+            // fica inteira: o que aqui se liga por omissão não identifica ninguém.
+            new SectionDefinition(SectionKey::HandoverMeasures, 'Medidas e estratégias em curso', module: 'interventions'),
+            new SectionDefinition(SectionKey::HandoverStudents, 'Alunos a acompanhar', module: 'records'),
             new SectionDefinition(SectionKey::HandoverPending, 'Pendências conhecidas'),
             new SectionDefinition(SectionKey::HandoverNote, 'Nota de quem passa a turma', needsTeacherInput: true),
         ];

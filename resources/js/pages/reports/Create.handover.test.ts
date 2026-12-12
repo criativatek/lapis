@@ -44,7 +44,7 @@ const wrappers: VueWrapper[] = [];
 
 const catalogue = [
     { key: 'handover_scope', heading: 'Identificação e período de referência', may_name_students: false, needs_teacher_input: false },
-    { key: 'handover_measures', heading: 'Medidas e estratégias em curso', may_name_students: true, needs_teacher_input: false },
+    { key: 'handover_measures', heading: 'Medidas e estratégias em curso', may_name_students: false, needs_teacher_input: false },
     { key: 'handover_note', heading: 'Nota de quem passa a turma', may_name_students: false, needs_teacher_input: true },
 ].map((row) => ({ ...row, module: null, default_included: true, available: true }));
 
@@ -147,6 +147,21 @@ describe('reports/Create.vue — passagem de testemunho', () => {
         expect(wrapper.get('#handover-ends-on').attributes('max')).toBe('2026-10-15');
         expect(wrapper.get('#handover-starts-on').attributes('max')).toBe('2026-10-15');
         expect(wrapper.find('#interim').exists()).toBe(false);
+    });
+
+    it('pergunta sempre se os alunos são identificados, desligado por omissão, sem marcar secção alguma', async () => {
+        const { wrapper, form } = mountCreate();
+
+        // Nenhuma secção deste tipo leva a marca «Pode identificar alunos»: ligadas por
+        // omissão, só contam. A escolha é esta, e é do autor.
+        expect(wrapper.text()).not.toContain('Pode identificar alunos');
+        expect(wrapper.text()).toContain('Permitir identificar alunos pelo nome');
+        expect(wrapper.text()).toContain('as medidas e os alertas saem contados');
+        expect(form.name_students).toBe(false);
+
+        await wrapper.get('input[type="checkbox"][class="size-4"]').setValue(true);
+
+        expect(form.name_students).toBe(true);
     });
 
     it('não pede o tom nem o modelo, e traz o campo da nota', () => {

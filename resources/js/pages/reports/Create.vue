@@ -558,8 +558,11 @@ function submit() {
                     </li>
                 </ul>
 
+                <!-- Numa passagem de testemunho a pergunta faz-se sempre: as secções das
+                     medidas e dos alunos a acompanhar vêm ligadas e só contam; é esta
+                     escolha, e só ela, que as faz listar alunos (E15-6). -->
                 <div
-                    v-if="namesStudentsSections.length > 0"
+                    v-if="isHandover || namesStudentsSections.length > 0"
                     class="flex items-start gap-3 rounded-lg border border-amber-500/30 bg-amber-500/5 p-3 text-sm"
                 >
                     <Info class="mt-0.5 size-4 shrink-0 text-amber-600" />
