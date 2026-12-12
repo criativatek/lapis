@@ -22,10 +22,17 @@ use Illuminate\Support\Collection;
  * organização, tem a sua própria linha e entra nos totais.
  *
  * A ordem é por tokens, por conveniência de leitura; não há posições.
+ *
+ * NO MÊS CORRENTE cada linha leva também a quota de tokens da pessoa: o que ela
+ * gastou em TODAS as contas, contra o teto que se aplica na conta da linha
+ * (`AiQuota`). Nos meses passados não leva: o teto de então não se guarda.
  */
 class AiUsagePerUser
 {
-    public function __construct(protected AiPriceTable $prices) {}
+    public function __construct(
+        protected AiPriceTable $prices,
+        protected AiQuota $quota,
+    ) {}
 
     /**
      * @return array{
@@ -50,13 +57,34 @@ class AiUsagePerUser
             ->get();
 
         $users = User::query()->whereIn('id', $groups->pluck('user_id')->filter()->unique())->pluck('name', 'id');
-        $organizations = Organization::query()->whereIn('id', $groups->pluck('organization_id')->filter()->unique())->pluck('name', 'id');
+        $organizations = Organization::query()->whereIn('id', $groups->pluck('organization_id')->filter()->unique())->get()->keyBy('id');
+
+        $isCurrentMonth = $from->isSameMonth(CarbonImmutable::now($from->getTimezone()));
+        // A blocked or failed call records no tokens, so summing every group is
+        // the same figure the quota counts.
+        $tokensByUser = $groups->groupBy('user_id')->map(
+            fn (Collection $userGroups): int => (int) $userGroups->sum('input_tokens') + (int) $userGroups->sum('output_tokens'),
+        );
+        $ceilings = [];
 
         $rows = [];
 
         foreach ($groups->groupBy(fn (object $group): string => $group->user_id.'|'.$group->organization_id) as $personGroups) {
             /** @var object{user_id: int|string|null, organization_id: int|string|null} $first */
             $first = $personGroups->first();
+
+            $organization = $first->organization_id === null ? null : $organizations->get($first->organization_id);
+            $quota = null;
+
+            if ($isCurrentMonth && $first->user_id !== null) {
+                $ceilingKey = (string) $organization?->getKey();
+
+                if (! array_key_exists($ceilingKey, $ceilings)) {
+                    $ceilings[$ceilingKey] = $this->quota->userMonthlyTokenLimit($organization);
+                }
+
+                $quota = ['tokens' => $tokensByUser[$first->user_id], 'ceiling' => $ceilings[$ceilingKey]];
+            }
 
             $rows[] = [
                 'key' => ($first->user_id ?? '-').'|'.($first->organization_id ?? '-'),
@@ -65,7 +93,8 @@ class AiUsagePerUser
                     : (string) ($users[$first->user_id] ?? 'Utilizador eliminado'),
                 'account' => $first->organization_id === null
                     ? 'Sem conta (plataforma ou conta eliminada)'
-                    : (string) ($organizations[$first->organization_id] ?? 'Conta eliminada'),
+                    : (string) ($organization->name ?? 'Conta eliminada'),
+                'quota' => $quota,
                 ...$this->totals($personGroups),
                 'capabilities' => $this->capabilityLabels($personGroups),
                 'last_used_at' => $this->lastUse($personGroups),

@@ -223,6 +223,7 @@ class AiUsageSummary
             'organization_monthly' => 'Limite mensal da organização',
             'organization_pool_monthly' => 'Plafond mensal da organização esgotado',
             'user_pool_monthly' => 'Teto individual dentro do plafond',
+            'user_monthly_tokens' => 'Quota mensal de IA do utilizador esgotada',
             default => $reason,
         };
     }

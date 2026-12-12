@@ -21,15 +21,23 @@ import { computed, ref } from 'vue';
 /**
  * Every configurable ceiling, keyed by capability — plus the reserved
  * `ai_pool` entry, which is not a capability but a ceiling across all of them.
- * `user_monthly` is only meaningful under that key.
+ * `user_monthly` is only meaningful under that key. The second reserved entry,
+ * `ai_user_tokens`, carries `monthly` alone.
  */
 type Quotas = Record<
     string,
-    { user_daily: number | null; organization_monthly: number | null; user_monthly: number | null }
+    {
+        user_daily?: number | null;
+        organization_monthly?: number | null;
+        user_monthly?: number | null;
+        monthly?: number | null;
+    }
 >;
 
 /** The reserved key `AiQuota::POOL_LIMIT_KEY` uses inside the same map. */
 const POOL_KEY = 'ai_pool';
+/** `AiQuota::USER_TOKENS_LIMIT_KEY`, likewise. */
+const USER_TOKENS_KEY = 'ai_user_tokens';
 
 type Capability = {
     value: string;
@@ -296,10 +304,25 @@ function probeCapability(): void {
             </div>
 
             <div class="border-t border-border pt-4">
+                <h2 class="text-sm font-medium">Quota mensal por utilizador</h2>
+                <p class="mt-1 text-xs text-muted-foreground">
+                    Tokens de entrada e de saída que cada pessoa pode usar num mês de calendário, somando todas as
+                    funcionalidades e todas as suas contas. Em branco significa sem teto; 0 fecha a IA. Um plano que
+                    defina o seu próprio limite tem prioridade sobre este valor.
+                </p>
+                <label class="mt-2 block text-sm sm:w-1/2">
+                    <span class="mb-1 block text-xs text-muted-foreground">Tokens por utilizador / mês</span>
+                    <input v-model.number="form.ai_quotas[USER_TOKENS_KEY].monthly" type="number" min="0" class="w-full rounded-md border border-border bg-background px-3 py-2" data-test="user-monthly-tokens" />
+                    <span v-if="form.errors[`ai_quotas.${USER_TOKENS_KEY}.monthly`]" class="mt-1 block text-xs text-red-600">{{ form.errors[`ai_quotas.${USER_TOKENS_KEY}.monthly`] }}</span>
+                </label>
+            </div>
+
+            <div class="border-t border-border pt-4">
                 <h2 class="text-sm font-medium">Limites por funcionalidade</h2>
                 <p class="mt-1 text-xs text-muted-foreground">
                     Tetos técnicos de custo, não o que um plano inclui. Deixar em branco significa sem teto. Um plano
-                    que defina o seu próprio limite tem prioridade sobre estes valores.
+                    que defina o seu próprio limite tem prioridade sobre estes valores. O plano Base tem um teto próprio
+                    para o assistente do Centro de Ajuda: subir aqui o valor não o sobe, baixá-lo abaixo dele aplica-se.
                 </p>
 
                 <div v-for="capability in meteredCapabilities" :key="capability.value" class="mt-4">

@@ -299,7 +299,17 @@ class AppServiceProvider extends ServiceProvider
                 continue;
             }
 
-            // THE ONE RESERVED KEY. `ai_quotas` is a map of capability => window
+            // Reserved too, and not a capability either: each user's monthly
+            // token allowance, `{ai_user_tokens: {monthly: n}}`.
+            if ($capability === AiQuota::USER_TOKENS_LIMIT_KEY) {
+                if (array_key_exists('monthly', $windows)) {
+                    config(['lapis.ai.user_monthly_tokens' => is_int($windows['monthly']) ? $windows['monthly'] : null]);
+                }
+
+                continue;
+            }
+
+            // THE POOL'S RESERVED KEY. `ai_quotas` is a map of capability => window
             // => ceiling, and the organizational pool is not a capability — it
             // is a ceiling ACROSS capabilities. It is stored in the same column
             // under this reserved name rather than in a column of its own,

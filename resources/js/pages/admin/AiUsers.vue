@@ -27,6 +27,8 @@ type Row = Totals & {
     account: string;
     capabilities: string[];
     last_used_at: string | null;
+    /** Só no mês corrente: tokens da pessoa em todas as contas, contra o teto. */
+    quota: { tokens: number; ceiling: number | null } | null;
 };
 
 type ModelRow = {
@@ -53,6 +55,12 @@ const costFormat = new Intl.NumberFormat('pt-PT', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 4,
 });
+
+const showsQuota = computed(() => props.rows.some((row) => row.quota !== null));
+
+function isSpent(quota: Row['quota']): boolean {
+    return quota !== null && quota.ceiling !== null && quota.tokens >= quota.ceiling;
+}
 
 const exportHref = computed(() => `/admin/ai/users/export?month=${props.month}`);
 
@@ -144,6 +152,11 @@ const numberCell = 'px-3 py-2 text-right tabular-nums';
             O custo é uma estimativa pelo preço de tabela de cada modelo, sobre os tokens registados. Não é a fatura.
         </p>
 
+        <p v-if="showsQuota" class="text-xs text-muted-foreground" data-test="quota-note">
+            A quota do mês é por pessoa: conta os tokens de entrada e de saída em todas as contas, contra o teto que se
+            aplica na conta da linha.
+        </p>
+
         <TableShell v-if="rows.length > 0">
             <template #head>
                 <tr>
@@ -155,6 +168,7 @@ const numberCell = 'px-3 py-2 text-right tabular-nums';
                     <th scope="col" :class="[headCell, 'text-right']">Bloqueados</th>
                     <th scope="col" :class="[headCell, 'text-right']">Tokens de entrada</th>
                     <th scope="col" :class="[headCell, 'text-right']">Tokens de saída</th>
+                    <th v-if="showsQuota" scope="col" :class="[headCell, 'text-right']">Quota do mês</th>
                     <th scope="col" :class="[headCell, 'text-right']">Custo estimado</th>
                     <th scope="col" :class="headCell">Funcionalidades</th>
                     <th scope="col" :class="headCell">Último uso</th>
@@ -170,6 +184,14 @@ const numberCell = 'px-3 py-2 text-right tabular-nums';
                     <td :class="numberCell">{{ formatNumber(row.blocked) }}</td>
                     <td :class="numberCell">{{ formatNumber(row.input_tokens) }}</td>
                     <td :class="numberCell">{{ formatNumber(row.output_tokens) }}</td>
+                    <td v-if="showsQuota" :class="[numberCell, 'whitespace-nowrap']" data-test="quota">
+                        <template v-if="row.quota">
+                            {{ formatNumber(row.quota.tokens) }} /
+                            {{ row.quota.ceiling === null ? 'sem teto' : formatNumber(row.quota.ceiling) }}
+                            <span v-if="isSpent(row.quota)" class="block text-xs text-amber-600">esgotada</span>
+                        </template>
+                        <template v-else>—</template>
+                    </td>
                     <td :class="numberCell">
                         {{ formatCost(row.cost) }}
                         <span v-if="row.unpriced && row.cost !== null" class="block text-xs text-amber-600">parcial</span>

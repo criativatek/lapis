@@ -37,6 +37,7 @@ function props() {
                 account: 'Escola Exemplo',
                 capabilities: ['IA nos relatórios'],
                 last_used_at: '2026-12-10T10:00:00+00:00',
+                quota: { tokens: 1500, ceiling: 1500 } as { tokens: number; ceiling: number | null } | null,
             },
         ],
         models: [{ model: 'outro-modelo', requests: 3, input_tokens: 1000, output_tokens: 500, cost: null }],
@@ -52,6 +53,18 @@ describe('Consumo de IA por utilizador', () => {
         expect(wrapper.find('[data-test="total-cost"]').text()).toContain('Exclui o consumo de modelos sem preço.');
         expect(wrapper.find('[data-test="model-row"]').text()).toContain('—');
         expect(wrapper.text()).toContain('Custo estimado');
+    });
+
+    it('mostra o consumo face à quota do mês, e esconde a coluna sem ela', () => {
+        const wrapper = mount(AiUsers, { props: props() });
+
+        expect(wrapper.find('[data-test="quota"]').text()).toMatch(/1\s?500 \/\s+1\s?500/);
+        expect(wrapper.find('[data-test="quota"]').text()).toContain('esgotada');
+
+        const past = props();
+        past.rows[0].quota = null;
+
+        expect(mount(AiUsers, { props: past }).find('[data-test="quota"]').exists()).toBe(false);
     });
 
     it('exporta e muda o mês escolhido', async () => {

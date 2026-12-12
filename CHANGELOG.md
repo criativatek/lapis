@@ -25,6 +25,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.249.0] — 2026-12-12
+
+> **Limites de IA por pessoa.** Cada utilizador passa a ter uma quota mensal de IA, comum a todas as
+> funcionalidades e a todas as suas contas, e o assistente do Centro de Ajuda passa a ter no plano Base um
+> limite diário mais baixo. Sem migrações.
+
+### Adicionado
+
+- Quota mensal de tokens por utilizador (entrada e saída), de 500 000 por omissão, alterável em Administração →
+  Inteligência Artificial. Um plano pode definir o seu próprio valor. Esgotada, o professor é informado de que
+  se renova no dia 1 do mês seguinte, e o bloqueio fica registado. A verificação é feita antes de cada pedido,
+  por isso o pedido que atinge o limite ainda é respondido.
+- No ecrã «Consumo de IA por utilizador», o mês corrente mostra o consumo de cada pessoa face à sua quota.
+
+### Alterado
+
+- Assistente do Centro de Ajuda no plano Base: 10 perguntas por utilizador e por dia, também para quem já está
+  no plano. Pro e Institucional mantêm 60. Um valor mais alto na Administração não sobe o do plano Base.
+- Artigo de ajuda sobre os limites de IA atualizado.
+
 ## [0.248.0] — 2026-12-12
 
 > **Consumo de IA por utilizador, para o operador da plataforma.** Administração → Inteligência Artificial passa

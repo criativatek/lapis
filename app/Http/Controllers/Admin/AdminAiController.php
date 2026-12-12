@@ -449,7 +449,10 @@ class AdminAiController extends Controller
      * that edits one edits the other without a second endpoint. See
      * `AppServiceProvider::applyPlatformAiSettings()` for the reserved key.
      *
-     * @return array<string, array{user_daily: int|null, organization_monthly: int|null, user_monthly: int|null}>
+     * THE PER-USER TOKEN ALLOWANCE RIDES THERE TOO, under
+     * `AiQuota::USER_TOKENS_LIMIT_KEY`, with its single `monthly` window.
+     *
+     * @return array<string, array<string, int|null>>
      */
     protected function quotasPayload(PlatformSetting $settings): array
     {
@@ -471,6 +474,10 @@ class AdminAiController extends Controller
             'user_daily' => null,
             'organization_monthly' => $this->effectiveQuota($stored, AiQuota::POOL_LIMIT_KEY, 'organization_monthly', 'lapis.ai.pool.organization_monthly'),
             'user_monthly' => $this->effectiveQuota($stored, AiQuota::POOL_LIMIT_KEY, 'user_monthly', 'lapis.ai.pool.user_monthly'),
+        ];
+
+        $payload[AiQuota::USER_TOKENS_LIMIT_KEY] = [
+            'monthly' => $this->effectiveQuota($stored, AiQuota::USER_TOKENS_LIMIT_KEY, 'monthly', 'lapis.ai.user_monthly_tokens'),
         ];
 
         return $payload;

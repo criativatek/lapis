@@ -29,9 +29,10 @@ use Illuminate\Support\Facades\RateLimiter;
  *   1. entitlement   does this organization's plan include the capability
  *   2. engine        is there one configured at all
  *   3. rate limit    per user and per organization, per minute
- *   4. quota         per user per day, per organization per month, and — for an
- *                    organization that holds `ai_institutional_pool` — the
- *                    shared pool and the member's share of it
+ *   4. quota         the user's monthly tokens, per user per day, per
+ *                    organization per month, and — for an organization that
+ *                    holds `ai_institutional_pool` — the shared pool and the
+ *                    member's share of it
  *   5. privacy       the payload is re-checked, not trusted
  *   6. the call      instruction and content as separate roles
  *   7. the meter     one row, whatever happened, with no content in it
@@ -39,9 +40,9 @@ use Illuminate\Support\Facades\RateLimiter;
  * The order is load-bearing at both ends. Entitlement first because it is the
  * cheapest and the most likely «no», and because a school without the capability
  * should never consume a rate-limit bucket. Rate limit before quota because a
- * bucket is a cache read and a quota is two `count(*)`s. And the privacy check
- * last, immediately before the wire, so that nothing between the sanitiser and
- * the socket can have added anything.
+ * bucket is a cache read and a quota is a few aggregate queries. And the
+ * privacy check last, immediately before the wire, so that nothing between the
+ * sanitiser and the socket can have added anything.
  *
  * EVERY REFUSAL IS RECORDED. A blocked call writes a row with `status =
  * blocked` and the reason, and only then throws. «We refused four hundred

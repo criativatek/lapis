@@ -469,6 +469,59 @@ return [
 
         /*
         |----------------------------------------------------------------------
+        | Ceilings per plan, below the platform default
+        |----------------------------------------------------------------------
+        |
+        | A plan key listed here gets a LOWER ceiling than `quotas` above for
+        | the capability and window it names. `AiQuota::limit()` resolves:
+        |
+        |   1. the contracted plan version's own `limits['ai_quota']`, if set
+        |   2. otherwise the SMALLER of this ceiling and the platform default
+        |   3. a plan that is not listed here gets the platform default
+        |
+        | The smaller of the two, so raising the platform number in the
+        | backoffice never raises a listed plan above its own ceiling, while
+        | lowering it below the ceiling (0 included) still applies to
+        | everybody. It follows the plan KEY, so it reaches organizations
+        | already contracted on any version of that plan.
+        |
+        | An empty environment variable removes the plan ceiling.
+        |
+        */
+        'plan_ceilings' => [
+            'base' => [
+                'help_assistant' => [
+                    'user_daily' => is_numeric($baseHelpDaily = env('LAPIS_AI_HELP_BASE_USER_DAILY', 10))
+                        ? (int) $baseHelpDaily
+                        : null,
+                ],
+            ],
+        ],
+
+        /*
+        |----------------------------------------------------------------------
+        | The monthly token allowance of one user
+        |----------------------------------------------------------------------
+        |
+        | Input plus output tokens of everything one user asked for in the
+        | current calendar month, across every capability and every
+        | organization they belong to. Empty means no ceiling; 0 means shut.
+        |
+        | The backoffice may override it (`platform_settings.ai_quotas`, under
+        | the reserved key `ai_user_tokens`), and so may a plan version
+        | (`limits['ai_user_tokens']['monthly']`), which wins.
+        |
+        | CHECKED BEFORE THE CALL, against what is already recorded: the call
+        | that crosses the line goes through, so a month can end slightly above
+        | the figure.
+        |
+        */
+        'user_monthly_tokens' => is_numeric($userMonthlyTokens = env('LAPIS_AI_USER_MONTHLY_TOKENS', 500000))
+            ? (int) $userMonthlyTokens
+            : null,
+
+        /*
+        |----------------------------------------------------------------------
         | The institutional pool
         |----------------------------------------------------------------------
         |

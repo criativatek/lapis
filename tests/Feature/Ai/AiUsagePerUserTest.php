@@ -203,6 +203,30 @@ class AiUsagePerUserTest extends TestCase
         $this->actingAs($this->operator)->get('/admin/ai/users?month=novembro')->assertSessionHasErrors('month');
     }
 
+    // ---------------------------------------------------------------- quota
+
+    #[Test]
+    public function the_current_month_shows_each_persons_tokens_across_accounts_against_the_ceiling(): void
+    {
+        config(['lapis.ai.user_monthly_tokens' => 4000]);
+        $ana = User::factory()->create(['name' => 'Ana Exemplo']);
+
+        $this->event($ana, $ana->personalOrganization());
+        $this->event($ana, Organization::factory()->create());
+        $this->event($ana, null, '2026-11-05 10:00:00');
+        $this->event(null, null);
+
+        $rows = collect($this->props()['rows']);
+
+        foreach ($rows->where('user', 'Ana Exemplo') as $row) {
+            $this->assertSame(['tokens' => 3000, 'ceiling' => 4000], $row['quota']);
+        }
+
+        $this->assertNull($rows->firstWhere('user', 'Sem utilizador (eliminado ou sistema)')['quota']);
+        // O teto de um mês passado não se guarda, por isso não se mostra.
+        $this->assertNull($this->props(['month' => '2026-11'])['rows'][0]['quota']);
+    }
+
     // ---------------------------------------------------------------- custo
 
     #[Test]
