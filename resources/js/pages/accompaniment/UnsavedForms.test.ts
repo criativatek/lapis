@@ -10,6 +10,9 @@ import SupportSessionForm from '@/components/activity-sessions/SupportSessionFor
 import TimetableActivityDialog from '@/components/timetable/TimetableActivityDialog.vue';
 import UnsavedFormsGuard from '@/components/UnsavedFormsGuard.vue';
 import { resetUnsavedFormsForTests } from '@/composables/useUnsavedForms';
+// Os pedidos de colaboração vivem na entrada transversal «Colaboração» desde a 0.242.0.
+import Request from '@/pages/collaboration/Request.vue';
+import RequestForm from '@/pages/collaboration/RequestForm.vue';
 import type { InertiaFake } from '@/testing/inertiaFake';
 import Create from './Create.vue';
 import DiaryTags from './DiaryTags.vue';
@@ -19,8 +22,6 @@ import GoalForm from './GoalForm.vue';
 import Identification from './Identification.vue';
 import PedagogicalProfile from './PedagogicalProfile.vue';
 import Reassign from './Reassign.vue';
-import Request from './Request.vue';
-import RequestForm from './RequestForm.vue';
 import ResourceForm from './ResourceForm.vue';
 import Synthesis from './Synthesis.vue';
 import Terms from './Terms.vue';

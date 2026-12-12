@@ -2612,10 +2612,22 @@ aluno, observação dos resultados) têm autor registado, não entram em cálcul
 vão para a IA. A regra de leitura entre coprofessores da mesma turma está
 **[por confirmar]**.
 
-Os relatórios separam leitura e escrita (`ReportPolicy`): **lê** quem leciona a
-turma, seja quem for o autor; **edita e finaliza** só o autor, e um relatório
-finalizado já ninguém edita. O relatório de escola, que agrega turmas de vários
-colegas, é do responsável da organização.
+Os relatórios separam leitura e escrita (`ReportPolicy`), e distinguem o rascunho
+do documento:
+
+- **Em rascunho, o relatório é só do seu autor** (decisão de 2026-12-12). Ninguém
+  mais o lê — nem o coprofessor, nem quem substitui o titular, nem o observador,
+  nem o responsável da organização: não o abre, não o exporta (PDF, Word,
+  impressão), não deriva dele, não o encontra na lista nem nas contagens de
+  «Relatórios» (`ReportListing::visibleTo`), e não o leva na sua exportação
+  pessoal. Um relatório derivado de um rascunho alheio deixa de nomear a origem
+  e de se comparar com ela.
+- **Finalizado, lê-o quem leciona a turma, seja quem for o autor.** O relatório de
+  escola, que agrega turmas de vários colegas, é do responsável da organização.
+- **Edita e finaliza só o autor**, e um relatório finalizado já ninguém edita.
+
+As sínteses de avaliação do acompanhamento têm a sua regra própria (§10.17), que
+não mudou.
 
 Colunas de autoria (`created_by`, `confirmed_by`, `reviewed_by`, `rectified_by`)
 existem na maior parte das entidades. No restauro de uma exportação, a autoria
@@ -2717,33 +2729,31 @@ tem; a coluna «Substituto» está coberta por `ClassSubstitutionTest` e
 
 | Categoria | Dados | Substituto |
 |---|---|---|
-| **Necessária à continuidade** — é da turma | Alunos e inscrições, perfil de avaliação, elementos de avaliação e pontuações, comentários por aluno e observações dos resultados nos elementos, classificações, momentos de avaliação, aulas, sumários e planificação das aulas, assiduidade, horário e grupos, medidas e estratégias, registos pedagógicos, caracterização, relatórios da turma. | Lê e escreve como quem leciona a turma sem ser titular (`SchoolClassPolicy`). Só o titular elimina a turma e aplica uma versão do perfil. Nos relatórios, lê os da turma e só altera os seus (`ReportPolicy`). |
-| **Partilhável por ato do autor** | Hoje, nenhum dado da turma tem um ato de partilha. É onde ficará o planeamento que o autor decida entregar (ver abaixo). | — |
+| **Necessária à continuidade** — é da turma | Alunos e inscrições, perfil de avaliação, elementos de avaliação e pontuações, comentários por aluno e observações dos resultados nos elementos, classificações, momentos de avaliação, aulas, sumários e planificação das aulas, assiduidade, horário e grupos, medidas e estratégias, registos pedagógicos, caracterização, relatórios **finalizados** da turma (o rascunho é do autor). | Lê e escreve como quem leciona a turma sem ser titular (`SchoolClassPolicy`). Só o titular elimina a turma e aplica uma versão do perfil. Nos relatórios, lê os da turma e só altera os seus (`ReportPolicy`). |
+| **Partilhável por ato do autor** | Hoje, nenhum dado da turma tem um ato de partilha (ver abaixo). | — |
 | **Privada** — é do autor | Lembretes pessoais das aulas, caderno da turma, sequências de aulas, outras atividades do horário e as suas sessões sem alunos, acontecimentos pessoais do calendário, modelos de relatório pessoais, a causa de uma aula não realizada (greve, motivo da ausência) registada por outra pessoa. | **Nunca passam.** O substituto tem os seus próprios. |
 | **Especialmente sensível** | O que é do acompanhamento individual de um aluno (§12.4): finalidade, objetivos, diário, sínteses. | Segue as regras do acompanhamento, não as da turma: lecionar a turma dá só o que a tabela de leitura dá a um professor da turma. |
 
 Quem fica em **passagem de testemunho** tem a ligação de um observador: consulta o
 que é da turma e não altera nada partilhado (§12.1).
 
-**Dois pontos em que o código difere do que foi proposto, por decidir:**
+**Dois pontos decididos a 2026-12-12** (depois da 0.244.0;
+[articulacao-e-continuidade-decisoes.md](articulacao-e-continuidade-decisoes.md)):
 
-- **Rascunhos de relatórios.** A regra existente (`ReportPolicy`) deixa quem
-  leciona a turma **ler** os relatórios dela, rascunhos incluídos, seja quem for o
-  autor; só o autor os altera. Tratar os rascunhos de outro autor como privados
-  exige mudar essa regra para todos os professores da turma, e não só para o
-  substituto — não foi feito.
-- **Planeamento pessoal e planeamento da turma.** O planeamento que já está nas
-  aulas da turma (sumários previstos e planificação de aulas futuras) é da turma e o
-  substituto lê-o e continua-o. As **sequências de aulas** são outra coisa: modelos
+- **Rascunhos de relatórios — privados.** O rascunho de um relatório é só do seu
+  autor; quem leciona a turma, o substituto incluído, lê os relatórios dela
+  **finalizados** (§12.2, `ReportPolicy`). A regra vale para todos os professores
+  da turma e para todos os tipos de relatório; a «Passagem de testemunho» chega a
+  quem assume a turma quando o autor a finaliza. Coberto por
+  `ReportDraftPrivacyTest`.
+- **Planeamento — as sequências de aulas ficam pessoais.** O planeamento que já
+  está nas aulas da turma (sumários previstos e planificação de aulas futuras) é da
+  turma, e o substituto lê-o e continua-o: é assim que o planeamento já aplicado
+  chega a quem assume a turma. As **sequências de aulas** são outra coisa — modelos
   reutilizáveis por disciplina, ano letivo e ano de escolaridade, do autor, **sem
-  ligação a uma turma** — aplicam-se a uma turma e o que escrevem passa a ser das
-  aulas dela. Continuam pessoais. *Proposta, não implementada:* numa instituição, o
-  autor de uma sequência pode marcá-la como «Planeamento da turma» para uma ou mais
-  turmas a que a aplicou; quem leciona essas turmas sem ser observador lê-a (não a
-  edita) e pode aplicar à turma o que falta; as sequências existentes ficam
-  pessoais. Pede uma ligação sequência–turma (que hoje só existe como proveniência
-  nos sumários), uma regra de leitura na lista e na aplicação, e a decisão sobre
-  quem reaplica uma sequência de outro autor.
+  ligação a uma turma** — e continuam pessoais. Não se desenvolve, por agora, a
+  partilha de sequências; a categoria «partilhável por ato do autor» fica sem dados
+  da turma.
 
 ---
 

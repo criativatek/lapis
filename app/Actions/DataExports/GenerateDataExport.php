@@ -349,7 +349,16 @@ class GenerateDataExport
             ->keyBy('id');
         $interventions = Intervention::query()->whereIn('class_id', $classIds)->with(['participants', 'supportMeasures'])->get();
         $interventionReviews = InterventionReview::query()->whereIn('intervention_id', $interventions->pluck('id'))->get();
-        $reports = Report::query()->whereIn('class_id', $classIds)->with(['enrollment.student'])->get();
+        // Os relatórios das turmas do exportador: os seus (rascunhos incluídos) e, de outros
+        // autores, só os finalizados — o rascunho de outra pessoa é privado (ReportPolicy) e
+        // não viaja nem como linha da folha «Relatórios».
+        $reports = Report::query()
+            ->whereIn('class_id', $classIds)
+            ->where(fn ($query) => $query
+                ->where('created_by', $user->getKey())
+                ->orWhere('status', ReportStatus::Finalized->value))
+            ->with(['enrollment.student'])
+            ->get();
         $itemScores = StudentItemScore::query()
             ->whereIn('instrument_id', $instruments->pluck('id'))
             ->with(['item', 'enrollment.student'])
