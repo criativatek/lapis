@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/vue3';
 import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { onPopstateFirst } from '@/lib/popstateGate';
 
 /**
  * A GUARDA DE ALTERAÇÕES POR GUARDAR, escrita uma vez (0.158.0) — usada pela
@@ -24,8 +25,8 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
  * O BOTÃO «VOLTAR» DO BROWSER (`history: true`, pedido por quem o quer — os
  * formulários de «Educação Especial e Inclusão»): o Inertia repõe a página do
  * histórico sem passar pelo evento `before`, por isso a guarda ouve o
- * `popstate` ANTES dele (fase de captura), trava-o, repõe o endereço onde se
- * estava e faz a mesma pergunta; «Sair sem guardar» repete o passo no
+ * `popstate` ANTES dele (lib/popstateGate, instalada no arranque), trava-o,
+ * repõe o endereço onde se estava e faz a mesma pergunta; «Sair sem guardar» repete o passo no
  * histórico. As páginas que não o pedem ficam exatamente como estavam.
  *
  * Duas guardas na mesma página nunca perguntam ao mesmo tempo: a que chega
@@ -142,27 +143,25 @@ export function useUnsavedChangesGuard(options: {
         return index - previousIndex;
     }
 
-    function guardHistory(event: PopStateEvent): void {
+    /** Devolve `true` quando trava o passo: o Inertia nunca chega a vê-lo. */
+    function guardHistory(): boolean {
         if (ownPops > 0) {
             // A reposição pedida por esta guarda: o Inertia nunca soube que se saiu.
             ownPops--;
             restoredHref = window.location.href;
-            event.stopImmediatePropagation();
 
-            return;
+            return true;
         }
 
         if (allowNextPop) {
             allowNextPop = false;
 
-            return;
+            return false;
         }
 
         if (bypass || !options.isDirty() || options.isSubmitting()) {
-            return;
+            return false;
         }
-
-        event.stopImmediatePropagation();
 
         const delta = travelled();
 
@@ -179,7 +178,11 @@ export function useUnsavedChangesGuard(options: {
             allowNextPop = true;
             window.history.go(delta);
         };
+
+        return true;
     }
+
+    let stopGuardingHistory: (() => void) | null = null;
 
     let stopListening: (() => void) | null = null;
 
@@ -187,8 +190,7 @@ export function useUnsavedChangesGuard(options: {
         window.addEventListener('beforeunload', warnOnUnload);
 
         if (options.history === true) {
-            // Em captura: no próprio `window`, quem ouve em captura corre antes do Inertia.
-            window.addEventListener('popstate', guardHistory, true);
+            stopGuardingHistory = onPopstateFirst(guardHistory);
             navigation()?.addEventListener('currententrychange', rememberIndex);
         }
 
@@ -236,7 +238,8 @@ export function useUnsavedChangesGuard(options: {
 
     onBeforeUnmount(() => {
         window.removeEventListener('beforeunload', warnOnUnload);
-        window.removeEventListener('popstate', guardHistory, true);
+        stopGuardingHistory?.();
+        stopGuardingHistory = null;
         navigation()?.removeEventListener('currententrychange', rememberIndex);
         stopListening?.();
         stopListening = null;
