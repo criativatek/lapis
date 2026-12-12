@@ -25,6 +25,41 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.241.0] — 2026-12-12
+
+> **Pedidos a uma responsabilidade: a indisponibilidade de um não fecha o pedido.** Um pedido de colaboração
+> dirigido a quem acompanha o aluno deixa de depender do primeiro que responde, e quem assumiu um pedido e
+> deixou de acompanhar o aluno pode ainda cancelar o compromisso. Ficam registadas as decisões de 2026-12-12
+> sobre a articulação entre profissionais e a continuidade pedagógica. Sem migrações e sem alterações de
+> dados; a exportação pessoal não muda (continua na v44).
+
+### Alterado
+
+- **Indisponibilidade num pedido a uma responsabilidade:** quando um dos profissionais que acompanham o aluno
+  indica indisponibilidade, o pedido continua aberto aos restantes; só fecha quando todos os que hoje detêm a
+  responsabilidade a indicaram, ou quando quem pediu o retira. Quem a indicou deixa de o ter como pendente, não
+  lhe responde de novo e continua a poder consultá-lo. Quem começa a acompanhar o aluno depois vê o pedido
+  enquanto estiver aberto.
+- **Cancelar o compromisso num pedido a uma responsabilidade:** o pedido volta a ficar por assumir, aberto aos
+  restantes, em vez de fechar. Num pedido a um membro nomeado continua a fechar.
+- **Histórico:** quem pediu vê quem indicou indisponibilidade ou cancelou, o motivo, e se o pedido continua
+  aberto. A lista de «Recebidos» marca os pedidos em que o próprio já indicou indisponibilidade.
+- **Quem assumiu e deixou de acompanhar o aluno** pode ainda cancelar o compromisso — e só isso —, para que o
+  pedido não fique preso a quem já não o pode cumprir.
+
+### Documentação
+
+- `docs/articulacao-e-continuidade-decisoes.md`: decisões de 2026-12-12, ponto a ponto, e prioridades de
+  execução.
+- `docs/product-direction.md`: a colaboração passa a ter três modalidades — individual, entre profissionais com
+  contas pessoais e institucional — e uma orientação comercial por plano; a colaboração direta entre contas
+  pessoais fica prevista, ainda sem implementação.
+
+### Notas
+
+- Não há esquema novo: quem já se pôs de fora de um pedido deriva-se dos eventos existentes. Os pedidos a uma
+  responsabilidade só existem numa instituição e não fazem parte da exportação pessoal.
+
 ## [0.240.0] — 2026-12-11
 
 > **Histórico da responsabilidade pela turma.** Passa a ficar registado quem teve a responsabilidade por cada
