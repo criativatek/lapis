@@ -31,13 +31,15 @@ class SynthesisScopeComposer implements SectionComposer
         $to = W::date($context->fact('interval.to'));
         $author = (string) $context->fact('author.name', '');
         $responsibility = $context->fact('accompaniment.responsibility_label');
+        // Uma síntese congelada antes de as responsabilidades serem uma lista não traz a contagem.
+        $several = (int) $context->fact('accompaniment.responsibility_count', 1) > 1;
         $since = $context->fact('accompaniment.starts_on');
 
         $sentences = [
             "Síntese de avaliação de {$identification}, relativa ao intervalo de {$from} a {$to}.",
             $responsibility === null
                 ? "Preparada por {$author}."
-                : "Preparada por {$author}, no acompanhamento com a responsabilidade ".W::quote((string) $responsibility).', desde '.W::date($since).'.',
+                : "Preparada por {$author}, no acompanhamento com ".($several ? 'as responsabilidades ' : 'a responsabilidade ').W::quote((string) $responsibility).', desde '.W::date($since).'.',
             'Reúne os registos do intervalo que quem a preparou pode consultar na aplicação, tal como foram registados.',
         ];
 
@@ -47,7 +49,7 @@ class SynthesisScopeComposer implements SectionComposer
                 ['Intervalo', $from.' a '.$to],
                 ['Âmbito', W::cell((string) $context->fact('interval.label', ''))],
                 ['Preparada por', W::cell($author)],
-                ['Responsabilidade', W::cell($responsibility === null ? null : (string) $responsibility)],
+                [$several ? 'Responsabilidades' : 'Responsabilidade', W::cell($responsibility === null ? null : (string) $responsibility)],
             ])],
         ]);
     }

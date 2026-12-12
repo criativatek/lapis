@@ -110,7 +110,7 @@ class AccompaniedStudentController extends Controller
                 'ulid' => $student->ulid,
                 'identification' => $student->identificationLabel(),
             ],
-            'responsibilityLabel' => $own->responsibility->label(),
+            'responsibilityLabel' => $own->responsibilitiesLabel(),
             'schedule' => $schedule->week($student, $user, $anyDay, $today),
             'area' => [
                 'organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $organization]),
