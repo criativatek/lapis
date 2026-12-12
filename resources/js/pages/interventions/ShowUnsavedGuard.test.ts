@@ -2,6 +2,7 @@ import { mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick } from 'vue';
+import UnsavedFormsGuard from '@/components/UnsavedFormsGuard.vue';
 import Show from './Show.vue';
 
 /**
@@ -376,5 +377,89 @@ describe('Intervenções — o aviso de alterações por submeter', () => {
         expect(confirmSpy).not.toHaveBeenCalled();
         expect(state.defaultPrevented).toBe(false);
         expect(leave.defaultPrevented).toBe(false);
+    });
+});
+
+/**
+ * AS MEDIDAS DO ALUNO (modo «acompanhamento», em «Educação Especial e Inclusão»): o mesmo
+ * formulário, mas a proteção é a da guarda única da aplicação (useUnsavedForms) e o aviso é o
+ * diálogo «Tens alterações por guardar» — nunca o `window.confirm` das turmas.
+ */
+describe('Medidas do aluno — alterações por guardar pela guarda única', () => {
+    const ANCHOR = {
+        kind: 'accompaniment' as const,
+        student: { ulid: 'stu-1', identification: 'A. M.' },
+        endpoints: { store: '/acompanhamento/alunos/stu-1/medidas', measure: '/acompanhamento/medidas' },
+        subjects: [],
+        professionals: [],
+    };
+
+    function renderAnchored() {
+        const Shell = defineComponent({
+            setup: () => () =>
+                h('div', [
+                    h(Show, props({ schoolClass: null, anchor: ANCHOR, enrollments: [], activeEnrollmentIds: [], domains: [], targetTypes: [], domainRelations: [], bulkStatus: {}, interventions: [] }) as never),
+                    h(UnsavedFormsGuard),
+                ]),
+        });
+        const wrapper = mount(Shell, { attachTo: document.body });
+        wrappers.push(wrapper);
+
+        return wrapper;
+    }
+
+    /** Uma visita completa, como o Inertia a entrega à guarda. */
+    function leave(url = '/changelog'): CustomEvent {
+        const event = new CustomEvent('inertia:before', {
+            cancelable: true,
+            detail: { visit: { method: 'get', url: new URL(url, window.location.origin), only: [], except: [], prefetch: false, preserveState: false } },
+        });
+
+        for (const handler of [...mocks.beforeHandlers]) {
+            if ((handler as BeforeHandler)(event) === false) {
+                event.preventDefault();
+            }
+        }
+
+        return event;
+    }
+
+    it('intacto, não avisa', () => {
+        renderAnchored();
+
+        expect(leave().defaultPrevented).toBe(false);
+        expect(confirmSpy).not.toHaveBeenCalled();
+        expect(document.body.querySelector('[data-testid="unsaved-changes-dialog"]')).toBeNull();
+    });
+
+    it('com texto escrito, «Novidades» fica suspenso e pergunta no diálogo — sem `window.confirm`', async () => {
+        const wrapper = renderAnchored();
+
+        await typeIntoForm(wrapper);
+
+        expect(leave().defaultPrevented).toBe(true);
+        await nextTick();
+        await nextTick();
+
+        expect(confirmSpy).not.toHaveBeenCalled();
+        expect(document.body.querySelector('[data-testid="unsaved-changes-dialog"]')?.textContent).toContain('Medida do aluno');
+
+        (document.body.querySelector('[data-testid="unsaved-stay"]') as HTMLButtonElement).click();
+        await nextTick();
+
+        expect(wrapper.find('textarea').element.value).toBe('Texto escrito pelo professor');
+    });
+
+    it('numa turma continua a ser o aviso de sempre: a guarda única não se mete', async () => {
+        const Shell = defineComponent({ setup: () => () => h('div', [h(Show, props() as never), h(UnsavedFormsGuard)]) });
+        const wrapper = mount(Shell, { attachTo: document.body });
+        wrappers.push(wrapper);
+
+        await typeIntoForm(wrapper);
+        leave('/interventions');
+        await nextTick();
+
+        expect(confirmSpy).toHaveBeenCalledTimes(1);
+        expect(document.body.querySelector('[data-testid="unsaved-changes-dialog"]')).toBeNull();
     });
 });

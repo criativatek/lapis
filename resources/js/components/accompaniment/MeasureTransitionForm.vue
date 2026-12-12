@@ -5,6 +5,7 @@ import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue'
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import type { ContinuityDecisionOption, ContinuityOption } from '@/lib/continuity';
 
 /**
@@ -41,6 +42,10 @@ function submit(): void {
 
     form.post(`/acompanhamento/medidas/${props.measureUlid}/transicao`, { preserveScroll: true });
 }
+
+// ALTERAÇÕES POR GUARDAR: sair com o formulário mexido pergunta primeiro (a guarda única
+// da aplicação, useUnsavedForms).
+useUnsavedForm(form, { label: 'Decisão sobre a medida', submit });
 </script>
 
 <template>
