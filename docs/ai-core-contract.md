@@ -161,7 +161,7 @@ apelido, e uma situação sensível descrita sem nenhum dos termos da lista.
 
 ```php
 $answer->text;                  // já re-hidratado (nomes repostos). NÃO VALIDADO.
-$answer->provider;              // 'gemini' | 'chat-completions' | 'fake'
+$answer->provider;              // 'gemini' | 'anthropic' | 'chat-completions' | 'fake'
 $answer->model;
 $answer->inputTokens;           // ?int — ausente fica ausente
 $answer->outputTokens;          // ?int
@@ -174,6 +174,20 @@ $answer->durationMilliseconds;  // ?int
 > Relatórios tem `RewriteGuard` para a sua versão desta pergunta. **A branch de
 > experiências tem de construir a sua** — não há guarda genérica escondida no
 > gateway.
+
+### Motores
+
+| Driver | O que é | Precisa de |
+|---|---|---|
+| `gemini` | Gemini API (`GeminiProvider`) | chave, modelo |
+| `anthropic` | Claude Messages API, SDK oficial (`AnthropicProvider`) | chave, modelo |
+| `chat-completions` | qualquer motor compatível com `/chat/completions` | endpoint, chave, modelo |
+| `fake` | simulado, nunca em produção | — |
+
+O `anthropic` não envia parâmetros de amostragem (`temperature` é ignorada),
+pede raciocínio adaptativo com esforço baixo só aos modelos que o aceitam e, nos
+modelos que o suportam, ativa a retoma de recusas no próprio fornecedor —
+`AiAnswer::model` é o modelo que respondeu.
 
 ## 4. Erros e estados
 

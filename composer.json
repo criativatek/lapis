@@ -10,6 +10,7 @@
     "license": "MIT",
     "require": {
         "php": "^8.3",
+        "anthropic-ai/sdk": "^1.20",
         "dompdf/dompdf": "3.1.6",
         "inertiajs/inertia-laravel": "^3.0",
         "laravel/chisel": "^0.1.0",

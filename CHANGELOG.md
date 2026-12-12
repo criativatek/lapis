@@ -25,6 +25,22 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.247.0] — 2026-12-12
+
+> **Motor de texto Claude.** A Administração → Inteligência Artificial passa a permitir escolher o Claude
+> (Anthropic) como motor de texto. Esta versão não ativa nem altera o motor em uso em nenhuma instalação.
+
+### Adicionado
+
+- Motor `anthropic`, através do SDK oficial (`anthropic-ai/sdk`). Precisa de credencial e de modelo (por
+  exemplo `claude-sonnet-5-5`), como o motor Gemini.
+- A instrução da aplicação e o conteúdo seguem separados; há uma única tentativa, dentro do tempo limite
+  configurado.
+- Uma resposta recusada, cortada por falta de orçamento ou vazia é tratada como falha e nunca é mostrada
+  como sugestão.
+- Nos modelos que o permitem, um pedido recusado pode ser retomado por um modelo alternativo do mesmo
+  fornecedor; o registo de utilização indica o modelo que respondeu.
+
 ## [0.244.0] — 2026-12-12
 
 > **Passagem de testemunho.** Um documento novo da turma, em Relatórios, para quem a vai assumir ou para o

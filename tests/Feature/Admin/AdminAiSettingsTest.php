@@ -181,6 +181,25 @@ class AdminAiSettingsTest extends TestCase
     }
 
     #[Test]
+    public function the_claude_engine_is_listed_and_can_be_chosen(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->get('/admin/ai')->assertInertia(fn ($page) => $page->where(
+            'providers',
+            fn ($providers) => collect($providers)->contains('value', 'anthropic'),
+        ));
+
+        $this->actingAs($admin)->put('/admin/ai', [
+            'ai_enabled' => true,
+            'ai_provider' => 'anthropic',
+            'ai_model' => 'claude-sonnet-5-5',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('anthropic', PlatformSetting::current()->ai_provider);
+    }
+
+    #[Test]
     public function an_unknown_provider_is_refused_with_a_field_error(): void
     {
         $this->actingAs($this->admin())->put('/admin/ai', [

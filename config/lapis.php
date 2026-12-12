@@ -253,7 +253,8 @@ return [
 
     'ai' => [
 
-        // null | 'gemini' | 'chat-completions' | 'fake'. Null means the feature is off.
+        // null | 'gemini' | 'anthropic' | 'chat-completions' | 'fake'. Null means the feature is off.
+        // 'anthropic' needs a key and a model (e.g. claude-sonnet-5-5, no date suffix).
         'driver' => env('LAPIS_AI_DRIVER'),
 
         'endpoint' => env('LAPIS_AI_ENDPOINT'),

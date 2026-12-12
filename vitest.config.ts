@@ -1,6 +1,6 @@
 import vue from '@vitejs/plugin-vue';
 import { fileURLToPath, URL } from 'node:url';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
     plugins: [vue()],
@@ -20,5 +20,7 @@ export default defineConfig({
         },
         setupFiles: ['./vitest.setup.ts'],
         globals: false,
+        // Composer packages may ship their own JavaScript tests.
+        exclude: [...configDefaults.exclude, 'vendor/**'],
     },
 });

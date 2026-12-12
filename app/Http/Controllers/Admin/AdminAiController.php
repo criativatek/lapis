@@ -553,6 +553,7 @@ class AdminAiController extends Controller
     {
         $options = [
             ['value' => 'gemini', 'label' => 'Google Gemini'],
+            ['value' => 'anthropic', 'label' => 'Anthropic Claude'],
             ['value' => 'chat-completions', 'label' => 'Compatível com /chat/completions'],
         ];
 

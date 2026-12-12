@@ -6,6 +6,7 @@ use App\Models\PlatformSetting;
 use App\Policies\OrganizationMembershipPolicy;
 use App\Services\Ai\AiTextProviders;
 use App\Services\Ai\Gateway\AiQuota;
+use App\Services\Ai\Providers\AnthropicProvider;
 use App\Services\Ai\Providers\ChatCompletionsProvider;
 use App\Services\Ai\Providers\FakeAiTextProvider;
 use App\Services\Ai\Providers\GeminiProvider;
@@ -138,6 +139,13 @@ class AppServiceProvider extends ServiceProvider
                 static fn (mixed $fallbackModel): string => (string) $fallbackModel,
                 (array) config('lapis.ai.gemini.fallback_models', []),
             )),
+        ));
+
+        $this->app->singleton(AnthropicProvider::class, fn (): AnthropicProvider => new AnthropicProvider(
+            key: (string) config('lapis.ai.key'),
+            model: (string) config('lapis.ai.model'),
+            timeout: (int) config('lapis.ai.timeout'),
+            maxOutputTokens: (int) config('lapis.ai.max_output_tokens'),
         ));
 
         $this->app->singleton(FakeAiTextProvider::class);

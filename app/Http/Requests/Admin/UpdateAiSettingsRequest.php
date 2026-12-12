@@ -123,7 +123,7 @@ class UpdateAiSettingsRequest extends FormRequest
      */
     protected function availableProviders(): array
     {
-        $providers = ['gemini', 'chat-completions'];
+        $providers = ['gemini', 'anthropic', 'chat-completions'];
 
         if (! app()->isProduction()) {
             $providers[] = 'fake';
