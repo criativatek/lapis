@@ -2102,10 +2102,41 @@ coluna e repõe a `CHECK` anterior.
 indicada — apoio direto, coadjuvação, tutoria, **direção de turma**, coordenação do plano do aluno, consulta —,
 ou com qualquer uma; quem pede nunca é destinatário de si próprio. Resolve-se **a cada pedido**: quem começa a
 acompanhar o aluno passa a vê-lo; quem deixa de o acompanhar deixa de o ver. Recusa-se criar um pedido a uma
-responsabilidade que ninguém (além de quem pede) detém hoje. **O primeiro a responder assume-o** (`assignee_id`)
-— aceitar, indicar indisponibilidade ou propor alternativa — e daí em diante é só dele. O «diretor de turma» não
-existe como papel na organização: é a responsabilidade `class_direction` de um acompanhamento, e é assim que se
-lhe dirige um pedido.
+responsabilidade que ninguém (além de quem pede) detém hoje. **Quem aceita ou propõe uma alternativa assume-o**
+(`assignee_id`) e daí em diante é só dele. O «diretor de turma» não existe como papel na organização: é a
+responsabilidade `class_direction` de um acompanhamento, e é assim que se lhe dirige um pedido.
+
+**Indisponibilidade e cancelamento num pedido a uma responsabilidade (0.241.0; decisão E14-2).** A
+indisponibilidade de um detentor **não fecha o pedido**: fica registada como evento `unavailable`, com o autor e
+o motivo e **sem mudança de estado**, e o pedido continua `sent`, por assumir, aberto aos restantes detentores
+atuais. Só fecha (`unavailable`) quando **todos os detentores atuais** a tiverem indicado — o evento do último
+leva a mudança de estado — ou quando quem pede o retira. O **cancelamento do compromisso** segue a mesma regra: o
+pedido volta a `sent`, sem `assignee_id`, e só fecha se já não restar nenhum detentor atual que não se tenha posto
+de fora. Num pedido a um **membro nomeado** nada muda: a indisponibilidade e o cancelamento fecham-no.
+
+- **Sem esquema novo.** «Quem já se pôs de fora» são os autores dos eventos `unavailable` e
+  `commitment_cancelled` do pedido (`CollaborationRequestAccess::hasDeclined`); nenhuma coluna, nenhum tipo de
+  evento e nenhuma migração. O que distingue «um detentor indisponível» de «pedido fechado» é o `to_status` do
+  evento (vazio, ou `unavailable`).
+- **Quem já se pôs de fora** não volta a responder a esse pedido (403 com o motivo), não o conta na navegação e
+  vê-o na lista como «Indicou indisponibilidade». Continua a lê-lo, como qualquer pessoa que escreveu um evento
+  num pedido (`hasActed`) — também depois de outro o assumir.
+- **Um detentor novo** (que começa a acompanhar o aluno depois) vê o pedido enquanto estiver aberto, porque os
+  detentores se resolvem a cada pedido. Um pedido já fechado não reabre com a chegada de um detentor novo; e se
+  o único detentor que faltava responder deixar de acompanhar o aluno, o pedido fica aberto até alguém o assumir
+  ou quem pede o retirar.
+- **Quem pede** vê no histórico quem indicou indisponibilidade ou cancelou, o motivo, e a frase fixa que diz se o
+  pedido continua aberto.
+
+**Quem assumiu e perdeu a relação (0.241.0; decisão E14-7).** Quem aceitou um pedido a uma responsabilidade e
+deixou de acompanhar o aluno com ela já não responde nem conclui, mas pode ainda **cancelar o compromisso** — e só
+isso — enquanto for membro da organização (a pertença é a do inquilino). Depois de responder (`answered`) já não há
+compromisso por cumprir, e não há nada a cancelar.
+
+**Sempre sobre um aluno (decisão E14-8).** Não há pedidos «de turma», e não se implementam. O esquema não os
+impede no futuro: o contexto de um pedido já é a turma (`context_class_id`) e as regras de quem pede e de quem
+recebe decidem-se pelo contexto e pelo destinatário; um pedido sem aluno exigiria tornar `student_id` opcional e
+rever a resolução dos detentores, que hoje parte do aluno.
 
 **Estados e transições** (`TransitionCollaborationRequest`, a linha bloqueada durante a transição e a permissão
 relida depois do bloqueio):
@@ -2113,11 +2144,11 @@ relida depois do bloqueio):
 | De | Gesto | Quem | Para | Nota |
 |---|---|---|---|---|
 | `sent` | aceitar | destinatário | `accepted` | opcional |
-| `sent` | indisponível | destinatário | `unavailable` | **obrigatória** (motivo) |
+| `sent` | indisponível | destinatário | `unavailable`; num pedido a uma responsabilidade fica `sent` enquanto houver outro detentor atual que não a tenha indicado | **obrigatória** (motivo) |
 | `sent` | propor alternativa | destinatário | `alternative_proposed` | **obrigatória** (a proposta) |
 | `alternative_proposed` | aceitar a alternativa | quem pede | `accepted` | opcional |
 | `accepted` | responder | quem assumiu | `answered` | **obrigatória** (a resposta) |
-| `accepted` | cancelar o compromisso | quem assumiu | `unavailable` | **obrigatória** (motivo); evento `commitment_cancelled` — quem pede vê-o na lista e no histórico |
+| `accepted` | cancelar o compromisso | quem assumiu (também depois de deixar de acompanhar o aluno) | `unavailable`; num pedido a uma responsabilidade volta a `sent`, por assumir, enquanto houver outro detentor atual que não se tenha posto de fora | **obrigatória** (motivo); evento `commitment_cancelled` — quem pede vê-o na lista e no histórico |
 | `answered` | concluir | quem assumiu | `completed` | opcional; pode referir um acompanhamento **vigente** de quem conclui ao mesmo aluno |
 | qualquer exceto `completed`/`withdrawn` | retirar | quem pede | `withdrawn` | opcional |
 | `sent`, `alternative_proposed`, `accepted`, `answered` | nota de seguimento | quem pede | (não muda) | **obrigatória** |
@@ -2223,20 +2254,20 @@ percorridas em `CollaborationRequestRouteMatrixTest`.
 
 **Questões em aberto** (para decisão de produto):
 
-- Um pedido a uma responsabilidade é assumido pelo **primeiro** que responde, e uma indisponibilidade desse
-  primeiro fecha-o para os outros. Pode preferir-se que a indisponibilidade de um deixe o pedido aberto aos
-  restantes.
+- Um pedido a uma responsabilidade cujos detentores mudam depois de alguns se terem posto de fora pode ficar
+  aberto sem ninguém que lhe possa responder (até chegar um detentor novo ou quem pede o retirar), e um pedido já
+  fechado não reabre com um detentor novo. Pode preferir-se avisar quem pede no primeiro caso.
 - Pedidos externos numa instituição (por exemplo, a um serviço de fora da escola) não existem nesta versão.
 - O conteúdo do pedido não se edita depois de criado; acrescenta-se uma nota de seguimento, ou retira-se e
   cria-se outro.
 - Prazos: desde a 0.239.0 o prazo é uma pendência derivada (etiqueta nas listas e no pedido, contagem na «Visão
   geral»); continua **sem lembretes** — nada é enviado nem agendado.
 - A ligação de um pedido a uma medida ou a um elemento de avaliação não viaja no backup pessoal.
-- Quem assumiu um pedido e deixou de acompanhar o aluno não pode cancelar o compromisso (como não pode fazer
-  nenhum outro gesto): o pedido fica aceite até quem pede o retirar. Pode preferir-se que o cancelamento continue
-  possível nesse caso.
 - A sugestão a partir do elemento de avaliação só existe para as adaptações **individuais** de um aluno; uma
-  adaptação da turma inteira não sugere um pedido.
+  adaptação da turma inteira não sugere um pedido (decisão E14-8: o pedido é sempre sobre um aluno).
+- A colaboração direta entre contas pessoais e a entrada «Colaboração» fora da área «Educação Especial e
+  Inclusão» estão decididas (product-direction §1.3) e ainda não existem: os pedidos continuam atrás de
+  `module:accompaniment`.
 
 ### 10.24 Banco de recursos e estratégias (E13, EE17, primeira versão)
 
@@ -2586,7 +2617,7 @@ especificado**, e este documento não o antecipa:
 | Modelos pessoal e institucional em simultâneo | Os dois tipos de organização, sobre o mesmo esquema. | Uso real do institucional; papéis na pertença. |
 | Educação Especial e inclusão | Medidas educativas com enquadramento legal versionado; caracterização; turmas de apoio; «Outras atividades» para os tempos de apoio; **o acompanhamento** (E13, incremento C, §10.11): a relação profissional–aluno, com alunos sem turma, atrás da chave de módulo `accompaniment`; **apoios no horário e diário de intervenção** (incremento D, §10.12). | Processo individual do aluno; medidas ancoradas no acompanhamento; objetivos; documentos do processo; qualquer suporte ao Decreto-Lei n.º 208/2026. |
 | Funções profissionais e permissões sobre a informação | Responsável ou membro; titular, coprofessor ou observador. | Funções profissionais acumuláveis; permissões independentes do papel na turma. |
-| Articulação pedagógica | Mensagem para copiar para o Inovar e a declaração «Registado no Inovar»; **pedidos de colaboração** (E14, primeira versão, §10.23): pedido, compromisso e concretização, com a notificação reduzida a uma contagem. | Notificações transversais com conteúdo, comunicação entre contas, equipas e processos. |
+| Articulação pedagógica | Mensagem para copiar para o Inovar e a declaração «Registado no Inovar»; **pedidos de colaboração** (E14, §10.23): pedido, compromisso e concretização, com a notificação reduzida a uma contagem; entre membros de uma instituição (a um membro ou a uma responsabilidade, com a indisponibilidade de um detentor a deixar o pedido aberto aos restantes, 0.241.0) e, numa conta pessoal, externos e manuais — a modalidade individual. | A entrada «Colaboração» fora da área «Educação Especial e Inclusão» e a **colaboração direta entre contas pessoais**, ambas decididas a 2026-12-12 (product-direction §1.3) e por construir: hoje nenhum registo é partilhado entre duas organizações. Notificações transversais com conteúdo, equipas e processos. |
 | Continuidade pedagógica e substituição de docentes | Reatribuição definitiva de turmas que ficaram sem professor; **o histórico da responsabilidade pela turma** (`class_teaching_periods`, §2.2): quem esteve ligado a cada turma, com que papel, desde quando e até quando; exportação e restauro pessoais (por professor, não por turma). | Substituição temporária; atribuições com fim previsto; regresso do titular; transmissão de uma turma entre contas; qualquer acesso que decorra do histórico. |
 
 A ligação professor–turma passou a guardar histórico (§2.2), mas só como registo:

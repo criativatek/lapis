@@ -3,6 +3,7 @@
 namespace App\Actions\Accompaniments\Requests;
 
 use App\Models\Accompaniment;
+use App\Models\CollaborationRecipientType;
 use App\Models\CollaborationRequest;
 use App\Models\CollaborationRequestEvent;
 use App\Models\CollaborationRequestEventType;
@@ -24,6 +25,10 @@ use Illuminate\Validation\ValidationException;
  *   alternativa proposta → aceite (quem pede aceita a alternativa)
  *   aceite → respondido (resposta) → concluído (intervenção concretizada)
  *   aceite → indisponível (quem assumiu desiste do compromisso; motivo obrigatório)
+ *   NUM PEDIDO A UMA RESPONSABILIDADE (E14-2): a indisponibilidade de um detentor é um evento
+ *   que NÃO muda o estado — o pedido fica aberto aos restantes — e só o fecha quando todos os
+ *   detentores atuais a tiverem indicado; o cancelamento do compromisso devolve-o a `enviado`,
+ *   por assumir, nas mesmas condições.
  *   quem pede: retirar enquanto não concluído; nota de seguimento nos estados abertos;
  *              alterar ou retirar o prazo enquanto o pedido não fechou (não muda o estado;
  *              a nota do evento é uma frase determinística com o prazo anterior e o novo)
@@ -84,8 +89,14 @@ class TransitionCollaborationRequest
             $from = $locked->status;
             [$to, $type] = $this->outcome($action, $from);
             $changes = [];
+            $toResponsibility = $locked->recipient_type === CollaborationRecipientType::Accompaniers;
+            $stepsAside = in_array($action, [CollaborationRequestAccess::UNAVAILABLE, CollaborationRequestAccess::CANCEL_COMMITMENT], true);
 
-            if (in_array($action, [CollaborationRequestAccess::ACCEPT, CollaborationRequestAccess::UNAVAILABLE, CollaborationRequestAccess::PROPOSE_ALTERNATIVE], true)) {
+            if ($toResponsibility && $stepsAside) {
+                // Fica aberto aos restantes detentores atuais; só fecha quando já todos o recusaram.
+                $to = $this->access->everyHolderDeclined($locked, $actor) ? CollaborationRequestStatus::Unavailable : CollaborationRequestStatus::Sent;
+                $changes['assignee_id'] = null;
+            } elseif (in_array($action, [CollaborationRequestAccess::ACCEPT, CollaborationRequestAccess::UNAVAILABLE, CollaborationRequestAccess::PROPOSE_ALTERNATIVE], true)) {
                 $changes['assignee_id'] = $actor->getKey();
             }
 
@@ -125,8 +136,10 @@ class TransitionCollaborationRequest
                 $changes['status_changed_at'] = now();
             }
 
-            if ($changes !== []) {
-                $locked->forceFill($changes)->save();
+            $locked->forceFill($changes);
+
+            if ($locked->isDirty()) {
+                $locked->save();
             } else {
                 $locked->touch();
             }
@@ -162,6 +175,8 @@ class TransitionCollaborationRequest
                     // Só texto escrito por alguém conta como nota: a frase do prazo é derivada.
                     'has_note' => $action !== CollaborationRequestAccess::CHANGE_DUE && $note !== null,
                     'completed_accompaniment_id' => $changes['completed_accompaniment_id'] ?? null,
+                    // Um detentor pôs-se de fora e o pedido ficou aberto aos restantes (E14-2).
+                    ...($toResponsibility && $stepsAside ? ['left_open' => $to === CollaborationRequestStatus::Sent] : []),
                     ...($action === CollaborationRequestAccess::CHANGE_DUE ? ['has_due_on' => $locked->due_on !== null] : []),
                 ],
             );

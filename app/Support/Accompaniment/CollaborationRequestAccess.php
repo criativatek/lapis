@@ -5,6 +5,7 @@ namespace App\Support\Accompaniment;
 use App\Models\Accompaniment;
 use App\Models\CollaborationRecipientType;
 use App\Models\CollaborationRequest;
+use App\Models\CollaborationRequestEvent;
 use App\Models\CollaborationRequestStatus;
 use App\Models\EnrollmentStatus;
 use App\Models\SchoolClass;
@@ -31,8 +32,20 @@ use Illuminate\Support\Facades\DB;
  *
  * QUEM RECEBE: o membro nomeado; ou, sendo o destinatário a responsabilidade competente
  * (`accompaniers`), quem acompanha HOJE o aluno com a responsabilidade indicada (ou com
- * qualquer uma), resolvido a cada pedido. O primeiro a responder assume-o (`assignee`) e,
- * a partir daí, é só dele. Quem pede nunca é destinatário de si próprio.
+ * qualquer uma), resolvido a cada pedido. Quem aceita ou propõe uma alternativa assume-o
+ * (`assignee`) e, a partir daí, é só dele. Quem pede nunca é destinatário de si próprio.
+ *
+ * INDISPONIBILIDADE NUM PEDIDO A UMA RESPONSABILIDADE (decisão E14-2, 0.241.0): a
+ * indisponibilidade de um detentor NÃO fecha o pedido — fica aberto aos restantes detentores
+ * atuais, e só fecha quando todos a tiverem indicado (ou quem pede o retirar). O mesmo para
+ * o cancelamento do compromisso: o pedido volta a ficar por assumir. Nada se guarda além dos
+ * eventos: «quem já recusou» são os autores dos eventos `unavailable` e
+ * `commitment_cancelled` do pedido (`hasDeclined`), e esses não voltam a responder nem o
+ * contam como pendente. Quem escreveu um evento continua a ler o pedido (a história e a
+ * autoria ficam).
+ *
+ * QUEM ASSUMIU E PERDEU A RELAÇÃO (decisão E14-7): deixa de responder e de concluir, mas
+ * pode ainda CANCELAR O COMPROMISSO — e só isso — enquanto for membro da organização.
  */
 final class CollaborationRequestAccess
 {
@@ -71,6 +84,14 @@ final class CollaborationRequestAccess
         self::ACCEPT_ALTERNATIVE, self::WITHDRAW, self::FOLLOW_UP, self::MARK_SENT, self::MARK_ANSWERED, self::MARK_COMPLETED,
         self::CANCEL_COMMITMENT, self::CHANGE_DUE,
     ];
+
+    /**
+     * Os eventos com que alguém se põe de fora de um pedido: indicar indisponibilidade e
+     * cancelar o compromisso. Quem os escreveu não volta a responder a esse pedido.
+     *
+     * @var list<string>
+     */
+    public const DECLINING_EVENTS = ['unavailable', 'commitment_cancelled'];
 
     /** Quantos dias à frente um prazo conta como «a chegar» (etiqueta e pendência). */
     public const DUE_SOON_DAYS = 7;
@@ -178,10 +199,64 @@ final class CollaborationRequestAccess
 
         if ($request->assignee_id !== null) {
             return (int) $request->assignee_id === (int) $user->getKey()
-                || ($request->recipient_type === CollaborationRecipientType::Member && (int) $request->recipient_id === (int) $user->getKey());
+                || ($request->recipient_type === CollaborationRecipientType::Member && (int) $request->recipient_id === (int) $user->getKey())
+                || $this->hasActed($user, $request);
         }
 
-        return $this->isRecipient($user, $request);
+        return $this->isRecipient($user, $request) || $this->hasActed($user, $request);
+    }
+
+    /**
+     * Já escreveu um evento neste pedido (aceitou, indicou indisponibilidade, cancelou…): é
+     * parte da sua história e continua a lê-lo, mesmo que outro o tenha assumido depois ou
+     * que tenha deixado de acompanhar o aluno.
+     */
+    public function hasActed(User $user, CollaborationRequest $request): bool
+    {
+        return CollaborationRequestEvent::query()
+            ->where('collaboration_request_id', $request->getKey())
+            ->where('actor_id', $user->getKey())
+            ->exists();
+    }
+
+    /**
+     * Já indicou indisponibilidade ou cancelou um compromisso NESTE pedido: não volta a
+     * responder-lhe nem o conta como pendente (E14-2). Derivado dos eventos, sem estado novo.
+     */
+    public function hasDeclined(User $user, CollaborationRequest $request): bool
+    {
+        return CollaborationRequestEvent::query()
+            ->where('collaboration_request_id', $request->getKey())
+            ->where('actor_id', $user->getKey())
+            ->whereIn('type', self::DECLINING_EVENTS)
+            ->exists();
+    }
+
+    /**
+     * Num pedido a uma responsabilidade: TODOS os detentores atuais (sem quem pede) já
+     * indicaram indisponibilidade ou cancelaram? `$including` é quem o está a fazer agora
+     * (o seu evento ainda não existe). Sem nenhum detentor atual a resposta é sim — não
+     * resta ninguém a quem o pedido possa ficar aberto.
+     */
+    public function everyHolderDeclined(CollaborationRequest $request, User $including): bool
+    {
+        $holders = Accompaniment::query()
+            ->current()
+            ->where('student_id', $request->student_id)
+            ->where('user_id', '!=', $request->requester_id)
+            ->when($request->recipient_responsibility !== null, fn (Builder $query) => $query->where('responsibility', $request->recipient_responsibility?->value))
+            ->pluck('user_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique();
+
+        $declined = CollaborationRequestEvent::query()
+            ->where('collaboration_request_id', $request->getKey())
+            ->whereIn('type', self::DECLINING_EVENTS)
+            ->pluck('actor_id')
+            ->map(fn ($id): int => (int) $id)
+            ->push((int) $including->getKey());
+
+        return $holders->diff($declined)->isEmpty();
     }
 
     /**
@@ -282,12 +357,14 @@ final class CollaborationRequestAccess
         }
 
         if ($status === CollaborationRequestStatus::Sent && $request->assignee_id === null && $this->isRecipient($user, $request)) {
-            return [self::ACCEPT, self::UNAVAILABLE, self::PROPOSE_ALTERNATIVE];
+            // Quem já indicou indisponibilidade (ou cancelou) neste pedido não lhe responde de novo.
+            return $this->hasDeclined($user, $request) ? [] : [self::ACCEPT, self::UNAVAILABLE, self::PROPOSE_ALTERNATIVE];
         }
 
-        if ($status === CollaborationRequestStatus::Accepted && $this->assigneeHolds($user, $request)) {
-            // Responder, ou desistir do compromisso (com o motivo): o pedido fecha como indisponível.
-            return [self::ANSWER, self::CANCEL_COMMITMENT];
+        if ($status === CollaborationRequestStatus::Accepted && (int) $request->assignee_id === (int) $user->getKey()) {
+            // Responder, ou desistir do compromisso (com o motivo). Quem assumiu e deixou de
+            // acompanhar o aluno já não responde — mas pode ainda cancelar, e só isso (E14-7).
+            return $this->assigneeHolds($user, $request) ? [self::ANSWER, self::CANCEL_COMMITMENT] : [self::CANCEL_COMMITMENT];
         }
 
         if ($status === CollaborationRequestStatus::Answered && $this->assigneeHolds($user, $request)) {
@@ -323,7 +400,48 @@ final class CollaborationRequestAccess
                     ->where('collaboration_requests.recipient_type', CollaborationRecipientType::Accompaniers->value)
                     ->whereNull('collaboration_requests.assignee_id')
                     ->where('collaboration_requests.status', CollaborationRequestStatus::Sent->value)
-                    ->whereExists($this->holdingAccompaniment($user))));
+                    ->whereExists($this->holdingAccompaniment($user)))
+                // Aqueles em que escreveu um evento (indicou indisponibilidade, cancelou…): a
+                // sua história, mesmo depois de outro os assumir.
+                ->orWhereExists($this->eventsBy($user)));
+    }
+
+    /**
+     * Os ids dos pedidos (de entre os dados) em que o utilizador já indicou indisponibilidade
+     * ou cancelou — para as listas, numa só consulta.
+     *
+     * @param  list<int>  $requestIds
+     * @return list<int>
+     */
+    public function declinedAmong(User $user, array $requestIds): array
+    {
+        if ($requestIds === []) {
+            return [];
+        }
+
+        return array_values(CollaborationRequestEvent::query()
+            ->whereIn('collaboration_request_id', $requestIds)
+            ->where('actor_id', $user->getKey())
+            ->whereIn('type', self::DECLINING_EVENTS)
+            ->pluck('collaboration_request_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique()
+            ->all());
+    }
+
+    /**
+     * A subconsulta «o utilizador escreveu um evento neste pedido» (opcionalmente só dos
+     * tipos dados).
+     *
+     * @param  list<string>|null  $types
+     */
+    private function eventsBy(User $user, ?array $types = null): \Illuminate\Database\Query\Builder
+    {
+        return DB::table('collaboration_request_events')
+            ->select(DB::raw(1))
+            ->whereColumn('collaboration_request_events.collaboration_request_id', 'collaboration_requests.id')
+            ->where('collaboration_request_events.actor_id', $user->getKey())
+            ->when($types !== null, fn ($query) => $query->whereIn('collaboration_request_events.type', (array) $types));
     }
 
     /**
@@ -344,7 +462,9 @@ final class CollaborationRequestAccess
                     ->where('recipient_id', $user->getKey()))
                 ->orWhere(fn (Builder $open) => $open
                     ->where('recipient_type', CollaborationRecipientType::Accompaniers->value)
-                    ->whereExists($this->holdingAccompaniment($user))))
+                    ->whereExists($this->holdingAccompaniment($user))
+                    // Quem já indicou indisponibilidade não o tem como pendente (E14-2).
+                    ->whereNotExists($this->eventsBy($user, self::DECLINING_EVENTS))))
             ->count();
 
         $alternatives = CollaborationRequest::query()

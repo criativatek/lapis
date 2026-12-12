@@ -91,11 +91,34 @@ Orientação estrutural, aprovada na mesma data.
    Especial, à EMAEI nem à avaliação.
 5. Prevê-se a articulação dos pedidos com o horário, o calendário, as medidas
    educativas, os processos de acompanhamento e os mecanismos de notificação.
-6. **No modelo pessoal**, sem comunicação direta entre contas, deve ser possível
-   organizar estas necessidades, preparar comunicações externas e registar o
-   respetivo acompanhamento.
+6. **A colaboração tem três modalidades** (decisão de 2026-12-12, que substitui a
+   redação inicial deste ponto — «no modelo pessoal, sem comunicação direta entre
+   contas»):
+   - **individual** — organizar as necessidades de articulação, preparar
+     comunicações externas e registar o respetivo seguimento, à mão;
+   - **entre profissionais com contas pessoais** — envio direto de pedidos,
+     respostas e compromissos entre duas pessoas, sem adesão da escola. Passa a
+     estar **prevista**; depende de enquadramento próprio e ainda não existe;
+   - **institucional** — equipas, responsabilidades e processos partilhados.
+
+   Em qualquer das três, **colaborar não dá acesso automático a turmas, fichas ou
+   processos do outro profissional**.
 7. A partilha respeita a autoria, as responsabilidades profissionais, as
    permissões e o princípio da minimização dos dados.
+
+**Entrada própria e orientação comercial — Decidido (2026-12-12).** A colaboração
+tem uma entrada autónoma, «Colaboração», independente da área «Educação Especial
+e Inclusão»; os pontos de entrada contextualizados mantêm-se. Não há plano novo, e
+a distribuição fina pelos planos é revisível:
+
+| Plano | O que a colaboração permite |
+|---|---|
+| Base | Receber e responder a pedidos, acompanhar compromissos e gerir as relações de colaboração. |
+| Pro | O anterior, e iniciar pedidos diretos a outros profissionais. |
+| Institucional | O anterior, e a gestão organizacional, a partilha de processos e a continuidade pedagógica. |
+
+As decisões ponto a ponto estão em
+[articulacao-e-continuidade-decisoes.md](articulacao-e-continuidade-decisoes.md).
 
 ### 1.4 O que esta orientação não é — Decidido
 
@@ -158,6 +181,10 @@ Nenhuma está especificada nem aprovada.
 - **Equivalente pessoal da colaboração:** lista de necessidades de articulação,
   texto de comunicação para copiar e enviar por fora, e registo do seguimento —
   no espírito do que já existe para a mensagem do Inovar nos Registos.
+  *Nota (2026-12-12):* é a modalidade **individual** de 1.3, ponto 6, e existe
+  desde a 0.238.0 (pedido externo preparado, com seguimento manual). A
+  colaboração direta entre contas pessoais deixou de estar excluída: está
+  prevista, sem estar implementada.
 
 ### 1.7 Perguntas em aberto — Por decidir
 
@@ -171,11 +198,13 @@ Nenhuma está especificada nem aprovada.
 - **Associação de um profissional a um aluno:** quem a cria, quem a autoriza,
   quando termina, e o que dá a ver.
 - **O mesmo aluno em contas pessoais diferentes** (o professor curricular e o de
-  Educação Especial, sem instituição): são registos independentes; como se
-  articula sem comunicação entre contas e sem duplicar dados pessoais
-  indevidamente.
+  Educação Especial, sem instituição): são registos independentes. Desde
+  2026-12-12 a comunicação direta entre contas pessoais está prevista (1.3,
+  ponto 6); continua por definir como se identifica o aluno entre as duas contas
+  sem duplicar dados pessoais indevidamente e sem abrir as fichas de uma à outra.
 - **Planos:** que parte do acompanhamento individual é Base, Pro ou
-  Institucional. Os planos não mudam com esta orientação.
+  Institucional. Para a colaboração, a orientação comercial está decidida (1.3);
+  o acompanhamento individual continua fora dos planos.
 - **Notificações:** não existe hoje um mecanismo transversal; existe o sino do
   Suporte e os alertas do Painel. Reutilizar, alargar ou criar.
 - **Categorias especiais de dados:** que dados de saúde ou equiparados entrariam,
@@ -1180,6 +1209,15 @@ listas e no pedido, contagem na «Visão geral» —, sem lembretes, sem emails 
 O compromisso pode ser cancelado por quem o assumiu, com o motivo, e o prazo pode ser alterado ou retirado por
 quem pede; cada gesto é um evento que as duas partes leem. A ligação ao elemento só a vê quem pede. O módulo, os
 planos e as concessões não mudam.
+
+**0.241.0 — regras dos pedidos a uma responsabilidade** (decisões de 2026-12-12, E14-2 e E14-7; 1.3, ponto 3).
+Um pedido dirigido a uma responsabilidade deixa de depender do primeiro que responde: a indisponibilidade de um
+detentor fica registada, com o motivo, e o pedido continua aberto aos restantes; só fecha quando todos os
+detentores atuais a indicaram, ou quando quem pede o retira. O cancelamento de um compromisso devolve-o, do mesmo
+modo, a quem mais detém a responsabilidade. Quem assumiu um pedido e deixou de acompanhar o aluno pode ainda
+cancelar o compromisso, e só isso, para que o pedido não fique preso a quem já não o pode cumprir. Não há esquema
+novo: tudo se deriva dos eventos que já existiam. As restantes decisões de 2026-12-12 — a entrada «Colaboração» e
+as três modalidades de 1.3, ponto 6 — ficam registadas e por aplicar.
 
 ### 8.9 Decisões de 2026-12-09 (consolidação) — Decidido
 

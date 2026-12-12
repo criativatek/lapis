@@ -43,6 +43,8 @@ export type RequestRow = {
     created_on: string;
     external: boolean;
     awaiting_me: boolean;
+    /** Quem lê já indicou indisponibilidade neste pedido (a uma responsabilidade): não espera por ele. */
+    declined_by_me?: boolean;
 };
 
 export type RequestEvent = {
@@ -53,6 +55,8 @@ export type RequestEvent = {
     occurred_at: string;
     note: string | null;
     to_status_label: string | null;
+    /** Frase fixa do servidor: num pedido a uma responsabilidade, pôr-se de fora não o fecha. */
+    detail?: string | null;
 };
 
 export type RequestDetail = {

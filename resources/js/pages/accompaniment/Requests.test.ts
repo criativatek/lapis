@@ -105,4 +105,18 @@ describe('accompaniment/Requests', () => {
 
         expect(wrapper.findAll('[data-testid="request-deadline"]').map((label) => label.text())).toEqual(['Prazo ultrapassado', 'Prazo em 3 dias']);
     });
+
+    it('marks a request the reader already declined, which no longer waits for them', () => {
+        const wrapper = mount(Requests, {
+            props: props({
+                awaiting: 0,
+                requests: [row({ awaiting_me: false, declined_by_me: true }), row({ ulid: 'req-2', awaiting_me: true, declined_by_me: false })],
+            }),
+        });
+
+        const rows = wrapper.findAll('[data-testid="request-row"]');
+        expect(rows[0].get('[data-testid="request-declined"]').text()).toContain('Indicou indisponibilidade');
+        expect(rows[0].text()).not.toContain('Espera uma ação sua');
+        expect(rows[1].find('[data-testid="request-declined"]').exists()).toBe(false);
+    });
 });
