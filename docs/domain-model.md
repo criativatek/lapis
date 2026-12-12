@@ -1132,7 +1132,7 @@ registo idempotente por (atividade, data) e o bloqueio da atividade são os de s
 
 | Tabela / coluna | Notas |
 |---|---|
-| `timetable_activities.modality`, `.location` | Modalidade (lista fechada, `SupportModality`: apoio individual, em grupo, intervenção em contexto de sala, sessão de colaboração entre profissionais, outra) e local (texto curto, opcional). Só num apoio. `CHECK` em MySQL. |
+| `timetable_activities.modality`, `.location` | Modalidade (lista fechada, `SupportModality`: apoio individual, em grupo, intervenção em contexto de sala, sessão de colaboração entre profissionais, outra) e local (texto curto, opcional). Só num apoio. `CHECK` em MySQL. A modalidade é do **apoio**; não deriva das responsabilidades do acompanhamento nem é restringida por elas (§10.11). |
 | `timetable_activity_participants` | Os alunos de um apoio, com `starts_on` e `ends_on` (a saída é o **último dia**, inclusivo, como a vigência). O mesmo aluno pode ter períodos sucessivos; nunca dois que se cruzem. `organization_id` e `student_id` são `restrict`; a chave da atividade é `cascade`. Uma sessão de colaboração entre profissionais normalmente não tem participantes. |
 | `timetable_activity_sessions.status` | Acrescenta **`partial`** (parcialmente realizada). Conta como realizada para o número e para o fecho do dia (`TimetableActivitySessionStatus::wasHeld`). |
 | `…sessions.duration_minutes` | Duração real; `NULL` = a do horário (calculada, nunca copiada). |
