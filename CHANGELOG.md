@@ -25,6 +25,40 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.243.0] — 2026-12-12
+
+> **Substituição de docentes numa instituição.** O responsável da organização pode pôr um substituto numa turma
+> sem que o titular perca a titularidade nem o acesso, e pode passar a titularidade de uma turma a outro
+> professor. O fim previsto de uma substituição é só uma pendência; o fim efetivo é o último dia de acesso e
+> pode marcar-se com antecedência. Duas migrações aditivas (`2026_12_30_000100` e `2026_12_30_000200`), sem
+> alteração de dados existentes. Planos, módulos e a exportação pessoal (v44) não mudam; as contas pessoais não
+> têm substituições.
+
+### Adicionado
+
+- **Página «Substituições»**, a partir da Equipa, só para o responsável da organização: iniciar uma substituição
+  temporária, alterar as datas, terminar, e passar a titularidade de uma turma. Mostra a turma, quem lhe está
+  ligado, com que papel e as datas — nunca conteúdo pedagógico.
+- **Substituto distinto do coprofessor.** O substituto leciona a turma com as permissões que já existiam para
+  quem leciona sem ser titular, e identifica-se como «Substituto(a)» nas páginas da turma, com a indicação de
+  quem substitui e até quando.
+- **Fim previsto e fim efetivo.** O fim previsto gera uma pendência para o responsável e nunca retira acesso. O
+  fim efetivo é o último dia de acesso, no dia civil da organização: no dia seguinte o acesso cessa, mesmo que
+  as tarefas agendadas não corram.
+- **Passagem de titularidade** numa turma que tem professor, com a opção de o anterior titular ficar com acesso
+  só de consulta, delimitado no tempo, para a passagem de testemunho.
+- **Histórico completo da responsabilidade pela turma**, por ordem, para o responsável, com as razões novas
+  (substituição, titularidade recebida, passagem de testemunho).
+
+### Notas
+
+- O que é pessoal nunca passa ao substituto: lembretes das aulas, caderno da turma, sequências de aulas, outras
+  atividades e a causa de uma aula não realizada registada por outra pessoa. A classificação dos dados da turma
+  está em `docs/domain-model.md` §12.5.
+- Ficam por fazer: substituição com início numa data futura, a vista do período de ausência para o titular e a
+  distinção entre planeamento pessoal e planeamento da turma (as sequências de aulas são modelos por disciplina
+  e ano, sem ligação a uma turma, e continuam pessoais).
+
 ## [0.242.0] — 2026-12-12
 
 > **«Colaboração» passa a ser uma entrada própria.** Os pedidos de colaboração entre profissionais deixam de
