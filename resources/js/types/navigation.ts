@@ -91,4 +91,22 @@ export type ClassAccess = {
     canAssess: boolean;
     canWriteRecords: boolean;
     canRestore: boolean;
+    /** Só existe quando a turma tem uma substituição em vigor. */
+    substitution?: ClassSubstitutionNotice;
+};
+
+/**
+ * As substituições em vigor numa turma, como quem a leciona as vê: os professores da turma com
+ * o papel por palavras, e a situação da própria pessoa quando é ela a substituta ou está em
+ * passagem de testemunho. Só apresentação: o acesso é o da ligação à turma.
+ */
+export type ClassSubstitutionNotice = {
+    mine: {
+        kind: 'temporary' | 'handover';
+        /** Sem nome quando o titular já não é identificável, ou quando a turma não tem titular. */
+        titular: string | null;
+        expected_end_on: string | null;
+        ends_on: string | null;
+    } | null;
+    team: { name: string | null; role: string; self: boolean }[];
 };

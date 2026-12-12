@@ -125,3 +125,12 @@ Schedule::command('usage:prune')
     ->hourlyAt(7)
     ->withoutOverlapping()
     ->onFailure($reportFailure('usage:prune'));
+
+// Substituições de docentes cujo fim efetivo já passou: a ligação à turma é apagada e o
+// acesso cessa. De hora a hora porque «hoje» é o dia civil de cada organização, e não o do
+// servidor. Não é a única garantia: o middleware EndDueClassSubstitutions faz o mesmo para a
+// própria pessoa em cada pedido autenticado, pelo que o acesso cessa mesmo que isto não corra.
+Schedule::command('classes:end-due-substitutions')
+    ->hourly()
+    ->withoutOverlapping()
+    ->onFailure($reportFailure('classes:end-due-substitutions'));

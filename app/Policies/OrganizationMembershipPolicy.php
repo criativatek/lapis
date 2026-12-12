@@ -23,6 +23,17 @@ class OrganizationMembershipPolicy
         return $this->manages($user, $organization);
     }
 
+    /**
+     * Substituições de docentes e passagem de titularidade das turmas (product-direction §2.7):
+     * iniciar, alterar e terminar é do responsável da organização, numa só habilidade — o sítio
+     * onde uma delegação futura se fará, como a `reassign` dos acompanhamentos. Não depende do
+     * professor ausente, e não abre ao responsável as turmas dos colegas.
+     */
+    public function manageSubstitutions(User $user, Organization $organization): bool
+    {
+        return $this->manages($user, $organization);
+    }
+
     /** The «Retificações» list: the head of the institution the user is working in. */
     public function viewRectifications(User $user, Organization $organization): bool
     {

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Services\Classes\ClassIdentityTones;
+use App\Services\Classes\ClassSubstitutions;
 use App\Services\Classes\ClassTeachingHistory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Relations\Pivot;
@@ -24,6 +25,11 @@ use Illuminate\Database\Eloquent\Relations\Pivot;
  * personalizado passam pelo modelo e por isso disparam estes eventos. A razão e o autor do ato
  * vêm do caminho (`ClassTeachingHistory::starting()` / `ending()`). Esta tabela continua a ser
  * a única fonte de «quem leciona hoje» e de todas as permissões.
+ *
+ * UM SUBSTITUTO É UMA LIGAÇÃO `co_teacher`, e quem fica em passagem de testemunho é uma
+ * ligação `observer`: papéis que já existiam. O que os distingue é uma linha de
+ * `class_substitutions` (`ClassSubstitutions`), que deixa de estar em vigor quando a ligação
+ * é apagada, seja por que caminho for.
  *
  * @property int $id
  * @property int $class_id
@@ -61,7 +67,11 @@ class ClassTeacher extends Pivot
 
         static::created(fn (self $pivot) => app(ClassTeachingHistory::class)->opened($pivot));
 
-        static::deleted(fn (self $pivot) => app(ClassTeachingHistory::class)->closed($pivot));
+        static::deleted(function (self $pivot): void {
+            app(ClassTeachingHistory::class)->closed($pivot);
+            // Uma substituição não fica em vigor sem a ligação que explicava.
+            app(ClassSubstitutions::class)->linkRemoved($pivot);
+        });
 
         static::updated(function (self $pivot): void {
             if ($pivot->wasChanged('role')) {

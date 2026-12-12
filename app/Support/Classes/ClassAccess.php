@@ -12,6 +12,7 @@ use App\Models\RecurringLessonSlot;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Policies\SchoolClassPolicy;
+use App\Services\Classes\ClassSubstitutions;
 use Illuminate\Http\Request;
 
 /**
@@ -57,12 +58,25 @@ final class ClassAccess
     }
 
     /**
-     * @return array{ulid: string, observer: bool, archived: bool, canUpdate: bool, canManageRoster: bool, canAssess: bool, canWriteRecords: bool, canRestore: bool}|null
+     * @return array{ulid: string, observer: bool, archived: bool, canUpdate: bool, canManageRoster: bool, canAssess: bool, canWriteRecords: bool, canRestore: bool, substitution?: array<string, mixed>}|null
      */
     public static function for(User $user, SchoolClass $class): ?array
     {
         $abilities = app(SchoolClassPolicy::class)->abilitiesFor($user, $class);
 
-        return $abilities === null ? null : ['ulid' => $class->ulid, ...$abilities];
+        if ($abilities === null) {
+            return null;
+        }
+
+        // Só quando a turma tem uma substituição em vigor: as outras não ganham uma chave nova.
+        $substitution = app(ClassSubstitutions::class)->noticeFor($user, $class);
+
+        $access = ['ulid' => $class->ulid, ...$abilities];
+
+        if ($substitution !== null) {
+            $access['substitution'] = $substitution;
+        }
+
+        return $access;
     }
 }

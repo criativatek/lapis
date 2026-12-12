@@ -39,6 +39,12 @@ class ClassWriteRoutesAreClassifiedTest extends TestCase
         // Públicas ou fora da turma.
         'self-assessments.public.store' => 'ligação assinada do aluno — ClassWriteAccessPersonalTest',
         'classes.reassignment.assign' => 'responsável da organização (assignTeacher)',
+        // Substituições: gerem quem leciona, não escrevem dados da turma — ClassSubstitutionTest.
+        'classes.substitutions.store' => 'responsável da organização (manageSubstitutions)',
+        'classes.substitutions.transfer' => 'responsável da organização (manageSubstitutions)',
+        'classes.substitutions.update' => 'responsável da organização (manageSubstitutions)',
+        'classes.substitutions.destroy' => 'responsável da organização (manageSubstitutions)',
+        'classes.substitution.withdraw' => 'a própria pessoa sai da substituição em que está',
         'records.followup.undo' => 'writeRecords — RecordFollowupConfirmationTest',
         // Leitura e análise: não escrevem dados da turma (continuam com `view`).
         'student-progress.synthesise' => 'análise por IA, só lê — `view`',

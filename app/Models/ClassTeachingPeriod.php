@@ -81,6 +81,21 @@ class ClassTeachingPeriod extends Model
         $query->whereNotNull('ended_at');
     }
 
+    /**
+     * O papel deste período por palavras. Um substituto e quem fica em passagem de testemunho
+     * têm os papéis de sempre (`co_teacher`, `observer`); é a razão do início que os distingue.
+     */
+    public function roleLabel(): string
+    {
+        return match (true) {
+            $this->start_reason === ClassTeachingStartReason::Substitution => 'Substituto(a)',
+            $this->start_reason === ClassTeachingStartReason::Handover => 'Passagem de testemunho (consulta)',
+            $this->role === 'owner' => 'Titular',
+            $this->role === 'co_teacher' => 'Coprofessor(a)',
+            default => 'Observador(a)',
+        };
+    }
+
     public function isCurrent(): bool
     {
         return $this->ended_at === null;

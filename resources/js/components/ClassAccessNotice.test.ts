@@ -75,4 +75,78 @@ describe('ClassAccessNotice', () => {
         expect(wrapper.text()).toContain('como observador');
         expect(wrapper.find('[data-test="class-access-restore"]').exists()).toBe(false);
     });
+
+    it('diz ao substituto quem substitui e até quando, e mostra os professores com o papel', async () => {
+        const team = [
+            { name: 'Teresa Titular', role: 'Titular', self: false },
+            { name: 'Sílvio Substituto', role: 'Substituto(a)', self: true },
+        ];
+        const wrapper = mountNotice(
+            access({ substitution: { mine: { kind: 'temporary', titular: 'Teresa Titular', expected_end_on: '2027-02-05', ends_on: null }, team } }),
+        );
+
+        expect(wrapper.get('[data-test="class-access-substitute"]').text()).toBe('Está a substituir Teresa Titular, com fim previsto a 05/02/2027.');
+        expect(wrapper.get('[data-test="class-access-team"]').text()).toBe(
+            'Professores desta turma: Teresa Titular (Titular) · Você (Substituto(a))',
+        );
+        // Não é um aviso de restrição: o substituto leciona a turma.
+        expect(wrapper.find('[data-test="class-access-observer"]').exists()).toBe(false);
+
+        const withdraw = wrapper.get('[data-test="class-access-withdraw"]');
+        expect(withdraw.text()).toBe('Terminar a minha substituição');
+        expect(withdraw.classes()).toContain('min-h-11');
+
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+        await withdraw.trigger('click');
+        expect(mocks.router.delete).not.toHaveBeenCalled();
+        await withdraw.trigger('click');
+        expect(mocks.router.delete).toHaveBeenCalledWith('/classes/class-1/substitution');
+        confirm.mockRestore();
+    });
+
+    it('prefere o fim efetivo ao previsto e não nomeia um titular que não é identificável', () => {
+        const effective = mountNotice(
+            access({ substitution: { mine: { kind: 'temporary', titular: 'Teresa Titular', expected_end_on: '2027-02-05', ends_on: '2027-02-12' }, team: [] } }),
+        );
+        const unnamed = mountNotice(
+            access({ substitution: { mine: { kind: 'temporary', titular: null, expected_end_on: null, ends_on: null }, team: [] } }),
+        );
+
+        expect(effective.get('[data-test="class-access-substitute"]').text()).toBe('Está a substituir Teresa Titular até 12/02/2027.');
+        expect(unnamed.get('[data-test="class-access-substitute"]').text()).toBe('Está a lecionar esta turma em substituição.');
+    });
+
+    it('mostra aos professores da turma que há um substituto, sem lhes oferecer sair', () => {
+        const wrapper = mountNotice(
+            access({
+                substitution: {
+                    mine: null,
+                    team: [
+                        { name: 'Teresa Titular', role: 'Titular', self: true },
+                        { name: null, role: 'Substituto(a)', self: false },
+                    ],
+                },
+            }),
+        );
+
+        expect(wrapper.get('[data-test="class-access-team"]').text()).toBe('Professores desta turma: Você (Titular) · Um professor (Substituto(a))');
+        expect(wrapper.find('[data-test="class-access-substitute"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="class-access-withdraw"]').exists()).toBe(false);
+    });
+
+    it('diz a quem está em passagem de testemunho até quando consulta a turma', () => {
+        const wrapper = mountNotice(
+            access({
+                observer: true,
+                canUpdate: false,
+                canRestore: false,
+                substitution: { mine: { kind: 'handover', titular: 'Nuno Novo', expected_end_on: null, ends_on: '2027-01-25' }, team: [] },
+            }),
+        );
+
+        expect(wrapper.get('[data-test="class-access-handover"]').text()).toBe(
+            'Tem acesso de consulta a esta turma até 25/01/2027, para a passagem de testemunho.',
+        );
+        expect(wrapper.get('[data-test="class-access-withdraw"]').text()).toBe('Deixar de consultar');
+    });
 });

@@ -56,6 +56,28 @@ describe('classes/reassignment/Index — turmas a reatribuir', () => {
         expect(withEmpty.text()).toContain('7.º A');
     });
 
+    it('lists the whole history of the class, oldest first, behind a disclosure', () => {
+        const wrapper = mountPage([
+            {
+                ...baseClass,
+                previous_teachers: [{ name: 'Rui Teste', until: '2027-01-12' }],
+                history: [
+                    { name: null, role: 'Titular', started_on: '2026-09-14', ended_on: '2026-11-02', start_reason: 'Criou a turma', end_reason: 'Saiu da organização' },
+                    { name: 'Rui Teste', role: 'Substituto(a)', started_on: '2026-11-03', ended_on: null, start_reason: 'Início de substituição', end_reason: null },
+                ],
+            },
+        ]);
+
+        const history = wrapper.get('[data-testid="class-history"]');
+
+        expect(history.get('summary').text()).toBe('Histórico da turma (2)');
+        expect(history.findAll('li').map((line) => line.text())).toEqual([
+            'um professor que já não está na organização — Titular · de 14/09/2026 a 02/11/2026 · Criou a turma; Saiu da organização',
+            'Rui Teste — Substituto(a) · desde 03/11/2026 · Início de substituição',
+        ]);
+        expect(mountPage([baseClass]).find('[data-testid="class-history"]').exists()).toBe(false);
+    });
+
     it('keeps the empty state when no class needs reassignment', () => {
         const wrapper = mountPage([]);
 

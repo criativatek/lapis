@@ -4,6 +4,8 @@ import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
 import TableShell from '@/components/TableShell.vue';
 import { Button } from '@/components/ui/button';
+import { historyLine } from '@/lib/classSubstitutions';
+import type { HistoryPeriod } from '@/lib/classSubstitutions';
 
 /** Quem lecionou a turma por último; sem nome quando a pessoa já não é identificável. */
 type PreviousTeacher = {
@@ -17,6 +19,8 @@ type ClassNeedingReassignment = {
     subject: string | null;
     academic_year: string;
     previous_teachers?: PreviousTeacher[];
+    /** Todos os períodos de responsabilidade pela turma, do mais antigo ao mais recente. */
+    history?: HistoryPeriod[];
 };
 
 type Member = {
@@ -84,6 +88,12 @@ function assign(schoolClass: ClassNeedingReassignment): void {
                             >
                                 {{ previousTeacherLabel(teacher) }}
                             </span>
+                            <details v-if="(schoolClass.history ?? []).length > 0" class="mt-1 text-xs text-muted-foreground" data-testid="class-history">
+                                <summary class="inline-flex min-h-11 cursor-pointer items-center">Histórico da turma ({{ schoolClass.history?.length }})</summary>
+                                <ol class="space-y-1 pb-2">
+                                    <li v-for="(period, index) in schoolClass.history" :key="index">{{ historyLine(period) }}</li>
+                                </ol>
+                            </details>
                         </td>
                         <td class="px-3 py-2 text-muted-foreground">{{ schoolClass.subject ?? '—' }}</td>
                         <td class="px-3 py-2 text-muted-foreground">{{ schoolClass.academic_year }}</td>
