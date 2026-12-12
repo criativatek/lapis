@@ -25,6 +25,52 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.242.0] — 2026-12-12
+
+> **«Colaboração» passa a ser uma entrada própria.** Os pedidos de colaboração entre profissionais deixam de
+> depender da área «Educação Especial e Inclusão»: têm uma entrada no menu e fazem parte dos planos — receber,
+> responder e acompanhar compromissos em todos; iniciar pedidos diretos a outros profissionais no Pro e no
+> Institucional. Sem plano novo e sem alterações de preços ou limites. Uma migração de dados
+> (`2026_12_29_000100`) leva as duas capacidades ao catálogo e aos planos, sem alterar nenhuma versão de plano
+> já publicada nem mover nenhuma subscrição. A exportação pessoal não muda (continua na v44).
+
+### Adicionado
+
+- **Entrada «Colaboração» no menu**, em «Ação pedagógica», com a lista de pedidos recebidos e enviados, «Novo
+  pedido» e a página de cada pedido. A contagem dos pedidos à espera de uma ação passa a aparecer nesta entrada
+  (continua a ser só um número).
+- **Capacidade «Colaboração»** (Base, Pro e Institucional): ver a entrada, receber e responder a pedidos,
+  acompanhar compromissos e, numa conta pessoal, preparar pedidos para enviar por fora e registar o seguimento
+  à mão.
+- **Capacidade «Colaboração: iniciar pedidos diretos»** (Pro e Institucional): numa instituição, pedir
+  colaboração a um membro ou a quem acompanha o aluno.
+- `docs/colaboracao-entre-contas-pessoais.md`: desenho da colaboração direta entre contas pessoais e condições
+  de ativação. **Não está implementada.**
+
+### Alterado
+
+- Pedir colaboração a partir de uma turma — na «Evolução do aluno», no aviso de adaptações de um elemento de
+  avaliação e em «Novo pedido» — já não exige a área «Educação Especial e Inclusão». O que nasce de um
+  acompanhamento continua a exigi-la: o acompanhamento como contexto de um pedido e os pedidos dirigidos a quem
+  acompanha o aluno.
+- O separador «Pedidos» da área «Educação Especial e Inclusão» mantém-se e leva à mesma página. Os endereços
+  anteriores (`/acompanhamento/pedidos…`) reencaminham para os novos (`/colaboracao/pedidos…`).
+- Numa instituição cujo plano não inclua iniciar pedidos diretos, «Novo pedido» e as sugestões «Pedir
+  colaboração» não aparecem; os pedidos recebidos continuam a poder ser lidos e respondidos.
+- As páginas dos pedidos passam a ter o título «Colaboração».
+
+### Notas
+
+- **Planos e versões contratadas.** A migração `2026_12_29_000100_publish_collaboration_capabilities`
+  acrescenta as duas capacidades ao catálogo e publica a versão seguinte de cada plano, com a composição
+  anterior e as capacidades de colaboração. As versões já publicadas ficam como estão e nenhuma subscrição muda
+  de versão: quem tem um plano recebe as duas capacidades por uma regra de leitura que as alarga a partir da
+  versão corrente do seu plano (ADR-0008, adenda de 2026-12-12). A reversão recusa-se assim que exista uma
+  subscrição numa das versões novas.
+- Continua a valer «ler por ser parte»: só quem pede e quem recebe leem um pedido. Nada dos pedidos entra em
+  IA, pesquisa, emails ou títulos de página.
+- O módulo «Educação Especial e Inclusão» continua fora dos planos, por concessão.
+
 ## [0.241.0] — 2026-12-12
 
 > **Pedidos a uma responsabilidade: a indisponibilidade de um não fecha o pedido.** Um pedido de colaboração

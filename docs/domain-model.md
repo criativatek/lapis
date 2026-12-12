@@ -2070,7 +2070,7 @@ lista e de cada pedido, em linguagem neutra.
 
 | Conceito | Onde |
 |---|---|
-| Notificação | Só uma **contagem** (`collaborationRequestsAwaiting`, partilhada pelo servidor só com a área concedida): na entrada «Acompanhamento» da navegação, um ponto no «Menu» do telemóvel e o aviso no topo de «Pedidos». Nunca conteúdo, nunca o nome de um aluno, nunca email |
+| Notificação | Só uma **contagem** (`collaborationRequestsAwaiting`, partilhada pelo servidor só com a capacidade `collaboration`): na entrada «Colaboração» da navegação (até à 0.241.0, na entrada da área), um ponto no «Menu» do telemóvel e o aviso no topo de «Pedidos». Nunca conteúdo, nunca o nome de um aluno, nunca email |
 | Pedido (pendente) | `sent`, `alternative_proposed` (e `prepared` num pedido externo) |
 | Compromisso | `accepted`, `answered` |
 | Intervenção concretizada | `completed` (pode referir um acompanhamento de quem concluiu; nunca o cria) |
@@ -2247,10 +2247,51 @@ silêncio. A ligação a um elemento de avaliação **não viaja**, como a liga�
 No encerramento de uma **conta pessoal** perdem os textos e fica o esqueleto; numa **instituição** ficam como
 estão.
 
-**Rotas.** `/acompanhamento/pedidos` (lista), `pedidos/novo` (escolher o aluno), `alunos/{student}/pedidos/novo` e
+**A entrada «Colaboração» e as capacidades (0.242.0; decisão E14-1).** Os pedidos deixaram de viver dentro da
+área «Educação Especial e Inclusão»: têm uma entrada própria no menu, **«Colaboração»**, e duas capacidades no
+catálogo de módulos. A área continua a mostrá-los no seu separador «Pedidos», que leva ao mesmo sítio.
+
+| Capacidade | Planos | O que permite |
+|---|---|---|
+| `collaboration` | Base, Pro, Institucional | Ver a entrada «Colaboração»; receber e responder a pedidos; acompanhar compromissos; seguir os pedidos próprios; e a **modalidade individual** — numa conta pessoal, preparar um pedido externo e registar o seguimento à mão. |
+| `collaboration_initiate` | Pro, Institucional | Iniciar pedidos diretos a outros profissionais: numa instituição, a um membro ou a uma responsabilidade. |
+
+- **Quem cria** (`CollaborationRequestAccess::mayCreateRequests`): numa conta pessoal basta `collaboration` (o
+  pedido é sempre externo); numa instituição é preciso `collaboration_initiate`. Sem ela, a instituição recebe,
+  responde e segue os pedidos que já existem, e «Novo pedido» e as sugestões contextualizadas não aparecem (as
+  rotas de criação respondem 403 com o motivo).
+- **O contexto «turma» não exige a área EE/Inclusão**; o que nasce de um acompanhamento continua a exigi-la
+  (`areaGranted`): o contexto «acompanhamento» de quem pede e os pedidos dirigidos a quem acompanha o aluno. Sem
+  a área, ninguém detém uma responsabilidade, o formulário só oferece as turmas e um membro nomeado, e quem só
+  alcançava o aluno pelo acompanhamento não pede.
+- **Pontos de entrada contextualizados**, todos mantidos: a ficha do aluno acompanhado e as medidas do
+  acompanhamento (dentro da área), a «Evolução do aluno» e o aviso de adaptações de um elemento de avaliação
+  (agora para quem tem a capacidade, com ou sem a área).
+- **A contagem** (`collaborationRequestsAwaiting`) passa para a entrada «Colaboração» e só é partilhada com a
+  capacidade `collaboration`.
+- **Nada muda em quem lê:** «ler por ser parte», 404 a quem não é. O módulo `accompaniment` continua fora dos
+  planos, por concessão.
+
+**Como as capacidades chegam a quem já tem um plano** (ADR-0008, adenda de 2026-12-12). Uma versão de plano
+publicada é imutável e cada subscrição fica na versão que contratou. A migração de dados
+`2026_12_29_000100_publish_collaboration_capabilities` acrescenta as duas chaves ao catálogo e publica a **versão
+seguinte** de cada plano (a composição anterior mais as chaves que lhe cabem); não altera nenhuma versão
+publicada e não move nenhuma subscrição. Quem contratou uma versão anterior recebe-as pela regra de
+`App\Support\Entitlements\ExtendedToEarlierVersions`: `Entitlements` junta à composição contratada as
+capacidades **nomeadas nessa classe** que a versão corrente do mesmo plano inclui. Só acrescenta, só para a
+subscrição em vigor (ou suspensa, em leitura), e nunca reinterpreta a história.
+
+**Colaboração direta entre contas pessoais.** Prevista (product-direction §1.3) e **não implementada**: nenhum
+registo é hoje partilhado entre duas organizações. O desenho e as condições de ativação estão em
+[colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md).
+
+**Rotas.** `/colaboracao/pedidos` (lista), `pedidos/novo` (escolher o aluno), `alunos/{student}/pedidos/novo` e
 `alunos/{student}/pedidos` (criar), `pedidos/{collaborationRequest}` (ler) e `pedidos/{collaborationRequest}/eventos`
-(gestos) — todas atrás de `module:accompaniment`, classificadas em `AccompanimentRoutesAreClassifiedTest` e
-percorridas em `CollaborationRequestRouteMatrixTest`.
+(gestos) — todas atrás de `module:collaboration`, inventariadas em `AccompanimentRoutesAreClassifiedTest` (levam
+um aluno ou um pedido) e percorridas em `CollaborationRequestRouteMatrixTest` e, por plano, em
+`CollaborationCapabilityMatrixTest`. Os endereços anteriores (`/acompanhamento/pedidos…` e
+`/acompanhamento/alunos/{student}/pedidos…`) reencaminham para os novos, com os mesmos parâmetros (307 num
+pedido que não seja de leitura).
 
 **Questões em aberto** (para decisão de produto):
 
@@ -2265,9 +2306,10 @@ percorridas em `CollaborationRequestRouteMatrixTest`.
 - A ligação de um pedido a uma medida ou a um elemento de avaliação não viaja no backup pessoal.
 - A sugestão a partir do elemento de avaliação só existe para as adaptações **individuais** de um aluno; uma
   adaptação da turma inteira não sugere um pedido (decisão E14-8: o pedido é sempre sobre um aluno).
-- A colaboração direta entre contas pessoais e a entrada «Colaboração» fora da área «Educação Especial e
-  Inclusão» estão decididas (product-direction §1.3) e ainda não existem: os pedidos continuam atrás de
-  `module:accompaniment`.
+- As ligações «Pedir colaboração» na ficha do aluno acompanhado e nas medidas do acompanhamento aparecem a
+  quem tem a área EE/Inclusão sem verificar a capacidade de iniciar pedidos: numa instituição sem
+  `collaboration_initiate` levam a uma recusa com o motivo. Pode preferir-se escondê-las.
+- A distribuição das duas capacidades pelos planos é a orientação comercial de 2026-12-12, declarada revisível.
 
 ### 10.24 Banco de recursos e estratégias (E13, EE17, primeira versão)
 
@@ -2617,7 +2659,7 @@ especificado**, e este documento não o antecipa:
 | Modelos pessoal e institucional em simultâneo | Os dois tipos de organização, sobre o mesmo esquema. | Uso real do institucional; papéis na pertença. |
 | Educação Especial e inclusão | Medidas educativas com enquadramento legal versionado; caracterização; turmas de apoio; «Outras atividades» para os tempos de apoio; **o acompanhamento** (E13, incremento C, §10.11): a relação profissional–aluno, com alunos sem turma, atrás da chave de módulo `accompaniment`; **apoios no horário e diário de intervenção** (incremento D, §10.12). | Processo individual do aluno; medidas ancoradas no acompanhamento; objetivos; documentos do processo; qualquer suporte ao Decreto-Lei n.º 208/2026. |
 | Funções profissionais e permissões sobre a informação | Responsável ou membro; titular, coprofessor ou observador. | Funções profissionais acumuláveis; permissões independentes do papel na turma. |
-| Articulação pedagógica | Mensagem para copiar para o Inovar e a declaração «Registado no Inovar»; **pedidos de colaboração** (E14, §10.23): pedido, compromisso e concretização, com a notificação reduzida a uma contagem; entre membros de uma instituição (a um membro ou a uma responsabilidade, com a indisponibilidade de um detentor a deixar o pedido aberto aos restantes, 0.241.0) e, numa conta pessoal, externos e manuais — a modalidade individual. | A entrada «Colaboração» fora da área «Educação Especial e Inclusão» e a **colaboração direta entre contas pessoais**, ambas decididas a 2026-12-12 (product-direction §1.3) e por construir: hoje nenhum registo é partilhado entre duas organizações. Notificações transversais com conteúdo, equipas e processos. |
+| Articulação pedagógica | Mensagem para copiar para o Inovar e a declaração «Registado no Inovar»; **pedidos de colaboração** (E14, §10.23): pedido, compromisso e concretização, com a notificação reduzida a uma contagem; entre membros de uma instituição (a um membro ou a uma responsabilidade, com a indisponibilidade de um detentor a deixar o pedido aberto aos restantes, 0.241.0) e, numa conta pessoal, externos e manuais — a modalidade individual. | A **colaboração direta entre contas pessoais**, decidida a 2026-12-12 (product-direction §1.3) e por construir — hoje nenhum registo é partilhado entre duas organizações; o desenho está em [colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md). A entrada «Colaboração», independente da área «Educação Especial e Inclusão», existe desde a 0.242.0. Notificações transversais com conteúdo, equipas e processos. |
 | Continuidade pedagógica e substituição de docentes | Reatribuição definitiva de turmas que ficaram sem professor; **o histórico da responsabilidade pela turma** (`class_teaching_periods`, §2.2): quem esteve ligado a cada turma, com que papel, desde quando e até quando; exportação e restauro pessoais (por professor, não por turma). | Substituição temporária; atribuições com fim previsto; regresso do titular; transmissão de uma turma entre contas; qualquer acesso que decorra do histórico. |
 
 A ligação professor–turma passou a guardar histórico (§2.2), mas só como registo:
