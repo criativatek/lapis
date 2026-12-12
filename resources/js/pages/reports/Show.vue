@@ -54,6 +54,10 @@ type ReportPayload = {
     finalized_at: string | null;
     finalized_by: string | null;
     based_on: { ulid: string; title: string } | null;
+    // E15-6: a síntese de passagem de testemunho — editor sem caracterização, sem
+    // modelos e sem IA, com a nota de quem passa a turma.
+    is_handover?: boolean;
+    handover_note_max?: number;
 };
 
 // A section body, already cut into the blocks a document is made of.
@@ -158,7 +162,7 @@ const mode = ref<'edit' | 'preview'>(props.report.status === 'draft' ? 'edit' : 
 // The closing sentence of a finished document, assembled as one string:
 // built out of conditional fragments it acquires a space before the full stop.
 const closing = computed(() => {
-    const parts = ['Relatório finalizado'];
+    const parts = [props.report.is_handover ? 'Síntese de passagem de testemunho finalizada' : 'Relatório finalizado'];
 
     if (props.report.finalized_by) {
         parts.push(`por ${props.report.finalized_by}`);
@@ -322,6 +326,26 @@ function saveCharacterisation() {
                     note: data.teacher_input.planning.note || null,
                 },
             },
+        }))
+        .put(`/reports/${props.report.ulid}`, { preserveScroll: true });
+}
+
+// ------------------------------------------------- passagem de testemunho (E15-6)
+
+// O único contributo do autor numa passagem de testemunho: a nota, e a decisão de
+// identificar alunos. Guardar regenera as secções que ainda têm o texto automático.
+const handoverForm = useForm({
+    name_students: props.report.name_students,
+    teacher_input: {
+        handover_note: typeof props.report.teacher_input.handover_note === 'string' ? props.report.teacher_input.handover_note : '',
+    },
+});
+
+function saveHandover() {
+    handoverForm
+        .transform((data) => ({
+            name_students: data.name_students,
+            teacher_input: { handover_note: data.teacher_input.handover_note.trim() === '' ? null : data.teacher_input.handover_note },
         }))
         .put(`/reports/${props.report.ulid}`, { preserveScroll: true });
 }
@@ -779,8 +803,53 @@ function print(): void {
                 </div>
             </section>
 
+            <!-- ------------------------------- passagem de testemunho (E15-6) -->
+            <section
+                v-if="can.update && report.is_handover"
+                class="space-y-4 rounded-lg border border-border p-4"
+                data-testid="handover-panel"
+            >
+                <div>
+                    <h2 class="font-medium">Nota de quem passa a turma</h2>
+                    <p class="mt-1 text-sm text-muted-foreground">
+                        O resto do documento é composto a partir do que está registado, sem inteligência artificial.
+                        Esta nota é o que só o professor sabe: escreva-a como a diria a quem vai assumir a turma.
+                    </p>
+                </div>
+
+                <div class="grid gap-2">
+                    <Label for="handover-note">Nota</Label>
+                    <textarea
+                        id="handover-note"
+                        v-model="handoverForm.teacher_input.handover_note"
+                        rows="6"
+                        :maxlength="report.handover_note_max ?? 5000"
+                        class="rounded-md border border-border bg-background p-2 text-sm"
+                        placeholder="O que quem assume a turma precisa de saber e os registos não dizem."
+                    ></textarea>
+                    <InputError :message="handoverForm.errors['teacher_input.handover_note']" />
+                    <p class="text-xs text-muted-foreground">
+                        Fica guardada cifrada, lê-a quem leciona a turma e nunca é enviada a um motor de inteligência
+                        artificial. Sem nota, a secção não aparece no documento.
+                    </p>
+                </div>
+
+                <label class="flex items-start gap-2 text-sm">
+                    <input v-model="handoverForm.name_students" type="checkbox" class="mt-0.5 size-4" />
+                    <span>
+                        <span class="block font-medium">Identificar alunos pelo nome</span>
+                        <span class="block text-xs text-muted-foreground">
+                            Lista os alunos com medidas, com adaptações à avaliação e com alertas por tratar. Sem
+                            isto, o documento só os conta.
+                        </span>
+                    </span>
+                </label>
+
+                <Button :disabled="handoverForm.processing" @click="saveHandover">Guardar e regenerar</Button>
+            </section>
+
             <!-- ------------------------------------------- caracterização -->
-            <section v-if="can.update" class="space-y-5 rounded-lg border border-border p-4">
+            <section v-if="can.update && !report.is_handover" class="space-y-5 rounded-lg border border-border p-4">
                 <div>
                     <h2 class="font-medium">Caracterização</h2>
                     <p class="mt-1 text-sm text-muted-foreground">
@@ -1054,7 +1123,10 @@ function print(): void {
                         </div>
 
                         <div v-if="can.update" class="flex items-center gap-1">
+                            <!-- Nunca numa passagem de testemunho (E15-6): nenhuma
+                                 secção dela chega a um motor de IA. -->
                             <SectionRewrite
+                                v-if="!report.is_handover"
                                 :can-rewrite="section.can_rewrite === true"
                                 :may-name-students="section.may_name_students === true"
                                 :available="ai.available"

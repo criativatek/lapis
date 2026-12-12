@@ -200,9 +200,51 @@ class CreateReport
     }
 
     /**
+     * A SÍNTESE DE PASSAGEM DE TESTEMUNHO de uma turma (E15-6): um relatório deste motor
+     * ancorado na turma, sobre um intervalo de datas já validado (nunca para lá de hoje).
+     * Sem tom a escolher e sem modelo: a estrutura é fixa e nenhuma frase é interpretativa.
+     * O título leva a turma e o intervalo, como os outros relatórios da turma — nunca o
+     * nome de um aluno.
+     *
+     * @param  list<string>|null  $sectionKeys  Null mantém as secções por omissão.
+     * @param  array<string, mixed>  $options  `name_students` e `show_logo`.
+     */
+    public function forClassHandover(
+        SchoolClass $class,
+        User $author,
+        CarbonInterface $startsOn,
+        CarbonInterface $endsOn,
+        ?array $sectionKeys = null,
+        array $options = [],
+        ?string $title = null,
+    ): Report {
+        // O intervalo vai no título com as palavras do âmbito («de … a …»): assim o
+        // cabeçalho do documento reconhece-o e não o repete (DocumentHeading).
+        $range = 'de '.$startsOn->format('d/m/Y').' a '.$endsOn->format('d/m/Y');
+
+        return $this->create(
+            type: ReportType::ClassHandover,
+            author: $author,
+            attributes: [
+                'class_id' => $class->id,
+                'academic_year_id' => $class->academic_year_id,
+                'scope_kind' => ReportScopeKind::DateRange,
+                'scope_label' => $this->rangeLabel($startsOn, $endsOn),
+                'starts_on' => $startsOn->toDateString(),
+                'ends_on' => $endsOn->toDateString(),
+            ],
+            title: $title ?? ReportType::ClassHandover->label().' · '.$class->label.' · '.$range,
+            tone: ReportTone::Objective,
+            sectionKeys: $sectionKeys,
+            options: $options,
+        );
+    }
+
+    /**
      * @return array<string, mixed>
      */
     protected function recordsScope(
+
         AcademicYear $year,
         ?AcademicPeriod $period,
         ?CarbonInterface $startsOn,

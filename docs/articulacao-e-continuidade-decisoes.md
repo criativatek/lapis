@@ -38,8 +38,8 @@ Decisões do responsável do produto, sobre as propostas deste documento.
 | **E15-3** | **Aprovada.** Implementada na 0.243.0 (a delegação fica por fazer). |
 | **E15-4** | **Aprovada com ajustamento.** Distingue-se o **planeamento pessoal** do **planeamento pedagógico institucional da turma**; a continuidade não depende da disponibilidade do professor ausente; a privacidade, a autoria e a titularidade preservam-se. Na 0.243.0: classificação dos dados da turma e garantia de que nada pessoal passa ao substituto; a distinção do planeamento fica por fazer. |
 | **E15-5** | **Aprovada.** |
-| **E15-6** | **Aprovada.** |
-| **E15-7** | **Aprovada, por fases.** A transmissão estruturada entre contas pessoais depende de enquadramento próprio. |
+| **E15-6** | **Aprovada.** Implementada na 0.244.0. |
+| **E15-7** | **Aprovada, por fases.** A transmissão estruturada entre contas pessoais depende de enquadramento próprio. Primeira fase (só documentação) na 0.244.0. |
 | **E15-8** | **Decidida.** O histórico da responsabilidade mantém-se completo enquanto a turma existir, nas regras de conservação. |
 
 ### Prioridades de execução

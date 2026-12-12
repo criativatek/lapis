@@ -136,7 +136,8 @@ class ReportListing
     protected function subjectLabel(Report $report): string
     {
         return match ($report->type) {
-            ReportType::SchoolClass => $this->classLabel($report),
+            ReportType::SchoolClass, ReportType::ClassHandover => $this->classLabel($report),
+
             ReportType::Student => $this->studentLabel($report).' · '.$this->classLabel($report),
             ReportType::Records => $report->class_id === null
                 ? 'Todas as turmas'

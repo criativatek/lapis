@@ -81,7 +81,11 @@ class ReportTemplateController extends Controller
             ],
             'reportTypes' => array_map(
                 fn (ReportType $type) => ['value' => $type->value, 'label' => $type->label()],
-                $this->capabilities->availableTypes(),
+                // Só os tipos que têm modelos (a passagem de testemunho não tem).
+                array_values(array_filter(
+                    $this->capabilities->availableTypes(),
+                    fn (ReportType $type): bool => $type->hasTemplates(),
+                )),
             ),
         ]);
     }
@@ -126,7 +130,10 @@ class ReportTemplateController extends Controller
         $data = $request->validate([
             'kind' => ['required', Rule::enum(ReportTemplateKind::class)],
             // Sem modelos de síntese de avaliação: a estrutura dela é fixa (E13).
-            'report_type' => ['required', Rule::enum(ReportType::class)->except([ReportType::AccompanimentSynthesis])],
+            'report_type' => ['required', Rule::enum(ReportType::class)->only(array_values(array_filter(
+                ReportType::cases(),
+                fn (ReportType $type): bool => $type->hasTemplates(),
+            )))],
             'name' => ['required', 'string', 'max:160'],
             'description' => ['nullable', 'string', 'max:1000'],
         ]);
@@ -282,6 +289,9 @@ class ReportTemplateController extends Controller
     public function storeFromReport(Request $request, Report $report): RedirectResponse
     {
         Gate::authorize('view', $report);
+
+        // A passagem de testemunho tem estrutura fixa: não se guarda como modelo.
+        abort_unless($report->type->hasTemplates(), 404);
 
         $data = $request->validate([
             'kind' => ['required', Rule::enum(ReportTemplateKind::class)],

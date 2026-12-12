@@ -143,6 +143,11 @@ class ReportWritingAssistant
             return false;
         }
 
+        // A passagem de testemunho (E15-6) nunca chega a um motor de IA, secção alguma.
+        if ($report->isClassHandover()) {
+            return false;
+        }
+
         $key = SectionKey::tryFrom($section->key);
 
         if ($key === null || ! SectionCatalogue::isRewritable($key)) {

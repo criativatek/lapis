@@ -753,3 +753,111 @@ que congela, a derivação, a autoria e os renderizadores de PDF e Word. O que o
 
 O que **não** mudou: os quatro tipos existentes, as suas secções, a sua política, os seus documentos e os seus
 hashes; a exportação dos relatórios da turma (a síntese tem a sua coleção, v38).
+
+## Síntese de passagem de testemunho (E15-6) — outro tipo no mesmo motor
+
+Um documento **da turma**, para quem a vai assumir — numa substituição temporária ou definitiva — ou para o
+titular deixar preparado antes de uma ausência (`docs/articulacao-e-continuidade-decisoes.md`, E15-6;
+`docs/domain-model.md` §10.8). Tal como a síntese de avaliação, **não é um «documento da turma gerado na
+hora»**: é um `Report` do motor de sempre (ADR-0005), com rascunho, finalização que congela, derivação, autoria,
+PDF e Word. Ao contrário dela, vive em **Relatórios**: cria-se em «Novo relatório» (e pela entrada própria
+«Passagem de testemunho» da página Relatórios), lista-se e abre-se em `reports/{report}`.
+
+O que o motor ganhou, e só isso:
+
+- **Um tipo** (`ReportType::ClassHandover`, `class_handover`), ancorado na turma e num **intervalo de datas**
+  (`scope_kind = date_range`). A CHECK do âmbito ganhou o braço do tipo (turma obrigatória; sem inscrição,
+  aluno nem acompanhamento — `2026_12_31_000100_allow_class_handover_reports`, só MySQL, aditiva; a reversão
+  recusa-se com sínteses gravadas). `ReportType::hasTemplates()` é falso: não se semeiam, não se criam nem se
+  guardam modelos para ele (como na síntese de avaliação). O plano é o dos relatórios da turma (`reports`).
+- **Uma fonte** (`Source\ClassHandoverSource`) e **oito composers** (`Sections\Handover\*`), sem IA.
+- **Tabelas compostas**: os factos de cada secção vão em `data.tables`, no formato neutro, e
+  `SectionTables::composed()` entrega-os iguais ao ecrã (`ReportSectionData.vue`), ao PDF e ao Word.
+
+### O intervalo
+
+As duas datas, se vierem; senão o período escolhido; senão **do início do ano letivo até hoje**. «Hoje» é o dia
+da organização (`Organization::today()`), e o intervalo **nunca termina depois dele**: um período que ainda
+decorre lê-se até hoje, e uma data final posterior a hoje recusa-se. As aulas, os sumários e os elementos de
+avaliação realizados são os do intervalo; a situação da turma, as medidas, os alunos a acompanhar e as
+pendências são os do dia em que o documento é gerado — e a primeira secção di-lo.
+
+### O que entra — sempre pelo leitor que já existia
+
+| Secção | O que diz | De onde |
+|---|---|---|
+| Identificação e período de referência | Turma, disciplina, ano letivo, intervalo, autor, dia da geração | A turma e o relatório |
+| Situação da turma | Alunos ativos; entradas tardias e saídas no intervalo; saídas sem data; a caracterização **da turma**, se existir | Inscrições (`is_late_entry`, `left_on`), `ClassCharacterisation` |
+| Trabalho realizado (módulo `lessons`) | Aulas previstas, lecionadas, com a turma noutra atividade, **não lecionadas** e por registar; último número de lição; os 10 sumários mais recentes | `ClassLessonRecord` (o do relatório de turma) — **só os totais** |
+| Avaliação (módulo `instruments`) | Perfil em vigor (nome e versão); elementos com data no intervalo, com o estado e o progresso da correção; elementos marcados para depois; classificações por estado; momentos consolidados | Os elementos da turma, `InstrumentCompleteness`, `assessment_moments` válidos |
+| Medidas e estratégias em curso (módulo `interventions`) | As designações das medidas planeadas ou em curso e quantos alunos cada uma alcança; as adaptações à avaliação abertas | `ClassMeasuresMap` (o Mapa de Medidas, com `AssessmentAdaptations`) |
+| Alunos a acompanhar (módulo `records`) | Os alertas dos registos «por tratar», por categoria | `RecordFollowupCaseBook::pendingAlerts` |
+| Pendências conhecidas | Aulas terminadas sem sumário; elementos em correção com alunos por corrigir; elementos aplicados sem correção iniciada; classificações por confirmar e por publicar; momentos por consolidar; alertas por tratar; medidas com a revisão em atraso | `PendingWork` (o «O que tenho de fazer» do Painel), pedido só para esta turma, e `SuggestFormalMoments` |
+| Nota de quem passa a turma | O texto livre do autor, tal como o escreveu | `reports.teacher_input.handover_note` |
+
+Regras:
+
+- **Compõe, não conclui.** Contagens, datas, estados e o texto registado (citado entre «»). Nenhuma frase
+  aprecia a turma ou um aluno, e nenhum critério é novo: «alunos a acompanhar» são os que os registos já
+  assinalam, e «pendências» são as que o Painel já mostra.
+- **Um bloco vazio di-lo** («Não há sumários registados no período de referência.»), em vez de desaparecer.
+  As exceções são a nota (sem texto do autor, a secção não existe) e um bloco cujo **módulo** a organização
+  não tem (a secção não é criada, e a linha correspondente das pendências não aparece).
+- **Sem notas por aluno.** A secção da avaliação diz o que foi avaliado e em que ponto ficou; os resultados
+  leem-se na Pauta e no Quadro Síntese, que quem leciona a turma já abre.
+- **Os nomes só com a opção** «Permitir identificar alunos pelo nome» (`name_students`, a de qualquer
+  relatório da turma, desligada por omissão). Sem ela, as medidas e os alertas saem **contados** e os nomes nem
+  chegam aos factos; com ela, o documento lista os alunos com medidas, com adaptações e com alertas por tratar.
+- **Só designações do catálogo** nas medidas, como no Mapa: nunca o título, a descrição, o motivo, o objetivo
+  ou a estratégia em texto livre; só as marcadas como disponíveis para relatórios; só alunos ativos.
+- **Determinístico.** Os mesmos dados, no mesmo dia, dão o mesmo documento, à letra. O número de consultas não
+  cresce com o número de alunos, de aulas nem de elementos (testado).
+
+### O que nunca entra
+
+Lembretes pessoais das aulas, o caderno da turma, os comentários privados e as notas internas dos elementos
+de avaliação, as sequências de aulas e os planos de aula, os recursos e o TPC de um sumário, o **motivo** de uma
+ausência do professor, a **causa** de uma aula não realizada e a especificação perante a greve (as aulas não
+lecionadas saem **somadas**, num só número), a descrição de um registo, a caracterização **de um aluno**, e
+tudo o que é do **acompanhamento individual** — diário, objetivos, caderneta, pedidos de colaboração e as
+medidas ancoradas no aluno —, mesmo quando quem prepara a síntese é quem acompanha o aluno. Nenhuma IA: todas
+as secções estão em `SectionCatalogue::NOT_REWRITABLE`, `ReportWritingAssistant::mayRewrite()` recusa o tipo
+inteiro e o ecrã não desenha o assistente. `ClassHandoverPrivacyTest` e
+`ClassHandoverAccompanimentPrivacyTest` afirmam-no com um teste por tipo privado, e uma guarda estrutural
+impede a fonte e os composers de sequer nomearem esses modelos e colunas.
+
+### Quem
+
+| Quem | O que pode |
+|---|---|
+| Quem leciona a turma **sem ser observador** (`SchoolClassPolicy::prepareHandover`) | Preparar a síntese, e derivar uma nova a partir de outra |
+| O **autor** | Editar, regenerar, finalizar e eliminar o seu rascunho (`ReportPolicy`, a regra de todos os relatórios) |
+| Quem leciona a turma — coprofessores, observadores e, numa substituição, **quem passa a lecioná-la** | Ler e exportar (PDF, Word, impressão). É isto que faz o documento chegar ao substituto, sem mecanismo novo |
+| Membros que não lecionam a turma, o responsável da organização que não a leciona | Nada (403) |
+| Outra organização | Nada (404; a turma nem se nomeia) |
+
+Numa **turma arquivada** a consulta e a exportação continuam; preparar uma síntese nova segue a regra dos
+relatórios da turma (um relatório é do autor, não uma escrita na turma). Numa **conta pessoal** o documento
+serve para imprimir ou exportar e entregar por fora: é a primeira fase de E15-7 — só documentação. **Não existe**
+nenhum pacote «turma» importável nem transmissão entre contas.
+
+### Armazenamento, exportação e restauro
+
+O conteúdo guarda-se **cifrado em repouso** como o de qualquer relatório (§10.21): as secções, a nota de quem
+passa a turma (`teacher_input`) e o documento congelado. O título e o âmbito — a turma e as datas, nunca um
+aluno — ficam em claro, no envelope. Na exportação pessoal a síntese **finalizada** viaja na coleção `reports`,
+com as outras da turma (ver [backup-schema.md](backup-schema.md)); o rascunho nunca viaja.
+
+### Impressão
+
+A pré-visualização é a de `reports/Show.vue`, dentro de `PrintableDocument` (a folha fica no fluxo e o browser
+pagina-a em A4; ver «Infraestrutura comum»). O PDF e o Word são os do motor (`PdfRenderer`, `DocxRenderer`).
+
+### Limitações conhecidas
+
+- A opção de incluir uma **tabela de resultados por aluno** não existe: o motor não a tem de forma simples
+  para um intervalo de datas, e a Pauta guardada e o pacote de reunião já a dão.
+- Os elementos de avaliação anteriores ao início do intervalo não se listam (as pendências contam-nos na mesma).
+- A lista de sumários tem um máximo de 10 e cada sumário sai numa linha, cortado aos 400 carateres.
+- «Entradas» são as inscrições marcadas como entrada tardia; sem essa marca, uma inscrição com data posterior
+  ao início do ano não se conta como entrada.

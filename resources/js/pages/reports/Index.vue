@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { ChevronRight, ClipboardList, FileText, LayoutTemplate, Plus } from '@lucide/vue';
+import { ArrowRightLeft, ChevronRight, ClipboardList, FileText, LayoutTemplate, Plus } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
@@ -98,6 +98,27 @@ function formatDate(value: string): string {
                     <span class="block font-medium">Modelos de relatório</span>
                     <span class="block text-sm text-muted-foreground">
                         A organização de um relatório, guardada para a próxima vez.
+                    </span>
+                </span>
+            </span>
+            <ChevronRight class="size-4 shrink-0 text-muted-foreground" />
+        </Link>
+
+        <!-- E15-6: a passagem de testemunho é um relatório (rascunho → finalizado),
+             mas quem a procura não a procura como «relatório»: uma entrada própria,
+             que abre a criação já no tipo certo. -->
+        <Link
+            v-if="availableTypes.some((option) => option.value === 'class_handover')"
+            href="/reports/novo?type=class_handover"
+            class="flex items-center justify-between gap-3 rounded-lg border border-border bg-card px-4 py-3 hover:bg-muted/30"
+            data-testid="handover-entry"
+        >
+            <span class="flex items-center gap-3">
+                <ArrowRightLeft class="size-5 shrink-0 text-muted-foreground" />
+                <span>
+                    <span class="block font-medium">Passagem de testemunho</span>
+                    <span class="block text-sm text-muted-foreground">
+                        Uma síntese da turma para quem a vai assumir — numa substituição ou antes de uma ausência.
                     </span>
                 </span>
             </span>

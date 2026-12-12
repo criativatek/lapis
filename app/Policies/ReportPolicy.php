@@ -84,7 +84,10 @@ class ReportPolicy
         }
 
         return match ($report->type) {
-            ReportType::SchoolClass, ReportType::Student, ReportType::Records => $this->teachesSubjectOf($user, $report),
+            // A passagem de testemunho (E15-6) lê-se como qualquer relatório da turma: é
+            // isso que a faz chegar a quem assume a turma, sem mecanismo novo.
+            ReportType::SchoolClass, ReportType::Student, ReportType::Records, ReportType::ClassHandover => $this->teachesSubjectOf($user, $report),
+
             ReportType::School => $this->ownsOrganization($user),
             ReportType::AccompanimentSynthesis => false,
         };

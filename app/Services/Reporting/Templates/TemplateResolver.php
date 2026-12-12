@@ -35,7 +35,8 @@ class TemplateResolver
      */
     public function availableTo(User $user, ReportType $type): Collection
     {
-        if (! $this->capabilities->allowsType($type)) {
+        // A síntese de avaliação e a passagem de testemunho não têm modelos.
+        if (! $type->hasTemplates() || ! $this->capabilities->allowsType($type)) {
             return collect();
         }
 

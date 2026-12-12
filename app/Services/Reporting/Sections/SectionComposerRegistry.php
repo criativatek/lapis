@@ -82,6 +82,17 @@ class SectionComposerRegistry
         Synthesis\SynthesisMeasuresComposer::class,
         Synthesis\SynthesisObservationsComposer::class,
         Synthesis\SynthesisNextStepsComposer::class,
+
+        // Síntese de passagem de testemunho da turma (E15-6) — só o que está registado,
+        // sem IA; nenhuma secção reescrevível.
+        Handover\HandoverScopeComposer::class,
+        Handover\HandoverClassComposer::class,
+        Handover\HandoverWorkComposer::class,
+        Handover\HandoverAssessmentComposer::class,
+        Handover\HandoverMeasuresComposer::class,
+        Handover\HandoverStudentsComposer::class,
+        Handover\HandoverPendingComposer::class,
+        Handover\HandoverNoteComposer::class,
     ];
 
     /** @var array<string, SectionComposer>|null */

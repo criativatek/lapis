@@ -28,6 +28,15 @@ enum ReportType: string
      */
     case AccompanimentSynthesis = 'accompaniment_synthesis';
 
+    /**
+     * A SÍNTESE DE PASSAGEM DE TESTEMUNHO de uma turma (E15-6; docs/domain-model.md
+     * §10.8): o que quem assume a turma precisa de saber, composto sem IA a partir do
+     * que está registado, com uma nota livre de quem a passa. Um relatório de Relatórios
+     * como os outros (lê quem leciona a turma; edita e finaliza o autor), ancorado na
+     * turma e num intervalo de datas. Sem modelos e sem nenhuma secção reescrevível.
+     */
+    case ClassHandover = 'class_handover';
+
     public function label(): string
     {
         return match ($this) {
@@ -36,6 +45,7 @@ enum ReportType: string
             self::Records => __('Relatório por registos'),
             self::School => __('Relatório de escola'),
             self::AccompanimentSynthesis => __('Síntese de avaliação'),
+            self::ClassHandover => __('Passagem de testemunho'),
         };
     }
 
@@ -48,6 +58,7 @@ enum ReportType: string
             self::Records => __('Registos'),
             self::School => __('Escola'),
             self::AccompanimentSynthesis => __('Aluno acompanhado'),
+            self::ClassHandover => __('Turma'),
         };
     }
 
@@ -61,7 +72,8 @@ enum ReportType: string
     public function module(): string
     {
         return match ($this) {
-            self::SchoolClass, self::Student, self::Records => 'reports',
+            // A passagem de testemunho segue o plano mínimo dos relatórios da turma.
+            self::SchoolClass, self::Student, self::Records, self::ClassHandover => 'reports',
             self::School => 'institution_reports',
             // Pertence à área do acompanhamento, não ao plano de relatórios.
             self::AccompanimentSynthesis => 'accompaniment',
@@ -76,5 +88,18 @@ enum ReportType: string
     public function belongsToReports(): bool
     {
         return $this !== self::AccompanimentSynthesis;
+    }
+
+    /**
+     * Tem modelos (do sistema, pessoais, institucionais)? Os quatro relatórios de
+     * sempre. A síntese de avaliação e a passagem de testemunho têm estrutura fixa: não
+     * se semeiam, não se criam nem se guardam modelos para elas.
+     */
+    public function hasTemplates(): bool
+    {
+        return match ($this) {
+            self::SchoolClass, self::Student, self::Records, self::School => true,
+            self::AccompanimentSynthesis, self::ClassHandover => false,
+        };
     }
 }

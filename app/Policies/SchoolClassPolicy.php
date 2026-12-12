@@ -201,7 +201,21 @@ class SchoolClassPolicy
     }
 
     /**
+     * Preparar a síntese de passagem de testemunho da turma (E15-6): quem a leciona sem
+     * ser observador. Não é uma escrita na turma — é um documento do próprio autor,
+     * composto do que ele já pode ler —, por isso segue a regra dos relatórios da turma
+     * e continua a valer numa turma arquivada (consulta e exportação não se perdem com
+     * o arquivo). O observador consulta a turma e lê a síntese de quem a preparou, mas
+     * não prepara uma.
+     */
+    public function prepareHandover(User $user, SchoolClass $class): bool
+    {
+        return $this->teachesAndWrites($user, $class);
+    }
+
+    /**
      * Inscrever, remover ou reativar alunos, importar a lista, fotografias e
+
      * números de processo. Uma turma arquivada não aceita novas inscrições.
      */
     public function manageRoster(User $user, SchoolClass $class): Response

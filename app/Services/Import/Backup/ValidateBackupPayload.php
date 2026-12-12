@@ -36,6 +36,7 @@ use App\Models\LessonStatus;
 use App\Models\ParticipationLevel;
 use App\Models\ProfileVersionStatus;
 use App\Models\RectificationReason;
+use App\Models\Report;
 use App\Models\ReportScopeKind;
 use App\Models\ReportTone;
 use App\Models\ReportType;
@@ -1768,11 +1769,25 @@ class ValidateBackupPayload
             return null;
         }
 
+        // A síntese de passagem de testemunho (E15-6) é um documento DA TURMA: precisa da
+        // turma, nunca tem inscrição (a CHECK do âmbito recusá-la-ia no restauro), e o
+        // documento tem de ser o que o hash diz — copia-se tal como está ou não se copia.
+        if (ReportType::tryFrom((string) $row['type']) === ReportType::ClassHandover
+            && (! $this->isUlid($row['class_ulid'] ?? null)
+                || ($row['enrollment_ulid'] ?? null) !== null
+                || Report::hashFor($document) !== $row['document_hash'])
+        ) {
+            $rowIssues[] = ['domain' => 'reports', 'ulid' => is_string($ulid) ? $ulid : null, 'reason' => $this->t('A síntese de passagem de testemunho não tem a turma, traz uma inscrição ou o documento não corresponde ao seu selo.')];
+
+            return null;
+        }
+
         $templateSnapshot = $row['template_snapshot'] ?? null;
 
         return [
             'ulid' => $ulid,
             'type' => $row['type'],
+
             'title' => $row['title'],
             'tone' => $row['tone'],
             'scope_kind' => $row['scope_kind'],

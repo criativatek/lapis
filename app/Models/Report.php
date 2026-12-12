@@ -381,6 +381,12 @@ class Report extends Model
         return $this->type === ReportType::AccompanimentSynthesis;
     }
 
+    /** A síntese de passagem de testemunho de uma turma (E15-6). */
+    public function isClassHandover(): bool
+    {
+        return $this->type === ReportType::ClassHandover;
+    }
+
     /**
      * @return BelongsTo<AcademicYear, $this>
      */
