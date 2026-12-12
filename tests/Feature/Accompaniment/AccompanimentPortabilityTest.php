@@ -347,7 +347,7 @@ class AccompanimentPortabilityTest extends TestCase
     }
 
     /**
-     * @return array<string, list<string>>  purpose => the restored list
+     * @return array<string, list<string>> purpose => the restored list
      */
     private function listsIn(Organization $destination): array
     {

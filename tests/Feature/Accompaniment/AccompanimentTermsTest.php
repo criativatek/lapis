@@ -71,7 +71,7 @@ class AccompanimentTermsTest extends TestCase
     public function the_responsible_changes_responsibility_and_dates_without_ever_reading_the_texts(): void
     {
         $page = $this->actAs($this->head, $this->school)->get("/acompanhamento/{$this->accompaniment->ulid}/condicoes");
-        $page->assertOk()->assertInertia(fn ($p) => $p->component('accompaniment/Terms')->where('accompaniment.responsibility', 'direct_support'));
+        $page->assertOk()->assertInertia(fn ($p) => $p->component('accompaniment/Terms')->where('accompaniment.responsibilities', ['direct_support']));
         $json = $this->propsJson($page);
         $this->assertStringNotContainsString('FINALIDADE-QUE-O-RESPONSAVEL-NAO-LE', $json);
         $this->assertStringNotContainsString('NOTA-QUE-O-RESPONSAVEL-NAO-LE', $json);

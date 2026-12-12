@@ -13,9 +13,11 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
 use App\Support\Accompaniment\StudentAccess;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\ValidationException;
 use Inertia\Testing\AssertableInertia;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\Test;
@@ -128,6 +130,11 @@ class AccompanimentMultipleResponsibilitiesTest extends TestCase
     }
 
     // ------------------------------------------------------------ a migração
+    //
+    // SEM DDL DEPOIS DE CRIAR DADOS: em MySQL um CREATE/DROP confirma a transação do teste e
+    // os dados ficariam na base para os testes seguintes. A tabela já existe; o que aqui se
+    // prova é a CÓPIA (a parte de `up()` que toca em dados) e a RECUSA da reversão. A
+    // reversão e a recriação sem dados estão em AccompanimentMigrationTest.
 
     #[Test]
     public function the_migration_copies_the_responsibility_of_current_ended_and_scheduled_accompaniments_and_is_idempotent(): void
@@ -141,8 +148,6 @@ class AccompanimentMultipleResponsibilitiesTest extends TestCase
 
         // Como a base estava antes desta versão: os acompanhamentos existem, as linhas não.
         DB::table('accompaniment_responsibilities')->delete();
-        $this->migration()->down();
-        $this->assertFalse(Schema::hasTable('accompaniment_responsibilities'));
 
         $this->migration()->up();
 
@@ -160,12 +165,14 @@ class AccompanimentMultipleResponsibilitiesTest extends TestCase
         $this->inTenant($this->school, fn () => $this->reload($current)->syncResponsibilities(['co_teaching', 'direct_support']));
         $this->migration()->up();
         $this->assertSame(['co_teaching', 'direct_support'], $this->rows($current));
+        $this->assertSame(4, DB::table('accompaniment_responsibilities')->count());
     }
 
     #[Test]
     public function the_reversal_refuses_while_an_accompaniment_holds_more_than_one_responsibility(): void
     {
         $several = $this->accompanyWith($this->specialist, ['direct_support', 'co_teaching']);
+        $this->accompanyWith($this->tutor, ['tutoring']);
 
         try {
             $this->migration()->down();
@@ -174,17 +181,20 @@ class AccompanimentMultipleResponsibilitiesTest extends TestCase
             $this->assertStringContainsString('mais de uma responsabilidade', $exception->getMessage());
         }
 
+        // Nada saiu: a tabela e as linhas ficam, e a coluna antiga guarda a principal.
+        $this->assertTrue(Schema::hasTable('accompaniment_responsibilities'));
         $this->assertSame(['co_teaching', 'direct_support'], $this->rows($several));
+        $this->assertSame('direct_support', DB::table('accompaniments')->where('id', $several->id)->value('responsibility'));
+    }
 
-        // Só com uma cada, a tabela sai — e a coluna antiga continua a ter tudo.
-        $this->inTenant($this->school, fn () => $several->syncResponsibilities(['co_teaching']));
-        $this->migration()->down();
+    #[Test]
+    public function the_table_refuses_a_repeated_responsibility(): void
+    {
+        $accompaniment = $this->accompanyWith($this->specialist, ['direct_support', 'co_teaching']);
 
-        $this->assertFalse(Schema::hasTable('accompaniment_responsibilities'));
-        $this->assertSame('co_teaching', DB::table('accompaniments')->where('id', $several->id)->value('responsibility'));
+        $this->expectException(UniqueConstraintViolationException::class);
 
-        $this->migration()->up();
-        $this->assertSame(['co_teaching'], $this->rows($several));
+        DB::table('accompaniment_responsibilities')->insert(['accompaniment_id' => $accompaniment->id, 'responsibility' => 'co_teaching']);
     }
 
     // ------------------------------------------------------------ criar
@@ -588,7 +598,7 @@ class AccompanimentMultipleResponsibilitiesTest extends TestCase
         $this->assertSame(['direct_support', 'tutoring'], CreateAccompaniment::responsibilitiesFrom(['responsibilities' => ['tutoring', 'direct_support', 'tutoring']]));
         $this->assertSame(['tutoring'], CreateAccompaniment::responsibilitiesFrom(['responsibility' => 'tutoring']));
 
-        $this->expectException(\Illuminate\Validation\ValidationException::class);
+        $this->expectException(ValidationException::class);
         CreateAccompaniment::responsibilitiesFrom([]);
     }
 }
