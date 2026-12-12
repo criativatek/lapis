@@ -113,7 +113,7 @@ class AccompanimentMultipleResponsibilitiesTest extends TestCase
 
     private function awaiting(User $viewer): int
     {
-        return (int) $this->props($viewer, '/acompanhamento/pedidos')['awaiting'];
+        return (int) $this->props($viewer, '/colaboracao/pedidos')['awaiting'];
     }
 
     /**
@@ -412,10 +412,10 @@ class AccompanimentMultipleResponsibilitiesTest extends TestCase
         $this->assertSame($label, $this->props($this->head, '/acompanhamento/organizacao')['accompaniments']['data'][0]['responsibility_label']);
         $this->assertSame($label, $this->props($this->head, "/acompanhamento/{$accompaniment->ulid}/reatribuir")['accompaniment']['responsibility_label']);
         // O formulário de um pedido: a quem chega, e o contexto de quem pede a partir do acompanhamento.
-        $form = $this->props($this->teacher, "/acompanhamento/alunos/{$this->student->ulid}/pedidos/novo");
+        $form = $this->props($this->teacher, "/colaboracao/alunos/{$this->student->ulid}/pedidos/novo");
         $this->assertSame(['direct_support', 'co_teaching', 'consultation'], $form['holders'][0]['responsibilities']);
         $this->assertSame($label, $form['holders'][0]['responsibility_label']);
-        $mine = $this->props($this->specialist, "/acompanhamento/alunos/{$this->student->ulid}/pedidos/novo");
+        $mine = $this->props($this->specialist, "/colaboracao/alunos/{$this->student->ulid}/pedidos/novo");
         $this->assertContains('O meu acompanhamento — '.$label, array_column($mine['contexts'], 'label'));
     }
 
@@ -433,8 +433,8 @@ class AccompanimentMultipleResponsibilitiesTest extends TestCase
         $this->assertSame(1, $this->awaiting($this->specialist));
         $this->assertSame(0, $this->awaiting($this->tutor));
         $this->assertSame(1, $this->props($this->specialist, '/dashboard')['collaborationRequestsAwaiting']);
-        $this->actAs($this->tutor, $this->school)->get("/acompanhamento/pedidos/{$request->ulid}")->assertNotFound();
-        $this->assertContains('accept', $this->props($this->specialist, "/acompanhamento/pedidos/{$request->ulid}")['request']['actions']);
+        $this->actAs($this->tutor, $this->school)->get("/colaboracao/pedidos/{$request->ulid}")->assertNotFound();
+        $this->assertContains('accept', $this->props($this->specialist, "/colaboracao/pedidos/{$request->ulid}")['request']['actions']);
 
         // E ao apoio direto, a principal: chega igualmente.
         $this->toHolders(['recipient_responsibility' => 'direct_support']);
@@ -442,7 +442,7 @@ class AccompanimentMultipleResponsibilitiesTest extends TestCase
 
         // Uma responsabilidade que ninguém detém não tem destinatário.
         $this->actAs($this->teacher, $this->school)
-            ->post("/acompanhamento/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_type' => 'accompaniers', 'recipient_responsibility' => 'class_direction']))
+            ->post("/colaboracao/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_type' => 'accompaniers', 'recipient_responsibility' => 'class_direction']))
             ->assertSessionHasErrors('recipient_responsibility');
 
         $this->act($this->specialist, $this->school, $request, 'accept')->assertSessionHasNoErrors()->assertRedirect();
@@ -462,7 +462,7 @@ class AccompanimentMultipleResponsibilitiesTest extends TestCase
 
         // Deixou de ser detentora DESSA: não o conta, não o lê, não lhe responde.
         $this->assertSame(0, $this->awaiting($this->specialist));
-        $this->actAs($this->specialist, $this->school)->get("/acompanhamento/pedidos/{$request->ulid}")->assertNotFound();
+        $this->actAs($this->specialist, $this->school)->get("/colaboracao/pedidos/{$request->ulid}")->assertNotFound();
         $this->act($this->specialist, $this->school, $request, 'accept')->assertNotFound();
 
         // O acompanhamento, e o acesso ao aluno, mantêm-se — a leitura não depende da responsabilidade.
