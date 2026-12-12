@@ -203,9 +203,9 @@ intervenções próprias, sem alterar planos nem concessões. As três primeiras
 
 | Dificuldade | Estado |
 |---|---|
-| Perda de texto por guardar nos formulários da área | Feito: a guarda de alterações por guardar das Aulas cobre todos os formulários da área ([domain-model §10.12](domain-model.md)). |
-| Marcar um apoio a um aluno acompanhado sem turma | Feito: o diálogo dos apoios, aberto da área, põe primeiro os alunos acompanhados (§10.12). |
-| Começar uma medida a partir de «Medidas e adaptações» | Feito: ação «Registar medida», com o formulário da ficha do aluno (§10.14). |
+| Perda de texto por guardar nos formulários da área | Feito (0.245.0): a guarda de alterações por guardar das Aulas cobre todos os formulários da área ([domain-model §10.12](domain-model.md)). |
+| Marcar um apoio a um aluno acompanhado sem turma | Feito (0.245.0): o diálogo dos apoios, aberto da área, põe primeiro os alunos acompanhados (§10.12). |
+| Começar uma medida a partir de «Medidas e adaptações» | Feito (0.245.0): ação «Registar medida», com o formulário da ficha do aluno (§10.14). |
 | Mais de uma responsabilidade no mesmo acompanhamento | Em curso. |
 
 ## 4. Transversal a todos os incrementos

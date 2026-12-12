@@ -206,4 +206,4 @@ As sugestões de docentes tratam-se em intervenções próprias, sem alterar pla
 
 ### 2.4 Estado (2026-12-12)
 
-As dificuldades 2, 3 e 4 estão implementadas nesta versão. A dificuldade 1 está em curso.
+As dificuldades 2, 3 e 4 estão implementadas na **0.245.0**. A dificuldade 1 está em curso.
