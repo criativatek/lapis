@@ -146,8 +146,26 @@ responsável. O mesmo esquema serve os dois tipos.
   modelo pivot `ClassTeacher`, com a razão e o autor dados pelo caminho
   (`ClassTeachingHistory`). A turma é `CASCADE` e as pessoas são `RESTRICT`, como
   em `class_teachers`. Não viaja na exportação pessoal; o restauro abre um período
-  novo (`restored`). A única leitura é a página «Turmas a Reatribuir»
-  ([membership-lifecycle.md](membership-lifecycle.md)).
+  novo (`restored`). Leem-no só as páginas do responsável da organização
+  («Turmas a Reatribuir» e «Substituições»), completo e por ordem, enquanto a
+  turma existir ([membership-lifecycle.md](membership-lifecycle.md)). As
+  substituições acrescentaram razões: início `substitution`, `ownership_transfer`
+  e `handover`; fim `substitution_ended`, `ownership_transfer` e `handover_ended`.
+- **`class_substitutions`** (modelo `ClassSubstitution`): diz que **uma ligação de
+  `class_teachers` existe por causa de uma substituição**, e até quando. Dois
+  tipos: `temporary` (o substituto, ligação `co_teacher`, enquanto o titular
+  mantém a titularidade e o acesso) e `handover` (o anterior titular, ligação
+  `observer`, a consultar a turma para a passagem de testemunho). Guarda
+  `starts_on`, `expected_end_on` (fim previsto: só informação e pendência),
+  `ends_on` (fim efetivo: o **último dia de acesso**, inclusivo, no dia civil da
+  organização; obrigatório na passagem de testemunho), `ended_at` e a razão do fim
+  (`ended`, `withdrawn`, `expired`, `became_owner`, `link_removed`), e quem criou e
+  quem terminou. **Não dá acesso:** quem dá acesso é a ligação, com um papel que já
+  existia; esta linha explica-a e é por ela que a ligação é apagada no dia certo
+  (`ClassSubstitutions::expireDue()`, pelo comando `classes:end-due-substitutions`
+  e, para a própria pessoa, em cada pedido autenticado). Só identificadores, sem
+  nomes; a turma é `CASCADE` e as pessoas são `RESTRICT`. Não viaja na exportação
+  pessoal.
 - **`students`**: só um código pseudónimo. **`student_identities`** (uma por
   aluno): nome e número cifrados, data de nascimento, fotografia. A separação é o
   que permite esvaziar a identidade sem apagar a história (§11).
@@ -2498,6 +2516,11 @@ Regras por entidade:
    aulas, sequências, atividades, relatórios do próprio) é do autor: um observador
    guarda o seu lembrete numa rota própria, e nada disto depende do arquivo.
 
+   **Um substituto e quem fica em passagem de testemunho não são papéis novos**
+   (§12.5): o primeiro tem a ligação de um coprofessor, o segundo a de um observador,
+   e `SchoolClassPolicy` não os distingue. O que os distingue é a linha de
+   `class_substitutions`, que diz até quando a ligação existe.
+
    **Há uma segunda origem de acesso a um aluno, e só uma: o acompanhamento vigente**
    (§12.4). Não abre as turmas do aluno nem o que os professores da turma escreveram
    sobre ele; abre a ficha contextualizada de quem acompanha, pela tabela de leitura.
@@ -2616,6 +2639,45 @@ acompanha (vigente, terminado e com o fim já passado). Os objetivos individuais
 acrescentam `{studentGoal}` e `{studentGoalObservation}`, percorridos em `StudentGoalRouteMatrixTest`. O horário
 do aluno (§10.18, `alunos/{student}/horario`) tem a porta da ficha e entra na matriz com ela.
 
+### 12.5 Substituição de docentes: as quatro categorias aplicadas à turma
+
+A substituição numa instituição (product-direction §2.7) dá ao substituto **o que é
+da turma** — exatamente o que qualquer professor dela, sem ser titular, lê e escreve
+— e mais nada. As quatro categorias de informação de product-direction §2.1, ponto
+6, aplicam-se assim aos dados de uma turma. A tabela descreve as regras que o código
+tem; a coluna «Substituto» está coberta por `ClassSubstitutionTest` e
+`ClassSubstitutionPrivacyTest`.
+
+| Categoria | Dados | Substituto |
+|---|---|---|
+| **Necessária à continuidade** — é da turma | Alunos e inscrições, perfil de avaliação, elementos de avaliação e pontuações, comentários por aluno e observações dos resultados nos elementos, classificações, momentos de avaliação, aulas, sumários e planificação das aulas, assiduidade, horário e grupos, medidas e estratégias, registos pedagógicos, caracterização, relatórios da turma. | Lê e escreve como quem leciona a turma sem ser titular (`SchoolClassPolicy`). Só o titular elimina a turma e aplica uma versão do perfil. Nos relatórios, lê os da turma e só altera os seus (`ReportPolicy`). |
+| **Partilhável por ato do autor** | Hoje, nenhum dado da turma tem um ato de partilha. É onde ficará o planeamento que o autor decida entregar (ver abaixo). | — |
+| **Privada** — é do autor | Lembretes pessoais das aulas, caderno da turma, sequências de aulas, outras atividades do horário e as suas sessões sem alunos, acontecimentos pessoais do calendário, modelos de relatório pessoais, a causa de uma aula não realizada (greve, motivo da ausência) registada por outra pessoa. | **Nunca passam.** O substituto tem os seus próprios. |
+| **Especialmente sensível** | O que é do acompanhamento individual de um aluno (§12.4): finalidade, objetivos, diário, sínteses. | Segue as regras do acompanhamento, não as da turma: lecionar a turma dá só o que a tabela de leitura dá a um professor da turma. |
+
+Quem fica em **passagem de testemunho** tem a ligação de um observador: consulta o
+que é da turma e não altera nada partilhado (§12.1).
+
+**Dois pontos em que o código difere do que foi proposto, por decidir:**
+
+- **Rascunhos de relatórios.** A regra existente (`ReportPolicy`) deixa quem
+  leciona a turma **ler** os relatórios dela, rascunhos incluídos, seja quem for o
+  autor; só o autor os altera. Tratar os rascunhos de outro autor como privados
+  exige mudar essa regra para todos os professores da turma, e não só para o
+  substituto — não foi feito.
+- **Planeamento pessoal e planeamento da turma.** O planeamento que já está nas
+  aulas da turma (sumários previstos e planificação de aulas futuras) é da turma e o
+  substituto lê-o e continua-o. As **sequências de aulas** são outra coisa: modelos
+  reutilizáveis por disciplina, ano letivo e ano de escolaridade, do autor, **sem
+  ligação a uma turma** — aplicam-se a uma turma e o que escrevem passa a ser das
+  aulas dela. Continuam pessoais. *Proposta, não implementada:* numa instituição, o
+  autor de uma sequência pode marcá-la como «Planeamento da turma» para uma ou mais
+  turmas a que a aplicou; quem leciona essas turmas sem ser observador lê-a (não a
+  edita) e pode aplicar à turma o que falta; as sequências existentes ficam
+  pessoais. Pede uma ligação sequência–turma (que hoje só existe como proveniência
+  nos sumários), uma regra de leitura na lista e na aplicação, e a decisão sobre
+  quem reaplica uma sequência de outro autor.
+
 ---
 
 ## 13. Questões de desenho da proposta de julho — desfecho
@@ -2660,8 +2722,9 @@ especificado**, e este documento não o antecipa:
 | Educação Especial e inclusão | Medidas educativas com enquadramento legal versionado; caracterização; turmas de apoio; «Outras atividades» para os tempos de apoio; **o acompanhamento** (E13, incremento C, §10.11): a relação profissional–aluno, com alunos sem turma, atrás da chave de módulo `accompaniment`; **apoios no horário e diário de intervenção** (incremento D, §10.12). | Processo individual do aluno; medidas ancoradas no acompanhamento; objetivos; documentos do processo; qualquer suporte ao Decreto-Lei n.º 208/2026. |
 | Funções profissionais e permissões sobre a informação | Responsável ou membro; titular, coprofessor ou observador. | Funções profissionais acumuláveis; permissões independentes do papel na turma. |
 | Articulação pedagógica | Mensagem para copiar para o Inovar e a declaração «Registado no Inovar»; **pedidos de colaboração** (E14, §10.23): pedido, compromisso e concretização, com a notificação reduzida a uma contagem; entre membros de uma instituição (a um membro ou a uma responsabilidade, com a indisponibilidade de um detentor a deixar o pedido aberto aos restantes, 0.241.0) e, numa conta pessoal, externos e manuais — a modalidade individual. | A **colaboração direta entre contas pessoais**, decidida a 2026-12-12 (product-direction §1.3) e por construir — hoje nenhum registo é partilhado entre duas organizações; o desenho está em [colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md). A entrada «Colaboração», independente da área «Educação Especial e Inclusão», existe desde a 0.242.0. Notificações transversais com conteúdo, equipas e processos. |
-| Continuidade pedagógica e substituição de docentes | Reatribuição definitiva de turmas que ficaram sem professor; **o histórico da responsabilidade pela turma** (`class_teaching_periods`, §2.2): quem esteve ligado a cada turma, com que papel, desde quando e até quando; exportação e restauro pessoais (por professor, não por turma). | Substituição temporária; atribuições com fim previsto; regresso do titular; transmissão de uma turma entre contas; qualquer acesso que decorra do histórico. |
+| Continuidade pedagógica e substituição de docentes | Reatribuição definitiva de turmas que ficaram sem professor; **o histórico da responsabilidade pela turma** (`class_teaching_periods`, §2.2); **a substituição temporária e a passagem de titularidade numa instituição** (`class_substitutions`, §2.2 e §12.5), com fim previsto, fim efetivo e acesso de consulta para a passagem de testemunho; exportação e restauro pessoais (por professor, não por turma). | Substituição com início futuro; delegação da competência do responsável; regresso do titular e vista do período de ausência; síntese de passagem de testemunho; planeamento pedagógico da turma distinto do pessoal; transmissão de uma turma entre contas. |
 
-A ligação professor–turma passou a guardar histórico (§2.2), mas só como registo:
-o que um período terminado ou futuro permite fazer continua por decidir. O acesso
-a um aluno continua a ter só as duas origens de §12.1.
+A ligação professor–turma guarda histórico (§2.2), só como registo: um período
+terminado não dá acesso a nada. Uma substituição não é uma terceira origem de
+acesso — é uma ligação à turma como as outras, com data para acabar. O acesso a
+um aluno continua a ter só as duas origens de §12.1.

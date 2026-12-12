@@ -16,7 +16,8 @@ class — never what already happened. A departure:
 - detaches their `class_teachers` rows for that organization's classes only,
   and ends — never deletes — the matching rows of `class_teaching_periods`,
   the history of who was responsible for each class and when (see "Class
-  responsibility history" below);
+  responsibility history" below) — and any substitution that explained one of
+  those links stops being in force (see "Substitutions");
 - ends — never deletes — the person's `accompaniments` in that organization
   (`App\Actions\Accompaniments\EndAccompaniment`, audited as `accompaniment.ended`
   with the reason `member_left` or `member_removed`): they stay as the
@@ -79,7 +80,10 @@ class). Only the name and the day, in the organization's own time zone. When
 the person's account has since been closed and anonymised, the page says *«um
 professor que já não está na organização»* instead of a name. A class
 orphaned before the history existed, or one that never had a teacher, shows
-nothing. "Previous teacher" is never reconstructed from audit events.
+nothing. "Previous teacher" is never reconstructed from audit events. Under
+that line the page also lists the class's **whole history**, oldest first —
+who, with which role, from when to when and why — for as long as the class
+exists.
 
 The owner assigns a current member to an orphaned class from "Turmas a
 Reatribuir" (`GET /classes/reassignment`, `POST
@@ -97,9 +101,10 @@ source of every permission (`SchoolClassPolicy`). `class_teaching_periods` is
 its memory: one row per period in which a person was linked to a class, with
 the role of that period, `started_at`, `ended_at` (null = in force), a
 closed-list reason for the start (`class_created`, `assigned`, `restored`,
-`role_changed`, `backfilled`, `other`) and for the end (`member_left`,
-`member_removed`, `role_changed`, `other`), and who performed each act when
-known (`started_by`, `ended_by`). Ids only — no names. No `organization_id`:
+`role_changed`, `substitution`, `ownership_transfer`, `handover`,
+`backfilled`, `other`) and for the end (`member_left`, `member_removed`,
+`role_changed`, `substitution_ended`, `ownership_transfer`, `handover_ended`,
+`other`), and who performed each act when known (`started_by`, `ended_by`). Ids only — no names. No `organization_id`:
 the organization is reached through the class, exactly as in
 `class_teachers`.
 
@@ -119,6 +124,9 @@ opens another when `role` changes. Every path goes through the
 | `ExecuteDataImport` (restore into a personal organization) | starts, `restored`, by the importer, counted from the restore |
 | `LeaveOrganization` | ends, `member_left`, by the person leaving |
 | `RemoveOrganizationMember` | ends, `member_removed`, by the owner who removed |
+| `ClassSubstitutions::start()` | starts, `substitution`, by the owner |
+| `ClassSubstitutions::end()` | ends, `substitution_ended` or `handover_ended`, by whoever ended it (nobody, when the effective end was reached) |
+| `ClassSubstitutions::transferOwnership()` | previous titular ends with `ownership_transfer` (and, if kept for the handover, starts `handover`); new titular starts `ownership_transfer` |
 
 The reason and the actor come from the path, through
 `App\Services\Classes\ClassTeachingHistory::starting()` / `ending()`: they
@@ -145,10 +153,108 @@ opens a fresh `restored` period instead.
 already existed, counted from the link's own creation, with the reason
 `backfilled`. Departures that happened before it are not reconstructed.
 
-**What it is not:** temporary substitution, planned end dates, the return of
-the previous teacher, new roles, or any new reading of pedagogical data.
-Those depend on functional decisions still open in
-[product-direction.md](product-direction.md) §2.4.
+**What it is not:** a rule. Substitutions (next section) are written into
+it; they are not derived from it.
+
+## Substitutions (`class_substitutions`)
+
+Institutional organizations only. Decided in
+[product-direction.md](product-direction.md) §2.7.
+
+**Who.** The owner of the organization starts, changes and ends
+substitutions and passes the ownership of a class — one ability,
+`manageSubstitutions` (`OrganizationMembershipPolicy`), which is where a
+future delegation will be made. It never depends on the absent teacher. The
+pages live next to Equipa (`GET /classes/substitutions`,
+`GET /classes/substitutions/{class}`), behind the same `institution_admin`
+module as "Turmas a Reatribuir", and show the class, its subject and year,
+who is linked to it with which role, and the dates — **never pedagogical
+content**: managing who teaches a class does not open the class
+(`SchoolClassPolicy::view` is still "only my classes"). Every write refuses
+during a support session.
+
+**No new role and no new permission.** `class_teachers` remains the only
+source of access:
+
+| Situation | Link in `class_teachers` | Row in `class_substitutions` |
+|---|---|---|
+| Temporary substitute | `co_teacher` — what anyone teaching the class without being its titular already gets | `kind = temporary` |
+| Previous titular kept for the handover | `observer` — read-only | `kind = handover` |
+
+The row is what makes a substitute **distinct from a co-teacher**: it says
+what the link is and until when. Class pages show the teachers with the role
+in words ("Titular", "Substituto(a)") whenever a substitution is in force,
+and the substitute reads who they are substituting and until when.
+
+**Temporary substitution.** `POST /classes/substitutions/{class}` attaches a
+member who is not yet linked to the class, starting **today**. The class
+must be open (not archived) and have a titular, who **keeps the ownership
+and the access**.
+
+**Expected end vs effective end.**
+
+- `expected_end_on` is information. It produces a pending item for the owner
+  ("Fim previsto ultrapassado", "Fim previsto em N dias") and **never removes
+  access**.
+- `ends_on` is the **last day of access, inclusive**, in the organization's
+  own calendar day (`Organization::today()`). It may be set in advance and
+  changed (`PUT /classes/substitutions/{class}/{substitution}`). The day
+  after, the link is deleted and access ends.
+
+**The guarantee that access ends, even if the scheduler never runs.**
+Access is read from `class_teachers` in dozens of places, so nothing is
+taught what an effective end is: the overdue link is simply deleted before
+any of them runs. `ClassSubstitutions::expireDue()` is called by
+
+1. the scheduled command `classes:end-due-substitutions` (hourly, because
+   "today" is each organization's day), for everybody; and
+2. the `EndDueClassSubstitutions` middleware, on **every authenticated
+   request**, for the person making it — one indexed query, almost always
+   empty.
+
+The second is the guarantee: a person whose last day has passed cannot make a
+request that still finds the link. The first only keeps what other people
+see up to date.
+
+**Ending now.** The owner ends a substitution at once
+(`DELETE /classes/substitutions/{class}/{substitution}`); the substitute, or
+the previous titular in a handover, can leave on their own
+(`DELETE /classes/{class}/substitution`).
+
+**Passing the ownership.** `POST /classes/substitutions/{class}/transfer`,
+for a class that has a teacher, makes another member its titular. The
+previous titular either leaves the class or, with `handover`, becomes an
+`observer` until a **mandatory** last day — a bounded, read-only access for
+the handover, which the owner may extend or end and which stops by the same
+guarantee. A substitute who becomes the titular stops being a substitute
+(`became_owner`). "Turmas a Reatribuir" is still the path for a class with no
+teacher at all.
+
+**Departures.** When a substitute leaves or is removed from the
+organization, the link goes as any other and the substitution ends
+(`link_removed`). When the titular leaves while substituted, the class still
+has a teacher — it is not orphaned — and the owner passes the ownership.
+
+**What does not pass.** The substitute gets what belongs to the class.
+Personal lesson reminders, the class notebook, lesson sequences, other
+timetable activities and the reason of a lesson another teacher did not hold
+stay with their author (`docs/domain-model.md` §12.5). Authorship never
+changes.
+
+**Export.** "Exportar os meus dados" follows `class_teachers`, as always: a
+substitute exports the class while they teach it and not afterwards. The
+substitution itself is never exported.
+
+**End of life.** Class `CASCADE`, people `RESTRICT`, like `class_teachers`.
+A substitution in an archived class still ends on its day.
+
+**Audit.** `class.substitution_started`, `class.substitution_changed`,
+`class.substitution_ended` (without a causer when the effective end was
+reached) and `class.ownership_transferred` — ids and dates only, no names.
+
+**Not done:** a substitution starting on a future date; delegation; what the
+returning titular is shown; the handover summary; a class-level planning
+distinct from personal planning.
 
 ## Impersonation
 
@@ -174,7 +280,8 @@ history (`class_teaching_periods`) is never exported.
 
 ## What this fatia does not do
 
-No intermediate roles, no change to `class_teachers.role`'s three values, no
+No intermediate roles, no change to `class_teachers.role`'s three values
+(substitutions reuse them), no
 resolution of duplicate students, no rewrite of assessment formulas or
 results, no institutional account closure flow (only the retention *boundary
 logic* for one, in `App\Support\Retention\ClosureRetention`, unused until
