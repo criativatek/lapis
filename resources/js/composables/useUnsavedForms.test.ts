@@ -3,6 +3,7 @@ import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, nextTick, ref } from 'vue';
 import UnsavedFormsGuard from '@/components/UnsavedFormsGuard.vue';
+import { installPopstateGate } from '@/lib/popstateGate';
 import type { InertiaFake } from '@/testing/inertiaFake';
 import { resetUnsavedFormsForTests, useUnsavedForm, useUnsavedSource } from './useUnsavedForms';
 
@@ -216,6 +217,9 @@ describe('um formulário com texto por guardar', () => {
 });
 
 describe('o botão «voltar» do browser', () => {
+    // Como no arranque da aplicação (app.ts): a porta do `popstate` instala-se antes do Inertia.
+    installPopstateGate();
+
     function pop(): PopStateEvent {
         const event = new PopStateEvent('popstate', { state: { page: {} } });
 
