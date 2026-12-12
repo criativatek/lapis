@@ -25,6 +25,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.244.0] — 2026-12-12
+
+> **Passagem de testemunho.** Um documento novo da turma, em Relatórios, para quem a vai assumir ou para o
+> titular deixar preparado antes de uma ausência. É composto sem IA, a partir do que já está registado, e
+> lê-o quem leciona a turma. Uma migração aditiva (`2026_12_31_000100`) alarga a regra do âmbito dos
+> relatórios ao tipo novo; nenhuma linha existente é alterada. A exportação pessoal continua na v44.
+
+### Adicionado
+
+- **Relatório «Passagem de testemunho»**: situação da turma, trabalho realizado e últimos sumários, avaliação
+  feita e por fazer, medidas e adaptações em curso (designações e contagens), alunos a acompanhar, pendências
+  conhecidas e uma nota livre de quem passa a turma, num intervalo de datas. Rascunho, finalização, PDF, Word
+  e impressão como nos outros relatórios; o conteúdo guarda-se cifrado.
+- Prepara-o quem leciona a turma sem ser observador; lê-o e exporta-o quem leciona a turma; só o autor o edita
+  e finaliza. Numa conta pessoal serve para imprimir ou exportar e entregar por fora.
+
+### Notas
+
+- Nunca entram lembretes pessoais, caderno da turma, comentários privados, sequências de aulas, motivos de
+  ausência nem nada do acompanhamento individual. Nenhuma secção é reescrevível pelo assistente de redação.
+- A síntese finalizada viaja na exportação pessoal com os outros relatórios; uma versão anterior da aplicação
+  recusa só essa linha ao restaurar.
+
 ## [0.243.0] — 2026-12-12
 
 > **Substituição de docentes numa instituição.** O responsável da organização pode pôr um substituto numa turma
