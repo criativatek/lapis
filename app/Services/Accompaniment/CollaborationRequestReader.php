@@ -6,6 +6,7 @@ use App\Models\Accompaniment;
 use App\Models\CollaborationRecipientType;
 use App\Models\CollaborationRequest;
 use App\Models\CollaborationRequestEvent;
+use App\Models\CollaborationRequestEventType;
 use App\Models\CollaborationRequestStatus;
 use App\Models\Instrument;
 use App\Models\User;
@@ -104,9 +105,13 @@ class CollaborationRequestReader
             ? '9999-99-99'
             : (string) $request->due_on?->toDateString())->values();
 
-        return array_values($requests->map(function (CollaborationRequest $request) use ($user, $received, $today): array {
+        // Os pedidos em que quem lê já indicou indisponibilidade (E14-2): não esperam por ele.
+        $declined = $received ? $this->access->declinedAmong($user, array_values(array_map(fn ($id): int => (int) $id, $requests->modelKeys()))) : [];
+
+        return array_values($requests->map(function (CollaborationRequest $request) use ($user, $received, $today, $declined): array {
+            $declinedByMe = in_array((int) $request->getKey(), $declined, true);
             $awaiting = $received
-                ? $request->status === CollaborationRequestStatus::Sent && $request->assignee_id === null
+                ? $request->status === CollaborationRequestStatus::Sent && $request->assignee_id === null && ! $declinedByMe
                 : $request->status === CollaborationRequestStatus::AlternativeProposed;
 
             return [
@@ -124,6 +129,7 @@ class CollaborationRequestReader
                 'created_on' => $request->created_at->toDateString(),
                 'external' => $request->isExternal(),
                 'awaiting_me' => $awaiting,
+                'declined_by_me' => $declinedByMe,
             ];
         })->all());
     }
@@ -198,6 +204,12 @@ class CollaborationRequestReader
                 'occurred_at' => $event->occurred_at->toIso8601String(),
                 'note' => $event->note,
                 'to_status_label' => $event->to_status?->label(),
+                // Num pedido a uma responsabilidade, pôr-se de fora não o fecha (E14-2): di-lo.
+                'detail' => match (true) {
+                    $event->type === CollaborationRequestEventType::Unavailable && $event->to_status === null => (string) __('O pedido continua aberto a quem mais acompanha o aluno com a responsabilidade pedida.'),
+                    $event->type === CollaborationRequestEventType::CommitmentCancelled && $event->to_status === CollaborationRequestStatus::Sent => (string) __('O pedido voltou a ficar por assumir, aberto a quem mais acompanha o aluno com a responsabilidade pedida.'),
+                    default => null,
+                },
             ])->values()->all(),
             'actions' => $actions,
             // O que concluir pode referir: um acompanhamento VIGENTE de quem conclui, a este aluno.
@@ -207,9 +219,7 @@ class CollaborationRequestReader
                     ->values()->all()
                 : [],
             // Porque não pode agir (só para quem lê e não tem ação nenhuma num pedido aberto).
-            'blocked_reason' => $actions === [] && ! $request->status->isClosed()
-                ? $this->blockedReason($request, $viewer, $isRequester)
-                : null,
+            'blocked_reason' => $request->status->isClosed() ? null : $this->blockedReason($request, $viewer, $isRequester, $actions),
         ];
     }
 
@@ -261,14 +271,27 @@ class CollaborationRequestReader
         ];
     }
 
-    private function blockedReason(CollaborationRequest $request, User $viewer, bool $isRequester): ?string
+    /**
+     * @param  list<string>  $actions
+     */
+    private function blockedReason(CollaborationRequest $request, User $viewer, bool $isRequester, array $actions): ?string
     {
         if ($isRequester) {
-            return (string) __('O contexto deste pedido já não está em vigor (deixou de lecionar a turma ou o acompanhamento terminou): pode consultá-lo, mas não fazer novas ações.');
+            return $actions === []
+                ? (string) __('O contexto deste pedido já não está em vigor (deixou de lecionar a turma ou o acompanhamento terminou): pode consultá-lo, mas não fazer novas ações.')
+                : null;
         }
 
         if ((int) $request->assignee_id === (int) $viewer->getKey() && $request->recipient_type === CollaborationRecipientType::Accompaniers) {
-            return (string) __('Já não acompanha este aluno com a responsabilidade pedida: pode consultar o pedido, mas não fazer novas ações.');
+            return match (true) {
+                $actions === [] => (string) __('Já não acompanha este aluno com a responsabilidade pedida: pode consultar o pedido, mas não fazer novas ações.'),
+                $actions === [CollaborationRequestAccess::CANCEL_COMMITMENT] => (string) __('Já não acompanha este aluno com a responsabilidade pedida: pode consultar o pedido e cancelar o compromisso, mas não responder nem concluir.'),
+                default => null,
+            };
+        }
+
+        if ($actions === [] && $request->assignee_id === null && $this->access->hasDeclined($viewer, $request)) {
+            return (string) __('Indicou indisponibilidade para este pedido. Continua aberto a quem mais acompanha o aluno com a responsabilidade pedida.');
         }
 
         return null;

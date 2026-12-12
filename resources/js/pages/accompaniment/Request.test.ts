@@ -186,4 +186,46 @@ describe('accompaniment/Request', () => {
         expect(plain.get('[data-testid="request-instrument"]').text()).toBe('Teste de leitura · 20/10/2026');
         expect(plain.find('[data-testid="request-instrument"] a').exists()).toBe(false);
     });
+
+    it('says why beside the one gesture left to someone who took the request on and no longer accompanies the student', () => {
+        const wrapper = mount(Request, {
+            props: props({
+                status: 'accepted',
+                phase: 'commitment',
+                actions: ['cancel_commitment'],
+                blocked_reason: 'Já não acompanha este aluno com a responsabilidade pedida: pode consultar o pedido e cancelar o compromisso, mas não responder nem concluir.',
+            }),
+        });
+
+        expect(wrapper.findAll('[data-testid^="action-"]').map((button) => button.text())).toEqual(['Cancelar o compromisso']);
+        expect(wrapper.get('[data-testid="request-blocked"]').text()).toContain('cancelar o compromisso');
+    });
+
+    it('shows in the history that an unavailability left the request open to the other holders', () => {
+        const wrapper = mount(Request, {
+            props: props({
+                is_requester: true,
+                actions: ['follow_up', 'change_due', 'withdraw'],
+                events: [
+                    { ulid: 'ev-1', type: 'created', label: 'Pedido criado', actor: 'Você', occurred_at: '2026-10-15T10:00:00+01:00', note: null, to_status_label: 'Enviado — a aguardar resposta' },
+                    {
+                        ulid: 'ev-2',
+                        type: 'unavailable',
+                        label: 'Indisponibilidade indicada',
+                        actor: 'Profissional de Apoio',
+                        occurred_at: '2026-10-15T11:00:00+01:00',
+                        note: 'Sem horário este mês.',
+                        to_status_label: null,
+                        detail: 'O pedido continua aberto a quem mais acompanha o aluno com a responsabilidade pedida.',
+                    },
+                ],
+            }),
+        });
+
+        const events = wrapper.findAll('[data-testid="request-event"]');
+        expect(events[1].text()).toContain('Profissional de Apoio');
+        expect(events[1].text()).toContain('Sem horário este mês.');
+        expect(events[1].get('[data-testid="request-event-detail"]').text()).toContain('continua aberto');
+        expect(events[0].find('[data-testid="request-event-detail"]').exists()).toBe(false);
+    });
 });

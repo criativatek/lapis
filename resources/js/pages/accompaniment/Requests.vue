@@ -93,6 +93,7 @@ function emptyDescription(): string {
                         <span class="rounded-full border px-2 py-0.5 font-medium" :class="PHASES[row.phase].tone" data-testid="request-phase">{{ PHASES[row.phase].label }}</span>
                         <span class="text-muted-foreground">{{ row.status_label }}</span>
                         <span v-if="row.awaiting_me" class="font-medium text-amber-800 dark:text-amber-300">· Espera uma ação sua</span>
+                        <span v-if="row.declined_by_me" class="text-muted-foreground" data-testid="request-declined">· Indicou indisponibilidade</span>
                         <span v-if="row.deadline" class="rounded-full border px-2 py-0.5 font-medium" :class="DEADLINE_TONES[row.deadline.state]" data-testid="request-deadline">{{
                             row.deadline.label
                         }}</span>

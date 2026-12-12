@@ -166,14 +166,17 @@ class CollaborationRequestDeadlinesTest extends TestCase
     }
 
     #[Test]
-    public function a_holder_who_no_longer_accompanies_cannot_cancel_like_any_other_action(): void
+    public function a_holder_who_no_longer_accompanies_can_still_cancel_but_not_answer(): void
     {
         $request = $this->sendRequest($this->teacher, $this->school, $this->student, $this->requestPayload($this->class, ['recipient_type' => 'accompaniers']));
         $this->act($this->support, $this->school, $request, 'accept')->assertRedirect();
 
         $this->inTenant($this->school, fn () => $this->supporting->forceFill(['ends_on' => '2026-10-14', 'ended_at' => now()])->save());
 
-        $this->act($this->support, $this->school, $request, 'cancel_commitment', ['note' => 'Motivo fictício.'])->assertForbidden();
+        // Decisão E14-7 (0.241.0): pode ainda cancelar o compromisso, e só isso. A matriz
+        // completa está em CollaborationRequestResponsibilityTest.
+        $this->act($this->support, $this->school, $request, 'answer', ['note' => 'Resposta fictícia.'])->assertForbidden();
+        $this->act($this->support, $this->school, $request, 'cancel_commitment', ['note' => 'Motivo fictício.'])->assertRedirect();
     }
 
     // ------------------------------------------------------------ alterar o prazo

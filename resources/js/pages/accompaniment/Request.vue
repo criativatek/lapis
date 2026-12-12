@@ -232,7 +232,7 @@ function print(): void {
             </form>
         </section>
 
-        <p v-else-if="request.blocked_reason" class="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground print:hidden" data-testid="request-blocked">
+        <p v-if="request.blocked_reason" class="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm text-muted-foreground print:hidden" data-testid="request-blocked">
             {{ request.blocked_reason }}
         </p>
 
@@ -245,6 +245,7 @@ function print(): void {
                         <span class="text-muted-foreground"> · {{ event.actor }} · {{ dateTime(event.occurred_at) }}</span>
                     </p>
                     <p v-if="event.note" class="whitespace-pre-line text-muted-foreground">{{ event.note }}</p>
+                    <p v-if="event.detail" class="text-xs text-muted-foreground" data-testid="request-event-detail">{{ event.detail }}</p>
                 </li>
             </ol>
         </section>
