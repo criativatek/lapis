@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EndDueClassSubstitutions;
 use App\Http\Middleware\EnsureAccountIsOperational;
 use App\Http\Middleware\EnsurePlatformAdmin;
 use App\Http\Middleware\EnsureSupportTechnician;
@@ -35,6 +36,9 @@ return Application::configure(basePath: dirname(__DIR__))
             // Before ResolveOrganization: a deactivated account is shown the door
             // rather than given a tenant.
             EnsureUserIsActive::class,
+            // Antes de qualquer leitura de `class_teachers`: uma substituição cujo fim efetivo
+            // já passou perde a ligação aqui, mesmo que o agendador não tenha corrido.
+            EndDueClassSubstitutions::class,
             ResolveOrganization::class,
             // After ResolveOrganization: needs the resolved tenant (if any) to
             // check whether IT is in closure, on top of the account itself.

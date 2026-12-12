@@ -45,6 +45,9 @@ class ClassReassignmentController extends Controller
         // página; uma turma que ficou sem professor antes de o histórico existir não mostra
         // nada. É uma leitura informativa: não dá nem tira acesso a ninguém.
         $previous = $this->teachingHistory->lastTeachersOf($classes->modelKeys());
+        // O histórico fica completo enquanto a turma existir: além de quem a lecionou por
+        // último, o responsável vê todos os períodos, por ordem.
+        $timelines = $this->teachingHistory->timelinesOf($classes->modelKeys(), $organization->timezone);
 
         return Inertia::render('classes/reassignment/Index', [
             'classes' => $classes->map(fn (SchoolClass $class): array => [
@@ -59,6 +62,7 @@ class ClassReassignmentController extends Controller
                         : null,
                     'until' => $period->ended_at?->copy()->setTimezone($organization->timezone)->toDateString(),
                 ], $previous[(int) $class->getKey()] ?? []),
+                'history' => $timelines[(int) $class->getKey()] ?? [],
             ]),
             'members' => $organization->members()->get()->map(fn (User $member): array => [
                 'id' => $member->getKey(),

@@ -66,6 +66,20 @@ class ClassTeachingHistory
         return $this->during($this->startReason, $reason, $by, $operation);
     }
 
+    /**
+     * Corre `$operation` dizendo as duas razões de uma vez — para uma mudança de papel, que
+     * fecha um período e abre outro (passar a titular, ficar em passagem de testemunho).
+     *
+     * @template TReturn
+     *
+     * @param  Closure(): TReturn  $operation
+     * @return TReturn
+     */
+    public function changing(ClassTeachingEndReason $end, ClassTeachingStartReason $start, ?User $by, Closure $operation): mixed
+    {
+        return $this->during($start, $end, $by, $operation);
+    }
+
     /** A ligação foi criada: começa um período. */
     public function opened(ClassTeacher $pivot): void
     {
@@ -110,8 +124,9 @@ class ClassTeachingHistory
     {
         $now = Carbon::now();
 
-        $this->close($pivot, ClassTeachingEndReason::RoleChanged, $this->actorId, $now);
-        $this->open($pivot, ClassTeachingStartReason::RoleChanged, $this->actorId, $now);
+        // Sem razão dita pelo caminho, é só «o papel mudou».
+        $this->close($pivot, $this->endReason ?? ClassTeachingEndReason::RoleChanged, $this->actorId, $now);
+        $this->open($pivot, $this->startReason ?? ClassTeachingStartReason::RoleChanged, $this->actorId, $now);
     }
 
     /**
@@ -155,6 +170,46 @@ class ClassTeachingHistory
         }
 
         return $latest;
+    }
+
+    /**
+     * O histórico completo da responsabilidade por cada turma, do período mais antigo ao mais
+     * recente, pronto a mostrar ao responsável da organização: quem, com que papel, de quando
+     * a quando e porquê. Fica completo enquanto a turma existir. Uma conta encerrada e
+     * anonimizada já não identifica ninguém: sai sem nome.
+     *
+     * Só para turmas que o chamador já filtrou pela organização — é dele o isolamento.
+     *
+     * @param  array<int, int|string>  $classIds
+     * @return array<int, list<array{name: string|null, role: string, started_on: string, ended_on: string|null, start_reason: string, end_reason: string|null}>> por id de turma
+     */
+    public function timelinesOf(array $classIds, string $timezone): array
+    {
+        if ($classIds === []) {
+            return [];
+        }
+
+        $timelines = [];
+
+        $periods = ClassTeachingPeriod::query()
+            ->whereIn('class_id', $classIds)
+            ->with('user')
+            ->orderBy('started_at')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($periods as $period) {
+            $timelines[(int) $period->class_id][] = [
+                'name' => $period->user !== null && $period->user->anonymized_at === null ? $period->user->name : null,
+                'role' => $period->roleLabel(),
+                'started_on' => $period->started_at->copy()->setTimezone($timezone)->toDateString(),
+                'ended_on' => $period->ended_at?->copy()->setTimezone($timezone)->toDateString(),
+                'start_reason' => $period->start_reason->label(),
+                'end_reason' => $period->end_reason?->label(),
+            ];
+        }
+
+        return $timelines;
     }
 
     private function open(ClassTeacher $pivot, ClassTeachingStartReason $reason, ?int $by, Carbon $now): void

@@ -316,16 +316,18 @@ Nenhuma destas ideias está especificada nem aprovada.
 
 ### 2.4 Perguntas em aberto — Por decidir
 
-- **Em que categoria cai cada tipo de dado existente.** As quatro categorias de
-  2.1 ainda não estão atribuídas a notas privadas das aulas, caderno da turma,
-  comentários nos elementos de avaliação, registos pedagógicos, caracterização e
-  medidas.
-- **Substituição temporária:** que papel tem o substituto na turma, o que
-  acontece ao acesso do titular durante a ausência, e como termina.
-- **Quem inicia e quem autoriza** uma substituição numa instituição, dado que
-  hoje a pertença à organização não tem papéis além do responsável.
-- **Regresso do titular:** o que lhe é mostrado do período de ausência, e se o
-  substituto mantém algum acesso depois.
+- **Em que categoria cai cada tipo de dado existente.** *Respondido para os
+  dados da turma (2.7):* a classificação está em
+  [domain-model.md §12.5](domain-model.md). Ficam por decidir os dois pontos lá
+  assinalados (rascunhos de relatórios e planeamento da turma).
+- **Substituição temporária:** *respondido (2.7).* O substituto tem as
+  permissões de quem leciona sem ser titular, o titular mantém a titularidade e
+  o acesso, e a substituição termina por ato expresso ou no fim efetivo marcado.
+- **Quem inicia e quem autoriza** uma substituição numa instituição:
+  *respondido (2.7)* — o responsável da organização. A delegação continua por
+  decidir (4.6).
+- **Regresso do titular:** o que lhe é mostrado do período de ausência. O
+  substituto não mantém acesso depois do fim (2.7).
 - **Transmissão entre contas pessoais:** a exportação pessoal é por professor e
   não por turma, e o restauro é aditivo, exige plano Pro e não atribui autoria a
   quem importa. Uma transmissão por turma é um pacote novo, uma variante da
@@ -346,9 +348,9 @@ Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
 | Tema | Onde está hoje | Relevância |
 |---|---|---|
 | Reatribuição de turmas | [membership-lifecycle.md](membership-lifecycle.md) («Class reassignment»), página «Turmas a Reatribuir» | Já existe para turmas que ficaram sem professor quando um membro sai ou é removido. É um estado derivado, definitivo, e não cobre a ausência temporária nem o regresso. Desde a 0.240.0 (aplicação pontual de 2.6), a ligação removida deixa um período terminado no histórico da responsabilidade pela turma, e a página diz ao responsável quem lecionava a turma e até quando. |
-| Papéis na turma | Titular, coprofessor, observador | Base provável para o acesso de um substituto. |
+| Papéis na turma | Titular, coprofessor, observador | São a base do acesso de um substituto (o de quem leciona sem ser titular) e de quem fica em passagem de testemunho (só consulta) — ver 2.7. |
 | Lembretes pessoais das aulas (antes «Notas privadas») | Issue #76, resolvida na 0.203.0; [domain-model.md §10.6](domain-model.md) | Cada professor tem os seus, e só ele os lê; a reatribuição da turma não os transfere. Resolvido independentemente da substituição (ponto 9 de 2.1): um substituto não recebe os lembretes do titular. |
-| Dados reservados ao autor | Caderno da turma, sessões das «Outras atividades», sequências, especificação da greve, comentários nos elementos | Já são do autor; falta decidir o que acontece a cada um numa substituição. |
+| Dados reservados ao autor | Caderno da turma, lembretes pessoais das aulas, sessões das «Outras atividades», sequências, causa de uma aula não realizada | São do autor e não passam ao substituto (2.7; [domain-model.md §12.5](domain-model.md)). |
 | Exportação e restauro pessoais | [backup-schema.md](backup-schema.md), [data-import.md](data-import.md) | O mecanismo mais próximo de uma transmissão entre contas; lacunas conhecidas nas issues #61 e #66. |
 | Partilha de configuração | «Partilhar / Importar configuração» (Pro) | Precedente de um pacote transmitido entre contas, limitado a configuração e sem dados de alunos. |
 | Documentos da turma | [reports-class-documents.md](reports-class-documents.md), «Preparar reunião» | Material de consulta já gerável por turma; ponto de partida para a síntese de transição. |
@@ -386,6 +388,56 @@ responsabilidade por uma turma. O histórico anterior a esta aplicação não fo
 reconstruído. As propostas correspondentes, redigidas para decisão, estão em
 [articulacao-e-continuidade-decisoes.md](articulacao-e-continuidade-decisoes.md)
 (E15-1 a E15-8).
+
+### 2.7 Aplicação: substituição de docentes numa instituição — Implementado
+
+Aplica as decisões de 2026-12-12 sobre a substituição temporária e definitiva
+(pontos 1 a 5, 7 e 8 de 2.1), só no modelo institucional.
+
+- **Quem.** O responsável da organização inicia, altera e termina, numa página
+  própria («Substituições», junto da Equipa). Não depende do professor ausente.
+  Gerir quem leciona uma turma não a abre a quem gere: a página mostra a turma,
+  a disciplina, o ano, quem lhe está ligado, com que papel e as datas — nunca o
+  que a turma contém.
+- **Substituição temporária.** O substituto passa a lecionar a turma, com as
+  permissões que já existiam para quem a leciona sem ser titular; não foram
+  criadas permissões nem papéis. **O titular mantém a titularidade e o acesso.**
+  O substituto é distinto de um coprofessor: aparece como «Substituto(a)» a quem
+  leciona a turma e ao responsável, e lê, no topo da turma, quem substitui e até
+  quando.
+- **Fim previsto e fim efetivo.** O fim previsto é informação: gera uma pendência
+  para o responsável e nunca retira acesso. O fim efetivo é o **último dia de
+  acesso**, inclusivo, no dia civil da organização, e pode marcar-se com
+  antecedência; no dia seguinte o acesso cessa, **mesmo que nenhuma tarefa
+  agendada corra**. O responsável pode terminar de imediato, e o próprio
+  substituto pode sair.
+- **Substituição definitiva.** Numa turma que tem professor, o responsável passa
+  a titularidade a outro membro. O anterior titular sai da turma ou fica com
+  **acesso só de consulta, delimitado**, para a passagem de testemunho: nasce
+  com o último dia marcado, o responsável pode prorrogá-lo ou terminá-lo, e
+  cessa pela mesma garantia. «Turmas a reatribuir» continua a ser o caminho das
+  turmas sem professor.
+- **Autoria e privacidade.** A substituição não altera a autoria de nada. O
+  substituto lê e escreve o que é da turma; o que é pessoal de cada professor
+  (lembretes das aulas, caderno da turma, sequências, outras atividades, a causa
+  de uma aula não realizada) não passa. A classificação por tipo de dado está em
+  [domain-model.md §12.5](domain-model.md).
+- **Histórico.** Tudo fica no histórico da responsabilidade pela turma (2.6), com
+  razões próprias, e o responsável lê-o completo, por ordem, enquanto a turma
+  existir; uma conta encerrada e anonimizada aparece sem nome. A auditoria guarda
+  só identificadores e datas.
+
+Ver [membership-lifecycle.md](membership-lifecycle.md) («Substituições») e
+[domain-model.md §2.2](domain-model.md).
+
+Continuam por decidir ou por implementar: a substituição com início numa data
+futura (hoje começa no próprio dia); a delegação da competência do responsável; o
+regresso do titular e a vista do período de ausência; a síntese de passagem de
+testemunho; a transmissão de uma turma entre contas pessoais; e **o planeamento
+pedagógico da turma** como informação institucional distinta do planeamento
+pessoal — as sequências de aulas são modelos por disciplina e ano, sem ligação a
+uma turma, e continuam pessoais; a proposta está em
+[domain-model.md §12.5](domain-model.md).
 
 ---
 

@@ -386,6 +386,8 @@ class ClassArchiveLifecycleTest extends TestCase
             // O histórico da responsabilidade pela turma: memória de
             // `class_teachers`, sai com a turma como ela.
             'class_teaching_periods',
+            // As substituições explicam ligações de `class_teachers` e saem com a turma, como elas.
+            'class_substitutions',
             'calendar_event_school_class',
             'correction_imports',
             // A marca de «esta ocorrência foi eliminada de propósito»: a

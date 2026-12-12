@@ -40,6 +40,7 @@ use App\Http\Controllers\ClassProfileMigrationController;
 use App\Http\Controllers\ClassReassignmentController;
 use App\Http\Controllers\ClassStatisticsAnalysisController;
 use App\Http\Controllers\ClassStatisticsController;
+use App\Http\Controllers\ClassSubstitutionController;
 use App\Http\Controllers\ClassSynopsisExportController;
 use App\Http\Controllers\CollaborationRequestController;
 use App\Http\Controllers\ConfigurationSharingController;
@@ -476,6 +477,18 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // Must precede `classes/{class}` so "reassignment" is not consumed as a class ULID.
         Route::get('classes/reassignment', [ClassReassignmentController::class, 'index'])->name('classes.reassignment.index');
         Route::post('classes/reassignment/{class}/assign', [ClassReassignmentController::class, 'assign'])->name('classes.reassignment.assign');
+
+        // Substituições de docentes e passagem de titularidade (product-direction §2.7): do
+        // responsável da organização, que aqui gere quem leciona sem abrir as turmas dos
+        // colegas. Também antes de `classes/{class}`, pela mesma razão. A última rota é da
+        // própria pessoa: sair da substituição em que está.
+        Route::get('classes/substitutions', [ClassSubstitutionController::class, 'index'])->name('classes.substitutions.index');
+        Route::get('classes/substitutions/{class}', [ClassSubstitutionController::class, 'show'])->name('classes.substitutions.show');
+        Route::post('classes/substitutions/{class}', [ClassSubstitutionController::class, 'store'])->name('classes.substitutions.store');
+        Route::post('classes/substitutions/{class}/transfer', [ClassSubstitutionController::class, 'transfer'])->name('classes.substitutions.transfer');
+        Route::put('classes/substitutions/{class}/{substitution}', [ClassSubstitutionController::class, 'update'])->name('classes.substitutions.update');
+        Route::delete('classes/substitutions/{class}/{substitution}', [ClassSubstitutionController::class, 'destroy'])->name('classes.substitutions.destroy');
+        Route::delete('classes/{class}/substitution', [ClassSubstitutionController::class, 'withdraw'])->name('classes.substitution.withdraw');
     });
 
     // "Configurar horários" — the front door onto BOTH ways a teacher sets up

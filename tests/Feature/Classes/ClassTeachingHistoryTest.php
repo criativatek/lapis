@@ -292,8 +292,9 @@ class ClassTeachingHistoryTest extends TestCase
         $this->travelTo(Carbon::parse('2027-02-01 09:30:00', 'Europe/Lisbon'));
 
         // Nenhum caminho do produto muda o papel hoje; se um o fizer, o histórico acompanha.
-        app(ClassTeachingHistory::class)->starting(
-            ClassTeachingStartReason::Other,
+        app(ClassTeachingHistory::class)->changing(
+            ClassTeachingEndReason::RoleChanged,
+            ClassTeachingStartReason::RoleChanged,
             $owner,
             fn () => app(CurrentOrganization::class)->runFor(
                 $organization,

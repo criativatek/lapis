@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useForm } from '@inertiajs/vue3';
+import { Link, useForm } from '@inertiajs/vue3';
 import { ArrowLeftRight, Mail, UserMinus, X } from '@lucide/vue';
 import { ref } from 'vue';
 import Heading from '@/components/Heading.vue';
@@ -107,6 +107,15 @@ function submitTransferOwnership(member: Member): void {
 <template>
     <div class="mx-auto w-full max-w-3xl space-y-6 p-4">
         <Heading title="Equipa" description="Quem trabalha nesta organização, e quem ainda não respondeu ao convite." />
+
+        <nav aria-label="Turmas da organização" class="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <Link href="/classes/substitutions" class="inline-flex min-h-11 items-center underline-offset-4 hover:underline" data-testid="team-substitutions-link">
+                Substituições e titularidade das turmas
+            </Link>
+            <Link href="/classes/reassignment" class="inline-flex min-h-11 items-center underline-offset-4 hover:underline">
+                Turmas a reatribuir
+            </Link>
+        </nav>
 
         <!-- Membros -->
         <section class="space-y-3 rounded-lg border border-border p-4">

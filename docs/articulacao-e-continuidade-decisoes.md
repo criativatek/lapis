@@ -33,10 +33,10 @@ Decisões do responsável do produto, sobre as propostas deste documento.
 
 | Ponto | Decisão |
 |---|---|
-| **E15-1** | **Aprovada com ajustamento.** Substituição temporária: o titular mantém a titularidade; reutilizam-se as permissões existentes, mas o **substituto é distinto do coprofessor**. O fim previsto é uma pendência; o **fim efetivo é a cessação dos acessos** do substituto, e pode marcar-se com antecedência. |
-| **E15-2** | **Aprovada com ajustamento.** Substituição definitiva, com um **acesso temporário e delimitado** do anterior titular para a passagem de testemunho. |
-| **E15-3** | **Aprovada.** |
-| **E15-4** | **Aprovada com ajustamento.** Distingue-se o **planeamento pessoal** do **planeamento pedagógico institucional da turma**; a continuidade não depende da disponibilidade do professor ausente; a privacidade, a autoria e a titularidade preservam-se. |
+| **E15-1** | **Aprovada com ajustamento.** Substituição temporária: o titular mantém a titularidade; reutilizam-se as permissões existentes, mas o **substituto é distinto do coprofessor**. O fim previsto é uma pendência; o **fim efetivo é a cessação dos acessos** do substituto, e pode marcar-se com antecedência. Implementada na 0.243.0 (sem início em data futura). |
+| **E15-2** | **Aprovada com ajustamento.** Substituição definitiva, com um **acesso temporário e delimitado** do anterior titular para a passagem de testemunho. Implementada na 0.243.0. |
+| **E15-3** | **Aprovada.** Implementada na 0.243.0 (a delegação fica por fazer). |
+| **E15-4** | **Aprovada com ajustamento.** Distingue-se o **planeamento pessoal** do **planeamento pedagógico institucional da turma**; a continuidade não depende da disponibilidade do professor ausente; a privacidade, a autoria e a titularidade preservam-se. Na 0.243.0: classificação dos dados da turma e garantia de que nada pessoal passa ao substituto; a distinção do planeamento fica por fazer. |
 | **E15-5** | **Aprovada.** |
 | **E15-6** | **Aprovada.** |
 | **E15-7** | **Aprovada, por fases.** A transmissão estruturada entre contas pessoais depende de enquadramento próprio. |
