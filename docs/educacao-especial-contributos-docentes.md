@@ -157,3 +157,53 @@ dos planos e só se abre por concessão.
 Do contributo ficam por fazer: os contactos dos encarregados de educação (proposta em §10.20), as terapias e
 intervenções técnicas (só preparadas), os avisos ativos de revisão, a consulta de documentos oficiais e os
 relatórios de diagnóstico (fora desta fase) e o assistente especializado (evolução futura).
+
+---
+
+## Contributo 2 — validação experimental (recebido a 2026-12-12)
+
+Dificuldades encontradas por uma professora de Educação Especial em validação experimental do módulo
+«Educação Especial e Inclusão», numa conta pessoal, ao usá-lo no seu trabalho.
+
+### 2.1 Contributo
+
+1. **Responsabilidades múltiplas.** O mesmo profissional pode ter mais de uma responsabilidade para com o
+   mesmo aluno — por exemplo, coadjuvação e apoio direto. A aplicação só deixava escolher uma por
+   acompanhamento, o que levava a pensar em criar dois acompanhamentos do mesmo aluno.
+2. **Perda de texto por guardar.** Ao escrever num formulário da área e carregar em «Novidades», a página
+   mudou sem aviso e o texto perdeu-se.
+3. **Horários e apoios.** Marcar um apoio a um aluno acompanhado que não tem turma com a professora não era
+   intuitivo: o diálogo é o das «outras atividades» do Horário geral, e o título, a descrição e a ordem dos
+   campos escondiam essa possibilidade.
+4. **Medidas e adaptações.** O separador lista as medidas, mas não deixava começar uma: era preciso saber
+   que o registo se faz na ficha de cada aluno.
+
+### 2.2 Decisões do responsável do produto (2026-12-12)
+
+As quatro intervenções foram aprovadas.
+
+1. **Responsabilidades múltiplas no mesmo acompanhamento** (por exemplo, coadjuvação e apoio direto). Nunca
+   obrigar a criar dois acompanhamentos do mesmo aluno. Distinguir as responsabilidades do profissional das
+   **modalidades dos apoios**. Avaliar o efeito nos pedidos de colaboração, nos profissionais competentes,
+   nos horários, nas pendências, nas salvaguardas e no restauro. Preservar os dados e os históricos.
+2. **Proteção de alterações por guardar** nos formulários de Educação Especial e Inclusão, reutilizando o
+   mecanismo que já existe noutras áreas. Não criar um mecanismo paralelo.
+3. **Diálogo de apoios adaptado** quando aberto a partir de Educação Especial e Inclusão, para ser intuitivo
+   criar apoios de alunos acompanhados sem turma. Reutilizar o mecanismo existente.
+4. **«Medidas e adaptações» com uma ação para registar uma medida por aluno**, reutilizando o formulário da
+   ficha individual.
+
+As sugestões de docentes tratam-se em intervenções próprias, sem alterar planos nem concessões.
+
+### 2.3 Implementação
+
+| Dificuldade | Resposta | Onde |
+|---|---|---|
+| 1. Responsabilidades múltiplas | Em curso. | — |
+| 2. Perda de texto por guardar | A guarda de alterações por guardar das Aulas e Sumários (`useUnsavedChangesGuard`) e o seu diálogo «Tens alterações por guardar» passam a servir a aplicação inteira: cada formulário da área regista-se (`useUnsavedForms`) e uma só guarda, no esqueleto da aplicação, responde por todos. Sair com um formulário mexido — por uma ligação ou menu (incluindo «Novidades», o seletor de organização e o menu do telemóvel), pelo «voltar» do browser, ou fechando ou recarregando o separador — pergunta primeiro; fechar um diálogo ou cancelar uma edição com texto mexido também. Um formulário intacto não avisa; depois de gravar, também não. | [domain-model §10.12](domain-model.md) («Alterações por guardar») |
+| 3. Horários e apoios | Aberto de «Horários e apoios», de «Apoios por agendar» ou da ficha do aluno («Marcar apoio»), o diálogo apresenta-se como «Novo apoio»: os alunos que a professora acompanha vêm primeiro, à vista e com um toque cada — tenham ou não turma com ela —, depois a modalidade do apoio, o dia e as horas, o local e a vigência; o que é do Horário geral (nome no horário, turma, numeração) fica em «Mais opções», com o nome já preenchido. É o mesmo componente, com o mesmo pedido e as mesmas regras; no Horário geral o diálogo não mudou. | [domain-model §10.12](domain-model.md) («O diálogo dos apoios») |
+| 4. Medidas e adaptações | O separador tem a ação «Registar medida»: escolhe-se o aluno entre os acompanhados hoje (com um só, vai direto) e abre-se o formulário de sempre, o das medidas da ficha do aluno, que volta ao separador depois de gravar. Quem pode registar continua a ser decidido pelo servidor. | [domain-model §10.14](domain-model.md) («Onde se regista») |
+
+### 2.4 Estado (2026-12-12)
+
+As dificuldades 2, 3 e 4 estão implementadas nesta versão. A dificuldade 1 está em curso.
