@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
+import ResponsibilityChecklist from '@/components/accompaniment/ResponsibilityChecklist.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -8,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 export type Props = {
-    accompaniment: { ulid: string; responsibility: string; starts_on: string; ends_on: string | null };
+    accompaniment: { ulid: string; responsibilities: string[]; starts_on: string; ends_on: string | null };
     responsibilities: { value: string; label: string }[];
     area: { organization: boolean };
 };
@@ -16,7 +17,7 @@ export type Props = {
 const props = defineProps<Props>();
 
 const form = useForm({
-    responsibility: props.accompaniment.responsibility,
+    responsibilities: [...props.accompaniment.responsibilities],
     starts_on: props.accompaniment.starts_on,
     ends_on: props.accompaniment.ends_on ?? '',
 });
@@ -30,18 +31,12 @@ function submit(): void {
     <Head title="Condições do acompanhamento" />
 
     <div class="mx-auto w-full max-w-2xl space-y-2 p-4">
-        <PageHeader title="Condições do acompanhamento" description="Responsabilidade, início e fim previsto." />
+        <PageHeader title="Condições do acompanhamento" description="Responsabilidades, início e fim previsto." />
 
         <AccompanimentTabs current="students" :area="area" />
 
         <form class="space-y-6" @submit.prevent="submit">
-            <div class="grid gap-2">
-                <Label for="responsibility">Responsabilidade</Label>
-                <select id="responsibility" v-model="form.responsibility" class="h-11 w-full rounded-md border border-border bg-transparent px-3 text-sm">
-                    <option v-for="option in responsibilities" :key="option.value" :value="option.value">{{ option.label }}</option>
-                </select>
-                <InputError :message="form.errors.responsibility" />
-            </div>
+            <ResponsibilityChecklist v-model="form.responsibilities" :options="responsibilities" :error="form.errors.responsibilities" />
 
             <div class="grid gap-4 sm:grid-cols-2">
                 <div class="grid gap-2">
@@ -57,11 +52,12 @@ function submit(): void {
             </div>
 
             <p class="text-xs text-muted-foreground">
+                Retirar uma responsabilidade não termina o acompanhamento: o profissional deixa só de receber os pedidos de colaboração dirigidos a essa responsabilidade.
                 Um fim anterior a hoje termina o acompanhamento. Encurtar a vigência retira o acesso no pedido seguinte; o histórico fica guardado.
             </p>
 
             <div class="flex flex-wrap gap-2">
-                <Button type="submit" class="min-h-11" :disabled="form.processing">Guardar</Button>
+                <Button type="submit" class="min-h-11" :disabled="form.processing || form.responsibilities.length === 0">Guardar</Button>
                 <Button as-child variant="ghost" class="min-h-11"><Link href="/acompanhamento">Voltar</Link></Button>
             </div>
         </form>

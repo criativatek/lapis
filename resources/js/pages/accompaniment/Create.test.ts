@@ -58,6 +58,7 @@ describe('accompaniment/Create', () => {
         const wrapper = mount(Create, { props: props() });
 
         await wrapper.find('input[value="new"]').setValue(true);
+        await wrapper.find('input[type="checkbox"][value="direct_support"]').setValue(true);
 
         expect(wrapper.text()).toContain('Só o pseudónimo');
         expect(wrapper.text()).toContain('Iniciais');
@@ -114,7 +115,49 @@ describe('accompaniment/Create', () => {
         expect(submit().attributes('disabled')).toBeDefined();
 
         await wrapper.find('select[aria-label="Profissional"]').setValue('7');
+        // Still nothing chosen as a responsibility: at least one is required.
+        expect(submit().attributes('disabled')).toBeDefined();
+
+        await wrapper.find('input[type="checkbox"][value="tutoring"]').setValue(true);
         expect(submit().attributes('disabled')).toBeUndefined();
+    });
+
+    it('offers the responsibilities as checkboxes, none preselected, and sends the list in the vocabulary order', async () => {
+        const wrapper = mount(Create, { props: props() });
+        const boxes = wrapper.findAll('[data-testid="responsibility-checklist"] input[type="checkbox"]');
+
+        expect(boxes.map((box) => box.attributes('value'))).toEqual(['direct_support', 'tutoring']);
+        expect(boxes.every((box) => !(box.element as HTMLInputElement).checked)).toBe(true);
+        expect(wrapper.find('#responsibility').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="responsibility-required"]').exists()).toBe(true);
+
+        await wrapper.find('input[type="checkbox"][value="tutoring"]').setValue(true);
+        await wrapper.find('input[type="checkbox"][value="direct_support"]').setValue(true);
+
+        expect(mocks.forms[0].responsibilities).toEqual(['direct_support', 'tutoring']);
+        expect(wrapper.find('[data-testid="responsibility-required"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="responsibility-checklist"] label').classes()).toContain('min-h-11');
+        expect(wrapper.text()).toContain('A modalidade de cada apoio escolhe-se no próprio apoio');
+    });
+
+    it('points to the existing accompaniment instead of creating a second one for the same professional and student', async () => {
+        const wrapper = mount(Create, {
+            props: props({ selectedClass: 'c-1', students: [{ ulid: 's-1', identification: 'Aluno Fictício', pseudonym: 'ALU-AB12', class_number: 3 }] }),
+        });
+
+        expect(wrapper.find('[data-testid="existing-accompaniment"]').exists()).toBe(false);
+
+        mocks.forms[0].errors = {
+            student: 'Este profissional já acompanha este aluno nesse período.',
+            existing_accompaniment: '01JEXISTINGACCOMPANIMENT00',
+        };
+        await wrapper.vm.$nextTick();
+
+        const link = wrapper.find('[data-testid="existing-accompaniment"] a');
+
+        expect(link.text()).toContain('Acrescentar a responsabilidade ao acompanhamento existente');
+        expect(link.attributes('href')).toBe('/acompanhamento/01JEXISTINGACCOMPANIMENT00/condicoes');
+        expect(link.classes()).toContain('min-h-11');
     });
 
     it('submits to the one creation route', async () => {

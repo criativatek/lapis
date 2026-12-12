@@ -2134,7 +2134,10 @@ class GenerateDataExport
                     'pseudonym_code' => $student->pseudonym_code,
                     'display_name' => $identifiable ? $student->identity?->display_name : null,
                 ],
+                // The principal one (the first of the list) — kept for readers of a backup ≤44.
                 'responsibility' => $accompaniment->responsibility->value,
+                // Schema v45 — every responsibility of the accompaniment, in the vocabulary's order.
+                'responsibilities' => $accompaniment->responsibilityValues(),
                 'starts_on' => $accompaniment->starts_on->toDateString(),
                 'ends_on' => $accompaniment->ends_on?->toDateString(),
                 'ended_at' => $accompaniment->ended_at?->toIso8601String(),

@@ -35,7 +35,7 @@ export type Props = {
     instrument?: { title: string; applied_on: string } | null;
     kinds: Option[];
     responsibilities: Option[];
-    holders: { name: string; responsibility: string; responsibility_label: string }[];
+    holders: { name: string; responsibilities: string[]; responsibility_label: string }[];
     members: { id: number; name: string }[];
     today: string;
     area: { organization: boolean };
@@ -66,11 +66,11 @@ function shortDate(value: string): string {
 
 /** Quem receberá um pedido à «responsabilidade competente», com a escolha feita. */
 const reached = computed(() =>
-    props.holders.filter((holder) => form.recipient_responsibility === '' || holder.responsibility === form.recipient_responsibility),
+    props.holders.filter((holder) => form.recipient_responsibility === '' || holder.responsibilities.includes(form.recipient_responsibility)),
 );
 
 /** Só as responsabilidades que alguém (além de quem pede) detém hoje. */
-const heldResponsibilities = computed(() => props.responsibilities.filter((option) => props.holders.some((holder) => holder.responsibility === option.value)));
+const heldResponsibilities = computed(() => props.responsibilities.filter((option) => props.holders.some((holder) => holder.responsibilities.includes(option.value))));
 
 function submit(): void {
     form.transform((data) => ({

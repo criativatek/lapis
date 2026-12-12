@@ -244,7 +244,7 @@ final class CollaborationRequestAccess
             ->current()
             ->where('student_id', $request->student_id)
             ->where('user_id', '!=', $request->requester_id)
-            ->when($request->recipient_responsibility !== null, fn (Builder $query) => $query->where('responsibility', $request->recipient_responsibility?->value))
+            ->when($request->recipient_responsibility !== null, fn (Builder $query) => $query->holdingResponsibility((string) $request->recipient_responsibility?->value))
             ->pluck('user_id')
             ->map(fn ($id): int => (int) $id)
             ->unique();
@@ -544,14 +544,16 @@ final class CollaborationRequestAccess
             ->current()
             ->forProfessional($user)
             ->where('student_id', $request->student_id)
-            ->when($request->recipient_responsibility !== null, fn (Builder $query) => $query->where('responsibility', $request->recipient_responsibility?->value))
+            ->when($request->recipient_responsibility !== null, fn (Builder $query) => $query->holdingResponsibility((string) $request->recipient_responsibility?->value))
             ->exists();
     }
 
     /**
      * A subconsulta «o utilizador acompanha hoje o aluno do pedido, com a responsabilidade
      * pedida (ou qualquer uma, se o pedido não a indica)» — a mesma regra de
-     * `holdsResponsibility`, sobre `Accompaniment::scopeCurrent`.
+     * `holdsResponsibility`, sobre `Accompaniment::scopeCurrent`. Um acompanhamento pode ter
+     * várias responsabilidades: vale quando a pedida está ENTRE as suas
+     * (`Accompaniment::scopeHoldingResponsibility`).
      */
     private function holdingAccompaniment(User $user): \Illuminate\Database\Query\Builder
     {
@@ -562,7 +564,7 @@ final class CollaborationRequestAccess
             ->whereColumn('accompaniments.student_id', 'collaboration_requests.student_id')
             ->where(fn (Builder $responsibility) => $responsibility
                 ->whereNull('collaboration_requests.recipient_responsibility')
-                ->orWhereColumn('accompaniments.responsibility', 'collaboration_requests.recipient_responsibility'))
+                ->orWhere(fn (Builder $held) => $held->holdingResponsibilityColumn('collaboration_requests.recipient_responsibility')))
             ->toBase();
     }
 
@@ -578,7 +580,7 @@ final class CollaborationRequestAccess
             ->current()
             ->where('student_id', $student->getKey())
             ->where('user_id', '!=', $except->getKey())
-            ->when($responsibility !== null, fn (Builder $query) => $query->where('responsibility', $responsibility))
+            ->when($responsibility !== null, fn (Builder $query) => $query->holdingResponsibility((string) $responsibility))
             ->with('professional:id,name')
             ->orderBy('id')
             ->get();

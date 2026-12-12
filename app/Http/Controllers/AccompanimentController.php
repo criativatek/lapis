@@ -146,7 +146,7 @@ class AccompanimentController extends Controller
                 'ulid' => $accompaniment->ulid,
                 'student_ulid' => $current ? $student->ulid : null,
                 'identification' => $identifiable ? $student->identificationLabel() : $student->pseudonym_code,
-                'responsibility_label' => $accompaniment->responsibility->label(),
+                'responsibility_label' => $accompaniment->responsibilitiesLabel(),
                 'starts_on' => $accompaniment->starts_on->toDateString(),
                 'ends_on' => $accompaniment->ends_on?->toDateString(),
                 'state' => $accompaniment->ended_at !== null || ($accompaniment->ends_on !== null && $accompaniment->ends_on->toDateString() < $today)
@@ -249,12 +249,16 @@ class AccompanimentController extends Controller
             'identification_kind' => ['required_if:mode,new', 'nullable', Rule::in(['pseudonym', 'initials', 'name'])],
             'identification_text' => ['nullable', 'string', 'max:120'],
             'professional_id' => [$institutional ? 'required' : 'nullable', 'integer'],
-            'responsibility' => ['required', Rule::enum(AccompanimentResponsibility::class)],
+            // A LISTA de responsabilidades (uma ou mais). A chave antiga `responsibility` continua
+            // a ser aceite como lista de uma (páginas abertas antes da atualização).
+            'responsibilities' => ['required_without:responsibility', 'nullable', 'array', 'min:1', 'max:'.count(AccompanimentResponsibility::cases())],
+            'responsibilities.*' => ['distinct', Rule::enum(AccompanimentResponsibility::class)],
+            'responsibility' => ['required_without:responsibilities', 'nullable', Rule::enum(AccompanimentResponsibility::class)],
             'starts_on' => ['nullable', 'date'],
             'ends_on' => ['nullable', 'date', 'after_or_equal:starts_on'],
             'purpose' => ['nullable', 'string', 'max:1000'],
             'shared_note' => ['nullable', 'string', 'max:2000'],
-        ]);
+        ], ['responsibilities.required_without' => __('Escolha pelo menos uma responsabilidade.'), 'responsibilities.min' => __('Escolha pelo menos uma responsabilidade.')]);
 
         // Quem acompanha: numa instituição, o membro escolhido; numa conta
         // pessoal, sempre o próprio.
@@ -313,7 +317,7 @@ class AccompanimentController extends Controller
         return Inertia::render('accompaniment/Edit', [
             'accompaniment' => [
                 'ulid' => $accompaniment->ulid,
-                'responsibility_label' => $accompaniment->responsibility->label(),
+                'responsibility_label' => $accompaniment->responsibilitiesLabel(),
                 'purpose' => $accompaniment->purpose,
                 'shared_note' => $accompaniment->shared_note,
             ],

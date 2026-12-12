@@ -96,6 +96,9 @@ class WriteAccompaniments
                 'ended_by' => $detail['ended_at'] === null ? null : $actor->getKey(),
             ]);
             $accompaniment->save();
+            // Schema v45 — the whole list (a backup ≤44 has only the one above, which the
+            // model already wrote as its single line).
+            $accompaniment->syncResponsibilities($detail['responsibilities'] ?? [$detail['responsibility']]);
             $this->idsByUlid[(string) $row['ulid']] = (int) $accompaniment->getKey();
             $created++;
         }

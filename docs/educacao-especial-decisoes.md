@@ -267,3 +267,40 @@ Decisões do responsável do produto de 2026-12-10, aplicadas na 0.238.0; sínte
 16. **Reposição de versões anteriores e cifra das sínteses:** antes de voltar a uma versão anterior à cifra
     dos relatórios corre-se `lapis:reports-unseal`; as sínteses ficam cifradas, salvo com
     `--include-syntheses` — confirmar este percurso como o de reposição (§10.21).
+
+---
+
+## Adenda de 2026-12-12 — responsabilidades múltiplas
+
+Decisão do responsável do produto de 2026-12-12, a partir da utilização do módulo por docentes de Educação
+Especial. Aprovada; descrita em [domain-model.md](domain-model.md) §10.11.
+
+| # | Decisão |
+|---|---|
+| **R1** | **Várias responsabilidades no mesmo acompanhamento.** Um profissional acumula responsabilidades sobre o mesmo aluno — coadjuvação em sala **e** apoio direto, por exemplo. Passa a escolher **uma ou mais** no mesmo acompanhamento (caixas de verificação; pelo menos uma). Ninguém é obrigado a criar dois acompanhamentos do mesmo aluno por acumular responsabilidades. |
+| **R2** | **Responsabilidades não são modalidades.** As responsabilidades são do profissional para com o aluno; a modalidade (apoio individual, em grupo, intervenção em sala…) é de cada apoio do horário e escolhe-se lá. Uma não deriva da outra nem a restringe. |
+| **R3** | **Dados e históricos preservados.** Cada acompanhamento existente — vigente, terminado ou agendado — fica com a responsabilidade que tinha, como lista de uma. Nada se funde nem se apaga. |
+| **R4** | **Um acompanhamento por profissional e aluno, em cada período.** Um segundo acompanhamento do mesmo profissional ao mesmo aluno, no mesmo período, é recusado, e a recusa aponta para o que já existe, onde se acrescenta a responsabilidade. Sucessivos continuam a poder existir. Os que já existiam em duplicado (com responsabilidades diferentes) **não se fundem**: são histórias distintas e continuam a funcionar. |
+
+### O que decorre da decisão
+
+- **Apresentação.** Onde aparecia a responsabilidade aparecem todas, pela ordem fixa do vocabulário.
+- **Pedidos de colaboração.** Um pedido a uma responsabilidade chega a quem acompanha hoje o aluno com essa
+  responsabilidade **entre as suas**. Quem a perde por alteração das condições deixa de ser detentor dela,
+  mantendo o acompanhamento; «todos os detentores indicaram indisponibilidade» (E14-2) conta só quem a detém.
+- **«Sem apoio marcado»** (C3, adenda de 2026-12-09). Vale quando **alguma** das responsabilidades implica
+  sessões de apoio. A lista das que implicam não muda.
+- **Reatribuição.** O novo acompanhamento recebe todas as responsabilidades; nada muda nos apoios.
+- **Alterar as responsabilidades** é uma alteração das condições, auditada com as listas antes e depois
+  (códigos, sem texto). Retirar uma responsabilidade não termina o acompanhamento nem muda o acesso ao aluno.
+- **Acesso.** A relação «acompanha hoje» continua a ser a vigência do acompanhamento; não depende das
+  responsabilidades.
+- **Exportação pessoal e restauro.** O acompanhamento viaja com a lista (esquema v45); os ficheiros anteriores,
+  com uma só, restauram-se como antes.
+
+### Proposta por decidir
+
+1. **Reatribuir a quem já acompanha o aluno.** Hoje a reatribuição a um membro que já acompanha o aluno nesse
+   período é recusada, com a indicação de acrescentar as responsabilidades ao acompanhamento que ele já tem e
+   terminar o outro. Pode oferecer-se esse gesto num só passo («juntar as responsabilidades ao acompanhamento
+   de …»), mantendo os objetivos, as medidas e os registos de cada acompanhamento onde estão (§10.19).

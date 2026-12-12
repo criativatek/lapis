@@ -20,11 +20,18 @@ use Illuminate\Validation\ValidationException;
  * Cria um acompanhamento (E13, incremento C). A competência de o fazer
  * (AccompanimentPolicy::createOwn / ::assign) é verificada pelo CHAMADOR; aqui
  * garantem-se os factos: o profissional é membro da organização, a vigência faz
- * sentido, não há um acompanhamento igual já em curso e o limite de alunos do
- * plano (cada aluno conta UMA vez — Limits) continua a caber.
+ * sentido, o profissional ainda não tem um acompanhamento deste aluno nesse
+ * período e o limite de alunos do plano (cada aluno conta UMA vez — Limits)
+ * continua a caber.
  *
- * A auditoria nunca leva texto nem nomes: o acompanhamento, a responsabilidade e
- * ids.
+ * RESPONSABILIDADES (docs/domain-model.md §10.11): `responsibilities` é a lista (uma ou
+ * mais, nunca zero); a chave antiga `responsibility` continua a ser lida como uma lista
+ * de uma. Quem acumula responsabilidades sobre o mesmo aluno tem UM acompanhamento com
+ * várias — por isso um segundo acompanhamento do mesmo profissional ao mesmo aluno, no
+ * mesmo período, é recusado (`ExistingAccompaniment`), a apontar para o que já existe.
+ *
+ * A auditoria nunca leva texto nem nomes: o acompanhamento, as responsabilidades
+ * (códigos) e ids.
  *
  * Um aluno criado diretamente num acompanhamento (conta pessoal) nasce SEM
  * inscrição, turma, disciplina ou perfil de avaliação; a identificação é a
@@ -41,7 +48,7 @@ class CreateAccompaniment
     ) {}
 
     /**
-     * @param  array{responsibility: string, starts_on?: string|null, ends_on?: string|null, purpose?: string|null, shared_note?: string|null}  $data
+     * @param  array{responsibilities?: list<string>, responsibility?: string, starts_on?: string|null, ends_on?: string|null, purpose?: string|null, shared_note?: string|null}  $data
      */
     public function forExistingStudent(Organization $organization, Student $student, User $professional, User $assigner, array $data): Accompaniment
     {
@@ -61,7 +68,7 @@ class CreateAccompaniment
 
     /**
      * @param  array{kind: string, text?: string|null}  $identification  `kind`: pseudonym | initials | name
-     * @param  array{responsibility: string, starts_on?: string|null, ends_on?: string|null, purpose?: string|null, shared_note?: string|null}  $data
+     * @param  array{responsibilities?: list<string>, responsibility?: string, starts_on?: string|null, ends_on?: string|null, purpose?: string|null, shared_note?: string|null}  $data
      */
     public function forNewStudent(Organization $organization, array $identification, User $professional, User $assigner, array $data): Accompaniment
     {
@@ -101,8 +108,11 @@ class CreateAccompaniment
             throw ValidationException::withMessages(['ends_on' => __('O fim não pode ser anterior ao início.')]);
         }
 
+        $responsibilities = self::responsibilitiesFrom($data);
+
         $accompaniment = (new Accompaniment)->fill([
-            'responsibility' => AccompanimentResponsibility::from($data['responsibility']),
+            // A coluna antiga: a responsabilidade principal (a primeira da lista).
+            'responsibility' => AccompanimentResponsibility::from($responsibilities[0]),
             'starts_on' => $startsOn,
             'ends_on' => $endsOn,
             'purpose' => $this->nullIfBlank($data['purpose'] ?? null),
@@ -115,6 +125,7 @@ class CreateAccompaniment
             'user_id' => $professional->getKey(),
             'assigned_by' => $assigner->getKey(),
         ])->save();
+        $accompaniment->syncResponsibilities($responsibilities);
 
         // Sem texto nem nomes: só o tipo e os ids.
         $this->audit->record(
@@ -124,6 +135,7 @@ class CreateAccompaniment
             summary: __('Acompanhamento criado.'),
             properties: [
                 'responsibility' => $accompaniment->responsibility->value,
+                'responsibilities' => $accompaniment->responsibilityValues(),
                 'professional_id' => $professional->getKey(),
                 'student_id' => $student->getKey(),
                 'self_assigned' => $professional->is($assigner),
@@ -148,9 +160,33 @@ class CreateAccompaniment
     }
 
     /**
-     * Dois acompanhamentos iguais em simultâneo (mesmo profissional, mesmo aluno,
-     * mesma responsabilidade, vigências que se sobrepõem) são um engano, não uma
-     * situação: recusa-se. Sucessivos, ou com responsabilidades diferentes, não.
+     * A lista de responsabilidades do pedido: `responsibilities`, ou a chave antiga
+     * `responsibility` como lista de uma. Sem repetidas, pela ordem do vocabulário, e
+     * NUNCA vazia.
+     *
+     * @param  array<string, mixed>  $data
+     * @return non-empty-list<string>
+     */
+    public static function responsibilitiesFrom(array $data): array
+    {
+        $given = $data['responsibilities'] ?? (isset($data['responsibility']) ? [$data['responsibility']] : []);
+        $responsibilities = Accompaniment::normaliseResponsibilities(is_array($given) ? $given : [$given]);
+
+        if ($responsibilities === []) {
+            throw ValidationException::withMessages(['responsibilities' => __('Escolha pelo menos uma responsabilidade.')]);
+        }
+
+        return $responsibilities;
+    }
+
+    /**
+     * UM ACOMPANHAMENTO POR PROFISSIONAL E ALUNO, EM CADA PERÍODO. Quem acumula
+     * responsabilidades (coadjuvação e apoio direto, por exemplo) tem-nas no MESMO
+     * acompanhamento: um segundo, com vigência sobreposta, recusa-se — seja qual for a
+     * responsabilidade — e a recusa leva o acompanhamento que já existe, para a interface
+     * oferecer «acrescentar a responsabilidade». Sucessivos (sem sobreposição) continuam a
+     * poder existir. Os que já existiam em duplicado (criados antes desta regra) não são
+     * fundidos: continuam a funcionar, cada um com a sua história.
      *
      * @param  array<string, mixed>  $data
      */
@@ -163,14 +199,17 @@ class CreateAccompaniment
             ->notEnded()
             ->where('student_id', $student->getKey())
             ->where('user_id', $professional->getKey())
-            ->where('responsibility', $data['responsibility'])
             ->when($endsOn !== null, fn ($query) => $query->whereDate('starts_on', '<=', $endsOn))
             ->where(fn ($query) => $query->whereNull('ends_on')->orWhereDate('ends_on', '>=', $startsOn))
-            ->exists();
+            ->orderBy('id')
+            ->first();
 
-        if ($overlapping) {
+        if ($overlapping !== null) {
             throw ValidationException::withMessages([
-                'student' => __('Este profissional já acompanha este aluno com a mesma responsabilidade.'),
+                'student' => __('Este profissional já acompanha este aluno nesse período. Em vez de criar outro acompanhamento, acrescente a responsabilidade ao que já existe.'),
+                // O acompanhamento que já existe (só o identificador): a interface liga-o às
+                // suas condições, onde se acrescenta a responsabilidade.
+                'existing_accompaniment' => (string) $overlapping->ulid,
             ]);
         }
     }

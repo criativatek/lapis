@@ -186,8 +186,8 @@ class CollaborationRequestController extends Controller
             'holders' => $organization->isPersonal() ? [] : $this->access->holders($student, null, $user)
                 ->map(fn (Accompaniment $accompaniment): array => [
                     'name' => $accompaniment->professional->name,
-                    'responsibility' => $accompaniment->responsibility->value,
-                    'responsibility_label' => $accompaniment->responsibility->label(),
+                    'responsibilities' => $accompaniment->responsibilityValues(),
+                    'responsibility_label' => $accompaniment->responsibilitiesLabel(),
                 ])->values()->all(),
             'members' => $organization->isPersonal() ? [] : $organization->members()
                 ->where('users.id', '!=', $user->getKey())
@@ -370,7 +370,7 @@ class CollaborationRequestController extends Controller
         return [
             ...$accompaniments->map(fn (Accompaniment $accompaniment): array => [
                 'value' => 'accompaniment:'.$accompaniment->ulid,
-                'label' => (string) __('O meu acompanhamento — :responsibility', ['responsibility' => $accompaniment->responsibility->label()]),
+                'label' => (string) __('O meu acompanhamento — :responsibility', ['responsibility' => $accompaniment->responsibilitiesLabel()]),
             ])->values()->all(),
             ...$classes->map(fn (SchoolClass $class): array => [
                 'value' => 'class:'.$class->ulid,

@@ -73,7 +73,7 @@ final class AccompanimentContinuity
         return [
             'previous' => $ended->values()->map(fn (Accompaniment $accompaniment): array => [
                 'professional' => (int) $accompaniment->user_id === (int) $viewer->getKey() ? (string) __('Você') : ($accompaniment->professional->name ?? ''),
-                'responsibility_label' => $accompaniment->responsibility->label(),
+                'responsibility_label' => $accompaniment->responsibilitiesLabel(),
                 'starts_on' => $accompaniment->starts_on->toDateString(),
                 'ends_on' => $accompaniment->lastDay()?->toDateString(),
             ])->take(self::MAX_ROWS)->all(),

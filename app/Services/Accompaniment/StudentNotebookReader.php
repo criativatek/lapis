@@ -371,7 +371,7 @@ final class StudentNotebookReader
 
     private function accompanimentLabel(Accompaniment $accompaniment): string
     {
-        return (string) __('Acompanhamento').' · '.$accompaniment->responsibility->label();
+        return (string) __('Acompanhamento').' · '.$accompaniment->responsibilitiesLabel();
     }
 
     /**

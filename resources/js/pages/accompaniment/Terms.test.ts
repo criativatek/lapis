@@ -20,7 +20,7 @@ vi.mock('@inertiajs/vue3', () => ({
 }));
 
 const props = {
-    accompaniment: { ulid: 'acc-1', responsibility: 'tutoring', starts_on: '2026-09-14', ends_on: null },
+    accompaniment: { ulid: 'acc-1', responsibilities: ['tutoring'], starts_on: '2026-09-14', ends_on: null },
     responsibilities: [
         { value: 'direct_support', label: 'Apoio direto' },
         { value: 'tutoring', label: 'Tutoria' },
@@ -29,10 +29,11 @@ const props = {
 };
 
 describe('accompaniment/Terms', () => {
-    it('starts from the current responsibility and dates, and asks for no text at all', () => {
+    it('starts from the current responsibilities and dates, and asks for no text at all', () => {
         const wrapper = mount(Terms, { props });
 
-        expect((wrapper.find('#responsibility').element as HTMLSelectElement).value).toBe('tutoring');
+        expect((wrapper.find('input[type="checkbox"][value="tutoring"]').element as HTMLInputElement).checked).toBe(true);
+        expect((wrapper.find('input[type="checkbox"][value="direct_support"]').element as HTMLInputElement).checked).toBe(false);
         expect((wrapper.find('#starts-on').element as HTMLInputElement).value).toBe('2026-09-14');
         expect((wrapper.find('#ends-on').element as HTMLInputElement).value).toBe('');
         expect(wrapper.find('textarea').exists()).toBe(false);
@@ -52,6 +53,26 @@ describe('accompaniment/Terms', () => {
 
         expect(mocks.forms.at(-1)!.put).toHaveBeenCalledWith('/acompanhamento/acc-1/condicoes', expect.anything());
         expect(wrapper.find('button[type="submit"]').classes()).toContain('min-h-11');
-        expect(wrapper.find('#responsibility').classes()).toContain('h-11');
+        expect(wrapper.find('[data-testid="responsibility-checklist"] label').classes()).toContain('min-h-11');
+    });
+
+    it('lets several responsibilities be held at once, sent as a list in the vocabulary order', async () => {
+        const wrapper = mount(Terms, { props });
+
+        await wrapper.find('input[type="checkbox"][value="direct_support"]').setValue(true);
+
+        // Chosen second, listed first: the order is the vocabulary's, never the order of the clicks.
+        expect(mocks.forms.at(-1)!.responsibilities).toEqual(['direct_support', 'tutoring']);
+        expect(wrapper.text()).toContain('Retirar uma responsabilidade não termina o acompanhamento');
+    });
+
+    it('never saves with no responsibility at all', async () => {
+        const wrapper = mount(Terms, { props });
+
+        await wrapper.find('input[type="checkbox"][value="tutoring"]').setValue(false);
+
+        expect(mocks.forms.at(-1)!.responsibilities).toEqual([]);
+        expect(wrapper.find('[data-testid="responsibility-required"]').text()).toContain('Escolha pelo menos uma responsabilidade');
+        expect(wrapper.find('button[type="submit"]').attributes('disabled')).toBeDefined();
     });
 });

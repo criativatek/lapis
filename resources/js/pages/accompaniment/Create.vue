@@ -2,6 +2,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
+import ResponsibilityChecklist from '@/components/accompaniment/ResponsibilityChecklist.vue';
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -37,7 +38,8 @@ const form = useForm({
     identification_kind: 'pseudonym' as 'pseudonym' | 'initials' | 'name',
     identification_text: '',
     professional_id: '' as number | '',
-    responsibility: props.responsibilities[0]?.value ?? '',
+    // Uma ou mais: nenhuma vem escolhida, para que nenhuma seja atribuída por engano.
+    responsibilities: [] as string[],
     starts_on: props.today,
     ends_on: '',
     purpose: '',
@@ -63,11 +65,18 @@ function lookUp(): void {
     router.get('/acompanhamento/novo', { codigo: codeTerm.value || undefined }, { preserveState: true, preserveScroll: true, replace: true, only: ['students', 'selectedClass', 'code'] });
 }
 
+/** O acompanhamento que já existe (devolvido pela recusa de um segundo), para o ligar. */
+const existingAccompaniment = computed(() => (form.errors as Record<string, string | undefined>).existing_accompaniment ?? null);
+
 function submit(): void {
     form.post('/acompanhamento', { preserveScroll: true });
 }
 
 const canSubmit = computed(() => {
+    if (form.responsibilities.length === 0) {
+        return false;
+    }
+
     if (form.mode === 'new') {
         return form.identification_kind === 'pseudonym' || form.identification_text.trim() !== '';
     }
@@ -142,6 +151,13 @@ const canSubmit = computed(() => {
                         </li>
                     </ul>
                     <InputError :message="form.errors.student" />
+                    <!-- Já existe um acompanhamento deste profissional a este aluno: em vez de
+                         um segundo, acrescenta-se a responsabilidade ao que existe. -->
+                    <p v-if="existingAccompaniment" class="text-sm" data-testid="existing-accompaniment">
+                        <Link :href="`/acompanhamento/${existingAccompaniment}/condicoes`" class="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4">
+                            Acrescentar a responsabilidade ao acompanhamento existente
+                        </Link>
+                    </p>
                 </template>
 
                 <template v-else>
@@ -182,14 +198,8 @@ const canSubmit = computed(() => {
 
             <!-- 3. A RESPONSABILIDADE E A VIGÊNCIA -->
             <fieldset class="space-y-4">
-                <legend class="text-sm font-semibold">Responsabilidade e datas</legend>
-                <div class="grid gap-2">
-                    <Label for="responsibility">Responsabilidade</Label>
-                    <select id="responsibility" v-model="form.responsibility" class="h-11 w-full rounded-md border border-border bg-transparent px-3 text-sm">
-                        <option v-for="option in responsibilities" :key="option.value" :value="option.value">{{ option.label }}</option>
-                    </select>
-                    <InputError :message="form.errors.responsibility" />
-                </div>
+                <legend class="text-sm font-semibold">Responsabilidades e datas</legend>
+                <ResponsibilityChecklist v-model="form.responsibilities" :options="responsibilities" :error="form.errors.responsibilities" />
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div class="grid gap-2">
                         <Label for="starts-on">Início</Label>

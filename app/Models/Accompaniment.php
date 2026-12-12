@@ -9,12 +9,14 @@ use Carbon\CarbonInterface;
 use Database\Factories\AccompanimentFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use InvalidArgumentException;
 
 /**
  * O acompanhamento: a relação contextual entre um profissional e um aluno, numa
@@ -27,6 +29,15 @@ use Illuminate\Support\Carbon;
  * profissionais podem acompanhar o mesmo aluno, e o mesmo profissional pode ter
  * acompanhamentos sucessivos.
  *
+ * RESPONSABILIDADES (docs/domain-model.md §10.11). Um acompanhamento tem UMA OU MAIS
+ * responsabilidades — as do PROFISSIONAL para com o aluno, que não são as modalidades dos
+ * apoios do horário. A lista vive em `accompaniment_responsibilities` (uma linha por
+ * responsabilidade) e lê-se por `responsibilities()`, sempre pela ordem do vocabulário;
+ * escreve-se por `syncResponsibilities()`. A coluna `responsibility` é LEGADO: guarda a
+ * responsabilidade principal (a primeira da lista), escrita em paralelo para que o código
+ * da versão anterior continue a funcionar — a retirar numa versão futura. Nenhuma leitura
+ * nova deve decidir por ela.
+ *
  * `purpose` e `shared_note` são texto livre cifrado em repouso. Nunca entram em
  * exportações fora do âmbito de quem os escreveu, em notificações, emails,
  * títulos de página, pesquisa, nem em contexto enviado à IA.
@@ -36,7 +47,8 @@ use Illuminate\Support\Carbon;
  * @property int $organization_id
  * @property int $student_id
  * @property int $user_id
- * @property AccompanimentResponsibility $responsibility
+ * @property AccompanimentResponsibility $responsibility legado: a responsabilidade principal
+ * @property-read Collection<int, AccompanimentResponsibilityEntry> $responsibilityEntries
  * @property Carbon $starts_on
  * @property Carbon|null $ends_on
  * @property string|null $purpose
@@ -54,6 +66,61 @@ class Accompaniment extends Model
 {
     /** @use HasFactory<AccompanimentFactory> */
     use BelongsToOrganization, HasFactory, HasUlids;
+
+    /**
+     * A lista de responsabilidades vem SEMPRE com o acompanhamento (uma consulta por
+     * leitura, nunca uma por linha): todas as apresentações a mostram.
+     *
+     * @var list<string>
+     */
+    protected $with = ['responsibilityEntries'];
+
+    /**
+     * As linhas são um pormenor de armazenamento: nunca seguem numa serialização.
+     *
+     * @var list<string>
+     */
+    protected $hidden = ['responsibilityEntries'];
+
+    /**
+     * NUNCA ZERO. Qualquer caminho que grave um acompanhamento (formulário, restauro,
+     * reatribuição) deixa-o com pelo menos uma linha de responsabilidade: ao criar, a
+     * principal; e quando alguém escreve diretamente a coluna antiga, ela passa a ser a
+     * única (é o que essa escrita sempre quis dizer). A lista escreve-se por
+     * `syncResponsibilities()`, que grava primeiro as linhas — e então isto não mexe em nada.
+     */
+    protected static function booted(): void
+    {
+        static::saved(function (self $accompaniment): void {
+            if (! $accompaniment->wasRecentlyCreated && ! $accompaniment->wasChanged('responsibility')) {
+                return;
+            }
+
+            // No evento `saved` os originais ainda não foram sincronizados: lê-se o atributo cru.
+            $principal = $accompaniment->getAttributes()['responsibility'] ?? null;
+
+            if (! is_string($principal) || $principal === '') {
+                return;
+            }
+
+            $rows = $accompaniment->responsibilityEntries()->pluck('responsibility')
+                ->map(fn ($value): string => $value instanceof AccompanimentResponsibility ? $value->value : (string) $value)
+                ->all();
+
+            if (in_array($principal, $rows, true)) {
+                return;
+            }
+
+            if ($rows !== [] && $accompaniment->wasChanged('responsibility')) {
+                $accompaniment->responsibilityEntries()->delete();
+            } elseif ($rows !== []) {
+                return;
+            }
+
+            $accompaniment->responsibilityEntries()->create(['responsibility' => $principal]);
+            $accompaniment->unsetRelation('responsibilityEntries');
+        });
+    }
 
     /**
      * @return list<string>
@@ -99,6 +166,155 @@ class Accompaniment extends Model
     }
 
     /**
+     * As linhas da lista de responsabilidades. Ler por `responsibilities()`.
+     *
+     * @return HasMany<AccompanimentResponsibilityEntry, $this>
+     */
+    public function responsibilityEntries(): HasMany
+    {
+        return $this->hasMany(AccompanimentResponsibilityEntry::class);
+    }
+
+    /**
+     * AS RESPONSABILIDADES deste acompanhamento, pela ordem ESTÁVEL do vocabulário (nunca
+     * pela ordem em que foram escolhidas). Um acompanhamento gravado por código anterior a
+     * esta lista (sem linhas) lê-se pela coluna antiga.
+     *
+     * @return list<AccompanimentResponsibility>
+     */
+    public function responsibilities(): array
+    {
+        $held = $this->responsibilityEntries
+            ->map(fn (AccompanimentResponsibilityEntry $entry): string => $entry->responsibility->value)
+            ->all();
+
+        if ($held === []) {
+            return $this->responsibility === null ? [] : [$this->responsibility];
+        }
+
+        return array_values(array_filter(
+            AccompanimentResponsibility::cases(),
+            fn (AccompanimentResponsibility $case): bool => in_array($case->value, $held, true),
+        ));
+    }
+
+    /**
+     * Os códigos, pela mesma ordem — o que vai para a auditoria, o backup e os formulários.
+     *
+     * @return list<string>
+     */
+    public function responsibilityValues(): array
+    {
+        return array_map(fn (AccompanimentResponsibility $responsibility): string => $responsibility->value, $this->responsibilities());
+    }
+
+    /**
+     * As designações, pela mesma ordem.
+     *
+     * @return list<string>
+     */
+    public function responsibilityLabels(): array
+    {
+        return array_map(fn (AccompanimentResponsibility $responsibility): string => (string) $responsibility->label(), $this->responsibilities());
+    }
+
+    /**
+     * Todas as designações numa só linha («Apoio direto, Coadjuvação em sala») — o texto
+     * que as apresentações mostram onde antes mostravam uma.
+     */
+    public function responsibilitiesLabel(): string
+    {
+        return implode(', ', $this->responsibilityLabels());
+    }
+
+    public function holdsResponsibility(AccompanimentResponsibility $responsibility): bool
+    {
+        return in_array($responsibility, $this->responsibilities(), true);
+    }
+
+    /**
+     * ALGUMA das responsabilidades implica sessões de apoio no horário? É a pergunta do
+     * aviso «Sem apoio marcado» (AccompanimentResponsibility::involvesSupportSessions).
+     */
+    public function involvesSupportSessions(): bool
+    {
+        foreach ($this->responsibilities() as $responsibility) {
+            if ($responsibility->involvesSupportSessions()) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * GRAVA A LISTA: exatamente estas responsabilidades (sem repetidas, pelo menos uma), e a
+     * principal — a primeira pela ordem do vocabulário — na coluna antiga. O acompanhamento
+     * tem de estar gravado. Devolve se alguma coisa mudou.
+     *
+     * @param  iterable<AccompanimentResponsibility|string>  $responsibilities
+     */
+    public function syncResponsibilities(iterable $responsibilities): bool
+    {
+        $wanted = self::normaliseResponsibilities($responsibilities);
+
+        if ($wanted === []) {
+            throw new InvalidArgumentException('Um acompanhamento tem sempre pelo menos uma responsabilidade.');
+        }
+
+        if (! $this->exists) {
+            throw new InvalidArgumentException('O acompanhamento tem de estar gravado antes de receber a lista de responsabilidades.');
+        }
+
+        $current = $this->responsibilityEntries()->pluck('responsibility')
+            ->map(fn ($value): string => $value instanceof AccompanimentResponsibility ? $value->value : (string) $value)
+            ->all();
+        $toAdd = array_values(array_diff($wanted, $current));
+        $toRemove = array_values(array_diff($current, $wanted));
+
+        if ($toRemove !== []) {
+            $this->responsibilityEntries()->whereIn('responsibility', $toRemove)->delete();
+        }
+
+        foreach ($toAdd as $value) {
+            $this->responsibilityEntries()->create(['responsibility' => $value]);
+        }
+
+        $principalChanged = $this->getRawOriginal('responsibility') !== $wanted[0];
+
+        if ($principalChanged) {
+            $this->responsibility = AccompanimentResponsibility::from($wanted[0]);
+            $this->save();
+        }
+
+        $this->unsetRelation('responsibilityEntries');
+
+        return $toAdd !== [] || $toRemove !== [] || $principalChanged;
+    }
+
+    /**
+     * Uma lista de códigos válidos, sem repetidos, pela ordem do vocabulário.
+     *
+     * @param  iterable<AccompanimentResponsibility|string>  $responsibilities
+     * @return list<string>
+     */
+    public static function normaliseResponsibilities(iterable $responsibilities): array
+    {
+        $values = [];
+
+        foreach ($responsibilities as $responsibility) {
+            $values[] = $responsibility instanceof AccompanimentResponsibility
+                ? $responsibility->value
+                : AccompanimentResponsibility::from((string) $responsibility)->value;
+        }
+
+        return array_values(array_filter(
+            array_map(fn (AccompanimentResponsibility $case): string => $case->value, AccompanimentResponsibility::cases()),
+            fn (string $value): bool => in_array($value, $values, true),
+        ));
+    }
+
+    /**
      * As medidas ancoradas no aluno NESTE acompanhamento (E13, incremento F). Terminado
      * o acompanhamento, ficam como a sua história.
      *
@@ -137,6 +353,64 @@ class Accompaniment extends Model
             ->where(fn (Builder $inner) => $inner
                 ->whereNull($query->getModel()->qualifyColumn('ends_on'))
                 ->orWhereDate($query->getModel()->qualifyColumn('ends_on'), '>=', $day));
+    }
+
+    /**
+     * TEM ESTA RESPONSABILIDADE ENTRE AS SUAS. É A consulta de «quem acompanha com a
+     * responsabilidade X» (pedidos de colaboração): uma linha na lista; ou, num
+     * acompanhamento gravado por código anterior à lista (sem linha nenhuma), a coluna antiga.
+     *
+     * @param  Builder<Accompaniment>  $query
+     */
+    public function scopeHoldingResponsibility(Builder $query, AccompanimentResponsibility|string $responsibility): void
+    {
+        $value = $responsibility instanceof AccompanimentResponsibility ? $responsibility->value : $responsibility;
+
+        $this->constrainToResponsibility($query, fn ($rows, string $column) => $rows->where($column, $value));
+    }
+
+    /**
+     * O mesmo, contra uma COLUNA da consulta exterior (p. ex.
+     * `collaboration_requests.recipient_responsibility`).
+     *
+     * @param  Builder<Accompaniment>  $query
+     */
+    public function scopeHoldingResponsibilityColumn(Builder $query, string $column): void
+    {
+        $this->constrainToResponsibility($query, fn ($rows, string $own) => $rows->whereColumn($own, $column));
+    }
+
+    /**
+     * Tem ALGUMA destas responsabilidades.
+     *
+     * @param  Builder<Accompaniment>  $query
+     * @param  list<string>  $responsibilities
+     */
+    public function scopeHoldingAnyResponsibility(Builder $query, array $responsibilities): void
+    {
+        $this->constrainToResponsibility($query, fn ($rows, string $column) => $rows->whereIn($column, $responsibilities));
+    }
+
+    /**
+     * @param  Builder<Accompaniment>  $query
+     * @param  callable(mixed, string): mixed  $match  aplica a comparação à coluna indicada
+     */
+    private function constrainToResponsibility(Builder $query, callable $match): void
+    {
+        $key = $query->getModel()->qualifyColumn('id');
+        $legacy = $query->getModel()->qualifyColumn('responsibility');
+        $rows = fn ($sub) => $sub->selectRaw('1')
+            ->from('accompaniment_responsibilities')
+            ->whereColumn('accompaniment_responsibilities.accompaniment_id', $key);
+
+        $query->where(fn (Builder $held) => $held
+            ->whereExists(function ($sub) use ($rows, $match): void {
+                $match($rows($sub), 'accompaniment_responsibilities.responsibility');
+            })
+            ->orWhere(fn (Builder $old) => $match($old, $legacy)
+                ->whereNotExists(function ($sub) use ($rows): void {
+                    $rows($sub);
+                })));
     }
 
     /**

@@ -176,8 +176,8 @@ class StudentGoalPortabilityTest extends TestCase
     {
         $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
 
-        $this->assertSame(44, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(44, $backup['schema_version']);
+        $this->assertSame(45, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(45, $backup['schema_version']);
         $this->assertContains('student_goals', $backup['capabilities']);
         $this->assertCount(1, $backup['student_goals']);
 

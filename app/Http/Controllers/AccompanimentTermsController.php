@@ -40,7 +40,7 @@ class AccompanimentTermsController extends Controller
         return Inertia::render('accompaniment/Terms', [
             'accompaniment' => [
                 'ulid' => $accompaniment->ulid,
-                'responsibility' => $accompaniment->responsibility->value,
+                'responsibilities' => $accompaniment->responsibilityValues(),
                 'starts_on' => $accompaniment->starts_on->toDateString(),
                 'ends_on' => $accompaniment->ends_on?->toDateString(),
             ],
@@ -58,10 +58,14 @@ class AccompanimentTermsController extends Controller
         Gate::authorize('updateTerms', $accompaniment);
 
         $validated = $request->validate([
-            'responsibility' => ['required', Rule::enum(AccompanimentResponsibility::class)],
+            // A LISTA de responsabilidades (uma ou mais). A chave antiga `responsibility` continua
+            // a ser aceite como lista de uma (páginas abertas antes da atualização).
+            'responsibilities' => ['required_without:responsibility', 'nullable', 'array', 'min:1', 'max:'.count(AccompanimentResponsibility::cases())],
+            'responsibilities.*' => ['distinct', Rule::enum(AccompanimentResponsibility::class)],
+            'responsibility' => ['required_without:responsibilities', 'nullable', Rule::enum(AccompanimentResponsibility::class)],
             'starts_on' => ['required', 'date'],
             'ends_on' => ['nullable', 'date', 'after_or_equal:starts_on'],
-        ]);
+        ], ['responsibilities.required_without' => __('Escolha pelo menos uma responsabilidade.'), 'responsibilities.min' => __('Escolha pelo menos uma responsabilidade.')]);
 
         /** @var User $user */
         $user = $request->user();

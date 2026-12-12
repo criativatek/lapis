@@ -48,7 +48,7 @@ class AccompanimentOrganizationController extends Controller
             'ulid' => $accompaniment->ulid,
             'professional' => $accompaniment->professional->name,
             'identification' => $accompaniment->student->identificationLabel(),
-            'responsibility_label' => $accompaniment->responsibility->label(),
+            'responsibility_label' => $accompaniment->responsibilitiesLabel(),
             'starts_on' => $accompaniment->starts_on->toDateString(),
             'ends_on' => $accompaniment->ends_on?->toDateString(),
             'ended' => $accompaniment->ended_at !== null,

@@ -173,7 +173,7 @@ final class AccompanimentOverview
                 'ulid' => $accompaniment->ulid,
                 'student_ulid' => $accompaniment->student->ulid,
                 'identification' => $accompaniment->student->identificationLabel(),
-                'responsibility_label' => $accompaniment->responsibility->label(),
+                'responsibility_label' => $accompaniment->responsibilitiesLabel(),
                 'ends_on' => $accompaniment->ends_on?->toDateString(),
                 'href' => route('accompaniment.students.show', $accompaniment->student->ulid),
             ])
@@ -269,8 +269,9 @@ final class AccompanimentOverview
     }
 
     /**
-     * Os acompanhamentos cuja responsabilidade IMPLICA sessões de apoio
-     * (`AccompanimentResponsibility::involvesSupportSessions`: apoio direto e
+     * Os acompanhamentos em que ALGUMA das responsabilidades IMPLICA sessões de apoio
+     * (`Accompaniment::involvesSupportSessions`, sobre
+     * `AccompanimentResponsibility::involvesSupportSessions`: apoio direto e
      * coadjuvação em sala) e cujo aluno não está em nenhum apoio marcado do
      * próprio (a decorrer ou por começar). A tutoria, a direção de turma, a
      * coordenação do plano e a consulta não ganham um «aviso» por não terem
@@ -296,7 +297,7 @@ final class AccompanimentOverview
             ->all();
 
         return array_values($accompaniments
-            ->filter(fn (Accompaniment $accompaniment): bool => $accompaniment->responsibility->involvesSupportSessions()
+            ->filter(fn (Accompaniment $accompaniment): bool => $accompaniment->involvesSupportSessions()
                 && ! in_array((int) $accompaniment->student_id, $scheduled, true))
             ->map(fn (Accompaniment $accompaniment): array => [
                 'ulid' => $accompaniment->ulid,

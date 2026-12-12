@@ -190,7 +190,7 @@ class AccompanimentTermsTest extends TestCase
     {
         $this->accompany($this->school, $this->student, $this->professional, $this->head, ['responsibility' => AccompanimentResponsibility::Tutoring]);
 
-        $this->terms($this->head, $this->school, $this->accompaniment, ['responsibility' => 'tutoring'])->assertSessionHasErrors('responsibility');
+        $this->terms($this->head, $this->school, $this->accompaniment, ['responsibility' => 'tutoring'])->assertSessionHasErrors('responsibilities');
     }
 
     #[Test]
@@ -202,7 +202,9 @@ class AccompanimentTermsTest extends TestCase
 
         $event = AuditEvent::withoutGlobalScopes()->where('event', 'accompaniment.terms_updated')->sole();
         $this->assertSame($this->head->id, $event->causer_id);
-        $this->assertEqualsCanonicalizing(['responsibility', 'starts_on'], $event->properties['fields']);
+        $this->assertEqualsCanonicalizing(['responsibility', 'responsibilities', 'starts_on'], $event->properties['fields']);
+        $this->assertSame(['direct_support'], $event->properties['responsibilities_before']);
+        $this->assertSame(['tutoring'], $event->properties['responsibilities_after']);
 
         $dump = (string) $event->summary.json_encode($event->properties);
         foreach (['FINALIDADE', 'NOTA-QUE', 'Aluno Fictício'] as $secret) {

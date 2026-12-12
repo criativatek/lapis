@@ -2885,7 +2885,7 @@ class ValidateBackupPayload
             return [];
         }
 
-        $allowedKeys = ['ulid', 'professional_email', 'student', 'responsibility', 'starts_on', 'ends_on', 'ended_at', 'purpose', 'shared_note', 'measures'];
+        $allowedKeys = ['ulid', 'professional_email', 'student', 'responsibility', 'responsibilities', 'starts_on', 'ends_on', 'ended_at', 'purpose', 'shared_note', 'measures'];
         $seen = [];
         $validated = [];
 
@@ -2923,6 +2923,10 @@ class ValidateBackupPayload
         $ulid = $row['ulid'] ?? null;
         $student = is_array($row['student'] ?? null) ? $row['student'] : [];
         $responsibility = is_string($row['responsibility'] ?? null) ? AccompanimentResponsibility::tryFrom($row['responsibility']) : null;
+        // Schema v45 — the LIST of responsibilities. Absent in a backup ≤44 ⇒ the list is the
+        // single `responsibility`. Present: a non-empty list of distinct known codes that
+        // contains `responsibility` (the principal one, still written for older readers).
+        $responsibilities = $this->accompanimentResponsibilities($row, $responsibility);
         $startsOn = $this->calendarDate($row['starts_on'] ?? null);
         $endsOn = $this->calendarDate($row['ends_on'] ?? null);
         $endedAt = $this->nullableDateTime($row['ended_at'] ?? null);
@@ -2936,6 +2940,7 @@ class ValidateBackupPayload
             && is_string($code) && $code !== '' && mb_strlen($code) <= 32
             && ($name === null || (is_string($name) && mb_strlen($name) <= 120))
             && $responsibility !== null
+            && $responsibilities !== null
             && $startsOn !== null
             // A present-but-malformed date is not «open»: it would widen the validity.
             && (($row['ends_on'] ?? null) === null || $endsOn !== null)
@@ -2960,6 +2965,7 @@ class ValidateBackupPayload
                 'display_name' => $name === '' ? null : $name,
             ],
             'responsibility' => $responsibility->value,
+            'responsibilities' => $responsibilities,
             'starts_on' => $startsOn,
             'ends_on' => $endsOn,
             'ended_at' => $endedAt,
@@ -2968,6 +2974,42 @@ class ValidateBackupPayload
             // Schema v35 (E13, incremento F). Absent in a backup ≤34 ⇒ none.
             'measures' => $this->validAnchoredMeasureRows($row['measures'] ?? [], $rowIssues),
         ];
+    }
+
+    /**
+     * Schema v45 — the responsibilities of an accompaniment, in the vocabulary's order.
+     * `null` when the row is not acceptable.
+     *
+     * @param  array<string, mixed>  $row
+     * @return list<string>|null
+     */
+    private function accompanimentResponsibilities(array $row, ?AccompanimentResponsibility $principal): ?array
+    {
+        if ($principal === null) {
+            return null;
+        }
+
+        if (! array_key_exists('responsibilities', $row)) {
+            return [$principal->value];
+        }
+
+        $given = $row['responsibilities'];
+
+        if (! is_array($given) || $given === [] || ! array_is_list($given)) {
+            return null;
+        }
+
+        foreach ($given as $value) {
+            if (! is_string($value) || AccompanimentResponsibility::tryFrom($value) === null) {
+                return null;
+            }
+        }
+
+        if (count(array_unique($given)) !== count($given) || ! in_array($principal->value, $given, true)) {
+            return null;
+        }
+
+        return \App\Models\Accompaniment::normaliseResponsibilities($given);
     }
 
     /**

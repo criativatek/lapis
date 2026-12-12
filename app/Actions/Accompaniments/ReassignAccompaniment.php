@@ -24,7 +24,7 @@ use Illuminate\Validation\ValidationException;
  * «Terminar») e o novo vigora desde hoje. Um dia futuro: o atual vigora até à véspera e o
  * novo começa nesse dia. Nunca no passado — quem saía já tinha acesso nesses dias.
  *
- * NADA SE COPIA. O novo acompanhamento leva a responsabilidade e o fim previsto, nunca a
+ * NADA SE COPIA. O novo acompanhamento leva TODAS as responsabilidades e o fim previsto, nunca a
  * finalidade nem a informação partilhada (são texto de quem saía). Lembretes pessoais,
  * etiquetas pessoais, rascunhos de sínteses, o sumário das sessões, os próximos passos não partilhados
  * ficam onde estavam: são do autor. O que é história do acompanhamento (o diário com o aluno,
@@ -74,6 +74,21 @@ class ReassignAccompaniment
             throw ValidationException::withMessages(['professional_id' => __('Escolha outro profissional: este já acompanha o aluno.')]);
         }
 
+        // UM ACOMPANHAMENTO POR PROFISSIONAL E ALUNO, EM CADA PERÍODO (§10.11): quem já acompanha
+        // o aluno nesse período não recebe um segundo — as responsabilidades acrescentam-se ao
+        // que já tem. Dito aqui, no campo do profissional, antes de mexer em nada.
+        $alreadyAccompanies = Accompaniment::query()
+            ->notEnded()
+            ->where('student_id', $current->student_id)
+            ->where('user_id', $professional->getKey())
+            ->when($current->ends_on !== null, fn ($query) => $query->whereDate('starts_on', '<=', $current->ends_on?->toDateString()))
+            ->where(fn ($query) => $query->whereNull('ends_on')->orWhereDate('ends_on', '>=', $starts->toDateString()))
+            ->exists();
+
+        if ($alreadyAccompanies) {
+            throw ValidationException::withMessages(['professional_id' => __('Este profissional já acompanha o aluno nesse período. Acrescente as responsabilidades ao acompanhamento que ele já tem e termine este, em vez de reatribuir.')]);
+        }
+
         return DB::transaction(function () use ($organization, $current, $professional, $by, $starts, $today, $supportUlids): Accompaniment {
             /** @var Accompaniment $locked */
             $locked = Accompaniment::query()->whereKey($current->getKey())->lockForUpdate()->firstOrFail();
@@ -98,7 +113,7 @@ class ReassignAccompaniment
             }
 
             $created = $this->creator->forExistingStudent($organization, $locked->student, $professional, $by, [
-                'responsibility' => $locked->responsibility->value,
+                'responsibilities' => $locked->responsibilityValues(),
                 'starts_on' => $starts->toDateString(),
                 'ends_on' => $plannedEnd,
             ]);
@@ -118,6 +133,7 @@ class ReassignAccompaniment
                     'student_id' => (int) $locked->student_id,
                     'starts_on' => $starts->toDateString(),
                     'responsibility' => $created->responsibility->value,
+                    'responsibilities' => $created->responsibilityValues(),
                     'support_activity_ids' => array_map(fn (TimetableActivityParticipant $participant): int => (int) $participant->timetable_activity_id, $selected),
                     'support_handover_ids' => array_map(fn (SupportHandover $handover): int => (int) $handover->getKey(), $handovers),
                 ],

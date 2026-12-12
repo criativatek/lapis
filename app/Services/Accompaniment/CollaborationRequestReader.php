@@ -193,7 +193,7 @@ class CollaborationRequestReader
             // O elemento de avaliação de onde o pedido partiu: só para quem pede, e a ligação só
             // enquanto ele o puder abrir. Quem recebe lê apenas o que quem pede escreveu.
             'instrument' => $isRequester ? $this->instrument($request, $viewer) : null,
-            'completed_with' => $request->completedAccompaniment === null ? null : $request->completedAccompaniment->responsibility->label(),
+            'completed_with' => $request->completedAccompaniment === null ? null : $request->completedAccompaniment->responsibilitiesLabel(),
             'events' => $events->map(fn (CollaborationRequestEvent $event): array => [
                 'ulid' => $event->ulid,
                 'type' => $event->type->value,
@@ -215,7 +215,7 @@ class CollaborationRequestReader
             // O que concluir pode referir: um acompanhamento VIGENTE de quem conclui, a este aluno.
             'completion_accompaniments' => in_array(CollaborationRequestAccess::COMPLETE, $actions, true)
                 ? Accompaniment::query()->current()->forProfessional($viewer)->where('student_id', $request->student_id)->orderBy('id')->get()
-                    ->map(fn (Accompaniment $accompaniment): array => ['ulid' => $accompaniment->ulid, 'label' => $accompaniment->responsibility->label()])
+                    ->map(fn (Accompaniment $accompaniment): array => ['ulid' => $accompaniment->ulid, 'label' => $accompaniment->responsibilitiesLabel()])
                     ->values()->all()
                 : [],
             // Porque não pode agir (só para quem lê e não tem ação nenhuma num pedido aberto).
@@ -305,7 +305,7 @@ class CollaborationRequestReader
 
         return $request->contextAccompaniment === null
             ? (string) __('Acompanhamento')
-            : (string) __('Acompanhamento — :responsibility', ['responsibility' => $request->contextAccompaniment->responsibility->label()]);
+            : (string) __('Acompanhamento — :responsibility', ['responsibility' => $request->contextAccompaniment->responsibilitiesLabel()]);
     }
 
     public function recipientLabel(CollaborationRequest $request, User $viewer): string

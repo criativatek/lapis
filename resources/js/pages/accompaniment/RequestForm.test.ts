@@ -44,8 +44,8 @@ function props(overrides: Partial<Props> = {}): Props {
             { value: 'class_direction', label: 'Direção de turma' },
         ],
         holders: [
-            { name: 'Profissional de Apoio', responsibility: 'direct_support', responsibility_label: 'Apoio direto' },
-            { name: 'Tutora', responsibility: 'tutoring', responsibility_label: 'Tutoria' },
+            { name: 'Profissional de Apoio', responsibilities: ['direct_support'], responsibility_label: 'Apoio direto' },
+            { name: 'Tutora', responsibilities: ['tutoring'], responsibility_label: 'Tutoria' },
         ],
         members: [{ id: 7, name: 'Professora de Educação Especial' }],
         today: '2026-10-15',
@@ -70,6 +70,32 @@ describe('accompaniment/RequestForm', () => {
 
         await wrapper.get('#request-responsibility').setValue('tutoring');
         expect(wrapper.get('[data-testid="request-responsibility"]').text()).toContain('Chega a: Tutora (Tutoria).');
+    });
+
+    it('reaches a professional through any of the responsibilities of one accompaniment', async () => {
+        const wrapper = mount(RequestForm, {
+            props: props({
+                holders: [
+                    { name: 'Professora de Educação Especial', responsibilities: ['direct_support', 'co_teaching'], responsibility_label: 'Apoio direto, Coadjuvação em sala' },
+                    { name: 'Tutora', responsibilities: ['tutoring'], responsibility_label: 'Tutoria' },
+                ],
+                responsibilities: [
+                    { value: 'direct_support', label: 'Apoio direto' },
+                    { value: 'co_teaching', label: 'Coadjuvação em sala' },
+                    { value: 'tutoring', label: 'Tutoria' },
+                    { value: 'class_direction', label: 'Direção de turma' },
+                ],
+            }),
+        });
+
+        const options = wrapper.findAll('#request-responsibility option').map((option) => option.text());
+        expect(options).toEqual(['Qualquer responsabilidade', 'Apoio direto', 'Coadjuvação em sala', 'Tutoria']);
+
+        await wrapper.get('#request-responsibility').setValue('co_teaching');
+        expect(wrapper.get('[data-testid="request-responsibility"]').text()).toContain('Chega a: Professora de Educação Especial (Apoio direto, Coadjuvação em sala).');
+
+        await wrapper.get('#request-responsibility').setValue('direct_support');
+        expect(wrapper.get('[data-testid="request-responsibility"]').text()).toContain('Chega a: Professora de Educação Especial (Apoio direto, Coadjuvação em sala).');
     });
 
     it('posts to the student with only the recipient fields of the chosen kind of recipient', async () => {

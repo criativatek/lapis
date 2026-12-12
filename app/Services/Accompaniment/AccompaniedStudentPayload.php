@@ -82,7 +82,7 @@ class AccompaniedStudentPayload
     {
         return [
             'ulid' => $own->ulid,
-            'responsibility_label' => $own->responsibility->label(),
+            'responsibility_label' => $own->responsibilitiesLabel(),
             'starts_on' => $own->starts_on->toDateString(),
             'ends_on' => $own->ends_on?->toDateString(),
             'purpose' => $own->purpose,
@@ -148,7 +148,7 @@ class AccompaniedStudentPayload
                 'ulid' => $row->ulid,
                 'professional' => (int) $row->user_id === (int) $viewer->getKey() ? (string) __('Você') : $row->professional->name,
                 'is_own' => (int) $row->user_id === (int) $viewer->getKey(),
-                'responsibility_label' => $row->responsibility->label(),
+                'responsibility_label' => $row->responsibilitiesLabel(),
                 'starts_on' => $row->starts_on->toDateString(),
                 'ends_on' => $row->ends_on?->toDateString(),
                 'current' => $row->isCurrent(),

@@ -32,7 +32,7 @@ use Illuminate\Support\Collection;
  *      row — a student with no class, as the accompaniment itself would have made.
  *
  * NEVER OVERWRITES and NEVER DUPLICATES: the same ulid, or the same professional
- * + student + responsibility + start, is `existing`.
+ * + student + responsibilities + start, is `existing`.
  *
  * THE PREVIEW NEVER SEES THE TEXT. Plan rows carry no purpose, no shared note and
  * no name — the writer reads them from the canonical snapshot by ulid — so the
@@ -90,7 +90,7 @@ class BuildAccompanimentsPlan
             ->get()
             ->mapWithKeys(fn (Accompaniment $accompaniment): array => [$this->naturalKey(
                 (int) $accompaniment->student_id,
-                $accompaniment->responsibility->value,
+                $accompaniment->responsibilityValues(),
                 $accompaniment->starts_on->toDateString(),
             ) => $accompaniment->getKey()]);
 
@@ -111,7 +111,8 @@ class BuildAccompanimentsPlan
                     return ['ulid' => $ulid, 'classification' => 'invalid', 'reason' => $this->t('Este acompanhamento não pode ser restaurado nesta conta.')];
                 }
 
-                $diverges = $existing->responsibility->value !== $row['responsibility']
+                // Schema v45: the whole list is compared (a backup ≤44 carries a list of one).
+                $diverges = $existing->responsibilityValues() !== $this->responsibilitiesOf($row)
                     || $existing->starts_on->toDateString() !== $row['starts_on'];
 
                 return [
@@ -143,7 +144,7 @@ class BuildAccompanimentsPlan
 
             // 4. The same accompaniment under a fresh ulid (idempotent clone).
             if ($knownStudentId !== null) {
-                $match = $mine->get($this->naturalKey((int) $knownStudentId, $row['responsibility'], $row['starts_on']));
+                $match = $mine->get($this->naturalKey((int) $knownStudentId, $this->responsibilitiesOf($row), $row['starts_on']));
 
                 if ($match !== null) {
                     return ['ulid' => $ulid, 'classification' => 'existing', 'reason' => null, 'existing_id' => $match];
@@ -233,8 +234,23 @@ class BuildAccompanimentsPlan
         return $accompanimentId.'|'.substr($startedOn, 0, 10).'|'.($type ?? '').'|'.$title;
     }
 
-    private function naturalKey(int $studentId, string $responsibility, string $startsOn): string
+    /**
+     * @param  list<string>  $responsibilities
+     */
+    private function naturalKey(int $studentId, array $responsibilities, string $startsOn): string
     {
-        return $studentId.'|'.$responsibility.'|'.substr($startsOn, 0, 10);
+        return $studentId.'|'.implode('+', $responsibilities).'|'.substr($startsOn, 0, 10);
+    }
+
+    /**
+     * The row's responsibilities, in the vocabulary's order (schema v45); a backup ≤44
+     * carries the single `responsibility`.
+     *
+     * @param  array<string, mixed>  $row
+     * @return list<string>
+     */
+    private function responsibilitiesOf(array $row): array
+    {
+        return Accompaniment::normaliseResponsibilities($row['responsibilities'] ?? [$row['responsibility']]);
     }
 }

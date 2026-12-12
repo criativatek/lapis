@@ -7,7 +7,15 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (44) is what GenerateDataExport writes today. Version 44 (E14 — collaboration requests and
+ * CURRENT (45) is what GenerateDataExport writes today. Version 45 (several responsibilities in
+ * one accompaniment; docs/domain-model.md §10.11) adds ONE field to each row of `accompaniments`:
+ * `responsibilities`, the list of the accompaniment's responsibilities (closed vocabulary, no
+ * repeats, never empty, in the vocabulary's order). `responsibility` is still written — the
+ * principal one, the first of the list — so the row stays readable by its old name. A backup ≤44
+ * has no list: the single `responsibility` is read as a list of one and restores exactly as before.
+ * Restoring twice never duplicates a line of the list. v45 is refused by earlier code (unsupported
+ * newer), which would otherwise restore a single responsibility and drop the others in silence.
+ * Version 44 (E14 — collaboration requests and
  * assessment) adds NO field and NO collection: it adds VALUES to one that already existed. An event of
  * a collaboration request (`collaboration_requests[].events[].type`) can now be `due_changed` (the
  * requester changed or removed the due date; `from_status`/`to_status` do not change and `note` is a
@@ -330,7 +338,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 44;
+    public const int CURRENT = 45;
 
     public const int MINIMUM_SUPPORTED = 2;
 
