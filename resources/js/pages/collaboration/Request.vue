@@ -30,7 +30,8 @@ import type { RequestAction, RequestDetail } from '@/lib/collaborationRequests';
  */
 export type Props = {
     request: RequestDetail;
-    area: { organization: boolean };
+    /** `accompaniment`: a organização tem a área «Educação Especial e Inclusão» — só então se mostram os seus separadores. */
+    area: { organization: boolean; accompaniment?: boolean };
 };
 
 const props = defineProps<Props>();
@@ -60,7 +61,7 @@ function choose(action: RequestAction): void {
 function submit(action: RequestAction): void {
     form.action = action;
     form.transform((data) => ({ ...data, accompaniment: data.accompaniment === '' ? null : data.accompaniment, due_on: data.due_on === '' ? null : data.due_on })).post(
-        `/acompanhamento/pedidos/${props.request.ulid}/eventos`,
+        `/colaboracao/pedidos/${props.request.ulid}/eventos`,
         {
             preserveScroll: true,
             onSuccess: () => {
@@ -92,11 +93,11 @@ function print(): void {
         <div class="print:hidden">
             <PageHeader :title="request.kind_label" :description="`${request.student.identification} · ${request.context_label}`">
                 <template #actions>
-                    <Button as-child variant="outline" class="min-h-11"><Link href="/acompanhamento/pedidos">Voltar</Link></Button>
+                    <Button as-child variant="outline" class="min-h-11"><Link href="/colaboracao/pedidos">Voltar</Link></Button>
                 </template>
             </PageHeader>
 
-            <AccompanimentTabs current="requests" :area="area" />
+            <AccompanimentTabs v-if="area.accompaniment" current="requests" :area="area" />
         </div>
 
         <section class="space-y-3 print:hidden" data-testid="request-summary">

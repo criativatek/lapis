@@ -19,7 +19,7 @@ vi.mock('@inertiajs/vue3', () => ({
 function row(overrides: Partial<RequestRow> = {}): RequestRow {
     return {
         ulid: 'req-1',
-        href: '/acompanhamento/pedidos/req-1',
+        href: '/colaboracao/pedidos/req-1',
         kind_label: 'Observação',
         status: 'sent',
         status_label: 'Enviado — a aguardar resposta',
@@ -36,14 +36,14 @@ function row(overrides: Partial<RequestRow> = {}): RequestRow {
 }
 
 function props(overrides: Partial<Props> = {}): Props {
-    return { tab: 'received', personal: false, requests: [row()], awaiting: 1, area: { organization: false }, ...overrides };
+    return { tab: 'received', personal: false, requests: [row()], awaiting: 1, canCreate: true, area: { organization: false }, ...overrides };
 }
 
-describe('accompaniment/Requests', () => {
-    it('keeps the title generic, marks the «Pedidos» tab and says it is not the legal procedure', () => {
-        const wrapper = mount(Requests, { props: props() });
+describe('collaboration/Requests', () => {
+    it('keeps the title generic, marks the «Pedidos» tab of the area when the organization has it, and says it is not the legal procedure', () => {
+        const wrapper = mount(Requests, { props: props({ area: { organization: false, accompaniment: true } }) });
 
-        expect(wrapper.get('[data-head]').attributes('data-head')).toBe('Educação Especial e Inclusão');
+        expect(wrapper.get('[data-head]').attributes('data-head')).toBe('Colaboração');
         expect(wrapper.get('[data-testid="accompaniment-tabs"] [aria-current="page"]').text()).toBe('Pedidos');
         expect(wrapper.get('[data-testid="collaboration-request-notice"]').text()).toContain('Não é o procedimento de identificação');
     });
@@ -118,5 +118,20 @@ describe('accompaniment/Requests', () => {
         expect(rows[0].get('[data-testid="request-declined"]').text()).toContain('Indicou indisponibilidade');
         expect(rows[0].text()).not.toContain('Espera uma ação sua');
         expect(rows[1].find('[data-testid="request-declined"]').exists()).toBe(false);
+    });
+
+    it('stands on its own, without the tabs of the special education area, when the organization does not have it', () => {
+        const wrapper = mount(Requests, { props: props({ area: { organization: false, accompaniment: false } }) });
+
+        expect(wrapper.find('[data-testid="accompaniment-tabs"]').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="request-tabs"]').findAll('a').map((link) => link.attributes('href'))).toEqual(['/colaboracao/pedidos', '/colaboracao/pedidos?separador=enviados']);
+        expect(wrapper.get('[data-testid="new-request"]').attributes('href')).toBe('/colaboracao/pedidos/novo');
+    });
+
+    it('hides «Novo pedido» and says why when the plan receives and answers but does not initiate', () => {
+        const wrapper = mount(Requests, { props: props({ tab: 'sent', requests: [], awaiting: 0, canCreate: false }) });
+
+        expect(wrapper.find('[data-testid="new-request"]').exists()).toBe(false);
+        expect(wrapper.text()).toContain('não iniciar pedidos a outros profissionais');
     });
 });

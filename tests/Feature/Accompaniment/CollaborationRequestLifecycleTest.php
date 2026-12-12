@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Schema;
+use Inertia\Inertia;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
@@ -132,28 +133,28 @@ class CollaborationRequestLifecycleTest extends TestCase
     public function an_observer_cannot_request_and_an_unrelated_recipient_or_oneself_is_refused(): void
     {
         $this->actAs($this->observer, $this->school)
-            ->post("/acompanhamento/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->specialist->id]))
+            ->post("/colaboracao/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->specialist->id]))
             ->assertNotFound();
 
         [$outsider] = $this->personalAccount('Pessoa de Outra Conta');
 
         $this->actAs($this->teacher, $this->school)
-            ->post("/acompanhamento/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $outsider->id]))
+            ->post("/colaboracao/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $outsider->id]))
             ->assertSessionHasErrors('recipient_id');
         $this->actAs($this->teacher, $this->school)
-            ->post("/acompanhamento/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->teacher->id]))
+            ->post("/colaboracao/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->teacher->id]))
             ->assertSessionHasErrors('recipient_id');
         $this->actAs($this->teacher, $this->school)
-            ->post("/acompanhamento/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_type' => 'external', 'external_recipient' => 'Alguém de fora']))
+            ->post("/colaboracao/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_type' => 'external', 'external_recipient' => 'Alguém de fora']))
             ->assertSessionHasErrors('recipient_type');
         $this->actAs($this->teacher, $this->school)
-            ->post("/acompanhamento/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->specialist->id, 'due_on' => '2026-10-01']))
+            ->post("/colaboracao/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->specialist->id, 'due_on' => '2026-10-01']))
             ->assertSessionHasErrors('due_on');
         $this->actAs($this->teacher, $this->school)
-            ->post("/acompanhamento/alunos/{$this->student->ulid}/pedidos", $this->requestPayload('class:01JZZZZZZZZZZZZZZZZZZZZZZZ', ['recipient_id' => $this->specialist->id]))
+            ->post("/colaboracao/alunos/{$this->student->ulid}/pedidos", $this->requestPayload('class:01JZZZZZZZZZZZZZZZZZZZZZZZ', ['recipient_id' => $this->specialist->id]))
             ->assertSessionHasErrors('context');
         $this->actAs($this->teacher, $this->school)
-            ->post("/acompanhamento/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_type' => 'accompaniers', 'recipient_responsibility' => 'class_direction']))
+            ->post("/colaboracao/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_type' => 'accompaniers', 'recipient_responsibility' => 'class_direction']))
             ->assertSessionHasErrors('recipient_responsibility');
 
         $this->assertSame(0, $this->inTenant($this->school, fn () => CollaborationRequest::query()->count()));
@@ -169,7 +170,7 @@ class CollaborationRequestLifecycleTest extends TestCase
         $this->assertSame($this->supporting->id, $request->context_accompaniment_id);
         $this->assertNull($request->context_class_id);
 
-        $page = $this->props($this->specialist, "/acompanhamento/pedidos/{$request->ulid}");
+        $page = $this->props($this->specialist, "/colaboracao/pedidos/{$request->ulid}");
         $this->assertSame('Acompanhamento — Apoio direto', $page['request']['context_label']);
     }
 
@@ -251,7 +252,7 @@ class CollaborationRequestLifecycleTest extends TestCase
         $this->assertSame(CollaborationRequestStatus::Withdrawn, $this->fresh($this->school, $request)->status);
         $this->act($this->specialist, $this->school, $request, 'answer', ['note' => 'Tarde.'])->assertForbidden();
 
-        $page = $this->props($this->teacher, "/acompanhamento/pedidos/{$request->ulid}");
+        $page = $this->props($this->teacher, "/colaboracao/pedidos/{$request->ulid}");
         $this->assertSame('O aluno voltou a ter dificuldades na leitura.', collect($page['request']['events'])->firstWhere('type', 'follow_up')['note']);
         $this->assertSame([], $page['request']['actions']);
     }
@@ -268,16 +269,16 @@ class CollaborationRequestLifecycleTest extends TestCase
             'recipient_type' => 'accompaniers',
         ]));
 
-        $this->actAs($this->support, $this->school)->get("/acompanhamento/pedidos/{$toSupport->ulid}")->assertOk();
-        $this->actAs($this->tutor, $this->school)->get("/acompanhamento/pedidos/{$toSupport->ulid}")->assertNotFound();
+        $this->actAs($this->support, $this->school)->get("/colaboracao/pedidos/{$toSupport->ulid}")->assertOk();
+        $this->actAs($this->tutor, $this->school)->get("/colaboracao/pedidos/{$toSupport->ulid}")->assertNotFound();
 
-        $this->actAs($this->support, $this->school)->get("/acompanhamento/pedidos/{$toAny->ulid}")->assertOk();
-        $this->actAs($this->tutor, $this->school)->get("/acompanhamento/pedidos/{$toAny->ulid}")->assertOk();
+        $this->actAs($this->support, $this->school)->get("/colaboracao/pedidos/{$toAny->ulid}")->assertOk();
+        $this->actAs($this->tutor, $this->school)->get("/colaboracao/pedidos/{$toAny->ulid}")->assertOk();
 
         $this->act($this->tutor, $this->school, $toAny, 'accept')->assertRedirect();
         $this->assertSame($this->tutor->id, $this->fresh($this->school, $toAny)->assignee_id);
         // Taken on: the other holder no longer reads it.
-        $this->actAs($this->support, $this->school)->get("/acompanhamento/pedidos/{$toAny->ulid}")->assertNotFound();
+        $this->actAs($this->support, $this->school)->get("/colaboracao/pedidos/{$toAny->ulid}")->assertNotFound();
     }
 
     #[Test]
@@ -308,21 +309,21 @@ class CollaborationRequestLifecycleTest extends TestCase
     {
         $measure = $this->measureFor($this->school, $this->class, $this->student, $this->teacher, ['evaluation_adaptation_code' => 'extra_time', 'support_measure_level' => null, 'support_measure_code' => null]);
 
-        $form = $this->props($this->teacher, "/acompanhamento/alunos/{$this->student->ulid}/pedidos/novo?turma={$this->class->ulid}&medida={$measure->ulid}");
+        $form = $this->props($this->teacher, "/colaboracao/alunos/{$this->student->ulid}/pedidos/novo?turma={$this->class->ulid}&medida={$measure->ulid}");
         $this->assertSame('assessment_adaptations', $form['defaults']['kind']);
         $this->assertSame($measure->ulid, $form['defaults']['intervention_ulid']);
 
         $request = $this->toSpecialist(['intervention_ulid' => $measure->ulid]);
         $this->assertSame($measure->id, $request->intervention_id);
 
-        $this->assertNotNull($this->props($this->teacher, "/acompanhamento/pedidos/{$request->ulid}")['request']['measure']);
-        $this->assertNull($this->props($this->specialist, "/acompanhamento/pedidos/{$request->ulid}")['request']['measure']);
+        $this->assertNotNull($this->props($this->teacher, "/colaboracao/pedidos/{$request->ulid}")['request']['measure']);
+        $this->assertNull($this->props($this->specialist, "/colaboracao/pedidos/{$request->ulid}")['request']['measure']);
 
         // A measure of another student is refused as if it did not exist.
         $other = $this->enrolled($this->school, $this->class, 'Outro Aluno Fictício', number: 8);
         $foreign = $this->measureFor($this->school, $this->class, $other, $this->teacher);
         $this->actAs($this->teacher, $this->school)
-            ->post("/acompanhamento/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->specialist->id, 'intervention_ulid' => $foreign->ulid]))
+            ->post("/colaboracao/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->specialist->id, 'intervention_ulid' => $foreign->ulid]))
             ->assertSessionHasErrors('intervention_ulid');
     }
 
@@ -344,7 +345,7 @@ class CollaborationRequestLifecycleTest extends TestCase
         $measure = $this->measureFor($this->school, $this->class, $this->student, $this->teacher);
         $request = $this->toSpecialist(['intervention_ulid' => $measure->ulid]);
 
-        $page = $this->props($this->specialist, "/acompanhamento/pedidos/{$request->ulid}");
+        $page = $this->props($this->specialist, "/colaboracao/pedidos/{$request->ulid}");
         $json = (string) json_encode($page, JSON_UNESCAPED_UNICODE);
 
         $this->assertSame('Aluna Fictícia Pedidos', $page['request']['student']['identification']);
@@ -363,9 +364,9 @@ class CollaborationRequestLifecycleTest extends TestCase
         $request = $this->toSpecialist();
 
         // The tutor accompanies the student and reads OTHER_ASSIGNMENTS — not the request.
-        $this->actAs($this->tutor, $this->school)->get("/acompanhamento/pedidos/{$request->ulid}")->assertNotFound();
-        $this->actAs($this->observer, $this->school)->get("/acompanhamento/pedidos/{$request->ulid}")->assertNotFound();
-        $this->actAs($this->head, $this->school)->get("/acompanhamento/pedidos/{$request->ulid}")->assertNotFound();
+        $this->actAs($this->tutor, $this->school)->get("/colaboracao/pedidos/{$request->ulid}")->assertNotFound();
+        $this->actAs($this->observer, $this->school)->get("/colaboracao/pedidos/{$request->ulid}")->assertNotFound();
+        $this->actAs($this->head, $this->school)->get("/colaboracao/pedidos/{$request->ulid}")->assertNotFound();
     }
 
     // ------------------------------------------- listas e notificação
@@ -375,19 +376,19 @@ class CollaborationRequestLifecycleTest extends TestCase
     {
         $request = $this->toSpecialist();
 
-        $received = $this->props($this->specialist, '/acompanhamento/pedidos');
+        $received = $this->props($this->specialist, '/colaboracao/pedidos');
         $this->assertSame('received', $received['tab']);
         $this->assertSame([$request->ulid], array_column($received['requests'], 'ulid'));
         $this->assertTrue($received['requests'][0]['awaiting_me']);
         $this->assertSame('request', $received['requests'][0]['phase']);
         $this->assertStringNotContainsString('FINALIDADE', (string) json_encode($received['requests'], JSON_UNESCAPED_UNICODE));
 
-        $sent = $this->props($this->teacher, '/acompanhamento/pedidos?separador=enviados');
+        $sent = $this->props($this->teacher, '/colaboracao/pedidos?separador=enviados');
         $this->assertSame([$request->ulid], array_column($sent['requests'], 'ulid'));
-        $this->assertSame([], $this->props($this->teacher, '/acompanhamento/pedidos')['requests']);
+        $this->assertSame([], $this->props($this->teacher, '/colaboracao/pedidos')['requests']);
 
         $this->act($this->specialist, $this->school, $request, 'accept')->assertRedirect();
-        $this->assertSame('commitment', $this->props($this->specialist, '/acompanhamento/pedidos')['requests'][0]['phase']);
+        $this->assertSame('commitment', $this->props($this->specialist, '/colaboracao/pedidos')['requests'][0]['phase']);
     }
 
     #[Test]
@@ -414,13 +415,20 @@ class CollaborationRequestLifecycleTest extends TestCase
     }
 
     #[Test]
-    public function without_the_area_the_shared_props_do_not_carry_the_count(): void
+    public function without_the_capability_the_shared_props_do_not_carry_the_count(): void
     {
+        // Desde a 0.242.0 a contagem acompanha a capacidade «Colaboração», não a área
+        // «Educação Especial e Inclusão»: sem a área continua a existir; sem a capacidade, não.
         $this->grantAccompaniment($this->school, false);
+        $props = AssertableInertia::fromTestResponse($this->actAs($this->teacher, $this->school)->get('/dashboard')->assertOk())->toArray()['props'];
+        $this->assertArrayHasKey('collaborationRequestsAwaiting', $props);
+
+        $this->overrideModule($this->school, 'collaboration', false);
+        Inertia::flushShared();
 
         $props = AssertableInertia::fromTestResponse($this->actAs($this->teacher, $this->school)->get('/dashboard')->assertOk())->toArray()['props'];
         $this->assertArrayNotHasKey('collaborationRequestsAwaiting', $props);
-        $this->actAs($this->teacher, $this->school)->get('/acompanhamento/pedidos')->assertForbidden();
+        $this->actAs($this->teacher, $this->school)->get('/colaboracao/pedidos')->assertForbidden();
     }
 
     #[Test]
@@ -429,7 +437,7 @@ class CollaborationRequestLifecycleTest extends TestCase
         $enrollment = $this->inTenant($this->school, fn () => $this->student->enrollments()->firstOrFail());
         $uri = "/classes/{$this->class->ulid}/evolucao/{$enrollment->ulid}";
 
-        $this->assertStringContainsString("/acompanhamento/alunos/{$this->student->ulid}/pedidos/novo", (string) $this->props($this->teacher, $uri)['collaborationRequestHref']);
+        $this->assertStringContainsString("/colaboracao/alunos/{$this->student->ulid}/pedidos/novo", (string) $this->props($this->teacher, $uri)['collaborationRequestHref']);
         $this->assertArrayNotHasKey('collaborationRequestHref', $this->props($this->observer, $uri));
     }
 
@@ -444,7 +452,7 @@ class CollaborationRequestLifecycleTest extends TestCase
 
         // No member to address: a member recipient is refused.
         $this->actAs($owner, $personal)
-            ->post("/acompanhamento/alunos/{$student->ulid}/pedidos", $this->requestPayload($class, ['recipient_id' => $owner->id]))
+            ->post("/colaboracao/alunos/{$student->ulid}/pedidos", $this->requestPayload($class, ['recipient_id' => $owner->id]))
             ->assertSessionHasErrors('recipient_type');
 
         $request = $this->sendRequest($owner, $personal, $student, $this->requestPayload($class, [
@@ -454,18 +462,18 @@ class CollaborationRequestLifecycleTest extends TestCase
         $this->assertSame(CollaborationRequestStatus::Prepared, $request->status);
         $this->assertStringNotContainsString('DESTINATARIO-EXTERNO', (string) DB::table('collaboration_requests')->where('id', $request->id)->value('external_recipient'));
 
-        $page = AssertableInertia::fromTestResponse($this->actAs($owner, $personal)->get("/acompanhamento/pedidos/{$request->ulid}")->assertOk())->toArray()['props'];
+        $page = AssertableInertia::fromTestResponse($this->actAs($owner, $personal)->get("/colaboracao/pedidos/{$request->ulid}")->assertOk())->toArray()['props'];
         $this->assertTrue($page['request']['external']);
         $this->assertSame('DESTINATARIO-EXTERNO-FICTICIO', $page['request']['recipient_label']);
         $this->assertSame(['mark_sent', 'follow_up', 'change_due', 'withdraw'], $page['request']['actions']);
 
-        $this->actAs($owner, $personal)->post("/acompanhamento/pedidos/{$request->ulid}/eventos", ['action' => 'mark_sent'])->assertRedirect();
-        $this->actAs($owner, $personal)->post("/acompanhamento/pedidos/{$request->ulid}/eventos", ['action' => 'mark_answered', 'note' => 'Respondeu por telefone.'])->assertRedirect();
-        $this->actAs($owner, $personal)->post("/acompanhamento/pedidos/{$request->ulid}/eventos", ['action' => 'mark_completed'])->assertRedirect();
+        $this->actAs($owner, $personal)->post("/colaboracao/pedidos/{$request->ulid}/eventos", ['action' => 'mark_sent'])->assertRedirect();
+        $this->actAs($owner, $personal)->post("/colaboracao/pedidos/{$request->ulid}/eventos", ['action' => 'mark_answered', 'note' => 'Respondeu por telefone.'])->assertRedirect();
+        $this->actAs($owner, $personal)->post("/colaboracao/pedidos/{$request->ulid}/eventos", ['action' => 'mark_completed'])->assertRedirect();
 
         $this->assertSame(CollaborationRequestStatus::Completed, $this->fresh($personal, $request)->status);
 
-        $list = AssertableInertia::fromTestResponse($this->actAs($owner, $personal)->get('/acompanhamento/pedidos')->assertOk())->toArray()['props'];
+        $list = AssertableInertia::fromTestResponse($this->actAs($owner, $personal)->get('/colaboracao/pedidos')->assertOk())->toArray()['props'];
         $this->assertTrue($list['personal']);
         $this->assertSame('sent', $list['tab']);
         $this->assertSame([$request->ulid], array_column($list['requests'], 'ulid'));

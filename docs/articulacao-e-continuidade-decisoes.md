@@ -19,7 +19,7 @@ Decisões do responsável do produto, sobre as propostas deste documento.
 
 | Ponto | Decisão |
 |---|---|
-| **E14-1** | **Aprovada com ajustamento.** Entrada autónoma **«Colaboração»**, independente da área «Educação Especial e Inclusão»; os acessos contextualizados (ficha do aluno acompanhado, Evolução do aluno, medida, elemento de avaliação) mantêm-se. A colaboração passa a ter **três modalidades**: *individual* (comunicações externas preparadas, com seguimento manual); *entre profissionais com contas pessoais* (envio direto de pedidos, respostas e compromissos, sem adesão da escola); e *institucional* (equipas, responsabilidades e processos partilhados). Esta decisão **altera expressamente** a orientação anterior, que excluía a comunicação direta entre contas pessoais ([product-direction.md](product-direction.md), 1.3, ponto 6). Colaborar não dá acesso a turmas, fichas ou processos do outro profissional. **Orientação comercial**, sem plano novo e com distribuição fina revisível: o **Base** recebe e responde a pedidos, acompanha compromissos e gere relações de colaboração; o **Pro** acrescenta iniciar pedidos diretos a outros profissionais; o **Institucional** acrescenta a gestão organizacional, a partilha de processos e a continuidade pedagógica. A colaboração direta entre contas pessoais depende de enquadramento próprio e não atrasa o resto. |
+| **E14-1** | **Aprovada com ajustamento.** Entrada autónoma **«Colaboração»**, independente da área «Educação Especial e Inclusão»; os acessos contextualizados (ficha do aluno acompanhado, Evolução do aluno, medida, elemento de avaliação) mantêm-se. A colaboração passa a ter **três modalidades**: *individual* (comunicações externas preparadas, com seguimento manual); *entre profissionais com contas pessoais* (envio direto de pedidos, respostas e compromissos, sem adesão da escola); e *institucional* (equipas, responsabilidades e processos partilhados). Esta decisão **altera expressamente** a orientação anterior, que excluía a comunicação direta entre contas pessoais ([product-direction.md](product-direction.md), 1.3, ponto 6). Colaborar não dá acesso a turmas, fichas ou processos do outro profissional. **Orientação comercial**, sem plano novo e com distribuição fina revisível: o **Base** recebe e responde a pedidos, acompanha compromissos e gere relações de colaboração; o **Pro** acrescenta iniciar pedidos diretos a outros profissionais; o **Institucional** acrescenta a gestão organizacional, a partilha de processos e a continuidade pedagógica. A colaboração direta entre contas pessoais depende de enquadramento próprio e não atrasa o resto. **Implementada na 0.242.0** a entrada «Colaboração», as duas capacidades por plano e a modalidade individual no Base; a colaboração direta entre contas pessoais fica desenhada, com as condições de ativação, em [colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md). |
 | **E14-2** | **Aprovada. Implementada na 0.241.0.** |
 | **E14-3** | **Aprovada.** |
 | **E14-4** | **Aprovada com ajustamento.** Os compromissos aparecem no calendário como informação **derivada** dos pedidos, sem acontecimentos duplicados (em vez de um acontecimento pessoal criado por ato expresso). |
@@ -45,7 +45,7 @@ Decisões do responsável do produto, sobre as propostas deste documento.
 ### Prioridades de execução
 
 1. **E14-2 e E14-7** — regras dos pedidos (0.241.0).
-2. **E14-1** — entrada «Colaboração», independente da área «Educação Especial e Inclusão».
+2. **E14-1** — entrada «Colaboração», independente da área «Educação Especial e Inclusão» (0.242.0; a colaboração direta entre contas pessoais fica desenhada).
 3. **E15-1 a E15-4** — substituição temporária e definitiva, e o que o substituto lê.
 4. **E15-5 e E15-6** — regresso do titular e síntese de passagem de testemunho.
 5. **E14-3 a E14-5** — horário, calendário e concretização.
@@ -72,13 +72,13 @@ seu enquadramento e nas suas condições, sem atrasar o resto. Esta ordem substi
 | Modelo pessoal: preparar comunicações externas e registar o seguimento | Feito | Pedido externo com texto preparado para copiar ou imprimir e seguimento marcado à mão |
 | Articulação com o horário dos profissionais | Por fazer | — |
 | Articulação com o calendário | Por fazer | — |
-| Mecanismo transversal, não exclusivo da Educação Especial e Inclusão | Parcial | O modelo de dados e as regras são transversais (um pedido nasce de uma turma ou de um acompanhamento); o acesso está atrás da área «Educação Especial e Inclusão» |
+| Mecanismo transversal, não exclusivo da Educação Especial e Inclusão | Feito (0.242.0) | Entrada «Colaboração» própria, atrás de uma capacidade dos planos; a área «Educação Especial e Inclusão» só é precisa para o que nasce de um acompanhamento |
 | Indisponibilidade num pedido a uma responsabilidade | Feito (0.241.0) | Deixa o pedido aberto aos restantes detentores; fecha quando todos a indicaram (E14-2) |
 | Quem assumiu e deixou de acompanhar o aluno | Feito (0.241.0) | Pode ainda cancelar o compromisso, e só isso (E14-7) |
 
 ### 1.2 Propostas e estado
 
-**E14-1. Onde vivem os pedidos fora da área «Educação Especial e Inclusão».** — *Aprovada com ajustamento.*
+**E14-1. Onde vivem os pedidos fora da área «Educação Especial e Inclusão».** — *Aprovada com ajustamento. Implementada na 0.242.0 (a parte que não cruza contas).*
 Hoje só quem tem a área pede ou responde. *Proposta:* uma entrada própria «Colaboração» (ou dentro de
 «Alunos»), com as mesmas páginas e regras, disponível a quem leciona turmas; a área de Educação
 Especial e Inclusão continua a mostrá-los no seu contexto. Fica por decidir em que plano entra e se,

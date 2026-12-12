@@ -118,7 +118,10 @@ a distribuição fina pelos planos é revisível:
 | Institucional | O anterior, e a gestão organizacional, a partilha de processos e a continuidade pedagógica. |
 
 As decisões ponto a ponto estão em
-[articulacao-e-continuidade-decisoes.md](articulacao-e-continuidade-decisoes.md).
+[articulacao-e-continuidade-decisoes.md](articulacao-e-continuidade-decisoes.md). A entrada «Colaboração» e as
+duas capacidades existem desde a 0.242.0 (8.8); o desenho da colaboração direta entre contas pessoais e as
+condições para a ativar estão em
+[colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md).
 
 ### 1.4 O que esta orientação não é — Decidido
 
@@ -1218,6 +1221,16 @@ modo, a quem mais detém a responsabilidade. Quem assumiu um pedido e deixou de 
 cancelar o compromisso, e só isso, para que o pedido não fique preso a quem já não o pode cumprir. Não há esquema
 novo: tudo se deriva dos eventos que já existiam. As restantes decisões de 2026-12-12 — a entrada «Colaboração» e
 as três modalidades de 1.3, ponto 6 — ficam registadas e por aplicar.
+
+**0.242.0 — a entrada «Colaboração»** (decisão de 2026-12-12, E14-1; 1.3, pontos 4 e 6). O mecanismo passa a ser
+transversal também no acesso: os pedidos de colaboração têm uma entrada própria no menu e deixam de depender da
+área «Educação Especial e Inclusão», que continua a mostrá-los no seu contexto. A orientação comercial aplica-se
+com duas capacidades — receber, responder, acompanhar compromissos e a modalidade individual em todos os planos;
+iniciar pedidos diretos a outros profissionais no Pro e no Institucional —, sem plano novo e sem mexer em
+preços, limites ou concessões. As capacidades chegam a quem já tem um plano sem alterar a versão que contratou
+(ADR-0008, adenda de 2026-12-12). O que nasce de um acompanhamento continua a exigir a área. A **colaboração
+direta entre contas pessoais não é implementada**: fica desenhada, com as condições de ativação, em
+[colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md).
 
 ### 8.9 Decisões de 2026-12-09 (consolidação) — Decidido
 

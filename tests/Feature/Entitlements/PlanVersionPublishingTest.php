@@ -48,11 +48,17 @@ class PlanVersionPublishingTest extends TestCase
         // grandfathering the composition from BEFORE the realignment would have
         // frozen a defect — a Base organization unable to open the calendar it
         // had itself defined — into every existing subscription.
-        $this->assertSame(13, $this->currentVersionOf('base')->modules()->count());
-        $this->assertSame(28, $this->currentVersionOf('pro')->modules()->count());
-        $this->assertSame(34, $this->currentVersionOf('institutional')->modules()->count());
+        //
+        // 0.242.0 adds the collaboration capabilities to what a FRESH installation
+        // publishes as version 1: `collaboration` on Base (13 → 14) and
+        // `collaboration_initiate` on Pro (28 → 30, counting Base's). An
+        // installation that already had a version 1 keeps it untouched and gets
+        // them in the next version (CollaborationCapabilitiesTest).
+        $this->assertSame(14, $this->currentVersionOf('base')->modules()->count());
+        $this->assertSame(30, $this->currentVersionOf('pro')->modules()->count());
+        $this->assertSame(36, $this->currentVersionOf('institutional')->modules()->count());
 
-        // Pro is Base plus 15; Institucional is Pro plus 6. Asserted as
+        // Pro is Base plus 16; Institucional is Pro plus 6. Asserted as
         // containment rather than as arithmetic on the counts, because the
         // counts matching while the SETS diverged is the failure this is for.
         $base = $this->keysOf('base');
@@ -61,7 +67,7 @@ class PlanVersionPublishingTest extends TestCase
 
         $this->assertSame([], array_diff($base, $pro));
         $this->assertSame([], array_diff($pro, $institutional));
-        $this->assertCount(15, array_diff($pro, $base));
+        $this->assertCount(16, array_diff($pro, $base));
         $this->assertCount(6, array_diff($institutional, $pro));
 
         // The realignment's own two moves, by name.

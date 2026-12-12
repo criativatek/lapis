@@ -155,8 +155,8 @@ final class AccompanimentOverview
 
         return [
             ...$counts,
-            'commitments_href' => route('accompaniment.requests.index'),
-            'sent_href' => route('accompaniment.requests.index', ['separador' => 'enviados']),
+            'commitments_href' => route('collaboration.requests.index'),
+            'sent_href' => route('collaboration.requests.index', ['separador' => 'enviados']),
         ];
     }
 

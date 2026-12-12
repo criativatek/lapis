@@ -238,7 +238,7 @@ class CollaborationRequestPortabilityTest extends TestCase
 
         // The restored request opens for the account that restored it.
         $restored = $this->inTenant($destination, fn () => CollaborationRequest::query()->whereNotNull('context_class_id')->sole());
-        $this->actAs($actor, $destination)->get("/acompanhamento/pedidos/{$restored->ulid}")->assertOk();
+        $this->actAs($actor, $destination)->get("/colaboracao/pedidos/{$restored->ulid}")->assertOk();
 
         $second = $this->upload($destination, $actor, $file);
         $this->assertSame(2, $this->planFor($second, $actor, $destination)['counts']['collaboration_requests']['existing']);

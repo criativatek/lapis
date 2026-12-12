@@ -356,7 +356,9 @@ class ShellNavigationTest extends TestCase
             // BASE_MODULES desde `classifications.*`/`avaliacoes-intercalares`
             // — nenhuma entitlement nova, apenas mais uma porta para a mesma.
             'self-assessments', 'evaluation-sheets', 'class-analysis', 'student-progress',
-            'interventions', 'records', 'reports', 'calendar', 'academic-structure', 'assessment-profiles', 'settings',
+            // «Colaboração» (0.242.0): a capacidade `collaboration` é Base — uma entrada nova,
+            // decidida a 2026-12-12; nada do que o Base já alcançava mudou.
+            'interventions', 'records', 'collaboration', 'reports', 'calendar', 'academic-structure', 'assessment-profiles', 'settings',
             // Centro de Ajuda (§Onboarding & Help): module => null, so every
             // plan reaches it — never gated by Base/Pro/Institucional.
             'help',

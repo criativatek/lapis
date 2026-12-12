@@ -54,6 +54,7 @@ classifications[].proposal
 classifications[].proposal.is_percentage
 classifications[].proposal.state
 classifications[].proposal.value
+collaborationRequestHref
 domains.highlights.highest.domain_id
 domains.highlights.highest.name
 domains.highlights.highest.value

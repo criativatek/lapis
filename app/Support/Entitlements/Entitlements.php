@@ -3,13 +3,16 @@
 namespace App\Support\Entitlements;
 
 use App\Models\CapabilityGrant;
+use App\Models\Module;
 use App\Models\Organization;
 use App\Models\OrganizationModuleOverride;
 use App\Models\OrganizationSubscription;
+use App\Models\PlanVersion;
 use App\Models\SubscriptionStatus;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Answers "may this organization use this module, and how much?".
@@ -218,6 +221,41 @@ class Entitlements
     }
 
     /**
+     * Rule 1b of `resolve()` (ADR-0008, adenda de 2026-12-12): the capabilities the CURRENT
+     * published version of the subscription's own plan includes AND that
+     * `ExtendedToEarlierVersions` names. Empty when the subscription already is on the
+     * current version — the ordinary case, which costs one small query and nothing else.
+     *
+     * Additive only, and only ever for the subscription being resolved (in force, or the
+     * suspended one): historical subscriptions are never read through this, so publishing
+     * a version cannot reinterpret the past. The contracted version itself is not touched.
+     *
+     * @return list<string>
+     */
+    protected function extendedFromCurrentVersion(OrganizationSubscription $subscription): array
+    {
+        $currentId = PlanVersion::query()
+            ->where('plan_id', $subscription->plan_id)
+            ->whereNotNull('published_at')
+            ->whereNull('retired_at')
+            ->orderByDesc('version')
+            ->value('id');
+
+        if ($currentId === null || (int) $currentId === (int) $subscription->plan_version_id) {
+            return [];
+        }
+
+        /** @var list<string> $keys */
+        $keys = Module::query()
+            ->whereIn('key', ExtendedToEarlierVersions::KEYS)
+            ->whereIn('id', DB::table('module_plan_version')->where('plan_version_id', $currentId)->select('module_id'))
+            ->pluck('key')
+            ->all();
+
+        return $keys;
+    }
+
+    /**
      * The state-resolution algorithm (§Lote 2):
      *
      * 1. The subscription currently `isInForce()`, if any, sets every one of
@@ -234,6 +272,10 @@ class Entitlements
      *    pre-Lote-2 behaviour: only an EXPLICIT `suspend()` produces
      *    `ReadOnly`; a naturally time-lapsed subscription is exactly as
      *    locked as it always was (see the Lote 2 report's open questions).
+     * 1b. On top of 1 and 2, the capabilities `ExtendedToEarlierVersions` names
+     *    that the CURRENT version of the same plan includes are granted too, in
+     *    the same state (`Allowed` in force, `ReadOnly` suspended). Additive
+     *    only; the contracted version is never written to.
      * 4. WHEN — AND ONLY WHEN — SOMETHING IS IN FORCE (case 1), a capability
      *    the organization USED TO HOLD, no longer holds, and that
      *    `RetainedOnDowngrade` names, resolves to `ReadOnly` rather than
@@ -280,6 +322,11 @@ class Entitlements
                 $states[$module->key] = AccessState::Allowed;
             }
 
+            // Rule 1b: what the CURRENT version of the same plan extends to earlier versions.
+            foreach ($this->extendedFromCurrentVersion($inForce) as $key) {
+                $states[$key] ??= AccessState::Allowed;
+            }
+
             $this->retainReadOnlyAfterDowngrade($states, $subscriptions, $inForce);
         } else {
             // Newest overall, thanks to the same ordering the query above
@@ -289,6 +336,10 @@ class Entitlements
             if ($mostRecent !== null && $mostRecent->status === SubscriptionStatus::Suspended) {
                 foreach ($mostRecent->planVersion->modules as $module) {
                     $states[$module->key] = AccessState::ReadOnly;
+                }
+
+                foreach ($this->extendedFromCurrentVersion($mostRecent) as $key) {
+                    $states[$key] ??= AccessState::ReadOnly;
                 }
             }
         }

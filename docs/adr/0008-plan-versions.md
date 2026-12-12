@@ -348,6 +348,38 @@ cuidado: `ChangeOrganizationPlan` faz `forceFill()->save()` em vários sítios, 
 só sobre `starts_at`, `ends_at` e `status`. O guarda cobre apenas as três colunas
 de snapshot imutáveis, e não colide.
 
+## Adenda de 2026-12-12 — capacidades alargadas a versões anteriores
+
+**O caso.** A capacidade «Colaboração» (0.242.0) passou a fazer parte dos três planos. Foi a primeira vez que
+uma capacidade nova entrou na composição depois de haver subscritores, e as duas respostas que este ADR já
+tinha não serviam: publicar a versão seguinte deixa de fora toda a gente que já cá está (o grandfathering é o
+caso por defeito), e mover os subscritores para a versão nova é a migração em massa que a secção seguinte
+deixa de fora de propósito. Alterar a versão contratada está excluído pela decisão 1.
+
+**A decisão.** Distinguem-se duas coisas que até aqui eram uma só:
+
+- **o que foi contratado** — a composição da versão em que a subscrição está, imutável;
+- **o que a plataforma alarga a todos os subscritores de um plano** — capacidades novas, que não tiram nada a
+  ninguém e que não são matéria do que cada um contratou.
+
+Para as segundas, e só para as que `App\Support\Entitlements\ExtendedToEarlierVersions` nomeia, o resolvedor
+junta à composição da versão contratada as que a **versão corrente publicada do mesmo plano** inclui
+(`Entitlements::resolve()`, regra 1b). A versão seguinte publica-se como sempre — pelo seeder numa instalação
+nova, por uma migração de dados onde o seeder não corre —, e é ela que diz que planos têm a capacidade.
+
+**O que isto preserva.** Nenhuma versão publicada é escrita (nem composição, nem hash). Nenhuma subscrição se
+move. A regra só olha para a subscrição em vigor, ou para a suspensa: as subscrições históricas nunca são lidas
+por ela, pelo que o requisito crítico — a interpretação histórica do acesso não muda — se mantém, e
+`retainReadOnlyAfterDowngrade()` continua a ler só a versão que cada subscrição teve. A regra só acrescenta: o
+que a versão contratada dá nunca é retirado por uma versão seguinte. As exceções por organização e as
+concessões temporárias continuam a aplicar-se depois, como antes.
+
+**O limite.** A lista vive no código, ao lado de `RetainedOnDowngrade`, e cada chave entra nela por decisão
+expressa. Uma capacidade que muda de plano, que substitui outra ou cujo acesso é uma decisão comercial caso a
+caso **não** entra: publica-se numa versão nova e chega a quem a contratar. Se uma versão futura deixar de
+incluir uma capacidade alargada, quem só a tinha por alargamento deixa de a ter — nunca foi parte do que
+contratou.
+
 ## Fora de âmbito, deliberadamente
 
 **A migração em massa de subscritores.** O `to(PlanVersion)` torna possível

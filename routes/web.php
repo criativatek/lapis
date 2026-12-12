@@ -664,6 +664,30 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // Os literais antes dos curingas: um segmento solto seria tomado por um ulid.
     // `{student}` resolve pelo âmbito da organização e a política responde 404 a
     // quem não acompanha o aluno — nunca 403.
+    // «Colaboração» (E14-1, decisão de 2026-12-12; §10.23): os pedidos de colaboração entre
+    // profissionais, numa entrada própria e atrás da capacidade `collaboration` — já não da
+    // área «Educação Especial e Inclusão». Recebidos e enviados, sem conversa livre: cada
+    // gesto é uma transição com evento. Só as partes do pedido o leem
+    // (CollaborationRequestPolicy, 404 a todos os outros); criar exige alcançar o aluno como
+    // professor da turma (sem ser observador) ou — com a área EE/Inclusão — como quem o
+    // acompanha hoje, e, numa instituição, a capacidade `collaboration_initiate`.
+    // Classificadas em CollaborationRoutesAreClassifiedTest.
+    Route::middleware(['module:collaboration'])->prefix('colaboracao')->name('collaboration.')->group(function () {
+        Route::get('pedidos', [CollaborationRequestController::class, 'index'])->name('requests.index');
+        Route::get('pedidos/novo', [CollaborationRequestController::class, 'pick'])->name('requests.pick');
+        Route::get('alunos/{student}/pedidos/novo', [CollaborationRequestController::class, 'create'])->name('requests.create');
+        Route::post('alunos/{student}/pedidos', [CollaborationRequestController::class, 'store'])->name('requests.store');
+        Route::get('pedidos/{collaborationRequest}', [CollaborationRequestController::class, 'show'])->name('requests.show');
+        Route::post('pedidos/{collaborationRequest}/eventos', [CollaborationRequestController::class, 'transition'])->name('requests.transition');
+    });
+
+    // Os endereços antigos dos pedidos (0.238.0–0.241.0, dentro de `/acompanhamento`): não se
+    // partem. Cada um reencaminha para o seu equivalente em `/colaboracao`, com os mesmos
+    // parâmetros; um POST reencaminha com 307, que mantém o método e o corpo. Não levam
+    // `module:` nenhum: quem decide é a rota de destino.
+    Route::any('acompanhamento/pedidos/{rest?}', [CollaborationRequestController::class, 'legacy'])->where('rest', '.*')->name('legacy.collaboration-requests');
+    Route::any('acompanhamento/alunos/{studentUlid}/pedidos/{rest?}', [CollaborationRequestController::class, 'legacy'])->where('rest', '.*')->name('legacy.collaboration-requests.student');
+
     Route::middleware(['module:accompaniment'])->prefix('acompanhamento')->name('accompaniment.')->group(function () {
         // A porta da área é a «Visão geral» (incremento E); a lista dos alunos
         // acompanhados é o seu próprio separador, em `alunos`.
@@ -771,17 +795,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('sinteses/{synthesis}/word', [AccompanimentSynthesisController::class, 'docx'])->name('syntheses.docx');
         Route::put('sinteses/{synthesis}/seccoes/{section}', [AccompanimentSynthesisController::class, 'updateSection'])->name('syntheses.sections.update');
         Route::post('sinteses/{synthesis}/seccoes/{section}/restaurar', [AccompanimentSynthesisController::class, 'restoreSection'])->name('syntheses.sections.restore');
-        // Pedidos de colaboração (E14, primeira versão; §10.23): recebidos e enviados, sem
-        // conversa livre — cada gesto é uma transição com evento. Só as partes do pedido o
-        // leem (CollaborationRequestPolicy, 404 a todos os outros); criar exige alcançar o
-        // aluno como professor da turma (sem ser observador) ou como quem o acompanha hoje.
-        // `pedidos/…` tem dois segmentos e nunca colide com `{accompaniment}/…`.
-        Route::get('pedidos', [CollaborationRequestController::class, 'index'])->name('requests.index');
-        Route::get('pedidos/novo', [CollaborationRequestController::class, 'pick'])->name('requests.pick');
-        Route::get('alunos/{student}/pedidos/novo', [CollaborationRequestController::class, 'create'])->name('requests.create');
-        Route::post('alunos/{student}/pedidos', [CollaborationRequestController::class, 'store'])->name('requests.store');
-        Route::get('pedidos/{collaborationRequest}', [CollaborationRequestController::class, 'show'])->name('requests.show');
-        Route::post('pedidos/{collaborationRequest}/eventos', [CollaborationRequestController::class, 'transition'])->name('requests.transition');
+        // Os pedidos de colaboração vivem em `/colaboracao` desde a 0.242.0 (acima); os
+        // endereços antigos `acompanhamento/pedidos…` reencaminham para lá.
         Route::get('{accompaniment}/editar', [AccompanimentController::class, 'edit'])->name('edit');
         Route::put('{accompaniment}', [AccompanimentController::class, 'update'])->name('update');
         Route::get('{accompaniment}/condicoes', [AccompanimentTermsController::class, 'edit'])->name('terms.edit');

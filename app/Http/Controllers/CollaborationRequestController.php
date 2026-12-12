@@ -35,7 +35,14 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * «Acompanhamento → Pedidos» (E14, primeira versão; docs/domain-model.md §10.23): os
+ * «Colaboração» (E14; docs/domain-model.md §10.23) — desde a 0.242.0 uma entrada própria,
+ * atrás da capacidade `collaboration`, e já não dentro da área «Educação Especial e
+ * Inclusão» (que continua a mostrá-la no seu separador «Pedidos»). O contexto «turma» de um
+ * pedido não exige a área; o contexto «acompanhamento» e os pedidos dirigidos a quem
+ * acompanha o aluno continuam a exigi-la. Iniciar pedidos numa instituição exige
+ * `collaboration_initiate`; numa conta pessoal o pedido é externo e basta `collaboration`.
+ *
+ * Os
  * pedidos de colaboração RECEBIDOS e ENVIADOS, a criação a partir da ficha do aluno, da
  * «Evolução do aluno», de uma medida ou do aviso de adaptações de um elemento de avaliação,
  * e as transições (sem conversa livre).
@@ -64,13 +71,30 @@ class CollaborationRequestController extends Controller
         $personal = $this->currentOrganization->get()->isPersonal();
         $tab = $personal || $request->query('separador') === 'enviados' ? 'sent' : 'received';
 
-        return Inertia::render('accompaniment/Requests', [
+        return Inertia::render('collaboration/Requests', [
             'tab' => $tab,
             'personal' => $personal,
             'requests' => $tab === 'sent' ? $this->reader->sent($user) : $this->reader->received($user),
             'awaiting' => $this->access->awaitingCount($user),
+            // «Novo pedido» só para quem pode criar pedidos nesta organização (o servidor
+            // volta a decidir em cada rota de criação).
+            'canCreate' => $this->access->mayCreateRequests(),
             'area' => $this->area($user),
         ]);
+    }
+
+    /**
+     * Os endereços antigos (`/acompanhamento/pedidos…`, 0.238.0–0.241.0) reencaminham para
+     * o equivalente em `/colaboracao`, com a mesma query. Um pedido que não seja de leitura
+     * segue com 307, que mantém o método e o corpo. Nada se decide aqui: a rota de destino
+     * tem a sua capacidade e as suas regras.
+     */
+    public function legacy(Request $request): RedirectResponse
+    {
+        $path = (string) preg_replace('#^acompanhamento/#', 'colaboracao/', $request->path());
+        $query = $request->getQueryString();
+
+        return redirect('/'.$path.($query === null ? '' : '?'.$query), $request->isMethodSafe() ? 302 : 307);
     }
 
     /**
@@ -80,6 +104,8 @@ class CollaborationRequestController extends Controller
      */
     public function pick(Request $request): Response
     {
+        $this->ensureMayCreate();
+
         $user = $this->user($request);
 
         $classes = SchoolClass::query()
@@ -89,21 +115,20 @@ class CollaborationRequestController extends Controller
             ->orderBy('label')
             ->get();
 
-        $accompanied = Accompaniment::query()
-            ->current()
-            ->forProfessional($user)
-            ->with('student.identity')
-            ->orderBy('id')
-            ->get();
+        // Os alunos que acompanha só entram com a área «Educação Especial e Inclusão»: o
+        // contexto «acompanhamento» continua a exigi-la.
+        $accompanied = $this->access->areaGranted()
+            ? Accompaniment::query()->current()->forProfessional($user)->with('student.identity')->orderBy('id')->get()
+            : new \Illuminate\Database\Eloquent\Collection;
 
-        return Inertia::render('accompaniment/RequestPick', [
+        return Inertia::render('collaboration/RequestPick', [
             'groups' => [
                 ...($accompanied->isEmpty() ? [] : [[
                     'label' => (string) __('Alunos que acompanho'),
                     'students' => $accompanied->unique('student_id')->map(fn (Accompaniment $accompaniment): array => [
                         'ulid' => $accompaniment->student->ulid,
                         'identification' => $accompaniment->student->identificationLabel(),
-                        'href' => route('accompaniment.requests.create', ['student' => $accompaniment->student->ulid, 'acompanhamento' => $accompaniment->ulid]),
+                        'href' => route('collaboration.requests.create', ['student' => $accompaniment->student->ulid, 'acompanhamento' => $accompaniment->ulid]),
                     ])->values()->all(),
                 ]]),
                 ...$classes->filter(fn (SchoolClass $class): bool => $class->enrollments->isNotEmpty())->map(fn (SchoolClass $class): array => [
@@ -111,7 +136,7 @@ class CollaborationRequestController extends Controller
                     'students' => $class->enrollments->map(fn (Enrollment $enrollment): array => [
                         'ulid' => $enrollment->student->ulid,
                         'identification' => $enrollment->student->identificationLabel(),
-                        'href' => route('accompaniment.requests.create', ['student' => $enrollment->student->ulid, 'turma' => $class->ulid]),
+                        'href' => route('collaboration.requests.create', ['student' => $enrollment->student->ulid, 'turma' => $class->ulid]),
                     ])->values()->all(),
                 ])->values()->all(),
             ],
@@ -121,6 +146,8 @@ class CollaborationRequestController extends Controller
 
     public function create(Request $request, Student $student): Response
     {
+        $this->ensureMayCreate();
+
         $user = $this->user($request);
         $classes = $this->access->contextClasses($user, $student);
         $accompaniments = $this->access->contextAccompaniments($user, $student);
@@ -151,7 +178,7 @@ class CollaborationRequestController extends Controller
             : null;
         $today = $organization->today();
 
-        return Inertia::render('accompaniment/RequestForm', [
+        return Inertia::render('collaboration/RequestForm', [
             'student' => ['ulid' => $student->ulid, 'identification' => $student->identificationLabel()],
             'personal' => $organization->isPersonal(),
             'contexts' => $contexts,
@@ -203,6 +230,7 @@ class CollaborationRequestController extends Controller
     public function store(Request $request, Student $student, CreateCollaborationRequest $create): RedirectResponse
     {
         $this->refuseDuringImpersonation($request);
+        $this->ensureMayCreate();
 
         $user = $this->user($request);
         $classes = $this->access->contextClasses($user, $student);
@@ -294,7 +322,7 @@ class CollaborationRequestController extends Controller
             ? 'Pedido preparado. Copie ou imprima o texto e envie-o por fora; depois marque-o como enviado.'
             : 'Pedido enviado.']);
 
-        return redirect()->route('accompaniment.requests.show', $created->ulid);
+        return redirect()->route('collaboration.requests.show', $created->ulid);
     }
 
     public function show(Request $request, CollaborationRequest $collaborationRequest): Response
@@ -303,7 +331,7 @@ class CollaborationRequestController extends Controller
 
         $user = $this->user($request);
 
-        return Inertia::render('accompaniment/Request', [
+        return Inertia::render('collaboration/Request', [
             'request' => $this->reader->one($collaborationRequest, $user),
             'area' => $this->area($user),
         ]);
@@ -357,7 +385,7 @@ class CollaborationRequestController extends Controller
             default => 'Pedido atualizado.',
         }]);
 
-        return redirect()->route('accompaniment.requests.show', $collaborationRequest->ulid);
+        return redirect()->route('collaboration.requests.show', $collaborationRequest->ulid);
     }
 
     /**
@@ -489,12 +517,33 @@ class CollaborationRequestController extends Controller
     }
 
     /**
-     * @return array{organization: bool}
+     * Criar pedidos nesta organização: numa conta pessoal basta a capacidade «Colaboração»
+     * (o pedido é externo, preparado e seguido à mão); numa instituição é preciso poder
+     * iniciar pedidos diretos (`collaboration_initiate`). 403 com o motivo — quem aqui
+     * chega já tem a entrada «Colaboração», e a recusa não revela nada sobre um aluno.
+     */
+    private function ensureMayCreate(): void
+    {
+        abort_unless(
+            $this->access->mayCreateRequests(),
+            403,
+            (string) __('O plano desta organização permite receber e responder a pedidos de colaboração, mas não iniciar pedidos a outros profissionais.'),
+        );
+    }
+
+    /**
+     * O que a página precisa de saber da área «Educação Especial e Inclusão»: se a
+     * organização a tem (para mostrar os seus separadores) e se quem lê gere as atribuições.
+     *
+     * @return array{accompaniment: bool, organization: bool}
      */
     private function area(User $user): array
     {
+        $granted = $this->access->areaGranted();
+
         return [
-            'organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $this->currentOrganization->get()]),
+            'accompaniment' => $granted,
+            'organization' => $granted && Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $this->currentOrganization->get()]),
         ];
     }
 

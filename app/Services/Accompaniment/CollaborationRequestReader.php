@@ -116,7 +116,7 @@ class CollaborationRequestReader
 
             return [
                 'ulid' => $request->ulid,
-                'href' => route('accompaniment.requests.show', $request->ulid),
+                'href' => route('collaboration.requests.show', $request->ulid),
                 'kind_label' => $request->kind->label(),
                 'status' => $request->status->value,
                 'status_label' => $request->status->label(),
@@ -158,7 +158,7 @@ class CollaborationRequestReader
 
         // A ligação à página do aluno só para quem JÁ a podia abrir (acompanha-o hoje):
         // o pedido nunca abre caminho novo para o aluno.
-        $studentHref = $this->students->currentAccompaniment($viewer, $request->student) !== null
+        $studentHref = $this->access->areaGranted() && $this->students->currentAccompaniment($viewer, $request->student) !== null
             ? route('accompaniment.students.show', $request->student->ulid)
             : null;
 

@@ -25,9 +25,10 @@ const footerSection = computed(() => ({
     items: nav.value.footer,
 }));
 // Só uma CONTAGEM por entrada (E14: os pedidos de colaboração à espera de uma ação de quem
-// lê). A chave só vem do servidor com a área «Acompanhamento»; sem ela, nada muda.
+// lê), na entrada «Colaboração» desde a 0.242.0. A chave só vem do servidor com essa
+// capacidade; sem ela, nada muda.
 const badges = computed<Record<string, number>>(() => ({
-    accompaniment: Number(page.props.collaborationRequestsAwaiting ?? 0),
+    collaboration: Number(page.props.collaborationRequestsAwaiting ?? 0),
 }));
 </script>
 

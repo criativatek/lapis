@@ -131,6 +131,12 @@ return [
                 // a prompt, self-regulation. Same key, same route, same module.
                 ['key' => 'interventions', 'label' => 'Estratégias e Medidas', 'icon' => 'HeartHandshake', 'module' => 'interventions', 'phase' => 3, 'route' => 'interventions.index', 'built' => true, 'description' => 'Registar estratégias, medidas e ações pedagógicas.'],
                 ['key' => 'records', 'label' => 'Registos', 'icon' => 'NotebookPen', 'module' => 'records', 'phase' => 3, 'route' => 'records.index', 'built' => true, 'description' => 'Observações e ocorrências.'],
+                // «Colaboração» (E14-1, decisão de 2026-12-12): os pedidos de colaboração entre
+                // profissionais, numa entrada própria — já não dentro de «EE/Inclusão», que
+                // continua a mostrá-los no seu separador «Pedidos». Capacidade `collaboration`
+                // (Base, Pro e Institucional). A contagem dos pedidos à espera de quem lê aparece
+                // AQUI (AppSidebar), e é só um número.
+                ['key' => 'collaboration', 'label' => 'Colaboração', 'icon' => 'Handshake', 'module' => 'collaboration', 'phase' => 3, 'route' => 'collaboration.requests.index', 'built' => true, 'description' => 'Pedidos de colaboração entre profissionais.', 'match' => ['/colaboracao']],
             ],
         ],
 

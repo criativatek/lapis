@@ -37,7 +37,7 @@ const tabs = computed(() => {
         // Objetivos individuais (EE10): os dos alunos que acompanho hoje.
         { key: 'goals', label: 'Objetivos', href: '/acompanhamento/objetivos' },
         // Pedidos de colaboração (E14): recebidos e enviados.
-        { key: 'requests', label: 'Pedidos', href: '/acompanhamento/pedidos' },
+        { key: 'requests', label: 'Pedidos', href: '/colaboracao/pedidos' },
         // A biblioteca pessoal (EE17): recursos e estratégias, e as etiquetas do diário.
         { key: 'library', label: 'Biblioteca', href: '/acompanhamento/biblioteca' },
     ];
