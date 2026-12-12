@@ -71,7 +71,7 @@ function isActive(entry: Slot): boolean {
 const columns = computed(() => `repeat(${slots.value.length + 1}, minmax(0, 1fr))`);
 
 // Pedidos de colaboração à espera de uma ação de quem lê (E14): só a contagem. O «Menu»
-// leva um ponto, porque a entrada «Acompanhamento» (com o número) está dentro dele.
+// leva um ponto, porque a entrada «Colaboração» (com o número) está dentro dele.
 const awaiting = computed(() => Number(page.props.collaborationRequestsAwaiting ?? 0));
 </script>
 

@@ -11,6 +11,8 @@ use App\Models\EnrollmentStatus;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\Entitlements\Entitlements;
+use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -49,6 +51,40 @@ use Illuminate\Support\Facades\DB;
  */
 final class CollaborationRequestAccess
 {
+    public function __construct(
+        private readonly Entitlements $entitlements,
+        private readonly CurrentOrganization $currentOrganization,
+    ) {}
+
+    // ------------------------------------------------------------ capacidades
+
+    /**
+     * A organização tem a área «Educação Especial e Inclusão»? Os pedidos já não dependem
+     * dela (0.242.0), mas TUDO o que nasce de um acompanhamento continua a depender: o
+     * contexto «acompanhamento» de quem pede e os pedidos dirigidos a quem acompanha o
+     * aluno (a responsabilidade competente). Sem a área, esses ramos não existem.
+     */
+    public function areaGranted(): bool
+    {
+        return $this->entitlements->allows('accompaniment');
+    }
+
+    /**
+     * Pode CRIAR pedidos nesta organização? Numa conta pessoal o pedido é externo —
+     * preparado e seguido à mão, a modalidade individual — e basta a capacidade
+     * `collaboration`. Numa instituição criar é iniciar um pedido direto a outro
+     * profissional, e exige `collaboration_initiate`. Receber e responder nunca passam por
+     * aqui: bastam `collaboration` e ser parte do pedido.
+     */
+    public function mayCreateRequests(): bool
+    {
+        if (! $this->entitlements->allows('collaboration')) {
+            return false;
+        }
+
+        return $this->currentOrganization->get()->isPersonal() || $this->entitlements->allows('collaboration_initiate');
+    }
+
     // As ações, uma a uma. As de quem pede e as de quem recebe nunca se cruzam.
     public const ACCEPT = 'accept';
 
@@ -147,6 +183,10 @@ final class CollaborationRequestAccess
      */
     public function contextAccompaniments(User $user, Student $student): Collection
     {
+        if (! $this->areaGranted()) {
+            return new \Illuminate\Database\Eloquent\Collection;
+        }
+
         return Accompaniment::query()
             ->current()
             ->forProfessional($user)
@@ -266,7 +306,7 @@ final class CollaborationRequestAccess
     public function contextHolds(User $user, CollaborationRequest $request): bool
     {
         if ($request->context_accompaniment_id !== null) {
-            return Accompaniment::query()
+            return $this->areaGranted() && Accompaniment::query()
                 ->current()
                 ->forProfessional($user)
                 ->whereKey($request->context_accompaniment_id)
@@ -489,6 +529,7 @@ final class CollaborationRequestAccess
             $context
                 ->whereExists(Accompaniment::query()
                     ->select(DB::raw(1))
+                    ->when(! $this->areaGranted(), fn (Builder $query) => $query->whereRaw('1 = 0'))
                     ->current()
                     ->forProfessional($user)
                     ->whereColumn('accompaniments.id', 'collaboration_requests.context_accompaniment_id')
@@ -540,7 +581,7 @@ final class CollaborationRequestAccess
 
     private function holdsResponsibility(User $user, CollaborationRequest $request): bool
     {
-        return Accompaniment::query()
+        return $this->areaGranted() && Accompaniment::query()
             ->current()
             ->forProfessional($user)
             ->where('student_id', $request->student_id)
@@ -557,6 +598,8 @@ final class CollaborationRequestAccess
     {
         return Accompaniment::query()
             ->select(DB::raw(1))
+            // Sem a área «Educação Especial e Inclusão» ninguém detém uma responsabilidade.
+            ->when(! $this->areaGranted(), fn (Builder $query) => $query->whereRaw('1 = 0'))
             ->current()
             ->forProfessional($user)
             ->whereColumn('accompaniments.student_id', 'collaboration_requests.student_id')
@@ -574,6 +617,10 @@ final class CollaborationRequestAccess
      */
     public function holders(Student $student, ?string $responsibility, User $except): Collection
     {
+        if (! $this->areaGranted()) {
+            return new \Illuminate\Database\Eloquent\Collection;
+        }
+
         return Accompaniment::query()
             ->current()
             ->where('student_id', $student->getKey())

@@ -93,17 +93,17 @@ class CollaborationRequestRouteMatrixTest extends TestCase
         $stu = $this->student->ulid;
 
         return [
-            'create' => ['GET', "/acompanhamento/alunos/{$stu}/pedidos/novo", []],
-            'store' => ['POST', "/acompanhamento/alunos/{$stu}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->unrelated->id])],
-            'show member' => ['GET', "/acompanhamento/pedidos/{$this->toMember->ulid}", []],
-            'show holders' => ['GET', "/acompanhamento/pedidos/{$this->toHolders->ulid}", []],
+            'create' => ['GET', "/colaboracao/alunos/{$stu}/pedidos/novo", []],
+            'store' => ['POST', "/colaboracao/alunos/{$stu}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->unrelated->id])],
+            'show member' => ['GET', "/colaboracao/pedidos/{$this->toMember->ulid}", []],
+            'show holders' => ['GET', "/colaboracao/pedidos/{$this->toHolders->ulid}", []],
             // Os gestos da 0.239.0, na mesma rota e ANTES de alguém aceitar (o pedido está `sent`):
             // alterar o prazo é de quem pede; cancelar o compromisso é de quem o assumiu, e ainda
             // ninguém assumiu — 403 às partes, 404 a quem não é parte.
-            'change due member' => ['POST', "/acompanhamento/pedidos/{$this->toMember->ulid}/eventos", ['action' => 'change_due', 'due_on' => '2026-10-28']],
-            'cancel member' => ['POST', "/acompanhamento/pedidos/{$this->toMember->ulid}/eventos", ['action' => 'cancel_commitment', 'note' => 'Motivo fictício.']],
-            'accept member' => ['POST', "/acompanhamento/pedidos/{$this->toMember->ulid}/eventos", ['action' => 'accept']],
-            'accept holders' => ['POST', "/acompanhamento/pedidos/{$this->toHolders->ulid}/eventos", ['action' => 'accept']],
+            'change due member' => ['POST', "/colaboracao/pedidos/{$this->toMember->ulid}/eventos", ['action' => 'change_due', 'due_on' => '2026-10-28']],
+            'cancel member' => ['POST', "/colaboracao/pedidos/{$this->toMember->ulid}/eventos", ['action' => 'cancel_commitment', 'note' => 'Motivo fictício.']],
+            'accept member' => ['POST', "/colaboracao/pedidos/{$this->toMember->ulid}/eventos", ['action' => 'accept']],
+            'accept holders' => ['POST', "/colaboracao/pedidos/{$this->toHolders->ulid}/eventos", ['action' => 'accept']],
         ];
     }
 
@@ -205,21 +205,21 @@ class CollaborationRequestRouteMatrixTest extends TestCase
     public function an_invalid_payload_from_someone_who_is_not_a_party_is_a_404_never_a_422(): void
     {
         $this->actAs($this->unrelated, $this->school)
-            ->post("/acompanhamento/pedidos/{$this->toMember->ulid}/eventos", ['action' => 'not-an-action'])
+            ->post("/colaboracao/pedidos/{$this->toMember->ulid}/eventos", ['action' => 'not-an-action'])
             ->assertNotFound();
         $this->actAs($this->unrelated, $this->school)
-            ->post("/acompanhamento/alunos/{$this->student->ulid}/pedidos", ['kind' => 'nope'])
+            ->post("/colaboracao/alunos/{$this->student->ulid}/pedidos", ['kind' => 'nope'])
             ->assertNotFound();
     }
 
     #[Test]
     public function ending_the_accompaniment_cuts_the_holder_off_an_unassigned_request_at_the_next_request(): void
     {
-        $this->actAs($this->holder, $this->school)->get("/acompanhamento/pedidos/{$this->toHolders->ulid}")->assertOk();
+        $this->actAs($this->holder, $this->school)->get("/colaboracao/pedidos/{$this->toHolders->ulid}")->assertOk();
 
         $this->actAs($this->head, $this->school)->post("/acompanhamento/{$this->holding->ulid}/terminar")->assertRedirect();
 
-        $this->actAs($this->holder, $this->school)->get("/acompanhamento/pedidos/{$this->toHolders->ulid}")->assertNotFound();
+        $this->actAs($this->holder, $this->school)->get("/colaboracao/pedidos/{$this->toHolders->ulid}")->assertNotFound();
         $this->act($this->holder, $this->school, $this->toHolders, 'accept')->assertNotFound();
     }
 
@@ -227,11 +227,11 @@ class CollaborationRequestRouteMatrixTest extends TestCase
     public function an_end_date_that_passes_withdraws_the_holders_reading_with_no_cache(): void
     {
         $this->holding->forceFill(['ends_on' => '2026-10-20'])->save();
-        $this->actAs($this->holder, $this->school)->get("/acompanhamento/pedidos/{$this->toHolders->ulid}")->assertOk();
+        $this->actAs($this->holder, $this->school)->get("/colaboracao/pedidos/{$this->toHolders->ulid}")->assertOk();
 
         $this->freezeToday('2026-10-21');
 
-        $this->actAs($this->holder, $this->school)->get("/acompanhamento/pedidos/{$this->toHolders->ulid}")->assertNotFound();
+        $this->actAs($this->holder, $this->school)->get("/colaboracao/pedidos/{$this->toHolders->ulid}")->assertNotFound();
     }
 
     #[Test]
@@ -241,7 +241,7 @@ class CollaborationRequestRouteMatrixTest extends TestCase
 
         $this->actAs($this->head, $this->school)->post("/acompanhamento/{$this->holding->ulid}/terminar")->assertRedirect();
 
-        $this->actAs($this->holder, $this->school)->get("/acompanhamento/pedidos/{$this->toHolders->ulid}")->assertOk();
+        $this->actAs($this->holder, $this->school)->get("/colaboracao/pedidos/{$this->toHolders->ulid}")->assertOk();
         $this->act($this->holder, $this->school, $this->toHolders, 'answer', ['note' => 'Resposta fictícia.'])->assertForbidden();
     }
 
@@ -250,7 +250,7 @@ class CollaborationRequestRouteMatrixTest extends TestCase
     {
         $this->inTenant($this->school, fn () => $this->class->teachers()->detach($this->requester->id));
 
-        $this->actAs($this->requester, $this->school)->get("/acompanhamento/pedidos/{$this->toMember->ulid}")->assertOk();
+        $this->actAs($this->requester, $this->school)->get("/colaboracao/pedidos/{$this->toMember->ulid}")->assertOk();
         $this->act($this->requester, $this->school, $this->toMember, 'withdraw')->assertForbidden();
         $this->act($this->requester, $this->school, $this->toMember, 'follow_up', ['note' => 'Nota fictícia.'])->assertForbidden();
     }
@@ -264,7 +264,7 @@ class CollaborationRequestRouteMatrixTest extends TestCase
         // The test reuses one container: the tenant of the previous request must not leak.
         app(CurrentOrganization::class)->forget();
 
-        $response = $this->actAs($this->recipient, $this->school)->get("/acompanhamento/pedidos/{$this->toMember->ulid}");
+        $response = $this->actAs($this->recipient, $this->school)->get("/colaboracao/pedidos/{$this->toMember->ulid}");
         $this->assertNotSame(200, $response->getStatusCode());
         app(CurrentOrganization::class)->forget();
         $this->assertNotSame(302, $this->act($this->recipient, $this->school, $this->toMember, 'answer', ['note' => 'Resposta fictícia.'])->getStatusCode());

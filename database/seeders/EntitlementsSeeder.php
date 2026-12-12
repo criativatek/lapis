@@ -105,6 +105,25 @@ class EntitlementsSeeder extends Seeder
         // INSTITUTIONAL_MODULES, e a composição — logo o hash — fica igual.
         'accompaniment' => 'Educação Especial e Inclusão',
 
+        // «Colaboração» (E14-1, decisão de 2026-12-12): os pedidos de colaboração entre
+        // profissionais, numa entrada própria, independente da área «Educação Especial e
+        // Inclusão». DUAS chaves, porque a orientação comercial separa duas coisas:
+        //
+        //   collaboration            Base · Pro · Institucional — ver a entrada, receber e
+        //                            responder a pedidos, acompanhar compromissos, e a
+        //                            modalidade individual (pedidos externos preparados,
+        //                            com seguimento manual, numa conta pessoal)
+        //   collaboration_initiate          Pro · Institucional — iniciar pedidos diretos
+        //                            a outros profissionais
+        //
+        // EM PRODUÇÃO ESTE SEEDER NÃO CORRE: as duas chaves e a versão seguinte de cada
+        // plano chegam pela migração de dados `2026_12_29_000100`, que escreve exatamente a
+        // composição que está aqui (o mesmo hash — correr o seeder depois não publica
+        // nada). E chegam a quem contratou uma versão anterior pela regra de
+        // `App\Support\Entitlements\ExtendedToEarlierVersions`, sem tocar nessa versão.
+        'collaboration' => 'Colaboração',
+        'collaboration_initiate' => 'Colaboração: iniciar pedidos diretos',
+
         // Institucional.
         'institution_admin' => 'Administração Institucional',
         'institution_library' => 'Biblioteca Institucional',
@@ -170,6 +189,9 @@ class EntitlementsSeeder extends Seeder
         // is outside the `organization` middleware. This key is the ASSISTANT
         // on top of them, which does reach an engine and therefore does.
         'help_assistant',
+        // Receber e responder a pedidos de colaboração, acompanhar compromissos e a
+        // modalidade individual (decisão de 2026-12-12).
+        'collaboration',
     ];
 
     protected const PRO_MODULES = [
@@ -178,6 +200,8 @@ class EntitlementsSeeder extends Seeder
         'self_assessment_links', 'correction_grid_import', 'inovar_export',
         'report_pedagogical_analysis', 'data_backup_restore',
         'ai_pedagogical_analysis', 'ai_assessment', 'ai_followup', 'ai_strategies', 'ai_reports',
+        // Iniciar pedidos diretos a outros profissionais (decisão de 2026-12-12).
+        'collaboration_initiate',
     ];
 
     protected const INSTITUTIONAL_MODULES = [

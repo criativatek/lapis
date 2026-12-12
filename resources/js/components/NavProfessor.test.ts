@@ -149,3 +149,41 @@ describe('NavProfessor — o módulo de Educação Especial e Inclusão', () => 
         expect(wrapper.text()).not.toContain('Acompanhamento');
     });
 });
+
+describe('NavProfessor — a entrada «Colaboração»', () => {
+    function collaborationMenu(badges: Record<string, number>) {
+        currentUrl.value = '/dashboard';
+
+        return mount({
+            render: () =>
+                h(SidebarProvider, { defaultOpen: true }, () =>
+                    h(NavProfessor, {
+                        badges,
+                        section: {
+                            label: 'Ação pedagógica',
+                            items: [
+                                item({ key: 'records', label: 'Registos', href: '/records' }),
+                                item({ key: 'collaboration', label: 'Colaboração', description: 'Pedidos de colaboração entre profissionais.', href: '/colaboracao/pedidos' }),
+                            ],
+                        },
+                    }),
+                ),
+        });
+    }
+
+    it('aparece uma só vez, como ligação, e leva a contagem dos pedidos à espera — só o número', () => {
+        const wrapper = collaborationMenu({ collaboration: 2 });
+
+        expect(wrapper.findAll('a[href="/colaboracao/pedidos"]')).toHaveLength(1);
+        expect(wrapper.findAll('a')).toHaveLength(2);
+        expect(wrapper.text()).not.toContain('em breve');
+        expect(wrapper.get('a[href="/colaboracao/pedidos"]').text()).toContain('2');
+        expect(wrapper.get('a[href="/records"]').text()).toBe('Registos');
+    });
+
+    it('sem pedidos à espera não mostra contagem nenhuma', () => {
+        const wrapper = collaborationMenu({ collaboration: 0 });
+
+        expect(wrapper.get('a[href="/colaboracao/pedidos"]').text()).toBe('Colaboração');
+    });
+});

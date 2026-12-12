@@ -57,10 +57,19 @@ trait BuildsAccompanimentFixtures
      */
     protected function grantAccompaniment(Organization $organization, bool $enabled = true): void
     {
+        $this->overrideModule($organization, 'accompaniment', $enabled);
+    }
+
+    /**
+     * Uma exceção por organização (organization_module_overrides): concede ou bloqueia
+     * uma capacidade, seja qual for o plano.
+     */
+    protected function overrideModule(Organization $organization, string $moduleKey, bool $enabled): void
+    {
         OrganizationModuleOverride::withoutGlobalScope('organization')->updateOrCreate(
             [
                 'organization_id' => $organization->getKey(),
-                'module_id' => Module::where('key', 'accompaniment')->firstOrFail()->getKey(),
+                'module_id' => Module::where('key', $moduleKey)->firstOrFail()->getKey(),
             ],
             ['enabled' => $enabled, 'reason' => 'Teste de concessão.'],
         );

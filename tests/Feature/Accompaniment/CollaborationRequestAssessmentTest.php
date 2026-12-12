@@ -121,7 +121,7 @@ class CollaborationRequestAssessmentTest extends TestCase
 
     private function formUri(?Instrument $instrument = null, ?SchoolClass $class = null): string
     {
-        return "/acompanhamento/alunos/{$this->student->ulid}/pedidos/novo?turma=".($class ?? $this->class)->ulid.'&elemento='.($instrument ?? $this->instrument)->ulid;
+        return "/colaboracao/alunos/{$this->student->ulid}/pedidos/novo?turma=".($class ?? $this->class)->ulid.'&elemento='.($instrument ?? $this->instrument)->ulid;
     }
 
     private function fromElement(array $overrides = []): CollaborationRequest
@@ -146,7 +146,7 @@ class CollaborationRequestAssessmentTest extends TestCase
             $this->assertSame([EvaluationAdaptationCode::ExtraTime->label()], $notice['students'][0]['adaptations']);
 
             $href = (string) $notice['students'][0]['collaboration']['request_href'];
-            $this->assertStringContainsString("/acompanhamento/alunos/{$this->student->ulid}/pedidos/novo", $href);
+            $this->assertStringContainsString("/colaboracao/alunos/{$this->student->ulid}/pedidos/novo", $href);
             $this->assertStringContainsString('turma='.$this->class->ulid, $href);
             $this->assertStringContainsString('elemento='.$this->instrument->ulid, $href);
             $this->assertSame([], $notice['students'][0]['collaboration']['requests']);
@@ -168,10 +168,26 @@ class CollaborationRequestAssessmentTest extends TestCase
     }
 
     #[Test]
-    public function without_the_area_the_notice_is_exactly_what_it_was_and_serves_no_new_identifier(): void
+    public function without_the_special_education_area_the_suggestion_from_a_class_stays(): void
+    {
+        // Desde a 0.242.0 os pedidos já não dependem da área «Educação Especial e Inclusão»:
+        // o contexto «turma» basta.
+        $this->grantAccompaniment($this->school, false);
+
+        $collaboration = $this->notice($this->teacher)['students'][0]['collaboration'];
+        $this->assertStringContainsString('/colaboracao/alunos/'.$this->student->ulid.'/pedidos/novo', (string) $collaboration['request_href']);
+
+        $page = $this->props($this->teacher, $this->formUri());
+        $this->assertSame(['class:'.$this->class->ulid], array_column($page['contexts'], 'value'));
+        $this->assertSame([], $page['holders']);
+        $this->assertFalse($page['area']['accompaniment']);
+    }
+
+    #[Test]
+    public function without_the_collaboration_capability_the_notice_is_exactly_what_it_was_and_serves_no_new_identifier(): void
     {
         $request = $this->fromElement();
-        $this->grantAccompaniment($this->school, false);
+        $this->overrideModule($this->school, 'collaboration', false);
 
         $notice = $this->notice($this->teacher);
 
@@ -208,7 +224,7 @@ class CollaborationRequestAssessmentTest extends TestCase
         $mine = $this->notice($this->teacher)['students'][0]['collaboration'];
         $this->assertNull($mine['request_href']);
         $this->assertSame([[
-            'href' => route('accompaniment.requests.show', $request->ulid),
+            'href' => route('collaboration.requests.show', $request->ulid),
             'status_label' => CollaborationRequestStatus::Sent->label(),
             'phase' => 'request',
         ]], $mine['requests']);
@@ -272,13 +288,13 @@ class CollaborationRequestAssessmentTest extends TestCase
             $this->assertNull($page['instrument']);
 
             $this->actAs($this->teacher, $this->school)
-                ->post("/acompanhamento/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->specialist->id, 'instrument_ulid' => $element->ulid]))
+                ->post("/colaboracao/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->specialist->id, 'instrument_ulid' => $element->ulid]))
                 ->assertSessionHasErrors('instrument_ulid');
         }
 
         // Um elemento que não existe responde da mesma maneira.
         $this->actAs($this->teacher, $this->school)
-            ->post("/acompanhamento/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->specialist->id, 'instrument_ulid' => '01JZZZZZZZZZZZZZZZZZZZZZZZ']))
+            ->post("/colaboracao/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->specialist->id, 'instrument_ulid' => '01JZZZZZZZZZZZZZZZZZZZZZZZ']))
             ->assertSessionHasErrors('instrument_ulid');
 
         $this->assertSame(0, $this->inTenant($this->school, fn () => CollaborationRequest::query()->count()));
@@ -289,7 +305,7 @@ class CollaborationRequestAssessmentTest extends TestCase
     {
         $this->actAs($this->observer, $this->school)->get($this->formUri())->assertNotFound();
         $this->actAs($this->observer, $this->school)
-            ->post("/acompanhamento/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->specialist->id, 'instrument_ulid' => $this->instrument->ulid]))
+            ->post("/colaboracao/alunos/{$this->student->ulid}/pedidos", $this->requestPayload($this->class, ['recipient_id' => $this->specialist->id, 'instrument_ulid' => $this->instrument->ulid]))
             ->assertNotFound();
     }
 
@@ -307,12 +323,12 @@ class CollaborationRequestAssessmentTest extends TestCase
         $this->assertSame($this->instrument->id, $audit->properties['instrument_id']);
         $this->assertStringNotContainsString(self::TITLE, (string) json_encode([$audit->summary, $audit->properties]));
 
-        $mine = $this->props($this->teacher, "/acompanhamento/pedidos/{$request->ulid}")['request'];
+        $mine = $this->props($this->teacher, "/colaboracao/pedidos/{$request->ulid}")['request'];
         $this->assertSame(self::TITLE.' · 20/10/2026', $mine['instrument']['label']);
         $this->assertSame(route('instruments.show', $this->instrument->ulid), $mine['instrument']['href']);
 
         // Quem recebe lê só o que quem pede escreveu: nem o título nem a ligação ao elemento.
-        $response = $this->actAs($this->specialist, $this->school)->get("/acompanhamento/pedidos/{$request->ulid}")->assertOk();
+        $response = $this->actAs($this->specialist, $this->school)->get("/colaboracao/pedidos/{$request->ulid}")->assertOk();
         $this->assertNull(AssertableInertia::fromTestResponse($response)->toArray()['props']['request']['instrument']);
         $this->assertStringNotContainsString(self::TITLE, $this->propsJson($response));
         $this->assertStringNotContainsString($this->instrument->ulid, $this->propsJson($response));
@@ -324,7 +340,7 @@ class CollaborationRequestAssessmentTest extends TestCase
         $request = $this->fromElement();
         $this->inTenant($this->school, fn () => $this->class->teachers()->detach($this->teacher->id));
 
-        $mine = $this->props($this->teacher, "/acompanhamento/pedidos/{$request->ulid}")['request'];
+        $mine = $this->props($this->teacher, "/colaboracao/pedidos/{$request->ulid}")['request'];
 
         $this->assertSame(self::TITLE.' · 20/10/2026', $mine['instrument']['label']);
         $this->assertNull($mine['instrument']['href']);
@@ -341,7 +357,7 @@ class CollaborationRequestAssessmentTest extends TestCase
         // de mostrar o elemento.
         $this->assertNull($this->inTenant($this->school, fn () => Instrument::query()->whereKey($this->instrument->id)->first()));
         $this->assertSame(CollaborationRequestStatus::Sent, $this->fresh($this->school, $request)->status);
-        $this->assertNull($this->props($this->teacher, "/acompanhamento/pedidos/{$request->ulid}")['request']['instrument']);
+        $this->assertNull($this->props($this->teacher, "/colaboracao/pedidos/{$request->ulid}")['request']['instrument']);
 
         // Uma eliminação definitiva também não é travada pela chave: a ligação fica vazia.
         $this->inTenant($this->school, fn () => Instrument::withTrashed()->whereKey($this->instrument->id)->firstOrFail()->forceDelete());

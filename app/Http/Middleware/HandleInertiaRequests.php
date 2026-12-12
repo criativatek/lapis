@@ -106,10 +106,12 @@ class HandleInertiaRequests extends Middleware
                 ->count(),
             // Pedidos de colaboração (E14): a NOTIFICAÇÃO é só esta contagem — os pedidos que
             // esperam uma ação deste utilizador —, nunca conteúdo, nunca o nome de um aluno.
-            // A chave só existe com a área «Acompanhamento» concedida: sem ela, as props
-            // partilhadas ficam byte a byte como eram. Preguiçosa: só se conta quando a página
-            // a lê.
-            ...($user === null || ! $hasOrganization || ! app(Entitlements::class)->allows('accompaniment')
+            // A chave só existe com a capacidade «Colaboração» (desde a 0.242.0 já não a área
+            // «Educação Especial e Inclusão»): sem ela, as props partilhadas ficam byte a byte
+            // como eram. Preguiçosa: só se conta quando a página a lê.
+            // Fora do backoffice: as páginas de administração da plataforma não leem dados
+            // pedagógicos, nem para uma contagem.
+            ...($user === null || ! $hasOrganization || $request->routeIs('admin.*') || ! app(Entitlements::class)->allows('collaboration')
                 ? []
                 : ['collaborationRequestsAwaiting' => fn (): int => app(CollaborationRequestAccess::class)->awaitingCount($user)]),
             'auth' => [

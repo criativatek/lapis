@@ -103,7 +103,7 @@ class CollaborationRequestDeadlinesTest extends TestCase
         $request = $this->toSpecialist();
         $this->act($this->specialist, $this->school, $request, 'accept')->assertRedirect();
 
-        $this->assertSame(['answer', 'cancel_commitment'], $this->props($this->specialist, "/acompanhamento/pedidos/{$request->ulid}")['request']['actions']);
+        $this->assertSame(['answer', 'cancel_commitment'], $this->props($this->specialist, "/colaboracao/pedidos/{$request->ulid}")['request']['actions']);
 
         // O motivo é obrigatório.
         $this->act($this->specialist, $this->school, $request, 'cancel_commitment')->assertSessionHasErrors('note');
@@ -124,14 +124,14 @@ class CollaborationRequestDeadlinesTest extends TestCase
         $this->assertStringNotContainsString('MOTIVO-DO-CANCELAMENTO', (string) DB::table('collaboration_request_events')->pluck('note')->implode('|'));
 
         // Quem pede vê-o no histórico e na lista.
-        $page = $this->props($this->teacher, "/acompanhamento/pedidos/{$request->ulid}")['request'];
+        $page = $this->props($this->teacher, "/colaboracao/pedidos/{$request->ulid}")['request'];
         $last = $page['events'][count($page['events']) - 1];
         $this->assertSame('commitment_cancelled', $last['type']);
         $this->assertSame('Compromisso cancelado', $last['label']);
         $this->assertSame('MOTIVO-DO-CANCELAMENTO-FICTICIO', $last['note']);
         $this->assertSame('closed', $page['phase']);
 
-        $row = $this->props($this->teacher, '/acompanhamento/pedidos?separador=enviados')['requests'][0];
+        $row = $this->props($this->teacher, '/colaboracao/pedidos?separador=enviados')['requests'][0];
         $this->assertSame('unavailable', $row['status']);
 
         // A auditoria leva só códigos.
@@ -199,7 +199,7 @@ class CollaborationRequestDeadlinesTest extends TestCase
         $this->assertSame(['created', 'due_changed', 'due_changed', 'due_changed'], $this->eventTypes($request));
 
         foreach ([$this->teacher, $this->specialist] as $party) {
-            $events = $this->props($party, "/acompanhamento/pedidos/{$request->ulid}")['request']['events'];
+            $events = $this->props($party, "/colaboracao/pedidos/{$request->ulid}")['request']['events'];
             $this->assertSame([
                 null,
                 'Prazo alterado de 30/10/2026 para 05/11/2026.',
@@ -276,7 +276,7 @@ class CollaborationRequestDeadlinesTest extends TestCase
             'recipient_type' => 'external', 'external_recipient' => 'PARA-QUEM-FICTICIO',
         ]));
 
-        $this->actAs($owner, $personal)->post("/acompanhamento/pedidos/{$request->ulid}/eventos", ['action' => 'change_due', 'due_on' => '2026-10-20'])->assertRedirect();
+        $this->actAs($owner, $personal)->post("/colaboracao/pedidos/{$request->ulid}/eventos", ['action' => 'change_due', 'due_on' => '2026-10-20'])->assertRedirect();
 
         $after = $this->inTenant($personal, fn () => CollaborationRequest::query()->whereKey($request->id)->firstOrFail());
         $this->assertSame('2026-10-20', $after->due_on?->toDateString());
@@ -297,7 +297,7 @@ class CollaborationRequestDeadlinesTest extends TestCase
         $closed = $this->toSpecialist(['due_on' => '2026-10-15']);
         $this->act($this->teacher, $this->school, $closed, 'withdraw')->assertRedirect();
 
-        $rows = collect($this->props($this->teacher, '/acompanhamento/pedidos?separador=enviados')['requests'])->keyBy('ulid');
+        $rows = collect($this->props($this->teacher, '/colaboracao/pedidos?separador=enviados')['requests'])->keyBy('ulid');
 
         $this->assertNull($rows[$none->ulid]['deadline']);
         $this->assertNull($rows[$far->ulid]['deadline']);
@@ -312,16 +312,16 @@ class CollaborationRequestDeadlinesTest extends TestCase
         $this->assertSame([$today->ulid, $tomorrow->ulid, $five->ulid, $week->ulid], $rows->keys()->take(4)->all());
 
         // Quem recebe vê a mesma etiqueta, na lista e na página.
-        $received = collect($this->props($this->specialist, '/acompanhamento/pedidos')['requests'])->keyBy('ulid');
+        $received = collect($this->props($this->specialist, '/colaboracao/pedidos')['requests'])->keyBy('ulid');
         $this->assertSame('Prazo hoje', $received[$today->ulid]['deadline']['label']);
-        $page = $this->props($this->specialist, "/acompanhamento/pedidos/{$five->ulid}")['request'];
+        $page = $this->props($this->specialist, "/colaboracao/pedidos/{$five->ulid}")['request'];
         $this->assertSame('Prazo em 5 dias', $page['deadline']['label']);
         $this->assertSame('2026-10-15', $page['today']);
 
         // O dia avança DEPOIS de os dados existirem: o prazo passa.
         $this->travelTo(Carbon::parse('2026-10-21 10:00:00'));
 
-        $later = collect($this->props($this->teacher, '/acompanhamento/pedidos?separador=enviados')['requests'])->keyBy('ulid');
+        $later = collect($this->props($this->teacher, '/colaboracao/pedidos?separador=enviados')['requests'])->keyBy('ulid');
         $this->assertSame(['state' => 'overdue', 'days' => -1, 'label' => 'Prazo ultrapassado'], $later[$five->ulid]['deadline']);
         $this->assertSame('Prazo amanhã', $later[$week->ulid]['deadline']['label']);
         $this->assertSame('Prazo em 2 dias', $later[$far->ulid]['deadline']['label']);
@@ -338,7 +338,7 @@ class CollaborationRequestDeadlinesTest extends TestCase
         // 23:30 UTC de dia 15 já é dia 16 em Lisboa (hora de verão): «Prazo hoje».
         $this->travelTo(Carbon::parse('2026-10-15 23:30:00', 'UTC'));
 
-        $row = collect($this->props($this->teacher, '/acompanhamento/pedidos?separador=enviados')['requests'])->firstWhere('ulid', $request->ulid);
+        $row = collect($this->props($this->teacher, '/colaboracao/pedidos?separador=enviados')['requests'])->firstWhere('ulid', $request->ulid);
         $this->assertSame('Prazo hoje', $row['deadline']['label']);
     }
 

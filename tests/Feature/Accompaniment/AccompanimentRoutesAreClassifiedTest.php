@@ -134,15 +134,18 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.syntheses.destroy' => 'idem, só o rascunho — ReportPolicy::delete',
         'accompaniment.syntheses.sections.update' => 'idem — ReportPolicy::update; a secção tem de ser desta síntese (404)',
         'accompaniment.syntheses.sections.restore' => 'idem — ReportPolicy::update',
+        // «Colaboração» (0.242.0): as rotas dos pedidos saíram da área (`/colaboracao`, atrás de
+        // `module:collaboration`) mas continuam neste inventário, porque levam um aluno ou um
+        // pedido; a matriz por plano está em CollaborationCapabilityMatrixTest.
         // Pedidos de colaboração (E14): criar exige alcançar o aluno como professor da turma SEM
         // ser observador, ou como quem o acompanha hoje (CollaborationRequestAccess) — 404 aos
         // outros, observadores e responsável incluídos. Um pedido lê-o só quem é parte dele
         // (CollaborationRequestPolicy::view, 404 aos outros); agir exige a ação permitida agora
         // (403 com o motivo a quem é parte). A matriz está em CollaborationRequestRouteMatrixTest.
-        'accompaniment.requests.create' => 'quem leciona uma turma do aluno sem ser observador (inscrição ativa) ou o acompanha hoje — CollaborationRequestAccess::contextClasses/contextAccompaniments (404 aos outros); o `elemento` só conta se for dessa turma e quem pede o puder ver',
-        'accompaniment.requests.store' => 'idem; o contexto, o destinatário e a medida validam-se no servidor',
-        'accompaniment.requests.show' => 'as partes do pedido — CollaborationRequestPolicy::view (404 aos outros); a leitura é a do pedido, nunca do resto do aluno',
-        'accompaniment.requests.transition' => 'as partes do pedido — CollaborationRequestPolicy::view (404) e ::act (403 com o motivo), também para cancelar o compromisso (quem assumiu) e alterar o prazo (quem pede); deixar a turma, terminar o acompanhamento ou sair corta as ações',
+        'collaboration.requests.create' => 'quem leciona uma turma do aluno sem ser observador (inscrição ativa) ou o acompanha hoje — CollaborationRequestAccess::contextClasses/contextAccompaniments (404 aos outros); o `elemento` só conta se for dessa turma e quem pede o puder ver',
+        'collaboration.requests.store' => 'idem; o contexto, o destinatário e a medida validam-se no servidor',
+        'collaboration.requests.show' => 'as partes do pedido — CollaborationRequestPolicy::view (404 aos outros); a leitura é a do pedido, nunca do resto do aluno',
+        'collaboration.requests.transition' => 'as partes do pedido — CollaborationRequestPolicy::view (404) e ::act (403 com o motivo), também para cancelar o compromisso (quem assumiu) e alterar o prazo (quem pede); deixar a turma, terminar o acompanhamento ou sair corta as ações',
     ];
 
     /**
@@ -169,8 +172,6 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.goals.index' => 'Objetivos — qualquer membro com o módulo; lê só os objetivos ativos dos alunos que o próprio acompanha hoje',
         'accompaniment.diary-tags.index' => 'Etiquetas — qualquer membro com o módulo; lê só as do sistema e as PRÓPRIAS (nunca as de outra pessoa)',
         'accompaniment.diary-tags.store' => 'o próprio — cria uma etiqueta pessoal sua, privada',
-        'accompaniment.requests.index' => 'Pedidos — qualquer membro com o módulo; lê só os pedidos de que o próprio é parte (recebidos e enviados), sem texto livre na lista',
-        'accompaniment.requests.pick' => 'Novo pedido — qualquer membro com o módulo; lista só os alunos que o próprio já alcança (turmas que leciona sem ser observador, acompanhamentos vigentes)',
         'accompaniment.resources.index' => 'Biblioteca — qualquer membro com o módulo; lê só os recursos PRÓPRIOS (nunca os de outra pessoa)',
         'accompaniment.resources.shared' => 'Partilhados na escola — qualquer membro de uma instituição com o módulo; lê só os recursos que OUTROS partilharam com a organização (nunca um privado)',
         'accompaniment.resources.options' => 'o seletor do diário e dos objetivos — os recursos próprios e os partilhados com a organização, por arquivar',

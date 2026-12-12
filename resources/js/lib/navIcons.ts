@@ -13,6 +13,7 @@ import {
     Footprints,
     GraduationCap,
     HandHeart,
+    Handshake,
     HeartHandshake,
     LayoutGrid,
     NotebookPen,
@@ -51,6 +52,9 @@ const icons: Record<string, LucideIcon> = {
     // «Acompanhamento» (E13): a hand that cares for one person, distinct from
     // the handshake of «Estratégias e Medidas» and the footprints of «Aluno».
     HandHeart,
+    // «Colaboração» (E14): two professionals agreeing on something — an open handshake,
+    // distinct from the heart-in-hands of «Estratégias e Medidas».
+    Handshake,
     // A path one person walked. Deliberately not another chart: «Acompanhamento
     // do Aluno» sits directly under «Análise da Turma», and two graph icons
     // side by side would say the two pages do the same thing to different data

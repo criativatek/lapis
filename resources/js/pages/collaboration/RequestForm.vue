@@ -38,7 +38,8 @@ export type Props = {
     holders: { name: string; responsibility: string; responsibility_label: string }[];
     members: { id: number; name: string }[];
     today: string;
-    area: { organization: boolean };
+    /** `accompaniment`: a organização tem a área «Educação Especial e Inclusão» — só então se mostram os seus separadores. */
+    area: { organization: boolean; accompaniment?: boolean };
 };
 
 const props = defineProps<Props>();
@@ -81,17 +82,17 @@ function submit(): void {
         due_on: data.due_on === '' ? null : data.due_on,
         intervention_ulid: data.intervention_ulid === '' ? null : data.intervention_ulid,
         instrument_ulid: data.instrument_ulid === '' ? null : data.instrument_ulid,
-    })).post(`/acompanhamento/alunos/${props.student.ulid}/pedidos`, { preserveScroll: true });
+    })).post(`/colaboracao/alunos/${props.student.ulid}/pedidos`, { preserveScroll: true });
 }
 </script>
 
 <template>
-    <Head title="Educação Especial e Inclusão" />
+    <Head title="Colaboração" />
 
     <div class="mx-auto w-full max-w-2xl space-y-2 p-4">
         <PageHeader title="Pedir colaboração" :description="student.identification" />
 
-        <AccompanimentTabs current="requests" :area="area" />
+        <AccompanimentTabs v-if="area.accompaniment" current="requests" :area="area" />
 
         <form class="space-y-6" data-testid="request-form" @submit.prevent="submit">
             <CollaborationRequestNotice />
@@ -221,7 +222,7 @@ function submit(): void {
 
             <div class="flex flex-wrap gap-2">
                 <Button type="submit" class="min-h-11" :disabled="form.processing" data-testid="request-submit">{{ personal ? 'Preparar pedido' : 'Enviar pedido' }}</Button>
-                <Button as-child variant="ghost" class="min-h-11"><Link href="/acompanhamento/pedidos">Cancelar</Link></Button>
+                <Button as-child variant="ghost" class="min-h-11"><Link href="/colaboracao/pedidos">Cancelar</Link></Button>
             </div>
         </form>
     </div>

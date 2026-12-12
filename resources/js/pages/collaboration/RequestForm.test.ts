@@ -54,7 +54,7 @@ function props(overrides: Partial<Props> = {}): Props {
     };
 }
 
-describe('accompaniment/RequestForm', () => {
+describe('collaboration/RequestForm', () => {
     beforeEach(() => {
         mocks.forms.length = 0;
     });
@@ -82,7 +82,7 @@ describe('accompaniment/RequestForm', () => {
         await wrapper.get('#request-purpose').setValue('Observar a leitura em aula.');
         await wrapper.get('[data-testid="request-form"]').trigger('submit');
 
-        expect(form.post).toHaveBeenCalledWith('/acompanhamento/alunos/stu-1/pedidos', { preserveScroll: true });
+        expect(form.post).toHaveBeenCalledWith('/colaboracao/alunos/stu-1/pedidos', { preserveScroll: true });
         expect(form.transformed).toMatchObject({ recipient_type: 'member', recipient_responsibility: null, external_recipient: null, due_on: null, intervention_ulid: null });
     });
 

@@ -10,7 +10,8 @@ import { DEADLINE_TONES, PHASES, shortDate } from '@/lib/collaborationRequests';
 import type { RequestRow } from '@/lib/collaborationRequests';
 
 /**
- * «Acompanhamento → Pedidos» (E14): os pedidos de colaboração RECEBIDOS e ENVIADOS. Cada
+ * «Colaboração» (E14; entrada própria desde a 0.242.0, também no separador «Pedidos» da área
+ * «Educação Especial e Inclusão»): os pedidos de colaboração RECEBIDOS e ENVIADOS. Cada
  * linha diz, com uma etiqueta, em que FASE está — pedido pendente, compromisso assumido,
  * intervenção concretizada ou encerrado — para nunca confundir as quatro coisas. A
  * contagem no topo é a mesma da navegação: só um número.
@@ -30,40 +31,45 @@ export type Props = {
     personal: boolean;
     requests: RequestRow[];
     awaiting: number;
-    area: { organization: boolean };
+    /** Pode criar pedidos nesta organização (decide o servidor; numa instituição exige poder iniciar pedidos diretos). */
+    canCreate: boolean;
+    /** `accompaniment`: a organização tem a área «Educação Especial e Inclusão» — só então se mostram os seus separadores. */
+    area: { organization: boolean; accompaniment?: boolean };
 };
 
 const props = defineProps<Props>();
 
 const tabs = [
-    { key: 'received', label: 'Recebidos', href: '/acompanhamento/pedidos' },
-    { key: 'sent', label: 'Enviados', href: '/acompanhamento/pedidos?separador=enviados' },
+    { key: 'received', label: 'Recebidos', href: '/colaboracao/pedidos' },
+    { key: 'sent', label: 'Enviados', href: '/colaboracao/pedidos?separador=enviados' },
 ] as const;
 
 function emptyDescription(): string {
     if (props.personal) {
-        return 'Prepare um pedido a partir da ficha de um aluno que acompanha, ou de um aluno de uma turma sua. A aplicação não o envia: copia ou imprime o texto e regista o seguimento.';
+        return 'Prepare um pedido sobre um aluno de uma turma sua, a partir da «Evolução do aluno», de um elemento de avaliação ou com «Novo pedido». A aplicação não o envia: copia ou imprime o texto e regista o seguimento.';
     }
 
     return props.tab === 'received'
         ? 'Quando um colega lhe pedir colaboração sobre um aluno, o pedido aparece aqui.'
-        : 'Peça colaboração a partir da ficha de um aluno que acompanha, da «Evolução do aluno» de uma turma sua, ou com «Novo pedido».';
+        : !props.canCreate
+          ? 'O plano desta organização permite receber e responder a pedidos, mas não iniciar pedidos a outros profissionais.'
+          : 'Peça colaboração a partir da «Evolução do aluno» de uma turma sua, de um elemento de avaliação, da ficha de um aluno que acompanha, ou com «Novo pedido».';
 }
 </script>
 
 <template>
-    <Head title="Educação Especial e Inclusão" />
+    <Head title="Colaboração" />
 
     <div class="mx-auto w-full max-w-3xl space-y-2 p-4">
-        <PageHeader title="Pedidos" :description="personal ? 'Pedidos de colaboração preparados para enviar por fora.' : 'Pedidos de colaboração entre profissionais.'">
-            <template #actions>
+        <PageHeader title="Colaboração" :description="personal ? 'Pedidos de colaboração preparados para enviar por fora.' : 'Pedidos de colaboração entre profissionais.'">
+            <template v-if="canCreate" #actions>
                 <Button as-child class="min-h-11">
-                    <Link href="/acompanhamento/pedidos/novo" data-testid="new-request">Novo pedido</Link>
+                    <Link href="/colaboracao/pedidos/novo" data-testid="new-request">Novo pedido</Link>
                 </Button>
             </template>
         </PageHeader>
 
-        <AccompanimentTabs current="requests" :area="area" />
+        <AccompanimentTabs v-if="area.accompaniment" current="requests" :area="area" />
 
         <CollaborationRequestNotice />
 

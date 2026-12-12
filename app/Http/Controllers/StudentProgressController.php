@@ -184,6 +184,26 @@ class StudentProgressController extends Controller
     }
 
     /**
+     * @return array<string, string>
+     */
+    private function collaborationProps(Request $request, Enrollment $enrollment): array
+    {
+        $access = app(CollaborationRequestAccess::class);
+
+        if (! $access->mayCreateRequests()) {
+            return [];
+        }
+
+        /** @var User $user */
+        $user = $request->user();
+        $class = $enrollment->schoolClass;
+
+        return $access->contextClasses($user, $enrollment->student)->contains('id', $class->getKey())
+            ? ['collaborationRequestHref' => route('collaboration.requests.create', ['student' => $enrollment->student->ulid, 'turma' => $class->ulid])]
+            : [];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function accompanimentProps(Request $request, Enrollment $enrollment): array
@@ -224,14 +244,9 @@ class StudentProgressController extends Controller
         // turmas atuais e não lá escreveu). Fora de `$progress`: nada disto chega à IA.
         $notebook = app(StudentNotebookReader::class)->summary($enrollment->student, $user);
 
-        // Pedidos de colaboração (E14): pedir a partir desta turma, só para quem a leciona sem
-        // ser observador e com o aluno inscrito e ativo (CollaborationRequestAccess).
-        $mayRequest = app(CollaborationRequestAccess::class)->contextClasses($user, $enrollment->student)->contains('id', $class->getKey());
-
         return [
             ...($pedagogicalProfile === null ? [] : ['pedagogicalProfile' => $pedagogicalProfile]),
             ...($notebook === null ? [] : ['studentNotebook' => $notebook]),
-            ...($mayRequest ? ['collaborationRequestHref' => route('accompaniment.requests.create', ['student' => $enrollment->student->ulid, 'turma' => $class->ulid])] : []),
             ...($quickMeasures === [] && $quickAdaptations === [] ? [] : ['accompanimentQuickView' => ['measures' => $quickMeasures, 'assessment_adaptations' => $quickAdaptations]]),
             ...($notice === [] ? [] : ['accompaniments' => $notice]),
             ...($previous === [] ? [] : ['previousAccompaniments' => $previous]),
@@ -316,6 +331,10 @@ class StudentProgressController extends Controller
             // organização não tem a área ou ninguém o acompanha hoje: nenhuma
             // página sem acompanhamentos muda.
             ...$this->accompanimentProps($request, $enrollment),
+            // «Colaboração» (E14; 0.242.0): pedir a partir desta turma. Já não depende da área
+            // «Educação Especial e Inclusão»: basta poder criar pedidos nesta organização e
+            // lecionar a turma sem ser observador, com o aluno inscrito e ativo.
+            ...$this->collaborationProps($request, $enrollment),
             ...($this->entitlements->allows('lessons') ? [
                 'attendance' => $this->attendanceCard($enrollment),
             ] : []),

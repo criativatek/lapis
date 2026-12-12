@@ -2001,7 +2001,7 @@ function clearFilters(): void {
                          articulação. Só no modo «acompanhamento», numa medida viva. -->
                     <Link
                         v-if="anchor && !intervention.is_closed"
-                        :href="`/acompanhamento/alunos/${anchor.student.ulid}/pedidos/novo?medida=${intervention.ulid}`"
+                        :href="`/colaboracao/alunos/${anchor.student.ulid}/pedidos/novo?medida=${intervention.ulid}`"
                         class="inline-flex min-h-11 items-center px-1 text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         data-testid="request-from-measure"
                         >Pedir colaboração</Link

@@ -40,7 +40,7 @@ trait BuildsCollaborationRequestFixtures
     protected function sendRequest(User $requester, Organization $organization, Student $student, array $payload): CollaborationRequest
     {
         $this->actAs($requester, $organization)
-            ->post("/acompanhamento/alunos/{$student->ulid}/pedidos", $payload)
+            ->post("/colaboracao/alunos/{$student->ulid}/pedidos", $payload)
             ->assertSessionHasNoErrors()
             ->assertRedirect();
 
@@ -55,7 +55,7 @@ trait BuildsCollaborationRequestFixtures
      */
     protected function act(User $actor, Organization $organization, CollaborationRequest $request, string $action, array $data = []): TestResponse
     {
-        return $this->actAs($actor, $organization)->post("/acompanhamento/pedidos/{$request->ulid}/eventos", ['action' => $action] + $data);
+        return $this->actAs($actor, $organization)->post("/colaboracao/pedidos/{$request->ulid}/eventos", ['action' => $action] + $data);
     }
 
     protected function fresh(Organization $organization, CollaborationRequest $request): CollaborationRequest

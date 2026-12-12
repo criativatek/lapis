@@ -96,12 +96,12 @@ class CollaborationRequestResponsibilityTest extends TestCase
      */
     private function page(User $viewer, CollaborationRequest $request): array
     {
-        return $this->props($viewer, "/acompanhamento/pedidos/{$request->ulid}")['request'];
+        return $this->props($viewer, "/colaboracao/pedidos/{$request->ulid}")['request'];
     }
 
     private function awaiting(User $viewer): int
     {
-        return (int) $this->props($viewer, '/acompanhamento/pedidos')['awaiting'];
+        return (int) $this->props($viewer, '/colaboracao/pedidos')['awaiting'];
     }
 
     private function endAccompaniment(Accompaniment $accompaniment): void
@@ -139,14 +139,14 @@ class CollaborationRequestResponsibilityTest extends TestCase
         $this->assertStringContainsString('Indicou indisponibilidade', (string) $mine['blocked_reason']);
         $this->act($this->support, $this->school, $request, 'accept')->assertForbidden();
         $this->act($this->support, $this->school, $request, 'unavailable', ['note' => 'Outra vez.'])->assertForbidden();
-        $row = collect($this->props($this->support, '/acompanhamento/pedidos')['requests'])->firstWhere('ulid', $request->ulid);
+        $row = collect($this->props($this->support, '/colaboracao/pedidos')['requests'])->firstWhere('ulid', $request->ulid);
         $this->assertTrue($row['declined_by_me']);
         $this->assertFalse($row['awaiting_me']);
 
         // Para a outra detentora nada mudou: continua pendente e pode responder.
         $this->assertSame(1, $this->awaiting($this->tutor));
         $this->assertSame(['accept', 'unavailable', 'propose_alternative'], $this->page($this->tutor, $request)['actions']);
-        $theirs = collect($this->props($this->tutor, '/acompanhamento/pedidos')['requests'])->firstWhere('ulid', $request->ulid);
+        $theirs = collect($this->props($this->tutor, '/colaboracao/pedidos')['requests'])->firstWhere('ulid', $request->ulid);
         $this->assertTrue($theirs['awaiting_me']);
         $this->assertFalse($theirs['declined_by_me']);
 
@@ -212,7 +212,7 @@ class CollaborationRequestResponsibilityTest extends TestCase
         $page = $this->page($this->support, $request);
         $this->assertSame([], $page['actions']);
         $this->assertSame('accepted', $page['status']);
-        $this->assertNotNull(collect($this->props($this->support, '/acompanhamento/pedidos')['requests'])->firstWhere('ulid', $request->ulid));
+        $this->assertNotNull(collect($this->props($this->support, '/colaboracao/pedidos')['requests'])->firstWhere('ulid', $request->ulid));
         $this->act($this->support, $this->school, $request, 'answer', ['note' => 'Resposta fictícia.'])->assertForbidden();
     }
 
@@ -222,7 +222,7 @@ class CollaborationRequestResponsibilityTest extends TestCase
         $request = $this->toHolders();
         $this->act($this->support, $this->school, $request, 'unavailable', ['note' => 'Motivo fictício.'])->assertRedirect();
 
-        $this->actAs($this->specialist, $this->school)->get("/acompanhamento/pedidos/{$request->ulid}")->assertNotFound();
+        $this->actAs($this->specialist, $this->school)->get("/colaboracao/pedidos/{$request->ulid}")->assertNotFound();
 
         $this->accompany($this->school, $this->student, $this->specialist, $this->head, ['responsibility' => 'consultation']);
 

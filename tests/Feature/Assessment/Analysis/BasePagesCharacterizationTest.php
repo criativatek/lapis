@@ -254,6 +254,15 @@ class BasePagesCharacterizationTest extends TestCase
         $hash = hash('sha256', (string) json_encode($props, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES))."\n";
 
         $this->assertNotEmpty($props, 'the page has props of its own');
+
+        // For the day a page changes ON PURPOSE: BASE_PAGES_CAPTURE=1 rewrites the two files of
+        // each page, to be reviewed in the diff of the same PR.
+        if (getenv('BASE_PAGES_CAPTURE') === '1') {
+            file_put_contents(self::FIXTURES."{$page}-{$plan}.paths.txt", $paths);
+            file_put_contents(self::FIXTURES."{$page}-{$plan}.sha256", $hash);
+            $this->markTestSkipped("Captured: {$page} ({$plan}).");
+        }
+
         $this->assertFileExists(self::FIXTURES."{$page}-{$plan}.paths.txt");
 
         $this->assertSame(

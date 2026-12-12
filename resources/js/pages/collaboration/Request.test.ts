@@ -59,7 +59,7 @@ function props(overrides: Partial<RequestDetail> = {}): Props {
     return { request: detail(overrides), area: { organization: false } };
 }
 
-describe('accompaniment/Request', () => {
+describe('collaboration/Request', () => {
     beforeEach(() => {
         mocks.forms.length = 0;
     });
@@ -89,7 +89,7 @@ describe('accompaniment/Request', () => {
 
         const form = mocks.forms[0];
         expect(form.action).toBe('unavailable');
-        expect(form.post).toHaveBeenCalledWith('/acompanhamento/pedidos/req-1/eventos', expect.objectContaining({ preserveScroll: true }));
+        expect(form.post).toHaveBeenCalledWith('/colaboracao/pedidos/req-1/eventos', expect.objectContaining({ preserveScroll: true }));
     });
 
     it('lets whoever completes refer to an accompaniment they hold, never creating one', async () => {
@@ -172,7 +172,7 @@ describe('accompaniment/Request', () => {
         const form = mocks.forms[0];
         expect(form.action).toBe('change_due');
         expect(form.due_on).toBe('2026-11-05');
-        expect(form.post).toHaveBeenCalledWith('/acompanhamento/pedidos/req-1/eventos', expect.objectContaining({ preserveScroll: true }));
+        expect(form.post).toHaveBeenCalledWith('/colaboracao/pedidos/req-1/eventos', expect.objectContaining({ preserveScroll: true }));
     });
 
     it('shows the assessment element only when the server sends it, with a link only while it can be opened', () => {

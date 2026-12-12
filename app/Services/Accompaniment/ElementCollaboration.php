@@ -16,11 +16,13 @@ use App\Support\Entitlements\Entitlements;
  * É UMA SUGESTÃO, NUNCA UMA CONDIÇÃO: a adaptação aplica-se haja ou não pedido, e seja qual
  * for a resposta. Aqui não se cria nada nem se envia nada.
  *
- * O SERVIDOR DECIDE. Sem a área (`accompaniment`) não se devolve nada, e o aviso fica
- * exatamente como era — nenhuma identificação nova de aluno é servida. A ligação para pedir
- * só existe para quem pode pedir com ESTA turma como contexto (a regra única de
+ * O SERVIDOR DECIDE. Sem a capacidade «Colaboração» (`collaboration`; desde a 0.242.0 já não
+ * a área «Educação Especial e Inclusão») não se devolve nada, e o aviso fica exatamente como
+ * era — nenhuma identificação nova de aluno é servida. A ligação para pedir só existe para
+ * quem pode pedir com ESTA turma como contexto (a regra única de
  * CollaborationRequestAccess: leciona-a sem ser observador, turma não arquivada; os alunos
- * que chegam aqui já têm inscrição ativa nela) e com a área em escrita. Dos pedidos só se lê
+ * que chegam aqui já têm inscrição ativa nela) e pode criar pedidos nesta organização
+ * (`mayCreateRequests`). Dos pedidos só se lê
  * o que é de quem vê: a etiqueta do estado, a fase e a ligação — nunca texto livre, nunca os
  * pedidos de outros.
  *
@@ -39,12 +41,12 @@ final class ElementCollaboration
      */
     public function forElement(Instrument $instrument, User $user, array $students): array
     {
-        if ($students === [] || ! $this->entitlements->canRead('accompaniment')) {
+        if ($students === [] || ! $this->entitlements->canRead('collaboration')) {
             return [];
         }
 
         $class = $instrument->schoolClass;
-        $mayRequest = $this->entitlements->allows('accompaniment') && $this->access->mayRequestInClass($user, $class);
+        $mayRequest = $this->access->mayCreateRequests() && $this->access->mayRequestInClass($user, $class);
 
         $own = CollaborationRequest::query()
             ->where('requester_id', $user->getKey())
@@ -63,10 +65,10 @@ final class ElementCollaboration
             $entry = [
                 // Com um pedido seu ainda aberto, a ligação para pedir dá lugar a «Ver pedido».
                 'request_href' => $mayRequest && ! $hasOpen
-                    ? route('accompaniment.requests.create', ['student' => $student['student_ulid'], 'turma' => $class->ulid, 'elemento' => $instrument->ulid])
+                    ? route('collaboration.requests.create', ['student' => $student['student_ulid'], 'turma' => $class->ulid, 'elemento' => $instrument->ulid])
                     : null,
                 'requests' => array_values($requests->map(fn (CollaborationRequest $request): array => [
-                    'href' => route('accompaniment.requests.show', $request->ulid),
+                    'href' => route('collaboration.requests.show', $request->ulid),
                     'status_label' => $request->status->label(),
                     'phase' => $request->status->phase(),
                 ])->all()),

@@ -13,7 +13,8 @@ import PageHeader from '@/components/PageHeader.vue';
  */
 export type Props = {
     groups: { label: string; students: { ulid: string; identification: string; href: string }[] }[];
-    area: { organization: boolean };
+    /** `accompaniment`: a organização tem a área «Educação Especial e Inclusão» — só então se mostram os seus separadores. */
+    area: { organization: boolean; accompaniment?: boolean };
 };
 
 const props = defineProps<Props>();
@@ -34,12 +35,12 @@ const shown = computed(() => {
 </script>
 
 <template>
-    <Head title="Educação Especial e Inclusão" />
+    <Head title="Colaboração" />
 
     <div class="mx-auto w-full max-w-2xl space-y-2 p-4">
         <PageHeader title="Novo pedido" description="Escolha o aluno sobre quem quer pedir colaboração." />
 
-        <AccompanimentTabs current="requests" :area="area" />
+        <AccompanimentTabs v-if="area.accompaniment" current="requests" :area="area" />
 
         <EmptyState
             v-if="groups.length === 0"

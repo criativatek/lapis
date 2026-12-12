@@ -43,7 +43,7 @@ describe('AccompanimentTabs', () => {
             '/acompanhamento/diario',
             '/acompanhamento/medidas',
             '/acompanhamento/objetivos',
-            '/acompanhamento/pedidos',
+            '/colaboracao/pedidos',
             '/acompanhamento/biblioteca',
         ]);
     });
