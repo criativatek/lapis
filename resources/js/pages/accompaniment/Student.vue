@@ -303,6 +303,15 @@ function date(value: string): string {
                             </span>
                         </li>
                     </ul>
+                    <!-- «Marcar apoio» (contributo 2): abre o apoio novo em «Horários e apoios», já com
+                         este aluno escolhido — não é preciso que tenha turma com quem o acompanha. -->
+                    <Link
+                        :href="`/acompanhamento/horarios?aluno=${student.ulid}`"
+                        class="mt-2 inline-flex min-h-11 items-center rounded-md border border-primary px-3 text-sm font-medium text-primary hover:bg-primary/5"
+                        data-testid="schedule-support"
+                    >
+                        Marcar apoio
+                    </Link>
                 </div>
             </details>
 

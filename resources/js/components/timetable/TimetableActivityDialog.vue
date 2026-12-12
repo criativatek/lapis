@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { router, useForm } from '@inertiajs/vue3';
+import { Link, router, useForm } from '@inertiajs/vue3';
+import { createReusableTemplate } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
@@ -15,6 +16,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import { capitalizeFirst } from '@/lib/text';
 import type {
     SupportCandidates,
@@ -33,6 +35,16 @@ import { WEEKDAYS } from './types';
  *
  * Eliminar uma atividade que já tem sessões com registos NÃO a apaga: fecha-a
  * a partir de uma data e o histórico fica. O diálogo di-lo antes de confirmar.
+ *
+ * A VARIANTE DOS APOIOS (`variant="support"`, contributo 2 de uma professora de Educação
+ * Especial): aberto a partir de «Educação Especial e Inclusão», é o MESMO componente, com o
+ * MESMO pedido ao servidor e as MESMAS regras — muda só a apresentação. O título e a descrição
+ * falam de apoios; os ALUNOS QUE ACOMPANHA vêm primeiro, à vista e com um toque cada (tenham
+ * ou não turma com quem marca); seguem-se a modalidade do apoio, o dia e as horas, o local e
+ * a vigência; o que é do Horário geral (o nome com que aparece no horário, a turma, a
+ * numeração) fica recolhido em «Mais opções», com o nome já preenchido. No Horário geral
+ * (sem `variant`) o diálogo é exatamente o de sempre — TimetableActivityDialog.test.ts
+ * guarda o retrato.
  */
 const props = defineProps<{
     open: boolean;
@@ -60,6 +72,8 @@ const props = defineProps<{
      * quem acompanhava antes — esses escolhe-os quem agenda.
      */
     prefill?: { student: { ulid: string; identification: string }; modality: string | null; starts_on: string } | null;
+    /** `support`: a apresentação dos apoios de «Educação Especial e Inclusão». Por omissão, a do Horário. */
+    variant?: 'timetable' | 'support';
 }>();
 
 const emit = defineEmits<{ 'update:open': [value: boolean] }>();
@@ -92,6 +106,8 @@ const form = useForm<{
     numbering_start: 1,
 });
 
+const ACCOMPANIED_GROUP = 'Alunos que acompanho';
+
 const participants = ref<SupportParticipantRow[]>([]);
 const addStudent = ref('');
 const isSupport = computed(
@@ -103,6 +119,21 @@ const base = computed(() => props.endpoint ?? '/timetable-activities');
  * modalidades) também em ecrãs largos. O Horário mantém o tamanho de sempre a partir de `sm:`.
  */
 const compactFromSm = computed(() => props.modalities === undefined);
+
+/** A apresentação dos apoios: só muda o que se vê e por que ordem. */
+const support = computed(() => props.variant === 'support');
+/** O nome que o diálogo propôs para o apoio; enquanto ninguém o mudar, acompanha a modalidade. */
+const SUPPORT_TITLE = 'Apoio';
+const proposedTitle = ref('');
+const moreOpen = ref(false);
+/** O que o diálogo tinha quando abriu (variante dos apoios): ver «Alterações por guardar», abaixo. */
+const baseline = ref('');
+
+// Os blocos que as duas apresentações partilham, escritos uma vez e postos na ordem de cada uma.
+const [DefineClass, ReuseClass] = createReusableTemplate();
+const [DefineSchedule, ReuseSchedule] = createReusableTemplate();
+const [DefineValidity, ReuseValidity] = createReusableTemplate();
+const [DefineNumbering, ReuseNumbering] = createReusableTemplate();
 
 const confirmingDelete = ref(false);
 const effectiveFrom = ref('');
@@ -149,12 +180,139 @@ watch(
                 },
             ];
         }
+
+        if (support.value) {
+            // Um apoio é sempre um apoio a alunos, e nasce já com um nome para o horário.
+            proposedTitle.value = '';
+            moreOpen.value = false;
+
+            if (props.activity === null) {
+                form.kind = 'student_support';
+                proposedTitle.value = modalityLabel(form.modality) ?? SUPPORT_TITLE;
+                form.title = proposedTitle.value;
+            }
+
+            baseline.value = snapshot();
+        }
     },
     { immediate: true },
 );
 
+function modalityLabel(value: string): string | null {
+    return props.modalities?.find((modality) => modality.value === value)?.label ?? null;
+}
+
+// O nome proposto acompanha a modalidade escolhida — até alguém escrever outro.
+watch(
+    () => form.modality,
+    (modality) => {
+        if (!support.value || props.activity !== null || form.title !== proposedTitle.value) {
+            return;
+        }
+
+        proposedTitle.value = modalityLabel(modality) ?? SUPPORT_TITLE;
+        form.title = proposedTitle.value;
+    },
+);
+
+// --- Alterações por guardar (só na variante dos apoios) --------------------------------
+//
+// O que o diálogo tinha quando abriu, para saber se alguém lhe mexeu. Fechar com campos
+// mexidos (Cancelar, Esc, clicar fora) e sair da página perguntam primeiro, pela guarda única
+// da aplicação (useUnsavedForms). No Horário geral nada muda: fecha como sempre fechou.
+function snapshot(): string {
+    return JSON.stringify([
+        form.kind,
+        form.title,
+        form.class_ulid,
+        form.day_of_week,
+        form.starts_at,
+        form.ends_at,
+        form.starts_on,
+        form.ends_on,
+        form.numbering_enabled,
+        form.numbering_start,
+        form.modality,
+        form.location,
+        participants.value.map((row) => [row.student, row.starts_on, row.ends_on]),
+    ]);
+}
+
+const unsaved = useUnsavedForm(form, {
+    label: () => (props.activity === null ? 'Novo apoio' : 'Editar apoio'),
+    submit: () => submit(),
+    isDirty: () => support.value && props.open && snapshot() !== baseline.value,
+    // «Sair sem guardar»: quem pediu para sair fecha o diálogo ou muda de página; ao reabrir,
+    // o diálogo volta a encher-se do que está guardado.
+    discard: () => (baseline.value = snapshot()),
+});
+
+/** Fecha sem perguntar: depois de guardar ou de eliminar. */
 function close(): void {
+    baseline.value = snapshot();
     emit('update:open', false);
+}
+
+/** Fecha a pedido de quem está a preencher: com campos mexidos, nos apoios, pergunta primeiro. */
+function requestClose(): void {
+    unsaved.request(() => emit('update:open', false));
+}
+
+function onOpenChange(value: boolean): void {
+    if (value) {
+        emit('update:open', true);
+
+        return;
+    }
+
+    requestClose();
+}
+
+// --- Os alunos que acompanha, à vista (variante dos apoios) ----------------------------
+
+const accompanied = computed(() => props.candidates?.accompanied ?? []);
+const accompaniedUlids = computed(() => new Set(accompanied.value.map((student) => student.ulid)));
+/** Os participantes que não são alunos acompanhados hoje (das turmas, ou de antes): ficam em linhas, como sempre. */
+const otherParticipants = computed(() => participants.value.filter((row) => !accompaniedUlids.value.has(row.student)));
+
+function participantOf(student: string): SupportParticipantRow | undefined {
+    return participants.value.find((row) => row.student === student);
+}
+
+/** A linha do aluno, se participa — como lista de zero ou uma, para o modelo dos campos de data. */
+function participantRowsOf(student: string): SupportParticipantRow[] {
+    return participants.value.filter((row) => row.student === student);
+}
+
+/** «Mais opções» abre-se sozinho quando há ali algo por corrigir: o nome em falta ou um erro do servidor. */
+const moreVisible = computed(
+    () =>
+        moreOpen.value ||
+        form.title.trim() === '' ||
+        Boolean(form.errors.title || form.errors.class_ulid || form.errors.numbering_start || form.errors.kind),
+);
+
+function toggleAccompanied(student: { ulid: string; identification: string }, on: boolean): void {
+    if (!on) {
+        removeParticipant(student.ulid);
+
+        return;
+    }
+
+    if (participantOf(student.ulid) !== undefined) {
+        return;
+    }
+
+    participants.value = [
+        ...participants.value,
+        {
+            ulid: null,
+            student: student.ulid,
+            identification: student.identification,
+            starts_on: props.today ?? '',
+            ends_on: null,
+        },
+    ];
 }
 
 /** Os alunos que se podem acrescentar: os candidatos que ainda não estão na lista. */
@@ -163,7 +321,7 @@ const candidateGroups = computed(() => {
     const groups: { label: string; students: { ulid: string; identification: string }[] }[] = [];
 
     if (props.candidates) {
-        groups.push({ label: 'Alunos que acompanho', students: props.candidates.accompanied });
+        groups.push({ label: ACCOMPANIED_GROUP, students: props.candidates.accompanied });
         groups.push(
             ...props.candidates.classes.map((group) => ({ label: group.label, students: group.students })),
         );
@@ -176,6 +334,9 @@ const candidateGroups = computed(() => {
         }))
         .filter((group) => group.students.length > 0);
 });
+
+/** Na variante dos apoios os alunos acompanhados escolhem-se à vista; a lista de acrescentar fica para os das turmas. */
+const classCandidateGroups = computed(() => candidateGroups.value.filter((group) => group.label !== ACCOMPANIED_GROUP));
 
 function addParticipant(): void {
     if (addStudent.value === '') {
@@ -258,19 +419,24 @@ function remove(): void {
     });
 }
 
-const title = computed(() =>
-    props.activity === null
-        ? 'Adicionar outra atividade'
-        : 'Editar outra atividade',
-);
+const title = computed(() => {
+    if (support.value) {
+        return props.activity === null ? 'Novo apoio' : 'Editar apoio';
+    }
+
+    return props.activity === null ? 'Adicionar outra atividade' : 'Editar outra atividade';
+});
 </script>
 
 <template>
-    <Dialog :open="open" @update:open="(value) => emit('update:open', value)">
-        <DialogContent class="max-h-[90vh] max-w-lg overflow-y-auto">
+    <Dialog :open="open" @update:open="onOpenChange">
+        <DialogContent class="max-h-[90vh] max-w-lg overflow-y-auto" :data-variant="support ? 'support' : undefined">
             <DialogHeader>
                 <DialogTitle>{{ title }}</DialogTitle>
-                <DialogDescription>
+                <DialogDescription v-if="support">
+                    Marque no horário o apoio a um ou mais alunos que acompanha. Não é preciso que tenham turma consigo.
+                </DialogDescription>
+                <DialogDescription v-else>
                     Direção de turma, apoio, clube, reuniões, coordenação…
                     Aparecem no teu horário, não geram aulas e cada sessão tem o
                     seu sumário.
@@ -285,203 +451,382 @@ const title = computed(() =>
                 data-testid="timetable-activity-form"
                 @submit.prevent="submit"
             >
-                <div class="grid items-start gap-3 sm:grid-cols-2">
+                <!-- OS BLOCOS PARTILHADOS pelas duas apresentações: escritos uma vez, postos na
+                     ordem de cada uma (o Horário geral e os apoios de EE/Inclusão). -->
+                <DefineClass>
                     <div class="grid gap-1.5">
-                        <Label for="timetable-activity-kind">Tipo</Label>
-                        <NativeSelect
-                            id="timetable-activity-kind"
-                            v-model="form.kind"
-                        >
-                            <option
-                                v-for="kind in kinds"
-                                :key="kind.value"
-                                :value="kind.value"
-                            >
-                                {{ kind.label }}
-                            </option>
-                        </NativeSelect>
-                        <InputError :message="form.errors.kind" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label for="timetable-activity-title">Designação</Label>
-                        <Input
-                            id="timetable-activity-title"
-                            v-model="form.title"
-                            maxlength="60"
-                            placeholder="Ex.: DT 6.º D"
-                            required
-                        />
-                        <InputError :message="form.errors.title" />
-                    </div>
-                </div>
-
-                <div class="grid gap-1.5">
-                    <Label for="timetable-activity-class"
-                        >Turma
-                        <span class="font-normal text-muted-foreground"
-                            >(opcional)</span
-                        ></Label
-                    >
-                    <NativeSelect
-                        id="timetable-activity-class"
-                        v-model="form.class_ulid"
-                    >
-                        <option value="">Sem turma</option>
-                        <option
-                            v-for="option in classes"
-                            :key="option.ulid"
-                            :value="option.ulid"
-                        >
-                            {{ option.label }} · {{ option.subject }}
-                        </option>
-                    </NativeSelect>
-                    <InputError :message="form.errors.class_ulid" />
-                </div>
-
-                <div class="grid items-start gap-3 sm:grid-cols-3">
-                    <div class="grid gap-1.5">
-                        <Label for="timetable-activity-day">Dia</Label>
-                        <NativeSelect
-                            id="timetable-activity-day"
-                            v-model="form.day_of_week"
-                        >
-                            <option
-                                v-for="(weekday, index) in WEEKDAYS"
-                                :key="weekday"
-                                :value="index + 1"
-                            >
-                                {{ capitalizeFirst(weekday) }}
-                            </option>
-                        </NativeSelect>
-                        <InputError :message="form.errors.day_of_week" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label for="timetable-activity-start">Início</Label>
-                        <Input
-                            id="timetable-activity-start"
-                            v-model="form.starts_at"
-                            type="time"
-                            required
-                        />
-                        <InputError :message="form.errors.starts_at" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label for="timetable-activity-end">Fim</Label>
-                        <Input
-                            id="timetable-activity-end"
-                            v-model="form.ends_at"
-                            type="time"
-                            required
-                        />
-                        <InputError :message="form.errors.ends_at" />
-                    </div>
-                </div>
-
-                <div class="grid items-start gap-3 sm:grid-cols-2">
-                    <div class="grid gap-1.5">
-                        <Label for="timetable-activity-starts-on"
-                            >Válido desde
+                        <Label for="timetable-activity-class"
+                            >Turma
                             <span class="font-normal text-muted-foreground"
                                 >(opcional)</span
                             ></Label
                         >
-                        <Input
-                            id="timetable-activity-starts-on"
-                            v-model="form.starts_on"
-                            type="date"
-                        />
-                        <InputError :message="form.errors.starts_on" />
-                    </div>
-                    <div class="grid gap-1.5">
-                        <Label for="timetable-activity-ends-on"
-                            >Válido até
-                            <span class="font-normal text-muted-foreground"
-                                >(opcional)</span
-                            ></Label
+                        <NativeSelect
+                            id="timetable-activity-class"
+                            v-model="form.class_ulid"
                         >
-                        <Input
-                            id="timetable-activity-ends-on"
-                            v-model="form.ends_on"
-                            type="date"
-                        />
-                        <InputError :message="form.errors.ends_on" />
+                            <option value="">Sem turma</option>
+                            <option
+                                v-for="option in classes"
+                                :key="option.ulid"
+                                :value="option.ulid"
+                            >
+                                {{ option.label }} · {{ option.subject }}
+                            </option>
+                        </NativeSelect>
+                        <InputError :message="form.errors.class_ulid" />
                     </div>
-                </div>
+                </DefineClass>
 
-                <template v-if="isSupport">
-                    <div class="grid items-start gap-3 sm:grid-cols-2">
+                <DefineSchedule>
+                    <div class="grid items-start gap-3 sm:grid-cols-3">
                         <div class="grid gap-1.5">
-                            <Label for="timetable-activity-modality">Modalidade</Label>
-                            <NativeSelect id="timetable-activity-modality" v-model="form.modality" class="min-h-11">
-                                <option value="">Sem modalidade</option>
-                                <option v-for="modality in modalities" :key="modality.value" :value="modality.value">
-                                    {{ modality.label }}
+                            <Label for="timetable-activity-day">Dia</Label>
+                            <NativeSelect
+                                id="timetable-activity-day"
+                                v-model="form.day_of_week"
+                            >
+                                <option
+                                    v-for="(weekday, index) in WEEKDAYS"
+                                    :key="weekday"
+                                    :value="index + 1"
+                                >
+                                    {{ capitalizeFirst(weekday) }}
                                 </option>
                             </NativeSelect>
-                            <InputError :message="form.errors.modality" />
+                            <InputError :message="form.errors.day_of_week" />
                         </div>
                         <div class="grid gap-1.5">
-                            <Label for="timetable-activity-location"
-                                >Local
-                                <span class="font-normal text-muted-foreground">(opcional)</span></Label
+                            <Label for="timetable-activity-start">Início</Label>
+                            <Input
+                                id="timetable-activity-start"
+                                v-model="form.starts_at"
+                                type="time"
+                                required
+                            />
+                            <InputError :message="form.errors.starts_at" />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <Label for="timetable-activity-end">Fim</Label>
+                            <Input
+                                id="timetable-activity-end"
+                                v-model="form.ends_at"
+                                type="time"
+                                required
+                            />
+                            <InputError :message="form.errors.ends_at" />
+                        </div>
+                    </div>
+                </DefineSchedule>
+
+                <DefineValidity>
+                    <div class="grid items-start gap-3 sm:grid-cols-2">
+                        <div class="grid gap-1.5">
+                            <Label for="timetable-activity-starts-on"
+                                >Válido desde
+                                <span class="font-normal text-muted-foreground"
+                                    >(opcional)</span
+                                ></Label
                             >
                             <Input
-                                id="timetable-activity-location"
-                                v-model="form.location"
-                                maxlength="80"
-                                placeholder="Ex.: Sala 12"
-                                class="min-h-11"
+                                id="timetable-activity-starts-on"
+                                v-model="form.starts_on"
+                                type="date"
                             />
-                            <InputError :message="form.errors.location" />
+                            <InputError :message="form.errors.starts_on" />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <Label for="timetable-activity-ends-on"
+                                >Válido até
+                                <span class="font-normal text-muted-foreground"
+                                    >(opcional)</span
+                                ></Label
+                            >
+                            <Input
+                                id="timetable-activity-ends-on"
+                                v-model="form.ends_on"
+                                type="date"
+                            />
+                            <InputError :message="form.errors.ends_on" />
+                        </div>
+                    </div>
+                </DefineValidity>
+
+                <DefineNumbering>
+                    <div class="grid items-start gap-3 sm:grid-cols-2">
+                        <div class="flex items-center gap-2 pt-6">
+                            <Checkbox
+                                id="timetable-activity-numbering"
+                                :model-value="form.numbering_enabled"
+                                data-numbering-enabled
+                                @update:model-value="
+                                    (value) =>
+                                        (form.numbering_enabled = value === true)
+                                "
+                            />
+                            <Label for="timetable-activity-numbering" class="flex min-h-11 items-center" :class="compactFromSm ? 'sm:min-h-0' : ''"
+                                >Numerar as sessões</Label
+                            >
+                        </div>
+                        <div v-if="form.numbering_enabled" class="grid gap-1.5">
+                            <Label for="timetable-activity-numbering-start"
+                                >Número inicial</Label
+                            >
+                            <Input
+                                id="timetable-activity-numbering-start"
+                                v-model="form.numbering_start"
+                                type="number"
+                                min="1"
+                                max="9999"
+                            />
+                            <InputError :message="form.errors.numbering_start" />
+                        </div>
+                    </div>
+                </DefineNumbering>
+
+                <!-- O HORÁRIO GERAL: os campos e a ordem de sempre. -->
+                <template v-if="!support">
+                    <div class="grid items-start gap-3 sm:grid-cols-2">
+                        <div class="grid gap-1.5">
+                            <Label for="timetable-activity-kind">Tipo</Label>
+                            <NativeSelect
+                                id="timetable-activity-kind"
+                                v-model="form.kind"
+                            >
+                                <option
+                                    v-for="kind in kinds"
+                                    :key="kind.value"
+                                    :value="kind.value"
+                                >
+                                    {{ kind.label }}
+                                </option>
+                            </NativeSelect>
+                            <InputError :message="form.errors.kind" />
+                        </div>
+                        <div class="grid gap-1.5">
+                            <Label for="timetable-activity-title">Designação</Label>
+                            <Input
+                                id="timetable-activity-title"
+                                v-model="form.title"
+                                maxlength="60"
+                                placeholder="Ex.: DT 6.º D"
+                                required
+                            />
+                            <InputError :message="form.errors.title" />
                         </div>
                     </div>
 
-                    <fieldset class="space-y-2" data-testid="support-participants">
-                        <legend class="text-sm font-medium">Alunos</legend>
-                        <p v-if="participants.length === 0" class="text-sm text-muted-foreground">
-                            Sem alunos. Uma sessão de colaboração entre profissionais não precisa de alunos.
-                        </p>
-                        <ul class="space-y-2">
-                            <li
-                                v-for="row in participants"
-                                :key="row.ulid ?? row.student"
-                                class="space-y-2 rounded-lg border border-border p-2"
-                                data-testid="support-participant-row"
-                            >
-                                <div class="flex items-center justify-between gap-2">
-                                    <span class="text-sm font-medium wrap-anywhere">{{ row.identification }}</span>
-                                    <Button
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        class="min-h-11"
-                                        data-testid="support-participant-remove"
-                                        @click="removeParticipant(row.student)"
-                                        >Retirar</Button
-                                    >
-                                </div>
-                                <div class="grid gap-2 sm:grid-cols-2">
-                                    <div class="grid gap-1">
-                                        <Label :for="`participant-from-${row.student}`" class="text-xs">Entrada</Label>
-                                        <Input :id="`participant-from-${row.student}`" v-model="row.starts_on" type="date" class="min-h-11" />
-                                    </div>
-                                    <div class="grid gap-1">
-                                        <Label :for="`participant-to-${row.student}`" class="text-xs">Saída (último dia)</Label>
-                                        <Input
-                                            :id="`participant-to-${row.student}`"
-                                            :model-value="row.ends_on ?? ''"
-                                            type="date"
+                    <ReuseClass />
+
+                    <ReuseSchedule />
+
+                    <ReuseValidity />
+
+                    <template v-if="isSupport">
+                        <div class="grid items-start gap-3 sm:grid-cols-2">
+                            <div class="grid gap-1.5">
+                                <Label for="timetable-activity-modality">Modalidade</Label>
+                                <NativeSelect id="timetable-activity-modality" v-model="form.modality" class="min-h-11">
+                                    <option value="">Sem modalidade</option>
+                                    <option v-for="modality in modalities" :key="modality.value" :value="modality.value">
+                                        {{ modality.label }}
+                                    </option>
+                                </NativeSelect>
+                                <InputError :message="form.errors.modality" />
+                            </div>
+                            <div class="grid gap-1.5">
+                                <Label for="timetable-activity-location"
+                                    >Local
+                                    <span class="font-normal text-muted-foreground">(opcional)</span></Label
+                                >
+                                <Input
+                                    id="timetable-activity-location"
+                                    v-model="form.location"
+                                    maxlength="80"
+                                    placeholder="Ex.: Sala 12"
+                                    class="min-h-11"
+                                />
+                                <InputError :message="form.errors.location" />
+                            </div>
+                        </div>
+
+                        <fieldset class="space-y-2" data-testid="support-participants">
+                            <legend class="text-sm font-medium">Alunos</legend>
+                            <p v-if="participants.length === 0" class="text-sm text-muted-foreground">
+                                Sem alunos. Uma sessão de colaboração entre profissionais não precisa de alunos.
+                            </p>
+                            <ul class="space-y-2">
+                                <li
+                                    v-for="row in participants"
+                                    :key="row.ulid ?? row.student"
+                                    class="space-y-2 rounded-lg border border-border p-2"
+                                    data-testid="support-participant-row"
+                                >
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-sm font-medium wrap-anywhere">{{ row.identification }}</span>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
                                             class="min-h-11"
-                                            @update:model-value="(value) => (row.ends_on = String(value) === '' ? null : String(value))"
-                                        />
+                                            data-testid="support-participant-remove"
+                                            @click="removeParticipant(row.student)"
+                                            >Retirar</Button
+                                        >
                                     </div>
-                                </div>
-                            </li>
-                        </ul>
-                        <div v-if="candidateGroups.length > 0" class="flex gap-2">
-                            <NativeSelect v-model="addStudent" aria-label="Acrescentar um aluno" class="min-h-11" data-testid="support-add-select">
-                                <option value="">Acrescentar um aluno…</option>
-                                <optgroup v-for="group in candidateGroups" :key="group.label" :label="group.label">
+                                    <div class="grid gap-2 sm:grid-cols-2">
+                                        <div class="grid gap-1">
+                                            <Label :for="`participant-from-${row.student}`" class="text-xs">Entrada</Label>
+                                            <Input :id="`participant-from-${row.student}`" v-model="row.starts_on" type="date" class="min-h-11" />
+                                        </div>
+                                        <div class="grid gap-1">
+                                            <Label :for="`participant-to-${row.student}`" class="text-xs">Saída (último dia)</Label>
+                                            <Input
+                                                :id="`participant-to-${row.student}`"
+                                                :model-value="row.ends_on ?? ''"
+                                                type="date"
+                                                class="min-h-11"
+                                                @update:model-value="(value) => (row.ends_on = String(value) === '' ? null : String(value))"
+                                            />
+                                        </div>
+                                    </div>
+                                </li>
+                            </ul>
+                            <div v-if="candidateGroups.length > 0" class="flex gap-2">
+                                <NativeSelect v-model="addStudent" aria-label="Acrescentar um aluno" class="min-h-11" data-testid="support-add-select">
+                                    <option value="">Acrescentar um aluno…</option>
+                                    <optgroup v-for="group in candidateGroups" :key="group.label" :label="group.label">
+                                        <option v-for="student in group.students" :key="student.ulid" :value="student.ulid">
+                                            {{ student.identification }}
+                                        </option>
+                                    </optgroup>
+                                </NativeSelect>
+                                <Button type="button" variant="outline" class="min-h-11" :disabled="addStudent === ''" data-testid="support-add-button" @click="addParticipant">
+                                    Acrescentar
+                                </Button>
+                            </div>
+                            <InputError :message="(form.errors as Record<string, string | undefined>).participants" />
+                        </fieldset>
+                    </template>
+
+                    <ReuseNumbering />
+                </template>
+
+                <!-- OS APOIOS DE EE/INCLUSÃO: os alunos que acompanha primeiro; depois a modalidade
+                     do apoio, o dia e as horas, o local e a vigência; o resto em «Mais opções». -->
+                <template v-else>
+                    <fieldset class="space-y-2" data-testid="support-participants">
+                        <legend class="text-sm font-medium">Alunos que acompanha</legend>
+
+                        <template v-if="accompanied.length > 0">
+                            <p class="text-sm text-muted-foreground">
+                                Escolha um ou mais. Não é preciso que tenham turma consigo.
+                            </p>
+                            <ul class="divide-y rounded-lg border border-border" data-testid="support-accompanied">
+                                <li
+                                    v-for="student in accompanied"
+                                    :key="student.ulid"
+                                    class="px-3"
+                                    :data-testid="participantOf(student.ulid) ? 'support-participant-row' : 'support-accompanied-option'"
+                                >
+                                    <div class="flex items-center gap-3">
+                                        <Checkbox
+                                            :id="`support-student-${student.ulid}`"
+                                            :model-value="participantOf(student.ulid) !== undefined"
+                                            data-testid="support-accompanied-check"
+                                            @update:model-value="(value) => toggleAccompanied(student, value === true)"
+                                        />
+                                        <Label
+                                            :for="`support-student-${student.ulid}`"
+                                            class="flex min-h-11 flex-1 cursor-pointer items-center text-sm font-medium wrap-anywhere"
+                                            >{{ student.identification }}</Label
+                                        >
+                                    </div>
+                                    <details v-for="row in participantRowsOf(student.ulid)" :key="row.student" class="pb-2 pl-7">
+                                        <summary class="inline-flex min-h-11 cursor-pointer items-center text-xs text-muted-foreground underline-offset-4 hover:underline">
+                                            Datas de entrada e de saída
+                                        </summary>
+                                        <div class="grid gap-2 sm:grid-cols-2">
+                                            <div class="grid gap-1">
+                                                <Label :for="`participant-from-${row.student}`" class="text-xs">Entrada</Label>
+                                                <Input :id="`participant-from-${row.student}`" v-model="row.starts_on" type="date" class="min-h-11" />
+                                            </div>
+                                            <div class="grid gap-1">
+                                                <Label :for="`participant-to-${row.student}`" class="text-xs">Saída (último dia)</Label>
+                                                <Input
+                                                    :id="`participant-to-${row.student}`"
+                                                    :model-value="row.ends_on ?? ''"
+                                                    type="date"
+                                                    class="min-h-11"
+                                                    @update:model-value="(value) => (row.ends_on = String(value) === '' ? null : String(value))"
+                                                />
+                                            </div>
+                                        </div>
+                                    </details>
+                                </li>
+                            </ul>
+                        </template>
+
+                        <!-- Estado vazio útil: sem alunos acompanhados, o passo seguinte é criar o acompanhamento. -->
+                        <div v-else class="space-y-1 rounded-lg border border-dashed border-border p-3 text-sm" data-testid="support-no-accompanied">
+                            <p class="font-medium">Ainda não acompanha nenhum aluno.</p>
+                            <p class="text-muted-foreground">
+                                Para marcar o apoio a um aluno, comece por criar o acompanhamento dele — tenha ou não turma consigo.
+                            </p>
+                            <Link
+                                href="/acompanhamento/alunos"
+                                class="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
+                                data-testid="support-go-to-students"
+                                >Ir para «Alunos acompanhados»</Link
+                            >
+                        </div>
+
+                        <!-- Quem já está no apoio sem ser um aluno que acompanha hoje (das suas turmas, ou de antes). -->
+                        <template v-if="otherParticipants.length > 0">
+                            <p class="pt-1 text-xs font-medium text-muted-foreground">Outros alunos neste apoio</p>
+                            <ul class="space-y-2">
+                                <li
+                                    v-for="row in otherParticipants"
+                                    :key="row.ulid ?? row.student"
+                                    class="space-y-2 rounded-lg border border-border p-2"
+                                    data-testid="support-participant-row"
+                                >
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-sm font-medium wrap-anywhere">{{ row.identification }}</span>
+                                        <Button
+                                            type="button"
+                                            variant="ghost"
+                                            size="sm"
+                                            class="min-h-11"
+                                            data-testid="support-participant-remove"
+                                            @click="removeParticipant(row.student)"
+                                            >Retirar</Button
+                                        >
+                                    </div>
+                                    <div class="grid gap-2 sm:grid-cols-2">
+                                        <div class="grid gap-1">
+                                            <Label :for="`participant-from-${row.student}`" class="text-xs">Entrada</Label>
+                                            <Input :id="`participant-from-${row.student}`" v-model="row.starts_on" type="date" class="min-h-11" />
+                                        </div>
+                                        <div class="grid gap-1">
+                                            <Label :for="`participant-to-${row.student}`" class="text-xs">Saída (último dia)</Label>
+                                            <Input
+                                                :id="`participant-to-${row.student}`"
+                                                :model-value="row.ends_on ?? ''"
+                                                type="date"
+                                                class="min-h-11"
+                                                @update:model-value="(value) => (row.ends_on = String(value) === '' ? null : String(value))"
+                                            />
+                                        </div>
+                                    </div>
+                                </li>
+                            </ul>
+                        </template>
+
+                        <div v-if="classCandidateGroups.length > 0" class="flex gap-2">
+                            <NativeSelect v-model="addStudent" aria-label="Acrescentar um aluno das suas turmas" class="min-h-11" data-testid="support-add-select">
+                                <option value="">Acrescentar um aluno das suas turmas…</option>
+                                <optgroup v-for="group in classCandidateGroups" :key="group.label" :label="group.label">
                                     <option v-for="student in group.students" :key="student.ulid" :value="student.ulid">
                                         {{ student.identification }}
                                     </option>
@@ -493,37 +838,66 @@ const title = computed(() =>
                         </div>
                         <InputError :message="(form.errors as Record<string, string | undefined>).participants" />
                     </fieldset>
-                </template>
 
-                <div class="grid items-start gap-3 sm:grid-cols-2">
-                    <div class="flex items-center gap-2 pt-6">
-                        <Checkbox
-                            id="timetable-activity-numbering"
-                            :model-value="form.numbering_enabled"
-                            data-numbering-enabled
-                            @update:model-value="
-                                (value) =>
-                                    (form.numbering_enabled = value === true)
-                            "
-                        />
-                        <Label for="timetable-activity-numbering" class="flex min-h-11 items-center" :class="compactFromSm ? 'sm:min-h-0' : ''"
-                            >Numerar as sessões</Label
-                        >
+                    <div class="grid gap-1.5">
+                        <Label for="timetable-activity-modality">Modalidade do apoio</Label>
+                        <NativeSelect id="timetable-activity-modality" v-model="form.modality" class="min-h-11">
+                            <option value="">Sem modalidade</option>
+                            <option v-for="modality in modalities" :key="modality.value" :value="modality.value">
+                                {{ modality.label }}
+                            </option>
+                        </NativeSelect>
+                        <InputError :message="form.errors.modality" />
                     </div>
-                    <div v-if="form.numbering_enabled" class="grid gap-1.5">
-                        <Label for="timetable-activity-numbering-start"
-                            >Número inicial</Label
+
+                    <ReuseSchedule />
+
+                    <div class="grid gap-1.5">
+                        <Label for="timetable-activity-location"
+                            >Local
+                            <span class="font-normal text-muted-foreground">(opcional)</span></Label
                         >
                         <Input
-                            id="timetable-activity-numbering-start"
-                            v-model="form.numbering_start"
-                            type="number"
-                            min="1"
-                            max="9999"
+                            id="timetable-activity-location"
+                            v-model="form.location"
+                            maxlength="80"
+                            placeholder="Ex.: Sala 12"
+                            class="min-h-11"
                         />
-                        <InputError :message="form.errors.numbering_start" />
+                        <InputError :message="form.errors.location" />
                     </div>
-                </div>
+
+                    <ReuseValidity />
+
+                    <!-- O que é do Horário geral: recolhido, com o nome já preenchido. Abre-se
+                         sozinho quando há ali alguma coisa por corrigir. -->
+                    <details
+                        class="rounded-lg border border-border px-3"
+                        :open="moreVisible"
+                        data-testid="support-more-options"
+                        @toggle="(event: Event) => (moreOpen = (event.target as HTMLDetailsElement).open)"
+                    >
+                        <summary class="flex min-h-11 cursor-pointer items-center text-sm font-medium">
+                            Mais opções
+                            <span class="pl-1 font-normal text-muted-foreground">(nome no horário, turma, numeração)</span>
+                        </summary>
+                        <div class="space-y-3 pb-3">
+                            <div class="grid gap-1.5">
+                                <Label for="timetable-activity-title">Nome no horário</Label>
+                                <Input id="timetable-activity-title" v-model="form.title" maxlength="60" required />
+                                <p class="text-xs text-muted-foreground">
+                                    É como o apoio aparece no seu horário e no Diário. Não escreva aqui o nome do aluno.
+                                </p>
+                                <InputError :message="form.errors.title" />
+                            </div>
+
+                            <ReuseClass v-if="classes.length > 0" />
+
+                            <ReuseNumbering />
+                            <InputError :message="form.errors.kind" />
+                        </div>
+                    </details>
+                </template>
 
                 <DialogFooter class="gap-2 sm:justify-between">
                     <div>
@@ -591,7 +965,7 @@ const title = computed(() =>
                         </span>
                     </div>
                     <div class="flex gap-2">
-                        <Button type="button" variant="secondary" @click="close"
+                        <Button type="button" variant="secondary" @click="requestClose"
                             >Cancelar</Button
                         >
                         <Button type="submit" :disabled="form.processing">{{
