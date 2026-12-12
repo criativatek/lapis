@@ -20,16 +20,35 @@ import { onBeforeUnmount, onMounted, ref } from 'vue';
  *
  * A gravação da própria página é sempre uma saída legítima e nunca é
  * interrogada (`isSubmitting`).
+ *
+ * O BOTÃO «VOLTAR» DO BROWSER (`history: true`, pedido por quem o quer — os
+ * formulários de «Educação Especial e Inclusão»): o Inertia repõe a página do
+ * histórico sem passar pelo evento `before`, por isso a guarda ouve o
+ * `popstate` ANTES dele (fase de captura), trava-o, repõe o endereço onde se
+ * estava e faz a mesma pergunta; «Sair sem guardar» repete o passo no
+ * histórico. As páginas que não o pedem ficam exatamente como estavam.
+ *
+ * Duas guardas na mesma página nunca perguntam ao mesmo tempo: a que chega
+ * depois vê que a visita já foi suspensa e cala-se — pergunta na sua vez,
+ * quando a primeira a deixar seguir.
  */
 export function useUnsavedChangesGuard(options: {
     isDirty: () => boolean;
     isSubmitting: () => boolean;
     save: () => Promise<boolean>;
     discard: () => void;
+    /** Também o «voltar»/«avançar» do browser. Por omissão não: só quem o pede. */
+    history?: boolean;
 }) {
     const pending = ref<(() => void) | null>(null);
     const saving = ref(false);
     let bypass = false;
+    // O «voltar» do browser: quantos `popstate` provocados pela própria guarda (a
+    // reposição do endereço) faltam engolir, e se o próximo é a saída já decidida.
+    let ownPops = 0;
+    let allowNextPop = false;
+    let restoredHref: string | null = null;
+    let previousIndex: number | null = null;
 
     function run(action: (() => void) | null): void {
         if (action === null) {
@@ -99,16 +118,96 @@ export function useUnsavedChangesGuard(options: {
         }
     }
 
+    type NavigationLike = EventTarget & { currentEntry?: { index?: number } | null };
+
+    function navigation(): NavigationLike | null {
+        return (window as unknown as { navigation?: NavigationLike }).navigation ?? null;
+    }
+
+    /** Antes de cada mudança de entrada do histórico: onde se estava (Navigation API, quando existe). */
+    function rememberIndex(event: Event): void {
+        const from = (event as Event & { from?: { index?: number } }).from;
+
+        previousIndex = typeof from?.index === 'number' ? from.index : null;
+    }
+
+    /** Quantas entradas o browser andou: negativo = «voltar». Sem a Navigation API, presume-se «voltar». */
+    function travelled(): number {
+        const index = navigation()?.currentEntry?.index;
+
+        if (typeof index !== 'number' || previousIndex === null || index === previousIndex) {
+            return -1;
+        }
+
+        return index - previousIndex;
+    }
+
+    function guardHistory(event: PopStateEvent): void {
+        if (ownPops > 0) {
+            // A reposição pedida por esta guarda: o Inertia nunca soube que se saiu.
+            ownPops--;
+            restoredHref = window.location.href;
+            event.stopImmediatePropagation();
+
+            return;
+        }
+
+        if (allowNextPop) {
+            allowNextPop = false;
+
+            return;
+        }
+
+        if (bypass || !options.isDirty() || options.isSubmitting()) {
+            return;
+        }
+
+        event.stopImmediatePropagation();
+
+        const delta = travelled();
+
+        ownPops++;
+        restoredHref = null;
+        window.history.go(-delta);
+        pending.value = () => {
+            // Depois de «Guardar e continuar» a gravação pode ter levado a outra página:
+            // aí o passo no histórico já não é o que foi pedido, e fica-se onde se está.
+            if (restoredHref !== null && window.location.href !== restoredHref) {
+                return;
+            }
+
+            allowNextPop = true;
+            window.history.go(delta);
+        };
+    }
+
     let stopListening: (() => void) | null = null;
 
     onMounted(() => {
         window.addEventListener('beforeunload', warnOnUnload);
+
+        if (options.history === true) {
+            // Em captura: no próprio `window`, quem ouve em captura corre antes do Inertia.
+            window.addEventListener('popstate', guardHistory, true);
+            navigation()?.addEventListener('currententrychange', rememberIndex);
+        }
+
         stopListening = router.on('before', (event) => {
             if (bypass || !options.isDirty() || options.isSubmitting()) {
                 return;
             }
 
+            // Outra guarda da mesma página já suspendeu esta visita e está a perguntar.
+            if (event.defaultPrevented) {
+                return;
+            }
+
             const visit = event.detail.visit;
+
+            // Um pré-carregamento (passar o rato por uma ligação) não sai de lado nenhum.
+            if (visit.prefetch) {
+                return;
+            }
 
             // Visitas que não saem da página (uma recarga parcial pedida pela
             // própria página) não perdem nada e passam.
@@ -137,6 +236,8 @@ export function useUnsavedChangesGuard(options: {
 
     onBeforeUnmount(() => {
         window.removeEventListener('beforeunload', warnOnUnload);
+        window.removeEventListener('popstate', guardHistory, true);
+        navigation()?.removeEventListener('currententrychange', rememberIndex);
         stopListening?.();
         stopListening = null;
     });

@@ -2,7 +2,7 @@
 import { Link, router, useForm } from '@inertiajs/vue3';
 import { MessageSquarePlus, RotateCcw } from '@lucide/vue';
 import { computed, nextTick, onMounted, ref, watch } from 'vue';
-import UnsavedChangesDialog from '@/components/lessons/UnsavedChangesDialog.vue';
+import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { formatDay } from '@/lib/recordFollowup';
 

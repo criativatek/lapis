@@ -64,7 +64,6 @@ import LessonTimetable from '@/components/lessons/LessonTimetable.vue';
 import LessonSearchField from '@/components/lessons/search/LessonSearchField.vue';
 import LessonSearchFilters from '@/components/lessons/search/LessonSearchFilters.vue';
 import LessonSearchResults from '@/components/lessons/search/LessonSearchResults.vue';
-import UnsavedChangesDialog from '@/components/lessons/UnsavedChangesDialog.vue';
 import LessonClassView from '@/components/lessons/week/LessonClassView.vue';
 import LessonDayNav from '@/components/lessons/week/LessonDayNav.vue';
 import type { DayNavItem } from '@/components/lessons/week/LessonDayNav.vue';
@@ -91,6 +90,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
 import { useSummarySearch } from '@/composables/useSummarySearch';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { compareActivitySessions } from '@/lib/activitySessions';
@@ -2881,6 +2881,8 @@ function onViewKeydown(event: KeyboardEvent, index: number): void {
         <UnsavedChangesDialog
             :open="guard.pending.value !== null"
             :context="editingContext"
+            lead="No sumário de"
+            saving-text="A guardar o sumário…"
             :saving="guard.saving.value"
             @stay="onGuardStay"
             @leave="guard.leaveWithoutSaving"

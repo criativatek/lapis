@@ -1,0 +1,268 @@
+import { computed, onBeforeUnmount, onMounted, ref, shallowReactive, watch } from 'vue';
+import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
+
+/**
+ * OS FORMULÁRIOS QUE TÊM ALGO POR GUARDAR, DITOS À GUARDA DE SEMPRE.
+ *
+ * A guarda de alterações por guardar (`useUnsavedChangesGuard`) e o seu diálogo
+ * («Tens alterações por guardar») nasceram nas Aulas e Sumários, onde a página
+ * conhece o seu único editor. Na área «Educação Especial e Inclusão» os
+ * formulários são muitos, vários por página e alguns dentro de diálogos — e uma
+ * professora perdeu o que escrevia ao carregar em «Novidades». Em vez de uma
+ * segunda guarda, cada formulário DIZ-SE aqui (`useUnsavedForm`,
+ * `useUnsavedSource`) e UMA guarda, montada no esqueleto da aplicação
+ * (`UnsavedFormsGuard`, com `useUnsavedFormsHost`), responde por todos com o
+ * mesmo composable e o mesmo diálogo.
+ *
+ * Este módulo não toca no router: quem regista um formulário só guarda uma
+ * referência. Só o anfitrião (a guarda) ouve a navegação.
+ *
+ * O registo vive no browser e só existe entre `onMounted` e `onBeforeUnmount`:
+ * no servidor (SSR) nunca é escrito.
+ */
+export type UnsavedSource = {
+    /** Há trabalho que se perde ao sair? Um formulário que não foi tocado responde «não». */
+    isDirty: () => boolean;
+    /** A gravação do próprio formulário está a sair agora (nunca é interrogada). */
+    isSubmitting: () => boolean;
+    /** «Guardar e continuar»: grava e diz se foi aceite. Sem ela, o diálogo só deixa ficar ou sair. */
+    save?: () => Promise<boolean>;
+    /** «Sair sem guardar»: deixa o formulário como estava. */
+    discard: () => void;
+    /** O nome do formulário, para o diálogo («Em Novo objetivo.»). */
+    label?: string | (() => string);
+};
+
+const sources = shallowReactive(new Set<UnsavedSource>());
+
+type Host = { request: (source: UnsavedSource, action: () => void) => void };
+
+let host: Host | null = null;
+
+function labelOf(source: UnsavedSource): string | null {
+    const label = typeof source.label === 'function' ? source.label() : source.label;
+
+    return label === undefined || label === '' ? null : label;
+}
+
+/**
+ * Regista o que um formulário qualquer tem por guardar. Devolve `request`: corre
+ * a ação já, ou — havendo texto por guardar NESTE formulário — pergunta primeiro
+ * (fechar um diálogo, cancelar uma edição).
+ */
+export function useUnsavedSource(source: UnsavedSource): { request: (action: () => void) => void } {
+    onMounted(() => sources.add(source));
+    onBeforeUnmount(() => sources.delete(source));
+
+    return {
+        request(action: () => void): void {
+            if (host === null || !source.isDirty() || source.isSubmitting()) {
+                action();
+
+                return;
+            }
+
+            host.request(source, action);
+        },
+    };
+}
+
+/** O que a guarda precisa de um `useForm` do Inertia — e só isso, para servir também os formulários dos testes. */
+type InertiaFormLike = {
+    isDirty?: boolean;
+    processing?: boolean;
+    wasSuccessful?: boolean;
+    hasErrors?: boolean;
+    submit?: (...args: never[]) => unknown;
+    reset?: () => unknown;
+    clearErrors?: () => unknown;
+};
+
+/**
+ * Regista um `useForm` do Inertia.
+ *
+ *  - «por guardar» é o `isDirty` do próprio formulário (ou `isDirty`, quando só
+ *    parte dele é trabalho — p. ex. só o texto);
+ *  - a gravação do próprio formulário reconhece-se por passar no seu `submit`
+ *    (é por lá que passam `post`, `put`, `patch`…), e nunca é interrogada;
+ *  - depois de uma gravação aceite, o Inertia reancora os valores por omissão e
+ *    o formulário deixa de estar «por guardar» sozinho;
+ *  - `submit` (o gesto de guardar da página) dá ao diálogo «Guardar e continuar».
+ */
+export function useUnsavedForm(
+    form: object,
+    options: {
+        label?: string | (() => string);
+        submit?: () => void;
+        isDirty?: () => boolean;
+        discard?: () => void;
+    } = {},
+): { request: (action: () => void) => void } {
+    const target = form as InertiaFormLike;
+    let submitting = false;
+    let submissions = 0;
+
+    if (typeof target.submit === 'function') {
+        const original = target.submit.bind(target) as (...args: unknown[]) => unknown;
+
+        target.submit = ((...args: unknown[]) => {
+            submitting = true;
+            submissions++;
+
+            try {
+                return original(...args);
+            } finally {
+                submitting = false;
+            }
+        }) as InertiaFormLike['submit'];
+    }
+
+    const submit = options.submit;
+
+    return useUnsavedSource({
+        label: options.label,
+        isDirty: options.isDirty ?? (() => target.isDirty === true),
+        isSubmitting: () => submitting || target.processing === true,
+        discard:
+            options.discard ??
+            (() => {
+                target.reset?.();
+                target.clearErrors?.();
+            }),
+        save:
+            submit === undefined
+                ? undefined
+                : () =>
+                      new Promise<boolean>((resolve) => {
+                          const before = submissions;
+
+                          submit();
+
+                          // O gesto não chegou a pedir nada ao servidor (faltava um campo, p. ex.).
+                          if (submissions === before) {
+                              resolve(false);
+
+                              return;
+                          }
+
+                          // O pedido começa no mesmo instante em que é feito (`processing`); a
+                          // resposta diz-se quando ele acaba: aceite, ou devolvido com erros.
+                          let started = target.processing === true;
+                          const stop = watch(
+                              () => target.processing === true,
+                              (processing) => {
+                                  if (processing) {
+                                      started = true;
+
+                                      return;
+                                  }
+
+                                  if (started) {
+                                      stop();
+                                      resolve(target.wasSuccessful === true && target.hasErrors !== true);
+                                  }
+                              },
+                              { flush: 'sync' },
+                          );
+
+                          // Um pedido que afinal não partiu (travado antes de sair) nunca
+                          // deixa o diálogo preso em «A guardar…».
+                          if (!started) {
+                              setTimeout(() => {
+                                  if (!started) {
+                                      stop();
+                                      resolve(false);
+                                  }
+                              }, 300);
+                          }
+                      }),
+    });
+}
+
+/**
+ * A GUARDA ÚNICA: o mesmo `useUnsavedChangesGuard` das Aulas, a responder por
+ * todos os formulários registados. Montada uma vez, no esqueleto da aplicação.
+ *
+ * Numa navegação pergunta por todos os que têm algo por guardar; ao fechar um
+ * diálogo (`request` de um formulário), só por esse.
+ */
+export function useUnsavedFormsHost() {
+    /** `null`: todos os registados (navegação). Um formulário: só ele (fechar o seu diálogo). */
+    const scope = ref<UnsavedSource | null>(null);
+
+    function dirty(): UnsavedSource[] {
+        return [...sources].filter((source) => source.isDirty());
+    }
+
+    function concerned(): UnsavedSource[] {
+        return scope.value !== null ? [scope.value] : dirty();
+    }
+
+    const guard = useUnsavedChangesGuard({
+        history: true,
+        isDirty: () => dirty().length > 0,
+        isSubmitting: () => [...sources].some((source) => source.isSubmitting()),
+        async save(): Promise<boolean> {
+            for (const source of concerned()) {
+                if (source.save === undefined || !(await source.save())) {
+                    return false;
+                }
+            }
+
+            return true;
+        },
+        discard(): void {
+            for (const source of concerned()) {
+                source.discard();
+            }
+        },
+    });
+
+    // A decisão tomada (ou abandonada), a pergunta seguinte volta a ser por todos.
+    watch(guard.pending, (pending) => {
+        if (pending === null) {
+            scope.value = null;
+        }
+    });
+
+    const self: Host = {
+        request(source, action) {
+            scope.value = source;
+            guard.request(action);
+        },
+    };
+
+    onMounted(() => {
+        host = self;
+    });
+
+    onBeforeUnmount(() => {
+        if (host === self) {
+            host = null;
+        }
+    });
+
+    const open = computed(() => guard.pending.value !== null);
+    const context = computed<string | null>(() => {
+        if (!open.value) {
+            return null;
+        }
+
+        const list = concerned();
+
+        if (list.length === 1) {
+            return labelOf(list[0]);
+        }
+
+        return list.length > 1 ? `${list.length} formulários desta página` : null;
+    });
+    const canSave = computed(() => open.value && concerned().every((source) => source.save !== undefined));
+
+    return { guard, open, context, canSave };
+}
+
+/** Só para os testes: o registo é do módulo e tem de recomeçar vazio. */
+export function resetUnsavedFormsForTests(): void {
+    sources.clear();
+    host = null;
+}
