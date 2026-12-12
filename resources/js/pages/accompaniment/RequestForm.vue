@@ -10,6 +10,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 
 /**
  * Pedir colaboração sobre um aluno (E14). Rápido no telemóvel: o tipo, a quem, a
@@ -83,6 +84,10 @@ function submit(): void {
         instrument_ulid: data.instrument_ulid === '' ? null : data.instrument_ulid,
     })).post(`/acompanhamento/alunos/${props.student.ulid}/pedidos`, { preserveScroll: true });
 }
+
+// ALTERAÇÕES POR GUARDAR: sair desta página com o formulário mexido pergunta primeiro
+// (a guarda única da aplicação, useUnsavedForms).
+useUnsavedForm(form, { label: 'Pedido de colaboração', submit });
 </script>
 
 <template>

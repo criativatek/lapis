@@ -10,6 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import { safeResourceUrl } from '@/lib/pedagogicalResources';
 import { goalTitle, observationSummary, shortDate } from '@/lib/studentGoals';
 import type { Option, StudentGoal } from '@/lib/studentGoals';
@@ -79,6 +80,11 @@ function removeObservation(ulid: string): void {
 
     router.delete(`/acompanhamento/objetivos/${props.goal.ulid}/observacoes/${ulid}`, { preserveScroll: true });
 }
+
+// ALTERAÇÕES POR GUARDAR: sair com o formulário mexido pergunta primeiro (a guarda única
+// da aplicação, useUnsavedForms).
+// Só a revisão tem texto; o estado é uma escolha que se aplica com um toque.
+useUnsavedForm(reviewForm, { label: 'Revisão do objetivo', submit: review });
 </script>
 
 <template>

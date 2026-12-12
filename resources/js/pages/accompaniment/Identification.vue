@@ -6,6 +6,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 
 export type Props = {
     student: { ulid: string; pseudonym: string; kind: 'pseudonym' | 'initials' | 'name'; text: string };
@@ -22,6 +23,10 @@ const form = useForm({
 function submit(): void {
     form.put(`/acompanhamento/alunos/${props.student.ulid}/identificacao`, { preserveScroll: true });
 }
+
+// ALTERAÇÕES POR GUARDAR: sair desta página com o formulário mexido pergunta primeiro
+// (a guarda única da aplicação, useUnsavedForms).
+useUnsavedForm(form, { label: 'Identificação do aluno', submit });
 </script>
 
 <template>

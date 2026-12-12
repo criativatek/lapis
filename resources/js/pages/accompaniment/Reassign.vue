@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 
 /**
  * REATRIBUIR um acompanhamento (E13, EE19, D5; §10.19) — só o responsável de uma instituição.
@@ -67,6 +68,10 @@ function submit(): void {
 
     form.post(`/acompanhamento/${props.accompaniment.ulid}/reatribuir`, { preserveScroll: true });
 }
+
+// ALTERAÇÕES POR GUARDAR: sair desta página com o formulário mexido pergunta primeiro
+// (a guarda única da aplicação, useUnsavedForms).
+useUnsavedForm(form, { label: 'Reatribuir acompanhamento', submit });
 </script>
 
 <template>

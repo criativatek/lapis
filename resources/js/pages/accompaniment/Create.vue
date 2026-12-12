@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 
 export type ClassOption = { ulid: string; label: string; subject: string; academic_year: string };
 export type StudentOption = { ulid: string; identification: string; pseudonym: string; class_number: number | null };
@@ -74,6 +75,10 @@ const canSubmit = computed(() => {
 
     return form.student !== '' && (!institutional.value || form.professional_id !== '');
 });
+
+// ALTERAÇÕES POR GUARDAR: sair desta página com o formulário mexido pergunta primeiro
+// (a guarda única da aplicação, useUnsavedForms).
+useUnsavedForm(form, { label: 'Novo acompanhamento', submit });
 </script>
 
 <template>

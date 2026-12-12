@@ -3,6 +3,7 @@ import { useForm } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import { isNumericIndicator } from '@/lib/studentGoals';
 import type { GoalIndicator, ObservationOptions } from '@/lib/studentGoals';
 
@@ -71,6 +72,10 @@ function submit(): void {
         },
     });
 }
+
+// ALTERAÇÕES POR GUARDAR: sair com o formulário mexido pergunta primeiro (a guarda única
+// da aplicação, useUnsavedForms).
+useUnsavedForm(form, { label: 'Observação do objetivo', submit });
 </script>
 
 <template>

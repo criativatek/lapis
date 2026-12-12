@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { Textarea } from '@/components/ui/textarea';
+import { useUnsavedSource } from '@/composables/useUnsavedForms';
 import type { DiaryTagOption } from '@/lib/diaryTags';
 
 /**
@@ -71,6 +72,38 @@ function startEdit(tag: DiaryTagOption): void {
     edit.label = tag.label;
     edit.area = tag.area ?? '';
     edit.default_sentence = tag.default_sentence ?? '';
+}
+
+/** A edição em curso difere da etiqueta como está guardada? */
+function editIsDirty(): boolean {
+    const tag = props.tags.find((candidate) => candidate.ulid === editing.value);
+
+    return tag !== undefined && (edit.label !== tag.label || edit.area !== (tag.area ?? '') || edit.default_sentence !== (tag.default_sentence ?? ''));
+}
+
+// ALTERAÇÕES POR GUARDAR (a guarda única da aplicação, useUnsavedForms): a etiqueta nova que se
+// começou a escrever e a edição em curso, cada uma com o seu próprio «Guardar». «Cancelar» a
+// edição com texto mexido pergunta primeiro.
+useUnsavedSource({
+    label: 'Etiqueta nova',
+    isDirty: () => draft.label.trim() !== '' || draft.default_sentence.trim() !== '',
+    isSubmitting: () => processing.value,
+    discard: () => {
+        draft.label = '';
+        draft.area = '';
+        draft.default_sentence = '';
+    },
+});
+
+const unsavedEdit = useUnsavedSource({
+    label: 'Edição de uma etiqueta',
+    isDirty: editIsDirty,
+    isSubmitting: () => processing.value,
+    discard: () => (editing.value = null),
+});
+
+function cancelEdit(): void {
+    unsavedEdit.request(() => (editing.value = null));
 }
 
 function saveEdit(tag: DiaryTagOption): void {
@@ -155,7 +188,7 @@ function restore(tag: DiaryTagOption): void {
                         </div>
                         <div class="flex gap-2">
                             <Button type="button" class="min-h-11" :disabled="processing" @click="saveEdit(tag)">Guardar</Button>
-                            <Button type="button" variant="ghost" class="min-h-11" @click="editing = null">Cancelar</Button>
+                            <Button type="button" variant="ghost" class="min-h-11" data-testid="tag-edit-cancel" @click="cancelEdit">Cancelar</Button>
                         </div>
                     </template>
                     <template v-else>

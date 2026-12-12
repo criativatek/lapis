@@ -6,6 +6,7 @@ import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 
 export type Props = {
     accompaniment: { ulid: string; responsibility_label: string; purpose: string | null; shared_note: string | null };
@@ -22,6 +23,10 @@ const form = useForm({
 function submit(): void {
     form.put(`/acompanhamento/${props.accompaniment.ulid}`, { preserveScroll: true });
 }
+
+// ALTERAÇÕES POR GUARDAR: sair desta página com o formulário mexido pergunta primeiro
+// (a guarda única da aplicação, useUnsavedForms).
+useUnsavedForm(form, { label: 'Editar acompanhamento', submit });
 </script>
 
 <template>

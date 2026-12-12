@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { Textarea } from '@/components/ui/textarea';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import type { Option, ResourceKind } from '@/lib/pedagogicalResources';
 
 /**
@@ -80,6 +81,10 @@ function submit(): void {
         form.put(`/acompanhamento/biblioteca/${resource.ulid}`, { preserveScroll: true });
     }
 }
+
+// ALTERAÇÕES POR GUARDAR: sair desta página com o formulário mexido pergunta primeiro
+// (a guarda única da aplicação, useUnsavedForms).
+useUnsavedForm(form, { label: () => (props.mode === 'create' ? 'Novo recurso' : 'Editar recurso'), submit });
 </script>
 
 <template>

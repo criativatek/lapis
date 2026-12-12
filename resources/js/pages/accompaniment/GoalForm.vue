@@ -10,6 +10,7 @@ import ResourcePicker from '@/components/resources/ResourcePicker.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import type { ResourceReference } from '@/lib/pedagogicalResources';
 import { isNumericIndicator } from '@/lib/studentGoals';
 import type { Option, StudentGoal } from '@/lib/studentGoals';
@@ -117,6 +118,17 @@ function submit(): void {
 }
 
 const cancelHref = computed(() => (props.mode === 'edit' && goal ? `/acompanhamento/objetivos/${goal.ulid}` : `/acompanhamento/alunos/${props.student.ulid}`));
+
+// ALTERAÇÕES POR GUARDAR: sair com o formulário mexido pergunta primeiro (a guarda única
+// da aplicação, useUnsavedForms).
+const initialResources = resources.value.map((resource) => resource.ulid).join(',');
+
+useUnsavedForm(form, {
+    label: () => (props.mode === 'create' ? 'Novo objetivo' : 'Editar objetivo'),
+    submit,
+    // Os recursos referidos vivem fora do `useForm`: também contam.
+    isDirty: () => form.isDirty || resources.value.map((resource) => resource.ulid).join(',') !== initialResources,
+});
 </script>
 
 <template>

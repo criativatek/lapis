@@ -9,6 +9,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import { ACTIONS, DEADLINE_TONES, PHASES, composeRequestText, dateTime, shortDate } from '@/lib/collaborationRequests';
 import type { RequestAction, RequestDetail } from '@/lib/collaborationRequests';
 
@@ -83,6 +84,25 @@ async function copy(): Promise<void> {
 function print(): void {
     window.print();
 }
+
+// ALTERAÇÕES POR GUARDAR: sair com o formulário mexido pergunta primeiro (a guarda única
+// da aplicação, useUnsavedForms).
+// Conta o que se escreveu na nota do gesto escolhido (aceitar, recusar, responder…); escolher
+// o gesto, sem escrever, não é trabalho que se perca.
+useUnsavedForm(form, {
+    label: 'Nota do pedido de colaboração',
+    isDirty: () => chosen.value !== null && form.note.trim() !== '',
+    submit: () => {
+        if (chosen.value !== null) {
+            submit(chosen.value);
+        }
+    },
+    discard: () => {
+        chosen.value = null;
+        form.reset();
+        form.clearErrors();
+    },
+});
 </script>
 
 <template>
