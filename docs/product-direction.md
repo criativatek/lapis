@@ -100,7 +100,7 @@ Orientação estrutural, aprovada na mesma data.
      respostas e compromissos entre duas pessoas, sem adesão da escola. O
      **desenho está aprovado** (2026-12-12, com ajustamentos), implementado
      desde a 0.254.0 (8.8) e com as condições de ativação **cumpridas** na
-     0.258.0. **Ativação global decidida a 2026-12-13** — a ativação faseada por
+     0.259.0. **Ativação global decidida a 2026-12-13** — a ativação faseada por
      concessões foi revogada: abre a todas as contas pessoais com as capacidades
      dos planos (Base recebe, responde e propõe alternativas; Pro convida e
      inicia), destinada a profissionais legitimados a intervir no percurso

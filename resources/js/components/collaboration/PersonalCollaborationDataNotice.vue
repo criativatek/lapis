@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * A FRASE DE MINIMIZAÇÃO da colaboração entre contas (0.258.0). O texto vem do servidor
+ * A FRASE DE MINIMIZAÇÃO da colaboração entre contas (0.259.0). O texto vem do servidor
  * (`PersonalCollaboration::DATA_NOTICE`), num só sítio. Informa, não bloqueia: sem caixa de
  * confirmação.
  */

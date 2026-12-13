@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 
 /**
- * «Denunciar utilização abusiva» de um convite ou de um pedido direto (0.258.0). Abre um pedido
+ * «Denunciar utilização abusiva» de um convite ou de um pedido direto (0.259.0). Abre um pedido
  * de suporte com o tipo e uma referência do convite ou do pedido — NUNCA o seu conteúdo. O
  * comentário é opcional e é de quem denuncia; a página pede-lhe que não copie o conteúdo nem
  * dados de alunos. Depois de enviar, a pessoa segue para o pedido de suporte criado.

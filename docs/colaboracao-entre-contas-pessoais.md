@@ -1,6 +1,6 @@
 # Colaboração direta entre contas pessoais — desenho e condições de ativação
 
-Estado: **Implementado; condições de ativação cumpridas** (0.258.0). A funcionalidade existe no código atrás da
+Estado: **Implementado; condições de ativação cumpridas** (0.259.0). A funcionalidade existe no código atrás da
 chave `LAPIS_PERSONAL_COLLABORATION_ENABLED` (`config('lapis.personal_collaboration_enabled')`), **falsa por omissão**
 (instalações novas e testes). A **ativação global** foi decidida a 2026-12-13 e faz-se no ambiente, com a data dos
 textos legais (secção 13). As condições estão na secção 9; a implementação, nas secções 12 e 14.
@@ -205,11 +205,11 @@ passaram em MySQL 8.0.46.
 - **Sem texto livre no convite** para além de uma linha curta; sem ligações.
 - **Bloqueio e denúncia.** Bloquear é imediato e silencioso; denunciar um convite ou um pedido
   entrega ao suporte os metadados (nunca o texto, salvo se quem denuncia o anexar por ato seu).
-  Implementado na 0.258.0 — ver «Como o suporte trata uma denúncia», a seguir.
+  Implementado na 0.259.0 — ver «Como o suporte trata uma denúncia», a seguir.
 - **Verificação.** Só contas com o endereço de email verificado convidam ou aceitam.
 - **Desligar por conta.** Cada pessoa pode desligar a receção de convites.
 
-**Como o suporte trata uma denúncia (0.258.0).** Na página de um convite recebido (em «Colegas») e na de um pedido
+**Como o suporte trata uma denúncia (0.259.0).** Na página de um convite recebido (em «Colegas») e na de um pedido
 direto, «Denunciar utilização abusiva» abre um formulário curto com um comentário opcional e envia
 (`ReportCollaborationAbuse`). Reutiliza a Central de Suporte, sem categoria nova:
 
@@ -232,7 +232,7 @@ direto, «Denunciar utilização abusiva» abre um formulário curto com um come
 
 ## 9. Condições de ativação — cumpridas
 
-As condições definidas no desenho, e o seu estado na **0.258.0**:
+As condições definidas no desenho, e o seu estado na **0.259.0**:
 
 1. **Textos legais atualizados e publicados** antes da ativação, descrevendo: que um utilizador pode
    trocar pedidos de colaboração com outro utilizador da plataforma, por iniciativa de ambos; que
@@ -251,10 +251,10 @@ As condições definidas no desenho, e o seu estado na **0.258.0**:
 
 | Condição | Estado |
 |---|---|
-| 1. Textos legais | **Feito (0.258.0).** Os Termos, a Política e o Acordo descrevem a colaboração entre contas, numa versão com data própria (`LAPIS_LEGAL_PERSONAL_COLLABORATION_DATE`; [legal.md](legal.md), «Colaboração entre contas»), publicada no dia da ativação, com faixa de aviso própria. |
-| 2. Papéis quanto aos dados de alunos | **Feito (0.258.0).** Cada profissional é responsável pelos dados que comunica e pela legitimidade da comunicação, nos termos das regras e instruções da organização escolar, responsável pelo tratamento dos dados dos alunos; a plataforma guarda e transmite o pedido por conta de quem o usa. Escrito nos três documentos e resumido, no momento do envio, na frase «Comunique apenas os dados necessários, a profissionais autorizados a intervir no percurso do aluno, e de acordo com as regras e instruções da sua escola.» (convite, formulário e página do pedido direto, «Colegas»). |
+| 1. Textos legais | **Feito (0.259.0).** Os Termos, a Política e o Acordo descrevem a colaboração entre contas, numa versão com data própria (`LAPIS_LEGAL_PERSONAL_COLLABORATION_DATE`; [legal.md](legal.md), «Colaboração entre contas»), publicada no dia da ativação, com faixa de aviso própria. |
+| 2. Papéis quanto aos dados de alunos | **Feito (0.259.0).** Cada profissional é responsável pelos dados que comunica e pela legitimidade da comunicação, nos termos das regras e instruções da organização escolar, responsável pelo tratamento dos dados dos alunos; a plataforma guarda e transmite o pedido por conta de quem o usa. Escrito nos três documentos e resumido, no momento do envio, na frase «Comunique apenas os dados necessários, a profissionais autorizados a intervir no percurso do aluno, e de acordo com as regras e instruções da sua escola.» (convite, formulário e página do pedido direto, «Colegas»). |
 | 3. Minimização imposta pela interface | **Feito e testado (0.254.0):** pedido sem aluno por omissão; identificação mínima proposta (iniciais e turma), editável e retirável antes e depois de enviar; nenhuma chave para alunos, turmas ou organizações no envelope; nenhuma leitura cruzada. |
-| 4. Mecanismos de abuso | **Feito e testado.** Limites, validade, intervalo de repetição, bloqueio silencioso, desligar a receção de convites, convite só com endereço verificado e resposta igual exista ou não a conta (0.254.0); **denúncia** pela Central de Suporte, só com metadados opacos (0.258.0, secção 8). |
+| 4. Mecanismos de abuso | **Feito e testado.** Limites, validade, intervalo de repetição, bloqueio silencioso, desligar a receção de convites, convite só com endereço verificado e resposta igual exista ou não a conta (0.254.0); **denúncia** pela Central de Suporte, só com metadados opacos (0.259.0, secção 8). |
 | 5. Fim de vida | **Feito, testado e ensaiado.** Encerramento de conta, exportação pessoal, expiração e eliminação dos convites (`collaboration:sweep-invitations`, diário); ensaio de 2026-12-13 em MySQL 8.0.46 com dados sintéticos (secção 7). |
 | 6. Ativação faseada | **Revogada.** Não se criou capacidade nova no catálogo. |
 
@@ -378,7 +378,7 @@ proteção dos dados, esta mensagem não inclui o conteúdo. Pode desligar estes
   `direct_collaboration_request.created` (tipo, se tem aluno, se tem prazo) e `.transitioned` (gesto, de/para, se
   tem nota). Nunca endereços nem texto.
 
-**Não implementado nesta versão:** a denúncia (secção 8, feita na 0.258.0), a referência local (secção 3, ponto 2) e
+**Não implementado nesta versão:** a denúncia (secção 8, feita na 0.259.0), a referência local (secção 3, ponto 2) e
 a capacidade de ensaio para a ativação faseada (secção 9, ponto 6, revogada a 2026-12-13).
 
 ## 13. Ativação
@@ -397,7 +397,7 @@ nada: as rotas voltam a 404 e os dados ficam, sujeitos às regras de encerrament
 continua a expirar e a eliminar convites). A data dos textos não se retira: os textos descrevem também o que
 acontece aos dados que já existam.
 
-## 14. O que a 0.258.0 acrescentou
+## 14. O que a 0.259.0 acrescentou
 
 - A versão dos textos legais e a faixa de aviso (secção 13; [legal.md](legal.md)).
 - A frase de minimização, num só sítio (`PersonalCollaboration::DATA_NOTICE`), mostrada no convite, no formulário e

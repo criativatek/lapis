@@ -93,7 +93,7 @@ class PersonalCollaborationLifecycleTest extends TestCase
                 $this->assertContains('personal-collaboration', $route->gatherMiddleware());
             }
         }
-        // 14 na 0.254.0, mais as duas da denúncia (0.258.0).
+        // 14 na 0.254.0, mais as duas da denúncia (0.259.0).
         $this->assertCount(16, $names);
 
         $this->asPersonal($this->pro)->get('/colaboracao/colegas')->assertNotFound();

@@ -281,7 +281,7 @@ final class PrivacyVersion
     }
 
     /**
-     * A VERSÃO QUE DESCREVE A COLABORAÇÃO ENTRE CONTAS JÁ ESTÁ EM VIGOR (0.258.0): há uma data
+     * A VERSÃO QUE DESCREVE A COLABORAÇÃO ENTRE CONTAS JÁ ESTÁ EM VIGOR (0.259.0): há uma data
      * (`lapis.legal.personal_collaboration_effective_from`) e já chegou. Antes disso — ou sem data — os Termos, a
      * Política e o Acordo ficam exatamente como estavam. Independente de todas as outras datas.
      *

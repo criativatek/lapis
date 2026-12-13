@@ -668,7 +668,7 @@ return [
     | DESLIGADA POR DEFEITO (docs/colaboracao-entre-contas-pessoais.md, secções 9
     | e 13). Desligada, as rotas respondem 404, nada aparece na navegação nem nos
     | dados partilhados e nenhum email sai; as tabelas existem e ficam vazias. As
-    | condições de ativação estão cumpridas desde a 0.258.0: liga-se no ambiente,
+    | condições de ativação estão cumpridas desde a 0.259.0: liga-se no ambiente,
     | em conjunto com a data dos textos legais
     | (`legal.personal_collaboration_effective_from`).
     |

@@ -21,7 +21,7 @@ use Tests\Feature\Collaboration\Concerns\BuildsPersonalCollaborationFixtures;
 use Tests\TestCase;
 
 /**
- * O QUE FALTAVA PARA LIGAR a colaboração direta entre contas pessoais (0.258.0;
+ * O QUE FALTAVA PARA LIGAR a colaboração direta entre contas pessoais (0.259.0;
  * docs/colaboracao-entre-contas-pessoais.md, secções 8, 9 e 13):
  *
  *  - a frase de minimização no convite, no formulário do pedido direto, na página de um pedido

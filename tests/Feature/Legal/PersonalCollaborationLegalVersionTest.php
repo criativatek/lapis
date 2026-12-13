@@ -12,7 +12,7 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * A VERSÃO QUE DESCREVE A COLABORAÇÃO ENTRE CONTAS (0.258.0).
+ * A VERSÃO QUE DESCREVE A COLABORAÇÃO ENTRE CONTAS (0.259.0).
  *
  * Data própria (`lapis.legal.personal_collaboration_effective_from`), vazia por defeito e independente das outras:
  * sem ela (ou com uma data futura ou inválida) os Termos, a Política, o Acordo e a lista de subcontratantes são byte

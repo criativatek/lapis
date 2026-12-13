@@ -650,7 +650,7 @@ resolução e o que acontece no fim do período pago: os Termos só descrevem o 
 subscrição paga não é renovada nem cobrada automaticamente, e o email de confirmação deixou de prometer um
 aviso antes do fim, que nenhuma rotina enviava.
 
-## Colaboração entre contas (0.258.0)
+## Colaboração entre contas (0.259.0)
 
 **Mecanismo.** `lapis.legal.personal_collaboration_effective_from` (`LAPIS_LEGAL_PERSONAL_COLLABORATION_DATE`),
 **vazia por defeito** e independente de todas as outras datas. Sem data (ou com uma data futura ou inválida) os

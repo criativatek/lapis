@@ -25,7 +25,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
-## [0.258.0] — 2026-12-13
+## [0.259.0] — 2026-12-13
 
 > **Colaboração entre contas pessoais: pronta a ligar.** Ficam cumpridas as condições de ativação
 > (docs/colaboracao-entre-contas-pessoais.md, secções 9 e 13): textos legais, frase de minimização, denúncia e

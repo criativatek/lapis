@@ -23,7 +23,7 @@ use Tests\TestCase;
 use ZipArchive;
 
 /**
- * O ENSAIO DE FIM DE VIDA da colaboração entre contas pessoais, como teste (0.258.0;
+ * O ENSAIO DE FIM DE VIDA da colaboração entre contas pessoais, como teste (0.259.0;
  * docs/colaboracao-entre-contas-pessoais.md, secções 7 e 9). Um cenário inteiro, com dados
  * sintéticos: quatro contas, convites em todos os estados, um bloqueio, pedidos diretos com
  * eventos; depois a exportação de cada parte, a rotina dos convites com o relógio adiantado, o

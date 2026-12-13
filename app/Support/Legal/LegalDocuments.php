@@ -69,7 +69,7 @@ class LegalDocuments
 
     /**
      * A data de entrada em vigor dos Termos: a escrita à mão (`terms_effective_from`) ou, se for posterior, a da
-     * versão das condições comerciais (0.216.0) ou a da colaboração entre contas (0.258.0), quando já estão em vigor. O texto novo nunca aparece com a data
+     * versão das condições comerciais (0.216.0) ou a da colaboração entre contas (0.259.0), quando já estão em vigor. O texto novo nunca aparece com a data
      * antiga, e uma conta criada depois da data regista a versão nova (`CreateNewUser`, `IssueConsent`).
      */
     public static function termsEffectiveFrom(): string
@@ -229,7 +229,7 @@ class LegalDocuments
     }
 
     /**
-     * A VERSÃO QUE DESCREVE A COLABORAÇÃO ENTRE CONTAS (0.258.0): os Termos, a Política e o Acordo descrevem a
+     * A VERSÃO QUE DESCREVE A COLABORAÇÃO ENTRE CONTAS (0.259.0): os Termos, a Política e o Acordo descrevem a
      * troca de pedidos de colaboração entre contas pessoais. Só com a sua data alcançada
      * (`PrivacyVersion::personalCollaborationAt`); até lá os documentos ficam palavra por palavra como estavam.
      */
@@ -239,7 +239,7 @@ class LegalDocuments
     }
 
     /**
-     * A secção «Colaboração entre contas» da Política (0.258.0). Os prazos dos convites leem-se de onde a rotina
+     * A secção «Colaboração entre contas» da Política (0.259.0). Os prazos dos convites leem-se de onde a rotina
      * os cumpre (`lapis.personal_collaboration`), como todos os outros prazos destes documentos.
      *
      * @return list<string>

@@ -35,7 +35,7 @@ use Illuminate\Support\Collection;
 final class PersonalCollaboration
 {
     /**
-     * A FRASE DE MINIMIZAÇÃO (0.258.0), num só sítio: no convite, no formulário do pedido direto,
+     * A FRASE DE MINIMIZAÇÃO (0.259.0), num só sítio: no convite, no formulário do pedido direto,
      * na página de um pedido direto e no texto de ajuda de «Colegas». Viaja como prop, para que
      * um teste do servidor a possa ler. Sem caixa de confirmação: informa, não bloqueia.
      */
