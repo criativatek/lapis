@@ -2,13 +2,13 @@
 
 namespace App\Services\Accompaniment;
 
+use App\Actions\Accompaniments\Requests\TransitionCollaborationRequest;
 use App\Models\Accompaniment;
 use App\Models\CollaborationRecipientType;
 use App\Models\CollaborationRequest;
 use App\Models\CollaborationRequestEvent;
 use App\Models\CollaborationRequestEventType;
 use App\Models\CollaborationRequestStatus;
-use App\Actions\Accompaniments\Requests\TransitionCollaborationRequest;
 use App\Models\Instrument;
 use App\Models\TimetableActivityKind;
 use App\Models\TimetableActivitySession;
