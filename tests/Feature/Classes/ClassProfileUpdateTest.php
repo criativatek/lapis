@@ -7,14 +7,20 @@ use App\Models\AssessmentProfile;
 use App\Models\AssessmentProfileVersion;
 use App\Models\AuditEvent;
 use App\Models\ClassProfileMigration;
+use App\Models\InstrumentType;
+use App\Models\ItemDomainAllocation;
 use App\Models\Organization;
 use App\Models\ProfileVersionStatus;
 use App\Models\Scale;
 use App\Models\SchoolClass;
+use App\Models\StudentItemScore;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Assessment\ActivateProfileVersion;
+use App\Services\Assessment\InstrumentBuilder;
 use App\Services\Assessment\ProfileBuilder;
+use App\Services\Assessment\RecordScores;
+use App\Services\StudentEnrollmentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\Test;
@@ -555,5 +561,52 @@ class ClassProfileUpdateTest extends TestCase
             ->assertForbidden();
 
         $this->assertSame($fromVersionId, $this->classOnDatabase($class)->assessment_profile_version_id);
+    }
+
+    #[Test]
+    public function switching_without_classifications_to_another_subjects_profile_and_back_keeps_every_allocation_and_score(): void
+    {
+        $class = $this->emptyClass();
+        $originalVersionId = $class->assessment_profile_version_id;
+        $target = $this->profileOf($this->otherSubject(), $this->inTenant(fn () => $class->academicYear), 'Oral');
+
+        $domainIds = $this->inTenant(fn () => $class->profileVersion->domains()->with('domain')->get()->map(fn ($profileDomain): int => (int) $profileDomain->domain->id)->values()->all());
+        $instrument = $this->inTenant(function () use ($class, $domainIds): mixed {
+            $enrollment = app(StudentEnrollmentService::class)->enrollNew($class, ['name' => 'Aluno Fictício', 'class_number' => 1, 'enrolled_on' => '2026-09-14']);
+            $instrument = app(InstrumentBuilder::class)->create($class, [
+                'academic_period_id' => $class->academicYear->periods()->orderBy('sequence')->firstOrFail()->id,
+                'instrument_type_id' => InstrumentType::query()->firstOrFail()->id,
+                'title' => 'Ficha 1',
+                'applied_on' => '2026-10-15',
+                'status' => 'in_correction',
+                'counts_toward_classification' => true,
+                'purpose' => 'summative',
+                'total_points' => 10,
+                'allow_bonus' => false,
+            ], [['code' => 'Q1', 'label' => 'Questão', 'points_possible' => 10, 'domains' => [['domain_id' => $domainIds[0], 'allocation_percent' => 100]]]]);
+            $item = $instrument->items()->firstOrFail();
+            app(RecordScores::class)->save($instrument, [['enrollment_id' => $enrollment->id, 'instrument_item_id' => $item->id, 'result_state' => 'assessed', 'points_earned' => 7]], $this->teacher);
+
+            return $instrument;
+        });
+
+        $snapshot = fn (): array => $this->inTenant(fn (): array => [
+            ItemDomainAllocation::query()->orderBy('id')->get(['instrument_item_id', 'domain_id', 'allocation_percent'])->toArray(),
+            StudentItemScore::query()->orderBy('id')->get(['instrument_item_id', 'enrollment_id', 'result_state', 'points_earned'])->toArray(),
+        ]);
+        $before = $snapshot();
+        $this->assertNotEmpty($before[0]);
+        $this->assertNotEmpty($before[1]);
+
+        $this->actingAs($this->teacher)
+            ->put("/classes/{$class->ulid}/profile", ['assessment_profile_version_id' => $target->current_version_id])
+            ->assertSessionHasNoErrors();
+        $this->assertSame($target->current_version_id, $this->classOnDatabase($class)->assessment_profile_version_id);
+        $this->assertEquals($before, $snapshot());
+
+        $this->put("/classes/{$class->ulid}/profile", ['assessment_profile_version_id' => $originalVersionId])->assertSessionHasNoErrors();
+        $this->assertSame($originalVersionId, $this->classOnDatabase($class)->assessment_profile_version_id);
+        $this->assertEquals($before, $snapshot());
+        $this->assertNotNull($instrument);
     }
 }

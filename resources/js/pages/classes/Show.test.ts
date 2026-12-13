@@ -989,6 +989,30 @@ describe('classes/Show — mudar de perfil', () => {
         expect((mocks.forms[1].clearErrors as ReturnType<typeof vi.fn>)).toHaveBeenCalled();
     });
 
+    it('avisa, sem bloquear, quando o perfil escolhido é de outra disciplina', async () => {
+        const wrapper = mountWith();
+
+        await wrapper.get('[data-testid="change-profile"] button').trigger('click');
+
+        const form = mocks.forms[1];
+
+        expect(wrapper.find('[data-testid="other-subject-note"]').exists()).toBe(false);
+
+        form.assessment_profile_version_id = 12;
+        await wrapper.vm.$nextTick();
+
+        const note = wrapper.get('[data-testid="other-subject-note"]');
+
+        expect(note.text()).toContain('Este perfil é de outra disciplina, com outros domínios.');
+        expect(note.text()).toContain('domínios de Matemática');
+        expect(wrapper.get('[data-testid="change-profile"] button[type="submit"]').attributes('disabled')).toBeUndefined();
+
+        form.assessment_profile_version_id = 11;
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.find('[data-testid="other-subject-note"]').exists()).toBe(false);
+    });
+
     it('numa turma sem perfil, o seletor de «Associar» usa os mesmos grupos', () => {
         const wrapper = mountWith({ profile_name: null, profile: null }, options.map((o) => ({ ...o, is_current: false })));
 

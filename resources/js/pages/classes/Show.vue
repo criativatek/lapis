@@ -315,6 +315,17 @@ const canChangeProfile = computed(
         props.availableProfiles.some((profile) => !profile.is_current),
 );
 
+// Um perfil de outra disciplina tem outros domínios: os elementos da turma
+// ficam associados aos domínios da disciplina da turma e só voltam a contar
+// quando forem associados aos do novo perfil (nada é apagado).
+const otherSubjectChosen = computed(() => {
+    const chosen = props.availableProfiles.find(
+        (profile) => profile.version_id === profileForm.assessment_profile_version_id,
+    );
+
+    return chosen !== undefined && !chosen.same_subject;
+});
+
 function assignProfile(): void {
     profileForm.put(`/classes/${props.schoolClass.ulid}/profile`, {
         preserveScroll: true,
@@ -997,6 +1008,18 @@ function deleteResult(student: Student): void {
                             >
                         </div>
                     </div>
+<p
+                        v-if="otherSubjectChosen"
+                        data-testid="other-subject-note"
+                        class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900"
+                    >
+                        Este perfil é de outra disciplina, com outros domínios.
+                        Os elementos de avaliação desta turma estão associados
+                        aos domínios de {{ schoolClass.subject }} e deixam de
+                        contar para as propostas até serem associados aos
+                        domínios do novo perfil. Nada é apagado: ao voltar ao
+                        perfil anterior, voltam a contar.
+                    </p>
                     <p class="text-xs text-muted-foreground">
                         Se a turma já tem classificações, o passo seguinte
                         mostra o impacto da mudança e pede um motivo antes de
@@ -1050,6 +1073,17 @@ function deleteResult(student: Student): void {
                     :disabled="profileForm.processing"
                     >Associar</Button
                 >
+                <p
+                    v-if="otherSubjectChosen"
+                    data-testid="other-subject-note"
+                    class="basis-full text-xs"
+                >
+                    Este perfil é de outra disciplina, com outros domínios. Os
+                    elementos de avaliação desta turma estão associados aos
+                    domínios de {{ schoolClass.subject }} e deixam de contar
+                    para as propostas até serem associados aos domínios do novo
+                    perfil.
+                </p>
             </form>
             <p v-else-if="canUpdate" class="text-xs" data-test="no-available-profiles">
                 Não há perfis disponíveis para este ano letivo nem para {{ schoolClass.subject }}<template v-if="profilesInPreparation"> (há perfis ainda em preparação)</template>.
