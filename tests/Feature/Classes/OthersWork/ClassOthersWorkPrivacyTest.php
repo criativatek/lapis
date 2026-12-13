@@ -160,11 +160,13 @@ class ClassOthersWorkPrivacyTest extends TestCase
                 'starts_on' => '2027-01-11',
             ]);
 
+            // Uma medida ancorada no acompanhamento não tem turma nem inscrição (CHECK
+            // `interventions_anchor_check`): é do aluno acompanhado, não da turma.
             (new Intervention)->forceFill([
-                'class_id' => $this->class->id,
+                'class_id' => null,
                 'accompaniment_id' => $accompaniment->id,
                 'student_id' => $this->enrollments[0]->student_id,
-                'enrollment_id' => $this->enrollments[0]->id,
+                'enrollment_id' => null,
                 'target_type' => InterventionTargetType::Student,
                 'domain_relation' => InterventionDomainRelation::None,
                 'intervention_type' => 'tutorial_support',
@@ -190,7 +192,7 @@ class ClassOthersWorkPrivacyTest extends TestCase
             Report::factory()->recycle($this->organization)->create([
                 'type' => ReportType::SchoolClass, 'class_id' => $this->class->id, 'title' => 'Relatório finalizado',
                 'status' => ReportStatus::Finalized, 'finalized_at' => now(), 'finalized_by' => $this->substitute->id,
-                'created_by' => $this->substitute->id,
+                'document' => ['sections' => []], 'document_hash' => str_repeat('c', 64), 'created_by' => $this->substitute->id,
             ]);
         });
 

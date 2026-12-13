@@ -249,6 +249,9 @@ class ClassOthersWorkCompositionTest extends TestCase
                     'scope' => ClassificationScope::Period,
                     'assessment_profile_version_id' => $version->id,
                     'status' => ClassificationStatus::Confirmed,
+                    // Uma classificação decidida tem sempre a decisão (CHECK em MySQL).
+                    'proposed_value' => '3',
+                    'final_value' => '3',
                     'confirmed_by' => $this->substitute->id,
                     'confirmed_at' => now(),
                 ]);
@@ -342,7 +345,7 @@ class ClassOthersWorkCompositionTest extends TestCase
         $report = $this->inTenant(fn (): Report => Report::factory()->recycle($this->organization)->create([
             'type' => ReportType::SchoolClass, 'class_id' => $this->class->id, 'title' => 'Relatório da turma — janeiro',
             'status' => ReportStatus::Finalized, 'finalized_at' => now(), 'finalized_by' => $this->substitute->id,
-            'created_by' => $this->substitute->id,
+            'document' => ['sections' => []], 'document_hash' => str_repeat('c', 64), 'created_by' => $this->substitute->id,
         ]));
 
         $work = $this->work();
