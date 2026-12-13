@@ -88,7 +88,7 @@ class ClassMeasuresMap2027Test extends TestCase
         // legend explains both, in the order of the dates.
         $legend = 'Enquadramento: ¹ DL 54/2018, na redação do DL 62/2023; ² DL 54/2018, na redação do DL 208/2026.';
         $this->assertSame($legend, $document['framework_legend']);
-        $this->assertEqualsCanonicalizing(['Medida universal ¹', 'Medida seletiva ¹', 'Medida adicional ²'], $framings);
+        $this->assertEqualsCanonicalizing(['Medida universal · art. 8.º, n.º 2, al. a) ¹', 'Medida seletiva · art. 9.º, n.º 2, al. a) ¹', 'Medida adicional · art. 10.º, n.º 4, al. f) ²'], $framings);
         $this->assertStringContainsString($legend, View::make('reports.class-measures-map', ['document' => $document])->render());
     }
 
@@ -130,7 +130,7 @@ class ClassMeasuresMap2027Test extends TestCase
         });
 
         $this->assertSame('Enquadramento: DL 54/2018, na redação do DL 208/2026.', $document['framework_legend']);
-        $this->assertSame(['Medida seletiva'], array_column($document['class_wide']['implemented'], 'framing'));
+        $this->assertSame(['Medida seletiva · art. 9.º, n.º 2, al. e)'], array_column($document['class_wide']['implemented'], 'framing'));
     }
 
     #[Test]

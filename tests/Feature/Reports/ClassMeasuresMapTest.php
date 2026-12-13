@@ -1052,7 +1052,7 @@ class ClassMeasuresMapTest extends TestCase
         $item = $this->document()['students'][0]['implemented'][0];
 
         $this->assertSame('Apoio tutorial', $item['label']);
-        $this->assertSame('Medida seletiva', $item['framing']);
+        $this->assertSame('Medida seletiva · art. 9.º, n.º 2, al. e)', $item['framing']);
     }
 
     #[Test]
@@ -1080,7 +1080,7 @@ class ClassMeasuresMapTest extends TestCase
         $item = $this->document()['students'][0]['implemented'][0];
 
         $this->assertSame(
-            'Medida universal — Diferenciação pedagógica; Medida adicional — Apoio psicopedagógico',
+            'Medida universal — Diferenciação pedagógica · art. 8.º, n.º 2, al. a); Medida adicional — Apoio psicopedagógico · art. 9.º, n.º 2, al. c)',
             $item['framing'],
         );
     }
@@ -1104,7 +1104,7 @@ class ClassMeasuresMapTest extends TestCase
 
         $document = $this->document();
 
-        $this->assertSame('Medida seletiva', $document['students'][0]['implemented'][0]['framing']);
+        $this->assertSame('Medida seletiva · art. 9.º, n.º 2, al. e)', $document['students'][0]['implemented'][0]['framing']);
         $this->assertNull($document['students'][1]['implemented'][0]['framing']);
     }
 
@@ -1315,7 +1315,7 @@ class ClassMeasuresMapTest extends TestCase
                 ->where('name', 'Ana Marques')
                 ->has('implemented.0', fn (AssertableJson $item) => $item
                     ->where('label', 'Apoio tutorial')
-                    ->where('framing', 'Medida seletiva')
+                    ->where('framing', 'Medida seletiva · art. 9.º, n.º 2, al. e)')
                     ->where('status', 'Em curso')
                     ->where('group', false))
                 ->where('planned', [])));

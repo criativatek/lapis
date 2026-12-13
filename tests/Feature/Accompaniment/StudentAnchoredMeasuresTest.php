@@ -391,10 +391,10 @@ class StudentAnchoredMeasuresTest extends TestCase
             $notice = app(AssessmentAdaptations::class)->forClass($this->class);
             $this->assertSame(1, $notice['count']);
             $this->assertSame('Aluna Fictícia', $notice['students'][0]['name']);
-            $this->assertSame([EvaluationAdaptationCode::ExtraTime->label()], $notice['students'][0]['adaptations']);
+            $this->assertSame(['Tempo suplementar para realização da prova · art. 28.º, n.º 2, al. e)'], $notice['students'][0]['adaptations']);
 
             $this->assertSame(0, app(AssessmentAdaptations::class)->forClass($this->class, respectReportFlag: true)['count']);
-            $this->assertSame([EvaluationAdaptationCode::ExtraTime->label()], app(AssessmentAdaptations::class)->forEnrollment($this->class, $this->student->enrollments()->sole()));
+            $this->assertSame(['Tempo suplementar para realização da prova · art. 28.º, n.º 2, al. e)'], app(AssessmentAdaptations::class)->forEnrollment($this->class, $this->student->enrollments()->sole()));
 
             $map = app(AssessmentAdaptations::class)->forStudent($this->student);
             $this->assertSame('accompaniment', $map[0]['anchor']);
@@ -431,7 +431,7 @@ class StudentAnchoredMeasuresTest extends TestCase
         $this->actAs($this->teacher, $this->school)->get("/classes/{$this->class->ulid}/evolucao/{$enrollment->ulid}")
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('accompanimentQuickView.assessment_adaptations', [EvaluationAdaptationCode::ExtraTime->label()])
+                ->where('accompanimentQuickView.assessment_adaptations', ['Tempo suplementar para realização da prova · art. 28.º, n.º 2, al. e)'])
                 ->where('accompanimentQuickView.measures.0.class_guidance', self::GUIDANCE));
     }
 

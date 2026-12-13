@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\Interventions\InterventionLegalFramework;
 use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\MeasureDesignations;
+use App\Support\Interventions\MeasureReferences;
 use App\Support\Interventions\PedagogicalText;
 use App\Support\Interventions\StudentAnchoredMeasures;
 use Carbon\CarbonInterface;
@@ -85,6 +86,7 @@ class AnchoredMeasuresForClass
                 'class_guidance' => $intervention->class_guidance,
                 'measures' => $this->designations($class, $intervention),
                 'adaptation' => $intervention->evaluation_adaptation_code?->label(),
+                'references' => MeasureReferences::forIntervention($intervention, $this->frameworkFor($class, $intervention)),
                 'status' => $intervention->status->value,
                 'status_label' => $intervention->status->label(),
                 'started_on' => $intervention->started_on->toDateString(),

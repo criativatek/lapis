@@ -20,6 +20,7 @@ use App\Models\SupportMeasureLevel;
 use App\Support\Interventions\CataloguePick;
 use App\Support\Interventions\InterventionLegalFramework;
 use App\Support\Interventions\LegalFrameworkResolver;
+use App\Support\Interventions\MeasureReferences;
 use App\Support\Interventions\PedagogicalText;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonInterface;
@@ -785,10 +786,15 @@ trait HandlesInterventionPayload
                     ? null
                     : $framework->measureLabel($intervention->support_measure_code),
                 'evaluation_adaptation' => $intervention->evaluation_adaptation_code?->value,
-                'evaluation_adaptation_label' => $intervention->evaluation_adaptation_code?->label(),
+                'evaluation_adaptation_label' => $intervention->evaluation_adaptation_code === null
+                    ? null
+                    : $framework->adaptationLabel($intervention->evaluation_adaptation_code),
                 'source' => $intervention->legal_mapping_source?->value,
                 'source_label' => $intervention->legal_mapping_source?->label(),
             ] : null,
+            // «Grupo · designação · referência» de cada medida e adaptação do registo,
+            // na redação da sua data de início — o que todas as áreas mostram.
+            'legal_references' => MeasureReferences::forIntervention($intervention, $framework),
             'support_measures' => $intervention->supportMeasures->map(function (InterventionSupportMeasure $measure) use ($framework, $today) {
                 $reference = $framework->legalReferenceFor($measure->support_measure_code);
                 $current = $today->code() === $framework->code() ? null : $today->legalReferenceFor($measure->support_measure_code);

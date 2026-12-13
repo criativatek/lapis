@@ -170,8 +170,8 @@ class SupportPortabilityTest extends TestCase
     {
         $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
 
-        $this->assertSame(47, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(47, $backup['schema_version']);
+        $this->assertSame(48, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(48, $backup['schema_version']);
 
         $activity = $backup['timetable_activities'][0];
         $this->assertSame('group_support', $activity['modality']);
