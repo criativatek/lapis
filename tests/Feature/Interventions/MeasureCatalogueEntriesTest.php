@@ -94,6 +94,35 @@ class MeasureCatalogueEntriesTest extends TestCase
     }
 
     #[Test]
+    public function a_measure_recorded_by_name_is_edited_without_being_asked_for_a_description(): void
+    {
+        $this->boot('2026-12-10 10:00:00');
+        $this->store(['measure:subject_by_subject_year_attendance'], '2026-12-10')->assertRedirect();
+        $ulid = $this->inTenant(fn (): string => Intervention::sole()->ulid);
+
+        // O formulário de edição reenvia o enquadramento que carregou.
+        $this->actingAs($this->teacher)->putJson("/interventions/{$ulid}", [
+            'target_type' => 'student',
+            'enrollment_ids' => [$this->enrollments[0]],
+            'intervention_type' => InterventionType::Other->value,
+            'domain_relation' => 'none',
+            'started_on' => '2026-12-10',
+            'objective' => 'Frequentar Português e Matemática no 7.º ano.',
+            'available_for_reports' => true,
+            'support_measures' => [['level' => 'additional', 'code' => 'subject_by_subject_year_attendance']],
+        ])->assertRedirect();
+
+        $this->inTenant(function (): void {
+            $intervention = Intervention::sole();
+            $this->assertSame('Frequentar Português e Matemática no 7.º ano.', $intervention->objective);
+            $this->assertSame(SupportMeasureCode::SubjectBySubjectYearAttendance, $intervention->support_measure_code);
+        });
+
+        // Um «Outro» sem medida nem adaptação continua a pedir a descrição.
+        $this->store([InterventionType::Other->value], '2026-12-10')->assertUnprocessable()->assertJsonValidationErrors('description');
+    }
+
+    #[Test]
     public function an_entry_is_checked_against_the_wording_of_its_start_date(): void
     {
         $this->boot('2026-12-10 10:00:00');

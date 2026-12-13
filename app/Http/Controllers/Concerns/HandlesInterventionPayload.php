@@ -191,9 +191,15 @@ trait HandlesInterventionPayload
             ],
             // «Outro» says nothing on its own, so it is the one type where the
             // teacher must write what was done (§8).
+            //
+            // Except when the «Outro» record is itself a named measure or adaptation
+            // — what an entry of the picker (CataloguePick) and «Adicionar medida» of
+            // the Caracterização create: its designation says what was done, and an
+            // edit that resends its framing must not start demanding a description.
             'description' => [
-                Rule::requiredIf($type === InterventionType::Other->value
-                    || in_array(InterventionType::Other->value, is_array($types) ? $types : [], true)),
+                Rule::requiredIf(($type === InterventionType::Other->value
+                    || in_array(InterventionType::Other->value, is_array($types) ? $types : [], true))
+                    && ! $this->framesItself($request)),
                 'nullable', 'string', 'max:5000',
             ],
             'started_on' => ['required', 'date'],
@@ -360,6 +366,18 @@ trait HandlesInterventionPayload
         }
 
         return $validated;
+    }
+
+    /**
+     * Whether the request names the measure or adaptation itself — a framing
+     * sent with it — so that an «Outro» needs no description to say what it is.
+     */
+    protected function framesItself(Request $request): bool
+    {
+        $measures = $request->input('support_measures');
+
+        return (is_array($measures) && $measures !== [] && ($request->input('legal_framing') ?? null) !== 'none')
+            || ($request->filled('evaluation_adaptation_code') && ($request->input('legal_framing') ?? null) !== 'none');
     }
 
     /**

@@ -18,7 +18,7 @@ use App\Models\SupportMeasureCode;
  */
 final class MeasureDescriptions
 {
-    public static function forMeasure(SupportMeasureCode $code): ?string
+    public static function forMeasure(SupportMeasureCode $code): string
     {
         return match ($code) {
             SupportMeasureCode::PedagogicalDifferentiation => __('Adequar estratégias, ritmos e materiais aos diferentes perfis da turma.'),
@@ -45,26 +45,26 @@ final class MeasureDescriptions
     public static function forAdaptation(EvaluationAdaptationCode $code): ?string
     {
         return match ($code) {
-            EvaluationAdaptationCode::DiversifiedCollectionInstruments => __('Avaliar também por inquéritos, entrevistas, registos vídeo ou áudio.'),
-            EvaluationAdaptationCode::AccessibleFormats => __('Enunciados em braille, relevo, digitais ou com outro formato acessível.'),
-            EvaluationAdaptationCode::SignLanguageInterpretation => __('Interpretação dos enunciados e das respostas em língua gestual portuguesa.'),
-            EvaluationAdaptationCode::SupportProducts => __('Uso de produtos de apoio durante a prova (por exemplo, tecnologia de apoio).'),
-            EvaluationAdaptationCode::ExtraTime => __('Mais tempo para realizar a prova.'),
-            EvaluationAdaptationCode::AnswerTranscription => __('As respostas do aluno são transcritas por outra pessoa.'),
-            EvaluationAdaptationCode::StatementReading => __('Os enunciados são lidos em voz alta ao aluno.'),
-            EvaluationAdaptationCode::SeparateRoom => __('A prova é realizada numa sala à parte.'),
-            EvaluationAdaptationCode::SupervisedBreaks => __('Interrupções vigiadas durante a prova.'),
-            EvaluationAdaptationCode::ColourCoding => __('Cores nos enunciados para identificar partes ou instruções.'),
-            EvaluationAdaptationCode::ClassificationSupportInstruments => __('Critérios de classificação aplicados com instrumentos de apoio, para dislexia ou perturbação da linguagem.'),
-            EvaluationAdaptationCode::RemoteProfessionalAptitudeExam => __('Provas de aptidão profissional prestadas à distância, por meios eletrónicos.'),
-            EvaluationAdaptationCode::LeavingTheRoom => __('Ensino secundário, avaliação externa.'),
-            EvaluationAdaptationCode::SpaceOrMaterialAdaptation => __('Ensino secundário, avaliação externa.'),
-            EvaluationAdaptationCode::DictionaryConsultation => __('Ensino secundário, avaliação externa.'),
-            EvaluationAdaptationCode::AdaptedTests => __('Ensino secundário, avaliação externa.'),
-            EvaluationAdaptationCode::SecondLanguageExam => __('Ensino secundário, avaliação externa, com autorização do Júri Nacional de Exames.'),
-            EvaluationAdaptationCode::TeacherAccompaniment => __('Ensino secundário, avaliação externa, com autorização do Júri Nacional de Exames.'),
-            EvaluationAdaptationCode::DigitalTests => __('Ensino secundário, avaliação externa, com autorização do Júri Nacional de Exames.'),
-            EvaluationAdaptationCode::EnlargedTests => __('Ensino secundário, avaliação externa, com autorização do Júri Nacional de Exames.'),
+            EvaluationAdaptationCode::DiversifiedCollectionInstruments => (string) __('Avaliar também por inquéritos, entrevistas, registos vídeo ou áudio.'),
+            EvaluationAdaptationCode::AccessibleFormats => (string) __('Enunciados em braille, relevo, digitais ou com outro formato acessível.'),
+            EvaluationAdaptationCode::SignLanguageInterpretation => (string) __('Interpretação dos enunciados e das respostas em língua gestual portuguesa.'),
+            EvaluationAdaptationCode::SupportProducts => (string) __('Uso de produtos de apoio durante a prova (por exemplo, tecnologia de apoio).'),
+            EvaluationAdaptationCode::ExtraTime => (string) __('Mais tempo para realizar a prova.'),
+            EvaluationAdaptationCode::AnswerTranscription => (string) __('As respostas do aluno são transcritas por outra pessoa.'),
+            EvaluationAdaptationCode::StatementReading => (string) __('Os enunciados são lidos em voz alta ao aluno.'),
+            EvaluationAdaptationCode::SeparateRoom => (string) __('A prova é realizada numa sala à parte.'),
+            EvaluationAdaptationCode::SupervisedBreaks => (string) __('Interrupções vigiadas durante a prova.'),
+            EvaluationAdaptationCode::ColourCoding => (string) __('Cores nos enunciados para identificar partes ou instruções.'),
+            EvaluationAdaptationCode::ClassificationSupportInstruments => (string) __('Critérios de classificação aplicados com instrumentos de apoio, para dislexia ou perturbação da linguagem.'),
+            EvaluationAdaptationCode::RemoteProfessionalAptitudeExam => (string) __('Provas de aptidão profissional prestadas à distância, por meios eletrónicos.'),
+            EvaluationAdaptationCode::LeavingTheRoom => (string) __('Ensino secundário, avaliação externa.'),
+            EvaluationAdaptationCode::SpaceOrMaterialAdaptation => (string) __('Ensino secundário, avaliação externa.'),
+            EvaluationAdaptationCode::DictionaryConsultation => (string) __('Ensino secundário, avaliação externa.'),
+            EvaluationAdaptationCode::AdaptedTests => (string) __('Ensino secundário, avaliação externa.'),
+            EvaluationAdaptationCode::SecondLanguageExam => (string) __('Ensino secundário, avaliação externa, com autorização do Júri Nacional de Exames.'),
+            EvaluationAdaptationCode::TeacherAccompaniment => (string) __('Ensino secundário, avaliação externa, com autorização do Júri Nacional de Exames.'),
+            EvaluationAdaptationCode::DigitalTests => (string) __('Ensino secundário, avaliação externa, com autorização do Júri Nacional de Exames.'),
+            EvaluationAdaptationCode::EnlargedTests => (string) __('Ensino secundário, avaliação externa, com autorização do Júri Nacional de Exames.'),
             EvaluationAdaptationCode::TestReading,
             EvaluationAdaptationCode::InstructionComprehensionSupport,
             EvaluationAdaptationCode::SimplifiedWording,

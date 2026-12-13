@@ -581,7 +581,13 @@ const selectedTypes = computed<InterventionType[]>(() => {
         .filter((type): type is InterventionType => type !== undefined);
 });
 
-const requiresDescription = computed(() => selectedTypes.value.some((type) => type.requires_description));
+/**
+ * «Outro» pede descrição — a não ser que o registo seja ele próprio uma medida ou
+ * adaptação nomeada (escolhida pelo nome, ou «Adicionar medida» da Caracterização):
+ * a designação já diz o que é. O servidor decide o mesmo (`framesItself`).
+ */
+const framesItself = computed(() => form.legal_framing !== 'none' && (form.support_measures.length > 0 || form.evaluation_adaptation_code !== null));
+const requiresDescription = computed(() => selectedTypes.value.some((type) => type.requires_description) && !(editingUlid.value && framesItself.value));
 const selectedMapping = computed(() => selectedType.value?.legal_mapping ?? null);
 /**
  * THE LEVEL IS DERIVED, NEVER CHOSEN.
