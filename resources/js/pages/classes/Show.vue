@@ -328,6 +328,20 @@ function formatDate(iso: string): string {
     return `${day}/${month}/${year}`;
 }
 
+/** «substituição de Sílvio Substituto de 11/01/2027 a 20/01/2027», ou «… desde 11/01/2027». */
+const othersWorkWhen = computed(() => {
+    const entry = props.othersWork;
+
+    if (!entry) {
+        return '';
+    }
+
+    const who = entry.name ? ` de ${entry.name}` : '';
+    const when = entry.current ? `desde ${formatDate(entry.from)}` : `de ${formatDate(entry.from)} a ${formatDate(entry.to)}`;
+
+    return `substituição${who} ${when}`;
+});
+
 // class_number is '' when empty (the backend treats empty as null); a plain
 // null would not satisfy the Input's string|number model type.
 const form = useForm<{
@@ -825,9 +839,7 @@ function deleteResult(student: Student): void {
                 class="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 sm:min-h-0"
                 >{{ othersWork.label }}</Link
             >
-            · substituição
-            <template v-if="othersWork.name"> de {{ othersWork.name }}</template>
-            {{ othersWork.current ? `desde ${formatDate(othersWork.from)}` : `de ${formatDate(othersWork.from)} a ${formatDate(othersWork.to)}` }}
+            · {{ othersWorkWhen }}
         </p>
 
         <div v-if="schoolClass.profile_name" class="space-y-3">

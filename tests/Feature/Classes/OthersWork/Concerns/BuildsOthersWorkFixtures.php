@@ -4,6 +4,7 @@ namespace Tests\Feature\Classes\OthersWork\Concerns;
 
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
+use App\Models\ClassSubstitution;
 use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\Lesson;
@@ -128,7 +129,7 @@ trait BuildsOthersWorkFixtures
     /** O responsável termina a substituição agora. */
     protected function endSubstitution(): void
     {
-        $substitution = $this->inTenant(fn () => \App\Models\ClassSubstitution::query()->where('class_id', $this->class->id)->whereNull('ended_at')->firstOrFail());
+        $substitution = $this->inTenant(fn () => ClassSubstitution::query()->where('class_id', $this->class->id)->whereNull('ended_at')->firstOrFail());
 
         $this->as($this->owner)
             ->delete("/classes/substitutions/{$this->class->ulid}/{$substitution->ulid}")

@@ -17,8 +17,10 @@ use App\Models\Report;
 use App\Models\ReportStatus;
 use App\Models\ReportType;
 use App\Models\Subject;
+use App\Models\TeacherAbsenceReason;
 use App\Models\TeacherStrikeSituation;
 use App\Models\TimetableActivity;
+use App\Services\Audit\AuditLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Classes\OthersWork\Concerns\BuildsOthersWorkFixtures;
@@ -132,7 +134,7 @@ class ClassOthersWorkPrivacyTest extends TestCase
         $this->taughtLesson($this->substitute, '2027-01-13 11:00:00', [
             'status' => 'prepared',
             'outcome' => LessonOutcome::TeacherAbsent,
-            'outcome_reason' => \App\Models\TeacherAbsenceReason::cases()[0],
+            'outcome_reason' => TeacherAbsenceReason::cases()[0],
             'attendance_recorded_at' => null,
             'attendance_recorded_by' => null,
         ]);
@@ -146,7 +148,7 @@ class ClassOthersWorkPrivacyTest extends TestCase
         $this->assertStringNotContainsString(self::SECRET, (string) $response->getContent());
         $this->assertStringNotContainsString('Greve', $props);
         $this->assertStringNotContainsString('strike', $props);
-        $this->assertStringNotContainsString(\App\Models\TeacherAbsenceReason::cases()[0]->value, (string) json_encode($lessons));
+        $this->assertStringNotContainsString(TeacherAbsenceReason::cases()[0]->value, (string) json_encode($lessons));
     }
 
     #[Test]
@@ -202,7 +204,7 @@ class ClassOthersWorkPrivacyTest extends TestCase
     public function the_audit_properties_and_summaries_never_reach_the_page(): void
     {
         $lesson = $this->taughtLesson($this->substitute, '2027-01-13 09:00:00');
-        $this->inTenant(fn () => app(\App\Services\Audit\AuditLog::class)->record(
+        $this->inTenant(fn () => app(AuditLog::class)->record(
             'lesson.summary_saved', $lesson, causer: $this->substitute, summary: self::SECRET, properties: ['note' => self::SECRET],
         ));
 

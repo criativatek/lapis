@@ -22,6 +22,7 @@ use App\Models\Report;
 use App\Models\ReportStatus;
 use App\Models\ReportType;
 use App\Models\StudentItemScore;
+use App\Models\User;
 use App\Services\Classes\ClassOthersWork;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -51,7 +52,7 @@ class ClassOthersWorkCompositionTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private function work(?\App\Models\User $reader = null, string $query = ''): array
+    private function work(?User $reader = null, string $query = ''): array
     {
         $this->at('2027-01-25 09:00');
 
