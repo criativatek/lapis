@@ -173,11 +173,15 @@ abstract class PortugueseInclusiveEducationRegime implements InterventionLegalFr
             return null;
         }
 
-        return match ($reference->number) {
-            '2' => __('Avaliação interna e externa (n.º 2)'),
-            '5', '6' => __('Ensino secundário — avaliação externa (n.os 5 e 6)'),
-            default => null,
-        };
+        if ($reference->number === '2') {
+            return __('Avaliação interna e externa (n.º 2)');
+        }
+
+        if (in_array($reference->number, ['5', '6'], true)) {
+            return __('Ensino secundário — avaliação externa (n.os 5 e 6)');
+        }
+
+        return null;
     }
 
     /**
