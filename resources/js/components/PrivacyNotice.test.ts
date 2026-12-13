@@ -66,6 +66,20 @@ describe('PrivacyNotice', () => {
         expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
     });
 
+    it('announces the second AI provider version without naming the provider', () => {
+        const wrapper = mountWith({ should_see_privacy_notice: true, privacy_notice_topic: 'ai_second_provider' });
+        const text = wrapper.text().replace(/\s+/g, ' ');
+
+        expect(text).toContain('mais um prestador de inteligência artificial na lista de subcontratantes');
+        expect(text).toContain('quem pode consultar os registos de utilização da IA');
+        expect(text).not.toContain('Anthropic');
+        expect(text).not.toContain('Claude');
+        expect(text).not.toContain('novos canais de contacto');
+        expect(wrapper.find('[data-test="privacy-notice-ai-second-provider"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/subcontratantes"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
+    });
+
     it('announces the commercial terms version, linking the Terms and the Policy', () => {
         const wrapper = mountWith({ should_see_privacy_notice: true, privacy_notice_topic: 'commercial_terms' });
         const text = wrapper.text().replace(/\s+/g, ' ');

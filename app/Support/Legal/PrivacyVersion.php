@@ -38,7 +38,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::commercialTermsAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::aiSecondProviderAt(), self::commercialTermsAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -56,7 +56,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::commercialTermsAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderAt(), self::commercialTermsAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -68,9 +68,10 @@ final class PrivacyVersion
     /**
      * O QUE MUDOU na versão em vigor: `usage_metrics` (a ativação das métricas), `lesson_service` (a versão que
      * descreve as aulas não realizadas, anunciada ou já em vigor), `ai_provider` (a versão que identifica o
-     * fornecedor de IA), `commercial_terms` (a versão das condições comerciais) ou `general` (a data escrita à mão). Ganha a mais recente.
+     * fornecedor de IA), `ai_second_provider` (a versão que acrescenta o segundo prestador de IA),
+     * `commercial_terms` (a versão das condições comerciais) ou `general` (a data escrita à mão). Ganha a mais recente.
      *
-     * @return 'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'commercial_terms'
+     * @return 'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_second_provider'|'commercial_terms'
      */
     public static function latestChange(): string
     {
@@ -79,6 +80,7 @@ final class PrivacyVersion
             'usage_metrics' => self::usageMetricsActivatedAt(),
             'lesson_service' => self::lessonServiceNoticeAt(),
             'ai_provider' => self::aiProviderAt(),
+            'ai_second_provider' => self::aiSecondProviderAt(),
             'commercial_terms' => self::commercialTermsAt(),
         ];
         $winner = 'general';
@@ -153,6 +155,31 @@ final class PrivacyVersion
     public static function aiProviderAt(): ?CarbonImmutable
     {
         $at = self::configuredDate('lapis.legal.ai_provider_effective_from');
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /**
+     * A VERSÃO QUE ACRESCENTA O SEGUNDO PRESTADOR DE IA JÁ ESTÁ EM VIGOR: há uma data
+     * (`lapis.legal.ai_second_provider_effective_from`), já chegou, e a versão que identifica o fornecedor também
+     * está em vigor — esta parte do texto daquela e não faz sentido sem ela.
+     *
+     * Sem anúncio com antecedência, como a do fornecedor de IA. O motor desse prestador não deve ser ativado antes
+     * da data (docs/legal.md, «Subcontratantes: procedimento»).
+     */
+    public static function describesAiSecondProvider(): bool
+    {
+        return self::aiSecondProviderAt() !== null;
+    }
+
+    /** O instante em que a versão do segundo prestador de IA entra em vigor, ou nulo enquanto não vale. */
+    public static function aiSecondProviderAt(): ?CarbonImmutable
+    {
+        if (! self::describesAiProvider()) {
+            return null;
+        }
+
+        $at = self::configuredDate('lapis.legal.ai_second_provider_effective_from');
 
         return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
     }

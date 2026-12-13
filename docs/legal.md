@@ -486,6 +486,44 @@ utilização antes de constar da lista:
    `AiProviderLegalVersionTest` atualizam-se no mesmo commit.
 4. A ativação em produção só acontece depois da data.
 
+## Segundo prestador de IA (0.250.0)
+
+**Mecanismo.** `lapis.legal.ai_second_provider_effective_from` (`LAPIS_LEGAL_AI_SECOND_PROVIDER_DATE`),
+**vazia por defeito**. Só produz efeitos com a data do fornecedor de IA também em vigor. Sem data, ou antes
+dela, os documentos públicos ficam palavra por palavra como estavam. Como a do fornecedor de IA, não se
+anuncia com antecedência; a faixa volta a aparecer (`privacy_notice_topic = ai_second_provider`).
+
+A partir da data:
+
+- a lista de subcontratantes identifica a Anthropic (API Claude) ao lado da Google — os dois motores
+  continuam disponíveis e cada pedido segue para o que estiver configurado;
+- a Política passa a falar de prestadores, das transferências que daí resultam, dos registos de utilização
+  da IA consultáveis por pessoa ([ADR-0019](adr/0019-leitura-do-consumo-de-ia-por-utilizador.md)), do seu
+  prazo (`retention.ai_usage_months`) e do limite mensal por utilizador;
+- o Acordo passa a falar de subcontratantes de IA no plural;
+- os Termos e a página de Segurança não mudam. Só a lista nomeia prestadores.
+
+O motor não deve ser ativado antes da data (ver «Subcontratantes: procedimento»).
+
+### O que se afirma, e de onde vem
+
+Fontes oficiais lidas a 2026-12-12.
+
+| Afirmação | Fonte | Texto de origem |
+|---|---|---|
+| Para um cliente residente no EEE, a contraparte é a Anthropic Ireland, Limited | [Commercial Terms of Service](https://www.anthropic.com/legal/commercial-terms), em vigor desde 2025-06-17 | «"Anthropic" means Anthropic Ireland, Limited if Customer resides in the European Economic Area» |
+| Sede em Dublin, Irlanda | [Privacy Policy](https://www.anthropic.com/legal/privacy) | «Anthropic Ireland, Limited with a registered address at […] Dublin 4 (Ireland)» |
+| Não treina modelos com pedidos nem respostas | Commercial Terms, secção B | «Anthropic may not train models on Customer Content from Services» |
+| Atua como subcontratante | [Data Processing Addendum](https://www.anthropic.com/legal/data-processing-addendum), em vigor desde 2025-02-24, incorporado nos Commercial Terms; B.1 | «Customer is the controller and Anthropic is Customer's processor» |
+| Cláusulas contratuais-tipo para transferências | Mesmo acordo, A.8 e I.1 | «to the extent required by Applicable Data Protection Laws, […] the SCCs Module Two […] and/or Module Three […] are hereby incorporated by reference» |
+| Eliminação em 30 dias, com exceções | [Retenção para produtos comerciais](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) | «we automatically delete inputs and outputs on our backend within 30 days of receipt or generation, except […] to enforce our Usage Policy […] In compliance with the law» |
+| Conteúdo assinalado: até 2 anos; pontuações: até 7 anos | Mesma página | «inputs and outputs for up to 2 years and trust and safety classification scores for up to 7 years» |
+| Sem opção de tratamento na UE; inferência em qualquer região; dados em repouso nos EUA | [Data residency](https://platform.claude.com/docs/en/manage-claude/data-residency) | «Only "us" and "global" are available»; «Currently, "us" is the only available workspace geo» |
+| Lista dos subcontratantes da Anthropic | Data Processing Addendum, Schedule 4 | «available at https://www.anthropic.com/subprocessors» |
+
+A lista não afirma retenção zero, residência de dados na União Europeia, decisões de adequação nem
+certificações.
+
 ## Portão institucional
 
 **O módulo Institucional não está disponível para adesão, e o lançamento é para

@@ -189,6 +189,16 @@ class LegalDocuments
     }
 
     /**
+     * A VERSÃO QUE ACRESCENTA O SEGUNDO PRESTADOR DE IA (0.250.0). Só com a sua data alcançada
+     * (`PrivacyVersion::aiSecondProviderAt`). Os dois prestadores ficam disponíveis: o texto acrescenta, não
+     * substitui. Até lá os documentos ficam palavra por palavra como estavam.
+     */
+    private static function describesAiSecondProvider(): bool
+    {
+        return PrivacyVersion::describesAiSecondProvider();
+    }
+
+    /**
      * A VERSÃO DAS CONDIÇÕES COMERCIAIS (0.216.0): os Termos descrevem a subscrição, o pagamento, a faturação, a
      * livre resolução e as reclamações, e a Política indica os dados de faturação. Só aparece quando a sua data
      * está definida e já chegou (`PrivacyVersion::commercialTermsAt`); até lá os documentos mostram o texto anterior,
@@ -613,6 +623,7 @@ class LegalDocuments
                         'Pedidos de suporte à espera de resposta sua: enviamos um lembrete ao fim de '.self::supportReminderDays().' dias e, se não houver resposta, o pedido é encerrado automaticamente ao fim de '.self::supportAutoResolveDays().' dias. Um pedido que esteja do nosso lado, à espera que lhe respondamos, não é encerrado por inatividade.',
                         'Pedidos de suporte encerrados: o conteúdo completo — o que escreveu, as respostas e o seu nome e endereço de email — é conservado durante '.self::supportRetainedMonths().' meses a contar do encerramento. Findo esse prazo, uma rotina diária elimina as mensagens e coloca a nulo o nome, o endereço de email e o conteúdo do pedido; permanece apenas informação que não permite identificá-lo — a referência, o assunto escolhido da lista, o estado e as datas —, para sabermos quantos pedidos de cada tipo existiram. Se responder a um pedido já encerrado, ele reabre e a contagem só recomeça quando voltar a ser encerrado.',
                         ...(self::describesUsageMetrics() ? ['Métricas de utilização do serviço: os registos detalhados são eliminados por uma rotina que corre de hora a hora, ao fim de '.self::usageEventsDays().' dias, e as contagens diárias associadas a cada conta ao fim de '.self::usageRollupsDays().' dias. As de uma conta cujo encerramento é pedido são eliminadas no momento do pedido, e não voltam se o pedido for cancelado. A data em que a conta deu cada primeiro passo — primeira turma, primeiros alunos, primeiro registo — conserva-se durante '.self::usageRollupsDays().' dias; depois fica apenas a indicação de que o passo foi dado, sem data, enquanto a conta existir. Uma e outra são eliminadas com a oposição à recolha, com o pedido de encerramento ou com a conta.'] : []),
+                        ...(self::describesAiSecondProvider() ? ['Registos de utilização da inteligência artificial (quem pediu, funcionalidade, modelo, tokens, momento e resultado, nunca o conteúdo): conservados durante '.self::aiUsageMonths().' meses de calendário, contando o mês em curso, e depois eliminados por uma rotina diária.'] : []),
                         'Registos técnicos do servidor: rotação automática de 14 dias.',
                         'Cópias de segurança da base de dados: rotação de 30 cópias diárias e 12 mensais. Um dado eliminado da aplicação pode subsistir numa cópia de segurança até essa cópia ser substituída pela rotação.',
                         ...(self::describesLessonService() ? [
@@ -696,7 +707,9 @@ class LegalDocuments
                         'A aplicação, a base de dados, os ficheiros e as cópias de segurança residem num único servidor, alojado por uma sociedade constituída na Alemanha.',
                         'O tráfego passa pela rede da Cloudflare, uma sociedade constituída nos Estados Unidos da América, que opera pontos de presença em vários países. Não podemos, nesta data, afirmar que todo o tratamento por essa via ocorre exclusivamente no Espaço Económico Europeu.',
                         'A parte técnica de um reporte de problema exportado pela nossa equipa reside no GitHub, uma sociedade constituída nos Estados Unidos da América. Não podemos afirmar que esse tratamento ocorre exclusivamente no Espaço Económico Europeu.',
-                        ...(self::describesAiProvider() ? ['Os pedidos de inteligência artificial são tratados por um prestador externo cujas condições lhe permitem tratar os dados em qualquer país onde mantenha instalações, pelo que não podemos afirmar que esse tratamento ocorre exclusivamente no Espaço Económico Europeu. As transferências que daí resultem regem-se pelas disposições sobre transferências de dados do acordo de tratamento de dados celebrado com esse prestador, que está identificado na lista de subcontratantes.'] : []),
+                        ...(self::describesAiProvider() ? [self::describesAiSecondProvider()
+                            ? 'Os pedidos de inteligência artificial são tratados por prestadores externos, identificados na lista de subcontratantes, cujas condições permitem o tratamento fora do Espaço Económico Europeu. Um pedido pode ser processado em qualquer região onde o prestador que o trata opere e, conforme o prestador, os dados que este conserva podem ficar armazenados nos Estados Unidos da América, sem opção de tratamento exclusivamente na União Europeia. Não afirmamos, por isso, que esse tratamento ocorre exclusivamente no Espaço Económico Europeu. As transferências que daí resultem regem-se pelas disposições sobre transferências de dados do acordo de tratamento de dados celebrado com cada prestador.'
+                            : 'Os pedidos de inteligência artificial são tratados por um prestador externo cujas condições lhe permitem tratar os dados em qualquer país onde mantenha instalações, pelo que não podemos afirmar que esse tratamento ocorre exclusivamente no Espaço Económico Europeu. As transferências que daí resultem regem-se pelas disposições sobre transferências de dados do acordo de tratamento de dados celebrado com esse prestador, que está identificado na lista de subcontratantes.'] : []),
                         'A avaliação formal destas transferências, e a identificação dos mecanismos jurídicos que as enquadram, está em curso e será refletida nesta página. Enquanto não estiver concluída, preferimos dizê-lo a afirmar uma localização que não podemos comprovar.',
                     ],
                 ],
@@ -733,6 +746,7 @@ class LegalDocuments
                 (string) config('lapis.legal.processing_effective_from'),
                 PrivacyVersion::lessonServiceAt()?->toDateString() ?? '',
                 PrivacyVersion::aiProviderAt()?->toDateString() ?? '',
+                PrivacyVersion::aiSecondProviderAt()?->toDateString() ?? '',
             ),
             'intro' => 'Quando são registados alunos no Lapispro, as finalidades desses dados são determinadas pelo responsável pelo tratamento, e o Lapispro trata-os por conta dele. Este documento descreve as condições dessa relação. É deliberadamente curto, porque um acordo que ninguém lê não protege ninguém.',
             'related' => [
@@ -763,9 +777,11 @@ class LegalDocuments
                     'body' => [
                         'Objeto: a prestação do Lapispro enquanto plataforma de gestão de turmas, avaliação e acompanhamento pedagógico.',
                         'Natureza e finalidade: recolher, guardar, organizar, calcular, consultar e devolver os dados registados através da conta, exclusivamente para prestar o serviço contratado.',
-                        'Quando as funcionalidades assistidas por inteligência artificial estiverem ativas e forem utilizadas, isso inclui ainda transmitir a um subcontratante de IA um subconjunto pseudonimizado e minimizado desses dados, apenas o necessário ao pedido feito e apenas no momento em que o professor o faz. O que pode e não pode integrar esse subconjunto está descrito na secção «Inteligência artificial» da Política de Privacidade, que faz parte deste enquadramento. '.(self::describesAiProvider()
-                            ? 'O subcontratante de IA em utilização está identificado na lista de subcontratantes.'
-                            : 'Nesta data não está configurado qualquer fornecedor de IA e nenhum dado é transmitido por essa via.'),
+                        'Quando as funcionalidades assistidas por inteligência artificial estiverem ativas e forem utilizadas, isso inclui ainda transmitir a um subcontratante de IA um subconjunto pseudonimizado e minimizado desses dados, apenas o necessário ao pedido feito e apenas no momento em que o professor o faz. O que pode e não pode integrar esse subconjunto está descrito na secção «Inteligência artificial» da Política de Privacidade, que faz parte deste enquadramento. '.match (true) {
+                            self::describesAiSecondProvider() => 'Os subcontratantes de IA estão identificados na lista de subcontratantes, e cada pedido é enviado a um só deles.',
+                            self::describesAiProvider() => 'O subcontratante de IA em utilização está identificado na lista de subcontratantes.',
+                            default => 'Nesta data não está configurado qualquer fornecedor de IA e nenhum dado é transmitido por essa via.',
+                        },
                         'Duração: enquanto a conta existir, e depois durante o período de recuperação previsto nos Termos.',
                         'Titulares dos dados: os alunos cujos dados sejam registados através da conta.',
                         'Categorias de dados: identificação do aluno (nome e, quando indicado, número de processo), eventualmente data de nascimento e fotografia, e dados pedagógicos — turmas e inscrições, classificações e resultados, instrumentos de avaliação, registos de acompanhamento, autoavaliações, estratégias e medidas, aulas e sumários, o resultado da ocorrência de cada aula, a indicação e descrição curta opcional de atividade letiva da turma fora da aula, assiduidade por aula (presente/falta), e relatórios.',
@@ -801,9 +817,11 @@ class LegalDocuments
                 [
                     'heading' => 'Outros subcontratantes',
                     'body' => [
-                        self::describesAiProvider()
-                            ? 'Recorremos a outros prestadores para alojamento, entrega de rede, envio de email e funcionalidades de inteligência artificial. Estão identificados na lista de subcontratantes, publicada em página própria, que é a lista em vigor. O prestador das funcionalidades de inteligência artificial é um subcontratante da mesma natureza, sujeito às mesmas regras, e só trata dados quando uma dessas funcionalidades é pedida.'
-                            : 'Recorremos a outros prestadores para alojamento, entrega de rede e envio de email. Estão identificados na secção «Subcontratantes» da Política de Privacidade, que é a lista em vigor. Um fornecedor de inteligência artificial seria um subcontratante da mesma natureza, sujeito às mesmas regras; nesta data não existe nenhum configurado, e a sua identificação nessa lista precederá qualquer tratamento real por essa via.',
+                        match (true) {
+                            self::describesAiSecondProvider() => 'Recorremos a outros prestadores para alojamento, entrega de rede, envio de email e funcionalidades de inteligência artificial. Estão identificados na lista de subcontratantes, publicada em página própria, que é a lista em vigor. Os prestadores das funcionalidades de inteligência artificial são subcontratantes da mesma natureza, sujeitos às mesmas regras, e só tratam dados quando uma dessas funcionalidades é pedida.',
+                            self::describesAiProvider() => 'Recorremos a outros prestadores para alojamento, entrega de rede, envio de email e funcionalidades de inteligência artificial. Estão identificados na lista de subcontratantes, publicada em página própria, que é a lista em vigor. O prestador das funcionalidades de inteligência artificial é um subcontratante da mesma natureza, sujeito às mesmas regras, e só trata dados quando uma dessas funcionalidades é pedida.',
+                            default => 'Recorremos a outros prestadores para alojamento, entrega de rede e envio de email. Estão identificados na secção «Subcontratantes» da Política de Privacidade, que é a lista em vigor. Um fornecedor de inteligência artificial seria um subcontratante da mesma natureza, sujeito às mesmas regras; nesta data não existe nenhum configurado, e a sua identificação nessa lista precederá qualquer tratamento real por essa via.',
+                        },
                         self::describesAiProvider()
                             ? 'Ao aceitar este acordo autoriza-nos, de forma geral, a recorrer a esses prestadores e a substituí-los. Quando um for acrescentado ou substituído, a lista é atualizada e informamo-lo através da aplicação ou por email; pode opor-se, cessando a utilização do serviço se a alteração não lhe convier.'
                             : 'Ao aceitar este acordo autoriza-nos, de forma geral, a recorrer a esses prestadores e a substituí-los. Quando um for acrescentado ou substituído, a lista é atualizada nessa página e pode opor-se, cessando a utilização do serviço se a alteração não lhe convier.',
@@ -906,10 +924,12 @@ class LegalDocuments
                 [
                     'heading' => 'Inteligência artificial',
                     'body' => self::describesAiProvider() ? [
+                        ...(self::describesAiSecondProvider() ? ['Há dois prestadores de inteligência artificial disponíveis. Cada pedido é enviado a um só deles: o que estiver configurado na plataforma no momento do pedido.'] : []),
                         'Google, através do serviço Gemini API — funcionalidades de inteligência artificial, utilizadas apenas quando um professor pede uma delas e apenas com a informação descrita na secção «Inteligência artificial» da Política de Privacidade.',
                         'A entidade contratante é a que as condições do serviço determinam em função da modalidade do serviço e da morada de faturação da conta: na modalidade paga, com morada de faturação em Portugal, é a Google Cloud EMEA Limited, sociedade constituída na Irlanda.',
                         'Segundo as condições do serviço aplicáveis a quem está estabelecido no Espaço Económico Europeu, na versão em vigor à data desta lista: os pedidos e as respostas não são utilizados para melhorar os produtos da Google; são conservados por um período limitado — cinquenta e cinco dias, segundo a política de utilização do serviço — apenas para detetar e prevenir utilizações abusivas; e são tratados nos termos do acordo de tratamento de dados da Google para os produtos em que atua como subcontratante.',
                         'As mesmas condições permitem à Google tratar os dados em qualquer país onde ela ou os seus subcontratantes mantenham instalações.',
+                        ...(self::describesAiSecondProvider() ? self::secondAiProviderEntry() : []),
                     ] : [
                         'Não está configurado qualquer fornecedor de inteligência artificial, pelo que nenhum dado é enviado para um.',
                     ],
@@ -929,6 +949,47 @@ class LegalDocuments
                     ],
                 ],
             ],
+        ];
+    }
+
+    /**
+     * A entrada do segundo prestador de IA na lista de subcontratantes. Cada frase vem das páginas oficiais da
+     * Anthropic registadas em `docs/legal.md`, «Segundo prestador de IA»; o que lá não está não se afirma.
+     *
+     * @return list<string>
+     */
+    private static function secondAiProviderEntry(): array
+    {
+        return [
+            'Anthropic, através da API Claude — funcionalidades de inteligência artificial, utilizadas apenas quando um professor pede uma delas e apenas com a informação descrita na secção «Inteligência artificial» da Política de Privacidade.',
+            'A entidade contratante é a que os termos comerciais da Anthropic determinam em função da residência do cliente: para um cliente residente no Espaço Económico Europeu, é a Anthropic Ireland, Limited, com sede em Dublin, na Irlanda.',
+            'Segundo os termos comerciais e o acordo de tratamento de dados da Anthropic, na versão em vigor à data desta lista: a Anthropic atua como subcontratante; não pode treinar modelos com os pedidos nem com as respostas; e o acordo incorpora, para as transferências para países terceiros e na medida em que a legislação de proteção de dados o exija, as cláusulas contratuais-tipo aprovadas pela Comissão Europeia.',
+            'Segundo a política de conservação da Anthropic para a sua API, os pedidos e as respostas são eliminados dos seus sistemas no prazo de 30 dias após a receção ou a geração, salvo quando seja necessário conservá-los por mais tempo para fazer cumprir a política de utilização ou por obrigação legal. Se os sistemas automáticos de segurança da Anthropic assinalarem um pedido como violação dessa política, os pedidos e as respostas podem ser conservados até 2 anos, e as pontuações dessa classificação até 7 anos.',
+            'A API da Anthropic não oferece uma opção de tratamento exclusivamente na União Europeia: o processamento dos pedidos pode ocorrer em qualquer região onde o serviço opere, e os dados conservados ficam armazenados nos Estados Unidos da América.',
+            'A lista dos subcontratantes da própria Anthropic é publicada por ela em anthropic.com/subprocessors.',
+        ];
+    }
+
+    /**
+     * Os meses de conservação dos registos de utilização da IA: o mesmo número que `ai-usage:prune` cumpre.
+     */
+    private static function aiUsageMonths(): int
+    {
+        return app(RetentionPolicy::class)->aiUsageMonths();
+    }
+
+    /**
+     * O que a versão do segundo prestador acrescenta à secção «Inteligência artificial»: os registos de utilização,
+     * quem os consulta por pessoa (ADR-0019) e o limite mensal por utilizador.
+     *
+     * @return list<string>
+     */
+    private static function aiUsageRecordsParagraphs(): array
+    {
+        return [
+            'QUEM PODE CONSULTAR OS REGISTOS DE UTILIZAÇÃO DA IA. Cada registo identifica quem fez o pedido e em que conta, a funcionalidade, o modelo, os tokens consumidos, o momento, a duração e o resultado — nunca o conteúdo. O operador da plataforma, através das pessoas da nossa equipa expressamente autorizadas, pode consultá-los por pessoa, para gerir a capacidade, o custo e os limites; essas consultas ficam registadas. As organizações não recebem valores por pessoa. Os registos são conservados durante '.self::aiUsageMonths().' meses de calendário, contando o mês em curso.',
+            ...(self::describesUsageMetrics() ? ['A opção «Não registar a minha utilização» refere-se às métricas de utilização do serviço e não abrange estes registos.'] : []),
+            'LIMITE DE UTILIZAÇÃO. Cada utilizador tem um limite mensal de utilização de inteligência artificial, comum a todas as funcionalidades e a todas as contas a que tenha acesso. Quando é atingido, os pedidos deixam de ser aceites até ao início do mês seguinte. Podem aplicar-se também limites próprios a cada funcionalidade.',
         ];
     }
 
@@ -996,8 +1057,14 @@ class LegalDocuments
             'O assistente do Centro de Ajuda não recebe dados pedagógicos de espécie alguma: o que sai é a pergunta escrita e os artigos de documentação relevantes.',
             'Não existem decisões automatizadas com efeitos jurídicos ou significativos sobre uma pessoa: nenhum resultado de um modelo produz por si só um efeito na avaliação de um aluno.',
             'O QUE O LAPISPRO GUARDA SOBRE UM PEDIDO DE IA: que houve um pedido, de que funcionalidade, que motor respondeu, quanto custou em tokens, quanto tempo demorou e como terminou. Não guarda o texto da pergunta nem o da resposta — não existe sequer coluna onde isso coubesse. Não há memória entre pedidos nem histórico de conversa, e nenhum resultado de IA é gravado automaticamente como decisão pedagógica.',
-            'O FORNECEDOR. Os pedidos de IA são tratados por um prestador externo, na qualidade de subcontratante. A sua identificação, o país onde está constituído e as condições em que trata os dados constam da lista de subcontratantes, publicada em página própria, que é a lista em vigor.',
-            'O que esse prestador faz com o conteúdo do seu lado é regulado pelas condições do serviço e pelo acordo de tratamento de dados que as integra, e não por nós. A lista de subcontratantes indica, para o prestador em utilização, se o conteúdo é utilizado para outros fins e durante quanto tempo é conservado, tal como constam dessas condições. Se o prestador ou essas condições mudarem de forma relevante, a lista é atualizada e a alteração é comunicada.',
+            ...(self::describesAiSecondProvider() ? self::aiUsageRecordsParagraphs() : []),
+            ...(self::describesAiSecondProvider() ? [
+                'OS PRESTADORES. Os pedidos de IA são tratados por prestadores externos, na qualidade de subcontratantes, e cada pedido é enviado a um só deles. A sua identificação, o país onde estão constituídos e as condições em que tratam os dados constam da lista de subcontratantes, publicada em página própria, que é a lista em vigor.',
+                'O que cada prestador faz com o conteúdo do seu lado é regulado pelas condições do respetivo serviço e pelo acordo de tratamento de dados que as integra, e não por nós. A lista de subcontratantes indica, para cada um, se o conteúdo é utilizado para outros fins e durante quanto tempo é conservado, incluindo os casos em que, por razões de segurança, pode ser conservado por mais tempo. Se um prestador ou essas condições mudarem de forma relevante, a lista é atualizada e a alteração é comunicada.',
+            ] : [
+                'O FORNECEDOR. Os pedidos de IA são tratados por um prestador externo, na qualidade de subcontratante. A sua identificação, o país onde está constituído e as condições em que trata os dados constam da lista de subcontratantes, publicada em página própria, que é a lista em vigor.',
+                'O que esse prestador faz com o conteúdo do seu lado é regulado pelas condições do serviço e pelo acordo de tratamento de dados que as integra, e não por nós. A lista de subcontratantes indica, para o prestador em utilização, se o conteúdo é utilizado para outros fins e durante quanto tempo é conservado, tal como constam dessas condições. Se o prestador ou essas condições mudarem de forma relevante, a lista é atualizada e a alteração é comunicada.',
+            ]),
             'Os dados não são usados pelo Lapispro para treinar modelos.',
             'As funcionalidades de IA podem estar desativadas. Quando não existe um motor configurado, a aplicação funciona na mesma e as opções de IA não ficam disponíveis.',
         ];

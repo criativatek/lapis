@@ -23,7 +23,14 @@ const dismissedNow = ref(false);
 
 type PrivacyNoticeAuth = {
     should_see_privacy_notice?: boolean;
-    privacy_notice_topic?: 'general' | 'usage_metrics' | 'lesson_service' | 'ai_provider' | 'commercial_terms' | null;
+    privacy_notice_topic?:
+        | 'general'
+        | 'usage_metrics'
+        | 'lesson_service'
+        | 'ai_provider'
+        | 'ai_second_provider'
+        | 'commercial_terms'
+        | null;
     /** A versão do serviço letivo: anunciada (`in_force` false) ou já em vigor. */
     privacy_notice_lesson_service?: { effective_from: string; in_force: boolean } | null;
 };
@@ -50,6 +57,11 @@ const aboutLessonService = computed(
 // A versão que identifica o fornecedor de IA e descreve o que lhe é enviado também tem o seu aviso.
 const aboutAiProvider = computed(
     () => auth.value?.privacy_notice_topic === 'ai_provider',
+);
+
+// A versão que acrescenta um segundo prestador de IA e descreve os registos de utilização.
+const aboutAiSecondProvider = computed(
+    () => auth.value?.privacy_notice_topic === 'ai_second_provider',
 );
 
 // A versão das condições comerciais (subscrição, pagamento, faturação) acrescenta os Termos de Utilização ao aviso.
@@ -115,6 +127,13 @@ function dismiss(): void {
             de inteligência artificial e como é protegida, e o prestador que as
             trata passa a constar da
             <a href="/subcontratantes" class="font-medium underline">lista de subcontratantes</a>.
+        </span>
+        <span v-else-if="aboutAiSecondProvider" data-test="privacy-notice-ai-second-provider">
+            Atualizámos a Política de Privacidade e o Acordo de Tratamento de
+            Dados: passa a haver mais um prestador de inteligência artificial na
+            <a href="/subcontratantes" class="font-medium underline">lista de subcontratantes</a>,
+            e a Política descreve onde esses dados podem ser tratados e quem
+            pode consultar os registos de utilização da IA.
         </span>
         <span v-else-if="aboutCommercialTerms" data-test="privacy-notice-commercial-terms">
             Atualizámos os Termos de Utilização e a Política de Privacidade: os

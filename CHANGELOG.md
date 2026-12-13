@@ -25,6 +25,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.250.0] — 2026-12-12
+
+> **Textos legais para um segundo prestador de IA.** A versão nova só aparece a partir da data definida em
+> `LAPIS_LEGAL_AI_SECOND_PROVIDER_DATE`, vazia por defeito: sem data, as páginas públicas não mudam. Sem
+> migrações.
+
+### Adicionado
+
+- A partir dessa data, a lista de subcontratantes identifica a Anthropic (API Claude) ao lado da Google, com a
+  entidade contratante, a conservação e o local de tratamento.
+- A Política de Privacidade descreve o tratamento fora do Espaço Económico Europeu, os registos de utilização
+  da IA que o operador pode consultar por pessoa, o seu prazo de conservação e o limite mensal por utilizador.
+  O Acordo de Tratamento de Dados passa a referir os prestadores no plural.
+- Aviso na aplicação para essa versão (`privacy_notice_topic = ai_second_provider`).
+
 ## [0.249.0] — 2026-12-12
 
 > **Limites de IA por pessoa.** Cada utilizador passa a ter uma quota mensal de IA, comum a todas as
