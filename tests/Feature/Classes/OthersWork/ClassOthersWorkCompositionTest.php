@@ -2,6 +2,8 @@
 
 namespace Tests\Feature\Classes\OthersWork;
 
+use App\Actions\Lessons\MarkLessonAsTaught;
+use App\Actions\Lessons\SaveLessonSummary;
 use App\Models\AssessmentMoment;
 use App\Models\AssessmentMomentKind;
 use App\Models\AssessmentMomentOrigin;
@@ -18,6 +20,8 @@ use App\Models\InterventionDomainRelation;
 use App\Models\InterventionReview;
 use App\Models\InterventionStatus;
 use App\Models\InterventionTargetType;
+use App\Models\Lesson;
+use App\Models\LessonStatus;
 use App\Models\Report;
 use App\Models\ReportStatus;
 use App\Models\ReportType;
@@ -127,6 +131,30 @@ class ClassOthersWorkCompositionTest extends TestCase
             'Estado da aula: Sílvio Substituto',
             'Assiduidade: Sílvio Substituto',
         ], $this->actLines($work, $row['acts']));
+    }
+
+    #[Test]
+    public function the_summary_author_is_found_through_the_real_actions_first_save_then_teach_then_review(): void
+    {
+        // A primeira gravação audita `lesson.prepared`, não `lesson.summary_saved` — o QA no
+        // browser apanhou que só a segunda gravação contava.
+        $this->at('2027-01-13 15:00');
+        $lesson = $this->inTenant(fn (): Lesson => Lesson::create([
+            'class_id' => $this->class->id, 'starts_at' => '2027-01-13 09:00:00', 'ends_at' => '2027-01-13 09:50:00',
+            'status' => LessonStatus::Preparation, 'created_by' => $this->titular->id,
+        ]));
+
+        $this->inTenant(function () use ($lesson): void {
+            app(SaveLessonSummary::class)->execute($lesson, ['content' => 'Equações do 1.º grau.'], $this->substitute);
+            app(MarkLessonAsTaught::class)->execute($lesson->fresh(), $this->substitute);
+        });
+
+        $work = $this->work();
+
+        $this->assertSame([$lesson->ulid], array_column($work['lessons'], 'ulid'));
+        $this->assertContains('Sumário: Sílvio Substituto', $this->actLines($work, $work['lessons'][0]['acts']));
+        $this->assertContains('Estado da aula: Sílvio Substituto', $this->actLines($work, $work['lessons'][0]['acts']));
+        $this->assertStringNotContainsString('Equações do 1.º grau.', (string) json_encode($work, JSON_UNESCAPED_UNICODE));
     }
 
     #[Test]

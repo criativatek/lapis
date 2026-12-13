@@ -71,8 +71,12 @@ class ClassOthersWork
     /** O intervalo livre por omissão, quando a turma não teve nenhuma substituição. */
     public const DEFAULT_FREE_DAYS = 30;
 
-    /** Os acontecimentos da auditoria que dizem quem escreveu o sumário de uma aula. */
-    private const SUMMARY_EVENTS = ['lesson.summary_saved', 'lesson.summary_reviewed', 'lesson.summary_cleared'];
+    /**
+     * Os acontecimentos da auditoria que dizem quem escreveu o sumário de uma aula. O PRIMEIRO
+     * sumário de uma aula em preparação grava `lesson.prepared` (só `SaveLessonSummary` o
+     * escreve), os seguintes `lesson.summary_saved`, e depois de lecionada `lesson.summary_reviewed`.
+     */
+    private const SUMMARY_EVENTS = ['lesson.prepared', 'lesson.summary_saved', 'lesson.summary_reviewed', 'lesson.summary_cleared'];
 
     /** Os que dizem quem criou ou alterou um elemento de avaliação. */
     private const INSTRUMENT_EVENTS = ['instrument.created', 'instrument.updated'];
