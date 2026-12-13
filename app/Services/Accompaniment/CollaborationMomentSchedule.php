@@ -4,7 +4,6 @@ namespace App\Services\Accompaniment;
 
 use App\Models\Lesson;
 use App\Models\SchoolClass;
-use App\Models\TimetableActivityKind;
 use App\Models\User;
 use App\Services\Lessons\ScheduleOccurrences;
 use App\Services\Timetable\ActivityOccurrences;
@@ -59,7 +58,7 @@ final class CollaborationMomentSchedule
         if ($this->entitlements->canRead('lessons') || $this->entitlements->canRead('accompaniment')) {
             $day = CarbonImmutable::createFromFormat('!Y-m-d', $date, 'Europe/Lisbon');
 
-            foreach ($day === false ? [] : $this->activities->between($user, $day, $day) as $occurrence) {
+            foreach ($day === null ? [] : $this->activities->between($user, $day, $day) as $occurrence) {
                 $activity = $occurrence['activity'];
                 $start = substr($activity->starts_at, 0, 5);
                 $end = substr($activity->ends_at, 0, 5);
@@ -67,7 +66,7 @@ final class CollaborationMomentSchedule
                 if ($overlaps($start, $end)) {
                     $items[] = [
                         'kind' => 'activity',
-                        'label' => $activity->kind instanceof TimetableActivityKind ? $activity->kind->label() : (string) __('Atividade'),
+                        'label' => $activity->kind->label(),
                         'starts_at' => $start,
                         'ends_at' => $end,
                     ];
@@ -147,7 +146,7 @@ final class CollaborationMomentSchedule
 
         $day = CarbonImmutable::createFromFormat('!Y-m-d', $date, 'Europe/Lisbon');
 
-        foreach ($day === false ? [] : $this->schedule->between($class, $day, $day, anyAudience: true) as $occurrence) {
+        foreach ($day === null ? [] : $this->schedule->between($class, $day, $day, anyAudience: true) as $occurrence) {
             $start = $occurrence['starts_at']->format('H:i');
 
             if (isset($taken[$start])) {
