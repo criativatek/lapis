@@ -4,6 +4,7 @@ namespace Tests\Feature\Ai;
 
 use App\Services\Ai\AiTextProviders;
 use App\Services\Ai\AiUnavailable;
+use App\Services\Ai\Providers\AnthropicProvider;
 use App\Services\Ai\Providers\ChatCompletionsProvider;
 use App\Services\Ai\Providers\FakeAiTextProvider;
 use App\Services\Ai\Providers\GeminiProvider;
@@ -119,6 +120,29 @@ class ProviderResolutionTest extends TestCase
 
         $this->assertFalse($this->providers()->isConfigured());
         $this->assertSame('model_missing', $this->providers()->unavailableReason());
+    }
+
+    #[Test]
+    public function anthropic_resolves_with_a_key_and_a_model_and_names_what_is_missing(): void
+    {
+        config([
+            'lapis.ai.driver' => 'anthropic',
+            'lapis.ai.key' => 'chave-ficticia-de-teste',
+            'lapis.ai.model' => 'claude-sonnet-5-5',
+        ]);
+
+        $provider = $this->providers()->make();
+
+        $this->assertInstanceOf(AnthropicProvider::class, $provider);
+        $this->assertSame('anthropic', $provider->name());
+        $this->assertSame('claude-sonnet-5-5', $provider->model());
+
+        config(['lapis.ai.model' => null]);
+        $this->assertSame('model_missing', $this->providers()->unavailableReason());
+
+        config(['lapis.ai.key' => null]);
+        $this->assertFalse($this->providers()->isConfigured());
+        $this->assertSame('credential_missing', $this->providers()->unavailableReason());
     }
 
     #[Test]

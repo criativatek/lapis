@@ -126,6 +126,14 @@ Schedule::command('usage:prune')
     ->withoutOverlapping()
     ->onFailure($reportFailure('usage:prune'));
 
+// O contador de consumo de IA guarda um número fixo de meses de calendário
+// (`retention.ai_usage_months`, 13 por omissão). Diário chega: o prazo conta-se
+// em meses, e o mês corrente nunca é apagado.
+Schedule::command('ai-usage:prune')
+    ->dailyAt('03:20')
+    ->withoutOverlapping()
+    ->onFailure($reportFailure('ai-usage:prune'));
+
 // Substituições de docentes cujo fim efetivo já passou: a ligação à turma é apagada e o
 // acesso cessa. De hora a hora porque «hoje» é o dia civil de cada organização, e não o do
 // servidor. Não é a única garantia: o middleware EndDueClassSubstitutions faz o mesmo para a

@@ -668,4 +668,48 @@ class GeminiProviderTest extends TestCase
 
         $this->assertSame('SINTESE: uma leitura.', $response->text);
     }
+
+    #[Test]
+    public function reasoning_tokens_are_billed_output_and_are_added_to_the_answers(): void
+    {
+        $this->fakeAnswer([
+            'candidates' => [['finishReason' => 'STOP', 'content' => ['parts' => [['text' => 'ok']]]]],
+            'usageMetadata' => ['promptTokenCount' => 31, 'candidatesTokenCount' => 12, 'thoughtsTokenCount' => 400],
+        ]);
+
+        $response = $this->provider()->complete($this->request());
+
+        $this->assertSame(31, $response->inputTokens);
+        $this->assertSame(412, $response->outputTokens);
+    }
+
+    #[Test]
+    public function an_answer_without_any_output_count_stays_without_one(): void
+    {
+        $this->fakeAnswer([
+            'candidates' => [['content' => ['parts' => [['text' => 'ok']]]]],
+            'usageMetadata' => ['promptTokenCount' => 31],
+        ]);
+
+        $this->assertNull($this->provider()->complete($this->request())->outputTokens);
+    }
+
+    #[Test]
+    public function a_truncated_answer_carries_what_it_was_billed(): void
+    {
+        $this->fakeAnswer([
+            'candidates' => [['finishReason' => 'MAX_TOKENS']],
+            'usageMetadata' => ['promptTokenCount' => 31, 'thoughtsTokenCount' => 512],
+        ]);
+
+        try {
+            $this->provider()->complete($this->request());
+            $this->fail('A truncated answer was accepted.');
+        } catch (AiRequestFailed $failure) {
+            $this->assertSame('truncated_answer', $failure->category());
+            $this->assertSame(31, $failure->inputTokens());
+            $this->assertSame(512, $failure->outputTokens());
+            $this->assertSame('gemini-2.5-flash', $failure->answeringModel());
+        }
+    }
 }

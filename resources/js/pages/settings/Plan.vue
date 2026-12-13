@@ -55,6 +55,8 @@ defineProps<{
     usedTrialBefore: boolean | null;
     canRedeemCode: boolean;
     activeCapabilityBenefits: ActiveCapabilityBenefit[];
+    /** Null quando não há quota ou não há IA disponível. */
+    aiUsagePercent?: number | null;
 }>();
 
 const form = useForm({});
@@ -192,6 +194,42 @@ function formatDate(iso: string): string {
             <p class="text-sm text-muted-foreground">
                 De momento não há nenhuma ação disponível sobre o plano desta
                 organização.
+            </p>
+        </div>
+
+        <!-- A quota mensal de IA da pessoa, só em percentagem. -->
+        <div
+            v-if="aiUsagePercent !== undefined && aiUsagePercent !== null"
+            class="space-y-2 rounded-lg border border-border p-4"
+            data-test="ai-allowance"
+        >
+            <div class="flex items-baseline justify-between gap-3">
+                <h3 id="ai-allowance-title" class="text-sm font-medium">
+                    Quota mensal de inteligência artificial
+                </h3>
+                <span class="text-sm font-medium tabular-nums">
+                    {{ aiUsagePercent }}%
+                </span>
+            </div>
+            <div
+                class="h-2 overflow-hidden rounded-full bg-muted"
+                role="progressbar"
+                aria-labelledby="ai-allowance-title"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                :aria-valuenow="aiUsagePercent"
+            >
+                <div
+                    class="h-full rounded-full"
+                    :class="
+                        aiUsagePercent >= 80 ? 'bg-amber-500' : 'bg-primary'
+                    "
+                    :style="{ width: `${aiUsagePercent}%` }"
+                />
+            </div>
+            <p class="text-sm text-muted-foreground">
+                Utilizou {{ aiUsagePercent }}% da sua quota deste mês. A quota
+                renova-se no dia 1.
             </p>
         </div>
 

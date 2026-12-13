@@ -30,8 +30,14 @@ use Illuminate\Support\Collection;
  * este mês» — would be a ranking of colleagues, which the Matriz Mestre rules
  * out and which no ceiling actually requires: an organization that has run out
  * needs a bigger pool or a per-member ceiling, and both are settings rather
- * than names. A future release that genuinely needs a per-member figure should
- * argue for it in an ADR, not discover it here.
+ * than names.
+ *
+ * ONE PER-PERSON READING EXISTS, ELSEWHERE AND FOR ONE AUDIENCE: the platform
+ * operator's, in `AiUsagePerUser`, decided in
+ * docs/adr/0019-leitura-do-consumo-de-ia-por-utilizador.md. It changes nothing
+ * here — this class and the institutional screen built on it stay without
+ * per-person figures, and an organization is never offered a ranking of its
+ * members.
  *
  * A MONTH IS THE DEFAULT WINDOW because it is the window the organization quota
  * and the pool are counted in. A summary over a different period than the
@@ -217,6 +223,7 @@ class AiUsageSummary
             'organization_monthly' => 'Limite mensal da organização',
             'organization_pool_monthly' => 'Plafond mensal da organização esgotado',
             'user_pool_monthly' => 'Teto individual dentro do plafond',
+            'user_monthly_tokens' => 'Quota mensal de IA do utilizador esgotada',
             default => $reason,
         };
     }

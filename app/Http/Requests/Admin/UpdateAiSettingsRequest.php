@@ -87,12 +87,17 @@ class UpdateAiSettingsRequest extends FormRequest
             // harmless elsewhere, because `AppServiceProvider` reads the pool
             // windows only out of the pool key.
             'ai_quotas.*.user_monthly' => ['nullable', 'integer', 'min:0', 'max:10000000'],
+            // Each user's monthly token allowance, under its own reserved key
+            // with the one window it has. Tokens, so a larger ceiling than the
+            // request counts above.
+            'ai_quotas.'.AiQuota::USER_TOKENS_LIMIT_KEY => ['nullable', 'array:monthly'],
+            'ai_quotas.'.AiQuota::USER_TOKENS_LIMIT_KEY.'.monthly' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
         ];
     }
 
     /**
      * The top-level keys `ai_quotas` may contain: every METERED capability,
-     * plus the reserved pool key.
+     * plus the two reserved keys (pool and per-user tokens).
      *
      * NOT `AiCapability::cases()`. `ai_governance` and `ai_institutional_pool`
      * never reach an engine, so a ceiling on either would be a number nothing
@@ -105,6 +110,7 @@ class UpdateAiSettingsRequest extends FormRequest
         return [
             ...array_map(fn (AiCapability $capability): string => $capability->value, AiCapability::metered()),
             AiQuota::POOL_LIMIT_KEY,
+            AiQuota::USER_TOKENS_LIMIT_KEY,
         ];
     }
 
@@ -123,7 +129,7 @@ class UpdateAiSettingsRequest extends FormRequest
      */
     protected function availableProviders(): array
     {
-        $providers = ['gemini', 'chat-completions'];
+        $providers = ['gemini', 'anthropic', 'chat-completions'];
 
         if (! app()->isProduction()) {
             $providers[] = 'fake';
