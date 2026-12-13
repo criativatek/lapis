@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { ChevronLeft, ChevronRight, HandHeart, Plus } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -24,7 +24,13 @@ import { capitalizeFirst } from '@/lib/text';
  * saída). Não é um horário paralelo: são as mesmas atividades do Horário, com as
  * mesmas regras, vistas daqui para quem tem o Acompanhamento sem as aulas.
  *
- * O diálogo é o mesmo das «outras atividades»; aqui só muda onde guarda.
+ * O diálogo é o mesmo das «outras atividades», com o mesmo pedido ao servidor; aqui muda onde
+ * guarda e a APRESENTAÇÃO (`variant="support"`, contributo 2): fala de apoios e põe primeiro os
+ * alunos que acompanha, tenham ou não turma com quem marca.
+ *
+ * `?aluno=<ulid>` (a ficha do aluno e a Visão geral, «Marcar apoio») abre o apoio novo já com
+ * esse aluno escolhido — só se for um dos que acompanha hoje; a escolha continua a poder mudar,
+ * e quem decide se o aluno pode participar é o servidor, ao guardar.
  */
 export type SupportToSchedule = {
     ulid: string;
@@ -69,6 +75,29 @@ function edit(activity: TimetableActivity): void {
     prefill.value = null;
     dialogOpen.value = true;
 }
+
+/** «Marcar apoio» a partir da ficha do aluno ou da Visão geral: o apoio novo, com o aluno já escolhido. */
+function addFor(studentUlid: string): void {
+    const student = props.candidates.accompanied.find((candidate) => candidate.ulid === studentUlid);
+
+    if (student === undefined) {
+        return;
+    }
+
+    editing.value = null;
+    prefill.value = { student, modality: null, starts_on: props.today };
+    dialogOpen.value = true;
+}
+
+onMounted(() => {
+    const requested = new URLSearchParams(window.location.search).get('aluno');
+
+    if (requested !== null && requested !== '') {
+        addFor(requested);
+        // O pedido serviu: sai do endereço, para que recarregar a página não reabra o diálogo.
+        window.history.replaceState(window.history.state, '', window.location.pathname);
+    }
+});
 
 /** Agendar um apoio por agendar: o diálogo de sempre, com o aluno e a modalidade já postos. */
 function schedule(row: SupportToSchedule): void {
@@ -181,6 +210,7 @@ function dateLabel(value: string): string {
             :modalities="modalities"
             :candidates="candidates"
             :prefill="prefill"
+            variant="support"
         />
     </div>
 </template>

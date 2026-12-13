@@ -165,14 +165,20 @@ class ClassHandoverAccessTest extends TestCase
 
         $report = $this->prepare($this->titular);
 
-        $this->actAs($this->observer, $this->school)->get("/reports/{$report->ulid}")
-            ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('can.update', false)->where('can.finalize', false));
+        // Enquanto é rascunho, é só do autor (decisão de 2026-12-12): o observador nem o abre.
+        $this->actAs($this->observer, $this->school)->get("/reports/{$report->ulid}")->assertForbidden();
         $this->actAs($this->observer, $this->school)->put("/reports/{$report->ulid}", ['teacher_input' => ['handover_note' => 'NOTA-DO-OBSERVADOR']])->assertForbidden();
         $this->actAs($this->observer, $this->school)->post("/reports/{$report->ulid}/finalizar")->assertForbidden();
         $this->actAs($this->observer, $this->school)->post("/reports/{$report->ulid}/derivar")->assertForbidden();
 
         $this->assertTrue($this->inTenant($this->school, fn (): bool => $report->fresh()->isDraft()));
+
+        // Finalizada pelo autor, lê-a — e continua sem preparar, editar ou derivar.
+        $this->actAs($this->titular, $this->school)->post("/reports/{$report->ulid}/finalizar")->assertRedirect();
+        $this->actAs($this->observer, $this->school)->get("/reports/{$report->ulid}")
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('can.update', false)->where('can.finalize', false));
+        $this->actAs($this->observer, $this->school)->post("/reports/{$report->ulid}/derivar")->assertForbidden();
     }
 
     #[Test]
@@ -216,13 +222,12 @@ class ClassHandoverAccessTest extends TestCase
 
         $this->assertSame('A turma responde bem a trabalho de pares.', $this->sectionOf($report, SectionKey::HandoverNote)->body);
 
-        // O coprofessor — e, numa substituição, quem passa a lecionar a turma — lê-a.
+        // Enquanto é rascunho, é só do autor (decisão de 2026-12-12): o coprofessor não a
+        // lista nem a abre.
         $this->actAs($this->coTeacher, $this->school)->get('/reports')
             ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('reports.0.ulid', $report->ulid)->where('reports.0.type_label', 'Passagem de testemunho'));
-        $this->actAs($this->coTeacher, $this->school)->get("/reports/{$report->ulid}")
-            ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('can.update', false)->where('can.finalize', false)->where('can.export', true));
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('reports', []));
+        $this->actAs($this->coTeacher, $this->school)->get("/reports/{$report->ulid}")->assertForbidden();
         $this->actAs($this->coTeacher, $this->school)->put("/reports/{$report->ulid}", ['teacher_input' => ['handover_note' => 'REESCRITA-POR-OUTRO']])->assertForbidden();
         $this->actAs($this->coTeacher, $this->school)->post("/reports/{$report->ulid}/finalizar")->assertForbidden();
         $section = $this->sectionOf($report, SectionKey::HandoverScope);
@@ -239,6 +244,14 @@ class ClassHandoverAccessTest extends TestCase
 
         $this->actAs($this->titular, $this->school)->post("/reports/{$report->ulid}/finalizar")->assertRedirect();
         $this->assertTrue($this->inTenant($this->school, fn (): bool => $report->fresh()->isFinalized()));
+
+        // Finalizada: o coprofessor — e, numa substituição, quem passa a lecionar a turma — lê-a.
+        $this->actAs($this->coTeacher, $this->school)->get('/reports')
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('reports.0.ulid', $report->ulid)->where('reports.0.type_label', 'Passagem de testemunho'));
+        $this->actAs($this->coTeacher, $this->school)->get("/reports/{$report->ulid}")
+            ->assertOk()
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('can.update', false)->where('can.finalize', false)->where('can.export', true));
     }
 
     #[Test]
@@ -354,6 +367,11 @@ class ClassHandoverAccessTest extends TestCase
     public function the_document_exports_to_pdf_and_word_for_whoever_reads_it(): void
     {
         $report = $this->prepare($this->titular, ['handover_note' => 'Nota para imprimir.']);
+
+        // O rascunho só o autor exporta; finalizada, quem a lê.
+        $this->actAs($this->titular, $this->school)->get("/reports/{$report->ulid}/pdf")->assertOk();
+        $this->actAs($this->coTeacher, $this->school)->get("/reports/{$report->ulid}/pdf")->assertForbidden();
+        $this->actAs($this->titular, $this->school)->post("/reports/{$report->ulid}/finalizar")->assertRedirect();
 
         foreach ([$this->titular, $this->coTeacher, $this->observer] as $reader) {
             $pdf = $this->actAs($reader, $this->school)->get("/reports/{$report->ulid}/pdf")->assertOk();

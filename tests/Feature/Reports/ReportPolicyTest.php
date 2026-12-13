@@ -17,9 +17,10 @@ use Tests\TestCase;
  * Who may do what to a report (§63, §64).
  *
  * The asymmetry these pin down is deliberate: a colleague who teaches the class
- * may READ a report about it — they already see every grade in it — but may not
- * rewrite a document that carries somebody else's name. Deriving their own from
- * it is always open (§32).
+ * may READ a FINALIZED report about it — they already see every grade in it — but
+ * may not rewrite a document that carries somebody else's name. Deriving their own
+ * from it is always open (§32). A DRAFT is its author's alone (decisão de
+ * 2026-12-12; ReportDraftPrivacyTest covers it by type and by actor).
  */
 class ReportPolicyTest extends TestCase
 {
@@ -89,6 +90,20 @@ class ReportPolicyTest extends TestCase
     #[Test]
     public function a_teacher_of_the_class_may_read_but_not_rewrite(): void
     {
+        // Enquanto é rascunho, nem ler: é só do autor.
+        $this->asTenant(function (): void {
+            $this->assertFalse(Gate::forUser($this->colleague)->allows('view', $this->report));
+            $this->assertFalse(Gate::forUser($this->colleague)->allows('export', $this->report));
+            $this->assertFalse(Gate::forUser($this->colleague)->allows('derive', $this->report));
+
+            $this->report->forceFill(Report::factory()->finalized()->raw([
+                'organization_id' => $this->organization->id,
+                'class_id' => $this->class->id,
+                'created_by' => $this->author->id,
+            ]))->save();
+            $this->report->refresh();
+        });
+
         $this->asTenant(function (): void {
             $this->assertTrue(Gate::forUser($this->colleague)->allows('view', $this->report));
             $this->assertTrue(Gate::forUser($this->colleague)->allows('export', $this->report));
