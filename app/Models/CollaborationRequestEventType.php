@@ -9,6 +9,7 @@ namespace App\Models;
  * `commitment_cancelled` é quem assumiu a desistir do compromisso (aceite → indisponível,
  * com o motivo); `due_changed` é quem pede a alterar ou a retirar o prazo — não muda o
  * estado, e a nota é uma frase determinística com o prazo anterior e o novo.
+ * `moment_changed` (E14-3) é o mesmo para o momento (dia e horas): sem texto livre.
  */
 enum CollaborationRequestEventType: string
 {
@@ -24,6 +25,7 @@ enum CollaborationRequestEventType: string
     case FollowUp = 'follow_up';
     case CommitmentCancelled = 'commitment_cancelled';
     case DueChanged = 'due_changed';
+    case MomentChanged = 'moment_changed';
 
     public function label(): string
     {
@@ -40,6 +42,7 @@ enum CollaborationRequestEventType: string
             self::FollowUp => __('Nota de seguimento'),
             self::CommitmentCancelled => __('Compromisso cancelado'),
             self::DueChanged => __('Prazo alterado'),
+            self::MomentChanged => __('Momento alterado'),
         };
     }
 }

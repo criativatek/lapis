@@ -114,11 +114,14 @@ final class CollaborationRequestAccess
     /** Quem pede altera ou retira o prazo de um pedido que ainda não fechou. */
     public const CHANGE_DUE = 'change_due';
 
+    /** Quem pede define, altera ou retira o momento (dia e horas) de um pedido que ainda não fechou (E14-3). */
+    public const CHANGE_MOMENT = 'change_moment';
+
     /** @var list<string> */
     public const ACTIONS = [
         self::ACCEPT, self::UNAVAILABLE, self::PROPOSE_ALTERNATIVE, self::ANSWER, self::COMPLETE,
         self::ACCEPT_ALTERNATIVE, self::WITHDRAW, self::FOLLOW_UP, self::MARK_SENT, self::MARK_ANSWERED, self::MARK_COMPLETED,
-        self::CANCEL_COMMITMENT, self::CHANGE_DUE,
+        self::CANCEL_COMMITMENT, self::CHANGE_DUE, self::CHANGE_MOMENT,
     ];
 
     /**
@@ -193,6 +196,19 @@ final class CollaborationRequestAccess
             ->where('student_id', $student->getKey())
             ->orderBy('id')
             ->get();
+    }
+
+    /**
+     * Acompanha hoje este aluno, com a área «Educação Especial e Inclusão» concedida? É a
+     * condição para referir uma sessão de apoio sua ao concluir um pedido (E14-5).
+     */
+    public function accompaniesWithArea(User $user, int $studentId): bool
+    {
+        return $this->areaGranted() && Accompaniment::query()
+            ->current()
+            ->forProfessional($user)
+            ->where('student_id', $studentId)
+            ->exists();
     }
 
     public function mayRequestAbout(User $user, Student $student): bool
@@ -383,6 +399,7 @@ final class CollaborationRequestAccess
             // O prazo é de quem pede: altera-se ou retira-se enquanto o pedido não fechou.
             if (! $status->isClosed()) {
                 $actions[] = self::CHANGE_DUE;
+                $actions[] = self::CHANGE_MOMENT;
             }
 
             if (! in_array($status, [CollaborationRequestStatus::Completed, CollaborationRequestStatus::Withdrawn], true)) {
@@ -575,6 +592,58 @@ final class CollaborationRequestAccess
             ->count();
 
         return ['commitments' => $commitments, 'overdue_sent' => $overdueSent];
+    }
+
+    /**
+     * O CALENDÁRIO COMO INFORMAÇÃO DERIVADA (decisão E14-4): os pedidos que têm um lugar no
+     * calendário deste utilizador entre duas datas (inclusivas), lidos dos pedidos a cada
+     * pedido — nunca um acontecimento guardado, por isso nada fica duplicado nem desatualizado.
+     *
+     * - `commitments`: os compromissos que assumiu (`accepted`, `answered`) e em que ainda pode
+     *   agir (a mesma regra da pendência de `deadlineCounts`);
+     * - `own`: os pedidos DELE ainda abertos, com o contexto em vigor.
+     *
+     * O dia de cada um é o do MOMENTO (E14-3), se existir, e senão o do PRAZO; sem nenhum dos
+     * dois o pedido não tem lugar no calendário.
+     *
+     * @return array{commitments: \Illuminate\Database\Eloquent\Collection<int, CollaborationRequest>, own: \Illuminate\Database\Eloquent\Collection<int, CollaborationRequest>}
+     */
+    public function datedBetween(User $user, string $from, string $to): array
+    {
+        $inRange = fn (Builder $query) => $query->where(fn (Builder $dated) => $dated
+            ->where(fn (Builder $moment) => $moment
+                ->whereNotNull('moment_on')
+                ->whereDate('moment_on', '>=', $from)
+                ->whereDate('moment_on', '<=', $to))
+            ->orWhere(fn (Builder $due) => $due
+                ->whereNull('moment_on')
+                ->whereNotNull('due_on')
+                ->whereDate('due_on', '>=', $from)
+                ->whereDate('due_on', '<=', $to)));
+
+        $commitments = CollaborationRequest::query()
+            ->where('assignee_id', $user->getKey())
+            ->where('requester_id', '!=', $user->getKey())
+            ->whereIn('status', [CollaborationRequestStatus::Accepted->value, CollaborationRequestStatus::Answered->value])
+            ->where(fn (Builder $holds) => $holds
+                ->where('recipient_type', '!=', CollaborationRecipientType::Accompaniers->value)
+                ->orWhereExists($this->holdingAccompaniment($user)))
+            ->tap($inRange)
+            ->orderBy('id')
+            ->get();
+
+        $own = CollaborationRequest::query()
+            ->where('requester_id', $user->getKey())
+            ->whereNotIn('status', array_map(
+                fn (CollaborationRequestStatus $status): string => $status->value,
+                array_values(array_filter(CollaborationRequestStatus::cases(), fn (CollaborationRequestStatus $status): bool => $status->isClosed())),
+            ))
+            ->where($this->requesterContextHolds($user))
+            ->tap($inRange)
+            ->orderBy('id')
+            ->get();
+
+        return ['commitments' => $commitments, 'own' => $own];
     }
 
     // ------------------------------------------------------------ a responsabilidade

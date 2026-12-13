@@ -17,7 +17,9 @@ use App\Models\InstrumentStatus;
 use App\Models\Intervention;
 use App\Models\SchoolClass;
 use App\Models\Student;
+use App\Models\TimetableActivitySession;
 use App\Models\User;
+use App\Services\Accompaniment\CollaborationMomentSchedule;
 use App\Services\Accompaniment\CollaborationRequestReader;
 use App\Services\Interventions\AssessmentAdaptations;
 use App\Support\Accompaniment\CollaborationRequestAccess;
@@ -177,6 +179,12 @@ class CollaborationRequestController extends Controller
             ? $this->instrumentFor($request->query('elemento'), $user, $classes->where('ulid', $request->query('turma'))->values())
             : null;
         $today = $organization->today();
+        // O momento proposto (E14-3) é o dia do elemento, quando ainda não passou, com as horas
+        // da aula dessa turma nesse dia, se houver (o horário de quem pede, que a leciona).
+        $momentOn = $instrument !== null && $instrument->applied_on->toDateString() >= $today->toDateString()
+            ? $instrument->applied_on->toDateString()
+            : null;
+        $momentTime = $momentOn === null ? null : app(CollaborationMomentSchedule::class)->classTimeOn($instrument->schoolClass, $momentOn);
 
         return Inertia::render('collaboration/RequestForm', [
             'student' => ['ulid' => $student->ulid, 'identification' => $student->identificationLabel()],
@@ -200,6 +208,9 @@ class CollaborationRequestController extends Controller
                 'due_on' => $instrument !== null && $instrument->applied_on->toDateString() >= $today->toDateString()
                     ? $instrument->applied_on->toDateString()
                     : null,
+                'moment_on' => $momentOn,
+                'moment_starts_at' => $momentTime['starts_at'] ?? null,
+                'moment_ends_at' => $momentTime['ends_at'] ?? null,
             ],
             // O elemento de onde o pedido parte: só o título e a data, para quem pede se orientar.
             'instrument' => $instrument === null ? null : [
@@ -250,6 +261,7 @@ class CollaborationRequestController extends Controller
             'recipient_responsibility' => ['nullable', Rule::enum(AccompanimentResponsibility::class)],
             'external_recipient' => ['nullable', 'required_if:recipient_type,external', 'string', 'max:200'],
             'due_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:'.$organization->today()->toDateString()],
+            ...self::momentRules($organization->today()->toDateString()),
             'intervention_ulid' => ['nullable', 'string', 'max:26'],
             'instrument_ulid' => ['nullable', 'string', 'max:26'],
         ], [
@@ -257,6 +269,7 @@ class CollaborationRequestController extends Controller
                 ? __('Numa conta pessoal o pedido prepara-se para alguém de fora: a aplicação não o envia.')
                 : __('Escolha um membro da organização ou quem acompanha o aluno.'),
             'due_on.after_or_equal' => __('O prazo não pode ser anterior a hoje.'),
+            ...self::momentMessages(),
         ]);
 
         $context = $this->resolveContext((string) $validated['context'], $classes, $accompaniments);
@@ -310,6 +323,7 @@ class CollaborationRequestController extends Controller
             'observations' => $this->text($validated['observations'] ?? null),
             'strategies_tried' => $this->text($validated['strategies_tried'] ?? null),
             'due_on' => $validated['due_on'] ?? null,
+            'moment' => self::moment($validated),
             'recipient_type' => $type,
             'recipient' => $recipient,
             'recipient_responsibility' => $responsibility,
@@ -349,7 +363,10 @@ class CollaborationRequestController extends Controller
             'note' => ['nullable', 'string', 'max:2000'],
             'accompaniment' => ['nullable', 'string', 'max:26'],
             'due_on' => ['nullable', 'date_format:Y-m-d'],
-        ]);
+            ...self::momentRules(null),
+            'completed_on' => ['nullable', 'date_format:Y-m-d'],
+            'session' => ['nullable', 'string', 'max:26'],
+        ], self::momentMessages());
 
         Gate::authorize('act', [$collaborationRequest, (string) $validated['action']]);
 
@@ -375,13 +392,46 @@ class CollaborationRequestController extends Controller
             }
         }
 
-        $transition->apply($collaborationRequest, $user, (string) $validated['action'], $validated['note'] ?? null, $completedWith, $dueOn);
+        $completing = in_array($validated['action'], [CollaborationRequestAccess::COMPLETE, CollaborationRequestAccess::MARK_COMPLETED], true);
+        $completedOn = null;
+        $session = null;
+
+        if ($completing && ($validated['completed_on'] ?? null) !== null) {
+            $completedOn = CarbonImmutable::createFromFormat('!Y-m-d', (string) $validated['completed_on']);
+
+            // Não futura — o dia da organização (a ação volta a conferi-lo com a linha bloqueada).
+            if ($completedOn === null || $completedOn->toDateString() > $this->currentOrganization->get()->today()->toDateString()) {
+                throw ValidationException::withMessages(['completed_on' => __('A data em que a intervenção ocorreu não pode ser futura.')]);
+            }
+        }
+
+        if ($completing && ($validated['session'] ?? null) !== null) {
+            // Só se encontra uma sessão DO PRÓPRIO: qualquer outra responde como inexistente.
+            $session = TimetableActivitySession::query()->where('ulid', $validated['session'])->where('user_id', $user->getKey())->first();
+
+            if ($session === null) {
+                throw ValidationException::withMessages(['session' => __('A sessão de apoio indicada não existe.')]);
+            }
+        }
+
+        $transition->apply(
+            $collaborationRequest,
+            $user,
+            (string) $validated['action'],
+            $validated['note'] ?? null,
+            $completedWith,
+            $dueOn,
+            moment: $validated['action'] === CollaborationRequestAccess::CHANGE_MOMENT ? self::moment($validated) : null,
+            completedOn: $completedOn,
+            completedSession: $session,
+        );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => match ($validated['action']) {
             CollaborationRequestAccess::FOLLOW_UP => 'Nota de seguimento registada.',
             CollaborationRequestAccess::WITHDRAW => 'Pedido retirado.',
             CollaborationRequestAccess::CANCEL_COMMITMENT => 'Compromisso cancelado. Quem pediu vê o motivo no pedido.',
             CollaborationRequestAccess::CHANGE_DUE => $dueOn === null ? 'Prazo retirado.' : 'Prazo alterado.',
+            CollaborationRequestAccess::CHANGE_MOMENT => ($validated['moment_on'] ?? null) === null ? 'Momento retirado.' : 'Momento alterado.',
             default => 'Pedido atualizado.',
         }]);
 
@@ -509,6 +559,53 @@ class CollaborationRequestController extends Controller
         ]);
 
         return $designations === [] ? $base.'. ' : $base.': '.implode('; ', $designations).'. ';
+    }
+
+    /**
+     * O MOMENTO de um pedido (E14-3): o dia e, opcionalmente, o intervalo de horas — as duas
+     * horas juntas, e só com o dia. `$today` impõe «não anterior a hoje» (na criação; na
+     * alteração confere-o a ação, com a linha bloqueada).
+     *
+     * @return array<string, list<mixed>>
+     */
+    private static function momentRules(?string $today): array
+    {
+        return [
+            'moment_on' => ['nullable', 'date_format:Y-m-d', 'required_with:moment_starts_at,moment_ends_at', ...($today === null ? [] : ['after_or_equal:'.$today])],
+            'moment_starts_at' => ['nullable', 'date_format:H:i', 'required_with:moment_ends_at'],
+            'moment_ends_at' => ['nullable', 'date_format:H:i', 'required_with:moment_starts_at', 'after:moment_starts_at'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private static function momentMessages(): array
+    {
+        return [
+            'moment_on.after_or_equal' => (string) __('O momento não pode ser anterior a hoje.'),
+            'moment_on.required_with' => (string) __('Indique o dia do momento.'),
+            'moment_starts_at.required_with' => (string) __('Indique a hora de início.'),
+            'moment_ends_at.required_with' => (string) __('Indique a hora de fim.'),
+            'moment_ends_at.after' => (string) __('A hora de fim tem de ser depois da de início.'),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     * @return array{on: string, starts_at: string|null, ends_at: string|null}|null
+     */
+    private static function moment(array $validated): ?array
+    {
+        if (($validated['moment_on'] ?? null) === null) {
+            return null;
+        }
+
+        return [
+            'on' => (string) $validated['moment_on'],
+            'starts_at' => ($validated['moment_starts_at'] ?? null) === null ? null : (string) $validated['moment_starts_at'],
+            'ends_at' => ($validated['moment_ends_at'] ?? null) === null ? null : (string) $validated['moment_ends_at'],
+        ];
     }
 
     private function text(mixed $value): ?string

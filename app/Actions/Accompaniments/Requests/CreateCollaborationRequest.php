@@ -33,7 +33,7 @@ class CreateCollaborationRequest
     public function __construct(protected AuditLog $audit) {}
 
     /**
-     * @param  array{kind: CollaborationRequestKind, purpose: string, observations: ?string, strategies_tried: ?string, due_on: ?string, recipient_type: CollaborationRecipientType, recipient: ?User, recipient_responsibility: ?AccompanimentResponsibility, external_recipient: ?string, intervention: ?Intervention, instrument?: ?Instrument}  $data
+     * @param  array{kind: CollaborationRequestKind, purpose: string, observations: ?string, strategies_tried: ?string, due_on: ?string, recipient_type: CollaborationRecipientType, recipient: ?User, recipient_responsibility: ?AccompanimentResponsibility, external_recipient: ?string, intervention: ?Intervention, instrument?: ?Instrument, moment?: array{on: string, starts_at: string|null, ends_at: string|null}|null}  $data
      */
     public function create(Student $student, SchoolClass|Accompaniment $context, User $requester, array $data): CollaborationRequest
     {
@@ -59,6 +59,10 @@ class CreateCollaborationRequest
                 'observations' => $data['observations'],
                 'strategies_tried' => $data['strategies_tried'],
                 'due_on' => $data['due_on'],
+                // O momento (E14-3): o dia e, opcionalmente, as horas.
+                'moment_on' => $data['moment']['on'] ?? null,
+                'moment_starts_at' => $data['moment']['starts_at'] ?? null,
+                'moment_ends_at' => $data['moment']['ends_at'] ?? null,
                 'status' => $status,
                 'status_changed_at' => now(),
             ])->save();
@@ -87,6 +91,7 @@ class CreateCollaborationRequest
                     'context' => $context instanceof SchoolClass ? 'class' : 'accompaniment',
                     'student_id' => $student->getKey(),
                     'has_due_on' => $data['due_on'] !== null,
+                    'has_moment' => ($data['moment'] ?? null) !== null,
                     'from_measure' => $data['intervention'] !== null,
                     'from_instrument' => ($data['instrument'] ?? null) !== null,
                     'instrument_id' => ($data['instrument'] ?? null)?->getKey(),
