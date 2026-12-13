@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\DB;
  *    estratégias e a identificação do aluno, se foi ela a pedir; as notas dos eventos que
  *    escreveu) e fica o ESQUELETO: tipo, datas, estados, a sequência dos eventos. A outra parte
  *    fica com o que ela própria escreveu e lê «Conta encerrada» no lugar do nome.
+ *  - As ligações locais dos pedidos que ela fez (0.260.0) eliminam-se.
  *  - As preferências eliminam-se.
  *
  * @return array<string, int> contagens, para o registo da anonimização (nunca texto)
@@ -57,6 +58,12 @@ class ErasePersonalCollaboration
                 'updated_at' => now(),
             ]);
 
+            // A ligação local (0.260.0) dos pedidos que ela fez: só servia para os mostrar nos seus
+            // contextos de origem, e só a ela.
+            $links = DB::table('direct_collaboration_request_links')
+                ->whereIn('direct_collaboration_request_id', DB::table('direct_collaboration_requests')->where('requester_id', $id)->select('id'))
+                ->delete();
+
             $notes = DB::table('direct_collaboration_request_events')->where('actor_id', $id)->whereNotNull('note')->update(['note' => null]);
 
             DB::table('personal_collaboration_settings')->where('user_id', $id)->delete();
@@ -66,6 +73,7 @@ class ErasePersonalCollaboration
                 'invitations_deleted' => $invitations,
                 'blocks_deleted' => $blocks,
                 'request_texts_erased' => $texts,
+                'request_links_deleted' => $links,
                 'event_notes_erased' => $notes,
             ];
         });

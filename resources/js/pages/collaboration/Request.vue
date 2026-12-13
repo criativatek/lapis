@@ -208,6 +208,19 @@ useUnsavedForm(form, {
                         <template v-else>{{ request.instrument.label }}</template>
                     </dd>
                 </template>
+                <template v-if="request.origin">
+                    <dt class="text-muted-foreground">Ligado na sua conta a</dt>
+                    <dd data-testid="request-origin">
+                        {{ request.origin.student }}
+                        <template v-if="request.origin.measure"> · medida «{{ request.origin.measure }}»</template>
+                        <template v-if="request.origin.instrument">
+                            ·
+                            <Link v-if="request.origin.instrument.href" :href="request.origin.instrument.href" class="inline-flex min-h-11 items-center underline underline-offset-4">{{ request.origin.instrument.label }}</Link>
+                            <template v-else>{{ request.origin.instrument.label }}</template>
+                        </template>
+                        <span class="block text-xs text-muted-foreground">Só você vê esta ligação; o colega lê apenas o que está no pedido.</span>
+                    </dd>
+                </template>
                 <template v-if="request.completed_with">
                     <dt class="text-muted-foreground">Concretizado no acompanhamento</dt>
                     <dd>{{ request.completed_with }}</dd>

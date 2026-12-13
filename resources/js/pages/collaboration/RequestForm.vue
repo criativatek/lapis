@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { Head, Link, useForm } from '@inertiajs/vue3';
+import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
 import { computed } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import CollaborationRequestNotice from '@/components/accompaniment/CollaborationRequestNotice.vue';
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
+import DirectRequestPreview from '@/components/collaboration/DirectRequestPreview.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -28,6 +29,18 @@ import { useUnsavedForm } from '@/composables/useUnsavedForms';
  * O MOMENTO (E14-3), opcional, nos «Mais»: o dia e, se quiser, o intervalo de horas. A partir
  * de um elemento de avaliação o servidor propõe o dia do elemento e as horas da aula dessa
  * turma. Quem recebe vê, só para si, se tem aula ou apoio nesse momento.
+ *
+ * O DESTINATÁRIO (0.260.0) — só as opções aplicáveis, que o servidor decide:
+ *  - «Colega no Lapispro» (`colleague`, só numa conta pessoal, com a colaboração entre contas
+ *    ligada e a capacidade de iniciar): um dos colegas com quem colabora. O pedido é DIRETO, para
+ *    a conta do colega: viaja só a identificação mínima do aluno (proposta, editável e
+ *    retirável) e o que escrever — a pré-visualização mostra-o antes de enviar. A ligação ao
+ *    aluno, à medida e ao elemento fica só na sua conta. Botão «Enviar pedido». Sem colegas, a
+ *    opção diz como convidar.
+ *  - «Destinatário externo» (conta pessoal): texto livre; a aplicação prepara o texto e não
+ *    envia nada. Botão «Preparar pedido».
+ *  - «Destinatário institucional» (numa instituição): quem acompanha o aluno ou um membro.
+ *    Botão «Enviar pedido».
  */
 type Option = { value: string; label: string };
 
@@ -55,6 +68,15 @@ export type Props = {
     today: string;
     /** `accompaniment`: a organização tem a área «Educação Especial e Inclusão» — só então se mostram os seus separadores. */
     area: { organization: boolean; accompaniment?: boolean };
+    /** O destinatário «Colega no Lapispro» (0.260.0). Ausente quando não se aplica: o formulário fica como era. */
+    colleague?: {
+        relationships: { ulid: string; name: string; shared_institutions: { ulid: string; name: string }[] }[];
+        student_proposal: string;
+        student_label_max: number;
+        colleagues_href: string;
+        /** O dia de Lisboa: o envelope não pertence a nenhuma organização. */
+        today: string;
+    };
 };
 
 const props = defineProps<Props>();
@@ -62,7 +84,10 @@ const props = defineProps<Props>();
 const form = useForm({
     context: props.defaults.context ?? '',
     kind: props.defaults.kind ?? '',
-    recipient_type: props.personal ? 'external' : props.holders.length > 0 ? 'accompaniers' : 'member',
+    recipient_type: props.personal ? (props.colleague && props.colleague.relationships.length > 0 ? 'colleague' : 'external') : props.holders.length > 0 ? 'accompaniers' : 'member',
+    relationship: props.colleague?.relationships.length === 1 ? props.colleague.relationships[0].ulid : '',
+    with_student: true,
+    student_label: props.colleague?.student_proposal ?? '',
     recipient_id: '' as string | number,
     recipient_responsibility: '',
     external_recipient: '',
@@ -91,9 +116,33 @@ const reached = computed(() =>
 /** Só as responsabilidades que alguém (além de quem pede) detém hoje. */
 const heldResponsibilities = computed(() => props.responsibilities.filter((option) => props.holders.some((holder) => holder.responsibilities.includes(option.value))));
 
+const toColleague = computed(() => form.recipient_type === 'colleague');
+const chosenColleague = computed(() => props.colleague?.relationships.find((relationship) => relationship.ulid === form.relationship) ?? null);
+const kindLabel = computed(() => props.kinds.find((kind) => kind.value === form.kind)?.label ?? '—');
+/** «Enviar pedido» quando a aplicação o entrega (colega, membro, quem acompanha); «Preparar pedido» quando o envia por fora. */
+const submitLabel = computed(() => (form.recipient_type === 'external' ? 'Preparar pedido' : 'Enviar pedido'));
+
+/** O momento tal como o colega o vai ler (a mesma frase do servidor). */
+const momentLabel = computed(() => {
+    if (form.moment_on === '') {
+        return null;
+    }
+
+    const day = shortDate(form.moment_on);
+
+    return form.moment_starts_at !== '' && form.moment_ends_at !== '' ? `${day}, ${form.moment_starts_at}–${form.moment_ends_at}` : day;
+});
+
+/** Muda para a instituição em comum e abre o pedido interno (a preferência institucional). */
+function institutional(ulid: string): void {
+    router.post('/organizations/switch', { organization: ulid }, { onSuccess: () => router.visit('/colaboracao/pedidos/novo') });
+}
+
 function submit(): void {
-    form.transform((data) => ({
+    form.transform(({ with_student: withStudent, ...data }) => ({
         ...data,
+        relationship: data.recipient_type === 'colleague' ? data.relationship : null,
+        student_label: data.recipient_type === 'colleague' && withStudent && data.student_label.trim() !== '' ? data.student_label.trim() : null,
         recipient_id: data.recipient_type === 'member' ? data.recipient_id : null,
         recipient_responsibility: data.recipient_type === 'accompaniers' && data.recipient_responsibility !== '' ? data.recipient_responsibility : null,
         external_recipient: data.recipient_type === 'external' ? data.external_recipient : null,
@@ -149,21 +198,92 @@ useUnsavedForm(form, { label: 'Pedido de colaboração', submit });
                 <InputError :message="form.errors.kind" />
             </fieldset>
 
-            <fieldset v-if="personal" class="grid gap-2">
+            <fieldset v-if="personal" class="space-y-3" data-testid="request-recipient">
                 <legend class="text-sm font-medium">Para quem</legend>
-                <input
-                    id="request-external"
-                    v-model="form.external_recipient"
-                    type="text"
-                    maxlength="200"
-                    required
-                    aria-label="Para quem"
-                    placeholder="Por exemplo: a professora de Educação Especial da escola"
-                    class="h-11 rounded-md border border-border bg-transparent px-3 text-sm"
-                    data-testid="request-external"
-                />
-                <p class="text-xs text-muted-foreground">Fica só consigo. A aplicação não envia o pedido: prepara o texto para o enviar por fora.</p>
-                <InputError :message="form.errors.external_recipient ?? form.errors.recipient_type" />
+                <div v-if="colleague" class="grid gap-2 sm:grid-cols-2">
+                    <label class="flex min-h-11 items-center gap-3 rounded-md border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                        <input v-model="form.recipient_type" type="radio" name="recipient_type" value="colleague" class="size-5" data-testid="recipient-colleague" />
+                        Colega no Lapispro
+                    </label>
+                    <label class="flex min-h-11 items-center gap-3 rounded-md border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+                        <input v-model="form.recipient_type" type="radio" name="recipient_type" value="external" class="size-5" data-testid="recipient-external" />
+                        Destinatário externo
+                    </label>
+                </div>
+
+                <template v-if="colleague && toColleague">
+                    <p v-if="colleague.relationships.length === 0" class="rounded-md border border-border bg-muted/40 px-3 py-2 text-sm" data-testid="no-colleagues">
+                        Ainda não colabora diretamente com nenhum colega no Lapispro. Convide-o em
+                        <Link :href="colleague.colleagues_href" class="underline underline-offset-4">«Colegas»</Link>; depois de ele aceitar, pode enviar-lhe pedidos daqui.
+                    </p>
+                    <div v-else class="grid gap-2">
+                        <Label for="request-relationship">Colega</Label>
+                        <NativeSelect id="request-relationship" v-model="form.relationship" class="h-11" required data-testid="request-relationship">
+                            <option value="" disabled>Escolha um colega</option>
+                            <option v-for="relationship in colleague.relationships" :key="relationship.ulid" :value="relationship.ulid">{{ relationship.name }}</option>
+                        </NativeSelect>
+                        <p class="text-xs text-muted-foreground">O pedido chega à conta do colega, que o recebe na sua «Colaboração». Só lê o que estiver na pré-visualização abaixo.</p>
+                        <InputError :message="form.errors.relationship" />
+                    </div>
+
+                    <div
+                        v-if="chosenColleague && chosenColleague.shared_institutions.length > 0"
+                        class="space-y-2 rounded-md border border-blue-300 bg-blue-50 px-3 py-2 text-sm text-blue-950 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-100"
+                        role="note"
+                        data-testid="institutional-preference"
+                    >
+                        <p>
+                            Você e {{ chosenColleague.name }} são membros de {{ chosenColleague.shared_institutions.map((organization) => `«${organization.name}»`).join(', ') }}. Se o pedido é sobre o trabalho dessa escola, prefira o pedido da
+                            instituição.
+                        </p>
+                        <div class="flex flex-wrap gap-2">
+                            <Button v-for="organization in chosenColleague.shared_institutions" :key="organization.ulid" type="button" variant="outline" class="min-h-11" @click="institutional(organization.ulid)">
+                                Fazer o pedido em «{{ organization.name }}»
+                            </Button>
+                        </div>
+                    </div>
+
+                    <fieldset v-if="colleague.relationships.length > 0" class="space-y-2" data-testid="request-student-label">
+                        <legend class="text-sm font-medium">Identificação do aluno que o colega vai ler</legend>
+                        <label class="flex min-h-11 items-center gap-3 text-sm">
+                            <input v-model="form.with_student" type="checkbox" class="size-5" data-testid="request-with-student" />
+                            Identificar o aluno no pedido
+                        </label>
+                        <template v-if="form.with_student">
+                            <input
+                                id="request-student-label"
+                                v-model="form.student_label"
+                                type="text"
+                                :maxlength="colleague.student_label_max"
+                                aria-label="Identificação do aluno que o colega vai ler"
+                                placeholder="Por exemplo: A. B. · 7.º B"
+                                class="h-11 w-full rounded-md border border-border bg-transparent px-3 text-sm"
+                                data-testid="request-student-label-input"
+                            />
+                            <p class="text-xs text-muted-foreground">
+                                Proposta: as iniciais e a turma. Use só o mínimo — pode reduzi-la, trocá-la por uma referência combinada entre os dois, ou retirá-la. Nunca o nome completo, o número de processo, a data de nascimento ou contactos.
+                            </p>
+                        </template>
+                        <InputError :message="form.errors.student_label" />
+                    </fieldset>
+                </template>
+
+                <template v-if="form.recipient_type === 'external'">
+                    <input
+                        id="request-external"
+                        v-model="form.external_recipient"
+                        type="text"
+                        maxlength="200"
+                        required
+                        aria-label="Para quem"
+                        placeholder="Por exemplo: a professora de Educação Especial da escola"
+                        class="h-11 rounded-md border border-border bg-transparent px-3 text-sm"
+                        data-testid="request-external"
+                    />
+                    <p class="text-xs text-muted-foreground">Fica só consigo. A aplicação não envia o pedido: prepara o texto para o enviar por fora.</p>
+                    <InputError :message="form.errors.external_recipient" />
+                </template>
+                <InputError :message="form.errors.recipient_type" />
             </fieldset>
 
             <fieldset v-else class="space-y-3">
@@ -261,11 +381,23 @@ useUnsavedForm(form, { label: 'Pedido de colaboração', submit });
                 </div>
             </details>
 
+            <DirectRequestPreview
+                v-if="colleague && toColleague && colleague.relationships.length > 0"
+                :colleague="chosenColleague?.name ?? null"
+                :kind-label="kindLabel"
+                :student-label="form.with_student ? form.student_label : null"
+                :purpose="form.purpose"
+                :observations="form.observations"
+                :strategies-tried="form.strategies_tried"
+                :due-on="form.due_on"
+                :moment-label="momentLabel"
+            />
+
             <InputError :message="form.errors.intervention_ulid" />
             <InputError :message="form.errors.instrument_ulid" />
 
             <div class="flex flex-wrap gap-2">
-                <Button type="submit" class="min-h-11" :disabled="form.processing" data-testid="request-submit">{{ personal ? 'Preparar pedido' : 'Enviar pedido' }}</Button>
+                <Button type="submit" class="min-h-11" :disabled="form.processing || (toColleague && (colleague?.relationships.length ?? 0) === 0)" data-testid="request-submit">{{ submitLabel }}</Button>
                 <Button as-child variant="ghost" class="min-h-11"><Link href="/colaboracao/pedidos">Cancelar</Link></Button>
             </div>
         </form>

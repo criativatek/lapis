@@ -5,6 +5,7 @@ namespace App\Services\Accompaniment;
 use App\Models\CollaborationRequest;
 use App\Models\Instrument;
 use App\Models\User;
+use App\Services\Collaboration\DirectCollaborationOrigins;
 use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Entitlements\Entitlements;
 
@@ -26,18 +27,22 @@ use App\Support\Entitlements\Entitlements;
  * o que é de quem vê: a etiqueta do estado, a fase e a ligação — nunca texto livre, nunca os
  * pedidos de outros.
  *
- * Duas consultas, qualquer que seja o tamanho da turma.
+ * Os PEDIDOS DIRETOS a colegas noutra conta (0.260.0) ligados a este elemento entram na mesma
+ * lista, com o nome do colega (DirectCollaborationOrigins; só com a chave ligada).
+ *
+ * Duas consultas (três com a chave), qualquer que seja o tamanho da turma.
  */
 final class ElementCollaboration
 {
     public function __construct(
         private readonly Entitlements $entitlements,
         private readonly CollaborationRequestAccess $access,
+        private readonly DirectCollaborationOrigins $direct,
     ) {}
 
     /**
      * @param  list<array{enrollment_id: int, student_id: int, student_ulid: string}>  $students  as linhas do aviso (alunos com adaptações individuais)
-     * @return array<int, array{request_href: string|null, requests: list<array{href: string, status_label: string, phase: string}>}> por id de inscrição; só os alunos com algo a mostrar
+     * @return array<int, array{request_href: string|null, requests: list<array{href: string, status_label: string, phase: string, counterpart?: string}>}> por id de inscrição; só os alunos com algo a mostrar
      */
     public function forElement(Instrument $instrument, User $user, array $students): array
     {
@@ -56,22 +61,36 @@ final class ElementCollaboration
             ->get(['id', 'ulid', 'student_id', 'status'])
             ->groupBy('student_id');
 
+        // Os pedidos DIRETOS a colegas (0.260.0) que quem vê fez a partir deste elemento — pela
+        // ligação local, na organização em uso. Sem a chave, nenhum (e nenhuma consulta).
+        $direct = $this->direct->forInstrument($user, $instrument, array_column($students, 'student_id'));
+
         $byEnrollment = [];
 
         foreach ($students as $student) {
             $requests = $own->get($student['student_id'], collect());
-            $hasOpen = $requests->contains(fn (CollaborationRequest $request): bool => ! $request->status->isClosed());
+            $directRows = $direct[$student['student_id']] ?? [];
+            $hasOpen = $requests->contains(fn (CollaborationRequest $request): bool => ! $request->status->isClosed())
+                || array_filter($directRows, fn (array $row): bool => ! in_array($row['phase'], ['completed', 'closed'], true)) !== [];
 
             $entry = [
                 // Com um pedido seu ainda aberto, a ligação para pedir dá lugar a «Ver pedido».
                 'request_href' => $mayRequest && ! $hasOpen
                     ? route('collaboration.requests.create', ['student' => $student['student_ulid'], 'turma' => $class->ulid, 'elemento' => $instrument->ulid])
                     : null,
-                'requests' => array_values($requests->map(fn (CollaborationRequest $request): array => [
-                    'href' => route('collaboration.requests.show', $request->ulid),
-                    'status_label' => $request->status->label(),
-                    'phase' => $request->status->phase(),
-                ])->all()),
+                'requests' => [
+                    ...array_values($requests->map(fn (CollaborationRequest $request): array => [
+                        'href' => route('collaboration.requests.show', $request->ulid),
+                        'status_label' => $request->status->label(),
+                        'phase' => $request->status->phase(),
+                    ])->all()),
+                    ...array_map(fn (array $row): array => [
+                        'href' => $row['href'],
+                        'status_label' => $row['status_label'],
+                        'phase' => $row['phase'],
+                        'counterpart' => $row['counterpart'],
+                    ], $directRows),
+                ],
             ];
 
             if ($entry['request_href'] !== null || $entry['requests'] !== []) {

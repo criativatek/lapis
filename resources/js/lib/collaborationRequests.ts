@@ -123,6 +123,29 @@ export type RequestDetail = {
     student_label?: string | null;
     /** A relação de colaboração terminou (ou uma das contas foi encerrada): o pedido fica como história. */
     relationship_ended?: boolean;
+    /**
+     * De onde partiu um pedido direto (0.260.0, a ligação local): SÓ para quem o fez, na organização
+     * onde o ligou. Quem recebe nunca o recebe.
+     */
+    origin?: DirectRequestOrigin | null;
+};
+
+export type DirectRequestOrigin = {
+    student: string;
+    measure: string | null;
+    instrument: { label: string; href: string | null } | null;
+};
+
+/**
+ * Um pedido direto a um colega, visto do contexto de onde partiu (0.260.0): a ficha e a
+ * «Evolução do aluno», a medida. Só o tipo, o estado, a fase, o colega e a ligação.
+ */
+export type LinkedDirectRequest = {
+    href: string;
+    kind_label: string;
+    status_label: string;
+    phase: RequestPhase;
+    counterpart: string;
 };
 
 /**

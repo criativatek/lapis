@@ -25,6 +25,36 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.260.0] — 2026-12-13
+
+> **Colaboração entre contas nos contextos de origem.** Ao pedir colaboração a partir de um aluno, o mesmo formulário
+> passa a oferecer um colega no Lapispro ao lado do destinatário externo. Migração aditiva
+> `2027_01_30_000100_link_direct_collaboration_requests_to_contexts` (não escreve em dados existentes); exportação
+> **v49**. Atrás da chave da colaboração entre contas: com ela desligada, nada muda.
+
+### Acrescentado
+
+- **«Para quem» com colega no Lapispro.** No formulário de pedido sobre um aluno, numa conta pessoal Pro, escolhe-se
+  entre **Colega no Lapispro** (entre os colegas com quem colabora) e **Destinatário externo** (como antes). O botão
+  diz o que acontece: «Enviar pedido» ao colega, «Preparar pedido» para enviar por fora. Sem colegas, a opção explica
+  como convidar. Numa instituição ficam os destinatários institucionais, como antes.
+- **Pedido composto do contexto e revisto antes de enviar:** a identificação mínima do aluno é proposta (iniciais e
+  turma), editável e retirável; a finalidade, o tipo, o prazo e o momento vêm do contexto (a partir de um elemento de
+  avaliação: as adaptações com a referência legal, o dia e as horas da aula). A pré-visualização mostra o que o colega
+  vai ler.
+- **Pontos de entrada:** «Evolução do aluno», ficha do aluno acompanhado, medidas do acompanhamento, aviso de
+  adaptações de um elemento de avaliação e a área «Colaboração» («Pedido sobre um aluno»).
+- **Estado nos contextos de origem:** quem pediu vê o estado dos pedidos a colegas no aviso de adaptações do
+  elemento, na «Evolução do aluno», na ficha do aluno acompanhado e na medida; na página do pedido, a que aluno,
+  medida e elemento o ligou. Essa ligação fica só na sua conta; o colega nunca a vê.
+- **Momento nos pedidos a colegas:** o dia e as horas; o compromisso entra no calendário e no Painel de quem o
+  assumiu, e só quem recebe vê, do seu próprio horário, se tem aula ou apoio nesse momento.
+
+### Alterado
+
+- Exportação pessoal **v49**: os pedidos diretos levam o momento. A ligação ao aluno, à medida e ao elemento não
+  viaja.
+
 ## [0.257.0] — 2026-12-13
 
 > **Acabamentos das medidas e adaptações** (questões menores que ficaram da 0.255.0). Sem migrações; o esquema de

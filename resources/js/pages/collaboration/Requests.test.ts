@@ -139,11 +139,13 @@ describe('collaboration/Requests', () => {
         expect(pro.find('[data-testid="collaboration-sections"]').exists()).toBe(true);
         expect(pro.findAll('[data-testid="request-tabs"] a').map((link) => link.text())).toEqual(['Recebidos', 'Enviados']);
         expect(pro.get('[data-testid="new-direct-request"]').attributes('href')).toBe('/colaboracao/diretos/novo');
-        expect(pro.get('[data-testid="new-request"]').text()).toBe('Preparar pedido externo');
+        // 0.260.0: o formulário a partir de um aluno oferece o colega e o destinatário externo.
+        expect(pro.get('[data-testid="new-request"]').text()).toBe('Pedido sobre um aluno');
         expect(pro.text()).toContain('Sem aluno associado');
 
         const base = mount(Requests, { props: props({ personal: true, direct: { canInitiate: false } }) });
         expect(base.find('[data-testid="new-direct-request"]').exists()).toBe(false);
+        expect(base.get('[data-testid="new-request"]').text()).toBe('Preparar pedido externo');
 
         const off = mount(Requests, { props: props({ personal: true, tab: 'sent' }) });
         expect(off.find('[data-testid="collaboration-sections"]').exists()).toBe(false);

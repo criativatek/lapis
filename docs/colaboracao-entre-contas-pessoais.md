@@ -341,3 +341,73 @@ proteção dos dados, esta mensagem não inclui o conteúdo. Pode desligar estes
 
 **Não implementado nesta versão:** a denúncia (secção 8), a referência local (secção 3, ponto 2) e a capacidade de
 ensaio para a ativação faseada (secção 9, ponto 6).
+
+## Integração nos contextos (0.260.0)
+
+Decisão de 2026-12-13: ao pedir colaboração a partir da ficha de um aluno, «Para quem» só aceitava texto livre (o
+pedido externo preparado). A colaboração direta passa a estar **nos pontos de entrada contextuais que já existiam**,
+sem um circuito paralelo: o formulário de pedido sobre um aluno, o seu controlador e as suas permissões são os de
+sempre; o pedido a um colega é o pedido direto de sempre (o envelope, os gestos, a página, os avisos).
+
+**O destinatário, no mesmo formulário.** Só aparecem as opções aplicáveis:
+
+| Opção | Quando aparece | O que acontece | Botão |
+|---|---|---|---|
+| **Colega no Lapispro** | A trabalhar na **conta pessoal**, com a chave ligada e `collaboration_initiate` na conta pessoal (Pro) | Pedido direto a um dos colegas com quem tem uma relação em vigor; sem nenhuma, a opção diz como convidar (ligação para «Colegas») e não envia | «Enviar pedido» |
+| **Destinatário externo** | Na conta pessoal (como antes) | Texto livre; a aplicação prepara o texto e não envia nada | «Preparar pedido» |
+| **Destinatário institucional** | Numa instituição (como antes) | Quem acompanha o aluno (por responsabilidade) ou um membro | «Enviar pedido» |
+
+Com a chave desligada — ou numa conta Base, que recebe e responde mas não inicia — a opção «Colega» não existe e o
+formulário fica exatamente como era. **Numa instituição não há a opção «Colega»**: a preferência institucional
+(secção 2) aplica-se no próprio formulário; a colaboração direta faz-se a partir da conta pessoal, sobre o trabalho
+que lá se tem. Na lista «Colaboração» de uma conta pessoal Pro, o botão que abre este formulário passa a chamar-se
+«Pedido sobre um aluno» (o pedido sem aluno continua em «Pedido a um colega»).
+
+**Pontos de entrada** (todos já abriam o formulário com o contexto; todos recebem agora a opção «Colega» quando
+se aplica): a «Evolução do aluno» (a ficha do aluno da turma), a ficha do aluno acompanhado (EE/Inclusão), as
+medidas do acompanhamento (Estratégias e Medidas), o aviso de adaptações de um elemento de avaliação e a área
+«Colaboração» («Pedido sobre um aluno» → escolher o aluno). As permissões de cada um não mudaram.
+
+**O que o colega lê — composto do contexto e revisto antes de enviar.** A identificação mínima do aluno é
+**proposta** (as iniciais — ou o pseudónimo — e a turma), editável e retirável; a finalidade, o tipo, o prazo e o
+momento vêm do contexto como já vinham (a partir de um elemento de avaliação: o título, a data e as designações das
+adaptações com a sua referência legal; o dia do elemento e as horas da aula). A pré-visualização «O que … vai ler» é
+a do formulário direto, reutilizada. Nada mais do aluno viaja.
+
+**A referência local (secção 3, ponto 2), do lado de quem pede.** `direct_collaboration_request_links` liga o pedido
+direto ao aluno, à medida e ao elemento de avaliação de onde partiu — **dentro da organização de quem pede**
+(`organization_id`, âmbito por organização), uma linha por pedido. O envelope continua sem `organization_id` e sem
+chaves para dados de organizações. Só quem pediu a lê, e só nessa organização: noutra organização (por exemplo, a
+trabalhar numa instituição) a página do pedido não mostra a origem. Quem recebe nunca a lê. A medida e o elemento
+são `nullOnDelete` (apagá-los não é bloqueado por um pedido); o aluno é obrigatório. O encerramento da conta de quem
+pediu elimina as suas ligações. A associação do lado de quem recebe (secção 4, «quem recebe associa, ou não»)
+continua por fazer.
+
+**Acompanhamento nos contextos de origem.** Para quem pediu: no aviso de adaptações do elemento (ao lado dos
+pedidos internos, com o nome do colega; com um pedido aberto, «Pedir colaboração» dá lugar a «Ver pedido»), na
+«Evolução do aluno», na ficha do aluno acompanhado e em cada medida do acompanhamento — só o tipo, o estado, a fase,
+o colega e a ligação. Na página do pedido, «Ligado na sua conta a» (o aluno, a medida, o elemento). Notificações
+como antes: a contagem na entrada «Colaboração» e os avisos por email sem conteúdo, segundo as preferências.
+
+**O momento e o aviso de horário.** O envelope ganhou o momento (o dia e, se indicado, o intervalo de horas;
+CHECK em MySQL), escrito por quem pede e lido pelas duas partes. Quem **recebe** vê, só para si, se tem aula ou
+apoio nesse momento — calculado do **seu** horário, na organização em que está a trabalhar; quem pede nunca o vê,
+e nenhum horário passa de uma conta para a outra. O compromisso de quem assumiu (aceite ou respondido) e os pedidos
+abertos de quem pede entram no calendário e no Painel como informação derivada, com as etiquetas de sempre
+(«Colaboração: compromisso», «Momento de pedido», «Prazo de pedido») e sem aluno nem texto — só a trabalhar na
+conta pessoal, como a lista. O momento de um pedido direto não se altera depois de enviar (nos pedidos internos
+altera-se; aqui fica para uma decisão).
+
+**Migração** `2027_01_30_000100_link_direct_collaboration_requests_to_contexts`: aditiva — três colunas nulas no
+envelope e uma tabela nova; **não escreve em dados existentes**; idempotente; a reversão recusa-se com momentos ou
+ligações gravados. **Exportação v49:** o momento viaja na coleção `direct_collaboration_requests`; a ligação local
+não (como as ligações dos pedidos internos a uma medida ou a um elemento).
+
+**Por decidir** (propostas, não implementadas):
+
+- Alterar o momento de um pedido direto depois de enviado (como `change_moment` nos pedidos internos), com o evento
+  `moment_changed` na lista fechada dos eventos diretos.
+- A opção «Colega» a partir de uma instituição, para colegas que não são membros dela (hoje: só na conta pessoal).
+- Mostrar os pedidos diretos ligados também nas medidas de turma (hoje: as medidas do acompanhamento, que são as que
+  têm «Pedir colaboração»).
+- A associação, por quem recebe, do pedido a um aluno seu (a referência local do lado de quem recebe).

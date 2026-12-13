@@ -77,7 +77,7 @@ function emptyDescription(): string {
                     <Link href="/colaboracao/diretos/novo" data-testid="new-direct-request">Pedido a um colega</Link>
                 </Button>
                 <Button v-if="canCreate" as-child :variant="direct?.canInitiate ? 'outline' : 'default'" class="min-h-11">
-                    <Link href="/colaboracao/pedidos/novo" data-testid="new-request">{{ direct ? 'Preparar pedido externo' : 'Novo pedido' }}</Link>
+                    <Link href="/colaboracao/pedidos/novo" data-testid="new-request">{{ direct?.canInitiate ? 'Pedido sobre um aluno' : direct ? 'Preparar pedido externo' : 'Novo pedido' }}</Link>
                 </Button>
             </template>
         </PageHeader>

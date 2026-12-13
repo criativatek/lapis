@@ -2514,7 +2514,7 @@ email sai, e as tabelas existem vazias.
   alunos de nenhuma organização.
 - **O mesmo mecanismo.** Os tipos, os estados e os eventos são os dos pedidos internos (com um valor novo de evento,
   `student_changed`, que nunca aparece num pedido interno nem no seu restauro), os gestos os de um pedido a um membro
-  nomeado (sem responsabilidade competente, sem momento nem aviso de horário) e as páginas as mesmas: a lista
+  nomeado (sem responsabilidade competente; o momento e o aviso de horário chegaram na 0.260.0) e as páginas as mesmas: a lista
   «Colaboração» e a página do pedido. Numa conta pessoal, com a chave ligada, a entrada ganha os separadores
   «Pedidos» e «Colegas».
 - **O aluno é opcional.** Quando existe, é só a **identificação mínima** que quem pede escreveu (`student_label`,
@@ -2528,6 +2528,20 @@ email sai, e as tabelas existem vazias.
   preferências, e apaga o texto que ela escreveu nos envelopes (fica o esqueleto). A exportação pessoal (esquema
   **v47**) leva os pedidos diretos em que participou, como registo só de leitura — o restauro não os recria.
   `collaboration:sweep-invitations` (diário) expira os convites ao fim de 14 dias e elimina-os 30 dias depois.
+- **Nos contextos de origem (0.260.0).** O formulário de pedido a partir de um aluno
+  (`collaboration/RequestForm`, as mesmas rotas `alunos/{student}/pedidos…`) ganha, a trabalhar na conta pessoal com a
+  chave ligada e `collaboration_initiate`, o destinatário **«Colega no Lapispro»** ao lado do **externo**; numa
+  instituição ficam os destinatários institucionais. O pedido a um colega é o pedido direto de sempre, composto do
+  contexto (identificação mínima proposta, editável e retirável; finalidade, tipo, prazo e **momento**), com a
+  pré-visualização do que o colega lê. A **ligação local** (`direct_collaboration_request_links`: `organization_id`,
+  o pedido, `student_id`, `intervention_id` e `instrument_id` nulos) vive só na organização de quem pede e só ele a
+  lê — nos contextos de origem (aviso de adaptações do elemento, «Evolução do aluno», ficha do aluno acompanhado,
+  medidas do acompanhamento) e na página do pedido. O envelope ganhou o **momento** (`moment_on`,
+  `moment_starts_at`, `moment_ends_at`, CHECK em MySQL): o compromisso de quem assumiu e os pedidos abertos de quem
+  pede entram no calendário e no Painel (informação derivada, só na conta pessoal), e o **aviso de horário** é só
+  do destinatário, do seu horário. Migração aditiva `2027_01_30_000100_link_direct_collaboration_requests_to_contexts`
+  (não escreve em dados existentes; a reversão recusa-se com dados). Exportação **v49**: o momento viaja; a ligação
+  local não.
 
 **Rotas.** `/colaboracao/pedidos` (lista), `pedidos/novo` (escolher o aluno), `alunos/{student}/pedidos/novo` e
 `alunos/{student}/pedidos` (criar), `pedidos/{collaborationRequest}` (ler) e `pedidos/{collaborationRequest}/eventos`
