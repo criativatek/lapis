@@ -8,7 +8,9 @@ describe('PersonalCollaborationDataNotice', () => {
             props: { text: 'Comunique apenas os dados necessários.' },
         });
 
-        const note = wrapper.get('[data-testid="personal-collaboration-data-notice"]');
+        const note = wrapper.get(
+            '[data-testid="personal-collaboration-data-notice"]',
+        );
         expect(note.text()).toBe('Comunique apenas os dados necessários.');
         expect(note.attributes('role')).toBe('note');
     });

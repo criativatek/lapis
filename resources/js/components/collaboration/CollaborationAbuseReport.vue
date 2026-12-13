@@ -49,11 +49,16 @@ function submit(): void {
         >
             <p class="text-sm">
                 A denúncia chega ao suporte do Lapispro como um pedido de
-                suporte, com uma referência {{ subject === 'invitation' ? 'deste convite' : 'deste pedido' }}
+                suporte, com uma referência
+                {{
+                    subject === 'invitation' ? 'deste convite' : 'deste pedido'
+                }}
                 — nunca o seu conteúdo. Pode acompanhá-la em «Suporte».
             </p>
             <div class="grid gap-1">
-                <Label for="abuse-report-note">O que aconteceu (opcional)</Label>
+                <Label for="abuse-report-note"
+                    >O que aconteceu (opcional)</Label
+                >
                 <textarea
                     id="abuse-report-note"
                     v-model="form.note"
@@ -63,8 +68,10 @@ function submit(): void {
                     data-testid="abuse-report-note"
                 />
                 <p class="text-xs text-muted-foreground">
-                    Não copie o conteúdo {{ subject === 'invitation' ? 'do convite' : 'do pedido' }}
-                    nem dados de alunos: o suporte não precisa deles para analisar a denúncia.
+                    Não copie o conteúdo
+                    {{ subject === 'invitation' ? 'do convite' : 'do pedido' }}
+                    nem dados de alunos: o suporte não precisa deles para
+                    analisar a denúncia.
                 </p>
                 <InputError :message="form.errors.note" />
             </div>
@@ -77,7 +84,13 @@ function submit(): void {
                     data-testid="abuse-report-submit"
                     >Enviar a denúncia</Button
                 >
-                <Button type="button" variant="ghost" class="min-h-11" @click="open = false">Cancelar</Button>
+                <Button
+                    type="button"
+                    variant="ghost"
+                    class="min-h-11"
+                    @click="open = false"
+                    >Cancelar</Button
+                >
             </div>
         </form>
     </div>
