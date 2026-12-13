@@ -894,6 +894,17 @@ questões de 5.4:
   aberto (5.4).
 - **Histórico, nota de alteração e descarte** da versão em preparação, e a lista
   das turmas que usam o perfil, com a ligação à pré-visualização de impacto.
+- **Mudar o perfil na página da turma (0.256.0).** *Aplicado* sobre os
+  mecanismos existentes, sem migrações: uma só lista para associar e para mudar,
+  com os perfis disponíveis do ano letivo da turma (a disciplina da turma
+  primeiro, depois as outras) e os da disciplina da turma noutros anos, cada um
+  com disciplina, versão e escala, e a versão atual identificada. Sem
+  classificações, a troca é direta e auditada; com classificações, segue para a
+  migração com impacto por aluno e motivo obrigatório, que preserva as decisões
+  confirmadas e os momentos guardados. Só quem pode aplicar uma versão nova
+  (9.5) muda o perfil. Um perfil de outra disciplina usa outros domínios: a
+  página avisa que os elementos da turma deixam de contar até serem associados
+  aos novos domínios; nada é apagado e voltar ao perfil anterior repõe-nos.
 
 ### 5.4 Questões para futura especificação — Por decidir
 

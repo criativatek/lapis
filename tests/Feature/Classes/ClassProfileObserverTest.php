@@ -4,8 +4,12 @@ namespace Tests\Feature\Classes;
 
 use App\Models\ClassProfileMigration;
 use App\Models\OrganizationType;
+use App\Models\Scale;
 use App\Models\SchoolClass;
+use App\Models\Subject;
 use App\Models\User;
+use App\Services\Assessment\ActivateProfileVersion;
+use App\Services\Assessment\ProfileBuilder;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
@@ -160,5 +164,30 @@ class ClassProfileObserverTest extends TestCase
             $this->assertFalse(Gate::forUser($coTeacher)->allows('applyProfileVersion', $loaded));
             $this->assertFalse(Gate::forUser($observerOwner)->allows('applyProfileVersion', $loaded));
         });
+    }
+
+    #[Test]
+    public function a_co_teacher_is_not_offered_the_profile_change_and_cannot_switch_to_another_subjects_profile(): void
+    {
+        ['class' => $class] = $this->percentageClassWithProposals();
+        $coTeacher = $this->member($class, 'co_teacher');
+        $target = $this->inTenant(fn () => Subject::factory()->recycle($this->teacher->personalOrganization())->create(['name' => 'Francês']));
+        $versionId = $this->inTenant(function () use ($class, $target): int {
+            $profile = app(ProfileBuilder::class)->create(
+                ['name' => 'Oral', 'academic_year_id' => $class->academic_year_id, 'subject_id' => $target->id],
+                Scale::where('name', 'Escala 1 a 5')->firstOrFail()->id,
+                $class->profileVersion->domains()->with('domain')->get()
+                    ->map(fn ($profileDomain): array => ['name' => (string) $profileDomain->domain->name, 'weight' => (float) $profileDomain->weight_percent])->values()->all(),
+                ['7.º'],
+            );
+
+            return (int) app(ActivateProfileVersion::class)->activate($profile->refresh()->draftVersion(), $this->teacher)->id;
+        });
+
+        $this->as($coTeacher)->get("/classes/{$class->ulid}")->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('schoolClass.can_apply_profile', false));
+        $this->as($coTeacher)->put("/classes/{$class->ulid}/profile", ['assessment_profile_version_id' => $versionId])->assertForbidden();
+
+        $this->assertSame($this->percentageVersion->id, SchoolClass::withoutGlobalScopes()->find($class->id)->assessment_profile_version_id);
     }
 }

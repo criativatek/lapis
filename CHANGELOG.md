@@ -25,6 +25,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.256.0] — 2026-12-13
+
+> **Mudar o perfil de avaliação na página da turma (E10).** Sem migrações e sem alterações ao backup; reutiliza a troca
+> direta e a migração de perfil que já existiam. Substitui a PR #170.
+
+### Adicionado
+
+- **«Mudar de perfil»** na página da turma, por baixo de «Avaliada por», para quem pode aplicar uma versão nova à turma
+  (o professor titular). Sem classificações, a troca é direta e fica auditada; com classificações, segue para «Migrar
+  perfil», com o impacto por aluno e o motivo obrigatório. As decisões confirmadas, os momentos guardados e os
+  relatórios não mudam.
+- Ao escolher um perfil de outra disciplina, uma nota explica que os elementos de avaliação da turma estão associados
+  aos domínios da disciplina da turma e deixam de contar para as propostas até serem associados aos novos domínios;
+  nada é apagado e voltar ao perfil anterior repõe-nos.
+
+### Alterado
+
+- A lista de perfis da turma (para associar e para mudar) passa a incluir os perfis disponíveis do ano letivo da turma
+  de qualquer disciplina, agrupados: a disciplina da turma, as outras disciplinas e, por fim, a disciplina da turma
+  noutros anos letivos. Cada opção diz o nome, a disciplina, a versão e a escala (e o ano, quando não é o da turma); a
+  versão atual aparece marcada «(atual)».
+- Artigo de ajuda «Configurar perfis, domínios e pesos» explica como mudar o perfil de uma turma.
+
 ## [0.255.0] — 2026-12-13
 
 > **Medidas e adaptações organizadas pela lei** (contributo 3 de validação experimental). Sem migrações. O esquema
