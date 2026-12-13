@@ -199,11 +199,12 @@ As sugestões de docentes tratam-se em intervenções próprias, sem alterar pla
 
 | Dificuldade | Resposta | Onde |
 |---|---|---|
-| 1. Responsabilidades múltiplas | Em curso. | — |
+| 1. Responsabilidades múltiplas | Um acompanhamento passa a ter uma ou mais responsabilidades, escolhidas por caixas de verificação ao criar, ao atribuir numa instituição e nas condições do acompanhamento; tem de haver pelo menos uma. São as do profissional para com o aluno — a modalidade continua a escolher-se em cada apoio do horário. Um pedido de colaboração chega a quem acompanha hoje o aluno com essa responsabilidade entre as suas, e já não se cria um segundo acompanhamento do mesmo aluno pelo mesmo profissional no mesmo período. Os acompanhamentos existentes mantêm a sua responsabilidade e o histórico. | [domain-model §10.11](domain-model.md) |
 | 2. Perda de texto por guardar | A guarda de alterações por guardar das Aulas e Sumários (`useUnsavedChangesGuard`) e o seu diálogo «Tens alterações por guardar» passam a servir a aplicação inteira: cada formulário da área regista-se (`useUnsavedForms`) e uma só guarda, no esqueleto da aplicação, responde por todos. Sair com um formulário mexido — por uma ligação ou menu (incluindo «Novidades», o seletor de organização e o menu do telemóvel), pelo «voltar» do browser, ou fechando ou recarregando o separador — pergunta primeiro; fechar um diálogo ou cancelar uma edição com texto mexido também. Um formulário intacto não avisa; depois de gravar, também não. | [domain-model §10.12](domain-model.md) («Alterações por guardar») |
 | 3. Horários e apoios | Aberto de «Horários e apoios», de «Apoios por agendar» ou da ficha do aluno («Marcar apoio»), o diálogo apresenta-se como «Novo apoio»: os alunos que a professora acompanha vêm primeiro, à vista e com um toque cada — tenham ou não turma com ela —, depois a modalidade do apoio, o dia e as horas, o local e a vigência; o que é do Horário geral (nome no horário, turma, numeração) fica em «Mais opções», com o nome já preenchido. É o mesmo componente, com o mesmo pedido e as mesmas regras; no Horário geral o diálogo não mudou. | [domain-model §10.12](domain-model.md) («O diálogo dos apoios») |
 | 4. Medidas e adaptações | O separador tem a ação «Registar medida»: escolhe-se o aluno entre os acompanhados hoje (com um só, vai direto) e abre-se o formulário de sempre, o das medidas da ficha do aluno, que volta ao separador depois de gravar. Quem pode registar continua a ser decidido pelo servidor. | [domain-model §10.14](domain-model.md) («Onde se regista») |
 
-### 2.4 Estado (2026-12-12)
+### 2.4 Estado (2026-12-13)
 
-As dificuldades 2, 3 e 4 estão implementadas na **0.245.0**. A dificuldade 1 está em curso.
+As quatro dificuldades estão respondidas: as dificuldades 2, 3 e 4 na **0.245.0** e a dificuldade 1 na
+**0.246.0**.

@@ -25,6 +25,41 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.246.0] — 2026-12-13
+
+### Adicionado
+
+- **Várias responsabilidades no mesmo acompanhamento.** Quem acumula responsabilidades sobre o mesmo aluno
+  (por exemplo, coadjuvação em sala e apoio direto) escolhe-as todas no mesmo acompanhamento, por caixas de
+  verificação — ao criar, ao atribuir numa instituição e nas condições do acompanhamento. Tem de haver pelo
+  menos uma. As responsabilidades são do profissional; a modalidade continua a escolher-se em cada apoio do
+  horário.
+
+### Alterado
+
+- Onde aparecia a responsabilidade de um acompanhamento aparecem agora todas, sempre pela mesma ordem (lista de
+  acompanhados, ficha, bloco «Acompanhamento», acompanhamentos anteriores, atribuições da organização,
+  reatribuição, continuidade, sínteses, caderneta e contexto de um pedido de colaboração).
+- Um pedido de colaboração a uma responsabilidade chega a quem acompanha hoje o aluno com essa
+  responsabilidade entre as suas. Quem deixa de a ter, mantendo o acompanhamento, deixa de receber esses pedidos.
+- «Ainda sem apoio marcado no horário» aparece quando alguma das responsabilidades implica sessões de apoio.
+- A reatribuição passa todas as responsabilidades ao novo profissional.
+- Já não se cria um segundo acompanhamento do mesmo aluno pelo mesmo profissional no mesmo período: a aplicação
+  aponta para o acompanhamento existente, onde se acrescenta a responsabilidade. Os acompanhamentos que já
+  existiam em duplicado continuam a funcionar e não são fundidos.
+- Alterar as responsabilidades fica registado na auditoria com as listas antes e depois, sem texto nem nomes.
+
+### Dados e migração
+
+- Migração aditiva `2027_01_02_000100`: tabela `accompaniment_responsibilities`; cada acompanhamento existente
+  (em curso, terminado ou agendado) fica com a responsabilidade que tinha. Nada se apaga. A coluna
+  `accompaniments.responsibility` mantém-se como responsabilidade principal, para compatibilidade com a versão
+  anterior. A reversão recusa-se enquanto houver acompanhamentos com mais de uma responsabilidade.
+- Exportação pessoal: esquema de backup **v45** — cada acompanhamento leva a lista `responsibilities` (e mantém
+  `responsibility`). Os ficheiros anteriores restauram-se como antes; repetir o restauro não duplica nada.
+
+---
+
 ## [0.245.0] — 2026-12-12
 
 > **Usabilidade em «Educação Especial e Inclusão» e rascunhos de relatórios privados.** Três respostas ao

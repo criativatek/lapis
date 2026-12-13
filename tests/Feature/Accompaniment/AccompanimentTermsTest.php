@@ -71,7 +71,7 @@ class AccompanimentTermsTest extends TestCase
     public function the_responsible_changes_responsibility_and_dates_without_ever_reading_the_texts(): void
     {
         $page = $this->actAs($this->head, $this->school)->get("/acompanhamento/{$this->accompaniment->ulid}/condicoes");
-        $page->assertOk()->assertInertia(fn ($p) => $p->component('accompaniment/Terms')->where('accompaniment.responsibility', 'direct_support'));
+        $page->assertOk()->assertInertia(fn ($p) => $p->component('accompaniment/Terms')->where('accompaniment.responsibilities', ['direct_support']));
         $json = $this->propsJson($page);
         $this->assertStringNotContainsString('FINALIDADE-QUE-O-RESPONSAVEL-NAO-LE', $json);
         $this->assertStringNotContainsString('NOTA-QUE-O-RESPONSAVEL-NAO-LE', $json);
@@ -190,7 +190,7 @@ class AccompanimentTermsTest extends TestCase
     {
         $this->accompany($this->school, $this->student, $this->professional, $this->head, ['responsibility' => AccompanimentResponsibility::Tutoring]);
 
-        $this->terms($this->head, $this->school, $this->accompaniment, ['responsibility' => 'tutoring'])->assertSessionHasErrors('responsibility');
+        $this->terms($this->head, $this->school, $this->accompaniment, ['responsibility' => 'tutoring'])->assertSessionHasErrors('responsibilities');
     }
 
     #[Test]
@@ -202,7 +202,9 @@ class AccompanimentTermsTest extends TestCase
 
         $event = AuditEvent::withoutGlobalScopes()->where('event', 'accompaniment.terms_updated')->sole();
         $this->assertSame($this->head->id, $event->causer_id);
-        $this->assertEqualsCanonicalizing(['responsibility', 'starts_on'], $event->properties['fields']);
+        $this->assertEqualsCanonicalizing(['responsibility', 'responsibilities', 'starts_on'], $event->properties['fields']);
+        $this->assertSame(['direct_support'], $event->properties['responsibilities_before']);
+        $this->assertSame(['tutoring'], $event->properties['responsibilities_after']);
 
         $dump = (string) $event->summary.json_encode($event->properties);
         foreach (['FINALIDADE', 'NOTA-QUE', 'Aluno Fictício'] as $secret) {
