@@ -121,7 +121,9 @@ As decisões ponto a ponto estão em
 [articulacao-e-continuidade-decisoes.md](articulacao-e-continuidade-decisoes.md). A entrada «Colaboração» e as
 duas capacidades existem desde a 0.242.0 (8.8); o desenho da colaboração direta entre contas pessoais e as
 condições para a ativar estão em
-[colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md).
+[colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md). A articulação com o horário e o
+calendário (ponto 5) aplica-se com as decisões E14-3 a E14-5 (8.8): o aviso do horário só para quem recebe, os
+compromissos no calendário como informação derivada e a concretização ligada à data e à sessão de apoio.
 
 ### 1.4 O que esta orientação não é — Decidido
 
@@ -1308,6 +1310,17 @@ preços, limites ou concessões. As capacidades chegam a quem já tem um plano s
 (ADR-0008, adenda de 2026-12-12). O que nasce de um acompanhamento continua a exigir a área. A **colaboração
 direta entre contas pessoais não é implementada**: fica desenhada, com as condições de ativação, em
 [colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md).
+
+**Horário, calendário e concretização dos pedidos** (decisões de 2026-12-12, E14-3 a E14-5; 1.3, pontos 3 e 5).
+Um pedido pode ter um momento — o dia e, se quem pede quiser, as horas; a partir de um elemento de avaliação
+propõem-se o dia do elemento e as horas da aula dessa turma. Quem recebe vê, só para si, se tem aula ou apoio
+nesse momento: é um aviso, nunca uma recusa, e quem pede nunca vê o horário de quem recebe. Os compromissos
+assumidos e os pedidos próprios abertos aparecem no calendário e no Painel no dia do momento ou do prazo, como
+informação derivada dos pedidos — nenhum acontecimento é criado, nada fica duplicado nem desatualizado, e o
+calendário não mostra alunos nem texto. Concluir pode indicar a data em que a intervenção ocorreu e, a quem
+acompanha o aluno, uma sessão de apoio sua; quem pede lê a data e que foi concretizado numa sessão de apoio, sem a
+abrir. Continua a não se criar nada ao concluir. O momento e a data da concretização viajam no backup pessoal
+(esquema v46).
 
 ### 8.9 Decisões de 2026-12-09 (consolidação) — Decidido
 

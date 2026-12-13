@@ -1031,6 +1031,16 @@ importável nem transmissão entre contas.
 
 Um acontecimento informa a aula; só um feriado ou uma interrupção a retira.
 
+**Fonte derivada: os pedidos de colaboração (E14-4).** O calendário (vista Mês) e o Painel (a semana e «a
+aproximar-se») mostram também os **compromissos** que o professor assumiu e os **pedidos seus ainda abertos**
+que têm um dia — o do momento do pedido, se existir, e senão o do prazo (§10.23). São **informação derivada**,
+lida dos pedidos a cada pedido (`CollaborationCalendarItems`, sobre `CollaborationRequestAccess::datedBetween`):
+**nenhuma linha em `calendar_events`**, por isso nada fica duplicado nem desatualizado — um pedido que fecha ou
+muda de prazo ou de momento sai ou muda de dia no pedido seguinte. Cada item leva só uma etiqueta curta
+(«Colaboração: compromisso», «Momento de pedido», «Prazo de pedido»), as horas do momento (se houver) e a
+ligação ao pedido; nunca o aluno, o tipo, a outra parte nem texto livre, porque o calendário pode ser projetado
+ou partilhado. Só com a capacidade `collaboration`. A vista Ano não os conta.
+
 ### 10.10 Plataforma (resumo)
 
 Fora do âmbito pedagógico; cada área tem documento próprio.
@@ -2116,7 +2126,7 @@ lista e de cada pedido, em linguagem neutra.
 | Notificação | Só uma **contagem** (`collaborationRequestsAwaiting`, partilhada pelo servidor só com a capacidade `collaboration`): na entrada «Colaboração» da navegação (até à 0.241.0, na entrada da área), um ponto no «Menu» do telemóvel e o aviso no topo de «Pedidos». Nunca conteúdo, nunca o nome de um aluno, nunca email |
 | Pedido (pendente) | `sent`, `alternative_proposed` (e `prepared` num pedido externo) |
 | Compromisso | `accepted`, `answered` |
-| Intervenção concretizada | `completed` (pode referir um acompanhamento de quem concluiu; nunca o cria) |
+| Intervenção concretizada | `completed` (pode referir um acompanhamento de quem concluiu, a data em que a intervenção ocorreu e uma sessão de apoio sua; nunca cria nada) |
 
 **Esquema** (`2026_12_24_000100_create_collaboration_requests_tables`, aditiva; a 0.239.0 acrescenta
 `instrument_id` e dois tipos de evento com `2026_12_27_000200_link_collaboration_requests_to_instruments`, também
@@ -2133,7 +2143,9 @@ aditiva):
 | `assignee_id` | Quem respondeu e assumiu o pedido. |
 | `purpose`, `observations`, `strategies_tried`, `external_recipient` | Texto livre **cifrado** (`encrypted`). A finalidade é obrigatória na aplicação; a coluna aceita `NULL` porque o encerramento de uma conta pessoal a elimina. |
 | `due_on`, `status`, `status_changed_at`, `completed_accompaniment_id` | Prazo pretendido (não anterior a hoje, dia da organização; quem pede pode alterá-lo ou retirá-lo enquanto o pedido não fecha), estado (`CHECK`), quando mudou, e o acompanhamento referido na conclusão. |
-| `collaboration_request_events` | Um por transição, por nota de seguimento e por alteração do prazo: `type` (lista fechada, `CHECK`; a 0.239.0 acrescenta `commitment_cancelled` e `due_changed`), `from_status`, `to_status`, `actor_id` (o autor; vazio só num restauro sem autor identificado), `note` **cifrada**, `occurred_at`. Nunca se edita nem se apaga. Chave do pedido `restrict`. |
+| `moment_on`, `moment_starts_at`, `moment_ends_at` | O **momento** do pedido (E14-3, opcional): o dia e, opcionalmente, o intervalo de horas — as duas horas juntas, só com o dia e o fim depois do início (`CHECK` em MySQL). Não anterior a hoje; quem pede define-o, altera-o ou retira-o enquanto o pedido não fecha. |
+| `completed_on`, `completed_session_id` | A **concretização** (E14-5, opcional, escrita ao concluir): o dia em que a intervenção ocorreu (não futuro) e uma sessão de apoio de quem concluiu (`timetable_activity_sessions`, `nullOnDelete`). |
+| `collaboration_request_events` | Um por transição, por nota de seguimento e por alteração do prazo ou do momento: `type` (lista fechada, `CHECK`; a 0.239.0 acrescenta `commitment_cancelled` e `due_changed`; a migração `2027_01_11_000100` acrescenta `moment_changed`), `from_status`, `to_status`, `actor_id` (o autor; vazio só num restauro sem autor identificado), `note` **cifrada**, `occurred_at`. Nunca se edita nem se apaga. Chave do pedido `restrict`. |
 
 A reversão recusa-se com pedidos gravados (rollback só de código); está na lista `$later` de
 `AccompanimentMigrationTest`. A migração da 0.239.0 também lá está, e a sua reversão recusa-se enquanto houver
@@ -2192,11 +2204,12 @@ relida depois do bloqueio):
 | `alternative_proposed` | aceitar a alternativa | quem pede | `accepted` | opcional |
 | `accepted` | responder | quem assumiu | `answered` | **obrigatória** (a resposta) |
 | `accepted` | cancelar o compromisso | quem assumiu (também depois de deixar de acompanhar o aluno) | `unavailable`; num pedido a uma responsabilidade volta a `sent`, por assumir, enquanto houver outro detentor atual que não se tenha posto de fora | **obrigatória** (motivo); evento `commitment_cancelled` — quem pede vê-o na lista e no histórico |
-| `answered` | concluir | quem assumiu | `completed` | opcional; pode referir um acompanhamento **vigente** de quem conclui ao mesmo aluno |
+| `answered` | concluir | quem assumiu | `completed` | opcional; pode referir um acompanhamento **vigente** de quem conclui ao mesmo aluno, a **data** em que a intervenção ocorreu e uma **sessão de apoio** sua (E14-5) |
 | qualquer exceto `completed`/`withdrawn` | retirar | quem pede | `withdrawn` | opcional |
 | `sent`, `alternative_proposed`, `accepted`, `answered` | nota de seguimento | quem pede | (não muda) | **obrigatória** |
 | qualquer que não esteja fechado (também `prepared` e os externos) | alterar ou retirar o prazo | quem pede | (não muda) | sem texto livre: evento `due_changed` com uma frase **determinística** («Prazo alterado de … para …», «Prazo definido: …», «Prazo retirado (era …)»), que as duas partes leem no histórico |
-| `prepared` → `sent` → `answered` → `completed` | marcar enviado / resposta recebida / concluído | quem pede (externo) | | opcional |
+| qualquer que não esteja fechado | definir, alterar ou retirar o momento | quem pede | (não muda) | sem texto livre: evento `moment_changed` com uma frase determinística («Momento definido: …», «Momento alterado de … para …», «Momento retirado (era …)») |
+| `prepared` → `sent` → `answered` → `completed` | marcar enviado / resposta recebida / concluído | quem pede (externo) | | opcional; ao marcar concluído, a data da intervenção (e a sessão de apoio, nas mesmas condições de concluir) |
 
 Cancelar o compromisso só existe em `accepted`: depois de respondido, conclui-se. O prazo novo não pode ser
 anterior a hoje (dia da organização, relido com a linha bloqueada) nem igual ao que o pedido já tem; o resto do
@@ -2276,10 +2289,11 @@ avaliação (0.239.0). Alvos de 44 px; títulos de página genéricos.
 
 **Sem fugas laterais.** Nada em emails, notificações com conteúdo, pesquisa global, títulos de página nem em
 qualquer `AiContext` (`AccompanimentAiExclusionTest`). Auditoria só com ids e códigos:
-`collaboration_request.created` (tipo, tipo de destinatário, contexto, se tem prazo ou medida, se partiu de um
-elemento de avaliação e o id desse elemento), `collaboration_request.transitioned` (gesto, de/para, se tem nota,
-acompanhamento referido), `collaboration_request.followed_up` e `collaboration_request.due_changed` (se ficou
-com prazo; nunca as datas nem texto).
+`collaboration_request.created` (tipo, tipo de destinatário, contexto, se tem prazo, momento ou medida, se partiu
+de um elemento de avaliação e o id desse elemento), `collaboration_request.transitioned` (gesto, de/para, se tem
+nota, acompanhamento referido; ao concluir, a data da concretização e o id da sessão referida),
+`collaboration_request.followed_up`, `collaboration_request.due_changed` (se ficou com prazo; nunca as datas nem
+texto) e `collaboration_request.moment_changed` (se ficou com momento e com horas; nunca as datas).
 
 **Portabilidade e fim de vida.** Esquema de backup **v42** ([backup-schema.md](backup-schema.md)): só os pedidos
 **externos** do exportador, com os eventos; restauro só numa conta pessoal, na mesma conta, com ulids remapeados
@@ -2287,6 +2301,9 @@ quando preciso e sem referências partidas; numa instituição não se restauram
 A **v44** (0.239.0) não acrescenta campos: os eventos passam a poder ser `due_changed`, um valor novo num campo
 que já existia — por isso a versão sobe e o código anterior recusa o ficheiro, em vez de descartar o evento em
 silêncio. A ligação a um elemento de avaliação **não viaja**, como a ligação a uma medida.
+A **v46** (E14-3, E14-5) acrescenta aos pedidos externos o momento (`moment_on`, `moment_starts_at`,
+`moment_ends_at`) e a data da concretização (`completed_on`), e os eventos `moment_changed`; a sessão de apoio
+referida na conclusão **não viaja**. (A v45 está reservada para outra alteração.)
 No encerramento de uma **conta pessoal** perdem os textos e fica o esqueleto; numa **instituição** ficam como
 estão.
 
@@ -2324,6 +2341,35 @@ publicada e não move nenhuma subscrição. Quem contratou uma versão anterior 
 capacidades **nomeadas nessa classe** que a versão corrente do mesmo plano inclui. Só acrescenta, só para a
 subscrição em vigor (ou suspensa, em leitura), e nunca reinterpreta a história.
 
+**Horário, calendário e concretização (E14-3 a E14-5; decisões de 2026-12-12).** Migração aditiva
+`2027_01_11_000100_add_moment_and_completion_to_collaboration_requests`: só colunas nulas e um tipo de evento a
+mais; não escreve nada nos pedidos que já existem (ficam sem momento e sem concretização registada). A reversão
+recusa-se enquanto houver um momento, uma concretização ou um evento `moment_changed` gravados (rollback só de
+código); está na lista `$later` de `AccompanimentMigrationTest`.
+
+- **O momento (E14-3).** Um pedido pode ter um **momento**: o dia e, se quem pede quiser, o intervalo de horas
+  — no formulário («Mais») e no gesto «Alterar o momento», como o prazo. Um pedido que parte de um elemento de
+  avaliação propõe o **dia do elemento** (se ainda não passou) e as horas da **primeira aula dessa turma nesse
+  dia** (o horário de quem pede, que a leciona); o elemento não tem hora própria. Quem pede edita ou apaga.
+- **O aviso de horário, só para quem recebe.** Quem recebe um pedido com momento (o membro nomeado, quem detém a
+  responsabilidade enquanto por assumir, quem o assumiu), num pedido ainda aberto, vê na página do pedido o que
+  **o seu** horário tem nesse momento — as aulas das turmas que leciona **sem ser observador** (as materializadas e
+  as ocorrências do horário por abrir, `ScheduleOccurrences`) e as «outras atividades», entre elas os apoios
+  (`ActivityOccurrences`); sem horas, o dia inteiro. Só a turma ou a espécie da atividade e as horas, nunca o
+  título livre de uma atividade (`CollaborationMomentSchedule`). **É um aviso, nunca uma recusa.** Diz também
+  quando não há nada. **Quem pede nunca vê o horário de quem recebe** — ver o horário de um colega é uma leitura
+  nova entre profissionais, não aprovada —, e a página de quem pede não leva aviso nenhum.
+- **O calendário (E14-4, informação derivada).** Ver §10.9: os compromissos (`accepted`, `answered`, em que quem
+  assumiu ainda pode agir) e os pedidos próprios abertos com dia aparecem no calendário e no Painel, no dia do
+  momento ou, sem ele, do prazo — lidos dos pedidos, sem acontecimentos guardados, sem aluno nem texto.
+- **A concretização (E14-5).** Ao **concluir** (e ao **marcar concluído** um pedido externo) pode indicar-se a
+  **data** em que a intervenção ocorreu (não futura, dia da organização) e, a quem acompanha **hoje** o aluno com
+  a área «Educação Especial e Inclusão», uma **sessão de apoio sua**: de um apoio a alunos, realizada (não «não
+  realizada»), já ocorrida e com o aluno entre os participantes. Qualquer outra responde «A sessão de apoio
+  indicada não existe.». Continua a não criar nada. As duas partes leem a data; **quem pede** lê só
+  «Concretizado numa sessão de apoio», sem a abrir nem ver o dia, as horas ou o título; quem concluiu lê a
+  espécie, o dia e as horas da sua sessão.
+
 **Colaboração direta entre contas pessoais.** Prevista (product-direction §1.3) e **não implementada**: nenhum
 registo é hoje partilhado entre duas organizações. O desenho e as condições de ativação estão em
 [colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md).
@@ -2353,6 +2399,10 @@ pedido que não seja de leitura).
   quem tem a área EE/Inclusão sem verificar a capacidade de iniciar pedidos: numa instituição sem
   `collaboration_initiate` levam a uma recusa com o motivo. Pode preferir-se escondê-las.
 - A distribuição das duas capacidades pelos planos é a orientação comercial de 2026-12-12, declarada revisível.
+- O aviso de horário só aparece na página do pedido; a lista «Recebidos» não diz que um pedido coincide com o
+  horário de quem o lê. As sessões registadas fora do dia da atividade (reagendadas) não entram no aviso.
+- Um pedido sem momento nem prazo não tem lugar no calendário; os pedidos recebidos e ainda por assumir também
+  não (não são um compromisso de ninguém).
 
 ### 10.24 Banco de recursos e estratégias (E13, EE17, primeira versão)
 
