@@ -237,18 +237,18 @@ function submit(): void {
                     <fieldset class="grid gap-2" data-testid="request-moment">
                         <legend class="text-sm font-medium">Momento</legend>
                         <div class="flex flex-wrap items-end gap-2">
-                            <label class="grid gap-1 text-xs text-muted-foreground">
-                                Dia
-                                <input v-model="form.moment_on" type="date" :min="today" class="h-11 w-44 rounded-md border border-border bg-transparent px-3 text-sm text-foreground" data-testid="request-moment-on" />
-                            </label>
-                            <label class="grid gap-1 text-xs text-muted-foreground">
-                                Das (opcional)
-                                <input v-model="form.moment_starts_at" type="time" class="h-11 w-32 rounded-md border border-border bg-transparent px-3 text-sm text-foreground" data-testid="request-moment-starts" />
-                            </label>
-                            <label class="grid gap-1 text-xs text-muted-foreground">
-                                Às
-                                <input v-model="form.moment_ends_at" type="time" class="h-11 w-32 rounded-md border border-border bg-transparent px-3 text-sm text-foreground" data-testid="request-moment-ends" />
-                            </label>
+                            <div class="grid gap-1">
+                                <label for="request-moment-on" class="text-xs text-muted-foreground">Dia</label>
+                                <input id="request-moment-on" v-model="form.moment_on" type="date" :min="today" class="h-11 w-44 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="request-moment-on" />
+                            </div>
+                            <div class="grid gap-1">
+                                <label for="request-moment-starts" class="text-xs text-muted-foreground">Das (opcional)</label>
+                                <input id="request-moment-starts" v-model="form.moment_starts_at" type="time" class="h-11 w-32 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="request-moment-starts" />
+                            </div>
+                            <div class="grid gap-1">
+                                <label for="request-moment-ends" class="text-xs text-muted-foreground">Às</label>
+                                <input id="request-moment-ends" v-model="form.moment_ends_at" type="time" class="h-11 w-32 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="request-moment-ends" />
+                            </div>
                         </div>
                         <p class="text-xs text-muted-foreground">Quando a colaboração deve acontecer (por exemplo, a aula do elemento de avaliação). Quem recebe vê, só para si, se tem aula ou apoio nesse momento; você não vê o horário de quem recebe.</p>
                         <InputError :message="form.errors.moment_on ?? form.errors.moment_starts_at ?? form.errors.moment_ends_at" />

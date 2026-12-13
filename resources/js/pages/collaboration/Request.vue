@@ -256,18 +256,18 @@ function print(): void {
                 <fieldset v-if="ACTIONS[chosen].note === 'moment'" class="grid gap-2" data-testid="moment-fields">
                     <legend class="text-sm font-medium">{{ ACTIONS[chosen].noteLabel }}</legend>
                     <div class="flex flex-wrap items-end gap-2">
-                        <label class="grid gap-1 text-xs text-muted-foreground">
-                            Dia
-                            <input v-model="form.moment_on" type="date" :min="request.today" class="h-11 w-44 rounded-md border border-border bg-transparent px-3 text-sm text-foreground" data-testid="moment-on" />
-                        </label>
-                        <label class="grid gap-1 text-xs text-muted-foreground">
-                            Das (opcional)
-                            <input v-model="form.moment_starts_at" type="time" class="h-11 w-32 rounded-md border border-border bg-transparent px-3 text-sm text-foreground" data-testid="moment-starts" />
-                        </label>
-                        <label class="grid gap-1 text-xs text-muted-foreground">
-                            Às
-                            <input v-model="form.moment_ends_at" type="time" class="h-11 w-32 rounded-md border border-border bg-transparent px-3 text-sm text-foreground" data-testid="moment-ends" />
-                        </label>
+                        <div class="grid gap-1">
+                            <label for="action-moment-on" class="text-xs text-muted-foreground">Dia</label>
+                            <input id="action-moment-on" v-model="form.moment_on" type="date" :min="request.today" class="h-11 w-44 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="moment-on" />
+                        </div>
+                        <div class="grid gap-1">
+                            <label for="action-moment-starts" class="text-xs text-muted-foreground">Das (opcional)</label>
+                            <input id="action-moment-starts" v-model="form.moment_starts_at" type="time" class="h-11 w-32 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="moment-starts" />
+                        </div>
+                        <div class="grid gap-1">
+                            <label for="action-moment-ends" class="text-xs text-muted-foreground">Às</label>
+                            <input id="action-moment-ends" v-model="form.moment_ends_at" type="time" class="h-11 w-32 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="moment-ends" />
+                        </div>
                     </div>
                     <p class="text-xs text-muted-foreground">A alteração fica no histórico, visível para as duas partes. Quem recebe vê, só para si, se tem aula ou apoio nesse momento.</p>
                     <InputError :message="form.errors.moment_on ?? form.errors.moment_starts_at ?? form.errors.moment_ends_at" />
