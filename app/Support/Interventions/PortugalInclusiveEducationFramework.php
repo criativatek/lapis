@@ -171,4 +171,39 @@ final class PortugalInclusiveEducationFramework extends PortugueseInclusiveEduca
             SupportMeasureCode::PersonalSocialAutonomySkills->value => ['level' => SupportMeasureLevel::Additional, 'reference' => new LegalReference('10.º', '4', 'e)', 'O desenvolvimento de competências de autonomia pessoal e social')],
         ];
     }
+
+    /**
+     * Artigo 28.º, na redação anterior a 2027.
+     *
+     * Redação anterior a 2027 (texto consolidado com a Lei n.º 116/2019 e o Decreto-Lei n.º 62/2023):
+     * n.º 2, alíneas a) a j), para todos os alunos; n.º 5, a) a h), e n.º 6, a) a d), no ensino secundário
+     * (avaliação externa). Os instrumentos de apoio à classificação (dislexia ou perturbação específica da
+     * linguagem) só constam do n.º 6, c). Fonte e verificação: docs/legal-frameworks.md.
+     *
+     * @return array<string, array{references: non-empty-list<LegalReference>, label?: string}>
+     */
+    protected function adaptations(): array
+    {
+        $r = static fn (string $number, string $subparagraph, string $designation): LegalReference => new LegalReference('28.º', $number, $subparagraph, $designation);
+
+        return [
+            EvaluationAdaptationCode::DiversifiedCollectionInstruments->value => ['references' => [$r('2', 'a)', 'A diversificação dos instrumentos de recolha de informação, tais como, inquéritos, entrevistas, registos vídeo ou áudio')]],
+            EvaluationAdaptationCode::AccessibleFormats->value => ['references' => [$r('2', 'b)', 'Os enunciados em formatos acessíveis, nomeadamente braille, tabelas e mapas em relevo, daisy, digital')]],
+            EvaluationAdaptationCode::SignLanguageInterpretation->value => ['references' => [$r('2', 'c)', 'A interpretação em LGP'), $r('5', 'f)', 'A presença de intérprete de língua gestual portuguesa')]],
+            EvaluationAdaptationCode::SupportProducts->value => ['references' => [$r('2', 'd)', 'A utilização de produtos de apoio'), $r('5', 'a)', 'A utilização de produtos de apoio')]],
+            EvaluationAdaptationCode::ExtraTime->value => ['references' => [$r('2', 'e)', 'O tempo suplementar para realização da prova'), $r('6', 'd)', 'A utilização de tempo suplementar')], 'label' => __('Tempo suplementar para realização da prova')],
+            EvaluationAdaptationCode::AnswerTranscription->value => ['references' => [$r('2', 'f)', 'A transcrição das respostas'), $r('5', 'd)', 'A transcrição das respostas')]],
+            EvaluationAdaptationCode::StatementReading->value => ['references' => [$r('2', 'g)', 'A leitura de enunciados'), $r('5', 'e)', 'A leitura de enunciados')]],
+            EvaluationAdaptationCode::SeparateRoom->value => ['references' => [$r('2', 'h)', 'A utilização de sala separada')], 'label' => __('Utilização de sala separada')],
+            EvaluationAdaptationCode::SupervisedBreaks->value => ['references' => [$r('2', 'i)', 'As pausas vigiadas')]],
+            EvaluationAdaptationCode::ColourCoding->value => ['references' => [$r('2', 'j)', 'O código de identificação de cores nos enunciados')]],
+            EvaluationAdaptationCode::LeavingTheRoom->value => ['references' => [$r('5', 'b)', 'A saída da sala durante a realização da prova/exame')]],
+            EvaluationAdaptationCode::SpaceOrMaterialAdaptation->value => ['references' => [$r('5', 'c)', 'A adaptação do espaço ou do material')]],
+            EvaluationAdaptationCode::DictionaryConsultation->value => ['references' => [$r('5', 'g)', 'A consulta de dicionário de língua portuguesa')]],
+            EvaluationAdaptationCode::AdaptedTests->value => ['references' => [$r('5', 'h)', 'A realização de provas adaptadas')]],
+            EvaluationAdaptationCode::SecondLanguageExam->value => ['references' => [$r('6', 'a)', 'A realização de exame de português língua segunda (PL2)')]],
+            EvaluationAdaptationCode::TeacherAccompaniment->value => ['references' => [$r('6', 'b)', 'O acompanhamento por um docente')]],
+            EvaluationAdaptationCode::ClassificationSupportInstruments->value => ['references' => [$r('6', 'c)', 'A utilização de instrumentos de apoio à aplicação de critérios de classificação de provas para alunos com dislexia ou perturbação específica da linguagem, conforme previsto no Regulamento das provas de avaliação externa')]],
+        ];
+    }
 }

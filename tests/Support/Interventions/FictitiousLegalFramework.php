@@ -7,6 +7,7 @@ use App\Models\EvaluationAdaptationCode;
 use App\Models\InterventionType;
 use App\Models\LegalFrameworkStatus;
 use App\Models\LegalMappingMode;
+use App\Models\MeasureGroup;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
 use App\Support\Interventions\InterventionLegalFramework;
@@ -69,6 +70,21 @@ final class FictitiousLegalFramework implements InterventionLegalFramework
     public function measureLabel(SupportMeasureCode $measure): string
     {
         return $this->labels[$measure->value] ?? $measure->label();
+    }
+
+    public function adaptationReferencesFor(EvaluationAdaptationCode $adaptation): array
+    {
+        return [];
+    }
+
+    public function adaptationLabel(EvaluationAdaptationCode $adaptation): string
+    {
+        return $adaptation->label();
+    }
+
+    public function groupLabel(MeasureGroup $group): string
+    {
+        return $group->neutralLabel();
     }
 
     public function jurisdiction(): ?string

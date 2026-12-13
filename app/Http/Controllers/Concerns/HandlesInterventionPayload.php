@@ -17,6 +17,7 @@ use App\Models\LegalMappingSource;
 use App\Models\ReportLibraryEntry;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
+use App\Support\Interventions\CataloguePick;
 use App\Support\Interventions\InterventionLegalFramework;
 use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\PedagogicalText;
@@ -174,7 +175,13 @@ trait HandlesInterventionPayload
             'enrollment_ids.*' => ['integer'],
             'intervention_type' => $isCreate ? ['prohibited'] : ['required', Rule::enum(InterventionType::class)],
             'intervention_types' => [$isCreate ? 'required' : 'prohibited', 'array', 'min:1', 'max:10'],
-            'intervention_types.*' => ['required', 'distinct', Rule::enum(InterventionType::class)],
+            // A pedagogical type, or an entry for a measure or an adaptation
+            // no type stands for («measure:…», «adaptation:…» — CataloguePick).
+            'intervention_types.*' => ['required', 'string', 'distinct', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (CataloguePick::tryFrom($value) === null) {
+                    $fail(__('validation.enum', ['attribute' => __('tipo')]));
+                }
+            }],
             'domain_relation' => ['required', Rule::enum(InterventionDomainRelation::class)],
             'domain_id' => [
                 Rule::requiredIf($domainRelation === InterventionDomainRelation::Specific->value),
@@ -325,6 +332,22 @@ trait HandlesInterventionPayload
             // Derived once, here, so everything downstream reads one value.
             $validated['support_measures'][$index]['level'] = $level->value;
 
+        }
+
+        // An entry names a measure or an adaptation of a wording of the law:
+        // the wording of the record's own date has to name it.
+        foreach ($isCreate ? $validated['intervention_types'] : [] as $index => $value) {
+            $pick = CataloguePick::from($value);
+
+            if (! $pick->isOfferedBy($framework)) {
+                throw ValidationException::withMessages([
+                    "intervention_types.{$index}" => __('«:measure» não existe no enquadramento legal aplicável a :date (:wording). Escolha uma das opções desse enquadramento.', [
+                        'measure' => $pick->label($framework),
+                        'date' => Carbon::parse($validated['started_on'])->format('d/m/Y'),
+                        'wording' => $framework->hasLegalTaxonomy() ? $framework->wording() : __('sem enquadramento legal'),
+                    ]),
+                ]);
+            }
         }
 
         if ($isCreate && count($validated['intervention_types']) > 1
@@ -539,6 +562,43 @@ trait HandlesInterventionPayload
         }
 
         return $none;
+    }
+
+    /**
+     * The framing of an ENTRY of the picker (CataloguePick): the measure or the
+     * adaptation the teacher chose by name, framed by hand — what «Adicionar
+     * medida» of the Caracterização has always written. «Sem enquadramento»
+     * and a hand-picked framing in the form still win, as for any type.
+     *
+     * Returns the framing and the measures to write (for syncSupportMeasures()).
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>}
+     */
+    protected function resolveEntryFraming(InterventionLegalFramework $framework, CataloguePick $pick, array $validated): array
+    {
+        $decision = $validated['legal_framing'] ?? null;
+
+        if (! $pick->isEntry() || $decision === 'none' || $decision === 'manual') {
+            return [$this->resolveLegalFraming($framework, $pick->type, $validated), $validated];
+        }
+
+        $level = $pick->measure !== null ? $framework->levelFor($pick->measure) : null;
+        $framing = [
+            'support_measure_level' => $level,
+            'support_measure_code' => $pick->measure,
+            'evaluation_adaptation_code' => $pick->adaptation,
+            'legal_mapping_source' => LegalMappingSource::Manual,
+            'legal_framework_code' => $framework->hasLegalTaxonomy() ? $framework->code() : null,
+        ];
+
+        return [$framing, [
+            ...$validated,
+            'legal_framing' => 'manual',
+            'support_measures' => $pick->measure !== null && $level !== null
+                ? [['level' => $level->value, 'code' => $pick->measure->value]]
+                : [],
+        ]];
     }
 
     /**

@@ -17,7 +17,7 @@ use App\Models\InterventionType;
 final class LegalFrameworkVersionPayload
 {
     /**
-     * @return array{code: string, title: string, legal_reference: string, wording: string, status: string, valid_from: ?string, valid_until: ?string, supportMeasureLevels: array<int, mixed>, evaluationAdaptations: array<int, mixed>, types?: array<int, array<string, mixed>>}
+     * @return array{code: string, title: string, legal_reference: string, wording: string, status: string, valid_from: ?string, valid_until: ?string, supportMeasureLevels: array<int, mixed>, evaluationAdaptations: array<int, mixed>, types?: array<int, array<string, mixed>>, entries?: list<array<string, mixed>>}
      */
     public static function for(InterventionLegalFramework $framework, bool $withTypes = false): array
     {
@@ -35,6 +35,9 @@ final class LegalFrameworkVersionPayload
 
         if ($withTypes) {
             $payload['types'] = InterventionType::catalogue($framework);
+            // What this wording names that no pedagogical type stands for —
+            // drawn by the picker beside the types (MeasureCatalogue).
+            $payload['entries'] = MeasureCatalogue::entries($framework);
         }
 
         return $payload;

@@ -33,10 +33,12 @@ use App\Services\Audit\AuditLog;
 use App\Services\Interventions\AnchoredMeasuresForClass;
 use App\Services\Interventions\AssessmentAdaptations;
 use App\Services\Reporting\ReportLibraryProvider;
+use App\Support\Interventions\CataloguePick;
 use App\Support\Interventions\InterventionAuditProperties;
 use App\Support\Interventions\InterventionLegalFramework;
 use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\LegalFrameworkVersionPayload;
+use App\Support\Interventions\MeasureCatalogue;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageRecorder;
@@ -169,6 +171,7 @@ class InterventionController extends Controller
             'periods' => AcademicPeriod::where('academic_year_id', $class->academic_year_id)
                 ->orderBy('sequence')->get(['id', 'label']),
             'types' => InterventionType::catalogue($framework),
+            'catalogueEntries' => MeasureCatalogue::entries($framework),
             'contexts' => array_map(
                 fn (InterventionContext $context) => ['value' => $context->value, 'label' => $context->label()],
                 InterventionContext::cases(),
@@ -401,20 +404,21 @@ class InterventionController extends Controller
         $validated = $this->validatePayload($request, isCreate: true);
         /** @var list<string> $typeValues */
         $typeValues = $validated['intervention_types'];
-        $types = array_map(InterventionType::from(...), $typeValues);
+        $picks = array_map(CataloguePick::from(...), $typeValues);
         $this->guardCrossReferences($class, $validated, isNew: true);
 
         // Resolved at the intervention's own date, not today's.
         $framework = $this->frameworkFor(Carbon::parse($validated['started_on']));
         $reasoning = $this->resolveReasoning($validated);
-        $batchUlid = count($types) > 1 ? (string) Str::ulid() : null;
+        $batchUlid = count($picks) > 1 ? (string) Str::ulid() : null;
 
-        $interventions = DB::transaction(function () use ($class, $validated, $types, $framework, $reasoning, $batchUlid): array {
+        $interventions = DB::transaction(function () use ($class, $validated, $picks, $framework, $reasoning, $batchUlid): array {
             $participantIds = $validated['enrollment_ids'] ?? [];
             $created = [];
 
-            foreach ($types as $type) {
-                $framing = $this->resolveLegalFraming($framework, $type, $validated);
+            foreach ($picks as $pick) {
+                $type = $pick->type;
+                [$framing, $measuresPayload] = $this->resolveEntryFraming($framework, $pick, $validated);
 
                 $intervention = $this->creator->create(
                     class: $class,
@@ -435,11 +439,12 @@ class InterventionController extends Controller
                         'target_type' => $validated['target_type'],
                         'intervention_type' => $type,
                         'domain_relation' => $validated['domain_relation'],
-                        'title' => $reasoning['strategy_label'] ?? $type->label(),
+                        'title' => $reasoning['strategy_label'] ?? $pick->label($framework),
                         // The designation stamped at write time. `title` cannot
                         // serve as this snapshot: it holds the strategy's label
                         // whenever the teacher picked one from the library.
-                        'intervention_type_label' => $type->label(),
+                        // For an entry, the measure's or adaptation's own name.
+                        'intervention_type_label' => $pick->label($framework),
                         'description' => $validated['description'] ?? null,
                         'description_source' => InterventionDescriptionSource::Manual,
                         'status' => InterventionStatus::New,
@@ -457,7 +462,7 @@ class InterventionController extends Controller
                     createdBy: $this->user(),
                 );
 
-                $this->syncSupportMeasures($intervention, $validated, $framing);
+                $this->syncSupportMeasures($intervention, $measuresPayload, $framing);
                 $created[] = $intervention;
             }
 
