@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import { Send } from '@lucide/vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import CollaborationRequestNotice from '@/components/accompaniment/CollaborationRequestNotice.vue';
+import CollaborationSections from '@/components/collaboration/CollaborationSections.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,11 @@ export type Props = {
     canCreate: boolean;
     /** `accompaniment`: a organização tem a área «Educação Especial e Inclusão» — só então se mostram os seus separadores. */
     area: { organization: boolean; accompaniment?: boolean };
+    /**
+     * A colaboração direta entre contas pessoais (desligada por chave; só numa conta pessoal):
+     * há «Recebidos» e «Enviados», e quem a pode iniciar (Pro) faz pedidos a um colega.
+     */
+    direct?: { canInitiate: boolean };
 };
 
 const props = defineProps<Props>();
@@ -45,6 +51,10 @@ const tabs = [
 ] as const;
 
 function emptyDescription(): string {
+    if (props.direct && props.tab === 'received') {
+        return 'Quando um colega com quem colabora lhe fizer um pedido, aparece aqui. Os colegas e os convites estão em «Colegas».';
+    }
+
     if (props.personal) {
         return 'Prepare um pedido sobre um aluno de uma turma sua, a partir da «Evolução do aluno», de um elemento de avaliação ou com «Novo pedido». A aplicação não o envia: copia ou imprime o texto e regista o seguimento.';
     }
@@ -61,13 +71,18 @@ function emptyDescription(): string {
     <Head title="Colaboração" />
 
     <div class="mx-auto w-full max-w-3xl space-y-2 p-4">
-        <PageHeader title="Colaboração" :description="personal ? 'Pedidos de colaboração preparados para enviar por fora.' : 'Pedidos de colaboração entre profissionais.'">
-            <template v-if="canCreate" #actions>
-                <Button as-child class="min-h-11">
-                    <Link href="/colaboracao/pedidos/novo" data-testid="new-request">Novo pedido</Link>
+        <PageHeader title="Colaboração" :description="personal && !direct ? 'Pedidos de colaboração preparados para enviar por fora.' : 'Pedidos de colaboração entre profissionais.'">
+            <template v-if="canCreate || direct?.canInitiate" #actions>
+                <Button v-if="direct?.canInitiate" as-child class="min-h-11">
+                    <Link href="/colaboracao/diretos/novo" data-testid="new-direct-request">Pedido a um colega</Link>
+                </Button>
+                <Button v-if="canCreate" as-child :variant="direct?.canInitiate ? 'outline' : 'default'" class="min-h-11">
+                    <Link href="/colaboracao/pedidos/novo" data-testid="new-request">{{ direct ? 'Preparar pedido externo' : 'Novo pedido' }}</Link>
                 </Button>
             </template>
         </PageHeader>
+
+        <CollaborationSections v-if="direct" current="requests" />
 
         <AccompanimentTabs v-if="area.accompaniment" current="requests" :area="area" />
 
@@ -77,7 +92,7 @@ function emptyDescription(): string {
             {{ awaiting === 1 ? '1 pedido espera uma ação sua.' : `${awaiting} pedidos esperam uma ação sua.` }}
         </p>
 
-        <nav v-if="!personal" aria-label="Pedidos" class="flex gap-1 border-b border-border" data-testid="request-tabs">
+        <nav v-if="!personal || direct" aria-label="Pedidos" class="flex gap-1 border-b border-border" data-testid="request-tabs">
             <Link
                 v-for="entry in tabs"
                 :key="entry.key"
