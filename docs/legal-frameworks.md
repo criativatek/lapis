@@ -349,7 +349,12 @@ Onde se escolhe ou se lê uma medida, a apresentação organiza-se em cinco grup
   Os rótulos (com o artigo) são do enquadramento (`groupLabel()`); sem enquadramento, os rótulos neutros, sem artigo.
 - **Uma sugestão contextual** (por exemplo, «Antecipação e reforço das aprendizagens» como tipo pedagógico) continua
   no quinto grupo até o professor a confirmar; a medida legal com o mesmo nome aparece, escolhível pelo nome, no grupo
-  do artigo 9.º.
+  do artigo 9.º. Desde a **0.257.0** o cartão de uma sugestão contextual traz uma nota (`note`) a dizer onde escolher a
+  medida («Se for a medida seletiva, escolha-a em Medidas seletivas — artigo 9.º, alínea d).»).
+- **Sub-rótulos do artigo 28.º (0.257.0).** Dentro do grupo das adaptações, cada opção leva o sub-rótulo da lista da
+  sua primeira referência (`subgroup_label`, de `adaptationListLabel()`): «Avaliação interna e externa (n.º 2)» ou
+  «Ensino secundário — avaliação externa (n.os 5 e 6)». Os rótulos servem às duas redações; a ordem legal mantém-se e
+  uma adaptação que está nas duas listas aparece uma vez, na da primeira referência.
 - **Escolher pelo nome.** O seletor oferece, além dos tipos pedagógicos, as medidas e adaptações que a redação da data
   nomeia e **nenhum tipo representa** (`MeasureCatalogue::entries()`; valores `measure:<código>` e
   `adaptation:<código>`). Grava-se exatamente o que «Adicionar medida» da Caracterização sempre gravou: tipo `other`,
