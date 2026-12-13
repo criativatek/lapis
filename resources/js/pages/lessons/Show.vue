@@ -15,7 +15,6 @@ import LessonNumberField from '@/components/lessons/LessonNumberField.vue';
 import LessonOutcomePanel from '@/components/lessons/LessonOutcomePanel.vue';
 import type { LessonOutcomeValue } from '@/components/lessons/LessonOutcomePanel.vue';
 import LessonPreparationContextPanel from '@/components/lessons/LessonPreparationContextPanel.vue';
-import UnsavedChangesDialog from '@/components/lessons/UnsavedChangesDialog.vue';
 import LessonSummaryConflict from '@/components/lessons/week/LessonSummaryConflict.vue';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -31,6 +30,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
+import UnsavedChangesDialog from '@/components/UnsavedChangesDialog.vue';
 import { useUnsavedChangesGuard } from '@/composables/useUnsavedChangesGuard';
 import { markLessonsStale, recordConfirmedSummary } from '@/lib/confirmedSummaries';
 import { baseOnLabel } from '@/lib/lessonContext';
@@ -1145,6 +1145,8 @@ function goBack(event: MouseEvent): void {
         <UnsavedChangesDialog
             :open="guard.pending.value !== null"
             :context="`${lesson.context_label} (${lessonDate}, ${lessonTime})`"
+            lead="No sumário de"
+            saving-text="A guardar o sumário…"
             :saving="guard.saving.value"
             @stay="guard.stay"
             @leave="guard.leaveWithoutSaving"

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import { changeSentence } from '@/lib/studentProfile';
 import type { PedagogicalProfile } from '@/lib/studentProfile';
 
@@ -95,6 +96,10 @@ function submit(): void {
         })),
     })).put(`/acompanhamento/alunos/${props.student.ulid}/perfil`, { preserveScroll: true });
 }
+
+// ALTERAÇÕES POR GUARDAR: sair desta página com o formulário mexido pergunta primeiro
+// (a guarda única da aplicação, useUnsavedForms).
+useUnsavedForm(form, { label: 'Perfil pedagógico', submit });
 </script>
 
 <template>

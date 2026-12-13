@@ -1,6 +1,14 @@
 # Colaboração direta entre contas pessoais — desenho e condições de ativação
 
-Estado: **desenho, por implementar.** A decisão de 2026-12-12 passou a prever esta modalidade
+Estado: **Desenho aprovado a 2026-12-12, por implementar.** O responsável do produto aprovou este
+desenho com ajustamentos, já incorporados no texto: a identificação do aluno é mínima e editável, e o
+pedido não tem de estar associado a um aluno (secção 4); os avisos por email não levam conteúdo
+pedagógico nem dados de alunos (secção 5); uma conta Base pode propor alternativas (secção 6); num
+contexto institucional prefere-se o mecanismo institucional, sem impedir a colaboração pessoal
+legítima (secção 2); e os limites e a validade dos convites ficam definidos na especificação (secção
+8). **As condições de ativação (secção 9) mantêm-se**: a modalidade não se liga sem elas.
+
+A decisão de 2026-12-12 passou a prever esta modalidade
 ([product-direction.md](product-direction.md), 1.3, ponto 6;
 [articulacao-e-continuidade-decisoes.md](articulacao-e-continuidade-decisoes.md), E14-1): dois
 profissionais, cada um com a sua conta pessoal, trocam pedidos, respostas e compromissos
@@ -45,6 +53,11 @@ convite e aceitação.
   (só «retirar» e «cancelar o compromisso», para que nada fique preso).
 - **Bloqueio.** Além de terminar, uma pessoa pode bloquear outra: convites futuros desse utilizador
   deixam de lhe aparecer, sem aviso a quem convida.
+- **Num contexto institucional, primeiro o mecanismo institucional.** Quando quem pede está a
+  trabalhar na organização de uma instituição e o destinatário é membro dela, a aplicação propõe o
+  pedido interno, que tem equipas, responsabilidades e o enquadramento da escola. Não é uma
+  proibição: a colaboração pessoal legítima — a partir da conta pessoal de cada um, sobre o trabalho
+  que cada um tem nela — continua possível entre as mesmas duas pessoas.
 
 ## 3. Onde vive o pedido — titularidade e isolamento
 
@@ -84,11 +97,16 @@ o fazer; o desenho escolhe a segunda.
 O ponto mais sensível do desenho: as duas contas têm, cada uma, a sua ficha do mesmo aluno, e
 nenhuma pode ver a da outra.
 
+- **O pedido não tem de ser sobre um aluno.** Associá-lo a um aluno é uma escolha de quem pede:
+  um pedido de consultoria ou de colaboração sobre uma turma, uma estratégia ou um material não
+  leva identificação nenhuma.
 - **Viaja:** o tipo do pedido; a finalidade, as observações relevantes e as estratégias já
-  tentadas, escritas por quem pede e por ele revistas antes de enviar; o prazo; e uma
-  **identificação mínima do aluno**, escolhida por quem pede no momento do envio — por omissão as
-  **iniciais** (ou o pseudónimo que a conta já usa), com o ano e a turma em texto, nunca o nome
-  completo por omissão, nunca o número de processo, a data de nascimento, contactos ou fotografia.
+  tentadas, escritas por quem pede e por ele revistas antes de enviar; o prazo; e, quando o pedido
+  é sobre um aluno, uma **identificação mínima e editável** — proposta pela aplicação e sempre
+  alterável por quem pede antes de enviar: por omissão as **iniciais** (ou o pseudónimo que a conta
+  já usa), com o ano e a turma em texto; quem pede pode reduzi-la, trocá-la por outra referência
+  combinada entre os dois profissionais ou retirá-la. Nunca o nome completo por omissão, nunca o
+  número de processo, a data de nascimento, contactos ou fotografia.
 - **Não viaja, em caso nenhum:** a ficha do aluno, a turma, o processo de acompanhamento, medidas,
   adaptações (a não ser as designações que quem pede escrever na finalidade), resultados,
   classificações, registos, relatórios, ficheiros. Nenhum identificador interno.
@@ -102,9 +120,14 @@ nenhuma pode ver a da outra.
 
 ## 5. Notificações
 
-Só contagens, como hoje: o número de pedidos e de convites à espera de uma ação, na entrada
-«Colaboração». Um email de aviso, a existir, é uma decisão própria e nunca leva conteúdo, nome de
-aluno nem nome de quem pede (secção 9).
+Na aplicação, só contagens, como hoje: o número de pedidos e de convites à espera de uma ação, na
+entrada «Colaboração».
+
+**Aviso por email — decidido (2026-12-12).** Um convite ou um pedido recebido pode ser avisado por
+email, **sem conteúdo pedagógico nem dados de alunos**: a mensagem diz apenas que há um convite ou
+um pedido à espera e leva à entrada «Colaboração». Não leva o texto do pedido, o tipo, o prazo, a
+identificação do aluno nem qualquer nota. Cada pessoa pode desligar estes avisos. O aviso consta dos
+textos legais antes da ativação (secção 9).
 
 ## 6. Planos
 
@@ -112,12 +135,14 @@ Segue a orientação comercial decidida (product-direction, 1.3), com as capacid
 
 | Plano | Colaboração direta entre contas pessoais |
 |---|---|
-| Base (`collaboration`) | Aceitar e terminar relações de colaboração; receber e responder a pedidos; acompanhar compromissos. |
+| Base (`collaboration`) | Aceitar e terminar relações de colaboração; receber e responder a pedidos — aceitar, indicar indisponibilidade, **propor uma alternativa**, responder e concluir; acompanhar compromissos. |
 | Pro (`collaboration_initiate`) | O anterior, e convidar e iniciar pedidos diretos. |
 | Institucional | Não se aplica à organização: a modalidade é entre contas pessoais. Um membro de uma instituição participa a partir da sua conta pessoal. |
 
-Um pedido iniciado por uma conta Pro pode ser respondido por uma conta Base. Uma conta que desce de
-plano mantém as relações e os pedidos em curso e deixa de poder iniciar pedidos novos.
+Um pedido iniciado por uma conta Pro pode ser respondido por uma conta Base. Propor uma alternativa
+é responder a um pedido recebido, não iniciar um: está ao alcance de uma conta Base (decisão de
+2026-12-12). Uma conta que desce de plano mantém as relações e os pedidos em curso e deixa de poder
+iniciar pedidos novos.
 
 ## 7. Fim de vida, exportação e auditoria
 
@@ -133,13 +158,25 @@ plano mantém as relações e os pedidos em curso e deixa de poder iniciar pedid
 - **Auditoria.** Só identificadores e códigos: convite criado, aceite, expirado; relação terminada;
   bloqueio; pedido criado; cada transição. Nunca texto, nunca o endereço convidado em claro para
   além do necessário à entrega.
-- **Conservação.** Os envelopes seguem a conservação dos pedidos; um convite sem resposta expira e
-  é eliminado ao fim de um prazo curto e fixo.
+- **Conservação.** Os envelopes seguem a conservação dos pedidos; um convite sem resposta expira
+  ao fim de 14 dias e é eliminado 30 dias depois (secção 8).
 
 ## 8. Abuso e convites não solicitados
 
-- **Limites.** Um teto diário e um teto de convites pendentes por conta; um convite ao mesmo
-  endereço não se repete antes de um intervalo mínimo.
+- **Limites e validade — decisão de especificação.** Os valores com que a primeira fatia se
+  constrói, revisíveis com o uso:
+
+  | Regra | Valor |
+  |---|---|
+  | Validade de um convite sem resposta | 14 dias; depois expira |
+  | Convites enviados por conta, por dia | 10 |
+  | Convites pendentes por conta, em simultâneo | 20 |
+  | Repetir um convite ao mesmo endereço | Só 30 dias depois de o anterior expirar ou ser recusado |
+  | Linha de apresentação do convite | Até 140 carateres, sem ligações |
+  | Eliminação de um convite expirado | 30 dias depois de expirar (o tempo de fazer cumprir o intervalo de repetição) |
+
+  Atingido um limite, a resposta a quem convida é a mesma de sempre, com a indicação de que tem de
+  esperar — nunca informação sobre o destinatário.
 - **Sem enumeração.** A resposta a «convidar» é sempre a mesma, exista ou não conta com o endereço.
 - **Sem texto livre no convite** para além de uma linha curta; sem ligações.
 - **Bloqueio e denúncia.** Bloquear é imediato e silencioso; denunciar um convite ou um pedido
@@ -154,12 +191,13 @@ A modalidade só se liga quando estiver reunido o seguinte:
 1. **Textos legais atualizados e publicados** antes da ativação, descrevendo: que um utilizador pode
    trocar pedidos de colaboração com outro utilizador da plataforma, por iniciativa de ambos; que
    dados sobre um aluno podem constar de um pedido e quem os escolhe; quem é responsável por esse
-   conteúdo; como termina a relação, e o que acontece aos pedidos no encerramento de uma conta; e,
-   se existir, o aviso por email sem conteúdo.
+   conteúdo; como termina a relação, e o que acontece aos pedidos no encerramento de uma conta; e
+   o aviso por email, sem conteúdo pedagógico nem dados de alunos.
 2. **Definição dos papéis** de cada parte quanto aos dados de alunos trocados, refletida nesses
    textos e na informação mostrada no momento do envio.
 3. **Regras de minimização impostas pela interface** (secção 4) verificadas por testes: nenhuma
-   leitura cruzada de fichas, turmas ou processos; identificação mínima por omissão.
+   leitura cruzada de fichas, turmas ou processos; identificação mínima por omissão, editável, e
+   pedido possível sem aluno.
 4. **Mecanismos de abuso** (secção 8) em funcionamento: limites, bloqueio, denúncia, sem
    enumeração.
 5. **Fim de vida completo** (secção 7): encerramento de conta, exportação e conservação
@@ -167,16 +205,21 @@ A modalidade só se liga quando estiver reunido o seguinte:
 6. **Ativação faseada**, atrás de uma capacidade própria que se concede a um conjunto pequeno de
    contas antes de entrar nos planos.
 
-## 10. Decisões funcionais em aberto
+## 10. Decisões funcionais — fechadas a 2026-12-12
 
-1. **Identificação do aluno por omissão:** iniciais com ano e turma, ou um pseudónimo combinado
-   entre os dois profissionais.
-2. **Aviso por email** de convite ou de pedido recebido: existir (sem conteúdo) ou não.
-3. **Quem recebe, numa conta Base, pode propor alternativa** — que é, em rigor, iniciar um
-   compromisso diferente — ou só aceitar, responder e indicar indisponibilidade.
-4. **Um membro de uma instituição** pode colaborar diretamente, a partir da sua conta pessoal, com
-   um colega da mesma instituição, ou a aplicação encaminha-o para o pedido interno.
-5. **Duração do convite** sem resposta e do intervalo mínimo antes de repetir.
+As cinco perguntas que este documento deixava em aberto foram respondidas com a aprovação do desenho.
+
+| Pergunta | Decisão |
+|---|---|
+| 1. Identificação do aluno por omissão | **Mínima e editável:** a aplicação propõe as iniciais (ou o pseudónimo da conta) com o ano e a turma, e quem pede altera, reduz ou retira antes de enviar. **Associar o pedido a um aluno não é obrigatório** (secção 4). |
+| 2. Aviso por email | **Existe, sem conteúdo pedagógico nem dados de alunos**, e cada pessoa pode desligá-lo (secção 5). |
+| 3. Uma conta Base pode propor alternativa | **Sim** (secção 6). |
+| 4. Um membro de uma instituição e um colega da mesma instituição | **Prefere-se o mecanismo institucional** quando se trabalha nesse contexto: a aplicação propõe o pedido interno. A colaboração pessoal legítima, a partir das contas pessoais, não é impedida (secção 2). |
+| 5. Duração do convite e intervalo antes de repetir | **Definidos na especificação:** 14 dias de validade e 30 dias antes de repetir, com os restantes limites da secção 8. |
+
+Ficam para a implementação de cada fatia os pormenores que não alteram o desenho: a redação do
+aviso por email, o ecrã de pré-visualização do que a outra parte lê e a afinação dos limites com o
+uso.
 
 ## 11. Plano de implementação por fatias
 

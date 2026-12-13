@@ -6,6 +6,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 
 export type Props = {
     accompaniment: { ulid: string; responsibility: string; starts_on: string; ends_on: string | null };
@@ -24,6 +25,10 @@ const form = useForm({
 function submit(): void {
     form.put(`/acompanhamento/${props.accompaniment.ulid}/condicoes`, { preserveScroll: true });
 }
+
+// ALTERAÇÕES POR GUARDAR: sair desta página com o formulário mexido pergunta primeiro
+// (a guarda única da aplicação, useUnsavedForms).
+useUnsavedForm(form, { label: 'Condições do acompanhamento', submit });
 </script>
 
 <template>

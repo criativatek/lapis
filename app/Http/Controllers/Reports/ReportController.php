@@ -544,7 +544,10 @@ class ReportController extends Controller
             // includes it, so a Base report's props carry no comparison at all
             // rather than one the page would have to hide.
             // A passagem de testemunho não compara resultados: não os tem.
+            // E só com um relatório de origem que quem lê possa abrir: o rascunho de outro
+            // autor é privado, e compará-lo seria lê-lo.
             'comparison' => $this->capabilities->allowsAnalytics() && ! $report->isClassHandover()
+                && ($report->basedOn === null || Gate::allows('view', $report->basedOn))
                 ? $comparison->for($report)
                 : null,
             'characterisation' => $this->characterisationOptions($report),
@@ -984,7 +987,7 @@ class ReportController extends Controller
             'updated_at' => $report->updated_at->toIso8601String(),
             'finalized_at' => $report->finalized_at?->toIso8601String(),
             'finalized_by' => $report->finalizer?->name,
-            'based_on' => $report->basedOn === null ? null : [
+            'based_on' => $report->basedOn === null || ! Gate::allows('view', $report->basedOn) ? null : [
                 'ulid' => $report->basedOn->ulid,
                 'title' => $report->basedOn->title,
             ],

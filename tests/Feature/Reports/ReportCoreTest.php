@@ -319,7 +319,7 @@ class ReportCoreTest extends TestCase
     // ---------------------------------------------------------------- listing
 
     #[Test]
-    public function the_listing_shows_a_report_about_a_class_the_user_teaches(): void
+    public function the_listing_shows_a_finished_report_about_a_class_the_user_teaches(): void
     {
         $colleague = User::factory()->create();
         $this->organization->members()->syncWithoutDetaching([$colleague->id => ['joined_at' => now()]]);
@@ -330,10 +330,16 @@ class ReportCoreTest extends TestCase
             $colleague->id => ['role' => 'co_teacher'],
         ]));
 
-        $this->asTenant(fn () => Report::factory()->recycle($this->organization)->create([
+        // Finalizado: o rascunho de outro autor é privado e não se lista (ReportDraftPrivacyTest).
+        $this->asTenant(fn () => Report::factory()->recycle($this->organization)->finalized()->create([
             'class_id' => $class->id,
             'created_by' => $this->teacher->id,
             'title' => 'Relatório do 1.º Período',
+        ]));
+        $this->asTenant(fn () => Report::factory()->recycle($this->organization)->create([
+            'class_id' => $class->id,
+            'created_by' => $this->teacher->id,
+            'title' => 'Rascunho do 2.º Período',
         ]));
 
         $rows = $this->asTenant(fn () => app(ReportListing::class)->for($colleague));

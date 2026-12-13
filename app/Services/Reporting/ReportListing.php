@@ -14,7 +14,9 @@ use Illuminate\Database\Eloquent\Builder;
  * The Relatórios listing (§54).
  *
  * WHAT A TEACHER SEES is what ReportPolicy would let them open: their own
- * reports, plus reports about classes they teach. Written once here as a query
+ * reports (drafts included), plus the FINALIZED reports about classes they teach —
+ * somebody else's draft is private to its author and never listed nor counted
+ * (decisão de 2026-12-12). Written once here as a query
  * so that the listing and the policy cannot drift into disagreeing — a row a
  * teacher can see and then cannot open is a bug report waiting to happen.
  *
@@ -28,12 +30,17 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class ReportListing
 {
+    /** Quem está a ler a lista: decide se o relatório de origem de uma linha se pode nomear. */
+    protected ?User $viewer = null;
+
     /**
      * @param  array{type?: string|null, status?: string|null, class_id?: int|null, enrollment_id?: int|null, academic_period_id?: int|null}  $filters
      * @return array{rows: list<array<string, mixed>>, total: int}
      */
     public function for(User $user, array $filters = [], int $limit = 100): array
     {
+        $this->viewer = $user;
+
         $query = $this->visibleTo($user)
             ->with([
                 'schoolClass.subject',
@@ -71,14 +78,20 @@ class ReportListing
         return Report::query()->where('type', '!=', ReportType::AccompanimentSynthesis->value)->where(function (Builder $query) use ($user, $ownsOrganization): void {
             $query->where('created_by', $user->getKey());
 
-            // Reports about a class this user teaches, whoever wrote them.
-            $query->orWhereIn('class_id', SchoolClass::query()
-                ->whereHas('teachers', fn ($teachers) => $teachers->whereKey($user->getKey()))
-                ->select('id'));
+            // De outros autores, só o que está FINALIZADO: o rascunho de outra pessoa é
+            // privado (ReportPolicy::view), e não aparece na lista nem nas contagens.
+            $query->orWhere(function (Builder $others) use ($user, $ownsOrganization): void {
+                $others->where('status', ReportStatus::Finalized->value)->where(function (Builder $readable) use ($user, $ownsOrganization): void {
+                    // Reports about a class this user teaches, whoever wrote them.
+                    $readable->whereIn('class_id', SchoolClass::query()
+                        ->whereHas('teachers', fn ($teachers) => $teachers->whereKey($user->getKey()))
+                        ->select('id'));
 
-            if ($ownsOrganization) {
-                $query->orWhere('type', ReportType::School);
-            }
+                    if ($ownsOrganization) {
+                        $readable->orWhere('type', ReportType::School);
+                    }
+                });
+            });
         });
     }
 
@@ -119,11 +132,18 @@ class ReportListing
             'finalized_at' => $report->finalized_at?->toIso8601String(),
             // §54: a report that started from another one says so, and links
             // back to it. The original is never touched (§32).
-            'based_on' => $report->basedOn === null ? null : [
+            // O relatório de origem só se nomeia a quem o pode abrir: o rascunho de outro
+            // autor é privado, também no título.
+            'based_on' => $report->basedOn === null || ! $this->mayName($report->basedOn) ? null : [
                 'ulid' => $report->basedOn->ulid,
                 'title' => $report->basedOn->title,
             ],
         ];
+    }
+
+    protected function mayName(Report $origin): bool
+    {
+        return $this->viewer === null || $this->viewer->can('view', $origin);
     }
 
     /**
