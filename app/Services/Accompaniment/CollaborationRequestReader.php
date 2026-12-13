@@ -204,7 +204,7 @@ class CollaborationRequestReader
             // O elemento de avaliação de onde o pedido partiu: só para quem pede, e a ligação só
             // enquanto ele o puder abrir. Quem recebe lê apenas o que quem pede escreveu.
             'instrument' => $isRequester ? $this->instrument($request, $viewer) : null,
-            'completed_with' => $request->completedAccompaniment === null ? null : $request->completedAccompaniment->responsibility->label(),
+            'completed_with' => $request->completedAccompaniment === null ? null : $request->completedAccompaniment->responsibilitiesLabel(),
             // O momento (E14-3), lido pelas duas partes.
             'moment' => $request->moment() === null ? null : $request->moment() + ['label' => TransitionCollaborationRequest::momentLabel($request->moment())],
             // O aviso de horário: SÓ para quem recebe, do SEU horário, enquanto o pedido está aberto.
@@ -233,7 +233,7 @@ class CollaborationRequestReader
             // O que concluir pode referir: um acompanhamento VIGENTE de quem conclui, a este aluno.
             'completion_accompaniments' => in_array(CollaborationRequestAccess::COMPLETE, $actions, true)
                 ? Accompaniment::query()->current()->forProfessional($viewer)->where('student_id', $request->student_id)->orderBy('id')->get()
-                    ->map(fn (Accompaniment $accompaniment): array => ['ulid' => $accompaniment->ulid, 'label' => $accompaniment->responsibility->label()])
+                    ->map(fn (Accompaniment $accompaniment): array => ['ulid' => $accompaniment->ulid, 'label' => $accompaniment->responsibilitiesLabel()])
                     ->values()->all()
                 : [],
             // O que concluir (ou «marcar concluído») pode referir: uma sessão de apoio DO PRÓPRIO,
@@ -400,7 +400,7 @@ class CollaborationRequestReader
 
         return $request->contextAccompaniment === null
             ? (string) __('Acompanhamento')
-            : (string) __('Acompanhamento — :responsibility', ['responsibility' => $request->contextAccompaniment->responsibility->label()]);
+            : (string) __('Acompanhamento — :responsibility', ['responsibility' => $request->contextAccompaniment->responsibilitiesLabel()]);
     }
 
     public function recipientLabel(CollaborationRequest $request, User $viewer): string

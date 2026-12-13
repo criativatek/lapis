@@ -6,6 +6,7 @@ use App\Models\PlatformSetting;
 use App\Policies\OrganizationMembershipPolicy;
 use App\Services\Ai\AiTextProviders;
 use App\Services\Ai\Gateway\AiQuota;
+use App\Services\Ai\Providers\AnthropicProvider;
 use App\Services\Ai\Providers\ChatCompletionsProvider;
 use App\Services\Ai\Providers\FakeAiTextProvider;
 use App\Services\Ai\Providers\GeminiProvider;
@@ -138,6 +139,13 @@ class AppServiceProvider extends ServiceProvider
                 static fn (mixed $fallbackModel): string => (string) $fallbackModel,
                 (array) config('lapis.ai.gemini.fallback_models', []),
             )),
+        ));
+
+        $this->app->singleton(AnthropicProvider::class, fn (): AnthropicProvider => new AnthropicProvider(
+            key: (string) config('lapis.ai.key'),
+            model: (string) config('lapis.ai.model'),
+            timeout: (int) config('lapis.ai.timeout'),
+            maxOutputTokens: (int) config('lapis.ai.max_output_tokens'),
         ));
 
         $this->app->singleton(FakeAiTextProvider::class);
@@ -291,7 +299,17 @@ class AppServiceProvider extends ServiceProvider
                 continue;
             }
 
-            // THE ONE RESERVED KEY. `ai_quotas` is a map of capability => window
+            // Reserved too, and not a capability either: each user's monthly
+            // token allowance, `{ai_user_tokens: {monthly: n}}`.
+            if ($capability === AiQuota::USER_TOKENS_LIMIT_KEY) {
+                if (array_key_exists('monthly', $windows)) {
+                    config(['lapis.ai.user_monthly_tokens' => is_int($windows['monthly']) ? $windows['monthly'] : null]);
+                }
+
+                continue;
+            }
+
+            // THE POOL'S RESERVED KEY. `ai_quotas` is a map of capability => window
             // => ceiling, and the organizational pool is not a capability — it
             // is a ceiling ACROSS capabilities. It is stored in the same column
             // under this reserved name rather than in a column of its own,

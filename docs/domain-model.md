@@ -56,7 +56,7 @@ Organização (pessoal | institucional; responsável; fuso; escala por omissão)
  ├─ Escalas (do sistema ou da organização) ─ Níveis
  ├─ Perfil de avaliação ─ Versões ─ domínios e pesos · períodos
  ├─ Alunos (pseudónimo) ─ Identidade (nome, n.º, fotografia; cifrada)
- │    └─ Acompanhamentos (aluno ↔ profissional; responsabilidade; vigência; texto cifrado) — §10.11
+ │    └─ Acompanhamentos (aluno ↔ profissional; responsabilidades; vigência; texto cifrado) — §10.11
  └─ Turma (= turma × disciplina; ano letivo; versão do perfil; estado)
      ├─ Professores da turma (titular | coprofessor | observador)
      ├─ Inscrições (aluno ↔ turma; estado; datas)
@@ -165,7 +165,8 @@ responsável. O mesmo esquema serve os dois tipos.
   (`ClassSubstitutions::expireDue()`, pelo comando `classes:end-due-substitutions`
   e, para a própria pessoa, em cada pedido autenticado). Só identificadores, sem
   nomes; a turma é `CASCADE` e as pessoas são `RESTRICT`. Não viaja na exportação
-  pessoal.
+  pessoal. As substituições temporárias são também o intervalo por omissão da vista
+  derivada «Enquanto esteve ausente» (§12.6), que não guarda nada.
 - **`students`**: só um código pseudónimo. **`student_identities`** (uma por
   aluno): nome e número cifrados, data de nascimento, fotografia. A separação é o
   que permite esvaziar a identidade sem apagar a história (§11).
@@ -1061,7 +1062,7 @@ nunca pelo nome do plano.
 ### 10.11 Acompanhamento (E13, incremento C)
 
 O **acompanhamento** é a relação contextual entre **um profissional e um aluno**, numa
-organização, com responsabilidade, vigência e autoria. É a **segunda origem de acesso**
+organização, com uma ou mais responsabilidades, vigência e autoria. É a **segunda origem de acesso**
 a um aluno, a par da turma lecionada (§12.4), e a âncora do que mais tarde se registe
 sobre o aluno sem pertencer a nenhuma turma. Não é exclusivo da Educação Especial: o
 vocabulário de responsabilidades é geral (apoio direto, coadjuvação em sala, tutoria,
@@ -1074,15 +1075,67 @@ Tabela `accompaniments`:
 |---|---|
 | `ulid` | Nas rotas. |
 | `organization_id`, `student_id`, `user_id` | O profissional é membro da organização; `restrict` em todas as chaves — nada se apaga levando a história atrás. |
-| `responsibility` | `AccompanimentResponsibility`: o código fica guardado, a designação é texto de apresentação traduzível. |
+| `responsibility` | `AccompanimentResponsibility`: o código fica guardado, a designação é texto de apresentação traduzível. **Legado** desde as responsabilidades múltiplas (ver abaixo): guarda a responsabilidade **principal** — a primeira da lista —, escrita em paralelo; nenhuma leitura decide por ela. A retirar numa versão futura. |
 | `starts_on`, `ends_on` | Vigência. `CHECK (ends_on >= starts_on)` em MySQL; o serviço valida em qualquer motor. |
 | `purpose`, `shared_note` | **Cifrados** (`encrypted`). A finalidade da intervenção só a lê quem acompanha; a informação partilhada é o que quem acompanha escolheu mostrar aos professores das turmas do aluno. A interface avisa para descrever funcionamento, necessidades e estratégias, e **não** escrever diagnósticos nem dados de saúde (D9). |
 | `assigned_by` | Quem atribuiu (o próprio numa conta pessoal; o responsável numa instituição). |
 | `ended_by`, `ended_at` | Terminar nunca apaga: preenche-se o fim e fecha-se `ends_on`. |
 
 Vários profissionais podem acompanhar o mesmo aluno, e o mesmo profissional pode ter
-acompanhamentos **sucessivos** do mesmo aluno; só se recusa um igual em simultâneo
-(mesmo profissional, aluno e responsabilidade, vigências que se sobrepõem).
+acompanhamentos **sucessivos** do mesmo aluno.
+
+**Responsabilidades múltiplas** (decisão de 2026-12-12; `docs/educacao-especial-decisoes.md`).
+Um profissional acumula responsabilidades sobre o mesmo aluno — coadjuvação em sala **e**
+apoio direto, por exemplo. Tem-nas no **mesmo** acompanhamento: ninguém cria dois
+acompanhamentos do mesmo aluno por acumular responsabilidades.
+
+- **Onde vivem.** Tabela `accompaniment_responsibilities` (`accompaniment_id`,
+  `responsibility`): uma linha por responsabilidade, `unique` no par, `CHECK` do vocabulário
+  em MySQL, chave `cascade` (a linha é parte do acompanhamento, não história própria; quem
+  mudou a lista fica na auditoria). É uma tabela, e não uma coluna JSON, porque «quem
+  acompanha hoje o aluno com a responsabilidade X» se resolve **em SQL** (§10.23).
+- **Como se leem.** `Accompaniment::responsibilities()` — sempre pela **ordem do
+  vocabulário**, nunca pela ordem em que foram escolhidas — e, para apresentar,
+  `responsibilitiesLabel()` («Apoio direto, Coadjuvação em sala»). Todas as superfícies que
+  mostravam a responsabilidade mostram a lista: a lista de acompanhados, a ficha, o bloco
+  «Acompanhamento» na Evolução do aluno, os acompanhamentos anteriores, as atribuições da
+  organização, a reatribuição, o painel de continuidade, as sínteses, a caderneta e o
+  contexto de um pedido de colaboração.
+- **Como se escrevem.** Só por `Accompaniment::syncResponsibilities()` (criar, alterar as
+  condições, reatribuir, restaurar). **Nunca zero:** os formulários exigem pelo menos uma
+  (caixas de verificação), as ações recusam uma lista vazia e o modelo garante uma linha em
+  qualquer gravação.
+- **A coluna antiga fica.** `accompaniments.responsibility` é escrita em paralelo com a
+  principal (a primeira da lista), para que a reposição do código da versão anterior
+  continue a funcionar e nada se perca. Um acompanhamento gravado por esse código (sem
+  linhas na tabela nova) lê-se pela coluna antiga, tanto em PHP como nas consultas
+  (`Accompaniment::scopeHoldingResponsibility`). Uma alteração da responsabilidade feita
+  **pelo código anterior** a um acompanhamento que já tenha linhas não se reflete na lista.
+- **Responsabilidades não são modalidades.** A responsabilidade é do profissional para com
+  o aluno; a **modalidade** (apoio individual, em grupo, intervenção em sala…) é de cada
+  apoio do horário (§10.12) e escolhe-se lá. Nenhuma deriva da outra nem a restringe.
+- **Um acompanhamento por profissional e aluno, em cada período.** Criar um segundo
+  acompanhamento do mesmo profissional ao mesmo aluno, com vigência sobreposta, é recusado
+  — seja qual for a responsabilidade — e a recusa aponta para as condições do que já
+  existe, onde se acrescenta a responsabilidade. Sucessivos (sem sobreposição) continuam a
+  poder existir. Alterar as datas de um não pode **criar** uma sobreposição com outro.
+- **Os que já existiam em duplicado não se fundem.** Antes desta regra só se recusava a
+  mesma responsabilidade em simultâneo, por isso podem existir dois acompanhamentos
+  vigentes do mesmo profissional ao mesmo aluno, com responsabilidades diferentes. São
+  histórias distintas (finalidade, datas, objetivos, medidas e registos próprios): continuam
+  a funcionar e a poder ser alterados, cada um por si; só não podem passar a ter a mesma
+  responsabilidade.
+- **Alterar as responsabilidades** de um acompanhamento é uma alteração das condições
+  (`AccompanimentPolicy::updateTerms`), auditada em `accompaniment.terms_updated` com as
+  listas de códigos antes e depois (`responsibilities_before`, `responsibilities_after`),
+  sem texto nem nomes. Retirar uma responsabilidade não termina o acompanhamento nem muda o
+  acesso ao aluno: muda só a quem chegam os pedidos dirigidos a essa responsabilidade.
+- **O acesso não depende das responsabilidades.** A relação «acompanha hoje» (§12.4) é a
+  vigência do acompanhamento; nenhuma regra de leitura se alarga ou estreita com a lista.
+- **Migração** `2027_01_02_000100`: cria a tabela e copia a responsabilidade de **cada**
+  acompanhamento existente (vigente, terminado ou agendado) para uma linha — idempotente,
+  sem tocar em `accompaniments`. A reversão recusa-se enquanto houver um acompanhamento com
+  mais de uma responsabilidade (a coluna antiga só guarda uma); sem nenhum, larga a tabela.
 
 **Em vigor** (`Accompaniment::scopeCurrent`): não terminado, já começado e ainda não
 passado do fim. Lê-se sempre da base de dados no pedido — não há permissões em cache —,
@@ -1109,7 +1162,7 @@ O responsável escolhe o aluno **navegando por turmas** (turma → alunos ativos
 mesma que já lê nas exceções de inscrição e nas retificações — e nenhuma fotografia,
 resultado ou nota. Os profissionais nunca têm pesquisa da organização. Quem atribui não
 escreve o conteúdo: a finalidade e a informação partilhada são de quem acompanha. O
-responsável vê a **lista** das atribuições (quem acompanha quem, responsabilidade,
+responsável vê a **lista** das atribuições (quem acompanha quem, responsabilidades,
 datas), nunca o conteúdo. Quando um membro sai ou é removido, os seus acompanhamentos
 **terminam** (com auditoria), sem se apagarem e com a autoria original.
 
@@ -1133,7 +1186,7 @@ registo idempotente por (atividade, data) e o bloqueio da atividade são os de s
 
 | Tabela / coluna | Notas |
 |---|---|
-| `timetable_activities.modality`, `.location` | Modalidade (lista fechada, `SupportModality`: apoio individual, em grupo, intervenção em contexto de sala, sessão de colaboração entre profissionais, outra) e local (texto curto, opcional). Só num apoio. `CHECK` em MySQL. |
+| `timetable_activities.modality`, `.location` | Modalidade (lista fechada, `SupportModality`: apoio individual, em grupo, intervenção em contexto de sala, sessão de colaboração entre profissionais, outra) e local (texto curto, opcional). Só num apoio. `CHECK` em MySQL. A modalidade é do **apoio**; não deriva das responsabilidades do acompanhamento nem é restringida por elas (§10.11). |
 | `timetable_activity_participants` | Os alunos de um apoio, com `starts_on` e `ends_on` (a saída é o **último dia**, inclusivo, como a vigência). O mesmo aluno pode ter períodos sucessivos; nunca dois que se cruzem. `organization_id` e `student_id` são `restrict`; a chave da atividade é `cascade`. Uma sessão de colaboração entre profissionais normalmente não tem participantes. |
 | `timetable_activity_sessions.status` | Acrescenta **`partial`** (parcialmente realizada). Conta como realizada para o número e para o fecho do dia (`TimetableActivitySessionStatus::wasHeld`). |
 | `…sessions.duration_minutes` | Duração real; `NULL` = a do horário (calculada, nunca copiada). |
@@ -1275,7 +1328,9 @@ no número de alunos.
   lecionar turmas», e os primeiros passos dizem o mesmo.
 - **«Ainda sem apoio marcado»** só para responsabilidades que implicam sessões de apoio
   (`AccompanimentResponsibility::involvesSupportSessions`: apoio direto e coadjuvação em sala;
-  decisão de 2026-12-09, proposta alargável).
+  decisão de 2026-12-09, proposta alargável). Com várias responsabilidades no mesmo
+  acompanhamento (§10.11), vale quando **alguma** delas implica sessões
+  (`Accompaniment::involvesSupportSessions`).
 - **Registar no Horário** (0.232.0). Com o módulo, o Horário e Aulas e Sumários recebem a
   linha do Diário (`SupportDiaryPresenter::enrichSupports`) para as sessões dos apoios com
   participantes e abrem o mesmo registo, pelo mesmo pedido (`/acompanhamento/diario/sessoes`).
@@ -1764,15 +1819,17 @@ inválida —, e repetir o restauro não duplica nada. Num ficheiro v≤39 o obj
 como antes.
 
 **Reatribuição autorizada** (`ReassignAccompaniment`, `AccompanimentPolicy::reassign`). Numa **instituição**, o
-responsável da organização (quem gere as atribuições) termina um acompanhamento vigente e cria o mesmo — a mesma
-responsabilidade e o mesmo fim previsto — para outro membro, **numa só transação**: ou acontecem as duas coisas,
+responsável da organização (quem gere as atribuições) termina um acompanhamento vigente e cria o mesmo — **todas**
+as responsabilidades (§10.11) e o mesmo fim previsto — para outro membro, **numa só transação**: ou acontecem as duas coisas,
 ou nenhuma. A data é o dia em que o novo profissional começa, no dia da organização: **hoje**, o atual termina já
 (como «Terminar», motivo `reassigned`); **um dia futuro**, o atual vigora até à véspera. Nunca no passado. Uma
 conta pessoal, quem acompanha, os professores e quem não é responsável recebem 404; um acompanhamento já
 terminado não se reatribui. A página só mostra o que o responsável já lê na lista das atribuições. Auditoria sem
 nomes nem texto: `accompaniment.reassigned` (ids dos dois acompanhamentos, dos dois profissionais e do aluno,
-data, responsabilidade, e os ids dos apoios que passaram e das passagens criadas), além de
-`accompaniment.ended` e `accompaniment.created`.
+data, responsabilidades, e os ids dos apoios que passaram e das passagens criadas), além de
+`accompaniment.ended` e `accompaniment.created`. Um membro que **já acompanha** o aluno nesse período não recebe
+um segundo acompanhamento (§10.11): a reatribuição é recusada, inteira, a dizer que as responsabilidades se
+acrescentam ao acompanhamento que ele já tem. Nada muda nos apoios nem nas passagens (`support_handovers`).
 
 **Objetivos «Por rever»** (`GoalTransition`, regra pura, sem consultas). Um objetivo **«Em curso»** cuja âncora
 terminou (pelo dia da organização) e que **ninguém continuou** está «Por rever». É **derivado**, não um estado
@@ -2199,7 +2256,11 @@ coluna e repõe a `CHECK` anterior.
 indicada — apoio direto, coadjuvação, tutoria, **direção de turma**, coordenação do plano do aluno, consulta —,
 ou com qualquer uma; quem pede nunca é destinatário de si próprio. Resolve-se **a cada pedido**: quem começa a
 acompanhar o aluno passa a vê-lo; quem deixa de o acompanhar deixa de o ver. Recusa-se criar um pedido a uma
-responsabilidade que ninguém (além de quem pede) detém hoje. **Quem aceita ou propõe uma alternativa assume-o**
+responsabilidade que ninguém (além de quem pede) detém hoje. Um acompanhamento pode ter **várias**
+responsabilidades (§10.11): detém a responsabilidade pedida quem a tem **entre as suas**
+(`Accompaniment::scopeHoldingResponsibility`), seja ou não a principal; quem a perde por alteração das
+condições deixa de ser detentor dela no pedido seguinte — mesmo mantendo o acompanhamento — e «todos os
+detentores» (E14-2) conta só quem a detém nesse momento. **Quem aceita ou propõe uma alternativa assume-o**
 (`assignee_id`) e daí em diante é só dele. O «diretor de turma» não existe como papel na organização: é a
 responsabilidade `class_direction` de um acompanhamento, e é assim que se lhe dirige um pedido.
 
@@ -2717,7 +2778,7 @@ declaração, e cada linha tem o seu teste:
 | Medidas e adaptações à avaliação **ativas** (designação, nível, estado, datas) | Lê | Lê |
 | Motivo e objetivo da medida | **Não** — só se também leciona essa turma | Lê |
 | O próprio acompanhamento (finalidade, informação partilhada) | Lê | — |
-| Quem mais acompanha, responsabilidade, desde quando | Lê | Lê (bloco «Acompanhamento») |
+| Quem mais acompanha, responsabilidades, desde quando | Lê | Lê (bloco «Acompanhamento») |
 | Informação partilhada de outros acompanhamentos | Lê | Lê |
 | Finalidade escrita por outro profissional | **Nunca** | **Nunca** |
 | Classificações, resultados, grelhas, comentários, relatórios, registos, caracterização | **Não** | Lê (como sempre) |
@@ -2805,6 +2866,43 @@ que é da turma e não altera nada partilhado (§12.1).
   partilha de sequências; a categoria «partilhável por ato do autor» fica sem dados
   da turma.
 
+### 12.6 «Enquanto esteve ausente»: o trabalho de outros professores numa turma (E15-5)
+
+Uma **leitura derivada**, sem tabela nem coluna novas: `App\Services\Classes\ClassOthersWork` junta o que
+**outras pessoas** (um autor conhecido diferente de quem lê) criaram ou alteraram numa turma entre duas datas,
+comparando o intervalo — dias civis da organização, inclusivos — com o carimbo do **ato**, não com a data da
+aula ou do elemento. Abre-a quem leciona a turma sem ser observador (`SchoolClassPolicy::viewOthersWork`),
+também numa turma arquivada; rota `GET /classes/{class}/trabalho-de-outros`.
+
+| Bloco | Fonte da autoria e do momento | O que se mostra |
+|---|---|---|
+| Aulas e sumários | sumário: auditoria (`lesson.summary_saved`, `lesson.summary_reviewed`, `lesson.summary_cleared`) — `lesson_summaries` não guarda autor; estado: `lessons.outcome_recorded_by/at`; assiduidade: `lessons.attendance_recorded_by/at` | data, n.º da lição, turno, estado («Lecionada», «Não realizada», «Atividade da turma» ou o estado da preparação), quem fez cada ato |
+| Elementos de avaliação | criação e alteração: auditoria (`instrument.created`, `instrument.updated`) — `instruments` não guarda autor; alunos classificados: `student_item_scores.assessed_by/at`; correção concluída: `instruments.completed_by/at`; anulação: `cancelled_by/at` | título, tipo, data, estado e os atos |
+| Classificações de período | `classifications.confirmed_by/at`, `overridden_by/at`, `rectified_by/at`; publicação: auditoria `classification.published` (sobre a turma: período e quantas) | por período, ato e autor, quantos alunos — sem notas |
+| Momentos de avaliação | `assessment_moments.confirmed_by/at` (consolidado ou retificado), `annulled_by/at` | designação, tipo, data de referência, ato |
+| Registos pedagógicos | `evidence_records.created_by`, `created_at` | quantos, por tipo e autor — sem o texto; quem altera um registo não fica guardado |
+| Estratégias e medidas | `interventions.created_by`, `created_at`; `intervention_reviews.reviewed_by`, `created_at` | título, alvo, estado; só as da turma (as ancoradas num acompanhamento ficam de fora) |
+| Relatórios | `reports.created_by`, `finalized_at`, só **finalizados** e só dos tipos que `ReportPolicy::view` abre a quem leciona a turma | título, tipo, data |
+| Caracterização | `characterisation_revisions.author_id`, `created_at` | a da turma (data) e de quantos alunos, por autor — nunca o texto |
+
+**Da auditoria** lê-se só quem, quando e sobre que objeto da turma — nunca o resumo nem as propriedades, com a
+exceção contada da publicação das classificações (período e número). Um registo sem autor (restauro de uma
+exportação, dados antigos) não se atribui a ninguém e fica de fora. Por construção não se consulta: lembretes
+pessoais, caderno da turma, comentários por aluno nos elementos, sequências, outras atividades, a causa de uma
+aula não realizada e o motivo de uma ausência, rascunhos de relatórios, nada do acompanhamento individual.
+
+**Intervalo por omissão:** a última substituição temporária da turma, do início ao **fim efetivo** (o dia em que
+terminou, ou o último dia de acesso se esse veio antes), ou até hoje se ainda decorre. Escolhe-se outra
+substituição ou um intervalo livre; sem nenhuma, os últimos 30 dias. Nunca para lá de hoje.
+
+**Entrada e linha de regresso.** A página da turma mostra a entrada só com uma substituição temporária a
+decorrer ou terminada há no máximo `ClassOthersWork::WINDOW_DAYS` (90) dias. Ao **titular**, depois de a
+substituição terminar e dentro do mesmo prazo, `classAccess.returnNotice` põe na faixa da turma uma linha com o
+número de aulas cujo estado outra pessoa registou no intervalo; dispensa-se no dispositivo (`localStorage`, chave
+por pessoa e substituição) — sem tabela de preferências. Numa conta pessoal não há substituições: nada aparece.
+
+**Consultas:** número constante, seja qual for o tamanho da turma ou do intervalo (`ClassOthersWorkCompositionTest`, contado).
+
 ---
 
 ## 13. Questões de desenho da proposta de julho — desfecho
@@ -2849,7 +2947,7 @@ especificado**, e este documento não o antecipa:
 | Educação Especial e inclusão | Medidas educativas com enquadramento legal versionado; caracterização; turmas de apoio; «Outras atividades» para os tempos de apoio; **o acompanhamento** (E13, incremento C, §10.11): a relação profissional–aluno, com alunos sem turma, atrás da chave de módulo `accompaniment`; **apoios no horário e diário de intervenção** (incremento D, §10.12). | Processo individual do aluno; medidas ancoradas no acompanhamento; objetivos; documentos do processo; qualquer suporte ao Decreto-Lei n.º 208/2026. |
 | Funções profissionais e permissões sobre a informação | Responsável ou membro; titular, coprofessor ou observador. | Funções profissionais acumuláveis; permissões independentes do papel na turma. |
 | Articulação pedagógica | Mensagem para copiar para o Inovar e a declaração «Registado no Inovar»; **pedidos de colaboração** (E14, §10.23): pedido, compromisso e concretização, com a notificação reduzida a uma contagem; entre membros de uma instituição (a um membro ou a uma responsabilidade, com a indisponibilidade de um detentor a deixar o pedido aberto aos restantes, 0.241.0) e, numa conta pessoal, externos e manuais — a modalidade individual. | A **colaboração direta entre contas pessoais**, decidida a 2026-12-12 (product-direction §1.3) e por construir — hoje nenhum registo é partilhado entre duas organizações; o desenho está em [colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md). A entrada «Colaboração», independente da área «Educação Especial e Inclusão», existe desde a 0.242.0. Notificações transversais com conteúdo, equipas e processos. |
-| Continuidade pedagógica e substituição de docentes | Reatribuição definitiva de turmas que ficaram sem professor; **o histórico da responsabilidade pela turma** (`class_teaching_periods`, §2.2); **a substituição temporária e a passagem de titularidade numa instituição** (`class_substitutions`, §2.2 e §12.5), com fim previsto, fim efetivo e acesso de consulta para a passagem de testemunho; exportação e restauro pessoais (por professor, não por turma). | Substituição com início futuro; delegação da competência do responsável; regresso do titular e vista do período de ausência; síntese de passagem de testemunho; planeamento pedagógico da turma distinto do pessoal; transmissão de uma turma entre contas. |
+| Continuidade pedagógica e substituição de docentes | Reatribuição definitiva de turmas que ficaram sem professor; **o histórico da responsabilidade pela turma** (`class_teaching_periods`, §2.2); **a substituição temporária e a passagem de titularidade numa instituição** (`class_substitutions`, §2.2 e §12.5), com fim previsto, fim efetivo e acesso de consulta para a passagem de testemunho; a síntese de passagem de testemunho (§10.8); **a vista «Enquanto esteve ausente»** (§12.6), derivada; exportação e restauro pessoais (por professor, não por turma). | Substituição com início futuro; delegação da competência do responsável; planeamento pedagógico da turma distinto do pessoal; transmissão de uma turma entre contas. |
 
 A ligação professor–turma guarda histórico (§2.2), só como registo: um período
 terminado não dá acesso a nada. Uma substituição não é uma terceira origem de

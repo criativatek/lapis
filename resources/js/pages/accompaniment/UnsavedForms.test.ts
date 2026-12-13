@@ -164,6 +164,20 @@ async function acceptLastVisit(): Promise<void> {
     await settle();
 }
 
+const responsibilityOptions = [
+    { value: 'direct_support', label: 'Apoio direto' },
+    { value: 'co_teaching', label: 'Coadjuvação em sala' },
+];
+
+/** Marca ou desmarca uma responsabilidade, como a professora faria: um toque na caixa. */
+async function toggleResponsibility(value: string): Promise<void> {
+    const box = document.body.querySelector<HTMLInputElement>(`[data-testid="responsibility-checklist"] input[value="${value}"]`);
+
+    expect(box, `responsabilidade ${value}`).not.toBeNull();
+    box?.click();
+    await settle();
+}
+
 const cases: Case[] = [
     {
         name: 'novo acompanhamento',
@@ -189,10 +203,32 @@ const cases: Case[] = [
         label: 'Condições do acompanhamento',
         component: Terms,
         props: {
-            accompaniment: { ulid: 'acc-1', responsibility: 'direct_support', starts_on: '2026-09-14', ends_on: null },
+            accompaniment: { ulid: 'acc-1', responsibilities: ['direct_support'], starts_on: '2026-09-14', ends_on: null },
             responsibilities: [{ value: 'direct_support', label: 'Apoio direto' }], area,
         },
         touch: (wrapper) => fill(wrapper, '#ends-on', '2026-12-31'),
+        save: () => submitAndAccept(),
+    },
+    {
+        name: 'novo acompanhamento (só as responsabilidades)',
+        label: 'Novo acompanhamento',
+        component: Create,
+        props: {
+            mode: 'personal', classes: [], selectedClass: null, code: '', students: [], members: [], canCreateStudent: true,
+            responsibilities: responsibilityOptions, today: '2026-10-15', area,
+        },
+        touch: () => toggleResponsibility('co_teaching'),
+        save: () => submitAndAccept(),
+    },
+    {
+        name: 'condições do acompanhamento (só as responsabilidades)',
+        label: 'Condições do acompanhamento',
+        component: Terms,
+        props: {
+            accompaniment: { ulid: 'acc-1', responsibilities: ['direct_support'], starts_on: '2026-09-14', ends_on: null },
+            responsibilities: responsibilityOptions, area,
+        },
+        touch: () => toggleResponsibility('co_teaching'),
         save: () => submitAndAccept(),
     },
     {
@@ -469,6 +505,26 @@ describe.each(cases)('alterações por guardar — $name', (entry) => {
         expect(leaving()).toBe(true);
         await settle();
         expect(stayButton()).toBeNull();
+    });
+});
+
+describe('responsabilidades repostas como estavam', () => {
+    it('marcar e voltar a desmarcar não deixa nada por guardar; retirar a que havia deixa', async () => {
+        wrapper = mountCase(cases.find((entry) => entry.name === 'condições do acompanhamento (só as responsabilidades)')!);
+        await settle();
+
+        await toggleResponsibility('co_teaching');
+        await toggleResponsibility('co_teaching');
+
+        expect(leaving()).toBe(true);
+        await settle();
+        expect(stayButton()).toBeNull();
+
+        await toggleResponsibility('direct_support');
+
+        expect(leaving()).toBe(false);
+        await settle();
+        expect(warning()).toContain('Em Condições do acompanhamento.');
     });
 });
 

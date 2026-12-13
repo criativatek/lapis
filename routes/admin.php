@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Admin\AdminAccountController;
 use App\Http\Controllers\Admin\AdminAiController;
+use App\Http\Controllers\Admin\AdminAiUsageController;
 use App\Http\Controllers\Admin\AdminCapabilityGrantController;
 use App\Http\Controllers\Admin\AdminCapabilityPresetController;
 use App\Http\Controllers\Admin\AdminCapabilityVoucherController;
@@ -158,6 +159,10 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
         // preciso `can_view_usage_insights`, verificado aqui no servidor.
         // `users/{usageUser}` é o ulid de `usage_user_states`, nunca um id.
         Route::middleware('usage-insights')->group(function () {
+            // Consumo de IA por pessoa, só para o operador (ADR-0019).
+            Route::get('ai/users', [AdminAiUsageController::class, 'index'])->name('ai.users.index');
+            Route::get('ai/users/export', [AdminAiUsageController::class, 'export'])->name('ai.users.export');
+
             Route::get('usage', [AdminUsageController::class, 'overview'])->name('usage.overview');
             Route::get('usage/users', [AdminUsageController::class, 'users'])->name('usage.users.index');
             Route::get('usage/users/{usageUser}', [AdminUsageController::class, 'user'])->name('usage.users.show');

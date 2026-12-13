@@ -2,6 +2,7 @@
 
 namespace App\Services\Ai;
 
+use App\Services\Ai\Providers\AnthropicProvider;
 use App\Services\Ai\Providers\ChatCompletionsProvider;
 use App\Services\Ai\Providers\FakeAiTextProvider;
 use App\Services\Ai\Providers\GeminiProvider;
@@ -70,7 +71,7 @@ class AiTextProviders
         }
 
         return match ($configured) {
-            'gemini' => $this->missingSetting(['key', 'model']),
+            'gemini', 'anthropic' => $this->missingSetting(['key', 'model']),
             'chat-completions' => $this->missingSetting(['endpoint', 'key', 'model']),
             'fake' => $this->app->isProduction() ? 'fake_in_production' : null,
             default => 'unknown_driver',
@@ -111,6 +112,7 @@ class AiTextProviders
 
         return match ($this->configuredDriver()) {
             'gemini' => GeminiProvider::class,
+            'anthropic' => AnthropicProvider::class,
             'chat-completions' => ChatCompletionsProvider::class,
             // Never in production — already refused by unavailableReason()
             // above; a fake that echoes text back on a live installation looks

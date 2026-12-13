@@ -40,7 +40,7 @@ class AccompanimentNotice
             ->get()
             ->map(fn (Accompaniment $accompaniment): array => [
                 'professional' => (int) $accompaniment->user_id === (int) $viewer->getKey() ? (string) __('Você') : $accompaniment->professional->name,
-                'responsibility_label' => $accompaniment->responsibility->label(),
+                'responsibility_label' => $accompaniment->responsibilitiesLabel(),
                 'starts_on' => $accompaniment->starts_on->toDateString(),
                 'shared_note' => $accompaniment->shared_note,
             ])
@@ -90,7 +90,7 @@ class AccompanimentNotice
             ...($withKeys ? ['ulid' => $accompaniment->ulid] : []),
             'professional' => (int) $accompaniment->user_id === (int) $viewer->getKey() ? (string) __('Você') : $accompaniment->professional->name,
             'is_own' => (int) $accompaniment->user_id === (int) $viewer->getKey(),
-            'responsibility_label' => $accompaniment->responsibility->label(),
+            'responsibility_label' => $accompaniment->responsibilitiesLabel(),
             'starts_on' => $accompaniment->starts_on->toDateString(),
             'ends_on' => $accompaniment->lastDay()?->toDateString(),
             'current' => false,

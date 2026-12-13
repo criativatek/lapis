@@ -13,8 +13,16 @@ namespace App\Support\Import\Backup;
  * `completed_on` (the day the intervention happened); and one VALUE to `events[].type`: `moment_changed` (the
  * requester set, changed or removed the moment; a fixed sentence, no free text). The support session referred to
  * on completion does NOT travel, like the links to a measure or an assessment element. Absent in a backup ≤45 ⇒
- * null, never an error; earlier code refuses a v46 backup (unsupported newer). (Version 45 is reserved for
- * another change on a parallel branch.)
+ * null, never an error; earlier code refuses a v46 backup (unsupported newer).
+ *
+ * Version 45 (several responsibilities in
+ * one accompaniment; docs/domain-model.md §10.11) adds ONE field to each row of `accompaniments`:
+ * `responsibilities`, the list of the accompaniment's responsibilities (closed vocabulary, no
+ * repeats, never empty, in the vocabulary's order). `responsibility` is still written — the
+ * principal one, the first of the list — so the row stays readable by its old name. A backup ≤44
+ * has no list: the single `responsibility` is read as a list of one and restores exactly as before.
+ * Restoring twice never duplicates a line of the list. v45 is refused by earlier code (unsupported
+ * newer), which would otherwise restore a single responsibility and drop the others in silence.
  * Version 44 (E14 — collaboration requests and
  * assessment) adds NO field and NO collection: it adds VALUES to one that already existed. An event of
  * a collaboration request (`collaboration_requests[].events[].type`) can now be `due_changed` (the

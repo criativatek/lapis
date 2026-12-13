@@ -23,6 +23,7 @@ use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Models\Voucher;
 use App\Models\VoucherBenefitType;
+use App\Services\Ai\Gateway\AiMonthlyAllowance;
 use App\Services\Organizations\ChangeOrganizationPlan;
 use App\Support\Commercial\ContractedTerms;
 use App\Support\Commercial\FounderAvailability;
@@ -73,6 +74,7 @@ class PlanController extends Controller
         protected Vouchers $vouchers,
         protected RedeemVoucher $voucherRedemptions,
         protected RedeemCapabilityVoucher $capabilityVoucherRedemptions,
+        protected AiMonthlyAllowance $aiAllowance,
     ) {}
 
     public function edit(Request $request): Response
@@ -102,6 +104,8 @@ class PlanController extends Controller
             'usedTrialBefore' => $state === 'pro_active' ? $usedTrialBefore : null,
             'canRedeemCode' => $request->user()?->can('subscribe', $organization) === true,
             'activeCapabilityBenefits' => $this->activeCapabilityBenefits($organization),
+            // Só esta página o calcula: a soma do mês não corre no resto da aplicação.
+            'aiUsagePercent' => $this->aiAllowance->percentUsed($this->user($request)),
         ]);
     }
 

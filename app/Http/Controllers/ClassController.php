@@ -23,6 +23,7 @@ use App\Models\User;
 use App\Rules\BelongsToCurrentOrganization;
 use App\Services\Assessment\ClassCohort;
 use App\Services\Audit\AuditLog;
+use App\Services\Classes\ClassOthersWork;
 use App\Services\Classes\ClassProfileUpdateOffer;
 use App\Services\Classes\ClassRoster;
 use App\Services\Classes\ReusableStudents;
@@ -349,6 +350,7 @@ class ClassController extends Controller
                     && $classHistory->blockingInPreparation($class) === [],
             ],
             'shortcuts' => $this->shortcuts($class),
+            'othersWork' => $this->othersWorkEntry($class),
             'helpArticles' => $this->helpArticles($helpCenter, 'classes.show'),
             // Para a mensagem «sem perfis disponíveis»: há perfis desta disciplina
             // ainda em preparação, e quem olha pode geri-los?
@@ -903,6 +905,40 @@ class ClassController extends Controller
         }
 
         return $shortcuts;
+    }
+
+    /**
+     * A entrada discreta «Enquanto esteve ausente» (E15-5): só para quem leciona a turma sem
+     * ser observador, e só quando há uma substituição temporária a decorrer ou terminada há no
+     * máximo `ClassOthersWork::WINDOW_DAYS` dias. Numa conta pessoal nunca há.
+     *
+     * @return array{label: string, href: string, from: string, to: string, current: bool, name: string|null}|null
+     */
+    protected function othersWorkEntry(SchoolClass $class): ?array
+    {
+        if (! Gate::allows('viewOthersWork', $class)) {
+            return null;
+        }
+
+        $recent = app(ClassOthersWork::class)->recentSubstitution($class, $this->currentOrganization->get());
+
+        if ($recent === null) {
+            return null;
+        }
+
+        // «Enquanto esteve ausente» só faz sentido a quem esteve ausente: o titular. Para o
+        // substituto e para um coprofessor é o trabalho dos outros professores.
+        $isSubstitute = $recent['user_id'] === (int) $this->user()->getKey();
+        $isTitular = ! $isSubstitute && $class->teachers()->whereKey($this->user()->getKey())->wherePivot('role', 'owner')->exists();
+
+        return [
+            'label' => $isTitular ? 'Enquanto esteve ausente' : 'Trabalho de outros professores',
+            'href' => "/classes/{$class->ulid}/trabalho-de-outros?substituicao={$recent['ulid']}",
+            'from' => $recent['from'],
+            'to' => $recent['to'],
+            'current' => $recent['current'],
+            'name' => $isSubstitute ? null : $recent['name'],
+        ];
     }
 
     /**

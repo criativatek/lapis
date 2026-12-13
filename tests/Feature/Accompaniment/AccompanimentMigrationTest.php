@@ -51,6 +51,7 @@ class AccompanimentMigrationTest extends TestCase
             static fn (string $file): object => require base_path('database/migrations/'.$file),
             [
                 '2027_01_11_000100_add_moment_and_completion_to_collaboration_requests.php',
+                '2027_01_02_000100_create_accompaniment_responsibilities_table.php',
                 '2026_12_27_000200_link_collaboration_requests_to_instruments.php',
                 '2026_12_25_000100_create_pedagogical_resources_tables.php',
                 '2026_12_24_000100_create_collaboration_requests_tables.php',
@@ -90,6 +91,7 @@ class AccompanimentMigrationTest extends TestCase
         $this->assertTrue(Schema::hasTable('collaboration_requests'));
         $this->assertTrue(Schema::hasTable('collaboration_request_events'));
         $this->assertTrue(Schema::hasColumn('collaboration_requests', 'instrument_id'));
+        $this->assertTrue(Schema::hasTable('accompaniment_responsibilities'));
     }
 
     /**

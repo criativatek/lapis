@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('@inertiajs/vue3', () => ({
+    Link: { props: ['href'], template: '<a :href="href"><slot /></a>' },
     router: mocks.router,
     usePage: () => mocks.page,
 }));
@@ -36,7 +37,21 @@ function mountNotice(classAccess: Record<string, unknown> | null) {
 afterEach(() => {
     mocks.router.delete.mockReset();
     mocks.page.props = {};
+    window.localStorage.clear();
 });
+
+function returnNotice(overrides: Record<string, unknown> = {}) {
+    return {
+        substitution: '01JSUB',
+        name: 'Sílvio Substituto',
+        from: '2027-01-11',
+        to: '2027-01-20',
+        lessons: 8,
+        href: '/classes/class-1/trabalho-de-outros?substituicao=01JSUB',
+        dismiss_key: 'lapispro:ausencia:2:01JSUB',
+        ...overrides,
+    };
+}
 
 describe('ClassAccessNotice', () => {
     it('não diz nada fora de uma turma nem a quem a pode alterar', () => {
@@ -148,5 +163,39 @@ describe('ClassAccessNotice', () => {
             'Tem acesso de consulta a esta turma até 25/01/2027, para a passagem de testemunho.',
         );
         expect(wrapper.get('[data-test="class-access-withdraw"]').text()).toBe('Deixar de consultar');
+    });
+    it('ao titular que volta, diz o que foi feito na substituição e leva à vista', () => {
+        const wrapper = mountNotice(access({ returnNotice: returnNotice() }));
+
+        expect(wrapper.get('[data-test="class-access-return"]').text()).toBe(
+            'Durante a substituição de 11/01/2027 a 20/01/2027 (Sílvio Substituto), foram registadas 8 aulas por outros professores.',
+        );
+        expect(wrapper.get('[data-test="class-access-return-link"]').attributes('href')).toBe('/classes/class-1/trabalho-de-outros?substituicao=01JSUB');
+        expect(wrapper.find('[data-test="class-access-team"]').exists()).toBe(false);
+    });
+
+    it('diz quando não houve aulas registadas, e no singular quando houve uma', () => {
+        expect(mountNotice(access({ returnNotice: returnNotice({ lessons: 0, name: null }) })).get('[data-test="class-access-return"]').text()).toBe(
+            'Durante a substituição de 11/01/2027 a 20/01/2027, não foram registadas aulas por outros professores.',
+        );
+        expect(mountNotice(access({ returnNotice: returnNotice({ lessons: 1 }) })).get('[data-test="class-access-return"]').text()).toContain(
+            'foi registada 1 aula por outros professores',
+        );
+    });
+
+    it('dispensada, a linha desaparece e não volta para a mesma pessoa e substituição', async () => {
+        const wrapper = mountNotice(access({ returnNotice: returnNotice() }));
+
+        await wrapper.get('[data-test="class-access-return-dismiss"]').trigger('click');
+
+        expect(wrapper.find('[data-test="class-access-notice"]').exists()).toBe(false);
+        expect(window.localStorage.getItem('lapispro:ausencia:2:01JSUB')).not.toBeNull();
+        expect(mountNotice(access({ returnNotice: returnNotice() })).find('[data-test="class-access-return"]').exists()).toBe(false);
+        // Outra substituição volta a mostrar a linha.
+        expect(
+            mountNotice(access({ returnNotice: returnNotice({ substitution: '01JOUTRA', dismiss_key: 'lapispro:ausencia:2:01JOUTRA' }) })).find(
+                '[data-test="class-access-return"]',
+            ).exists(),
+        ).toBe(true);
     });
 });

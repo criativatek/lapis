@@ -72,4 +72,13 @@ return [
     'usage_events_days' => (int) env('LAPIS_USAGE_EVENTS_RETENTION_DAYS', 35),
     'usage_rollups_days' => (int) env('LAPIS_USAGE_ROLLUPS_RETENTION_DAYS', 180),
 
+    // O contador de consumo de IA (`ai_usage_events`): quantos MESES de
+    // calendário se guardam, contando com o corrente. O mês corrente nunca é
+    // apagado (os limites contam-no); ver RetentionPolicy::aiUsageMonths().
+    // Executado por `ai-usage:prune`. Um valor não numérico deixa a predefinição,
+    // para uma variável vazia não encurtar o prazo.
+    'ai_usage_months' => is_numeric($aiUsageMonths = env('LAPIS_AI_USAGE_RETENTION_MONTHS', 13))
+        ? (int) $aiUsageMonths
+        : 13,
+
 ];

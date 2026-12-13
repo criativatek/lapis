@@ -67,6 +67,16 @@ final class RetentionPolicy
         return max(1, (int) config('retention.usage_rollups_days'));
     }
 
+    /**
+     * Meses de calendário de `ai_usage_events` que se guardam, incluindo o
+     * corrente. NUNCA menos de um: as quotas contam o mês em curso, e apagá-lo
+     * reabriria limites já esgotados. Executado por `ai-usage:prune`.
+     */
+    public function aiUsageMonths(): int
+    {
+        return max(1, (int) config('retention.ai_usage_months'));
+    }
+
     public function dataExportAvailabilityHours(): int
     {
         return (int) config('retention.data_export_availability_hours');

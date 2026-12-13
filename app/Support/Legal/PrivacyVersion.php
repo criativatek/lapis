@@ -4,6 +4,7 @@ namespace App\Support\Legal;
 
 use App\Support\Usage\UsageCoverage;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 
 /**
  * A versão da Política de Privacidade EM VIGOR — e o instante a partir do qual
@@ -26,8 +27,8 @@ use Carbon\CarbonImmutable;
 final class PrivacyVersion
 {
     /**
-     * Com quantos dias de antecedência a versão do serviço letivo é ANUNCIADA na aplicação, antes de entrar em
-     * vigor. A Política promete «avisar através da aplicação ou por email antes de produzir efeitos»: a faixa
+     * Com quantos dias de antecedência uma versão anunciada (serviço letivo, segundo prestador de IA) aparece na
+     * aplicação, antes de entrar em vigor. A Política promete «avisar através da aplicação ou por email antes de produzir efeitos»: a faixa
      * aparece a partir de (data − 7 dias), a dizer a data e a dar a ler a versão que vem, e só na data é que os
      * documentos passam a ser os novos.
      */
@@ -38,7 +39,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::commercialTermsAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::aiSecondProviderAt(), self::aiUsageRecordsAt(), self::commercialTermsAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -49,14 +50,14 @@ final class PrivacyVersion
 
     /**
      * O instante a partir do qual o AVISO não bloqueante é novo para quem o fechou antes. Igual a effectiveAt(),
-     * excepto na versão do serviço letivo, que se anuncia com antecedência: aí é o início do anúncio (data − 7
-     * dias). Quem fechar a faixa durante o anúncio não a volta a ver quando a versão entra em vigor — já a viu.
+     * excepto nas versões que se anunciam com antecedência (serviço letivo, segundo prestador de IA): aí é o
+     * início do anúncio (data − 7 dias). Quem fechar a faixa durante o anúncio não a volta a ver quando a versão entra em vigor — já a viu.
      */
     public static function noticeAt(): ?CarbonImmutable
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::commercialTermsAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -68,9 +69,11 @@ final class PrivacyVersion
     /**
      * O QUE MUDOU na versão em vigor: `usage_metrics` (a ativação das métricas), `lesson_service` (a versão que
      * descreve as aulas não realizadas, anunciada ou já em vigor), `ai_provider` (a versão que identifica o
-     * fornecedor de IA), `commercial_terms` (a versão das condições comerciais) ou `general` (a data escrita à mão). Ganha a mais recente.
+     * fornecedor de IA), `ai_usage_records` (a versão que descreve os registos de utilização da IA),
+     * `ai_second_provider` (a versão que acrescenta o segundo prestador de IA, anunciada ou já em vigor),
+     * `commercial_terms` (a versão das condições comerciais) ou `general` (a data escrita à mão). Ganha a mais recente.
      *
-     * @return 'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'commercial_terms'
+     * @return 'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'
      */
     public static function latestChange(): string
     {
@@ -79,6 +82,8 @@ final class PrivacyVersion
             'usage_metrics' => self::usageMetricsActivatedAt(),
             'lesson_service' => self::lessonServiceNoticeAt(),
             'ai_provider' => self::aiProviderAt(),
+            'ai_usage_records' => self::aiUsageRecordsAt(),
+            'ai_second_provider' => self::aiSecondProviderNoticeAt(),
             'commercial_terms' => self::commercialTermsAt(),
         ];
         $winner = 'general';
@@ -155,6 +160,101 @@ final class PrivacyVersion
         $at = self::configuredDate('lapis.legal.ai_provider_effective_from');
 
         return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /**
+     * A VERSÃO QUE ACRESCENTA O SEGUNDO PRESTADOR DE IA JÁ ESTÁ EM VIGOR: há uma data
+     * (`lapis.legal.ai_second_provider_effective_from`), já chegou, e a versão que identifica o fornecedor também
+     * está em vigor — esta parte do texto daquela e não faz sentido sem ela.
+     *
+     * É ANUNCIADA com antecedência (ADVANCE_NOTICE_DAYS), como a do serviço letivo. O motor desse prestador não
+     * deve ser ativado antes da data (docs/legal.md, «Subcontratantes: procedimento»).
+     */
+    public static function describesAiSecondProvider(): bool
+    {
+        return self::aiSecondProviderAt() !== null;
+    }
+
+    /** O instante em que a versão do segundo prestador de IA entra em vigor, ou nulo enquanto não vale. */
+    public static function aiSecondProviderAt(): ?CarbonImmutable
+    {
+        if (! self::describesAiProvider()) {
+            return null;
+        }
+
+        $at = self::aiSecondProviderDate();
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /** O segundo prestador está ANUNCIADO: dentro dos dias de antecedência e ainda sem estar em vigor. */
+    public static function announcesAiSecondProvider(): bool
+    {
+        return self::aiSecondProviderNoticeAt() !== null && self::aiSecondProviderAt() === null;
+    }
+
+    /** O início do anúncio (data − 7 dias), ou nulo sem data válida ou se ainda não começou. */
+    public static function aiSecondProviderNoticeAt(): ?CarbonImmutable
+    {
+        if (! self::describesAiProvider()) {
+            return null;
+        }
+
+        $at = self::aiSecondProviderDate()?->subDays(self::ADVANCE_NOTICE_DAYS);
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /** A data configurada (`lapis.legal.ai_second_provider_effective_from`), válida e exacta, já chegada ou não. */
+    public static function aiSecondProviderDate(): ?CarbonImmutable
+    {
+        return self::configuredDate('lapis.legal.ai_second_provider_effective_from');
+    }
+
+    /**
+     * A VERSÃO QUE DESCREVE OS REGISTOS DE UTILIZAÇÃO DA IA JÁ ESTÁ EM VIGOR: há uma data
+     * (`lapis.legal.ai_usage_records_effective_from`) e já chegou. Não depende de nenhum prestador nem das outras
+     * datas. Sem anúncio com antecedência.
+     */
+    public static function describesAiUsageRecords(): bool
+    {
+        return self::aiUsageRecordsAt() !== null;
+    }
+
+    /** O instante em que a versão dos registos de utilização entra em vigor, ou nulo enquanto não vale. */
+    public static function aiUsageRecordsAt(): ?CarbonImmutable
+    {
+        $at = self::aiUsageRecordsDate();
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /** A data configurada (`lapis.legal.ai_usage_records_effective_from`), válida e exacta, já chegada ou não. */
+    public static function aiUsageRecordsDate(): ?CarbonImmutable
+    {
+        return self::configuredDate('lapis.legal.ai_usage_records_effective_from');
+    }
+
+    /**
+     * O que sobre a IA ainda é novo para quem fechou a faixa em `$dismissedAt`. A faixa diz um assunto de cada vez
+     * (`latestChange`), e estas duas versões têm datas independentes: sem isto, uma calaria o aviso da outra.
+     * Nulo quando não há nada a dizer.
+     *
+     * @return array{usage_records: bool, second_provider: array{effective_from: string, in_force: bool}|null}|null
+     */
+    public static function pendingAiNotice(?CarbonInterface $dismissedAt): ?array
+    {
+        $pending = fn (?CarbonImmutable $since): bool => $since !== null && ($dismissedAt === null || $dismissedAt->lt($since));
+
+        $usageRecords = $pending(self::aiUsageRecordsAt());
+        $secondProvider = $pending(self::aiSecondProviderNoticeAt()) ? [
+            'effective_from' => (string) self::aiSecondProviderDate()?->toDateString(),
+            'in_force' => self::describesAiSecondProvider(),
+        ] : null;
+
+        return $usageRecords || $secondProvider !== null
+            ? ['usage_records' => $usageRecords, 'second_provider' => $secondProvider]
+            : null;
     }
 
     /**

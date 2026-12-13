@@ -486,6 +486,63 @@ utilização antes de constar da lista:
    `AiProviderLegalVersionTest` atualizam-se no mesmo commit.
 4. A ativação em produção só acontece depois da data.
 
+## Segundo prestador de IA (0.250.0)
+
+**Mecanismo.** `lapis.legal.ai_second_provider_effective_from` (`LAPIS_LEGAL_AI_SECOND_PROVIDER_DATE`),
+**vazia por defeito**. Só produz efeitos com a data do fornecedor de IA também em vigor. Sem data, os
+documentos públicos ficam palavra por palavra como estavam.
+
+**Anúncio com antecedência**, pelo mesmo mecanismo da versão do serviço letivo: nos 7 dias anteriores à data a
+faixa diz a data (`privacy_notice_topic = ai_second_provider`), e a Política, o Acordo e a lista de
+subcontratantes dizem que vem uma versão nova, que se lê em `?versao=proxima`. Os textos em vigor não mudam
+até à data. **Definir a data com pelo menos 7 dias de antecedência**, para o anúncio durar os 7 dias.
+
+A partir da data:
+
+- a lista de subcontratantes identifica a Anthropic (API Claude) ao lado da Google — os dois motores
+  continuam disponíveis e cada pedido segue para o que estiver configurado;
+- a Política passa a falar de prestadores e das transferências que daí resultam;
+- o Acordo passa a falar de subcontratantes de IA no plural;
+- os Termos e a página de Segurança não mudam. Só a lista nomeia prestadores.
+
+O motor não deve ser ativado antes da data (ver «Subcontratantes: procedimento»).
+
+### O que se afirma sobre o segundo prestador, e de onde vem
+
+Fontes oficiais lidas a 2026-12-12.
+
+| Afirmação | Fonte | Texto de origem |
+|---|---|---|
+| Para um cliente residente no EEE, a contraparte é a Anthropic Ireland, Limited | [Commercial Terms of Service](https://www.anthropic.com/legal/commercial-terms), em vigor desde 2025-06-17 | «"Anthropic" means Anthropic Ireland, Limited if Customer resides in the European Economic Area» |
+| Sede em Dublin, Irlanda | [Privacy Policy](https://www.anthropic.com/legal/privacy) | «Anthropic Ireland, Limited with a registered address at […] Dublin 4 (Ireland)» |
+| Não treina modelos com pedidos nem respostas | Commercial Terms, secção B | «Anthropic may not train models on Customer Content from Services» |
+| Atua como subcontratante | [Data Processing Addendum](https://www.anthropic.com/legal/data-processing-addendum), em vigor desde 2025-02-24, incorporado nos Commercial Terms; B.1 | «Customer is the controller and Anthropic is Customer's processor» |
+| Cláusulas contratuais-tipo para transferências | Mesmo acordo, A.8 e I.1 | «to the extent required by Applicable Data Protection Laws, […] the SCCs Module Two […] and/or Module Three […] are hereby incorporated by reference» |
+| Eliminação em 30 dias, com exceções | [Retenção para produtos comerciais](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) | «we automatically delete inputs and outputs on our backend within 30 days of receipt or generation, except […] to enforce our Usage Policy […] In compliance with the law» |
+| Conteúdo assinalado: até 2 anos; pontuações: até 7 anos | Mesma página | «inputs and outputs for up to 2 years and trust and safety classification scores for up to 7 years» |
+| Sem opção de tratamento na UE; inferência em qualquer região; dados em repouso nos EUA | [Data residency](https://platform.claude.com/docs/en/manage-claude/data-residency) | «Only "us" and "global" are available»; «Currently, "us" is the only available workspace geo» |
+| Lista dos subcontratantes da Anthropic | Data Processing Addendum, Schedule 4 | «available at https://www.anthropic.com/subprocessors» |
+
+A lista não afirma retenção zero, residência de dados na União Europeia, decisões de adequação nem
+certificações.
+
+## Registos de utilização da IA (0.250.0)
+
+**Mecanismo.** `lapis.legal.ai_usage_records_effective_from` (`LAPIS_LEGAL_AI_USAGE_RECORDS_DATE`),
+**vazia por defeito**. Independente de qualquer prestador e das outras datas. Sem data, os documentos públicos
+ficam como estavam. A partir da data, a Política de Privacidade descreve:
+
+- o que cada registo contém e quem o pode consultar por pessoa
+  ([ADR-0019](adr/0019-leitura-do-consumo-de-ia-por-utilizador.md));
+- o fundamento dessa consulta: interesse legítimo do operador na gestão do custo e da capacidade do serviço,
+  com o direito de oposição;
+- o prazo de conservação (`retention.ai_usage_months`), também em «Durante quanto tempo»;
+- que a opção «Não registar a minha utilização» não abrange estes registos (quando a Política a oferece);
+- o limite mensal por utilizador.
+
+A faixa volta a aparecer na própria data, com texto próprio (`privacy_notice_topic = ai_usage_records`). Os
+avisos das duas versões mostram-se em conjunto enquanto ambos estiverem por ler (`privacy_notice_ai`).
+
 ## Portão institucional
 
 **O módulo Institucional não está disponível para adesão, e o lançamento é para

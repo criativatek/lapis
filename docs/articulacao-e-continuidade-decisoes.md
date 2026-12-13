@@ -21,9 +21,9 @@ Decisões do responsável do produto, sobre as propostas deste documento.
 |---|---|
 | **E14-1** | **Aprovada com ajustamento.** Entrada autónoma **«Colaboração»**, independente da área «Educação Especial e Inclusão»; os acessos contextualizados (ficha do aluno acompanhado, Evolução do aluno, medida, elemento de avaliação) mantêm-se. A colaboração passa a ter **três modalidades**: *individual* (comunicações externas preparadas, com seguimento manual); *entre profissionais com contas pessoais* (envio direto de pedidos, respostas e compromissos, sem adesão da escola); e *institucional* (equipas, responsabilidades e processos partilhados). Esta decisão **altera expressamente** a orientação anterior, que excluía a comunicação direta entre contas pessoais ([product-direction.md](product-direction.md), 1.3, ponto 6). Colaborar não dá acesso a turmas, fichas ou processos do outro profissional. **Orientação comercial**, sem plano novo e com distribuição fina revisível: o **Base** recebe e responde a pedidos, acompanha compromissos e gere relações de colaboração; o **Pro** acrescenta iniciar pedidos diretos a outros profissionais; o **Institucional** acrescenta a gestão organizacional, a partilha de processos e a continuidade pedagógica. A colaboração direta entre contas pessoais depende de enquadramento próprio e não atrasa o resto. **Implementada na 0.242.0** a entrada «Colaboração», as duas capacidades por plano e a modalidade individual no Base; a colaboração direta entre contas pessoais fica desenhada, com as condições de ativação, em [colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md). |
 | **E14-2** | **Aprovada. Implementada na 0.241.0.** |
-| **E14-3** | **Aprovada.** |
-| **E14-4** | **Aprovada com ajustamento.** Os compromissos aparecem no calendário como informação **derivada** dos pedidos, sem acontecimentos duplicados (em vez de um acontecimento pessoal criado por ato expresso). |
-| **E14-5** | **Aprovada.** |
+| **E14-3** | **Aprovada.** Implementada na 0.253.0: momento do pedido e aviso do horário próprio só para quem recebe. |
+| **E14-4** | **Aprovada com ajustamento.** Os compromissos aparecem no calendário como informação **derivada** dos pedidos, sem acontecimentos duplicados (em vez de um acontecimento pessoal criado por ato expresso). Implementada na 0.253.0: compromissos e pedidos próprios no Calendário e no Painel, derivados dos pedidos, sem acontecimentos guardados. |
+| **E14-5** | **Aprovada.** Implementada na 0.253.0: data da intervenção e sessão de apoio do próprio ao concluir. |
 | **E14-6** | **Aprovada.** |
 | **E14-7** | **Aprovada. Implementada na 0.241.0.** |
 | **E14-8** | **Aprovada com ajustamento.** Não se implementam pedidos «de turma»; a arquitetura não os exclui. |
@@ -37,7 +37,7 @@ Decisões do responsável do produto, sobre as propostas deste documento.
 | **E15-2** | **Aprovada com ajustamento.** Substituição definitiva, com um **acesso temporário e delimitado** do anterior titular para a passagem de testemunho. Implementada na 0.243.0. |
 | **E15-3** | **Aprovada.** Implementada na 0.243.0 (a delegação fica por fazer). |
 | **E15-4** | **Aprovada com ajustamento.** Distingue-se o **planeamento pessoal** do **planeamento pedagógico institucional da turma**; a continuidade não depende da disponibilidade do professor ausente; a privacidade, a autoria e a titularidade preservam-se. Na 0.243.0: classificação dos dados da turma e garantia de que nada pessoal passa ao substituto; a distinção do planeamento foi decidida depois (ver «Decisões de 2026-12-12 (depois da 0.244.0)»): as sequências ficam pessoais. |
-| **E15-5** | **Aprovada.** |
+| **E15-5** | **Aprovada.** Implementada na 0.252.0 («Enquanto esteve ausente»). |
 | **E15-6** | **Aprovada.** Implementada na 0.244.0. |
 | **E15-7** | **Aprovada, por fases.** A transmissão estruturada entre contas pessoais depende de enquadramento próprio. Primeira fase (só documentação) na 0.244.0. |
 | **E15-8** | **Decidida.** O histórico da responsabilidade mantém-se completo enquanto a turma existir, nas regras de conservação. |
@@ -186,7 +186,7 @@ pessoais, rascunhos de relatórios, especificação de greve e motivos de ausên
 nunca passam; (d) **especialmente sensível**: o que é do acompanhamento individual segue as regras
 do acompanhamento, e não as da turma.
 
-**E15-5. Regresso do titular.** — *Aprovada.*
+**E15-5. Regresso do titular.** — *Aprovada.* *Implementado (0.252.0):* vista derivada na página da turma (entrada durante a substituição e até 90 dias depois) e linha de regresso para o titular na faixa da turma; ver product-direction §2.8 e domain-model §12.6.
 *Proposta:* uma vista «Enquanto esteve ausente», derivada (sem dados novos): aulas e sumários,
 elementos e classificações, registos e medidas criados ou alterados na turma entre duas datas, com a
 autoria. O substituto perde o acesso quando a substituição termina; a sua autoria fica.

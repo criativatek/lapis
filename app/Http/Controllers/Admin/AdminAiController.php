@@ -374,7 +374,15 @@ class AdminAiController extends Controller
      */
     protected function settingsPayload(PlatformSetting $settings): array
     {
+        // Nothing stored here counts as configuring the engine, so
+        // `AppServiceProvider::applyPlatformAiSettings()` ignores every column,
+        // limits included. A stored-but-ignored limit must not be shown as if it
+        // applied: the screen gets blanks (and the server's quotas) instead, and
+        // says why.
+        $serverPrevails = ! $settings->aiConfigured();
+
         return [
+            'server_prevails' => $serverPrevails,
             // Cast, because `PlatformSetting::current()` may have just INSERTed
             // this row and Laravel does not read a column default back into the
             // model it created. The screen must be told false, not null: a
@@ -382,10 +390,10 @@ class AdminAiController extends Controller
             'ai_enabled' => (bool) $settings->ai_enabled,
             'ai_provider' => $settings->ai_provider,
             'ai_model' => $settings->ai_model,
-            'ai_timeout_seconds' => $settings->ai_timeout_seconds,
-            'ai_max_output_tokens' => $settings->ai_max_output_tokens,
-            'ai_per_minute' => $settings->ai_per_minute,
-            'ai_organization_per_minute' => $settings->ai_organization_per_minute,
+            'ai_timeout_seconds' => $serverPrevails ? null : $settings->ai_timeout_seconds,
+            'ai_max_output_tokens' => $serverPrevails ? null : $settings->ai_max_output_tokens,
+            'ai_per_minute' => $serverPrevails ? null : $settings->ai_per_minute,
+            'ai_organization_per_minute' => $serverPrevails ? null : $settings->ai_organization_per_minute,
             'ai_quotas' => $this->quotasPayload($settings),
 
             // The three facts about the credential that may be known outside
@@ -449,11 +457,15 @@ class AdminAiController extends Controller
      * that edits one edits the other without a second endpoint. See
      * `AppServiceProvider::applyPlatformAiSettings()` for the reserved key.
      *
-     * @return array<string, array{user_daily: int|null, organization_monthly: int|null, user_monthly: int|null}>
+     * THE PER-USER TOKEN ALLOWANCE RIDES THERE TOO, under
+     * `AiQuota::USER_TOKENS_LIMIT_KEY`, with its single `monthly` window.
+     *
+     * @return array<string, array<string, int|null>>
      */
     protected function quotasPayload(PlatformSetting $settings): array
     {
-        $stored = $settings->ai_quotas ?? [];
+        // Ignored at boot while the server configuration prevails, so ignored here too.
+        $stored = $settings->aiConfigured() ? ($settings->ai_quotas ?? []) : [];
         $payload = [];
 
         foreach (AiCapability::metered() as $capability) {
@@ -471,6 +483,10 @@ class AdminAiController extends Controller
             'user_daily' => null,
             'organization_monthly' => $this->effectiveQuota($stored, AiQuota::POOL_LIMIT_KEY, 'organization_monthly', 'lapis.ai.pool.organization_monthly'),
             'user_monthly' => $this->effectiveQuota($stored, AiQuota::POOL_LIMIT_KEY, 'user_monthly', 'lapis.ai.pool.user_monthly'),
+        ];
+
+        $payload[AiQuota::USER_TOKENS_LIMIT_KEY] = [
+            'monthly' => $this->effectiveQuota($stored, AiQuota::USER_TOKENS_LIMIT_KEY, 'monthly', 'lapis.ai.user_monthly_tokens'),
         ];
 
         return $payload;
@@ -553,6 +569,7 @@ class AdminAiController extends Controller
     {
         $options = [
             ['value' => 'gemini', 'label' => 'Google Gemini'],
+            ['value' => 'anthropic', 'label' => 'Anthropic Claude'],
             ['value' => 'chat-completions', 'label' => 'Compatível com /chat/completions'],
         ];
 

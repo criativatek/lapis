@@ -146,6 +146,11 @@ const props = defineProps<{
      * inclui e quem olha pode usar. Apresentação — cada destino volta a perguntar.
      */
     shortcuts?: { key: string; label: string; href: string }[];
+    /**
+     * «Enquanto esteve ausente» (E15-5): só com uma substituição temporária a decorrer ou
+     * terminada há pouco, e só para quem leciona a turma sem ser observador.
+     */
+    othersWork?: { label: string; href: string; from: string; to: string; current: boolean; name: string | null } | null;
     students: Student[];
     /** Students who were on this roll and are no longer part of the class. */
     former_students: {
@@ -322,6 +327,20 @@ function formatDate(iso: string): string {
 
     return `${day}/${month}/${year}`;
 }
+
+/** «substituição de Sílvio Substituto de 11/01/2027 a 20/01/2027», ou «… desde 11/01/2027». */
+const othersWorkWhen = computed(() => {
+    const entry = props.othersWork;
+
+    if (!entry) {
+        return '';
+    }
+
+    const who = entry.name ? ` de ${entry.name}` : '';
+    const when = entry.current ? `desde ${formatDate(entry.from)}` : `de ${formatDate(entry.from)} a ${formatDate(entry.to)}`;
+
+    return `substituição${who} ${when}`;
+});
 
 // class_number is '' when empty (the backend treats empty as null); a plain
 // null would not satisfy the Input's string|number model type.
@@ -813,6 +832,15 @@ function deleteResult(student: Student): void {
                 <Link :href="shortcut.href" :data-test="`shortcut-${shortcut.key}`">{{ shortcut.label }}</Link>
             </Button>
         </nav>
+
+        <p v-if="othersWork" class="text-sm text-muted-foreground" data-test="others-work-entry">
+            <Link
+                :href="othersWork.href"
+                class="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 sm:min-h-0"
+                >{{ othersWork.label }}</Link
+            >
+            · {{ othersWorkWhen }}
+        </p>
 
         <div v-if="schoolClass.profile_name" class="space-y-3">
             <p class="text-sm text-muted-foreground">

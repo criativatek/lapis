@@ -32,4 +32,17 @@ class AccompanimentFactory extends Factory
             'ends_on' => null,
         ];
     }
+
+    /**
+     * Um acompanhamento com VÁRIAS responsabilidades (docs/domain-model.md §10.11). Sem
+     * isto, o acompanhamento nasce com a única que a coluna `responsibility` indica.
+     *
+     * @param  list<AccompanimentResponsibility|string>  $responsibilities
+     */
+    public function withResponsibilities(array $responsibilities): static
+    {
+        return $this->afterCreating(function (Accompaniment $accompaniment) use ($responsibilities): void {
+            $accompaniment->syncResponsibilities($responsibilities);
+        });
+    }
 }

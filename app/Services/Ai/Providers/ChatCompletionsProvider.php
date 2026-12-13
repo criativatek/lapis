@@ -106,18 +106,24 @@ class ChatCompletionsProvider implements AiTextProvider
             throw AiRequestFailed::refused($response->status());
         }
 
+        // `completion_tokens` already includes any reasoning tokens in this wire
+        // format; `completion_tokens_details` is a breakdown of it and is never added.
+        $inputTokens = $this->count($response->json('usage.prompt_tokens'));
+        $outputTokens = $this->count($response->json('usage.completion_tokens'));
+
         $text = $response->json('choices.0.message.content');
 
         if (! is_string($text) || trim($text) === '') {
-            throw AiRequestFailed::unusableAnswer('no text in the first choice');
+            throw AiRequestFailed::unusableAnswer('no text in the first choice')
+                ->withUsage($inputTokens, $outputTokens);
         }
 
         return new AiTextResponse(
             text: $text,
             provider: $this->name(),
             model: $this->model,
-            inputTokens: $this->count($response->json('usage.prompt_tokens')),
-            outputTokens: $this->count($response->json('usage.completion_tokens')),
+            inputTokens: $inputTokens,
+            outputTokens: $outputTokens,
             latencyMilliseconds: (int) round((hrtime(true) - $startedAt) / 1_000_000),
         );
     }
