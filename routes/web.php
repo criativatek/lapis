@@ -31,6 +31,7 @@ use App\Http\Controllers\ChangelogController;
 use App\Http\Controllers\CharacterisationImportController;
 use App\Http\Controllers\ClassCharacterisationController;
 use App\Http\Controllers\ClassController;
+use App\Http\Controllers\ClassDomainReassociationController;
 use App\Http\Controllers\ClassGroupController;
 use App\Http\Controllers\ClassificationController;
 use App\Http\Controllers\ClassificationRectificationController;
@@ -528,6 +529,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // version — preview the impact, then confirm with a reason.
         Route::get('classes/{class}/profile-migration', [ClassProfileMigrationController::class, 'create'])->name('classes.profile-migration.create');
         Route::post('classes/{class}/profile-migration', [ClassProfileMigrationController::class, 'store'])->name('classes.profile-migration.store');
+
+        // Reassociar os elementos da turma aos domínios do perfil atual (9.6): impacto
+        // nas propostas abertas, depois confirmar com um motivo.
+        Route::get('classes/{class}/domain-reassociation', [ClassDomainReassociationController::class, 'create'])->name('classes.domain-reassociation.create');
+        Route::post('classes/{class}/domain-reassociation', [ClassDomainReassociationController::class, 'store'])->name('classes.domain-reassociation.store');
 
         Route::post('classes/{class}/students', [EnrollmentController::class, 'store'])->name('classes.students.store');
         // Turma de apoio: inscrever um aluno que já existe, sem o criar de novo.

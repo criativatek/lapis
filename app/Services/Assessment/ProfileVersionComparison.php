@@ -108,6 +108,9 @@ class ProfileVersionComparison
 
             $domains[] = [
                 'name' => $name,
+                // O estado, dito pelo servidor: novo (só no destino), removido (só na
+                // origem), alterado (nos dois, peso diferente) ou inalterado.
+                'status' => $fromWeight === null ? 'new' : ($toWeight === null ? 'removed' : ($sameWeight ? 'unchanged' : 'changed')),
                 'from_weight' => $fromWeight === null ? null : self::trimZeros((string) $fromWeight),
                 'to_weight' => $toWeight === null ? null : self::trimZeros((string) $toWeight),
                 'changed' => ! $sameWeight,

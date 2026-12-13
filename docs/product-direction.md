@@ -884,8 +884,9 @@ questões de 5.4:
 
 - **Distinção entre rascunho, disponível e arquivado.** *Aplicado:* só na
   linguagem da interface («Em preparação», «Disponível», «Arquivada»); os estados
-  guardados não mudam. Arquivar um perfil inteiro ou uma versão disponível (o
-  estado `retired`) continua sem ação própria.
+  estados guardados não mudam. (Arquivar um perfil inteiro ou uma versão disponível,
+  o estado `retired`, ficou sem ação própria na 0.220.0 e foi aplicado na 0.224.0,
+  ver 9.3.)
 - **Duplicação de perfis.** *Aplicada* no mesmo ano letivo, pelo caminho da
   reutilização entre anos.
 - **Comparação de versões.** *Aplicada*, só de leitura, entre quaisquer duas
@@ -905,26 +906,50 @@ questões de 5.4:
   (9.5) muda o perfil. Um perfil de outra disciplina usa outros domínios: a
   página avisa que os elementos da turma deixam de contar até serem associados
   aos novos domínios; nada é apagado e voltar ao perfil anterior repõe-nos.
+- **Associar os elementos aos domínios do perfil atual (0.259.0).** *Aplicado*
+  sobre os mecanismos existentes: uma página da turma, com a mesma permissão de
+  aplicar uma versão (9.5), diz a que domínio atual passa cada domínio que saiu
+  do cálculo e mostra, antes de confirmar, o impacto nas propostas em aberto por
+  aluno e por período, lido na escala de cada versão como na migração de perfil.
+  A alocação de cada pergunta passa do domínio antigo para o escolhido; se a
+  pergunta já tinha alocação a esse domínio, as percentagens somam-se numa só
+  linha, de modo que a soma continua a ser 100 % e nenhuma pergunta conta duas
+  vezes. O motivo é obrigatório e o estado anterior exato de cada alocação tocada
+  fica num registo imutável, com auditoria. Só se recalculam as propostas em
+  aberto: as pontuações, as cotações, os momentos consolidados, as pautas
+  guardadas e as decisões confirmadas ou publicadas não se tocam (3.4, 9.6). Um
+  domínio deixado sem destino continua fora do cálculo, como estava. Uma
+  sugestão por nome igual é só isso, nunca uma decisão.
+- **Domínios novos, alterados, removidos e inalterados (0.259.0).** *Aplicado* na
+  pré-visualização da migração de perfil: um domínio só do destino é «novo», um só
+  da origem é «removido», nos dois com peso diferente é «alterado» e com o mesmo
+  peso é «inalterado». Na página de associação, os de origem são sempre
+  «removidos» da versão atual e os de destino «novos» (nenhum elemento da turma os
+  usa ainda) ou «inalterados» (já em uso).
 
 ### 5.4 Questões para futura especificação — Por decidir
 
-- **Quem é o «responsável autorizado»** a aplicar uma versão nova, em cada
-  modelo.
-- **Domínios alterados ou eliminados:** como se preservam e como se apresentam
-  as pontuações que deles dependem.
-- **Articulação com a consolidação histórica:** pergunta já aberta em 3.8
-  («Alterações de perfis de avaliação»).
+- ~~Quem é o «responsável autorizado»~~ a aplicar uma versão nova, em cada
+  modelo — *resolvida:* decidido em 9.5 (o professor titular).
+- ~~Domínios alterados ou eliminados:~~ como se preservam e como se apresentam as
+  pontuações que deles dependem — *resolvida:* decidido em 9.6 e aplicado (0.256.0
+  e 0.259.0, ver 5.3): as pontuações ficam guardadas e fora do cálculo atual, e a
+  associação aos domínios do perfil atual faz-se de uma só vez, com impacto.
+- ~~Articulação com a consolidação histórica~~ (pergunta aberta em 3.8) —
+  *resolvida:* os momentos consolidados nunca se recalculam (3.4, 9.6); a
+  reassociação de domínios e a migração de perfil só refrescam propostas em aberto.
 - **Exportação «autorizada»:** o que determina que um perfil pode ser
   exportado, e o que a inclusão dos perfis não utilizados implica para o
   esquema de backup e para o restauro (issue #190). *Confirmado em 0.214.0, sem
   alterar código (0.206.0):* o responsável da organização exporta todos os
   perfis, utilizados ou não; os restantes membros exportam apenas os do seu
   contexto autorizado (os que as suas turmas e decisões usam).
-- **Rascunho, disponível e arquivado:** a correspondência na interface está
-  aplicada (5.3); falta decidir se se arquiva um perfil inteiro ou uma versão
-  disponível, e o que isso implica para as turmas que a usam.
-- **Reutilização entre anos letivos:** o que acompanha o perfil e o que é
-  refeito. Liga-se à transição entre anos letivos de 7.1.
+- ~~Rascunho, disponível e arquivado~~ — *resolvida:* decidido em 9.3 e aplicado na
+  0.224.0 (arquivo do perfil e da versão disponível; as turmas mantêm a versão que
+  têm).
+- ~~Reutilização entre anos letivos~~ — *resolvida:* decidido em 9.4 e aplicado na
+  0.224.0 («Preparar este ano letivo»: só perfis, nunca classificações nem dados
+  de alunos).
 
 ### 5.5 Ligações ao que já existe
 

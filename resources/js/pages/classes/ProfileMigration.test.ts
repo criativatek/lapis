@@ -33,8 +33,8 @@ function previewOf(overrides: Record<string, unknown> = {}) {
             weights_same: true,
             rules_same: true,
             domains: [
-                { name: 'Oralidade', from_weight: '60', to_weight: '60', changed: false },
-                { name: 'Escrita', from_weight: '40', to_weight: '40', changed: false },
+                { name: 'Oralidade', status: 'unchanged' as const, from_weight: '60', to_weight: '60', changed: false },
+                { name: 'Escrita', status: 'unchanged' as const, from_weight: '40', to_weight: '40', changed: false },
             ],
         },
         periods: ['1.º Semestre'],
@@ -109,14 +109,14 @@ describe('classes/ProfileMigration — o bloco de comparação', () => {
         expect(text).not.toContain('→ Escala 1 a 5');
     });
 
-    it('mostra os domínios com o peso de origem e de destino e o indicador «iguais»', () => {
+    it('mostra os domínios com o peso de origem e de destino e o indicador «inalterado»', () => {
         const wrapper = mountWith();
         const rows = wrapper.findAll('section table tbody tr');
 
         expect(rows).toHaveLength(2);
         expect(rows[0].text()).toContain('Oralidade');
         expect(rows[0].text()).toContain('60%');
-        expect(rows[0].text()).toContain('iguais');
+        expect(rows[0].text()).toContain('inalterado');
         expect(rows[1].text()).toContain('Escrita');
         expect(rows[1].text()).toContain('40%');
     });
@@ -129,8 +129,8 @@ describe('classes/ProfileMigration — o bloco de comparação', () => {
                 weights_same: false,
                 rules_same: false,
                 domains: [
-                    { name: 'Oralidade', from_weight: '60', to_weight: '50', changed: true },
-                    { name: 'Escrita', from_weight: '40', to_weight: '50', changed: true },
+                    { name: 'Oralidade', status: 'changed' as const, from_weight: '60', to_weight: '50', changed: true },
+                    { name: 'Escrita', status: 'changed' as const, from_weight: '40', to_weight: '50', changed: true },
                 ],
             },
         });
@@ -141,6 +141,32 @@ describe('classes/ProfileMigration — o bloco de comparação', () => {
         expect(rows[0].text()).toContain('alterado');
         expect(rows[0].text()).toContain('50%');
         expect(wrapper.text().replace(/\s+/g, ' ')).toContain('Regras de cálculo: alteradas');
+    });
+
+    it('distingue os domínios novos, removidos, alterados e inalterados', () => {
+        const preview = previewOf({
+            comparison: {
+                scale_changes: false,
+                domains_same: false,
+                weights_same: false,
+                rules_same: true,
+                domains: [
+                    { name: 'Leitura', status: 'new' as const, from_weight: null, to_weight: '30', changed: true },
+                    { name: 'Escrita', status: 'changed' as const, from_weight: '40', to_weight: '50', changed: true },
+                    { name: 'Oralidade', status: 'unchanged' as const, from_weight: '20', to_weight: '20', changed: false },
+                    { name: 'Gramática', status: 'removed' as const, from_weight: '40', to_weight: null, changed: true },
+                ],
+            },
+        });
+
+        const cells = mountWith(preview).findAll('section table tbody tr td[data-status]');
+
+        expect(cells.map((cell) => [cell.attributes('data-status'), cell.text()])).toEqual([
+            ['new', 'novo'],
+            ['changed', 'alterado'],
+            ['unchanged', 'inalterado'],
+            ['removed', 'removido'],
+        ]);
     });
 
     it('diz «iguais» para as regras quando não mudam', () => {
