@@ -130,6 +130,12 @@ final class NullLegalFramework implements InterventionLegalFramework
         return $group->neutralLabel();
     }
 
+    /** No law, no lists to divide. */
+    public function adaptationListLabel(LegalReference $reference): ?string
+    {
+        return null;
+    }
+
     /**
      * Empty, not absent: the UI's contract stays the same shape everywhere, so
      * a page never breaks over a missing property — it simply has nothing to

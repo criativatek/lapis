@@ -25,6 +25,24 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.257.0] — 2026-12-13
+
+> **Acabamentos das medidas e adaptações** (questões menores que ficaram da 0.255.0). Sem migrações; o esquema de
+> backup e os códigos guardados não mudam.
+
+### Alterado
+
+- **Registar um «Outro» enquadrado à mão** com uma medida ou adaptação nomeada já não pede descrição no formulário —
+  a mesma regra que o servidor já aplicava (e que a edição já seguia).
+- **Adaptações ao processo de avaliação — artigo 28.º:** dentro do grupo, as do n.º 2 e as do ensino secundário
+  aparecem sob dois sub-rótulos, «Avaliação interna e externa (n.º 2)» e «Ensino secundário — avaliação externa
+  (n.os 5 e 6)», pela redação da data (anterior a 2027 ou de 2027). A ordem legal e os três atalhos mantêm-se; nada
+  fica escondido.
+- **Estratégia «Antecipação e reforço das aprendizagens»:** o cartão diz onde escolher a medida seletiva com o mesmo
+  nome (artigo 9.º, alínea d)). O mesmo vale para «Apoio em pequeno grupo» e a medida universal correspondente.
+- **Aviso de privacidade:** o botão «Fechar» passa a ter um alvo de toque de 44 px no telemóvel; no computador fica
+  como estava.
+
 ## [0.256.0] — 2026-12-13
 
 > **Mudar o perfil de avaliação na página da turma (E10).** Sem migrações e sem alterações ao backup; reutiliza a troca

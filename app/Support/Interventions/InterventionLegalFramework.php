@@ -132,6 +132,14 @@ interface InterventionLegalFramework
     public function groupLabel(MeasureGroup $group): string;
 
     /**
+     * The list, inside the assessment adaptations, that an adaptation's
+     * reference belongs to — a sub-label for the picker («Ensino secundário —
+     * avaliação externa (n.os 5 e 6)») — or null when the framework does not
+     * divide them. A reading only: nothing is stored.
+     */
+    public function adaptationListLabel(LegalReference $reference): ?string;
+
+    /**
      * Whether this framework has a legal taxonomy at all. False means the UI
      * shows no measure levels, no measures and no adaptations — not empty
      * dropdowns of another country's categories.

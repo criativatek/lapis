@@ -38,7 +38,7 @@
 import { ClipboardCheck, GraduationCap, HeartHandshake, LifeBuoy, Search } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import type { CatalogueType, FamilyIcon, PresentedType } from '@/lib/interventionPresentation';
-import { groupByLegalGroup, matchesSearch, shortcutsOf } from '@/lib/interventionPresentation';
+import { groupByLegalGroup, matchesSearch, shortcutsOf, splitBySubgroup } from '@/lib/interventionPresentation';
 
 const props = defineProps<{
     types: CatalogueType[];
@@ -72,7 +72,9 @@ const visibleGroups = computed(() =>
     allGroups.value
         .filter((group) => groupFilter.value === null || group.group === groupFilter.value)
         .map((group) => ({ ...group, types: group.types.filter((type) => matchesSearch(type, search.value)) }))
-        .filter((group) => group.types.length > 0),
+        .filter((group) => group.types.length > 0)
+        // Dentro do artigo 28.º, o n.º 2 e as listas do secundário (n.os 5 e 6) com um sub-rótulo cada.
+        .map((group) => ({ ...group, subgroups: splitBySubgroup(group.types) })),
 );
 
 const resultCount = computed(() => visibleGroups.value.reduce((total, group) => total + group.types.length, 0));
@@ -188,50 +190,54 @@ function toggle(type: PresentedType): void {
                     {{ group.label }}
                 </h3>
 
-                <ul class="grid gap-1.5 sm:grid-cols-2">
-                    <li v-for="type in group.types" :key="type.value">
-                        <label
-                            class="flex h-full min-h-11 cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50"
-                            :class="isSelected(type.value) ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/40'"
-                        >
-                            <input
-                                :type="multiple ? 'checkbox' : 'radio'"
-                                name="measure-picker"
-                                class="sr-only"
-                                :value="type.value"
-                                :checked="isSelected(type.value)"
-                                :disabled="isDisabled(type.value)"
-                                @change="toggle(type)"
-                            />
-                            <!-- O ✓ é a marca de selecionado; a cor da
-                                 moldura é reforço, nunca a mensagem. -->
-                            <span
-                                class="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm border text-[0.625rem] leading-none"
-                                :class="isSelected(type.value) ? 'border-primary bg-primary text-primary-foreground' : 'border-border'"
-                                aria-hidden="true"
+                <template v-for="(subgroup, subgroupIndex) in group.subgroups" :key="subgroup.label ?? `sem-lista-${subgroupIndex}`">
+                    <p v-if="subgroup.label" class="pt-1 text-xs text-muted-foreground" data-testid="picker-subgroup">{{ subgroup.label }}</p>
+                    <ul class="grid gap-1.5 sm:grid-cols-2">
+                        <li v-for="type in subgroup.types" :key="type.value">
+                            <label
+                                class="flex h-full min-h-11 cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50"
+                                :class="isSelected(type.value) ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/40'"
                             >
-                                <template v-if="isSelected(type.value)">✓</template>
-                            </span>
-                            <span class="min-w-0 flex-1 space-y-1">
-                                <span class="block leading-snug break-words">{{ type.label }}</span>
-                                <!-- A designação legal, quando o nome pedagógico é outro. -->
-                                <span v-if="type.legalLabel && type.legalLabel !== type.label" class="block text-xs break-words text-muted-foreground">
-                                    {{ type.legalLabel }}
+                                <input
+                                    :type="multiple ? 'checkbox' : 'radio'"
+                                    name="measure-picker"
+                                    class="sr-only"
+                                    :value="type.value"
+                                    :checked="isSelected(type.value)"
+                                    :disabled="isDisabled(type.value)"
+                                    @change="toggle(type)"
+                                />
+                                <!-- O ✓ é a marca de selecionado; a cor da
+                                     moldura é reforço, nunca a mensagem. -->
+                                <span
+                                    class="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-sm border text-[0.625rem] leading-none"
+                                    :class="isSelected(type.value) ? 'border-primary bg-primary text-primary-foreground' : 'border-border'"
+                                    aria-hidden="true"
+                                >
+                                    <template v-if="isSelected(type.value)">✓</template>
                                 </span>
-                                <span v-if="type.shortCitation" class="block text-xs font-medium break-words text-muted-foreground" data-testid="picker-citation">
-                                    {{ type.shortCitation }}
-                                </span>
-                                <span v-if="type.description" class="block text-xs break-words text-muted-foreground">{{ type.description }}</span>
-                                <span class="flex flex-wrap items-center gap-1.5">
-                                    <span v-if="type.levelLabel" class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs" :class="type.toneClasses">
-                                        {{ type.levelLabel }}<template v-if="type.isSuggestedLevel"> (possível)</template>
+                                <span class="min-w-0 flex-1 space-y-1">
+                                    <span class="block leading-snug break-words">{{ type.label }}</span>
+                                    <!-- A designação legal, quando o nome pedagógico é outro. -->
+                                    <span v-if="type.legalLabel && type.legalLabel !== type.label" class="block text-xs break-words text-muted-foreground">
+                                        {{ type.legalLabel }}
                                     </span>
-                                    <span class="text-xs text-muted-foreground">{{ type.contextLabel }}</span>
+                                    <span v-if="type.shortCitation" class="block text-xs font-medium break-words text-muted-foreground" data-testid="picker-citation">
+                                        {{ type.shortCitation }}
+                                    </span>
+                                    <span v-if="type.description" class="block text-xs break-words text-muted-foreground">{{ type.description }}</span>
+                                    <span v-if="type.note" class="block text-xs break-words text-muted-foreground italic" data-testid="picker-note">{{ type.note }}</span>
+                                    <span class="flex flex-wrap items-center gap-1.5">
+                                        <span v-if="type.levelLabel" class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs" :class="type.toneClasses">
+                                            {{ type.levelLabel }}<template v-if="type.isSuggestedLevel"> (possível)</template>
+                                        </span>
+                                        <span class="text-xs text-muted-foreground">{{ type.contextLabel }}</span>
+                                    </span>
                                 </span>
-                            </span>
-                        </label>
-                    </li>
-                </ul>
+                            </label>
+                        </li>
+                    </ul>
+                </template>
             </section>
 
             <p v-if="visibleGroups.length === 0" class="py-6 text-center text-sm text-muted-foreground">

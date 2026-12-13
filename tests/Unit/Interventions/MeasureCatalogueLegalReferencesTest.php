@@ -312,4 +312,76 @@ class MeasureCatalogueLegalReferencesTest extends TestCase
         $this->assertSame('Questões de resposta direta', MeasureReferences::text($practical));
         $this->assertSame('other', $practical['group']);
     }
+
+    /**
+     * Dentro do artigo 28.º, cada opção leva o sub-rótulo da lista da sua primeira referência — n.º 2, ou as
+     * listas do ensino secundário (n.os 5 e 6) —, nas duas redações. Os instrumentos de apoio à classificação
+     * só estão no secundário até 2026 e passam à lista geral (n.º 2, k)) em 2027.
+     */
+    #[Test]
+    public function the_assessment_adaptations_carry_the_sub_label_of_their_list_in_each_wording(): void
+    {
+        $n2 = 'Avaliação interna e externa (n.º 2)';
+        $secondary = 'Ensino secundário — avaliação externa (n.os 5 e 6)';
+
+        foreach (['2018', '2027'] as $version) {
+            $framework = self::framework($version);
+            $rows = collect(InterventionType::catalogue($framework))->merge(MeasureCatalogue::entries($framework));
+            $labels = $rows->pluck('subgroup_label', 'value');
+
+            $this->assertSame($n2, $labels[InterventionType::ExtraTime->value], $version);
+            $this->assertSame($n2, $labels['adaptation:supervised_breaks'], $version);
+            $this->assertSame($secondary, $labels['adaptation:dictionary_consultation'], $version);
+            $this->assertSame($secondary, $labels['adaptation:teacher_accompaniment'], $version);
+
+            // Fora do artigo 28.º, e nas opções práticas sem referência, não há sub-rótulo.
+            $this->assertNull($labels[InterventionType::TutorialSupport->value], $version);
+            $this->assertNull($labels['adaptation:simplified_wording'] ?? null, $version);
+            $this->assertSame(
+                [null],
+                $rows->where('group', '!=', MeasureGroup::Assessment->value)->pluck('subgroup_label')->unique()->values()->all(),
+                $version,
+            );
+            $this->assertSame(
+                [$n2, $secondary],
+                $rows->where('group', MeasureGroup::Assessment->value)->pluck('subgroup_label')->unique()->sort()->values()->all(),
+                $version,
+            );
+        }
+
+        $classification2018 = collect(InterventionType::catalogue(new PortugalInclusiveEducationFramework))->merge(MeasureCatalogue::entries(new PortugalInclusiveEducationFramework));
+        $classification2027 = collect(InterventionType::catalogue(new PortugalInclusiveEducationFramework2027))->merge(MeasureCatalogue::entries(new PortugalInclusiveEducationFramework2027));
+        $find = fn ($rows) => $rows->first(fn (array $row): bool => ($row['legal_mapping']['evaluation_adaptation'] ?? null) === EvaluationAdaptationCode::ClassificationSupportInstruments->value && $row['group'] === MeasureGroup::Assessment->value);
+        $this->assertSame($secondary, $find($classification2018)['subgroup_label']);
+        $this->assertSame($n2, $find($classification2027)['subgroup_label']);
+        $this->assertSame($n2, collect(MeasureCatalogue::entries(new PortugalInclusiveEducationFramework2027))->firstWhere('value', 'adaptation:remote_professional_aptitude_exam')['subgroup_label']);
+        $this->assertSame($secondary, collect(MeasureCatalogue::entries(new PortugalInclusiveEducationFramework2027))->firstWhere('value', 'adaptation:enlarged_tests')['subgroup_label']);
+
+        // Sem lei, nada se divide.
+        $this->assertSame([null], collect(InterventionType::catalogue(new NullLegalFramework))->pluck('subgroup_label')->unique()->values()->all());
+    }
+
+    /**
+     * «Antecipação e reforço das aprendizagens» é uma estratégia (sugestão contextual) e, com o mesmo nome, a
+     * medida seletiva do artigo 9.º, d): o cartão da estratégia diz onde escolher a medida. Só uma nota.
+     */
+    #[Test]
+    public function a_contextual_strategy_points_at_the_legal_measure_it_may_be(): void
+    {
+        foreach (['2018', '2027'] as $version) {
+            $rows = collect(InterventionType::catalogue(self::framework($version)))->keyBy('value');
+
+            $this->assertSame(
+                'Se for a medida seletiva, escolha-a em Medidas seletivas — artigo 9.º, alínea d).',
+                $rows[InterventionType::LearningReinforcement->value]['note'],
+                $version,
+            );
+            $this->assertSame('other', $rows[InterventionType::LearningReinforcement->value]['group'], $version);
+            $this->assertNull($rows[InterventionType::TutorialSupport->value]['note'], $version);
+            $this->assertNull($rows[InterventionType::ExtraTime->value]['note'], $version);
+        }
+
+        $this->assertSame([null], collect(InterventionType::catalogue(new NullLegalFramework))->pluck('note')->unique()->values()->all());
+        $this->assertSame([null], collect(MeasureCatalogue::entries(new PortugalInclusiveEducationFramework2027))->pluck('note')->unique()->values()->all());
+    }
 }

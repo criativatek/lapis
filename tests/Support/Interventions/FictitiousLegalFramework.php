@@ -87,6 +87,11 @@ final class FictitiousLegalFramework implements InterventionLegalFramework
         return $group->neutralLabel();
     }
 
+    public function adaptationListLabel(LegalReference $reference): ?string
+    {
+        return null;
+    }
+
     public function jurisdiction(): ?string
     {
         return $this->jurisdiction;

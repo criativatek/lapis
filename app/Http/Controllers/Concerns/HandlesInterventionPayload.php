@@ -193,9 +193,10 @@ trait HandlesInterventionPayload
             // teacher must write what was done (§8).
             //
             // Except when the «Outro» record is itself a named measure or adaptation
-            // — what an entry of the picker (CataloguePick) and «Adicionar medida» of
-            // the Caracterização create: its designation says what was done, and an
-            // edit that resends its framing must not start demanding a description.
+            // — what an entry of the picker (CataloguePick), a framing chosen by hand
+            // and «Adicionar medida» of the Caracterização create: its designation
+            // says what was done, on creation as on an edit that resends its framing.
+            // The form mirrors this condition (`framesItself` in interventions/Show.vue).
             'description' => [
                 Rule::requiredIf(($type === InterventionType::Other->value
                     || in_array(InterventionType::Other->value, is_array($types) ? $types : [], true))

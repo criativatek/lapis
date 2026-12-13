@@ -170,4 +170,13 @@ describe('PrivacyNotice', () => {
         expect(inForce.text()).toContain('Atualizámos a Política de Privacidade e o Acordo');
         expect(inForce.find('a[href="/privacidade"]').exists()).toBe(true);
     });
+
+    /** DESIGN.md: alvos tácteis ≥ 44 px. No telemóvel o botão cresce; a partir de `sm` volta ao tamanho de sempre. */
+    it('gives «Fechar» a touch target of at least 44 px on a phone, and its usual size from sm up', () => {
+        const button = mountWith({ should_see_privacy_notice: true, privacy_notice_topic: 'general' }).find('[data-test="privacy-notice-dismiss"]');
+        const classes = button.classes();
+
+        expect(button.text()).toBe('Fechar');
+        expect(classes).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11', 'sm:min-h-0', 'sm:min-w-0']));
+    });
 });

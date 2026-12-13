@@ -98,6 +98,13 @@ export type CatalogueType = {
     group?: string;
     group_label?: string;
     group_order?: number;
+    /**
+     * A lista, dentro de um grupo, a que a opção pertence — hoje só no artigo 28.º: «Avaliação interna e
+     * externa (n.º 2)» e «Ensino secundário — avaliação externa (n.os 5 e 6)». Do servidor, pela redação.
+     */
+    subgroup_label?: string | null;
+    /** Uma nota curta no cartão (p. ex. onde escolher a medida legal com o mesmo nome de uma estratégia). */
+    note?: string | null;
     /** A designação na redação da lei, quando a opção é uma medida ou adaptação legal. */
     legal_label?: string | null;
     short_citation?: string | null;
@@ -262,6 +269,8 @@ export type PresentedType = {
     group: string;
     groupLabel: string;
     groupOrder: number;
+    subgroupLabel: string | null;
+    note: string | null;
     legalLabel: string | null;
     shortCitation: string | null;
     references: ReferenceParts[];
@@ -316,6 +325,8 @@ export function presentType(type: CatalogueType): PresentedType {
         group: type.group ?? family,
         groupLabel: type.group_label ?? type.family_label ?? FAMILY_LABELS[family],
         groupOrder: type.group_order ?? MEASURE_FAMILY_ORDER.indexOf(family),
+        subgroupLabel: type.subgroup_label ?? null,
+        note: type.note ?? null,
         legalLabel: type.legal_label ?? null,
         shortCitation: type.short_citation ?? null,
         references: type.references ?? [],
@@ -361,6 +372,32 @@ export function groupByLegalGroup(types: CatalogueType[]): PresentedLegalGroup[]
                 .sort((a, b) => compareReferences(a.type.references[0], b.type.references[0]) || a.index - b.index)
                 .map(({ type }) => type),
         }));
+}
+
+export type PresentedSubgroup = {
+    /** `null` quando o grupo não se divide (ou para as opções sem lista). */
+    label: string | null;
+    types: PresentedType[];
+};
+
+/**
+ * As opções de um grupo, já ordenadas, em sequências com o mesmo sub-rótulo — sem reordenar nada: a ordem
+ * legal manda, e um sub-rótulo só aparece onde a sua lista começa.
+ */
+export function splitBySubgroup(types: PresentedType[]): PresentedSubgroup[] {
+    const runs: PresentedSubgroup[] = [];
+
+    types.forEach((type) => {
+        const last = runs[runs.length - 1];
+
+        if (last && last.label === type.subgroupLabel) {
+            last.types.push(type);
+        } else {
+            runs.push({ label: type.subgroupLabel, types: [type] });
+        }
+    });
+
+    return runs;
 }
 
 /** As opções marcadas como atalho, pela ordem do atalho. */
@@ -443,6 +480,7 @@ export function matchesSearch(type: PresentedType, needle: string): boolean {
         type.legalLabel ?? '',
         type.description ?? '',
         type.groupLabel,
+        type.subgroupLabel ?? '',
         type.familyLabel,
         type.contextLabel,
         type.levelLabel ?? '',

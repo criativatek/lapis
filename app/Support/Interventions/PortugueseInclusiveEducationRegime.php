@@ -163,6 +163,28 @@ abstract class PortugueseInclusiveEducationRegime implements InterventionLegalFr
     }
 
     /**
+     * O artigo 28.º tem três listas, nas duas redações: o n.º 2, para todas as crianças e jovens, e os n.os 5 e 6,
+     * próprios do ensino secundário (avaliação externa). As alíneas novas de 2027 cabem nas mesmas listas (n.º 2, k)
+     * e l); n.º 6, e) e f)), por isso os rótulos servem às duas.
+     */
+    public function adaptationListLabel(LegalReference $reference): ?string
+    {
+        if ($reference->article !== '28.º') {
+            return null;
+        }
+
+        if ($reference->number === '2') {
+            return __('Avaliação interna e externa (n.º 2)');
+        }
+
+        if (in_array($reference->number, ['5', '6'], true)) {
+            return __('Ensino secundário — avaliação externa (n.os 5 e 6)');
+        }
+
+        return null;
+    }
+
+    /**
      * A mapping that proposes `$measure`, at the level THIS version gives it.
      * Only built for measures the version places, so the level is never a
      * guess.
