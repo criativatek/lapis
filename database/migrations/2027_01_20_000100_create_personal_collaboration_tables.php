@@ -152,7 +152,8 @@ return new class extends Migration
             Schema::create('direct_collaboration_request_events', function (Blueprint $table): void {
                 $table->id();
                 $table->ulid('ulid')->unique();
-                $table->foreignId('direct_collaboration_request_id')->constrained('direct_collaboration_requests')->restrictOnDelete();
+                // Nome explícito: o gerado passa dos 64 carateres que o MySQL aceita.
+                $table->foreignId('direct_collaboration_request_id')->constrained('direct_collaboration_requests', 'id', 'direct_collaboration_events_request_fk')->restrictOnDelete();
                 $table->string('type', 30);
                 $table->string('from_status', 30)->nullable();
                 $table->string('to_status', 30)->nullable();
