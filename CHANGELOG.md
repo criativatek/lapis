@@ -25,6 +25,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.254.0] — 2026-12-13
+
+> **Colaboração direta entre contas pessoais — implementada e desligada.** Fica atrás da chave
+> `LAPIS_PERSONAL_COLLABORATION_ENABLED`, falsa por omissão: desligada, nada muda para ninguém. Uma migração aditiva
+> (`2027_01_20_000100`) cria seis tabelas vazias e não escreve em dados existentes.
+
+### Adicionado
+
+- **Colaboração direta entre contas pessoais** (desligada): convites por endereço ou por código, relações, termo,
+  bloqueio e preferências; pedidos diretos com os estados, os gestos e as páginas dos pedidos de colaboração, num
+  registo que não pertence a nenhuma organização e que só as duas partes leem. O aluno é opcional e, quando existe, é
+  só a identificação mínima que quem pede escreve e pode alterar. Uma conta Base aceita, recebe, responde e propõe
+  alternativas; uma conta Pro convida e inicia. Avisos por email sem conteúdo. Quando as duas pessoas são da mesma
+  instituição, a aplicação propõe o pedido da instituição, sem o impor. Convites: 14 dias de validade, 10 por dia, 20
+  à espera, 30 dias antes de repetir ao mesmo endereço.
+- Agendador: `collaboration:sweep-invitations`, diário (sem convites, não faz nada).
+
+### Alterado
+
+- Exportação pessoal: esquema **v47** (coleção `direct_collaboration_requests`, registo só de leitura; o restauro não
+  a recria).
+- Encerramento de conta: termina as relações de colaboração e apaga o texto escrito pela conta nos pedidos diretos.
+
 ## [0.253.0] — 2026-12-13
 
 > **Colaboração: horário, calendário e concretização dos pedidos** (E14-3 a E14-5). Um pedido pode ter um momento — o
