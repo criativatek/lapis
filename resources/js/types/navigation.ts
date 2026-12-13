@@ -93,6 +93,26 @@ export type ClassAccess = {
     canRestore: boolean;
     /** Só existe quando a turma tem uma substituição em vigor. */
     substitution?: ClassSubstitutionNotice;
+    /**
+     * Só para o titular, depois de uma substituição temporária terminar (E15-5): o que foi
+     * feito na sua ausência, numa linha que se pode dispensar.
+     */
+    returnNotice?: ClassReturnNotice;
+};
+
+/**
+ * A linha «Durante a substituição de … a …» da faixa da turma (E15-5). `dismiss_key` identifica
+ * a pessoa e a substituição: dispensada, não volta a aparecer nesse dispositivo.
+ */
+export type ClassReturnNotice = {
+    substitution: string;
+    /** Sem nome quando a conta de quem substituiu já foi encerrada. */
+    name: string | null;
+    from: string;
+    to: string;
+    lessons: number;
+    href: string;
+    dismiss_key: string;
 };
 
 /**

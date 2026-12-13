@@ -799,6 +799,26 @@ describe('classes/Show — atalhos da turma (E11)', () => {
         expect(nav.findAll('a')).toHaveLength(2);
     });
 
+    it('mostra a entrada «Enquanto esteve ausente» só quando o servidor a envia (E15-5)', () => {
+        const entry = mountWithShortcuts({
+            othersWork: {
+                label: 'Enquanto esteve ausente',
+                href: '/classes/class-1/trabalho-de-outros?substituicao=01JSUB',
+                from: '2027-01-11',
+                to: '2027-01-20',
+                current: false,
+                name: 'Sílvio Substituto',
+            },
+        }).get('[data-test="others-work-entry"]');
+
+        expect(entry.text()).toContain('Enquanto esteve ausente');
+        expect(entry.text()).toContain('substituição de Sílvio Substituto de 11/01/2027 a 20/01/2027');
+        expect(entry.get('a').attributes('href')).toBe('/classes/class-1/trabalho-de-outros?substituicao=01JSUB');
+
+        expect(mountWithShortcuts({ othersWork: null }).find('[data-test="others-work-entry"]').exists()).toBe(false);
+        expect(mountWithShortcuts({}).find('[data-test="others-work-entry"]').exists()).toBe(false);
+    });
+
     it('não desenha a linha quando não há atalhos', () => {
         expect(mountWithShortcuts({ shortcuts: [] }).find('[data-test="class-shortcuts"]').exists()).toBe(false);
         expect(mountWithShortcuts({}).find('[data-test="class-shortcuts"]').exists()).toBe(false);

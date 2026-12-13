@@ -214,6 +214,16 @@ class SchoolClassPolicy
     }
 
     /**
+     * Ver o que outros professores registaram na turma entre duas datas — «Enquanto esteve
+     * ausente» (E15-5): quem a leciona sem ser observador. É só leitura do que essa pessoa já
+     * lê na turma, por isso vale também numa turma arquivada.
+     */
+    public function viewOthersWork(User $user, SchoolClass $class): bool
+    {
+        return $this->teachesAndWrites($user, $class);
+    }
+
+    /**
      * Inscrever, remover ou reativar alunos, importar a lista, fotografias e
 
      * números de processo. Uma turma arquivada não aceita novas inscrições.
