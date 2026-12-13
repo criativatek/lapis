@@ -23,9 +23,22 @@ const dismissedNow = ref(false);
 
 type PrivacyNoticeAuth = {
     should_see_privacy_notice?: boolean;
-    privacy_notice_topic?: 'general' | 'usage_metrics' | 'lesson_service' | 'ai_provider' | 'commercial_terms' | null;
+    privacy_notice_topic?:
+        | 'general'
+        | 'usage_metrics'
+        | 'lesson_service'
+        | 'ai_provider'
+        | 'ai_usage_records'
+        | 'ai_second_provider'
+        | 'commercial_terms'
+        | null;
     /** A versão do serviço letivo: anunciada (`in_force` false) ou já em vigor. */
     privacy_notice_lesson_service?: { effective_from: string; in_force: boolean } | null;
+    /** O que sobre a IA ainda é novo para esta pessoa; as duas versões têm datas independentes. */
+    privacy_notice_ai?: {
+        usage_records: boolean;
+        second_provider: { effective_from: string; in_force: boolean } | null;
+    } | null;
 };
 
 const auth = computed(
@@ -52,6 +65,23 @@ const aboutAiProvider = computed(
     () => auth.value?.privacy_notice_topic === 'ai_provider',
 );
 
+// Os registos de utilização da IA e o segundo prestador mostram-se a partir do que está por ler, e não do
+// assunto mais recente: um não cala o outro.
+const aiUsageRecords = computed(
+    () => auth.value?.privacy_notice_ai?.usage_records === true,
+);
+const aiSecondProvider = computed(
+    () => auth.value?.privacy_notice_ai?.second_provider ?? null,
+);
+const aiSecondProviderUpcoming = computed(
+    () => aiSecondProvider.value !== null && !aiSecondProvider.value.in_force,
+);
+const aboutAiVersions = computed(() =>
+    ['ai_usage_records', 'ai_second_provider'].includes(
+        auth.value?.privacy_notice_topic ?? '',
+    ),
+);
+
 // A versão das condições comerciais (subscrição, pagamento, faturação) acrescenta os Termos de Utilização ao aviso.
 const aboutCommercialTerms = computed(
     () => auth.value?.privacy_notice_topic === 'commercial_terms',
@@ -65,9 +95,7 @@ const lessonServiceUpcoming = computed(() => {
     return aboutLessonService.value && version && !version.in_force ? version : null;
 });
 
-const upcomingDate = computed(() => {
-    const iso = lessonServiceUpcoming.value?.effective_from;
-
+function longDate(iso: string | undefined): string {
     if (!iso) {
         return '';
     }
@@ -77,7 +105,16 @@ const upcomingDate = computed(() => {
     return Number.isNaN(parsed.getTime())
         ? iso
         : new Intl.DateTimeFormat('pt-PT', { day: 'numeric', month: 'long', year: 'numeric' }).format(parsed);
-});
+}
+
+// Só há ligação para a versão atual quando há alguma coisa já em vigor para ler.
+const onlyUpcoming = computed(
+    () =>
+        lessonServiceUpcoming.value !== null ||
+        (aiSecondProviderUpcoming.value &&
+            !aiUsageRecords.value &&
+            aboutAiVersions.value),
+);
 
 function dismiss(): void {
     dismissedNow.value = true;
@@ -100,7 +137,7 @@ function dismiss(): void {
             funcionalidades do Lapispro.
         </span>
         <span v-else-if="lessonServiceUpcoming" data-test="privacy-notice-lesson-service-upcoming">
-            A partir de {{ upcomingDate }}, a Política de Privacidade e o Acordo
+            A partir de {{ longDate(lessonServiceUpcoming.effective_from) }}, a Política de Privacidade e o Acordo
             de Tratamento de Dados passam a descrever o registo de aulas não
             realizadas, as suas causas, as correções e quem pode ver o quê.
         </span>
@@ -122,18 +159,37 @@ function dismiss(): void {
             faturação e os direitos dos consumidores, e a Política passa a
             indicar os dados de faturação.
         </span>
-        <span v-else>
+        <span v-else-if="!aboutAiVersions">
             Atualizámos a Política de Privacidade para incluir os novos canais
             de contacto e suporte e explicar os respetivos prazos de
             conservação.
         </span>
+        <span v-if="aiUsageRecords" data-test="privacy-notice-ai-usage-records">
+            Atualizámos a Política de Privacidade: descreve agora os registos de
+            utilização da inteligência artificial, quem os pode consultar por
+            pessoa e com que fundamento, durante quanto tempo são conservados e
+            o limite mensal por utilizador.
+        </span>
+        <span v-if="aiSecondProviderUpcoming" data-test="privacy-notice-ai-second-provider-upcoming">
+            A partir de {{ longDate(aiSecondProvider?.effective_from) }}, passa a
+            haver mais um prestador de inteligência artificial: a
+            <a href="/subcontratantes?versao=proxima" class="font-medium underline">lista de subcontratantes</a>,
+            a Política de Privacidade e o Acordo de Tratamento de Dados passam a
+            descrevê-lo.
+        </span>
+        <span v-else-if="aiSecondProvider" data-test="privacy-notice-ai-second-provider">
+            Atualizámos a Política de Privacidade e o Acordo de Tratamento de
+            Dados: passa a haver mais um prestador de inteligência artificial na
+            <a href="/subcontratantes" class="font-medium underline">lista de subcontratantes</a>,
+            e a Política descreve onde esses dados podem ser tratados.
+        </span>
         <a
-            v-if="lessonServiceUpcoming"
+            v-if="lessonServiceUpcoming || aiSecondProviderUpcoming"
             href="/privacidade?versao=proxima"
             class="font-medium underline"
             >Ler a nova versão</a
         >
-        <a v-else href="/privacidade" class="font-medium underline">Ver a Política</a>
+        <a v-if="!onlyUpcoming" href="/privacidade" class="font-medium underline">Ver a Política</a>
         <a v-if="aboutCommercialTerms" href="/termos" class="font-medium underline">Ver os Termos</a>
         <a
             v-if="aboutUsageMetrics"

@@ -130,6 +130,21 @@ return [
         // quem já o tinha fechado. Uma data futura não muda nada até chegar.
         'ai_provider_effective_from' => env('LAPIS_LEGAL_AI_PROVIDER_DATE'),
 
+        // A VERSÃO QUE ACRESCENTA O SEGUNDO PRESTADOR DE IA (Anthropic, API Claude): a lista de subcontratantes
+        // passa a identificá-lo ao lado do primeiro, a Política e o Acordo passam a falar de prestadores, das
+        // transferências que daí resultam. Vazia por defeito: sem data (ou com uma data inválida) os documentos ficam
+        // exatamente como estavam. Só produz efeitos com a data anterior também em vigor. Definir esta data
+        // (YYYY-MM-DD) é o ato deliberado de publicar a nova versão: nos 7 dias anteriores a faixa anuncia-a e as
+        // páginas dão a ler a que vem (por isso deve ser definida com pelo menos 7 dias de antecedência), e o motor
+        // desse prestador não deve ser ativado antes dela.
+        'ai_second_provider_effective_from' => env('LAPIS_LEGAL_AI_SECOND_PROVIDER_DATE'),
+
+        // A VERSÃO QUE DESCREVE OS REGISTOS DE UTILIZAÇÃO DA IA: o que se regista, quem os consulta por pessoa e com
+        // que fundamento, o prazo de conservação e o limite mensal por utilizador. Independente de qualquer
+        // prestador e das outras datas. Vazia por defeito: sem data (ou com uma data futura ou inválida) os
+        // documentos ficam exatamente como estavam. Definir esta data (YYYY-MM-DD) é o ato deliberado de publicar.
+        'ai_usage_records_effective_from' => env('LAPIS_LEGAL_AI_USAGE_RECORDS_DATE'),
+
         // A VERSÃO DAS CONDIÇÕES COMERCIAIS: os Termos passam a descrever a subscrição do plano Pro, o pagamento
         // por transferência bancária, a faturação, a livre resolução do consumidor e as reclamações; a Política
         // passa a indicar os dados de faturação. Vazia por defeito: sem data (ou com uma data futura ou inválida),

@@ -25,7 +25,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
-## [0.251.0] — 2026-12-12
+## [0.251.0] — 2026-12-13
 
 > **Contagem do consumo de IA e percentagem usada.** A contagem de tokens passa a incluir o que o fornecedor
 > cobra e antes ficava de fora, e o professor vê que parte da sua quota mensal já usou. Sem migrações.
@@ -49,6 +49,23 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - Um pedido que o motor respondeu sem que a resposta servisse (cortada, recusada ou vazia) passa a registar os
   tokens cobrados. Sem resposta do motor, continua sem tokens.
 - No motor Claude, a tentativa recusada e reencaminhada passa a ser somada quando é cobrada.
+
+## [0.250.0] — 2026-12-13
+
+> **Textos legais: registos de utilização da IA e segundo prestador.** Cada uma das duas versões só aparece a
+> partir da sua data, vazia por defeito (`LAPIS_LEGAL_AI_USAGE_RECORDS_DATE` e
+> `LAPIS_LEGAL_AI_SECOND_PROVIDER_DATE`): sem datas, os textos públicos não mudam. Sem migrações.
+
+### Adicionado
+
+- Registos de utilização da IA: a Política de Privacidade passa a descrever o que se regista, quem os pode
+  consultar por pessoa e com que fundamento, o prazo de conservação e o limite mensal por utilizador.
+- Segundo prestador de IA: a lista de subcontratantes identifica a Anthropic (API Claude) ao lado da Google, com
+  a entidade contratante, a conservação e o local de tratamento; a Política descreve o tratamento fora do Espaço
+  Económico Europeu e o Acordo de Tratamento de Dados passa a referir os prestadores no plural.
+- O segundo prestador é anunciado nos 7 dias anteriores à data: aviso na aplicação e versão nova legível em
+  `?versao=proxima`, incluindo a lista de subcontratantes.
+- Aviso na aplicação para cada uma das versões.
 
 ## [0.249.0] — 2026-12-12
 

@@ -65,10 +65,10 @@ class LegalController extends Controller
      * (`LegalDocuments::subprocessors`). Pública e indexável pela mesma razão que o Acordo: quem está a decidir
      * se põe ali os dados dos seus alunos tem de a poder ler antes de criar conta.
      */
-    public function subprocessors(): Response
+    public function subprocessors(Request $request): Response
     {
         return Inertia::render('legal/Document', [
-            'document' => LegalDocuments::subprocessors(),
+            'document' => LegalDocuments::subprocessors($request->query('versao') === 'proxima'),
             'controller' => LegalDocuments::controller(),
         ]);
     }
