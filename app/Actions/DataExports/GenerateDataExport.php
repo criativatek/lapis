@@ -2963,6 +2963,7 @@ class GenerateDataExport
      * @param  list<array<string, mixed>>  $pedagogicalProfileRows  schema v39: the pedagogical profiles, only the exporter's parts
      * @param  list<array<string, mixed>>  $studentNotebookRows  schema v41: the exporter's own pedagogical notebook entries
      * @param  list<array<string, mixed>>  $collaborationRequestRows  schema v42: the exporter's own external collaboration requests
+     * @param  list<array<string, mixed>>  $directCollaborationRows  schema v47: the direct requests between personal accounts the exporter took part in (read-only record)
      * @param  array{pedagogical_resources: list<array<string, mixed>>, pedagogical_resource_links: list<array<string, mixed>>}|null  $resourceRows  schema v43
      */
     protected function technicalBackup(
