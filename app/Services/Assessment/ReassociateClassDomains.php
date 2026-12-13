@@ -4,6 +4,7 @@ namespace App\Services\Assessment;
 
 use App\Domain\Assessment\Bc;
 use App\Models\AcademicPeriod;
+use App\Models\AssessmentProfileVersion;
 use App\Models\ClassDomainReassociation;
 use App\Models\ClassificationScope;
 use App\Models\Domain;
@@ -73,12 +74,12 @@ class ReassociateClassDomains
 
         // Domínios atuais que alguma pergunta da turma já usa: «inalterados» para
         // quem os usa; os restantes são «novos» para estes elementos.
-        $targets = $targetDomains->map(fn (Domain $domain): array => [
+        $targets = array_values($targetDomains->map(fn (Domain $domain): array => [
             'id' => (int) $domain->getKey(),
             'ulid' => $domain->ulid,
             'name' => $domain->name,
             'status' => isset($usage[(int) $domain->getKey()]) ? 'unchanged' : 'new',
-        ])->values()->all();
+        ])->all());
 
         $outside = array_values(array_diff(array_keys($usage), $currentIds));
         $context = $this->removedDomains->for($class, $outside);
@@ -101,7 +102,7 @@ class ReassociateClassDomains
                 'element_count' => count($used['instruments']),
                 'item_count' => count($used['items']),
                 'has_scores' => $used['has_scores'],
-                'suggested_target_id' => $this->suggest((string) ($domain?->name ?? ''), $targetDomains),
+                'suggested_target_id' => $this->suggest((string) $context[$domainId]['name'], $targetDomains),
             ];
         }
 
@@ -122,8 +123,7 @@ class ReassociateClassDomains
     {
         $mapping = $this->validated($class, $mapping);
         $version = $class->profileVersion;
-        /** @var \App\Models\AssessmentProfileVersion $version */
-
+        /** @var AssessmentProfileVersion $version */
         DB::beginTransaction();
 
         try {
@@ -158,7 +158,7 @@ class ReassociateClassDomains
             }
 
             $version = $locked->profileVersion;
-            /** @var \App\Models\AssessmentProfileVersion $version */
+            /** @var AssessmentProfileVersion $version */
 
             // O impacto que fica registado é o do estado hipotético, calculado
             // antes de escrever (e desfeito), tal como o que se mostrou.
@@ -322,7 +322,7 @@ class ReassociateClassDomains
 
                 $domainId = (int) $row->domain_id;
                 $domainId = $moves[$domainId] ?? $domainId;
-                $final[$domainId] = Bc::truncate(Bc::add($final[$domainId] ?? '0', (string) $row->allocation_percent), 4);
+                $final[$domainId] = Bc::truncate(Bc::add(Bc::of($final[$domainId] ?? '0'), Bc::of((string) $row->allocation_percent)), 4);
             }
 
             // Primeiro o que sai, depois o que se atualiza ou entra: a restrição
@@ -366,7 +366,7 @@ class ReassociateClassDomains
             'instrument_item_id' => $itemId,
             'item_code' => $code,
             'domain_id' => $domainId,
-            'allocation_percent' => Bc::truncate($percent, 4),
+            'allocation_percent' => Bc::truncate(Bc::of($percent), 4),
         ];
     }
 
@@ -377,7 +377,7 @@ class ReassociateClassDomains
     {
         return $class->profileVersion === null
             ? []
-            : $class->profileVersion->domains()->pluck('domain_id')->map(fn ($id): int => (int) $id)->all();
+            : array_values($class->profileVersion->domains()->pluck('domain_id')->map(fn ($id): int => (int) $id)->all());
     }
 
     /**
@@ -399,7 +399,7 @@ class ReassociateClassDomains
         foreach ($rows as $row) {
             $domainId = (int) $row->domain_id;
             $usage[$domainId] ??= ['instruments' => [], 'items' => [], 'has_scores' => false];
-            $usage[$domainId]['instruments'][(int) $row->instrument_id] = true;
+            $usage[$domainId]['instruments'][(int) $row->getAttribute('instrument_id')] = true;
             $usage[$domainId]['items'][(int) $row->instrument_item_id] = true;
         }
 

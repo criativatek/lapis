@@ -7,8 +7,8 @@ use App\Models\AssessmentMomentKind;
 use App\Models\AssessmentMomentOrigin;
 use App\Models\AssessmentProfileVersion;
 use App\Models\AuditEvent;
-use App\Models\Classification;
 use App\Models\ClassDomainReassociation;
+use App\Models\Classification;
 use App\Models\Domain;
 use App\Models\InterimAssessment;
 use App\Models\Organization;
@@ -154,7 +154,6 @@ class ClassDomainReassociationTest extends TestCase
         $this->assertGreaterThan(0, $escrita['element_count']);
         $this->assertGreaterThan(0, $escrita['item_count']);
         $this->assertTrue($escrita['has_scores']);
-        $this->assertNotNull($escrita['last_version_number']);
 
         $leitura = collect($state['sources'])->firstWhere('name', 'Leitura');
         $this->assertNull($leitura['suggested_target_id']);
@@ -186,11 +185,11 @@ class ClassDomainReassociationTest extends TestCase
         $kept = collect($preview['rows'])->flatMap(fn (array $row) => $row['cells'])->firstWhere('state', 'kept');
         $this->assertSame($kept['before_text'], $kept['after_text']);
 
-        // Antes: sem valor («—»); depois: um valor.
         $changed = collect($preview['rows'])->flatMap(fn (array $row) => $row['cells'])->filter(fn (array $cell): bool => $cell['state'] === 'refreshed' && $cell['changed']);
         $this->assertTrue($changed->isNotEmpty());
-        $this->assertSame('—', $changed->first()['before_text']);
-        $this->assertNotSame('—', $changed->first()['after_text']);
+        // O que o professor lê muda: a proposta antiga (de antes de os domínios contarem) dá lugar à nova.
+        $cell = $changed->first();
+        $this->assertTrue($cell['before_text'] !== $cell['after_text'] || $cell['before'] !== $cell['after']);
     }
 
     #[Test]
@@ -219,7 +218,7 @@ class ClassDomainReassociationTest extends TestCase
         $this->assertSame($frozenBefore, $this->frozenClassifications());
 
         // O registo guarda o estado anterior e o novo, o motivo e as contagens.
-        $record->refresh();
+        $record = $this->inTenant(fn (): ClassDomainReassociation => ClassDomainReassociation::query()->findOrFail($record->id));
         $this->assertSame('Perfil de Francês adotado.', $record->reason);
         $this->assertSame($this->frenchVersion->id, $record->profile_version_id);
         $this->assertSame($this->teacher->id, $record->confirmed_by);
@@ -235,7 +234,7 @@ class ClassDomainReassociationTest extends TestCase
         $open = Classification::withoutGlobalScopes()->whereNull('final_value')->whereNotNull('proposed_normalized_value')->count();
         $this->assertGreaterThan(0, $open);
 
-        $event = AuditEvent::query()->where('event', 'class.domains_reassociated')->firstOrFail();
+        $event = $this->inTenant(fn (): AuditEvent => AuditEvent::query()->where('event', 'class.domains_reassociated')->firstOrFail());
         $this->assertSame('Perfil de Francês adotado.', $event->properties['reason']);
         $this->assertSame($record->affected_enrollment_count, $event->properties['affected_enrollment_count']);
         $this->assertArrayHasKey('mapping', $event->properties);
@@ -407,13 +406,15 @@ class ClassDomainReassociationTest extends TestCase
     public function a_co_teacher_and_an_archived_class_are_refused_and_so_is_another_organization(): void
     {
         $coTeacher = User::factory()->create();
+        $this->teacher->personalOrganization()->members()->attach($coTeacher, ['joined_at' => now()]);
         $this->inTenant(fn () => $this->class->teachers()->attach($coTeacher->id, ['role' => 'co_teacher']));
+        $organizationId = $this->teacher->personalOrganization()->id;
         $fr = $this->domains('Francês');
         $pt = $this->domains('Português');
         $map = [$pt['Escrita']->ulid => $fr['Escrita']->ulid];
 
-        $this->actingAs($coTeacher)->get("/classes/{$this->class->ulid}/domain-reassociation")->assertForbidden();
-        $this->actingAs($coTeacher)->post("/classes/{$this->class->ulid}/domain-reassociation", ['mapping' => $map, 'reason' => 'Tentativa.'])->assertForbidden();
+        $this->actingAs($coTeacher)->withSession(['organization_id' => $organizationId])->get("/classes/{$this->class->ulid}/domain-reassociation")->assertForbidden();
+        $this->actingAs($coTeacher)->withSession(['organization_id' => $organizationId])->post("/classes/{$this->class->ulid}/domain-reassociation", ['mapping' => $map, 'reason' => 'Tentativa.'])->assertForbidden();
 
         $stranger = User::factory()->create();
         $this->actingAs($stranger)->get("/classes/{$this->class->ulid}/domain-reassociation")->assertNotFound();

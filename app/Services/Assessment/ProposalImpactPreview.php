@@ -140,7 +140,7 @@ class ProposalImpactPreview
         }
 
         return [
-            'periods' => $periods->pluck('label')->all(),
+            'periods' => array_values(array_map(fn (AcademicPeriod $period): string => (string) $period->label, $periods->all())),
             'rows' => $rows,
             'affected_enrollment_count' => $affected,
             'recalculated_result_count' => $recalculated,

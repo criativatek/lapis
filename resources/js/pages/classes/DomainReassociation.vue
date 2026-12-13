@@ -2,7 +2,8 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { TriangleAlert } from '@lucide/vue';
 import { computed, reactive } from 'vue';
-import ProposalImpactTable, { type ImpactRow } from '@/components/classes/ProposalImpactTable.vue';
+import type { ImpactRow } from '@/components/classes/ProposalImpactTable.vue';
+import ProposalImpactTable from '@/components/classes/ProposalImpactTable.vue';
 import Heading from '@/components/Heading.vue';
 
 /** Removido da versão atual (só os de origem), novo (nenhum elemento o usa ainda) ou inalterado (já em uso). */

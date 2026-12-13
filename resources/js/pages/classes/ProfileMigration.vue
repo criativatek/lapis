@@ -2,7 +2,8 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowRight, TriangleAlert } from '@lucide/vue';
 import { computed } from 'vue';
-import ProposalImpactTable, { type ImpactRow } from '@/components/classes/ProposalImpactTable.vue';
+import type { ImpactRow } from '@/components/classes/ProposalImpactTable.vue';
+import ProposalImpactTable from '@/components/classes/ProposalImpactTable.vue';
 import Heading from '@/components/Heading.vue';
 
 type Version = {
