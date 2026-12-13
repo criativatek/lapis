@@ -146,6 +146,11 @@ const props = defineProps<{
      * inclui e quem olha pode usar. Apresentação — cada destino volta a perguntar.
      */
     shortcuts?: { key: string; label: string; href: string }[];
+    /**
+     * «Enquanto esteve ausente» (E15-5): só com uma substituição temporária a decorrer ou
+     * terminada há pouco, e só para quem leciona a turma sem ser observador.
+     */
+    othersWork?: { label: string; href: string; from: string; to: string; current: boolean; name: string | null } | null;
     students: Student[];
     /** Students who were on this roll and are no longer part of the class. */
     former_students: {
@@ -813,6 +818,17 @@ function deleteResult(student: Student): void {
                 <Link :href="shortcut.href" :data-test="`shortcut-${shortcut.key}`">{{ shortcut.label }}</Link>
             </Button>
         </nav>
+
+        <p v-if="othersWork" class="text-sm text-muted-foreground" data-test="others-work-entry">
+            <Link
+                :href="othersWork.href"
+                class="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 sm:min-h-0"
+                >{{ othersWork.label }}</Link
+            >
+            · substituição
+            <template v-if="othersWork.name"> de {{ othersWork.name }}</template>
+            {{ othersWork.current ? `desde ${formatDate(othersWork.from)}` : `de ${formatDate(othersWork.from)} a ${formatDate(othersWork.to)}` }}
+        </p>
 
         <div v-if="schoolClass.profile_name" class="space-y-3">
             <p class="text-sm text-muted-foreground">
