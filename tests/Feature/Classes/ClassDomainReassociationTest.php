@@ -137,6 +137,34 @@ class ClassDomainReassociationTest extends TestCase
     }
 
     #[Test]
+    public function a_migration_to_another_subject_clears_the_open_proposals_until_the_elements_are_reassociated(): void
+    {
+        $open = fn () => Classification::withoutGlobalScopes()->whereNull('final_value')->where('scope', 'period')->orderBy('id')->get();
+
+        // A migração do setUp deixou as propostas abertas sem valor e na versão nova.
+        $this->assertNotEmpty($open());
+        foreach ($open() as $classification) {
+            $this->assertNull($classification->proposed_normalized_value);
+            $this->assertNull($classification->proposed_value);
+            $this->assertNull($classification->proposed_scale_level_id);
+            $this->assertSame($this->frenchVersion->id, $classification->assessment_profile_version_id);
+        }
+
+        // A decisão confirmada/publicada ficou na versão e com os valores que tinha.
+        $frozen = Classification::withoutGlobalScopes()->whereNotNull('final_value')->firstOrFail();
+        $this->assertSame($this->percentageVersion->id, $frozen->assessment_profile_version_id);
+        $this->assertNotNull($frozen->proposed_normalized_value ?? $frozen->final_value);
+
+        $this->inTenant(fn () => $this->service()->apply($this->klass(), $this->mapping(), 'Reassociar.', $this->teacher));
+
+        foreach ($open() as $classification) {
+            $this->assertNotNull($classification->proposed_normalized_value);
+            $this->assertSame($this->frenchVersion->id, $classification->assessment_profile_version_id);
+        }
+        $this->assertEquals($frozen->getAttributes(), Classification::withoutGlobalScopes()->whereKey($frozen->id)->firstOrFail()->getAttributes());
+    }
+
+    #[Test]
     public function the_state_lists_only_the_domains_outside_the_calculation_with_their_counts_and_a_suggestion_by_name(): void
     {
         $state = $this->inTenant(fn (): array => $this->service()->state($this->klass()));
