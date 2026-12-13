@@ -44,6 +44,12 @@ use RuntimeException;
  */
 class AiRequestFailed extends RuntimeException
 {
+    protected ?int $inputTokens = null;
+
+    protected ?int $outputTokens = null;
+
+    protected ?string $answeringModel = null;
+
     /** Every value `category()` can return. Closed — a new one is added here or not at all. */
     public const CATEGORIES = [
         'timeout',
@@ -207,6 +213,38 @@ class AiRequestFailed extends RuntimeException
             'Não foi possível contactar o serviço. Tente novamente dentro de instantes.',
             'unreachable',
         );
+    }
+
+    /**
+     * A FAILURE THE ENGINE ANSWERED IS STILL BILLED. A driver that got a reply
+     * it cannot use attaches what that reply cost, and the meter records it.
+     * Only counts and a model name travel here — never any of the reply.
+     *
+     * An absent count stays absent: a timeout or a refused connection has none.
+     */
+    public function withUsage(?int $inputTokens, ?int $outputTokens, ?string $model = null): self
+    {
+        $this->inputTokens = $inputTokens;
+        $this->outputTokens = $outputTokens;
+        $this->answeringModel = $model;
+
+        return $this;
+    }
+
+    public function inputTokens(): ?int
+    {
+        return $this->inputTokens;
+    }
+
+    public function outputTokens(): ?int
+    {
+        return $this->outputTokens;
+    }
+
+    /** The model that answered, when the driver knows it was not simply the configured one. */
+    public function answeringModel(): ?string
+    {
+        return $this->answeringModel;
     }
 
     /** Safe to show a teacher. */

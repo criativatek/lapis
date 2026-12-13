@@ -155,14 +155,37 @@ class GeminiProvider implements AiTextProvider
             throw AiRequestFailed::refused($response->status());
         }
 
+        // Read before the text: an answer nobody can use was still billed.
+        $inputTokens = $this->count($response->json('usageMetadata.promptTokenCount'));
+        $outputTokens = $this->outputTokensOf($response);
+
+        try {
+            $text = $this->textOf($response);
+        } catch (AiRequestFailed $failure) {
+            throw $failure->withUsage($inputTokens, $outputTokens, $model);
+        }
+
         return new AiTextResponse(
-            text: $this->textOf($response),
+            text: $text,
             provider: $this->name(),
             model: $model,
-            inputTokens: $this->count($response->json('usageMetadata.promptTokenCount')),
-            outputTokens: $this->count($response->json('usageMetadata.candidatesTokenCount')),
+            inputTokens: $inputTokens,
+            outputTokens: $outputTokens,
             latencyMilliseconds: (int) round((hrtime(true) - $startedAt) / 1_000_000),
         );
+    }
+
+    /**
+     * Everything billed as output. Gemini counts the reasoning tokens apart from
+     * the answer's (`thoughtsTokenCount` is not inside `candidatesTokenCount`),
+     * so the two are added; either one alone is enough, and neither is absent.
+     */
+    protected function outputTokensOf(Response $response): ?int
+    {
+        $answer = $this->count($response->json('usageMetadata.candidatesTokenCount'));
+        $thoughts = $this->count($response->json('usageMetadata.thoughtsTokenCount'));
+
+        return $answer === null && $thoughts === null ? null : (int) $answer + (int) $thoughts;
     }
 
     /**

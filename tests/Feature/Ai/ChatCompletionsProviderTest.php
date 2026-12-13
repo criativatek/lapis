@@ -397,4 +397,36 @@ class ChatCompletionsProviderTest extends TestCase
 
         Http::assertSentCount(1);
     }
+
+    #[Test]
+    public function reasoning_already_inside_completion_tokens_is_not_counted_twice(): void
+    {
+        $this->fakeAnswer([
+            'choices' => [['message' => ['content' => 'ok']]],
+            'usage' => [
+                'prompt_tokens' => 31,
+                'completion_tokens' => 412,
+                'completion_tokens_details' => ['reasoning_tokens' => 400],
+            ],
+        ]);
+
+        $this->assertSame(412, $this->provider()->complete($this->request())->outputTokens);
+    }
+
+    #[Test]
+    public function an_empty_answer_carries_what_it_was_billed(): void
+    {
+        $this->fakeAnswer([
+            'choices' => [['message' => ['content' => '']]],
+            'usage' => ['prompt_tokens' => 31, 'completion_tokens' => 7],
+        ]);
+
+        try {
+            $this->provider()->complete($this->request());
+            $this->fail('An empty answer was accepted.');
+        } catch (AiRequestFailed $failure) {
+            $this->assertSame(31, $failure->inputTokens());
+            $this->assertSame(7, $failure->outputTokens());
+        }
+    }
 }

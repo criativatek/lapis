@@ -50,7 +50,10 @@ class AiUsageRecorder
         );
     }
 
-    /** The engine was asked and did not answer usefully. */
+    /**
+     * The engine was asked and did not answer usefully. When it did answer, the
+     * tokens were billed and are recorded; without an answer they stay null.
+     */
     public function failed(
         AiAsk $ask,
         ?Organization $organization,
@@ -59,6 +62,8 @@ class AiUsageRecorder
         string $model,
         string $errorCategory,
         int $durationMilliseconds,
+        ?int $inputTokens = null,
+        ?int $outputTokens = null,
     ): AiUsageEvent {
         return $this->record(
             $ask,
@@ -68,6 +73,9 @@ class AiUsageRecorder
             model: $model,
             status: AiUsageEvent::FAILED,
             durationMilliseconds: $durationMilliseconds,
+            inputTokens: $inputTokens,
+            outputTokens: $outputTokens,
+            totalTokens: $inputTokens === null || $outputTokens === null ? null : $inputTokens + $outputTokens,
             errorCategory: $errorCategory,
         );
     }

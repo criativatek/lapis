@@ -98,6 +98,21 @@ class AiQuotaExceeded extends RuntimeException
         );
     }
 
+    /**
+     * The user's own monthly allowance, across every capability, is used up.
+     *
+     * NO FIGURE IN THE SENTENCE: the allowance is counted in tokens, which mean
+     * nothing to a teacher. What they need to know is when it comes back.
+     */
+    public static function forUserTokens(int $limit): self
+    {
+        return new self(
+            "Monthly per-user token allowance of {$limit} used up.",
+            __('Já utilizou a sua quota mensal de inteligência artificial. A quota renova-se no dia 1 do próximo mês.'),
+            'user_monthly_tokens',
+        );
+    }
+
     /** Safe to show a teacher. */
     public function publicMessage(): string
     {
@@ -105,8 +120,9 @@ class AiQuotaExceeded extends RuntimeException
     }
 
     /**
-     * `user_daily`, `organization_monthly`, `organization_pool_monthly` or
-     * `user_pool_monthly` — what `ai_usage_events.error_category` stores.
+     * `user_daily`, `organization_monthly`, `organization_pool_monthly`,
+     * `user_pool_monthly` or `user_monthly_tokens` — what
+     * `ai_usage_events.error_category` stores.
      */
     public function scope(): string
     {
