@@ -6,6 +6,7 @@ use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Services\Calendar\CollaborationCalendarItems;
 use App\Services\Evidence\Followup\AssessmentPeriodTimeline;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -67,6 +68,23 @@ final class DashboardContext
         }
 
         return $this->memo[$key];
+    }
+
+    /**
+     * Os pedidos de colaboração com dia (E14-4, derivados) que a semana e «a aproximar-se»
+     * mostram: UMA leitura para os dois blocos, sobre o intervalo que cobre os dois.
+     *
+     * @return list<array{ulid: string, date: string, starts_at: string|null, ends_at: string|null, role: 'commitment'|'own', basis: 'moment'|'due', label: string, href: string}>
+     */
+    public function collaborationItems(CollaborationCalendarItems $items): array
+    {
+        return $this->remember('collaboration_items', function () use ($items): array {
+            $tomorrow = $this->startOfToday()->addDay();
+            $from = $this->weekStart()->min($tomorrow);
+            $to = $this->weekEnd()->startOfDay()->max($tomorrow->addDays(UpcomingEvents::HORIZON_DAYS - 1));
+
+            return $items->between($this->teacher, $from->toDateString(), $to->toDateString());
+        });
     }
 
     /** O ano escolhido não é o ano em curso da organização (a faixa do Painel avisa e oferece o regresso). */

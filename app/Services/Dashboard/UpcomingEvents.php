@@ -65,7 +65,11 @@ final class UpcomingEvents
 
         // Os pedidos de colaboração com dia (E14-4): derivados, só etiqueta, hora e ligação.
         if ($context->hasCollaboration) {
-            foreach ($this->collaborations->between($context->teacher, $from->toDateString(), $to->toDateString()) as $collaboration) {
+            foreach ($context->collaborationItems($this->collaborations) as $collaboration) {
+                if ($collaboration['date'] < $from->toDateString() || $collaboration['date'] > $to->toDateString()) {
+                    continue;
+                }
+
                 $items[] = $this->item(
                     $context->startOfToday(),
                     CarbonImmutable::parse($collaboration['date'], DashboardContext::TIMEZONE)->startOfDay(),

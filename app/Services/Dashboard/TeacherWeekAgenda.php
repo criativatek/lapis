@@ -206,7 +206,11 @@ final class TeacherWeekAgenda
         // Os pedidos de colaboração com dia (E14-4): DERIVADOS dos pedidos, nunca um
         // acontecimento — só a etiqueta curta, a hora do momento e a ligação ao pedido.
         if ($context->hasCollaboration) {
-            foreach ($this->collaborations->between($context->teacher, $weekStart->toDateString(), $weekEnd->toDateString()) as $item) {
+            foreach ($context->collaborationItems($this->collaborations) as $item) {
+                if ($item['date'] < $weekStart->toDateString() || $item['date'] > $weekEnd->toDateString()) {
+                    continue;
+                }
+
                 $byDay[$item['date']][] = [
                     'kind' => 'collaboration',
                     'type' => $item['role'],

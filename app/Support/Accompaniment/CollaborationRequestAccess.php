@@ -621,27 +621,32 @@ final class CollaborationRequestAccess
                 ->whereDate('due_on', '>=', $from)
                 ->whereDate('due_on', '<=', $to)));
 
-        $commitments = CollaborationRequest::query()
-            ->where('assignee_id', $user->getKey())
-            ->where('requester_id', '!=', $user->getKey())
-            ->whereIn('status', [CollaborationRequestStatus::Accepted->value, CollaborationRequestStatus::Answered->value])
-            ->where(fn (Builder $holds) => $holds
-                ->where('recipient_type', '!=', CollaborationRecipientType::Accompaniers->value)
-                ->orWhereExists($this->holdingAccompaniment($user)))
+        // UMA consulta para as duas espécies (o Painel tem orçamento de consultas); a partição
+        // faz-se a seguir, por quem pede.
+        $closed = array_map(
+            fn (CollaborationRequestStatus $status): string => $status->value,
+            array_values(array_filter(CollaborationRequestStatus::cases(), fn (CollaborationRequestStatus $status): bool => $status->isClosed())),
+        );
+
+        $dated = CollaborationRequest::query()
+            ->where(fn (Builder $either) => $either
+                ->where(fn (Builder $commitment) => $commitment
+                    ->where('assignee_id', $user->getKey())
+                    ->where('requester_id', '!=', $user->getKey())
+                    ->whereIn('status', [CollaborationRequestStatus::Accepted->value, CollaborationRequestStatus::Answered->value])
+                    ->where(fn (Builder $holds) => $holds
+                        ->where('recipient_type', '!=', CollaborationRecipientType::Accompaniers->value)
+                        ->orWhereExists($this->holdingAccompaniment($user))))
+                ->orWhere(fn (Builder $own) => $own
+                    ->where('requester_id', $user->getKey())
+                    ->whereNotIn('status', $closed)
+                    ->where($this->requesterContextHolds($user))))
             ->tap($inRange)
             ->orderBy('id')
             ->get();
 
-        $own = CollaborationRequest::query()
-            ->where('requester_id', $user->getKey())
-            ->whereNotIn('status', array_map(
-                fn (CollaborationRequestStatus $status): string => $status->value,
-                array_values(array_filter(CollaborationRequestStatus::cases(), fn (CollaborationRequestStatus $status): bool => $status->isClosed())),
-            ))
-            ->where($this->requesterContextHolds($user))
-            ->tap($inRange)
-            ->orderBy('id')
-            ->get();
+        $commitments = $dated->filter(fn (CollaborationRequest $request): bool => (int) $request->requester_id !== (int) $user->getKey())->values();
+        $own = $dated->filter(fn (CollaborationRequest $request): bool => (int) $request->requester_id === (int) $user->getKey())->values();
 
         return ['commitments' => $commitments, 'own' => $own];
     }
