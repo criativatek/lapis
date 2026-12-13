@@ -213,8 +213,22 @@ class PersonalCollaborationEndOfLifeTest extends TestCase
     {
         $relationship = $this->relate($this->ana, $this->beatriz);
         $request = $this->directRequest($this->ana, $relationship);
+        // Um convite por endereço ainda sem resposta, dirigido à conta que vai fechar.
+        $pending = $this->invite($this->diana, 'beatriz-ficticia@example.test');
 
         app(AnonymiseClosedAccount::class)->execute($this->beatriz);
+
+        // Não tem quem o veja (o endereço da conta mudou com a anonimização): fica pendente até expirar, o
+        // endereço cifrado sai ao expirar e a linha 30 dias depois — a regra de qualquer convite sem resposta.
+        $this->assertSame(CollaborationInvitationStatus::Pending, $pending->fresh()->status);
+        $this->assertNull($pending->fresh()->invitee_id);
+        $this->travel(14)->days();
+        $this->travel(1)->minutes();
+        $this->artisan('collaboration:sweep-invitations')->assertSuccessful();
+        $this->assertNull($pending->fresh()->email);
+        $this->travel(30)->days();
+        $this->artisan('collaboration:sweep-invitations')->assertSuccessful();
+        $this->assertNull($pending->fresh());
 
         // A Ana não tem com quem iniciar um pedido novo, e o pedido antigo não aceita gestos que não sejam retirar.
         $this->assertSame([], $this->props($this->ana, '/colaboracao/diretos/novo')['relationships']);

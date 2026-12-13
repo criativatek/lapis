@@ -25,6 +25,35 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.258.0] — 2026-12-13
+
+> **Colaboração entre contas pessoais: pronta a ligar.** Ficam cumpridas as condições de ativação
+> (docs/colaboracao-entre-contas-pessoais.md, secções 9 e 13): textos legais, frase de minimização, denúncia e
+> ensaio de fim de vida. A chave continua desligada por omissão; liga-se no ambiente, com a data dos textos legais.
+> Sem migrações; planos, versões de plano e capacidades não mudam; o esquema de backup não muda.
+
+### Acrescentado
+
+- **Textos legais — versão da colaboração entre contas**, com data própria (`LAPIS_LEGAL_PERSONAL_COLLABORATION_DATE`,
+  vazia por omissão: sem ela, os textos ficam exatamente como estavam). A partir da data, os Termos ganham a secção
+  «Colaboração entre contas» (a quem se destina, a responsabilidade de cada profissional pelos dados que comunica,
+  a utilização não permitida, terminar, bloquear e denunciar); a Política ganha a secção com o mesmo nome (convites,
+  os dados de alunos que um pedido pode ter e quem os escolhe, quem responde por eles, o papel da plataforma,
+  termo e bloqueio, avisos por email, encerramento, exportação, conservação e denúncia), e o Acordo de Tratamento de
+  Dados descreve a transmissão de um pedido a outra conta como instrução de quem envia. Os três documentos passam a
+  ter essa data, e uma conta nova regista a versão nova dos Termos. Vale no próprio dia, sem anúncio prévio.
+- **Faixa de aviso** própria, a partir da data, que se fecha como as anteriores e convive com os avisos da IA (nenhum
+  cala o outro).
+- **Frase de minimização** em «Colegas», no convite, no formulário do pedido direto e na página de um pedido direto:
+  «Comunique apenas os dados necessários, a profissionais autorizados a intervir no percurso do aluno, e de acordo
+  com as regras e instruções da sua escola.» Sem caixas de confirmação novas.
+- **Denunciar utilização abusiva** num convite recebido e num pedido direto: abre um pedido de suporte comum, com o
+  tipo e uma referência opaca do convite ou do pedido e, se quem denuncia quiser, um comentário seu — nunca o
+  conteúdo. O suporte não ganha leitura do pedido; identifica as contas envolvidas com o comando
+  `collaboration:report-lookup`, que não mostra conteúdo.
+- **Ensaio de fim de vida** como teste: exportação de cada parte, rotina dos convites com o relógio adiantado,
+  encerramento e anonimização de uma das contas, e o que fica. Corrido também em MySQL 8.0.
+
 ## [0.257.0] — 2026-12-13
 
 > **Acabamentos das medidas e adaptações** (questões menores que ficaram da 0.255.0). Sem migrações; o esquema de

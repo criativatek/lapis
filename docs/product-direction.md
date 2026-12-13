@@ -98,9 +98,15 @@ Orientação estrutural, aprovada na mesma data.
      comunicações externas e registar o respetivo seguimento, à mão;
    - **entre profissionais com contas pessoais** — envio direto de pedidos,
      respostas e compromissos entre duas pessoas, sem adesão da escola. O
-     **desenho está aprovado** (2026-12-12, com ajustamentos) e **implementado
-     desligado** desde a 0.254.0 (8.8): só se liga com as condições de ativação
-     reunidas;
+     **desenho está aprovado** (2026-12-12, com ajustamentos), implementado
+     desde a 0.254.0 (8.8) e com as condições de ativação **cumpridas** na
+     0.258.0. **Ativação global decidida a 2026-12-13** — a ativação faseada por
+     concessões foi revogada: abre a todas as contas pessoais com as capacidades
+     dos planos (Base recebe, responde e propõe alternativas; Pro convida e
+     inicia), destinada a profissionais legitimados a intervir no percurso
+     educativo dos alunos, **sem exigir conta institucional da escola**. Cada
+     profissional responde pelos dados que comunica, nos termos das regras e
+     instruções da sua organização escolar;
    - **institucional** — equipas, responsabilidades e processos partilhados.
 
    Em qualquer das três, **colaborar não dá acesso automático a turmas, fichas ou
