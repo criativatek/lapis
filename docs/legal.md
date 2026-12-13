@@ -507,23 +507,6 @@ A partir da data:
 
 O motor não deve ser ativado antes da data (ver «Subcontratantes: procedimento»).
 
-## Registos de utilização da IA (0.250.0)
-
-**Mecanismo.** `lapis.legal.ai_usage_records_effective_from` (`LAPIS_LEGAL_AI_USAGE_RECORDS_DATE`),
-**vazia por defeito**. Independente de qualquer prestador e das outras datas. Sem data, os documentos públicos
-ficam como estavam. A partir da data, a Política de Privacidade descreve:
-
-- o que cada registo contém e quem o pode consultar por pessoa
-  ([ADR-0019](adr/0019-leitura-do-consumo-de-ia-por-utilizador.md));
-- o fundamento dessa consulta: interesse legítimo do operador na gestão do custo e da capacidade do serviço,
-  com o direito de oposição;
-- o prazo de conservação (`retention.ai_usage_months`), também em «Durante quanto tempo»;
-- que a opção «Não registar a minha utilização» não abrange estes registos (quando a Política a oferece);
-- o limite mensal por utilizador.
-
-A faixa volta a aparecer na própria data, com texto próprio (`privacy_notice_topic = ai_usage_records`). Os
-avisos das duas versões mostram-se em conjunto enquanto ambos estiverem por ler (`privacy_notice_ai`).
-
 ### O que se afirma sobre o segundo prestador, e de onde vem
 
 Fontes oficiais lidas a 2026-12-12.
@@ -542,6 +525,23 @@ Fontes oficiais lidas a 2026-12-12.
 
 A lista não afirma retenção zero, residência de dados na União Europeia, decisões de adequação nem
 certificações.
+
+## Registos de utilização da IA (0.250.0)
+
+**Mecanismo.** `lapis.legal.ai_usage_records_effective_from` (`LAPIS_LEGAL_AI_USAGE_RECORDS_DATE`),
+**vazia por defeito**. Independente de qualquer prestador e das outras datas. Sem data, os documentos públicos
+ficam como estavam. A partir da data, a Política de Privacidade descreve:
+
+- o que cada registo contém e quem o pode consultar por pessoa
+  ([ADR-0019](adr/0019-leitura-do-consumo-de-ia-por-utilizador.md));
+- o fundamento dessa consulta: interesse legítimo do operador na gestão do custo e da capacidade do serviço,
+  com o direito de oposição;
+- o prazo de conservação (`retention.ai_usage_months`), também em «Durante quanto tempo»;
+- que a opção «Não registar a minha utilização» não abrange estes registos (quando a Política a oferece);
+- o limite mensal por utilizador.
+
+A faixa volta a aparecer na própria data, com texto próprio (`privacy_notice_topic = ai_usage_records`). Os
+avisos das duas versões mostram-se em conjunto enquanto ambos estiverem por ler (`privacy_notice_ai`).
 
 ## Portão institucional
 
