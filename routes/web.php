@@ -35,6 +35,7 @@ use App\Http\Controllers\ClassGroupController;
 use App\Http\Controllers\ClassificationController;
 use App\Http\Controllers\ClassificationRectificationController;
 use App\Http\Controllers\ClassNotebookController;
+use App\Http\Controllers\ClassOthersWorkController;
 use App\Http\Controllers\ClassPhotoImportController;
 use App\Http\Controllers\ClassProfileMigrationController;
 use App\Http\Controllers\ClassReassignmentController;
@@ -556,6 +557,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // (`view` para ler, `update` para escrever): uma caracterização não é
         // uma coisa que se possa ter permissão para ver independentemente da
         // turma que descreve.
+        // «Enquanto esteve ausente» (E15-5): o que outros professores registaram na turma
+        // entre duas datas. Só leitura; quem a leciona sem ser observador.
+        Route::get('classes/{class}/trabalho-de-outros', [ClassOthersWorkController::class, 'show'])
+            ->name('classes.others-work.show');
         Route::get('classes/{class}/characterisation', [ClassCharacterisationController::class, 'show'])
             ->middleware('usage:characterisation')
             ->name('classes.characterisation.show');

@@ -12,7 +12,9 @@ use App\Models\RecurringLessonSlot;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Policies\SchoolClassPolicy;
+use App\Services\Classes\ClassOthersWork;
 use App\Services\Classes\ClassSubstitutions;
+use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\Request;
 
 /**
@@ -58,7 +60,7 @@ final class ClassAccess
     }
 
     /**
-     * @return array{ulid: string, observer: bool, archived: bool, canUpdate: bool, canManageRoster: bool, canAssess: bool, canWriteRecords: bool, canRestore: bool, substitution?: array<string, mixed>}|null
+     * @return array{ulid: string, observer: bool, archived: bool, canUpdate: bool, canManageRoster: bool, canAssess: bool, canWriteRecords: bool, canRestore: bool, substitution?: array<string, mixed>, returnNotice?: array<string, mixed>}|null
      */
     public static function for(User $user, SchoolClass $class): ?array
     {
@@ -75,6 +77,18 @@ final class ClassAccess
 
         if ($substitution !== null) {
             $access['substitution'] = $substitution;
+        }
+
+        // E15-5: o titular que volta depois de uma substituição terminar lê uma linha sobre
+        // o que foi feito na sua ausência. Também só quando se aplica.
+        $organization = app(CurrentOrganization::class);
+
+        if ($substitution === null && $organization->isResolved()) {
+            $returning = app(ClassOthersWork::class)->returnNoticeFor($user, $class, $organization->get());
+
+            if ($returning !== null) {
+                $access['returnNotice'] = $returning;
+            }
         }
 
         return $access;
