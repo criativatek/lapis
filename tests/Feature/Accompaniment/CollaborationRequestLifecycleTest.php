@@ -465,7 +465,7 @@ class CollaborationRequestLifecycleTest extends TestCase
         $page = AssertableInertia::fromTestResponse($this->actAs($owner, $personal)->get("/colaboracao/pedidos/{$request->ulid}")->assertOk())->toArray()['props'];
         $this->assertTrue($page['request']['external']);
         $this->assertSame('DESTINATARIO-EXTERNO-FICTICIO', $page['request']['recipient_label']);
-        $this->assertSame(['mark_sent', 'follow_up', 'change_due', 'withdraw'], $page['request']['actions']);
+        $this->assertSame(['mark_sent', 'follow_up', 'change_due', 'change_moment', 'withdraw'], $page['request']['actions']);
 
         $this->actAs($owner, $personal)->post("/colaboracao/pedidos/{$request->ulid}/eventos", ['action' => 'mark_sent'])->assertRedirect();
         $this->actAs($owner, $personal)->post("/colaboracao/pedidos/{$request->ulid}/eventos", ['action' => 'mark_answered', 'note' => 'Respondeu por telefone.'])->assertRedirect();

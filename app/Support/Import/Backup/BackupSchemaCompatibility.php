@@ -7,7 +7,15 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (44) is what GenerateDataExport writes today. Version 44 (E14 — collaboration requests and
+ * CURRENT (46) is what GenerateDataExport writes today. Version 46 (E14-3, E14-5 — moment and completion of
+ * collaboration requests) adds FIELDS to the existing `collaboration_requests` rows: `moment_on` (date),
+ * `moment_starts_at` and `moment_ends_at` («HH:MM», both or neither, only with the day, end after start) and
+ * `completed_on` (the day the intervention happened); and one VALUE to `events[].type`: `moment_changed` (the
+ * requester set, changed or removed the moment; a fixed sentence, no free text). The support session referred to
+ * on completion does NOT travel, like the links to a measure or an assessment element. Absent in a backup ≤45 ⇒
+ * null, never an error; earlier code refuses a v46 backup (unsupported newer). (Version 45 is reserved for
+ * another change on a parallel branch.)
+ * Version 44 (E14 — collaboration requests and
  * assessment) adds NO field and NO collection: it adds VALUES to one that already existed. An event of
  * a collaboration request (`collaboration_requests[].events[].type`) can now be `due_changed` (the
  * requester changed or removed the due date; `from_status`/`to_status` do not change and `note` is a
@@ -330,7 +338,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 44;
+    public const int CURRENT = 46;
 
     public const int MINIMUM_SUPPORTED = 2;
 

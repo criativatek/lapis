@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { Check, Circle, PenLine } from '@lucide/vue';
+import { Check, Circle, Handshake, PenLine } from '@lucide/vue';
 import { computed } from 'vue';
 import SectionHeading from '@/components/dashboard/SectionHeading.vue';
 import type { UpcomingItem, WeekAgenda, WeekLesson } from '@/lib/dashboard';
@@ -69,12 +69,13 @@ const beyond = computed(() => {
                         </span>
                         <span
                             v-for="event in day.events"
-                            :key="`${event.kind}-${event.title}`"
+                            :key="`${event.kind}-${event.title}-${event.href}`"
                             class="flex min-w-0 items-center gap-1 overflow-hidden py-0.5 text-[11px] leading-[14px] whitespace-nowrap"
                             :class="event.kind === 'instrument' ? 'font-semibold text-foreground' : 'text-muted-foreground'"
                             :title="`${event.type_label}: ${event.title}${event.class_label ? ' · ' + event.class_label : ''}`"
                         >
                             <PenLine v-if="event.kind === 'instrument'" class="size-[11px] shrink-0" aria-hidden="true" />
+                            <Handshake v-else-if="event.kind === 'collaboration'" class="size-[11px] shrink-0" aria-hidden="true" />
                             <Circle v-else class="size-[11px] shrink-0" aria-hidden="true" />
                             <span class="hidden truncate sm:inline">{{ event.title }}</span>
                         </span>
@@ -83,7 +84,7 @@ const beyond = computed(() => {
             </ol>
 
             <ol v-if="beyond.length > 0" class="divide-y divide-border border-y border-border" aria-label="A aproximar-se">
-                <li v-for="item in beyond" :key="`${item.kind}-${item.date}-${item.title}`">
+                <li v-for="item in beyond" :key="`${item.kind}-${item.date}-${item.title}-${item.href}`">
                     <Link :href="item.href" class="flex items-center gap-3 py-2.5 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                         <span class="w-[52px] shrink-0 text-[13px] font-semibold text-muted-foreground tabular-nums">{{ dateLabel(item.date, today) }}</span>
                         <span class="min-w-0 flex-1">

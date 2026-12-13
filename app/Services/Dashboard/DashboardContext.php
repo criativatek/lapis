@@ -48,6 +48,8 @@ final class DashboardContext
         public readonly ?AcademicYear $currentAcademicYear = null,
         /** O módulo `accompaniment` está legível: o Painel acrescenta a ligação à «Visão geral» e mostra os apoios mesmo sem aulas (E13, incremento E). */
         public readonly bool $hasAccompaniment = false,
+        /** A capacidade `collaboration` está legível: a semana e «a aproximar-se» mostram os pedidos com dia (E14-4, derivados). */
+        public readonly bool $hasCollaboration = false,
     ) {}
 
     /** @var array<string, mixed> */

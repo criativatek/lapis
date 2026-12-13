@@ -7,6 +7,7 @@ use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\Lesson;
 use App\Models\SchoolClass;
+use App\Services\Calendar\CollaborationCalendarItems;
 use Carbon\CarbonImmutable;
 
 /**
@@ -22,7 +23,10 @@ final class TeacherWeekAgenda
 {
     private const WEEKDAYS = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
-    public function __construct(private readonly DashboardWeek $week) {}
+    public function __construct(
+        private readonly DashboardWeek $week,
+        private readonly CollaborationCalendarItems $collaborations,
+    ) {}
 
     /**
      * @return array<string, mixed>
@@ -195,6 +199,22 @@ final class TeacherWeekAgenda
                     'start_time' => null,
                     'class_label' => ($context->classById((int) $instrument->class_id) ?? $instrument->schoolClass)->label,
                     'href' => route('assessments.show', $instrument),
+                ];
+            }
+        }
+
+        // Os pedidos de colaboração com dia (E14-4): DERIVADOS dos pedidos, nunca um
+        // acontecimento — só a etiqueta curta, a hora do momento e a ligação ao pedido.
+        if ($context->hasCollaboration) {
+            foreach ($this->collaborations->between($context->teacher, $weekStart->toDateString(), $weekEnd->toDateString()) as $item) {
+                $byDay[$item['date']][] = [
+                    'kind' => 'collaboration',
+                    'type' => $item['role'],
+                    'type_label' => (string) __('Pedido de colaboração'),
+                    'title' => $item['label'],
+                    'start_time' => $item['starts_at'],
+                    'class_label' => null,
+                    'href' => $item['href'],
                 ];
             }
         }

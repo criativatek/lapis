@@ -370,8 +370,8 @@ class AcademicYearCalendarController extends Controller implements HasMiddleware
      * ler como UM intervalo com nome, e não como onze cartões repetidos dentro
      * de onze células. A página tinge o dia e nomeia-a onde ela começa.
      *
-     * @param  array{periods: list<array<string, mixed>>, assessments: list<array<string, mixed>>, events: list<array<string, mixed>>, exceptions: list<array<string, mixed>>}  $reading
-     * @return list<array{date: string, day: int, in_month: bool, is_today: bool, period: array<string, mixed>|null, exception: array<string, mixed>|null, assessments: list<array<string, mixed>>, events: list<array<string, mixed>>}>
+     * @param  array{periods: list<array<string, mixed>>, assessments: list<array<string, mixed>>, events: list<array<string, mixed>>, exceptions: list<array<string, mixed>>, collaborations: list<array<string, mixed>>}  $reading
+     * @return list<array{date: string, day: int, in_month: bool, is_today: bool, period: array<string, mixed>|null, exception: array<string, mixed>|null, assessments: list<array<string, mixed>>, events: list<array<string, mixed>>, collaborations: list<array<string, mixed>>}>
      */
     private function days(CarbonImmutable $month, CarbonImmutable $gridStart, CarbonImmutable $gridEnd, array $reading): array
     {
@@ -416,6 +416,11 @@ class AcademicYearCalendarController extends Controller implements HasMiddleware
                 'events' => array_values(array_filter(
                     $reading['events'],
                     fn (array $event): bool => $event['starts_on'] <= $date && $event['ends_on'] >= $date,
+                )),
+                // Os pedidos de colaboração deste dia (E14-4): derivados, só etiqueta e ligação.
+                'collaborations' => array_values(array_filter(
+                    $reading['collaborations'],
+                    fn (array $item): bool => $item['date'] === $date,
                 )),
             ];
         }

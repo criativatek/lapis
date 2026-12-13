@@ -235,7 +235,7 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $file = $this->exportBackup($this->teacher, $this->org($this->teacher));
         $json = $this->backupJson($file);
 
-        $this->assertSame(44, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(46, BackupSchemaCompatibility::CURRENT);
         $this->assertSame(44, $json['schema_version']);
         $this->assertContains('assessment_moments', $json['capabilities']);
 

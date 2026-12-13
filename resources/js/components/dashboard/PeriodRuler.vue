@@ -58,7 +58,7 @@ const twoPanes = computed(() => Boolean(props.wide) && !props.prominent && relev
             <SectionHeading id="dash-period" :title="prominent ? 'Hoje e o período' : ruler.period.label" :accent="prominent" :note="prominent ? `${ruler.period.label} · ${dayLabel}` : dayLabel" />
 
             <ol v-if="prominent && (todayEvents?.length ?? 0) > 0" class="mt-2 mb-4 divide-y divide-border" aria-label="Hoje">
-                <li v-for="event in todayEvents" :key="`${event.kind}-${event.title}`">
+                <li v-for="event in todayEvents" :key="`${event.kind}-${event.title}-${event.href}`">
                     <Link :href="event.href" class="flex items-center gap-3 py-2 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                         <span class="w-[52px] shrink-0 text-[13px] font-semibold text-muted-foreground tabular-nums">{{ event.start_time ?? 'hoje' }}</span>
                         <span class="min-w-0 flex-1">
@@ -106,7 +106,7 @@ const twoPanes = computed(() => Boolean(props.wide) && !props.prominent && relev
             </p>
 
             <ol v-if="prominent && nextItems.length > 0" class="mt-3 divide-y divide-border border-t border-border" aria-label="A aproximar-se">
-                <li v-for="item in nextItems" :key="`${item.kind}-${item.date}-${item.title}`">
+                <li v-for="item in nextItems" :key="`${item.kind}-${item.date}-${item.title}-${item.href}`">
                     <Link :href="item.href" class="flex items-center gap-3 py-2 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                         <span class="w-[52px] shrink-0 text-[13px] font-semibold text-muted-foreground tabular-nums">{{ dateLabel(item.date, today) }}</span>
                         <span class="min-w-0 flex-1 truncate text-sm"><span class="font-semibold">{{ item.title }}</span><span v-if="item.class" class="text-muted-foreground"> — {{ item.class.label }}</span><span class="text-muted-foreground"> · {{ item.subtitle }}</span></span>

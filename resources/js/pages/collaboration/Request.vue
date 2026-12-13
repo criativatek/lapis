@@ -9,7 +9,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
-import { ACTIONS, DEADLINE_TONES, PHASES, composeRequestText, dateTime, shortDate } from '@/lib/collaborationRequests';
+import { ACTIONS, DEADLINE_TONES, PHASES, composeRequestText, dateTime, scheduleNoticeText, shortDate } from '@/lib/collaborationRequests';
 import type { RequestAction, RequestDetail } from '@/lib/collaborationRequests';
 
 /**
@@ -22,6 +22,13 @@ import type { RequestAction, RequestDetail } from '@/lib/collaborationRequests';
  *
  * O prazo de um pedido aberto leva uma etiqueta derivada («Prazo hoje», «Prazo em N dias»,
  * «Prazo ultrapassado»), calculada no servidor. Não há lembretes.
+ *
+ * O MOMENTO (E14-3) lê-se pelas duas partes; quem pede altera-o como o prazo. Quem RECEBE vê,
+ * só para si, o que tem no seu horário nesse momento — um aviso, nunca uma recusa.
+ *
+ * CONCLUIR (E14-5) pode indicar a data em que a intervenção ocorreu (não futura) e, a quem
+ * acompanha o aluno, uma sessão de apoio sua; quem pede lê a data e «concretizado numa sessão
+ * de apoio», sem a abrir.
  *
  * Um pedido EXTERNO (conta pessoal) mostra o texto preparado para copiar ou imprimir — a
  * aplicação não o envia — e o seguimento marca-se à mão.
@@ -39,7 +46,20 @@ const props = defineProps<Props>();
 const chosen = ref<RequestAction | null>(null);
 const copied = ref(false);
 
-const form = useForm({ action: '' as string, note: '', accompaniment: '', due_on: '' });
+const form = useForm({ action: '' as string, note: '', accompaniment: '', due_on: '', moment_on: '', moment_starts_at: '', moment_ends_at: '', completed_on: '', session: '' });
+
+const completing = computed(() => chosen.value === 'complete' || chosen.value === 'mark_completed');
+
+/** Escolher uma sessão propõe o seu dia como data da intervenção, se ainda não houver uma. */
+function chooseSession(ulid: string): void {
+    form.session = ulid;
+
+    const session = (props.request.completion_sessions ?? []).find((option) => option.ulid === ulid);
+
+    if (session && form.completed_on === '') {
+        form.completed_on = session.occurs_on;
+    }
+}
 
 const preparedText = computed(() => (props.request.external ? composeRequestText(props.request) : ''));
 
@@ -48,6 +68,11 @@ function choose(action: RequestAction): void {
     form.note = '';
     form.accompaniment = '';
     form.due_on = action === 'change_due' ? (props.request.due_on ?? '') : '';
+    form.moment_on = action === 'change_moment' ? (props.request.moment?.on ?? '') : '';
+    form.moment_starts_at = action === 'change_moment' ? (props.request.moment?.starts_at ?? '') : '';
+    form.moment_ends_at = action === 'change_moment' ? (props.request.moment?.ends_at ?? '') : '';
+    form.completed_on = '';
+    form.session = '';
 
     if (ACTIONS[action].note === 'none') {
         submit(action);
@@ -60,7 +85,18 @@ function choose(action: RequestAction): void {
 
 function submit(action: RequestAction): void {
     form.action = action;
-    form.transform((data) => ({ ...data, accompaniment: data.accompaniment === '' ? null : data.accompaniment, due_on: data.due_on === '' ? null : data.due_on })).post(
+    const blank = (value: string): string | null => (value === '' ? null : value);
+
+    form.transform((data) => ({
+        ...data,
+        accompaniment: blank(data.accompaniment),
+        due_on: blank(data.due_on),
+        moment_on: blank(data.moment_on),
+        moment_starts_at: data.moment_on === '' ? null : blank(data.moment_starts_at),
+        moment_ends_at: data.moment_on === '' ? null : blank(data.moment_ends_at),
+        completed_on: blank(data.completed_on),
+        session: blank(data.session),
+    })).post(
         `/colaboracao/pedidos/${props.request.ulid}/eventos`,
         {
             preserveScroll: true,
@@ -129,6 +165,10 @@ function print(): void {
                     <dt class="text-muted-foreground">Prazo pretendido</dt>
                     <dd>{{ shortDate(request.due_on) }}</dd>
                 </template>
+                <template v-if="request.moment">
+                    <dt class="text-muted-foreground">Momento</dt>
+                    <dd data-testid="request-moment">{{ request.moment.label }}</dd>
+                </template>
                 <template v-if="request.measure?.label">
                     <dt class="text-muted-foreground">A partir da medida</dt>
                     <dd>{{ request.measure.label }}</dd>
@@ -144,7 +184,22 @@ function print(): void {
                     <dt class="text-muted-foreground">Concretizado no acompanhamento</dt>
                     <dd>{{ request.completed_with }}</dd>
                 </template>
+                <template v-if="request.completed_on">
+                    <dt class="text-muted-foreground">Intervenção ocorrida em</dt>
+                    <dd data-testid="request-completed-on">{{ shortDate(request.completed_on) }}</dd>
+                </template>
+                <template v-if="request.completed_session">
+                    <dt class="text-muted-foreground">Concretização</dt>
+                    <dd data-testid="request-completed-session">
+                        Concretizado numa sessão de apoio<template v-if="request.completed_session.label"> ({{ request.completed_session.label }})</template>
+                    </dd>
+                </template>
             </dl>
+
+            <div v-if="request.schedule_notice" class="space-y-1 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" role="note" data-testid="request-schedule-notice">
+                <p>{{ scheduleNoticeText(request.schedule_notice) }}</p>
+                <p class="text-xs">Só você vê este aviso, tirado do seu horário. Não impede responder ao pedido.</p>
+            </div>
 
             <div class="space-y-3 rounded-lg border border-border p-3" data-testid="request-content">
                 <div>
@@ -198,7 +253,26 @@ function print(): void {
             </div>
 
             <form v-if="chosen" class="space-y-3 rounded-lg border border-border p-3" data-testid="action-form" @submit.prevent="submit(chosen)">
-                <div v-if="ACTIONS[chosen].note === 'date'" class="grid gap-2">
+                <fieldset v-if="ACTIONS[chosen].note === 'moment'" class="grid gap-2" data-testid="moment-fields">
+                    <legend class="text-sm font-medium">{{ ACTIONS[chosen].noteLabel }}</legend>
+                    <div class="flex flex-wrap items-end gap-2">
+                        <label class="grid gap-1 text-xs text-muted-foreground">
+                            Dia
+                            <input v-model="form.moment_on" type="date" :min="request.today" class="h-11 w-44 rounded-md border border-border bg-transparent px-3 text-sm text-foreground" data-testid="moment-on" />
+                        </label>
+                        <label class="grid gap-1 text-xs text-muted-foreground">
+                            Das (opcional)
+                            <input v-model="form.moment_starts_at" type="time" class="h-11 w-32 rounded-md border border-border bg-transparent px-3 text-sm text-foreground" data-testid="moment-starts" />
+                        </label>
+                        <label class="grid gap-1 text-xs text-muted-foreground">
+                            Às
+                            <input v-model="form.moment_ends_at" type="time" class="h-11 w-32 rounded-md border border-border bg-transparent px-3 text-sm text-foreground" data-testid="moment-ends" />
+                        </label>
+                    </div>
+                    <p class="text-xs text-muted-foreground">A alteração fica no histórico, visível para as duas partes. Quem recebe vê, só para si, se tem aula ou apoio nesse momento.</p>
+                    <InputError :message="form.errors.moment_on ?? form.errors.moment_starts_at ?? form.errors.moment_ends_at" />
+                </fieldset>
+                <div v-else-if="ACTIONS[chosen].note === 'date'" class="grid gap-2">
                     <Label for="action-due">{{ ACTIONS[chosen].noteLabel }}</Label>
                     <input id="action-due" v-model="form.due_on" type="date" :min="request.today" class="h-11 w-48 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="due-input" />
                     <p class="text-xs text-muted-foreground">A alteração fica no histórico, visível para as duas partes. O resto do pedido não se altera.</p>
@@ -225,6 +299,20 @@ function print(): void {
                     </NativeSelect>
                     <p class="text-xs text-muted-foreground">Só refere um acompanhamento que já tem; concluir nunca cria um.</p>
                     <InputError :message="form.errors.accompaniment" />
+                </div>
+                <div v-if="completing" class="grid gap-2" data-testid="completion-date">
+                    <Label for="action-completed-on">Data em que a intervenção ocorreu (opcional)</Label>
+                    <input id="action-completed-on" v-model="form.completed_on" type="date" :max="request.today" class="h-11 w-48 rounded-md border border-border bg-transparent px-3 text-sm" />
+                    <InputError :message="form.errors.completed_on" />
+                </div>
+                <div v-if="completing && (request.completion_sessions ?? []).length > 0" class="grid gap-2" data-testid="completion-session">
+                    <Label for="action-session">Sessão de apoio em que se concretizou (opcional)</Label>
+                    <NativeSelect id="action-session" :model-value="form.session" class="h-11" @update:model-value="chooseSession(String($event ?? ''))">
+                        <option value="">Nenhuma</option>
+                        <option v-for="option in request.completion_sessions" :key="option.ulid" :value="option.ulid">{{ option.label }}</option>
+                    </NativeSelect>
+                    <p class="text-xs text-muted-foreground">Só as suas sessões com este aluno. Quem pediu lê apenas que foi concretizado numa sessão de apoio, sem a abrir.</p>
+                    <InputError :message="form.errors.session" />
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <Button type="submit" class="min-h-11" :disabled="form.processing" data-testid="action-confirm">Confirmar: {{ ACTIONS[chosen].label.toLowerCase() }}</Button>

@@ -73,6 +73,10 @@ class WriteCollaborationRequests
                 'observations' => $detail['observations'],
                 'strategies_tried' => $detail['strategies_tried'],
                 'due_on' => $detail['due_on'],
+                'moment_on' => $detail['moment_on'] ?? null,
+                'moment_starts_at' => $detail['moment_starts_at'] ?? null,
+                'moment_ends_at' => $detail['moment_ends_at'] ?? null,
+                'completed_on' => $detail['completed_on'] ?? null,
                 'status' => $detail['status'],
                 'status_changed_at' => $detail['status_changed_at'] !== null ? Carbon::parse($detail['status_changed_at']) : now(),
             ]);

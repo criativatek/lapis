@@ -166,7 +166,7 @@ class CollaborationRequestPortabilityTest extends TestCase
         $row = collect($backup['collaboration_requests'])->firstWhere('ulid', $this->byClass->ulid);
         $this->assertSame([
             'ulid', 'author_email', 'accompaniment_ulid', 'class_ulid', 'student_ulid', 'kind', 'external_recipient', 'purpose',
-            'observations', 'strategies_tried', 'due_on', 'status', 'status_changed_at', 'created_at', 'events',
+            'observations', 'strategies_tried', 'due_on', 'moment_on', 'moment_starts_at', 'moment_ends_at', 'completed_on', 'status', 'status_changed_at', 'created_at', 'events',
         ], array_keys($row));
         $this->assertSame($this->class->ulid, $row['class_ulid']);
         $this->assertNull($row['accompaniment_ulid']);
@@ -320,6 +320,66 @@ class CollaborationRequestPortabilityTest extends TestCase
             $this->assertSame(['created', 'marked_sent', 'follow_up', 'due_changed'], $events->map(fn (CollaborationRequestEvent $event) => $event->type->value)->all());
             $this->assertSame('Prazo alterado de 02/11/2026 para 09/11/2026.', $events[3]->note);
         });
+    }
+
+    #[Test]
+    public function the_moment_and_the_completion_date_travel_and_the_support_session_never_does(): void
+    {
+        // Schema v46 (E14-3, E14-5): o momento e a data da concretização são campos novos;
+        // `moment_changed` é um valor novo em `events[].type`.
+        $this->act($this->owner, $this->personal, $this->byClass, 'change_moment', ['moment_on' => '2026-10-20', 'moment_starts_at' => '10:00', 'moment_ends_at' => '10:50'])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $this->act($this->owner, $this->personal, $this->byClass, 'mark_completed', ['completed_on' => '2026-10-14'])
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        $upload = $this->backupUpload($this->owner, $this->personal);
+        $backup = $this->backupJson($upload);
+
+        $this->assertSame(46, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(BackupSchemaCompatibility::CURRENT, $backup['schema_version']);
+
+        $row = collect($backup['collaboration_requests'])->firstWhere('ulid', $this->byClass->ulid);
+        $this->assertSame('2026-10-20', $row['moment_on']);
+        $this->assertSame('10:00', $row['moment_starts_at']);
+        $this->assertSame('10:50', $row['moment_ends_at']);
+        $this->assertSame('2026-10-14', $row['completed_on']);
+        $this->assertSame(['created', 'marked_sent', 'follow_up', 'moment_changed', 'completed'], array_column($row['events'], 'type'));
+        $this->assertSame('Momento definido: 20/10/2026, 10:00–10:50.', $row['events'][3]['note']);
+        $this->assertStringNotContainsString('session', (string) json_encode($backup['collaboration_requests']));
+
+        [$actor, $destination] = $this->freshPersonal();
+        $import = $this->upload($destination, $actor, $this->signedBy($upload, $actor));
+        $this->actAs($actor, $destination)->post("/data-imports/{$import->ulid}/confirm")->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->inTenant($destination, function (): void {
+            $restored = CollaborationRequest::query()->whereNotNull('context_class_id')->sole();
+
+            $this->assertSame(['on' => '2026-10-20', 'starts_at' => '10:00', 'ends_at' => '10:50'], $restored->moment());
+            $this->assertSame('2026-10-14', $restored->completed_on?->toDateString());
+            $this->assertNull($restored->completed_session_id);
+            $this->assertContains('moment_changed', $restored->events()->pluck('type')->map(fn ($type) => $type instanceof \BackedEnum ? $type->value : $type)->all());
+        });
+    }
+
+    #[Test]
+    public function an_incoherent_moment_in_a_file_makes_the_row_invalid(): void
+    {
+        [$actor, $destination] = $this->freshPersonal();
+        $file = $this->signedBy($this->backupUpload($this->owner, $this->personal), $actor, function (array $json): array {
+            foreach ($json['collaboration_requests'] as $index => $row) {
+                // Horas sem dia: um momento que a aplicação nunca escreveria.
+                $json['collaboration_requests'][$index]['moment_on'] = null;
+                $json['collaboration_requests'][$index]['moment_starts_at'] = '10:00';
+                $json['collaboration_requests'][$index]['moment_ends_at'] = '11:00';
+            }
+
+            return $json;
+        });
+
+        $import = $this->upload($destination, $actor, $file);
+        $plan = $this->planFor($import, $actor, $destination);
+
+        $this->assertSame([], array_values(array_filter($plan['rows']['collaboration_requests'] ?? [], fn (array $row): bool => ($row['classification'] ?? null) === 'new')));
     }
 
     #[Test]

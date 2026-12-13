@@ -55,13 +55,13 @@ export type DayAgenda = {
 
 export type WeekLesson = { start_time: string; end_time: string | null; class: TurmaRef; label: string; state: DayItem['state']; lesson_ulid: string | null; href: string };
 
-export type WeekEvent = { kind: 'calendar' | 'instrument' | 'activity'; type: string; type_label: string; title: string; start_time: string | null; class_label: string | null; href: string; state?: string };
+export type WeekEvent = { kind: 'calendar' | 'instrument' | 'activity' | 'collaboration'; type: string; type_label: string; title: string; start_time: string | null; class_label: string | null; href: string; state?: string };
 
 export type WeekDay = { date: string; day: number; weekday: string; is_today: boolean; is_past: boolean; non_teaching: string | null; lessons: WeekLesson[]; events: WeekEvent[] };
 
 export type WeekAgenda = { week: { start: string; end: string; is_current: boolean }; has_timetable: boolean; days: WeekDay[]; href: string };
 
-export type UpcomingItem = { date: string; days_away: number; kind: 'calendar' | 'instrument' | 'period_end'; title: string; subtitle: string; class: TurmaRef | null; href: string };
+export type UpcomingItem = { date: string; days_away: number; kind: 'calendar' | 'instrument' | 'period_end' | 'collaboration'; title: string; subtitle: string; class: TurmaRef | null; href: string };
 
 export type PendingSummary = { ulid: string; starts_at: string; date: string; start_time: string; label: string; number: string | null; class: TurmaRef; attendance_recorded: boolean; href: string };
 

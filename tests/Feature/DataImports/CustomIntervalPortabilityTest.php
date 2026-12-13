@@ -135,7 +135,7 @@ class CustomIntervalPortabilityTest extends TestCase
         $this->sourceWorld();
         $json = $this->sourceJson();
 
-        $this->assertSame(44, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(46, BackupSchemaCompatibility::CURRENT);
         $this->assertSame(44, $json['schema_version']);
         $this->assertCount(4, $json['evaluation_sheet_exports']);
 
