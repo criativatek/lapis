@@ -197,9 +197,11 @@ function dismiss(): void {
             class="font-medium underline"
             >Definições</a
         >
+        <!-- Alvo de toque ≥ 44 px no telemóvel (DESIGN.md); a partir de `sm`, o tamanho de sempre. -->
         <button
             type="button"
-            class="rounded px-2 py-0.5 text-xs text-muted-foreground hover:bg-foreground/10"
+            class="inline-flex min-h-11 min-w-11 items-center justify-center rounded px-2 py-0.5 text-xs text-muted-foreground hover:bg-foreground/10 sm:min-h-0 sm:min-w-0"
+            data-test="privacy-notice-dismiss"
             @click="dismiss"
         >
             Fechar

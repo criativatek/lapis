@@ -198,3 +198,98 @@ describe('MeasurePicker — os cinco grupos', () => {
         expect(wrapper.emitted('update:modelValue')?.[0]).toEqual([[]]);
     });
 });
+
+describe('MeasurePicker — acabamentos da 0.257.0', () => {
+    const N2 = 'Avaliação interna e externa (n.º 2)';
+    const SECONDARY = 'Ensino secundário — avaliação externa (n.os 5 e 6)';
+    const assessment = (value: string, label: string, number: string, subparagraph: string, subgroup: string, shortcut: number | null = null) =>
+        row({
+            value,
+            label,
+            family: 'evaluation_adaptation',
+            group: 'assessment',
+            group_label: 'Adaptações ao processo de avaliação — artigo 28.º',
+            group_order: 3,
+            legal_label: label,
+            short_citation: `art. 28.º, n.º ${number}, al. ${subparagraph})`,
+            references: [ref('28', number, subparagraph)],
+            subgroup_label: subgroup,
+            shortcut,
+        });
+
+    // De propósito fora de ordem: a ordem legal (número, alínea) é do seletor.
+    const TYPES: CatalogueType[] = [
+        assessment('adaptation:dictionary_consultation', 'A consulta de dicionário de língua portuguesa', '5', 'g', SECONDARY),
+        assessment('extra_time', 'Tempo suplementar para realização da prova', '2', 'e', N2, 1),
+        assessment('adaptation:teacher_accompaniment', 'O acompanhamento por um docente', '6', 'b', SECONDARY),
+        assessment('statement_reading', 'Leitura de enunciados', '2', 'g', N2, 2),
+        assessment('separate_room_assessment', 'Utilização de sala separada', '2', 'h', N2, 3),
+        row({
+            value: 'learning_reinforcement',
+            label: 'Antecipação e reforço das aprendizagens',
+            note: 'Se for a medida seletiva, escolha-a em Medidas seletivas — artigo 9.º, alínea d).',
+        }),
+        row({
+            value: 'measure:anticipation_learning_reinforcement',
+            kind: 'measure',
+            label: 'Antecipação e reforço das aprendizagens',
+            family: 'support_measure',
+            group: 'selective',
+            group_label: 'Medidas seletivas — artigo 9.º',
+            group_order: 1,
+            short_citation: 'art. 9.º, n.º 2, al. d)',
+            references: [ref('9', '2', 'd')],
+        }),
+    ];
+
+    const mountPicker = () => mount(MeasurePicker, { props: { types: TYPES, modelValue: [], multiple: true, max: 10 } });
+
+    it('splits the article 28 adaptations by list, keeping the legal order and hiding nothing', () => {
+        const section = mountPicker().find('section[data-group="assessment"]');
+
+        expect(section.findAll('[data-testid="picker-subgroup"]').map((label) => label.text())).toEqual([N2, SECONDARY]);
+        expect(section.findAll('input').map((input) => input.attributes('value'))).toEqual([
+            'extra_time',
+            'statement_reading',
+            'separate_room_assessment',
+            'adaptation:dictionary_consultation',
+            'adaptation:teacher_accompaniment',
+        ]);
+        // Cada sub-rótulo aparece antes das opções da sua lista.
+        const html = section.html();
+        expect(html.indexOf(N2)).toBeLessThan(html.indexOf('value="extra_time"'));
+        expect(html.indexOf(SECONDARY)).toBeGreaterThan(html.indexOf('value="separate_room_assessment"'));
+        expect(html.indexOf(SECONDARY)).toBeLessThan(html.indexOf('value="adaptation:dictionary_consultation"'));
+    });
+
+    it('keeps the three shortcuts on top', () => {
+        expect(mountPicker().findAll('[data-testid="measure-shortcuts"] button').map((button) => button.attributes('data-shortcut'))).toEqual([
+            'extra_time',
+            'statement_reading',
+            'separate_room_assessment',
+        ]);
+    });
+
+    it('shows no sub-label in a group that is not divided', () => {
+        expect(mountPicker().find('section[data-group="selective"]').find('[data-testid="picker-subgroup"]').exists()).toBe(false);
+    });
+
+    it('finds the secondary-school list by its sub-label', async () => {
+        const wrapper = mountPicker();
+
+        await wrapper.find('input[type="search"]').setValue('secundário');
+
+        expect(visibleValues(wrapper as never).sort()).toEqual(['adaptation:dictionary_consultation', 'adaptation:teacher_accompaniment']);
+    });
+
+    it('points the strategy card at the selective measure with the same name', () => {
+        const wrapper = mountPicker();
+        const strategyCard = wrapper.find('input[value="learning_reinforcement"]').element.closest('label');
+        const measureCard = wrapper.find('input[value="measure:anticipation_learning_reinforcement"]').element.closest('label');
+
+        expect(strategyCard?.querySelector('[data-testid="picker-note"]')?.textContent).toContain(
+            'Se for a medida seletiva, escolha-a em Medidas seletivas — artigo 9.º, alínea d).',
+        );
+        expect(measureCard?.querySelector('[data-testid="picker-note"]')).toBeNull();
+    });
+});

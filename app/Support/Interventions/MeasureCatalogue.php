@@ -56,7 +56,7 @@ final class MeasureCatalogue
      * strategy until the teacher confirms it (see CatalogueFamily), and saying
      * otherwise in the picker would decide it for them.
      *
-     * @return array{group: string, group_label: string, group_order: int, legal_label: string|null, short_citation: string|null, references: list<array{article: string, number: ?string, subparagraph: ?string, short_citation: string}>, description: string|null, shortcut: int|null}
+     * @return array{group: string, group_label: string, group_order: int, subgroup_label: string|null, legal_label: string|null, short_citation: string|null, references: list<array{article: string, number: ?string, subparagraph: ?string, short_citation: string}>, description: string|null, note: string|null, shortcut: int|null}
      */
     public static function forType(InterventionLegalFramework $framework, InterventionType $type): array
     {
@@ -89,10 +89,14 @@ final class MeasureCatalogue
             'group' => $group->value,
             'group_label' => $framework->groupLabel($group),
             'group_order' => (int) array_search($group, MeasureGroup::cases(), true),
+            'subgroup_label' => self::subgroupLabel($framework, $group, $references),
             'legal_label' => $legalLabel,
             'short_citation' => ($references[0] ?? null)?->shortCitation(),
             'references' => self::referencesPayload($references),
             'description' => $description,
+            'note' => $mapping->mode === LegalMappingMode::Contextual && $mapping->measure !== null
+                ? self::contextualNote($framework, $mapping->measure)
+                : null,
             'shortcut' => $shortcut === false ? null : $shortcut + 1,
         ];
     }
@@ -265,12 +269,58 @@ final class MeasureCatalogue
             'group' => $group->value,
             'group_label' => $framework->groupLabel($group),
             'group_order' => (int) array_search($group, MeasureGroup::cases(), true),
+            'subgroup_label' => self::subgroupLabel($framework, $group, $references),
             'legal_label' => $primary === null ? null : $label,
             'short_citation' => $primary?->shortCitation(),
             'references' => self::referencesPayload($references),
             'description' => $description,
+            'note' => null,
             'shortcut' => null,
         ];
+    }
+
+    /**
+     * The list an assessment adaptation belongs to, read off its first
+     * reference — the same one that orders it — so the sub-labels follow the
+     * legal order and never split a run.
+     *
+     * @param  list<LegalReference>  $references
+     */
+    private static function subgroupLabel(InterventionLegalFramework $framework, MeasureGroup $group, array $references): ?string
+    {
+        if ($group !== MeasureGroup::Assessment || $references === []) {
+            return null;
+        }
+
+        return $framework->adaptationListLabel($references[0]);
+    }
+
+    /**
+     * A contextual suggestion stays a teaching strategy until the teacher
+     * confirms it, and the legal measure it points at is offered on its own,
+     * by name, in its legal group — the two can read the same («Antecipação e
+     * reforço das aprendizagens»). The note says where the measure is, so the
+     * teacher who means the measure picks it there.
+     */
+    private static function contextualNote(InterventionLegalFramework $framework, SupportMeasureCode $measure): ?string
+    {
+        $level = $framework->levelFor($measure);
+
+        if ($level === null) {
+            return null;
+        }
+
+        $reference = $framework->legalReferenceFor($measure);
+        $where = $framework->groupLabel(MeasureGroup::forLevel($level));
+
+        if ($reference?->subparagraph !== null) {
+            $where .= ', '.__('alínea').' '.$reference->subparagraph;
+        }
+
+        return __('Se for a :measure, escolha-a em :where.', [
+            'measure' => mb_strtolower($level->label()),
+            'where' => $where,
+        ]);
     }
 
     /**

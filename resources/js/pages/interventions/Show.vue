@@ -583,11 +583,14 @@ const selectedTypes = computed<InterventionType[]>(() => {
 
 /**
  * «Outro» pede descrição — a não ser que o registo seja ele próprio uma medida ou
- * adaptação nomeada (escolhida pelo nome, ou «Adicionar medida» da Caracterização):
- * a designação já diz o que é. O servidor decide o mesmo (`framesItself`).
+ * adaptação nomeada (escolhida pelo nome, enquadrada à mão no formulário, ou
+ * «Adicionar medida» da Caracterização): a designação já diz o que é. Ao registar
+ * e ao editar, com a MESMA condição do servidor
+ * (`HandlesInterventionPayload::framesItself`): há enquadramento que não é «sem
+ * enquadramento» e ele nomeia uma medida ou uma adaptação.
  */
 const framesItself = computed(() => form.legal_framing !== 'none' && (form.support_measures.length > 0 || form.evaluation_adaptation_code !== null));
-const requiresDescription = computed(() => selectedTypes.value.some((type) => type.requires_description) && !(editingUlid.value && framesItself.value));
+const requiresDescription = computed(() => selectedTypes.value.some((type) => type.requires_description) && !framesItself.value);
 const selectedMapping = computed(() => selectedType.value?.legal_mapping ?? null);
 /**
  * THE LEVEL IS DERIVED, NEVER CHOSEN.

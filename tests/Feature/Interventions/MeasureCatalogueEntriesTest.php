@@ -123,6 +123,41 @@ class MeasureCatalogueEntriesTest extends TestCase
     }
 
     #[Test]
+    public function a_new_other_framed_by_hand_as_a_named_measure_or_adaptation_needs_no_description(): void
+    {
+        $this->boot('2026-12-10 10:00:00');
+
+        // «Outro» com uma medida escolhida à mão no enquadramento: a designação diz o que é.
+        $this->store([InterventionType::Other->value], '2026-12-10', [
+            'legal_framing' => 'manual',
+            'support_measures' => [['code' => SupportMeasureCode::SubjectBySubjectYearAttendance->value]],
+        ])->assertRedirect();
+
+        // E com uma adaptação ao processo de avaliação.
+        $this->store([InterventionType::Other->value], '2026-12-10', [
+            'enrollment_ids' => [$this->enrollments[1]],
+            'legal_framing' => 'manual',
+            'evaluation_adaptation_code' => EvaluationAdaptationCode::SupervisedBreaks->value,
+        ])->assertRedirect();
+
+        $this->inTenant(function (): void {
+            $rows = Intervention::orderBy('id')->get();
+
+            $this->assertCount(2, $rows);
+            $this->assertSame([InterventionType::Other, InterventionType::Other], $rows->pluck('intervention_type')->all());
+            $this->assertSame([null, null], $rows->pluck('description')->all());
+            $this->assertSame(SupportMeasureCode::SubjectBySubjectYearAttendance, $rows[0]->support_measure_code);
+            $this->assertSame(EvaluationAdaptationCode::SupervisedBreaks, $rows[1]->evaluation_adaptation_code);
+        });
+
+        // «Sem enquadramento» não nomeia nada: a descrição volta a ser obrigatória.
+        $this->store([InterventionType::Other->value], '2026-12-10', [
+            'legal_framing' => 'none',
+            'support_measures' => [['code' => SupportMeasureCode::SubjectBySubjectYearAttendance->value]],
+        ])->assertUnprocessable()->assertJsonValidationErrors('description');
+    }
+
+    #[Test]
     public function an_entry_is_checked_against_the_wording_of_its_start_date(): void
     {
         $this->boot('2026-12-10 10:00:00');

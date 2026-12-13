@@ -448,6 +448,33 @@ describe('Estratégias e Medidas — modo simples e detalhado', () => {
         expect(wrapper.find('textarea[required]').exists()).toBe(true);
     });
 
+    /**
+     * Um «Outro» enquadrado à mão com uma medida ou uma adaptação nomeada já diz o que
+     * é — ao registar, como ao editar. A mesma condição do servidor (`framesItself`).
+     */
+    it('does not ask for a description when a new «Outro» frames itself as a named measure or adaptation', async () => {
+        const wrapper = render();
+        const form = mainForm();
+        form.intervention_types = ['other'];
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('textarea[required]').exists()).toBe(true);
+
+        form.legal_framing = 'manual';
+        form.support_measures = [{ level: 'additional', code: 'subject_by_subject_year_attendance' }];
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('textarea[required]').exists()).toBe(false);
+
+        form.support_measures = [];
+        form.evaluation_adaptation_code = 'supervised_breaks';
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('textarea[required]').exists()).toBe(false);
+
+        // «Sem enquadramento» não nomeia nada: volta a pedir a descrição.
+        form.legal_framing = 'none';
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('textarea[required]').exists()).toBe(true);
+    });
+
     it('leaves the description optional when no chosen measure requires it', async () => {
         const wrapper = render();
         const form = mainForm();
