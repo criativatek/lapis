@@ -395,18 +395,17 @@ Conferidos a 2026-12-13 nos textos publicados no *Diário da República*:
 |---|---|---|---|
 | Decreto-Lei n.º 54/2018, de 6 de julho (texto original) | *Diário da República*, 1.ª série, n.º 129, PDF oficial: <https://files.diariodarepublica.pt/1s/2018/07/12900/0291802928.pdf> | Artigos 8.º (n.º 2, a)–e)), 9.º (n.º 2, a)–e)), 10.º (n.º 4, a)–e)) e 28.º (n.os 2, 5 e 6) | Medidas: sem diferenças face ao catálogo. Artigo 28.º: base das tabelas acima |
 | Decreto-Lei n.º 208/2026, de 3 de novembro (alteração e republicação) | *Diário da República*, 1.ª série, n.º 213, PDF oficial: <https://files.diariodarepublica.pt/1s/2026/11/21300/0000300050.pdf> | Artigo 6.º (norma revogatória), artigo 8.º (produção de efeitos a 2027-01-01), artigo 2.º (nova redação dos artigos 8.º, 9.º, 10.º e 28.º, com «[…]» nas partes que não muda) e a republicação em anexo | Medidas: sem diferenças face ao catálogo de 2027. Artigo 28.º: conferido na republicação; completado |
-| Lei n.º 116/2019 e Decreto-Lei n.º 62/2023 (redação consolidada anterior a 2027) | Página de detalhe e legislação consolidada em diariodarepublica.pt — **não abriram** por meios automáticos (a página é gerada no browser) | — | Ver a nota abaixo |
+| Lei n.º 116/2019, de 13 de setembro (alteração e republicação integral do DL 54/2018) | <https://diariodarepublica.pt/dr/detalhe/lei/116-2019-124680588> (lida a 2026-12-13 num browser, por a página ser gerada no browser) | Artigo 28.º no articulado e na republicação em anexo (n.os 2, 5 e 6) | Sem diferenças face ao catálogo anterior a 2027, salvo a redação do n.º 6, c), alterada depois pelo DL n.º 62/2023 (abaixo) |
+| Decreto-Lei n.º 62/2023, de 25 de julho | <https://diariodarepublica.pt/dr/detalhe/decreto-lei/62-2023-216154388> (lida a 2026-12-13, idem) | Nova redação do artigo 28.º | Só altera o n.º 6, c) (acrescenta «ou perturbação específica da linguagem»); os n.os 2 e 5 ficam marcados «[…]». Produz efeitos a partir do ano letivo de 2023-2024 |
 
-**A redação consolidada anterior a 2027 do artigo 28.º foi reconstituída, não lida diretamente.** A republicação do
-DL n.º 208/2026 marca com «[…]» as partes que o diploma não altera, o que fixa o texto em vigor até 2026-12-31 para
-essas partes: o n.º 2, a) e c)–j), igual ao texto original; o n.º 5 com oito alíneas a)–h) (o texto original tinha
-seis: a transcrição das respostas e a leitura de enunciados, d) e e), entraram por uma alteração anterior a 2027 —
-a Lei n.º 116/2019, segundo uma fonte não oficial consultada); e o n.º 6, a)–d), com a alínea c) já a referir
-«dislexia ou perturbação específica da linguagem» (o texto original dizia só «dislexia»; o alargamento é atribuído ao
-DL n.º 62/2023 por fontes não oficiais). O n.º 2, b) anterior a 2027 é o do texto original («daisy, digital»),
-que o DL n.º 208/2026 reescreve. Os textos da Lei n.º 116/2019 e do DL n.º 62/2023 não foram abertos; a reconstituição
-é coerente com as duas fontes lidas, mas fica assinalada para conferência no texto consolidado quando a página o
-permitir. As medidas dos artigos 8.º a 10.º anteriores a 2027 coincidem com o texto original e com as partes que o
+**A redação anterior a 2027 do artigo 28.º foi confirmada nas fontes oficiais** (2026-12-13). A republicação da Lei
+n.º 116/2019 dá o n.º 2, a)–j), o n.º 5, a)–h) — as alíneas d) («A transcrição das respostas») e e) («A leitura de
+enunciados») entraram por essa lei, que renumerou as seguintes — e o n.º 6, a)–d), tudo com o texto exato do catálogo.
+O DL n.º 62/2023 altera só o n.º 6, c), que passou a referir «dislexia ou perturbação específica da linguagem» (antes,
+só «dislexia»), com efeitos a partir do ano letivo de 2023-2024, e não toca nos n.os 2 e 5. O catálogo apresenta a
+redação em vigor desde então; como o código da adaptação é o mesmo e a alínea não mudou, a diferença de texto
+entre 2019 e 2023 não altera nenhum registo. A reconstituição feita a partir das partes que o DL n.º 208/2026 marca
+como inalteradas coincide com estas duas fontes; a ressalva fica encerrada. As medidas dos artigos 8.º a 10.º anteriores a 2027 coincidem com o texto original e com as partes que o
 DL n.º 208/2026 marca como inalteradas.
 
 ### Regime transitório e instrumentos (RTP, PEI, PIT, PDI)
