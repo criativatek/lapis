@@ -99,7 +99,9 @@ class AccompanimentSynthesisSource implements ReportSource
             'student' => ['identification' => $student->identificationLabel()],
             'author' => ['name' => $viewer->name],
             'accompaniment' => $accompaniment === null ? null : [
-                'responsibility_label' => $accompaniment->responsibility->label(),
+                // Todas as responsabilidades do acompanhamento, pela ordem do vocabulário.
+                'responsibility_label' => $accompaniment->responsibilitiesLabel(),
+                'responsibility_count' => count($accompaniment->responsibilities()),
                 'starts_on' => $accompaniment->starts_on->toDateString(),
                 'ends_on' => $accompaniment->ends_on?->toDateString(),
             ],

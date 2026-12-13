@@ -163,15 +163,20 @@ class AccompanimentCreationTest extends TestCase
     }
 
     #[Test]
-    public function a_duplicate_of_the_same_accompaniment_is_refused_but_a_different_responsibility_is_not(): void
+    public function a_second_accompaniment_of_the_same_student_is_refused_whatever_the_responsibility(): void
     {
         $payload = ['mode' => 'existing', 'student' => $this->student->ulid, 'responsibility' => 'tutoring'];
 
         $this->actAs($this->owner, $this->personal)->post('/acompanhamento', $payload)->assertRedirect();
-        $this->actAs($this->owner, $this->personal)->post('/acompanhamento', $payload)->assertSessionHasErrors('student');
-        $this->actAs($this->owner, $this->personal)->post('/acompanhamento', ['responsibility' => 'consultation'] + $payload)->assertRedirect();
+        $existing = $this->inTenant($this->personal, fn () => Accompaniment::query()->sole());
 
-        $this->assertSame(2, $this->inTenant($this->personal, fn () => Accompaniment::count()));
+        $this->actAs($this->owner, $this->personal)->post('/acompanhamento', $payload)->assertSessionHasErrors('student');
+        // Outra responsabilidade já não pede outro acompanhamento (docs/domain-model.md §10.11):
+        // acrescenta-se ao que existe, e a recusa diz qual é.
+        $this->actAs($this->owner, $this->personal)->post('/acompanhamento', ['responsibility' => 'consultation'] + $payload)
+            ->assertSessionHasErrors(['student', 'existing_accompaniment' => $existing->ulid]);
+
+        $this->assertSame(1, $this->inTenant($this->personal, fn () => Accompaniment::count()));
     }
 
     #[Test]
