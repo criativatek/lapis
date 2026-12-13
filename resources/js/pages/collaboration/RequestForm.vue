@@ -24,6 +24,10 @@ import { useUnsavedForm } from '@/composables/useUnsavedForms';
  * A PARTIR DE UM ELEMENTO DE AVALIAÇÃO (o aviso de adaptações): o servidor pré-seleciona o
  * tipo, propõe o início da finalidade (texto determinístico, que quem pede edita) e o prazo
  * (a data do elemento). A adaptação aplica-se haja ou não resposta: o formulário di-lo.
+ *
+ * O MOMENTO (E14-3), opcional, nos «Mais»: o dia e, se quiser, o intervalo de horas. A partir
+ * de um elemento de avaliação o servidor propõe o dia do elemento e as horas da aula dessa
+ * turma. Quem recebe vê, só para si, se tem aula ou apoio nesse momento.
  */
 type Option = { value: string; label: string };
 
@@ -31,7 +35,17 @@ export type Props = {
     student: { ulid: string; identification: string };
     personal: boolean;
     contexts: Option[];
-    defaults: { context: string | null; kind: string | null; purpose: string; intervention_ulid: string | null; instrument_ulid?: string | null; due_on?: string | null };
+    defaults: {
+        context: string | null;
+        kind: string | null;
+        purpose: string;
+        intervention_ulid: string | null;
+        instrument_ulid?: string | null;
+        due_on?: string | null;
+        moment_on?: string | null;
+        moment_starts_at?: string | null;
+        moment_ends_at?: string | null;
+    };
     /** O elemento de avaliação de onde o pedido parte (só o título e a data). */
     instrument?: { title: string; applied_on: string } | null;
     kinds: Option[];
@@ -56,6 +70,9 @@ const form = useForm({
     observations: '',
     strategies_tried: '',
     due_on: props.defaults.due_on ?? '',
+    moment_on: props.defaults.moment_on ?? '',
+    moment_starts_at: props.defaults.moment_starts_at ?? '',
+    moment_ends_at: props.defaults.moment_ends_at ?? '',
     intervention_ulid: props.defaults.intervention_ulid ?? '',
     instrument_ulid: props.defaults.instrument_ulid ?? '',
 });
@@ -81,6 +98,9 @@ function submit(): void {
         recipient_responsibility: data.recipient_type === 'accompaniers' && data.recipient_responsibility !== '' ? data.recipient_responsibility : null,
         external_recipient: data.recipient_type === 'external' ? data.external_recipient : null,
         due_on: data.due_on === '' ? null : data.due_on,
+        moment_on: data.moment_on === '' ? null : data.moment_on,
+        moment_starts_at: data.moment_on === '' || data.moment_starts_at === '' ? null : data.moment_starts_at,
+        moment_ends_at: data.moment_on === '' || data.moment_ends_at === '' ? null : data.moment_ends_at,
         intervention_ulid: data.intervention_ulid === '' ? null : data.intervention_ulid,
         instrument_ulid: data.instrument_ulid === '' ? null : data.instrument_ulid,
     })).post(`/colaboracao/alunos/${props.student.ulid}/pedidos`, { preserveScroll: true });
@@ -198,9 +218,9 @@ useUnsavedForm(form, { label: 'Pedido de colaboração', submit });
                 <InputError :message="form.errors.purpose" />
             </div>
 
-            <details class="group rounded-lg border border-border" :open="form.observations !== '' || form.strategies_tried !== '' || form.due_on !== ''">
+            <details class="group rounded-lg border border-border" :open="form.observations !== '' || form.strategies_tried !== '' || form.due_on !== '' || form.moment_on !== ''">
                 <summary class="flex min-h-11 cursor-pointer items-center justify-between px-3 text-sm font-medium">
-                    Mais (opcional): observações, estratégias já tentadas, prazo
+                    Mais (opcional): observações, estratégias já tentadas, prazo, momento
                     <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
                 </summary>
                 <div class="space-y-4 px-3 pb-3">
@@ -219,6 +239,25 @@ useUnsavedForm(form, { label: 'Pedido de colaboração', submit });
                         <input id="request-due" v-model="form.due_on" type="date" :min="today" class="h-11 w-48 rounded-md border border-border bg-transparent px-3 text-sm" />
                         <InputError :message="form.errors.due_on" />
                     </div>
+                    <fieldset class="grid gap-2" data-testid="request-moment">
+                        <legend class="text-sm font-medium">Momento</legend>
+                        <div class="flex flex-wrap items-end gap-2">
+                            <div class="grid gap-1">
+                                <label for="request-moment-on" class="text-xs text-muted-foreground">Dia</label>
+                                <input id="request-moment-on" v-model="form.moment_on" type="date" :min="today" class="h-11 w-44 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="request-moment-on" />
+                            </div>
+                            <div class="grid gap-1">
+                                <label for="request-moment-starts" class="text-xs text-muted-foreground">Das (opcional)</label>
+                                <input id="request-moment-starts" v-model="form.moment_starts_at" type="time" class="h-11 w-32 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="request-moment-starts" />
+                            </div>
+                            <div class="grid gap-1">
+                                <label for="request-moment-ends" class="text-xs text-muted-foreground">Às</label>
+                                <input id="request-moment-ends" v-model="form.moment_ends_at" type="time" class="h-11 w-32 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="request-moment-ends" />
+                            </div>
+                        </div>
+                        <p class="text-xs text-muted-foreground">Quando a colaboração deve acontecer (por exemplo, a aula do elemento de avaliação). Quem recebe vê, só para si, se tem aula ou apoio nesse momento; você não vê o horário de quem recebe.</p>
+                        <InputError :message="form.errors.moment_on ?? form.errors.moment_starts_at ?? form.errors.moment_ends_at" />
+                    </fieldset>
                 </div>
             </details>
 

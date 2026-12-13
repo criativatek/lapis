@@ -1986,3 +1986,53 @@ describe('calendar/Month', () => {
         expect(wrapper.findAll('[data-exception-manage-link]')).toHaveLength(0);
     });
 });
+
+/**
+ * Os pedidos de colaboração no calendário (E14-4): INFORMAÇÃO DERIVADA dos pedidos — o
+ * compromisso assumido ou o pedido próprio aberto, no dia do momento ou do prazo, só com a
+ * etiqueta curta, as horas e a ligação ao pedido. Nunca um acontecimento editável.
+ */
+describe('calendar/Month — pedidos de colaboração (E14-4)', () => {
+    const commitment = {
+        ulid: 'req-1',
+        date: '2026-10-20',
+        starts_at: '10:00',
+        ends_at: '11:00',
+        role: 'commitment' as const,
+        basis: 'moment' as const,
+        label: 'Colaboração: compromisso',
+        href: '/colaboracao/pedidos/req-1',
+    };
+    const due = { ...commitment, ulid: 'req-2', starts_at: null, ends_at: null, role: 'own' as const, basis: 'due' as const, label: 'Prazo de pedido', href: '/colaboracao/pedidos/req-2' };
+
+    it('shows each item as a link to the request, with the time when there is one, after the events', () => {
+        const wrapper = mountPage({
+            days: octoberDays((date) => (date === '2026-10-20' ? { events: [event({ starts_on: '2026-10-20', ends_on: '2026-10-20' })], collaborations: [commitment, due] } : {})),
+        });
+
+        const links = wrapper.findAll('[data-collaboration-ulid]');
+        expect(links.map((link) => link.attributes('href'))).toEqual(['/colaboracao/pedidos/req-1', '/colaboracao/pedidos/req-2']);
+        expect(links[0].text()).toContain('Colaboração: compromisso');
+        expect(links[0].text()).toContain('10:00–11:00');
+        expect(links[1].text()).toBe('Prazo de pedido');
+
+        // Um item derivado não abre o painel dos acontecimentos: é só uma ligação.
+        expect(links[0].element.tagName).toBe('A');
+    });
+
+    it('lists the day in the narrow agenda when it only carries a request', () => {
+        const wrapper = mountPage({ days: octoberDays((date) => (date === '2026-10-20' ? { collaborations: [due] } : {})) });
+
+        const agenda = wrapper.get('section[aria-label="Agenda do mês"]');
+        expect(agenda.findAll('section')).toHaveLength(1);
+        expect(agenda.get('[data-agenda-collaboration-ulid="req-2"]').attributes('href')).toBe('/colaboracao/pedidos/req-2');
+    });
+
+    it('counts towards the cap of a crowded day like any other item', () => {
+        const many = ['a', 'b', 'c', 'd'].map((suffix) => ({ ...due, ulid: `req-${suffix}`, href: `/colaboracao/pedidos/req-${suffix}` }));
+        const wrapper = mountPage({ days: octoberDays((date) => (date === '2026-10-20' ? { collaborations: many } : {})) });
+
+        expect(wrapper.findAll('[data-collaboration-ulid]')).toHaveLength(3);
+        expect(wrapper.get('[data-overflow]').text()).toBe('+1 mais');
+    });
+});

@@ -26,7 +26,8 @@ class DashboardComposerTest extends TestCase
      * ScheduleOccurrences (o ano, as exceções do calendário e os tempos).
      * Medido com esta fixture — cada turma com tempo no horário, aluno, aula
      * de grupo sumariada hoje e elemento em correção: 57 consultas para 3
-     * turmas e 76 para 8. O teste imprime o número real; uma subida numa PR
+     * turmas e 76 para 8 — 79 desde a E14-4 (os pedidos de colaboração com
+     * dia, numa só leitura partilhada pela semana e por «a aproximar-se»). O teste imprime o número real; uma subida numa PR
      * futura é uma regressão a explicar, e baixar o custo por turma passa por
      * deixar ScheduleOccurrences receber tempos e exceções já carregados.
      */

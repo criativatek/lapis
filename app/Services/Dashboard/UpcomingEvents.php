@@ -7,6 +7,7 @@ use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Services\Calendar\CollaborationCalendarItems;
 use Carbon\CarbonImmutable;
 
 /**
@@ -18,6 +19,8 @@ use Carbon\CarbonImmutable;
 final class UpcomingEvents
 {
     public const HORIZON_DAYS = 14;
+
+    public function __construct(private readonly CollaborationCalendarItems $collaborations) {}
 
     /**
      * @return list<array<string, mixed>>
@@ -56,6 +59,28 @@ final class UpcomingEvents
                     $instrumentClass,
                     route('assessments.show', $instrument),
                     $context->tone((int) $instrumentClass->getKey()),
+                );
+            }
+        }
+
+        // Os pedidos de colaboração com dia (E14-4): derivados, só etiqueta, hora e ligação.
+        if ($context->hasCollaboration) {
+            foreach ($context->collaborationItems($this->collaborations) as $collaboration) {
+                if ($collaboration['date'] < $from->toDateString() || $collaboration['date'] > $to->toDateString()) {
+                    continue;
+                }
+
+                $items[] = $this->item(
+                    $context->startOfToday(),
+                    CarbonImmutable::parse($collaboration['date'], DashboardContext::TIMEZONE)->startOfDay(),
+                    'collaboration',
+                    $collaboration['label'],
+                    $collaboration['starts_at'] === null
+                        ? (string) __('Pedido de colaboração')
+                        : (string) __('Pedido de colaboração · :from–:to', ['from' => $collaboration['starts_at'], 'to' => $collaboration['ends_at']]),
+                    null,
+                    $collaboration['href'],
+                    null,
                 );
             }
         }

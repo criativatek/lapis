@@ -108,6 +108,7 @@ final class DashboardContextFactory
             weekOccurrences: $weekOccurrences,
             currentAcademicYear: $currentAcademicYear,
             hasAccompaniment: $this->entitlements->canRead('accompaniment'),
+            hasCollaboration: $this->entitlements->canRead('collaboration'),
         );
     }
 }

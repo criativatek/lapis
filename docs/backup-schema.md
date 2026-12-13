@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 45 (atual) | `Supported` | **Várias responsabilidades num acompanhamento** (`docs/domain-model.md` §10.11). Como a v44, acrescentando **um campo** a cada linha de `accompaniments`: `responsibilities`, a **lista** das responsabilidades do acompanhamento (vocabulário fechado, sem repetidas, nunca vazia, pela ordem do vocabulário). O campo antigo `responsibility` **continua a ser escrito** — é a responsabilidade principal, a primeira da lista —, para a linha continuar legível pelo nome de sempre. Um backup v≤44 não traz a lista: a `responsibility` única lê-se como lista de uma e restaura-se exatamente como antes. Restaurar duas vezes não duplica nenhuma linha da lista. **Porque sobe a versão:** um leitor v≤44 restauraria só a principal e largaria as outras em silêncio; por isso o código anterior recusa um backup v45 (`UnsupportedNewer`). Ver [Acompanhamentos (schema v33)](#acompanhamentos-schema-v33) |
+| 46 (atual) | `Supported` | **Pedidos de colaboração: momento e concretização** (E14-3, E14-5). Acrescenta **campos** às linhas de `collaboration_requests` que já existiam — `moment_on` (o dia do momento), `moment_starts_at` e `moment_ends_at` (`HH:MM`, as duas ou nenhuma, só com o dia e o fim depois do início) e `completed_on` (o dia em que a intervenção ocorreu) — e um **valor** a `events[].type`: `moment_changed` (quem pede definiu, alterou ou retirou o momento; `to_status` é `null` e `note` é uma frase fixa com o dia e as horas). A **sessão de apoio** referida na conclusão **não viaja**, como a ligação a uma medida ou a um elemento de avaliação. Ausentes num backup v≤45 ⇒ nulos, nunca um erro. Um backup v46 é recusado por código anterior (`UnsupportedNewer`). (A v45 está reservada para outra alteração.) Ver [Pedidos de colaboração (schema v42)](#pedidos-de-colabora%C3%A7%C3%A3o-schema-v42) |
+| 45 | `LegacyCompatible` | **Várias responsabilidades num acompanhamento** (`docs/domain-model.md` §10.11). Como a v44, acrescentando **um campo** a cada linha de `accompaniments`: `responsibilities`, a **lista** das responsabilidades do acompanhamento (vocabulário fechado, sem repetidas, nunca vazia, pela ordem do vocabulário). O campo antigo `responsibility` **continua a ser escrito** — é a responsabilidade principal, a primeira da lista —, para a linha continuar legível pelo nome de sempre. Um backup v≤44 não traz a lista: a `responsibility` única lê-se como lista de uma e restaura-se exatamente como antes. Restaurar duas vezes não duplica nenhuma linha da lista. **Porque sobe a versão:** um leitor v≤44 restauraria só a principal e largaria as outras em silêncio; por isso o código anterior recusa um backup v45 (`UnsupportedNewer`). Ver [Acompanhamentos (schema v33)](#acompanhamentos-schema-v33) |
 | 44 | `LegacyCompatible` | **Pedidos de colaboração: alteração do prazo** (E14). Como a v43, **sem campos novos**: acrescenta **valores** a um campo que já existia — `collaboration_requests[].events[].type` passa a poder levar `due_changed` (quem pede alterou ou retirou o prazo; `from_status` é o estado em que estava, `to_status` é `null` e `note` é uma frase fixa com as datas) e, na lista fechada que o validador aceita, `commitment_cancelled` (que só existe em pedidos internos, e esses não viajam). **Porque sobe a versão:** um valor novo num campo existente é um facto que um leitor v≤43 não saberia ler — descartaria o evento em silêncio —, tal como na v31; por isso o código anterior recusa um backup v44 (`UnsupportedNewer`). A ligação de um pedido ao elemento de avaliação de onde partiu **não viaja**, como a ligação a uma medida. Um backup v≤43 restaura-se exatamente como antes. Ver [Pedidos de colaboração (schema v42)](#pedidos-de-colabora%C3%A7%C3%A3o-schema-v42) |
 | 43 | `LegacyCompatible` | **Banco de recursos e estratégias** (E13, EE17). Como a v42, acrescentando duas coleções — `pedagogical_resources` (os **recursos e estratégias do exportador** nesta organização, também os arquivados, com as etiquetas, o favorito e se estavam partilhados) e `pedagogical_resource_links` (as **referências** a esses recursos nos objetivos e nas sessões do exportador). Os recursos de colegas nunca viajam. Restauro só numa organização **pessoal**, na conta do próprio (um recurso que vinha partilhado volta privado); numa **instituição** os recursos são `unsupported`, com a razão. Uma referência só se restaura quando o recurso **e** o alvo voltam no mesmo restauro. Ausente num backup v≤42 ⇒ nada disto, nunca um erro. Um backup v43 é recusado por código anterior (`UnsupportedNewer`). Ver [Banco de recursos e estratégias (schema v43)](#banco-de-recursos-e-estrat%C3%A9gias-schema-v43) |
 | 42 | `LegacyCompatible` | **Pedidos de colaboração** (E14, primeira versão). Como a v41, acrescentando `collaboration_requests`: os **pedidos externos que o exportador preparou** numa conta pessoal (o destinatário de fora, a finalidade, as observações, as estratégias já tentadas, o prazo, o estado e os eventos com as notas). Os pedidos internos de uma instituição não viajam. Restauro só numa organização **pessoal**, na conta do próprio, com o contexto que o restauro escreve ou encontra; numa **instituição** são `unsupported`, com a razão. Ausente num backup v≤41 ⇒ nenhum, nunca um erro. Um backup v42 é recusado por código anterior (`UnsupportedNewer`). Ver [Pedidos de colaboração (schema v42)](#pedidos-de-colabora%C3%A7%C3%A3o-schema-v42) |
@@ -1183,7 +1184,7 @@ alguém de fora, que a aplicação nunca enviou: tudo o que lá está foi ele qu
 de uma instituição não viajam: têm outras partes (quem recebeu, quem assumiu) e as notas delas, que não são do
 exportador; são estado da organização, como as atribuições.
 
-`collaboration_requests[]` — quinze chaves (`id`, `organization_id`, `student_id`, `requester_id` e ids de
+`collaboration_requests[]` — quinze chaves, dezanove desde a v46 (`id`, `organization_id`, `student_id`, `requester_id` e ids de
 utilizadores nunca viajam):
 
 | Campo | Forma | Notas |
@@ -1196,16 +1197,23 @@ utilizadores nunca viajam):
 | `external_recipient` | texto (≤200) ou `null` | a pessoa de fora, como o exportador a escreveu |
 | `purpose` / `observations` / `strategies_tried` | texto (≤2000) ou `null` | **em claro** no ficheiro, como os outros textos cifrados do acompanhamento; o restauro volta a cifrá-los |
 | `due_on` | `Y-m-d` ou `null` | o prazo pretendido |
+| `moment_on` / `moment_starts_at` / `moment_ends_at` | `Y-m-d`, `HH:MM`, `HH:MM` ou `null` | **v46.** O momento do pedido (E14-3): o dia e, opcionalmente, as duas horas (o fim depois do início) |
+| `completed_on` | `Y-m-d` ou `null` | **v46.** O dia em que a intervenção ocorreu, indicado ao marcar concluído (E14-5) |
 | `status` | código | só os de um pedido externo: `prepared`, `sent`, `answered`, `completed`, `withdrawn` |
 | `status_changed_at` / `created_at` | ISO 8601 | |
-| `events[]` | lista | `type`, `from_status`, `to_status`, `note` (em claro) e `occurred_at`; o autor é o exportador. Desde a **v44**, `type` pode ser `due_changed` (alteração do prazo; não muda o estado, e a nota é uma frase fixa com o prazo anterior e o novo) |
+| `events[]` | lista | `type`, `from_status`, `to_status`, `note` (em claro) e `occurred_at`; o autor é o exportador. Desde a **v44**, `type` pode ser `due_changed` (alteração do prazo; não muda o estado, e a nota é uma frase fixa com o prazo anterior e o novo); desde a **v46**, `moment_changed` (o mesmo para o momento) |
 
 A medida de onde o pedido partiu (`intervention_id`) não viaja, nem o elemento de avaliação (`instrument_id`,
-0.239.0): são contexto de trabalho de quem pede, não parte do pedido.
+0.239.0): são contexto de trabalho de quem pede, não parte do pedido. Nem a sessão de apoio referida na conclusão
+(`completed_session_id`, v46): é uma ligação a outro registo, e só a data da concretização viaja.
 
 **v44.** Não há campos novos; a versão sobe porque `events[].type` ganhou valores. Um evento de um tipo que a
 versão que restaura não conhece fica de fora (o evento, nunca o pedido) — e um ficheiro de uma versão posterior é
 recusado antes disso.
+
+**v46.** Campos novos (o momento e a data da concretização) e um valor novo em `events[].type`
+(`moment_changed`). Ausentes num ficheiro v≤45 ⇒ nulos. Um momento incoerente (horas sem dia, só uma hora, o
+fim antes do início) torna a linha `invalid`, como um prazo mal escrito.
 
 **Restauro.** Só numa organização **pessoal**, na conta do próprio (o autor primeiro). O contexto tem de chegar
 ao destino: o acompanhamento que o restauro escreve ou encontra (ou um da própria conta), ou a turma e o aluno

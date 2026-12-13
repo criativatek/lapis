@@ -43,10 +43,17 @@ use Carbon\CarbonImmutable;
  * views need very different spans of it: a month grid (which reaches into the
  * neighbouring months to fill its first and last row) and the whole year at
  * once. Both call this one method; neither has a query of its own.
+ *
+ * UMA QUINTA LEITURA, DERIVADA (E14-4): os pedidos de colaboração do professor com um dia —
+ * os compromissos que assumiu e os seus pedidos abertos, no dia do momento ou do prazo
+ * (CollaborationCalendarItems). Não têm tabela no calendário nem acontecimento guardado: lêem-se
+ * dos próprios pedidos, só com uma etiqueta e a ligação ao pedido.
  */
 final class AcademicYearCalendarQuery
 {
     private const TIMEZONE = 'Europe/Lisbon';
+
+    public function __construct(private readonly CollaborationCalendarItems $collaborations) {}
 
     /**
      * @param  string|null  $returnMonth  The «Y-m» the caller is showing, when it
@@ -59,7 +66,8 @@ final class AcademicYearCalendarQuery
      *     periods: list<array{ulid: string, label: string, kind: string, kind_label: string, sequence: int, starts_on: string, ends_on: string}>,
      *     assessments: list<array{ulid: string, title: string, applied_on: string, class_ulid: string, class_label: string, subject: string, type: string, status: string, status_label: string, href: string}>,
      *     events: list<array{ulid: string, type: string, type_label: string, type_short_label: string, title: string, starts_on: string, ends_on: string, starts_at: string|null, ends_at: string|null, description: string|null, school_classes: list<array{ulid: string, label: string}>}>,
-     *     exceptions: list<array{ulid: string, type: string, type_label: string, type_short_label: string, title: string, starts_on: string, ends_on: string, note: string|null}>
+     *     exceptions: list<array{ulid: string, type: string, type_label: string, type_short_label: string, title: string, starts_on: string, ends_on: string, note: string|null}>,
+     *     collaborations: list<array{ulid: string, date: string, starts_at: string|null, ends_at: string|null, role: 'commitment'|'own', basis: 'moment'|'due', label: string, href: string}>
      * }
      */
     public function for(User $teacher, AcademicYear $academicYear, CarbonImmutable $from, CarbonImmutable $to, ?string $returnMonth = null): array
@@ -72,6 +80,7 @@ final class AcademicYearCalendarQuery
             'assessments' => $this->assessments($teacher, $academicYear, $fromDate, $toDate, $returnMonth),
             'events' => $this->events($teacher, $fromDate, $toDate),
             'exceptions' => $this->exceptions($academicYear, $fromDate, $toDate),
+            'collaborations' => $this->collaborations->between($teacher, $fromDate, $toDate),
         ];
     }
 

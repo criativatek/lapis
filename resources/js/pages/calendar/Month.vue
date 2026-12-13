@@ -10,6 +10,7 @@ import {
     Circle,
     ClipboardCheck,
     FileUp,
+    Handshake,
     LayoutGrid,
     MapPin,
     Pencil,
@@ -36,6 +37,7 @@ import { Label } from '@/components/ui/label';
 import { capitalizeFirst } from '@/lib/text';
 import type {
     CalendarAssessment,
+    CalendarCollaboration,
     CalendarDay,
     CalendarEvent,
     CalendarEventType,
@@ -154,7 +156,8 @@ const weeks = computed(() => {
  */
 type DayItem =
     | { kind: 'assessment'; key: string; assessment: CalendarAssessment }
-    | { kind: 'event'; key: string; event: CalendarEvent };
+    | { kind: 'event'; key: string; event: CalendarEvent }
+    | { kind: 'collaboration'; key: string; collaboration: CalendarCollaboration };
 
 function itemsOf(day: CalendarDay): DayItem[] {
     return [
@@ -168,7 +171,22 @@ function itemsOf(day: CalendarDay): DayItem[] {
         ...day.events.map(
             (event): DayItem => ({ kind: 'event', key: `event-${event.ulid}`, event }),
         ),
+        // Os pedidos de colaboração (E14-4) por último: derivados, só etiqueta e ligação.
+        ...(day.collaborations ?? []).map(
+            (collaboration): DayItem => ({
+                kind: 'collaboration',
+                key: `collaboration-${collaboration.ulid}`,
+                collaboration,
+            }),
+        ),
     ];
+}
+
+/** «10:00–11:00», ou nada: um pedido sem horas não inventa uma. */
+function collaborationTime(collaboration: CalendarCollaboration): string {
+    return collaboration.starts_at
+        ? `${collaboration.starts_at}–${collaboration.ends_at ?? ''}`
+        : '';
 }
 
 /**
@@ -228,7 +246,10 @@ function eventIcon(type: CalendarEventType): Component {
 const agenda = computed(() =>
     props.days.filter(
         (day) =>
-            day.in_month && (day.assessments.length > 0 || day.events.length > 0),
+            day.in_month &&
+            (day.assessments.length > 0 ||
+                day.events.length > 0 ||
+                (day.collaborations?.length ?? 0) > 0),
     ),
 );
 
@@ -1089,6 +1110,38 @@ function destroyEvent(event: CalendarEvent): void {
                                     legível num ecrã monocromático e para quem
                                     não distingue as cores.
                                 -->
+                                <!--
+                                    UM PEDIDO DE COLABORAÇÃO (E14-4): derivado
+                                    do pedido, só a etiqueta, a hora e a
+                                    ligação — nunca o aluno nem texto livre.
+                                -->
+                                <Link
+                                    v-else-if="item.kind === 'collaboration'"
+                                    :href="item.collaboration.href"
+                                    :data-collaboration-ulid="item.collaboration.ulid"
+                                    class="flex items-start gap-1 rounded-md border border-dashed border-foreground/30 bg-background/60 px-1.5 py-1 text-[0.7rem] leading-tight transition-colors outline-none hover:border-foreground/50 focus-visible:ring-2 focus-visible:ring-ring"
+                                    :title="item.collaboration.label"
+                                >
+                                    <Handshake
+                                        class="mt-px size-3 shrink-0"
+                                        aria-hidden="true"
+                                    />
+                                    <span class="min-w-0">
+                                        <span class="block truncate">{{
+                                            item.collaboration.label
+                                        }}</span>
+                                        <span
+                                            v-if="item.collaboration.starts_at"
+                                            class="block truncate opacity-75"
+                                            >{{
+                                                collaborationTime(
+                                                    item.collaboration,
+                                                )
+                                            }}</span
+                                        >
+                                    </span>
+                                </Link>
+
                                 <button
                                     v-else
                                     type="button"
@@ -1268,6 +1321,31 @@ function destroyEvent(event: CalendarEvent): void {
                                     >
                                 </span>
                             </button>
+                        </li>
+                        <li
+                            v-for="collaboration in day.collaborations ?? []"
+                            :key="`collaboration-${collaboration.ulid}`"
+                        >
+                            <Link
+                                :href="collaboration.href"
+                                :data-agenda-collaboration-ulid="collaboration.ulid"
+                                class="flex min-h-11 items-start gap-2 p-3 transition-colors outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
+                            >
+                                <Handshake
+                                    class="mt-0.5 size-4 shrink-0"
+                                    aria-hidden="true"
+                                />
+                                <span class="min-w-0 flex-1">
+                                    <span class="block text-sm font-medium">{{
+                                        collaboration.label
+                                    }}</span>
+                                    <span
+                                        v-if="collaboration.starts_at"
+                                        class="block text-sm text-muted-foreground"
+                                        >{{ collaborationTime(collaboration) }}</span
+                                    >
+                                </span>
+                            </Link>
                         </li>
                     </ul>
                 </section>

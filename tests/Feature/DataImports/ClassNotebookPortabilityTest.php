@@ -312,8 +312,8 @@ class ClassNotebookPortabilityTest extends TestCase
 
         $backup = $this->backupJson($this->backupUpload($this->teacher, $organization));
 
-        $this->assertSame(45, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(45, $backup['schema_version']);
+        $this->assertSame(46, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(46, $backup['schema_version']);
         $this->assertContains('class_notebook_entries', $backup['capabilities']);
         $this->assertContains('results_analysis_notes', $backup['capabilities'], 'A coleção da v13 continua no backup.');
         $this->assertArrayHasKey('results_analysis_notes', $backup);

@@ -50,6 +50,7 @@ class AccompanimentMigrationTest extends TestCase
         $later = array_map(
             static fn (string $file): object => require base_path('database/migrations/'.$file),
             [
+                '2027_01_11_000100_add_moment_and_completion_to_collaboration_requests.php',
                 '2027_01_02_000100_create_accompaniment_responsibilities_table.php',
                 '2026_12_27_000200_link_collaboration_requests_to_instruments.php',
                 '2026_12_25_000100_create_pedagogical_resources_tables.php',
@@ -112,6 +113,10 @@ class AccompanimentMigrationTest extends TestCase
         $migration->up();
         $migration->up();
         $this->assertTrue(Schema::hasColumn('collaboration_requests', 'instrument_id'));
+
+        // A lista dos tipos de evento é também da migração seguinte (`moment_changed`, E14-3):
+        // voltar a aplicá-la deixa a CHECK como a deixa a sequência completa.
+        (require base_path('database/migrations/2027_01_11_000100_add_moment_and_completion_to_collaboration_requests.php'))->up();
     }
 
     private function continuation(): object

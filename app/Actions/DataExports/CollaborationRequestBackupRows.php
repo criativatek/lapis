@@ -17,7 +17,9 @@ use App\Models\User;
  * O contexto viaja pelo ulid: `accompaniment_ulid` (na coleção `accompaniments` do mesmo
  * ficheiro; o aluno resolve-se por ele) ou `class_ulid` + `student_ulid` (nas coleções `classes`
  * e `students`). A medida e o elemento de avaliação de onde o pedido partiu não viajam (v44:
- * os eventos podem ser `due_changed`). Nunca `id`, `organization_id`,
+ * os eventos podem ser `due_changed`). A v46 (E14-3, E14-5) acrescenta o momento (`moment_on`,
+ * `moment_starts_at`, `moment_ends_at`), a data da concretização (`completed_on`) e eventos
+ * `moment_changed`; a sessão de apoio referida na conclusão não viaja. Nunca `id`, `organization_id`,
  * `student_id` nem ids de utilizadores; o autor viaja como o email do exportador.
  */
 class CollaborationRequestBackupRows
@@ -55,6 +57,10 @@ class CollaborationRequestBackupRows
                 'observations' => $request->observations,
                 'strategies_tried' => $request->strategies_tried,
                 'due_on' => $request->due_on?->toDateString(),
+                'moment_on' => $request->moment_on?->toDateString(),
+                'moment_starts_at' => $request->moment()['starts_at'] ?? null,
+                'moment_ends_at' => $request->moment()['ends_at'] ?? null,
+                'completed_on' => $request->completed_on?->toDateString(),
                 'status' => $request->status->value,
                 'status_changed_at' => $request->status_changed_at?->toIso8601String(),
                 'created_at' => $request->created_at->toIso8601String(),

@@ -20,6 +20,10 @@ use Illuminate\Support\Str;
  * Schema v44 — os eventos podem ser `due_changed` (quem pede alterou ou retirou o prazo). A
  * lista fechada é a do enum; um tipo que esta versão não conhece (de um ficheiro posterior,
  * que de resto é recusado antes) deixa o evento de fora, nunca o grava.
+ *
+ * Schema v46 (E14-3, E14-5) — o momento (`moment_on` e, opcionalmente, `moment_starts_at` e
+ * `moment_ends_at`, as duas horas juntas e o fim depois do início), a data da concretização
+ * (`completed_on`) e eventos `moment_changed`. Ausentes num backup ≤45 ⇒ nulos, nunca um erro.
  */
 final class ValidateCollaborationRequestRows
 {
@@ -61,6 +65,8 @@ final class ValidateCollaborationRequestRows
                 || ! $this->optionalText($row['observations'] ?? null, 2000)
                 || ! $this->optionalText($row['strategies_tried'] ?? null, 2000)
                 || (($row['due_on'] ?? null) !== null && $this->date($row['due_on']) === null)
+                || ! $this->moment($row)
+                || (($row['completed_on'] ?? null) !== null && $this->date($row['completed_on']) === null)
                 || ! is_array($row['events'] ?? [])
             ) {
                 $rowIssues[] = ['domain' => 'collaboration_requests', 'ulid' => is_string($ulid) ? $ulid : null, 'reason' => (string) __('Campos obrigatórios em falta ou inválidos.')];
@@ -109,6 +115,10 @@ final class ValidateCollaborationRequestRows
                 'observations' => $this->clean($row['observations'] ?? null),
                 'strategies_tried' => $this->clean($row['strategies_tried'] ?? null),
                 'due_on' => $row['due_on'] ?? null,
+                'moment_on' => $row['moment_on'] ?? null,
+                'moment_starts_at' => $row['moment_starts_at'] ?? null,
+                'moment_ends_at' => $row['moment_ends_at'] ?? null,
+                'completed_on' => $row['completed_on'] ?? null,
                 'status' => $row['status'],
                 'status_changed_at' => is_string($row['status_changed_at'] ?? null) && strtotime($row['status_changed_at']) !== false ? $row['status_changed_at'] : null,
                 'created_at' => is_string($row['created_at'] ?? null) && strtotime($row['created_at']) !== false ? $row['created_at'] : null,
@@ -117,6 +127,39 @@ final class ValidateCollaborationRequestRows
         }
 
         return $valid;
+    }
+
+    /**
+     * O momento é válido: ausente, só o dia, ou o dia com as duas horas («HH:MM») e o fim
+     * depois do início.
+     *
+     * @param  array<mixed>  $row
+     */
+    private function moment(array $row): bool
+    {
+        $on = $row['moment_on'] ?? null;
+        $starts = $row['moment_starts_at'] ?? null;
+        $ends = $row['moment_ends_at'] ?? null;
+
+        if ($on === null) {
+            return $starts === null && $ends === null;
+        }
+
+        if ($this->date($on) === null) {
+            return false;
+        }
+
+        if ($starts === null && $ends === null) {
+            return true;
+        }
+
+        return $this->time($starts) && $this->time($ends) && $ends > $starts;
+    }
+
+    /** @phpstan-assert-if-true string $value */
+    private function time(mixed $value): bool
+    {
+        return is_string($value) && preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $value) === 1;
     }
 
     private function status(mixed $value): bool

@@ -19,7 +19,8 @@ export type RequestAction =
     | 'mark_answered'
     | 'mark_completed'
     | 'cancel_commitment'
-    | 'change_due';
+    | 'change_due'
+    | 'change_moment';
 
 /**
  * O prazo como pendência DERIVADA (calculada no servidor com o dia da organização, só em
@@ -59,6 +60,17 @@ export type RequestEvent = {
     detail?: string | null;
 };
 
+/**
+ * O momento do pedido (E14-3): o dia e, se indicado, as horas. Lido pelas duas partes.
+ */
+export type RequestMoment = { on: string; starts_at: string | null; ends_at: string | null; label: string };
+
+/**
+ * O aviso de horário (E14-3): SÓ para quem recebe, do SEU horário. Nunca chega a quem pede.
+ * `hours`: o momento tem horas (senão, o dia inteiro).
+ */
+export type RequestScheduleNotice = { hours: boolean; items: { kind: 'lesson' | 'activity'; label: string; starts_at: string; ends_at: string }[] };
+
 export type RequestDetail = {
     ulid: string;
     kind: string;
@@ -85,6 +97,14 @@ export type RequestDetail = {
     /** O elemento de avaliação de onde o pedido partiu: só para quem pede; a ligação só enquanto o puder abrir. */
     instrument?: { label: string; href: string | null } | null;
     completed_with: string | null;
+    moment?: RequestMoment | null;
+    schedule_notice?: RequestScheduleNotice | null;
+    /** A data em que a intervenção ocorreu (E14-5), lida pelas duas partes. */
+    completed_on?: string | null;
+    /** Concretizado numa sessão de apoio: `label` só para quem a registou; quem pede lê só que existe. */
+    completed_session?: { label: string | null } | null;
+    /** As sessões de apoio do próprio que concluir pode referir (só a quem acompanha hoje o aluno). */
+    completion_sessions?: { ulid: string; label: string; occurs_on: string }[];
     events: RequestEvent[];
     actions: RequestAction[];
     completion_accompaniments: { ulid: string; label: string }[];
@@ -113,7 +133,7 @@ export const DEADLINE_TONES: Record<RequestDeadline['state'], string> = {
  * O texto de cada gesto e se pede (ou exige) uma nota. `date` é o gesto de alterar o prazo:
  * pede uma data (vazia para o retirar) e nenhum texto.
  */
-export const ACTIONS: Record<RequestAction, { label: string; note: 'required' | 'optional' | 'none' | 'date'; noteLabel: string; tone: 'primary' | 'outline' | 'danger' }> = {
+export const ACTIONS: Record<RequestAction, { label: string; note: 'required' | 'optional' | 'none' | 'date' | 'moment'; noteLabel: string; tone: 'primary' | 'outline' | 'danger' }> = {
     accept: { label: 'Aceitar', note: 'optional', noteLabel: 'Nota (opcional): o que se compromete a fazer, quando', tone: 'primary' },
     unavailable: { label: 'Indicar indisponibilidade', note: 'required', noteLabel: 'Motivo', tone: 'outline' },
     propose_alternative: { label: 'Propor alternativa', note: 'required', noteLabel: 'A alternativa que propõe', tone: 'outline' },
@@ -127,7 +147,22 @@ export const ACTIONS: Record<RequestAction, { label: string; note: 'required' | 
     mark_completed: { label: 'Marcar como concluído', note: 'optional', noteLabel: 'Nota (opcional)', tone: 'outline' },
     cancel_commitment: { label: 'Cancelar o compromisso', note: 'required', noteLabel: 'Motivo (quem pediu vai lê-lo)', tone: 'danger' },
     change_due: { label: 'Alterar o prazo', note: 'date', noteLabel: 'Novo prazo (deixe vazio para retirar o prazo)', tone: 'outline' },
+    change_moment: { label: 'Alterar o momento', note: 'moment', noteLabel: 'Momento (deixe o dia vazio para o retirar)', tone: 'outline' },
 };
+
+/**
+ * A frase do aviso de horário (E14-3), para quem recebe: o que tem no SEU horário no momento
+ * do pedido. É só um aviso — nunca impede responder.
+ */
+export function scheduleNoticeText(notice: RequestScheduleNotice): string {
+    if (notice.items.length === 0) {
+        return notice.hours ? 'Não tem aulas nem outras atividades no seu horário a essa hora.' : 'Não tem aulas nem outras atividades no seu horário nesse dia.';
+    }
+
+    const parts = notice.items.map((item) => `${item.label} (${item.starts_at}–${item.ends_at})`).join('; ');
+
+    return `${notice.hours ? 'A essa hora tem' : 'Nesse dia tem'}: ${parts}.`;
+}
 
 export function shortDate(value: string): string {
     const [year, month, day] = value.slice(0, 10).split('-');

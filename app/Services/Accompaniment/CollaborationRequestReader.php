@@ -2,6 +2,7 @@
 
 namespace App\Services\Accompaniment;
 
+use App\Actions\Accompaniments\Requests\TransitionCollaborationRequest;
 use App\Models\Accompaniment;
 use App\Models\CollaborationRecipientType;
 use App\Models\CollaborationRequest;
@@ -9,6 +10,9 @@ use App\Models\CollaborationRequestEvent;
 use App\Models\CollaborationRequestEventType;
 use App\Models\CollaborationRequestStatus;
 use App\Models\Instrument;
+use App\Models\TimetableActivityKind;
+use App\Models\TimetableActivitySession;
+use App\Models\TimetableActivitySessionStatus;
 use App\Models\User;
 use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Accompaniment\StudentAccess;
@@ -38,6 +42,11 @@ use Illuminate\Support\Facades\Gate;
  * mais distante; todos os outros ficam como sempre estiveram — os de movimento mais recente
  * primeiro.
  *
+ * O MOMENTO (E14-3) lê-se pelas duas partes; o AVISO DE HORÁRIO só o vê quem recebe, e é
+ * do SEU horário (CollaborationMomentSchedule) — quem pede nunca o vê. A CONCRETIZAÇÃO (E14-5):
+ * as duas partes leem a data em que a intervenção ocorreu; quem pede lê só que foi
+ * «concretizado numa sessão de apoio», sem a abrir (é de outra pessoa).
+ *
  * As listas não levam texto livre (só o tipo, o estado, o aluno, o contexto e a outra parte)
  * e custam um número constante de consultas, haja os pedidos que houver.
  */
@@ -51,6 +60,7 @@ class CollaborationRequestReader
         protected StudentAccess $students,
         protected CurrentOrganization $currentOrganization,
         protected Entitlements $entitlements,
+        protected CollaborationMomentSchedule $schedule,
     ) {}
 
     /**
@@ -147,6 +157,7 @@ class CollaborationRequestReader
             'contextAccompaniment:id,ulid,responsibility,user_id',
             'requester:id,name', 'recipient:id,name', 'assignee:id,name',
             'completedAccompaniment:id,responsibility',
+            'completedSession:id,user_id,occurs_on,starts_at,ends_at',
         ]);
 
         $isRequester = $this->access->isRequester($viewer, $request);
@@ -194,6 +205,13 @@ class CollaborationRequestReader
             // enquanto ele o puder abrir. Quem recebe lê apenas o que quem pede escreveu.
             'instrument' => $isRequester ? $this->instrument($request, $viewer) : null,
             'completed_with' => $request->completedAccompaniment === null ? null : $request->completedAccompaniment->responsibilitiesLabel(),
+            // O momento (E14-3), lido pelas duas partes.
+            'moment' => $request->moment() === null ? null : $request->moment() + ['label' => TransitionCollaborationRequest::momentLabel($request->moment())],
+            // O aviso de horário: SÓ para quem recebe, do SEU horário, enquanto o pedido está aberto.
+            'schedule_notice' => $this->scheduleNotice($request, $viewer, $isRequester),
+            // A concretização (E14-5): a data, e a sessão de apoio — aberta só a quem a registou.
+            'completed_on' => $request->completed_on?->toDateString(),
+            'completed_session' => $this->completedSession($request, $viewer),
             'events' => $events->map(fn (CollaborationRequestEvent $event): array => [
                 'ulid' => $event->ulid,
                 'type' => $event->type->value,
@@ -217,6 +235,11 @@ class CollaborationRequestReader
                 ? Accompaniment::query()->current()->forProfessional($viewer)->where('student_id', $request->student_id)->orderBy('id')->get()
                     ->map(fn (Accompaniment $accompaniment): array => ['ulid' => $accompaniment->ulid, 'label' => $accompaniment->responsibilitiesLabel()])
                     ->values()->all()
+                : [],
+            // O que concluir (ou «marcar concluído») pode referir: uma sessão de apoio DO PRÓPRIO,
+            // realizada, com o aluno entre os participantes — só a quem acompanha hoje o aluno.
+            'completion_sessions' => array_intersect([CollaborationRequestAccess::COMPLETE, CollaborationRequestAccess::MARK_COMPLETED], $actions) !== []
+                ? $this->completionSessions($request, $viewer, $today)
                 : [],
             // Porque não pode agir (só para quem lê e não tem ação nenhuma num pedido aberto).
             'blocked_reason' => $request->status->isClosed() ? null : $this->blockedReason($request, $viewer, $isRequester, $actions),
@@ -245,6 +268,78 @@ class CollaborationRequestReader
             $days <= CollaborationRequestAccess::DUE_SOON_DAYS => ['state' => 'soon', 'days' => $days, 'label' => (string) __('Prazo em :days dias', ['days' => $days])],
             default => null,
         };
+    }
+
+    /**
+     * O que quem recebe tem no SEU horário no momento do pedido (E14-3). Nulo para quem pede,
+     * num pedido fechado ou sem momento. Um aviso, nunca uma recusa.
+     *
+     * @return array{hours: bool, items: list<array{kind: string, label: string, starts_at: string, ends_at: string}>}|null
+     */
+    private function scheduleNotice(CollaborationRequest $request, User $viewer, bool $isRequester): ?array
+    {
+        $moment = $request->moment();
+
+        if ($isRequester || $moment === null || $request->isExternal() || $request->status->isClosed()) {
+            return null;
+        }
+
+        return [
+            'hours' => $moment['starts_at'] !== null,
+            'items' => $this->schedule->busy($viewer, $moment['on'], $moment['starts_at'], $moment['ends_at']),
+        ];
+    }
+
+    /**
+     * A sessão referida na conclusão: quem pede (ou outra parte) lê só que existe; quem a
+     * registou lê também o dia e as horas.
+     *
+     * @return array{label: string|null}|null
+     */
+    private function completedSession(CollaborationRequest $request, User $viewer): ?array
+    {
+        if ($request->completed_session_id === null || $request->completedSession === null) {
+            return null;
+        }
+
+        $session = $request->completedSession;
+
+        return [
+            'label' => (int) $session->user_id === (int) $viewer->getKey() ? $this->sessionLabel($session) : null,
+        ];
+    }
+
+    /**
+     * @return list<array{ulid: string, label: string, occurs_on: string}>
+     */
+    private function completionSessions(CollaborationRequest $request, User $viewer, CarbonInterface $today): array
+    {
+        if (! $this->access->accompaniesWithArea($viewer, (int) $request->student_id)) {
+            return [];
+        }
+
+        return array_values(TimetableActivitySession::query()
+            ->where('user_id', $viewer->getKey())
+            ->where('activity_kind', TimetableActivityKind::StudentSupport->value)
+            ->where('status', '!=', TimetableActivitySessionStatus::NotHeld->value)
+            ->whereDate('occurs_on', '<=', $today->toDateString())
+            ->whereHas('participants', fn (Builder $participants) => $participants->where('student_id', $request->student_id))
+            ->orderByDesc('occurs_on')
+            ->orderByDesc('starts_at')
+            ->limit(30)
+            ->get(['id', 'ulid', 'occurs_on', 'starts_at', 'ends_at'])
+            ->map(fn (TimetableActivitySession $session): array => [
+                'ulid' => $session->ulid,
+                'label' => $this->sessionLabel($session),
+                'occurs_on' => $session->occurs_on->toDateString(),
+            ])
+            ->all());
+    }
+
+    /** «Apoio a alunos · 20/10/2026, 10:00–10:50» — nunca o título livre da atividade. */
+    private function sessionLabel(TimetableActivitySession $session): string
+    {
+        return TimetableActivityKind::StudentSupport->label().' · '.$session->occurs_on->format('d/m/Y').', '.substr((string) $session->starts_at, 0, 5).'–'.substr((string) $session->ends_at, 0, 5);
     }
 
     /**

@@ -111,6 +111,23 @@ export type CalendarException = {
     note: string | null;
 };
 
+/**
+ * Um pedido de colaboração com dia (E14-4) — INFORMAÇÃO DERIVADA dos pedidos, nunca um
+ * acontecimento guardado: um compromisso que o professor assumiu, ou um pedido seu ainda
+ * aberto, no dia do momento ou do prazo. O calendário pode ser projetado ou partilhado, por
+ * isso só traz a etiqueta curta, as horas do momento e a ligação ao pedido — nunca o aluno.
+ */
+export type CalendarCollaboration = {
+    ulid: string;
+    date: string;
+    starts_at: string | null;
+    ends_at: string | null;
+    role: 'commitment' | 'own';
+    basis: 'moment' | 'due';
+    label: string;
+    href: string;
+};
+
 export type CalendarDay = {
     date: string;
     day: number;
@@ -127,6 +144,8 @@ export type CalendarDay = {
     assessments: CalendarAssessment[];
     /** Every acontecimento COVERING this day, not only those beginning on it. */
     events: CalendarEvent[];
+    /** Os pedidos de colaboração deste dia (E14-4), derivados; ausente = nenhum. */
+    collaborations?: CalendarCollaboration[];
 };
 
 // ------------------------------------------ as datas, escritas uma só vez

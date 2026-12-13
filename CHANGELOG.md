@@ -25,6 +25,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.253.0] — 2026-12-13
+
+> **Colaboração: horário, calendário e concretização dos pedidos** (E14-3 a E14-5). Um pedido pode ter um momento — o
+> dia e, opcionalmente, as horas; a partir de um elemento de avaliação propõem-se o dia do elemento e as horas da aula
+> dessa turma. Uma migração aditiva (`2027_01_11_000100`), que não altera dados existentes; exportação pessoal v46.
+
+### Adicionado
+
+- **Momento do pedido e aviso de horário.** Quem recebe vê, só para si, se tem aula ou apoio nesse momento — um
+  aviso, nunca uma recusa; quem pede nunca vê o horário de quem recebe. Quem pede pode alterar ou retirar o momento,
+  como o prazo, e a alteração fica no histórico com uma frase fixa.
+- **Compromissos no Calendário e no Painel.** Os compromissos assumidos e os pedidos próprios abertos aparecem no dia
+  do momento ou do prazo, como informação derivada dos pedidos: nenhum acontecimento é criado, e o calendário não
+  mostra alunos nem texto.
+- **Concretização.** Concluir (e marcar concluído um pedido externo) pode indicar a data em que a intervenção ocorreu
+  e, a quem acompanha o aluno, uma sessão de apoio sua; quem pede lê a data e «concretizado numa sessão de apoio», sem
+  a abrir.
+
+### Notas
+
+- Exportação pessoal **v46**: os pedidos externos levam o momento e a data da concretização; a sessão referida não
+  viaja. Os ficheiros anteriores restauram-se como antes.
+
 ## [0.252.0] — 2026-12-13
 
 > **«Enquanto esteve ausente».** Quem leciona uma turma passa a ver, numa página própria, o que outros

@@ -46,9 +46,14 @@ use Illuminate\Support\Carbon;
  * @property string|null $observations
  * @property string|null $strategies_tried
  * @property Carbon|null $due_on
+ * @property Carbon|null $moment_on
+ * @property string|null $moment_starts_at
+ * @property string|null $moment_ends_at
  * @property CollaborationRequestStatus $status
  * @property Carbon|null $status_changed_at
  * @property int|null $completed_accompaniment_id
+ * @property Carbon|null $completed_on
+ * @property int|null $completed_session_id
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
@@ -85,6 +90,8 @@ class CollaborationRequest extends Model
             'observations' => 'encrypted',
             'strategies_tried' => 'encrypted',
             'due_on' => 'date',
+            'moment_on' => 'date',
+            'completed_on' => 'date',
             'status_changed_at' => 'datetime',
         ];
     }
@@ -161,6 +168,35 @@ class CollaborationRequest extends Model
     public function completedAccompaniment(): BelongsTo
     {
         return $this->belongsTo(Accompaniment::class, 'completed_accompaniment_id');
+    }
+
+    /**
+     * A sessão de apoio de quem concluiu, referida na conclusão (E14-5). Só quem concluiu a
+     * pode abrir: quem pede lê apenas que o pedido foi «concretizado numa sessão de apoio».
+     *
+     * @return BelongsTo<TimetableActivitySession, $this>
+     */
+    public function completedSession(): BelongsTo
+    {
+        return $this->belongsTo(TimetableActivitySession::class, 'completed_session_id');
+    }
+
+    /**
+     * O momento do pedido (E14-3): o dia e, se indicado, o intervalo de horas («HH:MM»).
+     *
+     * @return array{on: string, starts_at: string|null, ends_at: string|null}|null
+     */
+    public function moment(): ?array
+    {
+        if ($this->moment_on === null) {
+            return null;
+        }
+
+        return [
+            'on' => $this->moment_on->toDateString(),
+            'starts_at' => $this->moment_starts_at === null ? null : substr($this->moment_starts_at, 0, 5),
+            'ends_at' => $this->moment_ends_at === null ? null : substr($this->moment_ends_at, 0, 5),
+        ];
     }
 
     /**
