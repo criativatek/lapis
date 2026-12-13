@@ -3,6 +3,7 @@
 namespace Tests\Feature\Reports;
 
 use App\Actions\DataExports\GenerateDataExport;
+use App\Models\Enrollment;
 use App\Models\Organization;
 use App\Models\Report;
 use App\Models\ReportType;
@@ -51,6 +52,8 @@ class ReportDraftPrivacyTest extends TestCase
 
     private SchoolClass $class;
 
+    private int $enrollmentId;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -71,7 +74,8 @@ class ReportDraftPrivacyTest extends TestCase
             $this->substitute->id => 'co_teacher',
             $this->observer->id => 'observer',
         ]);
-        $this->enrolled($this->school, $this->class, 'Aluna Fictícia', 'active', 1);
+        $student = $this->enrolled($this->school, $this->class, 'Aluna Fictícia', 'active', 1);
+        $this->enrollmentId = $this->inTenant($this->school, fn (): int => Enrollment::query()->where('student_id', $student->id)->valueOrFail('id'));
     }
 
     /**
@@ -106,6 +110,9 @@ class ReportDraftPrivacyTest extends TestCase
                 'title' => $title,
                 'created_by' => ($by ?? $this->author)->id,
                 ...($type === 'school' ? [] : ['class_id' => $this->class->id]),
+                // O CHECK do MySQL exige o âmbito de cada tipo; o SQLite não o impõe.
+                ...($type === 'student' ? ['enrollment_id' => $this->enrollmentId] : []),
+                ...(in_array($type, ['records', 'school'], true) ? ['academic_year_id' => $this->class->academic_year_id] : []),
                 ...($type === 'class_handover' ? ['type' => ReportType::ClassHandover] : []),
             ]);
         });
