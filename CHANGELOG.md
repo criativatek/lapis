@@ -25,6 +25,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.251.0] — 2026-12-12
+
+> **Contagem do consumo de IA e percentagem usada.** A contagem de tokens passa a incluir o que o fornecedor
+> cobra e antes ficava de fora, e o professor vê que parte da sua quota mensal já usou. Sem migrações.
+
+### Adicionado
+
+- Definições → Plano mostra a percentagem usada da quota mensal de IA e que se renova no dia 1. Só aparece a
+  quem tem IA disponível e uma quota definida.
+- Preço de tabela dos modelos para onde um pedido recusado pode ser reencaminhado.
+- No ecrã de consumo por utilizador, os nomes de pessoas, contas e modelos deixam de se partir em muitas linhas
+  em ecrãs estreitos.
+
+### Corrigido
+
+- Os tokens de raciocínio do motor Gemini passam a contar como saída, no custo estimado e na quota.
+- Um pedido que o motor respondeu sem que a resposta servisse (cortada, recusada ou vazia) passa a registar os
+  tokens cobrados. Sem resposta do motor, continua sem tokens.
+- No motor Claude, a tentativa recusada e reencaminhada passa a ser somada quando é cobrada.
+
 ## [0.249.0] — 2026-12-12
 
 > **Limites de IA por pessoa.** Cada utilizador passa a ter uma quota mensal de IA, comum a todas as

@@ -356,9 +356,25 @@ da organização onde o pedido é feito pode definir outro valor, que ganha. O
 bloqueio regista `user_monthly_tokens`.
 
 É verificada **antes** da chamada: a chamada que cruza o teto passa (e as que já
-estiverem a decorrer também), e o mês pode fechar um pouco acima. Uma chamada
-falhada não regista tokens e por isso não soma, embora conte para as quotas em
-pedidos.
+estiverem a decorrer também), e o mês pode fechar um pouco acima. O professor vê
+a percentagem usada em Definições → Plano (`AiMonthlyAllowance`), sem tokens,
+custos nem modelos.
+
+### O que conta como tokens
+
+Conta o que o fornecedor cobra, com ou sem resposta aproveitável:
+
+- **Raciocínio** é saída. No Gemini vem à parte (`thoughtsTokenCount`) e é
+  somado; no Claude já está em `output_tokens`; no formato `/chat/completions`
+  já está em `completion_tokens`.
+- **Falhas respondidas** (cortada, recusada, vazia, ilegível pela forma) levam a
+  contagem na `AiRequestFailed` (`withUsage()`) e ficam registadas. Tempo
+  esgotado, ligação falhada e erro HTTP não têm contagem: `null`, nunca zero.
+- **Recusa do Claude antes de produzir saída** só é cobrada nas categorias
+  `bio`, `frontier_llm` e `reasoning_extraction`; nas outras não se conta.
+- **Reencaminhamento de uma recusa no servidor**: a tentativa recusada que seja
+  cobrada é lida de `usage.iterations` e somada à que respondeu, na mesma linha
+  e ao preço do modelo que respondeu.
 
 **`null` é «sem teto», e `0` é «fechado».** Os dois são instruções reais e
 diferentes — `0` é como se desliga uma funcionalidade sem mexer nos planos.

@@ -60,8 +60,8 @@ class AiUsagePerUser
         $organizations = Organization::query()->whereIn('id', $groups->pluck('organization_id')->filter()->unique())->get()->keyBy('id');
 
         $isCurrentMonth = $from->isSameMonth(CarbonImmutable::now($from->getTimezone()));
-        // A blocked or failed call records no tokens, so summing every group is
-        // the same figure the quota counts.
+        // Blocked calls record no tokens and failed ones record what was billed,
+        // so summing every group is the same figure the quota counts.
         $tokensByUser = $groups->groupBy('user_id')->map(
             fn (Collection $userGroups): int => (int) $userGroups->sum('input_tokens') + (int) $userGroups->sum('output_tokens'),
         );

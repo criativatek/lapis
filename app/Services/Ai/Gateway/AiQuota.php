@@ -234,7 +234,8 @@ class AiQuota
      * Input plus output tokens recorded for this user since the 1st.
      *
      * NOT SCOPED TO AN ORGANIZATION: the allowance belongs to the person. A
-     * blocked or failed call records no tokens and therefore adds nothing.
+     * failed call the engine answered counts what it was billed; a blocked call,
+     * or one with no answer, records no tokens and adds nothing.
      *
      * CHECKED BEFORE THE CALL, so the call that crosses the ceiling goes
      * through — and so do any already in flight beside it.
@@ -250,6 +251,21 @@ class AiQuota
             ->billable()
             ->where('created_at', '>=', now()->startOfMonth())
             ->sum(DB::raw('COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0)'));
+    }
+
+    /**
+     * How much of the monthly allowance is used, as a whole percentage capped at
+     * 100, or null when there is no allowance. Rounded down, so 100 means spent.
+     */
+    public function userMonthlyPercentageUsed(Organization $organization, User $user): ?int
+    {
+        $limit = $this->userMonthlyTokenLimit($organization);
+
+        if ($limit === null) {
+            return null;
+        }
+
+        return $limit <= 0 ? 100 : min(100, intdiv($this->userTokensThisMonth($user) * 100, $limit));
     }
 
     /**

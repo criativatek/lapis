@@ -12,6 +12,7 @@ use App\Models\Plan;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
+use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\Gateway\AiAsk;
 use App\Services\Ai\Gateway\AiCapability;
 use App\Services\Ai\Gateway\AiGateway;
@@ -26,6 +27,7 @@ use App\Support\Privacy\AiPayloadSanitizer;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Concerns\PublishesPlanVersions;
@@ -404,5 +406,96 @@ class AiUserAllowanceTest extends TestCase
             content: app(AiPayloadSanitizer::class)->sanitise('Como crio uma turma?'),
             promptVersion: 'teste/1',
         ), $this->teacher);
+    }
+
+    // ------------------------------------------------------- failed, billed
+
+    #[Test]
+    public function a_failed_call_the_engine_answered_counts_towards_the_allowance(): void
+    {
+        $engine = app(FakeAiTextProvider::class);
+        $engine->willFail(AiRequestFailed::truncatedAnswer('MAX_TOKENS')->withUsage(300, 700, 'modelo-que-respondeu'));
+
+        // The scripted success from setUp goes first.
+        $this->ask();
+        $before = app(AiQuota::class)->userTokensThisMonth($this->teacher);
+
+        try {
+            $this->ask();
+            $this->fail('The engine did not fail.');
+        } catch (AiRequestFailed) {
+        }
+
+        $event = AiUsageEvent::query()->where('status', AiUsageEvent::FAILED)->sole();
+
+        $this->assertSame([300, 700, 1000], [$event->input_tokens, $event->output_tokens, $event->total_tokens]);
+        $this->assertSame('modelo-que-respondeu', $event->model);
+        $this->assertSame($before + 1000, app(AiQuota::class)->userTokensThisMonth($this->teacher));
+    }
+
+    #[Test]
+    public function a_failed_call_with_no_answer_records_no_tokens(): void
+    {
+        app(FakeAiTextProvider::class)->willFail(AiRequestFailed::timedOut(20));
+        $this->ask();
+
+        try {
+            $this->ask();
+            $this->fail('The engine did not fail.');
+        } catch (AiRequestFailed) {
+        }
+
+        $event = AiUsageEvent::query()->where('status', AiUsageEvent::FAILED)->sole();
+
+        $this->assertNull($event->input_tokens);
+        $this->assertNull($event->output_tokens);
+        $this->assertNull($event->total_tokens);
+        $this->assertSame('modelo-de-teste', $event->model);
+    }
+
+    // ------------------------------------------------- what the teacher sees
+
+    #[Test]
+    public function the_plan_page_shows_the_percentage_used_capped_at_one_hundred(): void
+    {
+        config(['lapis.ai.user_monthly_tokens' => 1000]);
+
+        $this->assertSame(0, $this->shownPercentage());
+
+        $this->spend(200, 139);
+        $this->assertSame(33, $this->shownPercentage());
+
+        $this->spend(900, 900);
+        $this->assertSame(100, $this->shownPercentage());
+    }
+
+    #[Test]
+    public function the_percentage_is_hidden_without_a_ceiling_or_without_ai(): void
+    {
+        config(['lapis.ai.user_monthly_tokens' => null]);
+        $this->assertNull($this->shownPercentage());
+
+        config(['lapis.ai.user_monthly_tokens' => 1000, 'lapis.ai.driver' => null]);
+        $this->assertNull($this->shownPercentage());
+
+        config(['lapis.ai.driver' => 'fake']);
+        OrganizationSubscription::withoutGlobalScope('organization')
+            ->where('organization_id', $this->organization->getKey())
+            ->delete();
+        app(Entitlements::class)->flush();
+        $this->assertNull($this->shownPercentage());
+    }
+
+    private function shownPercentage(): ?int
+    {
+        $shown = null;
+
+        $this->actingAs($this->teacher)
+            ->get(route('settings.plan.edit'))
+            ->assertInertia(function (AssertableInertia $page) use (&$shown): void {
+                $shown = $page->toArray()['props']['aiUsagePercent'];
+            });
+
+        return $shown;
     }
 }

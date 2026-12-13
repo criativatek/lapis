@@ -176,8 +176,8 @@ const numberCell = 'px-3 py-2 text-right tabular-nums';
             </template>
             <template #body>
                 <tr v-for="row in rows" :key="row.key" class="align-top hover:bg-muted/20" data-test="usage-row">
-                    <td class="px-3 py-2 font-medium">{{ row.user }}</td>
-                    <td class="px-3 py-2">{{ row.account }}</td>
+                    <td class="min-w-40 px-3 py-2 font-medium">{{ row.user }}</td>
+                    <td class="min-w-40 px-3 py-2">{{ row.account }}</td>
                     <td :class="numberCell">{{ formatNumber(row.requests) }}</td>
                     <td :class="numberCell">{{ formatNumber(row.succeeded) }}</td>
                     <td :class="numberCell">{{ formatNumber(row.failed) }}</td>
@@ -219,7 +219,7 @@ const numberCell = 'px-3 py-2 text-right tabular-nums';
                 </template>
                 <template #body>
                     <tr v-for="row in models" :key="row.model" data-test="model-row">
-                        <td class="px-3 py-2">{{ row.model }}</td>
+                        <td class="px-3 py-2 whitespace-nowrap">{{ row.model }}</td>
                         <td :class="numberCell">{{ formatNumber(row.requests) }}</td>
                         <td :class="numberCell">{{ formatNumber(row.input_tokens) }}</td>
                         <td :class="numberCell">{{ formatNumber(row.output_tokens) }}</td>

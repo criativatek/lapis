@@ -380,4 +380,133 @@ class AnthropicProviderTest extends TestCase
         $this->assertNotEmpty($written);
         $this->assertStringNotContainsString(self::FICTITIOUS_KEY, implode("\n", $written));
     }
+
+    #[Test]
+    public function thinking_is_already_inside_the_output_tokens(): void
+    {
+        $this->answer(['usage' => [
+            'input_tokens' => 31,
+            'output_tokens' => 412,
+            'output_tokens_details' => ['thinking_tokens' => 400],
+        ]]);
+
+        $this->assertSame(412, $this->provider()->complete($this->request())->outputTokens);
+    }
+
+    #[Test]
+    public function a_truncated_answer_carries_what_it_was_billed(): void
+    {
+        $this->answer(['stop_reason' => 'max_tokens', 'content' => [], 'usage' => ['input_tokens' => 31, 'output_tokens' => 512]]);
+
+        $failure = $this->failure();
+
+        $this->assertSame(31, $failure->inputTokens());
+        $this->assertSame(512, $failure->outputTokens());
+        $this->assertSame('claude-sonnet-5-5', $failure->answeringModel());
+    }
+
+    #[Test]
+    public function a_refusal_before_any_output_counts_only_in_a_billed_category(): void
+    {
+        foreach (['cyber' => null, 'general_harms' => null, 'bio' => 31, 'frontier_llm' => 31] as $category => $expected) {
+            $this->answer([
+                'content' => [],
+                'stop_reason' => 'refusal',
+                'stop_details' => ['type' => 'refusal', 'category' => $category, 'explanation' => null],
+                'usage' => ['input_tokens' => 31, 'output_tokens' => 0],
+            ]);
+
+            $this->assertSame($expected, $this->failure()->inputTokens(), $category);
+        }
+    }
+
+    #[Test]
+    public function a_refusal_after_partial_output_is_billed_whatever_the_category(): void
+    {
+        $this->answer([
+            'content' => [['type' => 'text', 'text' => 'Começo']],
+            'stop_reason' => 'refusal',
+            'stop_details' => ['type' => 'refusal', 'category' => 'cyber', 'explanation' => null],
+            'usage' => ['input_tokens' => 31, 'output_tokens' => 9],
+        ]);
+
+        $failure = $this->failure();
+
+        $this->assertSame(31, $failure->inputTokens());
+        $this->assertSame(9, $failure->outputTokens());
+    }
+
+    #[Test]
+    public function a_declined_attempt_that_produced_output_is_added_to_the_one_that_answered(): void
+    {
+        $this->answerAfterFallback(category: 'cyber', declinedOutput: 5);
+
+        $response = $this->provider()->complete($this->request());
+
+        $this->assertSame(535 + 412, $response->inputTokens);
+        $this->assertSame(5 + 264, $response->outputTokens);
+        $this->assertSame('claude-sonnet-5', $response->model);
+    }
+
+    #[Test]
+    public function a_declined_attempt_with_no_output_is_counted_only_in_a_billed_category(): void
+    {
+        $this->answerAfterFallback(category: 'cyber', declinedOutput: 0);
+        $this->assertSame(412, $this->provider()->complete($this->request())->inputTokens);
+
+        $this->answerAfterFallback(category: 'frontier_llm', declinedOutput: 0);
+        $this->assertSame(535 + 412, $this->provider()->complete($this->request())->inputTokens);
+    }
+
+    #[Test]
+    public function the_iteration_of_the_only_attempt_is_not_counted_twice(): void
+    {
+        $this->answer(['usage' => [
+            'input_tokens' => 31,
+            'output_tokens' => 12,
+            'iterations' => [$this->iteration('message', 'claude-sonnet-5-5', 31, 12)],
+        ]]);
+
+        $response = $this->provider()->complete($this->request());
+
+        $this->assertSame(31, $response->inputTokens);
+        $this->assertSame(12, $response->outputTokens);
+    }
+
+    private function answerAfterFallback(string $category, int $declinedOutput): void
+    {
+        $this->answer([
+            'model' => 'claude-sonnet-5',
+            'content' => [
+                [
+                    'type' => 'fallback',
+                    'from' => ['model' => 'claude-sonnet-5-5'],
+                    'to' => ['model' => 'claude-sonnet-5'],
+                    'trigger' => ['type' => 'refusal', 'category' => $category],
+                ],
+                ['type' => 'text', 'text' => 'Resposta.'],
+            ],
+            'usage' => [
+                'input_tokens' => 412,
+                'output_tokens' => 264,
+                'iterations' => [
+                    $this->iteration('message', 'claude-sonnet-5-5', 535, $declinedOutput),
+                    $this->iteration('fallback_message', 'claude-sonnet-5', 412, 264),
+                ],
+            ],
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function iteration(string $type, string $model, int $input, int $output): array
+    {
+        return [
+            'type' => $type,
+            'model' => $model,
+            'input_tokens' => $input,
+            'output_tokens' => $output,
+            'cache_read_input_tokens' => 0,
+            'cache_creation_input_tokens' => 0,
+        ];
+    }
 }

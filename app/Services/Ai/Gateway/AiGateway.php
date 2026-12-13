@@ -249,9 +249,12 @@ class AiGateway
                 $organization,
                 $user,
                 provider: $provider->name(),
-                model: $provider->model(),
+                model: $exception->answeringModel() ?? $provider->model(),
                 errorCategory: $exception->category(),
                 durationMilliseconds: $this->elapsed($startedAt),
+                // Present when the engine answered and was billed.
+                inputTokens: $exception->inputTokens(),
+                outputTokens: $exception->outputTokens(),
             );
 
             throw $exception;

@@ -2,8 +2,12 @@
 
 namespace App\Services\Ai\Providers;
 
+use Anthropic\Beta\Messages\BetaFallbackBlock;
+use Anthropic\Beta\Messages\BetaFallbackMessageIterationUsage;
 use Anthropic\Beta\Messages\BetaMessage;
+use Anthropic\Beta\Messages\BetaMessageIterationUsage;
 use Anthropic\Beta\Messages\BetaTextBlock;
+use Anthropic\Beta\Messages\BetaUsage;
 use Anthropic\Client;
 use Anthropic\Core\Exceptions\APIConnectionException;
 use Anthropic\Core\Exceptions\APIStatusException;
@@ -35,6 +39,13 @@ use Throwable;
  * A REFUSAL MAY BE RETRIED BY THE VENDOR, SERVER-SIDE, on the models that offer
  * it. It is still one request from here, and the answer is recorded under the
  * model that actually wrote it.
+ *
+ * WHAT IS COUNTED IS WHAT IS BILLED. `output_tokens` already includes thinking.
+ * The top-level `usage` describes only the attempt that produced the message, so
+ * a declined attempt is added from `usage.iterations`. A refusal that arrived
+ * before any output is billed only in some categories; the others count nothing.
+ * One call is one row, so a declined attempt is priced with the model that
+ * answered.
  *
  * THE TIMEOUT LIVES ON THE HTTP CLIENT. The SDK only applies its own `timeout`
  * option to a client it discovered by itself, so this driver builds the client
@@ -79,6 +90,9 @@ class AnthropicProvider implements AiTextProvider
 
     protected const REFUSAL_FALLBACK_BETA = 'server-side-fallback-2026-07-01';
 
+    /** Refusal categories billed even when nothing was produced. */
+    protected const BILLED_REFUSAL_CATEGORIES = ['bio', 'frontier_llm', 'reasoning_extraction'];
+
     /**
      * @param  Closure|null  $handler  a Guzzle handler, to stand in for the network in tests
      */
@@ -105,17 +119,24 @@ class AnthropicProvider implements AiTextProvider
     {
         $startedAt = hrtime(true);
         $message = $this->send($request);
-        $text = $this->textOf($message);
+        [$inputTokens, $outputTokens] = $this->billedTokensOf($message);
 
         // The model that ANSWERED, which after a fallback is not the one asked.
         $model = $message->model ?? null;
+        $model = is_string($model) && $model !== '' ? $model : $this->model;
+
+        try {
+            $text = $this->textOf($message);
+        } catch (AiRequestFailed $failure) {
+            throw $failure->withUsage($inputTokens, $outputTokens, $model);
+        }
 
         return new AiTextResponse(
             text: $text,
             provider: $this->name(),
-            model: is_string($model) && $model !== '' ? $model : $this->model,
-            inputTokens: $this->inputTokensOf($message),
-            outputTokens: $message->usage->outputTokens ?? null,
+            model: $model,
+            inputTokens: $inputTokens,
+            outputTokens: $outputTokens,
             latencyMilliseconds: (int) round((hrtime(true) - $startedAt) / 1_000_000),
         );
     }
@@ -220,18 +241,83 @@ class AnthropicProvider implements AiTextProvider
         return $text;
     }
 
-    /** Everything that went in, cached or not. An absent count stays absent. */
-    protected function inputTokensOf(BetaMessage $message): ?int
+    /**
+     * Input and output billed for this request, across every attempt.
+     *
+     * @return array{int|null, int|null}
+     */
+    protected function billedTokensOf(BetaMessage $message): array
     {
-        $input = $message->usage->inputTokens ?? null;
+        $attempts = $this->declinedAttemptsBilled($message);
+
+        if (! $this->wasRefusedWithoutCharge($message)) {
+            $attempts[] = [$this->inputTokensOf($message->usage ?? null), $message->usage->outputTokens ?? null];
+        }
+
+        $input = array_filter(array_column($attempts, 0), is_int(...));
+        $output = array_filter(array_column($attempts, 1), is_int(...));
+
+        // An absent count stays absent.
+        return [
+            $input === [] ? null : array_sum($input),
+            $output === [] ? null : array_sum($output),
+        ];
+    }
+
+    /**
+     * The attempts that declined before another model answered.
+     *
+     * Only when a fallback model ran (`fallback_message`): otherwise the one
+     * `message` entry is the attempt the top-level `usage` already describes.
+     * Each hop has its `fallback` block, in the same order, naming why.
+     *
+     * @return list<array{int|null, int|null}>
+     */
+    protected function declinedAttemptsBilled(BetaMessage $message): array
+    {
+        $iterations = $message->usage->iterations ?? [];
+
+        if (array_filter($iterations, fn (object $entry): bool => $entry instanceof BetaFallbackMessageIterationUsage) === []) {
+            return [];
+        }
+
+        $hops = array_values(array_filter($message->content ?? [], fn (object $block): bool => $block instanceof BetaFallbackBlock));
+        $declined = array_values(array_filter($iterations, fn (object $entry): bool => $entry instanceof BetaMessageIterationUsage));
+        $billed = [];
+
+        foreach ($declined as $index => $entry) {
+            $category = isset($hops[$index]) ? ($hops[$index]->trigger->category ?? null) : null;
+
+            if (($entry->outputTokens ?? 0) > 0 || in_array($category, self::BILLED_REFUSAL_CATEGORIES, strict: true)) {
+                $billed[] = [$this->inputTokensOf($entry), $entry->outputTokens ?? null];
+            }
+        }
+
+        return $billed;
+    }
+
+    /** A refusal before any output, in a category that is not charged. */
+    protected function wasRefusedWithoutCharge(BetaMessage $message): bool
+    {
+        if (($message->stopReason ?? null) !== 'refusal' || ($message->usage->outputTokens ?? 0) > 0) {
+            return false;
+        }
+
+        return ! in_array($message->stopDetails->category ?? null, self::BILLED_REFUSAL_CATEGORIES, strict: true);
+    }
+
+    /** Everything that went into one attempt, cached or not. */
+    protected function inputTokensOf(BetaUsage|BetaMessageIterationUsage|null $usage): ?int
+    {
+        $input = $usage->inputTokens ?? null;
 
         if ($input === null) {
             return null;
         }
 
         return $input
-            + ($message->usage->cacheCreationInputTokens ?? 0)
-            + ($message->usage->cacheReadInputTokens ?? 0);
+            + ($usage->cacheCreationInputTokens ?? 0)
+            + ($usage->cacheReadInputTokens ?? 0);
     }
 
     /** Whether the transport gave up waiting, as opposed to never getting there. */
