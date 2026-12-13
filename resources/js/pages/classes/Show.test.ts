@@ -93,6 +93,17 @@ function baseProps() {
     };
 }
 
+function option(version_id: number, label: string) {
+    return {
+        version_id,
+        label,
+        group: 'same_year_subject' as 'same_year_subject' | 'same_year_other' | 'other_year_subject',
+        same_year: true,
+        same_subject: true,
+        is_current: false,
+    };
+}
+
 function mountPage(schoolClassOverrides: Record<string, unknown> = {}) {
     const props = baseProps();
     const wrapper = mount(Show, {
@@ -377,8 +388,9 @@ describe('classes/Show — arquivada e em preparação', () => {
                 ...props,
                 schoolClass: { ...props.schoolClass, profile_name: null },
                 availableProfiles: [
-                    { version_id: 5, label: 'Do ano', same_year: true },
-                    { version_id: 6, label: 'Antigo · 2025/2026', same_year: false },
+                    { ...option(5, 'Do ano'), group: 'same_year_subject', same_year: true, same_subject: true },
+                    { ...option(6, 'Outra disciplina'), group: 'same_year_other', same_year: true, same_subject: false },
+                    { ...option(7, 'Antigo · 2025/2026'), group: 'other_year_subject', same_year: false, same_subject: true },
                 ],
             },
         });
@@ -868,5 +880,145 @@ describe('classes/Show — marca «acompanhado/a»', () => {
         const wrapper = mountWith([student()]);
 
         expect(wrapper.find('[data-testid="accompanied-marker"]').exists()).toBe(false);
+    });
+});
+
+describe('classes/Show — mudar de perfil', () => {
+    const profile = { name: 'Perfil Teste', version_number: 2, scale_name: 'Percentagem (0 a 100)' };
+    const options = [
+        { ...option(10, 'Atual · Matemática · versão 2 · Percentagem (0 a 100)'), is_current: true },
+        { ...option(11, 'Rigoroso · Matemática · versão 1 · Escala 1 a 5') },
+        {
+            ...option(12, 'Francês · Francês · versão 1 · Escala 1 a 5'),
+            group: 'same_year_other' as const,
+            same_subject: false,
+        },
+        {
+            ...option(13, 'Antigo · Matemática · versão 1 · Escala 1 a 5 · 2025/2026'),
+            group: 'other_year_subject' as const,
+            same_year: false,
+        },
+    ];
+
+    function mountWith(overrides: Record<string, unknown> = {}, availableProfiles = options) {
+        const props = baseProps();
+        const wrapper = mount(Show, {
+            props: {
+                ...props,
+                availableProfiles,
+                schoolClass: { ...props.schoolClass, profile, can_apply_profile: true, ...overrides },
+            },
+        });
+
+        wrappers.push(wrapper);
+
+        return wrapper;
+    }
+
+    it('o titular vê «Mudar de perfil», com alvo de 44 px, e o seletor só abre ao clicar', async () => {
+        const wrapper = mountWith();
+        const button = wrapper.get('[data-testid="change-profile"] button');
+
+        expect(button.text()).toBe('Mudar de perfil');
+        expect(button.classes()).toContain('min-h-11');
+        expect(wrapper.find('[data-testid="change-profile"] select').exists()).toBe(false);
+
+        await button.trigger('click');
+
+        expect(wrapper.find('[data-testid="change-profile"] select').exists()).toBe(true);
+    });
+
+    it('sem can_apply_profile, numa turma arquivada ou sem outra opção, não mostra o botão', () => {
+        expect(mountWith({ can_apply_profile: false }).find('[data-testid="change-profile"]').exists()).toBe(false);
+        expect(mountWith({ archived: true }).find('[data-testid="change-profile"]').exists()).toBe(false);
+        expect(mountWith({}, [options[0]]).find('[data-testid="change-profile"]').exists()).toBe(false);
+        expect(mountWith({}, []).find('[data-testid="change-profile"]').exists()).toBe(false);
+    });
+
+    it('separa as opções em grupos e desativa a atual, marcada «(atual)»', async () => {
+        const wrapper = mountWith();
+
+        await wrapper.get('[data-testid="change-profile"] button').trigger('click');
+
+        const groups = wrapper.findAll('[data-testid="change-profile"] optgroup');
+
+        expect(groups.map((group) => group.attributes('label'))).toEqual([
+            'Este ano letivo — Matemática',
+            'Este ano letivo — outras disciplinas',
+            'Outros anos letivos — Matemática',
+        ]);
+
+        const current = wrapper.get('option[value="10"]');
+
+        expect(current.text()).toContain('(atual)');
+        expect(current.attributes('disabled')).toBeDefined();
+        expect(wrapper.get('option[value="11"]').attributes('disabled')).toBeUndefined();
+        expect(wrapper.get('option[value="11"]').text()).not.toContain('(atual)');
+        expect(wrapper.get('option[value="13"]').text()).toContain('2025/2026');
+    });
+
+    it('«Mudar» submete para a rota do perfil, sem escolha prévia', async () => {
+        const wrapper = mountWith();
+
+        await wrapper.get('[data-testid="change-profile"] button').trigger('click');
+
+        const form = mocks.forms[1];
+
+        expect(form.assessment_profile_version_id).toBeNull();
+        expect(wrapper.get('[data-testid="change-profile"] button[type="submit"]').attributes('disabled')).toBeDefined();
+
+        form.assessment_profile_version_id = 11;
+        await wrapper.get('[data-testid="change-profile"] form').trigger('submit');
+
+        expect((form.put as ReturnType<typeof vi.fn>).mock.calls[0][0]).toBe('/classes/class-1/profile');
+        expect(wrapper.text()).toContain('o passo seguinte mostra o impacto da mudança e pede um motivo antes de confirmar');
+    });
+
+    it('«Cancelar» fecha o formulário e limpa a escolha e os erros', async () => {
+        const wrapper = mountWith();
+
+        await wrapper.get('[data-testid="change-profile"] button').trigger('click');
+
+        const cancel = wrapper.findAll('[data-testid="change-profile"] button').find((button) => button.text() === 'Cancelar');
+
+        await cancel!.trigger('click');
+
+        expect(wrapper.find('[data-testid="change-profile"] select').exists()).toBe(false);
+        expect(wrapper.get('[data-testid="change-profile"] button').text()).toBe('Mudar de perfil');
+        expect((mocks.forms[1].reset as ReturnType<typeof vi.fn>)).toHaveBeenCalled();
+        expect((mocks.forms[1].clearErrors as ReturnType<typeof vi.fn>)).toHaveBeenCalled();
+    });
+
+    it('avisa, sem bloquear, quando o perfil escolhido é de outra disciplina', async () => {
+        const wrapper = mountWith();
+
+        await wrapper.get('[data-testid="change-profile"] button').trigger('click');
+
+        const form = mocks.forms[1];
+
+        expect(wrapper.find('[data-testid="other-subject-note"]').exists()).toBe(false);
+
+        form.assessment_profile_version_id = 12;
+        await wrapper.vm.$nextTick();
+
+        const note = wrapper.get('[data-testid="other-subject-note"]');
+
+        expect(note.text()).toContain('Este perfil é de outra disciplina, com outros domínios.');
+        expect(note.text()).toContain('domínios de Matemática');
+        expect(wrapper.get('[data-testid="change-profile"] button[type="submit"]').attributes('disabled')).toBeUndefined();
+
+        form.assessment_profile_version_id = 11;
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.find('[data-testid="other-subject-note"]').exists()).toBe(false);
+    });
+
+    it('numa turma sem perfil, o seletor de «Associar» usa os mesmos grupos', () => {
+        const wrapper = mountWith({ profile_name: null, profile: null }, options.map((o) => ({ ...o, is_current: false })));
+
+        expect(wrapper.findAll('select optgroup')).toHaveLength(3);
+        expect(wrapper.find('[data-testid="change-profile"]').exists()).toBe(false);
+        // Há perfis do ano E da disciplina em número diferente de um: nada vem escolhido.
+        expect(mocks.forms[1].assessment_profile_version_id).toBeNull();
     });
 });

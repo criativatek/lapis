@@ -2,14 +2,25 @@
 
 namespace Tests\Feature\Classes;
 
+use App\Models\AcademicYear;
 use App\Models\AssessmentProfile;
 use App\Models\AssessmentProfileVersion;
 use App\Models\AuditEvent;
 use App\Models\ClassProfileMigration;
+use App\Models\InstrumentType;
+use App\Models\ItemDomainAllocation;
 use App\Models\Organization;
 use App\Models\ProfileVersionStatus;
+use App\Models\Scale;
 use App\Models\SchoolClass;
+use App\Models\StudentItemScore;
+use App\Models\Subject;
 use App\Models\User;
+use App\Services\Assessment\ActivateProfileVersion;
+use App\Services\Assessment\InstrumentBuilder;
+use App\Services\Assessment\ProfileBuilder;
+use App\Services\Assessment\RecordScores;
+use App\Services\StudentEnrollmentService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\Test;
@@ -338,5 +349,264 @@ class ClassProfileUpdateTest extends TestCase
                 ->where('events', fn ($events) => collect($events)->contains(fn ($event) => $event['event'] === 'class.profile_migrated'
                     && $event['causer'] === $this->teacher->name
                     && $event['technical_access'] === false)));
+    }
+
+    /**
+     * Um perfil real (domínios e escala), ativo, de outra disciplina e/ou de
+     * outro ano letivo; com `$activate` a falso fica em preparação.
+     */
+    private function profileOf(Subject $subject, AcademicYear $year, string $name, bool $activate = true, string $scale = 'Escala 1 a 5'): AssessmentProfile
+    {
+        return $this->inTenant(function () use ($subject, $year, $name, $activate, $scale): AssessmentProfile {
+            $domains = $this->demoClass()->profileVersion->domains()->with('domain')->get()
+                ->map(fn ($profileDomain): array => ['name' => $profileDomain->domain->name, 'weight' => (float) $profileDomain->weight_percent])
+                ->values()->all();
+
+            $profile = app(ProfileBuilder::class)->create(
+                ['name' => $name, 'academic_year_id' => $year->id, 'subject_id' => $subject->id],
+                Scale::where('name', $scale)->firstOrFail()->id,
+                $domains,
+                ['7.º'],
+            );
+
+            if ($activate) {
+                app(ActivateProfileVersion::class)->activate($profile->refresh()->draftVersion(), $this->teacher);
+            }
+
+            return $profile->refresh();
+        });
+    }
+
+    private function otherSubject(string $name = 'Francês'): Subject
+    {
+        return $this->inTenant(fn (): Subject => Subject::factory()->recycle($this->teacher->personalOrganization())->create(['name' => $name]));
+    }
+
+    private function otherYear(string $label = '2025/2026'): AcademicYear
+    {
+        return $this->inTenant(fn (): AcademicYear => AcademicYear::factory()->recycle($this->teacher->personalOrganization())->create(['label' => $label]));
+    }
+
+    /** Uma turma sem alunos nem classificações, no mesmo ano e disciplina da turma demo, com o perfil dela. */
+    private function emptyClass(): SchoolClass
+    {
+        return $this->inTenant(function (): SchoolClass {
+            $source = $this->demoClass();
+            $class = SchoolClass::create([
+                'label' => '7.º Z',
+                'academic_year_id' => $source->academic_year_id,
+                'subject_id' => $source->subject_id,
+                'grade_level' => '7.º',
+                'status' => 'active',
+                'assessment_profile_version_id' => $source->assessment_profile_version_id,
+            ]);
+            $class->teachers()->attach($this->teacher, ['role' => 'owner']);
+
+            return $class;
+        });
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    private function offeredProfiles(SchoolClass $class): array
+    {
+        $options = [];
+        $this->actingAs($this->teacher)->get("/classes/{$class->ulid}")->assertOk()
+            ->assertInertia(function (Assert $page) use (&$options): void {
+                $options = $page->toArray()['props']['availableProfiles'];
+            });
+
+        return $options;
+    }
+
+    #[Test]
+    public function the_class_page_offers_the_profiles_of_its_year_of_any_subject_and_of_its_subject_in_other_years(): void
+    {
+        $class = $this->emptyClass();
+        $subject = $this->inTenant(fn () => $class->subject);
+        $french = $this->otherSubject();
+        $physics = $this->otherSubject('Física');
+        $current = $this->inTenant(fn () => $class->academicYear);
+        $previous = $this->otherYear();
+
+        $this->profileOf($subject, $current, 'rigoroso');
+        $this->profileOf($french, $current, 'beta');
+        $this->profileOf($physics, $current, 'Alfa');
+        $this->profileOf($subject, $previous, 'Antigo');
+        $this->profileOf($french, $previous, 'Alheio');
+        $archived = $this->profileOf($french, $current, 'Arquivado');
+        $this->inTenant(fn () => $archived->forceFill(['archived_at' => now()])->save());
+        $this->profileOf($french, $current, 'Em preparação', activate: false);
+
+        $options = $this->offeredProfiles($class);
+
+        $this->assertSame(
+            [
+                'same_year_subject' => collect([$this->inTenant(fn () => $class->profileVersion->profile->name), 'rigoroso'])->sortBy(fn (string $name) => mb_strtolower($name))->values()->all(),
+                'same_year_other' => ['Alfa', 'beta'],
+                'other_year_subject' => ['Antigo'],
+            ],
+            collect($options)->groupBy('group')->map(fn ($group) => $group->map(fn ($option) => explode(' · ', $option['label'])[0])->all())->all(),
+        );
+        // Os grupos vêm pela ordem: disciplina da turma, outras disciplinas, outros anos.
+        $this->assertSame(
+            ['same_year_subject', 'same_year_subject', 'same_year_other', 'same_year_other', 'other_year_subject'],
+            array_column($options, 'group'),
+        );
+    }
+
+    #[Test]
+    public function each_option_names_the_profile_subject_version_and_scale_and_the_year_when_it_is_not_the_class_year(): void
+    {
+        $class = $this->emptyClass();
+        $french = $this->otherSubject();
+        $this->profileOf($french, $this->inTenant(fn () => $class->academicYear), 'Oral');
+        $this->profileOf($this->inTenant(fn () => $class->subject), $this->otherYear(), 'Antigo');
+
+        $subjectName = $this->inTenant(fn () => $class->subject->name);
+        $labels = collect($this->offeredProfiles($class))->pluck('label', 'group')->all();
+
+        $this->assertSame('Oral · Francês · versão 1 · Escala 1 a 5', $labels['same_year_other']);
+        $this->assertSame("Antigo · {$subjectName} · versão 1 · Escala 1 a 5 · 2025/2026", $labels['other_year_subject']);
+
+        $current = collect($this->offeredProfiles($class))->firstWhere('is_current', true);
+        $this->assertSame($class->assessment_profile_version_id, $current['version_id']);
+        $this->assertSame('same_year_subject', $current['group']);
+        $this->assertCount(1, collect($this->offeredProfiles($class))->where('is_current', true));
+    }
+
+    #[Test]
+    public function a_class_on_an_old_version_does_not_mark_the_newer_version_of_its_profile_as_current(): void
+    {
+        ['class' => $class] = $this->percentageClassWithProposals();
+
+        $options = collect($this->offeredProfiles($class));
+
+        // A turma está na versão de percentagem; a atual do perfil é a de 1 a 5.
+        $this->assertContains($this->levelVersion->id, $options->pluck('version_id')->all());
+        $this->assertSame([], $options->where('is_current', true)->all());
+    }
+
+    #[Test]
+    public function a_class_without_classifications_switches_straight_to_a_profile_of_another_subject_with_an_audit_trail(): void
+    {
+        $class = $this->emptyClass();
+        $fromVersionId = $class->assessment_profile_version_id;
+        $target = $this->profileOf($this->otherSubject(), $this->inTenant(fn () => $class->academicYear), 'Oral');
+
+        $this->actingAs($this->teacher)
+            ->put("/classes/{$class->ulid}/profile", ['assessment_profile_version_id' => $target->current_version_id])
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($target->current_version_id, $this->classOnDatabase($class)->assessment_profile_version_id);
+
+        $event = $this->inTenant(fn () => AuditEvent::query()->where('event', 'class.updated')->latest('id')->firstOrFail());
+        $this->assertSame($fromVersionId, $event->properties['from_profile_version_id']);
+        $this->assertSame($target->current_version_id, $event->properties['to_profile_version_id']);
+
+        $this->actingAs($this->teacher)->get("/classes/{$class->ulid}")
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('schoolClass.profile_name', 'Oral')
+                ->where('schoolClass.profile.version_number', 1));
+    }
+
+    #[Test]
+    public function a_class_with_classifications_is_sent_to_the_migration_and_the_confirmed_decision_survives_a_profile_of_another_subject(): void
+    {
+        ['class' => $class] = $this->percentageClassWithProposals();
+        $target = $this->profileOf($this->otherSubject(), $this->inTenant(fn () => $class->academicYear), 'Oral');
+        $targetVersion = $this->inTenant(fn () => AssessmentProfileVersion::query()->findOrFail($target->current_version_id));
+        $before = $this->publishedRow($class);
+
+        $this->actingAs($this->teacher)
+            ->put("/classes/{$class->ulid}/profile", ['assessment_profile_version_id' => $targetVersion->id])
+            ->assertRedirect("/classes/{$class->ulid}/profile-migration?to={$targetVersion->ulid}");
+
+        // Nada mudou ainda.
+        $this->assertSame($this->percentageVersion->id, $this->classOnDatabase($class)->assessment_profile_version_id);
+
+        $this->get("/classes/{$class->ulid}/profile-migration?to={$targetVersion->ulid}")->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('classes/ProfileMigration'));
+
+        $this->post("/classes/{$class->ulid}/profile-migration", ['to_version' => $targetVersion->ulid])
+            ->assertSessionHasErrors('reason');
+        $this->assertSame($this->percentageVersion->id, $this->classOnDatabase($class)->assessment_profile_version_id);
+
+        $this->post("/classes/{$class->ulid}/profile-migration", ['to_version' => $targetVersion->ulid, 'reason' => 'Perfil de Francês também para esta turma.'])
+            ->assertRedirect("/classes/{$class->ulid}");
+
+        $this->assertSame($targetVersion->id, $this->classOnDatabase($class)->assessment_profile_version_id);
+        $migration = $this->inTenant(fn () => ClassProfileMigration::query()->sole());
+        $this->assertSame('Perfil de Francês também para esta turma.', $migration->reason);
+        $this->assertSame($targetVersion->id, $migration->to_version_id);
+        // A classificação confirmada mantém estado e valor finais.
+        $this->assertEquals($before, $this->publishedRow($class));
+
+        $this->get("/classes/{$class->ulid}")
+            ->assertInertia(fn (Assert $page) => $page->where('schoolClass.profile_name', 'Oral'));
+    }
+
+    #[Test]
+    public function an_archived_class_refuses_to_change_profile(): void
+    {
+        $class = $this->emptyClass();
+        $fromVersionId = $class->assessment_profile_version_id;
+        $target = $this->profileOf($this->otherSubject(), $this->inTenant(fn () => $class->academicYear), 'Oral');
+        $this->inTenant(fn () => SchoolClass::whereKey($class->id)->firstOrFail()->forceFill(['archived_at' => now()])->save());
+
+        $this->actingAs($this->teacher)
+            ->put("/classes/{$class->ulid}/profile", ['assessment_profile_version_id' => $target->current_version_id])
+            ->assertForbidden();
+
+        $this->assertSame($fromVersionId, $this->classOnDatabase($class)->assessment_profile_version_id);
+    }
+
+    #[Test]
+    public function switching_without_classifications_to_another_subjects_profile_and_back_keeps_every_allocation_and_score(): void
+    {
+        $class = $this->emptyClass();
+        $originalVersionId = $class->assessment_profile_version_id;
+        $target = $this->profileOf($this->otherSubject(), $this->inTenant(fn () => $class->academicYear), 'Oral');
+
+        $domainIds = $this->inTenant(fn () => $class->profileVersion->domains()->with('domain')->get()->map(fn ($profileDomain): int => (int) $profileDomain->domain->id)->values()->all());
+        $instrument = $this->inTenant(function () use ($class, $domainIds): mixed {
+            $enrollment = app(StudentEnrollmentService::class)->enrollNew($class, ['name' => 'Aluno Fictício', 'class_number' => 1, 'enrolled_on' => '2026-09-14']);
+            $instrument = app(InstrumentBuilder::class)->create($class, [
+                'academic_period_id' => $class->academicYear->periods()->orderBy('sequence')->firstOrFail()->id,
+                'instrument_type_id' => InstrumentType::query()->firstOrFail()->id,
+                'title' => 'Ficha 1',
+                'applied_on' => '2026-10-15',
+                'status' => 'in_correction',
+                'counts_toward_classification' => true,
+                'purpose' => 'summative',
+                'total_points' => 10,
+                'allow_bonus' => false,
+            ], [['code' => 'Q1', 'label' => 'Questão', 'points_possible' => 10, 'domains' => [['domain_id' => $domainIds[0], 'allocation_percent' => 100]]]]);
+            $item = $instrument->items()->firstOrFail();
+            app(RecordScores::class)->save($instrument, [['enrollment_id' => $enrollment->id, 'instrument_item_id' => $item->id, 'result_state' => 'assessed', 'points_earned' => 7]], $this->teacher);
+
+            return $instrument;
+        });
+
+        $snapshot = fn (): array => $this->inTenant(fn (): array => [
+            ItemDomainAllocation::query()->orderBy('id')->get(['instrument_item_id', 'domain_id', 'allocation_percent'])->toArray(),
+            StudentItemScore::query()->orderBy('id')->get(['instrument_item_id', 'enrollment_id', 'result_state', 'points_earned'])->toArray(),
+        ]);
+        $before = $snapshot();
+        $this->assertNotEmpty($before[0]);
+        $this->assertNotEmpty($before[1]);
+
+        $this->actingAs($this->teacher)
+            ->put("/classes/{$class->ulid}/profile", ['assessment_profile_version_id' => $target->current_version_id])
+            ->assertSessionHasNoErrors();
+        $this->assertSame($target->current_version_id, $this->classOnDatabase($class)->assessment_profile_version_id);
+        $this->assertEquals($before, $snapshot());
+
+        $this->put("/classes/{$class->ulid}/profile", ['assessment_profile_version_id' => $originalVersionId])->assertSessionHasNoErrors();
+        $this->assertSame($originalVersionId, $this->classOnDatabase($class)->assessment_profile_version_id);
+        $this->assertEquals($before, $snapshot());
+        $this->assertNotNull($instrument);
     }
 }
