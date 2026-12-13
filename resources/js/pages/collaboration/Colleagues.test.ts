@@ -40,8 +40,12 @@ vi.mock('@inertiajs/vue3', () => ({
     },
 }));
 
+const NOTICE =
+    'Comunique apenas os dados necessários, a profissionais autorizados a intervir no percurso do aluno, e de acordo com as regras e instruções da sua escola.';
+
 function props(overrides: Partial<Props> = {}): Props {
     return {
+        dataNotice: NOTICE,
         canInvite: true,
         canAccept: true,
         verified: true,
@@ -223,5 +227,40 @@ describe('collaboration/Colleagues', () => {
                 wrapper.get(`[data-testid="${selector}"]`).classes(),
             ).toContain('min-h-11');
         }
+    });
+
+    it('shows the minimisation sentence in the help text and in the invitation, and lets a received invitation be reported', () => {
+        const wrapper = mount(Colleagues, { props: props() });
+
+        expect(
+            wrapper
+                .get('[data-testid="personal-collaboration-data-notice"]')
+                .text(),
+        ).toBe(NOTICE);
+        expect(wrapper.get('[data-testid="invite-data-notice"]').text()).toBe(
+            NOTICE,
+        );
+
+        const invitation = wrapper.get('[data-testid="received-invitation"]');
+        expect(
+            invitation.find('[data-testid="abuse-report-open"]').exists(),
+        ).toBe(true);
+        // Sem caixa de confirmação nova: convidar continua a ser um só gesto.
+        expect(wrapper.find('[data-testid="invite"] input[type="checkbox"]').exists()).toBe(false);
+    });
+
+    it('keeps the help text for an account that cannot invite', () => {
+        const wrapper = mount(Colleagues, {
+            props: props({ canInvite: false }),
+        });
+
+        expect(
+            wrapper
+                .get('[data-testid="personal-collaboration-data-notice"]')
+                .text(),
+        ).toBe(NOTICE);
+        expect(wrapper.find('[data-testid="invite-data-notice"]').exists()).toBe(
+            false,
+        );
     });
 });

@@ -196,4 +196,38 @@ describe('collaboration/Request — pedido direto entre contas pessoais', () => 
             expect.anything(),
         );
     });
+
+    it('shows the minimisation sentence and the report action only on a direct request', async () => {
+        const personal = {
+            dataNotice: 'Comunique apenas os dados necessários.',
+            reportEndpoint: '/colaboracao/diretos/dir-1/denunciar',
+        };
+        const wrapper = mount(Request, {
+            props: { request: detail(), area: { organization: false }, personal },
+        });
+
+        expect(
+            wrapper
+                .get('[data-testid="personal-collaboration-data-notice"]')
+                .text(),
+        ).toBe('Comunique apenas os dados necessários.');
+
+        await wrapper.get('[data-testid="abuse-report-open"]').trigger('click');
+        await wrapper.get('[data-testid="abuse-report-note"]').setValue('Pedidos repetidos.');
+        await wrapper.get('[data-testid="abuse-report-form"]').trigger('submit');
+
+        const report = mocks.forms.find((form) => 'note' in form && !('action' in form));
+        expect(report?.post).toHaveBeenCalledWith(
+            '/colaboracao/diretos/dir-1/denunciar',
+            expect.anything(),
+        );
+
+        const internal = mount(Request, {
+            props: { request: detail({ direct: false }), area: { organization: false } },
+        });
+        expect(internal.find('[data-testid="abuse-report"]').exists()).toBe(false);
+        expect(
+            internal.find('[data-testid="personal-collaboration-data-notice"]').exists(),
+        ).toBe(false);
+    });
 });

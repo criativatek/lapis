@@ -53,6 +53,9 @@ vi.mock('@inertiajs/vue3', () => ({
     },
 }));
 
+const NOTICE =
+    'Comunique apenas os dados necessários, a profissionais autorizados a intervir no percurso do aluno, e de acordo com as regras e instruções da sua escola.';
+
 function props(overrides: Partial<Props> = {}): Props {
     return {
         relationships: [
@@ -87,6 +90,7 @@ function props(overrides: Partial<Props> = {}): Props {
             },
         ],
         institution: null,
+        dataNotice: NOTICE,
         ...overrides,
     };
 }
@@ -194,5 +198,15 @@ describe('collaboration/DirectRequestForm', () => {
         expect(
             wrapper.find('[data-testid="direct-request-form"]').exists(),
         ).toBe(false);
+    });
+
+    it('shows the minimisation sentence before sending, without a new confirmation box', () => {
+        const wrapper = mount(DirectRequestForm, { props: props() });
+        const form = wrapper.get('[data-testid="direct-request-form"]');
+
+        expect(
+            form.get('[data-testid="personal-collaboration-data-notice"]').text(),
+        ).toBe(NOTICE);
+        expect(form.find('input[type="checkbox"]').exists()).toBe(false);
     });
 });
