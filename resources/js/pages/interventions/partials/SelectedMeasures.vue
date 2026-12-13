@@ -68,6 +68,10 @@ const cards = computed(() =>
 
                 <div class="min-w-0 flex-1 space-y-1">
                     <p class="text-sm leading-snug break-words">{{ card.label }}</p>
+                    <!-- Grupo e referência legal (contributo 3), quando a opção os tem. -->
+                    <p v-if="card.shortCitation" class="text-xs break-words text-muted-foreground" data-testid="selected-citation">
+                        {{ card.groupLabel }} · {{ card.shortCitation }}
+                    </p>
                     <p class="flex flex-wrap items-center gap-1.5">
                         <span class="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{{ card.familyLabel }}</span>
                         <span v-if="card.levelLabel" class="rounded-full px-2 py-0.5 text-xs" :class="card.toneClasses">

@@ -42,6 +42,8 @@
  * campos é inventado aqui, e nenhum componente os lê directamente.
  */
 
+import type { ReferenceParts } from '@/lib/measureReferences';
+import { compareReferences, parseReferenceQuery, referencesMatch, wordsMatch } from '@/lib/measureReferences';
 import type { QualitativeTone } from '@/lib/qualitativeTone';
 import { qualitativeToneClasses } from '@/lib/qualitativeTone';
 
@@ -87,6 +89,22 @@ export type CatalogueType = {
     legal_mapping: LegalMapping | null;
     /** O contrato canónico. Ver o cabeçalho deste ficheiro. */
     presentation?: PresentationMetadata;
+    /**
+     * OS CINCO GRUPOS (contributo 3), lidos pelo servidor (`MeasureCatalogue`):
+     * `type` é um tipo pedagógico; `measure`/`adaptation` uma medida ou adaptação
+     * que a lei nomeia e nenhum tipo representa (valor `measure:…`/`adaptation:…`).
+     */
+    kind?: 'type' | 'measure' | 'adaptation';
+    group?: string;
+    group_label?: string;
+    group_order?: number;
+    /** A designação na redação da lei, quando a opção é uma medida ou adaptação legal. */
+    legal_label?: string | null;
+    short_citation?: string | null;
+    references?: ReferenceParts[];
+    description?: string | null;
+    /** A posição nos atalhos (1, 2, 3) das três adaptações mais usadas. */
+    shortcut?: number | null;
 };
 
 /**
@@ -241,6 +259,14 @@ export type PresentedType = {
     isSuggestedLevel: boolean;
     toneClasses: string;
     requiresDescription: boolean;
+    group: string;
+    groupLabel: string;
+    groupOrder: number;
+    legalLabel: string | null;
+    shortCitation: string | null;
+    references: ReferenceParts[];
+    description: string | null;
+    shortcut: number | null;
 };
 
 export function presentType(type: CatalogueType): PresentedType {
@@ -287,7 +313,62 @@ export function presentType(type: CatalogueType): PresentedType {
         isSuggestedLevel: type.legal_mapping?.mode === 'contextual',
         toneClasses: toneClassesFor(family, level),
         requiresDescription: type.requires_description,
+        group: type.group ?? family,
+        groupLabel: type.group_label ?? type.family_label ?? FAMILY_LABELS[family],
+        groupOrder: type.group_order ?? MEASURE_FAMILY_ORDER.indexOf(family),
+        legalLabel: type.legal_label ?? null,
+        shortCitation: type.short_citation ?? null,
+        references: type.references ?? [],
+        description: type.description ?? null,
+        shortcut: type.shortcut ?? null,
     };
+}
+
+export type PresentedLegalGroup = {
+    group: string;
+    label: string;
+    types: PresentedType[];
+};
+
+/**
+ * O CATÁLOGO NOS CINCO GRUPOS — universais, seletivas, adicionais, adaptações ao
+ * processo de avaliação e outras acomodações e estratégias —, pela ordem que o
+ * servidor dá a cada grupo e, dentro de um grupo legal, pela ordem da lei (número
+ * e alínea da referência). Sem referência, a ordem do catálogo.
+ */
+export function groupByLegalGroup(types: CatalogueType[]): PresentedLegalGroup[] {
+    const groups = new Map<string, PresentedLegalGroup & { order: number }>();
+
+    types.forEach((type) => {
+        const presented = presentType(type);
+        let group = groups.get(presented.group);
+
+        if (!group) {
+            group = { group: presented.group, label: presented.groupLabel, types: [], order: presented.groupOrder };
+            groups.set(presented.group, group);
+        }
+
+        group.types.push(presented);
+    });
+
+    return [...groups.values()]
+        .sort((a, b) => a.order - b.order)
+        .map(({ group, label, types: members }) => ({
+            group,
+            label,
+            types: members
+                .map((type, index) => ({ type, index }))
+                .sort((a, b) => compareReferences(a.type.references[0], b.type.references[0]) || a.index - b.index)
+                .map(({ type }) => type),
+        }));
+}
+
+/** As opções marcadas como atalho, pela ordem do atalho. */
+export function shortcutsOf(types: CatalogueType[]): PresentedType[] {
+    return types
+        .map(presentType)
+        .filter((type) => type.shortcut !== null)
+        .sort((a, b) => (a.shortcut ?? 0) - (b.shortcut ?? 0));
 }
 
 export type PresentedFamilyGroup = {
@@ -354,18 +435,21 @@ export function matchesSearch(type: PresentedType, needle: string): boolean {
         return true;
     }
 
-    const haystack = fold(`${type.label} ${type.familyLabel} ${type.contextLabel} ${type.levelLabel ?? ''}`);
+    // Por descrição OU pela referência que se lê num relatório: «art. 28»,
+    // «10», «al. c», «leitura» (contributo 3).
+    const query = parseReferenceQuery(trimmed);
+    const haystack = [
+        type.label,
+        type.legalLabel ?? '',
+        type.description ?? '',
+        type.groupLabel,
+        type.familyLabel,
+        type.contextLabel,
+        type.levelLabel ?? '',
+        ...type.references.map((reference) => reference.short_citation ?? ''),
+    ].join(' ');
 
-    return fold(trimmed)
-        .split(/\s+/)
-        .every((word) => haystack.includes(word));
-}
-
-function fold(value: string): string {
-    return value
-        .toLocaleLowerCase('pt-PT')
-        .normalize('NFD')
-        .replace(/[̀-ͯ]/g, '');
+    return referencesMatch(type.references, query) && wordsMatch(haystack, query);
 }
 
 /** Uma intervenção já registada, vista pelo resumo. Só os campos que lê. */

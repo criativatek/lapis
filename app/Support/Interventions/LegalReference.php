@@ -55,7 +55,42 @@ final readonly class LegalReference
     }
 
     /**
-     * @return array{article: string, number: ?string, subparagraph: ?string, designation: string, citation: string, status: string, superseded_by: ?string}
+     * The citation as a teacher reads it in a technical-pedagogical report,
+     * e.g. «art. 10.º, n.º 4, al. b)» — the form a search for «art. 10» or
+     * «al. b)» has to find, and the one every screen shows beside a measure.
+     */
+    public function shortCitation(): string
+    {
+        $parts = [__('art.').' '.$this->article];
+
+        if ($this->number !== null) {
+            $parts[] = __('n.º').' '.$this->number;
+        }
+
+        if ($this->subparagraph !== null) {
+            $parts[] = __('al.').' '.$this->subparagraph;
+        }
+
+        return implode(', ', $parts);
+    }
+
+    /**
+     * The parts, bare — «10», «4», «b» — for a search that matches a reference
+     * by its structure rather than by its spelling.
+     *
+     * @return array{article: string, number: ?string, subparagraph: ?string}
+     */
+    public function parts(): array
+    {
+        return [
+            'article' => rtrim($this->article, '.º'),
+            'number' => $this->number,
+            'subparagraph' => $this->subparagraph === null ? null : rtrim($this->subparagraph, ')'),
+        ];
+    }
+
+    /**
+     * @return array{article: string, number: ?string, subparagraph: ?string, designation: string, citation: string, short_citation: string, status: string, superseded_by: ?string}
      */
     public function toPayload(): array
     {
@@ -65,6 +100,7 @@ final readonly class LegalReference
             'subparagraph' => $this->subparagraph,
             'designation' => $this->designation,
             'citation' => $this->citation(),
+            'short_citation' => $this->shortCitation(),
             'status' => $this->status->value,
             'superseded_by' => $this->supersededBy,
         ];

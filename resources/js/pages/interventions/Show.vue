@@ -5,12 +5,14 @@ import { CalendarClock, CheckCircle2, ChevronDown, FileText, Pencil, Trash2 } fr
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
+import MeasureReferenceLine from '@/components/interventions/MeasureReferenceLine.vue';
 import { Button } from '@/components/ui/button';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import type { CatalogueType as InterventionType } from '@/lib/interventionPresentation';
 import { boundaryNotice, frameworkForDate, reconcileAcrossVersions } from '@/lib/legalFrameworkVersions';
 import type { FrameworkVersion } from '@/lib/legalFrameworkVersions';
+import type { MeasureReference } from '@/lib/measureReferences';
 import { statusToneClasses } from '@/lib/statusTone';
 import AccompanimentMeasuresGroup from './partials/AccompanimentMeasuresGroup.vue';
 import type { AccompanimentMeasureRow } from './partials/AccompanimentMeasuresGroup.vue';
@@ -116,6 +118,8 @@ type Intervention = {
         source_label: string | null;
     } | null;
     support_measures: { ulid: string; level: string; level_label: string; code: string; code_label: string; source: string | null; citation?: string | null; current_status_label?: string | null }[];
+    /** «Grupo · designação · referência» de cada medida e adaptação, na redação da data do registo. */
+    legal_references?: MeasureReference[];
     reviews: Review[];
     /**
      * Só numa medida ANCORADA NO ALUNO, num acompanhamento (E13, incremento F): o
@@ -152,6 +156,16 @@ type Anchor = {
     professionals: { id: number; name: string }[];
 };
 
+/** Uma adaptação ao processo de avaliação como o enquadramento a oferece (grupo e referência do servidor). */
+type AdaptationOption = {
+    value: string;
+    label: string;
+    group?: string;
+    group_label?: string;
+    short_citation?: string | null;
+    shortcut?: number | null;
+};
+
 type TargetType = 'student' | 'group' | 'class';
 type DomainRelation = 'none' | 'specific' | 'all';
 type LegalFraming = 'auto' | 'manual' | 'none' | null;
@@ -180,8 +194,18 @@ const props = defineProps<{
     contexts: { value: string; label: string }[];
     domainRelations: { value: string; label: string }[];
     targetTypes: { value: string; label: string }[];
-    supportMeasureLevels: { value: string; label: string; measures: { value: string; label: string; article?: string | null; citation?: string | null; designation?: string | null }[] }[];
-    evaluationAdaptations: { value: string; label: string }[];
+    supportMeasureLevels: {
+        value: string;
+        label: string;
+        group_label?: string;
+        measures: { value: string; label: string; article?: string | null; citation?: string | null; short_citation?: string | null; designation?: string | null }[];
+    }[];
+    evaluationAdaptations: AdaptationOption[];
+    /**
+     * O que a lei nomeia e nenhum tipo pedagógico representa — medidas e adaptações
+     * escolhidas pelo nome (`measure:…`, `adaptation:…`), nos cinco grupos.
+     */
+    catalogueEntries?: InterventionType[];
     /** The version of the law this page is speaking in, or null where none applies. */
     legalFramework?: {
         code: string;
@@ -196,7 +220,7 @@ const props = defineProps<{
      * sua janela de datas e as suas listas. O formulário oferece a da data de
      * início escolhida — nunca só a de hoje.
      */
-    legalFrameworkVersions?: (FrameworkVersion & { types: InterventionType[] })[];
+    legalFrameworkVersions?: (FrameworkVersion & { types: InterventionType[]; entries?: InterventionType[] })[];
     effectivenessOptions: { value: string; label: string; short_label: string }[];
     implementationOptions: { value: string; label: string }[];
     adequacyOptions: { value: string; label: string }[];
@@ -382,8 +406,42 @@ const form = useForm<FormData>({
  */
 const activeVersion = computed(() => frameworkForDate(props.legalFrameworkVersions ?? [], form.started_on));
 const activeTypes = computed<InterventionType[]>(() => activeVersion.value?.types ?? props.types);
+const activeEntries = computed<InterventionType[]>(() => activeVersion.value?.entries ?? props.catalogueEntries ?? []);
+/**
+ * O QUE SE ESCOLHE: os tipos pedagógicos e, ao registar, as entradas das medidas e
+ * adaptações que a lei nomeia sem tipo próprio. Ao editar, só os tipos — uma
+ * entrada é a forma de criar, e o registo que dela nasceu edita-se como «Outro»
+ * com o seu enquadramento.
+ */
+const chooserTypes = computed<InterventionType[]>(() => (editingUlid.value ? activeTypes.value : [...activeTypes.value, ...activeEntries.value]));
 const activeMeasureLevels = computed(() => activeVersion.value?.supportMeasureLevels ?? props.supportMeasureLevels);
-const activeAdaptations = computed(() => activeVersion.value?.evaluationAdaptations ?? props.evaluationAdaptations);
+const activeAdaptations = computed<AdaptationOption[]>(() => activeVersion.value?.evaluationAdaptations ?? props.evaluationAdaptations);
+/** As adaptações em grupos (art. 28.º; outras), pela ordem do servidor. */
+const adaptationGroups = computed(() => {
+    const groups: { label: string; options: AdaptationOption[] }[] = [];
+
+    for (const option of activeAdaptations.value) {
+        const label = option.group_label ?? '';
+        let group = groups.find((candidate) => candidate.label === label);
+
+        if (!group) {
+            group = { label, options: [] };
+            groups.push(group);
+        }
+
+        group.options.push(option);
+    }
+
+    return groups;
+});
+const adaptationShortcuts = computed(() =>
+    activeAdaptations.value.filter((option) => option.shortcut != null).sort((a, b) => (a.shortcut ?? 0) - (b.shortcut ?? 0)),
+);
+
+function chooseAdaptationShortcut(value: string): void {
+    form.evaluation_adaptation_code = form.evaluation_adaptation_code === value ? null : value;
+    markFramingManual();
+}
 const activeFramework = computed(() => activeVersion.value ?? props.legalFramework ?? null);
 
 /** Diz o que mudou quando a data passa de uma redação da lei para outra. */
@@ -426,7 +484,19 @@ watch(activeVersion, (next) => {
     form.support_measures = reconciled.kept;
     form.support_measure_code = reconciled.pendingCode;
     form.evaluation_adaptation_code = reconciled.adaptation;
-    frameworkNotice.value = boundaryNotice(next, [...new Set(removed)].map(labelOf));
+
+    // Uma ENTRADA escolhida pelo nome (`measure:…`) que a nova redação não nomeia sai da
+    // escolha, e diz-se qual — como as medidas do enquadramento.
+    const offered = new Set([...(next.types ?? props.types), ...(next.entries ?? [])].map((type) => type.value));
+    const previous = [...(props.legalFrameworkVersions ?? []).flatMap((version) => [...version.types, ...(version.entries ?? [])])];
+    const dropped = form.intervention_types.filter((value) => !offered.has(value));
+
+    if (!editingUlid.value && dropped.length > 0) {
+        form.intervention_types = form.intervention_types.filter((value) => offered.has(value));
+    }
+
+    const droppedLabels = editingUlid.value ? [] : dropped.map((value) => previous.find((type) => type.value === value)?.label ?? value);
+    frameworkNotice.value = boundaryNotice(next, [...new Set([...removed.map(labelOf), ...droppedLabels])]);
 });
 
 const typeGroups = computed(() => {
@@ -493,7 +563,7 @@ function chooseStrategy(entry: LibraryEntry): void {
 }
 
 const editingUlid = ref<string | null>(null);
-const selectedType = computed(() => activeTypes.value.find((type) => type.value === (editingUlid.value ? form.intervention_type : form.intervention_types[0])) ?? null);
+const selectedType = computed(() => chooserTypes.value.find((type) => type.value === (editingUlid.value ? form.intervention_type : form.intervention_types[0])) ?? null);
 
 /**
  * TODAS as medidas que este formulário vai gravar — não só a primeira.
@@ -507,11 +577,17 @@ const selectedTypes = computed<InterventionType[]>(() => {
     const values = editingUlid.value ? (form.intervention_type ? [form.intervention_type] : []) : form.intervention_types;
 
     return values
-        .map((value) => activeTypes.value.find((type) => type.value === value))
+        .map((value) => chooserTypes.value.find((type) => type.value === value))
         .filter((type): type is InterventionType => type !== undefined);
 });
 
-const requiresDescription = computed(() => selectedTypes.value.some((type) => type.requires_description));
+/**
+ * «Outro» pede descrição — a não ser que o registo seja ele próprio uma medida ou
+ * adaptação nomeada (escolhida pelo nome, ou «Adicionar medida» da Caracterização):
+ * a designação já diz o que é. O servidor decide o mesmo (`framesItself`).
+ */
+const framesItself = computed(() => form.legal_framing !== 'none' && (form.support_measures.length > 0 || form.evaluation_adaptation_code !== null));
+const requiresDescription = computed(() => selectedTypes.value.some((type) => type.requires_description) && !(editingUlid.value && framesItself.value));
 const selectedMapping = computed(() => selectedType.value?.legal_mapping ?? null);
 /**
  * THE LEVEL IS DERIVED, NEVER CHOSEN.
@@ -1160,6 +1236,18 @@ function when(date: string): string {
     return new Date(date).toLocaleDateString('pt-PT', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
+/** As referências legais do registo (medidas e adaptações), sem a linha neutra do tipo. */
+function legalReferencesOf(intervention: Intervention): MeasureReference[] {
+    return (intervention.legal_references ?? []).filter((reference) => reference.kind === 'measure' || reference.kind === 'adaptation');
+}
+
+/** O que o professor escreveu para ESTE aluno — a concretização, à parte da medida legal. */
+function hasConcretisation(intervention: Intervention): boolean {
+    return [intervention.motive, intervention.objective, intervention.tracking_indicator, intervention.description, intervention.class_guidance, intervention.application_context].some(
+        (value) => typeof value === 'string' && value.trim() !== '',
+    );
+}
+
 function framingLabel(intervention: Intervention): string {
     const framing = intervention.legal_framing;
 
@@ -1325,7 +1413,7 @@ function clearFilters(): void {
                 </legend>
 
                 <SelectedMeasures
-                    :types="activeTypes"
+                    :types="chooserTypes"
                     :selected="pickerSelection"
                     :removable="!editingUlid"
                     @remove="removeSelectedType"
@@ -1338,7 +1426,7 @@ function clearFilters(): void {
 
                     <MeasurePicker
                         v-model="pickerSelection"
-                        :types="activeTypes"
+                        :types="chooserTypes"
                         :multiple="!editingUlid"
                         :max="editingUlid ? undefined : 10"
                     />
@@ -1731,15 +1819,35 @@ function clearFilters(): void {
                             <span>{{ selectedMapping?.evaluation_adaptation_label }}</span>
                             <button type="button" class="inline-flex min-h-11 items-center text-xs text-primary hover:underline" @click="editAdaptation">Alterar adaptação</button>
                         </div>
-                        <select
-                            v-else
-                            v-model="form.evaluation_adaptation_code"
-                            class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm sm:max-w-sm"
-                            @change="markFramingManual"
-                        >
-                            <option :value="null">Não especificada</option>
-                            <option v-for="adaptation in activeAdaptations" :key="adaptation.value" :value="adaptation.value">{{ adaptation.label }}</option>
-                        </select>
+                        <div v-else class="space-y-2">
+                            <!-- Atalhos: marcam a MESMA opção da lista completa, que segue por baixo pela ordem da lei. -->
+                            <div v-if="adaptationShortcuts.length > 0" class="flex flex-wrap gap-1.5" role="group" aria-label="Adaptações mais usadas" data-testid="adaptation-shortcuts">
+                                <button
+                                    v-for="shortcut in adaptationShortcuts"
+                                    :key="shortcut.value"
+                                    type="button"
+                                    class="inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1.5 text-left text-xs focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                    :class="form.evaluation_adaptation_code === shortcut.value ? 'border-primary bg-primary/10 font-medium' : 'border-border hover:bg-muted/40'"
+                                    :aria-pressed="form.evaluation_adaptation_code === shortcut.value"
+                                    @click="chooseAdaptationShortcut(shortcut.value)"
+                                >
+                                    {{ shortcut.label }}<span v-if="shortcut.short_citation" class="text-muted-foreground"> · {{ shortcut.short_citation }}</span>
+                                </button>
+                            </div>
+                            <select
+                                v-model="form.evaluation_adaptation_code"
+                                class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm sm:max-w-xl"
+                                aria-label="Adaptação no processo de avaliação"
+                                @change="markFramingManual"
+                            >
+                                <option :value="null">Não especificada</option>
+                                <optgroup v-for="group in adaptationGroups" :key="group.label" :label="group.label">
+                                    <option v-for="adaptation in group.options" :key="adaptation.value" :value="adaptation.value">
+                                        {{ adaptation.short_citation ? `${adaptation.label} — ${adaptation.short_citation}` : adaptation.label }}
+                                    </option>
+                                </optgroup>
+                            </select>
+                        </div>
                     </div>
                     <button v-else type="button" class="block min-h-11 text-xs text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none" @click="openManualAdaptation">
                         + Associar adaptação no processo de avaliação
@@ -1759,8 +1867,10 @@ function clearFilters(): void {
                             <span class="mb-1 block text-xs text-muted-foreground">Medida</span>
                             <select v-model="form.support_measure_code" class="min-h-11 w-full rounded-md border border-border bg-background px-2 py-1.5" @change="markFramingManual">
                                 <option :value="null">Não especificada</option>
-                                <optgroup v-for="level in activeMeasureLevels" :key="level.value" :label="level.label">
-                                    <option v-for="measure in level.measures" :key="measure.value" :value="measure.value">{{ measure.label }}</option>
+                                <optgroup v-for="level in activeMeasureLevels" :key="level.value" :label="level.group_label ?? level.label">
+                                    <option v-for="measure in level.measures" :key="measure.value" :value="measure.value">
+                                        {{ measure.short_citation ? `${measure.label} — ${measure.short_citation}` : measure.label }}
+                                    </option>
                                 </optgroup>
                             </select>
                             <p v-if="selectedMeasureLevel" class="mt-1 text-xs text-muted-foreground">{{ selectedMeasureLevel.label }}<span v-if="activeFramework"> · {{ activeFramework.title }}<template v-if="'wording' in activeFramework && activeFramework.wording"> ({{ activeFramework.wording }})</template></span></p>
@@ -1923,6 +2033,14 @@ function clearFilters(): void {
                                 {{ when(intervention.started_on) }}<template v-if="intervention.creator_name"> · Registada por {{ intervention.creator_name }}</template>
                             </span>
                         </div>
+                        <!-- A MEDIDA LEGAL: grupo · designação · referência, na redação da data
+                             do registo (contributo 3). Separada do que se escreveu para o aluno. -->
+                        <div v-if="legalReferencesOf(intervention).length > 0" class="mt-2 space-y-1 rounded-md bg-muted/30 px-2.5 py-2 text-sm" data-testid="legal-references">
+                            <MeasureReferenceLine v-for="reference in legalReferencesOf(intervention)" :key="`${reference.kind}-${reference.label}`" :reference="reference" />
+                        </div>
+                        <p v-if="hasConcretisation(intervention)" class="mt-2 text-xs font-medium tracking-wide text-muted-foreground uppercase" data-testid="concretisation-heading">
+                            Concretização para o aluno
+                        </p>
                         <!-- PORQUÊ e PARA QUÊ, quando o professor os registou.
                              Uma intervenção antiga não tem nenhum dos dois e não
                              mostra nenhum — nunca «objetivo geral» (§4). -->
@@ -1971,7 +2089,7 @@ function clearFilters(): void {
                                 Vigência terminada — rever
                             </span>
                             <span v-if="intervention.expected_end_on" class="inline-flex items-center gap-1">Vigência até {{ when(intervention.expected_end_on) }}</span>
-                            <span v-if="intervention.legal_framing" class="rounded-full bg-accent px-2 py-0.5 text-accent-foreground">{{ framingLabel(intervention) }}</span>
+                            <span v-if="intervention.legal_framing && legalReferencesOf(intervention).length === 0" class="rounded-full bg-accent px-2 py-0.5 text-accent-foreground">{{ framingLabel(intervention) }}</span>
                             <span v-if="intervention.legal_framework_wording" class="text-muted-foreground" data-testid="legal-wording">{{ intervention.legal_framework_wording }}</span>
                             <span v-for="measure in intervention.support_measures.filter((candidate) => candidate.current_status_label)" :key="measure.ulid" class="text-muted-foreground">{{ measure.code_label }}: {{ measure.current_status_label?.toLowerCase() }} no regime em vigor</span>
                             <span v-if="intervention.created_batch_ulid" class="rounded-full bg-muted px-2 py-0.5">Registada em conjunto</span>

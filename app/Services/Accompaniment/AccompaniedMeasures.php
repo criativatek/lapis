@@ -10,6 +10,7 @@ use App\Models\SchoolClass;
 use App\Models\User;
 use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\MeasureDesignations;
+use App\Support\Interventions\MeasureReferences;
 use App\Support\Interventions\MeasuresReachingEnrollment;
 use App\Support\Interventions\PedagogicalText;
 use App\Support\Interventions\StudentAnchoredMeasures;
@@ -248,6 +249,8 @@ class AccompaniedMeasures
             'anchor' => 'accompaniment',
             'measures' => $this->designations($intervention),
             'adaptation' => $intervention->evaluation_adaptation_code?->label(),
+            // «Grupo · designação · referência», na redação da data de início da medida.
+            'references' => $this->references($intervention),
             'status' => $intervention->status->value,
             'status_label' => $intervention->status->label(),
             'started_on' => $intervention->started_on->toDateString(),
@@ -279,6 +282,8 @@ class AccompaniedMeasures
             'anchor' => 'class',
             'measures' => $this->designations($intervention),
             'adaptation' => $intervention->evaluation_adaptation_code?->label(),
+            // «Grupo · designação · referência», na redação da data de início da medida.
+            'references' => $this->references($intervention),
             'status' => $intervention->status->value,
             'status_label' => $intervention->status->label(),
             'started_on' => $intervention->started_on->toDateString(),
@@ -297,6 +302,14 @@ class AccompaniedMeasures
         }
 
         return $row;
+    }
+
+    /**
+     * @return list<array<string, string|null>>
+     */
+    private function references(Intervention $intervention): array
+    {
+        return MeasureReferences::forIntervention($intervention, $this->frameworks->for($this->currentOrganization->get(), $intervention->started_on));
     }
 
     /**

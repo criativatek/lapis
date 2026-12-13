@@ -3,8 +3,10 @@
 namespace App\Support\Interventions;
 
 use App\Models\CatalogueFamily;
+use App\Models\EvaluationAdaptationCode;
 use App\Models\InterventionType;
 use App\Models\LegalFrameworkStatus;
+use App\Models\MeasureGroup;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
 use Carbon\CarbonInterface;
@@ -110,6 +112,24 @@ interface InterventionLegalFramework
      * 2027's terms and a 2026 one in 2026's.
      */
     public function measureLabel(SupportMeasureCode $measure): string;
+
+    /**
+     * Where this version names an adaptation to the assessment process — every
+     * alínea, the one to show first — or an empty list when it names none (a
+     * practical option, or an alínea of another wording).
+     *
+     * @return list<LegalReference>
+     */
+    public function adaptationReferencesFor(EvaluationAdaptationCode $adaptation): array;
+
+    /** The name this version gives an adaptation on screen. */
+    public function adaptationLabel(EvaluationAdaptationCode $adaptation): string;
+
+    /**
+     * How this framework names one of the five groups — with its article where
+     * the law has one («Medidas seletivas — artigo 9.º»).
+     */
+    public function groupLabel(MeasureGroup $group): string;
 
     /**
      * Whether this framework has a legal taxonomy at all. False means the UI

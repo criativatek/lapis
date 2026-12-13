@@ -6,7 +6,6 @@ use App\Models\AcademicPeriod;
 use App\Models\AuditEvent;
 use App\Models\CollaborationRequest;
 use App\Models\CollaborationRequestStatus;
-use App\Models\EvaluationAdaptationCode;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\Organization;
@@ -143,7 +142,7 @@ class CollaborationRequestAssessmentTest extends TestCase
 
             $this->assertSame(1, $notice['count']);
             $this->assertSame(['number', 'name', 'adaptations', 'collaboration'], array_keys($notice['students'][0]));
-            $this->assertSame([EvaluationAdaptationCode::ExtraTime->label()], $notice['students'][0]['adaptations']);
+            $this->assertSame(['Tempo suplementar para realização da prova · art. 28.º, n.º 2, al. e)'], $notice['students'][0]['adaptations']);
 
             $href = (string) $notice['students'][0]['collaboration']['request_href'];
             $this->assertStringContainsString("/colaboracao/alunos/{$this->student->ulid}/pedidos/novo", $href);
@@ -194,7 +193,7 @@ class CollaborationRequestAssessmentTest extends TestCase
         $this->assertSame([[
             'number' => 7,
             'name' => 'Aluna Fictícia Adaptações',
-            'adaptations' => [EvaluationAdaptationCode::ExtraTime->label()],
+            'adaptations' => ['Tempo suplementar para realização da prova · art. 28.º, n.º 2, al. e)'],
         ]], $notice['students']);
         $json = (string) json_encode($notice);
         $this->assertStringNotContainsString($this->student->ulid, $json);
@@ -253,7 +252,7 @@ class CollaborationRequestAssessmentTest extends TestCase
         $this->assertSame('class:'.$this->class->ulid, $page['defaults']['context']);
         $this->assertSame('assessment_adaptations', $page['defaults']['kind']);
         $this->assertSame(
-            'Articulação para aplicar adaptações à avaliação no elemento «'.self::TITLE.'», previsto para 20/10/2026: '.EvaluationAdaptationCode::ExtraTime->label().'. ',
+            'Articulação para aplicar adaptações à avaliação no elemento «'.self::TITLE.'», previsto para 20/10/2026: '.'Tempo suplementar para realização da prova · art. 28.º, n.º 2, al. e)'.'. ',
             $page['defaults']['purpose'],
         );
         $this->assertSame('2026-10-20', $page['defaults']['due_on']);
@@ -375,7 +374,7 @@ class CollaborationRequestAssessmentTest extends TestCase
         // Indisponível, retirado ou sem pedido nenhum: a adaptação continua no aviso, igual.
         $notice = $this->notice($this->teacher);
         $this->assertSame(1, $notice['count']);
-        $this->assertSame([EvaluationAdaptationCode::ExtraTime->label()], $notice['students'][0]['adaptations']);
+        $this->assertSame(['Tempo suplementar para realização da prova · art. 28.º, n.º 2, al. e)'], $notice['students'][0]['adaptations']);
     }
 
     // ------------------------------------------------------------ a migração

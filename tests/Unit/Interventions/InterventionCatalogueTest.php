@@ -175,7 +175,15 @@ class InterventionCatalogueTest extends TestCase
             'statement_reading', 'test_reading', 'instruction_comprehension_support',
             'simplified_wording', 'response_format_adaptation', 'instrument_adaptation',
             'extra_time', 'separate_room', 'direct_answer_questions',
-            'classification_support_instruments', 'other',
+            'classification_support_instruments',
+            // Artigo 28.º completo (contributo 3, 2026-12-13): só se acrescentam
+            // códigos; nenhum dos anteriores muda.
+            'diversified_collection_instruments', 'accessible_formats', 'sign_language_interpretation',
+            'support_products', 'answer_transcription', 'supervised_breaks', 'colour_coding',
+            'remote_professional_aptitude_exam', 'leaving_the_room', 'space_or_material_adaptation',
+            'dictionary_consultation', 'adapted_tests', 'second_language_exam', 'teacher_accompaniment',
+            'digital_tests', 'enlarged_tests',
+            'other',
         ];
 
         $this->assertSame($expected, array_column(EvaluationAdaptationCode::cases(), 'value'));

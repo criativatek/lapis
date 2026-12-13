@@ -39,6 +39,27 @@ enum EvaluationAdaptationCode: string
      */
     case ClassificationSupportInstruments = 'classification_support_instruments';
 
+    // Completing the list of artigo 28.º of Decreto-Lei n.º 54/2018 (contributo
+    // 3, 2026-12-13). Which alínea each one is, in which wording, and whether a
+    // wording names it at all is the framework's business
+    // (PortugueseInclusiveEducationRegime::adaptations()), never this enum's.
+    case DiversifiedCollectionInstruments = 'diversified_collection_instruments';
+    case AccessibleFormats = 'accessible_formats';
+    case SignLanguageInterpretation = 'sign_language_interpretation';
+    case SupportProducts = 'support_products';
+    case AnswerTranscription = 'answer_transcription';
+    case SupervisedBreaks = 'supervised_breaks';
+    case ColourCoding = 'colour_coding';
+    case RemoteProfessionalAptitudeExam = 'remote_professional_aptitude_exam';
+    case LeavingTheRoom = 'leaving_the_room';
+    case SpaceOrMaterialAdaptation = 'space_or_material_adaptation';
+    case DictionaryConsultation = 'dictionary_consultation';
+    case AdaptedTests = 'adapted_tests';
+    case SecondLanguageExam = 'second_language_exam';
+    case TeacherAccompaniment = 'teacher_accompaniment';
+    case DigitalTests = 'digital_tests';
+    case EnlargedTests = 'enlarged_tests';
+
     case Other = 'other';
 
     public function label(): string
@@ -54,6 +75,22 @@ enum EvaluationAdaptationCode: string
             self::SeparateRoom => __('Realização da prova em sala à parte'),
             self::DirectAnswerQuestions => __('Questões de resposta direta'),
             self::ClassificationSupportInstruments => __('Instrumentos de apoio à classificação — dislexia e perturbação da linguagem'),
+            self::DiversifiedCollectionInstruments => __('Diversificação dos instrumentos de recolha de informação'),
+            self::AccessibleFormats => __('Enunciados em formatos acessíveis'),
+            self::SignLanguageInterpretation => __('Interpretação em LGP'),
+            self::SupportProducts => __('Utilização de produtos de apoio'),
+            self::AnswerTranscription => __('Transcrição das respostas'),
+            self::SupervisedBreaks => __('Pausas vigiadas'),
+            self::ColourCoding => __('Código de identificação de cores nos enunciados'),
+            self::RemoteProfessionalAptitudeExam => __('Prestação à distância das provas de aptidão profissional'),
+            self::LeavingTheRoom => __('Saída da sala durante a realização da prova/exame'),
+            self::SpaceOrMaterialAdaptation => __('Adaptação do espaço ou do material'),
+            self::DictionaryConsultation => __('Consulta de dicionário de língua portuguesa'),
+            self::AdaptedTests => __('Realização de provas adaptadas'),
+            self::SecondLanguageExam => __('Realização de exame de português língua segunda (PL2)'),
+            self::TeacherAccompaniment => __('Acompanhamento por um docente'),
+            self::DigitalTests => __('Realização de provas digitais, com ou sem figuras'),
+            self::EnlargedTests => __('Realização de provas ampliadas'),
             self::Other => __('Outra'),
         };
     }

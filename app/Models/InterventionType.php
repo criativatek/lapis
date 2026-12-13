@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\Interventions\InterventionLegalFramework;
+use App\Support\Interventions\MeasureCatalogue;
 
 /**
  * The catalogue of intervention types — what a teacher did, and which
@@ -210,6 +211,9 @@ enum InterventionType: string
 
             return [
                 'value' => $type->value,
+                // A pedagogical type, as opposed to an entry for a measure or
+                // an adaptation no type stands for (MeasureCatalogue::entries()).
+                'kind' => 'type',
                 'label' => $type->label(),
                 'context' => $type->context()->value,
                 'context_label' => $type->context()->label(),
@@ -242,6 +246,10 @@ enum InterventionType: string
                         ? $reference->designation
                         : null,
                 ],
+                // Which of the five groups it sits in, the legal designation
+                // and reference that put it there, a short explanation and,
+                // for the three most used adaptations, its shortcut position.
+                ...MeasureCatalogue::forType($framework, $type),
             ];
         }, self::cases());
     }

@@ -9,9 +9,10 @@
  * não confia no que o cliente mostrou.
  */
 
-export type FrameworkMeasure = { value: string; label: string };
+export type FrameworkMeasure = { value: string; label: string; short_citation?: string | null };
 
-export type FrameworkLevel = { value: string; label: string; measures: FrameworkMeasure[] };
+/** `group_label`: o grupo como o enquadramento o nomeia («Medidas seletivas — artigo 9.º»). */
+export type FrameworkLevel = { value: string; label: string; group_label?: string; measures: FrameworkMeasure[] };
 
 export type FrameworkVersion = {
     code: string;
@@ -24,7 +25,7 @@ export type FrameworkVersion = {
     valid_from: string | null;
     valid_until: string | null;
     supportMeasureLevels: FrameworkLevel[];
-    evaluationAdaptations: { value: string; label: string }[];
+    evaluationAdaptations: { value: string; label: string; group?: string; group_label?: string; short_citation?: string | null; shortcut?: number | null }[];
 };
 
 /**

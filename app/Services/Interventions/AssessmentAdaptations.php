@@ -12,6 +12,7 @@ use App\Models\Student;
 use App\Models\SupportMeasureCode;
 use App\Support\Interventions\InterventionLegalFramework;
 use App\Support\Interventions\LegalFrameworkResolver;
+use App\Support\Interventions\MeasureReferences;
 use App\Support\Interventions\MeasuresReachingEnrollment;
 use App\Support\Interventions\StudentAnchoredMeasures;
 use Carbon\CarbonInterface;
@@ -327,8 +328,10 @@ class AssessmentAdaptations
     {
         $labels = [];
 
+        // «Designação · referência» (MeasureReferences), na redação da data de início
+        // da própria medida: o professor que corrige a prova reconhece a alínea do RTP.
         if ($intervention->evaluation_adaptation_code !== null) {
-            $labels[] = $intervention->evaluation_adaptation_code->label();
+            $labels[] = MeasureReferences::text(MeasureReferences::forAdaptation($framework, $intervention->evaluation_adaptation_code));
         }
 
         $codes = $intervention->supportMeasures->pluck('support_measure_code')->all();
@@ -341,7 +344,7 @@ class AssessmentAdaptations
             if (in_array($code, self::ADAPTATION_MEASURES, true)) {
                 // Na redação da lei da data de início da própria medida: uma
                 // medida de 2026 lê-se como em 2026, uma de 2027 como em 2027.
-                $labels[] = $framework->measureLabel($code);
+                $labels[] = MeasureReferences::text(MeasureReferences::forMeasure($framework, $code));
             }
         }
 

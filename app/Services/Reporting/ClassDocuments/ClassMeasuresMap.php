@@ -14,6 +14,7 @@ use App\Services\Documents\DocumentIdentity;
 use App\Services\Interventions\AnchoredMeasuresForClass;
 use App\Services\Interventions\AssessmentAdaptations;
 use App\Support\Interventions\LegalFrameworkResolver;
+use App\Support\Interventions\MeasureReferences;
 use App\Support\Interventions\MeasuresReachingEnrollment;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Str;
@@ -223,14 +224,11 @@ class ClassMeasuresMap
                 continue;
             }
 
+            // «Designação · referência» (e o nível estampado), na redação da data de início.
             $labels = array_map(
-                fn (array $designation): string => $designation['level'] === null ? $designation['label'] : $designation['label'].' ('.$designation['level'].')',
-                $this->anchored->designations($class, $intervention),
+                fn (array $row): string => $row['level_label'] === null ? MeasureReferences::text($row) : $row['label'].' ('.$row['level_label'].')'.($row['reference'] === null ? '' : ' · '.$row['reference']),
+                MeasureReferences::forIntervention($intervention, $this->anchored->frameworkFor($class, $intervention)),
             );
-
-            if ($intervention->evaluation_adaptation_code !== null) {
-                $labels[] = $intervention->evaluation_adaptation_code->label();
-            }
 
             $byStudent[(int) $enrollment->getKey()] ??= ['enrollment' => $enrollment, 'items' => []];
             array_push($byStudent[(int) $enrollment->getKey()]['items'], ...$labels);
@@ -388,10 +386,14 @@ class ClassMeasuresMap
             // measure's name; the level and the measure otherwise. Saying the
             // same words twice would read as two different facts.
             $measureLabel = $framework->measureLabel($measure['code']);
+            // The alínea that names it, in the same wording (contributo 3):
+            // the reference a technical-pedagogical report cites.
+            $reference = $framework->legalReferenceFor($measure['code'])?->shortCitation();
 
-            $framing[] = mb_strtolower($measureLabel) === mb_strtolower($label)
+            $framing[] = (mb_strtolower($measureLabel) === mb_strtolower($label)
                 ? $measure['level']->label()
-                : $measure['level']->label().' — '.$measureLabel;
+                : $measure['level']->label().' — '.$measureLabel)
+                .($reference === null ? '' : ' · '.$reference);
         }
 
         $firstLevel = $legalMeasures[0]['level'] ?? null;

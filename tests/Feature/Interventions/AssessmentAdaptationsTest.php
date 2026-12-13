@@ -134,8 +134,8 @@ class AssessmentAdaptationsTest extends ClassAccessTestCase
 
             $this->assertSame(2, $notice['count']);
             $this->assertSame([$this->nameOf($one), $this->nameOf($two)], array_column($notice['students'], 'name'));
-            $this->assertSame(['Tempo suplementar'], $notice['students'][0]['adaptations']);
-            $this->assertSame(['Leitura de enunciados'], $notice['students'][1]['adaptations']);
+            $this->assertSame(['Tempo suplementar para realização da prova · art. 28.º, n.º 2, al. e)'], $notice['students'][0]['adaptations']);
+            $this->assertSame(['Leitura de enunciados · art. 28.º, n.º 2, al. g)'], $notice['students'][1]['adaptations']);
         }
     }
 
@@ -183,7 +183,7 @@ class AssessmentAdaptationsTest extends ClassAccessTestCase
         $names = array_column($notice['students'], 'name');
         $this->assertContains($this->nameOf($one), $names);
         $this->assertNotContains($this->nameOf($three), $names);
-        $this->assertSame(['Leitura de enunciados'], $notice['class_wide']);
+        $this->assertSame(['Leitura de enunciados · art. 28.º, n.º 2, al. g)'], $notice['class_wide']);
     }
 
     #[Test]
@@ -217,7 +217,7 @@ class AssessmentAdaptationsTest extends ClassAccessTestCase
         $notice = $this->notice();
 
         $this->assertSame(1, $notice['count']);
-        $this->assertSame([SupportMeasureCode::NonSignificantCurricularAdaptation->label()], $notice['students'][0]['adaptations']);
+        $this->assertSame([SupportMeasureCode::NonSignificantCurricularAdaptation->label().' · art. 9.º, n.º 2, al. b)'], $notice['students'][0]['adaptations']);
     }
 
     #[Test]
@@ -244,8 +244,8 @@ class AssessmentAdaptationsTest extends ClassAccessTestCase
         $notice = $this->notice();
 
         $this->assertSame(2, $notice['count']);
-        $this->assertSame([$framework2027->measureLabel(SupportMeasureCode::NonSignificantCurricularAdaptation)], $notice['students'][0]['adaptations']);
-        $this->assertSame([$framework2026->measureLabel(SupportMeasureCode::NonSignificantCurricularAdaptation)], $notice['students'][1]['adaptations']);
+        $this->assertSame([$framework2027->measureLabel(SupportMeasureCode::NonSignificantCurricularAdaptation).' · art. 9.º, n.º 2, al. b)'], $notice['students'][0]['adaptations']);
+        $this->assertSame([$framework2026->measureLabel(SupportMeasureCode::NonSignificantCurricularAdaptation).' · art. 9.º, n.º 2, al. b)'], $notice['students'][1]['adaptations']);
     }
 
     #[Test]
@@ -361,7 +361,7 @@ class AssessmentAdaptationsTest extends ClassAccessTestCase
         $section = $with['adaptations'];
         $this->assertSame('Adaptações à avaliação da turma', $section['title']);
         $this->assertSame(1, $section['count']);
-        $this->assertSame(['Tempo suplementar'], $section['students'][0]['adaptations']);
+        $this->assertSame(['Tempo suplementar para realização da prova · art. 28.º, n.º 2, al. e)'], $section['students'][0]['adaptations']);
         $this->assertStringNotContainsString(self::MOTIVE, (string) json_encode($section, JSON_UNESCAPED_UNICODE));
     }
 

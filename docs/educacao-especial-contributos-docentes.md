@@ -208,3 +208,55 @@ As sugestões de docentes tratam-se em intervenções próprias, sem alterar pla
 
 As quatro dificuldades estão respondidas: as dificuldades 2, 3 e 4 na **0.245.0** e a dificuldade 1 na
 **0.246.0**.
+
+---
+
+## Contributo 3 — validação experimental (recebido a 2026-12-13)
+
+Contributo de uma professora de Educação Especial em validação experimental do módulo «Educação Especial e
+Inclusão», sobre a forma como as medidas e as adaptações se escolhem e se leem.
+
+### 3.1 Contributo
+
+1. **As medidas não se encontravam como estão no relatório técnico-pedagógico.** Um relatório cita «art. 10.º,
+   n.º 4, al. b)» ou fala em «medidas universais, seletivas e adicionais»; a aplicação agrupava por natureza
+   («medidas de suporte», «estratégias», «adaptações à avaliação») e não mostrava artigo nem alínea.
+2. **Faltavam adaptações ao processo de avaliação.** O catálogo tinha algumas adaptações de uso corrente, mas
+   não o elenco do artigo 28.º (pausas vigiadas, transcrição das respostas, produtos de apoio, formatos
+   acessíveis…), nem as alterações da redação de 2027.
+3. **As três adaptações mais usadas** — tempo suplementar, leitura de enunciados e sala separada — estavam no
+   meio da lista, entre opções que se usam raramente.
+4. **Nas medidas já registadas não se via a referência legal**, e misturava-se a medida legal com o que se
+   escreveu para o aluno (estratégia, adaptações em aula).
+
+### 3.2 Decisões do responsável do produto (2026-12-13)
+
+Aprovado, com prioridade sobre o resto do planeamento:
+
+1. **Cinco grupos claramente identificados** em todos os sítios onde se escolhe ou se lê uma medida: medidas
+   universais (artigo 8.º), seletivas (artigo 9.º), adicionais (artigo 10.º), adaptações ao processo de
+   avaliação (artigo 28.º) e outras acomodações e estratégias pedagógicas — as opções práticas que já existiam,
+   enquadradas, **sem lhes inventar artigo**. Cada medida legal mostra a designação legal, o nível, o artigo e a
+   alínea.
+2. **Transição de 2027** com os dois referenciais que já existem, sem mecanismo paralelo; catálogos conferidos
+   nas fontes oficiais; nunca alterar retroativamente o enquadramento de um registo nem um código por razões só
+   terminológicas.
+3. **Atalhos** para as três adaptações mais usadas, que marcam a mesma opção do catálogo, com o catálogo completo
+   pela ordem legal por baixo; a articulação com os elementos de avaliação, os horários e os pedidos de
+   colaboração mantém-se, sem se tornar obrigatória.
+4. **Pesquisa** por descrição, artigo ou alínea; descrições curtas; **referências visíveis também nas medidas
+   registadas**, segundo o referencial do registo, com uma apresentação comum a todas as áreas; **a medida legal
+   sempre distinta da sua concretização para o aluno**.
+
+### 3.3 Implementação (0.255.0)
+
+| Ponto | Resposta | Onde |
+|---|---|---|
+| 1. Cinco grupos | O seletor das Estratégias e Medidas (e o das medidas do aluno no acompanhamento, que é o mesmo) agrupa por artigo 8.º, 9.º, 10.º, 28.º e «Outras acomodações e estratégias pedagógicas», pela ordem da lei; cada opção mostra a designação legal, a referência («art. 10.º, n.º 4, al. b)»), o nível e uma descrição curta. As medidas e adaptações que a lei nomeia sem tipo pedagógico próprio passaram a escolher-se pelo nome. | [legal-frameworks.md](legal-frameworks.md), [domain-model §10.1](domain-model.md) |
+| 2. Catálogos e transição | Catálogos das duas redações conferidos nos textos do *Diário da República* (tabela de verificação em legal-frameworks.md). O artigo 28.º passou a ser modelado por redação, com códigos novos para as alíneas em falta; nenhum código existente mudou e cada registo continua no referencial da sua data de início. | [legal-frameworks.md](legal-frameworks.md) |
+| 3. Atalhos | «Tempo suplementar», «Leitura de enunciados» e «Sala separada» no topo da escolha e da adaptação manual; marcam a opção do catálogo. | Estratégias e Medidas |
+| 4. Pesquisa e leitura | Pesquisa por nome, descrição ou referência («art. 28», «10», «al. c», «leitura»). «Grupo · designação · referência» numa leitura única nas medidas registadas — lista e página da medida, ficha do aluno, «Medidas e adaptações», Evolução do aluno, aviso de adaptações no elemento de avaliação, Mapa de Medidas e síntese do acompanhamento —, com a concretização para o aluno à parte. Relatórios finalizados não mudam. | [domain-model §10.1](domain-model.md) |
+
+### 3.4 Estado (2026-12-13)
+
+Implementado na **0.255.0**, por integrar e publicar.

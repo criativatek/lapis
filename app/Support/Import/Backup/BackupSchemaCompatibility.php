@@ -7,7 +7,14 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (47) is what GenerateDataExport writes today. Version 47 (direct collaboration between personal
+ * CURRENT (48) is what GenerateDataExport writes today. Version 48 (contributo 3 — measures and
+ * adaptations organised by the law; docs/legal-frameworks.md) adds no field: it adds VALUES to the existing
+ * `evaluation_adaptation_code` of interventions — the alíneas of artigo 28.º the catalogue did not have
+ * (`diversified_collection_instruments`, `accessible_formats`, … `enlarged_tests`). A reader ≤47 would not know
+ * them and would set the row aside, so — as with v31 and v44 — earlier code refuses a v48 backup (unsupported
+ * newer). A backup ≤47 restores exactly as before.
+ *
+ * Version 47 (direct collaboration between personal
  * accounts; docs/colaboracao-entre-contas-pessoais.md) adds the `direct_collaboration_requests` collection: the
  * direct requests in which the exporter took part, with what each party wrote and the events (`by`: `self` or
  * `counterpart`). It is a READ-ONLY record: no restore recreates relationships or requests (the other party is not
@@ -353,7 +360,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 47;
+    public const int CURRENT = 48;
 
     public const int MINIMUM_SUPPORTED = 2;
 

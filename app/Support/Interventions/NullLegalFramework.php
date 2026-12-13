@@ -3,8 +3,10 @@
 namespace App\Support\Interventions;
 
 use App\Models\CatalogueFamily;
+use App\Models\EvaluationAdaptationCode;
 use App\Models\InterventionType;
 use App\Models\LegalFrameworkStatus;
+use App\Models\MeasureGroup;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
 use Carbon\CarbonInterface;
@@ -110,6 +112,22 @@ final class NullLegalFramework implements InterventionLegalFramework
     public function measureLabel(SupportMeasureCode $measure): string
     {
         return $measure->label();
+    }
+
+    public function adaptationReferencesFor(EvaluationAdaptationCode $adaptation): array
+    {
+        return [];
+    }
+
+    public function adaptationLabel(EvaluationAdaptationCode $adaptation): string
+    {
+        return $adaptation->label();
+    }
+
+    /** No law, no article: the group's own name, never another country's citation. */
+    public function groupLabel(MeasureGroup $group): string
+    {
+        return $group->neutralLabel();
     }
 
     /**

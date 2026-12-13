@@ -633,6 +633,27 @@ O catálogo legal (hoje, as medidas do Decreto-Lei n.º 54/2018) **vive em códi
 versionado, não em tabelas**: ver [legal-frameworks.md](legal-frameworks.md).
 Uma versão ainda não vigente nunca é aplicada.
 
+**Os cinco grupos** (contributo 3, 2026-12-13; 0.255.0). Onde se escolhe ou se lê
+uma medida, tudo se organiza em: medidas universais (artigo 8.º), seletivas
+(9.º), adicionais (10.º), adaptações ao processo de avaliação (28.º) e outras
+acomodações e estratégias pedagógicas (sem artigo). O grupo **não se guarda**:
+deriva-se do nível estampado e dos códigos do registo, pela redação da data de
+início (`App\Models\MeasureGroup`; rótulos do enquadramento,
+`groupLabel()`). As adaptações do artigo 28.º passaram a ser modeladas por
+redação (`adaptationReferencesFor()`), com códigos novos para as alíneas que o
+catálogo não tinha; **nenhum código existente mudou**. Uma medida ou adaptação
+que a lei nomeia sem tipo pedagógico próprio escolhe-se pelo nome
+(`measure:…`/`adaptation:…`, `CataloguePick`) e grava-se como «Adicionar medida» da
+Caracterização sempre gravou: tipo `other`, designação estampada em
+`intervention_type_label`, enquadramento manual. «Grupo · designação ·
+referência» de um registo é uma leitura única
+(`App\Support\Interventions\MeasureReferences`), usada pela lista e pela página
+da medida, pela ficha do aluno, pelo separador «Medidas e adaptações», pelo aviso
+de adaptações, pela Evolução do aluno, pelo Mapa de Medidas e pela síntese do
+acompanhamento; a **concretização para o aluno** (estratégia, adaptações em aula,
+contexto, descrição) mostra-se sempre à parte. Relatórios finalizados não mudam
+(o documento está congelado).
+
 ### 10.2 Registos pedagógicos e acompanhamento
 
 - **`evidence_records`**: registos qualitativos datados, por turma e, quase

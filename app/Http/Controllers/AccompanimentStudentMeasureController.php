@@ -28,10 +28,12 @@ use App\Rules\BelongsToCurrentOrganization;
 use App\Services\Audit\AuditLog;
 use App\Services\Reporting\ReportLibraryProvider;
 use App\Support\Accompaniment\StudentMeasureAccess;
+use App\Support\Interventions\CataloguePick;
 use App\Support\Interventions\InterventionAuditProperties;
 use App\Support\Interventions\InterventionLegalFramework;
 use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\LegalFrameworkVersionPayload;
+use App\Support\Interventions\MeasureCatalogue;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -129,6 +131,7 @@ class AccompanimentStudentMeasureController extends Controller
             'domains' => [],
             'periods' => [],
             'types' => InterventionType::catalogue($framework),
+            'catalogueEntries' => MeasureCatalogue::entries($framework),
             'contexts' => array_map(
                 fn (InterventionContext $context) => ['value' => $context->value, 'label' => $context->label()],
                 InterventionContext::cases(),
@@ -200,20 +203,22 @@ class AccompanimentStudentMeasureController extends Controller
 
         /** @var list<string> $typeValues */
         $typeValues = $validated['intervention_types'];
-        $types = array_map(InterventionType::from(...), $typeValues);
+        $picks = array_map(CataloguePick::from(...), $typeValues);
         $framework = $this->frameworkFor(Carbon::parse($validated['started_on']));
         $reasoning = $this->resolveReasoning($validated);
 
-        $created = DB::transaction(function () use ($types, $framework, $validated, $reasoning, $extras, $student, $anchor, $user): array {
+        $created = DB::transaction(function () use ($picks, $framework, $validated, $reasoning, $extras, $student, $anchor, $user): array {
             $created = [];
 
-            foreach ($types as $type) {
-                $framing = $this->resolveLegalFraming($framework, $type, $validated);
+            foreach ($picks as $pick) {
+                $type = $pick->type;
+                [$framing, $measuresPayload] = $this->resolveEntryFraming($framework, $pick, $validated);
 
                 $intervention = new Intervention;
                 $intervention->forceFill([
                     ...$this->anchoredAttributes($validated, $reasoning, $type, $extras),
-                    'intervention_type_label' => $type->label(),
+                    ...($pick->isEntry() && ($reasoning['strategy_label'] ?? null) === null ? ['title' => $pick->label($framework)] : []),
+                    'intervention_type_label' => $pick->label($framework),
                     'description_source' => InterventionDescriptionSource::Manual,
                     'status' => InterventionStatus::New,
                     ...$framing,
@@ -224,7 +229,7 @@ class AccompanimentStudentMeasureController extends Controller
                     'created_by' => $user->getKey(),
                 ])->save();
 
-                $this->syncSupportMeasures($intervention, $validated, $framing);
+                $this->syncSupportMeasures($intervention, $measuresPayload, $framing);
                 $this->syncAnchoredLists($intervention, $extras);
                 $created[] = $intervention;
             }

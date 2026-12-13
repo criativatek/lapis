@@ -15,7 +15,7 @@ use Carbon\CarbonInterface;
  * n.º 208/2026, de 3 de novembro (the third amendment to Decreto-Lei
  * n.º 54/2018), which entered into force on 2026-11-04 and PRODUCES EFFECTS ON
  * 2027-01-01 (article 8.º). Published in the Diário da República, 1.ª série,
- * n.º 212: https://files.diariodarepublica.pt/1s/2026/11/21300/0000300050.pdf
+ * n.º 213: https://files.diariodarepublica.pt/1s/2026/11/21300/0000300050.pdf
  *
  * It is a version of the same regime, with its own code, so every record keeps
  * the wording it was made under:
@@ -181,6 +181,43 @@ final class PortugalInclusiveEducationFramework2027 extends PortugueseInclusiveE
             ],
             SupportMeasureCode::PersonalSocialAutonomySkills->value => ['level' => SupportMeasureLevel::Additional, 'reference' => new LegalReference('10.º', '4', 'e)', 'O desenvolvimento de competências de autonomia pessoal e social')],
             SupportMeasureCode::AdditionalDifferentiatedCurricularPaths->value => ['level' => SupportMeasureLevel::Additional, 'reference' => new LegalReference('10.º', '4', 'f)', 'O desenvolvimento de percursos curriculares diferenciados')],
+        ];
+    }
+
+    /**
+     * Artigo 28.º, na redação de 2027.
+     *
+     * Redação do Decreto-Lei n.º 208/2026 (republicação): n.º 2 com a alínea b) reescrita e as novas k)
+     * (instrumentos de apoio à classificação, agora na lista geral) e l) (provas de aptidão profissional à
+     * distância); n.º 5 sem alterações; n.º 6 com as novas e) (provas digitais) e f) (provas ampliadas).
+     *
+     * @return array<string, array{references: non-empty-list<LegalReference>, label?: string}>
+     */
+    protected function adaptations(): array
+    {
+        $r = static fn (string $number, string $subparagraph, string $designation): LegalReference => new LegalReference('28.º', $number, $subparagraph, $designation);
+
+        return [
+            EvaluationAdaptationCode::DiversifiedCollectionInstruments->value => ['references' => [$r('2', 'a)', 'A diversificação dos instrumentos de recolha de informação, tais como, inquéritos, entrevistas, registos vídeo ou áudio')]],
+            EvaluationAdaptationCode::AccessibleFormats->value => ['references' => [$r('2', 'b)', 'Os enunciados em formatos acessíveis, nomeadamente, braille, tabelas e mapas em relevo, digitais, com ou sem figuras')]],
+            EvaluationAdaptationCode::SignLanguageInterpretation->value => ['references' => [$r('2', 'c)', 'A interpretação em LGP'), $r('5', 'f)', 'A presença de intérprete de língua gestual portuguesa')]],
+            EvaluationAdaptationCode::SupportProducts->value => ['references' => [$r('2', 'd)', 'A utilização de produtos de apoio'), $r('5', 'a)', 'A utilização de produtos de apoio')]],
+            EvaluationAdaptationCode::ExtraTime->value => ['references' => [$r('2', 'e)', 'O tempo suplementar para realização da prova'), $r('6', 'd)', 'A utilização de tempo suplementar')], 'label' => __('Tempo suplementar para realização da prova')],
+            EvaluationAdaptationCode::AnswerTranscription->value => ['references' => [$r('2', 'f)', 'A transcrição das respostas'), $r('5', 'd)', 'A transcrição das respostas')]],
+            EvaluationAdaptationCode::StatementReading->value => ['references' => [$r('2', 'g)', 'A leitura de enunciados'), $r('5', 'e)', 'A leitura de enunciados')]],
+            EvaluationAdaptationCode::SeparateRoom->value => ['references' => [$r('2', 'h)', 'A utilização de sala separada')], 'label' => __('Utilização de sala separada')],
+            EvaluationAdaptationCode::SupervisedBreaks->value => ['references' => [$r('2', 'i)', 'As pausas vigiadas')]],
+            EvaluationAdaptationCode::ColourCoding->value => ['references' => [$r('2', 'j)', 'O código de identificação de cores nos enunciados')]],
+            EvaluationAdaptationCode::ClassificationSupportInstruments->value => ['references' => [$r('2', 'k)', 'A utilização de instrumentos de apoio à aplicação de critérios de classificação de provas para as crianças e jovens com dislexia ou perturbação específica da linguagem, conforme previsto no Regulamento das Provas de Avaliação Externa e das Provas de Equivalência à Frequência dos Ensinos Básico e Secundário'), $r('6', 'c)', 'A utilização de instrumentos de apoio à aplicação de critérios de classificação de provas para alunos com dislexia ou perturbação específica da linguagem, conforme previsto no Regulamento das provas de avaliação externa')]],
+            EvaluationAdaptationCode::RemoteProfessionalAptitudeExam->value => ['references' => [$r('2', 'l)', 'A prestação à distância, por meios eletrónicos, das provas de aptidão profissional, por autorização da escola, mediante proposta da EMAEI aprovada pelo conselho pedagógico')]],
+            EvaluationAdaptationCode::LeavingTheRoom->value => ['references' => [$r('5', 'b)', 'A saída da sala durante a realização da prova/exame')]],
+            EvaluationAdaptationCode::SpaceOrMaterialAdaptation->value => ['references' => [$r('5', 'c)', 'A adaptação do espaço ou do material')]],
+            EvaluationAdaptationCode::DictionaryConsultation->value => ['references' => [$r('5', 'g)', 'A consulta de dicionário de língua portuguesa')]],
+            EvaluationAdaptationCode::AdaptedTests->value => ['references' => [$r('5', 'h)', 'A realização de provas adaptadas')]],
+            EvaluationAdaptationCode::SecondLanguageExam->value => ['references' => [$r('6', 'a)', 'A realização de exame de português língua segunda (PL2)')]],
+            EvaluationAdaptationCode::TeacherAccompaniment->value => ['references' => [$r('6', 'b)', 'O acompanhamento por um docente')]],
+            EvaluationAdaptationCode::DigitalTests->value => ['references' => [$r('6', 'e)', 'A realização de provas digitais, com ou sem figuras')]],
+            EvaluationAdaptationCode::EnlargedTests->value => ['references' => [$r('6', 'f)', 'A realização de provas ampliadas')]],
         ];
     }
 }

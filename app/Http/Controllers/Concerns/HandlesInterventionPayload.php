@@ -17,8 +17,10 @@ use App\Models\LegalMappingSource;
 use App\Models\ReportLibraryEntry;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
+use App\Support\Interventions\CataloguePick;
 use App\Support\Interventions\InterventionLegalFramework;
 use App\Support\Interventions\LegalFrameworkResolver;
+use App\Support\Interventions\MeasureReferences;
 use App\Support\Interventions\PedagogicalText;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonInterface;
@@ -174,7 +176,13 @@ trait HandlesInterventionPayload
             'enrollment_ids.*' => ['integer'],
             'intervention_type' => $isCreate ? ['prohibited'] : ['required', Rule::enum(InterventionType::class)],
             'intervention_types' => [$isCreate ? 'required' : 'prohibited', 'array', 'min:1', 'max:10'],
-            'intervention_types.*' => ['required', 'distinct', Rule::enum(InterventionType::class)],
+            // A pedagogical type, or an entry for a measure or an adaptation
+            // no type stands for («measure:…», «adaptation:…» — CataloguePick).
+            'intervention_types.*' => ['required', 'string', 'distinct', function (string $attribute, mixed $value, \Closure $fail): void {
+                if (CataloguePick::tryFrom($value) === null) {
+                    $fail(__('validation.enum', ['attribute' => __('tipo')]));
+                }
+            }],
             'domain_relation' => ['required', Rule::enum(InterventionDomainRelation::class)],
             'domain_id' => [
                 Rule::requiredIf($domainRelation === InterventionDomainRelation::Specific->value),
@@ -183,9 +191,15 @@ trait HandlesInterventionPayload
             ],
             // «Outro» says nothing on its own, so it is the one type where the
             // teacher must write what was done (§8).
+            //
+            // Except when the «Outro» record is itself a named measure or adaptation
+            // — what an entry of the picker (CataloguePick) and «Adicionar medida» of
+            // the Caracterização create: its designation says what was done, and an
+            // edit that resends its framing must not start demanding a description.
             'description' => [
-                Rule::requiredIf($type === InterventionType::Other->value
-                    || in_array(InterventionType::Other->value, is_array($types) ? $types : [], true)),
+                Rule::requiredIf(($type === InterventionType::Other->value
+                    || in_array(InterventionType::Other->value, is_array($types) ? $types : [], true))
+                    && ! $this->framesItself($request)),
                 'nullable', 'string', 'max:5000',
             ],
             'started_on' => ['required', 'date'],
@@ -327,6 +341,22 @@ trait HandlesInterventionPayload
 
         }
 
+        // An entry names a measure or an adaptation of a wording of the law:
+        // the wording of the record's own date has to name it.
+        foreach ($isCreate ? $validated['intervention_types'] : [] as $index => $value) {
+            $pick = CataloguePick::from($value);
+
+            if (! $pick->isOfferedBy($framework)) {
+                throw ValidationException::withMessages([
+                    "intervention_types.{$index}" => __('«:measure» não existe no enquadramento legal aplicável a :date (:wording). Escolha uma das opções desse enquadramento.', [
+                        'measure' => $pick->label($framework),
+                        'date' => Carbon::parse($validated['started_on'])->format('d/m/Y'),
+                        'wording' => $framework->hasLegalTaxonomy() ? $framework->wording() : __('sem enquadramento legal'),
+                    ]),
+                ]);
+            }
+        }
+
         if ($isCreate && count($validated['intervention_types']) > 1
             && (($validated['legal_framing'] ?? 'auto') === 'manual'
                 || ($validated['confirm_suggested_framing'] ?? false))) {
@@ -336,6 +366,18 @@ trait HandlesInterventionPayload
         }
 
         return $validated;
+    }
+
+    /**
+     * Whether the request names the measure or adaptation itself — a framing
+     * sent with it — so that an «Outro» needs no description to say what it is.
+     */
+    protected function framesItself(Request $request): bool
+    {
+        $measures = $request->input('support_measures');
+
+        return (is_array($measures) && $measures !== [] && ($request->input('legal_framing') ?? null) !== 'none')
+            || ($request->filled('evaluation_adaptation_code') && ($request->input('legal_framing') ?? null) !== 'none');
     }
 
     /**
@@ -542,6 +584,43 @@ trait HandlesInterventionPayload
     }
 
     /**
+     * The framing of an ENTRY of the picker (CataloguePick): the measure or the
+     * adaptation the teacher chose by name, framed by hand — what «Adicionar
+     * medida» of the Caracterização has always written. «Sem enquadramento»
+     * and a hand-picked framing in the form still win, as for any type.
+     *
+     * Returns the framing and the measures to write (for syncSupportMeasures()).
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array{0: array<string, mixed>, 1: array<string, mixed>}
+     */
+    protected function resolveEntryFraming(InterventionLegalFramework $framework, CataloguePick $pick, array $validated): array
+    {
+        $decision = $validated['legal_framing'] ?? null;
+
+        if (! $pick->isEntry() || $decision === 'none' || $decision === 'manual') {
+            return [$this->resolveLegalFraming($framework, $pick->type, $validated), $validated];
+        }
+
+        $level = $pick->measure !== null ? $framework->levelFor($pick->measure) : null;
+        $framing = [
+            'support_measure_level' => $level,
+            'support_measure_code' => $pick->measure,
+            'evaluation_adaptation_code' => $pick->adaptation,
+            'legal_mapping_source' => LegalMappingSource::Manual,
+            'legal_framework_code' => $framework->hasLegalTaxonomy() ? $framework->code() : null,
+        ];
+
+        return [$framing, [
+            ...$validated,
+            'legal_framing' => 'manual',
+            'support_measures' => $pick->measure !== null && $level !== null
+                ? [['level' => $level->value, 'code' => $pick->measure->value]]
+                : [],
+        ]];
+    }
+
+    /**
      * Replaces the canonical set while keeping the legacy first pair readable.
      *
      * WHY THIS DIFFERS FROM `CreateIntervention::create()`, DELIBERATELY. Both
@@ -725,10 +804,15 @@ trait HandlesInterventionPayload
                     ? null
                     : $framework->measureLabel($intervention->support_measure_code),
                 'evaluation_adaptation' => $intervention->evaluation_adaptation_code?->value,
-                'evaluation_adaptation_label' => $intervention->evaluation_adaptation_code?->label(),
+                'evaluation_adaptation_label' => $intervention->evaluation_adaptation_code === null
+                    ? null
+                    : $framework->adaptationLabel($intervention->evaluation_adaptation_code),
                 'source' => $intervention->legal_mapping_source?->value,
                 'source_label' => $intervention->legal_mapping_source?->label(),
             ] : null,
+            // «Grupo · designação · referência» de cada medida e adaptação do registo,
+            // na redação da sua data de início — o que todas as áreas mostram.
+            'legal_references' => MeasureReferences::forIntervention($intervention, $framework),
             'support_measures' => $intervention->supportMeasures->map(function (InterventionSupportMeasure $measure) use ($framework, $today) {
                 $reference = $framework->legalReferenceFor($measure->support_measure_code);
                 $current = $today->code() === $framework->code() ? null : $today->legalReferenceFor($measure->support_measure_code);
