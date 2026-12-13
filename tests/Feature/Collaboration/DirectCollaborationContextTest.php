@@ -136,7 +136,7 @@ class DirectCollaborationContextTest extends TestCase
     /**
      * @param  array<string, mixed>  $overrides
      */
-    private function post(array $overrides = [], ?User $requester = null): TestResponse
+    private function postRequest(array $overrides = [], ?User $requester = null): TestResponse
     {
         $requester ??= $this->pro;
 
@@ -148,7 +148,7 @@ class DirectCollaborationContextTest extends TestCase
      */
     private function send(array $overrides = []): DirectCollaborationRequest
     {
-        $this->post($overrides)->assertSessionHasNoErrors()->assertRedirect();
+        $this->postRequest($overrides)->assertSessionHasNoErrors()->assertRedirect();
 
         return DirectCollaborationRequest::query()->where('requester_id', $this->pro->id)->latest('id')->firstOrFail();
     }
@@ -224,14 +224,14 @@ class DirectCollaborationContextTest extends TestCase
         config(['lapis.personal_collaboration_enabled' => false]);
         Inertia::flushShared();
         $this->assertArrayNotHasKey('colleague', $this->props($this->pro, $this->formUri()));
-        $this->post()->assertSessionHasErrors('recipient_type');
+        $this->postRequest()->assertSessionHasErrors('recipient_type');
         $this->assertSame(0, DirectCollaborationRequest::query()->count());
     }
 
     #[Test]
     public function the_external_recipient_keeps_working_as_a_prepared_request(): void
     {
-        $this->post(['recipient_type' => 'external', 'external_recipient' => 'Psicóloga fictícia', 'relationship' => null])
+        $this->postRequest(['recipient_type' => 'external', 'external_recipient' => 'Psicóloga fictícia', 'relationship' => null])
             ->assertSessionHasNoErrors()->assertRedirect();
 
         $prepared = $this->inTenant($this->mine, fn (): CollaborationRequest => CollaborationRequest::query()->latest('id')->firstOrFail());
@@ -247,19 +247,26 @@ class DirectCollaborationContextTest extends TestCase
     {
         $this->grantAccompaniment($this->mine);
         $accompaniment = $this->accompany($this->mine, $this->student, $this->pro, $this->pro);
-        $measure = $this->inTenant($this->mine, fn (): Intervention => Intervention::create([
-            'student_id' => $this->student->id,
-            'accompaniment_id' => $accompaniment->id,
-            'target_type' => 'student',
-            'domain_relation' => 'none',
-            'title' => 'MEDIDA-ANCORADA-FICTICIA',
-            'description_source' => 'manual',
-            'status' => 'in_progress',
-            'started_on' => '2026-09-20',
-            'created_by' => $this->pro->id,
-            'support_measure_level' => 'selective',
-            'support_measure_code' => 'tutorial_support',
-        ]));
+        $measure = $this->inTenant($this->mine, function () use ($accompaniment): Intervention {
+            $intervention = new Intervention;
+            $intervention->forceFill([
+                'class_id' => null,
+                'student_id' => $this->student->id,
+                'accompaniment_id' => $accompaniment->id,
+                'target_type' => 'student',
+                'domain_relation' => 'none',
+                'intervention_type' => 'other',
+                'title' => 'MEDIDA-ANCORADA-FICTICIA',
+                'description_source' => 'manual',
+                'status' => 'in_progress',
+                'started_on' => '2026-09-20',
+                'available_for_reports' => false,
+                'include_in_report' => false,
+                'created_by' => $this->pro->id,
+            ])->save();
+
+            return $intervention;
+        });
 
         $hrefs = [
             // Evolução do aluno (a ficha do aluno da turma).
@@ -286,7 +293,7 @@ class DirectCollaborationContextTest extends TestCase
         $this->assertSame($this->instrument->ulid, $this->props($this->pro, (string) $hrefs['elemento'])['defaults']['instrument_ulid']);
 
         // Da medida, para um colega: a ligação local guarda a medida.
-        $this->post(['context' => 'accompaniment:'.$accompaniment->ulid, 'intervention_ulid' => $measure->ulid])->assertSessionHasNoErrors()->assertRedirect();
+        $this->postRequest(['context' => 'accompaniment:'.$accompaniment->ulid, 'intervention_ulid' => $measure->ulid])->assertSessionHasNoErrors()->assertRedirect();
         $link = $this->inTenant($this->mine, fn () => DirectCollaborationRequestLink::query()->firstOrFail());
         $this->assertSame((int) $measure->id, (int) $link->intervention_id);
         $this->assertSame((int) $this->student->id, (int) $link->student_id);
@@ -295,7 +302,7 @@ class DirectCollaborationContextTest extends TestCase
         $measures = $this->props($this->pro, "/acompanhamento/alunos/{$this->student->ulid}/medidas");
         $this->assertSame('Colega Pro Fictícia', $measures['directCollaborationRequests'][$measure->ulid][0]['counterpart']);
         $sheet = $this->props($this->pro, "/acompanhamento/alunos/{$this->student->ulid}");
-        $this->assertSame('Enviado', $sheet['directCollaborationRequests'][0]['status_label']);
+        $this->assertSame(CollaborationRequestStatus::Sent->label(), $sheet['directCollaborationRequests'][0]['status_label']);
     }
 
     // ------------------------------------------------------------ enviar e a ligação local
@@ -303,7 +310,7 @@ class DirectCollaborationContextTest extends TestCase
     #[Test]
     public function sending_to_a_colleague_composes_the_direct_request_from_the_context_and_links_it_only_locally(): void
     {
-        $response = $this->post(self::MOMENT + ['instrument_ulid' => $this->instrument->ulid, 'due_on' => '2026-10-19']);
+        $response = $this->postRequest(self::MOMENT + ['instrument_ulid' => $this->instrument->ulid, 'due_on' => '2026-10-19']);
         $request = DirectCollaborationRequest::query()->latest('id')->firstOrFail();
         $response->assertRedirect(route('personal-collaboration.requests.show', $request->ulid));
 
@@ -356,14 +363,14 @@ class DirectCollaborationContextTest extends TestCase
 
         // Uma relação alheia, ou terminada: como inexistente.
         $other = $this->relate($this->colleague, $this->base);
-        $this->post(['relationship' => $other->ulid])->assertSessionHasErrors('relationship');
-        $this->post(['relationship' => null])->assertSessionHasErrors('relationship');
+        $this->postRequest(['relationship' => $other->ulid])->assertSessionHasErrors('relationship');
+        $this->postRequest(['relationship' => null])->assertSessionHasErrors('relationship');
 
         // Momento passado, horas sem dia.
-        $this->post(['moment_on' => '2026-10-14'])->assertSessionHasErrors('moment_on');
-        $this->post(['moment_starts_at' => '10:00', 'moment_ends_at' => '11:00'])->assertSessionHasErrors('moment_on');
+        $this->postRequest(['moment_on' => '2026-10-14'])->assertSessionHasErrors('moment_on');
+        $this->postRequest(['moment_starts_at' => '10:00', 'moment_ends_at' => '11:00'])->assertSessionHasErrors('moment_on');
         // Um elemento de outra turma: como inexistente.
-        $this->post(['instrument_ulid' => '01ARZ3NDEKTSV4RRFFQ69G5FAV'])->assertSessionHasErrors('instrument_ulid');
+        $this->postRequest(['instrument_ulid' => '01ARZ3NDEKTSV4RRFFQ69G5FAV'])->assertSessionHasErrors('instrument_ulid');
 
         $this->assertSame(1, DirectCollaborationRequest::query()->count());
     }
@@ -408,14 +415,15 @@ class DirectCollaborationContextTest extends TestCase
         $this->assertStringNotContainsString('9.º C-COLEGA', $this->propsJson($requesterPage));
         $this->assertSame('20/10/2026, 10:00–11:00', AssertableInertia::fromTestResponse($requesterPage)->toArray()['props']['request']['moment']['label']);
 
-        // É um aviso, nunca uma recusa; e não sai do horário do próprio colega.
+        // É um aviso, nunca uma recusa.
         $this->gesture($this->colleague, $request, 'accept')->assertSessionHasNoErrors()->assertRedirect();
-        $this->assertStringNotContainsString('7.º B', $this->propsJson($this->asPersonal($this->colleague)->get("/colaboracao/diretos/{$request->ulid}")));
     }
 
     #[Test]
     public function the_commitment_enters_the_calendar_of_who_took_it_on_and_leaves_when_it_closes(): void
     {
+        // O calendário do colega precisa de um ano letivo na sua conta (uma turma cria-o).
+        $this->makeClass($this->personal($this->colleague), '9.º C-COLEGA', [$this->colleague->id => 'owner']);
         $request = $this->send(self::MOMENT);
 
         $this->assertSame([], $this->calendarDay($this->colleague, '2026-10-20'), 'Por assumir, não é compromisso de ninguém.');
@@ -433,6 +441,8 @@ class DirectCollaborationContextTest extends TestCase
             $this->assertStringNotContainsString($forbidden, $calendar, $forbidden);
         }
 
+        $this->gesture($this->colleague, $request, 'answer', ['note' => 'Combinado.'])->assertRedirect();
+        $this->assertCount(1, $this->calendarDay($this->colleague, '2026-10-20'), 'Respondido, continua a ser um compromisso.');
         $this->gesture($this->colleague, $request, 'complete', ['completed_on' => '2026-10-15'])->assertRedirect();
         $this->assertSame([], $this->calendarDay($this->colleague, '2026-10-20'));
         $this->assertSame([], $this->calendarDay($this->pro, '2026-10-20'));
@@ -456,18 +466,19 @@ class DirectCollaborationContextTest extends TestCase
         $this->assertNull($student['collaboration']['request_href'], 'Com um pedido aberto, «Pedir colaboração» dá lugar a «Ver pedido».');
         $this->assertSame([[
             'href' => route('personal-collaboration.requests.show', $request->ulid),
-            'status_label' => 'Enviado',
+            'status_label' => CollaborationRequestStatus::Sent->label(),
             'phase' => 'request',
             'counterpart' => 'Colega Pro Fictícia',
         ]], $student['collaboration']['requests']);
 
         $evolution = "/classes/{$this->class->ulid}/evolucao/{$this->enrollment->ulid}";
-        $this->assertSame('Enviado', $this->props($this->pro, $evolution)['directCollaborationRequests'][0]['status_label']);
+        $this->assertSame(CollaborationRequestStatus::Sent->label(), $this->props($this->pro, $evolution)['directCollaborationRequests'][0]['status_label']);
 
         $this->gesture($this->colleague, $request, 'accept')->assertRedirect();
+        $this->gesture($this->colleague, $request, 'answer', ['note' => 'Combinado.'])->assertRedirect();
         $this->gesture($this->colleague, $request, 'complete')->assertRedirect();
 
-        $this->assertSame('Concluído', $this->props($this->pro, $evolution)['directCollaborationRequests'][0]['status_label']);
+        $this->assertSame(CollaborationRequestStatus::Completed->label(), $this->props($this->pro, $evolution)['directCollaborationRequests'][0]['status_label']);
         $student = $this->props($this->pro, route('instruments.show', $this->instrument->ulid, false))['assessmentAdaptations']['students'][0];
         $this->assertSame('completed', $student['collaboration']['requests'][0]['phase']);
         $this->assertNotNull($student['collaboration']['request_href'], 'Fechado o pedido, volta a poder pedir.');

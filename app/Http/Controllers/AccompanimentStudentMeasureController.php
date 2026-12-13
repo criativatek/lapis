@@ -195,7 +195,7 @@ class AccompanimentStudentMeasureController extends Controller
      */
     private function directRequests($measures, User $user): array
     {
-        $byId = app(DirectCollaborationOrigins::class)->forInterventions($user, $measures->map(fn (Intervention $measure): int => (int) $measure->getKey())->values()->all());
+        $byId = app(DirectCollaborationOrigins::class)->forInterventions($user, array_values($measures->map(fn (Intervention $measure): int => (int) $measure->getKey())->all()));
         $byUlid = [];
 
         foreach ($measures as $measure) {

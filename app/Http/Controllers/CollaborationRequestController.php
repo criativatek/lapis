@@ -49,6 +49,11 @@ use Inertia\Response;
  * acompanha o aluno continuam a exigi-la. Iniciar pedidos numa instituição exige
  * `collaboration_initiate`; numa conta pessoal o pedido é externo e basta `collaboration`.
  *
+ * DESDE A 0.260.0, NUMA CONTA PESSOAL o mesmo formulário pode dirigir o pedido a um COLEGA NO
+ * LAPISPRO (colaboração direta entre contas, com a chave ligada e `collaboration_initiate` na
+ * conta pessoal): `store` cria então o pedido direto (DirectCollaborationRequests) com a ligação
+ * local ao aluno, à medida e ao elemento — nada de novo nos pedidos internos.
+ *
  * Os
  * pedidos de colaboração RECEBIDOS e ENVIADOS, a criação a partir da ficha do aluno, da
  * «Evolução do aluno», de uma medida ou do aviso de adaptações de um elemento de avaliação,
