@@ -431,9 +431,8 @@ Ver [membership-lifecycle.md](membership-lifecycle.md) («Substituições») e
 [domain-model.md §2.2](domain-model.md).
 
 Continuam por decidir ou por implementar: a substituição com início numa data
-futura (hoje começa no próprio dia); a delegação da competência do responsável; o
-regresso do titular e a vista do período de ausência; a síntese de passagem de
-testemunho; a transmissão de uma turma entre contas pessoais; e **o planeamento
+futura (hoje começa no próprio dia); a delegação da competência do responsável; a
+transmissão de uma turma entre contas pessoais; e **o planeamento
 pedagógico da turma** como informação institucional distinta do planeamento
 pessoal — as sequências de aulas são modelos por disciplina e ano, sem ligação a
 uma turma, e continuam pessoais; a proposta está em
@@ -463,6 +462,32 @@ com ela, a **primeira fase de E15-7**.
 
 Continuam sem implementação: a segunda fase de E15-7 (um pacote «turma» importável por outro professor), que
 depende de enquadramento próprio; e a opção de incluir no documento uma tabela de resultados por aluno.
+
+**Aplicação — Implementado: «Enquanto esteve ausente» (E15-5).** O titular que regressa de uma substituição
+temporária — ou que quer ver, enquanto ela decorre, o que está a ser feito — conhece o trabalho registado na sua
+ausência, sem nenhum gesto de regresso: nunca perdeu o acesso (E15-1).
+
+- **Vista derivada, sem dados novos.** Na página da turma, uma entrada discreta — «Enquanto esteve ausente» para o
+  titular, «Trabalho de outros professores» para o substituto e os coprofessores — abre o que **outras pessoas**
+  criaram ou alteraram na turma num intervalo: por omissão, o da última substituição temporária (do início ao fim
+  efetivo, ou até hoje se ainda decorre); escolhe-se outra substituição da turma ou um intervalo livre. Aulas e
+  sumários (data, número da lição, estado, quem registou o sumário, o estado da aula e a assiduidade), elementos
+  de avaliação (criados, alterados, alunos classificados, correção concluída, anulados), classificações de
+  período (confirmadas, alteradas, retificadas, publicadas), momentos de avaliação consolidados, registos
+  pedagógicos (contados por tipo), estratégias e medidas da turma criadas ou revistas, relatórios da turma
+  finalizados e alterações à caracterização — sempre com a autoria.
+- **Só o que quem lê já lê.** Abre-a quem leciona a turma sem ser observador. Nunca aparecem lembretes pessoais,
+  o caderno da turma, comentários privados, sequências, outras atividades, a causa de uma aula não realizada ou o
+  motivo de uma ausência (a aula diz-se «Não realizada»), rascunhos de relatórios de outros autores, nem nada do
+  acompanhamento individual de um aluno.
+- **Quando aparece.** A entrada só existe com uma substituição temporária a decorrer ou terminada há no máximo
+  **90 dias**. Quando a substituição termina, o titular lê na faixa da turma uma linha — «Durante a substituição
+  de … a … (…), foram registadas N aulas por outros professores.» — com «Ver o que foi feito» e «Dispensar»; a
+  dispensa fica guardada no próprio dispositivo, por pessoa e por substituição. Sem entrada de menu, sem
+  notificações nem emails. Numa conta pessoal não há substituições e nada aparece.
+
+Ver [domain-model.md §12.6](domain-model.md) e [membership-lifecycle.md](membership-lifecycle.md)
+(«Substituições»).
 
 ---
 

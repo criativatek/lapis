@@ -61,7 +61,7 @@ use Illuminate\Support\Facades\DB;
  * esteve ausente».
  *
  * NÚMERO DE CONSULTAS CONSTANTE, seja qual for o tamanho da turma ou do intervalo: nenhuma
- * consulta dentro de um ciclo (`ClassOthersWorkTest` conta-as).
+ * consulta dentro de um ciclo (`ClassOthersWorkCompositionTest` conta-as).
  */
 class ClassOthersWork
 {

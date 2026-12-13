@@ -252,9 +252,26 @@ A substitution in an archived class still ends on its day.
 `class.substitution_ended` (without a causer when the effective end was
 reached) and `class.ownership_transferred` — ids and dates only, no names.
 
-**Not done:** a substitution starting on a future date; delegation; what the
-returning titular is shown; the handover summary; a class-level planning
-distinct from personal planning.
+**What the returning titular is shown (E15-5).** Nothing is needed to come
+back: the titular never lost access. The class page carries a discreet entry,
+"Enquanto esteve ausente" ("Trabalho de outros professores" for the substitute
+and co-teachers), while a temporary substitution is in force or for 90 days
+after it ended; it opens `GET /classes/{class}/trabalho-de-outros`, a derived
+read (`ClassOthersWork`, `docs/domain-model.md` §12.6) of what *other people*
+created or changed in the class between two dates — by default the last
+temporary substitution, from its start to its effective end — always with the
+author. Who may open it: whoever teaches the class and is not an observer
+(`SchoolClassPolicy::viewOthersWork`). Personal data never appears (reminders,
+notebook, per-student comments, sequences, other activities, the reason of a
+lesson not held, drafts of other authors' reports, anything from an
+accompaniment). After the substitution ends, the titular also reads one line in
+the class band ("Durante a substituição de … a …") with "Ver o que foi feito"
+and "Dispensar"; the dismissal is kept on the device, per person and
+substitution. No notification, no email. The substitute's authorship stays
+after their access ends.
+
+**Not done:** a substitution starting on a future date; delegation; a
+class-level planning distinct from personal planning.
 
 ## Impersonation
 

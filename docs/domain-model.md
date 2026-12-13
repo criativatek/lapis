@@ -165,7 +165,8 @@ responsável. O mesmo esquema serve os dois tipos.
   (`ClassSubstitutions::expireDue()`, pelo comando `classes:end-due-substitutions`
   e, para a própria pessoa, em cada pedido autenticado). Só identificadores, sem
   nomes; a turma é `CASCADE` e as pessoas são `RESTRICT`. Não viaja na exportação
-  pessoal.
+  pessoal. As substituições temporárias são também o intervalo por omissão da vista
+  derivada «Enquanto esteve ausente» (§12.6), que não guarda nada.
 - **`students`**: só um código pseudónimo. **`student_identities`** (uma por
   aluno): nome e número cifrados, data de nascimento, fotografia. A separação é o
   que permite esvaziar a identidade sem apagar a história (§11).
@@ -2703,6 +2704,43 @@ que é da turma e não altera nada partilhado (§12.1).
   nos sumários), uma regra de leitura na lista e na aplicação, e a decisão sobre
   quem reaplica uma sequência de outro autor.
 
+### 12.6 «Enquanto esteve ausente»: o trabalho de outros professores numa turma (E15-5)
+
+Uma **leitura derivada**, sem tabela nem coluna novas: `App\Services\Classes\ClassOthersWork` junta o que
+**outras pessoas** (um autor conhecido diferente de quem lê) criaram ou alteraram numa turma entre duas datas,
+comparando o intervalo — dias civis da organização, inclusivos — com o carimbo do **ato**, não com a data da
+aula ou do elemento. Abre-a quem leciona a turma sem ser observador (`SchoolClassPolicy::viewOthersWork`),
+também numa turma arquivada; rota `GET /classes/{class}/trabalho-de-outros`.
+
+| Bloco | Fonte da autoria e do momento | O que se mostra |
+|---|---|---|
+| Aulas e sumários | sumário: auditoria (`lesson.summary_saved`, `lesson.summary_reviewed`, `lesson.summary_cleared`) — `lesson_summaries` não guarda autor; estado: `lessons.outcome_recorded_by/at`; assiduidade: `lessons.attendance_recorded_by/at` | data, n.º da lição, turno, estado («Lecionada», «Não realizada», «Atividade da turma» ou o estado da preparação), quem fez cada ato |
+| Elementos de avaliação | criação e alteração: auditoria (`instrument.created`, `instrument.updated`) — `instruments` não guarda autor; alunos classificados: `student_item_scores.assessed_by/at`; correção concluída: `instruments.completed_by/at`; anulação: `cancelled_by/at` | título, tipo, data, estado e os atos |
+| Classificações de período | `classifications.confirmed_by/at`, `overridden_by/at`, `rectified_by/at`; publicação: auditoria `classification.published` (sobre a turma: período e quantas) | por período, ato e autor, quantos alunos — sem notas |
+| Momentos de avaliação | `assessment_moments.confirmed_by/at` (consolidado ou retificado), `annulled_by/at` | designação, tipo, data de referência, ato |
+| Registos pedagógicos | `evidence_records.created_by`, `created_at` | quantos, por tipo e autor — sem o texto; quem altera um registo não fica guardado |
+| Estratégias e medidas | `interventions.created_by`, `created_at`; `intervention_reviews.reviewed_by`, `created_at` | título, alvo, estado; só as da turma (as ancoradas num acompanhamento ficam de fora) |
+| Relatórios | `reports.created_by`, `finalized_at`, só **finalizados** e só dos tipos que `ReportPolicy::view` abre a quem leciona a turma | título, tipo, data |
+| Caracterização | `characterisation_revisions.author_id`, `created_at` | a da turma (data) e de quantos alunos, por autor — nunca o texto |
+
+**Da auditoria** lê-se só quem, quando e sobre que objeto da turma — nunca o resumo nem as propriedades, com a
+exceção contada da publicação das classificações (período e número). Um registo sem autor (restauro de uma
+exportação, dados antigos) não se atribui a ninguém e fica de fora. Por construção não se consulta: lembretes
+pessoais, caderno da turma, comentários por aluno nos elementos, sequências, outras atividades, a causa de uma
+aula não realizada e o motivo de uma ausência, rascunhos de relatórios, nada do acompanhamento individual.
+
+**Intervalo por omissão:** a última substituição temporária da turma, do início ao **fim efetivo** (o dia em que
+terminou, ou o último dia de acesso se esse veio antes), ou até hoje se ainda decorre. Escolhe-se outra
+substituição ou um intervalo livre; sem nenhuma, os últimos 30 dias. Nunca para lá de hoje.
+
+**Entrada e linha de regresso.** A página da turma mostra a entrada só com uma substituição temporária a
+decorrer ou terminada há no máximo `ClassOthersWork::WINDOW_DAYS` (90) dias. Ao **titular**, depois de a
+substituição terminar e dentro do mesmo prazo, `classAccess.returnNotice` põe na faixa da turma uma linha com o
+número de aulas cujo estado outra pessoa registou no intervalo; dispensa-se no dispositivo (`localStorage`, chave
+por pessoa e substituição) — sem tabela de preferências. Numa conta pessoal não há substituições: nada aparece.
+
+**Consultas:** número constante, seja qual for o tamanho da turma ou do intervalo (`ClassOthersWorkCompositionTest`, contado).
+
 ---
 
 ## 13. Questões de desenho da proposta de julho — desfecho
@@ -2747,7 +2785,7 @@ especificado**, e este documento não o antecipa:
 | Educação Especial e inclusão | Medidas educativas com enquadramento legal versionado; caracterização; turmas de apoio; «Outras atividades» para os tempos de apoio; **o acompanhamento** (E13, incremento C, §10.11): a relação profissional–aluno, com alunos sem turma, atrás da chave de módulo `accompaniment`; **apoios no horário e diário de intervenção** (incremento D, §10.12). | Processo individual do aluno; medidas ancoradas no acompanhamento; objetivos; documentos do processo; qualquer suporte ao Decreto-Lei n.º 208/2026. |
 | Funções profissionais e permissões sobre a informação | Responsável ou membro; titular, coprofessor ou observador. | Funções profissionais acumuláveis; permissões independentes do papel na turma. |
 | Articulação pedagógica | Mensagem para copiar para o Inovar e a declaração «Registado no Inovar»; **pedidos de colaboração** (E14, §10.23): pedido, compromisso e concretização, com a notificação reduzida a uma contagem; entre membros de uma instituição (a um membro ou a uma responsabilidade, com a indisponibilidade de um detentor a deixar o pedido aberto aos restantes, 0.241.0) e, numa conta pessoal, externos e manuais — a modalidade individual. | A **colaboração direta entre contas pessoais**, decidida a 2026-12-12 (product-direction §1.3) e por construir — hoje nenhum registo é partilhado entre duas organizações; o desenho está em [colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md). A entrada «Colaboração», independente da área «Educação Especial e Inclusão», existe desde a 0.242.0. Notificações transversais com conteúdo, equipas e processos. |
-| Continuidade pedagógica e substituição de docentes | Reatribuição definitiva de turmas que ficaram sem professor; **o histórico da responsabilidade pela turma** (`class_teaching_periods`, §2.2); **a substituição temporária e a passagem de titularidade numa instituição** (`class_substitutions`, §2.2 e §12.5), com fim previsto, fim efetivo e acesso de consulta para a passagem de testemunho; exportação e restauro pessoais (por professor, não por turma). | Substituição com início futuro; delegação da competência do responsável; regresso do titular e vista do período de ausência; síntese de passagem de testemunho; planeamento pedagógico da turma distinto do pessoal; transmissão de uma turma entre contas. |
+| Continuidade pedagógica e substituição de docentes | Reatribuição definitiva de turmas que ficaram sem professor; **o histórico da responsabilidade pela turma** (`class_teaching_periods`, §2.2); **a substituição temporária e a passagem de titularidade numa instituição** (`class_substitutions`, §2.2 e §12.5), com fim previsto, fim efetivo e acesso de consulta para a passagem de testemunho; a síntese de passagem de testemunho (§10.8); **a vista «Enquanto esteve ausente»** (§12.6), derivada; exportação e restauro pessoais (por professor, não por turma). | Substituição com início futuro; delegação da competência do responsável; planeamento pedagógico da turma distinto do pessoal; transmissão de uma turma entre contas. |
 
 A ligação professor–turma guarda histórico (§2.2), só como registo: um período
 terminado não dá acesso a nada. Uma substituição não é uma terceira origem de
