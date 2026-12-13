@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import { narrowerOrEqualScopes } from '@/lib/studentNotebook';
 import type { NotebookEntry, NotebookFormOptions, NotebookOption, NotebookScope } from '@/lib/studentNotebook';
 
@@ -92,6 +93,19 @@ function submit(): void {
         form.put(props.action, options);
     }
 }
+
+// ALTERAÇÕES POR GUARDAR (a guarda única da aplicação, useUnsavedForms). Num registo novo só o
+// texto é trabalho que se perde — a partilha e o contexto ficam escolhidos de uma vez para a
+// outra; numa edição conta qualquer campo. «Cancelar» a edição com texto mexido pergunta primeiro.
+const unsaved = useUnsavedForm(form, {
+    label: () => (props.method === 'post' ? 'Registo da caderneta' : 'Edição de um registo da caderneta'),
+    submit,
+    isDirty: () => (props.method === 'post' ? form.body.trim() !== '' : form.isDirty === true),
+});
+
+function cancel(): void {
+    unsaved.request(() => emit('cancel'));
+}
 </script>
 
 <template>
@@ -165,7 +179,7 @@ function submit(): void {
 
         <div class="flex flex-wrap gap-2">
             <Button type="submit" class="min-h-11" :disabled="form.processing" :data-testid="`${idPrefix}-submit`">{{ submitLabel }}</Button>
-            <Button v-if="method === 'put'" type="button" variant="ghost" class="min-h-11" @click="emit('cancel')">Cancelar</Button>
+            <Button v-if="method === 'put'" type="button" variant="ghost" class="min-h-11" data-testid="notebook-cancel" @click="cancel">Cancelar</Button>
         </div>
     </form>
 </template>

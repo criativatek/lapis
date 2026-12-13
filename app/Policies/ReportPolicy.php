@@ -21,9 +21,16 @@ use App\Support\Accompaniment\StudentAccess;
  * neither — no roles, no permission matrix, no «coordenador» that the database
  * has no column for (§78).
  *
- * READING follows the class. A teacher of the class may read reports about that
- * class and its students, whoever wrote them: they already see every grade in
- * it, and a report is a summary of what they can see.
+ * READING follows the class — FOR A FINISHED DOCUMENT. A teacher of the class may
+ * read the FINALIZED reports about that class and its students, whoever wrote them:
+ * they already see every grade in it, and a report is a summary of what they can see.
+ *
+ * A DRAFT IS ITS AUTHOR'S ALONE (decisão de 2026-12-12). Um rascunho é alguém ainda a
+ * pensar: não é um documento, e ninguém mais o lê — nem o coprofessor, nem quem
+ * substitui o titular, nem o responsável da organização. Não o abre, não o exporta, não
+ * deriva dele e não o encontra na lista (ReportListing::visibleTo diz o mesmo em SQL).
+ * Finalizado, passa a ler-se pela regra da turma. É assim que a «Passagem de testemunho»
+ * chega a quem assume a turma: finalizada, nunca a meio.
  *
  * WRITING follows authorship. A report is a signed document with a named
  * author (§56) — a second teacher rewriting somebody else's draft and leaving
@@ -81,6 +88,11 @@ class ReportPolicy
 
         if ($this->authored($user, $report)) {
             return true;
+        }
+
+        // O rascunho de outro autor é privado, seja qual for o tipo e a relação com a turma.
+        if ($report->isDraft()) {
+            return false;
         }
 
         return match ($report->type) {

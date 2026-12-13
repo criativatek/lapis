@@ -7,6 +7,7 @@ import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import { Button } from '@/components/ui/button';
 import { useClassAccess } from '@/composables/useClassAccess';
+import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import type { CatalogueType as InterventionType } from '@/lib/interventionPresentation';
 import { boundaryNotice, frameworkForDate, reconcileAcrossVersions } from '@/lib/legalFrameworkVersions';
 import type { FrameworkVersion } from '@/lib/legalFrameworkVersions';
@@ -890,8 +891,20 @@ const UNSAVED_CHANGES_MESSAGE =
     'Tem alterações por submeter neste formulário. Se sair agora, perde o que preencheu. Quer mesmo sair?';
 
 function hasUnsavedChanges(): boolean {
-    return form.isDirty && !submittingFromThisPage.value;
+    // No modo «acompanhamento» responde a guarda única da aplicação (mais abaixo).
+    return !isAnchored.value && form.isDirty && !submittingFromThisPage.value;
 }
+
+// AS MEDIDAS DO ALUNO, em «Educação Especial e Inclusão» (modo «acompanhamento»): o mesmo
+// formulário, protegido pela guarda única da aplicação (useUnsavedForms) e pelo diálogo
+// «Tens alterações por guardar» — que também apanha o «voltar» do browser, o seletor de
+// organização e o terminar a sessão. Numa turma fica o aviso de sempre, tal como estava.
+useUnsavedForm(form, {
+    label: 'Medida do aluno',
+    submit,
+    isDirty: () => isAnchored.value && form.isDirty,
+    discard: () => cancelEdit(),
+});
 
 function warnOnUnload(event: BeforeUnloadEvent): void {
     if (!hasUnsavedChanges()) {
@@ -1123,6 +1136,18 @@ function openReviewFor(intervention: Intervention): void {
     // again, so the current date is offered rather than a blank field.
     reviewForm.review_on = intervention.review_on ?? '';
 }
+
+// A revisão de uma medida do aluno (modo «acompanhamento»): o que se escreveu na nota também
+// não se perde ao sair sem perguntar.
+useUnsavedForm(reviewForm, {
+    label: 'Revisão da medida',
+    isDirty: () => isAnchored.value && openReview.value !== null && reviewForm.notes.trim() !== '',
+    discard: () => {
+        openReview.value = null;
+        reviewForm.reset();
+        reviewForm.clearErrors();
+    },
+});
 
 function submitReview(intervention: Intervention): void {
     reviewForm.post(measureUrl(intervention.ulid, anchor.value ? '/revisoes' : '/reviews'), {

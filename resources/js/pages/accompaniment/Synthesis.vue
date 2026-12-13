@@ -6,6 +6,7 @@ import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue'
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { useUnsavedSource } from '@/composables/useUnsavedForms';
 import type { SynthesisSection } from '@/lib/syntheses';
 
 /**
@@ -46,18 +47,71 @@ const saving = reactive<Record<string, boolean>>({});
 
 const base = `/acompanhamento/sinteses/${props.synthesis.ulid}`;
 
-function save(section: SynthesisSection): void {
+/** A gravação do texto de uma secção está a sair agora (a guarda nunca a interroga). */
+let savingText = false;
+
+/** Guarda o texto de uma secção e diz se o servidor o aceitou. */
+function saveSection(section: SynthesisSection): Promise<boolean> {
     if (!section.ulid) {
-        return;
+        return Promise.resolve(false);
     }
 
-    saving[section.key] = true;
-    router.put(
-        `${base}/seccoes/${section.ulid}`,
-        { body: drafts[section.key] ?? '' },
-        { preserveScroll: true, onFinish: () => (saving[section.key] = false) },
-    );
+    return new Promise((resolve) => {
+        let accepted = false;
+
+        saving[section.key] = true;
+        savingText = true;
+
+        try {
+            router.put(
+                `${base}/seccoes/${section.ulid}`,
+                { body: drafts[section.key] ?? '' },
+                {
+                    preserveScroll: true,
+                    onSuccess: () => {
+                        accepted = true;
+                        // O que ficou guardado é o que o servidor devolve (pode tê-lo aparado).
+                        drafts[section.key] = props.sections.find((row) => row.key === section.key)?.body ?? '';
+                    },
+                    onFinish: () => {
+                        saving[section.key] = false;
+                        resolve(accepted);
+                    },
+                },
+            );
+        } finally {
+            savingText = false;
+        }
+    });
 }
+
+function save(section: SynthesisSection): void {
+    void saveSection(section);
+}
+
+/** As secções cujo texto no ecrã difere do que está guardado. */
+function unsavedSections(): SynthesisSection[] {
+    return props.can.update ? props.sections.filter((section) => section.ulid && (drafts[section.key] ?? '') !== (section.body ?? '')) : [];
+}
+
+// ALTERAÇÕES POR GUARDAR (a guarda única da aplicação, useUnsavedForms): o texto das secções só
+// se grava em «Guardar texto». Sair, finalizar ou regenerar com texto por guardar pergunta
+// primeiro; «Guardar e continuar» grava todas as secções mexidas, uma a uma.
+useUnsavedSource({
+    label: 'Síntese de avaliação',
+    isDirty: () => unsavedSections().length > 0,
+    isSubmitting: () => savingText,
+    async save(): Promise<boolean> {
+        for (const section of unsavedSections()) {
+            if (!(await saveSection(section))) {
+                return false;
+            }
+        }
+
+        return true;
+    },
+    discard: () => props.sections.forEach((section) => (drafts[section.key] = section.body ?? '')),
+});
 
 function toggleIncluded(section: SynthesisSection): void {
     if (!section.ulid) {

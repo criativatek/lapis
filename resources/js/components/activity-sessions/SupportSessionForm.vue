@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { Textarea } from '@/components/ui/textarea';
+import { useUnsavedSource } from '@/composables/useUnsavedForms';
 import { activitySessionDateLabel, supportSessionWasHeld } from '@/lib/activitySessions';
 import type {
     ActivitySessionAction,
@@ -209,6 +210,18 @@ watch(
         writeSupportSessionDraft(draftKey.value, draft as SupportSessionDraft);
     },
 );
+
+// ALTERAÇÕES POR GUARDAR (a guarda única da aplicação, useUnsavedForms): sair da página com o
+// registo a meio pergunta primeiro. O rascunho continua a existir — quem sair sem guardar
+// encontra o que escreveu ao reabrir a sessão neste separador —, mas deixa de ser preciso
+// sabê-lo para não perder o texto. O registo tem vários gestos de guardar (realizada, não
+// realizada…), por isso o aviso só deixa ficar ou sair.
+useUnsavedSource({
+    label: 'Registo da sessão de apoio',
+    isDirty: () => snapshot(form) !== snapshot(initialState()),
+    isSubmitting: () => processing.value,
+    discard: () => {},
+});
 
 function setPresence(student: string, presence: SupportPresence): void {
     form.participants[student].presence = presence;

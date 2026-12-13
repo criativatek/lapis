@@ -34,8 +34,8 @@ use Tests\TestCase;
  * pessoal de cada professor continua a ser só dele, e nenhuma substituição o transfere. Um
  * teste por tipo de dado, com o titular como autor e o substituto a pedir.
  *
- * Os relatórios têm um teste que descreve a regra que EXISTE (`ReportPolicy`): quem leciona a
- * turma lê os relatórios dela, rascunhos incluídos, e só o autor os altera.
+ * Os relatórios seguem a regra de `ReportPolicy` (decisão de 2026-12-12): o rascunho é só do
+ * autor; quem leciona a turma — o substituto incluído — lê os finalizados, e só o autor os altera.
  */
 class ClassSubstitutionPrivacyTest extends TestCase
 {
@@ -201,19 +201,27 @@ class ClassSubstitutionPrivacyTest extends TestCase
     }
 
     #[Test]
-    public function class_reports_follow_the_existing_rule_readable_by_who_teaches_the_class_and_changed_only_by_the_author(): void
+    public function the_substitute_reads_the_finished_class_reports_and_never_the_titulars_draft(): void
     {
-        // REGRA EXISTENTE (`ReportPolicy`), que a substituição não altera: quem leciona a turma
-        // lê os relatórios dela, seja quem for o autor — rascunhos incluídos —, e só o autor
-        // os edita, finaliza ou elimina.
+        // A regra de `ReportPolicy`, que a substituição não altera: o rascunho é só do autor;
+        // finalizado, lê-o quem leciona a turma. Só o autor edita, finaliza ou elimina.
         $draft = $this->inTenant(fn (): Report => Report::factory()->recycle($this->organization)->create([
             'class_id' => $this->class->id,
             'created_by' => $this->titular->id,
         ]));
         $this->assertTrue($draft->isDraft());
 
-        $this->inTenant(function () use ($draft): void {
-            $this->assertTrue($this->substitute->can('view', $draft));
+        $finished = $this->inTenant(fn (): Report => Report::factory()->recycle($this->organization)->finalized()->create([
+            'class_id' => $this->class->id,
+            'created_by' => $this->titular->id,
+        ]));
+
+        $this->inTenant(function () use ($draft, $finished): void {
+            $this->assertFalse($this->substitute->can('view', $draft));
+            $this->assertFalse($this->substitute->can('export', $draft));
+            $this->assertFalse($this->substitute->can('derive', $draft));
+            $this->assertTrue($this->substitute->can('view', $finished));
+            $this->assertTrue($this->substitute->can('export', $finished));
 
             foreach (['update', 'finalize', 'delete'] as $ability) {
                 $this->assertFalse($this->substitute->can($ability, $draft), $ability);

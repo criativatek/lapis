@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import IssueReporter from '@/components/IssueReporter.vue';
+import UnsavedFormsGuard from '@/components/UnsavedFormsGuard.vue';
 import AppLayout from '@/layouts/app/AppSidebarLayout.vue';
 import type { BreadcrumbItem } from '@/types';
 
@@ -16,4 +17,7 @@ const { breadcrumbs = [] } = defineProps<{
         <slot />
     </AppLayout>
     <IssueReporter />
+    <!-- «Tens alterações por guardar»: uma guarda para os formulários que se registam
+         (useUnsavedForms). Sem nenhum registado, não ouve nem mostra nada. -->
+    <UnsavedFormsGuard />
 </template>
