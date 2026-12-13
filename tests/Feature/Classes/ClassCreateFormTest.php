@@ -122,8 +122,8 @@ class ClassCreateFormTest extends TestCase
         $this->actingAs($owner)->get("/classes/{$class->ulid}")->assertInertia(
             fn (Assert $page) => $page
                 ->has('availableProfiles', 2)
-                ->where('availableProfiles.0.label', 'Atual')
-                ->where('availableProfiles.1.label', 'Antigo · 2025/2026'),
+                ->where('availableProfiles.0.label', fn (string $label) => str_starts_with($label, 'Atual · ') && ! str_contains($label, '2025/2026'))
+                ->where('availableProfiles.1.label', fn (string $label) => str_starts_with($label, 'Antigo · ') && str_ends_with($label, ' · 2025/2026')),
         );
     }
 

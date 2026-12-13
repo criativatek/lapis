@@ -356,24 +356,11 @@ class ClassController extends Controller
             // ainda em preparação, e quem olha pode geri-los?
             'profilesInPreparation' => AssessmentProfile::whereNull('current_version_id')->whereNull('archived_at')->where('subject_id', $class->subject_id)->exists(),
             'canManageProfiles' => Gate::allows('create', AssessmentProfile::class),
-            // Active profiles for this subject, so a class created without one can
-            // be assigned later without going back to the profile screen.
-            // The class's own academic year first; a profile of another year
-            // is still offered (profiles are reused across years) but carries
-            // its year in the label, because the same name can exist in two.
-            'availableProfiles' => AssessmentProfile::suggestible()
-                ->where('subject_id', $class->subject_id)
-                ->with('academicYear:id,label')
-                ->get()
-                ->sortBy(fn (AssessmentProfile $profile): string => ($profile->academic_year_id === $class->academic_year_id ? '0' : '1').mb_strtolower($profile->name))
-                ->map(fn (AssessmentProfile $profile) => [
-                    'version_id' => $profile->current_version_id,
-                    'same_year' => $profile->academic_year_id === $class->academic_year_id,
-                    'label' => $profile->academic_year_id === $class->academic_year_id || $profile->academicYear === null
-                        ? $profile->name
-                        : "{$profile->name} · {$profile->academicYear->label}",
-                ])
-                ->values(),
+            // Uma só lista para «Associar» (turma sem perfil) e «Mudar de perfil»:
+            // os perfis do ano letivo da turma, de qualquer disciplina (a da turma
+            // primeiro) e, depois, os da disciplina da turma noutros anos, que
+            // levam o ano no rótulo porque o mesmo nome pode existir em dois.
+            'availableProfiles' => $this->availableProfiles($class),
             // Only the currently-active-or-future slot per schedule line: a
             // revision (ReviseRecurringLessonSlot) leaves the old, now-closed
             // row in place for Lessons already materialized from it to keep
@@ -965,6 +952,60 @@ class ClassController extends Controller
         $user = request()->user();
 
         return $user;
+    }
+
+    /**
+     * Os perfis que a turma pode receber, agrupados: do ano da turma e da sua
+     * disciplina, do ano da turma e de outras disciplinas, e da disciplina da
+     * turma noutros anos letivos. Perfis de outro ano E de outra disciplina não
+     * entram. Dentro de cada grupo, por nome. Só apresentação: quem decide é
+     * `updateProfile` (e `AssessmentProfileVersion::assignmentRefusal`).
+     *
+     * @return list<array{version_id: int, label: string, group: string, same_year: bool, same_subject: bool, is_current: bool}>
+     */
+    protected function availableProfiles(SchoolClass $class): array
+    {
+        $groupRank = ['same_year_subject' => 0, 'same_year_other' => 1, 'other_year_subject' => 2];
+
+        return AssessmentProfile::suggestible()
+            ->with(['subject:id,name', 'academicYear:id,label', 'currentVersion.scale'])
+            ->where(fn (Builder $query) => $query
+                ->where('academic_year_id', $class->academic_year_id)
+                ->orWhere('subject_id', $class->subject_id))
+            ->get()
+            ->map(function (AssessmentProfile $profile) use ($class): array {
+                $version = $profile->currentVersion;
+                $sameYear = $profile->academic_year_id === $class->academic_year_id;
+                $sameSubject = $profile->subject_id === $class->subject_id;
+
+                return [
+                    'version_id' => (int) $profile->current_version_id,
+                    'label' => collect([
+                        $profile->name,
+                        $profile->subject?->name,
+                        $version !== null ? 'versão '.$version->version_number : null,
+                        $version?->scale?->name,
+                        $sameYear ? null : $profile->academicYear?->label,
+                    ])->filter()->implode(' · '),
+                    'group' => match (true) {
+                        $sameYear && $sameSubject => 'same_year_subject',
+                        $sameYear => 'same_year_other',
+                        default => 'other_year_subject',
+                    },
+                    'same_year' => $sameYear,
+                    'same_subject' => $sameSubject,
+                    'is_current' => (int) $profile->current_version_id === (int) $class->assessment_profile_version_id,
+                    'sort' => mb_strtolower($profile->name),
+                ];
+            })
+            ->sortBy([
+                fn (array $a, array $b): int => $groupRank[$a['group']] <=> $groupRank[$b['group']],
+                fn (array $a, array $b): int => strcmp($a['sort'], $b['sort']),
+                fn (array $a, array $b): int => strcmp($a['label'], $b['label']),
+            ])
+            ->map(fn (array $option): array => collect($option)->except('sort')->all())
+            ->values()
+            ->all();
     }
 
     /**

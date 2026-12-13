@@ -95,7 +95,16 @@ type Student = {
     } | null;
 };
 
-type ProfileOption = { version_id: number; label: string; same_year?: boolean };
+type ProfileOption = {
+    version_id: number;
+    /** Perfil · disciplina · versão · escala (e o ano letivo, se não for o da turma). */
+    label: string;
+    group: 'same_year_subject' | 'same_year_other' | 'other_year_subject';
+    same_year: boolean;
+    same_subject: boolean;
+    /** A versão que a turma já usa. */
+    is_current: boolean;
+};
 
 const props = defineProps<{
     schoolClass: {
@@ -265,17 +274,61 @@ function saveProcessNumbers(): void {
         });
 }
 
-// Um único perfil do ano da turma vem escolhido no seletor, mas NÃO gravado:
-// só «Associar» o grava.
-const sameYearProfiles = props.availableProfiles.filter((profile) => profile.same_year === true);
+// Numa turma sem perfil, um único perfil do ano da turma E da sua disciplina
+// vem escolhido no seletor, mas NÃO gravado: só «Associar» o grava. Em «Mudar
+// de perfil» não há escolha prévia.
+const sameYearSubjectProfiles = props.availableProfiles.filter(
+    (profile) => profile.same_year === true && profile.same_subject === true,
+);
 const profileForm = useForm<{ assessment_profile_version_id: number | null }>({
-    assessment_profile_version_id: sameYearProfiles.length === 1 ? sameYearProfiles[0].version_id : null,
+    assessment_profile_version_id:
+        !props.schoolClass.profile_name && sameYearSubjectProfiles.length === 1
+            ? sameYearSubjectProfiles[0].version_id
+            : null,
 });
+
+const changingProfile = ref(false);
+
+// O seletor separa os perfis em grupos, pela ordem em que o servidor os dá.
+const profileGroups = computed(() => {
+    const titles: Record<ProfileOption['group'], string> = {
+        same_year_subject: `Este ano letivo — ${props.schoolClass.subject}`,
+        same_year_other: 'Este ano letivo — outras disciplinas',
+        other_year_subject: `Outros anos letivos — ${props.schoolClass.subject}`,
+    };
+
+    return (Object.keys(titles) as ProfileOption['group'][])
+        .map((group) => ({
+            group,
+            title: titles[group],
+            options: props.availableProfiles.filter((profile) => profile.group === group),
+        }))
+        .filter((entry) => entry.options.length > 0);
+});
+
+// «Mudar de perfil» só se oferece a quem pode aplicar um perfil, numa turma não
+// arquivada, e quando há outra opção além da atual.
+const canChangeProfile = computed(
+    () =>
+        Boolean(props.schoolClass.can_apply_profile) &&
+        !props.schoolClass.archived &&
+        props.availableProfiles.some((profile) => !profile.is_current),
+);
 
 function assignProfile(): void {
     profileForm.put(`/classes/${props.schoolClass.ulid}/profile`, {
         preserveScroll: true,
+        onSuccess: () => {
+            changingProfile.value = false;
+            profileForm.reset();
+        },
     });
+}
+
+function cancelChangeProfile(): void {
+    changingProfile.value = false;
+    profileForm.reset();
+    profileForm.clearErrors();
 }
 
 function activateClass(): void {
@@ -888,6 +941,72 @@ function deleteResult(student: Student): void {
                 {{ schoolClass.profile_update_blocked.version_number }}). Só o
                 professor titular pode aplicar uma nova versão.
             </p>
+            <div v-if="canChangeProfile" data-testid="change-profile">
+                <Button
+                    v-if="!changingProfile"
+                    type="button"
+                    variant="outline"
+                    class="min-h-11"
+                    @click="changingProfile = true"
+                    >Mudar de perfil</Button
+                >
+                <form
+                    v-else
+                    class="space-y-2"
+                    @submit.prevent="assignProfile"
+                >
+                    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                        <select
+                            v-model.number="profileForm.assessment_profile_version_id"
+                            aria-label="Novo perfil de avaliação"
+                            class="min-h-11 w-full min-w-0 rounded-md border border-border bg-background px-3 text-sm text-foreground sm:w-auto sm:max-w-xl"
+                        >
+                            <option :value="null" disabled>Escolher perfil…</option>
+                            <optgroup
+                                v-for="entry in profileGroups"
+                                :key="entry.group"
+                                :label="entry.title"
+                            >
+                                <option
+                                    v-for="profile in entry.options"
+                                    :key="profile.version_id"
+                                    :value="profile.version_id"
+                                    :disabled="profile.is_current"
+                                >
+                                    {{ profile.label
+                                    }}{{ profile.is_current ? ' (atual)' : '' }}
+                                </option>
+                            </optgroup>
+                        </select>
+                        <div class="flex gap-2">
+                            <Button
+                                type="submit"
+                                class="min-h-11"
+                                :disabled="
+                                    profileForm.processing ||
+                                    profileForm.assessment_profile_version_id === null
+                                "
+                                >Mudar</Button
+                            >
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                class="min-h-11"
+                                @click="cancelChangeProfile"
+                                >Cancelar</Button
+                            >
+                        </div>
+                    </div>
+                    <p class="text-xs text-muted-foreground">
+                        Se a turma já tem classificações, o passo seguinte
+                        mostra o impacto da mudança e pede um motivo antes de
+                        confirmar.
+                    </p>
+                    <InputError
+                        :message="profileForm.errors.assessment_profile_version_id"
+                    />
+                </form>
+            </div>
         </div>
         <div
             v-else
@@ -911,13 +1030,19 @@ function deleteResult(student: Student): void {
                     class="h-9 rounded-md border border-amber-300 bg-white px-3 text-sm text-foreground"
                 >
                     <option :value="null" disabled>Escolher perfil…</option>
-                    <option
-                        v-for="profile in availableProfiles"
-                        :key="profile.version_id"
-                        :value="profile.version_id"
+                    <optgroup
+                        v-for="entry in profileGroups"
+                        :key="entry.group"
+                        :label="entry.title"
                     >
-                        {{ profile.label }}
-                    </option>
+                        <option
+                            v-for="profile in entry.options"
+                            :key="profile.version_id"
+                            :value="profile.version_id"
+                        >
+                            {{ profile.label }}
+                        </option>
+                    </optgroup>
                 </select>
                 <Button
                     type="submit"
@@ -927,7 +1052,7 @@ function deleteResult(student: Student): void {
                 >
             </form>
             <p v-else-if="canUpdate" class="text-xs" data-test="no-available-profiles">
-                Não há perfis disponíveis para {{ schoolClass.subject }}<template v-if="profilesInPreparation"> (há perfis ainda em preparação)</template>.
+                Não há perfis disponíveis para este ano letivo nem para {{ schoolClass.subject }}<template v-if="profilesInPreparation"> (há perfis ainda em preparação)</template>.
                 <template v-if="canManageProfiles">
                     <Link href="/assessment-profiles" class="font-medium underline">
                         {{ profilesInPreparation ? 'Tornar um perfil disponível' : 'Criar ou reutilizar um perfil' }}
