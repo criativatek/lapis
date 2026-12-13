@@ -154,6 +154,15 @@ return [
         // Política também, e o aviso da Política volta a aparecer a quem já o tinha fechado.
         'commercial_effective_from' => env('LAPIS_LEGAL_COMMERCIAL_DATE'),
 
+        // A VERSÃO QUE DESCREVE A COLABORAÇÃO ENTRE CONTAS (docs/colaboracao-entre-contas-pessoais.md): os Termos, a
+        // Política e o Acordo passam a descrever a troca de pedidos de colaboração entre contas pessoais, os dados de
+        // alunos que um pedido pode conter, quem responde por eles, o termo da relação, o encerramento, os avisos por
+        // email e a denúncia. Independente das outras datas. Vazia por defeito: sem data (ou com uma data futura ou
+        // inválida) os documentos ficam exatamente como estavam. Definir esta data (YYYY-MM-DD) é o ato deliberado de
+        // publicar a nova versão; vale no próprio dia, sem anúncio prévio (PrivacyVersion), e deve ser definida no
+        // mesmo momento em que se liga `LAPIS_PERSONAL_COLLABORATION_ENABLED`, nunca depois.
+        'personal_collaboration_effective_from' => env('LAPIS_LEGAL_PERSONAL_COLLABORATION_DATE'),
+
     ],
 
     /*
@@ -656,10 +665,12 @@ return [
     | Colaboração direta entre contas pessoais
     |--------------------------------------------------------------------------
     |
-    | DESLIGADA POR DEFEITO (docs/colaboracao-entre-contas-pessoais.md, secção 9).
-    | Desligada, as rotas respondem 404, nada aparece na navegação nem nos dados
-    | partilhados e nenhum email sai; as tabelas existem e ficam vazias. Ligá-la é
-    | cumprir antes as condições de ativação descritas nesse documento.
+    | DESLIGADA POR DEFEITO (docs/colaboracao-entre-contas-pessoais.md, secções 9
+    | e 13). Desligada, as rotas respondem 404, nada aparece na navegação nem nos
+    | dados partilhados e nenhum email sai; as tabelas existem e ficam vazias. As
+    | condições de ativação estão cumpridas desde a 0.258.0: liga-se no ambiente,
+    | em conjunto com a data dos textos legais
+    | (`legal.personal_collaboration_effective_from`).
     |
     | Os limites dos convites são os da secção 8, revisíveis com o uso.
     |

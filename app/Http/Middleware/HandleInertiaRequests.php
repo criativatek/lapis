@@ -163,6 +163,11 @@ class HandleInertiaRequests extends Middleware
                 ...($user === null || ($aiNotice = PrivacyVersion::pendingAiNotice($user->privacy_notice_dismissed_at)) === null
                     ? []
                     : ['privacy_notice_ai' => $aiNotice]),
+                // A versão que descreve a colaboração entre contas, ainda por ler: aviso próprio, ao lado dos da IA.
+                // Como acima, a chave só existe quando há alguma coisa a dizer.
+                ...($user === null || ! PrivacyVersion::pendingPersonalCollaborationNotice($user->privacy_notice_dismissed_at)
+                    ? []
+                    : ['privacy_notice_personal_collaboration' => true]),
                 'organization' => $hasOrganization ? [
                     'ulid' => $currentOrganization->get()->ulid,
                     'name' => $currentOrganization->get()->name,

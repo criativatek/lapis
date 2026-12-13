@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import CollaborationRequestNotice from '@/components/accompaniment/CollaborationRequestNotice.vue';
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
 import CollaborationSections from '@/components/collaboration/CollaborationSections.vue';
+import PersonalCollaborationDataNotice from '@/components/collaboration/PersonalCollaborationDataNotice.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -45,6 +46,8 @@ export type Props = {
     studentLabelMax: number;
     studentProposals: { label: string; proposal: string }[];
     institution: { name: string } | null;
+    /** A frase de minimização (`PersonalCollaboration::DATA_NOTICE`). */
+    dataNotice: string;
 };
 
 const props = defineProps<Props>();
@@ -444,6 +447,8 @@ useUnsavedForm(form, {
                     não leva nada deste texto.
                 </p>
             </section>
+
+            <PersonalCollaborationDataNotice :text="dataNotice" />
 
             <CollaborationRequestNotice />
 
