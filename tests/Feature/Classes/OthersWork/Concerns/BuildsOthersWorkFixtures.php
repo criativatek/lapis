@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Response;
 use Illuminate\Support\Carbon;
 use Illuminate\Testing\TestResponse;
 
@@ -168,12 +169,19 @@ trait BuildsOthersWorkFixtures
         ]));
     }
 
-    /** Um acontecimento da auditoria, como o caminho real o grava (quem, sobre quê, agora). */
+    /**
+     * Um acontecimento da auditoria, como o caminho real o grava (quem, sobre quê, agora).
+     *
+     * @param  array<string, mixed>  $properties
+     */
     protected function audited(string $event, Model $subject, User $causer, array $properties = []): void
     {
         $this->inTenant(fn () => app(AuditLog::class)->record($event, $subject, causer: $causer, properties: $properties));
     }
 
+    /**
+     * @return TestResponse<Response>
+     */
     protected function othersWorkPage(User $reader, string $query = ''): TestResponse
     {
         return $this->as($reader)->get("/classes/{$this->class->ulid}/trabalho-de-outros{$query}");

@@ -94,6 +94,6 @@ class ClassOthersWorkController extends Controller
 
         $parsed = CarbonImmutable::createFromFormat('!Y-m-d', $value);
 
-        return $parsed !== false && $parsed->toDateString() === $value ? $value : null;
+        return $parsed?->toDateString() === $value ? $value : null;
     }
 }

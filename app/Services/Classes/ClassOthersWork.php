@@ -16,8 +16,6 @@ use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\Intervention;
 use App\Models\InterventionReview;
-use App\Models\InterventionStatus;
-use App\Models\InterventionTargetType;
 use App\Models\Lesson;
 use App\Models\LessonOutcome;
 use App\Models\Organization;
@@ -521,7 +519,7 @@ class ClassOthersWork
                 $period = $periods->get((int) $row->academic_period_id);
 
                 $groups[$key] ??= [
-                    'period' => (string) ($period?->label ?? 'Período'),
+                    'period' => (string) ($period->label ?? 'Período'),
                     'scope' => self::scopeLabel((string) $row->scope),
                     'label' => $label,
                     'enrollments' => [],
@@ -540,7 +538,7 @@ class ClassOthersWork
             $key = "{$periodId}|{$scope}|published|{$event->causer_id}";
 
             $groups[$key] ??= [
-                'period' => (string) ($period?->label ?? 'Período'),
+                'period' => (string) ($period->label ?? 'Período'),
                 'scope' => self::scopeLabel($scope),
                 'label' => 'Publicadas',
                 'enrollments' => [],
@@ -693,8 +691,8 @@ class ClassOthersWork
             if ($acts !== []) {
                 $rows[] = [
                     'title' => $measure->title,
-                    'state' => $measure->status instanceof InterventionStatus ? $measure->status->label() : null,
-                    'target' => $measure->target_type instanceof InterventionTargetType ? $measure->target_type->label() : null,
+                    'state' => $measure->status->label(),
+                    'target' => $measure->target_type->label(),
                     'date' => $measure->started_on->toDateString(),
                     'acts' => $acts,
                 ];
@@ -712,7 +710,7 @@ class ClassOthersWork
      */
     protected function reports(SchoolClass $class, int $me, string $start, string $end): array
     {
-        return Report::query()
+        return array_values(Report::query()
             ->where('class_id', $class->getKey())
             ->whereIn('type', array_map(fn (ReportType $type): string => $type->value, self::CLASS_REPORT_TYPES))
             ->where('status', ReportStatus::Finalized->value)
@@ -729,8 +727,7 @@ class ClassOthersWork
                 'date' => $report->finalized_at?->toDateString() ?? '',
                 'author_id' => (int) $report->created_by,
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -775,8 +772,8 @@ class ClassOthersWork
         }
 
         return [
-            'class' => array_values(array_map(fn (int $authorId, string $date): array => ['date' => $date, 'author_id' => $authorId], array_keys($classLevel), $classLevel)),
-            'students' => array_values(array_map(fn (int $authorId, array $ids): array => ['count' => count($ids), 'author_id' => $authorId], array_keys($students), $students)),
+            'class' => array_map(fn (int $authorId, string $date): array => ['date' => $date, 'author_id' => $authorId], array_keys($classLevel), $classLevel),
+            'students' => array_map(fn (int $authorId, array $ids): array => ['count' => count($ids), 'author_id' => $authorId], array_keys($students), $students),
         ];
     }
 
