@@ -489,23 +489,42 @@ utilização antes de constar da lista:
 ## Segundo prestador de IA (0.250.0)
 
 **Mecanismo.** `lapis.legal.ai_second_provider_effective_from` (`LAPIS_LEGAL_AI_SECOND_PROVIDER_DATE`),
-**vazia por defeito**. Só produz efeitos com a data do fornecedor de IA também em vigor. Sem data, ou antes
-dela, os documentos públicos ficam palavra por palavra como estavam. Como a do fornecedor de IA, não se
-anuncia com antecedência; a faixa volta a aparecer (`privacy_notice_topic = ai_second_provider`).
+**vazia por defeito**. Só produz efeitos com a data do fornecedor de IA também em vigor. Sem data, os
+documentos públicos ficam palavra por palavra como estavam.
+
+**Anúncio com antecedência**, pelo mesmo mecanismo da versão do serviço letivo: nos 7 dias anteriores à data a
+faixa diz a data (`privacy_notice_topic = ai_second_provider`), e a Política, o Acordo e a lista de
+subcontratantes dizem que vem uma versão nova, que se lê em `?versao=proxima`. Os textos em vigor não mudam
+até à data. **Definir a data com pelo menos 7 dias de antecedência**, para o anúncio durar os 7 dias.
 
 A partir da data:
 
 - a lista de subcontratantes identifica a Anthropic (API Claude) ao lado da Google — os dois motores
   continuam disponíveis e cada pedido segue para o que estiver configurado;
-- a Política passa a falar de prestadores, das transferências que daí resultam, dos registos de utilização
-  da IA consultáveis por pessoa ([ADR-0019](adr/0019-leitura-do-consumo-de-ia-por-utilizador.md)), do seu
-  prazo (`retention.ai_usage_months`) e do limite mensal por utilizador;
+- a Política passa a falar de prestadores e das transferências que daí resultam;
 - o Acordo passa a falar de subcontratantes de IA no plural;
 - os Termos e a página de Segurança não mudam. Só a lista nomeia prestadores.
 
 O motor não deve ser ativado antes da data (ver «Subcontratantes: procedimento»).
 
-### O que se afirma, e de onde vem
+## Registos de utilização da IA (0.250.0)
+
+**Mecanismo.** `lapis.legal.ai_usage_records_effective_from` (`LAPIS_LEGAL_AI_USAGE_RECORDS_DATE`),
+**vazia por defeito**. Independente de qualquer prestador e das outras datas. Sem data, os documentos públicos
+ficam como estavam. A partir da data, a Política de Privacidade descreve:
+
+- o que cada registo contém e quem o pode consultar por pessoa
+  ([ADR-0019](adr/0019-leitura-do-consumo-de-ia-por-utilizador.md));
+- o fundamento dessa consulta: interesse legítimo do operador na gestão do custo e da capacidade do serviço,
+  com o direito de oposição;
+- o prazo de conservação (`retention.ai_usage_months`), também em «Durante quanto tempo»;
+- que a opção «Não registar a minha utilização» não abrange estes registos (quando a Política a oferece);
+- o limite mensal por utilizador.
+
+A faixa volta a aparecer na própria data, com texto próprio (`privacy_notice_topic = ai_usage_records`). Os
+avisos das duas versões mostram-se em conjunto enquanto ambos estiverem por ler (`privacy_notice_ai`).
+
+### O que se afirma sobre o segundo prestador, e de onde vem
 
 Fontes oficiais lidas a 2026-12-12.
 

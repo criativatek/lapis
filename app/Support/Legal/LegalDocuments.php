@@ -3,6 +3,7 @@
 namespace App\Support\Legal;
 
 use App\Support\Retention\RetentionPolicy;
+use Carbon\CarbonImmutable;
 
 /**
  * ⚠️ TEXTO TÉCNICO/FACTUAL — REQUER REVISÃO JURÍDICA ANTES DA DIVULGAÇÃO A
@@ -171,11 +172,17 @@ class LegalDocuments
      */
     private static function describesLessonService(): bool
     {
-        return self::$previewUpcoming || PrivacyVersion::describesLessonService();
+        return PrivacyVersion::describesLessonService() || self::previewReaches(PrivacyVersion::lessonServiceDate());
     }
 
-    /** Verdadeiro só enquanto se constrói a pré-visualização da versão anunciada. */
-    private static bool $previewUpcoming = false;
+    /** A data da versão anunciada, só enquanto se constrói a sua pré-visualização. */
+    private static ?string $previewDate = null;
+
+    /** O que entra em vigor até à data da pré-visualização faz parte dela. */
+    private static function previewReaches(?CarbonImmutable $date): bool
+    {
+        return self::$previewDate !== null && $date !== null && $date->toDateString() <= self::$previewDate;
+    }
 
     /**
      * A VERSÃO QUE IDENTIFICA O FORNECEDOR DE IA (0.215.0). Só aparece quando a sua data está definida e já
@@ -190,12 +197,22 @@ class LegalDocuments
 
     /**
      * A VERSÃO QUE ACRESCENTA O SEGUNDO PRESTADOR DE IA (0.250.0). Só com a sua data alcançada
-     * (`PrivacyVersion::aiSecondProviderAt`). Os dois prestadores ficam disponíveis: o texto acrescenta, não
-     * substitui. Até lá os documentos ficam palavra por palavra como estavam.
+     * (`PrivacyVersion::aiSecondProviderAt`), ou na pré-visualização anunciada. Os dois prestadores ficam
+     * disponíveis: o texto acrescenta, não substitui. Até lá os documentos ficam palavra por palavra como estavam.
      */
     private static function describesAiSecondProvider(): bool
     {
-        return PrivacyVersion::describesAiSecondProvider();
+        return PrivacyVersion::describesAiSecondProvider()
+            || (self::describesAiProvider() && self::previewReaches(PrivacyVersion::aiSecondProviderDate()));
+    }
+
+    /**
+     * A VERSÃO QUE DESCREVE OS REGISTOS DE UTILIZAÇÃO DA IA (0.250.0): o que se regista, quem consulta por pessoa
+     * e com que fundamento, o prazo e o limite mensal. Tem data própria e não depende de nenhum prestador.
+     */
+    private static function describesAiUsageRecords(): bool
+    {
+        return PrivacyVersion::describesAiUsageRecords() || self::previewReaches(PrivacyVersion::aiUsageRecordsDate());
     }
 
     /**
@@ -210,8 +227,9 @@ class LegalDocuments
     }
 
     /**
-     * A Política de Privacidade em vigor — ou, com `$upcoming` e uma versão do serviço letivo ANUNCIADA, a versão
-     * que entra em vigor na data anunciada, marcada como pré-visualização. Fora do anúncio, `$upcoming` é ignorado.
+     * A Política de Privacidade em vigor — ou, com `$upcoming` e uma versão ANUNCIADA (serviço letivo ou segundo
+     * prestador de IA), a versão que entra em vigor na data anunciada, marcada como pré-visualização. Fora do
+     * anúncio, `$upcoming` é ignorado.
      *
      * @return array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>}>, related: list<array{label: string, href: string}>, upcoming: array{effective_from: string, href: string}|null, preview: bool}
      */
@@ -234,29 +252,34 @@ class LegalDocuments
      * @param  \Closure(): array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>}>, related: list<array{label: string, href: string}>}  $build
      * @return array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>}>, related: list<array{label: string, href: string}>, upcoming: array{effective_from: string, href: string}|null, preview: bool}
      */
-    private static function versioned(\Closure $build, bool $upcoming, string $path): array
+    private static function versioned(\Closure $build, bool $upcoming, string $path, bool $lessonService = true): array
     {
-        $announced = PrivacyVersion::announcesLessonService();
-        $preview = $upcoming && $announced;
+        // Havendo dois anúncios em curso, o que se anuncia e se pré-visualiza é o que entra primeiro.
+        $dates = array_filter([
+            $lessonService && PrivacyVersion::announcesLessonService() ? PrivacyVersion::lessonServiceDate()?->toDateString() : null,
+            PrivacyVersion::announcesAiSecondProvider() ? PrivacyVersion::aiSecondProviderDate()?->toDateString() : null,
+        ]);
+        $announced = $dates === [] ? null : min($dates);
+        $preview = $upcoming && $announced !== null;
 
-        self::$previewUpcoming = $preview;
+        self::$previewDate = $preview ? $announced : null;
 
         try {
             $document = $build();
         } finally {
-            self::$previewUpcoming = false;
+            self::$previewDate = null;
         }
 
         if ($preview) {
             // A versão que vem, com a SUA data — nunca a anterior.
-            $document['effective_from'] = (string) PrivacyVersion::lessonServiceDate()?->toDateString();
+            $document['effective_from'] = $announced;
         }
 
         return [
             ...$document,
             // Enquanto a versão nova está anunciada, a página em vigor diz-o e dá a ler a que vem.
-            'upcoming' => $announced && ! $preview
-                ? ['effective_from' => (string) PrivacyVersion::lessonServiceDate()?->toDateString(), 'href' => $path.'?versao=proxima']
+            'upcoming' => $announced !== null && ! $preview
+                ? ['effective_from' => $announced, 'href' => $path.'?versao=proxima']
                 : null,
             'preview' => $preview,
         ];
@@ -522,6 +545,7 @@ class LegalDocuments
                         'Execução do contrato: criar e manter a conta, disponibilizar as funcionalidades do plano, prestar suporte e gerir o encerramento. Sem estes tratamentos não há serviço.',
                         'Cumprimento de obrigações legais: conservar o que a lei obrigue a conservar, dar resposta a pedidos legítimos de autoridades, e cumprir as obrigações fiscais e contabilísticas associadas a um plano pago.',
                         'Interesse legítimo: manter a segurança da plataforma e das contas, prevenir e detetar utilização abusiva, manter o registo de atividade e as cópias de segurança, '.(self::describesUsageMetrics() ? 'assegurar a integridade e a continuidade do serviço, e medir a utilização do serviço para o melhorar e para prestar apoio a quem o usa' : 'e assegurar a integridade e a continuidade do serviço').'. Ponderámos este interesse contra os seus direitos e restringimos os dados ao mínimo que estas finalidades exigem — o registo de atividade, por exemplo, não guarda endereço IP nem identificador de navegador.',
+                        ...(self::describesAiUsageRecords() ? ['Interesse legítimo, também: o nosso interesse legítimo, enquanto operador da plataforma, em gerir o custo e a capacidade do serviço, consultando por pessoa os registos de utilização da inteligência artificial, que não incluem o conteúdo dos pedidos (artigo 6.º, n.º 1, alínea f) do Regulamento). Pode opor-se a este tratamento a qualquer momento, nos termos descritos em «Os seus direitos».'] : []),
                         'Estes fundamentos aplicam-se aos dados da sua conta. Não são invocados para os dados pedagógicos dos alunos: esses são tratados por conta do responsável pelo tratamento, nos termos do Acordo de Tratamento de Dados. Os contactos de quem ainda não tem conta têm fundamento próprio, indicado na secção «Contactos e suporte».',
                         'Quando um tratamento assentar no seu consentimento, será pedido de forma separada e pode ser retirado a qualquer momento, sem afetar o que foi feito antes.',
                     ],
@@ -623,7 +647,7 @@ class LegalDocuments
                         'Pedidos de suporte à espera de resposta sua: enviamos um lembrete ao fim de '.self::supportReminderDays().' dias e, se não houver resposta, o pedido é encerrado automaticamente ao fim de '.self::supportAutoResolveDays().' dias. Um pedido que esteja do nosso lado, à espera que lhe respondamos, não é encerrado por inatividade.',
                         'Pedidos de suporte encerrados: o conteúdo completo — o que escreveu, as respostas e o seu nome e endereço de email — é conservado durante '.self::supportRetainedMonths().' meses a contar do encerramento. Findo esse prazo, uma rotina diária elimina as mensagens e coloca a nulo o nome, o endereço de email e o conteúdo do pedido; permanece apenas informação que não permite identificá-lo — a referência, o assunto escolhido da lista, o estado e as datas —, para sabermos quantos pedidos de cada tipo existiram. Se responder a um pedido já encerrado, ele reabre e a contagem só recomeça quando voltar a ser encerrado.',
                         ...(self::describesUsageMetrics() ? ['Métricas de utilização do serviço: os registos detalhados são eliminados por uma rotina que corre de hora a hora, ao fim de '.self::usageEventsDays().' dias, e as contagens diárias associadas a cada conta ao fim de '.self::usageRollupsDays().' dias. As de uma conta cujo encerramento é pedido são eliminadas no momento do pedido, e não voltam se o pedido for cancelado. A data em que a conta deu cada primeiro passo — primeira turma, primeiros alunos, primeiro registo — conserva-se durante '.self::usageRollupsDays().' dias; depois fica apenas a indicação de que o passo foi dado, sem data, enquanto a conta existir. Uma e outra são eliminadas com a oposição à recolha, com o pedido de encerramento ou com a conta.'] : []),
-                        ...(self::describesAiSecondProvider() ? ['Registos de utilização da inteligência artificial (quem pediu, funcionalidade, modelo, tokens, momento e resultado, nunca o conteúdo): conservados durante '.self::aiUsageMonths().' meses de calendário, contando o mês em curso, e depois eliminados por uma rotina diária.'] : []),
+                        ...(self::describesAiUsageRecords() ? ['Registos de utilização da inteligência artificial (quem pediu, funcionalidade, modelo, tokens, momento e resultado, nunca o conteúdo): conservados durante '.self::aiUsageMonths().' meses de calendário, contando o mês em curso, e depois eliminados por uma rotina diária.'] : []),
                         'Registos técnicos do servidor: rotação automática de 14 dias.',
                         'Cópias de segurança da base de dados: rotação de 30 cópias diárias e 12 mensais. Um dado eliminado da aplicação pode subsistir numa cópia de segurança até essa cópia ser substituída pela rotação.',
                         ...(self::describesLessonService() ? [
@@ -889,9 +913,19 @@ class LegalDocuments
      *
      * ANTES DA DATA dessa versão a página diz o mesmo que a secção «Subcontratantes» da Política sempre disse.
      *
+     * Com o segundo prestador anunciado, `$upcoming` dá a ler a lista que vem, como em privacy().
+     *
+     * @return array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>}>, related: list<array{label: string, href: string}>, upcoming: array{effective_from: string, href: string}|null, preview: bool}
+     */
+    public static function subprocessors(bool $upcoming = false): array
+    {
+        return self::versioned(fn (): array => self::subprocessorsDocument(), $upcoming, '/subcontratantes', lessonService: false);
+    }
+
+    /**
      * @return array{title: string, effective_from: string, intro: string, sections: list<array{heading: string, body: list<string>}>, related: list<array{label: string, href: string}>}
      */
-    public static function subprocessors(): array
+    private static function subprocessorsDocument(): array
     {
         return [
             'title' => 'Lista de subcontratantes',
@@ -979,7 +1013,7 @@ class LegalDocuments
     }
 
     /**
-     * O que a versão do segundo prestador acrescenta à secção «Inteligência artificial»: os registos de utilização,
+     * O que a versão dos registos de utilização acrescenta à secção «Inteligência artificial»: o que se regista,
      * quem os consulta por pessoa (ADR-0019) e o limite mensal por utilizador.
      *
      * @return list<string>
@@ -1018,6 +1052,7 @@ class LegalDocuments
             'O assistente do Centro de Ajuda não recebe dados pedagógicos de espécie alguma: o que sai é a pergunta escrita e os artigos de documentação relevantes.',
             'Não existem decisões automatizadas com efeitos jurídicos ou significativos sobre uma pessoa: nenhum resultado de um modelo produz por si só um efeito na avaliação de um aluno.',
             'O QUE O LAPISPRO GUARDA SOBRE UM PEDIDO DE IA: que houve um pedido, de que funcionalidade, que motor respondeu, quanto custou em tokens, quanto tempo demorou e como terminou. Não guarda o texto da pergunta nem o da resposta — não existe sequer coluna onde isso coubesse. Não há memória entre pedidos nem histórico de conversa, e nenhum resultado de IA é gravado automaticamente como decisão pedagógica.',
+            ...(self::describesAiUsageRecords() ? self::aiUsageRecordsParagraphs() : []),
             'O que um fornecedor de IA faça com o conteúdo do seu lado — se o conserva, por quanto tempo, e para quê — depende do fornecedor e do contrato, e não é algo que possamos afirmar antes de existir um. Será descrito nesta página quando um for escolhido, antes de qualquer tratamento real.',
             'Os dados não são usados pelo Lapispro para treinar modelos.',
             'As funcionalidades de IA podem estar desativadas. Quando não existe um motor configurado, a aplicação funciona na mesma e as opções de IA não ficam disponíveis.',
@@ -1057,10 +1092,10 @@ class LegalDocuments
             'O assistente do Centro de Ajuda não recebe dados pedagógicos de espécie alguma: o que sai é a pergunta escrita e os artigos de documentação relevantes.',
             'Não existem decisões automatizadas com efeitos jurídicos ou significativos sobre uma pessoa: nenhum resultado de um modelo produz por si só um efeito na avaliação de um aluno.',
             'O QUE O LAPISPRO GUARDA SOBRE UM PEDIDO DE IA: que houve um pedido, de que funcionalidade, que motor respondeu, quanto custou em tokens, quanto tempo demorou e como terminou. Não guarda o texto da pergunta nem o da resposta — não existe sequer coluna onde isso coubesse. Não há memória entre pedidos nem histórico de conversa, e nenhum resultado de IA é gravado automaticamente como decisão pedagógica.',
-            ...(self::describesAiSecondProvider() ? self::aiUsageRecordsParagraphs() : []),
+            ...(self::describesAiUsageRecords() ? self::aiUsageRecordsParagraphs() : []),
             ...(self::describesAiSecondProvider() ? [
                 'OS PRESTADORES. Os pedidos de IA são tratados por prestadores externos, na qualidade de subcontratantes, e cada pedido é enviado a um só deles. A sua identificação, o país onde estão constituídos e as condições em que tratam os dados constam da lista de subcontratantes, publicada em página própria, que é a lista em vigor.',
-                'O que cada prestador faz com o conteúdo do seu lado é regulado pelas condições do respetivo serviço e pelo acordo de tratamento de dados que as integra, e não por nós. A lista de subcontratantes indica, para cada um, se o conteúdo é utilizado para outros fins e durante quanto tempo é conservado, incluindo os casos em que, por razões de segurança, pode ser conservado por mais tempo. Se um prestador ou essas condições mudarem de forma relevante, a lista é atualizada e a alteração é comunicada.',
+                'O que cada prestador faz com o conteúdo do seu lado é regulado pelas condições do respetivo serviço e pelo acordo de tratamento de dados que as integra. A lista de subcontratantes indica, para cada um, se o conteúdo é utilizado para outros fins e durante quanto tempo é conservado, incluindo os casos em que, por razões de segurança, pode ser conservado por mais tempo. Se um prestador ou essas condições mudarem de forma relevante, a lista é atualizada e a alteração é comunicada.',
             ] : [
                 'O FORNECEDOR. Os pedidos de IA são tratados por um prestador externo, na qualidade de subcontratante. A sua identificação, o país onde está constituído e as condições em que trata os dados constam da lista de subcontratantes, publicada em página própria, que é a lista em vigor.',
                 'O que esse prestador faz com o conteúdo do seu lado é regulado pelas condições do serviço e pelo acordo de tratamento de dados que as integra, e não por nós. A lista de subcontratantes indica, para o prestador em utilização, se o conteúdo é utilizado para outros fins e durante quanto tempo é conservado, tal como constam dessas condições. Se o prestador ou essas condições mudarem de forma relevante, a lista é atualizada e a alteração é comunicada.',

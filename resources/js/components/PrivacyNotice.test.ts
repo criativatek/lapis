@@ -66,18 +66,63 @@ describe('PrivacyNotice', () => {
         expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
     });
 
-    it('announces the second AI provider version without naming the provider', () => {
-        const wrapper = mountWith({ should_see_privacy_notice: true, privacy_notice_topic: 'ai_second_provider' });
+    it('announces the second AI provider in advance, with the date and the coming text', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'ai_second_provider',
+            privacy_notice_ai: { usage_records: false, second_provider: { effective_from: '2026-12-20', in_force: false } },
+        });
+        const text = wrapper.text().replace(/\s+/g, ' ');
+
+        expect(text).toContain('A partir de 20 de dezembro de 2026, passa a haver mais um prestador de inteligência artificial');
+        expect(text).not.toContain('Atualizámos');
+        expect(text).not.toContain('Anthropic');
+        expect(text).not.toContain('Claude');
+        expect(wrapper.find('a[href="/subcontratantes?versao=proxima"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/privacidade?versao=proxima"]').text()).toBe('Ler a nova versão');
+        expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(false);
+    });
+
+    it('announces the second AI provider version in force', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'ai_second_provider',
+            privacy_notice_ai: { usage_records: false, second_provider: { effective_from: '2026-12-20', in_force: true } },
+        });
         const text = wrapper.text().replace(/\s+/g, ' ');
 
         expect(text).toContain('mais um prestador de inteligência artificial na lista de subcontratantes');
-        expect(text).toContain('quem pode consultar os registos de utilização da IA');
-        expect(text).not.toContain('Anthropic');
-        expect(text).not.toContain('Claude');
+        expect(text).not.toContain('registos de utilização');
         expect(text).not.toContain('novos canais de contacto');
-        expect(wrapper.find('[data-test="privacy-notice-ai-second-provider"]').exists()).toBe(true);
         expect(wrapper.find('a[href="/subcontratantes"]').exists()).toBe(true);
         expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
+    });
+
+    it('announces the AI usage records without mentioning a new provider', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'ai_usage_records',
+            privacy_notice_ai: { usage_records: true, second_provider: null },
+        });
+        const text = wrapper.text().replace(/\s+/g, ' ');
+
+        expect(text).toContain('registos de utilização da inteligência artificial');
+        expect(text).not.toContain('prestador');
+        expect(text).not.toContain('novos canais de contacto');
+        expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
+    });
+
+    it('keeps both AI notices when both are still unread', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'ai_usage_records',
+            privacy_notice_ai: { usage_records: true, second_provider: { effective_from: '2026-12-20', in_force: false } },
+        });
+
+        expect(wrapper.find('[data-test="privacy-notice-ai-usage-records"]').exists()).toBe(true);
+        expect(wrapper.find('[data-test="privacy-notice-ai-second-provider-upcoming"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/privacidade?versao=proxima"]').exists()).toBe(true);
     });
 
     it('announces the commercial terms version, linking the Terms and the Policy', () => {

@@ -27,18 +27,20 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 ## [0.250.0] — 2026-12-12
 
-> **Textos legais para um segundo prestador de IA.** A versão nova só aparece a partir da data definida em
-> `LAPIS_LEGAL_AI_SECOND_PROVIDER_DATE`, vazia por defeito: sem data, as páginas públicas não mudam. Sem
-> migrações.
+> **Textos legais: registos de utilização da IA e segundo prestador.** Cada uma das duas versões só aparece a
+> partir da sua data, vazia por defeito (`LAPIS_LEGAL_AI_USAGE_RECORDS_DATE` e
+> `LAPIS_LEGAL_AI_SECOND_PROVIDER_DATE`): sem datas, os textos públicos não mudam. Sem migrações.
 
 ### Adicionado
 
-- A partir dessa data, a lista de subcontratantes identifica a Anthropic (API Claude) ao lado da Google, com a
-  entidade contratante, a conservação e o local de tratamento.
-- A Política de Privacidade descreve o tratamento fora do Espaço Económico Europeu, os registos de utilização
-  da IA que o operador pode consultar por pessoa, o seu prazo de conservação e o limite mensal por utilizador.
-  O Acordo de Tratamento de Dados passa a referir os prestadores no plural.
-- Aviso na aplicação para essa versão (`privacy_notice_topic = ai_second_provider`).
+- Registos de utilização da IA: a Política de Privacidade passa a descrever o que se regista, quem os pode
+  consultar por pessoa e com que fundamento, o prazo de conservação e o limite mensal por utilizador.
+- Segundo prestador de IA: a lista de subcontratantes identifica a Anthropic (API Claude) ao lado da Google, com
+  a entidade contratante, a conservação e o local de tratamento; a Política descreve o tratamento fora do Espaço
+  Económico Europeu e o Acordo de Tratamento de Dados passa a referir os prestadores no plural.
+- O segundo prestador é anunciado nos 7 dias anteriores à data: aviso na aplicação e versão nova legível em
+  `?versao=proxima`, incluindo a lista de subcontratantes.
+- Aviso na aplicação para cada uma das versões.
 
 ## [0.249.0] — 2026-12-12
 

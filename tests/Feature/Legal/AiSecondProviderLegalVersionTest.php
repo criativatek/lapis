@@ -7,7 +7,6 @@ use App\Support\Legal\LegalDocuments;
 use App\Support\Legal\PrivacyVersion;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -72,7 +71,7 @@ class AiSecondProviderLegalVersionTest extends TestCase
         return [
             'sem data' => [null],
             'data vazia' => [''],
-            'data futura' => ['2026-12-23'],
+            'data futura, fora do anúncio' => ['2027-01-15'],
             'data inválida' => ['2026-13-45'],
             'texto qualquer' => ['em breve'],
         ];
@@ -164,40 +163,85 @@ class AiSecondProviderLegalVersionTest extends TestCase
     }
 
     #[Test]
-    public function the_policy_describes_the_usage_records_the_retention_and_the_allowance(): void
+    public function the_new_version_drops_the_closing_remark_and_the_published_one_keeps_it(): void
     {
+        $this->assertStringContainsString('as integra, e não por nós.', $this->section('privacy', 'Inteligência artificial'));
+
         $this->publish();
 
         $ai = $this->section('privacy', 'Inteligência artificial');
-        $this->assertStringContainsString('pode consultá-los por pessoa', $ai);
-        $this->assertStringContainsString('nunca o conteúdo', $ai);
-        $this->assertStringContainsString('13 meses de calendário', $ai);
-        $this->assertStringContainsString('limite mensal', $ai);
-        $this->assertStringContainsString('13 meses de calendário', $this->section('privacy', 'Durante quanto tempo'));
-
-        // O prazo escrito é o que a rotina cumpre.
-        config(['retention.ai_usage_months' => 6]);
-        $this->assertStringContainsString('6 meses de calendário', $this->section('privacy', 'Durante quanto tempo'));
+        $this->assertStringContainsString('pelo acordo de tratamento de dados que as integra. A lista de subcontratantes', $ai);
+        $this->assertStringNotContainsString('e não por nós', $ai);
+        // Os registos têm a sua própria data: o segundo prestador não os traz consigo.
+        $this->assertStringNotContainsString('por pessoa', $this->encoded(LegalDocuments::privacy()));
     }
 
     #[Test]
-    public function the_opt_out_is_only_mentioned_when_the_policy_offers_it(): void
+    public function during_the_seven_days_before_the_date_it_is_announced_and_the_coming_text_can_be_read(): void
     {
-        $this->publish();
+        config(['lapis.legal.ai_second_provider_effective_from' => '2026-12-30']);
+        $this->assertFalse(PrivacyVersion::announcesAiSecondProvider());
+        $inForce = $this->publicDocuments();
 
-        $this->assertFalse(PrivacyVersion::describesUsageMetrics());
-        $this->assertStringNotContainsString('Não registar a minha utilização', $this->encoded(LegalDocuments::privacy()));
+        config(['lapis.legal.ai_second_provider_effective_from' => '2026-12-28']);
+        $this->assertTrue(PrivacyVersion::announcesAiSecondProvider());
+        $this->assertFalse(PrivacyVersion::describesAiSecondProvider());
+        $this->assertStringNotContainsString('Anthropic', $this->encoded($this->publicDocuments()));
+        $this->assertSame(array_column($inForce, 'sections'), array_column($this->publicDocuments(), 'sections'));
+        $this->assertSame(array_column($inForce, 'effective_from'), array_column($this->publicDocuments(), 'effective_from'));
 
-        DB::table('usage_collection_periods')->insert(['started_at' => '2026-10-16 09:00:00', 'ended_at' => null]);
-        $this->app->forgetScopedInstances();
+        foreach (['/privacidade', '/tratamento-de-dados', '/subcontratantes'] as $path) {
+            $this->get($path)->assertOk()->assertInertia(fn ($page) => $page
+                ->where('document.preview', false)
+                ->where('document.upcoming.effective_from', '2026-12-28')
+                ->where('document.upcoming.href', $path.'?versao=proxima'));
+            $this->get($path.'?versao=proxima')->assertOk()->assertInertia(fn ($page) => $page
+                ->where('document.preview', true)
+                ->where('document.effective_from', '2026-12-28')
+                ->where('document.upcoming', null));
+        }
 
-        $this->assertStringContainsString('não abrange estes registos', $this->section('privacy', 'Inteligência artificial'));
+        $this->assertStringContainsString('Anthropic', $this->encoded(LegalDocuments::subprocessors(upcoming: true)));
+        $this->assertStringContainsString('prestadores externos', $this->encoded(LegalDocuments::privacy(upcoming: true)));
+        // A pré-visualização não fica presa ao pedido seguinte.
+        $this->assertStringNotContainsString('Anthropic', $this->encoded(LegalDocuments::subprocessors()));
+        // Os Termos não mudam, logo não anunciam nada.
+        $this->assertArrayNotHasKey('upcoming', LegalDocuments::terms());
+    }
+
+    #[Test]
+    public function the_notice_appears_before_the_date_and_is_not_repeated_to_whoever_closed_it(): void
+    {
+        config(['lapis.legal.ai_second_provider_effective_from' => '2026-12-28']);
+        $closedBefore = User::factory()->create(['privacy_notice_dismissed_at' => '2026-12-20 12:00:00']);
+        $closedDuring = User::factory()->create(['privacy_notice_dismissed_at' => '2026-12-21 12:00:00']);
+
+        $this->assertTrue($closedBefore->shouldSeePrivacyNotice());
+        $this->assertFalse($closedDuring->shouldSeePrivacyNotice());
+        $this->actingAs($closedBefore)->get('/dashboard')->assertInertia(fn ($page) => $page
+            ->where('auth.privacy_notice_topic', 'ai_second_provider')
+            ->where('auth.privacy_notice_ai.usage_records', false)
+            ->where('auth.privacy_notice_ai.second_provider.effective_from', '2026-12-28')
+            ->where('auth.privacy_notice_ai.second_provider.in_force', false));
+
+        $this->travelTo(CarbonImmutable::parse('2026-12-28 08:00:00', (string) config('app.timezone')));
+
+        $this->assertFalse($closedDuring->fresh()->shouldSeePrivacyNotice());
+        $this->actingAs($closedBefore)->get('/dashboard')->assertInertia(fn ($page) => $page
+            ->where('auth.privacy_notice_ai.second_provider.in_force', true));
+    }
+
+    #[Test]
+    public function without_dates_the_shared_props_carry_no_ai_notice(): void
+    {
+        $this->actingAs(User::factory()->create())->get('/dashboard')
+            ->assertInertia(fn ($page) => $page->missing('auth.privacy_notice_ai'));
     }
 
     #[Test]
     public function the_in_app_notice_takes_the_new_topic_from_the_date(): void
     {
-        $user = User::factory()->create(['privacy_notice_dismissed_at' => CarbonImmutable::parse('2026-12-19 12:00:00')]);
+        $user = User::factory()->create(['privacy_notice_dismissed_at' => CarbonImmutable::parse('2026-12-12 12:00:00')]);
 
         $this->publish();
 
