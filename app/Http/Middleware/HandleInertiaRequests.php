@@ -150,6 +150,11 @@ class HandleInertiaRequests extends Middleware
                         'in_force' => PrivacyVersion::describesLessonService(),
                     ],
                 ]),
+                // Os avisos sobre a IA ainda por ler, com datas independentes entre si. Como acima, a chave só
+                // existe quando há alguma coisa a dizer.
+                ...($user === null || ($aiNotice = PrivacyVersion::pendingAiNotice($user->privacy_notice_dismissed_at)) === null
+                    ? []
+                    : ['privacy_notice_ai' => $aiNotice]),
                 'organization' => $hasOrganization ? [
                     'ulid' => $currentOrganization->get()->ulid,
                     'name' => $currentOrganization->get()->name,

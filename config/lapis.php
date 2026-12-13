@@ -130,6 +130,21 @@ return [
         // quem já o tinha fechado. Uma data futura não muda nada até chegar.
         'ai_provider_effective_from' => env('LAPIS_LEGAL_AI_PROVIDER_DATE'),
 
+        // A VERSÃO QUE ACRESCENTA O SEGUNDO PRESTADOR DE IA (Anthropic, API Claude): a lista de subcontratantes
+        // passa a identificá-lo ao lado do primeiro, a Política e o Acordo passam a falar de prestadores, das
+        // transferências que daí resultam. Vazia por defeito: sem data (ou com uma data inválida) os documentos ficam
+        // exatamente como estavam. Só produz efeitos com a data anterior também em vigor. Definir esta data
+        // (YYYY-MM-DD) é o ato deliberado de publicar a nova versão: nos 7 dias anteriores a faixa anuncia-a e as
+        // páginas dão a ler a que vem (por isso deve ser definida com pelo menos 7 dias de antecedência), e o motor
+        // desse prestador não deve ser ativado antes dela.
+        'ai_second_provider_effective_from' => env('LAPIS_LEGAL_AI_SECOND_PROVIDER_DATE'),
+
+        // A VERSÃO QUE DESCREVE OS REGISTOS DE UTILIZAÇÃO DA IA: o que se regista, quem os consulta por pessoa e com
+        // que fundamento, o prazo de conservação e o limite mensal por utilizador. Independente de qualquer
+        // prestador e das outras datas. Vazia por defeito: sem data (ou com uma data futura ou inválida) os
+        // documentos ficam exatamente como estavam. Definir esta data (YYYY-MM-DD) é o ato deliberado de publicar.
+        'ai_usage_records_effective_from' => env('LAPIS_LEGAL_AI_USAGE_RECORDS_DATE'),
+
         // A VERSÃO DAS CONDIÇÕES COMERCIAIS: os Termos passam a descrever a subscrição do plano Pro, o pagamento
         // por transferência bancária, a faturação, a livre resolução do consumidor e as reclamações; a Política
         // passa a indicar os dados de faturação. Vazia por defeito: sem data (ou com uma data futura ou inválida),
@@ -253,7 +268,8 @@ return [
 
     'ai' => [
 
-        // null | 'gemini' | 'chat-completions' | 'fake'. Null means the feature is off.
+        // null | 'gemini' | 'anthropic' | 'chat-completions' | 'fake'. Null means the feature is off.
+        // 'anthropic' needs a key and a model (e.g. claude-sonnet-5-5, no date suffix).
         'driver' => env('LAPIS_AI_DRIVER'),
 
         'endpoint' => env('LAPIS_AI_ENDPOINT'),
@@ -261,6 +277,20 @@ return [
         'key' => env('LAPIS_AI_KEY'),
 
         'model' => env('LAPIS_AI_MODEL'),
+
+        /*
+         | Preço de tabela por modelo, em USD por milhão de tokens. Serve só para
+         | ESTIMAR o custo no ecrã do operador; um modelo sem entrada aqui não
+         | tem custo estimado, e nunca conta como zero.
+         */
+        'prices' => [
+            'claude-sonnet-5-5' => ['input' => 2.0, 'output' => 10.0],
+            'claude-opus-5-5' => ['input' => 4.0, 'output' => 20.0],
+            // Os modelos para onde o motor pode reencaminhar um pedido recusado.
+            'claude-sonnet-5' => ['input' => 2.0, 'output' => 10.0],
+            'claude-opus-5' => ['input' => 5.0, 'output' => 25.0],
+            'claude-opus-4-8' => ['input' => 5.0, 'output' => 25.0],
+        ],
 
         // Seconds. Short on purpose: a teacher waiting on a rephrase would
         // rather be told it failed than watch a spinner (§27).
@@ -455,6 +485,59 @@ return [
             ],
 
         ],
+
+        /*
+        |----------------------------------------------------------------------
+        | Ceilings per plan, below the platform default
+        |----------------------------------------------------------------------
+        |
+        | A plan key listed here gets a LOWER ceiling than `quotas` above for
+        | the capability and window it names. `AiQuota::limit()` resolves:
+        |
+        |   1. the contracted plan version's own `limits['ai_quota']`, if set
+        |   2. otherwise the SMALLER of this ceiling and the platform default
+        |   3. a plan that is not listed here gets the platform default
+        |
+        | The smaller of the two, so raising the platform number in the
+        | backoffice never raises a listed plan above its own ceiling, while
+        | lowering it below the ceiling (0 included) still applies to
+        | everybody. It follows the plan KEY, so it reaches organizations
+        | already contracted on any version of that plan.
+        |
+        | An empty environment variable removes the plan ceiling.
+        |
+        */
+        'plan_ceilings' => [
+            'base' => [
+                'help_assistant' => [
+                    'user_daily' => is_numeric($baseHelpDaily = env('LAPIS_AI_HELP_BASE_USER_DAILY', 10))
+                        ? (int) $baseHelpDaily
+                        : null,
+                ],
+            ],
+        ],
+
+        /*
+        |----------------------------------------------------------------------
+        | The monthly token allowance of one user
+        |----------------------------------------------------------------------
+        |
+        | Input plus output tokens of everything one user asked for in the
+        | current calendar month, across every capability and every
+        | organization they belong to. Empty means no ceiling; 0 means shut.
+        |
+        | The backoffice may override it (`platform_settings.ai_quotas`, under
+        | the reserved key `ai_user_tokens`), and so may a plan version
+        | (`limits['ai_user_tokens']['monthly']`), which wins.
+        |
+        | CHECKED BEFORE THE CALL, against what is already recorded: the call
+        | that crosses the line goes through, so a month can end slightly above
+        | the figure.
+        |
+        */
+        'user_monthly_tokens' => is_numeric($userMonthlyTokens = env('LAPIS_AI_USER_MONTHLY_TOKENS', 500000))
+            ? (int) $userMonthlyTokens
+            : null,
 
         /*
         |----------------------------------------------------------------------

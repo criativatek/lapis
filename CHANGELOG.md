@@ -25,6 +25,104 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.251.0] — 2026-12-13
+
+> **Contagem do consumo de IA e percentagem usada.** A contagem de tokens passa a incluir o que o fornecedor
+> cobra e antes ficava de fora, e o professor vê que parte da sua quota mensal já usou. Sem migrações.
+
+### Adicionado
+
+- Definições → Plano mostra a percentagem usada da quota mensal de IA e que se renova no dia 1. Só aparece a
+  quem tem IA disponível e uma quota definida.
+- Preço de tabela dos modelos para onde um pedido recusado pode ser reencaminhado.
+- No ecrã de consumo por utilizador, os nomes de pessoas, contas e modelos deixam de se partir em muitas linhas
+  em ecrãs estreitos.
+- No mesmo ecrã, as funcionalidades e o último uso passam para debaixo do nome, para a tabela caber num
+  portátil sem deslizar para o lado.
+- Em Administração → Inteligência Artificial, enquanto a IA não está configurada no backoffice, o ecrã diz junto
+  dos limites que vale a configuração do servidor, mostra os valores dela e avisa que guardar um fornecedor, um
+  modelo ou uma credencial com «IA ativa» desmarcada desliga a IA.
+
+### Corrigido
+
+- Os tokens de raciocínio do motor Gemini passam a contar como saída, no custo estimado e na quota.
+- Um pedido que o motor respondeu sem que a resposta servisse (cortada, recusada ou vazia) passa a registar os
+  tokens cobrados. Sem resposta do motor, continua sem tokens.
+- No motor Claude, a tentativa recusada e reencaminhada passa a ser somada quando é cobrada.
+
+## [0.250.0] — 2026-12-13
+
+> **Textos legais: registos de utilização da IA e segundo prestador.** Cada uma das duas versões só aparece a
+> partir da sua data, vazia por defeito (`LAPIS_LEGAL_AI_USAGE_RECORDS_DATE` e
+> `LAPIS_LEGAL_AI_SECOND_PROVIDER_DATE`): sem datas, os textos públicos não mudam. Sem migrações.
+
+### Adicionado
+
+- Registos de utilização da IA: a Política de Privacidade passa a descrever o que se regista, quem os pode
+  consultar por pessoa e com que fundamento, o prazo de conservação e o limite mensal por utilizador.
+- Segundo prestador de IA: a lista de subcontratantes identifica a Anthropic (API Claude) ao lado da Google, com
+  a entidade contratante, a conservação e o local de tratamento; a Política descreve o tratamento fora do Espaço
+  Económico Europeu e o Acordo de Tratamento de Dados passa a referir os prestadores no plural.
+- O segundo prestador é anunciado nos 7 dias anteriores à data: aviso na aplicação e versão nova legível em
+  `?versao=proxima`, incluindo a lista de subcontratantes.
+- Aviso na aplicação para cada uma das versões.
+
+## [0.249.0] — 2026-12-12
+
+> **Limites de IA por pessoa.** Cada utilizador passa a ter uma quota mensal de IA, comum a todas as
+> funcionalidades e a todas as suas contas, e o assistente do Centro de Ajuda passa a ter no plano Base um
+> limite diário mais baixo. Sem migrações.
+
+### Adicionado
+
+- Quota mensal de tokens por utilizador (entrada e saída), de 500 000 por omissão, alterável em Administração →
+  Inteligência Artificial. Um plano pode definir o seu próprio valor. Esgotada, o professor é informado de que
+  se renova no dia 1 do mês seguinte, e o bloqueio fica registado. A verificação é feita antes de cada pedido,
+  por isso o pedido que atinge o limite ainda é respondido.
+- No ecrã «Consumo de IA por utilizador», o mês corrente mostra o consumo de cada pessoa face à sua quota.
+
+### Alterado
+
+- Assistente do Centro de Ajuda no plano Base: 10 perguntas por utilizador e por dia, também para quem já está
+  no plano. Pro e Institucional mantêm 60. Um valor mais alto na Administração não sobe o do plano Base.
+- Artigo de ajuda sobre os limites de IA atualizado.
+
+## [0.248.0] — 2026-12-12
+
+> **Consumo de IA por utilizador, para o operador da plataforma.** Administração → Inteligência Artificial passa
+> a ter uma leitura mensal por pessoa, só para quem já tem a autorização de utilização e acompanhamento.
+
+### Adicionado
+
+- Ecrã «Consumo de IA por utilizador» (`/admin/ai/users`): por mês, pedidos, com sucesso, falhados,
+  bloqueados, tokens de entrada e de saída, custo estimado, funcionalidades usadas e último uso, por pessoa e
+  conta, com os totais e a divisão por modelo. Exportação em CSV.
+- Preço de tabela por modelo em `config/lapis.php`, para o custo estimado. Um modelo sem preço aparece sem
+  valor, e o total diz que o exclui.
+- Consulta e exportação ficam registadas na auditoria da plataforma.
+- Prazo de conservação dos registos de consumo de IA: 13 meses de calendário por omissão
+  (`retention.ai_usage_months`), aplicado diariamente por `ai-usage:prune`. O mês corrente nunca é apagado.
+
+### Sem alterações
+
+- O ecrã institucional de IA continua sem valores por pessoa (ADR-0019). Limites e textos legais não mudam.
+
+## [0.247.0] — 2026-12-12
+
+> **Motor de texto Claude.** A Administração → Inteligência Artificial passa a permitir escolher o Claude
+> (Anthropic) como motor de texto. Esta versão não ativa nem altera o motor em uso em nenhuma instalação.
+
+### Adicionado
+
+- Motor `anthropic`, através do SDK oficial (`anthropic-ai/sdk`). Precisa de credencial e de modelo (por
+  exemplo `claude-sonnet-5-5`), como o motor Gemini.
+- A instrução da aplicação e o conteúdo seguem separados; há uma única tentativa, dentro do tempo limite
+  configurado.
+- Uma resposta recusada, cortada por falta de orçamento ou vazia é tratada como falha e nunca é mostrada
+  como sugestão.
+- Nos modelos que o permitem, um pedido recusado pode ser retomado por um modelo alternativo do mesmo
+  fornecedor; o registo de utilização indica o modelo que respondeu.
+
 ## [0.246.0] — 2026-12-13
 
 ### Adicionado

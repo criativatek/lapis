@@ -4,9 +4,11 @@ namespace App\Services\Ai\Gateway;
 
 use App\Models\AiUsageEvent;
 use App\Models\Organization;
+use App\Models\PlanVersion;
 use App\Models\User;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Limits\Limits;
+use Illuminate\Support\Facades\DB;
 
 /**
  * How many AI requests are left, and to whom.
@@ -34,19 +36,27 @@ use App\Support\Limits\Limits;
  * minute run all night, and a monthly quota alone lets the whole month burn in
  * ten minutes.
  *
+ * AND ONE CEILING THAT IS NOT COUNTED IN REQUESTS: each user's monthly TOKEN
+ * allowance, input plus output, across every capability and every organization
+ * they belong to — see `userTokensThisMonth()`.
+ *
  * WHERE THE NUMBERS COME FROM, in order:
  *
  *   1. the organization's PLAN, if its `limits` JSON names the key
  *   2. otherwise the platform default in `config('lapis.ai.quotas')` /
- *      `config('lapis.ai.pool')`, which the backoffice writes into
- *      `platform_settings.ai_quotas`
+ *      `config('lapis.ai.pool')` / `config('lapis.ai.user_monthly_tokens')`,
+ *      which the backoffice writes into `platform_settings.ai_quotas`
+ *   3. and, for a per-capability window only, `config('lapis.ai.plan_ceilings')`
+ *      keeps a listed plan BELOW that default — see `limit()`
  *
  * NO NUMBER HERE IS A COMMERCIAL RULE. Every default in `config/lapis.php` is a
  * TECHNICAL COST CEILING with an environment variable in front of it, and every
  * one of them is overridden the moment a plan names the key. What a Base or Pro
  * subscription actually includes is a commercial decision that belongs in
  * `plans.limits`, where it can change without a deploy — see §3 of the
- * AI-complete brief and docs/ai-core-contract.md.
+ * AI-complete brief and docs/ai-core-contract.md. `plan_ceilings` is the one
+ * entry there that is about a plan: it reaches organizations already contracted
+ * on any version of it, which a new plan version would not.
  *
  * NULL MEANS NO CEILING, NOT ZERO. `Limits` uses the string `"unlimited"` for
  * the same idea and this deliberately does not reuse that vocabulary, because
@@ -69,6 +79,12 @@ class AiQuota
      */
     public const POOL_LIMIT_KEY = 'ai_pool';
 
+    /**
+     * The key of the per-user monthly token allowance, both in a plan's
+     * `limits` and in the backoffice's `ai_quotas` map.
+     */
+    public const USER_TOKENS_LIMIT_KEY = 'ai_user_tokens';
+
     /** The two pool windows, in the order they are checked. */
     public const POOL_WINDOWS = ['organization_monthly', 'user_monthly'];
 
@@ -85,6 +101,14 @@ class AiQuota
      */
     public function assertWithin(AiCapability $capability, Organization $organization, User $user): void
     {
+        // FIRST, because when it is spent no narrower ceiling matters: telling
+        // the teacher to come back tomorrow would be false.
+        $userTokens = $this->userMonthlyTokenLimit($organization);
+
+        if ($userTokens !== null && $this->userTokensThisMonth($user) >= $userTokens) {
+            throw AiQuotaExceeded::forUserTokens($userTokens);
+        }
+
         $userDaily = $this->limit($organization, $capability, 'user_daily');
 
         if ($userDaily !== null && $this->userUsageToday($capability, $user) >= $userDaily) {
@@ -151,19 +175,97 @@ class AiQuota
      * The ceiling in force for one per-capability window, or null when there is
      * none.
      *
+     * The contracted version's own figure wins. Without one, it is the SMALLER
+     * of the platform default and the plan's ceiling in
+     * `config('lapis.ai.plan_ceilings')`: an operator's platform-wide number
+     * can tighten a listed plan and can never raise it.
+     *
+     * An organization with no subscription in force has no plan key, so only
+     * the platform default applies to it. It holds no capability through a
+     * plan either; only an explicit concession lets it reach an engine.
+     *
      * @param  'user_daily'|'organization_monthly'  $window
      */
     public function limit(Organization $organization, AiCapability $capability, string $window): ?int
     {
-        $fromPlan = $this->planLimit($organization, 'ai_quota.'.$capability->value.'.'.$window);
+        $version = $this->limits->planVersionFor($organization);
+        $fromPlan = $this->planLimit($version, 'ai_quota.'.$capability->value.'.'.$window);
 
         if ($fromPlan !== null) {
             return $fromPlan;
         }
 
         $configured = config('lapis.ai.quotas.'.$capability->value.'.'.$window);
+        $configured = is_int($configured) ? $configured : null;
+
+        $ceiling = $version === null
+            ? null
+            : config('lapis.ai.plan_ceilings.'.$version->plan->key.'.'.$capability->value.'.'.$window);
+
+        if (! is_int($ceiling)) {
+            return $configured;
+        }
+
+        return $configured === null ? $ceiling : min($configured, $ceiling);
+    }
+
+    /**
+     * The monthly token allowance of one user, or null when there is none.
+     *
+     * Read for the organization the request is made in, because a plan version
+     * may set its own figure; what is measured against it is everything the
+     * user spent, in every organization.
+     */
+    public function userMonthlyTokenLimit(?Organization $organization): ?int
+    {
+        $version = $organization === null ? null : $this->limits->planVersionFor($organization);
+        $fromPlan = $this->planLimit($version, self::USER_TOKENS_LIMIT_KEY.'.monthly');
+
+        if ($fromPlan !== null) {
+            return $fromPlan;
+        }
+
+        $configured = config('lapis.ai.user_monthly_tokens');
 
         return is_int($configured) ? $configured : null;
+    }
+
+    /**
+     * Input plus output tokens recorded for this user since the 1st.
+     *
+     * NOT SCOPED TO AN ORGANIZATION: the allowance belongs to the person. A
+     * failed call the engine answered counts what it was billed; a blocked call,
+     * or one with no answer, records no tokens and adds nothing.
+     *
+     * CHECKED BEFORE THE CALL, so the call that crosses the ceiling goes
+     * through — and so do any already in flight beside it.
+     *
+     * Served by `ai_usage_user_capability_idx`: a lookup by user, with the
+     * date filtered inside the index (the retention period bounds how many
+     * rows one user can have).
+     */
+    public function userTokensThisMonth(User $user): int
+    {
+        return (int) AiUsageEvent::query()
+            ->where('user_id', $user->getKey())
+            ->billable()
+            ->where('created_at', '>=', now()->startOfMonth())
+            ->sum(DB::raw('COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0)'));
+    }
+
+    /**
+     * How much of the monthly allowance is used, as a whole percentage capped at
+     * 100, or null when there is no allowance. Rounded down, so 100 means spent.
+     */
+    public function userMonthlyPercentageUsed(Organization $organization, User $user): ?int
+    {
+        $limit = $this->userMonthlyTokenLimit($organization);
+
+        if ($limit === null) {
+            return null;
+        }
+
+        return $limit <= 0 ? 100 : min(100, intdiv($this->userTokensThisMonth($user) * 100, $limit));
     }
 
     /**
@@ -173,7 +275,7 @@ class AiQuota
      */
     public function poolLimit(Organization $organization, string $window): ?int
     {
-        $fromPlan = $this->planLimit($organization, self::POOL_LIMIT_KEY.'.'.$window);
+        $fromPlan = $this->planLimit($this->limits->planVersionFor($organization), self::POOL_LIMIT_KEY.'.'.$window);
 
         if ($fromPlan !== null) {
             return $fromPlan;
@@ -252,10 +354,8 @@ class AiQuota
      * does not define, and «the plan does not define this» is the normal,
      * expected answer here rather than a configuration error.
      */
-    protected function planLimit(Organization $organization, string $path): ?int
+    protected function planLimit(?PlanVersion $version, string $path): ?int
     {
-        $version = $this->limits->planVersionFor($organization);
-
         if ($version === null) {
             return null;
         }

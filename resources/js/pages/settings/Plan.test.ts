@@ -78,6 +78,7 @@ type Props = {
         expiresAt: string;
         origin: string | null;
     }[];
+    aiUsagePercent?: number | null;
 };
 
 function mountPage(props: Partial<Props> = {}) {
@@ -428,5 +429,36 @@ describe('benefícios ativos', () => {
 
         expect(wrapper.text()).not.toContain('Pro temporário');
         expect(wrapper.text()).toContain('Base');
+    });
+});
+
+describe('settings/Plan — quota mensal de IA', () => {
+    it('mostra a percentagem e a renovação, sem tokens nem custos', () => {
+        const card = mountPage({ aiUsagePercent: 42 }).find(
+            '[data-test="ai-allowance"]',
+        );
+
+        expect(card.text()).toContain('42%');
+        expect(card.text()).toContain('renova-se no dia 1');
+        expect(card.text()).not.toMatch(/token|custo|modelo/i);
+        expect(
+            card.find('[role="progressbar"]').attributes('aria-valuenow'),
+        ).toBe('42');
+    });
+
+    it('mostra 0% quando ainda não houve utilização', () => {
+        expect(
+            mountPage({ aiUsagePercent: 0 })
+                .find('[data-test="ai-allowance"]')
+                .exists(),
+        ).toBe(true);
+    });
+
+    it('não aparece sem quota', () => {
+        expect(
+            mountPage({ aiUsagePercent: null })
+                .find('[data-test="ai-allowance"]')
+                .exists(),
+        ).toBe(false);
     });
 });

@@ -40,6 +40,7 @@ class AiArchitectureTest extends TestCase
      */
     private const PROVIDER_CLASSES = [
         'GeminiProvider',
+        'AnthropicProvider',
         'ChatCompletionsProvider',
         'FakeAiTextProvider',
     ];

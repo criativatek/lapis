@@ -24,7 +24,7 @@ utilização. O gateway faz tudo isso, por esta ordem:
 | 1 | Entitlement da capability | `AiUnavailable` (`reason() === 'plan'`) |
 | 2 | Existe motor configurado | `AiUnavailable` (`reason() === 'provider'`) |
 | 3 | Rate limit por utilizador e por organização (por minuto) | `AiQuotaExceeded` |
-| 4 | Quota por utilizador/dia e organização/mês | `AiQuotaExceeded` |
+| 4 | Quota mensal de tokens do utilizador, por utilizador/dia e por organização/mês | `AiQuotaExceeded` |
 | 5 | Verificação de privacidade do payload | `RuntimeException` (bug, não estado) |
 | 6 | Chamada ao provider | `AiRequestFailed` |
 | 7 | Registo em `ai_usage_events` | — |
@@ -161,7 +161,7 @@ apelido, e uma situação sensível descrita sem nenhum dos termos da lista.
 
 ```php
 $answer->text;                  // já re-hidratado (nomes repostos). NÃO VALIDADO.
-$answer->provider;              // 'gemini' | 'chat-completions' | 'fake'
+$answer->provider;              // 'gemini' | 'anthropic' | 'chat-completions' | 'fake'
 $answer->model;
 $answer->inputTokens;           // ?int — ausente fica ausente
 $answer->outputTokens;          // ?int
@@ -175,12 +175,26 @@ $answer->durationMilliseconds;  // ?int
 > experiências tem de construir a sua** — não há guarda genérica escondida no
 > gateway.
 
+### Motores
+
+| Driver | O que é | Precisa de |
+|---|---|---|
+| `gemini` | Gemini API (`GeminiProvider`) | chave, modelo |
+| `anthropic` | Claude Messages API, SDK oficial (`AnthropicProvider`) | chave, modelo |
+| `chat-completions` | qualquer motor compatível com `/chat/completions` | endpoint, chave, modelo |
+| `fake` | simulado, nunca em produção | — |
+
+O `anthropic` não envia parâmetros de amostragem (`temperature` é ignorada),
+pede raciocínio adaptativo com esforço baixo só aos modelos que o aceitam e, nos
+modelos que o suportam, ativa a retoma de recusas no próprio fornecedor —
+`AiAnswer::model` é o modelo que respondeu.
+
 ## 4. Erros e estados
 
 | Exceção | Significado para quem lê o ecrã | Métodos |
 |---|---|---|
 | `AiUnavailable` | «isto não está ligado» — clicar nunca vai ajudar | `publicMessage()`, `reason()`: `plan` \| `provider` |
-| `AiQuotaExceeded` | «gastou o que tinha» — amanhã, ou no próximo mês | `publicMessage()`, `scope()`: `user_daily` \| `organization_monthly` |
+| `AiQuotaExceeded` | «gastou o que tinha» — amanhã, ou no próximo mês | `publicMessage()`, `scope()`: `user_daily` \| `organization_monthly` \| `organization_pool_monthly` \| `user_pool_monthly` \| `user_monthly_tokens` |
 | `AiRequestFailed` | «o motor não respondeu» — às vezes tentar outra vez ajuda, às vezes não | `publicMessage()`, `category()`, `isRetryable()`, `getMessage()` (só para log) |
 
 `AiRequestFailed::category()`: `timeout`, `unauthorized`, `rate_limited`,
@@ -299,19 +313,68 @@ uma string.
 
 ## 5b. Quotas e plafond
 
-Quatro tetos, e um pedido tem de passar por todos os que se apliquem:
+Cinco tetos, e um pedido tem de passar por todos os que se apliquem:
 
 | teto | janela | âmbito | onde se configura |
 |---|---|---|---|
 | rate limit | minuto | utilizador **e** organização | `lapis.ai.per_minute`, `…organization_per_minute` |
+| **quota de tokens** | mês | o utilizador, em todas as organizações e capabilities | `plans.limits['ai_user_tokens']['monthly']` → `lapis.ai.user_monthly_tokens` |
 | quota do utilizador | dia | por capability | `plans.limits['ai_quota'][cap]['user_daily']` → `lapis.ai.quotas` |
 | quota da organização | mês | por capability | `…['organization_monthly']` → `lapis.ai.quotas` |
 | **plafond** | mês | **todas as capabilities juntas** | `plans.limits['ai_pool']` → `lapis.ai.pool` |
 
-**Nenhum número em `config/` é uma regra comercial.** São tetos técnicos de
-custo, com uma variável de ambiente à frente de cada um, e qualquer plano que
-nomeie a chave ganha precedência automaticamente. Quanto é que um plano INCLUI é
-uma decisão que vive em `plans.limits`, onde muda sem deploy.
+**Os números em `config/` são tetos técnicos**, com uma variável de ambiente à
+frente de cada um, e qualquer plano que nomeie a chave ganha precedência
+automaticamente.
+
+### Teto de um plano abaixo do global (`plan_ceilings`)
+
+`config('lapis.ai.plan_ceilings')`, por chave de plano. Hoje: o Base tem 10
+perguntas por utilizador e por dia ao assistente do Centro de Ajuda
+(`LAPIS_AI_HELP_BASE_USER_DAILY`); o Pro e o Institucional ficam no global.
+
+`AiQuota::limit()` resolve, por esta ordem:
+
+1. `plans.limits['ai_quota'][capability][window]` da versão contratada;
+2. senão, **o menor** entre o teto do plano e o valor global — o backoffice pode
+   apertar um plano listado, nunca subi-lo;
+3. um plano não listado fica com o valor global.
+
+Segue a CHAVE do plano, por isso abrange quem já está em qualquer versão do
+Base. Terminada a experiência Pro, a subscrição Base que lhe sucede traz o teto
+do Base. Uma organização sem subscrição em vigor não tem chave de plano: só lhe
+chega IA por concessão explícita, e aplica-se o valor global. Uma concessão ou
+um override de módulo dá a capability, não muda o teto do plano.
+
+### Quota mensal de tokens do utilizador
+
+Soma de `input_tokens + output_tokens` das linhas faturáveis do utilizador no
+mês de calendário, em todas as organizações e capabilities. Por omissão 500 000
+(`LAPIS_AI_USER_MONTHLY_TOKENS`, ou o campo no backoffice, guardado em
+`platform_settings.ai_quotas['ai_user_tokens']['monthly']`). A versão de plano
+da organização onde o pedido é feito pode definir outro valor, que ganha. O
+bloqueio regista `user_monthly_tokens`.
+
+É verificada **antes** da chamada: a chamada que cruza o teto passa (e as que já
+estiverem a decorrer também), e o mês pode fechar um pouco acima. O professor vê
+a percentagem usada em Definições → Plano (`AiMonthlyAllowance`), sem tokens,
+custos nem modelos.
+
+### O que conta como tokens
+
+Conta o que o fornecedor cobra, com ou sem resposta aproveitável:
+
+- **Raciocínio** é saída. No Gemini vem à parte (`thoughtsTokenCount`) e é
+  somado; no Claude já está em `output_tokens`; no formato `/chat/completions`
+  já está em `completion_tokens`.
+- **Falhas respondidas** (cortada, recusada, vazia, ilegível pela forma) levam a
+  contagem na `AiRequestFailed` (`withUsage()`) e ficam registadas. Tempo
+  esgotado, ligação falhada e erro HTTP não têm contagem: `null`, nunca zero.
+- **Recusa do Claude antes de produzir saída** só é cobrada nas categorias
+  `bio`, `frontier_llm` e `reasoning_extraction`; nas outras não se conta.
+- **Reencaminhamento de uma recusa no servidor**: a tentativa recusada que seja
+  cobrada é lida de `usage.iterations` e somada à que respondeu, na mesma linha
+  e ao preço do modelo que respondeu.
 
 **`null` é «sem teto», e `0` é «fechado».** Os dois são instruções reais e
 diferentes — `0` é como se desliga uma funcionalidade sem mexer nos planos.
@@ -389,6 +452,11 @@ use case, provider, modelo, tokens (entrada/saída/total), duração, estado
 
 **Não existe coluna** para prompt, resposta, texto de secção, aluno, resultado ou
 classificação. Não é uma regra que alguém siga — é o esquema.
+
+As linhas guardam-se `retention.ai_usage_months` meses de calendário (13 por
+omissão, o corrente nunca é apagado) e saem por `ai-usage:prune`. A leitura por
+pessoa existe só para o operador da plataforma — ver
+[ADR-0019](adr/0019-leitura-do-consumo-de-ia-por-utilizador.md).
 
 Auditoria de negócio (quem aceitou uma sugestão, o quê) continua a ser
 responsabilidade da funcionalidade, via `AuditLog::record()`, seguindo o padrão
