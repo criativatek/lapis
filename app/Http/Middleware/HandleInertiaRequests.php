@@ -10,6 +10,7 @@ use App\Models\SupportRequestStatus;
 use App\Models\User;
 use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Classes\ClassAccess;
+use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Legal\LegalDocuments;
 use App\Support\Legal\PrivacyVersion;
@@ -114,6 +115,13 @@ class HandleInertiaRequests extends Middleware
             ...($user === null || ! $hasOrganization || $request->routeIs('admin.*') || ! app(Entitlements::class)->allows('collaboration')
                 ? []
                 : ['collaborationRequestsAwaiting' => fn (): int => app(CollaborationRequestAccess::class)->awaitingCount($user)]),
+            // Colaboração direta entre contas pessoais: a mesma regra — só uma contagem (convites e
+            // pedidos diretos à espera de uma ação), e só com a chave ligada, numa conta pessoal e
+            // com a capacidade na conta pessoal. Desligada, nada disto existe nas props.
+            ...($user === null || ! $hasOrganization || $request->routeIs('admin.*') || ! PersonalCollaboration::enabled()
+                || ! app(CurrentOrganization::class)->get()->isPersonal() || ! app(PersonalCollaboration::class)->participates($user)
+                ? []
+                : ['personalCollaborationAwaiting' => fn (): int => app(PersonalCollaboration::class)->awaitingCount($user)]),
             'auth' => [
                 'user' => $user,
                 // The ONE thing the client is told about the backoffice: whether

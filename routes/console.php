@@ -142,3 +142,11 @@ Schedule::command('classes:end-due-substitutions')
     ->hourly()
     ->withoutOverlapping()
     ->onFailure($reportFailure('classes:end-due-substitutions'));
+
+// Convites de colaboração entre contas pessoais: os que passaram da validade ficam expirados, e os
+// que terminaram sem relação eliminam-se 30 dias depois (docs/colaboracao-entre-contas-pessoais.md).
+// Sem convites — a funcionalidade está desligada por chave — não faz nada.
+Schedule::command('collaboration:sweep-invitations')
+    ->dailyAt('03:35')
+    ->withoutOverlapping()
+    ->onFailure($reportFailure('collaboration:sweep-invitations'));

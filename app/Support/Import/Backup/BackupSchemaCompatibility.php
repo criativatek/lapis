@@ -7,7 +7,14 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (46) is what GenerateDataExport writes today. Version 46 (E14-3, E14-5 — moment and completion of
+ * CURRENT (47) is what GenerateDataExport writes today. Version 47 (direct collaboration between personal
+ * accounts; docs/colaboracao-entre-contas-pessoais.md) adds the `direct_collaboration_requests` collection: the
+ * direct requests in which the exporter took part, with what each party wrote and the events (`by`: `self` or
+ * `counterpart`). It is a READ-ONLY record: no restore recreates relationships or requests (the other party is not
+ * in the file), so the importer reads past it. Absent in a backup ≤46 ⇒ nothing; earlier code refuses a v47 backup
+ * (unsupported newer).
+ *
+ * Version 46 (E14-3, E14-5 — moment and completion of
  * collaboration requests) adds FIELDS to the existing `collaboration_requests` rows: `moment_on` (date),
  * `moment_starts_at` and `moment_ends_at` («HH:MM», both or neither, only with the day, end after start) and
  * `completed_on` (the day the intervention happened); and one VALUE to `events[].type`: `moment_changed` (the
@@ -346,7 +353,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 46;
+    public const int CURRENT = 47;
 
     public const int MINIMUM_SUPPORTED = 2;
 

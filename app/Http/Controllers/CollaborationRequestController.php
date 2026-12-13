@@ -21,8 +21,10 @@ use App\Models\TimetableActivitySession;
 use App\Models\User;
 use App\Services\Accompaniment\CollaborationMomentSchedule;
 use App\Services\Accompaniment\CollaborationRequestReader;
+use App\Services\Collaboration\DirectCollaborationReader;
 use App\Services\Interventions\AssessmentAdaptations;
 use App\Support\Accompaniment\CollaborationRequestAccess;
+use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
@@ -71,18 +73,56 @@ class CollaborationRequestController extends Controller
     {
         $user = $this->user($request);
         $personal = $this->currentOrganization->get()->isPersonal();
-        $tab = $personal || $request->query('separador') === 'enviados' ? 'sent' : 'received';
+
+        // Colaboração direta entre contas pessoais (desligada por chave): numa conta pessoal, a
+        // lista passa a ter «Recebidos» e «Enviados», com os pedidos diretos ao lado dos
+        // externos. Desligada — ou numa instituição, onde se prefere o mecanismo institucional
+        // —, a página fica exatamente como era.
+        $collaboration = app(PersonalCollaboration::class);
+        $direct = $personal && $collaboration->participates($user);
+
+        $tab = ($personal && ! $direct) || $request->query('separador') === 'enviados' ? 'sent' : 'received';
+
+        $requests = $tab === 'sent' ? $this->reader->sent($user) : ($personal ? [] : $this->reader->received($user));
+
+        if ($direct) {
+            $reader = app(DirectCollaborationReader::class);
+            $requests = self::merged($requests, $tab === 'sent' ? $reader->sent($user) : $reader->received($user));
+        }
 
         return Inertia::render('collaboration/Requests', [
             'tab' => $tab,
             'personal' => $personal,
-            'requests' => $tab === 'sent' ? $this->reader->sent($user) : $this->reader->received($user),
-            'awaiting' => $this->access->awaitingCount($user),
+            'requests' => $requests,
+            'awaiting' => $this->access->awaitingCount($user) + ($direct ? $collaboration->awaitingCount($user) : 0),
             // «Novo pedido» só para quem pode criar pedidos nesta organização (o servidor
             // volta a decidir em cada rota de criação).
             'canCreate' => $this->access->mayCreateRequests(),
             'area' => $this->area($user),
+            ...($direct ? ['direct' => ['canInitiate' => $collaboration->mayInitiate($user)]] : []),
         ]);
+    }
+
+    /**
+     * Junta as duas listas: os pedidos com o prazo a chegar ou ultrapassado sobem ao topo (o mais
+     * antigo primeiro); os restantes ficam por ordem de criação, os mais recentes primeiro.
+     *
+     * @param  list<array<string, mixed>>  $one
+     * @param  list<array<string, mixed>>  $two
+     * @return list<array<string, mixed>>
+     */
+    private static function merged(array $one, array $two): array
+    {
+        $all = [...$one, ...$two];
+
+        usort($all, function (array $a, array $b): int {
+            $dueA = $a['deadline'] === null ? '9999-99-99' : (string) $a['due_on'];
+            $dueB = $b['deadline'] === null ? '9999-99-99' : (string) $b['due_on'];
+
+            return [$dueA, $b['created_on']] <=> [$dueB, $a['created_on']];
+        });
+
+        return $all;
     }
 
     /**

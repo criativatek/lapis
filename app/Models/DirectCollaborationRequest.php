@@ -1,0 +1,113 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Concerns\HasUlids;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+/**
+ * Um PEDIDO DIRETO entre duas contas pessoais — o «envelope de troca»
+ * (docs/colaboracao-entre-contas-pessoais.md, secção 3; docs/domain-model.md §10.23).
+ *
+ * FORA DO ISOLAMENTO POR ORGANIZAÇÃO, e por isso SEM NADA DE NENHUMA ORGANIZAÇÃO: nenhuma chave
+ * para alunos, turmas ou acompanhamentos. Guarda só o que foi escrito para as duas partes
+ * lerem — o tipo, a finalidade, as observações, as estratégias já tentadas, o prazo e, se quem
+ * pede quis, uma IDENTIFICAÇÃO MÍNIMA do aluno escrita por ele (`student_label`). Tudo cifrado.
+ *
+ * Os tipos, os estados e os eventos são OS DOS PEDIDOS INTERNOS (CollaborationRequestKind,
+ * CollaborationRequestStatus, CollaborationRequestEventType) e os gestos os de um pedido a um
+ * membro nomeado (DirectCollaborationAccess): não é um segundo mecanismo, é o mesmo com outro
+ * destinatário — uma pessoa, noutra conta.
+ *
+ * Só as duas partes o leem (404 a todos os outros). Nada daqui entra em IA, pesquisa,
+ * títulos de página, emails com conteúdo nem auditoria com texto.
+ *
+ * @property int $id
+ * @property string $ulid
+ * @property int $relationship_id
+ * @property int $requester_id
+ * @property int $recipient_id
+ * @property CollaborationRequestKind $kind
+ * @property string|null $student_label
+ * @property string|null $purpose
+ * @property string|null $observations
+ * @property string|null $strategies_tried
+ * @property Carbon|null $due_on
+ * @property CollaborationRequestStatus $status
+ * @property Carbon|null $status_changed_at
+ * @property Carbon|null $completed_on
+ * @property Carbon $created_at
+ * @property Carbon $updated_at
+ */
+class DirectCollaborationRequest extends Model
+{
+    use HasUlids;
+
+    /**
+     * @return list<string>
+     */
+    public function uniqueIds(): array
+    {
+        return ['ulid'];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'ulid';
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'kind' => CollaborationRequestKind::class,
+            'status' => CollaborationRequestStatus::class,
+            'student_label' => 'encrypted',
+            'purpose' => 'encrypted',
+            'observations' => 'encrypted',
+            'strategies_tried' => 'encrypted',
+            'due_on' => 'date',
+            'completed_on' => 'date',
+            'status_changed_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * @return BelongsTo<CollaborationRelationship, $this>
+     */
+    public function relationship(): BelongsTo
+    {
+        return $this->belongsTo(CollaborationRelationship::class, 'relationship_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function requester(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requester_id');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function recipient(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'recipient_id');
+    }
+
+    /**
+     * @return HasMany<DirectCollaborationRequestEvent, $this>
+     */
+    public function events(): HasMany
+    {
+        return $this->hasMany(DirectCollaborationRequestEvent::class);
+    }
+
+    public function isParty(User $user): bool
+    {
+        return in_array((int) $user->getKey(), [(int) $this->requester_id, (int) $this->recipient_id], true);
+    }
+}
