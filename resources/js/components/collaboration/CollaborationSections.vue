@@ -15,14 +15,22 @@ const sections = [
 </script>
 
 <template>
-    <nav aria-label="Colaboração" class="flex gap-1 rounded-lg bg-muted p-1" data-testid="collaboration-sections">
+    <nav
+        aria-label="Colaboração"
+        class="flex gap-1 rounded-lg bg-muted p-1"
+        data-testid="collaboration-sections"
+    >
         <Link
             v-for="section in sections"
             :key="section.key"
             :href="section.href"
             :aria-current="section.key === current ? 'page' : undefined"
             class="inline-flex min-h-11 flex-1 items-center justify-center rounded-md px-3 text-sm font-medium"
-            :class="section.key === current ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'"
+            :class="
+                section.key === current
+                    ? 'bg-background text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+            "
         >
             {{ section.label }}
         </Link>

@@ -134,4 +134,19 @@ describe('collaboration/Requests', () => {
         expect(wrapper.find('[data-testid="new-request"]').exists()).toBe(false);
         expect(wrapper.text()).toContain('não iniciar pedidos a outros profissionais');
     });
+    it('with the direct collaboration on, a personal account gets the sections, received and sent, and the colleague request only with the plan that allows it', () => {
+        const pro = mount(Requests, { props: props({ personal: true, direct: { canInitiate: true }, requests: [row({ direct: true, context_label: 'Entre contas pessoais', student: 'Sem aluno associado' })] }) });
+        expect(pro.find('[data-testid="collaboration-sections"]').exists()).toBe(true);
+        expect(pro.findAll('[data-testid="request-tabs"] a').map((link) => link.text())).toEqual(['Recebidos', 'Enviados']);
+        expect(pro.get('[data-testid="new-direct-request"]').attributes('href')).toBe('/colaboracao/diretos/novo');
+        expect(pro.get('[data-testid="new-request"]').text()).toBe('Preparar pedido externo');
+        expect(pro.text()).toContain('Sem aluno associado');
+
+        const base = mount(Requests, { props: props({ personal: true, direct: { canInitiate: false } }) });
+        expect(base.find('[data-testid="new-direct-request"]').exists()).toBe(false);
+
+        const off = mount(Requests, { props: props({ personal: true, tab: 'sent' }) });
+        expect(off.find('[data-testid="collaboration-sections"]').exists()).toBe(false);
+        expect(off.find('[data-testid="new-direct-request"]').exists()).toBe(false);
+    });
 });
