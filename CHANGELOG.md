@@ -25,6 +25,44 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.255.0] — 2026-12-13
+
+> **Medidas e adaptações organizadas pela lei** (contributo 3 de validação experimental). Sem migrações. O esquema
+> de backup sobe para a **v48** (valores novos em `evaluation_adaptation_code`); nenhum código existente muda e cada
+> registo continua no referencial da sua data de início.
+
+### Adicionado
+
+- **Cinco grupos** onde se escolhe ou se lê uma medida: medidas universais (artigo 8.º), seletivas (artigo 9.º),
+  adicionais (artigo 10.º), adaptações ao processo de avaliação (artigo 28.º) e outras acomodações e estratégias
+  pedagógicas (sem artigo). Cada opção mostra a designação legal, a referência («art. 10.º, n.º 4, al. b)»), o nível
+  e uma descrição curta.
+- **Artigo 28.º completo nas duas redações** (anterior a 2027 e Decreto-Lei n.º 208/2026): as alíneas que faltavam
+  (pausas vigiadas, transcrição das respostas, produtos de apoio, formatos acessíveis, LGP, código de cores, as do
+  ensino secundário e as novas de 2027) passam a poder registar-se.
+- **Escolher pelo nome** as medidas e adaptações que a lei nomeia sem tipo pedagógico próprio («Frequência do ano de
+  escolaridade por disciplinas», «Pausas vigiadas»…), tanto nas Estratégias e Medidas como nas medidas do aluno em
+  EE/Inclusão.
+- **Atalhos** para «Tempo suplementar», «Leitura de enunciados» e «Sala separada» no topo da escolha; marcam a mesma
+  opção do catálogo.
+- **Pesquisa** por nome, descrição ou referência («art. 28», «10», «al. c», «leitura»).
+
+### Alterado
+
+- As **medidas já registadas** mostram «grupo · designação · referência», segundo a redação da data de início de
+  cada uma, na lista das Estratégias e Medidas, na ficha do aluno e no separador «Medidas e adaptações», nas medidas
+  do acompanhamento do lado da turma, na Evolução do aluno, no aviso de adaptações do elemento de avaliação, no Mapa
+  de Medidas e na síntese do acompanhamento. O que se escreveu para o aluno aparece à parte, como «Concretização
+  para o aluno».
+- Duas adaptações passam a ler-se com a designação do artigo 28.º: «Utilização de sala separada» e «Tempo
+  suplementar para realização da prova». Relatórios finalizados não mudam.
+
+### Documentação
+
+- `docs/legal-frameworks.md`: os cinco grupos, a tabela do artigo 28.º e a verificação dos catálogos nas fontes
+  oficiais; `docs/domain-model.md` §10.1; contributo 3 em `docs/educacao-especial-contributos-docentes.md`;
+  `docs/backup-schema.md` (v48).
+
 ## [0.254.0] — 2026-12-13
 
 > **Colaboração direta entre contas pessoais — implementada e desligada.** Fica atrás da chave

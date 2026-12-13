@@ -295,20 +295,119 @@ pedagógico sem enquadramento legal) não mudou.
 
 ### Adaptações ao processo de avaliação (artigo 28.º)
 
-O artigo 28.º muda — n.º 2, b) reescrita («enunciados em formatos acessíveis, nomeadamente
-braille, tabelas e mapas em relevo, digitais, com ou sem figuras»), novas k) (instrumentos de
-apoio à aplicação de critérios de classificação para dislexia ou perturbação específica da
-linguagem, agora na lista geral) e l) (prestação à distância das provas de aptidão
-profissional); e n.º 6, novas e) (provas digitais, com ou sem figuras) e f) (provas ampliadas).
-O n.º 5 (ensino secundário) **não** muda.
+Desde a **0.255.0** (contributo 3) o artigo 28.º é **modelado por redação**, como os artigos 8.º a 10.º: cada
+versão tem a sua tabela `adaptations()` — código estável → alíneas que o nomeiam (a primeira é a que se mostra) —, e
+`adaptationReferencesFor()`/`adaptationLabel()` respondem por ela. O artigo tem três listas: o **n.º 2** (todas as
+crianças e jovens), o **n.º 5** (ensino secundário, decididas pela escola) e o **n.º 6** (ensino secundário, com
+autorização do Júri Nacional de Exames). Uma adaptação que aparece em mais de uma lista tem um só código e várias
+referências («Tempo suplementar»: n.º 2, e) e n.º 6, d)).
 
-**Não foi modelado:** `EvaluationAdaptationCode` é um catálogo operacional («leitura de
-enunciados», «tempo suplementar»…), não a lista do artigo; só uma entrada corresponde a uma
-alínea nova, e essa já existia (`classification_support_instruments`, que em 2018 só constava
-do n.º 6, c), do secundário, e em 2027 passa também ao n.º 2, k)). Acrescentar um código para
-l), e) ou f) seria inventar um item que o catálogo nunca teve; quem o fizer acrescenta o
-código, o `CHECK` não é necessário (não há `CHECK` nas colunas de adaptações) e a lista é
-comum às duas versões (`evaluationAdaptations()`).
+| Alínea (2018 → 2027) | Designação | Código | Notas |
+|---|---|---|---|
+| 2 a) | A diversificação dos instrumentos de recolha de informação… | `diversified_collection_instruments` (novo) | |
+| 2 b) | Os enunciados em formatos acessíveis… | `accessible_formats` (novo) | Redação muda em 2027: «daisy, digital» → «digitais, com ou sem figuras» |
+| 2 c) + 5 f) | A interpretação em LGP / a presença de intérprete de LGP | `sign_language_interpretation` (novo) | |
+| 2 d) + 5 a) | A utilização de produtos de apoio | `support_products` (novo) | |
+| 2 e) + 6 d) | O tempo suplementar para realização da prova | `extra_time` (existente) | Nome no ecrã: «Tempo suplementar para realização da prova» |
+| 2 f) + 5 d) | A transcrição das respostas | `answer_transcription` (novo) | |
+| 2 g) + 5 e) | A leitura de enunciados | `statement_reading` (existente) | |
+| 2 h) | A utilização de sala separada | `separate_room` (existente) | Nome no ecrã: «Utilização de sala separada» (antes «Realização da prova em sala à parte») |
+| 2 i) | As pausas vigiadas | `supervised_breaks` (novo) | |
+| 2 j) | O código de identificação de cores nos enunciados | `colour_coding` (novo) | |
+| 6 c) → **2 k)** + 6 c) | Instrumentos de apoio à aplicação de critérios de classificação (dislexia ou perturbação específica da linguagem) | `classification_support_instruments` (existente) | Em 2018 só no n.º 6 (secundário); em 2027 também na lista geral |
+| — → **2 l)** | A prestação à distância das provas de aptidão profissional | `remote_professional_aptitude_exam` (novo) | Só em 2027 |
+| 5 b) | A saída da sala durante a realização da prova/exame | `leaving_the_room` (novo) | Secundário |
+| 5 c) | A adaptação do espaço ou do material | `space_or_material_adaptation` (novo) | Secundário |
+| 5 g) | A consulta de dicionário de língua portuguesa | `dictionary_consultation` (novo) | Secundário |
+| 5 h) | A realização de provas adaptadas | `adapted_tests` (novo) | Secundário |
+| 6 a) | A realização de exame de PL2 | `second_language_exam` (novo) | Secundário, com autorização do JNE |
+| 6 b) | O acompanhamento por um docente | `teacher_accompaniment` (novo) | Secundário, com autorização do JNE |
+| — → **6 e)** | A realização de provas digitais, com ou sem figuras | `digital_tests` (novo) | Só em 2027 |
+| — → **6 f)** | A realização de provas ampliadas | `enlarged_tests` (novo) | Só em 2027 |
+
+**As opções práticas** que o catálogo já tinha e nenhuma alínea nomeia — «Leitura da prova», «Apoio na compreensão
+das instruções», «Simplificação da formulação dos enunciados», «Adaptação do formato da resposta», «Adaptação do
+elemento de avaliação», «Questões de resposta direta», «Outra» — continuam, no quinto grupo, **sem referência
+legal** (`PortugueseInclusiveEducationRegime::PRACTICAL_ADAPTATIONS`). Nenhum artigo lhes é atribuído.
+
+Os códigos novos não têm `CHECK` (as colunas de adaptações nunca tiveram) e não precisam de migração; o backup sobe
+para a **v48** (valores novos num campo existente, como na v31 e na v44).
+
+## Os cinco grupos (contributo 3, 0.255.0)
+
+Onde se escolhe ou se lê uma medida, a apresentação organiza-se em cinco grupos, por esta ordem:
+
+| Grupo (`MeasureGroup`) | Rótulo (redações portuguesas) | O que lá está |
+|---|---|---|
+| `universal` | Medidas universais — artigo 8.º | Medidas com nível universal na redação da data |
+| `selective` | Medidas seletivas — artigo 9.º | Idem, seletivas |
+| `additional` | Medidas adicionais — artigo 10.º | Idem, adicionais |
+| `assessment` | Adaptações ao processo de avaliação — artigo 28.º | Adaptações com alínea na redação da data |
+| `other` | Outras acomodações e estratégias pedagógicas | Estratégias pedagógicas, sugestões contextuais por confirmar e as opções práticas sem referência |
+
+- **O grupo não se guarda.** Deriva-se do nível estampado e dos códigos do registo, pela redação da data de início.
+  Os rótulos (com o artigo) são do enquadramento (`groupLabel()`); sem enquadramento, os rótulos neutros, sem artigo.
+- **Uma sugestão contextual** (por exemplo, «Antecipação e reforço das aprendizagens» como tipo pedagógico) continua
+  no quinto grupo até o professor a confirmar; a medida legal com o mesmo nome aparece, escolhível pelo nome, no grupo
+  do artigo 9.º.
+- **Escolher pelo nome.** O seletor oferece, além dos tipos pedagógicos, as medidas e adaptações que a redação da data
+  nomeia e **nenhum tipo representa** (`MeasureCatalogue::entries()`; valores `measure:<código>` e
+  `adaptation:<código>`). Grava-se exatamente o que «Adicionar medida» da Caracterização sempre gravou: tipo `other`,
+  a designação da redação estampada em `intervention_type_label`, enquadramento manual com esse código
+  (`CataloguePick`). O servidor recusa (422) uma entrada que a redação da data não nomeia. Não há código novo nem
+  segundo catálogo.
+- **Atalhos.** «Tempo suplementar», «Leitura de enunciados» e «Sala separada» aparecem no topo da escolha
+  (`MeasureCatalogue::SHORTCUT_TYPES`) e da adaptação manual (`SHORTCUT_ADAPTATIONS`). Marcam a **mesma** opção do
+  catálogo — nada se duplica nos dados.
+- **Pesquisa** por nome, designação, descrição ou referência: «art. 28», «artigo 28.º», «10», «n.º 4», «al. c»,
+  «alínea c)», combinados ou não com palavras. A leitura da referência é estrutural (artigo, número, alínea), feita
+  no cliente sobre o que o servidor enviou.
+- **Descrições** (`MeasureDescriptions`): uma frase curta, do Lapispro e não da lei, sem afirmar nada que uma redação
+  tivesse de confirmar.
+- **Medidas registadas.** «Grupo · designação · referência» vem de uma leitura única, `MeasureReferences`, na redação
+  da data de início do registo e com o nível estampado; o componente `MeasureReferenceLine.vue` desenha-a. Usam-na a
+  lista e a página da medida, a ficha do aluno e o separador «Medidas e adaptações», as medidas do acompanhamento do
+  lado da turma, a Evolução do aluno e o aviso de adaptações no elemento de avaliação (texto «designação ·
+  referência»), o Mapa de Medidas e a síntese do acompanhamento. **A concretização para o aluno** (estratégia,
+  adaptações em aula, contexto, descrição, objetivo) aparece sempre à parte, com o título «Concretização para o
+  aluno».
+- **Relatórios finalizados não mudam**: o documento ficou congelado ao finalizar. Um documento gerado na hora (Mapa
+  de Medidas) ou um rascunho gerado de novo passa a trazer a referência.
+
+### O que muda no texto de registos existentes
+
+Nenhum código, nível, estampa ou redação de um registo muda. Mudam **rótulos mostrados**:
+
+| Antes | Depois | Porquê |
+|---|---|---|
+| «Realização da prova em sala à parte» (adaptação `separate_room`) | «Utilização de sala separada» | Designação do artigo 28.º, n.º 2, h), nas duas redações |
+| «Tempo suplementar» (adaptação `extra_time`) | «Tempo suplementar para realização da prova» | Designação do artigo 28.º, n.º 2, e), nas duas redações |
+| Designação sem referência nas listas, no aviso e no mapa | Designação seguida da referência («· art. 28.º, n.º 2, al. e)») | Decisão 4 do contributo 3 |
+
+O nome do **tipo pedagógico** estampado (por exemplo, «Realização de prova em sala à parte») não muda: é a
+designação do tipo, guardada no registo; a da adaptação lê-se ao lado, pela lei.
+
+## Verificação dos catálogos (2026-12-13)
+
+Conferidos a 2026-12-13 nos textos publicados no *Diário da República*:
+
+| Diploma | Fonte | O que se conferiu | Resultado |
+|---|---|---|---|
+| Decreto-Lei n.º 54/2018, de 6 de julho (texto original) | *Diário da República*, 1.ª série, n.º 129, PDF oficial: <https://files.diariodarepublica.pt/1s/2018/07/12900/0291802928.pdf> | Artigos 8.º (n.º 2, a)–e)), 9.º (n.º 2, a)–e)), 10.º (n.º 4, a)–e)) e 28.º (n.os 2, 5 e 6) | Medidas: sem diferenças face ao catálogo. Artigo 28.º: base das tabelas acima |
+| Decreto-Lei n.º 208/2026, de 3 de novembro (alteração e republicação) | *Diário da República*, 1.ª série, n.º 213, PDF oficial: <https://files.diariodarepublica.pt/1s/2026/11/21300/0000300050.pdf> | Artigo 6.º (norma revogatória), artigo 8.º (produção de efeitos a 2027-01-01), artigo 2.º (nova redação dos artigos 8.º, 9.º, 10.º e 28.º, com «[…]» nas partes que não muda) e a republicação em anexo | Medidas: sem diferenças face ao catálogo de 2027. Artigo 28.º: conferido na republicação; completado |
+| Lei n.º 116/2019 e Decreto-Lei n.º 62/2023 (redação consolidada anterior a 2027) | Página de detalhe e legislação consolidada em diariodarepublica.pt — **não abriram** por meios automáticos (a página é gerada no browser) | — | Ver a nota abaixo |
+
+**A redação consolidada anterior a 2027 do artigo 28.º foi reconstituída, não lida diretamente.** A republicação do
+DL n.º 208/2026 marca com «[…]» as partes que o diploma não altera, o que fixa o texto em vigor até 2026-12-31 para
+essas partes: o n.º 2, a) e c)–j), igual ao texto original; o n.º 5 com oito alíneas a)–h) (o texto original tinha
+seis: a transcrição das respostas e a leitura de enunciados, d) e e), entraram por uma alteração anterior a 2027 —
+a Lei n.º 116/2019, segundo uma fonte não oficial consultada); e o n.º 6, a)–d), com a alínea c) já a referir
+«dislexia ou perturbação específica da linguagem» (o texto original dizia só «dislexia»; o alargamento é atribuído ao
+DL n.º 62/2023 por fontes não oficiais). O n.º 2, b) anterior a 2027 é o do texto original («daisy, digital»),
+que o DL n.º 208/2026 reescreve. Os textos da Lei n.º 116/2019 e do DL n.º 62/2023 não foram abertos; a reconstituição
+é coerente com as duas fontes lidas, mas fica assinalada para conferência no texto consolidado quando a página o
+permitir. As medidas dos artigos 8.º a 10.º anteriores a 2027 coincidem com o texto original e com as partes que o
+DL n.º 208/2026 marca como inalteradas.
 
 ### Regime transitório e instrumentos (RTP, PEI, PIT, PDI)
 
@@ -383,11 +482,8 @@ gravada em silêncio. Ver `docs/backup-schema.md`.
 Deliberadamente fora do âmbito desta fatia — que é a fundação, não a
 reformulação visual da página.
 
-- **A página ainda não está organizada por família.** O payload transporta
-  `family`, `family_label` e `may_carry_measure_level` por tipo, e a lista
-  marca com uma etiqueta tudo o que não é estratégia pedagógica. Agrupar o ecrã
-  por família, e mostrar `article`/`citation`/`designation` por medida (já
-  presentes no payload, ainda não renderizados), é a fatia seguinte.
+- **Resolvido na 0.255.0:** a página organiza-se pelos cinco grupos e mostra a referência de cada medida (ver «Os
+  cinco grupos»).
 - **Ainda não existe alerta automático** que compare a estampa
   `legal_framework_code` de um registo com o framework que a data resolve. A
   incoerência é detetável (é para isso que a estampa serve), mas quem a quiser
@@ -401,7 +497,7 @@ reformulação visual da página.
   lista literal dentro do `CHECK` de `intervention_support_measures`. Uma medida
   nova custa uma migration (a de 2027 é `2026_12_11_000100`). É o preço de ter a garantia no motor de base de
   dados, e o CI (MySQL) é quem a verifica — o SQLite local ignora `CHECK`.
-- **As adaptações ao processo de avaliação não são versionadas**: `evaluationAdaptations()` é a
-  mesma lista nas duas versões (ver «Adaptações ao processo de avaliação»).
+- **Resolvido na 0.255.0:** as adaptações ao processo de avaliação são versionadas, com as alíneas do artigo 28.º
+  de cada redação (ver «Adaptações ao processo de avaliação»).
 - **Sem itens `resource_support`.** CRI e apoios especializados não existem hoje
   no catálogo; acrescentá-los é uma decisão pedagógica, não técnica.
