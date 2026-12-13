@@ -84,8 +84,8 @@ function changeMonth(event: Event): void {
     router.get('/admin/ai/users', { month: (event.target as HTMLSelectElement).value }, { preserveScroll: true });
 }
 
-const headCell = 'px-3 py-2 font-medium';
-const numberCell = 'px-3 py-2 text-right tabular-nums';
+const headCell = 'px-2 py-2 font-medium';
+const numberCell = 'px-2 py-2 text-right tabular-nums';
 </script>
 
 <template>
@@ -170,24 +170,32 @@ const numberCell = 'px-3 py-2 text-right tabular-nums';
                     <th scope="col" :class="[headCell, 'text-right']">Tokens de saída</th>
                     <th v-if="showsQuota" scope="col" :class="[headCell, 'text-right']">Quota do mês</th>
                     <th scope="col" :class="[headCell, 'text-right']">Custo estimado</th>
-                    <th scope="col" :class="headCell">Funcionalidades</th>
-                    <th scope="col" :class="headCell">Último uso</th>
                 </tr>
             </template>
             <template #body>
                 <tr v-for="row in rows" :key="row.key" class="align-top hover:bg-muted/20" data-test="usage-row">
-                    <td class="min-w-40 px-3 py-2 font-medium">{{ row.user }}</td>
-                    <td class="min-w-40 px-3 py-2">{{ row.account }}</td>
+                    <!-- Funcionalidades e último uso vivem aqui para a tabela caber sem deslizar. -->
+                    <td class="min-w-40 px-2 py-2">
+                        <span class="block font-medium">{{ row.user }}</span>
+                        <span v-if="row.capabilities.length > 0" class="mt-0.5 block text-xs text-muted-foreground" data-test="capabilities">
+                            {{ row.capabilities.join(', ') }}
+                        </span>
+                        <span class="mt-0.5 block text-xs text-muted-foreground" data-test="last-use">
+                            Último uso: {{ formatLastUse(row.last_used_at) }}
+                        </span>
+                    </td>
+                    <td class="min-w-28 px-2 py-2">{{ row.account }}</td>
                     <td :class="numberCell">{{ formatNumber(row.requests) }}</td>
                     <td :class="numberCell">{{ formatNumber(row.succeeded) }}</td>
                     <td :class="numberCell">{{ formatNumber(row.failed) }}</td>
                     <td :class="numberCell">{{ formatNumber(row.blocked) }}</td>
                     <td :class="numberCell">{{ formatNumber(row.input_tokens) }}</td>
                     <td :class="numberCell">{{ formatNumber(row.output_tokens) }}</td>
-                    <td v-if="showsQuota" :class="[numberCell, 'whitespace-nowrap']" data-test="quota">
+                    <td v-if="showsQuota" :class="numberCell" data-test="quota">
                         <template v-if="row.quota">
-                            {{ formatNumber(row.quota.tokens) }} /
-                            {{ row.quota.ceiling === null ? 'sem teto' : formatNumber(row.quota.ceiling) }}
+                            <span class="whitespace-nowrap">{{ formatNumber(row.quota.tokens) }} /</span>
+                            {{ ' ' }}
+                            <span class="whitespace-nowrap">{{ row.quota.ceiling === null ? 'sem teto' : formatNumber(row.quota.ceiling) }}</span>
                             <span v-if="isSpent(row.quota)" class="block text-xs text-amber-600">esgotada</span>
                         </template>
                         <template v-else>—</template>
@@ -196,8 +204,6 @@ const numberCell = 'px-3 py-2 text-right tabular-nums';
                         {{ formatCost(row.cost) }}
                         <span v-if="row.unpriced && row.cost !== null" class="block text-xs text-amber-600">parcial</span>
                     </td>
-                    <td class="min-w-48 px-3 py-2">{{ row.capabilities.length > 0 ? row.capabilities.join(', ') : '—' }}</td>
-                    <td class="px-3 py-2 whitespace-nowrap">{{ formatLastUse(row.last_used_at) }}</td>
                 </tr>
             </template>
         </TableShell>

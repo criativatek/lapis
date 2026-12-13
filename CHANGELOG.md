@@ -37,6 +37,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - Preço de tabela dos modelos para onde um pedido recusado pode ser reencaminhado.
 - No ecrã de consumo por utilizador, os nomes de pessoas, contas e modelos deixam de se partir em muitas linhas
   em ecrãs estreitos.
+- No mesmo ecrã, as funcionalidades e o último uso passam para debaixo do nome, para a tabela caber num
+  portátil sem deslizar para o lado.
+- Em Administração → Inteligência Artificial, enquanto a IA não está configurada no backoffice, o ecrã diz junto
+  dos limites que vale a configuração do servidor, mostra os valores dela e avisa que guardar um fornecedor, um
+  modelo ou uma credencial com «IA ativa» desmarcada desliga a IA.
 
 ### Corrigido
 

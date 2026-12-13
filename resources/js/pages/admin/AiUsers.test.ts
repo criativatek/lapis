@@ -67,6 +67,17 @@ describe('Consumo de IA por utilizador', () => {
         expect(mount(AiUsers, { props: past }).find('[data-test="quota"]').exists()).toBe(false);
     });
 
+    it('junta as funcionalidades e o último uso ao nome, sem colunas próprias', () => {
+        const wrapper = mount(AiUsers, { props: props() });
+        const firstCell = wrapper.find('[data-test="usage-row"] td');
+
+        expect(firstCell.text()).toContain('Ana Martins');
+        expect(firstCell.text()).toContain('IA nos relatórios');
+        expect(firstCell.text()).toContain('Último uso: ');
+        expect(wrapper.find('thead').text()).not.toContain('Funcionalidades');
+        expect(wrapper.find('thead').text()).not.toContain('Último uso');
+    });
+
     it('exporta e muda o mês escolhido', async () => {
         const wrapper = mount(AiUsers, { props: props() });
 

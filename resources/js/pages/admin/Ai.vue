@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 
 /**
  * Admin → Inteligência Artificial.
@@ -16,6 +16,10 @@ import { computed, ref } from 'vue';
  * teacher's screen gets — so ticking «Ativar» without a credential shows the
  * engine still unavailable and says why, instead of a green light nothing else
  * agrees with.
+ *
+ * WHILE NOTHING IS CONFIGURED HERE, THE SERVER'S CONFIGURATION PREVAILS and
+ * every value stored on this page is ignored (`settings.server_prevails`). The
+ * screen says so next to each group of limits and next to the switch.
  */
 
 /**
@@ -66,6 +70,7 @@ type Usage = {
 };
 
 type Settings = {
+    server_prevails: boolean;
     ai_enabled: boolean;
     ai_provider: string | null;
     ai_model: string | null;
@@ -127,16 +132,46 @@ function planLabel(capability: Capability): string {
     return capability.plans.length === 0 ? 'Nenhum plano inclui esta funcionalidade' : capability.plans.join(' · ');
 }
 
+function limitValues(settings: Settings) {
+    return {
+        ai_timeout_seconds: settings.ai_timeout_seconds,
+        ai_max_output_tokens: settings.ai_max_output_tokens,
+        ai_per_minute: settings.ai_per_minute,
+        ai_organization_per_minute: settings.ai_organization_per_minute,
+        ai_quotas: JSON.parse(JSON.stringify(settings.ai_quotas)) as Quotas,
+    };
+}
+
 const form = useForm({
     ai_enabled: props.settings.ai_enabled,
     ai_provider: props.settings.ai_provider ?? '',
     ai_model: props.settings.ai_model ?? '',
-    ai_timeout_seconds: props.settings.ai_timeout_seconds,
-    ai_max_output_tokens: props.settings.ai_max_output_tokens,
-    ai_per_minute: props.settings.ai_per_minute,
-    ai_organization_per_minute: props.settings.ai_organization_per_minute,
-    ai_quotas: JSON.parse(JSON.stringify(props.settings.ai_quotas)) as Quotas,
+    ...limitValues(props.settings),
 });
+
+// The limit fields must show what the server says is in force, not what was last
+// typed: after a save that the server ignores, or when the prevailing
+// configuration changes (storing a credential does that).
+function refreshLimits(settings: Settings): void {
+    const values = limitValues(settings);
+
+    form.defaults(values);
+    form.reset(...(Object.keys(values) as (keyof typeof values)[]));
+}
+
+watch(
+    () => props.settings.server_prevails,
+    () => refreshLimits(props.settings),
+);
+
+const serverNoteClass = 'mt-2 rounded-md border border-amber-600/40 bg-amber-500/5 p-2 text-xs';
+const serverLimitsNote =
+    'Em vigor a configuração do servidor: os limites mostrados são os dele. As alterações aos limites guardadas aqui não se aplicam enquanto a IA não for configurada e ativada no backoffice.';
+
+/** In the server state, a blank limit is the server's value, and says which. */
+function inherited(value: number): string {
+    return props.settings.server_prevails ? `Servidor: ${value}` : 'Herdado do .env';
+}
 
 // Its own form, so the credential never shares a submit — or a set of flashed
 // old-input values — with an ordinary settings change.
@@ -161,7 +196,7 @@ const stateMessage = computed(() =>
 
 const credentialLabel = computed(() => {
     if (!props.settings.credential_set) {
-        return 'Não configurada';
+        return props.settings.server_prevails ? 'Não configurada no backoffice' : 'Não configurada';
     }
 
     return props.settings.credential_hint
@@ -176,7 +211,10 @@ const credentialDate = computed(() =>
 );
 
 function save(): void {
-    form.put('/admin/ai', { preserveScroll: true });
+    form.put('/admin/ai', {
+        preserveScroll: true,
+        onSuccess: (response) => refreshLimits(response.props.settings as Settings),
+    });
 }
 
 function saveCredential(): void {
@@ -220,8 +258,11 @@ function probeCapability(): void {
                  read «Estas definições sobrepõem-se ao .env», which is true and
                  means nothing to somebody who has never opened one. -->
             <p class="text-sm text-muted-foreground">
-                O motor que atende as funcionalidades assistidas por IA. Estas definições têm prioridade sobre a
-                configuração técnica do servidor.
+                O motor que atende as funcionalidades assistidas por IA.
+                <template v-if="settings.server_prevails">
+                    A IA ainda não foi configurada no backoffice: vale a configuração técnica do servidor.
+                </template>
+                <template v-else>Estas definições têm prioridade sobre a configuração técnica do servidor.</template>
             </p>
         </div>
 
@@ -249,6 +290,12 @@ function probeCapability(): void {
             <p class="-mt-2 text-xs text-muted-foreground">
                 Desligar corta todos os pedidos imediatamente, sem apagar nada. A credencial mantém-se guardada.
             </p>
+            <p v-if="settings.server_prevails" :class="serverNoteClass" data-test="server-switch-note">
+                <template v-if="status.available">
+                    A IA está ativa pela configuração do servidor, apesar de esta caixa estar desmarcada.
+                </template>
+                Se guardar um fornecedor, um modelo ou uma credencial aqui com a caixa desmarcada, a IA fica desligada.
+            </p>
 
             <div class="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
                 <label class="text-sm">
@@ -266,15 +313,19 @@ function probeCapability(): void {
                     <span v-if="form.errors.ai_model" class="mt-1 block text-xs text-red-600">{{ form.errors.ai_model }}</span>
                 </label>
 
+                <div v-if="settings.server_prevails" class="sm:col-span-2">
+                    <p v-if="settings.server_prevails" :class="serverNoteClass" data-test="server-limits-note">{{ serverLimitsNote }}</p>
+                </div>
+
                 <label class="text-sm">
                     <span class="mb-1 block font-medium">Timeout (segundos)</span>
-                    <input v-model.number="form.ai_timeout_seconds" type="number" min="1" max="120" placeholder="Herdado do .env" class="w-full rounded-md border border-border bg-background px-3 py-2" />
+                    <input v-model.number="form.ai_timeout_seconds" type="number" min="1" max="120" :placeholder="inherited(status.effective.timeout)" class="w-full rounded-md border border-border bg-background px-3 py-2" />
                     <span v-if="form.errors.ai_timeout_seconds" class="mt-1 block text-xs text-red-600">{{ form.errors.ai_timeout_seconds }}</span>
                 </label>
 
                 <label class="text-sm">
                     <span class="mb-1 block font-medium">Tokens de resposta por predefinição</span>
-                    <input v-model.number="form.ai_max_output_tokens" type="number" min="64" max="32768" placeholder="Herdado do .env" class="w-full rounded-md border border-border bg-background px-3 py-2" />
+                    <input v-model.number="form.ai_max_output_tokens" type="number" min="64" max="32768" :placeholder="inherited(status.effective.max_output_tokens)" class="w-full rounded-md border border-border bg-background px-3 py-2" />
                     <!--
                      THIS FIELD WAS CALLED «Máximo» AND NÃO ERA. A funcionalidade
                      que declara precisar de mais — a síntese de acompanhamento
@@ -295,11 +346,11 @@ function probeCapability(): void {
             <div class="grid gap-4 border-t border-border pt-4 sm:grid-cols-2">
                 <label class="text-sm">
                     <span class="mb-1 block font-medium">Pedidos por minuto (utilizador)</span>
-                    <input v-model.number="form.ai_per_minute" type="number" min="1" max="600" class="w-full rounded-md border border-border bg-background px-3 py-2" />
+                    <input v-model.number="form.ai_per_minute" type="number" min="1" max="600" :placeholder="inherited(status.effective.per_minute)" class="w-full rounded-md border border-border bg-background px-3 py-2" />
                 </label>
                 <label class="text-sm">
                     <span class="mb-1 block font-medium">Pedidos por minuto (organização)</span>
-                    <input v-model.number="form.ai_organization_per_minute" type="number" min="1" max="6000" class="w-full rounded-md border border-border bg-background px-3 py-2" />
+                    <input v-model.number="form.ai_organization_per_minute" type="number" min="1" max="6000" :placeholder="inherited(status.effective.organization_per_minute)" class="w-full rounded-md border border-border bg-background px-3 py-2" />
                 </label>
             </div>
 
@@ -310,6 +361,7 @@ function probeCapability(): void {
                     funcionalidades e todas as suas contas. Em branco significa sem teto; 0 fecha a IA. Um plano que
                     defina o seu próprio limite tem prioridade sobre este valor.
                 </p>
+                <p v-if="settings.server_prevails" :class="serverNoteClass" data-test="server-limits-note">{{ serverLimitsNote }}</p>
                 <label class="mt-2 block text-sm sm:w-1/2">
                     <span class="mb-1 block text-xs text-muted-foreground">Tokens por utilizador / mês</span>
                     <input v-model.number="form.ai_quotas[USER_TOKENS_KEY].monthly" type="number" min="0" class="w-full rounded-md border border-border bg-background px-3 py-2" data-test="user-monthly-tokens" />
@@ -324,6 +376,7 @@ function probeCapability(): void {
                     que defina o seu próprio limite tem prioridade sobre estes valores. O plano Base tem um teto próprio
                     para o assistente do Centro de Ajuda: subir aqui o valor não o sobe, baixá-lo abaixo dele aplica-se.
                 </p>
+                <p v-if="settings.server_prevails" :class="serverNoteClass" data-test="server-limits-note">{{ serverLimitsNote }}</p>
 
                 <div v-for="capability in meteredCapabilities" :key="capability.value" class="mt-4">
                     <div class="text-sm font-medium">{{ capability.label }}</div>
@@ -365,6 +418,7 @@ function probeCapability(): void {
                     funcionalidade, acima, continuam a aplicar-se. Um contrato que defina o seu próprio plafond tem
                     prioridade sobre estes valores.
                 </p>
+                <p v-if="settings.server_prevails" :class="serverNoteClass" data-test="server-limits-note">{{ serverLimitsNote }}</p>
                 <div class="mt-2 grid gap-3 sm:grid-cols-2">
                     <label class="text-sm">
                         <span class="mb-1 block text-xs text-muted-foreground">Pedidos da organização / mês</span>
@@ -396,6 +450,10 @@ function probeCapability(): void {
                 <span data-test="credential-state">{{ credentialLabel }}</span>
                 <span v-if="credentialDate" class="text-xs text-muted-foreground">Desde {{ credentialDate }}</span>
             </div>
+            <p v-if="settings.server_prevails" :class="serverNoteClass" data-test="server-credential-note">
+                Guardar uma credencial aqui faz as definições deste ecrã passarem a ter prioridade sobre o servidor: com
+                «IA ativa» desmarcada, a IA fica desligada.
+            </p>
 
             <div v-if="!replacing" class="flex flex-wrap gap-2">
                 <button type="button" class="rounded-md border border-border px-4 py-2 text-sm hover:bg-muted/40" @click="replacing = true">

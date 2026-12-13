@@ -250,6 +250,105 @@ class AdminAiSettingsTest extends TestCase
         $this->assertNull(config('lapis.ai.driver'));
     }
 
+    // ---------------------------------------------------------------- which configuration prevails
+
+    /** Boots the provider again, as the next request would, over a server config set here. */
+    private function bootOverServerConfiguration(): void
+    {
+        config([
+            'lapis.ai.driver' => 'gemini',
+            'lapis.ai.model' => 'modelo-do-servidor',
+            'lapis.ai.key' => 'do-ambiente',
+            'lapis.ai.timeout' => 25,
+            'lapis.ai.per_minute' => 7,
+            'lapis.ai.user_monthly_tokens' => 500000,
+            'lapis.ai.quotas.help_assistant.user_daily' => 60,
+        ]);
+
+        (new AppServiceProvider($this->app))->boot();
+    }
+
+    #[Test]
+    public function with_only_the_server_configuration_the_screen_says_it_prevails(): void
+    {
+        $this->bootOverServerConfiguration();
+
+        $this->actingAs($this->admin())->get('/admin/ai')->assertInertia(fn ($page) => $page
+            ->where('settings.server_prevails', true)
+            ->where('settings.ai_enabled', false)
+            ->where('status.available', true)
+            ->where('status.effective.timeout', 25)
+            ->where('settings.ai_quotas.ai_user_tokens.monthly', 500000)
+            ->where('settings.ai_quotas.help_assistant.user_daily', 60));
+    }
+
+    /** Stored limits are ignored until the AI is configured here, so they are not shown as if they applied. */
+    #[Test]
+    public function limits_stored_without_a_configured_engine_are_not_shown_as_in_force(): void
+    {
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->put('/admin/ai', [
+            'ai_enabled' => false,
+            'ai_timeout_seconds' => 90,
+            'ai_per_minute' => 3,
+            'ai_quotas' => [
+                'ai_user_tokens' => ['monthly' => 1000],
+                'help_assistant' => ['user_daily' => 2],
+                'ai_pool' => ['organization_monthly' => 9],
+            ],
+        ])->assertSessionHasNoErrors();
+
+        $this->bootOverServerConfiguration();
+
+        $this->assertSame(500000, config('lapis.ai.user_monthly_tokens'));
+        $this->assertSame(25, config('lapis.ai.timeout'));
+
+        $this->actingAs($admin)->get('/admin/ai')->assertInertia(fn ($page) => $page
+            ->where('settings.server_prevails', true)
+            ->where('settings.ai_timeout_seconds', null)
+            ->where('settings.ai_per_minute', null)
+            ->where('settings.ai_quotas.ai_user_tokens.monthly', 500000)
+            ->where('settings.ai_quotas.help_assistant.user_daily', 60)
+            ->where('settings.ai_quotas.ai_pool.organization_monthly', null));
+    }
+
+    #[Test]
+    public function once_configured_in_the_backoffice_the_stored_limits_are_shown_and_apply(): void
+    {
+        PlatformSetting::current()->update([
+            'ai_enabled' => true,
+            'ai_provider' => 'gemini',
+            'ai_timeout_seconds' => 90,
+            'ai_quotas' => ['ai_user_tokens' => ['monthly' => 1000]],
+        ]);
+
+        $this->bootOverServerConfiguration();
+
+        $this->assertSame(1000, config('lapis.ai.user_monthly_tokens'));
+
+        $this->actingAs($this->admin())->get('/admin/ai')->assertInertia(fn ($page) => $page
+            ->where('settings.server_prevails', false)
+            ->where('settings.ai_timeout_seconds', 90)
+            // Blank here falls back to the server, which is what is in force.
+            ->where('settings.ai_per_minute', null)
+            ->where('status.effective.per_minute', 7)
+            ->where('settings.ai_quotas.ai_user_tokens.monthly', 1000)
+            ->where('settings.ai_quotas.help_assistant.user_daily', 60));
+    }
+
+    /** What the screen warns about: a provider saved with the box unticked switches the server's AI off. */
+    #[Test]
+    public function saving_a_provider_with_the_box_unticked_switches_the_server_engine_off(): void
+    {
+        $this->actingAs($this->admin())->put('/admin/ai', ['ai_enabled' => false, 'ai_provider' => 'gemini'])
+            ->assertSessionHasNoErrors();
+
+        $this->bootOverServerConfiguration();
+
+        $this->assertNull(config('lapis.ai.driver'));
+    }
+
     // ---------------------------------------------------------------- the credential
 
     #[Test]
