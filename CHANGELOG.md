@@ -25,6 +25,22 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.247.0] — 2026-12-13
+
+> **«Enquanto esteve ausente».** Quem leciona uma turma passa a ver, numa página própria, o que outros
+> professores registaram nela entre duas datas — por omissão, durante a última substituição temporária —,
+> sempre com a autoria. Vista derivada, sem dados novos e sem migrações.
+
+### Adicionado
+
+- **«Enquanto esteve ausente» (E15-5).** Na página da turma, quem a leciona sem ser observador vê o que outros
+  professores registaram entre duas datas — por omissão, durante a última substituição temporária —, sempre com
+  a autoria: aulas e sumários, elementos de avaliação e classificações, momentos consolidados, registos,
+  estratégias e medidas, relatórios finalizados e alterações à caracterização. Nunca mostra lembretes, caderno,
+  comentários privados, sequências, outras atividades, causas de aulas não realizadas, rascunhos de outros
+  autores nem nada do acompanhamento individual. A entrada aparece durante a substituição e até 90 dias depois;
+  ao titular que regressa, a faixa da turma diz quantas aulas foram registadas e leva à vista (pode dispensar-se).
+
 ## [0.246.0] — 2026-12-13
 
 ### Adicionado
