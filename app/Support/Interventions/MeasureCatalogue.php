@@ -56,7 +56,7 @@ final class MeasureCatalogue
      * strategy until the teacher confirms it (see CatalogueFamily), and saying
      * otherwise in the picker would decide it for them.
      *
-     * @return array{group: string, group_label: string, legal_label: string|null, short_citation: string|null, references: list<array{article: string, number: ?string, subparagraph: ?string, short_citation: string}>, description: string|null, shortcut: int|null}
+     * @return array{group: string, group_label: string, group_order: int, legal_label: string|null, short_citation: string|null, references: list<array{article: string, number: ?string, subparagraph: ?string, short_citation: string}>, description: string|null, shortcut: int|null}
      */
     public static function forType(InterventionLegalFramework $framework, InterventionType $type): array
     {
@@ -88,6 +88,7 @@ final class MeasureCatalogue
         return [
             'group' => $group->value,
             'group_label' => $framework->groupLabel($group),
+            'group_order' => (int) array_search($group, MeasureGroup::cases(), true),
             'legal_label' => $legalLabel,
             'short_citation' => ($references[0] ?? null)?->shortCitation(),
             'references' => self::referencesPayload($references),
@@ -263,6 +264,7 @@ final class MeasureCatalogue
             ],
             'group' => $group->value,
             'group_label' => $framework->groupLabel($group),
+            'group_order' => (int) array_search($group, MeasureGroup::cases(), true),
             'legal_label' => $primary === null ? null : $label,
             'short_citation' => $primary?->shortCitation(),
             'references' => self::referencesPayload($references),

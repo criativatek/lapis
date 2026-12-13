@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import MeasureReferenceLine from '@/components/interventions/MeasureReferenceLine.vue';
+import type { MeasureReference } from '@/lib/measureReferences';
+
 /**
  * «MEDIDAS DO ACOMPANHAMENTO DO ALUNO», do lado da turma (E13, incremento F; D7).
  *
@@ -17,6 +20,8 @@ export type AccompanimentMeasureRow = {
     class_guidance: string | null;
     measures: { level: string | null; label: string }[];
     adaptation: string | null;
+    /** «Grupo · designação · referência» (contributo 3); prefere-se a `measures`/`adaptation`. */
+    references?: MeasureReference[];
     status: string;
     status_label: string;
     started_on: string;
@@ -56,12 +61,20 @@ function date(value: string): string {
                 <p v-if="measure.class_guidance" class="rounded-md bg-background px-2 py-1" data-testid="class-guidance">
                     <span class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Em aula:</span> {{ measure.class_guidance }}
                 </p>
-                <p v-for="designation in measure.measures" :key="designation.label">
-                    {{ designation.label }}<span v-if="designation.level" class="text-muted-foreground"> · {{ designation.level }}</span>
-                </p>
-                <p v-if="measure.adaptation">{{ measure.adaptation }} <span class="text-muted-foreground">· Adaptação à avaliação</span></p>
-                <p v-if="measure.strategy" class="text-muted-foreground"><span class="text-xs uppercase tracking-wide">Estratégia:</span> {{ measure.strategy }}</p>
-                <p v-if="measure.context" class="text-muted-foreground"><span class="text-xs uppercase tracking-wide">Contexto:</span> {{ measure.context }}</p>
+                <div v-if="measure.references && measure.references.length > 0" class="space-y-1" data-testid="measure-references">
+                    <MeasureReferenceLine v-for="reference in measure.references" :key="`${reference.kind}-${reference.label}`" :reference="reference" />
+                </div>
+                <template v-else>
+                    <p v-for="designation in measure.measures" :key="designation.label">
+                        {{ designation.label }}<span v-if="designation.level" class="text-muted-foreground"> · {{ designation.level }}</span>
+                    </p>
+                    <p v-if="measure.adaptation">{{ measure.adaptation }} <span class="text-muted-foreground">· Adaptação à avaliação</span></p>
+                </template>
+                <div v-if="measure.strategy || measure.context" class="space-y-0.5 border-l-2 border-border pl-2" data-testid="measure-concretisation">
+                    <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Concretização para o aluno</p>
+                    <p v-if="measure.strategy" class="text-muted-foreground"><span class="text-xs uppercase tracking-wide">Estratégia:</span> {{ measure.strategy }}</p>
+                    <p v-if="measure.context" class="text-muted-foreground"><span class="text-xs uppercase tracking-wide">Contexto:</span> {{ measure.context }}</p>
+                </div>
                 <p class="text-xs text-muted-foreground">
                     Desde {{ date(measure.started_on) }}<template v-if="measure.expected_end_on"> · vigência até {{ date(measure.expected_end_on) }}</template>
                     · {{ measure.subjects.length > 0 ? measure.subjects.join(', ') : 'todas as disciplinas' }}
