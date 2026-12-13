@@ -98,8 +98,9 @@ Orientação estrutural, aprovada na mesma data.
      comunicações externas e registar o respetivo seguimento, à mão;
    - **entre profissionais com contas pessoais** — envio direto de pedidos,
      respostas e compromissos entre duas pessoas, sem adesão da escola. O
-     **desenho está aprovado** (2026-12-12, com ajustamentos); ainda não existe,
-     e só se liga com as condições de ativação reunidas;
+     **desenho está aprovado** (2026-12-12, com ajustamentos) e **implementado
+     desligado** desde a 0.254.0 (8.8): só se liga com as condições de ativação
+     reunidas;
    - **institucional** — equipas, responsabilidades e processos partilhados.
 
    Em qualquer das três, **colaborar não dá acesso automático a turmas, fichas ou
@@ -1357,6 +1358,19 @@ calendário não mostra alunos nem texto. Concluir pode indicar a data em que a 
 acompanha o aluno, uma sessão de apoio sua; quem pede lê a data e que foi concretizado numa sessão de apoio, sem a
 abrir. Continua a não se criar nada ao concluir. O momento e a data da concretização viajam no backup pessoal
 (esquema v46).
+
+**0.254.0 — Colaboração direta entre contas pessoais, implementada e desligada** (decisões de 2026-12-12 e posteriores à
+0.244.0; 1.3, ponto 6). Dois profissionais, cada um na sua conta pessoal, ligam-se por convite e aceitação (por
+endereço ou por código) e trocam pedidos, respostas e compromissos com os mesmos estados, gestos e páginas dos pedidos
+internos. O pedido vive num envelope que não pertence a nenhuma organização e não tem nenhuma ligação a alunos,
+turmas ou registos de nenhuma das contas; o aluno é opcional e, quando existe, é só a identificação mínima que quem
+pede escreve e pode alterar. Uma conta Base aceita, recebe, responde e propõe alternativas; uma conta Pro convida e
+inicia. Os avisos por email dizem só que há um convite, um pedido ou uma resposta. Quando as duas pessoas são da
+mesma instituição, a aplicação propõe o pedido da instituição, sem impedir o pessoal. Limites dos convites: 14 dias
+de validade, 10 por dia, 20 à espera e 30 dias antes de repetir ao mesmo endereço; bloqueio silencioso; nenhuma
+resposta revela se um endereço tem conta. A funcionalidade fica **desligada por chave** até estarem reunidas as
+condições de ativação ([colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md), secção 9); a
+exportação pessoal passa ao esquema v47.
 
 ### 8.9 Decisões de 2026-12-09 (consolidação) — Decidido
 

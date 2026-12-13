@@ -189,7 +189,7 @@ class TransitionCollaborationRequest
                 }
 
                 $changes['due_on'] = $new;
-                $note = $this->dueChangeNote($previous, $new);
+                $note = self::dueChangeNote($previous, $new);
             }
 
             if ($to !== $from) {
@@ -252,9 +252,10 @@ class TransitionCollaborationRequest
     }
 
     /**
-     * A nota de um evento `due_changed`: determinística, só com as datas (dia/mês/ano).
+     * A nota de um evento `due_changed`: determinística, só com as datas (dia/mês/ano). Também a
+     * dos pedidos diretos entre contas pessoais (DirectCollaborationRequests).
      */
-    private function dueChangeNote(?string $previous, ?string $new): string
+    public static function dueChangeNote(?string $previous, ?string $new): string
     {
         $format = fn (string $date): string => Carbon::createFromFormat('!Y-m-d', $date)?->format('d/m/Y') ?? $date;
 

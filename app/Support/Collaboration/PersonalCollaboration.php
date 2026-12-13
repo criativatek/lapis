@@ -1,0 +1,195 @@
+<?php
+
+namespace App\Support\Collaboration;
+
+use App\Models\CollaborationBlock;
+use App\Models\CollaborationInvitation;
+use App\Models\CollaborationInvitationChannel;
+use App\Models\CollaborationInvitationStatus;
+use App\Models\CollaborationRelationship;
+use App\Models\CollaborationRequestStatus;
+use App\Models\DirectCollaborationRequest;
+use App\Models\Organization;
+use App\Models\OrganizationType;
+use App\Models\PersonalCollaborationSetting;
+use App\Models\User;
+use App\Support\Entitlements\AccessState;
+use App\Support\Entitlements\Entitlements;
+use App\Support\Privacy\BlindIndex;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+
+/**
+ * O ÚNICO SÍTIO que responde a «esta pessoa participa na colaboração direta entre contas
+ * pessoais, e o que pode fazer nela?» (docs/colaboracao-entre-contas-pessoais.md).
+ *
+ * DESLIGADA POR CHAVE (`lapis.personal_collaboration_enabled`): sem ela, nada participa —
+ * as rotas respondem 404, a navegação e os dados partilhados ficam como eram.
+ *
+ * A PARTIR DA CONTA PESSOAL. A relação é entre pessoas e cada uma participa a partir da sua
+ * organização pessoal: as capacidades leem-se dessa organização, seja qual for a organização em
+ * que a pessoa está a trabalhar. `collaboration` (Base) chega para aceitar e terminar relações,
+ * receber, responder e propor alternativas; `collaboration_initiate` (Pro) acrescenta convidar e
+ * iniciar pedidos diretos. Só contas com o endereço verificado convidam ou aceitam.
+ */
+final class PersonalCollaboration
+{
+    public function __construct(private readonly Entitlements $entitlements) {}
+
+    public static function enabled(): bool
+    {
+        return (bool) config('lapis.personal_collaboration_enabled', false);
+    }
+
+    /**
+     * @return array{invitation_days: int, invitations_per_day: int, pending_invitations: int, repeat_after_days: int, purge_after_days: int, introduction_max: int, code_attempts_per_hour: int}
+     */
+    public static function limits(): array
+    {
+        $limits = (array) config('lapis.personal_collaboration', []);
+
+        return [
+            'invitation_days' => (int) ($limits['invitation_days'] ?? 14),
+            'invitations_per_day' => (int) ($limits['invitations_per_day'] ?? 10),
+            'pending_invitations' => (int) ($limits['pending_invitations'] ?? 20),
+            'repeat_after_days' => (int) ($limits['repeat_after_days'] ?? 30),
+            'purge_after_days' => (int) ($limits['purge_after_days'] ?? 30),
+            'introduction_max' => (int) ($limits['introduction_max'] ?? 140),
+            'code_attempts_per_hour' => (int) ($limits['code_attempts_per_hour'] ?? 10),
+        ];
+    }
+
+    public function personalOrganization(User $user): ?Organization
+    {
+        return $user->personalOrganization();
+    }
+
+    /**
+     * O estado da capacidade `collaboration` na conta pessoal (Locked sem conta pessoal).
+     */
+    public function state(User $user): AccessState
+    {
+        $personal = $this->personalOrganization($user);
+
+        return $personal === null ? AccessState::Locked : $this->entitlements->accessStateFor($personal, 'collaboration');
+    }
+
+    /** Participa (vê a área, recebe, responde)? Com a chave ligada e `collaboration` na conta pessoal. */
+    public function participates(User $user): bool
+    {
+        return self::enabled() && $user->anonymized_at === null && $this->state($user) !== AccessState::Locked;
+    }
+
+    /** Pode aceitar convites e resgatar códigos (endereço verificado, capacidade com escrita). */
+    public function mayAccept(User $user): bool
+    {
+        return $this->participates($user) && $user->hasVerifiedEmail() && $this->state($user) === AccessState::Allowed;
+    }
+
+    /** Pode convidar e iniciar pedidos diretos (Pro: `collaboration_initiate`; endereço verificado). */
+    public function mayInitiate(User $user): bool
+    {
+        if (! $this->mayAccept($user)) {
+            return false;
+        }
+
+        $personal = $this->personalOrganization($user);
+
+        return $personal !== null && $this->entitlements->allowsFor($personal, 'collaboration_initiate');
+    }
+
+    // ------------------------------------------------------------ convites
+
+    public static function emailHash(string $email): string
+    {
+        return BlindIndex::of('collaboration-invitation:'.mb_strtolower(trim($email)));
+    }
+
+    /**
+     * Os convites POR ENDEREÇO que esta pessoa pode ver agora: dirigidos ao seu endereço
+     * VERIFICADO, por responder e dentro da validade, de quem ela não bloqueou — e nenhum, se
+     * desligou a receção de convites.
+     *
+     * @return Collection<int, CollaborationInvitation>
+     */
+    public function invitationsFor(User $user): Collection
+    {
+        if (! $user->hasVerifiedEmail() || ! PersonalCollaborationSetting::acceptsInvitations($user)) {
+            return new Collection;
+        }
+
+        return CollaborationInvitation::query()
+            ->where('channel', CollaborationInvitationChannel::Email->value)
+            ->where('email_hash', self::emailHash((string) $user->email))
+            ->where('status', CollaborationInvitationStatus::Pending->value)
+            ->where('expires_at', '>', now())
+            ->where('inviter_id', '!=', $user->getKey())
+            ->whereNotIn('inviter_id', CollaborationBlock::query()->where('blocker_id', $user->getKey())->select('blocked_id'))
+            ->with('inviter:id,name')
+            ->orderBy('created_at')
+            ->get()
+            // Um convite de alguém com quem já colabora não precisa de resposta: aceitá-lo não muda nada.
+            ->values();
+    }
+
+    // ------------------------------------------------------------ relações
+
+    /**
+     * As relações EM VIGOR desta pessoa, com a outra parte carregada.
+     *
+     * @return Collection<int, CollaborationRelationship>
+     */
+    public function activeRelationships(User $user): Collection
+    {
+        return CollaborationRelationship::query()->of($user)->active()
+            ->with(['userOne:id,name,anonymized_at', 'userTwo:id,name,anonymized_at'])
+            ->orderBy('started_at')
+            ->get();
+    }
+
+    // ------------------------------------------------------------ contagem
+
+    /**
+     * A CONTAGEM DA NAVEGAÇÃO (só um número, nunca conteúdo): os convites que esperam resposta,
+     * os pedidos diretos recebidos por responder e as alternativas propostas aos seus pedidos.
+     */
+    public function awaitingCount(User $user): int
+    {
+        if (! $this->participates($user)) {
+            return 0;
+        }
+
+        $toAnswer = DirectCollaborationRequest::query()
+            ->where('recipient_id', $user->getKey())
+            ->where('status', CollaborationRequestStatus::Sent->value)
+            ->whereHas('relationship', fn (Builder $relationship) => $relationship->whereNull('ended_at'))
+            ->count();
+
+        $alternatives = DirectCollaborationRequest::query()
+            ->where('requester_id', $user->getKey())
+            ->where('status', CollaborationRequestStatus::AlternativeProposed->value)
+            ->whereHas('relationship', fn (Builder $relationship) => $relationship->whereNull('ended_at'))
+            ->count();
+
+        return $toAnswer + $alternatives + $this->invitationsFor($user)->count();
+    }
+
+    // ------------------------------------------------------------ preferência institucional
+
+    /**
+     * As instituições (organizações que não são pessoais) de que AS DUAS pessoas são membros.
+     * Quando existe alguma, a interface propõe o pedido interno — sem o impor
+     * (docs/colaboracao-entre-contas-pessoais.md, secção 2).
+     *
+     * @return Collection<int, Organization>
+     */
+    public function sharedInstitutions(User $one, User $two): Collection
+    {
+        return Organization::query()
+            ->where('type', '!=', OrganizationType::Personal->value)
+            ->whereHas('members', fn (Builder $members) => $members->whereKey($one->getKey()))
+            ->whereHas('members', fn (Builder $members) => $members->whereKey($two->getKey()))
+            ->orderBy('name')
+            ->get(['id', 'ulid', 'name', 'type']);
+    }
+}

@@ -54,6 +54,11 @@ declare module '@inertiajs/core' {
              * com a área «Acompanhamento» concedida — sem ela, a chave não existe.
              */
             collaborationRequestsAwaiting?: number;
+            /**
+             * Colaboração direta entre contas pessoais: convites e pedidos diretos à espera de uma
+             * ação do próprio. Só existe com a chave ligada, numa conta pessoal.
+             */
+            personalCollaborationAwaiting?: number;
             sidebarOpen: boolean;
             accountClosure: ClosureStatus | null;
             organizationClosure: OrganizationClosureStatus | null;

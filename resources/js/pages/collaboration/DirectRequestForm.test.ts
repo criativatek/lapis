@@ -1,0 +1,198 @@
+import { mount } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent, h, reactive } from 'vue';
+import DirectRequestForm from './DirectRequestForm.vue';
+import type { Props } from './DirectRequestForm.vue';
+
+/**
+ * O pedido direto: o aluno é OPCIONAL (por omissão, sem aluno), a identificação é proposta e
+ * editável, a pré-visualização mostra o que a outra pessoa vai ler, e a preferência
+ * institucional aparece quando os dois são da mesma instituição — sem impedir o envio.
+ */
+const mocks = vi.hoisted(() => ({
+    forms: [] as Record<string, unknown>[],
+    router: { post: vi.fn(), visit: vi.fn() },
+}));
+
+vi.mock('@inertiajs/vue3', () => ({
+    Head: defineComponent({
+        props: { title: { type: String, default: '' } },
+        setup: (props) => () => h('div', { 'data-head': props.title }),
+    }),
+    Link: defineComponent({
+        inheritAttrs: false,
+        setup:
+            (_, { attrs, slots }) =>
+            () =>
+                h('a', attrs, slots.default?.()),
+    }),
+    router: mocks.router,
+    useForm: (data: Record<string, unknown>) => {
+        const form: Record<string, unknown> = reactive({
+            ...data,
+            errors: {},
+            processing: false,
+            post: vi.fn(),
+            reset: vi.fn(),
+            clearErrors: vi.fn(),
+        });
+        form.transform = vi.fn(
+            (
+                callback: (
+                    value: Record<string, unknown>,
+                ) => Record<string, unknown>,
+            ) => {
+                form.transformed = callback({ ...form });
+
+                return form;
+            },
+        );
+        mocks.forms.push(form);
+
+        return form;
+    },
+}));
+
+function props(overrides: Partial<Props> = {}): Props {
+    return {
+        relationships: [
+            {
+                ulid: 'rel-1',
+                name: 'Professora Base Fictícia',
+                since: '2026-10-01',
+                closed_account: false,
+                shared_institutions: [],
+            },
+            {
+                ulid: 'rel-2',
+                name: 'Colega da Escola Fictícia',
+                since: '2026-10-02',
+                closed_account: false,
+                shared_institutions: [
+                    { ulid: 'org-9', name: 'Escola Fictícia' },
+                ],
+            },
+        ],
+        selected: 'rel-1',
+        kinds: [
+            { value: 'observation', label: 'Observação' },
+            { value: 'consultation', label: 'Consultoria' },
+        ],
+        today: '2026-10-15',
+        studentLabelMax: 60,
+        studentProposals: [
+            {
+                label: 'Ana Beatriz Costa · 7.º B',
+                proposal: 'A. B. C. · 7.º B',
+            },
+        ],
+        institution: null,
+        ...overrides,
+    };
+}
+
+describe('collaboration/DirectRequestForm', () => {
+    beforeEach(() => {
+        mocks.forms.length = 0;
+        mocks.router.post.mockReset();
+    });
+
+    it('starts without a student, and the preview says so', () => {
+        const wrapper = mount(DirectRequestForm, { props: props() });
+
+        expect(wrapper.get('[data-head]').attributes('data-head')).toBe(
+            'Novo pedido de colaboração',
+        );
+        expect(
+            wrapper.find('[data-testid="direct-student-label"]').exists(),
+        ).toBe(false);
+        expect(wrapper.get('[data-testid="preview-student"]').text()).toBe(
+            'Sem aluno associado',
+        );
+    });
+
+    it('proposes the initials of an own student, which the requester edits, and the preview shows exactly that', async () => {
+        const wrapper = mount(DirectRequestForm, { props: props() });
+
+        await wrapper.get('[data-testid="direct-with-student"]').setValue(true);
+        await wrapper
+            .get('[data-testid="direct-proposal"]')
+            .setValue('A. B. C. · 7.º B');
+        const label = wrapper.get('[data-testid="direct-student-label"]');
+        expect((label.element as HTMLInputElement).value).toBe(
+            'A. B. C. · 7.º B',
+        );
+        expect(label.attributes('maxlength')).toBe('60');
+
+        await label.setValue('A. B.');
+        expect(wrapper.get('[data-testid="preview-student"]').text()).toBe(
+            'A. B.',
+        );
+        // A lista de alunos nunca é enviada: só o texto.
+        expect(wrapper.text()).toContain('Nunca o nome completo');
+    });
+
+    it('sends the student as null when the request is not about a student', async () => {
+        const wrapper = mount(DirectRequestForm, { props: props() });
+
+        await wrapper
+            .get('[data-testid="direct-kind"]')
+            .setValue('consultation');
+        await wrapper
+            .get('[data-testid="direct-purpose"]')
+            .setValue('Ideias para a leitura.');
+        await wrapper
+            .get('[data-testid="direct-request-form"]')
+            .trigger('submit');
+
+        const form = mocks.forms[0];
+        expect(form.post).toHaveBeenCalledWith('/colaboracao/diretos');
+        expect(form.transformed).toEqual(
+            expect.objectContaining({
+                relationship: 'rel-1',
+                kind: 'consultation',
+                student_label: null,
+                purpose: 'Ideias para a leitura.',
+                due_on: null,
+            }),
+        );
+        expect(form.transformed).not.toHaveProperty('about_student');
+    });
+
+    it('proposes the institutional request when both belong to the same institution, without blocking the personal one', async () => {
+        const wrapper = mount(DirectRequestForm, {
+            props: props({ selected: 'rel-2' }),
+        });
+
+        expect(
+            wrapper.get('[data-testid="institutional-preference"]').text(),
+        ).toContain('prefira o pedido da instituição');
+        await wrapper.get('[data-testid="go-institutional"]').trigger('click');
+        expect(mocks.router.post).toHaveBeenCalledWith(
+            '/organizations/switch',
+            { organization: 'org-9' },
+            expect.anything(),
+        );
+        expect(
+            wrapper.get('[data-testid="direct-submit"]').attributes('disabled'),
+        ).toBeUndefined();
+
+        const other = mount(DirectRequestForm, { props: props() });
+        expect(
+            other.find('[data-testid="institutional-preference"]').exists(),
+        ).toBe(false);
+    });
+
+    it('points to «Colegas» when there is nobody to ask yet', () => {
+        const wrapper = mount(DirectRequestForm, {
+            props: props({ relationships: [], selected: '' }),
+        });
+
+        expect(
+            wrapper.get('[data-testid="no-relationships"]').text(),
+        ).toContain('Convide um colega');
+        expect(
+            wrapper.find('[data-testid="direct-request-form"]').exists(),
+        ).toBe(false);
+    });
+});

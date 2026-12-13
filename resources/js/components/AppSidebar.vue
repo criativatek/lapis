@@ -28,7 +28,8 @@ const footerSection = computed(() => ({
 // lê), na entrada «Colaboração» desde a 0.242.0. A chave só vem do servidor com essa
 // capacidade; sem ela, nada muda.
 const badges = computed<Record<string, number>>(() => ({
-    collaboration: Number(page.props.collaborationRequestsAwaiting ?? 0),
+    // + a colaboração direta entre contas pessoais (só com a chave ligada; senão, a chave não vem).
+    collaboration: Number(page.props.collaborationRequestsAwaiting ?? 0) + Number(page.props.personalCollaborationAwaiting ?? 0),
 }));
 </script>
 

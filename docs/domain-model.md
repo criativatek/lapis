@@ -2473,9 +2473,40 @@ código); está na lista `$later` de `AccompanimentMigrationTest`.
   «Concretizado numa sessão de apoio», sem a abrir nem ver o dia, as horas ou o título; quem concluiu lê a
   espécie, o dia e as horas da sua sessão.
 
-**Colaboração direta entre contas pessoais.** Prevista (product-direction §1.3) e **não implementada**: nenhum
-registo é hoje partilhado entre duas organizações. O desenho e as condições de ativação estão em
-[colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md).
+**Colaboração direta entre contas pessoais (0.254.0; implementada e DESLIGADA por chave).** Desenho e condições
+de ativação em [colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md) (secções 9 e 12). A
+chave `lapis.personal_collaboration_enabled` (`LAPIS_PERSONAL_COLLABORATION_ENABLED`) é falsa por omissão e está
+desligada em produção: sem ela, as rotas respondem 404, nada aparece na navegação nem nos dados partilhados, nenhum
+email sai, e as tabelas existem vazias.
+
+- **O pedido entre contas não pertence a nenhuma organização.** É um **envelope**
+  (`direct_collaboration_requests` e `direct_collaboration_request_events`, sem `organization_id`, como os pedidos de
+  suporte) entre duas pessoas ligadas por uma **relação de colaboração** (`collaboration_relationships`), que nasce de
+  um **convite** aceite (`collaboration_invitations`, por endereço ou por código) e acaba pelo termo de qualquer das
+  duas ou por um **bloqueio** (`collaboration_blocks`). Preferências por pessoa em `personal_collaboration_settings`.
+  Migração aditiva `2027_01_20_000100_create_personal_collaboration_tables`: só cria tabelas, CHECK em MySQL (estados,
+  canais, par ordenado, relação em vigor ⇔ `active_key`, tipos e estados dos pedidos e dos eventos); a reversão
+  recusa-se com dados.
+- **Isolamento.** O envelope não tem nenhuma chave para alunos, turmas, acompanhamentos ou organizações; guarda só o
+  que foi escrito para as duas partes lerem, cifrado. Só elas o leem (`DirectCollaborationAccess`; 404 a todos os
+  outros, ao responsável de uma instituição e ao suporte em sessão de acompanhamento). Nenhum acesso novo a dados de
+  alunos de nenhuma organização.
+- **O mesmo mecanismo.** Os tipos, os estados e os eventos são os dos pedidos internos (com um valor novo de evento,
+  `student_changed`, que nunca aparece num pedido interno nem no seu restauro), os gestos os de um pedido a um membro
+  nomeado (sem responsabilidade competente, sem momento nem aviso de horário) e as páginas as mesmas: a lista
+  «Colaboração» e a página do pedido. Numa conta pessoal, com a chave ligada, a entrada ganha os separadores
+  «Pedidos» e «Colegas».
+- **O aluno é opcional.** Quando existe, é só a **identificação mínima** que quem pede escreveu (`student_label`,
+  ≤60 carateres, cifrada) — a aplicação propõe as iniciais e a turma de um aluno das suas turmas, e quem pede edita,
+  reduz ou retira, antes e depois de enviar.
+- **Planos** lidos da conta pessoal de cada pessoa: `collaboration` aceita, recebe, responde e **propõe
+  alternativas**; `collaboration_initiate` convida e inicia. Planos e versões não mudaram.
+- **Avisos por email sem conteúdo** (convite, pedido, resposta), só a contas existentes com o endereço verificado e
+  os avisos ligados. Contagem na navegação (`personalCollaborationAwaiting`), só numa conta pessoal.
+- **Fim de vida.** O encerramento de uma conta termina as relações, elimina os convites, os bloqueios e as
+  preferências, e apaga o texto que ela escreveu nos envelopes (fica o esqueleto). A exportação pessoal (esquema
+  **v47**) leva os pedidos diretos em que participou, como registo só de leitura — o restauro não os recria.
+  `collaboration:sweep-invitations` (diário) expira os convites ao fim de 14 dias e elimina-os 30 dias depois.
 
 **Rotas.** `/colaboracao/pedidos` (lista), `pedidos/novo` (escolher o aluno), `alunos/{student}/pedidos/novo` e
 `alunos/{student}/pedidos` (criar), `pedidos/{collaborationRequest}` (ler) e `pedidos/{collaborationRequest}/eventos`

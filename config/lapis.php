@@ -651,4 +651,37 @@ return [
     */
     'strike_adhesion_recording' => (bool) env('LAPIS_STRIKE_ADHESION_RECORDING', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Colaboração direta entre contas pessoais
+    |--------------------------------------------------------------------------
+    |
+    | DESLIGADA POR DEFEITO (docs/colaboracao-entre-contas-pessoais.md, secção 9).
+    | Desligada, as rotas respondem 404, nada aparece na navegação nem nos dados
+    | partilhados e nenhum email sai; as tabelas existem e ficam vazias. Ligá-la é
+    | cumprir antes as condições de ativação descritas nesse documento.
+    |
+    | Os limites dos convites são os da secção 8, revisíveis com o uso.
+    |
+    */
+
+    'personal_collaboration_enabled' => (bool) env('LAPIS_PERSONAL_COLLABORATION_ENABLED', false),
+
+    'personal_collaboration' => [
+        // Validade de um convite sem resposta.
+        'invitation_days' => 14,
+        // Convites enviados por conta, por dia (desde a meia-noite, hora de Lisboa).
+        'invitations_per_day' => 10,
+        // Convites pendentes por conta, em simultâneo.
+        'pending_invitations' => 20,
+        // Repetir um convite ao mesmo endereço só depois de o anterior expirar ou ser recusado há este número de dias.
+        'repeat_after_days' => 30,
+        // Eliminação de um convite que terminou sem relação (expirado, recusado ou revogado).
+        'purge_after_days' => 30,
+        // Linha de apresentação do convite.
+        'introduction_max' => 140,
+        // Tentativas de resgatar um código, por conta e por hora.
+        'code_attempts_per_hour' => 10,
+    ],
+
 ];

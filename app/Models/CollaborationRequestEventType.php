@@ -10,6 +10,11 @@ namespace App\Models;
  * com o motivo); `due_changed` é quem pede a alterar ou a retirar o prazo — não muda o
  * estado, e a nota é uma frase determinística com o prazo anterior e o novo.
  * `moment_changed` (E14-3) é o mesmo para o momento (dia e horas): sem texto livre.
+ *
+ * `student_changed` existe SÓ nos pedidos diretos entre contas pessoais: quem pede alterou,
+ * acrescentou ou retirou a identificação mínima do aluno (sem texto livre na nota). Nunca é
+ * escrito num pedido interno, e o restauro de um backup recusa-o lá
+ * (ValidateCollaborationRequestRows).
  */
 enum CollaborationRequestEventType: string
 {
@@ -26,6 +31,7 @@ enum CollaborationRequestEventType: string
     case CommitmentCancelled = 'commitment_cancelled';
     case DueChanged = 'due_changed';
     case MomentChanged = 'moment_changed';
+    case StudentChanged = 'student_changed';
 
     public function label(): string
     {
@@ -43,6 +49,7 @@ enum CollaborationRequestEventType: string
             self::CommitmentCancelled => __('Compromisso cancelado'),
             self::DueChanged => __('Prazo alterado'),
             self::MomentChanged => __('Momento alterado'),
+            self::StudentChanged => __('Identificação do aluno alterada'),
         };
     }
 }

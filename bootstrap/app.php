@@ -12,6 +12,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RecordUsage;
 use App\Http\Middleware\RequireModule;
 use App\Http\Middleware\RequireOrganization;
+use App\Http\Middleware\RequirePersonalCollaboration;
 use App\Http\Middleware\ResolveOrganization;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -55,6 +56,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'usage-insights' => EnsureUsageInsightsAccess::class,
             'usage-collection-control' => EnsureUsageCollectionControl::class,
             'usage' => RecordUsage::class,
+            'personal-collaboration' => RequirePersonalCollaboration::class,
         ]);
 
         // Resolve the tenant BEFORE route-model binding runs. Otherwise

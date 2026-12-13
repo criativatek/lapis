@@ -20,7 +20,9 @@ export type RequestAction =
     | 'mark_completed'
     | 'cancel_commitment'
     | 'change_due'
-    | 'change_moment';
+    | 'change_moment'
+    /** Só nos pedidos diretos entre contas pessoais: quem pede altera a identificação mínima do aluno. */
+    | 'change_student';
 
 /**
  * O prazo como pendência DERIVADA (calculada no servidor com o dia da organização, só em
@@ -46,6 +48,8 @@ export type RequestRow = {
     awaiting_me: boolean;
     /** Quem lê já indicou indisponibilidade neste pedido (a uma responsabilidade): não espera por ele. */
     declined_by_me?: boolean;
+    /** Um pedido direto entre contas pessoais (o envelope fora das organizações). */
+    direct?: boolean;
 };
 
 export type RequestEvent = {
@@ -109,6 +113,16 @@ export type RequestDetail = {
     actions: RequestAction[];
     completion_accompaniments: { ulid: string; label: string }[];
     blocked_reason: string | null;
+    /** Um pedido direto entre contas pessoais: o aluno é só a identificação mínima escrita por quem pede (ou nenhuma). */
+    direct?: boolean;
+    /** Onde se enviam os gestos (por omissão, os pedidos internos). */
+    endpoint?: string;
+    /** Para onde volta «Voltar» (por omissão, a lista). */
+    back_href?: string;
+    /** A identificação do aluno tal como está (para a alterar); nula sem aluno associado. */
+    student_label?: string | null;
+    /** A relação de colaboração terminou (ou uma das contas foi encerrada): o pedido fica como história. */
+    relationship_ended?: boolean;
 };
 
 /**
@@ -133,7 +147,7 @@ export const DEADLINE_TONES: Record<RequestDeadline['state'], string> = {
  * O texto de cada gesto e se pede (ou exige) uma nota. `date` é o gesto de alterar o prazo:
  * pede uma data (vazia para o retirar) e nenhum texto.
  */
-export const ACTIONS: Record<RequestAction, { label: string; note: 'required' | 'optional' | 'none' | 'date' | 'moment'; noteLabel: string; tone: 'primary' | 'outline' | 'danger' }> = {
+export const ACTIONS: Record<RequestAction, { label: string; note: 'required' | 'optional' | 'none' | 'date' | 'moment' | 'student'; noteLabel: string; tone: 'primary' | 'outline' | 'danger' }> = {
     accept: { label: 'Aceitar', note: 'optional', noteLabel: 'Nota (opcional): o que se compromete a fazer, quando', tone: 'primary' },
     unavailable: { label: 'Indicar indisponibilidade', note: 'required', noteLabel: 'Motivo', tone: 'outline' },
     propose_alternative: { label: 'Propor alternativa', note: 'required', noteLabel: 'A alternativa que propõe', tone: 'outline' },
@@ -148,6 +162,7 @@ export const ACTIONS: Record<RequestAction, { label: string; note: 'required' | 
     cancel_commitment: { label: 'Cancelar o compromisso', note: 'required', noteLabel: 'Motivo (quem pediu vai lê-lo)', tone: 'danger' },
     change_due: { label: 'Alterar o prazo', note: 'date', noteLabel: 'Novo prazo (deixe vazio para retirar o prazo)', tone: 'outline' },
     change_moment: { label: 'Alterar o momento', note: 'moment', noteLabel: 'Momento (deixe o dia vazio para o retirar)', tone: 'outline' },
+    change_student: { label: 'Alterar a identificação do aluno', note: 'student', noteLabel: 'Identificação do aluno (deixe vazio para a retirar)', tone: 'outline' },
 };
 
 /**

@@ -4,6 +4,7 @@ import { computed, ref } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import CollaborationRequestNotice from '@/components/accompaniment/CollaborationRequestNotice.vue';
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
+import CollaborationSections from '@/components/collaboration/CollaborationSections.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -34,6 +35,10 @@ import type { RequestAction, RequestDetail } from '@/lib/collaborationRequests';
  * Um pedido EXTERNO (conta pessoal) mostra o texto preparado para copiar ou imprimir — a
  * aplicação não o envia — e o seguimento marca-se à mão.
  *
+ * Um PEDIDO DIRETO entre contas pessoais (`request.direct`) usa esta mesma página: os mesmos
+ * gestos, enviados para `request.endpoint`; o aluno é só a identificação mínima que quem pede
+ * escreveu (ou «Sem aluno associado»), que quem pede pode alterar.
+ *
  * O título da página é genérico: nem o nome do aluno nem o texto do pedido.
  */
 export type Props = {
@@ -47,7 +52,7 @@ const props = defineProps<Props>();
 const chosen = ref<RequestAction | null>(null);
 const copied = ref(false);
 
-const form = useForm({ action: '' as string, note: '', accompaniment: '', due_on: '', moment_on: '', moment_starts_at: '', moment_ends_at: '', completed_on: '', session: '' });
+const form = useForm({ action: '' as string, note: '', accompaniment: '', due_on: '', moment_on: '', moment_starts_at: '', moment_ends_at: '', completed_on: '', session: '', student_label: '' });
 
 const completing = computed(() => chosen.value === 'complete' || chosen.value === 'mark_completed');
 
@@ -74,6 +79,7 @@ function choose(action: RequestAction): void {
     form.moment_ends_at = action === 'change_moment' ? (props.request.moment?.ends_at ?? '') : '';
     form.completed_on = '';
     form.session = '';
+    form.student_label = action === 'change_student' ? (props.request.student_label ?? '') : '';
 
     if (ACTIONS[action].note === 'none') {
         submit(action);
@@ -97,8 +103,9 @@ function submit(action: RequestAction): void {
         moment_ends_at: data.moment_on === '' ? null : blank(data.moment_ends_at),
         completed_on: blank(data.completed_on),
         session: blank(data.session),
+        student_label: blank(data.student_label.trim()),
     })).post(
-        `/colaboracao/pedidos/${props.request.ulid}/eventos`,
+        props.request.endpoint ?? `/colaboracao/pedidos/${props.request.ulid}/eventos`,
         {
             preserveScroll: true,
             onSuccess: () => {
@@ -149,11 +156,12 @@ useUnsavedForm(form, {
         <div class="print:hidden">
             <PageHeader :title="request.kind_label" :description="`${request.student.identification} · ${request.context_label}`">
                 <template #actions>
-                    <Button as-child variant="outline" class="min-h-11"><Link href="/colaboracao/pedidos">Voltar</Link></Button>
+                    <Button as-child variant="outline" class="min-h-11"><Link :href="request.back_href ?? '/colaboracao/pedidos'">Voltar</Link></Button>
                 </template>
             </PageHeader>
 
             <AccompanimentTabs v-if="area.accompaniment" current="requests" :area="area" />
+            <CollaborationSections v-if="request.direct" current="requests" />
         </div>
 
         <section class="space-y-3 print:hidden" data-testid="request-summary">
@@ -167,7 +175,7 @@ useUnsavedForm(form, {
 
             <dl class="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[10rem_1fr]">
                 <dt class="text-muted-foreground">Aluno</dt>
-                <dd>
+                <dd data-testid="request-student">
                     <Link v-if="request.student.href" :href="request.student.href" class="inline-flex min-h-11 items-center underline underline-offset-4">{{ request.student.identification }}</Link>
                     <template v-else>{{ request.student.identification }}</template>
                 </dd>
@@ -292,6 +300,12 @@ useUnsavedForm(form, {
                     <p class="text-xs text-muted-foreground">A alteração fica no histórico, visível para as duas partes. Quem recebe vê, só para si, se tem aula ou apoio nesse momento.</p>
                     <InputError :message="form.errors.moment_on ?? form.errors.moment_starts_at ?? form.errors.moment_ends_at" />
                 </fieldset>
+                <div v-else-if="ACTIONS[chosen].note === 'student'" class="grid gap-2" data-testid="student-fields">
+                    <Label for="action-student">{{ ACTIONS[chosen].noteLabel }}</Label>
+                    <input id="action-student" v-model="form.student_label" type="text" maxlength="60" class="h-11 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="student-input" />
+                    <p class="text-xs text-muted-foreground">Só o mínimo: as iniciais ou uma referência combinada, e o ano e a turma se precisar. A alteração fica no histórico, sem o texto; a outra pessoa lê a identificação nova no pedido.</p>
+                    <InputError :message="form.errors.student_label" />
+                </div>
                 <div v-else-if="ACTIONS[chosen].note === 'date'" class="grid gap-2">
                     <Label for="action-due">{{ ACTIONS[chosen].noteLabel }}</Label>
                     <input id="action-due" v-model="form.due_on" type="date" :min="request.today" class="h-11 w-48 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="due-input" />

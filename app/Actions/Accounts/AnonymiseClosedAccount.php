@@ -3,6 +3,7 @@
 namespace App\Actions\Accounts;
 
 use App\Actions\Accompaniments\EndAccompaniment;
+use App\Actions\Collaboration\ErasePersonalCollaboration;
 use App\Actions\Timetable\CloseMemberSupports;
 use App\Actions\Usage\ForgetUsageData;
 use App\Models\Accompaniment;
@@ -331,6 +332,13 @@ class AnonymiseClosedAccount
             // autoria: são a história da articulação na organização.
             if ($personal !== null) {
                 $removed['collaboration_request_texts'] = $this->eraseCollaborationRequestTexts($personal);
+            }
+
+            // A COLABORAÇÃO DIRETA ENTRE CONTAS PESSOAIS: as relações terminam, os convites e os
+            // bloqueios saem, e nos pedidos diretos sai o texto que esta pessoa escreveu — a
+            // outra parte fica com o esqueleto, com o seu próprio texto e com «Conta encerrada».
+            foreach (app(ErasePersonalCollaboration::class)->for($user) as $key => $count) {
+                $removed['personal_collaboration_'.$key] = $count;
             }
 
             $removed['accompaniments_ended'] = $this->endOpenAccompaniments($user);

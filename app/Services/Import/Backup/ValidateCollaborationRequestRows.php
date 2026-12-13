@@ -85,6 +85,8 @@ final class ValidateCollaborationRequestRows
             foreach ((array) ($row['events'] ?? []) as $event) {
                 if (! is_array($event)
                     || CollaborationRequestEventType::tryFrom((string) ($event['type'] ?? '')) === null
+                    // Só os pedidos diretos entre contas pessoais têm este tipo; um pedido interno nunca o tem.
+                    || $event['type'] === CollaborationRequestEventType::StudentChanged->value
                     || ! $this->status($event['from_status'] ?? null)
                     || ! $this->status($event['to_status'] ?? null)
                     || ! $this->optionalText($event['note'] ?? null, 2000)

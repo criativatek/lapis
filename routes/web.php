@@ -98,6 +98,7 @@ use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\OrganizationMembershipController;
 use App\Http\Controllers\PedagogicalResourceController;
+use App\Http\Controllers\PersonalCollaborationController;
 use App\Http\Controllers\PrivacyNoticeController;
 use App\Http\Controllers\PublicSelfAssessmentController;
 use App\Http\Controllers\PublicSupportController;
@@ -697,6 +698,29 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('alunos/{student}/pedidos', [CollaborationRequestController::class, 'store'])->name('requests.store');
         Route::get('pedidos/{collaborationRequest}', [CollaborationRequestController::class, 'show'])->name('requests.show');
         Route::post('pedidos/{collaborationRequest}/eventos', [CollaborationRequestController::class, 'transition'])->name('requests.transition');
+    });
+
+    // Colaboração direta entre CONTAS PESSOAIS (docs/colaboracao-entre-contas-pessoais.md):
+    // convites, relações, bloqueios, preferências e pedidos diretos. DESLIGADA POR CHAVE
+    // (`lapis.personal_collaboration_enabled`): sem ela todas respondem 404. As capacidades
+    // leem-se da conta PESSOAL de quem pede (`personal-collaboration`), não da organização em
+    // que trabalha — por isso estas rotas não levam `module:`. Nenhuma leva um aluno, uma turma
+    // nem nada de uma organização; os pedidos diretos não pertencem a nenhuma.
+    Route::middleware(['personal-collaboration'])->prefix('colaboracao')->name('personal-collaboration.')->group(function () {
+        Route::get('colegas', [PersonalCollaborationController::class, 'colleagues'])->name('colleagues');
+        Route::post('colegas/convites', [PersonalCollaborationController::class, 'invite'])->name('invitations.store');
+        Route::post('colegas/convites/codigo', [PersonalCollaborationController::class, 'inviteByCode'])->name('invitations.code');
+        Route::post('colegas/convites/resgatar', [PersonalCollaborationController::class, 'redeem'])->name('invitations.redeem');
+        Route::post('colegas/convites/{invitation}/resposta', [PersonalCollaborationController::class, 'respond'])->name('invitations.respond');
+        Route::post('colegas/convites/{invitation}/revogar', [PersonalCollaborationController::class, 'revoke'])->name('invitations.revoke');
+        Route::post('colegas/preferencias', [PersonalCollaborationController::class, 'settings'])->name('settings');
+        Route::post('colegas/bloqueios/{block}/retirar', [PersonalCollaborationController::class, 'unblock'])->name('blocks.destroy');
+        Route::post('colegas/{relationship}/terminar', [PersonalCollaborationController::class, 'end'])->name('relationships.end');
+        Route::post('colegas/{relationship}/bloquear', [PersonalCollaborationController::class, 'block'])->name('relationships.block');
+        Route::get('diretos/novo', [PersonalCollaborationController::class, 'create'])->name('requests.create');
+        Route::post('diretos', [PersonalCollaborationController::class, 'store'])->name('requests.store');
+        Route::get('diretos/{directRequest}', [PersonalCollaborationController::class, 'show'])->name('requests.show');
+        Route::post('diretos/{directRequest}/eventos', [PersonalCollaborationController::class, 'transition'])->name('requests.transition');
     });
 
     // Os endereços antigos dos pedidos (0.238.0–0.241.0, dentro de `/acompanhamento`): não se

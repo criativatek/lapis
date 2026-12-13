@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 46 (atual) | `Supported` | **Pedidos de colaboração: momento e concretização** (E14-3, E14-5). Acrescenta **campos** às linhas de `collaboration_requests` que já existiam — `moment_on` (o dia do momento), `moment_starts_at` e `moment_ends_at` (`HH:MM`, as duas ou nenhuma, só com o dia e o fim depois do início) e `completed_on` (o dia em que a intervenção ocorreu) — e um **valor** a `events[].type`: `moment_changed` (quem pede definiu, alterou ou retirou o momento; `to_status` é `null` e `note` é uma frase fixa com o dia e as horas). A **sessão de apoio** referida na conclusão **não viaja**, como a ligação a uma medida ou a um elemento de avaliação. Ausentes num backup v≤45 ⇒ nulos, nunca um erro. Um backup v46 é recusado por código anterior (`UnsupportedNewer`). (A v45 está reservada para outra alteração.) Ver [Pedidos de colaboração (schema v42)](#pedidos-de-colabora%C3%A7%C3%A3o-schema-v42) |
+| 47 (atual) | `Supported` | **Pedidos diretos entre contas pessoais** ([colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md)). Acrescenta a coleção `direct_collaboration_requests`: os pedidos diretos em que o exportador participou, como quem pede ou como quem recebe, com o que cada parte escreveu e os eventos. É um **registo só de leitura**: o restauro **não recria** relações nem pedidos (a outra parte não está no ficheiro), e passa-lhe ao lado. Ausente num backup v≤46 ⇒ nada. Um backup v47 é recusado por código anterior (`UnsupportedNewer`). Ver [Pedidos diretos entre contas pessoais (schema v47)](#pedidos-diretos-entre-contas-pessoais-schema-v47) |
+| 46 | `LegacyCompatible` | **Pedidos de colaboração: momento e concretização** (E14-3, E14-5). Acrescenta **campos** às linhas de `collaboration_requests` que já existiam — `moment_on` (o dia do momento), `moment_starts_at` e `moment_ends_at` (`HH:MM`, as duas ou nenhuma, só com o dia e o fim depois do início) e `completed_on` (o dia em que a intervenção ocorreu) — e um **valor** a `events[].type`: `moment_changed` (quem pede definiu, alterou ou retirou o momento; `to_status` é `null` e `note` é uma frase fixa com o dia e as horas). A **sessão de apoio** referida na conclusão **não viaja**, como a ligação a uma medida ou a um elemento de avaliação. Ausentes num backup v≤45 ⇒ nulos, nunca um erro. Um backup v46 é recusado por código anterior (`UnsupportedNewer`). (A v45 está reservada para outra alteração.) Ver [Pedidos de colaboração (schema v42)](#pedidos-de-colabora%C3%A7%C3%A3o-schema-v42) |
 | 45 | `LegacyCompatible` | **Várias responsabilidades num acompanhamento** (`docs/domain-model.md` §10.11). Como a v44, acrescentando **um campo** a cada linha de `accompaniments`: `responsibilities`, a **lista** das responsabilidades do acompanhamento (vocabulário fechado, sem repetidas, nunca vazia, pela ordem do vocabulário). O campo antigo `responsibility` **continua a ser escrito** — é a responsabilidade principal, a primeira da lista —, para a linha continuar legível pelo nome de sempre. Um backup v≤44 não traz a lista: a `responsibility` única lê-se como lista de uma e restaura-se exatamente como antes. Restaurar duas vezes não duplica nenhuma linha da lista. **Porque sobe a versão:** um leitor v≤44 restauraria só a principal e largaria as outras em silêncio; por isso o código anterior recusa um backup v45 (`UnsupportedNewer`). Ver [Acompanhamentos (schema v33)](#acompanhamentos-schema-v33) |
 | 44 | `LegacyCompatible` | **Pedidos de colaboração: alteração do prazo** (E14). Como a v43, **sem campos novos**: acrescenta **valores** a um campo que já existia — `collaboration_requests[].events[].type` passa a poder levar `due_changed` (quem pede alterou ou retirou o prazo; `from_status` é o estado em que estava, `to_status` é `null` e `note` é uma frase fixa com as datas) e, na lista fechada que o validador aceita, `commitment_cancelled` (que só existe em pedidos internos, e esses não viajam). **Porque sobe a versão:** um valor novo num campo existente é um facto que um leitor v≤43 não saberia ler — descartaria o evento em silêncio —, tal como na v31; por isso o código anterior recusa um backup v44 (`UnsupportedNewer`). A ligação de um pedido ao elemento de avaliação de onde partiu **não viaja**, como a ligação a uma medida. Um backup v≤43 restaura-se exatamente como antes. Ver [Pedidos de colaboração (schema v42)](#pedidos-de-colabora%C3%A7%C3%A3o-schema-v42) |
 | 43 | `LegacyCompatible` | **Banco de recursos e estratégias** (E13, EE17). Como a v42, acrescentando duas coleções — `pedagogical_resources` (os **recursos e estratégias do exportador** nesta organização, também os arquivados, com as etiquetas, o favorito e se estavam partilhados) e `pedagogical_resource_links` (as **referências** a esses recursos nos objetivos e nas sessões do exportador). Os recursos de colegas nunca viajam. Restauro só numa organização **pessoal**, na conta do próprio (um recurso que vinha partilhado volta privado); numa **instituição** os recursos são `unsupported`, com a razão. Uma referência só se restaura quando o recurso **e** o alvo voltam no mesmo restauro. Ausente num backup v≤42 ⇒ nada disto, nunca um erro. Um backup v43 é recusado por código anterior (`UnsupportedNewer`). Ver [Banco de recursos e estratégias (schema v43)](#banco-de-recursos-e-estrat%C3%A9gias-schema-v43) |
@@ -1227,6 +1228,35 @@ finalidade. Numa **instituição** cada linha é `unsupported`, com a razão. As
 **Encerramento de conta.** Numa conta pessoal os pedidos perdem o texto (destinatário de fora, finalidade,
 observações, estratégias, notas dos eventos); fica o esqueleto (tipo, datas, estado, sequência dos eventos).
 Numa instituição ficam como estão, com a autoria.
+
+## Pedidos diretos entre contas pessoais (schema v47)
+
+Os pedidos diretos entre duas contas pessoais ([colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md);
+`docs/domain-model.md` §10.23) não pertencem a nenhuma organização: vivem num envelope partilhado pelas duas partes.
+A exportação pessoal leva, numa coleção própria, `direct_collaboration_requests`, **todos os pedidos diretos em
+que o exportador é parte** — o que ele escreveu e, enquanto conteúdo que lhe foi dirigido, o que a outra parte
+escreveu.
+
+`direct_collaboration_requests[]` — catorze chaves (`id`, ids de utilizadores, da relação e endereços de email
+nunca viajam):
+
+| Campo | Forma | Notas |
+|---|---|---|
+| `ulid` | ULID | identidade do pedido |
+| `role` | `requester` ou `recipient` | o papel do exportador neste pedido |
+| `counterpart_name` | texto | o nome da outra parte, tal como estava (ou «Conta encerrada») |
+| `kind` | código | o mesmo vocabulário dos pedidos internos |
+| `student_label` | texto (≤60) ou `null` | a identificação mínima do aluno escrita por quem pediu; `null` sem aluno associado |
+| `purpose` / `observations` / `strategies_tried` | texto (≤2000) ou `null` | **em claro** no ficheiro |
+| `due_on` / `completed_on` | `Y-m-d` ou `null` | o prazo e a data em que a intervenção ocorreu |
+| `status` | código | `sent`, `accepted`, `unavailable`, `alternative_proposed`, `answered`, `completed`, `withdrawn` |
+| `status_changed_at` / `created_at` | ISO 8601 | |
+| `events[]` | lista | `type` (os dos pedidos internos, mais `student_changed`), `from_status`, `to_status`, `by` (`self`, `counterpart` ou `null`), `note` (em claro) e `occurred_at` |
+
+**Restauro: nenhum.** Um pedido direto é uma troca entre duas pessoas; restaurá-lo noutra conta criaria uma parte
+que não consentiu. O importador lê a coleção e passa-lhe ao lado: o ficheiro é o registo do exportador.
+**Encerramento de conta:** ver [colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md),
+secção 7 — sai o texto que a conta encerrada escreveu e fica o esqueleto.
 
 Ausente num backup v≤41 ⇒ nenhum pedido, nunca um erro.
 
