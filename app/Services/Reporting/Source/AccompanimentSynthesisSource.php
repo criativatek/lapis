@@ -24,7 +24,7 @@ use App\Models\TimetableActivitySessionStatus;
 use App\Models\User;
 use App\Services\Lessons\ScheduleOccurrences;
 use App\Support\Interventions\LegalFrameworkResolver;
-use App\Support\Interventions\MeasureDesignations;
+use App\Support\Interventions\MeasureReferences;
 use App\Support\Interventions\MeasuresReachingEnrollment;
 use App\Support\Interventions\PedagogicalText;
 use Carbon\CarbonImmutable;
@@ -567,10 +567,16 @@ class AccompanimentSynthesisSource implements ReportSource
      */
     protected function measureRow(Intervention $intervention, Organization $organization, string $from, string $to, bool $detail): array
     {
+        // «Designação (nível) · referência», na redação da data de início da medida
+        // (contributo 3) — a mesma leitura do Mapa de Medidas. Uma síntese finalizada
+        // guarda o seu documento e não volta a ler isto.
+        $framework = $this->frameworks->for($organization, $intervention->started_on);
+        $references = MeasureReferences::forIntervention($intervention, $framework);
         $designations = array_map(
-            fn (array $designation): string => $designation['level'] === null ? $designation['label'] : $designation['label'].' ('.$designation['level'].')',
-            MeasureDesignations::for($intervention, $this->frameworks->for($organization, $intervention->started_on)),
+            fn (array $row): string => ($row['level_label'] === null ? $row['label'] : $row['label'].' ('.$row['level_label'].')').($row['reference'] === null ? '' : ' · '.$row['reference']),
+            array_values(array_filter($references, fn (array $row): bool => $row['kind'] !== 'adaptation')),
         );
+        $adaptation = array_values(array_filter($references, fn (array $row): bool => $row['kind'] === 'adaptation'))[0] ?? null;
 
         $reviews = $intervention->reviews
             ->filter(fn (InterventionReview $review): bool => $this->within($review->reviewed_on->toDateString(), $from, $to))
@@ -579,7 +585,7 @@ class AccompanimentSynthesisSource implements ReportSource
 
         return [
             'designation' => implode('; ', $designations),
-            'adaptation' => $intervention->evaluation_adaptation_code?->label(),
+            'adaptation' => $adaptation === null ? null : MeasureReferences::text($adaptation),
             'status_label' => $intervention->status->label(),
             'started_on' => $intervention->started_on->toDateString(),
             'expected_end_on' => $intervention->expected_end_on?->toDateString(),

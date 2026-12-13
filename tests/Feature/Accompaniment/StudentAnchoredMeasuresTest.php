@@ -174,6 +174,32 @@ class StudentAnchoredMeasuresTest extends TestCase
     }
 
     #[Test]
+    public function a_measure_chosen_by_name_in_the_accompaniment_is_recorded_like_any_other_and_stays_on_the_student(): void
+    {
+        // Contributo 3: uma medida que a lei nomeia sem tipo próprio, escolhida pelo nome.
+        $this->actAs($this->special, $this->school)
+            ->post("/acompanhamento/alunos/{$this->student->ulid}/medidas", $this->payload([
+                'intervention_types' => ['measure:significant_curricular_adaptation', 'adaptation:answer_transcription'],
+                'description' => null,
+                'expected_end_on' => null,
+            ]))
+            ->assertRedirect()
+            ->assertSessionHasNoErrors();
+
+        $this->inTenant($this->school, function (): void {
+            $rows = Intervention::query()->with('supportMeasures')->orderBy('id')->get();
+
+            $this->assertCount(2, $rows);
+            $this->assertSame(InterventionType::Other, $rows[0]->intervention_type);
+            $this->assertSame('Adaptações curriculares significativas', $rows[0]->intervention_type_label);
+            $this->assertSame(SupportMeasureCode::SignificantCurricularAdaptation, $rows[0]->support_measure_code);
+            $this->assertSame('additional', $rows[0]->support_measure_level?->value);
+            $this->assertSame('answer_transcription', $rows[1]->evaluation_adaptation_code?->value);
+            $this->assertTrue($rows->every(fn (Intervention $row): bool => $row->class_id === null && (int) $row->student_id === $this->student->id));
+        });
+    }
+
+    #[Test]
     public function the_legal_framing_of_a_student_anchored_measure_follows_its_start_date(): void
     {
         $send = fn (string $date, string $code) => $this->actAs($this->special, $this->school)
