@@ -177,7 +177,7 @@ class ClassProfileObserverTest extends TestCase
                 ['name' => 'Oral', 'academic_year_id' => $class->academic_year_id, 'subject_id' => $target->id],
                 Scale::where('name', 'Escala 1 a 5')->firstOrFail()->id,
                 $class->profileVersion->domains()->with('domain')->get()
-                    ->map(fn ($profileDomain): array => ['name' => $profileDomain->domain->name, 'weight' => (float) $profileDomain->weight_percent])->all(),
+                    ->map(fn ($profileDomain): array => ['name' => (string) $profileDomain->domain->name, 'weight' => (float) $profileDomain->weight_percent])->values()->all(),
                 ['7.º'],
             );
 

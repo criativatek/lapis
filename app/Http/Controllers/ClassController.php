@@ -961,7 +961,7 @@ class ClassController extends Controller
      * entram. Dentro de cada grupo, por nome. Só apresentação: quem decide é
      * `updateProfile` (e `AssessmentProfileVersion::assignmentRefusal`).
      *
-     * @return list<array{version_id: int, label: string, group: string, same_year: bool, same_subject: bool, is_current: bool}>
+     * @return array<int, array{version_id: int, label: string, group: string, same_year: bool, same_subject: bool, is_current: bool}>
      */
     protected function availableProfiles(SchoolClass $class): array
     {
@@ -973,37 +973,37 @@ class ClassController extends Controller
                 ->where('academic_year_id', $class->academic_year_id)
                 ->orWhere('subject_id', $class->subject_id))
             ->get()
-            ->map(function (AssessmentProfile $profile) use ($class): array {
+            ->map(function (AssessmentProfile $profile) use ($class, $groupRank): array {
                 $version = $profile->currentVersion;
                 $sameYear = $profile->academic_year_id === $class->academic_year_id;
                 $sameSubject = $profile->subject_id === $class->subject_id;
+                $group = match (true) {
+                    $sameYear && $sameSubject => 'same_year_subject',
+                    $sameYear => 'same_year_other',
+                    default => 'other_year_subject',
+                };
 
                 return [
-                    'version_id' => (int) $profile->current_version_id,
-                    'label' => collect([
-                        $profile->name,
-                        $profile->subject?->name,
-                        $version !== null ? 'versão '.$version->version_number : null,
-                        $version?->scale?->name,
-                        $sameYear ? null : $profile->academicYear?->label,
-                    ])->filter()->implode(' · '),
-                    'group' => match (true) {
-                        $sameYear && $sameSubject => 'same_year_subject',
-                        $sameYear => 'same_year_other',
-                        default => 'other_year_subject',
-                    },
-                    'same_year' => $sameYear,
-                    'same_subject' => $sameSubject,
-                    'is_current' => (int) $profile->current_version_id === (int) $class->assessment_profile_version_id,
+                    'rank' => $groupRank[$group],
                     'sort' => mb_strtolower($profile->name),
+                    'option' => [
+                        'version_id' => (int) $profile->current_version_id,
+                        'label' => collect([
+                            $profile->name,
+                            $profile->subject?->name,
+                            $version !== null ? 'versão '.$version->version_number : null,
+                            $version?->scale?->name,
+                            $sameYear ? null : $profile->academicYear?->label,
+                        ])->filter()->implode(' · '),
+                        'group' => $group,
+                        'same_year' => $sameYear,
+                        'same_subject' => $sameSubject,
+                        'is_current' => (int) $profile->current_version_id === (int) $class->assessment_profile_version_id,
+                    ],
                 ];
             })
-            ->sortBy([
-                fn (array $a, array $b): int => $groupRank[$a['group']] <=> $groupRank[$b['group']],
-                fn (array $a, array $b): int => strcmp($a['sort'], $b['sort']),
-                fn (array $a, array $b): int => strcmp($a['label'], $b['label']),
-            ])
-            ->map(fn (array $option): array => collect($option)->except('sort')->all())
+            ->sort(fn (array $a, array $b): int => [$a['rank'], $a['sort'], $a['option']['label']] <=> [$b['rank'], $b['sort'], $b['option']['label']])
+            ->map(fn (array $row): array => $row['option'])
             ->values()
             ->all();
     }

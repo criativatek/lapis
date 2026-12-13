@@ -354,7 +354,7 @@ class ClassProfileUpdateTest extends TestCase
         return $this->inTenant(function () use ($subject, $year, $name, $activate, $scale): AssessmentProfile {
             $domains = $this->demoClass()->profileVersion->domains()->with('domain')->get()
                 ->map(fn ($profileDomain): array => ['name' => $profileDomain->domain->name, 'weight' => (float) $profileDomain->weight_percent])
-                ->all();
+                ->values()->all();
 
             $profile = app(ProfileBuilder::class)->create(
                 ['name' => $name, 'academic_year_id' => $year->id, 'subject_id' => $subject->id],
