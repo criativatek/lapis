@@ -27,7 +27,7 @@ Decisões do responsável do produto, sobre as propostas deste documento.
 | **E14-6** | **Aprovada.** |
 | **E14-7** | **Aprovada. Implementada na 0.241.0.** |
 | **E14-8** | **Aprovada com ajustamento.** Não se implementam pedidos «de turma»; a arquitetura não os exclui. |
-| **E14-9** | **Pendente.** |
+| **E14-9** | **Adiada** (2026-12-12, depois da 0.244.0). |
 
 ### E15 — Continuidade pedagógica e substituição
 
@@ -36,7 +36,7 @@ Decisões do responsável do produto, sobre as propostas deste documento.
 | **E15-1** | **Aprovada com ajustamento.** Substituição temporária: o titular mantém a titularidade; reutilizam-se as permissões existentes, mas o **substituto é distinto do coprofessor**. O fim previsto é uma pendência; o **fim efetivo é a cessação dos acessos** do substituto, e pode marcar-se com antecedência. Implementada na 0.243.0 (sem início em data futura). |
 | **E15-2** | **Aprovada com ajustamento.** Substituição definitiva, com um **acesso temporário e delimitado** do anterior titular para a passagem de testemunho. Implementada na 0.243.0. |
 | **E15-3** | **Aprovada.** Implementada na 0.243.0 (a delegação fica por fazer). |
-| **E15-4** | **Aprovada com ajustamento.** Distingue-se o **planeamento pessoal** do **planeamento pedagógico institucional da turma**; a continuidade não depende da disponibilidade do professor ausente; a privacidade, a autoria e a titularidade preservam-se. Na 0.243.0: classificação dos dados da turma e garantia de que nada pessoal passa ao substituto; a distinção do planeamento fica por fazer. |
+| **E15-4** | **Aprovada com ajustamento.** Distingue-se o **planeamento pessoal** do **planeamento pedagógico institucional da turma**; a continuidade não depende da disponibilidade do professor ausente; a privacidade, a autoria e a titularidade preservam-se. Na 0.243.0: classificação dos dados da turma e garantia de que nada pessoal passa ao substituto; a distinção do planeamento foi decidida depois (ver «Decisões de 2026-12-12 (depois da 0.244.0)»): as sequências ficam pessoais. |
 | **E15-5** | **Aprovada.** |
 | **E15-6** | **Aprovada.** Implementada na 0.244.0. |
 | **E15-7** | **Aprovada, por fases.** A transmissão estruturada entre contas pessoais depende de enquadramento próprio. Primeira fase (só documentação) na 0.244.0. |
@@ -53,6 +53,22 @@ Decisões do responsável do produto, sobre as propostas deste documento.
 
 O que é independente pode avançar em paralelo. A colaboração direta entre contas pessoais avalia-se, no
 seu enquadramento e nas suas condições, sem atrasar o resto. Esta ordem substitui a da secção 3.
+
+## Decisões de 2026-12-12 (depois da 0.244.0)
+
+Decisões do responsável do produto sobre os pontos que a 0.243.0 e a 0.244.0 deixaram em aberto.
+
+| Ponto | Decisão |
+|---|---|
+| **Planeamento da turma** (E15-4) | **As sequências de aulas ficam pessoais.** O planeamento já aplicado às aulas da turma (sumários previstos e planificação de aulas futuras) é da turma e chega ao substituto, que o lê e continua. Não se desenvolve, por agora, a partilha de sequências. Fecha a parte do planeamento de E15-4 ([domain-model §12.5](domain-model.md)). |
+| **Rascunhos de relatórios** (E15-4) | **Os rascunhos de relatórios de outros autores são privados.** Um relatório em rascunho só o lê o seu autor; os finalizados continuam a ler-se pelas regras existentes (quem leciona a turma; o relatório de escola, o responsável). Vale para todos os professores da turma, o substituto incluído, e para a «Passagem de testemunho». **Implementado nesta versão (0.245.0)** ([domain-model §12.2](domain-model.md)). |
+| **Colaboração direta entre contas pessoais** (E14-1) | **Desenho aprovado, com ajustamentos** ([colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md)): a identificação do aluno é mínima e **editável**, e associar o pedido a um aluno **não é obrigatório**; os avisos por email não levam **conteúdo pedagógico nem dados de alunos**; os utilizadores do plano **Base podem propor alternativas**; quando se trabalha num contexto institucional **prefere-se o mecanismo institucional**, sem impedir a colaboração pessoal legítima; os **limites e a validade dos convites** definem-se na especificação. **Mantêm-se as condições de ativação** previstas: a modalidade não se liga sem elas. Continua por implementar. |
+| **Pacote «turma» entre contas pessoais** (E15-7, segunda fase) | **Adiado.** A primeira fase (só documentação) está feita desde a 0.244.0. |
+| **Pedidos externos numa instituição** (E14-9) | **Adiado.** |
+
+**Ordem de trabalho a seguir:** concluir as respostas ao contributo 2 da Educação Especial e Inclusão
+([educacao-especial-contributos-docentes.md](educacao-especial-contributos-docentes.md)); depois E15-5
+(«Enquanto esteve ausente»); depois E14-3 a E14-5 (horário, calendário e concretização).
 
 ## 1. E14 — Articulação entre profissionais
 
@@ -117,7 +133,7 @@ cancelar o compromisso, e só isso.
 A sugestão no elemento de avaliação existe por aluno. *Proposta:* não criar pedidos «de turma»; o
 pedido é sempre sobre um aluno.
 
-**E14-9. Pedidos externos numa instituição** — *Pendente.* (A um serviço de fora da escola): continua por decidir
+**E14-9. Pedidos externos numa instituição** — *Adiada (2026-12-12).* (A um serviço de fora da escola): continua por decidir
 (adenda de 2026-12-10 das decisões de Educação Especial, ponto 12).
 
 ## 2. E15 — Continuidade pedagógica e substituição
@@ -160,7 +176,7 @@ Está decidido que o responsável competente é o responsável da organização 
 a delegação (por exemplo, a uma direção pedagógica) segue a proposta de delegação já descrita para os
 acompanhamentos (§10.19), numa só decisão para as duas.
 
-**E15-4. O que o substituto lê — as quatro categorias aplicadas à turma.** — *Aprovada com ajustamento.*
+**E15-4. O que o substituto lê — as quatro categorias aplicadas à turma.** — *Aprovada com ajustamento; rascunhos de relatórios e planeamento decididos a 2026-12-12 (depois da 0.244.0).*
 *Proposta:* (a) **necessária à continuidade**, lida por inteiro: alunos e inscrições, perfil de
 avaliação, elementos e pontuações, classificações, aulas e sumários, assiduidade, horário, medidas e
 estratégias, registos pedagógicos, caracterização, relatórios finalizados da turma; (b)
@@ -181,7 +197,7 @@ está registado — situação da turma, matéria lecionada, avaliação feita e
 alunos a acompanhar, pendências — com um campo livre de quem passa a turma. Gerável por quem leciona
 a turma; no modelo pessoal imprime-se ou exporta-se.
 
-**E15-7. Transmissão entre contas pessoais.** — *Aprovada, por fases.*
+**E15-7. Transmissão entre contas pessoais.** — *Aprovada, por fases; a segunda fase está adiada.*
 *Proposta por fases:* primeiro só documentação (a síntese de E15-6 e os documentos da turma);
 depois, um pacote «turma» importável por outro professor, variante da exportação existente, que cria
 a turma na conta de destino sem atribuir autoria a quem importa. A segunda fase depende de

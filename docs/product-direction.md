@@ -97,8 +97,9 @@ Orientação estrutural, aprovada na mesma data.
    - **individual** — organizar as necessidades de articulação, preparar
      comunicações externas e registar o respetivo seguimento, à mão;
    - **entre profissionais com contas pessoais** — envio direto de pedidos,
-     respostas e compromissos entre duas pessoas, sem adesão da escola. Passa a
-     estar **prevista**; depende de enquadramento próprio e ainda não existe;
+     respostas e compromissos entre duas pessoas, sem adesão da escola. O
+     **desenho está aprovado** (2026-12-12, com ajustamentos); ainda não existe,
+     e só se liga com as condições de ativação reunidas;
    - **institucional** — equipas, responsabilidades e processos partilhados.
 
    Em qualquer das três, **colaborar não dá acesso automático a turmas, fichas ou
@@ -119,9 +120,13 @@ a distribuição fina pelos planos é revisível:
 
 As decisões ponto a ponto estão em
 [articulacao-e-continuidade-decisoes.md](articulacao-e-continuidade-decisoes.md). A entrada «Colaboração» e as
-duas capacidades existem desde a 0.242.0 (8.8); o desenho da colaboração direta entre contas pessoais e as
-condições para a ativar estão em
-[colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md).
+duas capacidades existem desde a 0.242.0 (8.8); o desenho da colaboração direta entre contas pessoais —
+**aprovado a 2026-12-12** — e as condições para a ativar estão em
+[colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md). Os ajustamentos da aprovação:
+identificação do aluno mínima e editável, sem obrigar a associar o pedido a um aluno; avisos por email sem
+conteúdo pedagógico nem dados de alunos; uma conta Base pode propor alternativas; num contexto institucional
+prefere-se o mecanismo institucional, sem impedir a colaboração pessoal legítima; limites e validade dos
+convites definidos na especificação. Os pedidos externos numa instituição (E14-9) ficam adiados.
 
 ### 1.4 O que esta orientação não é — Decidido
 
@@ -186,8 +191,8 @@ Nenhuma está especificada nem aprovada.
   no espírito do que já existe para a mensagem do Inovar nos Registos.
   *Nota (2026-12-12):* é a modalidade **individual** de 1.3, ponto 6, e existe
   desde a 0.238.0 (pedido externo preparado, com seguimento manual). A
-  colaboração direta entre contas pessoais deixou de estar excluída: está
-  prevista, sem estar implementada.
+  colaboração direta entre contas pessoais deixou de estar excluída: o desenho
+  está aprovado (2026-12-12), sem estar implementada.
 
 ### 1.7 Perguntas em aberto — Por decidir
 
@@ -318,8 +323,10 @@ Nenhuma destas ideias está especificada nem aprovada.
 
 - **Em que categoria cai cada tipo de dado existente.** *Respondido para os
   dados da turma (2.7):* a classificação está em
-  [domain-model.md §12.5](domain-model.md). Ficam por decidir os dois pontos lá
-  assinalados (rascunhos de relatórios e planeamento da turma).
+  [domain-model.md §12.5](domain-model.md). Os dois pontos lá assinalados foram
+  *decididos a 2026-12-12*: os rascunhos de relatórios de outros autores são
+  privados (implementado na 0.245.0) e as sequências de aulas ficam pessoais — o
+  planeamento já aplicado às aulas da turma chega ao substituto.
 - **Substituição temporária:** *respondido (2.7).* O substituto tem as
   permissões de quem leciona sem ser titular, o titular mantém a titularidade e
   o acesso, e a substituição termina por ato expresso ou no fim efetivo marcado.
@@ -331,11 +338,14 @@ Nenhuma destas ideias está especificada nem aprovada.
 - **Transmissão entre contas pessoais:** a exportação pessoal é por professor e
   não por turma, e o restauro é aditivo, exige plano Pro e não atribui autoria a
   quem importa. Uma transmissão por turma é um pacote novo, uma variante da
-  exportação existente, ou só documentação?
+  exportação existente, ou só documentação? *Decidido por fases:* só documentação
+  desde a 0.244.0 (2.8); o pacote «turma» entre contas está **adiado**
+  (2026-12-12).
 - **Fundamento para transmitir dados de alunos** de uma conta pessoal para outra,
   sem instituição que o enquadre. Requer validação jurídica.
 - **Planeamento e atividades futuras:** as sequências de aulas não viajam hoje
-  na exportação pessoal.
+  na exportação pessoal. *Decidido (2026-12-12):* as sequências ficam pessoais;
+  não se desenvolve, por agora, a sua partilha.
 
 As decisões a tomar sobre a continuidade pedagógica e a substituição estão
 redigidas em
@@ -433,11 +443,11 @@ Ver [membership-lifecycle.md](membership-lifecycle.md) («Substituições») e
 Continuam por decidir ou por implementar: a substituição com início numa data
 futura (hoje começa no próprio dia); a delegação da competência do responsável; o
 regresso do titular e a vista do período de ausência; a síntese de passagem de
-testemunho; a transmissão de uma turma entre contas pessoais; e **o planeamento
-pedagógico da turma** como informação institucional distinta do planeamento
-pessoal — as sequências de aulas são modelos por disciplina e ano, sem ligação a
-uma turma, e continuam pessoais; a proposta está em
-[domain-model.md §12.5](domain-model.md).
+testemunho; e a transmissão de uma turma entre contas pessoais (adiada a
+2026-12-12). O **planeamento pedagógico da turma** ficou decidido a 2026-12-12:
+o que já está aplicado às aulas da turma chega ao substituto, e as sequências de
+aulas — modelos por disciplina e ano, sem ligação a uma turma — continuam
+pessoais ([domain-model.md §12.5](domain-model.md)).
 
 ### 2.8 Aplicação: síntese de passagem de testemunho (E15-6) e primeira fase de E15-7 — Implementado
 
@@ -461,8 +471,8 @@ com ela, a **primeira fase de E15-7**.
 - **Modelo pessoal (primeira fase de E15-7): só documentação.** Numa conta pessoal o documento imprime-se ou
   exporta-se e entrega-se por fora da aplicação. Nenhum dado é transmitido entre contas.
 
-Continuam sem implementação: a segunda fase de E15-7 (um pacote «turma» importável por outro professor), que
-depende de enquadramento próprio; e a opção de incluir no documento uma tabela de resultados por aluno.
+Continuam sem implementação: a segunda fase de E15-7 (um pacote «turma» importável por outro professor),
+**adiada** a 2026-12-12; e a opção de incluir no documento uma tabela de resultados por aluno.
 
 ---
 

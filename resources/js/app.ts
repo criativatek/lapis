@@ -4,6 +4,11 @@ import { formatTitle, resolveLayout } from '@/inertia';
 import { startDiagnostics } from '@/lib/diagnostics';
 import { initializeFlashToast } from '@/lib/flashToast';
 import { startHistoryRestorationTracking } from '@/lib/historyRestoration';
+import { installPopstateGate } from '@/lib/popstateGate';
+
+// ANTES do Inertia: quem trava o «voltar» do browser (a guarda de alterações por guardar) tem
+// de ouvir o `popstate` primeiro, e no `window` a ordem é a do registo.
+installPopstateGate();
 
 createInertiaApp({
     // Shared with ssr.ts — see resources/js/inertia.ts for the reasoning.

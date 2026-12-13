@@ -832,7 +832,7 @@ impede a fonte e os composers de sequer nomearem esses modelos e colunas.
 |---|---|
 | Quem leciona a turma **sem ser observador** (`SchoolClassPolicy::prepareHandover`) | Preparar a síntese, e derivar uma nova a partir de outra |
 | O **autor** | Editar, regenerar, finalizar e eliminar o seu rascunho (`ReportPolicy`, a regra de todos os relatórios) |
-| Quem leciona a turma — coprofessores, observadores e, numa substituição, **quem passa a lecioná-la** | Ler e exportar (PDF, Word, impressão). É isto que faz o documento chegar ao substituto, sem mecanismo novo |
+| Quem leciona a turma — coprofessores, observadores e, numa substituição, **quem passa a lecioná-la** | Ler e exportar (PDF, Word, impressão) a síntese **finalizada**. É isto que faz o documento chegar ao substituto, sem mecanismo novo. **O rascunho é só do autor** (decisão de 2026-12-12, a regra de todos os relatórios): enquanto não for finalizada, ninguém mais a abre, exporta ou vê na lista |
 | Membros que não lecionam a turma, o responsável da organização que não a leciona | Nada (403) |
 | Outra organização | Nada (404; a turma nem se nomeia) |
 

@@ -25,6 +25,57 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.245.0] — 2026-12-12
+
+> **Usabilidade em «Educação Especial e Inclusão» e rascunhos de relatórios privados.** Três respostas ao
+> contributo de uma professora de Educação Especial em validação experimental — os formulários da área avisam
+> antes de se perder o que se escreveu, o diálogo dos apoios põe primeiro os alunos acompanhados e o separador
+> «Medidas e adaptações» deixa começar uma medida — e uma correção de leitura: o rascunho de um relatório passa
+> a ser só do seu autor. Sem migrações; planos, módulos e a exportação pessoal (v44) não mudam.
+
+### Adicionado
+
+- **Alterações por guardar em «Educação Especial e Inclusão».** Sair de um formulário mexido — por uma ligação
+  ou menu (incluindo «Novidades», mudar de organização ou de ano letivo e o menu do telemóvel), pelo «voltar» do
+  browser, ou fechando ou recarregando o separador — pergunta primeiro: «Tens alterações por guardar», com
+  «Continuar a editar», «Sair sem guardar» e, quando há uma gravação única, «Guardar e continuar». Fechar um
+  diálogo ou cancelar uma edição com texto mexido passa pela mesma pergunta. Um formulário intacto não avisa;
+  depois de gravar, também não. Vale para o acompanhamento (novo, editar, condições, identificação,
+  reatribuição), objetivos, revisões e observações, decisões sobre medidas anteriores, medidas do aluno, perfil
+  pedagógico, pedidos de colaboração e as notas dos seus gestos, recursos e etiquetas da biblioteca, caderneta,
+  sínteses de avaliação, registo de uma sessão de apoio e o diálogo de um apoio.
+- **«Novo apoio» com os alunos acompanhados primeiro.** Aberto de «Horários e apoios», de «Apoios por agendar»
+  ou de «Marcar apoio» na ficha do aluno, o diálogo mostra à vista os alunos que o profissional acompanha — um
+  toque cada, tenham ou não turma com ele —, depois a modalidade do apoio, o dia e as horas, o local e a
+  vigência; o nome no horário (já preenchido), a turma e a numeração ficam em «Mais opções». Sem alunos
+  acompanhados, o diálogo leva a «Alunos acompanhados».
+- **«Registar medida» em «Medidas e adaptações».** Escolhe-se o aluno entre os acompanhados hoje (com um só, vai
+  direto) e abre-se o formulário das medidas da ficha dele, que volta ao separador depois de gravar.
+
+### Alterado
+
+- **O rascunho de um relatório é só do seu autor.** Quem leciona a turma lia os relatórios dela, rascunhos
+  incluídos. Passa a ler os **finalizados**: um relatório em rascunho de outra pessoa não se abre, não se
+  exporta (PDF, Word, impressão), não serve de origem a um derivado, não aparece na lista nem nas contagens de
+  «Relatórios» e não entra na exportação pessoal de outra pessoa. Vale para todos os tipos — turma, aluno,
+  registos, escola e passagem de testemunho — e para todos os professores da turma, o substituto incluído. As
+  sínteses de avaliação mantêm a sua regra.
+- O diálogo «Tens alterações por guardar» das Aulas e Sumários e do trabalho de casa é agora o mesmo da
+  aplicação inteira; nessas páginas comporta-se como antes.
+
+### Notas
+
+- O diálogo dos apoios é o mesmo componente e faz o mesmo pedido de sempre; aberto do Horário geral não mudou.
+  O nome no horário não leva o nome do aluno.
+- Quem pode registar uma medida continua a ser decidido pelo servidor: só quem acompanha hoje o aluno chega ao
+  formulário.
+- A «Passagem de testemunho» chega a quem assume a turma quando o autor a finaliza. Um relatório derivado de
+  um rascunho alheio deixa de nomear a origem e de se comparar com ela.
+- O registo de uma sessão de apoio mantém o seu rascunho do separador: quem sair sem guardar encontra o que
+  escreveu ao reabrir a sessão.
+- Decisões registadas na documentação: as sequências de aulas ficam pessoais; o desenho da colaboração direta
+  entre contas pessoais está aprovado e continua por implementar.
+
 ## [0.244.0] — 2026-12-12
 
 > **Passagem de testemunho.** Um documento novo da turma, em Relatórios, para quem a vai assumir ou para o
