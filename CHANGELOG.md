@@ -25,6 +25,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.273.0] — 2026-12-14
+
+> **Um aluno, uma identidade.** Um aluno registado em Educação Especial e Inclusão deixa de ter de ser criado outra
+> vez numa turma, e dois registos do mesmo aluno podem ser unidos. Migração
+> `2027_02_25_000100_create_student_merges_and_distinctions_tables`: só tabelas novas. O esquema de exportação não muda.
+
+### Acrescentado
+
+- **«Já existe um aluno parecido»:** ao criar um aluno numa turma, em EE/Inclusão ou pela lista de turma, o professor
+  vê os alunos parecidos a que já tem acesso (o mesmo nome, um nome abreviado, iniciais, uma gralha ou o mesmo n.º de
+  processo) e escolhe «Usar este aluno» ou «É outro aluno: criar novo». N.os de processo ou datas de nascimento
+  diferentes são pessoas diferentes. A regra é uma só (`StudentLikeness`) e nunca decide sozinha.
+- **«Adicionar aluno existente» em qualquer turma** não arquivada, também com os alunos que o professor acompanha.
+- **«Novo acompanhamento»:** numa conta pessoal, procurar entre todos os alunos da conta, com e sem turma.
+- **«Possíveis alunos duplicados»:** quem é responsável pela conta vê os registos que podem ser o mesmo aluno,
+  compara-os lado a lado, vê o impacto e une-os, ou diz que são alunos diferentes. Passam para o registo que se mantém,
+  com as mesmas datas e autoria, inscrições, acompanhamentos, medidas, objetivos, apoios, registos, avaliações e
+  relatórios. Nada se une sem confirmação, e duas inscrições com história na mesma turma não se misturam: recusa-se.
+
+### Alterado
+
+- Restaurar uma cópia de segurança anterior a uma união encontra o aluno que ficou, em vez de recriar o outro.
+
 ## [0.272.0] — 2026-12-14
 
 > **Trazer alunos de uma turma anterior.** Numa turma normal ainda sem alunos, o professor escolhe uma turma sua de
