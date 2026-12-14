@@ -97,6 +97,7 @@ class BuildImportPlan
         private readonly BuildLessonRemindersPlan $lessonRemindersPlan,
         private readonly BuildResultsAnalysisNotesPlan $resultsAnalysisNotesPlan,
         private readonly BuildInstrumentStudentCommentsPlan $instrumentStudentCommentsPlan,
+        private readonly BuildAdaptationExceptionsPlan $adaptationExceptionsPlan,
         private readonly BuildClassNotebookEntriesPlan $classNotebookEntriesPlan,
         private readonly BuildTimetableActivitiesPlan $timetableActivitiesPlan,
         private readonly BuildTimetableActivitySessionsPlan $timetableActivitySessionsPlan,
@@ -279,6 +280,17 @@ class BuildImportPlan
             $enrollmentsByUlid,
         );
 
+        // Schema v51 (EE06) — the exceptions to the application of an adaptation: needs the
+        // instruments, the enrolments and the measures, of the classes and of the accompaniments.
+        $adaptationExceptions = $this->adaptationExceptionsPlan->build(
+            $canonical['assessment_adaptation_exceptions'] ?? [],
+            $destination,
+            $actor,
+            $instrumentsByUlid,
+            $enrollmentsByUlid,
+            collect([...$records['rows']['interventions'], ...$accompaniments['rows']['accompaniment_measures']])->keyBy('ulid'),
+        );
+
         $lessons = $this->lessonsPlan->build(
             $canonical['class_groups'] ?? [],
             $canonical['class_group_memberships'] ?? [],
@@ -397,6 +409,7 @@ class BuildImportPlan
             $lessonReminders['rows'],
             $resultsAnalysisNotes['rows'],
             $instrumentStudentComments['rows'],
+            $adaptationExceptions['rows'],
             $classNotebookEntries['rows'],
             $accompaniments['rows'],
             $timetableActivities['rows'],

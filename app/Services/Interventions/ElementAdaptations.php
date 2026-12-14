@@ -27,6 +27,7 @@ final class ElementAdaptations
         private readonly Entitlements $entitlements,
         private readonly AssessmentAdaptations $adaptations,
         private readonly ElementCollaboration $collaboration,
+        private readonly AdaptationExceptions $exceptions,
     ) {}
 
     /**
@@ -42,7 +43,12 @@ final class ElementAdaptations
 
         $reading = $this->adaptations->forElement($class, $on, $withHow);
 
-        if ($reading['count'] === 0 && $reading['class_wide'] === []) {
+        // As exceções são do elemento tal como está gravado: com outra data no formulário, calam-se.
+        $exceptions = $instrument !== null && $instrument->applied_on->isSameDay($on)
+            ? $this->exceptions->forElement($instrument, $reading['students'], $viewer)
+            : null;
+
+        if ($reading['count'] === 0 && $reading['class_wide'] === [] && ($exceptions['records'] ?? []) === []) {
             return null;
         }
 
@@ -70,6 +76,7 @@ final class ElementAdaptations
                 'students' => $students,
                 'class_wide' => $reading['class_wide'],
                 'by_adaptation' => $reading['by_adaptation'],
+                ...($exceptions === null || $exceptions['records'] === [] ? [] : ['exceptions' => $exceptions]),
             ],
             'markers' => $markers,
         ];

@@ -4,6 +4,7 @@ namespace App\Services\Interventions;
 
 use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
+use App\Models\EvaluationAdaptationCode;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\Intervention;
@@ -56,8 +57,8 @@ use Illuminate\Support\Str;
  * só `forElement()` o lê, quando lho pedem, para os professores da turma, dentro da
  * aplicação. Nenhuma das outras leituras desta classe o devolve.
  *
- * @phpstan-type AdaptationEntry array{label: string, reference: string|null, curricular: bool, how: list<string>}
- * @phpstan-type AdaptationRow array{number: int|null, name: string, adaptations: list<string>, entries: list<AdaptationEntry>, enrollment_id: int, student_id: int, student_ulid: string}
+ * @phpstan-type AdaptationEntry array{label: string, reference: string|null, curricular: bool, how: list<string>, sources: non-empty-list<array{id: int, ulid: string, code: string}>}
+ * @phpstan-type AdaptationRow array{number: int|null, name: string, adaptations: list<string>, entries: list<AdaptationEntry>, enrollment_id: int, enrollment_ulid: string, student_id: int, student_ulid: string}
  */
 class AssessmentAdaptations
 {
@@ -121,7 +122,7 @@ class AssessmentAdaptations
     ): array {
         [$byEnrollment, $classWide] = $this->collect($class, $on, $respectReportFlag, $elementDated);
         $students = array_map(function (array $row): array {
-            unset($row['entries']);
+            unset($row['entries'], $row['enrollment_ulid']);
 
             return $row;
         }, $this->rows($class, $byEnrollment, $elementDated ? $on : null));
@@ -316,6 +317,7 @@ class AssessmentAdaptations
                 'adaptations' => $designations,
                 'entries' => array_map(fn (string $designation): array => $entries[$designation], $designations),
                 'enrollment_id' => (int) $enrollment->id,
+                'enrollment_ulid' => $enrollment->ulid,
                 'student_id' => (int) $enrollment->student_id,
                 'student_ulid' => (string) $enrollment->student->ulid,
             ];
@@ -515,6 +517,7 @@ class AssessmentAdaptations
         foreach ($entries as $entry) {
             $key = MeasureReferences::text($entry);
             $entry['how'] = array_values(array_unique([...($into[$key]['how'] ?? []), ...$entry['how']]));
+            $entry['sources'] = [...($into[$key]['sources'] ?? []), ...$entry['sources']];
             $into[$key] = $entry;
         }
 
@@ -543,7 +546,7 @@ class AssessmentAdaptations
 
         if ($intervention->evaluation_adaptation_code !== null) {
             $row = MeasureReferences::forAdaptation($framework, $intervention->evaluation_adaptation_code);
-            $entries[] = ['label' => $row['label'], 'reference' => $row['reference'], 'curricular' => false, 'how' => []];
+            $entries[] = ['label' => $row['label'], 'reference' => $row['reference'], 'curricular' => false, 'how' => [], 'sources' => [$this->source($intervention, $intervention->evaluation_adaptation_code)]];
         }
 
         $codes = $intervention->supportMeasures->pluck('support_measure_code')->all();
@@ -557,11 +560,32 @@ class AssessmentAdaptations
         foreach (array_unique($codes, SORT_REGULAR) as $code) {
             if (in_array($code, self::ADAPTATION_MEASURES, true)) {
                 $row = MeasureReferences::forMeasure($framework, $code);
-                $entries[] = ['label' => $row['label'], 'reference' => $row['reference'], 'curricular' => true, 'how' => $assessment === null ? [] : [$assessment]];
+                $entries[] = ['label' => $row['label'], 'reference' => $row['reference'], 'curricular' => true, 'how' => $assessment === null ? [] : [$assessment], 'sources' => [$this->source($intervention, $code)]];
             }
         }
 
         return $entries;
+    }
+
+    /**
+     * De que medida e de que código do catálogo vem uma linha: a identidade de uma adaptação
+     * para lhe registar uma exceção.
+     *
+     * @return array{id: int, ulid: string, code: string}
+     */
+    protected function source(Intervention $intervention, EvaluationAdaptationCode|SupportMeasureCode $code): array
+    {
+        return ['id' => (int) $intervention->getKey(), 'ulid' => $intervention->ulid, 'code' => $code->value];
+    }
+
+    /**
+     * A designação de um código de adaptação, na redação dada.
+     */
+    public function labelOf(InterventionLegalFramework $framework, string $code): string
+    {
+        $adaptation = EvaluationAdaptationCode::tryFrom($code);
+
+        return $adaptation !== null ? $framework->adaptationLabel($adaptation) : $framework->measureLabel(SupportMeasureCode::from($code));
     }
 
     protected function frameworkFor(SchoolClass $class, Intervention $intervention): InterventionLegalFramework

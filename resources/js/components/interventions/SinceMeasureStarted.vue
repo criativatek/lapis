@@ -10,7 +10,7 @@ import { dayLabel } from '@/lib/assessmentAdaptations';
  *
  * Os resultados são da turma: o servidor só os manda a quem a leciona.
  */
-type Result = { name: string | null; value: string | null; band: string | null; status_label: string | null };
+type Result = { name: string | null; value: string | null; band: string | null; status_label: string | null; exceptions?: { outcome_label: string; note: string | null }[] };
 
 type Element = { title: string; applied_on: string; href: string; class_label: string | null; provisional: boolean; results: Result[] };
 
@@ -112,6 +112,9 @@ onBeforeUnmount(() => controller?.abort());
                             <span class="min-w-0 tabular-nums">
                                 <span v-for="(result, index) in element.results" :key="index" class="block">
                                     <template v-if="result.name">{{ result.name }}: </template>{{ resultLabel(result) }}
+                                    <span v-for="(exception, position) in result.exceptions ?? []" :key="position" class="block text-xs break-words text-muted-foreground" data-testid="since-exception">
+                                        Adaptação: {{ exception.outcome_label.toLowerCase() }}<template v-if="exception.note"> — {{ exception.note }}</template>
+                                    </span>
                                 </span>
                                 <span v-if="element.provisional" class="block text-xs text-muted-foreground">provisório</span>
                             </span>

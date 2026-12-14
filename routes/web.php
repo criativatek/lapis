@@ -20,6 +20,7 @@ use App\Http\Controllers\AccompanimentTermsController;
 use App\Http\Controllers\AccumulatedBreakdownController;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\ActivitySessionController;
+use App\Http\Controllers\AdaptationExceptionController;
 use App\Http\Controllers\AssessmentAnalysisController;
 use App\Http\Controllers\AssessmentAnalysisDocumentController;
 use App\Http\Controllers\AssessmentController;
@@ -1078,6 +1079,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('instruments/{instrument}/items/notes', [InstrumentController::class, 'updateItemNotes'])->name('instruments.items.notes');
         // O comentário privado sobre UM aluno neste elemento («Por aluno»); corpo vazio apaga.
         Route::put('instruments/{instrument}/students/{enrollment}/comment', [InstrumentStudentCommentController::class, 'update'])->name('instruments.students.comment');
+        // A exceção à aplicação de uma adaptação, para UM aluno; sem `outcome` retira-se.
+        Route::put('instruments/{instrument}/students/{enrollment}/adaptation-exception', [AdaptationExceptionController::class, 'update'])->name('instruments.students.adaptation-exception');
         Route::post('instruments/{instrument}/domains', [InstrumentController::class, 'assignDomains'])->name('instruments.domains.assign');
         // Saving and finishing are different acts: the grid's "Guardar" never
         // closes a correction, and closing one is its own explicit decision.

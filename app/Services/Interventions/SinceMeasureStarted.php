@@ -42,6 +42,7 @@ final class SinceMeasureStarted
         private readonly BuildResultsAnalysis $results,
         private readonly SupportStudentSlice $sessions,
         private readonly Entitlements $entitlements,
+        private readonly AdaptationExceptions $exceptions,
     ) {}
 
     /**
@@ -131,8 +132,11 @@ final class SinceMeasureStarted
         usort($found, fn (array $a, array $b): int => [$b[0]->applied_on, $b[0]->getKey()] <=> [$a[0]->applied_on, $a[0]->getKey()]);
 
         $rows = [];
+        $shown = array_slice($found, 0, self::MAX_ELEMENTS);
+        // Só dos elementos cujos resultados quem lê já pode ler. Sem registo não se diz nada.
+        $exceptions = $this->exceptions->forMeasure($intervention, array_map(fn (array $row): int => (int) $row[0]->getKey(), $shown));
 
-        foreach (array_slice($found, 0, self::MAX_ELEMENTS) as [$element, $class, $enrollments]) {
+        foreach ($shown as [$element, $class, $enrollments]) {
             $element->setRelation('schoolClass', $class);
             $cells = $this->results->officialCells($element)['students'];
 
@@ -147,6 +151,7 @@ final class SinceMeasureStarted
                     'value' => $cells[$enrollment->getKey()]['global']['value'] ?? null,
                     'band' => $cells[$enrollment->getKey()]['global']['band']['label'] ?? null,
                     'status_label' => $cells[$enrollment->getKey()]['status_label'] ?? null,
+                    'exceptions' => $exceptions[(int) $element->getKey()][(int) $enrollment->getKey()] ?? [],
                 ], $enrollments),
             ];
         }

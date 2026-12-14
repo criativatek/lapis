@@ -163,8 +163,8 @@ class SynthesisPortabilityTest extends TestCase
     {
         $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
 
-        $this->assertSame(50, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(50, $backup['schema_version']);
+        $this->assertSame(51, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(51, $backup['schema_version']);
         $this->assertContains('accompaniment_syntheses', $backup['capabilities']);
         $this->assertCount(2, $backup['accompaniment_syntheses']);
 

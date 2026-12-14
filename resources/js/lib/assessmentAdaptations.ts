@@ -33,7 +33,36 @@ export type AssessmentAdaptations = {
     by_adaptation: AdaptationGroup[];
     /** A folha de preparação; só num elemento já gravado. */
     sheet_href?: string;
+    exceptions?: AdaptationExceptions;
 };
+
+/**
+ * Uma adaptação de um aluno neste elemento e, só quando o professor a registou, a exceção à
+ * aplicação. `exception: null` quer dizer «sem registo», nunca «foi aplicada».
+ */
+export type AdaptationExceptionRecord = {
+    enrollment_ulid: string;
+    number: number | null;
+    name: string;
+    label: string;
+    measure: string;
+    code: string;
+    /** A medida ainda está em vigor à data do elemento. */
+    in_force: boolean;
+    exception: { outcome: string; outcome_label: string; note: string | null; lock_version: number } | null;
+};
+
+export type AdaptationExceptions = {
+    element: string;
+    can_write: boolean;
+    /** Só a partir do dia do elemento. */
+    can_add: boolean;
+    records: AdaptationExceptionRecord[];
+};
+
+export function exceptionKey(record: Pick<AdaptationExceptionRecord, 'enrollment_ulid' | 'measure' | 'code'>): string {
+    return `${record.enrollment_ulid}:${record.measure}:${record.code}`;
+}
 
 /** O marcador de uma linha da grelha: as adaptações desse aluno à data do elemento. */
 export type MarkerAdaptation = { label: string; reference: string | null; how: string[] };
@@ -51,6 +80,10 @@ export function studentLabel(student: { number: number | null; name: string }): 
 
 export function adaptationsHeadline({ count, class_wide: classWide, on }: Pick<AssessmentAdaptations, 'count' | 'class_wide' | 'on'>): string {
     const when = on ? ` em vigor a ${dayLabel(on)}` : '';
+
+    if (count === 0 && classWide.length === 0) {
+        return 'Exceções registadas à aplicação de adaptações';
+    }
 
     if (count === 0) {
         return `Esta turma tem adaptações à avaliação para toda a turma${when}`;

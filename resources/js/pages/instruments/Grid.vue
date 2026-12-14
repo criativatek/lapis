@@ -2083,6 +2083,8 @@ function revertCancellation(): void {
                                     v-if="!adaptationMarkersHidden && student.adaptations && student.adaptations.length > 0"
                                     :student-name="student.name"
                                     :adaptations="student.adaptations"
+                                    :enrollment-ulid="student.enrollment_ulid"
+                                    :exceptions="assessmentAdaptations?.exceptions"
                                 />
                                 <StudentCommentButton
                                     v-if="student.enrollment_ulid"
