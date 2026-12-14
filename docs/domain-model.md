@@ -1576,8 +1576,8 @@ códigos, datas, enquadramento e decisões).
 
 Primeira versão funcional dos **objetivos individuais** (contributo 1 de docentes, decisão 3).
 Um objetivo é de **um aluno**, na organização, e nasce ancorado no acompanhamento **vigente**
-de quem o cria — com a autoria preservada para sempre. Não há segunda biblioteca, nem gráficos,
-nem pontuações: a leitura da evolução vem depois; os dados ficam prontos agora.
+de quem o cria — com a autoria preservada para sempre. Não há segunda biblioteca nem pontuações; a
+leitura ao longo do tempo está em «Ao longo do tempo», abaixo.
 
 | Tabela / coluna | Notas |
 |---|---|
@@ -1609,6 +1609,23 @@ vigente) e torna os objetivos ancorados nele história. A partilha é a regra ma
 D7: **um** interruptor por objetivo, que abre a descrição, a área, o prazo, o estado e as estratégias
 — e nada das observações nem das revisões.
 
+**Ao longo do tempo** (EE11; 0.270.0; `GoalTimeline`, `goalTimeline.ts`; sem esquema novo). Na página do
+objetivo, a quem o lê por inteiro e a partir de **três observações** mostradas: uma linha por observação, da mais
+antiga para a mais recente, com as três leituras em colunas; uma leitura não registada diz-se como tal. Nos
+indicadores **numéricos** há também um gráfico: pontos nas datas reais, o alvo a tracejado e o eixo a começar em
+zero. Os pontos **nunca se unem** e nada se calcula — nem média, nem tendência, nem progresso; um intervalo sem
+observações fica vazio, porque não se sabe se o valor se manteve. A tabela diz o mesmo que o gráfico.
+
+- **Objetivo continuado** (§10.19): a vista junta o objetivo **imediatamente anterior**, separado pela data de início
+  do novo. Só chega a quem já lia **os dois** por inteiro (`StudentGoalReader::previousInTime`, pelas regras
+  `GOALS_ACTIVE` e `GOALS_HISTORY_DETAIL`); de outro autor não chega, mesmo partilhado, e nada o assinala além da
+  ligação que já existia. Sem notas nem autores: leem-se na página desse objetivo. Partilham o gráfico só se tiverem
+  o mesmo tipo de indicador **e** a mesma unidade; cada alvo vale só no tempo do seu objetivo.
+- **Ficha do aluno:** os objetivos ativos agrupam-se por área, por ordem alfabética («Outra» e os sem área no fim), cada
+  um com a **última** observação. Nenhuma área tem contagem nem pontuação.
+- **Fora daqui:** não se cruza com medidas nem com classificações, não compara alunos e não tem ecrã próprio. Quem só
+  leciona a turma não recebe observações, mesmo de um objetivo partilhado.
+
 **Medidas que suportam um objetivo** (EE06, parte 1; 0.264.0; `intervention_student_goals`, pivô puro;
 `MeasureGoalLinks`). Uma medida do acompanhamento pode indicar os objetivos do seu aluno que serve; uma
 medida da turma, os dos alunos que **nomeia** (aluno ou grupo — nunca uma medida para toda a turma). É
@@ -1631,7 +1648,7 @@ Escolher **copia** o texto para a descrição; nunca há ligação.
 **Interface.** Separador «Objetivos» na área (lista dos objetivos ativos dos alunos que acompanho, com
 filtros por aluno e estado, sem contagens), secção «Objetivos» na ficha do aluno acompanhado (observação
 em **dois toques**: um nível e «Registar»; nota e outro dia em «Mais»), página do objetivo (observações
-por ordem cronológica, revisões, estado) e formulário **progressivo** (a descrição primeiro; «Mais
+ao longo do tempo, revisões, estado) e formulário **progressivo** (a descrição primeiro; «Mais
 detalhes» abre o resto). Títulos de página genéricos. Na «Visão geral», «Prazos» inclui os objetivos em
 curso com o prazo nos próximos 30 dias ou já passado (uma consulta, constante no número de alunos).
 

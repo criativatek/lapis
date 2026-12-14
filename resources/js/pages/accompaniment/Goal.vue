@@ -4,6 +4,7 @@ import { ExternalLink } from '@lucide/vue';
 import { computed } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import GoalObservationQuickAdd from '@/components/accompaniment/GoalObservationQuickAdd.vue';
+import GoalTimeline from '@/components/accompaniment/GoalTimeline.vue';
 import InputError from '@/components/InputError.vue';
 import MeasureReferenceLine from '@/components/interventions/MeasureReferenceLine.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -12,13 +13,14 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
+import type { PreviousInTime } from '@/lib/goalTimeline';
 import { safeResourceUrl } from '@/lib/pedagogicalResources';
 import { goalTitle, observationSummary, shortDate } from '@/lib/studentGoals';
 import type { Option, StudentGoal } from '@/lib/studentGoals';
 
 /**
  * Um objetivo individual (E13, EE10, EE11): o que se pretende, o indicador, as observações
- * por ordem cronológica (sem gráficos nem pontuações), as revisões e o estado.
+ * ao longo do tempo (GoalTimeline: só o registado, sem pontuações), as revisões e o estado.
  *
  * NADA É AUTOMÁTICO: uma observação não muda o estado, um prazo passado não muda o estado,
  * e uma revisão — mesmo «concluir» — regista a decisão sem mudar o estado. Mudar o estado
@@ -45,6 +47,8 @@ export type Props = {
         continued_in: { ulid: string; href: string } | null;
         can_continue: boolean;
     };
+    /** O objetivo anterior, para «Ao longo do tempo»: nulo se não há ou se quem lê não o lê por inteiro. */
+    previousInTime?: PreviousInTime | null;
 };
 
 const props = defineProps<Props>();
@@ -209,6 +213,8 @@ useUnsavedForm(reviewForm, { label: 'Revisão do objetivo', submit: review });
                 </div>
             </dl>
         </section>
+
+        <GoalTimeline v-if="goal.full" :goal="goal" :previous="previousInTime ?? null" />
 
         <section v-if="goal.full" class="space-y-3 pt-2" aria-labelledby="goal-observations-title" data-testid="goal-observations-section">
             <h2 id="goal-observations-title" class="text-sm font-semibold">Observações</h2>

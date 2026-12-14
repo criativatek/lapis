@@ -148,6 +148,8 @@ class StudentGoalController extends Controller
             'area' => $this->area($user),
             // Continuidade (§10.19): de onde veio, onde continua, e se se pode continuar.
             'continuity' => $this->continuityOf($studentGoal, $user),
+            // «Ao longo do tempo» (EE11): o objetivo anterior, só a quem já o lê por inteiro.
+            'previousInTime' => $this->reader->previousInTime($studentGoal, $user),
         ]);
     }
 

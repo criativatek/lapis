@@ -25,6 +25,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.270.0] — 2026-12-14
+
+> **Evolução por objetivo.** Sem migração e sem dados novos; o esquema de exportação não muda.
+
+### Acrescentado
+
+- **Na página de um objetivo, «Ao longo do tempo»**, a partir de três observações: uma linha por observação, por ordem de
+  data, com o indicador, a autonomia e o desempenho em colunas separadas.
+- **Gráfico, só em indicadores numéricos** (frequência, percentagem, duração): pontos nas datas reais e o alvo, se
+  existir. Os pontos não se unem e não se calcula nenhuma média nem tendência; um intervalo sem observações fica vazio.
+- **Objetivos continuados:** a mesma vista mostra também o objetivo anterior, separado pela data em que o novo começou,
+  quando quem o consulta já o podia ler por inteiro. Indicadores diferentes têm gráficos separados.
+
+### Alterado
+
+- **Na ficha do aluno,** os objetivos aparecem agrupados por área, cada um com a última observação. As restantes estão na
+  página do objetivo.
+
+Os professores da turma que não acompanham o aluno continuam a não receber observações, mesmo num objetivo partilhado.
+
 ## [0.269.0] — 2026-12-14
 
 > **Relatórios que separam o previsto, a aplicação e a apreciação**, e que dizem de que dia são os dados. Sem migrações;
