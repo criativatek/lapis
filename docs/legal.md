@@ -670,8 +670,9 @@ Termos, a Política, o Acordo e a lista de subcontratantes são byte a byte os d
 
 **Sem anúncio prévio — decisão.** A versão vale no próprio dia em que é publicada, como a do fornecedor de IA e a
 das condições comerciais, e não com os 7 dias de antecedência do serviço letivo e do segundo prestador. A razão: a
-versão descreve uma funcionalidade **nova e facultativa** que só trata dados de quem a usa por iniciativa própria
-(um convite enviado e aceite). Na data nada muda para quem não a usa, e quem a usa encontra os textos e a faixa já em
+versão descreve uma funcionalidade **nova e facultativa**, que só trata dados quando um utilizador a usa por
+iniciativa própria: os seus, o endereço que escreve para convidar (cifrado, e apagado quando o convite termina) e o
+que escrever sobre um aluno, pelo qual responde nos termos descritos. Na data nada muda para quem não a usa, e quem a usa encontra os textos já em
 vigor no primeiro momento em que a pode usar — a informação chega antes de qualquer tratamento que lhe diga
 respeito. Nenhum tratamento existente passa a ter outro alcance. A data define-se no mesmo momento em que se liga a
 funcionalidade (`LAPIS_PERSONAL_COLLABORATION_ENABLED`), nunca depois
