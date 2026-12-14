@@ -193,6 +193,27 @@ class ClassDomainReassociationTest extends TestCase
     }
 
     #[Test]
+    public function a_domain_from_another_profile_says_which_profile_and_version_it_came_from_and_falls_back_to_the_plain_note(): void
+    {
+        $profile = $this->inTenant(fn (): string => $this->percentageVersion->profile->name);
+        $expected = $profile.', versão '.$this->percentageVersion->version_number.' · fora do cálculo atual';
+
+        $state = $this->inTenant(fn (): array => $this->service()->state($this->klass()));
+        foreach ($state['sources'] as $source) {
+            $this->assertSame($expected, $source['note']);
+            $this->assertSame($this->percentageVersion->version_number, $source['last_version_number']);
+        }
+
+        // Sem registo de migração (uma troca direta): a nota genérica de sempre.
+        DB::table('class_profile_migrations')->delete();
+        $state = $this->inTenant(fn (): array => $this->service()->state($this->klass()));
+        foreach ($state['sources'] as $source) {
+            $this->assertSame('fora do cálculo atual', $source['note']);
+            $this->assertNull($source['last_version_number']);
+        }
+    }
+
+    #[Test]
     public function the_preview_writes_nothing_and_shows_the_open_proposals_coming_back_to_count(): void
     {
         $before = ['allocations' => $this->allocationsOf(), 'counts' => $this->counts(), 'untouched' => $this->untouched(), 'frozen' => $this->frozenClassifications(), 'classifications' => DB::table('classifications')->orderBy('id')->get()->all()];

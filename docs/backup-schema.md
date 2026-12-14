@@ -388,7 +388,7 @@ plataforma — esta fatia também nunca escreve:
   restaurada
 - Chamadas a IA — não existem em nenhum ponto deste pipeline
 - Os registos de migração de perfil (`class_profile_migrations`) e de reassociação
-  dos elementos aos domínios (`class_domain_reassociations`, 0.259.0): auditoria da
+  dos elementos aos domínios (`class_domain_reassociations`, 0.258.0): auditoria da
   turma na organização, não dado pedagógico do professor. Não são exportados nem
   importados, e não mudaram a versão do esquema; as alocações dos elementos
   (`item_domain_allocations`) viajam já no estado em que ficaram.

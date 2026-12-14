@@ -25,7 +25,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
-## [0.259.0] — 2026-12-14
+## [0.258.0] — 2026-12-14
 
 > **Fecho da E10 — associar os elementos de avaliação aos domínios do perfil atual.** Uma migração aditiva
 > (`2027_01_28_000100`) cria a tabela `class_domain_reassociations`, vazia, onde fica o registo de cada associação. Esta

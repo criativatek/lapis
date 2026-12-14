@@ -906,7 +906,7 @@ questões de 5.4:
   (9.5) muda o perfil. Um perfil de outra disciplina usa outros domínios: a
   página avisa que os elementos da turma deixam de contar até serem associados
   aos novos domínios; nada é apagado e voltar ao perfil anterior repõe-nos.
-- **Associar os elementos aos domínios do perfil atual (0.259.0).** *Aplicado*
+- **Associar os elementos aos domínios do perfil atual (0.258.0).** *Aplicado*
   sobre os mecanismos existentes: uma página da turma, com a mesma permissão de
   aplicar uma versão (9.5), diz a que domínio atual passa cada domínio que saiu
   do cálculo e mostra, antes de confirmar, o impacto nas propostas em aberto por
@@ -920,7 +920,7 @@ questões de 5.4:
   guardadas e as decisões confirmadas ou publicadas não se tocam (3.4, 9.6). Um
   domínio deixado sem destino continua fora do cálculo, como estava. Uma
   sugestão por nome igual é só isso, nunca uma decisão.
-- **Domínios novos, alterados, removidos e inalterados (0.259.0).** *Aplicado* na
+- **Domínios novos, alterados, removidos e inalterados (0.258.0).** *Aplicado* na
   pré-visualização da migração de perfil: um domínio só do destino é «novo», um só
   da origem é «removido», nos dois com peso diferente é «alterado» e com o mesmo
   peso é «inalterado». Na página de associação, os de origem são sempre
@@ -933,7 +933,7 @@ questões de 5.4:
   modelo — *resolvida:* decidido em 9.5 (o professor titular).
 - ~~Domínios alterados ou eliminados:~~ como se preservam e como se apresentam as
   pontuações que deles dependem — *resolvida:* decidido em 9.6 e aplicado (0.256.0
-  e 0.259.0, ver 5.3): as pontuações ficam guardadas e fora do cálculo atual, e a
+  e 0.258.0, ver 5.3): as pontuações ficam guardadas e fora do cálculo atual, e a
   associação aos domínios do perfil atual faz-se de uma só vez, com impacto.
 - ~~Articulação com a consolidação histórica~~ (pergunta aberta em 3.8) —
   *resolvida:* os momentos consolidados nunca se recalculam (3.4, 9.6); a
