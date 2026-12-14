@@ -16,6 +16,28 @@ Cada secção separa três coisas, e a separação é para manter:
 
 ---
 
+## 0. Fase do produto — Decidido
+
+O Lapispro ainda não entrou em fase de lançamento comercial. Está publicamente
+acessível e tem alguns utilizadores reais, mas nunca foi alvo de promoção ou
+divulgação comercial, deliberadamente: o objetivo é continuar a desenvolver,
+validar e otimizar com tranquilidade, com um grupo relativamente restrito de
+utilizadores. Consequências para as decisões seguintes:
+
+1. Os números de adesão, utilização e retenção não são indicadores de desempenho comercial.
+2. Pouca utilização de uma funcionalidade não é, por si só, argumento para a considerar dispensável nem para parar o seu desenvolvimento.
+3. A ausência de procura comprovada não é ausência de necessidade.
+4. Os indicadores de utilização servem para detetar dificuldades concretas de usabilidade, não para determinar as prioridades estratégicas nesta fase.
+5. Os contributos qualitativos de professores e beta testers são particularmente relevantes.
+6. A ausência de utilização institucional significativa não invalida as funcionalidades institucionais previstas.
+7. Esta é uma fase de construção, maturação, validação e otimização, anterior ao lançamento comercial.
+
+Não é desenvolvimento indiscriminado: continuam a valer a utilidade pedagógica,
+a simplicidade, a coerência funcional, a produtividade dos professores e a
+redução da burocracia.
+
+---
+
 ## 1. Modelos pessoal e institucional, Educação Especial e inclusão
 
 **Aprovado a 2026-12-02**, na sequência da reflexão funcional e estrutural sobre
