@@ -1023,9 +1023,11 @@ Os documentos gerados na hora (grelha de um elemento, Pauta como documento,
 Mapa de Medidas, Análise da Avaliação, pacote de reunião) **não ficam
 guardados**: são produzidos a partir do estado do momento.
 
-Dívida conhecida: `Report::isIntact()` devolve falso para todos os relatórios
-finalizados em MySQL, porque a base reordena as chaves do JSON assinado. Não
-serve hoje para detetar adulteração (ver [status.md](status.md)).
+O hash de um relatório finalizado calcula-se sobre uma **forma canónica** do
+documento (`App\Support\Hashing\CanonicalPayload`: chaves ordenadas), porque o
+MySQL reordena as chaves de uma coluna JSON. `Report::isIntact()` não depende por
+isso da ordem em que a base as devolve, e os hashes anteriores à 0.117.0 foram
+recalculados pela migração `2026_09_30_000100`.
 
 **Síntese de passagem de testemunho** (E15-6; [reports-class-documents.md](reports-class-documents.md),
 «Síntese de passagem de testemunho»). Um documento da turma para quem a vai assumir, **no motor de relatórios

@@ -25,6 +25,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.263.0] — 2026-12-14
+
+> **Defeitos confirmados:** as retificações lidas como tal, e um Painel com menos consultas. Sem migrações e sem
+> alterações ao esquema de exportação (v49).
+
+### Corrigido
+
+- **Painel, «Arrumado hoje»:** uma classificação retificada deixa de aparecer como publicada. Tem a sua própria linha
+  («1 classificação retificada»), com a hora da retificação, e só para quem a fez: a retificação feita por outra pessoa
+  não é trabalho do dia do professor.
+- **«Retificações», tabela de um período:** a data diz o ato, «Publicada em» ou «Retificada em».
+- **«Enquanto esteve ausente»:** uma retificação conta-se só em «Retificadas». Contava-se também em «Confirmadas» e em
+  «Alteradas pelo professor», por nascer com os três carimbos do mesmo instante.
+
+### Alterado
+
+- **Painel mais leve:** o horário da semana lê-se de uma vez para todas as turmas, em vez de três consultas por turma.
+  Com 8 turmas, o Painel passa de 79 para 57 consultas (de 80 para 58 com a colaboração entre contas pessoais), e o
+  número deixa de crescer com as turmas. O que mostra não muda.
+- **Documentação:** o estado do projeto passa a refletir as áreas e os defeitos já resolvidos. A verificação de
+  integridade dos relatórios finalizados (`Report::isIntact()`), dada como defeituosa, está correta desde a 0.118.0:
+  confirmada em MySQL 8.0 e coberta por um teste novo.
+
 ## [0.262.0] — 2026-12-14
 
 > **Pedir colaboração a partir das medidas da turma**, e o momento dos pedidos a colegas. Migração
