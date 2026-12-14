@@ -25,6 +25,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.266.2] — 2026-12-14
+
+### Alterado
+
+- **Página de planos: «Sem renovação automática».** Fechada a condição Membro Fundador, o selo da página `/planos`
+  passa de «Cancela quando quiser» para «Sem renovação automática», que é o que as condições comerciais dizem: a
+  subscrição Pro é anual, paga por transferência, e não é renovada nem cobrada automaticamente.
+
 ## [0.265.0] — 2026-12-14
 
 > **Preparar e avaliar um elemento numa turma com adaptações diferentes** (EE06, parte 2). Só leituras do que já está
