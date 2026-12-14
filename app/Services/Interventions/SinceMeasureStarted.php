@@ -81,14 +81,19 @@ final class SinceMeasureStarted
         $intervention->loadMissing(['supportMeasures', 'accompaniment']);
         $student = $intervention->student()->firstOrFail();
 
-        $taught = $student->enrollments()
+        $taught = [];
+        $enrollments = $student->enrollments()
             ->where('status', EnrollmentStatus::Active)
             ->with(['schoolClass.subject', 'student.identity'])
-            ->get()
-            ->filter(fn (Enrollment $enrollment): bool => Gate::forUser($viewer)->allows('view', $enrollment->schoolClass))
-            ->map(fn (Enrollment $enrollment): array => [$enrollment->schoolClass, [$enrollment]])
-            ->values()
-            ->all();
+            ->get();
+
+        foreach ($enrollments as $enrollment) {
+            $class = $enrollment->schoolClass;
+
+            if ($class instanceof SchoolClass && Gate::forUser($viewer)->allows('view', $class)) {
+                $taught[] = [$class, [$enrollment]];
+            }
+        }
 
         return [
             'started_on' => $intervention->started_on->toDateString(),

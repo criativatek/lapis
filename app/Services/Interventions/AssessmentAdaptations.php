@@ -146,27 +146,25 @@ class AssessmentAdaptations
     {
         [$byEnrollment, $classWide] = $this->collect($class, $on, false, true, withHow: $withHow);
         $rows = $this->rows($class, $byEnrollment, $on);
-        $groups = [];
-        $open = function (string $key, array $entry) use (&$groups): void {
-            $groups[$key] ??= ['label' => $entry['label'], 'reference' => $entry['reference'], 'curricular' => $entry['curricular'], 'class_wide' => false, 'how' => [], 'students' => []];
-        };
-
-        foreach ($classWide as $key => $entry) {
-            $open($key, $entry);
-            $groups[$key]['class_wide'] = true;
-            $groups[$key]['how'] = $entry['how'];
-        }
+        $entries = $classWide;
+        $students = [];
 
         foreach ($rows as $row) {
             foreach ($row['entries'] as $entry) {
                 $key = MeasureReferences::text($entry);
-                $open($key, $entry);
-                $groups[$key]['students'][] = ['number' => $row['number'], 'name' => $row['name'], 'how' => $entry['how']];
+                $entries[$key] ??= $entry;
+                $students[$key][] = ['number' => $row['number'], 'name' => $row['name'], 'how' => $entry['how']];
             }
         }
 
-        $order = $this->sorted(array_map('strval', array_keys($groups)));
-        $sorted = array_map(fn (string $key): array => $groups[$key], $order);
+        $sorted = array_map(fn (string $key): array => [
+            'label' => $entries[$key]['label'],
+            'reference' => $entries[$key]['reference'],
+            'curricular' => $entries[$key]['curricular'],
+            'class_wide' => isset($classWide[$key]),
+            'how' => $classWide[$key]['how'] ?? [],
+            'students' => $students[$key] ?? [],
+        ], $this->sorted(array_map('strval', array_keys($entries))));
 
         return [
             'count' => count($rows),
@@ -554,13 +552,12 @@ class AssessmentAdaptations
             $codes[] = $intervention->support_measure_code;
         }
 
-        $how = null;
+        $assessment = $withHow ? CurricularAdaptationContent::assessmentFor($intervention) : null;
 
         foreach (array_unique($codes, SORT_REGULAR) as $code) {
             if (in_array($code, self::ADAPTATION_MEASURES, true)) {
                 $row = MeasureReferences::forMeasure($framework, $code);
-                $how ??= $withHow ? array_values(array_filter([CurricularAdaptationContent::assessmentFor($intervention)])) : [];
-                $entries[] = ['label' => $row['label'], 'reference' => $row['reference'], 'curricular' => true, 'how' => $how];
+                $entries[] = ['label' => $row['label'], 'reference' => $row['reference'], 'curricular' => true, 'how' => $assessment === null ? [] : [$assessment]];
             }
         }
 

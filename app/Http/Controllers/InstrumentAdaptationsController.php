@@ -71,8 +71,7 @@ class InstrumentAdaptationsController extends Controller
             ],
             'adaptations' => $withHow ? $groups : array_map($this->withoutHow(...), $groups),
             // Existe texto para juntar? A opção só se oferece quando serve para alguma coisa.
-            'has_how' => collect($groups)->contains(fn (array $group): bool => $group['how'] !== []
-                || collect($group['students'])->contains(fn (array $student): bool => $student['how'] !== [])),
+            'has_how' => array_filter($groups, fn (array $group): bool => [...$group['how'], ...array_merge(...array_column($group['students'], 'how'))] !== []) !== [],
             'with_how' => $withHow,
             'can_print' => Gate::allows('assess', $class),
         ]);
