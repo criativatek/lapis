@@ -6,6 +6,7 @@ import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue'
 import CollaborationRequestNotice from '@/components/accompaniment/CollaborationRequestNotice.vue';
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
 import DirectRequestPreview from '@/components/collaboration/DirectRequestPreview.vue';
+import PersonalCollaborationDataNotice from '@/components/collaboration/PersonalCollaborationDataNotice.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -74,6 +75,8 @@ export type Props = {
         student_proposal: string;
         student_label_max: number;
         colleagues_href: string;
+        /** A frase de minimização (`PersonalCollaboration::DATA_NOTICE`). */
+        data_notice: string;
         /** O dia de Lisboa: o envelope não pertence a nenhuma organização. */
         today: string;
     };
@@ -392,6 +395,7 @@ useUnsavedForm(form, { label: 'Pedido de colaboração', submit });
                 :due-on="form.due_on"
                 :moment-label="momentLabel"
             />
+            <PersonalCollaborationDataNotice v-if="colleague && toColleague" :text="colleague.data_notice" />
 
             <InputError :message="form.errors.intervention_ulid" />
             <InputError :message="form.errors.instrument_ulid" />

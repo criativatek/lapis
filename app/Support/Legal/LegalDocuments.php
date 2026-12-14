@@ -2,6 +2,7 @@
 
 namespace App\Support\Legal;
 
+use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Retention\RetentionPolicy;
 use Carbon\CarbonImmutable;
 
@@ -68,7 +69,7 @@ class LegalDocuments
 
     /**
      * A data de entrada em vigor dos Termos: a escrita à mão (`terms_effective_from`) ou, se for posterior, a da
-     * versão das condições comerciais (0.216.0) quando já está em vigor. O texto novo nunca aparece com a data
+     * versão das condições comerciais (0.216.0) ou a da colaboração entre contas (0.259.0), quando já estão em vigor. O texto novo nunca aparece com a data
      * antiga, e uma conta criada depois da data regista a versão nova (`CreateNewUser`, `IssueConsent`).
      */
     public static function termsEffectiveFrom(): string
@@ -76,6 +77,7 @@ class LegalDocuments
         return max(
             (string) config('lapis.legal.terms_effective_from'),
             PrivacyVersion::commercialTermsAt()?->toDateString() ?? '',
+            PrivacyVersion::personalCollaborationAt()?->toDateString() ?? '',
         );
     }
 
@@ -227,6 +229,41 @@ class LegalDocuments
     }
 
     /**
+     * A VERSÃO QUE DESCREVE A COLABORAÇÃO ENTRE CONTAS (0.259.0): os Termos, a Política e o Acordo descrevem a
+     * troca de pedidos de colaboração entre contas pessoais. Só com a sua data alcançada
+     * (`PrivacyVersion::personalCollaborationAt`); até lá os documentos ficam palavra por palavra como estavam.
+     */
+    private static function describesPersonalCollaboration(): bool
+    {
+        return PrivacyVersion::describesPersonalCollaboration();
+    }
+
+    /**
+     * A secção «Colaboração entre contas» da Política (0.259.0). Os prazos dos convites leem-se de onde a rotina
+     * os cumpre (`lapis.personal_collaboration`), como todos os outros prazos destes documentos.
+     *
+     * @return list<string>
+     */
+    private static function personalCollaborationParagraphs(): array
+    {
+        $limits = PersonalCollaboration::limits();
+
+        return [
+            'Um utilizador pode convidar outro utilizador do Lapispro a colaborar e, se o convite for aceite, os dois podem trocar pedidos de colaboração — pedidos, respostas e compromissos —, cada um a partir da sua conta pessoal. A relação existe só por iniciativa de ambos: de quem convida e de quem aceita. Nenhum dos dois passa a ter acesso às turmas, aos alunos, aos registos ou a qualquer outro conteúdo da conta do outro.',
+            'Convites: para convidar, indica o endereço de email da outra pessoa e, se quiser, uma linha curta de apresentação, ou cria um código que entrega por uma via sua. O endereço é guardado cifrado enquanto o convite aguarda resposta e apagado quando deixa de ser necessário; para fazer cumprir o intervalo antes de se repetir um convite ao mesmo endereço, fica apenas uma representação irreversível dele. A aplicação não diz a quem convida se o endereço corresponde a uma conta.',
+            'Dados de alunos num pedido: um pedido não tem de ser sobre um aluno. Quando é, pode conter uma identificação mínima do aluno, opcional, escrita por quem pede — a aplicação propõe as iniciais e a turma, que quem pede pode alterar, reduzir ou retirar —, e o texto do pedido: a finalidade, as observações e as estratégias já tentadas. É quem pede que escolhe o que escreve e o que envia, e quem responde que escolhe o que escreve na resposta. Nenhuma ficha, turma, classificação, registo ou ficheiro de qualquer das contas é transmitido.',
+            'Quem responde pelos dados comunicados: cada profissional é responsável pelos dados que comunica num pedido ou numa resposta e pela legitimidade dessa comunicação, nos termos das regras e instruções da organização escolar no âmbito da qual intervém, que, enquanto responsável pelo tratamento dos dados dos alunos, define as condições em que podem ser comunicados. Deve comunicar apenas os dados necessários, e apenas a profissionais autorizados a intervir no percurso educativo do aluno.',
+            'O nosso papel: a '.self::entity().' guarda o pedido e transmite-o entre as duas contas, por conta de quem o utiliza, aplicando minimização, isolamento e cifra: o texto dos pedidos e das respostas é guardado cifrado, fora da organização de cada um, e a aplicação só o mostra às duas partes. Quem recebe lê apenas o que lhe foi enviado. A aplicação não o mostra a mais ninguém — nem à administração de uma escola, nem à nossa equipa durante um acesso técnico a uma conta — e este conteúdo não é usado em funcionalidades de inteligência artificial, em pesquisas nem em emails.',
+            'Termo e bloqueio: qualquer das duas pessoas pode terminar a relação a qualquer momento, sem indicar motivo. Deixam de poder trocar pedidos novos, e os que existem ficam como história para as duas. Pode também bloquear outra pessoa — os convites dela deixam de lhe aparecer, sem aviso a quem convida — e desligar a receção de convites.',
+            'Avisos por email: pode receber um aviso por email quando tiver um convite, um pedido ou uma resposta à espera. O aviso diz apenas isso: não inclui o conteúdo do pedido, dados de alunos nem qualquer conteúdo pedagógico, e pode ser desligado. Só é enviado a contas existentes, com o endereço verificado.',
+            'Encerramento de uma conta: as relações dessa conta terminam, os convites que enviou ou aceitou e os bloqueios que fez ou de que foi alvo são eliminados, e nos pedidos é eliminado o texto que essa pessoa escreveu. Fica a sequência dos pedidos — tipo, datas e estados —, e a outra parte conserva o que ela própria escreveu, com a indicação «Conta encerrada» no lugar do nome.',
+            'Exportação: a exportação dos seus dados inclui os pedidos em que é parte — o que escreveu, o que lhe foi dirigido e a história dos eventos —, sem endereços de email. Restaurar essa exportação noutra conta não recria relações nem pedidos.',
+            'Conservação: um convite sem resposta expira ao fim de '.$limits['invitation_days'].' dias, e os convites que terminaram sem relação — expirados, recusados ou revogados — são eliminados por uma rotina diária '.$limits['purge_after_days'].' dias depois do fim da sua validade. O texto de um pedido conserva-se enquanto existir a conta de quem o escreveu.',
+            'Denúncia: se receber um convite ou um pedido que considere abusivo, pode denunciá-lo a partir da própria página. A denúncia chega ao nosso suporte como um pedido de suporte com o tipo e uma referência do convite ou do pedido — nunca o seu conteúdo — e com o que decidir escrever. O suporte não passa, por isso, a poder ler o convite ou o pedido.',
+        ];
+    }
+
+    /**
      * A Política de Privacidade em vigor — ou, com `$upcoming` e uma versão ANUNCIADA (serviço letivo ou segundo
      * prestador de IA), a versão que entra em vigor na data anunciada, marcada como pré-visualização. Fora do
      * anúncio, `$upcoming` é ignorado.
@@ -372,6 +409,16 @@ class LegalDocuments
                         'No âmbito da relação descrita no parágrafo anterior, a '.self::entity().' pode realizar acessos técnicos às contas quando necessário para prestar assistência, diagnosticar anomalias, fazer manutenção, proteger a segurança do serviço ou investigar incidentes — nos termos descritos na Política de Privacidade e no Acordo de Tratamento de Dados.',
                     ],
                 ],
+                ...(self::describesPersonalCollaboration() ? [[
+                    'heading' => 'Colaboração entre contas',
+                    'body' => [
+                        'O Lapispro permite que dois utilizadores, cada um a partir da sua conta pessoal, troquem pedidos de colaboração depois de um convite aceite. Destina-se à articulação entre profissionais legitimados a intervir no percurso educativo dos alunos, e não exige a adesão da escola ao Lapispro. O que cada conta pode fazer — convidar, iniciar, receber e responder — depende do plano da sua conta pessoal.',
+                        'Ao utilizá-la, é responsável pelos dados que comunica e pela legitimidade dessa comunicação, nos termos das regras e instruções da organização escolar no âmbito da qual intervém. Comunique apenas os dados necessários, e apenas a profissionais autorizados a intervir no percurso do aluno.',
+                        'Não deve usar esta funcionalidade para enviar convites ou pedidos não solicitados, repetidos ou alheios à atividade profissional, nem para obter dados a que não tenha direito.',
+                        'Pode terminar uma relação ou bloquear outra pessoa a qualquer momento, e denunciar uma utilização abusiva a partir da página do convite ou do pedido. Uma utilização contrária a estes Termos pode levar-nos a limitar o acesso da conta responsável a esta funcionalidade ou ao serviço.',
+                        'O que é guardado, quem o lê, o que acontece no encerramento de uma conta e os prazos de conservação estão descritos na secção «Colaboração entre contas» da Política de Privacidade.',
+                    ],
+                ]] : []),
                 [
                     'heading' => 'Disponibilidade e evolução',
                     'body' => [
@@ -534,6 +581,7 @@ class LegalDocuments
                         'Suporte, quando nos contacta através de '.self::contact('support_email').' ou do formulário de contacto do nosso site. A secção «Contactos e suporte» descreve este tratamento em detalhe.',
                         ...(self::describesUsageMetrics() ? ['Melhorar o serviço e oferecer apoio: perceber, através das métricas de utilização, que funcionalidades são usadas, onde a aplicação falha e quando pode ser útil oferecer ajuda. A secção «Métricas de utilização do serviço» descreve este tratamento em detalhe.'] : []),
                         ...(self::describesAiProvider() ? ['Apoio por inteligência artificial, quando o professor o pede: interpretar resultados já calculados, sugerir estratégias e aperfeiçoar a redação de textos. A secção «Inteligência artificial» descreve que informação é enviada, como é protegida e quem a trata.'] : []),
+                        ...(self::describesPersonalCollaboration() ? ['Colaboração entre contas, quando a utiliza: guardar e transmitir convites e pedidos de colaboração entre as contas envolvidas. A secção «Colaboração entre contas» descreve este tratamento.'] : []),
                         'Gestão do plano e da relação comercial, incluindo faturação quando aplicável.',
                         'Responder a pedidos de exportação ou de eliminação de dados, e a pedidos de autoridades quando a lei o imponha.',
                         'Não usamos os dados para publicidade, para criar perfis comerciais, nem para os vender ou ceder a terceiros. Não usamos dados de alunos para desenvolver ou treinar modelos.',
@@ -632,6 +680,10 @@ class LegalDocuments
                         'Pedidos relativos aos dados de um aluno devem ser dirigidos ao responsável pelo tratamento — o professor ou a escola, consoante o caso. Se nos chegar um pedido desses, encaminhamo-lo e prestamos a assistência que nos for pedida.',
                     ],
                 ],
+                ...(self::describesPersonalCollaboration() ? [[
+                    'heading' => 'Colaboração entre contas',
+                    'body' => self::personalCollaborationParagraphs(),
+                ]] : []),
                 [
                     'heading' => 'Inteligência artificial',
                     'body' => self::describesAiProvider() ? self::aiSectionWithProvider() : self::aiSectionBeforeProvider(),
@@ -648,6 +700,7 @@ class LegalDocuments
                         'Pedidos de suporte encerrados: o conteúdo completo — o que escreveu, as respostas e o seu nome e endereço de email — é conservado durante '.self::supportRetainedMonths().' meses a contar do encerramento. Findo esse prazo, uma rotina diária elimina as mensagens e coloca a nulo o nome, o endereço de email e o conteúdo do pedido; permanece apenas informação que não permite identificá-lo — a referência, o assunto escolhido da lista, o estado e as datas —, para sabermos quantos pedidos de cada tipo existiram. Se responder a um pedido já encerrado, ele reabre e a contagem só recomeça quando voltar a ser encerrado.',
                         ...(self::describesUsageMetrics() ? ['Métricas de utilização do serviço: os registos detalhados são eliminados por uma rotina que corre de hora a hora, ao fim de '.self::usageEventsDays().' dias, e as contagens diárias associadas a cada conta ao fim de '.self::usageRollupsDays().' dias. As de uma conta cujo encerramento é pedido são eliminadas no momento do pedido, e não voltam se o pedido for cancelado. A data em que a conta deu cada primeiro passo — primeira turma, primeiros alunos, primeiro registo — conserva-se durante '.self::usageRollupsDays().' dias; depois fica apenas a indicação de que o passo foi dado, sem data, enquanto a conta existir. Uma e outra são eliminadas com a oposição à recolha, com o pedido de encerramento ou com a conta.'] : []),
                         ...(self::describesAiUsageRecords() ? ['Registos de utilização da inteligência artificial (quem pediu, funcionalidade, modelo, tokens, momento e resultado, nunca o conteúdo): conservados durante '.self::aiUsageMonths().' meses de calendário, contando o mês em curso, e depois eliminados por uma rotina diária.'] : []),
+                        ...(self::describesPersonalCollaboration() ? ['Convites e pedidos da colaboração entre contas: os prazos estão na secção «Colaboração entre contas».'] : []),
                         'Registos técnicos do servidor: rotação automática de 14 dias.',
                         'Cópias de segurança da base de dados: rotação de 30 cópias diárias e 12 mensais. Um dado eliminado da aplicação pode subsistir numa cópia de segurança até essa cópia ser substituída pela rotação.',
                         ...(self::describesLessonService() ? [
@@ -771,6 +824,7 @@ class LegalDocuments
                 PrivacyVersion::lessonServiceAt()?->toDateString() ?? '',
                 PrivacyVersion::aiProviderAt()?->toDateString() ?? '',
                 PrivacyVersion::aiSecondProviderAt()?->toDateString() ?? '',
+                PrivacyVersion::personalCollaborationAt()?->toDateString() ?? '',
             ),
             'intro' => 'Quando são registados alunos no Lapispro, as finalidades desses dados são determinadas pelo responsável pelo tratamento, e o Lapispro trata-os por conta dele. Este documento descreve as condições dessa relação. É deliberadamente curto, porque um acordo que ninguém lê não protege ninguém.',
             'related' => [
@@ -806,6 +860,7 @@ class LegalDocuments
                             self::describesAiProvider() => 'O subcontratante de IA em utilização está identificado na lista de subcontratantes.',
                             default => 'Nesta data não está configurado qualquer fornecedor de IA e nenhum dado é transmitido por essa via.',
                         },
+                        ...(self::describesPersonalCollaboration() ? ['Quando a colaboração entre contas é utilizada, isso inclui ainda guardar e transmitir à conta de outro utilizador, por instrução de quem envia, o texto de um pedido de colaboração ou de uma resposta e, se quem pede a escrever, uma identificação mínima do aluno. É transmitido apenas o que quem envia escreveu; nenhum outro dado da conta é transmitido, e só as duas partes o leem. Cada profissional responde pela legitimidade dessa comunicação, nos termos das regras e instruções do responsável pelo tratamento. A secção «Colaboração entre contas» da Política de Privacidade descreve este tratamento e faz parte deste enquadramento.'] : []),
                         'Duração: enquanto a conta existir, e depois durante o período de recuperação previsto nos Termos.',
                         'Titulares dos dados: os alunos cujos dados sejam registados através da conta.',
                         'Categorias de dados: identificação do aluno (nome e, quando indicado, número de processo), eventualmente data de nascimento e fotografia, e dados pedagógicos — turmas e inscrições, classificações e resultados, instrumentos de avaliação, registos de acompanhamento, autoavaliações, estratégias e medidas, aulas e sumários, o resultado da ocorrência de cada aula, a indicação e descrição curta opcional de atividade letiva da turma fora da aula, assiduidade por aula (presente/falta), e relatórios.',
@@ -820,6 +875,7 @@ class LegalDocuments
                     'body' => [
                         'Os dados dos alunos são tratados apenas de acordo com as instruções recebidas através da conta, dadas em nome do responsável pelo tratamento. Essas instruções são, na prática, aquilo que é feito na aplicação e o que estes documentos preveem.',
                         'Não usamos os dados dos alunos para finalidades próprias, não os cruzamos com dados de outra organização, não os usamos para publicidade nem para criar perfis comerciais, e não os usamos para desenvolver ou treinar modelos de inteligência artificial.',
+                        ...(self::describesPersonalCollaboration() ? ['Enviar um pedido de colaboração ou uma resposta a outra conta é uma instrução para o transmitir a essa conta, e só a ela. Fora disso, não cruzamos os dados de uma conta com os de outra.'] : []),
                         'Se alguma vez formos obrigados por lei a tratar esses dados de outra forma, informamo-lo antes de o fazer, salvo se a própria lei o proibir.',
                     ],
                 ],

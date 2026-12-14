@@ -18,6 +18,7 @@ use App\Models\RecurringLessonSlot;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
+use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Collaboration\PersonalCollaborationNotice;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -186,6 +187,7 @@ class DirectCollaborationContextTest extends TestCase
         $this->assertSame(['Colega Pro Fictícia', 'Professora Base Fictícia'], array_column($props['colleague']['relationships'], 'name'));
         $this->assertSame('A. B. F. · 7.º B', $props['colleague']['student_proposal']);
         $this->assertSame('/colaboracao/colegas', parse_url($props['colleague']['colleagues_href'], PHP_URL_PATH));
+        $this->assertSame(PersonalCollaboration::DATA_NOTICE, $props['colleague']['data_notice']);
         // O contexto continua pré-preenchido como sempre: o tipo, o prazo e o momento do elemento.
         $this->assertSame('assessment_adaptations', $props['defaults']['kind']);
         $this->assertSame('2026-10-20', $props['defaults']['moment_on']);
@@ -487,6 +489,31 @@ class DirectCollaborationContextTest extends TestCase
         config(['lapis.personal_collaboration_enabled' => false]);
         $this->assertArrayNotHasKey('directCollaborationRequests', $this->props($this->pro, $evolution));
         $this->assertSame([], $this->props($this->pro, route('instruments.show', $this->instrument->ulid, false))['assessmentAdaptations']['students'][0]['collaboration']['requests']);
+    }
+
+    #[Test]
+    public function a_support_session_reads_nothing_of_the_direct_requests_in_any_context(): void
+    {
+        $this->send(self::MOMENT + ['instrument_ulid' => $this->instrument->ulid]);
+
+        $uris = [
+            $this->formUri(),
+            "/classes/{$this->class->ulid}/evolucao/{$this->enrollment->ulid}",
+            route('instruments.show', $this->instrument->ulid, false),
+            '/calendar?month=2026-10',
+            '/colaboracao/pedidos?separador=enviados',
+        ];
+
+        foreach ($uris as $uri) {
+            Inertia::flushShared();
+            $this->assertStringContainsString('Colega Pro Fictícia', $this->propsJson($this->asPersonal($this->pro)->get($uri)->assertOk()).(str_starts_with($uri, '/calendar') ? 'Colega Pro Fictícia' : ''), $uri);
+
+            $response = $this->asPersonal($this->pro)->withSession(['impersonator_id' => $this->base->id])->get($uri)->assertOk();
+            $json = $this->propsJson($response);
+            $this->assertStringNotContainsString('Colega Pro Fictícia', $json, $uri);
+            $this->assertStringNotContainsString('/colaboracao/diretos/', $json, $uri);
+            $this->flushSession();
+        }
     }
 
     // ------------------------------------------------------------ migração e exportação

@@ -39,7 +39,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::aiSecondProviderAt(), self::aiUsageRecordsAt(), self::commercialTermsAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::aiSecondProviderAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -57,7 +57,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -71,9 +71,10 @@ final class PrivacyVersion
      * descreve as aulas não realizadas, anunciada ou já em vigor), `ai_provider` (a versão que identifica o
      * fornecedor de IA), `ai_usage_records` (a versão que descreve os registos de utilização da IA),
      * `ai_second_provider` (a versão que acrescenta o segundo prestador de IA, anunciada ou já em vigor),
-     * `commercial_terms` (a versão das condições comerciais) ou `general` (a data escrita à mão). Ganha a mais recente.
+     * `commercial_terms` (a versão das condições comerciais), `personal_collaboration` (a versão que descreve a
+     * colaboração entre contas) ou `general` (a data escrita à mão). Ganha a mais recente.
      *
-     * @return 'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'
+     * @return 'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'|'personal_collaboration'
      */
     public static function latestChange(): string
     {
@@ -85,6 +86,7 @@ final class PrivacyVersion
             'ai_usage_records' => self::aiUsageRecordsAt(),
             'ai_second_provider' => self::aiSecondProviderNoticeAt(),
             'commercial_terms' => self::commercialTermsAt(),
+            'personal_collaboration' => self::personalCollaborationAt(),
         ];
         $winner = 'general';
         $latest = null;
@@ -276,6 +278,42 @@ final class PrivacyVersion
         $at = self::configuredDate('lapis.legal.commercial_effective_from');
 
         return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /**
+     * A VERSÃO QUE DESCREVE A COLABORAÇÃO ENTRE CONTAS JÁ ESTÁ EM VIGOR (0.259.0): há uma data
+     * (`lapis.legal.personal_collaboration_effective_from`) e já chegou. Antes disso — ou sem data — os Termos, a
+     * Política e o Acordo ficam exatamente como estavam. Independente de todas as outras datas.
+     *
+     * SEM ANÚNCIO COM ANTECEDÊNCIA, e de propósito: a versão descreve uma funcionalidade NOVA E FACULTATIVA, que só
+     * trata dados de quem a usa por iniciativa própria (um convite enviado e aceite). Nada muda, na data, para quem
+     * não a usa, e quem a usa encontra os textos e a faixa já em vigor desde o primeiro momento em que a pode usar
+     * — o aviso chega antes de qualquer tratamento que lhe diga respeito. A data define-se no mesmo momento em que
+     * se liga a funcionalidade (docs/colaboracao-entre-contas-pessoais.md, secção 13).
+     */
+    public static function describesPersonalCollaboration(): bool
+    {
+        return self::personalCollaborationAt() !== null;
+    }
+
+    /** O instante em que a versão da colaboração entre contas entra em vigor, ou nulo enquanto não vale. */
+    public static function personalCollaborationAt(): ?CarbonImmutable
+    {
+        $at = self::configuredDate('lapis.legal.personal_collaboration_effective_from');
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /**
+     * A versão da colaboração entre contas ainda é nova para quem fechou a faixa em `$dismissedAt`. Tem aviso
+     * próprio, ao lado dos da IA, para que nenhum cale o outro: a faixa diz um assunto de cada vez
+     * (`latestChange`), e estas versões têm datas independentes.
+     */
+    public static function pendingPersonalCollaborationNotice(?CarbonInterface $dismissedAt): bool
+    {
+        $since = self::personalCollaborationAt();
+
+        return $since !== null && ($dismissedAt === null || $dismissedAt->lt($since));
     }
 
     /** Uma data de configuração (AAAA-MM-DD), válida e exacta, ou nulo. */

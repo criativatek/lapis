@@ -767,6 +767,8 @@ class CollaborationRequestController extends Controller
             'student_proposal' => mb_substr($proposal, 0, DirectCollaborationRequests::STUDENT_LABEL_MAX),
             'student_label_max' => DirectCollaborationRequests::STUDENT_LABEL_MAX,
             'colleagues_href' => route('personal-collaboration.colleagues'),
+            // A frase de minimização (0.259.0), a mesma do formulário direto.
+            'data_notice' => PersonalCollaboration::DATA_NOTICE,
             'today' => CarbonImmutable::now('Europe/Lisbon')->toDateString(),
         ]];
     }

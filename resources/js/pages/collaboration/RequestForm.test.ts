@@ -192,6 +192,7 @@ describe('collaboration/RequestForm', () => {
         student_proposal: 'A. F. · 5.º C',
         student_label_max: 60,
         colleagues_href: '/colaboracao/colegas',
+        data_notice: 'Comunique apenas os dados necessários.',
         today: '2026-10-15',
     });
 
@@ -208,6 +209,8 @@ describe('collaboration/RequestForm', () => {
         expect(wrapper.get('[data-testid="request-submit"]').text()).toBe('Enviar pedido');
         expect(wrapper.find('[data-testid="request-external"]').exists()).toBe(false);
 
+        expect(wrapper.get('[data-testid="personal-collaboration-data-notice"]').text()).toBe('Comunique apenas os dados necessários.');
+
         // A identificação mínima proposta, editável, e a pré-visualização do que o colega lê.
         expect((wrapper.get('[data-testid="request-student-label-input"]').element as HTMLInputElement).value).toBe('A. F. · 5.º C');
         await wrapper.get('#request-purpose').setValue('Articular a prova.');
@@ -220,6 +223,7 @@ describe('collaboration/RequestForm', () => {
         expect(wrapper.get('[data-testid="request-submit"]').text()).toBe('Preparar pedido');
         expect(wrapper.find('[data-testid="request-external"]').exists()).toBe(true);
         expect(wrapper.find('[data-testid="direct-preview"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="personal-collaboration-data-notice"]').exists()).toBe(false);
     });
 
     it('sends the relationship and the reviewed identification only to a colleague, and none when it is removed', async () => {

@@ -650,6 +650,63 @@ resolução e o que acontece no fim do período pago: os Termos só descrevem o 
 subscrição paga não é renovada nem cobrada automaticamente, e o email de confirmação deixou de prometer um
 aviso antes do fim, que nenhuma rotina enviava.
 
+## Colaboração entre contas (0.259.0)
+
+**Mecanismo.** `lapis.legal.personal_collaboration_effective_from` (`LAPIS_LEGAL_PERSONAL_COLLABORATION_DATE`),
+**vazia por defeito** e independente de todas as outras datas. Sem data (ou com uma data futura ou inválida) os
+Termos, a Política, o Acordo e a lista de subcontratantes são byte a byte os de antes
+(`PersonalCollaborationLegalVersionTest`). A partir dela:
+
+- os **Termos** ganham a secção «Colaboração entre contas» e passam a ter esta data
+  (`LegalDocuments::termsEffectiveFrom()`, que é a versão que `CreateNewUser` e `IssueConsent` registam — não há
+  re-aceitação, como na versão das condições comerciais);
+- a **Política** ganha a secção «Colaboração entre contas», uma finalidade em «Para que usamos os dados» e uma
+  remissão em «Durante quanto tempo», e passa a ter esta data se for a mais recente;
+- o **Acordo** descreve, em «Objeto, duração e natureza do tratamento» e em «As suas instruções», a transmissão de
+  um pedido a outra conta como instrução de quem envia, e passa a ter esta data se for a mais recente;
+- a **faixa** volta a aparecer, com texto próprio e ligação aos Termos (`privacy_notice_topic =
+  personal_collaboration`), e um aviso próprio, `privacy_notice_personal_collaboration`, que se mostra ao lado dos
+  da IA enquanto estiver por ler — nenhum cala o outro.
+
+**Sem anúncio prévio — decisão.** A versão vale no próprio dia em que é publicada, como a do fornecedor de IA e a
+das condições comerciais, e não com os 7 dias de antecedência do serviço letivo e do segundo prestador. A razão: a
+versão descreve uma funcionalidade **nova e facultativa** que só trata dados de quem a usa por iniciativa própria
+(um convite enviado e aceite). Na data nada muda para quem não a usa, e quem a usa encontra os textos e a faixa já em
+vigor no primeiro momento em que a pode usar — a informação chega antes de qualquer tratamento que lhe diga
+respeito. Nenhum tratamento existente passa a ter outro alcance. A data define-se no mesmo momento em que se liga a
+funcionalidade (`LAPIS_PERSONAL_COLLABORATION_ENABLED`), nunca depois
+([colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md), secção 13).
+
+**Responsabilidades, como ficam escritas.** Cada profissional responde pelos dados que comunica e pela
+legitimidade da comunicação, nos termos das regras e instruções da organização escolar no âmbito da qual intervém,
+que, enquanto responsável pelo tratamento dos dados dos alunos, define as condições. A plataforma guarda e transmite
+o pedido entre as duas contas, por conta de quem o utiliza (a mesma qualidade de subcontratante do Acordo), aplicando
+minimização, isolamento e cifra; o destinatário só lê o que lhe foi enviado. A redação é tecnologicamente neutra e
+não nomeia fornecedores.
+
+**O que se afirma, e de onde vem no código.**
+
+| Afirmação | Origem |
+|---|---|
+| A relação existe só com um convite aceite | `CollaborationInvitations::accept`, `redeemCode` |
+| O endereço convidado é guardado cifrado e apagado quando deixa de ser preciso; fica um índice cego | `collaboration_invitations.email` (cifrado), anulado em `decline`, `revoke`, `accept`, `sweep`; `email_hash` |
+| A aplicação não revela se o endereço tem conta | resposta única em `PersonalCollaborationController::invite` |
+| Identificação do aluno opcional, mínima, escrita por quem pede; nada mais do aluno | `DirectCollaborationRequests::create`, envelope sem chaves de alunos, turmas ou organizações |
+| Só as duas partes leem; nem a administração da escola, nem o suporte em acesso técnico | `DirectCollaborationAccess::mayView` (404) |
+| Texto cifrado, fora das organizações | casts cifrados em `DirectCollaborationRequest` e `DirectCollaborationRequestEvent`; tabelas sem `organization_id` |
+| Nada em IA, pesquisa ou emails | nenhum contexto de IA nem índice de pesquisa lê o envelope; `PersonalCollaborationNotice` |
+| Terminar, bloquear, desligar convites | `CollaborationRelationships`, `PersonalCollaborationSetting` |
+| Avisos por email sem conteúdo, desligáveis, só a contas verificadas | `PersonalCollaborationNotifier` |
+| Encerramento: relações terminam, convites e bloqueios saem, sai o texto de quem fechou; «Conta encerrada» | `ErasePersonalCollaboration`, `AnonymiseClosedAccount::stripIdentity` |
+| Exportação dos pedidos em que é parte, sem endereços; o restauro não recria | `DirectCollaborationBackupRows` (esquema v47+), restauro sem esta coleção |
+| Convite expira aos 14 dias, eliminado 30 dias depois | `lapis.personal_collaboration`, `collaboration:sweep-invitations` (diário); os números do texto leem-se daí |
+| Denúncia com o tipo e uma referência, nunca o conteúdo | `ReportCollaborationAbuse` |
+
+**Utilização abusiva.** Os Termos acrescentam o que não se deve fazer com a funcionalidade e que uma utilização
+contrária aos Termos pode levar a limitar o acesso da conta responsável à funcionalidade ou ao serviço. A denúncia
+chega pela Central de Suporte; o tratamento está descrito em
+[colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md), secção 8.
+
 ## Pontos que continuam a exigir validação jurídica
 
 Escritos de forma prudente, e por confirmar:
