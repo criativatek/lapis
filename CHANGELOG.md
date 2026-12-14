@@ -25,6 +25,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.266.1] — 2026-12-14
+
+> **Escolher medidas sem a página saltar.** Sem migrações e sem alterações ao esquema de exportação (v51).
+
+### Corrigido
+
+- **Estratégias e Medidas, na turma e no acompanhamento:** escolher uma medida fazia a página saltar para «Raciocínio
+  pedagógico». A opção fica agora onde estava, com o rato, o toque ou o teclado, e podem escolher-se várias seguidas.
+- **«Selecionadas»**, que cresce por cima da lista a cada escolha, deixa de a empurrar. O mesmo ao remover uma medida e
+  nos atalhos «Adaptações mais usadas».
+
 ## [0.266.0] — 2026-12-14
 
 > **Exceções à aplicação das adaptações**, opcionais. Migração
