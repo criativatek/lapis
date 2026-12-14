@@ -35,15 +35,6 @@ const busy = ref(false);
 const error = ref<string | null>(null);
 
 const record = computed(() => props.records.find((candidate) => exceptionKey(candidate) === key.value) ?? null);
-const students = computed(() => {
-    const byStudent = new Map<string, AdaptationExceptionRecord[]>();
-
-    for (const candidate of props.records) {
-        byStudent.set(candidate.enrollment_ulid, [...(byStudent.get(candidate.enrollment_ulid) ?? []), candidate]);
-    }
-
-    return [...byStudent.values()];
-});
 
 function fill(): void {
     outcome.value = record.value?.exception?.outcome ?? null;
@@ -105,9 +96,7 @@ function save(value: string | null): void {
                     <label :for="`${ids}-record`" class="text-sm font-medium">Aluno e adaptação</label>
                     <select :id="`${ids}-record`" v-model="key" class="min-h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm" data-testid="exception-record" @change="fill">
                         <option value="" disabled>Escolher…</option>
-                        <optgroup v-for="group in students" :key="group[0].enrollment_ulid" :label="studentLabel(group[0])">
-                            <option v-for="candidate in group" :key="exceptionKey(candidate)" :value="exceptionKey(candidate)">{{ candidate.label }}</option>
-                        </optgroup>
+                        <option v-for="candidate in records" :key="exceptionKey(candidate)" :value="exceptionKey(candidate)">{{ studentLabel(candidate) }} · {{ candidate.label }}</option>
                     </select>
                 </div>
                 <p v-else-if="record" class="text-sm break-words"><span class="font-medium">{{ studentLabel(record) }}</span> · {{ record.label }}</p>
