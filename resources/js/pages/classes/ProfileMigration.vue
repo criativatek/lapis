@@ -2,32 +2,24 @@
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import { ArrowRight, TriangleAlert } from '@lucide/vue';
 import { computed } from 'vue';
+import type { ImpactRow } from '@/components/classes/ProposalImpactTable.vue';
+import ProposalImpactTable from '@/components/classes/ProposalImpactTable.vue';
 import Heading from '@/components/Heading.vue';
 
-type Cell = {
-    period_label: string;
-    state: 'none' | 'kept' | 'refreshed';
-    /** The normalized percentage, as the engine holds it. */
-    before: string | null;
-    after: string | null;
-    /** Ready to show: the proposal read on the scale of the origin / of the target version. */
-    before_text: string | null;
-    after_text: string | null;
-    changed: boolean;
-};
-type Row = { name: string; class_number: number | null; cells: Cell[]; changed: boolean };
 type Version = {
     version: number;
     name: string;
     scale: { name: string; kind: string } | null;
     domains: { name: string; weight: string }[];
 };
+/** Novo (só no destino), removido (só na origem), alterado (nos dois, peso diferente) ou inalterado. */
+type DomainStatus = 'new' | 'removed' | 'changed' | 'unchanged';
 type Comparison = {
     scale_changes: boolean;
     domains_same: boolean;
     weights_same: boolean;
     rules_same: boolean;
-    domains: { name: string; from_weight: string | null; to_weight: string | null; changed: boolean }[];
+    domains: { name: string; status: DomainStatus; from_weight: string | null; to_weight: string | null; changed: boolean }[];
 };
 /** What changing the class's profile does to the self-assessment: nothing is ever converted or deleted. */
 type SelfAssessmentImpact = { state: 'not_started' | 'follows' | 'kept' | 'unchanged'; saved_count: number; student_count: number; periods: string[] };
@@ -37,7 +29,7 @@ type Preview = {
     to: Version;
     comparison: Comparison;
     periods: string[];
-    rows: Row[];
+    rows: ImpactRow[];
     affected_enrollment_count: number;
     recalculated_result_count: number;
     kept_result_count: number;
@@ -54,12 +46,7 @@ const form = useForm({
     reason: '',
 });
 
-// What the engine holds underneath, as a percentage of the maximum. Shown small and
-// only where the scale changes, because there the headline text is no longer that
-// percentage. "—" for a null (no computable result), never 0.
-function normalized(cell: string | null): string {
-    return cell === null ? '—' : `${Number(cell).toFixed(1).replace('.', ',')}%`;
-}
+const statusLabels: Record<DomainStatus, string> = { new: 'novo', removed: 'removido', changed: 'alterado', unchanged: 'inalterado' };
 
 function weight(value: string | null): string {
     return value === null ? '—' : `${value.replace('.', ',')}%`;
@@ -156,8 +143,8 @@ function submit(): void {
                             <td class="py-1 pr-3">{{ domain.name }}</td>
                             <td class="px-3 py-1 text-right tabular-nums text-muted-foreground">{{ weight(domain.from_weight) }}</td>
                             <td class="px-3 py-1 text-right tabular-nums">{{ weight(domain.to_weight) }}</td>
-                            <td class="py-1 pl-3 text-xs" :class="domain.changed ? 'font-semibold text-amber-700 dark:text-amber-400' : 'text-muted-foreground'">
-                                {{ domain.from_weight !== null && domain.to_weight === null ? 'retirado' : domain.changed ? 'alterado' : 'iguais' }}
+                            <td class="py-1 pl-3 text-xs" :class="domain.status === 'unchanged' ? 'text-muted-foreground' : 'font-semibold text-amber-700 dark:text-amber-400'" :data-status="domain.status">
+                                {{ statusLabels[domain.status] }}
                             </td>
                         </tr>
                     </tbody>
@@ -203,7 +190,7 @@ function submit(): void {
                 </p>
                 <p v-if="preview.comparison.scale_changes">As respostas já dadas continuam na escala {{ preview.from?.scale?.name ?? '—' }}.</p>
                 <p v-if="!preview.comparison.domains_same">
-                    Os domínios acrescentados só aparecem na nova autoavaliação; as respostas a domínios retirados ficam no histórico.
+                    Os domínios novos só aparecem na nova autoavaliação; as respostas a domínios removidos ficam no histórico.
                 </p>
             </template>
             <p v-else>A autoavaliação já usa os critérios desta versão.</p>
@@ -215,59 +202,7 @@ function submit(): void {
             confirmadas ou publicadas mantêm-se como estão, na versão que as produziu — o histórico não é recalculado.
         </p>
 
-        <div class="overflow-x-auto rounded-lg border border-border">
-            <table class="w-full text-sm">
-                <thead class="bg-muted/50 text-left">
-                    <tr>
-                        <th class="px-3 py-2 font-medium" rowspan="2">Aluno</th>
-                        <th v-for="label in preview.periods" :key="label" class="border-l border-border px-3 py-2 text-center font-medium" colspan="2">
-                            {{ label }}
-                        </th>
-                    </tr>
-                    <tr class="text-xs text-muted-foreground">
-                        <template v-for="label in preview.periods" :key="`h-${label}`">
-                            <th class="border-l border-border px-3 py-1 text-right font-normal">Antes</th>
-                            <th class="px-3 py-1 text-right font-normal">Depois</th>
-                        </template>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-border">
-                    <tr v-for="(row, rowIndex) in preview.rows" :key="rowIndex" class="hover:bg-muted/20" :class="{ 'bg-amber-50/40 dark:bg-amber-950/20': row.changed }">
-                        <td class="px-3 py-2 whitespace-nowrap">
-                            <span class="text-muted-foreground">{{ row.class_number ?? '—' }}</span>
-                            <span class="ml-2 font-medium">{{ row.name }}</span>
-                        </td>
-                        <template v-for="(cell, index) in row.cells" :key="index">
-                            <td class="border-l border-border px-3 py-2 text-right tabular-nums text-muted-foreground">
-                                {{ cell.state === 'none' ? '—' : (cell.before_text ?? '—') }}
-                                <span v-if="cell.state === 'refreshed' && preview.comparison.scale_changes" class="block text-[11px]">
-                                    resultado {{ normalized(cell.before) }}
-                                </span>
-                            </td>
-                            <td class="px-3 py-2 text-right tabular-nums">
-                                <span v-if="cell.state === 'none'" class="text-muted-foreground">—</span>
-                                <span v-else-if="cell.state === 'kept'" class="text-xs text-muted-foreground" title="Decisão confirmada ou publicada — mantida como foi tomada">
-                                    mantida
-                                </span>
-                                <span v-else-if="cell.changed" class="inline-flex flex-col items-end">
-                                    <span class="inline-flex items-center gap-1 font-semibold text-amber-700 dark:text-amber-400">
-                                        {{ cell.after_text ?? '—' }}
-                                        <TriangleAlert class="size-3" aria-hidden="true" />
-                                        <span class="text-xs font-normal">alterado</span>
-                                    </span>
-                                    <span v-if="preview.comparison.scale_changes" class="text-[11px] font-normal text-muted-foreground">
-                                        resultado {{ normalized(cell.after) }}
-                                    </span>
-                                </span>
-                                <span v-else class="text-muted-foreground">
-                                    {{ cell.after_text ?? '—' }}
-                                </span>
-                            </td>
-                        </template>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        <ProposalImpactTable :periods="preview.periods" :rows="preview.rows" :show-result="preview.comparison.scale_changes" />
 
         <form class="space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit">
             <label class="block text-sm">
