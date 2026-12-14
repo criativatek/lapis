@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { router, usePage } from '@inertiajs/vue3';
 import Heading from '@/components/Heading.vue';
+import InputError from '@/components/InputError.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -30,6 +31,9 @@ function cancelClosure(): void {
 <template>
     <div class="space-y-6">
         <Heading variant="small" title="Encerramento da conta" description="Encerrar a sua conta, com possibilidade de recuperação." />
+
+        <!-- A recusa do servidor (é responsável por uma instituição, por exemplo): sem isto, nada acontecia à vista. -->
+        <InputError :message="page.props.errors?.account" />
 
         <div v-if="closure()" class="space-y-4 rounded-lg border border-red-100 bg-red-50 p-4 dark:border-red-200/10 dark:bg-red-700/10">
             <div class="space-y-0.5 text-red-600 dark:text-red-100">
@@ -69,6 +73,7 @@ function cancelClosure(): void {
                             poderá reativá-la e exportar os seus dados. Após esse prazo, ficará elegível para eliminação.
                         </DialogDescription>
                     </DialogHeader>
+                    <InputError :message="page.props.errors?.account" />
                     <DialogFooter class="gap-2">
                         <DialogClose as-child>
                             <Button variant="secondary">Cancelar</Button>

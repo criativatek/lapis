@@ -4,6 +4,7 @@ import { formatTitle, resolveLayout } from '@/inertia';
 import { startDiagnostics } from '@/lib/diagnostics';
 import { initializeFlashToast } from '@/lib/flashToast';
 import { startHistoryRestorationTracking } from '@/lib/historyRestoration';
+import { initializeHttpErrorDialog } from '@/lib/httpErrorDialog';
 import { installPopstateGate } from '@/lib/popstateGate';
 
 // ANTES do Inertia: quem trava o «voltar» do browser (a guarda de alterações por guardar) tem
@@ -24,6 +25,9 @@ initializeTheme();
 
 // This will listen for flash toast data from the server...
 initializeFlashToast();
+
+// Um erro HTTP a meio da aplicação diz-se num diálogo em português, sem perder a página.
+initializeHttpErrorDialog();
 
 // Os aneis do reporte de problemas, ligados ANTES de qualquer pagina montar.
 // Quando alguem carrega no botao, o erro ja aconteceu ha dez segundos: um anel

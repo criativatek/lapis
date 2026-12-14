@@ -425,6 +425,27 @@ class ClassSubstitutions
     }
 
     /**
+     * As turmas que esta pessoa leciona hoje em substituição, com o fim previsto e o efetivo —
+     * a mesma situação que `noticeFor()` diz dentro da turma, para a lista de turmas. A
+     * passagem de testemunho não entra: é consulta, não substituição.
+     *
+     * @return array<int, array{expected_end_on: string|null, ends_on: string|null}> por id de turma
+     */
+    public function substitutedBy(User $user): array
+    {
+        return ClassSubstitution::query()
+            ->current()
+            ->where('user_id', $user->getKey())
+            ->where('kind', ClassSubstitutionKind::Temporary)
+            ->get()
+            ->mapWithKeys(fn (ClassSubstitution $substitution): array => [(int) $substitution->class_id => [
+                'expected_end_on' => $substitution->expected_end_on?->toDateString(),
+                'ends_on' => $substitution->ends_on?->toDateString(),
+            ]])
+            ->all();
+    }
+
+    /**
      * A organização e a turma, bloqueadas pela ordem de sempre (organização, depois turma),
      * e só se a turma for de uma instituição e estiver aberta.
      *

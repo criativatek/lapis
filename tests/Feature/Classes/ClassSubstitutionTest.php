@@ -17,6 +17,7 @@ use App\Models\SchoolClass;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Policies\SchoolClassPolicy;
+use App\Services\Classes\ClassTeachingHistory;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
@@ -812,8 +813,8 @@ class ClassSubstitutionTest extends TestCase
 
         $expected = [
             ['name' => 'Teresa Titular', 'role' => 'Titular', 'started_on' => '2027-01-11', 'ended_on' => '2027-02-01', 'start_reason' => 'Ligação à turma', 'end_reason' => 'A titularidade passou a outra pessoa'],
-            ['name' => null, 'role' => 'Substituto(a)', 'started_on' => '2027-01-11', 'ended_on' => '2027-01-22', 'start_reason' => 'Início de substituição', 'end_reason' => 'Fim da substituição'],
-            ['name' => 'Teresa Titular', 'role' => 'Passagem de testemunho (consulta)', 'started_on' => '2027-02-01', 'ended_on' => '2027-02-06', 'start_reason' => 'Passagem de testemunho', 'end_reason' => 'Fim da passagem de testemunho'],
+            ['name' => null, 'role' => 'Substituto(a)', 'started_on' => '2027-01-11', 'ended_on' => '2027-01-22', 'start_reason' => 'Início de substituição', 'end_reason' => 'Fim da substituição, por decisão do responsável'],
+            ['name' => 'Teresa Titular', 'role' => 'Passagem de testemunho (consulta)', 'started_on' => '2027-02-01', 'ended_on' => '2027-02-06', 'start_reason' => 'Passagem de testemunho', 'end_reason' => 'Fim da passagem de testemunho, na data marcada'],
             ['name' => 'Nuno Novo', 'role' => 'Titular', 'started_on' => '2027-02-01', 'ended_on' => null, 'start_reason' => 'Recebeu a titularidade', 'end_reason' => null],
         ];
 
@@ -829,6 +830,59 @@ class ClassSubstitutionTest extends TestCase
                 ->has('classes.0.history', 4)
                 ->where('classes.0.history.1.name', null)
                 ->where('classes.0.history.3.end_reason', 'Foi removido(a) da organização'));
+    }
+
+    #[Test]
+    public function the_history_says_how_each_substitution_ended(): void
+    {
+        $endings = [
+            // Três seguidas da mesma pessoa, com fins diferentes: cada período lê a sua.
+            ['2027-01-11', 'Fim da substituição, na data marcada', function (ClassSubstitution $substitution): void {
+                $this->travelTo(Carbon::parse('2027-01-14 10:00:00', 'Europe/Lisbon'));
+                $this->artisan('classes:end-due-substitutions')->assertSuccessful();
+            }],
+            ['2027-01-15', 'Fim da substituição, por decisão do responsável', fn (ClassSubstitution $substitution) => $this->signedIn($this->owner)
+                ->delete("/classes/substitutions/{$this->class->ulid}/{$substitution->ulid}")->assertSessionHasNoErrors()],
+            ['2027-01-18', 'Fim da substituição, por decisão do(a) próprio(a)', fn (ClassSubstitution $substitution) => $this->signedIn($this->substitute)
+                ->delete("/classes/{$this->class->ulid}/substitution")->assertSessionHasNoErrors()],
+        ];
+
+        foreach ($endings as [$day, , $end]) {
+            $this->travelTo(Carbon::parse("{$day} 11:00:00", 'Europe/Lisbon'));
+            $end($this->startSubstitution(null, $day === '2027-01-11' ? '2027-01-13' : null));
+        }
+
+        $history = app(ClassTeachingHistory::class)->timelinesOf([$this->class->id], 'Europe/Lisbon')[$this->class->id];
+
+        $this->assertSame(
+            array_map(fn (array $ending): string => $ending[1], $endings),
+            array_values(array_column(array_filter($history, fn (array $period): bool => $period['role'] === 'Substituto(a)'), 'end_reason')),
+        );
+    }
+
+    // ------------------------------------------------------ lista de turmas
+
+    #[Test]
+    public function the_class_list_tells_only_the_substitute_that_the_class_is_a_substitution(): void
+    {
+        $substitution = $this->startSubstitution('2027-01-25', '2027-01-30');
+        $own = $this->schoolClass($this->organization, $this->substitute);
+
+        $rows = function (User $user): Collection {
+            /** @var array{props: array{classes: list<array<string, mixed>>}} $page */
+            $page = $this->signedIn($user)->get('/classes?ano=todos')->assertOk()->viewData('page');
+
+            return collect($page['props']['classes'])->pluck('substitution', 'ulid');
+        };
+
+        $this->assertSame(['expected_end_on' => '2027-01-25', 'ends_on' => '2027-01-30'], $rows($this->substitute)[$this->class->ulid]);
+        $this->assertNull($rows($this->substitute)[$own->ulid]);
+        $this->assertNull($rows($this->titular)[$this->class->ulid]);
+
+        // Terminada e reassociada como coprofessor: já não é substituição.
+        $this->signedIn($this->owner)->delete("/classes/substitutions/{$this->class->ulid}/{$substitution->ulid}");
+        $this->attach($this->substitute, 'co_teacher');
+        $this->assertNull($rows($this->substitute)[$this->class->ulid]);
     }
 
     // --------------------------------------------------- exportação pessoal

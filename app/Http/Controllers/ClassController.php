@@ -27,6 +27,7 @@ use App\Services\Audit\AuditLog;
 use App\Services\Classes\ClassOthersWork;
 use App\Services\Classes\ClassProfileUpdateOffer;
 use App\Services\Classes\ClassRoster;
+use App\Services\Classes\ClassSubstitutions;
 use App\Services\Classes\ReusableStudents;
 use App\Services\Classes\SchoolClassHistory;
 use App\Services\ClassService;
@@ -60,7 +61,7 @@ class ClassController extends Controller
         protected ClassProfileUpdateOffer $profileUpdateOffer,
     ) {}
 
-    public function index(Request $request, ResolveSelectedAcademicYear $resolveYear): Response
+    public function index(Request $request, ResolveSelectedAcademicYear $resolveYear, ClassSubstitutions $substitutions): Response
     {
         Gate::authorize('viewAny', SchoolClass::class);
 
@@ -81,6 +82,7 @@ class ClassController extends Controller
             : $this->teacherClasses()->notArchived()->where('academic_year_id', '!=', $selectedYear->getKey())->count();
 
         $writable = $this->writableClassIds();
+        $substituting = $substitutions->substitutedBy($this->user());
 
         $classes = $this->teacherClasses()
             ->notArchived()
@@ -100,6 +102,8 @@ class ClassController extends Controller
                 'students_count' => $class->enrollments_count,
                 // Quem só observa a turma não a edita: o cartão não oferece o lápis.
                 'can_update' => in_array($class->id, $writable, true),
+                // Só para quem a leciona em substituição: até quando, se houver data.
+                'substitution' => $substituting[$class->id] ?? null,
             ]);
 
         return Inertia::render('classes/Index', [

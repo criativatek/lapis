@@ -1,0 +1,76 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { initializeHttpErrorDialog } from './httpErrorDialog';
+
+type Listener = (event: CustomEvent) => void;
+
+const listeners = vi.hoisted(() => ({ httpException: undefined as Listener | undefined }));
+
+vi.mock('@inertiajs/vue3', () => ({
+    router: {
+        on: (name: 'httpException', listener: Listener) => {
+            listeners[name] = listener;
+        },
+    },
+}));
+
+function errorPage(status: number, message = 'O seu plano não inclui &lt;b&gt;este&lt;/b&gt; módulo.'): string {
+    return `<!DOCTYPE html><html><body><main data-lapispro-error="${status}"><h1>Acesso não permitido</h1>
+        <p data-error-message>${message}</p><nav><a href="/dashboard">Ir para o Painel</a></nav></main></body></html>`;
+}
+
+function fail(status: number, data: unknown): CustomEvent {
+    const event = new CustomEvent('inertia:httpException', { cancelable: true, detail: { response: { status, data, headers: {} } } });
+    listeners.httpException!(event);
+
+    return event;
+}
+
+const dialog = () => document.querySelector('dialog');
+const buttons = () => [...dialog()!.querySelectorAll('a, button')].map((node) => node.textContent);
+
+describe('httpErrorDialog', () => {
+    beforeEach(() => {
+        document.body.innerHTML = '';
+        HTMLDialogElement.prototype.showModal = vi.fn();
+        HTMLDialogElement.prototype.close = function () {
+            this.dispatchEvent(new Event('close'));
+        };
+        initializeHttpErrorDialog();
+    });
+
+    it('diz a razão da página de erro num diálogo da aplicação, como texto', () => {
+        const event = fail(403, errorPage(403));
+
+        expect(event.defaultPrevented).toBe(true);
+        expect(HTMLDialogElement.prototype.showModal).toHaveBeenCalledOnce();
+        expect(dialog()!.querySelector('h2')!.textContent).toBe('Acesso não permitido');
+        expect(dialog()!.textContent).toContain('O seu plano não inclui <b>este</b> módulo.');
+        expect(dialog()!.querySelector('b')).toBeNull();
+        expect(dialog()!.querySelector('a')!.getAttribute('href')).toBe('/dashboard');
+        expect(buttons()).toEqual(['Ir para o Painel', 'Fechar']);
+    });
+
+    it('«Fechar» deixa a pessoa onde estava, e um segundo erro não acumula diálogos', () => {
+        fail(403, errorPage(403));
+        fail(404, errorPage(404));
+        expect(document.querySelectorAll('dialog')).toHaveLength(1);
+
+        dialog()!.querySelector('button')!.click();
+        expect(dialog()).toBeNull();
+    });
+
+    it('numa página expirada oferece atualizar, e lembra o texto por guardar', () => {
+        fail(419, errorPage(419, 'A página esteve aberta muito tempo.'));
+
+        expect(buttons()).toEqual(['Fechar', 'Atualizar a página']);
+        expect(dialog()!.textContent).toContain('copie-o antes de atualizar');
+    });
+
+    it('não esconde o resto: ecrã de exceção, página Inertia e JSON ficam para o Inertia', () => {
+        for (const data of ['<html><body>RuntimeException</body></html>', { component: 'ModuleUnavailable' }, '{"message":"x"}', null]) {
+            expect(fail(500, data).defaultPrevented).toBe(false);
+        }
+
+        expect(dialog()).toBeNull();
+    });
+});
