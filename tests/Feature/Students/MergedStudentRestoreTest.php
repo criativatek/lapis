@@ -131,7 +131,6 @@ class MergedStudentRestoreTest extends TestCase
 
         $this->assertSame([$this->kept->ulid => $this->kept->id, $this->absorbed->ulid => $this->kept->id], $found->all());
         $this->assertNull(AbsorbedStudents::idForUlid($other->id, $this->absorbed->ulid));
-        $this->assertSame([$this->absorbed->ulid], AbsorbedStudents::absorbedUlidsOf($this->personal->id, $this->kept->id));
     }
 
     #[Test]
@@ -161,6 +160,28 @@ class MergedStudentRestoreTest extends TestCase
         $this->assertSame($enrollments, DB::table('enrollments')->count());
         $this->assertSame($accompaniments, DB::table('accompaniments')->count());
         $this->assertNull(Student::withoutGlobalScopes()->where('ulid', $this->absorbed->ulid)->first());
+    }
+
+    #[Test]
+    public function the_empty_enrollment_the_merge_removed_is_not_recreated_by_an_older_file(): void
+    {
+        $class = $this->makeClass($this->personal, '9.º Z', [$this->owner->id => 'owner']);
+        $this->inTenant($this->personal, function () use ($class): void {
+            foreach ([[$this->kept, '2026-09-14'], [$this->absorbed, '2026-10-05']] as [$student, $date]) {
+                $class->enrollments()->create(['student_id' => $student->id, 'status' => 'active', 'enrolled_on' => $date]);
+            }
+        });
+        $file = $this->backupUpload();
+
+        $this->merge($this->owner, $this->personal, $this->kept, $this->absorbed);
+        $active = fn (): int => DB::table('enrollments')->where('class_id', $class->id)->where('status', 'active')->count();
+        $this->assertSame(1, $active());
+
+        $import = $this->upload($file);
+        $rows = collect($this->planFor($import)['rows']['enrollments'] ?? []);
+        $this->assertNotEmpty($rows);
+        $this->assertSame([], $rows->where('classification', 'new')->values()->all());
+        $this->assertSame(1, $active());
     }
 
     #[Test]

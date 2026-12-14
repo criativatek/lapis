@@ -12,8 +12,8 @@ use Illuminate\Support\Facades\DB;
  * Um registo absorvido por MergeStudents já não existe, mas o seu ulid continua a aparecer em
  * cópias de segurança antigas e em ligações antigas: aqui encontra o aluno que ficou, em vez de
  * se recriar o registo que se uniu. Quem restaura (BuildImportPlan, BuildAccompanimentsPlan,
- * BuildPedagogicalProfilesPlan, BuildStudentNotebookEntriesPlan, SupportStudentResolver,
- * WriteAccompaniments) pergunta SEMPRE aqui — não consulta `students` nem `student_merges` por si.
+ * BuildPedagogicalProfilesPlan, BuildStudentNotebookEntriesPlan, SupportStudentResolver)
+ * pergunta SEMPRE aqui — não consulta `students` nem `student_merges` por si.
  *
  * Só olha para a organização indicada: um ulid absorvido noutra organização não resolve nada.
  */
@@ -62,21 +62,5 @@ final class AbsorbedStudents
     public static function idForUlid(int $organizationId, string $ulid): ?int
     {
         return self::idsByUlid($organizationId, [$ulid])->get($ulid);
-    }
-
-    /**
-     * Os ulids absorvidos de um aluno que ficou (para quem precisa de reconhecer os dois).
-     *
-     * @return array<int, string>
-     */
-    public static function absorbedUlidsOf(int $organizationId, int $studentId): array
-    {
-        return DB::table('student_merges')
-            ->where('organization_id', $organizationId)
-            ->where('kept_student_id', $studentId)
-            ->pluck('absorbed_student_ulid')
-            ->map(fn (mixed $ulid): string => (string) $ulid)
-            ->values()
-            ->all();
     }
 }

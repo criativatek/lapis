@@ -185,8 +185,10 @@ class PlanStudentMerge
                     }
 
                     $collided = true;
-                    $emptyA = $this->hasNoHistory((int) $a->id);
-                    $emptyB = $this->hasNoHistory((int) $b->id);
+                    // Uma inscrição ATIVA nunca sai para ficar só uma que já terminou: o aluno
+                    // deixava de estar na turma.
+                    $emptyA = $this->hasNoHistory((int) $a->id) && ($a->status !== EnrollmentStatus::Active->value || $b->status === EnrollmentStatus::Active->value);
+                    $emptyB = $this->hasNoHistory((int) $b->id) && ($b->status !== EnrollmentStatus::Active->value || $a->status === EnrollmentStatus::Active->value);
 
                     if ($emptyB) {
                         $removed[] = (int) $b->id;
@@ -195,7 +197,7 @@ class PlanStudentMerge
                         $removed[] = (int) $a->id;
                         $notes[] = $this->removalNote($label, (int) $a->id, 'kept');
                     } else {
-                        $blockers[] = __('Na turma «:class» os dois registos têm história (:a, e :b). Não se juntam notas de duas inscrições da mesma turma: resolva primeiro na turma qual das inscrições se mantém.', [
+                        $blockers[] = __('Na turma «:class» os dois registos têm uma inscrição que não se pode juntar (uma com :a; a outra com :b). Para não misturar a história de duas inscrições, resolva primeiro na turma qual delas se mantém.', [
                             'class' => $label,
                             'a' => $this->describeHistory((int) $a->id),
                             'b' => $this->describeHistory((int) $b->id),

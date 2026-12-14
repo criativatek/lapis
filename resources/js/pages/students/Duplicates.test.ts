@@ -143,4 +143,30 @@ describe('students/Duplicates', () => {
             absorb: 'x2',
         });
     });
+
+    it('keeps the chosen record across searches', async () => {
+        const wrapper = mount(Duplicates, {
+            props: { q: 'ana', results: [card('x1', 'Ana A')] },
+        });
+
+        await wrapper
+            .get('[data-testid="duplicates-choose-x1"]')
+            .setValue(true);
+        await wrapper.setProps({ q: 'al-', results: [card('x9', null)] });
+        await wrapper
+            .get('[data-testid="duplicates-choose-x9"]')
+            .setValue(true);
+
+        expect(
+            wrapper.get('[data-testid="duplicates-chosen"]').text(),
+        ).toContain('Ana A');
+
+        await wrapper
+            .get('[data-testid="duplicates-review-chosen"]')
+            .trigger('click');
+        expect(mocks.get).toHaveBeenLastCalledWith('/alunos-duplicados/rever', {
+            keep: 'x1',
+            absorb: 'x9',
+        });
+    });
 });

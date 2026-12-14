@@ -37,7 +37,10 @@ export type Props = {
 const props = defineProps<Props>();
 
 const term = ref(props.q);
-const chosen = ref<string[]>([]);
+// A escolha atravessa pesquisas: dois registos da mesma pessoa podem ter nomes que nenhuma
+// pesquisa encontra ao mesmo tempo (um nome e um código, por exemplo).
+const chosenCards = ref<StudentCard[]>([]);
+const chosen = computed(() => chosenCards.value.map((card) => card.ulid));
 
 const LIKENESS: Record<DuplicatePair['likeness'], string> = {
     same: 'Mesmo nome ou mesmo n.º de processo',
@@ -65,7 +68,6 @@ function distinct(pair: DuplicatePair): void {
 }
 
 function search(): void {
-    chosen.value = [];
     router.get(
         '/alunos-duplicados',
         { q: term.value || undefined },
@@ -73,15 +75,17 @@ function search(): void {
     );
 }
 
-function toggle(ulid: string): void {
-    if (chosen.value.includes(ulid)) {
-        chosen.value = chosen.value.filter((item) => item !== ulid);
+function toggle(card: StudentCard): void {
+    if (chosen.value.includes(card.ulid)) {
+        chosenCards.value = chosenCards.value.filter(
+            (item) => item.ulid !== card.ulid,
+        );
 
         return;
     }
 
-    if (chosen.value.length < 2) {
-        chosen.value = [...chosen.value, ulid];
+    if (chosenCards.value.length < 2) {
+        chosenCards.value = [...chosenCards.value, card];
     }
 }
 
@@ -237,7 +241,7 @@ function reviewChosen(): void {
                                 chosen.length >= 2
                             "
                             :data-testid="`duplicates-choose-${card.ulid}`"
-                            @change="toggle(card.ulid)"
+                            @change="toggle(card)"
                         />
                         <span class="min-w-0">
                             <span class="block font-medium">{{
@@ -256,8 +260,33 @@ function reviewChosen(): void {
                 </li>
             </ul>
 
+            <ul
+                v-if="chosenCards.length > 0"
+                class="space-y-1 text-sm"
+                aria-label="Registos escolhidos"
+                data-testid="duplicates-chosen"
+            >
+                <li
+                    v-for="card in chosenCards"
+                    :key="card.ulid"
+                    class="flex flex-wrap items-center gap-x-3"
+                >
+                    <span
+                        >Escolhido: <strong>{{ label(card) }}</strong> ·
+                        {{ card.pseudonym }}</span
+                    >
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        class="min-h-11"
+                        @click="toggle(card)"
+                        >Retirar</Button
+                    >
+                </li>
+            </ul>
+
             <div
-                v-if="results.length > 0"
+                v-if="results.length > 0 || chosenCards.length > 0"
                 class="flex flex-wrap items-center gap-3"
             >
                 <Button
@@ -268,7 +297,8 @@ function reviewChosen(): void {
                     >Rever os dois registos</Button
                 >
                 <p class="text-xs text-muted-foreground">
-                    Escolha exatamente dois. Na revisão decide qual dos dois se
+                    Escolha exatamente dois; pode fazer mais do que uma
+                    pesquisa. Na revisão decide qual dos dois se
                     mantém.
                 </p>
             </div>

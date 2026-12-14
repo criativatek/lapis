@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { computed, watch } from 'vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
 
@@ -65,6 +65,17 @@ const form = useForm({
     signature: props.plan.signature,
     confirmed: true,
 });
+
+// Uma recusa («mudou desde a revisão») traz o impacto recalculado na mesma página: a confirmação
+// seguinte tem de levar a assinatura nova, ou voltava a ser recusada.
+watch(
+    () => props.plan,
+    (plan) => {
+        form.keep = plan.kept.ulid;
+        form.absorb = plan.absorbed.ulid;
+        form.signature = plan.signature;
+    },
+);
 
 const serverError = computed(
     () =>

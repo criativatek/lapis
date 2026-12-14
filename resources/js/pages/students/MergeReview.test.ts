@@ -207,6 +207,14 @@ describe('students/MergeReview', () => {
         );
     });
 
+    it('confirms with the recalculated signature after a refusal', async () => {
+        const wrapper = mount(MergeReview, { props: { plan: plan() } });
+
+        await wrapper.setProps({ plan: plan({ signature: 'nova' }) });
+
+        expect(mocks.forms.at(-1)!.signature).toBe('nova');
+    });
+
     it('lets the user keep the other record instead', () => {
         const wrapper = mount(MergeReview, { props: { plan: plan() } });
 

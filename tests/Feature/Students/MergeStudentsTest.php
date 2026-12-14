@@ -374,6 +374,25 @@ class MergeStudentsTest extends TestCase
     }
 
     #[Test]
+    public function an_active_enrollment_never_leaves_for_one_that_already_ended(): void
+    {
+        [, $organization, $class] = $this->world();
+        $kept = $this->enrolled($organization, $class, 'Maria Silva', 'left');
+        $absorbed = $this->enrolled($organization, $class, 'Maria Silva');
+        DB::table('enrollments')->whereIn('student_id', [$kept->id, $absorbed->id])->update(['enrolled_on' => '2026-09-14']);
+        $ended = $this->enrollmentOf($kept, $class);
+
+        // A que terminou está vazia: sai ela, e o aluno continua ativo na turma.
+        $this->assertSame([$ended->id], $this->plan($organization, $kept, $absorbed)->removedEnrollmentIds);
+
+        // A que terminou tem avaliações: a ativa, mesmo vazia, não sai — recusa-se.
+        $this->scoreOf($organization, $class, $ended);
+        $plan = $this->plan($organization, $kept, $absorbed);
+        $this->assertSame([], $plan->removedEnrollmentIds);
+        $this->assertNotSame([], $plan->blockers);
+    }
+
+    #[Test]
     public function two_enrollments_with_history_in_the_same_class_are_refused_and_nothing_changes(): void
     {
         [$user, $organization, $class] = $this->world();

@@ -932,6 +932,7 @@ class BuildImportPlan
                     'classification' => 'existing',
                     'reason' => null,
                     'existing_id' => $absorbedInto->get($row['ulid']),
+                    'absorbed' => true,
                 ];
             }
 
@@ -1054,6 +1055,23 @@ class BuildImportPlan
                     'classification' => 'unsupported',
                     'reason' => $this->t('Este backup não inclui a data de inscrição — não é possível criar esta inscrição nesta versão.'),
                 ];
+            }
+
+            // UM ALUNO QUE ENTRETANTO SE UNIU A OUTRO (MergeStudents) e cuja inscrição nesta turma saiu
+            // por estar vazia: a que ficou é a dele. Recriá-la deixava-o duas vezes na mesma turma.
+            if (($student['absorbed'] ?? false) === true && $class['classification'] === 'existing') {
+                $same = $byBusinessKey->get("{$class['existing_id']}:{$student['existing_id']}:{$row['enrolled_on']}")
+                    ?? ($row['status'] === EnrollmentStatus::Active->value
+                        ? $byBusinessKey->first(fn (Enrollment $enrollment): bool => (int) $enrollment->class_id === (int) $class['existing_id']
+                            && (int) $enrollment->student_id === (int) $student['existing_id']
+                            && $enrollment->status === EnrollmentStatus::Active)
+                        : null);
+
+                if ($same !== null) {
+                    return $same->status->value !== $row['status']
+                        ? $stateChanged($row, $same)
+                        : ['ulid' => $row['ulid'], 'classification' => 'existing', 'reason' => null, 'existing_id' => $same->getKey()];
+                }
             }
 
             if ($elsewhere->has($row['ulid']) && $class['classification'] === 'existing' && $student['classification'] === 'existing') {
