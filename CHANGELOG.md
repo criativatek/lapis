@@ -25,6 +25,35 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.268.0] — 2026-12-14
+
+> **«Preparar este ano letivo» com sequências de aulas e turmas.** A página ganha dois blocos
+> facultativos ao lado dos perfis, com uma só confirmação e uma só transação. Sem migrações e sem
+> alterar a exportação (as sequências e as turmas já exportam-se).
+
+### Adicionado
+- **Sequências de aulas** — copia para o ano de destino sequências pessoais do próprio professor
+  que estão noutros anos, pelo mesmo `SaveLessonSequence`. As originais ficam como estavam; só
+  viaja o modelo reutilizável (nome, disciplina, ano de escolaridade e passos), sem ligações a
+  aulas nem estado de aplicação. Pede o módulo das aulas; uma sequência da mesma disciplina e
+  com o mesmo nome já no destino recusa o conjunto.
+- **Turmas em preparação** — cria, a partir de turmas do próprio professor noutros anos, turmas
+  novas no ano de destino, sem alunos, com a disciplina, o ano de escolaridade sugerido (o
+  seguinte quando o da origem é numérico, em branco caso contrário; editável) e a designação
+  (editável), pelo caminho único de criação de turmas (limite do plano incluído). A turma só nasce
+  associada a um perfil se o ano de destino tiver um único perfil disponível para a disciplina e o
+  ano de escolaridade; nunca a um perfil do ano anterior. A identidade é a de `ClassRequest` (ano,
+  disciplina e designação): repetir uma turma existente, ou escolher a mesma duas vezes, recusa o
+  conjunto.
+- **Painel** — a lista «Prepare o ano letivo» oferece a ligação «Preparar este ano letivo» quando
+  o ano escolhido está ativo, é posterior a outro e ainda não tem turmas do professor nem perfis.
+  Sem consultas novas; desaparece sozinha e dispensa-se com a lista.
+
+### Alterado
+- Cada bloco só se mostra, e só se aceita, a quem tem a sua permissão e o seu módulo: perfis a
+  quem os gere, sequências a quem tem as aulas (as suas), turmas a quem tem o módulo das turmas.
+  Um pedido só com `profiles` comporta-se como sempre.
+
 ## [0.267.0] — 2026-12-14
 
 > **Horário semanal em que se marca diretamente.** Sem migrações; o esquema de exportação não muda.

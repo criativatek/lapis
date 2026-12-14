@@ -1609,6 +1609,17 @@ há ano letivo, e volta a pedido, por ano. A lista global de elementos de avalia
 ano letivo escolhido na barra superior, com «todos os anos» a um clique, como as turmas. As
 permissões de várias turmas leem-se numa só consulta.
 
+**0.268.0 — «Preparar este ano letivo» alargada (9.4).** A página passa a ter três blocos
+facultativos, uma só confirmação e uma só transação: perfis (o mecanismo de sempre),
+sequências de aulas pessoais (copiadas, com as originais preservadas, só o modelo
+reutilizável) e turmas em preparação sem alunos (disciplina, ano de escolaridade sugerido
++1 se numérico, designação). Cada bloco exige a sua permissão e o seu módulo; a identidade
+de uma sequência (disciplina e nome) e de uma turma (ano, disciplina e designação) recusa o
+conjunto quando já existe. A turma só fica associada a um perfil do próprio ano de destino
+quando a escolha é inequívoca. Arquivar as turmas do ano anterior e trazer alunos para as
+turmas novas ficam de fora. O Painel oferece a ligação num ano ativo, posterior a outro, que
+ainda não tem turmas do professor nem perfis.
+
 ### 9.10 Decisões de fecho (2026-12-09) — Decidido
 
 **Aprovadas a 2026-12-09**, a fechar o que 9.2, 9.5, 9.7 e 9.8 deixaram por decidir.

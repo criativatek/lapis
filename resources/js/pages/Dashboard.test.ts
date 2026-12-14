@@ -298,6 +298,28 @@ describe('Dashboard — a fila e o arrumado', () => {
         expect(html.indexOf('data-testid="dashboard-blocks"')).toBeLessThan(html.indexOf('data-testid="readiness-checklist"'));
     });
 
+    it('a lista de preparação oferece «Preparar este ano letivo» só quando o servidor a indica', () => {
+        const items = [
+            { id: 'class', tier: 'work' as const, name: 'Turma criada', description: 'd', completed: false, can_act: true, is_next: true, cta: { label: 'Criar turma', href: '/classes/create' } },
+        ];
+        const mountWith = (prepare_year?: { label: string; href: string }) =>
+            mount(Dashboard, {
+                props: {
+                    teacherName: 'Ana Teste',
+                    readiness: { is_ready: false, can_work: true, items, ...(prepare_year ? { prepare_year } : {}) },
+                    firstSteps: { dismissed: true, all_done: true, items: [] },
+                    dashboard: data(),
+                },
+            });
+
+        const withLink = mountWith({ label: 'Preparar este ano letivo', href: '/academic-years/y1/prepare' });
+        const link = withLink.get('[data-test="prepare-year-link"]');
+        expect(link.text()).toBe('Preparar este ano letivo');
+        expect(link.attributes('href')).toBe('/academic-years/y1/prepare');
+
+        expect(mountWith().find('[data-test="prepare-year-link"]').exists()).toBe(false);
+    });
+
     it('mostra o ano letivo e, noutro ano que não o em curso, a faixa com o regresso', async () => {
         vi.mocked(router.post).mockClear();
         const wrapper = dashboard({

@@ -32,6 +32,8 @@ const props = defineProps<{
      * necessários.
      */
     accompanimentOnly?: boolean;
+    /** Um ano letivo posterior a outro e ainda por preparar: leva à página «Preparar este ano letivo». */
+    prepareYear?: { label: string; href: string } | null;
 }>();
 
 const mainItems = computed(() => (props.accompanimentOnly ? props.items.filter((item) => item.tier === 'essential') : props.items));
@@ -68,6 +70,9 @@ const TIER_LABEL: Record<ReadinessItem['tier'], string> = {
                 <template v-else-if="canWork">O painel já trabalha com o que existe. Só os passos «Para avaliar» são necessários para avaliar — horário, aulas, calendário e registos não dependem deles.</template>
                 <template v-else>O ano letivo é o único passo indispensável para começar; os restantes ajudam a ir mais longe e podem esperar.</template>
             </p>
+            <Link v-if="prepareYear" :href="prepareYear.href" class="mt-1 mr-4 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline sm:min-h-9" data-test="prepare-year-link">
+                {{ prepareYear.label }}
+            </Link>
             <Link v-if="showGettingStartedLink" :href="gettingStartedHref" class="mt-1 inline-flex min-h-11 items-center text-sm font-medium text-primary hover:underline sm:min-h-9" data-test="getting-started-link">
                 Como começar
             </Link>
