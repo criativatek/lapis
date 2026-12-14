@@ -6,6 +6,7 @@ use App\Models\Enrollment;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
+use App\Services\Students\PossibleStudents;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
@@ -120,6 +121,49 @@ class ReusableStudents
             ->sortBy(fn (array $row): string => $this->normalize($row['name']))
             ->take(self::MAX_RESULTS)
             ->all());
+    }
+
+    /**
+     * A pesquisa de «Adicionar aluno existente» em QUALQUER turma: os alunos das
+     * turmas do professor (`search`) e, a seguir, os que ele acompanha hoje e —
+     * numa conta pessoal de que é dono — os da conta que nunca tiveram turma
+     * (PossibleStudents). Nunca mais do que MAX_RESULTS, e sem repetir ninguém.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function searchEverywhere(SchoolClass $class, User $teacher, string $query): array
+    {
+        $rows = $this->search($class, $teacher, $query);
+        $seen = array_flip(array_column($rows, 'ulid'));
+
+        foreach (app(PossibleStudents::class)->search($teacher, $query, $class) as $row) {
+            if (isset($seen[$row['ulid']]) || ! ($row['accompanied'] || $row['without_class'])) {
+                continue;
+            }
+
+            $rows[] = [
+                'ulid' => $row['ulid'],
+                'name' => $row['name'],
+                'process_number' => $row['process_number'],
+                'photo_url' => $row['photo_url'],
+                'origins' => $row['origins'],
+                'already_in_class' => $row['already_in_class'],
+                'accompanied' => $row['accompanied'],
+            ];
+        }
+
+        usort($rows, fn (array $a, array $b): int => $this->normalize($a['name']) <=> $this->normalize($b['name']));
+
+        return array_slice($rows, 0, self::MAX_RESULTS);
+    }
+
+    /**
+     * O aluno que este professor pode inscrever nesta turma: um dos das suas
+     * turmas (`find`) ou um dos que o âmbito de PossibleStudents lhe dá.
+     */
+    public function findEverywhere(SchoolClass $class, User $teacher, string $studentUlid): ?Student
+    {
+        return $this->find($class, $teacher, $studentUlid) ?? app(PossibleStudents::class)->find($teacher, $studentUlid);
     }
 
     /**

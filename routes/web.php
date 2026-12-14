@@ -539,7 +539,13 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('classes/{class}/domain-reassociation', [ClassDomainReassociationController::class, 'store'])->name('classes.domain-reassociation.store');
 
         Route::post('classes/{class}/students', [EnrollmentController::class, 'store'])->name('classes.students.store');
-        // Turma de apoio: inscrever um aluno que já existe, sem o criar de novo.
+        // «Já existe um aluno parecido?»: os candidatos ao nome que se vai inscrever. POST, para
+        // o nome do aluno nunca ir no URL.
+        Route::post('classes/{class}/possible-students', [EnrollmentController::class, 'possibleStudents'])
+            ->middleware('throttle:60,1')
+            ->name('classes.possible-students');
+        // Inscrever um aluno que já existe (de uma turma do professor, que ele acompanha ou, numa
+        // conta pessoal, da conta), sem o criar de novo — em qualquer turma, apoio ou não.
         // Antes de `classes/{class}/students/{enrollment}` não é preciso — o
         // segmento é outro —, mas fica ao lado do fluxo manual de propósito.
         Route::get('classes/{class}/existing-students', [SupportClassStudentController::class, 'search'])
@@ -753,6 +759,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('alunos', [AccompanimentController::class, 'index'])->name('list');
         Route::get('novo', [AccompanimentController::class, 'create'])->name('create');
         Route::post('/', [AccompanimentController::class, 'store'])->name('store');
+        // Conta pessoal: procurar alunos da própria conta e ver se já existe um parecido, antes de
+        // criar. POST, para o nome nunca ir no URL; numa instituição respondem 404.
+        Route::post('pesquisa-alunos', [AccompanimentController::class, 'searchStudents'])->middleware('throttle:60,1')->name('students.search');
+        Route::post('alunos-parecidos', [AccompanimentController::class, 'possibleStudents'])->middleware('throttle:60,1')->name('students.possible');
         Route::get('medidas', [AccompanimentMeasuresController::class, 'index'])->name('measures');
         Route::get('organizacao', [AccompanimentOrganizationController::class, 'index'])->name('organization');
 

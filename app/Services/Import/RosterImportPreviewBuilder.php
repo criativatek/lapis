@@ -6,6 +6,7 @@ use App\Domain\Import\EnrollmentSituation;
 use App\Domain\Import\PhotoMatch;
 use App\Domain\Import\RosterMatch;
 use App\Domain\Import\RosterRow;
+use App\Support\Students\StudentLikeness;
 use Illuminate\Support\Str;
 
 /**
@@ -41,9 +42,10 @@ class RosterImportPreviewBuilder
      * @param  list<PhotoMatch>  $photoMatches
      * @param  \Closure(RosterRow): RosterMatch  $matcher  What this class already knows about the row — which enrolment, recognised how, and whether more than one answered. MatchRosterToEnrollments::forClass() is the database-backed implementation.
      * @param  \Closure(int): ?string|null  $currentStateOf  The words the record currently uses for that enrolment, so the preview can show a change instead of only a destination (§12). Optional: without it the preview simply shows no «estado atual».
+     * @param  \Closure(RosterRow): list<array<string, mixed>>|null  $possibleStudentsFor  Os alunos que já existem e se parecem com a linha, para a linha que criaria um aluno novo (PossibleStudents::candidates()). Optional: sem ele, nenhuma linha oferece «usar aluno existente».
      * @return list<array<string, mixed>>
      */
-    public function build(array $rosterRows, array $photoMatches, \Closure $matcher, ?\Closure $currentStateOf = null): array
+    public function build(array $rosterRows, array $photoMatches, \Closure $matcher, ?\Closure $currentStateOf = null, ?\Closure $possibleStudentsFor = null): array
     {
         $nameCounts = [];
 
@@ -113,6 +115,20 @@ class RosterImportPreviewBuilder
                 : null;
             $newState = $situation?->label();
 
+            // UM ALUNO TEM UMA IDENTIDADE ÚNICA. Só a linha que criaria um aluno
+            // novo pergunta se ele já existe; sugere, nunca decide: o existente só
+            // vem pré-escolhido quando é o mesmo nome completo ou n.º de processo,
+            // é o único candidato e ainda não está nesta turma. Nos outros casos
+            // a escolha por omissão é «criar novo», com o aviso à vista.
+            $possibleStudents = $action === self::ACTION_ENROL && $possibleStudentsFor !== null
+                ? $possibleStudentsFor($row)
+                : [];
+            $preselected = count($possibleStudents) === 1
+                && $possibleStudents[0]['likeness'] === StudentLikeness::SAME
+                && ! $possibleStudents[0]['already_in_class']
+                    ? $possibleStudents[0]['ulid']
+                    : null;
+
             $preview[] = [
                 'name' => $row->name,
                 'class_number' => $row->classNumber,
@@ -139,6 +155,9 @@ class RosterImportPreviewBuilder
                 'matched_by' => $match->matchedBy,
                 'ambiguous' => $match->ambiguous,
                 'candidates' => $match->candidates,
+                'possible_students' => $possibleStudents,
+                // O aluno existente que esta linha usa (o ULID), ou null para criar um novo.
+                'student_ulid' => $preselected,
                 // «Nome atual → Nome novo» (§5): a corrected spelling updates
                 // the student it already belongs to; it never adds a second one.
                 'current_name' => $match->currentName,

@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, reactive } from 'vue';
 import Create from './Create.vue';
@@ -16,12 +16,55 @@ vi.mock('@inertiajs/vue3', () => ({
     }),
     router: { get: mocks.get },
     useForm: (data: Record<string, unknown>) => {
-        const form = reactive({ ...data, errors: {}, processing: false, post: vi.fn() }) as MockForm;
+        const form = reactive({
+            ...data,
+            errors: {},
+            processing: false,
+            post: vi.fn(),
+            transform: vi.fn(function (this: MockForm) {
+                return this;
+            }),
+        }) as MockForm;
         mocks.forms.push(form);
 
         return form;
     },
 }));
+
+// O diálogo real teleporta para fora da árvore; aqui renderiza-se inline, e só enquanto está aberto.
+vi.mock('@/components/ui/dialog', () => {
+    const passthrough = defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) });
+
+    return {
+        Dialog: defineComponent({
+            props: { open: { type: Boolean, default: false } },
+            setup: (props, { slots }) => () => (props.open ? h('div', slots.default?.()) : null),
+        }),
+        DialogContent: passthrough,
+        DialogDescription: passthrough,
+        DialogFooter: passthrough,
+        DialogHeader: passthrough,
+        DialogTitle: passthrough,
+    };
+});
+
+const candidate = {
+    ulid: '01ARZ3NDEKTSV4RRFFQ69G5FAV',
+    name: 'Maria João Silva',
+    pseudonym: 'ALU-AB12',
+    process_number: null,
+    origins: [],
+    accompanied: false,
+    already_in_class: false,
+    likeness: 'similar',
+};
+
+function stubFetch(data: unknown[]) {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data }) });
+    vi.stubGlobal('fetch', fetchMock);
+
+    return fetchMock;
+}
 
 function props(overrides: Partial<Props> = {}): Props {
     return {
@@ -173,5 +216,62 @@ describe('accompaniment/Create', () => {
 
         expect(wrapper.find('button[type="submit"]').classes()).toContain('min-h-11');
         expect(wrapper.find('#class-picker').classes()).toContain('h-11');
+    });
+
+    it('offers a personal user a search among the students of the account, with and without a class', async () => {
+        const fetchMock = stubFetch([{ ...candidate, name: 'Rui Sem Turma' }]);
+        const wrapper = mount(Create, { props: props() });
+
+        await wrapper.find('#own-students-search').setValue('rui');
+        await wrapper.find('#own-students-search').trigger('keydown.enter');
+        await flushPromises();
+
+        // POST, para o nome nunca ir no endereço.
+        expect(fetchMock.mock.calls[0][0]).toBe('/acompanhamento/pesquisa-alunos');
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ q: 'rui' });
+        expect(wrapper.text()).toContain('Rui Sem Turma');
+        expect(wrapper.text()).toContain('sem turma');
+        vi.unstubAllGlobals();
+    });
+
+    it('never offers the search of the organization in an institution', () => {
+        const wrapper = mount(Create, { props: props({ mode: 'institution', canCreateStudent: false }) });
+
+        expect(wrapper.find('[data-test="own-students-search"]').exists()).toBe(false);
+    });
+
+    it('warns before creating a student whose name is like an existing one, and lets the teacher choose', async () => {
+        stubFetch([candidate]);
+        const wrapper = mount(Create, { props: props() });
+
+        await wrapper.find('input[value="new"]').setValue(true);
+        await wrapper.find('input[type="checkbox"][value="direct_support"]').setValue(true);
+        await wrapper.find('input[value="name"]').setValue(true);
+        await wrapper.find('#identification-text').setValue('Maria Silva');
+        await wrapper.find('form').trigger('submit');
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('Já existe um aluno parecido');
+        expect(mocks.forms[0].post).not.toHaveBeenCalled();
+
+        const buttons = wrapper.findAll('button');
+        await buttons.find((button) => button.text().includes('É outro aluno: criar novo'))!.trigger('click');
+
+        expect(mocks.forms[0].post).toHaveBeenCalledWith('/acompanhamento', expect.anything());
+        vi.unstubAllGlobals();
+    });
+
+    it('never warns about a pure pseudonym: there is no name to compare', async () => {
+        const fetchMock = stubFetch([candidate]);
+        const wrapper = mount(Create, { props: props() });
+
+        await wrapper.find('input[value="new"]').setValue(true);
+        await wrapper.find('input[type="checkbox"][value="direct_support"]').setValue(true);
+        await wrapper.find('form').trigger('submit');
+        await flushPromises();
+
+        expect(fetchMock).not.toHaveBeenCalled();
+        expect(mocks.forms[0].post).toHaveBeenCalled();
+        vi.unstubAllGlobals();
     });
 });

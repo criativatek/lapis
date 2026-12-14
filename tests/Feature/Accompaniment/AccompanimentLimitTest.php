@@ -143,7 +143,7 @@ class AccompanimentLimitTest extends TestCase
         $this->accompany($this->organization, $student, $this->owner, $this->owner);
 
         $this->actAs($this->owner, $this->organization)->post("/classes/{$this->class->ulid}/existing-students", [
-            'student' => $student->ulid,
+            'student_ulid' => $student->ulid,
         ])->assertSessionHasNoErrors();
 
         $this->assertSame(1, $this->usage());

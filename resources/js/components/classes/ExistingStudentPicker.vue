@@ -9,11 +9,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 /**
- * «Adicionar aluno existente» — só numa turma de apoio.
+ * «Adicionar aluno existente» — em qualquer turma que não esteja arquivada.
  *
- * O servidor devolve no máximo 20 alunos, e só das turmas que o professor
- * leciona neste ano (App\Services\Classes\ReusableStudents). Nada disto é a
- * autorização: o ULID escolhido é verificado de novo quando chega.
+ * O servidor devolve no máximo 20 alunos: os das turmas que o professor
+ * leciona neste ano e os que ele acompanha hoje (e, numa conta pessoal, os da
+ * conta que nunca tiveram turma — App\Services\Classes\ReusableStudents).
+ * Nada disto é a autorização: o ULID escolhido é verificado de novo quando chega.
  *
  * Nunca escolhe por nome: dois «João Silva» aparecem os dois, cada um com as
  * suas turmas e o seu número, e é o professor quem diz qual é.
@@ -25,6 +26,8 @@ export type ReusableStudent = {
     photo_url: string | null;
     origins: { label: string; class_number: number | null }[];
     already_in_class: boolean;
+    /** O professor acompanha-o hoje (EE/Inclusão). */
+    accompanied?: boolean;
 };
 
 const props = defineProps<{ classUlid: string }>();
@@ -118,9 +121,17 @@ function describe(student: ReusableStudent): string {
         )
         .join(' · ');
 
-    return student.process_number
-        ? `${origins} · proc. ${student.process_number}`
-        : origins;
+    const parts = [origins];
+
+    if (student.accompanied) {
+        parts.push('acompanha-o em EE/Inclusão');
+    }
+
+    if (student.process_number) {
+        parts.push(`proc. ${student.process_number}`);
+    }
+
+    return parts.filter((part) => part !== '').join(' · ');
 }
 
 function choose(student: ReusableStudent): void {
@@ -213,9 +224,10 @@ function onBlur(): void {
             Adicionar aluno existente
         </Label>
         <p class="text-xs text-muted-foreground">
-            Procure pelo nome ou pelo n.º de processo entre os alunos das suas
-            turmas deste ano letivo. O aluno fica também na turma de origem — é
-            o mesmo aluno, com o mesmo nome e fotografia.
+            Procure pelo nome ou pelo n.º de processo entre os seus alunos: os
+            das suas turmas deste ano letivo e os que acompanha. O aluno fica
+            também onde já estava — é o mesmo aluno, com o mesmo nome e
+            fotografia.
         </p>
         <div class="relative">
             <Search
@@ -228,7 +240,7 @@ function onBlur(): void {
                 type="search"
                 autocomplete="off"
                 placeholder="Ex.: João Silva"
-                class="pl-8"
+                class="min-h-11 pl-8"
                 role="combobox"
                 :aria-expanded="open && !tooShort"
                 :aria-controls="listboxId"
@@ -255,8 +267,8 @@ function onBlur(): void {
                     class="p-3 text-sm text-muted-foreground"
                     aria-live="polite"
                 >
-                    Nenhum aluno encontrado nas suas turmas deste ano. Pode
-                    adicioná-lo como aluno novo, abaixo.
+                    Nenhum aluno encontrado entre os seus alunos. Pode adicioná-lo
+                    como aluno novo, abaixo.
                 </p>
                 <ul v-else :id="listboxId" role="listbox" class="py-1">
                     <li

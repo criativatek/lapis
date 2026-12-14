@@ -6,10 +6,13 @@ import ResponsibilityChecklist from '@/components/accompaniment/ResponsibilityCh
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import PossibleStudentsDialog from '@/components/students/PossibleStudentsDialog.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
+import { describeOrigins, findPossibleStudents } from '@/lib/possibleStudents';
+import type { PossibleStudent } from '@/lib/possibleStudents';
 
 export type ClassOption = { ulid: string; label: string; subject: string; academic_year: string };
 export type StudentOption = { ulid: string; identification: string; pseudonym: string; class_number: number | null };
@@ -69,8 +72,85 @@ function lookUp(): void {
 /** O acompanhamento que já existe (devolvido pela recusa de um segundo), para o ligar. */
 const existingAccompaniment = computed(() => (form.errors as Record<string, string | undefined>).existing_accompaniment ?? null);
 
-function submit(): void {
-    form.post('/acompanhamento', { preserveScroll: true });
+/**
+ * Numa conta pessoal: procurar entre TODOS os alunos da própria conta, com e sem turma. Só ao
+ * submeter, por POST (o nome nunca vai no endereço). Escolher um resultado é o mesmo gesto de
+ * escolher um aluno da turma. Numa instituição não existe: navega-se por turmas.
+ */
+const searchTerm = ref('');
+const searchResults = ref<PossibleStudent[] | null>(null);
+const searching = ref(false);
+
+async function searchStudents(): Promise<void> {
+    const term = searchTerm.value.trim();
+
+    if (term.length < 2) {
+        searchResults.value = null;
+
+        return;
+    }
+
+    searching.value = true;
+    searchResults.value = await postSearch(term);
+    searching.value = false;
+}
+
+async function postSearch(term: string): Promise<PossibleStudent[]> {
+    const found = await findPossibleStudents('/acompanhamento/pesquisa-alunos', { q: term });
+
+    return found ?? [];
+}
+
+// UM ALUNO TEM UMA IDENTIDADE ÚNICA. Antes de criar um aluno novo com nome ou iniciais, pergunta-se
+// se já existe um parecido na conta: o professor escolhe «usar este aluno» (acompanha-se o que já
+// existe) ou «é outro aluno». O servidor também protege (`possible_duplicates`).
+const possibleStudents = ref<PossibleStudent[]>([]);
+const possibleDialogOpen = ref(false);
+
+async function showPossibleStudents(): Promise<boolean> {
+    const found = await findPossibleStudents('/acompanhamento/alunos-parecidos', {
+        name: form.identification_text,
+    });
+
+    if (found === null || found.length === 0) {
+        return false;
+    }
+
+    possibleStudents.value = found;
+    possibleDialogOpen.value = true;
+
+    return true;
+}
+
+async function submit(): Promise<void> {
+    if (
+        form.mode === 'new' &&
+        form.identification_kind !== 'pseudonym' &&
+        form.identification_text.trim() !== '' &&
+        (await showPossibleStudents())
+    ) {
+        return;
+    }
+
+    post({});
+}
+
+function post(extra: Record<string, unknown>): void {
+    form.transform((data) => ({ ...data, ...extra })).post('/acompanhamento', {
+        preserveScroll: true,
+        onSuccess: () => {
+            possibleDialogOpen.value = false;
+        },
+        onError: (errors) => {
+            if (errors.possible_duplicates) {
+                void showPossibleStudents();
+            }
+        },
+    });
+}
+
+function useExistingStudent(student: PossibleStudent): void {
+    post({ mode: 'existing', student: student.ulid });
 }
 
 const canSubmit = computed(() => {
@@ -155,6 +235,34 @@ useUnsavedForm(form, { label: 'Novo acompanhamento', submit });
                             </label>
                         </li>
                     </ul>
+                    <!-- Conta pessoal: pesquisa entre todos os alunos da conta, com e sem turma. -->
+                    <div v-if="!institutional" class="grid gap-2" data-test="own-students-search">
+                        <Label for="own-students-search">Ou procure entre os alunos da sua conta</Label>
+                        <div class="flex gap-2">
+                            <Input
+                                id="own-students-search"
+                                v-model="searchTerm"
+                                placeholder="Nome ou pseudónimo"
+                                class="min-h-11"
+                                autocomplete="off"
+                                @keydown.enter.prevent="searchStudents"
+                            />
+                            <Button type="button" variant="outline" class="min-h-11" :disabled="searching" @click="searchStudents">Procurar</Button>
+                        </div>
+                        <p v-if="searchResults !== null && searchResults.length === 0" class="text-sm text-muted-foreground">
+                            Nenhum aluno encontrado.
+                        </p>
+                        <ul v-if="searchResults !== null && searchResults.length > 0" class="divide-y divide-border rounded-xl border border-border" role="radiogroup" aria-label="Alunos encontrados">
+                            <li v-for="student in searchResults" :key="student.ulid">
+                                <label class="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 text-sm">
+                                    <input v-model="form.student" type="radio" :value="student.ulid" class="size-4" />
+                                    <span class="font-medium">{{ student.name }}</span>
+                                    <span v-if="student.name !== student.pseudonym" class="font-mono text-xs text-muted-foreground">{{ student.pseudonym }}</span>
+                                    <span class="text-xs text-muted-foreground">{{ student.origins.length ? describeOrigins(student) : 'sem turma' }}</span>
+                                </label>
+                            </li>
+                        </ul>
+                    </div>
                     <InputError :message="form.errors.student" />
                     <!-- Já existe um acompanhamento deste profissional a este aluno: em vez de
                          um segundo, acrescenta-se a responsabilidade ao que existe. -->
@@ -235,6 +343,15 @@ useUnsavedForm(form, { label: 'Novo acompanhamento', submit });
                     <InputError :message="form.errors.shared_note" />
                 </div>
             </fieldset>
+
+            <PossibleStudentsDialog
+                v-model:open="possibleDialogOpen"
+                :candidates="possibleStudents"
+                :busy="form.processing"
+                use-label="Acompanhar este aluno"
+                @use="useExistingStudent"
+                @create-new="post({ confirm_new: true })"
+            />
 
             <div class="flex flex-wrap gap-2">
                 <Button type="submit" class="min-h-11" :disabled="form.processing || !canSubmit">Criar acompanhamento</Button>

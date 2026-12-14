@@ -18,16 +18,22 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * «Adicionar aluno existente» — só numa turma de apoio.
+ * «Adicionar aluno existente» — em qualquer turma que não esteja arquivada.
+ *
+ * Um aluno tem uma identidade única na organização: quem já existe (de uma
+ * turma do professor, que ele acompanha hoje ou, numa conta pessoal, da sua
+ * conta) inscreve-se, não se cria de novo.
  *
  * A PESQUISA NÃO É A AUTORIZAÇÃO. O ULID que o browser devolve é verificado de
- * novo, do zero, por ReusableStudents::find(): um ULID de outra organização,
- * de uma turma de um colega ou forjado à mão recebe a mesma resposta que um que
- * não existe.
+ * novo, do zero, por ReusableStudents::findEverywhere(): um ULID de outra
+ * organização, de uma turma de um colega ou forjado à mão recebe a mesma
+ * resposta que um que não existe.
  *
- * NUMA TURMA NORMAL, 404. A inscrição de alunos existentes é o comportamento
- * que o professor liga ao marcar «Turma de apoio»; sem essa marca a turma
- * continua com os fluxos de sempre e esta porta não existe.
+ * A DATA DE ENTRADA. Numa turma de apoio é hoje (limitada ao ano letivo); numa
+ * turma regular é a que o professor escreveu na inscrição manual e, sem ela, o
+ * início do ano — o comportamento de sempre desse formulário. Quando o pedido
+ * traz o n.º na turma e a data (o diálogo «Já existe um aluno parecido»), são
+ * esses que ficam.
  */
 class SupportClassStudentController extends Controller
 {
@@ -41,27 +47,27 @@ class SupportClassStudentController extends Controller
     public function search(Request $request, SchoolClass $class): JsonResponse
     {
         Gate::authorize('manageRoster', $class);
-        abort_unless($class->is_support_class, 404);
 
         $data = $request->validate([
             'q' => ['nullable', 'string', 'max:100'],
         ]);
 
         return response()->json([
-            'data' => $this->students->search($class, $this->user($request), (string) ($data['q'] ?? '')),
+            'data' => $this->students->searchEverywhere($class, $this->user($request), (string) ($data['q'] ?? '')),
         ]);
     }
 
     public function store(Request $request, SchoolClass $class, UsageRecorder $usage): RedirectResponse
     {
         Gate::authorize('manageRoster', $class);
-        abort_unless($class->is_support_class, 404);
 
         $data = $request->validate([
             'student_ulid' => ['required', 'string', 'max:26'],
+            'class_number' => ['nullable', 'integer', 'min:1', 'max:65535'],
+            'enrolled_on' => ['nullable', 'date'],
         ]);
 
-        $student = $this->students->find($class, $this->user($request), $data['student_ulid']);
+        $student = $this->students->findEverywhere($class, $this->user($request), $data['student_ulid']);
 
         if ($student === null) {
             return back()->withErrors(['student_ulid' => 'Aluno não encontrado nas suas turmas deste ano letivo.']);
@@ -73,18 +79,40 @@ class SupportClassStudentController extends Controller
             // de setembro, os instrumentos e as aulas anteriores passariam a
             // contar-lhe (§11.4). Limitada ao ano letivo da turma, e corrigível
             // depois em «Corrigir dados», como qualquer outra inscrição.
-            $enrollment = $this->service->enrollExisting($class, $student, $this->entryDateFor($class));
+            $enrollment = $this->service->enrollExisting($class, $student, $data['enrolled_on'] ?? $this->entryDateFor($class));
         } catch (StudentAlreadyEnrolled $refusal) {
             return back()->withErrors(['student_ulid' => $refusal->getMessage()]);
         }
 
-        $this->audit->record(
-            'enrollment.support_reused',
-            $enrollment,
-            $this->user($request),
-            "Aluno existente adicionado à turma de apoio — {$class->label}.",
-            ['class_id' => $class->id, 'enrollment_id' => $enrollment->id, 'count' => 1],
-        );
+        // O n.º na turma que o professor escreveu fica na inscrição acabada de
+        // criar; o aluno e a sua identidade não são tocados.
+        if (isset($data['class_number'])) {
+            $enrollment->update(['class_number' => $data['class_number']]);
+        }
+
+        if ($class->is_support_class) {
+            $this->audit->record(
+                'enrollment.support_reused',
+                $enrollment,
+                $this->user($request),
+                "Aluno existente adicionado à turma de apoio — {$class->label}.",
+                ['class_id' => $class->id, 'enrollment_id' => $enrollment->id, 'count' => 1],
+            );
+        } else {
+            // O mesmo evento da inscrição manual, sem aluno criado: só ids.
+            $this->audit->record(
+                'enrollment.created',
+                $enrollment,
+                $this->user($request),
+                "Aluno inscrito — {$class->label}.",
+                [
+                    'class_id' => $class->id,
+                    'enrollment_id' => $enrollment->id,
+                    'student_id' => $enrollment->student_id,
+                    'student_created' => false,
+                ],
+            );
+        }
 
         $usage->action(UsageEventType::StudentsAdded, $enrollment);
 
@@ -94,8 +122,17 @@ class SupportClassStudentController extends Controller
         return back();
     }
 
-    protected function entryDateFor(SchoolClass $class): string
+    /**
+     * Quando entra: numa turma de apoio, hoje (limitado ao ano letivo); numa
+     * turma regular, o início do ano — a data que a inscrição manual usa quando
+     * ninguém escreve outra.
+     */
+    protected function entryDateFor(SchoolClass $class): ?string
     {
+        if (! $class->is_support_class) {
+            return null;
+        }
+
         $today = CarbonImmutable::now($this->currentOrganization->get()->timezone)->startOfDay();
         $year = $class->academicYear;
 

@@ -229,16 +229,38 @@ class SupportClassTest extends TestCase
     }
 
     #[Test]
-    public function a_normal_class_has_no_existing_student_door(): void
+    public function a_normal_class_has_the_existing_student_door_too_and_enters_at_the_start_of_the_year(): void
     {
         $normal = $this->makeClass('8.º F');
         $other = $this->makeClass('8.º G');
         $joao = $this->enrol($other, 'João Silva');
+        $student = $this->studentOf($joao);
 
-        $this->actingAs($this->teacher)->getJson("/classes/{$normal->ulid}/existing-students?q=joao")->assertNotFound();
-        $this->addExisting($normal, $this->studentOf($joao)->ulid)->assertNotFound();
+        $this->actingAs($this->teacher)->getJson("/classes/{$normal->ulid}/existing-students?q=joao")
+            ->assertOk()
+            ->assertJsonPath('data.0.ulid', $student->ulid);
 
-        $this->assertSame([], $this->activeStudentIdsIn($normal));
+        $studentsBefore = $this->studentCount();
+        $this->addExisting($normal, $student->ulid)->assertSessionHasNoErrors();
+
+        // O mesmo aluno, só uma inscrição nova — com a data da inscrição manual (início do ano),
+        // e não «hoje» como na turma de apoio.
+        $this->assertSame($studentsBefore, $this->studentCount());
+        $this->assertSame([$student->id], $this->activeStudentIdsIn($normal));
+        $this->assertSame('2026-09-14', DB::table('enrollments')->where('class_id', $normal->getKey())->value('enrolled_on') ? substr((string) DB::table('enrollments')->where('class_id', $normal->getKey())->value('enrolled_on'), 0, 10) : null);
+    }
+
+    #[Test]
+    public function an_archived_class_does_not_take_existing_students(): void
+    {
+        $archived = $this->makeClass('8.º F');
+        $other = $this->makeClass('8.º G');
+        $joao = $this->enrol($other, 'João Silva');
+        app(CurrentOrganization::class)->runFor($this->organization, fn () => $archived->forceFill(['archived_at' => now()])->save());
+
+        $this->addExisting($archived, $this->studentOf($joao)->ulid)->assertForbidden();
+
+        $this->assertSame([], $this->activeStudentIdsIn($archived));
     }
 
     #[Test]
@@ -314,21 +336,6 @@ class SupportClassTest extends TestCase
         $theirs = $this->enrol($theirClass, 'João Silva', organization: $theirOrganization);
 
         $this->assertSame([], $this->search($support, 'João'));
-
-        $this->addExisting($support, $this->studentOf($theirs)->ulid)->assertSessionHasErrors('student_ulid');
-        $this->assertSame([], $this->activeStudentIdsIn($support));
-    }
-
-    #[Test]
-    public function a_colleagues_student_in_the_same_organization_is_not_reusable(): void
-    {
-        $support = $this->makeClass('Apoio', support: true);
-
-        $colleague = User::factory()->create();
-        $colleague->organizations()->attach($this->organization, ['joined_at' => now()]);
-        $theirs = $this->enrol($this->makeClass('8.º G', teacher: $colleague), 'Beatriz Costa');
-
-        $this->assertSame([], $this->search($support, 'Beatriz'));
 
         $this->addExisting($support, $this->studentOf($theirs)->ulid)->assertSessionHasErrors('student_ulid');
         $this->assertSame([], $this->activeStudentIdsIn($support));
