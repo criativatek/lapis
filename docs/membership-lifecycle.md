@@ -252,6 +252,14 @@ A substitution in an archived class still ends on its day.
 `class.substitution_ended` (without a causer when the effective end was
 reached) and `class.ownership_transferred` — ids and dates only, no names.
 
+**What the history and the class list say.** The responsibility history tells
+how a substitution or handover ended — "na data marcada", "por decisão do
+responsável", "por decisão do(a) próprio(a)", "por passar a titular" — read
+from `class_substitutions.end_reason` when the history is shown
+(`ClassTeachingHistory::timelinesOf()`); the period itself still stores only
+`substitution_ended` / `handover_ended`. In `/classes`, only the substitute
+sees "Substituto(a) até …" on the card.
+
 **What the returning titular is shown (E15-5).** Nothing is needed to come
 back: the titular never lost access. The class page carries a discreet entry,
 "Enquanto esteve ausente" ("Trabalho de outros professores" for the substitute
@@ -272,6 +280,15 @@ after their access ends.
 
 **Not done:** a substitution starting on a future date; delegation; a
 class-level planning distinct from personal planning.
+
+## Immediate deletion of one's own account
+
+`DELETE /settings/profile` (`DeleteUserAccount`) only works for an account
+nothing points at. Whoever taught a class of an institution is in its
+responsibility history (people are `RESTRICT`), and any recorded action leaves
+the same kind of reference: the request is refused with a reason, nothing is
+deleted, and the way out is closing the account, which anonymises it at the
+end of the window. The retention rules are unchanged.
 
 ## Impersonation
 

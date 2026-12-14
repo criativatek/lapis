@@ -2,12 +2,15 @@
 
 namespace App\Services\Classes;
 
+use App\Models\ClassSubstitution;
+use App\Models\ClassSubstitutionKind;
 use App\Models\ClassTeacher;
 use App\Models\ClassTeachingEndReason;
 use App\Models\ClassTeachingPeriod;
 use App\Models\ClassTeachingStartReason;
 use App\Models\User;
 use Closure;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 
 /**
@@ -190,6 +193,7 @@ class ClassTeachingHistory
         }
 
         $timelines = [];
+        $substitutions = ClassSubstitution::query()->whereIn('class_id', $classIds)->whereNotNull('ended_at')->get();
 
         $periods = ClassTeachingPeriod::query()
             ->whereIn('class_id', $classIds)
@@ -205,11 +209,46 @@ class ClassTeachingHistory
                 'started_on' => $period->started_at->copy()->setTimezone($timezone)->toDateString(),
                 'ended_on' => $period->ended_at?->copy()->setTimezone($timezone)->toDateString(),
                 'start_reason' => $period->start_reason->label(),
-                'end_reason' => $period->end_reason?->label(),
+                'end_reason' => $this->endLabel($period, $substitutions),
             ];
         }
 
         return $timelines;
+    }
+
+    /**
+     * Porque terminou o período. O período só guarda «a substituição terminou»; como terminou —
+     * na data marcada, por decisão do responsável ou da própria pessoa — está na linha da
+     * substituição, fechada na mesma operação. Sem essa linha, fica o texto genérico.
+     *
+     * @param  Collection<int, ClassSubstitution>  $substitutions
+     */
+    private function endLabel(ClassTeachingPeriod $period, Collection $substitutions): ?string
+    {
+        $label = $period->end_reason?->label();
+        $endedAt = $period->ended_at;
+        $kind = match ($period->end_reason) {
+            ClassTeachingEndReason::SubstitutionEnded => ClassSubstitutionKind::Temporary,
+            ClassTeachingEndReason::HandoverEnded => ClassSubstitutionKind::Handover,
+            default => null,
+        };
+
+        if ($kind === null || $endedAt === null) {
+            return $label;
+        }
+
+        // As duas escritas são da mesma transação, com segundos de diferença no máximo.
+        $distance = fn (ClassSubstitution $substitution): float => abs($endedAt->diffInSeconds($substitution->ended_at));
+
+        $detail = $substitutions
+            ->filter(fn (ClassSubstitution $substitution): bool => (int) $substitution->class_id === (int) $period->class_id
+                && (int) $substitution->user_id === (int) $period->user_id
+                && $substitution->kind === $kind
+                && $distance($substitution) <= 60)
+            ->sortBy($distance)
+            ->first()?->end_reason?->detail();
+
+        return $detail === null ? $label : "{$label}, {$detail}";
     }
 
     private function open(ClassTeacher $pivot, ClassTeachingStartReason $reason, ?int $by, Carbon $now): void

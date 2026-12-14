@@ -6,6 +6,7 @@ import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { shortDate } from '@/lib/classSubstitutions';
 import { statusToneClasses } from '@/lib/statusTone';
 
 export type SchoolClass = {
@@ -18,6 +19,8 @@ export type SchoolClass = {
     status: string;
     students_count: number;
     can_update?: boolean;
+    /** Só quando a pessoa leciona a turma em substituição. */
+    substitution?: { expected_end_on: string | null; ends_on: string | null } | null;
     archived_at?: string | null;
     eligible_for_deletion_at?: string | null;
     is_eligible_for_deletion?: boolean;
@@ -54,6 +57,17 @@ const canShowAllYears = computed(() => !props.viewingArchived && !!props.yearFil
 
 function restoreClass(schoolClass: SchoolClass): void {
     router.delete(`/classes/${schoolClass.ulid}/archive`, { preserveScroll: true });
+}
+
+/** «Substituto(a) até 30/01/2027» — o fim previsto não retira o acesso, e por isso diz-se de outra forma. */
+function substitutionLabel(substitution: NonNullable<SchoolClass['substitution']>): string {
+    if (substitution.ends_on !== null) {
+        return `Substituto(a) até ${shortDate(substitution.ends_on)}`;
+    }
+
+    return substitution.expected_end_on !== null
+        ? `Substituto(a) · fim previsto a ${shortDate(substitution.expected_end_on)}`
+        : 'Substituto(a)';
 }
 
 /** «YYYY-MM-DD» → «DD/MM/YYYY», sem passar por `Date`. */
@@ -162,6 +176,9 @@ function formatDate(iso: string): string {
                 <p class="mt-1 text-sm text-muted-foreground">
                     {{ schoolClass.subject }} · {{ schoolClass.academic_year }}<template v-if="schoolClass.grade_level"> · {{ schoolClass.grade_level }}</template>
                 </p>
+                <Badge v-if="schoolClass.substitution" variant="outline" class="mt-2" data-test="class-substitution">
+                    {{ substitutionLabel(schoolClass.substitution) }}
+                </Badge>
                 <p class="mt-3 flex items-center gap-1.5 text-sm text-muted-foreground">
                     <Users class="size-4" /> {{ schoolClass.students_count }} {{ schoolClass.students_count === 1 ? 'aluno' : 'alunos' }}
                 </p>

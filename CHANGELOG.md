@@ -25,6 +25,35 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.261.0] — 2026-12-14
+
+> **Consolidação: erros em português, substituições mais claras e eliminação de conta sem erro.** Sem migrações; o
+> backup, os planos e a IA não mudam.
+
+### Adicionado
+
+- **Páginas de erro em português** (401, 402, 403, 404, 419, 429, 500, 503 e as restantes da mesma família), com a identidade do
+  Lapispro e um caminho de volta: o Painel para quem tem sessão, a página inicial para quem não tem, «Tentar novamente»
+  durante uma atualização. Quando a aplicação dá uma razão («O seu plano não inclui este módulo.»), é ela que aparece;
+  um erro interno nunca mostra pormenores.
+- **Erros a meio do trabalho:** dentro da aplicação, o mesmo texto aparece num diálogo que se fecha sem sair da página
+  nem perder o que estava escrito. Numa página expirada, o diálogo oferece atualizá-la.
+- **Lista de turmas:** quem leciona uma turma em substituição vê «Substituto(a)» no cartão, com a data até quando ou o
+  fim previsto.
+
+### Alterado
+
+- **Histórico da responsabilidade pela turma:** passa a dizer como terminou cada substituição e cada passagem de
+  testemunho — na data marcada, por decisão do responsável, por decisão do(a) próprio(a) ou por passar a titular.
+
+### Corrigido
+
+- **Eliminação imediata da própria conta:** com histórico de turmas numa instituição, ou com outros registos que se
+  conservam, o pedido dava um erro interno. Agora é recusado com a razão e a indicação do encerramento da conta; nada
+  é eliminado.
+- **Encerramento da conta:** quando o pedido é recusado (por exemplo, a quem é responsável por uma instituição), a
+  razão passa a aparecer; antes, nada acontecia à vista.
+
 ## [0.257.0] — 2026-12-13
 
 > **Acabamentos das medidas e adaptações** (questões menores que ficaram da 0.255.0). Sem migrações; o esquema de

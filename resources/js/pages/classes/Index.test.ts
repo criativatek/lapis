@@ -54,6 +54,32 @@ describe('classes/Index header actions', () => {
     });
 });
 
+describe('classes/Index — turma em substituição', () => {
+    const row = (substitution: SchoolClass['substitution']): SchoolClass => ({
+        ulid: 'c1',
+        label: '7.º B',
+        subject: 'Matemática',
+        academic_year: '2026/2027',
+        grade_level: '7',
+        status_label: 'Ativa',
+        status: 'active',
+        students_count: 20,
+        substitution,
+    });
+
+    it.each([
+        [{ expected_end_on: '2027-01-25', ends_on: '2027-01-30' }, 'Substituto(a) até 30/01/2027'],
+        [{ expected_end_on: '2027-01-25', ends_on: null }, 'Substituto(a) · fim previsto a 25/01/2027'],
+        [{ expected_end_on: null, ends_on: null }, 'Substituto(a)'],
+    ])('diz-o no cartão, com a data que houver', (substitution, text) => {
+        expect(mountIndex([row(substitution)]).get('[data-test="class-substitution"]').text()).toBe(text);
+    });
+
+    it('não diz nada nas turmas próprias', () => {
+        expect(mountIndex([row(null)]).text()).not.toContain('Substituto');
+    });
+});
+
 describe('classes/Index — ativas e arquivadas', () => {
     it('offers «Ver turmas arquivadas» as a button, never a heading over active classes', () => {
         const wrapper = mountIndex();
