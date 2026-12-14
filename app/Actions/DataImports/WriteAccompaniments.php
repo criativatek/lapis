@@ -44,6 +44,14 @@ class WriteAccompaniments
      */
     public array $idsByUlid = [];
 
+    /**
+     * Schema v50 (EE06) — the measures of those accompaniments this restore wrote or found, by the
+     * FILE's ulid: the goals that name them are written later (WriteStudentGoals).
+     *
+     * @var array<string, int>
+     */
+    public array $measureIdsByUlid = [];
+
     public function __construct(protected StudentEnrollmentService $students) {}
 
     /**
@@ -125,6 +133,10 @@ class WriteAccompaniments
         $created = 0;
 
         foreach ($rows as $row) {
+            if ($row['classification'] === 'existing' && isset($row['existing_id'])) {
+                $this->measureIdsByUlid[(string) $row['ulid']] = (int) $row['existing_id'];
+            }
+
             if ($row['classification'] !== 'new') {
                 continue;
             }
@@ -158,6 +170,10 @@ class WriteAccompaniments
                 'tracking_indicator' => $detail['tracking_indicator'],
                 'application_context' => $detail['application_context'],
                 'class_guidance' => $detail['class_guidance'] ?? null,
+                // Schema v50 (EE06) — o conteúdo de uma adaptação curricular.
+                'curricular_changes' => $detail['curricular_changes'] ?? null,
+                'curricular_expectations' => $detail['curricular_expectations'] ?? null,
+                'curricular_assessment' => $detail['curricular_assessment'] ?? null,
                 'title' => $detail['title'],
                 'description' => $detail['description'],
                 'description_source' => InterventionDescriptionSource::Manual,
@@ -175,6 +191,8 @@ class WriteAccompaniments
                 'include_in_report' => false,
                 'created_by' => $actor->getKey(),
             ])->save();
+
+            $this->measureIdsByUlid[(string) $row['ulid']] = (int) $measure->getKey();
 
             foreach ($detail['support_measures'] as $pair) {
                 $measure->supportMeasures()->create([

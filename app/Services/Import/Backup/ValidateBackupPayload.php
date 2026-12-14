@@ -61,6 +61,7 @@ use App\Support\Assessment\SupportedCalculationRules;
 use App\Support\Import\Backup\BackupSchemaCompatibility;
 use App\Support\Import\Backup\BackupValidationException;
 use App\Support\Import\Backup\SecretScanner;
+use App\Support\Interventions\CurricularAdaptationContent;
 use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
@@ -245,6 +246,8 @@ class ValidateBackupPayload
                 'objective', 'domain_relation', 'title', 'description', 'description_source', 'status', 'started_on',
                 'expected_end_on', 'concluded_on', 'review_on', 'available_for_reports', 'support_measure_level',
                 'support_measure_code', 'evaluation_adaptation_code', 'legal_mapping_source', 'legal_framework_code', 'created_batch_ulid', 'support_measures', 'created_by_email',
+                // v50 (EE06) — the content of a curricular adaptation.
+                'curricular_changes', 'curricular_expectations', 'curricular_assessment',
             ], function (array $row) use (&$rowIssues): ?array {
                 return $this->validInterventionRow($row, $rowIssues);
             }),
@@ -1672,6 +1675,10 @@ class ValidateBackupPayload
             // reading falls back to the date exactly as it always did.
             'legal_framework_code' => $this->nullableString($row['legal_framework_code'] ?? null),
             'support_measures' => is_array($row['support_measures'] ?? null) ? array_values($row['support_measures']) : [],
+            // v50 (EE06). Absent in a backup ≤49 ⇒ null.
+            'curricular_changes' => $this->curricularText($row['curricular_changes'] ?? null),
+            'curricular_expectations' => $this->curricularText($row['curricular_expectations'] ?? null),
+            'curricular_assessment' => $this->curricularText($row['curricular_assessment'] ?? null),
             'created_by_email' => $this->nullableString($row['created_by_email'] ?? null),
         ];
     }
@@ -3140,6 +3147,10 @@ class ValidateBackupPayload
                 'tracking_indicator' => $this->nullableString($measure['tracking_indicator'] ?? null),
                 'application_context' => $this->nullableString($measure['application_context'] ?? null),
                 'class_guidance' => $this->nullableString($measure['class_guidance'] ?? null),
+                // v50 (EE06). Absent in a backup ≤49 ⇒ null.
+                'curricular_changes' => $this->curricularText($measure['curricular_changes'] ?? null),
+                'curricular_expectations' => $this->curricularText($measure['curricular_expectations'] ?? null),
+                'curricular_assessment' => $this->curricularText($measure['curricular_assessment'] ?? null),
                 'title' => $measure['title'],
                 'description' => $this->nullableString($measure['description'] ?? null),
                 'status' => $measure['status'],
@@ -3159,6 +3170,15 @@ class ValidateBackupPayload
         }
 
         return $valid;
+    }
+
+    /**
+     * One element of a curricular adaptation (v50): optional, so a malformed or oversized one
+     * is dropped on its own and never takes the measure with it.
+     */
+    private function curricularText(mixed $value): ?string
+    {
+        return is_string($value) && trim($value) !== '' && mb_strlen($value) <= CurricularAdaptationContent::MAX_LENGTH ? $value : null;
     }
 
     /**

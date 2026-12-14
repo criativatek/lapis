@@ -425,6 +425,9 @@ class AnonymiseClosedAccount
             'tracking_indicator' => null,
             'application_context' => null,
             'class_guidance' => null,
+            'curricular_changes' => null,
+            'curricular_expectations' => null,
+            'curricular_assessment' => null,
             'title' => DB::raw("COALESCE(intervention_type_label, 'Medida')"),
         ]);
     }

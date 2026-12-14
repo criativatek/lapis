@@ -26,6 +26,7 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Rules\BelongsToCurrentOrganization;
 use App\Services\Accompaniment\MeasureCollaboration;
+use App\Services\Accompaniment\MeasureGoalLinks;
 use App\Services\Audit\AuditLog;
 use App\Services\Reporting\ReportLibraryProvider;
 use App\Support\Accompaniment\StudentMeasureAccess;
@@ -93,7 +94,7 @@ class AccompanimentStudentMeasureController extends Controller
         protected CurrentOrganization $currentOrganization,
     ) {}
 
-    public function index(Request $request, Student $student): Response
+    public function index(Request $request, Student $student, MeasureGoalLinks $goals): Response
     {
         Gate::authorize('manageMeasures', $student);
 
@@ -110,6 +111,7 @@ class AccompanimentStudentMeasureController extends Controller
             ->orderByDesc('id')
             ->limit(self::MAX_ROWS)
             ->get();
+        $goalsByMeasure = $goals->forMeasures($measures, $user);
 
         return Inertia::render('interventions/Show', [
             'schoolClass' => null,
@@ -172,7 +174,9 @@ class AccompanimentStudentMeasureController extends Controller
                 'strategies' => $this->library->strategiesByDifficulty(),
             ],
             'filters' => [],
-            'interventions' => $measures->map(fn (Intervention $intervention): array => $this->presentAnchored($intervention, $student, $user))->values()->all(),
+            'interventions' => $measures->map(fn (Intervention $intervention): array => $this->presentAnchored($intervention, $student, $user) + ['goals' => $goalsByMeasure[$intervention->ulid] ?? []])->values()->all(),
+            // Os objetivos do aluno que uma medida pode servir (EE06).
+            'goalOptions' => $goals->optionsForStudent($student, $user),
             'bulkStatus' => [],
             'prefill' => null,
             // O estado dos pedidos que quem lê fez a partir de cada medida — internos e diretos.
@@ -234,14 +238,15 @@ class AccompanimentStudentMeasureController extends Controller
 
                 $this->syncSupportMeasures($intervention, $measuresPayload, $framing);
                 $this->syncAnchoredLists($intervention, $extras);
-                $created[] = $intervention;
+                $goals = $this->syncCurricularAdaptation($intervention, $validated, $user);
+                $created[] = [$intervention, $this->goalAudit($goals)];
             }
 
             return $created;
         });
 
-        foreach ($created as $intervention) {
-            $this->recordAnchored('intervention.created', $intervention, $user);
+        foreach ($created as [$intervention, $properties]) {
+            $this->recordAnchored('intervention.created', $intervention, $user, $properties);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => count($created) === 1
@@ -279,7 +284,7 @@ class AccompanimentStudentMeasureController extends Controller
         $previousLabel = $intervention->intervention_type_label;
         $labelWasTypeDerived = $previousType !== null && $previousLabel === $previousType->label();
 
-        DB::transaction(function () use ($intervention, $validated, $reasoning, $type, $extras, $framing, $previousType, $previousLabel, $labelWasTypeDerived): void {
+        $goals = DB::transaction(function () use ($intervention, $validated, $reasoning, $type, $extras, $framing, $previousType, $previousLabel, $labelWasTypeDerived, $user): array {
             $intervention->forceFill([
                 ...$this->anchoredAttributes($validated, $reasoning, $type, $extras),
                 'intervention_type_label' => ($previousType !== $type || $labelWasTypeDerived) ? $type->label() : $previousLabel,
@@ -288,9 +293,11 @@ class AccompanimentStudentMeasureController extends Controller
 
             $this->syncSupportMeasures($intervention, $validated, $framing);
             $this->syncAnchoredLists($intervention, $extras);
+
+            return $this->syncCurricularAdaptation($intervention, $validated, $user);
         });
 
-        $this->recordAnchored('intervention.updated', $intervention->refresh(), $user);
+        $this->recordAnchored('intervention.updated', $intervention->refresh(), $user, $this->goalAudit($goals));
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Medida atualizada.')]);
 

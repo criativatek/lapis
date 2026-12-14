@@ -2185,6 +2185,10 @@ class GenerateDataExport
             'tracking_indicator' => $measure->tracking_indicator,
             'application_context' => $measure->application_context,
             'class_guidance' => $measure->class_guidance,
+            // Schema v50 (EE06) — the content of a curricular adaptation.
+            'curricular_changes' => $measure->curricular_changes,
+            'curricular_expectations' => $measure->curricular_expectations,
+            'curricular_assessment' => $measure->curricular_assessment,
             'title' => $measure->title,
             'description' => $measure->description,
             'status' => $measure->status->value,
@@ -2588,6 +2592,10 @@ class GenerateDataExport
                 'legal_mapping_source' => $measure->legal_mapping_source?->value,
                 'legal_framework_code' => $measure->legal_framework_code,
             ])->values()->all(),
+            // Schema v50 (EE06) — the content of a curricular adaptation.
+            'curricular_changes' => $intervention->curricular_changes,
+            'curricular_expectations' => $intervention->curricular_expectations,
+            'curricular_assessment' => $intervention->curricular_assessment,
             'created_by_email' => $this->authorEmail($intervention->created_by, $refs),
         ];
     }

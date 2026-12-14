@@ -17,7 +17,10 @@ use App\Models\LegalMappingSource;
 use App\Models\ReportLibraryEntry;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
+use App\Models\User;
+use App\Services\Accompaniment\MeasureGoalLinks;
 use App\Support\Interventions\CataloguePick;
+use App\Support\Interventions\CurricularAdaptationContent;
 use App\Support\Interventions\InterventionLegalFramework;
 use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\MeasureReferences;
@@ -241,7 +244,18 @@ trait HandlesInterventionPayload
             'support_measures.*.level' => ['nullable', Rule::enum(SupportMeasureLevel::class)],
             'support_measures.*.code' => ['required', Rule::enum(SupportMeasureCode::class)],
             'evaluation_adaptation_code' => ['nullable', Rule::enum(EvaluationAdaptationCode::class)],
+            // O bloco «Adaptação curricular» (CurricularAdaptationContent): quatro elementos, todos
+            // opcionais — o quarto, «Estratégias e recursos», é a `strategy_label` acima.
+            'curricular_changes' => ['nullable', 'string', 'max:'.CurricularAdaptationContent::MAX_LENGTH],
+            'curricular_expectations' => ['nullable', 'string', 'max:'.CurricularAdaptationContent::MAX_LENGTH],
+            'curricular_assessment' => ['nullable', 'string', 'max:'.CurricularAdaptationContent::MAX_LENGTH],
+            // Os objetivos individuais que a medida serve (MeasureGoalLinks). Ausente = não mexer.
+            'goal_ulids' => ['sometimes', 'array', 'max:30'],
+            'goal_ulids.*' => ['string', 'size:26', 'distinct'],
         ], [], [
+            'curricular_changes' => __('o que se adapta'),
+            'curricular_expectations' => __('o que se espera do aluno'),
+            'curricular_assessment' => __('como se avalia'),
             'enrollment_ids' => __('alunos'),
         ]);
 
@@ -702,6 +716,49 @@ trait HandlesInterventionPayload
     }
 
     /**
+     * O BLOCO «ADAPTAÇÃO CURRICULAR» E OS OBJETIVOS, depois de escritas as medidas legais (é por
+     * elas que se sabe se o bloco se aplica). Um campo que o pedido não trouxe não se mexe. Numa
+     * medida que não é — ou deixou de ser — uma adaptação curricular não fica texto nenhum
+     * guardado sem ninguém o ver: o formulário avisa antes, e aqui apaga-se.
+     *
+     * @param  array<string, mixed>  $validated
+     * @return array{added: int, removed: int} as ligações a objetivos que mudaram, para a auditoria
+     */
+    protected function syncCurricularAdaptation(Intervention $intervention, array $validated, User $by): array
+    {
+        $intervention->unsetRelation('supportMeasures');
+        $applies = CurricularAdaptationContent::appliesTo($intervention);
+
+        foreach (CurricularAdaptationContent::COLUMNS as $column) {
+            if (! $applies) {
+                $intervention->forceFill([$column => null]);
+            } elseif (array_key_exists($column, $validated)) {
+                $intervention->forceFill([$column => $this->resolveFreeText($validated[$column])]);
+            }
+        }
+
+        $intervention->save();
+
+        /** @var list<string>|null $goals */
+        $goals = array_key_exists('goal_ulids', $validated) ? array_values($validated['goal_ulids']) : null;
+
+        return app(MeasureGoalLinks::class)->sync($intervention, $by, $goals);
+    }
+
+    /**
+     * O que a auditoria diz das ligações a objetivos: quantas, nunca quais nem o texto.
+     *
+     * @param  array{added: int, removed: int}  $change
+     * @return array<string, int>
+     */
+    protected function goalAudit(array $change): array
+    {
+        return $change['added'] === 0 && $change['removed'] === 0
+            ? []
+            : ['goals_added' => $change['added'], 'goals_removed' => $change['removed']];
+    }
+
+    /**
      * @return array<string, mixed>
      */
     protected function presentIntervention(Intervention $intervention): array
@@ -733,6 +790,8 @@ trait HandlesInterventionPayload
             'strategy_code' => $intervention->strategy_code,
             'strategy' => PedagogicalText::meaningful($intervention->strategy_label),
             'objective' => PedagogicalText::meaningful($intervention->objective),
+            // O bloco «Adaptação curricular»: null quando não se aplica ou nada foi escrito.
+            'curricular_adaptation' => CurricularAdaptationContent::for($intervention),
             'review_on' => $intervention->review_on?->toDateString(),
             'needs_review' => $intervention->needsReview(),
             // Recuperação / Consolidação / Melhoria (§8). Null on a row

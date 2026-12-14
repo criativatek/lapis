@@ -289,6 +289,8 @@ class ExecuteDataImport
             $studentGoalsCreated = $this->studentGoalsWriter->write(
                 $rows['student_goals'] ?? [], $canonical['student_goals'] ?? [], $this->accompanimentsWriter->idsByUlid,
                 $this->timetableActivitySessionsWriter->writtenByUlid, $organization, $actor,
+                // Schema v50 (EE06) — the measures that serve a goal, of the class and of the accompaniment.
+                [...$this->recordsWriter->interventionIds, ...$this->accompanimentsWriter->measureIdsByUlid],
             );
 
             // Schema v38 (E13, contributo 1, decisão 1) — the actor's own finalized evaluation

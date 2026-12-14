@@ -1114,3 +1114,89 @@ describe('Medidas do acompanhamento (E13, incremento F)', () => {
         expect(wrapper.find('[data-testid="assessment-adaptations-map"]').text()).toContain('Tempo suplementar');
     });
 });
+
+describe('Adaptação curricular e objetivos (EE06, parte 1)', () => {
+    const ACNS = { ...TYPES[1], value: 'non_significant_curricular_adaptation', label: 'Adaptação curricular não significativa', legal_mapping: null };
+    const GOALS = [
+        { ulid: 'goal-ana', description: 'Ler com fluência', area_label: 'Leitura', status_label: 'Em curso', href: null, enrollment_id: 1 },
+        { ulid: 'goal-bruno', description: 'Escrever um parágrafo', area_label: 'Escrita', status_label: 'Em curso', href: null, enrollment_id: 2 },
+    ];
+    const BLOCK = { changes: 'Textos mais curtos', expectations: 'Identifica a ideia principal', strategies: 'Guião de leitura', assessment: 'Resposta curta' };
+
+    it('offers the block only for a curricular adaptation, collapsed and optional', async () => {
+        const wrapper = render({ types: [...TYPES, ACNS] });
+        const form = mainForm();
+
+        expect(wrapper.find('[data-testid="curricular-fields"]').exists()).toBe(false);
+
+        form.intervention_types = [ACNS.value];
+        await wrapper.vm.$nextTick();
+
+        const block = wrapper.find('[data-testid="curricular-fields"]');
+        expect(block.text()).toContain('Opcional');
+        expect(block.find('button').attributes('aria-expanded')).toBe('false');
+        expect(block.find('textarea').exists()).toBe(false);
+
+        await block.find('button').trigger('click');
+        await wrapper.find('[data-testid="curricular-assessment"]').setValue('Resposta curta');
+        await wrapper.find('form').trigger('submit');
+
+        expect(payloadOf(form)).toMatchObject({ curricular_assessment: 'Resposta curta', curricular_changes: '' });
+    });
+
+    it('never sends the block, nor the goals, with a measure that has neither', async () => {
+        const wrapper = render();
+
+        await wrapper.find('form').trigger('submit');
+
+        for (const key of ['curricular_changes', 'curricular_expectations', 'curricular_assessment', 'goal_ulids']) {
+            expect(payloadOf(mainForm())).not.toHaveProperty(key);
+        }
+    });
+
+    it('shows the block apart from the legal designation, with the strategy the measure already had', () => {
+        const wrapper = render({ interventions: [intervention({ curricular_adaptation: BLOCK, goals: [{ ...GOALS[0], href: '/acompanhamento/objetivos/goal-ana' }] })] });
+
+        expect(wrapper.find('[data-testid="concretisation-heading"]').exists()).toBe(true);
+        const text = wrapper.find('[data-testid="curricular-adaptation"]').text();
+        for (const expected of ['O que se adapta', 'Textos mais curtos', 'Estratégias e recursos', 'Guião de leitura', 'Como se avalia', 'Resposta curta']) {
+            expect(text).toContain(expected);
+        }
+        expect(wrapper.find('[data-testid="measure-goals"] a').attributes('href')).toBe('/acompanhamento/objetivos/goal-ana');
+    });
+
+    it('opens the block on edit and warns before the text is lost with a change of measure', async () => {
+        const wrapper = render({ types: [...TYPES, ACNS], interventions: [intervention({ intervention_type: ACNS.value, curricular_adaptation: BLOCK })] });
+        const form = mainForm();
+
+        await wrapper.find('[aria-label^="Editar"]').trigger('click');
+
+        expect(form.curricular_changes).toBe('Textos mais curtos');
+        expect(wrapper.find('[data-testid="curricular-changes"]').exists()).toBe(true);
+
+        form.intervention_type = 'tutorial_support';
+        form.support_measures = [];
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.find('[data-testid="curricular-lost"]').text()).toContain('é apagado');
+    });
+
+    it('offers only the goals of the chosen students, and none for the whole class', async () => {
+        const wrapper = render({ goalOptions: GOALS });
+        const form = mainForm();
+
+        expect(wrapper.find('[data-testid="goal-options"]').text()).toContain('Ler com fluência');
+        expect(wrapper.find('[data-testid="goal-options"]').text()).not.toContain('Escrever um parágrafo');
+
+        // Marcado o objetivo da Ana e mudado o aluno, o pedido não leva o que já não se vê.
+        form.goal_ulids = ['goal-ana'];
+        form.enrollment_ids = [2];
+        await wrapper.vm.$nextTick();
+        await wrapper.find('form').trigger('submit');
+        expect(payloadOf(form).goal_ulids).toEqual([]);
+
+        form.target_type = 'class';
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('[data-testid="goal-options"]').exists()).toBe(false);
+    });
+});

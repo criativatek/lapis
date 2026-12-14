@@ -6,11 +6,15 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import MeasureCollaboration from '@/components/collaboration/MeasureCollaboration.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
+import CurricularAdaptationBlock from '@/components/interventions/CurricularAdaptationBlock.vue';
+import MeasureGoals from '@/components/interventions/MeasureGoals.vue';
 import MeasureReferenceLine from '@/components/interventions/MeasureReferenceLine.vue';
 import { Button } from '@/components/ui/button';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import type { LinkedDirectRequest } from '@/lib/collaborationRequests';
+import { goalChoices, isCurricularAdaptation } from '@/lib/curricularAdaptation';
+import type { CurricularAdaptation, MeasureGoal } from '@/lib/curricularAdaptation';
 import type { CatalogueType as InterventionType } from '@/lib/interventionPresentation';
 import { boundaryNotice, frameworkForDate, reconcileAcrossVersions } from '@/lib/legalFrameworkVersions';
 import type { FrameworkVersion } from '@/lib/legalFrameworkVersions';
@@ -20,6 +24,7 @@ import AccompanimentMeasuresGroup from './partials/AccompanimentMeasuresGroup.vu
 import type { AccompanimentMeasureRow } from './partials/AccompanimentMeasuresGroup.vue';
 import BulkStatusActions from './partials/BulkStatusActions.vue';
 import type { BulkPreview } from './partials/BulkStatusActions.vue';
+import CurricularAdaptationFields from './partials/CurricularAdaptationFields.vue';
 import InterventionSummary from './partials/InterventionSummary.vue';
 import MeasurePicker from './partials/MeasurePicker.vue';
 import SelectedMeasures from './partials/SelectedMeasures.vue';
@@ -70,6 +75,10 @@ type Intervention = {
     strategy: string | null;
     /** PARA QUÊ. */
     objective: string | null;
+    /** O bloco «Adaptação curricular» (EE06) — null quando não se aplica ou nada foi escrito. */
+    curricular_adaptation?: CurricularAdaptation | null;
+    /** Os objetivos individuais que a medida serve, só os que quem vê já podia ler. */
+    goals?: MeasureGoal[];
     review_on: string | null;
     needs_review: boolean;
     /** Recuperação / Consolidação / Melhoria. Null on a row recorded before this existed. */
@@ -253,6 +262,8 @@ const props = defineProps<{
         needs_review?: boolean | null;
     };
     interventions: Intervention[];
+    /** Os objetivos individuais ativos que quem escreve pode ler e uma medida pode servir (EE06). */
+    goalOptions?: MeasureGoal[];
     /** O que cada operação em lote tocaria agora, na turma inteira (não na lista filtrada). */
     bulkStatus: Record<string, BulkPreview>;
     /**
@@ -366,6 +377,11 @@ type FormData = {
     class_guidance: string;
     subject_ids: number[];
     responsible_ids: number[];
+    /** O bloco «Adaptação curricular»; só se envia quando a medida é uma adaptação curricular. */
+    curricular_changes: string;
+    curricular_expectations: string;
+    curricular_assessment: string;
+    goal_ulids: string[];
 };
 
 const suggestion = props.prefill?.suggestion ?? null;
@@ -400,6 +416,10 @@ const form = useForm<FormData>({
     class_guidance: '',
     subject_ids: [],
     responsible_ids: [],
+    curricular_changes: '',
+    curricular_expectations: '',
+    curricular_assessment: '',
+    goal_ulids: [],
 });
 
 /**
@@ -808,6 +828,25 @@ resetAutomaticFraming();
 // pedia confirmação sem ninguém ter tocado em nada. Não altera o que se envia.
 form.defaults();
 
+/** A medida que se está a escrever é, ou inclui, uma adaptação curricular (ACNS ou ACS)? */
+const showsCurricularFields = computed(() =>
+    isCurricularAdaptation(
+        editingUlid.value ? [form.intervention_type] : form.intervention_types,
+        form.support_measures.map((measure) => measure.code),
+    ),
+);
+/** Deixou de o ser e há texto escrito: diz-se antes de guardar, porque o servidor o apaga. */
+const curricularTextWillBeLost = computed(
+    () =>
+        !showsCurricularFields.value &&
+        [form.curricular_changes, form.curricular_expectations, form.curricular_assessment].some((text) => text.trim() !== ''),
+);
+const editingGoals = computed<MeasureGoal[]>(() => props.interventions.find((intervention) => intervention.ulid === editingUlid.value)?.goals ?? []);
+/** Os objetivos que se mostram: os do aluno, ou os dos alunos escolhidos. Uma medida da turma inteira não serve objetivos individuais. */
+const goalOptionsShown = computed<MeasureGoal[]>(() =>
+    !anchor.value && form.target_type === 'class' ? [] : goalChoices(props.goalOptions ?? [], editingGoals.value, anchor.value ? null : form.enrollment_ids),
+);
+
 function selectAllEnrollments(): void {
     form.enrollment_ids = selectableEnrollments.value.map((enrollment) => enrollment.id);
 }
@@ -875,6 +914,10 @@ function edit(intervention: Intervention): void {
     form.class_guidance = intervention.class_guidance ?? '';
     form.subject_ids = [...(intervention.subject_ids ?? [])];
     form.responsible_ids = [...(intervention.responsible_ids ?? [])];
+    form.curricular_changes = intervention.curricular_adaptation?.changes ?? '';
+    form.curricular_expectations = intervention.curricular_adaptation?.expectations ?? '';
+    form.curricular_assessment = intervention.curricular_adaptation?.assessment ?? '';
+    form.goal_ulids = (intervention.goals ?? []).map((goal) => goal.ulid);
     // Reveal whichever sub-forms this intervention actually uses, so an
     // existing framing is visible and editable instead of hidden behind a
     // button that looks like it would create a new one.
@@ -929,6 +972,23 @@ function submit(): void {
             delete classPayload.class_guidance;
             delete classPayload.subject_ids;
             delete classPayload.responsible_ids;
+        }
+
+        const optional = payload as Partial<FormData>;
+
+        // O bloco «Adaptação curricular» só viaja com uma adaptação curricular.
+        if (!showsCurricularFields.value) {
+            delete optional.curricular_changes;
+            delete optional.curricular_expectations;
+            delete optional.curricular_assessment;
+        }
+
+        // Os objetivos: só os dos alunos da medida; sem nenhum para escolher, o pedido não os traz.
+        if (goalOptionsShown.value.length === 0 && data.goal_ulids.length === 0) {
+            delete optional.goal_ulids;
+        } else {
+            const shown = new Set(goalOptionsShown.value.map((goal) => goal.ulid));
+            optional.goal_ulids = data.goal_ulids.filter((ulid) => shown.has(ulid));
         }
 
         return payload;
@@ -1253,7 +1313,7 @@ function legalReferencesOf(intervention: Intervention): MeasureReference[] {
 
 /** O que o professor escreveu para ESTE aluno — a concretização, à parte da medida legal. */
 function hasConcretisation(intervention: Intervention): boolean {
-    return [intervention.motive, intervention.objective, intervention.tracking_indicator, intervention.description, intervention.class_guidance, intervention.application_context].some(
+    return intervention.curricular_adaptation != null || (intervention.goals ?? []).length > 0 || [intervention.motive, intervention.objective, intervention.tracking_indicator, intervention.description, intervention.class_guidance, intervention.application_context].some(
         (value) => typeof value === 'string' && value.trim() !== '',
     );
 }
@@ -1327,7 +1387,7 @@ function clearFilters(): void {
             <Link :href="backTo.href" class="inline-flex min-h-11 items-center text-sm text-muted-foreground hover:underline" data-test="back-to-student">← {{ backTo.label }}</Link>
             <p class="text-xs text-muted-foreground">
                 Medidas, estratégias e adaptações ligadas diretamente ao aluno. Os professores das turmas dele veem, só para leitura, as que lhes dizem respeito
-                (designação, estado, datas, estratégia, contexto e adaptações) — nunca o motivo, a descrição nem as revisões.
+                (designação, estado, datas, estratégia, contexto, adaptações e o bloco «Adaptação curricular») — nunca o motivo, a descrição nem as revisões.
             </p>
         </div>
         <div v-else-if="schoolClass">
@@ -1664,6 +1724,35 @@ function clearFilters(): void {
                     </p>
                     <p v-if="form.errors.expected_end_on" class="text-xs text-red-600">{{ form.errors.expected_end_on }}</p>
                 </div>
+            </fieldset>
+
+            <CurricularAdaptationFields
+                v-if="showsCurricularFields"
+                v-model:changes="form.curricular_changes"
+                v-model:expectations="form.curricular_expectations"
+                v-model:assessment="form.curricular_assessment"
+                :strategy="form.strategy_label"
+                :errors="{
+                    changes: form.errors.curricular_changes,
+                    expectations: form.errors.curricular_expectations,
+                    assessment: form.errors.curricular_assessment,
+                }"
+            />
+            <p v-else-if="curricularTextWillBeLost" class="rounded-md bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-400" role="status" data-testid="curricular-lost">
+                Esta medida deixou de ser uma adaptação curricular: ao guardar, o que escreveu em «Adaptação curricular» é apagado.
+            </p>
+
+            <!-- Os objetivos individuais que a medida serve: só quando há objetivos para escolher. -->
+            <fieldset v-if="goalOptionsShown.length > 0" class="rounded-lg border border-border p-3" data-testid="goal-options">
+                <legend class="px-1 text-xs font-medium text-muted-foreground">Objetivos individuais que esta medida serve <span class="font-normal">(opcional)</span></legend>
+                <label v-for="goal in goalOptionsShown" :key="goal.ulid" class="flex min-h-11 items-center gap-2 text-sm">
+                    <input v-model="form.goal_ulids" type="checkbox" :value="goal.ulid" class="size-4 shrink-0 rounded border-border" />
+                    <span class="min-w-0 break-words">
+                        {{ goal.description }}
+                        <span class="text-xs text-muted-foreground"><template v-if="goal.area_label"> · {{ goal.area_label }}</template> · {{ goal.status_label }}</span>
+                    </span>
+                </label>
+                <p v-if="form.errors.goal_ulids" class="mt-1 text-xs text-red-600">{{ form.errors.goal_ulids }}</p>
             </fieldset>
 
             <!-- ----------------------------------- modo simples / detalhado
@@ -2107,6 +2196,8 @@ function clearFilters(): void {
                             <span v-if="intervention.available_for_reports" class="inline-flex items-center gap-1"><FileText class="size-3.5 text-emerald-500" /> Disponível para relatórios</span>
                         </div>
                         <p v-if="intervention.description" class="mt-1 text-sm text-muted-foreground">{{ intervention.description }}</p>
+                        <CurricularAdaptationBlock v-if="intervention.curricular_adaptation" :adaptation="intervention.curricular_adaptation" class="mt-2 border-l-2 border-border pl-2" />
+                        <MeasureGoals v-if="(intervention.goals ?? []).length > 0" :goals="intervention.goals ?? []" class="mt-2" />
                         <!-- Só numa medida ancorada no aluno: onde se aplica, quem a
                              implementa e, se o acompanhamento terminou, que é história. -->
                         <div v-if="intervention.anchor === 'accompaniment'" class="mt-1 space-y-0.5 text-xs text-muted-foreground" data-testid="anchored-details">
