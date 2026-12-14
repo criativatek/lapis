@@ -48,6 +48,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   estar mesmo livre.
 - **Turmas que só se observam:** as suas aulas consultam-se no horário; já não abrem um formulário que seria recusado.
 
+## [0.266.1] — 2026-12-14
+
+> **Escolher medidas sem a página saltar.** Sem migrações e sem alterações ao esquema de exportação (v51).
+
+### Corrigido
+
+- **Estratégias e Medidas, na turma e no acompanhamento:** escolher uma medida fazia a página saltar para «Raciocínio
+  pedagógico». A opção fica agora onde estava, com o rato, o toque ou o teclado, e podem escolher-se várias seguidas.
+- **«Selecionadas»**, que cresce por cima da lista a cada escolha, deixa de a empurrar. O mesmo ao remover uma medida e
+  nos atalhos «Adaptações mais usadas».
+
 ## [0.266.0] — 2026-12-14
 
 > **Exceções à aplicação das adaptações**, opcionais. Migração

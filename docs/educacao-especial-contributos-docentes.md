@@ -260,3 +260,55 @@ Aprovado, com prioridade sobre o resto do planeamento:
 ### 3.4 Estado (2026-12-13)
 
 Implementado na **0.255.0**, por integrar e publicar.
+
+---
+
+## Contributo 4 — validação experimental (recebido a 2026-12-14)
+
+Contributo de uma professora de Educação Especial em validação experimental do módulo «Educação Especial e
+Inclusão», sobre a escolha de medidas.
+
+### 4.1 Contributo
+
+Em Estratégias e Medidas, ao selecionar uma medida, a página salta para «Raciocínio pedagógico» e é preciso voltar
+atrás a cada escolha.
+
+### 4.2 Decisões do responsável do produto (2026-12-14)
+
+Aprovado, com prioridade. Escolher e retirar medidas deixa a opção onde estava no ecrã, com o rato, o toque e o
+teclado, na turma e no acompanhamento, e permite escolher várias seguidas sem perder o que está preenchido. O
+«Raciocínio pedagógico» fica como está, disponível.
+
+### 4.3 Implementação e estado (0.266.1)
+
+Resolvido na **0.266.1**. Havia duas causas. O controlo de cada opção ficava posicionado fora da lista, centenas de
+píxeis abaixo, e ao receber o foco levava a página consigo: passou a ficar dentro da sua opção. «Selecionadas», por
+cima da lista, crescia a cada escolha e empurrava-a: a página compensa agora essa diferença. Nada mudou no que se
+regista.
+
+---
+
+## Contributo 5 — validação experimental (recebido a 2026-12-14)
+
+Contributo de uma professora de Educação Especial em validação experimental do módulo «Educação Especial e
+Inclusão», sobre o horário semanal.
+
+### 5.1 Contributo
+
+O horário semanal deve ser interativo: marcar e consultar a partir da própria grelha.
+
+### 5.2 Decisões do responsável do produto (2026-12-14)
+
+Aprovado para a **0.267.0**:
+
+1. Clicar numa **célula livre** cria um apoio ou uma atividade, com o contexto, o dia e a hora já preenchidos (e o
+   aluno, no horário do aluno).
+2. Clicar **no que já existe** consulta ou edita, conforme as permissões de quem o faz.
+3. Aulas, apoios e outras intervenções **distinguem-se à vista**.
+4. As **sobreposições só avisam**; não impedem.
+5. **Reutilizam-se os formulários e os registos existentes**, sem um horário paralelo.
+6. Aplica-se ao horário do aluno, a «Horários e apoios» e ao horário do professor.
+
+### 5.3 Estado (2026-12-14)
+
+Aprovado, por implementar.

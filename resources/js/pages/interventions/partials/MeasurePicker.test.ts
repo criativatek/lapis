@@ -350,3 +350,18 @@ describe('MeasurePicker — casos extremos', () => {
         expect(wrapper.findAll('input[type="checkbox"]')).toHaveLength(1);
     });
 });
+
+describe('MeasurePicker — o input escondido não desloca a página', () => {
+    // `sr-only` é `position: absolute`: sem um ascendente posicionado DENTRO da lista com
+    // scroll, o input não rola com ela e o foco ao clicar faz a página saltar até ele.
+    it.each([true, false])('cada input tem a sua label posicionada (várias: %s)', (multiple) => {
+        const wrapper = mount(MeasurePicker, { props: { types: CATALOGUE, modelValue: [], multiple } });
+        const inputs = wrapper.findAll('input[name="measure-picker"]');
+
+        expect(inputs).toHaveLength(CATALOGUE.length);
+        inputs.forEach((input) => {
+            expect(input.classes()).toContain('sr-only');
+            expect(input.element.closest('label')?.classList.contains('relative')).toBe(true);
+        });
+    });
+});
