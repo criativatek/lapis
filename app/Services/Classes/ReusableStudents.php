@@ -160,6 +160,109 @@ class ReusableStudents
     }
 
     /**
+     * TRAZER ALUNOS DE UMA TURMA ANTERIOR — as turmas de onde se pode trazer.
+     *
+     * Só turmas que ESTE professor leciona e em que escreve (um observador não
+     * traz alunos de uma turma que só consulta), de anos letivos ANTERIORES ao
+     * da turma de destino, regulares e da mesma organização (o scope de tenant
+     * trata das outras, ADR-0002). Pode estar arquivada: é o estado normal de
+     * uma turma do ano passado. É o contrário do âmbito de `authorizingEnrollments`
+     * (turmas de apoio: o mesmo ano) e por isso é uma pergunta à parte — não
+     * altera nada do que a turma de apoio vê.
+     *
+     * @return Builder<SchoolClass>
+     */
+    public function previousClassesQuery(SchoolClass $target, User $teacher): Builder
+    {
+        return SchoolClass::query()
+            ->writtenBy($teacher)
+            ->where('is_support_class', false)
+            ->whereKeyNot($target->getKey())
+            ->whereHas('academicYear', fn (Builder $years) => $years
+                ->where('starts_on', '<', $target->academicYear->starts_on->toDateString()));
+    }
+
+    /**
+     * A turma de origem com este ULID, se — e só se — se pode trazer alunos dela
+     * para esta turma. Null em todos os outros casos, sem distinguir «não existe»
+     * de «não é sua».
+     */
+    public function findPreviousClass(SchoolClass $target, User $teacher, string $ulid): ?SchoolClass
+    {
+        return $this->previousClassesQuery($target, $teacher)->where('ulid', $ulid)->first();
+    }
+
+    /**
+     * @return list<array{ulid: string, label: string, academic_year: string, students_count: int}>
+     */
+    public function previousClasses(SchoolClass $target, User $teacher): array
+    {
+        return $this->previousClassesQuery($target, $teacher)
+            ->with('academicYear:id,label,starts_on')
+            ->withCount(['enrollments as students_count' => fn (Builder $enrollments) => $enrollments->active()])
+            ->get()
+            ->sortBy([
+                fn (SchoolClass $a, SchoolClass $b): int => $b->academicYear->starts_on <=> $a->academicYear->starts_on,
+                ['label', 'asc'],
+            ])
+            ->map(fn (SchoolClass $class): array => [
+                'ulid' => $class->ulid,
+                'label' => $class->label,
+                'academic_year' => $class->academicYear->label,
+                'students_count' => (int) $class->students_count,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Os alunos ATIVOS da turma de origem, para o professor escolher — só leitura.
+     * Quem já está ativo na turma de destino vem marcado e não se pode escolher
+     * (nunca duplicar uma inscrição ativa).
+     *
+     * @return list<array{ulid: string, name: string, class_number: int|null, process_number: string|null, photo_url: string|null, already_in_class: bool}>
+     */
+    public function previousClassStudents(SchoolClass $source, SchoolClass $target): array
+    {
+        $alreadyInClass = array_flip(array_map(
+            intval(...),
+            $target->activeEnrollments()->pluck('student_id')->all(),
+        ));
+
+        return $source->activeEnrollments()
+            ->with('student.identity')
+            ->inClassOrder()
+            ->get()
+            ->map(fn (Enrollment $enrollment): array => [
+                'ulid' => $enrollment->student->ulid,
+                'name' => $enrollment->student->identity->display_name ?? '(sem identidade)',
+                'class_number' => $enrollment->class_number,
+                'process_number' => $enrollment->student->processNumber(),
+                'photo_url' => $enrollment->student->photoUrl(),
+                'already_in_class' => isset($alreadyInClass[$enrollment->student_id]),
+            ])
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Os alunos escolhidos, verificados de novo: só os que têm hoje uma inscrição
+     * ATIVA na turma de origem. Um ULID de outra turma, de outra organização ou
+     * forjado simplesmente não volta.
+     *
+     * @param  list<string>  $studentUlids
+     * @return Collection<int, Student>
+     */
+    public function findInPreviousClass(SchoolClass $source, array $studentUlids): Collection
+    {
+        return Student::query()
+            ->whereIn('ulid', $studentUlids)
+            ->whereIn('id', $source->activeEnrollments()->select('student_id'))
+            ->with('identity')
+            ->get();
+    }
+
+    /**
      * «João» encontra «joao» e vice-versa: sem acentos, minúsculas, espaços
      * comprimidos.
      */

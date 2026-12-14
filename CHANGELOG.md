@@ -25,6 +25,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.272.0] — 2026-12-14
+
+> **Trazer alunos de uma turma anterior.** Numa turma normal ainda sem alunos, o professor escolhe uma turma sua de
+> um ano letivo anterior e marca quem transita. Sem migrações; o esquema de exportação não muda.
+
+### Acrescentado
+
+- **«Trazer alunos de uma turma anterior»** na página de uma turma normal sem alunos: escolhe-se a turma anterior
+  (de outro ano letivo anterior, em que o professor leciona e escreve, arquivada ou não), lista-se quem está ativo
+  nela — ninguém vem marcado — e marca-se um a um ou com «Selecionar todos». O aluno é o mesmo, com a mesma
+  identidade; só nasce uma inscrição nova, pelo mesmo caminho das turmas de apoio, com a data de entrada de hoje
+  limitada ao ano letivo e o limite de alunos do plano.
+- **Nada do ano anterior viaja nem é alterado:** a turma e as inscrições antigas ficam como estavam, e não se copiam
+  classificações, faltas, registos pedagógicos, medidas nem objetivos. A continuidade de medidas e objetivos faz-se
+  pelos mecanismos de revisão que já existem («Continuar»).
+- Quem já está ativo na turma nunca é duplicado; uma turma de outra organização, de um colega ou só observada
+  não aparece. A auditoria guarda só ids e a contagem.
+
+### Alterado
+
+- A data de entrada de um aluno que já existe passa a estar num só sítio (`StudentEnrollmentService::entryDateFor`),
+  partilhado com as turmas de apoio, sem alterar o seu comportamento.
+
 ## [0.271.0] — 2026-12-14
 
 > **Procurar colegas pelo nome** na colaboração entre contas pessoais. Só existe com

@@ -89,6 +89,7 @@ class ClassWriteAccessMatrixTest extends ClassAccessTestCase
             'classes.students.destroy' => [[$class, $e1], [], self::ARCHIVED],
             'classes.process-numbers.update' => [[$class], ['process_numbers' => [$e1->ulid => '123']], self::ARCHIVED],
             'classes.existing-students.store' => [[$class], ['student_ids' => []], self::ARCHIVED],
+            'classes.previous-students.store' => [[$class], ['source_class' => '', 'student_ulids' => []], self::ARCHIVED],
             'classes.students.photo.update' => [[$class, $e1], [], self::ARCHIVED],
             'classes.students.photo.destroy' => [[$class, $e1], [], self::ARCHIVED],
             'classes.photos.store' => [[$class], [], self::ARCHIVED],
@@ -196,7 +197,7 @@ Ana;1
         $names = [
             'classes.update', 'classes.activate', 'classes.archive', 'classes.restore', 'classes.destroy',
             'classes.students.store', 'classes.students.update', 'classes.students.destroy', 'classes.process-numbers.update',
-            'classes.existing-students.store', 'classes.students.photo.update', 'classes.students.photo.destroy',
+            'classes.existing-students.store', 'classes.previous-students.store', 'classes.students.photo.update', 'classes.students.photo.destroy',
             'classes.photos.store', 'classes.roster-imports.store', 'classes.roster-imports.attach-photos',
             'classes.roster-imports.confirm', 'classes.roster-imports.discard',
             'classes.characterisation.update', 'classes.characterisation.student.update', 'classes.characterisation.measures.store',

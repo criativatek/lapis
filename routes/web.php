@@ -103,6 +103,7 @@ use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\OrganizationMembershipController;
 use App\Http\Controllers\PedagogicalResourceController;
 use App\Http\Controllers\PersonalCollaborationController;
+use App\Http\Controllers\PreviousClassStudentController;
 use App\Http\Controllers\PrivacyNoticeController;
 use App\Http\Controllers\PublicSelfAssessmentController;
 use App\Http\Controllers\PublicSupportController;
@@ -546,6 +547,12 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
             ->middleware('throttle:60,1')
             ->name('classes.existing-students.search');
         Route::post('classes/{class}/existing-students', [SupportClassStudentController::class, 'store'])->name('classes.existing-students.store');
+        // Turma normal, sem alunos: trazer alunos de uma turma anterior do professor
+        // (o mesmo aluno, uma inscrição nova). Nada da turma de origem é copiado.
+        Route::get('classes/{class}/previous-classes/{source}/students', [PreviousClassStudentController::class, 'index'])
+            ->middleware('throttle:60,1')
+            ->name('classes.previous-students.index');
+        Route::post('classes/{class}/previous-students', [PreviousClassStudentController::class, 'store'])->name('classes.previous-students.store');
         Route::put('classes/{class}/students/{enrollment}', [EnrollmentController::class, 'update'])->name('classes.students.update');
         // The school's own identifiers, saved as the teacher has them: a column.
         Route::put('classes/{class}/process-numbers', [EnrollmentController::class, 'updateProcessNumbers'])->name('classes.process-numbers.update');

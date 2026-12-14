@@ -7,6 +7,7 @@ import type { ClassGroup } from '@/components/classes/ClassGroupsSection.vue';
 import ExistingStudentPicker from '@/components/classes/ExistingStudentPicker.vue';
 import FormerStudentsPanel from '@/components/classes/FormerStudentsPanel.vue';
 import type { ExceptionHistoryEntry } from '@/components/classes/FormerStudentsPanel.vue';
+import PreviousClassStudentsPicker from '@/components/classes/PreviousClassStudentsPicker.vue';
 import ContextualHelp from '@/components/ContextualHelp.vue';
 import FileInput from '@/components/FileInput.vue';
 import Heading from '@/components/Heading.vue';
@@ -204,6 +205,7 @@ const props = defineProps<{
      * SubjectParticipationPolicy::manage()).
      */
     canManageSubjectParticipation: boolean;
+    previousClasses: { ulid: string; label: string; academic_year: string; students_count: number }[];
     /**
      * E09: se quem olha pode dar as duas autorizações excecionais sobre um
      * aluno que já não frequenta a turma. Apresentação apenas — o servidor
@@ -1196,6 +1198,13 @@ function deleteResult(student: Student): void {
                     </Button>
                 </div>
             </div>
+            <!-- Turma normal ainda sem alunos: trazer os que transitam de uma
+                 turma anterior do professor (o mesmo aluno, inscrição nova). -->
+            <PreviousClassStudentsPicker
+                v-if="previousClasses.length && !students.length && !schoolClass.is_support_class"
+                :class-ulid="schoolClass.ulid"
+                :classes="previousClasses"
+            />
             <!-- Turma de apoio: primeiro o aluno que já existe; o formulário
                  manual e a importação continuam logo abaixo para quem ainda
                  não está no Lapispro. -->

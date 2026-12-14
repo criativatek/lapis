@@ -11,7 +11,6 @@ use App\Services\StudentEnrollmentService;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageRecorder;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -73,7 +72,7 @@ class SupportClassStudentController extends Controller
             // de setembro, os instrumentos e as aulas anteriores passariam a
             // contar-lhe (§11.4). Limitada ao ano letivo da turma, e corrigível
             // depois em «Corrigir dados», como qualquer outra inscrição.
-            $enrollment = $this->service->enrollExisting($class, $student, $this->entryDateFor($class));
+            $enrollment = $this->service->enrollExisting($class, $student, $this->service->entryDateFor($class));
         } catch (StudentAlreadyEnrolled $refusal) {
             return back()->withErrors(['student_ulid' => $refusal->getMessage()]);
         }
@@ -92,18 +91,6 @@ class SupportClassStudentController extends Controller
         // pesquisa (ExistingStudentPicker). No telemóvel o toast caía em cima
         // da lista de resultados e engolia o toque seguinte do professor.
         return back();
-    }
-
-    protected function entryDateFor(SchoolClass $class): string
-    {
-        $today = CarbonImmutable::now($this->currentOrganization->get()->timezone)->startOfDay();
-        $year = $class->academicYear;
-
-        return match (true) {
-            $today->lessThan($year->starts_on) => $year->starts_on->toDateString(),
-            $today->greaterThan($year->ends_on) => $year->ends_on->toDateString(),
-            default => $today->toDateString(),
-        };
     }
 
     protected function user(Request $request): User

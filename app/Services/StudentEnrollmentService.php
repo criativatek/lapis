@@ -136,6 +136,25 @@ class StudentEnrollmentService
     }
 
     /**
+     * A DATA DE ENTRADA DE UM ALUNO QUE JÁ EXISTE: hoje, e não o início do ano.
+     * Um aluno que começa em dezembro não esteve lá em outubro: com a data de
+     * setembro, os instrumentos e as aulas anteriores passariam a contar-lhe
+     * (§11.4). Limitada ao ano letivo da turma, e corrigível depois em
+     * «Corrigir dados», como qualquer outra inscrição.
+     */
+    public function entryDateFor(SchoolClass $class): string
+    {
+        $today = Carbon::now($this->currentOrganization->get()->timezone)->startOfDay();
+        $year = $class->academicYear;
+
+        return match (true) {
+            $today->lessThan($year->starts_on) => $year->starts_on->toDateString(),
+            $today->greaterThan($year->ends_on) => $year->ends_on->toDateString(),
+            default => $today->toDateString(),
+        };
+    }
+
+    /**
      * Corrects the basic data of a student already enrolled: the name (which
      * lives in the encrypted identity) and the number and entry date (which
      * live in the enrollment).

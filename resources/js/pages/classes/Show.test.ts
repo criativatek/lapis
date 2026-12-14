@@ -90,6 +90,7 @@ function baseProps() {
             { value: 'other', label: 'Outro motivo' },
         ],
         canManageSubjectParticipation: true,
+        previousClasses: [],
     };
 }
 
