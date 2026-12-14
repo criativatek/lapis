@@ -33,6 +33,20 @@ class StudentPolicy
     }
 
     /**
+     * Unir dois registos do mesmo aluno (docs/domain-model.md §10.24) e decidir que dois registos
+     * são alunos diferentes. Uma decisão sobre a organização inteira, não sobre uma turma:
+     * numa conta pessoal quem pode é o dono; numa instituição só o responsável da organização —
+     * um professor não une alunos de colegas. A todos os outros a página responde como se não
+     * existisse (404).
+     */
+    public function merge(User $user): Response
+    {
+        return $user->ownsCurrentOrganization()
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
+    /**
      * Abrir a ficha contextualizada de um aluno ACOMPANHADO: só com um
      * acompanhamento vigente. Quem não o tem recebe 404 — um professor da turma
      * (que lê o aluno pela «Evolução do aluno»), o responsável da organização, um

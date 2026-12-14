@@ -2855,6 +2855,53 @@ mudar a regra «nada privado se partilha sozinho»:
   preferir-se que deixem de o ser, ou que passem a uma biblioteca institucional curada.
 - O seletor oferece até 40 recursos por pesquisa; uma biblioteca grande pode pedir paginação.
 
+### 10.25 Unificação de alunos (registos duplicados)
+
+Um professor que registou um aluno em EE/Inclusão (um `Student` sem turma, com acompanhamento, medidas, objetivos) e
+depois o criou numa turma ficou com **dois `Student` para a mesma pessoa**. Há agora um mecanismo para os unir, **sem
+sistema paralelo** de alunos e **sem nunca unir nem apagar automaticamente**: a aplicação sugere, o utilizador revê e
+confirma. A prevenção ao criar é de outro ramo; isto trata o que já existe.
+
+- **Regra de semelhança**: uma só (`App\Support\Students\StudentLikeness`: `SAME` e `SIMILAR`), partilhada com a prevenção.
+  Dois n.os de processo, ou duas datas de nascimento, diferentes são duas pessoas, seja qual for o nome.
+- **Quem pode**: numa conta pessoal, o dono; numa instituição, só o responsável da organização (`StudentPolicy::merge`,
+  404 aos outros: um professor não une alunos de colegas). Recusa-se durante uma sessão de suporte. Os dois registos são
+  da organização corrente; outra organização é 404.
+- **Ecrãs** (fora do gating de módulo, para servir quem só usa EE/Inclusão): `/alunos-duplicados` lista os pares
+  prováveis (`FindPossibleDuplicateStudents`) e deixa escolher à mão outros dois; `/alunos-duplicados/rever` mostra lado
+  a lado o que cada registo tem (contagens, nunca conteúdo), o que fica, o que passa, o que pede atenção e o que impede.
+  «Unir os dois registos» é a única ação que une; diz que **não se desfaz no ecrã**. A lista é limitada (agrupa por
+  primeira letra antes de comparar, teto de comparações) e a ligação discreta nos ecrãs «Alunos» e «Alunos
+  acompanhados» carrega a contagem em prop diferida. Um par SIMILAR com os dois ativos na mesma turma não se sugere.
+- **«São alunos diferentes»**: `student_distinctions` (par ordenado, uma linha por par). O par deixa de ser sugerido. Ao
+  unir, os pares do absorvido passam para o que fica e o par entre os dois sai.
+- **O que a união faz** (`App\Actions\Students\MergeStudents`, numa transação, com a organização e os dois alunos
+  bloqueados por ordem de id): move tudo o que aponta para `students.id` do registo B para o A, por `DB::table()` (inclui
+  eliminações lógicas, não dispara eventos nem toca em `updated_at`, autoria ou ids/ulids); apaga o B, já vazio. Se uma
+  chave não prevista impedir de apagar o B, tudo reverte. O inventário vive em `StudentReferences` e um teste lê o
+  esquema e falha se aparecer uma tabela que a união não conhece.
+- **Identificação**: fica o nome escolhido (sugere-se o mais completo); n.º de processo, data de nascimento e fotografia
+  preenchem-se onde faltarem; em conflito fica o do A e o impacto di-lo. O índice cego acompanha o nome. O ficheiro da
+  fotografia do B (só se ambos tinham) apaga-se depois do *commit*.
+- **Mesma turma nos dois**: datas diferentes e no máximo uma ativa coexistem (histórico de reentrada). Duas ativas, ou
+  a mesma data: se uma inscrição não tem história nenhuma (`EnrollmentHistory::blocking` e o que só sai com confirmação)
+  sai com o que `EnrollmentHistory` diz que sai com ela; se ambas têm, **recusa-se** (qual turma, o quê), sem fundir notas.
+- **Perfil pedagógico nos dois**: os textos juntam-se (A, linha em branco, B; a cifra é por *cast*, não por id de linha),
+  as atividades passam para o perfil do A e `lock_version` sobe. **Participantes de sessão em duplicado** (único por
+  sessão): fica a linha com mais informação, as observações juntam-se; presenças ou apreciações diferentes **recusam**.
+  **Dois acompanhamentos do mesmo profissional ao mesmo tempo**: ficam os dois, cada um com a sua história.
+- **Rasto** (`student_merges`, sem cascade, ulid absorvido único): organização, aluno mantido, ulid e pseudónimo
+  absorvidos, quem, quando, manifesto JSON (tabela → ids movidos/removidos, nunca conteúdo) e os valores de identidade
+  descartados, **cifrados**, para o suporte reverter. Na conta pessoal encerrada esses valores saem
+  (`AnonymiseClosedAccount`); numa instituição ficam. Auditoria `student.merged` só com ids e contagens.
+- **Restauro de cópias de segurança**: um ficheiro anterior à união traz o ulid absorvido; `AbsorbedStudents` (ponto único
+  ulid → aluno, por `student_merges`) resolve-o para o que ficou e não recria o registo (`BuildImportPlan`,
+  `BuildAccompanimentsPlan`, `BuildPedagogicalProfilesPlan`, `BuildStudentNotebookEntriesPlan`,
+  `SupportStudentResolver`). **O formato da exportação não mudou** (versão 51): a cópia nova nunca leva o absorvido.
+  Uma ligação antiga com o ulid absorvido responde 404.
+- **Por reverter**: não há reversão no ecrã; o manifesto e os valores descartados existem para o suporte.
+
+
 ---
 
 ## 11. Arquivo e eliminação

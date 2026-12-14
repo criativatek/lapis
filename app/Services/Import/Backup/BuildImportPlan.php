@@ -12,6 +12,7 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Services\Import\Backup\Concerns\ResolvesBackupReferences;
 use App\Support\Retention\AcademicYearRetentionClassifier;
+use App\Support\Students\AbsorbedStudents;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -914,12 +915,25 @@ class BuildImportPlan
         $ulids = collect($studentsIn)->pluck('ulid');
         $existingByUlid = Student::query()->where('organization_id', $destination->getKey())->whereIn('ulid', $ulids)->with('identity')->get()->keyBy('ulid');
         $elsewhere = $this->ulidOrganizationsElsewhere(Student::class, $ulids, $destination->getKey());
+        // Um registo que entretanto foi unido a outro (MergeStudents): o ulid absorvido encontra o aluno
+        // que ficou, e não se recria. Os dados do ficheiro podem diferir (outro nome): não é um conflito.
+        $absorbedInto = AbsorbedStudents::idsByUlid((int) $destination->getKey(), $ulids)->reject(fn (int $id, string $ulid): bool => $existingByUlid->has($ulid));
 
         $codes = collect($studentsIn)->pluck('pseudonym_code');
         $existingByCode = Student::query()->where('organization_id', $destination->getKey())->whereIn('pseudonym_code', $codes)->with('identity')->get()->keyBy('pseudonym_code');
 
-        return collect($studentsIn)->map(function (array $row) use ($existingByUlid, $existingByCode, $elsewhere): array {
+        return collect($studentsIn)->map(function (array $row) use ($existingByUlid, $existingByCode, $elsewhere, $absorbedInto): array {
             $existing = $existingByUlid->get($row['ulid']);
+
+            if ($existing === null && $absorbedInto->has($row['ulid'])) {
+                return [
+                    'ulid' => $row['ulid'],
+                    'pseudonym_code' => $row['pseudonym_code'],
+                    'classification' => 'existing',
+                    'reason' => null,
+                    'existing_id' => $absorbedInto->get($row['ulid']),
+                ];
+            }
 
             if ($existing !== null) {
                 $diverges = $existing->pseudonym_code !== $row['pseudonym_code']

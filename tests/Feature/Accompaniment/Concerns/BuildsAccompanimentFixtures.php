@@ -161,15 +161,18 @@ trait BuildsAccompanimentFixtures
     }
 
     /**
-     * Um aluno SEM inscrição (como o criado diretamente num acompanhamento).
+     * Um aluno SEM inscrição (como o criado diretamente num acompanhamento). `$identity` acrescenta
+     * campos à identificação (n.º de processo, data de nascimento, fotografia).
+     *
+     * @param  array<string, mixed>  $identity
      */
-    protected function unenrolled(Organization $organization, ?string $name = null): Student
+    protected function unenrolled(Organization $organization, ?string $name = null, array $identity = []): Student
     {
-        return $this->inTenant($organization, function () use ($organization, $name): Student {
+        return $this->inTenant($organization, function () use ($organization, $name, $identity): Student {
             $student = Student::factory()->recycle($organization)->create();
 
             if ($name !== null) {
-                StudentIdentity::create(['student_id' => $student->id, 'organization_id' => $organization->id, 'display_name' => $name]);
+                StudentIdentity::create(['student_id' => $student->id, 'organization_id' => $organization->id, 'display_name' => $name] + $identity);
             }
 
             return $student;

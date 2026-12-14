@@ -1,0 +1,217 @@
+import { mount } from '@vue/test-utils';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent, h, reactive } from 'vue';
+import MergeReview from './MergeReview.vue';
+import type { MergePlan, ReviewCard } from './MergeReview.vue';
+
+const mocks = vi.hoisted(() => ({
+    forms: [] as Record<string, unknown>[],
+    errors: {} as Record<string, string>,
+}));
+
+vi.mock('@inertiajs/vue3', () => ({
+    Head: defineComponent({
+        setup:
+            (_, { slots }) =>
+            () =>
+                h('div', slots.default?.()),
+    }),
+    Link: defineComponent({
+        inheritAttrs: false,
+        setup:
+            (_, { attrs, slots }) =>
+            () =>
+                h('a', attrs, slots.default?.()),
+    }),
+    usePage: () => ({ props: { errors: mocks.errors } }),
+    useForm: (data: Record<string, unknown>) => {
+        const form = reactive({
+            ...data,
+            errors: {},
+            processing: false,
+            post: vi.fn(),
+        });
+        mocks.forms.push(form);
+
+        return form;
+    },
+}));
+
+const card = (
+    ulid: string,
+    name: string | null,
+    overrides: Partial<ReviewCard> = {},
+): ReviewCard => ({
+    ulid,
+    pseudonym: `AL-${ulid}`,
+    name,
+    process_number: null,
+    birth_date: null,
+    has_photo: false,
+    classes: [],
+    counts: { classes: 0, accompaniments: 2, measures: 1 },
+    has_profile: false,
+    ...overrides,
+});
+
+const plan = (overrides: Partial<MergePlan> = {}): MergePlan => ({
+    kept: card('keep1', 'Aluno Fictício Completo', {
+        classes: [
+            { label: '7.º A', status: 'active', enrolled_on: '2026-09-14' },
+        ],
+    }),
+    absorbed: card('gone1', 'Aluno Fictício'),
+    identity: {
+        name_choice: true,
+        process_number: 'none',
+        birth_date: 'none',
+        photo: 'none',
+    },
+    blockers: [],
+    attention: [],
+    notes: [],
+    suggestedName: 'kept',
+    signature: 'a'.repeat(64),
+    ...overrides,
+});
+
+describe('students/MergeReview', () => {
+    beforeEach(() => {
+        mocks.forms.length = 0;
+        mocks.errors = {};
+    });
+
+    it('shows each record side by side with counts and no content', () => {
+        const wrapper = mount(MergeReview, { props: { plan: plan() } });
+
+        expect(wrapper.get('[data-testid="merge-card-kept"]').text()).toContain(
+            'Registo que se mantém',
+        );
+        expect(
+            wrapper.get('[data-testid="merge-card-absorbed"]').text(),
+        ).toContain('Registo que se absorve');
+        expect(
+            wrapper
+                .get('[data-testid="merge-count-kept-accompaniments"]')
+                .text(),
+        ).toBe('2');
+        expect(wrapper.get('[data-testid="merge-card-kept"]').text()).toContain(
+            '7.º A',
+        );
+    });
+
+    it('offers the name choice only when both have a name, with the fuller one suggested', () => {
+        const wrapper = mount(MergeReview, { props: { plan: plan() } });
+
+        expect(
+            (
+                wrapper.get('[data-testid="merge-name-kept"]')
+                    .element as HTMLInputElement
+            ).checked,
+        ).toBe(true);
+        expect(wrapper.get('[data-testid="merge-identity"]').text()).toContain(
+            'o mais completo',
+        );
+
+        const single = mount(MergeReview, {
+            props: {
+                plan: plan({
+                    identity: {
+                        name_choice: false,
+                        process_number: 'none',
+                        birth_date: 'none',
+                        photo: 'none',
+                    },
+                }),
+            },
+        });
+
+        expect(single.find('[data-testid="merge-name-kept"]').exists()).toBe(
+            false,
+        );
+    });
+
+    it('says which code stays and what a conflict does', () => {
+        const wrapper = mount(MergeReview, {
+            props: {
+                plan: plan({
+                    identity: {
+                        name_choice: true,
+                        process_number: 'conflict',
+                        birth_date: 'filled',
+                        photo: 'both',
+                    },
+                }),
+            },
+        });
+        const text = wrapper.get('[data-testid="merge-identity"]').text();
+
+        expect(text).toContain('O código do aluno que fica é AL-keep1');
+        expect(text).toContain('fica o do registo que se mantém');
+        expect(text).toContain('A data de nascimento preenche-se');
+        expect(text).toContain('Os dois têm fotografia');
+    });
+
+    it('asks for an explicit action and says it cannot be undone here', async () => {
+        const wrapper = mount(MergeReview, { props: { plan: plan() } });
+
+        expect(
+            wrapper.get('[data-testid="merge-irreversible"]').text(),
+        ).toContain('não pode ser desfeito neste ecrã');
+        expect(wrapper.get('[data-testid="merge-submit"]').text()).toBe(
+            'Unir os dois registos',
+        );
+
+        await wrapper.get('form').trigger('submit');
+
+        const form = mocks.forms.at(-1)!;
+        expect(form.post).toHaveBeenCalledWith('/alunos-duplicados/unir');
+        expect(form.signature).toBe('a'.repeat(64));
+    });
+
+    it('blocks the merge while something prevents it, and lists what', async () => {
+        const wrapper = mount(MergeReview, {
+            props: {
+                plan: plan({
+                    blockers: [
+                        'Na turma «7.º A» os dois registos têm história.',
+                    ],
+                }),
+            },
+        });
+
+        expect(wrapper.get('[data-testid="merge-blockers"]').text()).toContain(
+            '7.º A',
+        );
+        expect(
+            wrapper.get('[data-testid="merge-submit"]').attributes('disabled'),
+        ).toBeDefined();
+
+        await wrapper.get('form').trigger('submit');
+        expect(mocks.forms.at(-1)!.post).not.toHaveBeenCalled();
+    });
+
+    it('shows what needs attention and the server refusal', () => {
+        mocks.errors = { merge: 'Os dados destes alunos mudaram.' };
+        const wrapper = mount(MergeReview, {
+            props: {
+                plan: plan({ attention: ['Os dois têm perfil pedagógico.'] }),
+            },
+        });
+
+        expect(wrapper.get('[data-testid="merge-attention"]').text()).toContain(
+            'perfil pedagógico',
+        );
+        expect(wrapper.get('[data-testid="merge-error"]').text()).toContain(
+            'mudaram',
+        );
+    });
+
+    it('lets the user keep the other record instead', () => {
+        const wrapper = mount(MergeReview, { props: { plan: plan() } });
+
+        expect(
+            wrapper.get('[data-testid="merge-swap"]').attributes('href'),
+        ).toBe('/alunos-duplicados/rever?keep=gone1&absorb=keep1');
+    });
+});
