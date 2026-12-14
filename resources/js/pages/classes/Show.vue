@@ -1300,7 +1300,7 @@ function deleteResult(student: Student): void {
                         v-model="form.name"
                         placeholder="Nome do aluno"
                     />
-                    <InputError :message="form.errors.name" />
+                    <InputError :message="form.errors.name ?? (form.errors as Record<string, string | undefined>).possible_duplicates" />
                 </div>
                 <div class="grid gap-1.5">
                     <Label for="class_number" class="text-xs">Nº</Label>

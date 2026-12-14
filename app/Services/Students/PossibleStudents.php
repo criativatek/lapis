@@ -85,6 +85,13 @@ class PossibleStudents
                 continue;
             }
 
+            // Um colega da MESMA turma com um nome só parecido («Ana Costa» e «Ana Rita
+            // Costa») são, por regra, duas pessoas: avisar a cada linha de uma lista
+            // ensinava a ignorar o aviso. O mesmo nome completo continua a avisar.
+            if ($likeness === StudentLikeness::SIMILAR && isset($inClass[$row['_id']])) {
+                continue;
+            }
+
             $rows[] = $this->present($row) + [
                 'likeness' => $likeness,
                 'already_in_class' => isset($inClass[$row['_id']]),

@@ -228,16 +228,18 @@ class StudentIdentityUniquenessTest extends TestCase
     #[Test]
     public function an_abbreviated_name_or_initials_are_suggested_and_a_different_number_is_not(): void
     {
+        // O mesmo aluno a entrar noutra turma do professor.
+        $other = $this->makeClass($this->personal, '8.º B', [$this->teacher->id => 'owner']);
         $this->enrolled($this->personal, $this->class, 'Maria João Santos Silva');
         $this->inTenant($this->personal, fn () => StudentIdentity::query()->get()->each->update(['school_number' => '4512']));
 
-        $this->assertCount(1, $this->candidates($this->class, 'Maria Silva'));
-        $this->assertCount(1, $this->candidates($this->class, 'M. J. S.'));
-        $this->assertCount(1, $this->candidates($this->class, 'maria joao santos silva'));
+        $this->assertCount(1, $this->candidates($other, 'Maria Silva'));
+        $this->assertCount(1, $this->candidates($other, 'M. J. S.'));
+        $this->assertCount(1, $this->candidates($other, 'maria joao santos silva'));
         // O mesmo nome, mas outro n.º de processo: é outra pessoa.
-        $this->assertSame([], $this->candidates($this->class, 'Maria João Santos Silva', '9999'));
-        $this->assertCount(1, $this->candidates($this->class, 'Maria João Santos Silva', '4512'));
-        $this->assertSame([], $this->candidates($this->class, 'Carla Pereira'));
+        $this->assertSame([], $this->candidates($other, 'Maria João Santos Silva', '9999'));
+        $this->assertCount(1, $this->candidates($other, 'Maria João Santos Silva', '4512'));
+        $this->assertSame([], $this->candidates($other, 'Carla Pereira'));
     }
 
     #[Test]
@@ -269,6 +271,17 @@ class StudentIdentityUniquenessTest extends TestCase
     }
 
     // ---------------------------------------------- âmbito e autorização
+
+    #[Test]
+    public function a_classmate_with_a_merely_similar_name_raises_no_warning(): void
+    {
+        $this->actAs($this->teacher, $this->personal)
+            ->post("/classes/{$this->class->ulid}/students", ['name' => 'Ana Rita Costa'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame([], $this->candidates($this->class, 'Ana Costa'));
+        $this->assertCount(1, $this->candidates($this->class, 'Ana Rita Costa'));
+    }
 
     #[Test]
     public function a_ulid_of_another_organization_or_a_colleagues_student_answers_as_if_it_did_not_exist(): void

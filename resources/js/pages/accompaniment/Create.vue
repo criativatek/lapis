@@ -149,8 +149,15 @@ function post(extra: Record<string, unknown>): void {
     });
 }
 
+// O formulário passa a «aluno existente»: se o servidor recusar (já o acompanha nesse período), a
+// recusa e a ligação ao acompanhamento que existe ficam à vista, na página.
 function useExistingStudent(student: PossibleStudent): void {
-    post({ mode: 'existing', student: student.ulid });
+    form.mode = 'existing';
+    form.student = student.ulid;
+    searchTerm.value = student.name;
+    searchResults.value = [student];
+    possibleDialogOpen.value = false;
+    post({});
 }
 
 const canSubmit = computed(() => {
@@ -294,7 +301,7 @@ useUnsavedForm(form, { label: 'Novo acompanhamento', submit });
                     <div v-if="form.identification_kind !== 'pseudonym'" class="grid gap-2">
                         <Label for="identification-text">{{ form.identification_kind === 'initials' ? 'Iniciais' : 'Nome' }}</Label>
                         <Input id="identification-text" v-model="form.identification_text" class="h-11" maxlength="120" />
-                        <InputError :message="form.errors.identification_text" />
+                        <InputError :message="form.errors.identification_text ?? (form.errors as Record<string, string | undefined>).possible_duplicates" />
                     </div>
                 </template>
             </fieldset>

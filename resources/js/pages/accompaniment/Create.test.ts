@@ -261,6 +261,28 @@ describe('accompaniment/Create', () => {
         vi.unstubAllGlobals();
     });
 
+    it('uses the existing student and leaves a refusal visible on the page', async () => {
+        stubFetch([candidate]);
+        const wrapper = mount(Create, { props: props() });
+
+        await wrapper.find('input[value="new"]').setValue(true);
+        await wrapper.find('input[value="name"]').setValue(true);
+        await wrapper.find('#identification-text').setValue('Maria Silva');
+        await wrapper.find('input[type="checkbox"][value="direct_support"]').setValue(true);
+        await wrapper.find('form').trigger('submit');
+        await flushPromises();
+        await wrapper
+            .findAll('button')
+            .find((button) => button.text().includes('Acompanhar este aluno'))!
+            .trigger('click');
+
+        expect(mocks.forms[0].mode).toBe('existing');
+        expect(mocks.forms[0].student).toBe(candidate.ulid);
+        expect(mocks.forms[0].post).toHaveBeenCalledWith('/acompanhamento', expect.anything());
+        expect(wrapper.find('#own-students-search').exists()).toBe(true);
+        vi.unstubAllGlobals();
+    });
+
     it('never warns about a pure pseudonym: there is no name to compare', async () => {
         const fetchMock = stubFetch([candidate]);
         const wrapper = mount(Create, { props: props() });
