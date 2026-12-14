@@ -7,6 +7,7 @@ use App\Models\AcademicYear;
 use App\Models\RecurringLessonSlot;
 use App\Models\SchoolClass;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 
 /**
@@ -57,14 +58,63 @@ final class ScheduleOccurrences
         }
 
         $exceptions = $this->exceptionsFor($class, $from, $to);
+        $slots = $class->recurringLessonSlots()->orderBy('id')->get();
+
+        return $this->project(
+            $anyAudience ? $slots : $slots->filter(fn (RecurringLessonSlot $slot): bool => $slot->class_group_id === $classGroupId),
+            $exceptions,
+            $from,
+            $to,
+        );
+    }
+
+    /**
+     * O horário completo (turma inteira e grupos) de VÁRIAS turmas do mesmo ano
+     * letivo: a mesma resposta de `between(..., anyAudience: true)` para cada uma,
+     * com uma leitura dos tempos e uma das exceções para a lista inteira, em vez
+     * de três consultas por turma.
+     *
+     * @param  EloquentCollection<int, SchoolClass>  $classes  todas deste ano letivo
+     * @return array<int, list<array{starts_at: CarbonImmutable, ends_at: CarbonImmutable, slot_id: int, class_group_id: int|null}>> class_id => ocorrências; todas as turmas pedidas têm entrada
+     */
+    public function forClassesOfYear(AcademicYear $academicYear, EloquentCollection $classes, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        if ($classes->isEmpty()) {
+            return [];
+        }
+
+        $from = $from->setTimezone(self::TIMEZONE)->startOfDay();
+        $to = $to->setTimezone(self::TIMEZONE)->startOfDay();
+
+        $exceptions = $this->exceptionsIn($academicYear, $from, $to);
+        $slots = RecurringLessonSlot::query()
+            ->whereIn('class_id', $classes->modelKeys())
+            ->orderBy('id')
+            ->get()
+            ->groupBy('class_id');
+
         $occurrences = [];
 
-        /** @var RecurringLessonSlot $slot */
-        foreach ($class->recurringLessonSlots()->orderBy('id')->get() as $slot) {
-            if (! $anyAudience && $slot->class_group_id !== $classGroupId) {
-                continue;
-            }
+        foreach ($classes as $class) {
+            $occurrences[(int) $class->getKey()] = $this->project($slots->get($class->getKey()) ?? collect(), $exceptions, $from, $to);
+        }
 
+        return $occurrences;
+    }
+
+    /**
+     * A regra, uma só vez: os tempos dados, nos dias letivos do intervalo, dentro
+     * da vigência de cada um.
+     *
+     * @param  Collection<int, RecurringLessonSlot>  $slots
+     * @param  Collection<int, AcademicCalendarException>  $exceptions
+     * @return list<array{starts_at: CarbonImmutable, ends_at: CarbonImmutable, slot_id: int, class_group_id: int|null}>
+     */
+    private function project(Collection $slots, Collection $exceptions, CarbonImmutable $from, CarbonImmutable $to): array
+    {
+        $occurrences = [];
+
+        foreach ($slots as $slot) {
             $windowStart = $slot->starts_on === null
                 ? $from
                 : CarbonImmutable::parse($slot->starts_on, self::TIMEZONE)->startOfDay();
@@ -149,6 +199,12 @@ final class ScheduleOccurrences
             return collect();
         }
 
+        return $this->exceptionsIn($academicYear, $from, $to);
+    }
+
+    /** @return Collection<int, AcademicCalendarException> */
+    private function exceptionsIn(AcademicYear $academicYear, CarbonImmutable $from, CarbonImmutable $to): Collection
+    {
         return $academicYear->exceptions()
             ->whereDate('starts_on', '<=', $to->toDateString())
             ->whereDate('ends_on', '>=', $from->toDateString())

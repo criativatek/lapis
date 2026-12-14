@@ -23,6 +23,7 @@ use App\Services\Lessons\ScheduleOccurrences;
 use App\Services\Lessons\ShiftLessonPlanning;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -427,6 +428,38 @@ class CalendarReconciliationPrerequisitesTest extends TestCase
         $this->exception('2026-10-15', '2026-10-15');
         $this->assertSame(['2026-10-01', '2026-10-08', '2026-10-22', '2026-10-29'], $between($support));
         $this->assertSame(['2026-10-01', '2026-10-08', '2026-10-22', '2026-10-29'], $between($this->schoolClass));
+    }
+
+    /** A leitura em lote (Painel) responde, turma a turma, o mesmo que `between()`. */
+    #[Test]
+    public function the_batched_schedule_of_a_year_equals_the_one_read_class_by_class(): void
+    {
+        $other = $this->inTenant($this->organization, fn (): SchoolClass => SchoolClass::factory()->recycle($this->organization)
+            ->create(['academic_year_id' => $this->schoolClass->academic_year_id, 'label' => '9.º Z']));
+        $empty = $this->inTenant($this->organization, fn (): SchoolClass => SchoolClass::factory()->recycle($this->organization)
+            ->create(['academic_year_id' => $this->schoolClass->academic_year_id, 'label' => '9.º Y']));
+
+        $this->makeSlot(['day_of_week' => 5, 'class_group_id' => $this->makeGroup('T9')->id]);
+        $this->makeSlot(['class_id' => $other->id, 'day_of_week' => 1, 'starts_on' => '2026-10-12']);
+        $this->makeSlot(['class_id' => $other->id, 'day_of_week' => 3, 'ends_on' => '2026-10-14']);
+        $this->exception('2026-10-15', '2026-10-19');
+
+        [$from, $to] = [CarbonImmutable::parse('2026-10-01'), CarbonImmutable::parse('2026-10-31')];
+        $classes = new EloquentCollection([$this->schoolClass, $other, $empty]);
+
+        [$batched, $single] = $this->inTenant($this->organization, function () use ($classes, $from, $to): array {
+            $schedule = app(ScheduleOccurrences::class);
+
+            return [
+                $schedule->forClassesOfYear($this->schoolClass->academicYear()->firstOrFail(), $classes, $from, $to),
+                $classes->mapWithKeys(fn (SchoolClass $class): array => [$class->id => $schedule->between($class, $from, $to, null, true)])->all(),
+            ];
+        });
+
+        $this->assertNotSame([], $batched[$this->schoolClass->id]);
+        $this->assertNotSame([], $batched[$other->id]);
+        $this->assertSame([], $batched[$empty->id]);
+        $this->assertEquals($single, $batched);
     }
 
     // ------------------------------------------------------------------

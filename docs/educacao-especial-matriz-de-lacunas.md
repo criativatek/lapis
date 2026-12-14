@@ -594,9 +594,7 @@ fase» segue as decisões de 2026-12-10 ([product-direction](product-direction.m
 - **Complexidade:** L (secções, permissões para vários autores, estados, modelos, âncora).
 - **Dependências:** consequências do DL 208/2026, EE01/EE04, EE05, EE10, EE23.
 - **Riscos:** pressuposto legal não validado; documento sensível visível a todos os professores da
-  turma (a leitura segue a turma, `ReportPolicy.php:46-56`); a verificação `Report::isIntact()` tem
-  uma limitação conhecida em MySQL (`docs/status.md:122`), pelo que não serve hoje de prova de
-  integridade de um documento «aprovado».
+  turma (a leitura segue a turma, `ReportPolicy.php:46-56`).
 - **Critérios de aceitação:**
   - O documento gera-se a partir de caracterização, medidas e revisões sem redigitar.
   - Um finalizado não muda quando os registos mudam.
