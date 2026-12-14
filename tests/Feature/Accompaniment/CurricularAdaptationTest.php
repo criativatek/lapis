@@ -379,6 +379,8 @@ class CurricularAdaptationTest extends TestCase
             'Models/Intervention.php', 'Services/Accompaniment/AccompaniedMeasures.php',
             'Services/Import/Backup/BuildPedagogicalRecordsPlan.php', 'Services/Import/Backup/ValidateBackupPayload.php',
             'Services/Interventions/AnchoredMeasuresForClass.php',
+            // «Como se avalia», na leitura de um elemento de avaliação (§10.1; ElementAdaptationsTest).
+            'Services/Interventions/AssessmentAdaptations.php',
             'Services/Reporting/Sections/Synthesis/SynthesisMeasuresComposer.php', 'Services/Reporting/Source/AccompanimentSynthesisSource.php',
             'Support/Accompaniment/StudentReadingTable.php', 'Support/Import/Backup/BackupSchemaCompatibility.php',
             'Support/Interventions/CurricularAdaptationContent.php',
