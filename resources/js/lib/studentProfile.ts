@@ -55,6 +55,8 @@ export type ScheduleItem = {
     label: string;
     detail: string;
     is_own: boolean;
+    /** Só num apoio do próprio: abre-se e edita-se a partir do horário. */
+    activity_ulid?: string | null;
     in_class: boolean;
     conflict: boolean;
     expected_overlap: boolean;
@@ -66,6 +68,8 @@ export type ScheduleDay = {
     weekday_label: string;
     is_today: boolean;
     non_teaching: boolean;
+    /** O calendário diz que o dia é não letivo, mesmo com uma atividade externa marcada. */
+    school_closed?: boolean;
     items: ScheduleItem[];
 };
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import {
     CalendarClock,
     CalendarDays,
@@ -19,16 +19,30 @@ import TimetableActivityDialog from '@/components/timetable/TimetableActivityDia
 import TimetableBlock from '@/components/timetable/TimetableBlock.vue';
 import TimetableSlotDialog from '@/components/timetable/TimetableSlotDialog.vue';
 import type {
+    BusyTime,
+    TimePrefill,
     TimetableActivity,
     TimetableActivityKindOption,
     TimetableClassOption,
     TimetableSlot,
 } from '@/components/timetable/types';
+import WeekEntryDialog from '@/components/timetable/WeekEntryDialog.vue';
+import type { ConsultedEntry } from '@/components/timetable/WeekEntryDialog.vue';
+import WeekGrid from '@/components/timetable/WeekGrid.vue';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { compareActivitySessions } from '@/lib/activitySessions';
 import type { ActivitySessionItem, SupportOption } from '@/lib/activitySessions';
 import type { DiaryTagLibrary } from '@/lib/diaryTags';
 import { capitalizeFirst } from '@/lib/text';
+import { dateInWeek, usualDuration } from '@/lib/weekGrid';
+import type { FreeCell, GridBlock, GridDay } from '@/lib/weekGrid';
 import type { TurmaTone } from './timetable';
 import {
     resolveTurmaTones,
@@ -142,22 +156,18 @@ const weekdays = [
     'domingo',
 ];
 
-/** Os cinco dias úteis, sempre, e por esta ordem. */
-const weekdayColumns = [1, 2, 3, 4, 5];
-
-/** Fim de semana: raro, e por isso nunca uma coluna reservada de antemão. */
-const weekendDaysOfWeek = [6, 7];
-
 /**
  * O QUE SE DESENHA NA GRELHA: os tempos de aula, as «outras atividades» do
  * professor e as sessões que ficaram fora do horário atual, juntos e por hora
  * de início. Coisas diferentes na mesma coluna — a aula leva o tom da turma, a
  * atividade e a sessão são neutras e tracejadas.
  */
-type DayItem =
-    | { key: string; startsAt: string; slot: TimetableSlot }
-    | { key: string; startsAt: string; activity: TimetableActivity }
-    | { key: string; startsAt: string; session: ActivitySessionItem };
+type DayItem = GridBlock &
+    (
+        | { slot: TimetableSlot }
+        | { activity: TimetableActivity }
+        | { session: ActivitySessionItem }
+    );
 
 /** O dia da semana ISO (1 = segunda) de uma data `Y-m-d`. */
 function isoWeekday(date: string): number {
@@ -172,13 +182,14 @@ const itemsByDay = computed(() => {
     const items: Array<[number, DayItem]> = [
         ...props.slots.map((slot): [number, DayItem] => [
             slot.day_of_week,
-            { key: `slot-${slot.ulid}`, startsAt: slot.starts_at, slot },
+            { key: `slot-${slot.ulid}`, startsAt: slot.starts_at, endsAt: slot.ends_at, slot },
         ]),
         ...props.activities.map((activity): [number, DayItem] => [
             activity.day_of_week,
             {
                 key: `activity-${activity.ulid}`,
                 startsAt: activity.starts_at,
+                endsAt: activity.ends_at,
                 activity,
             },
         ]),
@@ -190,6 +201,7 @@ const itemsByDay = computed(() => {
                 {
                     key: `session-${session.key}`,
                     startsAt: session.start_time,
+                    endsAt: session.end_time,
                     session,
                 },
             ]),
@@ -229,27 +241,23 @@ function dayColumn(dayOfWeek: number) {
  * segunda não é a semana que o professor tem na cabeça. Por isso o dia vazio
  * fica cá, dito por escrito («Sem aulas»), a segurar a sua coluna.
  */
-const desktopDays = computed(() =>
-    weekdayColumns.map((dayOfWeek) => dayColumn(dayOfWeek)),
+const gridDays = computed<GridDay<DayItem>[]>(() =>
+    weekdays.map((weekday, index) => {
+        const column = dayColumn(index + 1);
+        const date = props.week ? dateInWeek(props.week.start, index + 1) : null;
+
+        return {
+            weekday: index + 1,
+            date,
+            name: capitalizeFirst(weekday),
+            label: column.label,
+            isToday: date !== null && date === props.today,
+            items: column.items,
+        };
+    }),
 );
 
-/**
- * Sábado e domingo não têm coluna garantida — teriam de a ter vazia em todas
- * as semanas de todos os professores para servir os poucos que lá dão aulas.
- * Quando existem mesmo, aparecem numa linha própria por baixo dos dias úteis,
- * alinhados pelas mesmas colunas.
- */
-const weekendDays = computed(() =>
-    weekendDaysOfWeek
-        .filter((dayOfWeek) => itemsByDay.value.has(dayOfWeek))
-        .map((dayOfWeek) => dayColumn(dayOfWeek)),
-);
-
-/**
- * Em ecrã estreito, só os dias em que o professor dá mesmo aulas. Não há
- * semana nenhuma para ler de uma vez num telemóvel — há uma lista — e cinco
- * cartões «Sem aulas» empilhados seriam ecrã gasto a dizer que não há nada.
- */
+/** Na impressão, só os dias que têm alguma coisa. */
 const days = computed(() =>
     [...itemsByDay.value.keys()]
         .sort((a, b) => a - b)
@@ -287,7 +295,107 @@ const editingActivity = ref<TimetableActivity | null>(null);
 const sessionDialogOpen = ref(false);
 const openedSession = ref<ActivitySessionItem | null>(null);
 
+/** A célula livre escolhida na grelha: o dia e as horas com que o diálogo abre. */
+const time = ref<TimePrefill | null>(null);
+/** Com um dia e uma hora escolhidos, pergunta-se o quê: uma aula ou outra atividade. */
+const choosing = ref<FreeCell | null>(null);
+const consulted = ref<ConsultedEntry | null>(null);
+
+/** Com o plano em só-leitura consulta-se a semana, sem horas livres para escolher. */
+const canCreate = computed(
+    () =>
+        !(
+            (usePage().props as { readOnlyModules?: string[] } | undefined)
+                ?.readOnlyModules ?? []
+        ).includes('lessons'),
+);
+
+/** As turmas em que pode marcar aulas: nunca as que só observa. */
+const writableClasses = computed(() =>
+    props.classes.filter((option) => option.can_update !== false),
+);
+
+const duration = computed(() =>
+    usualDuration(
+        [...props.slots, ...props.activities].map((block) => ({
+            startsAt: block.starts_at,
+            endsAt: block.ends_at,
+        })),
+    ),
+);
+
+/** O que já há nesta semana, para o aviso antes de guardar uma atividade. */
+const busy = computed<BusyTime[]>(() => [
+    ...props.slots
+        .filter((slot) => slot.school_class.can_update !== false)
+        .map((slot) => ({
+            key: `lesson-${slot.ulid}`,
+            day_of_week: slot.day_of_week,
+            starts_at: slot.starts_at,
+            ends_at: slot.ends_at,
+            label: `a sua aula ${slot.school_class.label} · ${slot.subject}`,
+        })),
+    ...props.activities.map((activity) => ({
+        key: `activity-${activity.ulid}`,
+        day_of_week: activity.day_of_week,
+        starts_at: activity.starts_at,
+        ends_at: activity.ends_at,
+        label: `a sua atividade «${activity.title}»`,
+        refused: true,
+    })),
+]);
+
+function chooseAt(cell: FreeCell): void {
+    choosing.value = cell;
+}
+
+const choosingWhen = computed(() => {
+    const cell = choosing.value;
+
+    return cell === null
+        ? ''
+        : `${gridDays.value[cell.weekday - 1]?.label}, ${cell.startsAt}–${cell.endsAt}`;
+});
+
+function takeChosenTime(): void {
+    const cell = choosing.value;
+    choosing.value = null;
+    time.value =
+        cell === null
+            ? null
+            : {
+                  day_of_week: cell.weekday,
+                  starts_at: cell.startsAt,
+                  ends_at: cell.endsAt,
+              };
+}
+
+function addLessonAt(): void {
+    takeChosenTime();
+    editingSlot.value = null;
+    slotDialogOpen.value = true;
+}
+
+function addActivityAt(): void {
+    takeChosenTime();
+    editingActivity.value = null;
+    activityDialogOpen.value = true;
+}
+
+/** Tudo o que o bloco diz, por extenso: num bloco curto o texto pode não caber. */
+function describe(item: DayItem): string {
+    const what =
+        'slot' in item
+            ? `${item.slot.school_class.label} · ${item.slot.subject}`
+            : 'activity' in item
+              ? `${item.activity.title} · ${item.activity.kind_label}`
+              : `${item.session.title} · ${item.session.kind_label}`;
+
+    return `${item.startsAt}–${item.endsAt} · ${what}`;
+}
+
 function addLesson(): void {
+    time.value = null;
     editingSlot.value = null;
     slotDialogOpen.value = true;
 }
@@ -298,6 +406,7 @@ function editSlot(slot: TimetableSlot): void {
 }
 
 function addActivity(): void {
+    time.value = null;
     editingActivity.value = null;
     activityDialogOpen.value = true;
 }
@@ -312,7 +421,20 @@ function editActivity(activity: TimetableActivity): void {
  * REGISTO DA SESSÃO dessa data (0.170.0); dentro dele, «Editar horário» abre o
  * bloco. Abrir não escreve nada: a sessão só nasce quando o professor guarda.
  */
-function selectItem(item: DayItem): void {
+function selectItem(item: DayItem, dayLabel = ''): void {
+    if ('slot' in item && item.slot.school_class.can_update === false) {
+        consulted.value = {
+            title: `Aula ${item.slot.school_class.label}`,
+            when: [dayLabel, `${item.startsAt}–${item.endsAt}`]
+                .filter(Boolean)
+                .join(', '),
+            detail: item.slot.subject,
+            note: 'Nesta turma só consulta: o horário muda-se por quem a leciona.',
+        };
+
+        return;
+    }
+
     if ('slot' in item) {
         editSlot(item.slot);
 
@@ -477,7 +599,7 @@ function badgeOf(ulid: string): string {
                     type="button"
                     class="min-h-10"
                     data-add-lesson
-                    :disabled="classes.length === 0"
+                    :disabled="writableClasses.length === 0"
                     @click="addLesson"
                     ><Plus class="size-4" /> Adicionar aula</Button
                 >
@@ -497,7 +619,8 @@ function badgeOf(ulid: string): string {
                 </Button>
             </div>
             <p class="text-sm text-muted-foreground">
-                Clica numa aula para a corrigir e numa atividade para registar o
+                Escolhe uma hora livre para acrescentar o que falta. Clica numa
+                aula para a corrigir e numa atividade para registar o
                 sumário da sessão. As outras atividades (direção de turma,
                 apoios, clubes, reuniões) ficam no horário, não geram aulas e
                 têm um sumário por sessão.
@@ -524,114 +647,48 @@ function badgeOf(ulid: string): string {
         />
 
         <!--
-            A MESMA SEMANA, DUAS LEITURAS, como a grelha do mês já faz: em ecrã
-            largo cinco colunas fixas de segunda a sexta; em ecrã estreito uma
-            agenda só com os dias que têm mesmo aulas.
+            A SEMANA NA GRELHA PARTILHADA (0.267.0): dias × horas, os blocos na
+            sua hora e as horas livres prontas a escolher. Desenha-se também
+            sem nada marcado — é ali que um horário vazio se começa. No
+            telemóvel, um dia de cada vez.
         -->
-        <template v-else>
+        <WeekGrid
+            :days="gridDays"
+            label="Horário semanal"
+            action="acrescentar aula ou atividade"
+            empty-text="Sem aulas"
+            :can-create="canCreate"
+            :duration="duration"
+            @free="chooseAt"
+        >
+            <template #item="{ item, day }">
+                <TimetableBlock
+                    class="h-full gap-0.5! overflow-hidden p-1.5!"
+                    :title="describe(item)"
+                    :lesson-slot="slotOf(item)"
+                    :activity="activityOf(item)"
+                    :session="sessionOf(item)"
+                    :bar-class="
+                        'slot' in item
+                            ? barOf(item.slot.school_class.ulid)
+                            : undefined
+                    "
+                    :badge-class="
+                        'slot' in item
+                            ? badgeOf(item.slot.school_class.ulid)
+                            : undefined
+                    "
+                    @select="selectItem(item, day.label)"
+                />
+            </template>
+        </WeekGrid>
+
+        <template v-if="!noItems">
+            <!-- A mesma semana em lista, dia a dia: só na impressão. -->
             <section
-                class="hidden space-y-4 lg:block"
-                aria-label="Horário semanal"
+                class="hidden space-y-4 print:block"
+                aria-label="Agenda da semana"
             >
-                <!--
-                    CINCO COLUNAS, SEMPRE. Nunca um número de colunas que
-                    acompanhe a largura: era isso que empurrava a sexta-feira
-                    para a linha de baixo quando a quinta não tinha aulas.
-                -->
-                <div class="grid grid-cols-5 gap-4">
-                    <section
-                        v-for="day in desktopDays"
-                        :key="day.dayOfWeek"
-                        class="space-y-2"
-                        :aria-label="day.label"
-                    >
-                        <h2 class="text-sm font-semibold">{{ day.label }}</h2>
-                        <!--
-                            O TOM DA TURMA, nos mesmos dois sítios em todas as
-                            leituras da página: uma barra fina na margem do
-                            bloco e uma cápsula à volta do nome da turma. Sai do
-                            `ulid` da turma e do conjunto de `ulid`s que esta
-                            página mostra (turmaTones/barOf/badgeOf, acima), e
-                            por isso não depende da ordem em que os cartões
-                            calham sair nem repete uma cor enquanto houver
-                            alguma por usar. A hora, a disciplina e o fundo do
-                            bloco ficam tão neutros como sempre foram — e o dia
-                            sem aulas, que não tem turma nenhuma, não leva tom.
-                        -->
-                        <ul
-                            v-if="day.items.length"
-                            class="divide-y rounded-xl border bg-card"
-                        >
-                            <li v-for="item in day.items" :key="item.key">
-                                <TimetableBlock
-                                    :lesson-slot="slotOf(item)"
-                                    :activity="activityOf(item)"
-                                    :session="sessionOf(item)"
-                                    :bar-class="
-                                        'slot' in item
-                                            ? barOf(item.slot.school_class.ulid)
-                                            : undefined
-                                    "
-                                    :badge-class="
-                                        'slot' in item
-                                            ? badgeOf(
-                                                  item.slot.school_class.ulid,
-                                              )
-                                            : undefined
-                                    "
-                                    @select="selectItem(item)"
-                                />
-                            </li>
-                        </ul>
-                        <p
-                            v-else
-                            class="rounded-xl border bg-card p-3 text-sm text-muted-foreground"
-                        >
-                            Sem aulas
-                        </p>
-                    </section>
-                </div>
-
-                <!--
-                    Sábado e domingo, só se existirem, e numa linha à parte: a
-                    garantia de cinco colunas é sobre os dias úteis.
-                -->
-                <div v-if="weekendDays.length" class="grid grid-cols-5 gap-4">
-                    <section
-                        v-for="day in weekendDays"
-                        :key="day.dayOfWeek"
-                        class="space-y-2"
-                        :aria-label="day.label"
-                    >
-                        <h2 class="text-sm font-semibold">{{ day.label }}</h2>
-                        <ul class="divide-y rounded-xl border bg-card">
-                            <li v-for="item in day.items" :key="item.key">
-                                <TimetableBlock
-                                    :lesson-slot="slotOf(item)"
-                                    :activity="activityOf(item)"
-                                    :session="sessionOf(item)"
-                                    :bar-class="
-                                        'slot' in item
-                                            ? barOf(item.slot.school_class.ulid)
-                                            : undefined
-                                    "
-                                    :badge-class="
-                                        'slot' in item
-                                            ? badgeOf(
-                                                  item.slot.school_class.ulid,
-                                              )
-                                            : undefined
-                                    "
-                                    @select="selectItem(item)"
-                                />
-                            </li>
-                        </ul>
-                    </section>
-                </div>
-            </section>
-
-            <!-- A mesma semana em ecrã estreito, lida como agenda. -->
-            <section class="space-y-4 lg:hidden" aria-label="Agenda da semana">
                 <section
                     v-for="day in days"
                     :key="day.dayOfWeek"
@@ -757,10 +814,50 @@ function badgeOf(ulid: string): string {
             </div>
         </section>
 
+        <!-- Escolhida uma hora livre: uma aula ou outra atividade, com os diálogos de sempre. -->
+        <Dialog
+            :open="choosing !== null"
+            @update:open="(open) => !open && (choosing = null)"
+        >
+            <DialogContent class="max-w-sm" data-testid="choose-entry">
+                <DialogHeader>
+                    <DialogTitle>O que queres acrescentar?</DialogTitle>
+                    <DialogDescription>{{ choosingWhen }}</DialogDescription>
+                </DialogHeader>
+                <div class="grid gap-2">
+                    <Button
+                        type="button"
+                        class="min-h-11"
+                        data-choose-lesson
+                        :disabled="writableClasses.length === 0"
+                        @click="addLessonAt"
+                        >Aula</Button
+                    >
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="min-h-11"
+                        data-choose-activity
+                        @click="addActivityAt"
+                        >Outra atividade</Button
+                    >
+                    <p
+                        v-if="writableClasses.length === 0"
+                        class="text-xs text-muted-foreground"
+                    >
+                        Para marcar uma aula, cria primeiro uma turma.
+                    </p>
+                </div>
+            </DialogContent>
+        </Dialog>
+
+        <WeekEntryDialog :entry="consulted" @close="consulted = null" />
+
         <TimetableSlotDialog
             v-model:open="slotDialogOpen"
             :lesson-slot="editingSlot"
             :classes="classes"
+            :time="time"
         />
         <TimetableActivityDialog
             v-model:open="activityDialogOpen"
@@ -768,6 +865,8 @@ function badgeOf(ulid: string): string {
             :kinds="activityKinds"
             :classes="classes"
             :today="today"
+            :time="time"
+            :busy="busy"
         />
         <!-- Um apoio com participantes abre o registo do Diário; as outras atividades, o de sempre. -->
         <SessionRegistrationDialog

@@ -22,6 +22,8 @@ export type TimetableSlot = {
         ulid: string;
         label: string;
         identity_tone?: string | null;
+        /** `false` numa turma que só observa: consulta-se, não se edita. */
+        can_update?: boolean;
     };
     subject: string;
 };
@@ -32,6 +34,25 @@ export type TimetableClassOption = {
     label: string;
     subject: string;
     identity_tone?: string | null;
+    can_update?: boolean;
+};
+
+/** O dia e as horas de uma célula livre da grelha (0.267.0). Sempre editáveis no diálogo. */
+export type TimePrefill = { day_of_week: number; starts_at: string; ends_at: string };
+
+/**
+ * Uma marcação já existente na semana mostrada, para o aviso ANTES de guardar. `refused`: outra
+ * atividade do próprio, que o servidor não aceita à mesma hora; as restantes só avisam.
+ */
+export type BusyTime = TimePrefill & { key: string; label: string; refused?: boolean };
+
+/** O que o próprio já tem no horário (OwnSupportSchedule::commitments). */
+export type Commitment = TimePrefill & {
+    key: string;
+    kind: 'lesson' | 'support' | 'activity';
+    ulid: string | null;
+    label: string;
+    detail: string;
 };
 
 export type TimetableActivity = {

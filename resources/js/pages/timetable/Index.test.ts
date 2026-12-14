@@ -247,12 +247,12 @@ describe('timetable/Index', () => {
             'Sexta-feira',
         ]);
 
-        // Five columns, fixed — not a responsive count that can wrap.
-        const grid = week(wrapper).find('div.grid');
-
-        expect(grid.classes().filter((c) => c.includes('grid-cols'))).toEqual([
-            'grid-cols-5',
-        ]);
+        // As cinco colunas e o eixo das horas, na grelha partilhada.
+        expect(
+            week(wrapper)
+                .find('[data-testid="week-grid-columns"]')
+                .attributes('style'),
+        ).toContain('repeat(5, minmax(0, 1fr))');
     });
 
     it('says «Sem aulas» on a free weekday instead of dropping the column', () => {
@@ -291,10 +291,11 @@ describe('timetable/Index', () => {
         expect(thursday.findAll('li')).toHaveLength(0);
         expect(thursday.findAll('a')).toHaveLength(0);
         expect(thursday.findAll('form')).toHaveLength(0);
-        expect(thursday.findAll('button')).toHaveLength(0);
+        // Só horas livres para escolher: nenhum bloco.
+        expect(thursday.findAll('button:not([data-free-cell])')).toHaveLength(0);
     });
 
-    it('keeps a rare sábado visible, in a row of its own, and never a column reserved for it', () => {
+    it('keeps a rare sábado visible, and never a column reserved for it when it is empty', () => {
         const withSaturday = mountPage([
             slot({ ulid: 'a', day_of_week: 1 }),
             slot({
@@ -318,9 +319,6 @@ describe('timetable/Index', () => {
                 .find('section[aria-label="Sábado"]')
                 .findAll('li'),
         ).toHaveLength(1);
-        // The weekend never shares the guaranteed five-column row.
-        expect(week(withSaturday).findAll('div.grid')).toHaveLength(2);
-
         // With no aulas on it, o sábado simply is not there.
         expect(week(mountPage([slot()])).text()).not.toContain('Sábado');
     });
@@ -555,7 +553,9 @@ describe('timetable/Index', () => {
         const onGrid = blocksOf(week(wrapper))[0] as Block;
         const onPhone = blocksOf(agenda(wrapper))[0] as Block;
 
-        expect(barOf(onPhone)).toEqual(barOf(onGrid));
+        // Na grelha o bloco é mais compacto; o tom é o mesmo.
+        expect(barOf(onGrid)).toEqual(expect.arrayContaining(barOf(onPhone).filter((c) => everyAccentClass.includes(c))));
+        expect(barOf(onPhone)).toContain('border-l-2');
         expect(badgeOf(onPhone)).toEqual(badgeOf(onGrid));
     });
 
@@ -714,7 +714,7 @@ describe('timetable/Index', () => {
         expect(wrapper.text()).toContain('3 aulas por semana · 2 turmas');
     });
 
-    it('explains both ways forward, instead of an empty grid, when there is no horário yet', () => {
+    it('explains both ways forward, above an empty grid ready to fill, when there is no horário yet', () => {
         const wrapper = mountPage(
             [],
             [{ ulid: 'class-a', label: '7.º C', subject: 'Matemática' }],
@@ -723,10 +723,8 @@ describe('timetable/Index', () => {
         expect(wrapper.text()).toContain('Ainda não tens horário configurado');
         expect(wrapper.text()).toContain('importar o PDF');
         expect(wrapper.text()).toContain('definir os blocos à mão');
-        // Never a bare, wordless grid.
-        expect(
-            wrapper.findAll('section[aria-label="Horário semanal"]'),
-        ).toHaveLength(0);
+        // E é na própria grelha que se pode começar (0.267.0).
+        expect(week(wrapper).find('[data-free-cell="1-08:00"]').exists()).toBe(true);
     });
 
     it('offers both configuration paths whether or not a horário already exists', () => {
@@ -1486,5 +1484,64 @@ describe('timetable — aviso do que ficou preservado', () => {
         const wrapper = mountPageWithFlash({});
 
         expect(wrapper.find('[data-schedule-notice]').exists()).toBe(false);
+    });
+});
+
+describe('marcar a partir da grelha (0.267.0)', () => {
+    const WEEK = { start: '2026-10-12', end: '2026-10-18', is_current: true };
+    const CLASS = { id: 7, ulid: 'class-a', label: '7.º C', subject: 'Matemática' };
+    const field = (id: string) => (document.body.querySelector(id) as HTMLInputElement).value;
+
+    function page(props: Record<string, unknown> = {}) {
+        return mount(Index, { props: { slots: [slot({ ends_at: '09:15' })], classes: [CLASS], week: WEEK, today: '2026-10-15', ...props }, attachTo: document.body });
+    }
+
+    it('a free hour asks what to add and opens the lesson dialog with the day and the times', async () => {
+        const wrapper = page();
+
+        await wrapper.get('[data-free-cell="3-11:00"]').trigger('click');
+        expect(document.body.querySelector('[data-testid="choose-entry"]')?.textContent).toContain('Quarta-feira, 14/10, 11:00–11:45');
+
+        (document.body.querySelector('[data-choose-lesson]') as HTMLButtonElement).click();
+        await wrapper.vm.$nextTick();
+        await wrapper.vm.$nextTick();
+        expect([field('#timetable-slot-day'), field('#timetable-slot-start'), field('#timetable-slot-end')]).toEqual(['3', '11:00', '11:45']);
+        wrapper.unmount();
+    });
+
+    it('opens the other-activity dialog the same way, and the plain buttons still open it empty', async () => {
+        const wrapper = page();
+
+        await wrapper.get('[data-free-cell="5-15:00"]').trigger('click');
+        (document.body.querySelector('[data-choose-activity]') as HTMLButtonElement).click();
+        await wrapper.vm.$nextTick();
+        await wrapper.vm.$nextTick();
+        expect([field('#timetable-activity-day'), field('#timetable-activity-start')]).toEqual(['5', '15:00']);
+        wrapper.unmount();
+
+        const plain = page();
+        await plain.get('[data-add-activity]').trigger('click');
+        expect(field('#timetable-activity-start')).toBe('');
+        plain.unmount();
+    });
+
+    it('a class only observed is read, never edited nor offered', async () => {
+        const observed = { ...CLASS, can_update: false };
+        const wrapper = page({ classes: [observed], slots: [slot({ school_class: { id: 7, ulid: 'class-a', label: '7.º C', can_update: false } })] });
+
+        expect(wrapper.get('[data-add-lesson]').attributes('disabled')).toBeDefined();
+        await week(wrapper).get('li button').trigger('click');
+        expect(document.body.querySelector('[data-testid="week-entry-dialog"]')?.textContent).toContain('só consulta');
+        expect(document.body.querySelector('form')).toBeNull();
+        wrapper.unmount();
+    });
+
+    it('offers no free hours on a read-only plan', () => {
+        pageState.props = { readOnlyModules: ['lessons'] };
+        const wrapper = page();
+
+        expect(wrapper.find('[data-free-cell]').exists()).toBe(false);
+        pageState.props = {};
+        wrapper.unmount();
     });
 });

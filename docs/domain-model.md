@@ -1360,6 +1360,19 @@ servidor (`StudentAccess::maySupport`); no Horário geral o diálogo é exatamen
 (`TimetableActivityDialog.test.ts` guarda o retrato). A **modalidade** é do apoio, não do
 acompanhamento: a responsabilidade do profissional para com o aluno é outra coisa (§10.11).
 
+**A grelha semanal** (0.267.0; sem esquema novo). `WeekGrid` é **um** componente, usado no Horário do Professor, em
+«Horários e apoios» e no horário do aluno (§10.18): dias × horas, blocos que se cruzam lado a lado, horas livres.
+É só apresentação — emite «hora livre» (dia, início, fim) e cada página abre os diálogos que já existiam
+(`TimetableActivityDialog`, `TimetableSlotDialog`), com o dia e as horas postos e editáveis; a duração proposta é a
+que o professor mais usa nessa semana (50 minutos sem nada para imitar) e nunca entra pelo bloco seguinte. Não há
+rotas, permissões nem registos novos: um apoio é a mesma atividade nos três horários, uma vez em cada. Em «Horários
+e apoios» mostram-se também, só para consulta, as aulas das turmas em que o próprio escreve e as suas outras
+atividades (`OwnSupportSchedule::commitments`); as aulas só com o módulo legível. O diálogo avisa **antes** de guardar do
+que, na semana mostrada, coincide; o aviso nunca impede. **As regras não mudaram:** um apoio sobre uma aula do
+próprio (coadjuvação incluída) ou sobre o que o aluno já tem guarda-se e avisa; duas atividades do **mesmo**
+professor à mesma hora continuam recusadas. Com o plano em só-leitura não há horas livres, e as aulas de uma turma
+que só se observa consultam-se. Teclado: as horas livres são uma paragem de Tab, com setas entre elas.
+
 **Alterações por guardar** (contributo 2, dificuldade 2; vale para toda a área). Sair de um formulário
 mexido pergunta primeiro. Não há mecanismo novo: é a guarda das Aulas e Sumários
 (`useUnsavedChangesGuard`) e o seu diálogo «Tens alterações por guardar»
@@ -1872,7 +1885,15 @@ sobreposições são **só um aviso**, visível na ficha e no horário: nada é 
 marcou o apoio ajusta-o, se for preciso, no seu horário (onde a sobreposição de duas atividades do mesmo
 professor continua recusada, §10.12). Só se detetam sobreposições entre o que quem lê pode ver.
 
-**Interface.** No telemóvel, uma lista por dia com alvos de 44 px; em ecrã largo, os cinco dias lado a lado. O
+**Marcar na grelha** (0.267.0; §10.12, «A grelha semanal»). A vista do horário continua a não escrever nada, mas
+abre o diálogo dos apoios: uma hora livre leva o aluno, o dia e as horas; um apoio **do próprio** abre-se para
+editar; a partir de uma aula marca-se um apoio durante ela (modalidade «contexto de sala»). Aulas, apoios de
+colegas e atividades externas só se consultam (a externa liga ao perfil pedagógico). Para isso a página recebe
+`support` (`OwnSupportSchedule`) — só dados de quem lê: os seus apoios com este aluno, o que já tem no seu horário
+e os alunos que pode escolher — e, nos blocos, `activity_ulid` só nos apoios do próprio. Guarda-se em `supports.*`,
+com as regras de sempre. Uma semana passada e um dia não letivo não oferecem horas livres.
+
+**Interface.** A grelha partilhada; no telemóvel, um dia de cada vez com alvos de 44 px; a lista por dia imprime-se. O
 título da página é genérico («Horário do aluno»); o nome nunca vai para o título.
 
 **Consultas constantes.** A ficha acrescenta à página uma consulta para a caracterização, uma agregada para o

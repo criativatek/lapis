@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { capitalizeFirst } from '@/lib/text';
-import type { TimetableClassOption, TimetableSlot } from './types';
+import type { TimePrefill, TimetableClassOption, TimetableSlot } from './types';
 import { WEEKDAYS } from './types';
 
 /**
@@ -35,6 +35,8 @@ const props = defineProps<{
     classes: TimetableClassOption[];
     /** O dia pré-selecionado num tempo novo. */
     defaultDay?: number;
+    /** A célula livre da grelha (0.267.0): o dia e as horas já postos num tempo novo. */
+    time?: TimePrefill | null;
 }>();
 
 const emit = defineEmits<{ 'update:open': [value: boolean] }>();
@@ -78,7 +80,10 @@ const stopErrors = ref<string | null>(null);
  * turma arquivada numa semana em que ainda estava viva).
  */
 const classOptions = computed(() => {
-    const options = props.classes.filter((option) => option.id !== undefined);
+    // Uma turma que só observa nunca se oferece: o servidor recusa-a.
+    const options = props.classes.filter(
+        (option) => option.id !== undefined && option.can_update !== false,
+    );
     const current = props.lessonSlot?.school_class;
 
     if (
@@ -134,9 +139,13 @@ watch(
             null;
         form.class_group_id = props.lessonSlot?.class_group_id ?? null;
         form.day_of_week =
-            props.lessonSlot?.day_of_week ?? props.defaultDay ?? 1;
-        form.starts_at = props.lessonSlot?.starts_at ?? '';
-        form.ends_at = props.lessonSlot?.ends_at ?? '';
+            props.lessonSlot?.day_of_week ??
+            props.time?.day_of_week ??
+            props.defaultDay ??
+            1;
+        form.starts_at =
+            props.lessonSlot?.starts_at ?? props.time?.starts_at ?? '';
+        form.ends_at = props.lessonSlot?.ends_at ?? props.time?.ends_at ?? '';
         form.starts_on = props.lessonSlot?.starts_on ?? '';
         form.ends_on = props.lessonSlot?.ends_on ?? '';
         form.effective_from = todayIsoDate();

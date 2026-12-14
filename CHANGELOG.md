@@ -25,6 +25,29 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.267.0] — 2026-12-14
+
+> **Horário semanal em que se marca diretamente.** Sem migrações; o esquema de exportação não muda.
+
+### Acrescentado
+
+- **Grelha semanal, a mesma no «Horário do Professor», em «Horários e apoios» e no horário do aluno:** dias e horas,
+  com cada aula, apoio e atividade na sua hora e as que coincidem lado a lado. Uma hora livre escolhe-se com o rato, o
+  toque ou o teclado e abre o formulário de sempre, com o dia e as horas já postos — e editáveis.
+- **Horário do aluno:** marca-se um apoio com o aluno já escolhido, sem sair da semana. Os próprios apoios editam-se
+  ali; as aulas, os apoios de colegas e as atividades externas consultam-se. A partir de uma aula pode marcar-se um
+  apoio durante ela.
+- **Horário do Professor:** a hora livre pergunta se é uma aula ou outra atividade. O fim de semana mostra-se quando é
+  preciso.
+- **Aviso antes de guardar** quando, nessa semana, já há uma aula ou outra marcação à mesma hora. Só avisa.
+
+### Alterado
+
+- **Telemóvel:** um dia de cada vez, com seletor de dia. A lista por dia fica para a impressão.
+- **«Horários e apoios»** mostra também, para consulta, as aulas e as outras atividades do próprio, para uma hora livre
+  estar mesmo livre.
+- **Turmas que só se observam:** as suas aulas consultam-se no horário; já não abrem um formulário que seria recusado.
+
 ## [0.266.0] — 2026-12-14
 
 > **Exceções à aplicação das adaptações**, opcionais. Migração
