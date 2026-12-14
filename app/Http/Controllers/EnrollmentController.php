@@ -4,12 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\Enrollment;
 use App\Models\SchoolClass;
+use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Services\EnrollmentHistory;
 use App\Services\StudentEnrollmentService;
+use App\Services\Students\PossibleStudents;
 use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageRecorder;
 use Closure;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +23,29 @@ class EnrollmentController extends Controller
 {
     public function __construct(protected StudentEnrollmentService $service, protected AuditLog $audit) {}
 
-    public function store(Request $request, SchoolClass $class, UsageRecorder $usage): RedirectResponse
+    /**
+     * «JÁ EXISTE UM ALUNO PARECIDO?» — os candidatos para o nome que se vai
+     * inscrever, dentro do âmbito de quem pergunta (PossibleStudents). POST, para
+     * o nome de um aluno nunca ir no URL.
+     */
+    public function possibleStudents(Request $request, SchoolClass $class, PossibleStudents $possible): JsonResponse
+    {
+        Gate::authorize('manageRoster', $class);
+
+        $data = $request->validate([
+            'name' => ['nullable', 'string', 'max:255'],
+            'school_number' => ['nullable', 'string', 'max:64'],
+        ]);
+
+        /** @var User $user */
+        $user = $request->user();
+
+        return response()->json([
+            'data' => $possible->candidates($user, $data['name'] ?? null, $data['school_number'] ?? null, null, $class),
+        ]);
+    }
+
+    public function store(Request $request, SchoolClass $class, UsageRecorder $usage, PossibleStudents $possible): RedirectResponse
     {
         // Enrolling a student is editing the class's roster.
         Gate::authorize('manageRoster', $class);
@@ -30,9 +55,29 @@ class EnrollmentController extends Controller
             'class_number' => ['nullable', 'integer', 'min:1', 'max:65535'],
             'enrolled_on' => ['nullable', 'date'],
             'school_number' => ['nullable', 'string', 'max:64'],
+            // «É outro aluno: criar novo» — o professor viu os parecidos e decidiu.
+            'confirm_new' => ['nullable', 'boolean'],
         ]);
 
-        $enrollment = $this->service->enrollNew($class, $data);
+        // O SERVIDOR TAMBÉM PROTEGE. Um aluno tem uma identidade única: havendo
+        // alunos parecidos ao alcance de quem inscreve, só se cria um novo depois
+        // de ele o confirmar. O erro não leva nomes (a sessão guardava-os): o
+        // ecrã pede os candidatos ao endpoint próprio.
+        if (! $request->boolean('confirm_new')) {
+            /** @var User $user */
+            $user = $request->user();
+
+            if ($possible->candidates($user, $data['name'], $data['school_number'] ?? null, null, $class) !== []) {
+                return back()->withErrors(['possible_duplicates' => 'Já existe um aluno parecido.']);
+            }
+        }
+
+        $enrollment = $this->service->enrollNew($class, [
+            'name' => $data['name'],
+            'class_number' => $data['class_number'] ?? null,
+            'enrolled_on' => $data['enrolled_on'] ?? null,
+            'school_number' => $data['school_number'] ?? null,
+        ]);
 
         $this->audit->record(
             'enrollment.created',

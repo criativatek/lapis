@@ -6,11 +6,15 @@ namespace App\Http\Controllers;
 
 use App\Domain\Import\EnrollmentSituation;
 use App\Domain\Import\PhotoMatch;
+use App\Domain\Import\RosterRow;
 use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
 use App\Models\SchoolClass;
+use App\Models\Student;
 use App\Models\StudentIdentity;
+use App\Models\User;
 use App\Services\Audit\AuditLog;
+use App\Services\Classes\StudentAlreadyEnrolled;
 use App\Services\Import\MatchRosterToEnrollments;
 use App\Services\Import\PhotoFileParser;
 use App\Services\Import\RosterFileParseException;
@@ -18,6 +22,7 @@ use App\Services\Import\RosterFileParser;
 use App\Services\Import\RosterImportPreviewBuilder;
 use App\Services\StudentEnrollmentService;
 use App\Services\StudentPhotoService;
+use App\Services\Students\PossibleStudents;
 use App\Support\Help\HelpArticle;
 use App\Support\Help\HelpCenter;
 use App\Support\Import\RosterImportTempStorage;
@@ -27,8 +32,10 @@ use App\Support\Usage\UsageRecorder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Throwable;
 
@@ -45,6 +52,7 @@ class RosterImportController extends Controller
         protected CurrentOrganization $currentOrganization,
         protected HelpCenter $helpCenter,
         protected AuditLog $audit,
+        protected PossibleStudents $possibleStudents,
     ) {}
 
     /**
@@ -112,6 +120,9 @@ class RosterImportController extends Controller
             // Which enrolment this row updates, when the student is already on
             // the roll. Re-resolved through the class before it is used.
             'rows.*.enrollment_id' => ['nullable', 'integer'],
+            // O aluno que já existe e esta linha usa em vez de criar um novo. Revalidado no
+            // servidor (PossibleStudents::find) — o ULID que o ecrã devolve não autoriza nada.
+            'rows.*.student_ulid' => ['nullable', 'string', 'size:26'],
         ];
     }
 
@@ -162,6 +173,8 @@ class RosterImportController extends Controller
             [],
             $matcher,
             fn (int $enrollmentId): ?string => $currentStates->get($enrollmentId),
+            // Só as linhas que criariam um aluno novo perguntam se ele já existe.
+            fn (RosterRow $row): array => $this->possibleStudents->candidates($this->user($request), $row->name, $row->processNumber, $row->birthDate, $class),
         );
 
         return Inertia::render('roster-imports/Preview', [
@@ -350,6 +363,11 @@ class RosterImportController extends Controller
 
         $data = $request->validate($this->rowRules());
 
+        // Os alunos que já existem e as linhas escolheram usar — revalidados AQUI, antes de
+        // escrever fosse o que fosse, para um pedido recusado deixar a pasta temporária (e as
+        // fotografias) como estava.
+        $chosen = $this->chosenStudents($this->user($request), $class, $data['rows']);
+
         // The temp token folder is ALWAYS cleaned up on the way out of this
         // block — whether a row throws partway through the loop, or it
         // completes normally. Rows already enrolled before such a throw are
@@ -361,6 +379,7 @@ class RosterImportController extends Controller
         try {
             $created = 0;
             $updated = 0;
+            $reused = 0;
             $photosWritten = 0;
             // Para a métrica de utilização: linhas existentes em que algo mudou
             // de facto, e linhas que vieram iguais (docs/usage-insights.md).
@@ -380,7 +399,7 @@ class RosterImportController extends Controller
             // o servidor, como em todo o resto desta aplicação.
             $alreadyWritten = [];
 
-            foreach ($data['rows'] as $row) {
+            foreach ($data['rows'] as $rowIndex => $row) {
                 if (! $row['include']) {
                     continue;
                 }
@@ -499,6 +518,26 @@ class RosterImportController extends Controller
                     continue;
                 }
 
+                // UM ALUNO QUE JÁ EXISTE, escolhido pelo professor: inscreve-se, não se cria
+                // outro. A identidade e o pseudónimo ficam como estavam; a lista só completa.
+                if (isset($chosen[$rowIndex])) {
+                    $enrollment = $this->enrolChosenStudent($class, $chosen[$rowIndex], $row, $name);
+
+                    if ($photoBytes !== null && $photoExtension !== null) {
+                        $identity = $enrollment->student?->identity;
+
+                        if ($identity !== null) {
+                            $this->photoService->storeBytes($identity, $photoBytes, $photoExtension);
+                            $photosWritten++;
+                        }
+                    }
+
+                    $rowsChanged++;
+                    $reused++;
+
+                    continue;
+                }
+
                 $photoPath = $photoBytes !== null && $photoExtension !== null
                     ? $this->photoService->putBytes($photoBytes, $photoExtension)
                     : null;
@@ -538,7 +577,7 @@ class RosterImportController extends Controller
                 $created++;
             }
 
-            if ($created > 0 || $updated > 0 || $photosWritten > 0) {
+            if ($created > 0 || $updated > 0 || $reused > 0 || $photosWritten > 0) {
                 $this->audit->record(
                     'roster_import.confirmed',
                     $class,
@@ -549,6 +588,8 @@ class RosterImportController extends Controller
                         'created' => $created,
                         'updated' => $updated,
                         'photos_written' => $photosWritten,
+                        // Alunos que já existiam e foram inscritos sem criar outro: só a contagem.
+                        ...($reused > 0 ? ['reused' => $reused] : []),
                     ],
                 );
             }
@@ -566,13 +607,105 @@ class RosterImportController extends Controller
 
             Inertia::flash('toast', [
                 'type' => 'success',
-                'message' => $this->outcomeMessage($created, $updated, $photosWritten),
+                'message' => $this->outcomeMessage($created, $updated, $photosWritten, $reused),
             ]);
 
             return to_route('classes.show', $class->ulid);
         } finally {
             $this->tempStorage->delete($token);
         }
+    }
+
+    /**
+     * Os alunos que já existem e as linhas escolheram usar, por posição da linha.
+     *
+     * O ULID vem do cliente e não autoriza nada: PossibleStudents::find() volta a
+     * perguntar, no âmbito de quem confirma, e um aluno fora dele responde como um
+     * que não existe. Duas linhas não podem usar o mesmo aluno, e um aluno já ativo
+     * nesta turma não se inscreve outra vez. Uma linha que já aponta a uma inscrição
+     * da turma (`enrollment_id`) atualiza-a — nunca usa um aluno de fora.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     * @return array<int, Student>
+     */
+    protected function chosenStudents(User $user, SchoolClass $class, array $rows): array
+    {
+        $chosen = [];
+        $used = [];
+
+        foreach ($rows as $index => $row) {
+            $ulid = trim((string) ($row['student_ulid'] ?? ''));
+
+            if (! $row['include'] || $ulid === '' || isset($row['enrollment_id'])) {
+                continue;
+            }
+
+            $student = $this->possibleStudents->find($user, $ulid);
+
+            if ($student === null) {
+                throw ValidationException::withMessages(["rows.{$index}.student_ulid" => 'Aluno não encontrado entre os seus alunos.']);
+            }
+
+            if (isset($used[$student->getKey()])) {
+                throw ValidationException::withMessages(["rows.{$index}.student_ulid" => 'Duas linhas não podem usar o mesmo aluno existente.']);
+            }
+
+            if ($class->activeEnrollments()->where('student_id', $student->getKey())->exists()) {
+                throw ValidationException::withMessages(["rows.{$index}.student_ulid" => 'Este aluno já pertence a esta turma.']);
+            }
+
+            $used[$student->getKey()] = true;
+            $chosen[$index] = $student;
+        }
+
+        return $chosen;
+    }
+
+    /**
+     * Inscreve um aluno que já existe e completa-o com o que a lista sabe.
+     *
+     * A inscrição nasce no estado da linha (a «SIT.»), sem consumir o limite se não for
+     * «ativa». fillFromRoster() nunca apaga: acrescenta o n.º na turma, a nota, a data de
+     * nascimento e o n.º de processo que o aluno ainda não tinha. O NOME só vem da lista
+     * quando o aluno não tem nenhum — um nome já escrito não se troca por este caminho.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    protected function enrolChosenStudent(SchoolClass $class, Student $student, array $row, string $name): Enrollment
+    {
+        $situation = $this->situationFor($row['situation_code'] ?? null);
+
+        try {
+            return DB::transaction(function () use ($class, $student, $row, $name, $situation): Enrollment {
+                $enrollment = $this->enrollmentService->enrollExisting(
+                    $class,
+                    $student,
+                    null,
+                    $situation['status'] ?? null,
+                    $situation['status_reason'] ?? null,
+                );
+
+                $hasName = trim((string) $student->identity?->display_name) !== '';
+
+                return $this->enrollmentService->fillFromRoster($enrollment, array_filter([
+                    'name' => $hasName ? null : $name,
+                    'class_number' => $row['class_number'] ?? null,
+                    'birth_date' => $row['birth_date'] ?? null,
+                    'import_note' => $row['note'] ?? null,
+                    'school_number' => $row['process_number'] ?? null,
+                ], fn ($value): bool => $value !== null && $value !== ''));
+            });
+        } catch (StudentAlreadyEnrolled $refusal) {
+            throw ValidationException::withMessages(['rows' => $refusal->getMessage()]);
+        }
+    }
+
+    protected function user(Request $request): User
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $user;
     }
 
     /**
@@ -611,9 +744,13 @@ class RosterImportController extends Controller
      * only there when its number is: nothing enrolled, nothing said about
      * enrolments.
      */
-    protected function outcomeMessage(int $created, int $updated, int $photosWritten): string
+    protected function outcomeMessage(int $created, int $updated, int $photosWritten, int $reused = 0): string
     {
         $clauses = [];
+
+        if ($reused > 0) {
+            $clauses[] = "{$reused} aluno(s) existente(s) inscrito(s)";
+        }
 
         if ($created > 0) {
             $clauses[] = "{$created} aluno(s) inscrito(s)";

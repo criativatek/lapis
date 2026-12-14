@@ -1,4 +1,4 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import type { VueWrapper } from '@vue/test-utils';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h, reactive } from 'vue';
@@ -1021,5 +1021,59 @@ describe('classes/Show — mudar de perfil', () => {
         expect(wrapper.find('[data-testid="change-profile"]').exists()).toBe(false);
         // Há perfis do ano E da disciplina em número diferente de um: nada vem escolhido.
         expect(mocks.forms[1].assessment_profile_version_id).toBeNull();
+    });
+});
+
+/**
+ * UM ALUNO TEM UMA IDENTIDADE ÚNICA: a inscrição manual pergunta primeiro se já existe um parecido, e
+ * a procura de «aluno existente» está em todas as turmas (não só nas de apoio).
+ */
+describe('classes/Show — aluno que já existe', () => {
+    const candidate = {
+        ulid: '01ARZ3NDEKTSV4RRFFQ69G5FAV',
+        name: 'Maria João Silva',
+        pseudonym: 'ALU-AB12',
+        process_number: null,
+        origins: [],
+        accompanied: true,
+        already_in_class: false,
+        likeness: 'similar',
+    };
+
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
+    it('offers «Adicionar aluno existente» in a class that is not a support class', () => {
+        const wrapper = mountPage({ is_support_class: false });
+
+        expect(wrapper.text()).toContain('Adicionar aluno existente');
+    });
+
+    it('creates the student straight away when no similar one exists', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: [] }) }));
+        const wrapper = mountPage();
+
+        enrollmentForm().name = 'Rita Nova';
+        await wrapper.find('form[class*="sm:grid-cols"]').trigger('submit');
+        await flushPromises();
+
+        expect(enrollmentForm().post).toHaveBeenCalledWith('/classes/class-1/students', expect.anything());
+    });
+
+    it('asks first when a similar student exists, and does not create until the teacher decides', async () => {
+        const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: [candidate] }) });
+        vi.stubGlobal('fetch', fetchMock);
+        const wrapper = mountPage();
+
+        enrollmentForm().name = 'Maria Silva';
+        await wrapper.find('form[class*="sm:grid-cols"]').trigger('submit');
+        await flushPromises();
+
+        // O nome vai no corpo do POST, nunca no endereço.
+        expect(fetchMock.mock.calls[0][0]).toBe('/classes/class-1/possible-students');
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ name: 'Maria Silva' });
+        expect(enrollmentForm().post).not.toHaveBeenCalled();
+        expect(document.body.textContent).toContain('Já existe um aluno parecido');
     });
 });

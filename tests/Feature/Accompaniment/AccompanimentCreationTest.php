@@ -14,6 +14,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\MassAssignmentException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Accompaniment\Concerns\BuildsAccompanimentFixtures;
@@ -84,18 +85,25 @@ class AccompanimentCreationTest extends TestCase
     }
 
     #[Test]
-    public function a_personal_user_cannot_accompany_a_student_of_a_class_they_do_not_teach(): void
+    public function the_owner_of_a_personal_account_accompanies_any_student_of_the_account_but_a_member_does_not(): void
     {
         $stranger = $this->plainUser('Outra Professora');
         $this->personal->members()->attach($stranger->id, ['joined_at' => now()]);
         $otherClass = $this->makeClass($this->personal, '8.º B', [$stranger->id => 'owner']);
         $foreign = $this->enrolled($this->personal, $otherClass, 'Aluno de Outra Turma');
 
+        // Quem não é o dono da conta só acompanha alunos de turmas que leciona.
+        $this->inTenant($this->personal, function () use ($stranger, $foreign): void {
+            $this->assertTrue(Gate::forUser($stranger)->allows('accompany', Student::query()->findOrFail($foreign->id)));
+            $this->assertTrue(Gate::forUser($stranger)->denies('accompany', Student::query()->findOrFail($this->student->id)));
+        });
+
+        // O dono da conta pessoal acompanha qualquer aluno da sua conta, com ou sem turma dele.
         $this->actAs($this->owner, $this->personal)->post('/acompanhamento', [
             'mode' => 'existing', 'student' => $foreign->ulid, 'responsibility' => 'tutoring',
-        ])->assertNotFound();
+        ])->assertRedirect();
 
-        $this->assertSame(0, $this->inTenant($this->personal, fn () => Accompaniment::count()));
+        $this->assertSame(1, $this->inTenant($this->personal, fn () => Accompaniment::count()));
     }
 
     #[Test]

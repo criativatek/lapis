@@ -162,3 +162,102 @@ describe('roster-imports/Preview — a saída dentro da aplicação', () => {
         );
     });
 });
+
+/**
+ * UM ALUNO TEM UMA IDENTIDADE ÚNICA: uma linha que criaria um aluno novo e tem
+ * candidatos mostra a escolha «usar aluno existente» / «criar novo». O servidor
+ * só deixa escolhido o que é certo; o resto fica em «criar novo», com o aviso.
+ */
+describe('roster-imports/Preview — aluno parecido que já existe', () => {
+    const candidate = {
+        ulid: '01ARZ3NDEKTSV4RRFFQ69G5FAV',
+        name: 'Tiago Neves',
+        pseudonym: 'ALU-AB12',
+        process_number: null,
+        origins: [],
+        accompanied: true,
+        already_in_class: false,
+        likeness: 'same' as const,
+    };
+
+    function previewRow(overrides: Record<string, unknown>) {
+        return {
+            name: 'Tiago Neves',
+            class_number: 1,
+            birth_date: null,
+            situation_code: 'M',
+            situation_recognized: true,
+            situation_label: 'Matriculado',
+            current_state: null,
+            state_changes: false,
+            process_number: null,
+            note: null,
+            photo_index: null,
+            photo_extension: null,
+            duplicate_in_file: false,
+            duplicate_target: false,
+            already_enrolled: false,
+            enrollment_id: null,
+            matched_by: null,
+            ambiguous: false,
+            candidates: [],
+            possible_students: [candidate],
+            student_ulid: null,
+            current_name: null,
+            name_changes: false,
+            has_photo_today: false,
+            action: 'enrol',
+            include: true,
+            ...overrides,
+        };
+    }
+
+    function mountRows(rows: unknown[]) {
+        const wrapper = mount(Preview, {
+            props: { schoolClassUlid: 'class-1', token: 'token-1', rows: rows as never, photos: [] },
+        });
+        wrappers.push(wrapper);
+
+        return wrapper;
+    }
+
+    it('offers the choice and warns while «criar novo» is selected', () => {
+        const wrapper = mountRows([previewRow({})]);
+
+        expect(wrapper.find('[data-test="possible-students"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain('já existe um aluno parecido');
+        expect(wrapper.text()).toContain('Vai criar um aluno novo');
+        expect(wrapper.text()).toContain('É outro aluno: criar novo');
+    });
+
+    it('shows the existing student as chosen, without the warning, when the server preselected it', () => {
+        const wrapper = mountRows([previewRow({ student_ulid: candidate.ulid })]);
+
+        expect(wrapper.text()).not.toContain('Vai criar um aluno novo');
+        expect((wrapper.find('select').element as HTMLSelectElement).value).toBe(candidate.ulid);
+        expect(wrapper.text()).toContain('Alunos que já existem');
+    });
+
+    it('puts the chosen student in the form the confirmation posts, and «criar novo» takes it out', async () => {
+        const wrapper = mountRows([previewRow({})]);
+
+        await wrapper.find('select').setValue(candidate.ulid);
+        expect((confirmForm().rows as { student_ulid: string | null }[])[0].student_ulid).toBe(candidate.ulid);
+
+        await wrapper.find('select').setValue('');
+        expect((confirmForm().rows as { student_ulid: string | null }[])[0].student_ulid).toBeNull();
+    });
+
+    it('does not offer a candidate who is already in this class', () => {
+        const wrapper = mountRows([previewRow({ possible_students: [{ ...candidate, already_in_class: true }] })]);
+
+        expect(wrapper.find('option[disabled]').exists()).toBe(true);
+        expect(wrapper.text()).toContain('já nesta turma');
+    });
+
+    it('shows nothing for a row that updates a student already on the roll', () => {
+        const wrapper = mountRows([previewRow({ enrollment_id: 5, already_enrolled: true, action: 'update', possible_students: [] })]);
+
+        expect(wrapper.find('[data-test="possible-students"]').exists()).toBe(false);
+    });
+});

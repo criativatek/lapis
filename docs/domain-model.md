@@ -170,6 +170,18 @@ responsável. O mesmo esquema serve os dois tipos.
 - **`students`**: só um código pseudónimo. **`student_identities`** (uma por
   aluno): nome e número cifrados, data de nascimento, fotografia. A separação é o
   que permite esvaziar a identidade sem apagar a história (§11).
+  **Um aluno tem uma identidade única na organização.** Antes de criar um aluno
+  (inscrição manual, aluno novo em «EE/Inclusão», lista de turma) pergunta-se se
+  já existe um parecido (`PossibleStudents`, sobre a única regra de semelhança,
+  `StudentLikeness`): o sistema **sugere, nunca decide** — «usar este aluno» ou
+  «é outro aluno: criar novo» —, e homónimos são pessoas diferentes. O âmbito de
+  quem pergunta é o que já alcança hoje: turmas que leciona (sem observador),
+  alunos que acompanha e, numa conta pessoal de que é dono, todos os da conta;
+  numa instituição nunca os de colegas, e nunca outra organização. O ULID
+  escolhido revalida-se no servidor (`find`) e um fora do âmbito responde como um
+  que não existe. Usar o existente só acrescenta uma inscrição
+  (`StudentEnrollmentService::enrollExisting`): o pseudónimo, a identidade, os
+  acompanhamentos, as medidas e os objetivos ficam como estavam.
 - **`enrollments`**: a inscrição de um aluno numa turma, com número na turma,
   datas de entrada e saída, estado (`active`, `transferred_out`, `left`,
   `concluded`) e motivo. **É à inscrição, e não ao aluno, que se ligam** as

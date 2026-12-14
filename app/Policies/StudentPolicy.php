@@ -104,12 +104,20 @@ class StudentPolicy
 
     /**
      * Pode ser objeto de um acompanhamento criado pelo próprio (conta pessoal):
-     * um aluno de uma turma que o utilizador leciona. Numa instituição quem
+     * um aluno de uma turma que o utilizador leciona e, sendo ele o dono da conta
+     * pessoal, qualquer aluno da sua própria conta — com ou sem turma (um aluno
+     * criado em «EE/Inclusão» pode ainda não ter nenhuma). Numa instituição quem
      * escolhe o aluno é o responsável, que não passa por aqui.
      */
     public function accompany(User $user, Student $student): Response
     {
-        return app(StudentAccess::class)->teaches($user, $student)
+        if (app(StudentAccess::class)->teaches($user, $student)) {
+            return Response::allow();
+        }
+
+        $organization = Organization::query()->find($student->organization_id);
+
+        return $organization !== null && $organization->type === OrganizationType::Personal && $user->owns($organization)
             ? Response::allow()
             : Response::denyAsNotFound();
     }
