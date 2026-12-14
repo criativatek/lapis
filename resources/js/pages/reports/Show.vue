@@ -141,6 +141,8 @@ const props = defineProps<{
     sections: SectionPayload[];
     identity: Identity;
     heading: Heading;
+    /** De que dia são os dados (ReportNotices), como no PDF e no Word. */
+    notices?: string[];
     // §14: «Docente responsável», from ReportDocumentBuilder::SIGNATURE_CAPTION.
     // A role, never a gender, and never retyped on this side.
     signatureCaption: string;
@@ -652,7 +654,10 @@ function print(): void {
             <!-- One hierarchy on the page too: the same title and the same
                  metadata line the document itself carries, rather than a third
                  phrasing that says «Relatório de turma» twice (§47). -->
-            <Heading :title="heading.title" :description="heading.subtitle" />
+            <div class="min-w-0">
+                <Heading :title="heading.title" :description="heading.subtitle" />
+                <p v-for="notice in notices ?? []" :key="notice" class="text-xs text-muted-foreground" data-testid="report-notice">{{ notice }}</p>
+            </div>
 
             <div class="flex flex-wrap items-center gap-2">
                 <span
@@ -1334,6 +1339,7 @@ function print(): void {
                         <p v-if="heading.subtitle" class="mt-1.5 text-sm text-muted-foreground">
                             {{ heading.subtitle }}
                         </p>
+                        <p v-for="notice in notices ?? []" :key="notice" class="mt-1 text-xs text-muted-foreground" data-testid="report-document-notice">{{ notice }}</p>
                     </div>
 
                     <div class="mt-8 space-y-7">

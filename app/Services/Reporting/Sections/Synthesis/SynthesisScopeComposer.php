@@ -43,6 +43,19 @@ class SynthesisScopeComposer implements SectionComposer
             'Reúne os registos do intervalo que quem a preparou pode consultar na aplicação, tal como foram registados.',
         ];
 
+        // UMA SÍNTESE COM ESCOLHA DIZ QUE É PARCIAL (EE21-4), e quanto ficou de fora.
+        $partial = $context->fact('partial');
+
+        if (is_array($partial)) {
+            // Do que não havia nada no intervalo não há nada a dizer que ficou de fora.
+            $parts = array_filter([
+                $partial['measures'][1] === 0 ? null : $partial['measures'][0].' de '.W::count($partial['measures'][1], 'medida', 'medidas'),
+                $partial['goals'][1] === 0 ? null : $partial['goals'][0].' de '.W::count($partial['goals'][1], 'objetivo', 'objetivos', feminine: false),
+            ]);
+            $sentences[] = 'Síntese parcial, por escolha de quem a preparou'.($parts === [] ? '' : ': inclui '.implode(' e ', $parts).' do intervalo')
+                .'. As sessões, as atividades e as observações não dependem desta escolha.';
+        }
+
         return ComposedSection::of(implode(' ', $sentences), [ContentSource::Accompaniment], [
             'tables' => [W::table(null, ['Campo', 'Registo'], [
                 ['Aluno', W::cell($identification)],

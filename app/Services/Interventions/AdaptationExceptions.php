@@ -8,6 +8,7 @@ use App\Models\Enrollment;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\Intervention;
+use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Interventions\LegalFrameworkResolver;
@@ -27,7 +28,8 @@ use Illuminate\Validation\ValidationException;
  * QUEM: regista, corrige e retira quem avalia a turma (SchoolClassPolicy::assess: nunca um
  * observador, nunca numa turma arquivada); lê quem lê os resultados do elemento. Nunca entra em
  * cálculos, na folha de preparação, na grelha impressa, na Pauta, no Mapa, no pacote de reunião,
- * na pesquisa, em emails nem em IA.
+ * na pesquisa, em emails nem em IA. Num documento entra só por `forReport`: a síntese de avaliação
+ * e o relatório individual, do autor que leciona a turma, e sem a nota se ele não a pedir.
  *
  * UMA EXCEÇÃO NÃO SE PERDE QUANDO A MEDIDA MUDA: se a adaptação já não está em vigor à data do
  * elemento (a medida foi concluída, por exemplo), continua a ler-se e a poder retirar-se. Com a
@@ -125,6 +127,49 @@ final class AdaptationExceptions
         }
 
         return $byElement;
+    }
+
+    /**
+     * As exceções que entram num DOCUMENTO escrito por `$author` (EE21: síntese de avaliação e
+     * relatório individual), por medida: só de elementos não anulados das turmas que ele leciona,
+     * no intervalo, e só o facto — o elemento, a data e o que foi registado. A NOTA só quando o
+     * autor a pediu expressamente. Uma consulta.
+     *
+     * @param  list<int>  $interventionIds
+     * @param  list<int>  $enrollmentIds
+     * @return array<int, list<array{element: string, date: string, outcome_label: string, note: string|null}>>
+     */
+    public function forReport(User $author, array $interventionIds, array $enrollmentIds, ?string $from, ?string $to, bool $withNotes): array
+    {
+        if ($interventionIds === [] || $enrollmentIds === []) {
+            return [];
+        }
+
+        $rows = AssessmentAdaptationException::query()
+            ->whereIn('intervention_id', $interventionIds)
+            ->whereIn('enrollment_id', $enrollmentIds)
+            ->whereHas('intervention')
+            ->whereHas('instrument', fn ($element) => $element
+                ->where('status', '!=', InstrumentStatus::Cancelled->value)
+                ->when($from !== null, fn ($query) => $query->whereDate('applied_on', '>=', $from))
+                ->when($to !== null, fn ($query) => $query->whereDate('applied_on', '<=', $to))
+                ->whereIn('class_id', SchoolClass::query()->taughtBy($author)->select('id')))
+            ->with('instrument:id,title,applied_on')
+            ->get()
+            ->sortBy(fn (AssessmentAdaptationException $row): string => $row->instrument?->applied_on->toDateString().'|'.str_pad((string) $row->getKey(), 12, '0', STR_PAD_LEFT));
+
+        $byMeasure = [];
+
+        foreach ($rows as $row) {
+            $byMeasure[(int) $row->intervention_id][] = [
+                'element' => (string) $row->instrument?->title,
+                'date' => (string) $row->instrument?->applied_on->toDateString(),
+                'outcome_label' => $row->outcome->label(),
+                'note' => $withNotes ? $row->note : null,
+            ];
+        }
+
+        return $byMeasure;
     }
 
     /**

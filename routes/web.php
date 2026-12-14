@@ -840,6 +840,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // sempre, ancorados no aluno. Abrir, exportar e derivar — quem acompanha HOJE o
         // aluno; escrever e finalizar — só o autor, enquanto acompanha (ReportPolicy). 404
         // a todos os outros. `sinteses/…` tem dois segmentos e nunca colide com os curingas.
+        Route::get('alunos/{student}/sinteses/opcoes', [AccompanimentSynthesisController::class, 'options'])->name('syntheses.options');
         Route::post('alunos/{student}/sinteses', [AccompanimentSynthesisController::class, 'store'])->name('syntheses.store');
         Route::get('sinteses/{synthesis}', [AccompanimentSynthesisController::class, 'show'])->name('syntheses.show');
         Route::delete('sinteses/{synthesis}', [AccompanimentSynthesisController::class, 'destroy'])->name('syntheses.destroy');

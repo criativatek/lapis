@@ -37,6 +37,8 @@
             margin: 0 0 1.5mm 0;
         }
 
+        .notice { font-size: 8pt; color: #555; margin: 0 0 1.5mm 0; }
+
         .subtitle {
             font-size: 9pt;
             color: #555;
@@ -165,6 +167,10 @@
 @if ($document['subtitle'] !== '')
     <p class="subtitle">{{ $document['subtitle'] }}</p>
 @endif
+
+@foreach ($document['notices'] as $notice)
+    <p class="notice">{{ $notice }}</p>
+@endforeach
 
 @if ($document['draft_note'])
     <div class="draft">{{ $document['draft_note'] }}</div>

@@ -188,16 +188,21 @@ class SynthesisCompositionTest extends TestCase
     public function a_measure_is_reported_as_recorded_and_an_absent_appraisal_reads_not_assessed(): void
     {
         $this->assertSame(
-            'Apoio tutorial específico (Seletiva) (ligada ao aluno no acompanhamento; Em curso; desde 20/09/2026, vigência até 30/06/2027). '
-            .'Revisão de 10/10/2026: implementação — Como previsto; apreciação — Não avaliada; adequação — Continua adequada às necessidades; '
-            .'decisão — Manter; fundamento: «Aplicada nas duas sessões semanais.» Estratégia registada: «Leitura orientada».',
+            "Apoio tutorial específico (Seletiva) (ligada ao aluno no acompanhamento; Em curso)\n"
+            ."— Previsto: Desde 20/09/2026, vigência até 30/06/2027. Estratégia registada: «Leitura orientada».\n"
+            ."— Registado sobre a aplicação: Revisão de 10/10/2026: implementação — Como previsto.\n"
+            .'— Apreciação da eficácia: Revisão de 10/10/2026: apreciação — Não avaliada; adequação — Continua adequada às necessidades; '
+            .'decisão — Manter; fundamento: «Aplicada nas duas sessões semanais.»',
             $this->body(new SynthesisMeasuresComposer, $this->facts()),
         );
 
         $facts = $this->facts();
         $facts['measures'][0]['reviews'] = [];
 
-        $this->assertStringContainsString('Sem revisão registada no intervalo; apreciação: Não avaliada.', (string) $this->body(new SynthesisMeasuresComposer, $facts));
+        $this->assertStringEndsWith(
+            "\n— Registado sobre a aplicação: Sem informação registada sobre a aplicação.\n— Apreciação da eficácia: Não avaliada.",
+            (string) $this->body(new SynthesisMeasuresComposer, $facts),
+        );
     }
 
     /** EE06: o bloco «Adaptação curricular», como a estratégia — só os elementos escritos, tal como escritos. */
@@ -242,7 +247,8 @@ class SynthesisCompositionTest extends TestCase
     public function no_conclusion_words_reach_a_text_composed_from_records_that_do_not_contain_them(): void
     {
         foreach ($this->composers() as $composer) {
-            $text = mb_strtolower((string) $this->body($composer, $this->facts()));
+            // O rótulo do bloco (EE21) diz de que se fala; não conclui nada.
+            $text = mb_strtolower(str_replace('Apreciação da eficácia: ', '', (string) $this->body($composer, $this->facts())));
 
             foreach (self::CONCLUSIONS as $word) {
                 $this->assertStringNotContainsString($word, $text, $composer::class." escreveu «{$word}».");
@@ -260,9 +266,10 @@ class SynthesisCompositionTest extends TestCase
         $facts['measures'][0]['reviews'] = [];
 
         $all = mb_strtolower(implode("\n", array_map(fn (SectionComposer $composer): string => (string) $this->body($composer, $facts), $this->composers())));
+        $this->assertStringContainsString('apreciação da eficácia: não avaliada', $all);
+        $all = str_replace('apreciação da eficácia: ', '', $all);
 
         $this->assertStringContainsString('40 realizadas', $all);
-        $this->assertStringContainsString('apreciação: não avaliada', $all);
 
         foreach (['eficaz', 'eficácia', 'resultou', 'favorável', 'evolução', 'progress', 'melhor', 'sucesso'] as $word) {
             $this->assertStringNotContainsString($word, $all);
@@ -297,11 +304,11 @@ class SynthesisCompositionTest extends TestCase
     public static function closingPunctuation(): array
     {
         return [
-            'ponto' => ['Aplicada nas duas sessões.', '; fundamento: «Aplicada nas duas sessões.» Estratégia'],
-            'exclamação' => ['Resultou bem!', '; fundamento: «Resultou bem!» Estratégia'],
-            'interrogação' => ['Manter até quando?', '; fundamento: «Manter até quando?» Estratégia'],
-            'reticências' => ['A rever em janeiro…', '; fundamento: «A rever em janeiro…» Estratégia'],
-            'sem pontuação' => ['Aplicada nas duas sessões', '; fundamento: «Aplicada nas duas sessões». Estratégia'],
+            'ponto' => ['Aplicada nas duas sessões.', '; fundamento: «Aplicada nas duas sessões.»'],
+            'exclamação' => ['Resultou bem!', '; fundamento: «Resultou bem!»'],
+            'interrogação' => ['Manter até quando?', '; fundamento: «Manter até quando?»'],
+            'reticências' => ['A rever em janeiro…', '; fundamento: «A rever em janeiro…»'],
+            'sem pontuação' => ['Aplicada nas duas sessões', '; fundamento: «Aplicada nas duas sessões».'],
         ];
     }
 
@@ -316,7 +323,7 @@ class SynthesisCompositionTest extends TestCase
         $body = (string) $this->body(new SynthesisMeasuresComposer, $facts);
 
         $this->assertStringContainsString($expected, $body);
-        $this->assertStringEndsWith('Estratégia registada: «Leitura orientada.»', $body);
+        $this->assertStringContainsString("Estratégia registada: «Leitura orientada.»\n", $body);
         $this->assertDoesNotMatchRegularExpression('/[.!?…]»\./u', $body);
     }
 

@@ -43,6 +43,7 @@ class SectionComposerRegistry
         StudentSelfAssessmentComposer::class,
         StudentRecordsComposer::class,
         StudentAttendanceComposer::class,
+        StudentMeasuresComposer::class,
 
         // Registos — the logbook, counted. Two units, never merged.
         RecordsScopeComposer::class,

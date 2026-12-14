@@ -18,8 +18,11 @@ use App\Services\Reporting\Export\PdfRenderer;
 use App\Services\Reporting\Export\ReportDocumentBuilder;
 use App\Services\Reporting\Export\SectionTables;
 use App\Services\Reporting\FinalizeReport;
+use App\Services\Reporting\ReportNotices;
+use App\Services\Reporting\Source\AccompanimentSynthesisSource;
 use App\Support\Accompaniment\StudentAccess;
 use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
@@ -56,7 +59,7 @@ class AccompanimentSynthesisController extends Controller
     ) {}
 
     /** «Preparar síntese»: gera o rascunho a partir dos registos que o autor pode ler. */
-    public function store(Request $request, Student $student, SynthesisIntervals $intervals, CreateReport $creator): RedirectResponse
+    public function store(Request $request, Student $student, SynthesisIntervals $intervals, CreateReport $creator, AccompanimentSynthesisSource $source): RedirectResponse
     {
         $user = $this->user($request);
         $accompaniment = $this->access->currentAccompaniment($user, $student);
@@ -67,6 +70,13 @@ class AccompanimentSynthesisController extends Controller
             'preset' => ['required', Rule::in(SynthesisIntervals::PRESETS)],
             'starts_on' => ['nullable', 'required_if:preset,custom', 'date_format:Y-m-d'],
             'ends_on' => ['nullable', 'required_if:preset,custom', 'date_format:Y-m-d'],
+            // EE21-4: só estas medidas e objetivos; ausente, todos.
+            'selection' => ['nullable', 'array'],
+            'selection.measures' => ['present_with:selection', 'array', 'max:200'],
+            'selection.measures.*' => ['string', 'max:26'],
+            'selection.goals' => ['present_with:selection', 'array', 'max:200'],
+            'selection.goals.*' => ['string', 'max:26'],
+            'exception_notes' => ['nullable', 'boolean'],
         ]);
 
         $interval = $intervals->resolve(
@@ -80,6 +90,17 @@ class AccompanimentSynthesisController extends Controller
             return back()->withErrors(['preset' => $interval]);
         }
 
+        $selection = null;
+
+        if (($data['selection'] ?? null) !== null) {
+            $choices = $source->choices($student, $user, $this->currentOrganization->get(), $interval['starts_on']->toDateString(), $interval['ends_on']->toDateString());
+            $selection = $this->selection($data['selection'], $choices);
+
+            if (is_string($selection)) {
+                return back()->withErrors(['selection' => $selection]);
+            }
+        }
+
         $synthesis = $creator->forAccompanimentSynthesis(
             accompaniment: $accompaniment,
             author: $user,
@@ -87,11 +108,73 @@ class AccompanimentSynthesisController extends Controller
             endsOn: $interval['ends_on'],
             scopeLabel: $interval['label'],
             preset: $interval['preset'],
+            selection: $selection,
+            exceptionNotes: (bool) ($data['exception_notes'] ?? false),
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Rascunho da síntese preparado. Reveja cada secção antes de finalizar.']);
 
         return redirect()->route('accompaniment.syntheses.show', $synthesis->ulid);
+    }
+
+    /**
+     * As medidas e os objetivos por onde escolher, no intervalo indicado (EE21-4): os que a
+     * síntese levaria. JSON, para não se perder o que já se escolheu no formulário.
+     */
+    public function options(Request $request, Student $student, SynthesisIntervals $intervals, AccompanimentSynthesisSource $source): JsonResponse
+    {
+        $user = $this->user($request);
+
+        abort_if($this->access->currentAccompaniment($user, $student) === null, 404);
+
+        $data = $request->validate([
+            'preset' => ['required', Rule::in(SynthesisIntervals::PRESETS)],
+            'starts_on' => ['nullable', 'required_if:preset,custom', 'date_format:Y-m-d'],
+            'ends_on' => ['nullable', 'required_if:preset,custom', 'date_format:Y-m-d'],
+        ]);
+
+        $interval = $intervals->resolve((string) $data['preset'], $data['starts_on'] ?? null, $data['ends_on'] ?? null, $this->currentOrganization->get()->today());
+
+        if (is_string($interval)) {
+            return response()->json(['message' => $interval], 422);
+        }
+
+        return response()
+            ->json($source->choices($student, $user, $this->currentOrganization->get(), $interval['starts_on']->toDateString(), $interval['ends_on']->toDateString()))
+            ->header('Cache-Control', 'no-store, private');
+    }
+
+    /**
+     * A escolha, conferida com o que o autor pode incluir. Escolher tudo é não escolher.
+     *
+     * @param  array{measures: list<string>, goals: list<string>}  $chosen
+     * @param  array{measures: list<array{ulid: string}>, goals: list<array{ulid: string}>}  $choices
+     * @return array{measures: list<string>, goals: list<string>}|string|null
+     */
+    protected function selection(array $chosen, array $choices): array|string|null
+    {
+        $selection = [];
+        $everything = true;
+
+        foreach (['measures', 'goals'] as $kind) {
+            $available = array_column($choices[$kind], 'ulid');
+            $kept = array_values(array_unique($chosen[$kind]));
+
+            if (array_diff($kept, $available) !== []) {
+                return (string) __('As medidas ou os objetivos do intervalo mudaram. Escolha de novo.');
+            }
+
+            $everything = $everything && count($kept) === count($available);
+            $selection[$kind] = $kept;
+        }
+
+        if ($everything) {
+            return null;
+        }
+
+        return $selection['measures'] === [] && $selection['goals'] === []
+            ? (string) __('Escolha pelo menos uma medida ou um objetivo.')
+            : ['measures' => $selection['measures'], 'goals' => $selection['goals']];
     }
 
     public function show(Request $request, string $synthesis): Response
@@ -125,6 +208,8 @@ class AccompanimentSynthesisController extends Controller
                 // A ficha do aluno acompanhado só abre a quem o acompanha hoje.
                 'href' => $accompaniesToday ? route('accompaniment.students.show', $student->ulid) : null,
             ],
+            // De que dia são os dados e se é parcial (ReportNotices), como no PDF e no Word.
+            'notices' => app(ReportNotices::class)->forScreen($report),
             'readOnlyNote' => $this->readOnlyNote($report, $user, $accompaniesToday, $canUpdate),
             'sections' => $report->isFinalized() ? $this->frozenSections($report) : $this->draftSections($report),
             'can' => [

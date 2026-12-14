@@ -675,6 +675,11 @@ por `AssessmentAdaptations`:
   apagar (`EnrollmentHistory`); no encerramento de uma conta pessoal apagam-se as notas e ficam os
   valores. A auditoria leva ids e o valor, nunca a nota. Viaja na exportação pessoal (esquema v51).
 
+  *Em documentos* (0.269.0, EE21): só na síntese de avaliação (§10.17) e no relatório
+  individual (§10.8), só do autor que leciona a turma do elemento
+  (`AdaptationExceptions::forReport`), e só o facto — elemento, data e valor. A nota só quando o
+  autor a pede expressamente.
+
 Nunca aparecem na grelha imprimível, nas exportações da turma, na Pauta, no pacote de reunião, na
 projeção, na pesquisa, em emails, em títulos nem em contextos de IA; o Mapa de Medidas continua a
 levar só designações. Os leitores são uma lista fechada, verificada por teste
@@ -881,6 +886,20 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   download ([ADR-0005](adr/0005-reports-are-documents-not-downloads.md)). Em
   rascunho recalcula; ao ser finalizado guarda o documento inteiro
   (`document`, `document_hash`) e a cópia do modelo (`template_snapshot`).
+  **Cada relatório diz de que dia são os dados** (0.269.0; `ReportNotices`): em
+  rascunho, «Calculado com os dados de …», a data da última leitura
+  (`options.data_read_on`, escrita por `ComposeReport`; à parte, as secções
+  geradas de novo noutro dia); finalizado, «Emitido a …, com os dados dessa
+  data», ou com a data da leitura se não foi nesse dia; sobre uma avaliação
+  intercalar, a origem dos resultados. A linha fica congelada no documento
+  (`notices`) e sai no ecrã, no PDF e no Word. Um documento finalizado antes
+  disto não se reescreve: a linha só aparece no ecrã. No formulário, um período
+  com um final consolidado **em vigor** (`period_final` ou `year_final`) diz a
+  data dele e que os números podem diferir, com ligação ao momento; só informa.
+- **Relatório individual, «Medidas: previsto, aplicação e apreciação»**
+  (0.269.0, EE21; `student_measures`): secção opcional, desligada por omissão,
+  com os três blocos de §10.17. Só medidas com `available_for_reports` e que
+  chegam ao aluno (`MeasuresReachingEnrollment`); nunca reescrevível pela IA.
 - **`report_templates`**: modelos do sistema, pessoais (`user_id`) ou
   institucionais. Guardam estrutura, nunca dados.
 - **`interim_assessments`**: avaliação intercalar, guardada como fotografia com
@@ -1767,6 +1786,17 @@ no ecrã, no PDF e no Word) e um texto editável. Regras:
 - «N sessões realizadas» nunca se torna «a medida foi eficaz»: a secção das medidas não fala de sessões.
 - Num objetivo, a **primeira e a última** observação do intervalo lado a lado, com os valores e níveis tal como
   foram registados — nunca chamadas progresso.
+- **Cada medida em três blocos, sempre separados e pela mesma ordem** (0.269.0, EE21; `MeasureBlocks`):
+  «Previsto» (vigência, o que se adapta, o que se espera, como se avalia, estratégia; omite-se o que não foi
+  escrito), «Registado sobre a aplicação» (a implementação das revisões e as exceções, com elemento e data) e
+  «Apreciação da eficácia» (apreciação, adequação, decisão e fundamento). Sem registo: «Sem informação registada
+  sobre a aplicação.» e «Não avaliada.». Nenhum bloco se deduz de outro: não há percentagens de aplicação nem
+  resultados de elementos junto da apreciação. Se o autor não leciona uma turma do aluno, uma adaptação leva uma
+  frase neutra a dizer que esse registo é de quem a leciona — a mesma, haja ou não exceções.
+- **Escolher as medidas e os objetivos** (0.269.0, EE21-4): ao preparar, por omissão entram todos; a escolha guarda-se
+  em `options.selection` (ulids), mantém-se ao atualizar e numa nova versão, e o documento diz que é parcial. Não há
+  tipos de documento «por medida» nem «por objetivo». Um rascunho restaurado de um backup não traz a escolha: o texto
+  fica como estava, e atualizar os factos volta a ler tudo.
 - Revisões das medidas como registadas: implementação, apreciação (na linguagem de observação), adequação,
   decisão e fundamento; sem apreciação, **«Não avaliada»**.
 - «Próximos passos» parte dos **últimos** próximos passos registados no intervalo; sem registo, fica vazia.

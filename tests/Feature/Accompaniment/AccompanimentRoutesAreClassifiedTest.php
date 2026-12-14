@@ -127,6 +127,7 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         // no aluno. Ler, exportar e derivar — quem acompanha HOJE o aluno; escrever — só o autor,
         // enquanto acompanha (ReportPolicy). 404 a todos os outros. A matriz está em
         // SynthesisRouteMatrixTest; as rotas `reports/{report}` nunca resolvem uma síntese.
+        'accompaniment.syntheses.options' => 'quem acompanha hoje o aluno — StudentAccess::currentAccompaniment (404 aos outros); as medidas e os objetivos que a síntese dele levaria',
         'accompaniment.syntheses.store' => 'quem acompanha hoje o aluno — StudentAccess::currentAccompaniment (404 aos outros)',
         'accompaniment.syntheses.show' => 'quem acompanha hoje o aluno da síntese — ReportPolicy::view (404 aos outros, também a quem deixou de acompanhar)',
         'accompaniment.syntheses.pdf' => 'idem — ReportPolicy::export; auditado sem nomes',

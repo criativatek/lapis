@@ -39,6 +39,7 @@ enum SectionKey: string
     case StudentSelfAssessment = 'student_self_assessment';
     case StudentRecords = 'student_records';
     case StudentAttendance = 'student_attendance';
+    case StudentMeasures = 'student_measures';
 
     // --------------------------------------------------------------- registos
     case RecordsScope = 'records_scope';

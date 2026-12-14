@@ -6,8 +6,8 @@ use App\Models\AcademicCalendarException;
 use App\Models\AcademicYear;
 use App\Models\Accompaniment;
 use App\Models\Enrollment;
+use App\Models\EnrollmentStatus;
 use App\Models\Intervention;
-use App\Models\InterventionReview;
 use App\Models\InterventionStatus;
 use App\Models\Organization;
 use App\Models\Report;
@@ -22,10 +22,11 @@ use App\Models\TimetableActivitySession;
 use App\Models\TimetableActivitySessionParticipant;
 use App\Models\TimetableActivitySessionStatus;
 use App\Models\User;
+use App\Services\Interventions\AdaptationExceptions;
+use App\Services\Interventions\AssessmentAdaptations;
 use App\Services\Lessons\ScheduleOccurrences;
-use App\Support\Interventions\CurricularAdaptationContent;
-use App\Support\Interventions\LegalFrameworkResolver;
-use App\Support\Interventions\MeasureReferences;
+use App\Services\Reporting\ReportNotices;
+use App\Services\Reporting\Sections\MeasureBlocks;
 use App\Support\Interventions\MeasuresReachingEnrollment;
 use App\Support\Interventions\PedagogicalText;
 use Carbon\CarbonImmutable;
@@ -59,7 +60,8 @@ use Illuminate\Support\Collection;
  *    pormenor e as revisões; as da turma que chegam ao aluno (MeasuresReachingEnrollment)
  *    — por inteiro (estratégia e revisões) só se o autor leciona a turma
  *    (MEASURE_DETAIL), senão só as ATIVAS, com designação, estado e datas
- *    (ACTIVE_MEASURES). As da turma respeitam `available_for_reports` (o documento sai
+ *    (ACTIVE_MEASURES). As exceções à aplicação de uma adaptação só entram quando o autor
+ *    leciona a turma do elemento (AdaptationExceptions::forReport). As da turma respeitam `available_for_reports` (o documento sai
  *    da aplicação); as excluídas contam-se, nunca se listam.
  *
  * CONSTANTE EM CONSULTAS: cada tipo lê-se de uma vez, seja qual for o número de
@@ -69,8 +71,10 @@ use Illuminate\Support\Collection;
 class AccompanimentSynthesisSource implements ReportSource
 {
     public function __construct(
-        protected LegalFrameworkResolver $frameworks,
+        protected MeasureFacts $measures,
         protected ScheduleOccurrences $schedule,
+        protected AdaptationExceptions $exceptions,
+        protected AssessmentAdaptations $adaptations,
     ) {}
 
     /**
@@ -91,8 +95,9 @@ class AccompanimentSynthesisSource implements ReportSource
         $accompaniment = $report->accompaniment;
 
         $sessions = $this->sessions($student, $viewer, $from, $to);
-        $goals = $this->goals($student, $viewer, $from, $to, $sessions['worked']);
-        $measures = $this->measures($student, $viewer, $report->organization, $from, $to);
+        $selection = (array) $report->option(ReportNotices::SELECTION, []);
+        $goals = $this->goals($student, $viewer, $from, $to, $sessions['worked'], $this->chosen($selection, 'goals'));
+        $measures = $this->measures($student, $viewer, $report->organization, $from, $to, $this->chosen($selection, 'measures'), (bool) $report->option('exception_notes', false));
 
         return [
             'available' => true,
@@ -117,7 +122,44 @@ class AccompanimentSynthesisSource implements ReportSource
             'measures' => $measures['rows'],
             'measures_not_for_reports' => $measures['not_for_reports'],
             'strategies' => [...$measures['strategies'], ...$goals['strategies']],
+            // Só quando o autor escolheu (EE21-4): quantos entram e quantos havia para ele.
+            'partial' => $selection === [] ? null : [
+                'measures' => [count($measures['rows']), $measures['total']],
+                'goals' => [count($goals['rows']), $goals['total']],
+            ],
         ];
+    }
+
+    /**
+     * AS MEDIDAS E OS OBJETIVOS POR ONDE ESCOLHER ao preparar uma síntese (EE21-4): exatamente os
+     * que ela levaria, lidos pela mesma regra. Só o que os identifica.
+     *
+     * @return array{measures: list<array{ulid: string, label: string, scope: string}>, goals: list<array{ulid: string, label: string}>}
+     */
+    public function choices(Student $student, User $viewer, Organization $organization, string $from, string $to): array
+    {
+        $worked = $this->sessions($student, $viewer, $from, $to)['worked'];
+
+        return [
+            'measures' => array_map(fn (array $row): array => [
+                'ulid' => $row['ulid'],
+                'label' => MeasureBlocks::title($row),
+                'scope' => $row['anchor'] === 'class' ? 'Turma '.($row['class_label'] ?? '') : 'Acompanhamento',
+            ], $this->measures($student, $viewer, $organization, $from, $to)['rows']),
+            'goals' => array_map(fn (array $row): array => [
+                'ulid' => $row['ulid'],
+                'label' => (string) ($row['description'] ?? $row['area_label'] ?? __('Objetivo')),
+            ], $this->goals($student, $viewer, $from, $to, $worked)['rows']),
+        ];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $selection
+     * @return list<string>|null null: todos
+     */
+    private function chosen(array $selection, string $kind): ?array
+    {
+        return is_array($selection[$kind] ?? null) ? array_values(array_filter($selection[$kind], 'is_string')) : null;
     }
 
     /**
@@ -403,9 +445,10 @@ class AccompanimentSynthesisSource implements ReportSource
 
     /**
      * @param  array<int, int>  $worked  sessões do intervalo em que cada objetivo foi trabalhado
-     * @return array{rows: list<array<string, mixed>>, strategies: list<array<string, string>>}
+     * @param  list<string>|null  $only  os escolhidos, por ulid; null são todos
+     * @return array{rows: list<array<string, mixed>>, total: int, strategies: list<array<string, string>>}
      */
-    protected function goals(Student $student, User $viewer, string $from, string $to, array $worked): array
+    protected function goals(Student $student, User $viewer, string $from, string $to, array $worked, ?array $only = null): array
     {
         $goals = StudentGoal::query()
             ->where('student_id', $student->getKey())
@@ -421,6 +464,7 @@ class AccompanimentSynthesisSource implements ReportSource
 
         $rows = [];
         $strategies = [];
+        $total = 0;
 
         foreach ($goals as $goal) {
             $observations = $goal->observations->filter(fn (StudentGoalObservation $observation): bool => $this->within($observation->observed_on->toDateString(), $from, $to))->values();
@@ -435,11 +479,18 @@ class AccompanimentSynthesisSource implements ReportSource
                 continue;
             }
 
+            $total++;
+
+            if ($only !== null && ! in_array($goal->ulid, $only, true)) {
+                continue;
+            }
+
             $own = (int) $goal->created_by === (int) $viewer->getKey();
             $full = $goal->accompaniment->isCurrent() || $own;
             $shared = $goal->share_with_class_teachers;
 
             $rows[] = [
+                'ulid' => $goal->ulid,
                 'description' => $full || $shared ? $goal->description : null,
                 'area_label' => $goal->area?->label(),
                 'status_label' => $goal->status->label(),
@@ -477,17 +528,17 @@ class AccompanimentSynthesisSource implements ReportSource
             }
         }
 
-        return ['rows' => $rows, 'strategies' => $strategies];
+        return ['rows' => $rows, 'total' => $total, 'strategies' => $strategies];
     }
 
     /**
-     * @return array{rows: list<array<string, mixed>>, not_for_reports: int, strategies: list<array<string, string>>}
+     * @param  list<string>|null  $only  as escolhidas, por ulid; null são todas
+     * @return array{rows: list<array<string, mixed>>, total: int, not_for_reports: int, strategies: list<array<string, string>>}
      */
-    protected function measures(Student $student, User $viewer, Organization $organization, string $from, string $to): array
+    protected function measures(Student $student, User $viewer, Organization $organization, string $from, string $to, ?array $only = null, bool $exceptionNotes = false): array
     {
         $today = Accompaniment::tenantToday()->toDateString();
-        $rows = [];
-        $strategies = [];
+        $found = [];
         $notForReports = 0;
 
         $anchored = Intervention::query()
@@ -500,20 +551,21 @@ class AccompanimentSynthesisSource implements ReportSource
             ->orderBy('id')
             ->get();
 
+        $enrollments = Enrollment::query()->where('student_id', $student->getKey())->get(['id', 'class_id', 'status']);
+        $taught = $enrollments->isEmpty() ? [] : SchoolClass::query()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
+        // Há hoje uma turma do aluno que quem escreve não leciona: o que lá se registou sobre a
+        // aplicação não se lê, e diz-se — exista ou não alguma exceção.
+        $untaught = $enrollments->contains(fn (Enrollment $enrollment): bool => $enrollment->status === EnrollmentStatus::Active && ! in_array((int) $enrollment->class_id, $taught, true));
+
         foreach ($anchored as $intervention) {
-            $rows[] = $this->measureRow($intervention, $organization, $from, $to, detail: true) + [
+            $found[] = [$intervention, $this->measures->row($intervention, $organization, $from, $to, detail: true) + [
                 'anchor' => 'accompaniment',
                 'history' => $intervention->accompaniment !== null && ! $intervention->accompaniment->isCurrent(),
                 'class_label' => null,
-            ];
-            $this->collectStrategy($intervention, $strategies);
+            ], $untaught && $this->adaptations->isAdaptation($intervention)];
         }
 
-        $enrollments = Enrollment::query()->where('student_id', $student->getKey())->get(['id', 'class_id']);
-
         if ($enrollments->isNotEmpty()) {
-            $taught = SchoolClass::query()->taughtBy($viewer)->pluck('id')->map(fn ($id): int => (int) $id)->all();
-
             $classMeasures = Intervention::query()
                 ->whereIn('class_id', $enrollments->pluck('class_id')->unique()->values()->all())
                 ->where('status', '!=', InterventionStatus::Cancelled->value)
@@ -548,62 +600,33 @@ class AccompanimentSynthesisSource implements ReportSource
                 }
 
                 $class = $intervention->schoolClass;
-                $rows[] = $this->measureRow($intervention, $organization, $from, $to, detail: $teaches) + [
+                $found[] = [$intervention, $this->measures->row($intervention, $organization, $from, $to, detail: $teaches) + [
                     'anchor' => 'class',
                     'history' => false,
                     'class_label' => $class === null ? null : $class->label.' · '.$class->subject->name,
-                ];
-
-                if ($teaches) {
-                    $this->collectStrategy($intervention, $strategies);
-                }
+                ], false];
             }
         }
 
-        return ['rows' => $rows, 'not_for_reports' => $notForReports, 'strategies' => $strategies];
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    protected function measureRow(Intervention $intervention, Organization $organization, string $from, string $to, bool $detail): array
-    {
-        // «Designação (nível) · referência», na redação da data de início da medida
-        // (contributo 3) — a mesma leitura do Mapa de Medidas. Uma síntese finalizada
-        // guarda o seu documento e não volta a ler isto.
-        $framework = $this->frameworks->for($organization, $intervention->started_on);
-        $references = MeasureReferences::forIntervention($intervention, $framework);
-        $designations = array_map(
-            fn (array $row): string => ($row['level_label'] === null ? $row['label'] : $row['label'].' ('.$row['level_label'].')').($row['reference'] === null ? '' : ' · '.$row['reference']),
-            array_values(array_filter($references, fn (array $row): bool => $row['kind'] !== 'adaptation')),
+        $kept = array_values(array_filter($found, fn (array $entry): bool => $only === null || in_array($entry[0]->ulid, $only, true)));
+        $exceptions = $this->exceptions->forReport(
+            $viewer,
+            array_map(fn (array $entry): int => (int) $entry[0]->getKey(), $kept),
+            array_values($enrollments->modelKeys()),
+            $from, $to, $exceptionNotes,
         );
-        $adaptation = array_values(array_filter($references, fn (array $row): bool => $row['kind'] === 'adaptation'))[0] ?? null;
+        $rows = [];
+        $strategies = [];
 
-        $reviews = $intervention->reviews
-            ->filter(fn (InterventionReview $review): bool => $this->within($review->reviewed_on->toDateString(), $from, $to))
-            ->sortBy(fn (InterventionReview $review): string => $review->reviewed_on->toDateString().'|'.str_pad((string) $review->getKey(), 12, '0', STR_PAD_LEFT))
-            ->values();
+        foreach ($kept as [$intervention, $row, $withheld]) {
+            $rows[] = ['exceptions' => $row['detail'] ? $exceptions[(int) $intervention->getKey()] ?? [] : [], 'exceptions_withheld' => $withheld] + $row;
 
-        return [
-            'designation' => implode('; ', $designations),
-            'adaptation' => $adaptation === null ? null : MeasureReferences::text($adaptation),
-            'status_label' => $intervention->status->label(),
-            'started_on' => $intervention->started_on->toDateString(),
-            'expected_end_on' => $intervention->expected_end_on?->toDateString(),
-            'concluded_on' => $intervention->concluded_on?->toDateString(),
-            'detail' => $detail,
-            'strategy' => $detail ? PedagogicalText::meaningful($intervention->strategy_label) : null,
-            // O bloco «Adaptação curricular» (EE06), como a estratégia: só com o pormenor.
-            'curricular_adaptation' => $detail ? CurricularAdaptationContent::for($intervention) : null,
-            'reviews' => $detail ? array_values($reviews->map(fn (InterventionReview $review): array => [
-                'date' => $review->reviewed_on->toDateString(),
-                'implementation_label' => $review->implementation?->label(),
-                'effectiveness_label' => $review->effectiveness?->label(),
-                'adequacy_label' => $review->adequacy?->label(),
-                'decision_label' => $review->decision?->label(),
-                'notes' => trim((string) $review->notes) === '' ? null : trim((string) $review->notes),
-            ])->all()) : [],
-        ];
+            if ($row['detail']) {
+                $this->collectStrategy($intervention, $strategies);
+            }
+        }
+
+        return ['rows' => $rows, 'total' => count($found), 'not_for_reports' => $notForReports, 'strategies' => $strategies];
     }
 
     /**
