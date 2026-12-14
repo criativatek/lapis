@@ -884,7 +884,7 @@ questões de 5.4:
 
 - **Distinção entre rascunho, disponível e arquivado.** *Aplicado:* só na
   linguagem da interface («Em preparação», «Disponível», «Arquivada»); os estados
-  estados guardados não mudam. (Arquivar um perfil inteiro ou uma versão disponível,
+  guardados não mudam. (Arquivar um perfil inteiro ou uma versão disponível,
   o estado `retired`, ficou sem ação própria na 0.220.0 e foi aplicado na 0.224.0,
   ver 9.3.)
 - **Duplicação de perfis.** *Aplicada* no mesmo ano letivo, pelo caminho da
@@ -918,7 +918,9 @@ questões de 5.4:
   fica num registo imutável, com auditoria. Só se recalculam as propostas em
   aberto: as pontuações, as cotações, os momentos consolidados, as pautas
   guardadas e as decisões confirmadas ou publicadas não se tocam (3.4, 9.6). Um
-  domínio deixado sem destino continua fora do cálculo, como estava. Uma
+  domínio deixado sem destino continua fora do cálculo, como estava. Depois de
+  associados aos novos domínios, os elementos já não voltam a contar só por se
+  regressar ao perfil anterior: associam-se de novo, pela mesma página. Uma
   sugestão por nome igual é só isso, nunca uma decisão.
 - **Domínios novos, alterados, removidos e inalterados (0.258.0).** *Aplicado* na
   pré-visualização da migração de perfil: um domínio só do destino é «novo», um só
@@ -927,10 +929,20 @@ questões de 5.4:
   «removidos» da versão atual e os de destino «novos» (nenhum elemento da turma os
   usa ainda) ou «inalterados» (já em uso).
 
+### 5.3.1 Encerramento da E10 (0.258.0, 2026-12-14) — Decidido
+
+A E10 fica encerrada com a mudança de perfil na página da turma (0.256.0) e a
+associação em conjunto dos elementos aos domínios do perfil atual (0.258.0). O
+histórico destas associações fica fora do backup pessoal, como o das migrações de
+perfil. Qualquer extensão posterior depende de nova decisão.
+
 ### 5.4 Questões para futura especificação — Por decidir
 
 - ~~Quem é o «responsável autorizado»~~ a aplicar uma versão nova, em cada
-  modelo — *resolvida:* decidido em 9.5 (o professor titular).
+  modelo — *resolvida:* decidido em 9.5: no contexto pessoal, o professor titular;
+  no institucional, o profissional expressamente autorizado. Enquanto essa
+  autorização não se puder determinar com segurança, vale a regra restritiva, que é
+  a aplicada: o professor titular.
 - ~~Domínios alterados ou eliminados:~~ como se preservam e como se apresentam as
   pontuações que deles dependem — *resolvida:* decidido em 9.6 e aplicado (0.256.0
   e 0.258.0, ver 5.3): as pontuações ficam guardadas e fora do cálculo atual, e a
