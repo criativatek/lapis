@@ -32,6 +32,7 @@ type PrivacyNoticeAuth = {
         | 'ai_second_provider'
         | 'commercial_terms'
         | 'personal_collaboration'
+        | 'colleague_search'
         | null;
     /** A versão do serviço letivo: anunciada (`in_force` false) ou já em vigor. */
     privacy_notice_lesson_service?: { effective_from: string; in_force: boolean } | null;
@@ -42,6 +43,8 @@ type PrivacyNoticeAuth = {
     } | null;
     /** A versão que descreve a colaboração entre contas, ainda por ler (só existe quando é verdade). */
     privacy_notice_personal_collaboration?: boolean;
+    /** A versão que descreve a pesquisa de colegas pelo nome, ainda por ler (idem). */
+    privacy_notice_colleague_search?: boolean;
 };
 
 const auth = computed(
@@ -89,10 +92,15 @@ const aboutAiVersions = computed(() =>
 const personalCollaboration = computed(
     () => auth.value?.privacy_notice_personal_collaboration === true,
 );
+// E a pesquisa de colegas pelo nome.
+const colleagueSearch = computed(
+    () => auth.value?.privacy_notice_colleague_search === true,
+);
 const aboutIndependentVersions = computed(
     () =>
         aboutAiVersions.value ||
-        auth.value?.privacy_notice_topic === 'personal_collaboration',
+        auth.value?.privacy_notice_topic === 'personal_collaboration' ||
+        auth.value?.privacy_notice_topic === 'colleague_search',
 );
 
 // A versão das condições comerciais (subscrição, pagamento, faturação) acrescenta os Termos de Utilização ao aviso.
@@ -124,6 +132,7 @@ function longDate(iso: string | undefined): string {
 const onlyUpcoming = computed(
     () =>
         !personalCollaboration.value &&
+        !colleagueSearch.value &&
         (lessonServiceUpcoming.value !== null ||
             (aiSecondProviderUpcoming.value &&
                 !aiUsageRecords.value &&
@@ -203,6 +212,11 @@ function dismiss(): void {
             contas — os pedidos que pode trocar com outros profissionais, os
             dados de alunos que podem conter e quem responde por eles.
         </span>
+        <span v-if="colleagueSearch" data-test="privacy-notice-colleague-search">
+            Atualizámos os Termos de Utilização e a Política de Privacidade:
+            descrevem agora a pesquisa de colegas pelo nome. Ninguém o encontra
+            sem que o permita, nas preferências da colaboração.
+        </span>
         <a
             v-if="lessonServiceUpcoming || aiSecondProviderUpcoming"
             href="/privacidade?versao=proxima"
@@ -210,7 +224,7 @@ function dismiss(): void {
             >Ler a nova versão</a
         >
         <a v-if="!onlyUpcoming" href="/privacidade" class="font-medium underline">Ver a Política</a>
-        <a v-if="aboutCommercialTerms || personalCollaboration" href="/termos" class="font-medium underline">Ver os Termos</a>
+        <a v-if="aboutCommercialTerms || personalCollaboration || colleagueSearch" href="/termos" class="font-medium underline">Ver os Termos</a>
         <a
             v-if="aboutUsageMetrics"
             href="/settings/profile#metricas-de-utilizacao"

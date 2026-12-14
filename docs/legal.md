@@ -690,7 +690,7 @@ não nomeia fornecedores.
 | Afirmação | Origem |
 |---|---|
 | A relação existe só com um convite aceite | `CollaborationInvitations::accept`, `redeemCode` |
-| O endereço convidado é guardado cifrado e apagado quando deixa de ser preciso; fica um índice cego | `collaboration_invitations.email` (cifrado), anulado em `decline`, `revoke`, `accept`, `sweep`; `email_hash` |
+| O endereço convidado é guardado cifrado e apagado quando deixa de ser preciso; fica um índice cego | `collaboration_invitations.email` (cifrado), anulado em `revoke`, `accept` e `sweep` (um recusado, no fim da validade); `email_hash` |
 | A aplicação não revela se o endereço tem conta | resposta única em `PersonalCollaborationController::invite` |
 | Identificação do aluno opcional, mínima, escrita por quem pede; nada mais do aluno | `DirectCollaborationRequests::create`, envelope sem chaves de alunos, turmas ou organizações |
 | Só as duas partes leem; nem a administração da escola, nem o suporte em acesso técnico | `DirectCollaborationAccess::mayView` (404) |
@@ -707,6 +707,29 @@ não nomeia fornecedores.
 contrária aos Termos pode levar a limitar o acesso da conta responsável à funcionalidade ou ao serviço. A denúncia
 chega pela Central de Suporte; o tratamento está descrito em
 [colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md), secção 8.
+
+## Pesquisa de colegas pelo nome (0.271.0)
+
+**Mecanismo.** `lapis.legal.colleague_search_effective_from` (`LAPIS_LEGAL_COLLEAGUE_SEARCH_DATE`), **vazia por
+defeito**. Só vale com a versão da colaboração entre contas em vigor, que completa. Sem data (ou com uma data futura ou
+inválida) os documentos são byte a byte os de antes **e a funcionalidade não existe** (`ColleagueSearch::available`):
+não há maneira de a ligar sem os textos. A partir da data:
+
+- a **Política**, em «Colaboração entre contas», diz que ninguém é encontrado sem o permitir, o que se vê, como se
+  desliga e o que se guarda;
+- os **Termos**, na mesma secção, dizem o mesmo em resumo e para que não pode servir a pesquisa;
+- a **faixa** aparece uma vez, com texto próprio (`privacy_notice_topic = colleague_search`);
+- o **Acordo** não muda: nada disto é de alunos.
+
+**Sem anúncio prévio**, pela razão da colaboração entre contas: descreve uma opção nova e desligada por omissão.
+
+| Afirmação | Origem |
+|---|---|
+| Desligada, a não ser que a pessoa a ligue | `personal_collaboration_settings.findable_by_name`, falsa por omissão |
+| Só o nome e a informação escrita pela própria pessoa | `ColleagueSearch::search` |
+| Não mostra o endereço a quem convida | `CollaborationInvitations::inviteFound` (o convite não o guarda) |
+| Não se guardam os nomes procurados nem quem foi encontrado | `ColleagueNameSearchTest` |
+| Guarda-se a preferência até a alterar ou encerrar a conta | `SetColleagueDiscovery`, `ErasePersonalCollaboration` |
 
 ## Pontos que continuam a exigir validação jurídica
 

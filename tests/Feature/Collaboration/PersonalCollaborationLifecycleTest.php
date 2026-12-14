@@ -94,7 +94,7 @@ class PersonalCollaborationLifecycleTest extends TestCase
             }
         }
         // 14 na 0.254.0, mais as duas da denúncia (0.259.0).
-        $this->assertCount(16, $names);
+        $this->assertCount(19, $names);
 
         $this->asPersonal($this->pro)->get('/colaboracao/colegas')->assertNotFound();
         $this->asPersonal($this->pro)->get('/colaboracao/diretos/novo')->assertNotFound();

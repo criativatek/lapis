@@ -177,6 +177,14 @@ class DocxRenderer
             );
         }
 
+        foreach ($document['notices'] as $notice) {
+            $section->addText(
+                htmlspecialchars($notice, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
+                ['size' => 8, 'color' => '555555'],
+                ['spaceAfter' => 60, 'keepNext' => true],
+            );
+        }
+
         if ($document['draft_note'] !== null) {
             $section->addText(
                 $document['draft_note'],

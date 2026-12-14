@@ -6,6 +6,7 @@ use App\Actions\Collaboration\CollaborationInvitations;
 use App\Actions\Collaboration\CollaborationRelationships;
 use App\Actions\Collaboration\DirectCollaborationRequests;
 use App\Actions\Collaboration\ReportCollaborationAbuse;
+use App\Actions\Collaboration\SetColleagueDiscovery;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\CollaborationBlock;
 use App\Models\CollaborationInvitation;
@@ -22,11 +23,14 @@ use App\Models\SupportRequest;
 use App\Models\User;
 use App\Services\Collaboration\DirectCollaborationReader;
 use App\Support\Accompaniment\CollaborationMoment;
+use App\Support\Collaboration\ColleagueSearch;
 use App\Support\Collaboration\DirectCollaborationAccess;
 use App\Support\Collaboration\PersonalCollaboration;
+use App\Support\Privacy\BlindIndex;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -91,7 +95,8 @@ class PersonalCollaborationController extends Controller
                 'ulid' => $invitation->ulid,
                 'channel' => $invitation->channel->value,
                 // O endereço só enquanto o convite espera; depois, o nome de quem aceitou, ou nada.
-                'label' => $invitation->status === CollaborationInvitationStatus::Accepted
+                // Quem foi encontrado pelo nome aparece sempre pelo nome: quem convidou não conhece o endereço.
+                'label' => $invitation->status === CollaborationInvitationStatus::Accepted || $invitation->by_name
                     ? ($invitation->invitee->name ?? (string) __('Aceite'))
                     : ($invitation->channel === CollaborationInvitationChannel::Email ? ($invitation->email ?? (string) __('Convite por endereço')) : (string) __('Convite por código')),
                 'status_label' => $invitation->status->labelForInviter($invitation->expires_at->isPast()),
@@ -113,7 +118,95 @@ class PersonalCollaborationController extends Controller
             ],
             // O código de um convite acabado de criar: mostra-se UMA vez.
             'createdCode' => $request->session()->get('collaboration_code'),
+            // Procurar pelo nome. A chave só existe com a pesquisa disponível nesta instalação.
+            ...(ColleagueSearch::available() ? ['nameSearch' => $this->nameSearch($user)] : []),
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function nameSearch(User $user): array
+    {
+        $setting = PersonalCollaborationSetting::query()->where('user_id', $user->getKey())->first();
+        $limits = ColleagueSearch::limits();
+
+        return [
+            'name' => $user->name,
+            'findable' => (bool) $setting?->findable_by_name,
+            'professional_info' => $setting?->professional_info,
+            'professional_info_max' => $limits['professional_info_max'],
+            'min_letters' => $limits['min_letters'],
+            // A sugestão para ligar a preferência dispensa-se neste dispositivo, por conta.
+            'hint_key' => 'lapis.colleagues.findable-hint.'.substr(BlindIndex::of('colleague-search-hint:'.$user->getKey()), 0, 16),
+        ];
+    }
+
+    /**
+     * Procurar um colega pelo nome (secção 16). POST, para o nome procurado não ficar em endereços
+     * nem em registos de acesso. Responde JSON e nada se guarda.
+     */
+    public function search(Request $request, ColleagueSearch $search): JsonResponse
+    {
+        $user = $this->user($request);
+        $this->ensureNameSearch();
+        $this->ensureMayInitiate($user);
+
+        $validated = $request->validate(
+            ['name' => ['required', 'string', 'max:100']],
+            ['name.required' => __('Escreva o nome que quer procurar.'), 'name.max' => __('Escreva um nome mais curto.')],
+        );
+
+        return response()->json($search->search($user, (string) $validated['name']))
+            ->header('Cache-Control', 'no-store, private');
+    }
+
+    /** Convidar alguém encontrado na pesquisa. A referência volta a ser verificada por inteiro. */
+    public function inviteFound(Request $request, ColleagueSearch $search, CollaborationInvitations $invitations): RedirectResponse
+    {
+        $user = $this->user($request);
+        $this->ensureNameSearch();
+        $this->ensureMayInitiate($user);
+
+        $validated = $request->validate([
+            'reference' => ['required', 'string', 'max:1000'],
+            'introduction' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $invitee = $search->resolve($user, (string) $validated['reference']);
+
+        if ($invitee === null) {
+            throw ValidationException::withMessages(['reference' => (string) __('Não foi possível convidar a partir desta pesquisa. Procure de novo pelo nome.')]);
+        }
+
+        $invitations->inviteFound($user, $invitee, $validated['introduction'] ?? null);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => (string) __('Convite enviado. A pessoa vê-o na sua entrada «Colaboração» e decide se aceita. É válido :days dias.', ['days' => PersonalCollaboration::limits()['invitation_days']])]);
+
+        return to_route('personal-collaboration.colleagues');
+    }
+
+    /** «Permitir que outros professores me encontrem pelo nome». */
+    public function discovery(Request $request, SetColleagueDiscovery $discovery): RedirectResponse
+    {
+        $user = $this->user($request);
+        $this->ensureNameSearch();
+
+        $validated = $request->validate([
+            'findable_by_name' => ['required', 'boolean'],
+            'professional_info' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        $discovery->handle($user, (bool) $validated['findable_by_name'], $validated['professional_info'] ?? null);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => (string) __('Preferências guardadas.')]);
+
+        return to_route('personal-collaboration.colleagues');
+    }
+
+    private function ensureNameSearch(): void
+    {
+        abort_unless(ColleagueSearch::available(), 404);
     }
 
     public function invite(Request $request, CollaborationInvitations $invitations): RedirectResponse
@@ -383,7 +476,7 @@ class PersonalCollaborationController extends Controller
                 ->where('invitee_id', $user->getKey())
                 ->orWhere(fn (Builder $byAddress) => $byAddress
                     ->where('channel', CollaborationInvitationChannel::Email->value)
-                    ->where('email_hash', PersonalCollaboration::emailHash((string) $user->email))))
+                    ->whereIn('email_hash', [PersonalCollaboration::emailHash((string) $user->email), PersonalCollaboration::personHash($user)])))
             ->first();
 
         if ($model === null) {

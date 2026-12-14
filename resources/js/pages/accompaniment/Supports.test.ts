@@ -242,4 +242,45 @@ describe('accompaniment/Supports', () => {
         window.history.replaceState({}, '', '/acompanhamento/horarios');
         wrapper.unmount();
     });
+
+    // ------------------------------------------------ a grelha (0.267.0)
+
+    const COMMITMENTS = [
+        { key: 'activity-act-1', kind: 'support' as const, ulid: 'act-1', day_of_week: 2, starts_at: '10:00', ends_at: '10:45', label: 'Apoio Tutorial', detail: 'Apoio a alunos' },
+        { key: 'activity-dt', kind: 'activity' as const, ulid: 'dt', day_of_week: 3, starts_at: '09:00', ends_at: '09:45', label: 'DT 6.º D', detail: 'Direção de turma' },
+        { key: 'lesson-1', kind: 'lesson' as const, ulid: null, day_of_week: 4, starts_at: '08:30', ends_at: '09:15', label: '7.º A', detail: 'Matemática' },
+    ];
+
+    it('draws each support once, beside the own lessons and activities, told apart by kind', () => {
+        const wrapper = mount(Supports, { props: props({ commitments: COMMITMENTS }) });
+        const entries = wrapper.findAll('[data-testid="week-entry"]');
+
+        expect(entries.map((entry) => entry.attributes('data-kind'))).toEqual(['support', 'activity', 'lesson']);
+        expect(entries[0].text()).toContain('Apoio em grupo · Sala 12 · 1 aluno');
+        expect(entries[2].text()).toContain('Aula: 7.º A');
+    });
+
+    it('a free hour opens a new support at that day and time; another own activity there is said to be refused', async () => {
+        const wrapper = mount(Supports, { props: props({ commitments: COMMITMENTS }), attachTo: document.body });
+
+        await wrapper.get('[data-free-cell="3-09:45"]').trigger('click');
+        const start = document.body.querySelector('#timetable-activity-start') as HTMLInputElement;
+        expect(start.value).toBe('09:45');
+        expect((document.body.querySelector('#timetable-activity-day') as HTMLSelectElement).value).toBe('3');
+        expect(document.body.querySelector('[data-testid="schedule-clash"]')).toBeNull();
+
+        start.value = '09:30';
+        start.dispatchEvent(new Event('input'));
+        await wrapper.vm.$nextTick();
+        expect(document.body.querySelector('[data-testid="schedule-clash"]')?.textContent).toContain('Duas atividades suas não podem coincidir');
+        wrapper.unmount();
+    });
+
+    it('never warns a support about itself', async () => {
+        const wrapper = mount(Supports, { props: props({ commitments: COMMITMENTS }), attachTo: document.body });
+
+        await wrapper.get('[data-testid="week-entry"][data-kind="support"]').trigger('click');
+        expect(document.body.querySelector('[data-testid="schedule-clash"]')).toBeNull();
+        wrapper.unmount();
+    });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compareReferences, formatMeasureReference, parseReferenceQuery, referencesMatch } from './measureReferences';
+import { compareReferences, formatMeasureReference, parseReferenceQuery, wordsMatch, referencesMatch } from './measureReferences';
 
 describe('formatMeasureReference', () => {
     const row = { group_label: 'Medidas seletivas — artigo 9.º', label: 'Apoio tutorial', reference: 'art. 9.º, n.º 2, al. e)' };
@@ -45,5 +45,20 @@ describe('referencesMatch', () => {
     it('orders by article, number and alínea', () => {
         expect(compareReferences(references[1], references[0])).toBeGreaterThan(0);
         expect(compareReferences(undefined, references[0])).toBeGreaterThan(0);
+    });
+});
+
+describe('singular e plural na pesquisa', () => {
+    it.each([
+        ['adaptação curricular', 'Adaptações curriculares não significativas'],
+        ['adaptações curriculares', 'Adaptação curricular'],
+        ['apoio individual', 'Apoios individuais'],
+    ])('«%s» encontra «%s»', (query, text) => {
+        expect(wordsMatch(text, parseReferenceQuery(query))).toBe(true);
+    });
+
+    it('não passa a encontrar o que não tem a ver', () => {
+        expect(wordsMatch('Tempo suplementar', parseReferenceQuery('adaptação'))).toBe(false);
+        expect(wordsMatch('Leitura de enunciados', parseReferenceQuery('sala separada'))).toBe(false);
     });
 });

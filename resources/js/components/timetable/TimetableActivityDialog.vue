@@ -19,8 +19,10 @@ import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import { capitalizeFirst } from '@/lib/text';
 import type {
+    BusyTime,
     SupportCandidates,
     SupportParticipantRow,
+    TimePrefill,
     TimetableActivity,
     TimetableActivityKindOption,
     TimetableClassOption,
@@ -72,6 +74,10 @@ const props = defineProps<{
      * quem acompanhava antes — esses escolhe-os quem agenda.
      */
     prefill?: { student: { ulid: string; identification: string }; modality: string | null; starts_on: string } | null;
+    /** A CÉLULA LIVRE da grelha (0.267.0): numa atividade nova, o dia e as horas já postos — e editáveis. */
+    time?: TimePrefill | null;
+    /** O que já está marcado nessa semana, para avisar ANTES de guardar. Nunca impede: quem recusa é o servidor. */
+    busy?: BusyTime[];
     /** `support`: a apresentação dos apoios de «Educação Especial e Inclusão». Por omissão, a do Horário. */
     variant?: 'timetable' | 'support';
 }>();
@@ -154,9 +160,9 @@ watch(
         form.kind = props.activity?.kind ?? props.kinds[0]?.value ?? 'other';
         form.title = props.activity?.title ?? '';
         form.class_ulid = props.activity?.school_class?.ulid ?? '';
-        form.day_of_week = props.activity?.day_of_week ?? props.defaultDay ?? 1;
-        form.starts_at = props.activity?.starts_at ?? '';
-        form.ends_at = props.activity?.ends_at ?? '';
+        form.day_of_week = props.activity?.day_of_week ?? props.time?.day_of_week ?? props.defaultDay ?? 1;
+        form.starts_at = props.activity?.starts_at ?? props.time?.starts_at ?? '';
+        form.ends_at = props.activity?.ends_at ?? props.time?.ends_at ?? '';
         form.starts_on = props.activity?.starts_on ?? '';
         form.ends_on = props.activity?.ends_on ?? '';
         form.numbering_enabled = props.activity?.numbering_enabled ?? false;
@@ -196,6 +202,19 @@ watch(
         }
     },
     { immediate: true },
+);
+
+/** As marcações da semana que se cruzam com o dia e as horas escritos. */
+const clashes = computed(() =>
+    form.starts_at === '' || form.ends_at === '' || form.ends_at <= form.starts_at
+        ? []
+        : (props.busy ?? []).filter(
+              (entry) =>
+                  entry.key !== `activity-${props.activity?.ulid}` &&
+                  entry.day_of_week === Number(form.day_of_week) &&
+                  entry.starts_at < form.ends_at &&
+                  form.starts_at < entry.ends_at,
+          ),
 );
 
 function modalityLabel(value: string): string | null {
@@ -516,6 +535,21 @@ const title = computed(() => {
                             />
                             <InputError :message="form.errors.ends_at" />
                         </div>
+                    </div>
+                    <div
+                        v-if="clashes.length > 0"
+                        class="space-y-1 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
+                        role="status"
+                        data-testid="schedule-clash"
+                    >
+                        <p class="font-medium">Nesta semana, a essa hora já há:</p>
+                        <ul class="list-disc pl-4">
+                            <li v-for="entry in clashes" :key="entry.key">{{ entry.label }} ({{ entry.starts_at }}–{{ entry.ends_at }})</li>
+                        </ul>
+                        <p v-if="clashes.some((entry) => entry.refused)">
+                            Duas atividades suas não podem coincidir no mesmo dia e período: escolha outra hora ou ajuste a que já existe.
+                        </p>
+                        <p v-else>Pode guardar na mesma, por exemplo se o apoio decorre durante a aula.</p>
                     </div>
                 </DefineSchedule>
 

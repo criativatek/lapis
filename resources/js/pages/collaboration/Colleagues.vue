@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import CollaborationAbuseReport from '@/components/collaboration/CollaborationAbuseReport.vue';
 import CollaborationSections from '@/components/collaboration/CollaborationSections.vue';
+import ColleagueDiscoverySettings from '@/components/collaboration/ColleagueDiscoverySettings.vue';
+import ColleagueNameSearch from '@/components/collaboration/ColleagueNameSearch.vue';
 import PersonalCollaborationDataNotice from '@/components/collaboration/PersonalCollaborationDataNotice.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -12,7 +14,8 @@ import { shortDate } from '@/lib/collaborationRequests';
 
 /**
  * «Colegas» — a colaboração direta entre contas pessoais (docs/colaboracao-entre-contas-pessoais.md).
- * Convites recebidos e enviados, as relações em vigor, os bloqueios e as preferências.
+ * Convites recebidos e enviados, as relações em vigor, os bloqueios e as preferências; e, quando
+ * está disponível, procurar um colega pelo nome e autorizar (ou não) ser encontrado assim.
  *
  * SEM ENUMERAÇÃO: convidar responde sempre o mesmo, exista ou não uma conta com o endereço.
  * Uma recusa nunca se mostra a quem convidou (o convite fica «sem resposta» e expira).
@@ -60,6 +63,15 @@ export type Props = {
         introduction_max: number;
     };
     createdCode: string | null;
+    /** Procurar pelo nome (secção 16): só vem com a pesquisa disponível nesta instalação. */
+    nameSearch?: {
+        name: string;
+        findable: boolean;
+        professional_info: string | null;
+        professional_info_max: number;
+        min_letters: number;
+        hint_key: string;
+    };
 };
 
 const props = defineProps<Props>();
@@ -72,6 +84,37 @@ const settings = useForm({
     accepts_invitations: props.settings.accepts_invitations,
 });
 const copied = ref(false);
+
+// A sugestão para ligar «Ser encontrado pelo nome»: aparece até a pessoa a dispensar (neste
+// dispositivo) ou ligar a preferência.
+function readHintDismissed(): boolean {
+    try {
+        return (
+            window.localStorage.getItem(props.nameSearch?.hint_key ?? '') !==
+            null
+        );
+    } catch {
+        return false;
+    }
+}
+
+const hintDismissed = ref(readHintDismissed());
+const showHint = computed(
+    () =>
+        props.nameSearch !== undefined &&
+        !props.nameSearch.findable &&
+        !hintDismissed.value,
+);
+
+function dismissHint(): void {
+    hintDismissed.value = true;
+
+    try {
+        window.localStorage.setItem(props.nameSearch?.hint_key ?? '', '1');
+    } catch {
+        // Sem armazenamento local, dispensa-se só até sair da página.
+    }
+}
 
 function sendInvite(): void {
     invite.post('/colaboracao/colegas/convites', {
@@ -396,12 +439,48 @@ async function copyCode(): Promise<void> {
             <InputError :message="redeem.errors.code" />
         </section>
 
+        <div
+            v-if="showHint"
+            class="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground"
+            data-testid="discovery-hint"
+        >
+            <p>
+                Quer que os colegas o encontrem pelo nome? Pode permiti-lo em
+                <a
+                    href="#encontrar-me"
+                    class="font-medium text-foreground underline"
+                    >Ser encontrado pelo nome</a
+                >.
+            </p>
+            <Button
+                type="button"
+                variant="ghost"
+                class="min-h-11"
+                data-testid="discovery-hint-dismiss"
+                @click="dismissHint"
+                >Dispensar</Button
+            >
+        </div>
+
+        <ColleagueNameSearch
+            v-if="nameSearch && canInvite"
+            :min-letters="nameSearch.min_letters"
+            :introduction-max="limits.introduction_max"
+            :data-notice="dataNotice"
+        />
+
         <section
             v-if="canInvite"
             class="space-y-3 rounded-lg border border-border p-3"
             data-testid="invite"
         >
-            <h2 class="text-sm font-medium">Convidar um colega</h2>
+            <h2 class="text-sm font-medium">
+                {{
+                    nameSearch
+                        ? 'Convidar por email ou com um código'
+                        : 'Convidar um colega'
+                }}
+            </h2>
             <form class="space-y-3" @submit.prevent="sendInvite">
                 <div class="grid gap-1">
                     <Label for="invite-email">Endereço de email</Label>
@@ -572,5 +651,14 @@ async function copyCode(): Promise<void> {
                 >
             </form>
         </section>
+
+        <ColleagueDiscoverySettings
+            v-if="nameSearch"
+            :name="nameSearch.name"
+            :findable="nameSearch.findable"
+            :professional-info="nameSearch.professional_info"
+            :professional-info-max="nameSearch.professional_info_max"
+            :accepts-invitations="props.settings.accepts_invitations"
+        />
     </div>
 </template>

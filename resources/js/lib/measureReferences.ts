@@ -119,7 +119,16 @@ export function referencesMatch(references: ReferenceParts[], query: ReferenceQu
 export function wordsMatch(haystack: string, query: ReferenceQuery): boolean {
     const folded = fold(haystack);
 
-    return query.words.every((word) => folded.includes(word));
+    return query.words.every((word) => folded.includes(word) || folded.includes(withoutNumber(word)));
+}
+
+/**
+ * A parte da palavra que o singular e o plural têm em comum: a lei escreve «adaptações
+ * curriculares» e o professor procura «adaptação curricular». Só em palavras compridas, para
+ * uma abreviatura não passar a encontrar tudo.
+ */
+function withoutNumber(word: string): string {
+    return word.length < 6 ? word : word.replace(/(?<=c)(?:ao|oes)$|(?:l|is)$|(?<=r)es$|s$/, '');
 }
 
 /** A ordem legal de duas referências: número, depois alínea. Sem referência, no fim. */

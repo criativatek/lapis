@@ -163,6 +163,13 @@ return [
         // mesmo momento em que se liga `LAPIS_PERSONAL_COLLABORATION_ENABLED`, nunca depois.
         'personal_collaboration_effective_from' => env('LAPIS_LEGAL_PERSONAL_COLLABORATION_DATE'),
 
+        // A VERSÃO QUE DESCREVE A PESQUISA DE COLEGAS PELO NOME (docs/colaboracao-entre-contas-pessoais.md, secção
+        // 16): os Termos e a Política passam a dizer que, só se a pessoa o ligar, outros professores com conta a
+        // podem encontrar pelo nome, e o que veem. Só vale com a versão da colaboração entre contas em vigor. Vazia
+        // por defeito: sem data (ou com uma data futura ou inválida) os documentos ficam exatamente como estavam E A
+        // PESQUISA E A PREFERÊNCIA NÃO EXISTEM — não há outra chave. Vale no próprio dia, sem anúncio prévio.
+        'colleague_search_effective_from' => env('LAPIS_LEGAL_COLLEAGUE_SEARCH_DATE'),
+
     ],
 
     /*
@@ -693,6 +700,20 @@ return [
         'introduction_max' => 140,
         // Tentativas de resgatar um código, por conta e por hora.
         'code_attempts_per_hour' => 10,
+        // Procurar colegas pelo nome (secção 16). Existe só com `legal.colleague_search_effective_from` em vigor.
+        'name_search' => [
+            // Letras da palavra mais comprida procurada.
+            'min_letters' => 3,
+            // Pessoas mostradas por pesquisa; havendo mais, pede-se um nome mais completo.
+            'results' => 10,
+            // Pesquisas por conta, por minuto e por dia (hora de Lisboa).
+            'per_minute' => 10,
+            'per_day' => 60,
+            // Validade da referência com que se convida alguém encontrado.
+            'reference_minutes' => 15,
+            // Informação profissional, opcional.
+            'professional_info_max' => 80,
+        ],
     ],
 
 ];

@@ -675,6 +675,11 @@ por `AssessmentAdaptations`:
   apagar (`EnrollmentHistory`); no encerramento de uma conta pessoal apagam-se as notas e ficam os
   valores. A auditoria leva ids e o valor, nunca a nota. Viaja na exportação pessoal (esquema v51).
 
+  *Em documentos* (0.269.0, EE21): só na síntese de avaliação (§10.17) e no relatório
+  individual (§10.8), só do autor que leciona a turma do elemento
+  (`AdaptationExceptions::forReport`), e só o facto — elemento, data e valor. A nota só quando o
+  autor a pede expressamente.
+
 Nunca aparecem na grelha imprimível, nas exportações da turma, na Pauta, no pacote de reunião, na
 projeção, na pesquisa, em emails, em títulos nem em contextos de IA; o Mapa de Medidas continua a
 levar só designações. Os leitores são uma lista fechada, verificada por teste
@@ -881,6 +886,20 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   download ([ADR-0005](adr/0005-reports-are-documents-not-downloads.md)). Em
   rascunho recalcula; ao ser finalizado guarda o documento inteiro
   (`document`, `document_hash`) e a cópia do modelo (`template_snapshot`).
+  **Cada relatório diz de que dia são os dados** (0.269.0; `ReportNotices`): em
+  rascunho, «Calculado com os dados de …», a data da última leitura
+  (`options.data_read_on`, escrita por `ComposeReport`; à parte, as secções
+  geradas de novo noutro dia); finalizado, «Emitido a …, com os dados dessa
+  data», ou com a data da leitura se não foi nesse dia; sobre uma avaliação
+  intercalar, a origem dos resultados. A linha fica congelada no documento
+  (`notices`) e sai no ecrã, no PDF e no Word. Um documento finalizado antes
+  disto não se reescreve: a linha só aparece no ecrã. No formulário, um período
+  com um final consolidado **em vigor** (`period_final` ou `year_final`) diz a
+  data dele e que os números podem diferir, com ligação ao momento; só informa.
+- **Relatório individual, «Medidas: previsto, aplicação e apreciação»**
+  (0.269.0, EE21; `student_measures`): secção opcional, desligada por omissão,
+  com os três blocos de §10.17. Só medidas com `available_for_reports` e que
+  chegam ao aluno (`MeasuresReachingEnrollment`); nunca reescrevível pela IA.
 - **`report_templates`**: modelos do sistema, pessoais (`user_id`) ou
   institucionais. Guardam estrutura, nunca dados.
 - **`interim_assessments`**: avaliação intercalar, guardada como fotografia com
@@ -1360,6 +1379,19 @@ servidor (`StudentAccess::maySupport`); no Horário geral o diálogo é exatamen
 (`TimetableActivityDialog.test.ts` guarda o retrato). A **modalidade** é do apoio, não do
 acompanhamento: a responsabilidade do profissional para com o aluno é outra coisa (§10.11).
 
+**A grelha semanal** (0.267.0; sem esquema novo). `WeekGrid` é **um** componente, usado no Horário do Professor, em
+«Horários e apoios» e no horário do aluno (§10.18): dias × horas, blocos que se cruzam lado a lado, horas livres.
+É só apresentação — emite «hora livre» (dia, início, fim) e cada página abre os diálogos que já existiam
+(`TimetableActivityDialog`, `TimetableSlotDialog`), com o dia e as horas postos e editáveis; a duração proposta é a
+que o professor mais usa nessa semana (50 minutos sem nada para imitar) e nunca entra pelo bloco seguinte. Não há
+rotas, permissões nem registos novos: um apoio é a mesma atividade nos três horários, uma vez em cada. Em «Horários
+e apoios» mostram-se também, só para consulta, as aulas das turmas em que o próprio escreve e as suas outras
+atividades (`OwnSupportSchedule::commitments`); as aulas só com o módulo legível. O diálogo avisa **antes** de guardar do
+que, na semana mostrada, coincide; o aviso nunca impede. **As regras não mudaram:** um apoio sobre uma aula do
+próprio (coadjuvação incluída) ou sobre o que o aluno já tem guarda-se e avisa; duas atividades do **mesmo**
+professor à mesma hora continuam recusadas. Com o plano em só-leitura não há horas livres, e as aulas de uma turma
+que só se observa consultam-se. Teclado: as horas livres são uma paragem de Tab, com setas entre elas.
+
 **Alterações por guardar** (contributo 2, dificuldade 2; vale para toda a área). Sair de um formulário
 mexido pergunta primeiro. Não há mecanismo novo: é a guarda das Aulas e Sumários
 (`useUnsavedChangesGuard`) e o seu diálogo «Tens alterações por guardar»
@@ -1544,8 +1576,8 @@ códigos, datas, enquadramento e decisões).
 
 Primeira versão funcional dos **objetivos individuais** (contributo 1 de docentes, decisão 3).
 Um objetivo é de **um aluno**, na organização, e nasce ancorado no acompanhamento **vigente**
-de quem o cria — com a autoria preservada para sempre. Não há segunda biblioteca, nem gráficos,
-nem pontuações: a leitura da evolução vem depois; os dados ficam prontos agora.
+de quem o cria — com a autoria preservada para sempre. Não há segunda biblioteca nem pontuações; a
+leitura ao longo do tempo está em «Ao longo do tempo», abaixo.
 
 | Tabela / coluna | Notas |
 |---|---|
@@ -1577,6 +1609,23 @@ vigente) e torna os objetivos ancorados nele história. A partilha é a regra ma
 D7: **um** interruptor por objetivo, que abre a descrição, a área, o prazo, o estado e as estratégias
 — e nada das observações nem das revisões.
 
+**Ao longo do tempo** (EE11; 0.270.0; `GoalTimeline`, `goalTimeline.ts`; sem esquema novo). Na página do
+objetivo, a quem o lê por inteiro e a partir de **três observações** mostradas: uma linha por observação, da mais
+antiga para a mais recente, com as três leituras em colunas; uma leitura não registada diz-se como tal. Nos
+indicadores **numéricos** há também um gráfico: pontos nas datas reais, o alvo a tracejado e o eixo a começar em
+zero. Os pontos **nunca se unem** e nada se calcula — nem média, nem tendência, nem progresso; um intervalo sem
+observações fica vazio, porque não se sabe se o valor se manteve. A tabela diz o mesmo que o gráfico.
+
+- **Objetivo continuado** (§10.19): a vista junta o objetivo **imediatamente anterior**, separado pela data de início
+  do novo. Só chega a quem já lia **os dois** por inteiro (`StudentGoalReader::previousInTime`, pelas regras
+  `GOALS_ACTIVE` e `GOALS_HISTORY_DETAIL`); de outro autor não chega, mesmo partilhado, e nada o assinala além da
+  ligação que já existia. Sem notas nem autores: leem-se na página desse objetivo. Partilham o gráfico só se tiverem
+  o mesmo tipo de indicador **e** a mesma unidade; cada alvo vale só no tempo do seu objetivo.
+- **Ficha do aluno:** os objetivos ativos agrupam-se por área, por ordem alfabética («Outra» e os sem área no fim), cada
+  um com a **última** observação. Nenhuma área tem contagem nem pontuação.
+- **Fora daqui:** não se cruza com medidas nem com classificações, não compara alunos e não tem ecrã próprio. Quem só
+  leciona a turma não recebe observações, mesmo de um objetivo partilhado.
+
 **Medidas que suportam um objetivo** (EE06, parte 1; 0.264.0; `intervention_student_goals`, pivô puro;
 `MeasureGoalLinks`). Uma medida do acompanhamento pode indicar os objetivos do seu aluno que serve; uma
 medida da turma, os dos alunos que **nomeia** (aluno ou grupo — nunca uma medida para toda a turma). É
@@ -1599,7 +1648,7 @@ Escolher **copia** o texto para a descrição; nunca há ligação.
 **Interface.** Separador «Objetivos» na área (lista dos objetivos ativos dos alunos que acompanho, com
 filtros por aluno e estado, sem contagens), secção «Objetivos» na ficha do aluno acompanhado (observação
 em **dois toques**: um nível e «Registar»; nota e outro dia em «Mais»), página do objetivo (observações
-por ordem cronológica, revisões, estado) e formulário **progressivo** (a descrição primeiro; «Mais
+ao longo do tempo, revisões, estado) e formulário **progressivo** (a descrição primeiro; «Mais
 detalhes» abre o resto). Títulos de página genéricos. Na «Visão geral», «Prazos» inclui os objetivos em
 curso com o prazo nos próximos 30 dias ou já passado (uma consulta, constante no número de alunos).
 
@@ -1754,6 +1803,17 @@ no ecrã, no PDF e no Word) e um texto editável. Regras:
 - «N sessões realizadas» nunca se torna «a medida foi eficaz»: a secção das medidas não fala de sessões.
 - Num objetivo, a **primeira e a última** observação do intervalo lado a lado, com os valores e níveis tal como
   foram registados — nunca chamadas progresso.
+- **Cada medida em três blocos, sempre separados e pela mesma ordem** (0.269.0, EE21; `MeasureBlocks`):
+  «Previsto» (vigência, o que se adapta, o que se espera, como se avalia, estratégia; omite-se o que não foi
+  escrito), «Registado sobre a aplicação» (a implementação das revisões e as exceções, com elemento e data) e
+  «Apreciação da eficácia» (apreciação, adequação, decisão e fundamento). Sem registo: «Sem informação registada
+  sobre a aplicação.» e «Não avaliada.». Nenhum bloco se deduz de outro: não há percentagens de aplicação nem
+  resultados de elementos junto da apreciação. Se o autor não leciona uma turma do aluno, uma adaptação leva uma
+  frase neutra a dizer que esse registo é de quem a leciona — a mesma, haja ou não exceções.
+- **Escolher as medidas e os objetivos** (0.269.0, EE21-4): ao preparar, por omissão entram todos; a escolha guarda-se
+  em `options.selection` (ulids), mantém-se ao atualizar e numa nova versão, e o documento diz que é parcial. Não há
+  tipos de documento «por medida» nem «por objetivo». Um rascunho restaurado de um backup não traz a escolha: o texto
+  fica como estava, e atualizar os factos volta a ler tudo.
 - Revisões das medidas como registadas: implementação, apreciação (na linguagem de observação), adequação,
   decisão e fundamento; sem apreciação, **«Não avaliada»**.
 - «Próximos passos» parte dos **últimos** próximos passos registados no intervalo; sem registo, fica vazia.
@@ -1872,7 +1932,15 @@ sobreposições são **só um aviso**, visível na ficha e no horário: nada é 
 marcou o apoio ajusta-o, se for preciso, no seu horário (onde a sobreposição de duas atividades do mesmo
 professor continua recusada, §10.12). Só se detetam sobreposições entre o que quem lê pode ver.
 
-**Interface.** No telemóvel, uma lista por dia com alvos de 44 px; em ecrã largo, os cinco dias lado a lado. O
+**Marcar na grelha** (0.267.0; §10.12, «A grelha semanal»). A vista do horário continua a não escrever nada, mas
+abre o diálogo dos apoios: uma hora livre leva o aluno, o dia e as horas; um apoio **do próprio** abre-se para
+editar; a partir de uma aula marca-se um apoio durante ela (modalidade «contexto de sala»). Aulas, apoios de
+colegas e atividades externas só se consultam (a externa liga ao perfil pedagógico). Para isso a página recebe
+`support` (`OwnSupportSchedule`) — só dados de quem lê: os seus apoios com este aluno, o que já tem no seu horário
+e os alunos que pode escolher — e, nos blocos, `activity_ulid` só nos apoios do próprio. Guarda-se em `supports.*`,
+com as regras de sempre. Uma semana passada e um dia não letivo não oferecem horas livres.
+
+**Interface.** A grelha partilhada; no telemóvel, um dia de cada vez com alvos de 44 px; a lista por dia imprime-se. O
 título da página é genérico («Horário do aluno»); o nome nunca vai para o título.
 
 **Consultas constantes.** A ficha acrescenta à página uma consulta para a caracterização, uma agregada para o
@@ -2612,7 +2680,8 @@ email sai, e as tabelas existem vazias.
   (`direct_collaboration_requests` e `direct_collaboration_request_events`, sem `organization_id`, como os pedidos de
   suporte) entre duas pessoas ligadas por uma **relação de colaboração** (`collaboration_relationships`), que nasce de
   um **convite** aceite (`collaboration_invitations`, por endereço ou por código) e acaba pelo termo de qualquer das
-  duas ou por um **bloqueio** (`collaboration_blocks`). Preferências por pessoa em `personal_collaboration_settings`.
+  duas ou por um **bloqueio** (`collaboration_blocks`). Preferências por pessoa em `personal_collaboration_settings`, entre elas a autorização para
+  ser encontrado **pelo nome** (0.271.0, desligada por omissão); um convite feito a partir dessa pesquisa leva `by_name`.
   Migração aditiva `2027_01_20_000100_create_personal_collaboration_tables`: só cria tabelas, CHECK em MySQL (estados,
   canais, par ordenado, relação em vigor ⇔ `active_key`, tipos e estados dos pedidos e dos eventos); a reversão
   recusa-se com dados.

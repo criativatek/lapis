@@ -6,10 +6,12 @@ use App\Actions\Accompaniments\UpdateStudentIdentification;
 use App\Models\Accompaniment;
 use App\Models\AuditEvent;
 use App\Models\Student;
+use App\Models\SupportModality;
 use App\Models\User;
 use App\Services\Accompaniment\AccompaniedStudentPayload;
 use App\Services\Accompaniment\AccompanimentContinuity;
 use App\Services\Accompaniment\AccompanimentSyntheses;
+use App\Services\Accompaniment\OwnSupportSchedule;
 use App\Services\Accompaniment\PedagogicalProfileReader;
 use App\Services\Accompaniment\StudentGoalReader;
 use App\Services\Accompaniment\StudentNotebookReader;
@@ -88,7 +90,7 @@ class AccompaniedStudentController extends Controller
      * a semana que contém essa data; sem ela, ou com uma data inválida, a semana de hoje —
      * o hoje da organização.
      */
-    public function schedule(Request $request, Student $student, StudentWeekSchedule $schedule): Response
+    public function schedule(Request $request, Student $student, StudentWeekSchedule $schedule, OwnSupportSchedule $ownSupports): Response
     {
         Gate::authorize('viewAccompanied', $student);
 
@@ -108,6 +110,7 @@ class AccompaniedStudentController extends Controller
             : $today;
 
         $student->loadMissing('identity');
+        $monday = StudentWeekSchedule::mondayOf($anyDay);
 
         return Inertia::render('accompaniment/StudentSchedule', [
             'student' => [
@@ -116,6 +119,16 @@ class AccompaniedStudentController extends Controller
             ],
             'responsibilityLabel' => $own->responsibilitiesLabel(),
             'schedule' => $schedule->week($student, $user, $anyDay, $today),
+            // MARCAR A PARTIR DA GRELHA (0.267.0): o que o diálogo dos apoios já recebe em
+            // «Horários e apoios» — só dados do próprio. Guarda-se nas rotas `supports.*` de sempre.
+            'support' => [
+                'activities' => $ownSupports->supports($user, $monday, $student),
+                'commitments' => $ownSupports->commitments($user, $monday, $organization->timezone),
+                'modalities' => SupportModality::options(),
+                'classes' => $ownSupports->classes($user),
+                'candidates' => $ownSupports->candidates($user),
+            ],
+            'today' => $today->toDateString(),
             'area' => [
                 'organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $organization]),
             ],

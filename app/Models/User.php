@@ -84,6 +84,15 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::updated(function (User $user): void {
+            if ($user->wasChanged('name')) {
+                PersonalCollaborationSetting::refreshSearchName($user);
+            }
+        });
+    }
+
     public function isPlatformAdmin(): bool
     {
         return $this->is_platform_admin === true;

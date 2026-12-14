@@ -64,14 +64,34 @@ function goal(overrides: Partial<StudentGoal> = {}): StudentGoal {
 const options = { scaleLevels: [], autonomyLevels: [{ value: 'independent', label: 'Sem apoio' }], performances: [], today: '2026-10-15' };
 
 describe('StudentGoalsSection', () => {
-    it('lists the active goals with the two-tap observation and the recent observations, never a score', () => {
+    it('lists the active goals with the two-tap observation and only the last observation, never a score', () => {
         const wrapper = mount(StudentGoalsSection, { props: { studentUlid: 'stu-1', goals: [goal()], options } });
 
         expect(wrapper.find('[data-testid="goal-quick-add"]').exists()).toBe(true);
-        expect(wrapper.get('[data-testid="goal-observations"]').text()).toContain('10/10/2026 · Apoio pontual · Dentro do esperado');
+        expect(wrapper.get('[data-testid="goal-last-observation"]').text()).toContain('10/10/2026 · Apoio pontual · Dentro do esperado');
         expect(wrapper.text()).toContain('Prazo 01/10/2026 (passou)');
         expect(wrapper.text()).not.toMatch(/pontuação|média|ranking/i);
         expect(wrapper.get('a').attributes('href')).toBe('/acompanhamento/alunos/stu-1/objetivos/novo');
+    });
+
+    it('groups the active goals by area, alphabetically, with «Outra» and no area last and no count or score by area', () => {
+        const wrapper = mount(StudentGoalsSection, {
+            props: {
+                studentUlid: 'stu-1',
+                goals: [
+                    goal({ ulid: 'g1', area: 'other', area_label: 'Outra', description: 'Um' }),
+                    goal({ ulid: 'g2', area: 'reading', area_label: 'Leitura', description: 'Dois' }),
+                    goal({ ulid: 'g3', area: null, area_label: null, description: 'Três' }),
+                    goal({ ulid: 'g4', area: 'writing', area_label: 'Escrita', description: 'Quatro' }),
+                    goal({ ulid: 'g5', area: 'reading', area_label: 'Leitura', description: 'Cinco' }),
+                ],
+                options,
+            },
+        });
+
+        const areas = wrapper.findAll('[data-testid="goal-area"]');
+        expect(areas.map((area) => area.get('h3').text())).toEqual(['Escrita', 'Leitura', 'Outra', 'Sem área indicada']);
+        expect(areas[1].findAll('[data-testid="goal-card"]').map((card) => card.get('a').text())).toEqual(['Dois', 'Cinco']);
     });
 
     it('keeps the goals of ended accompaniments apart, collapsed and read-only', () => {

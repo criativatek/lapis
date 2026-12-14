@@ -9,13 +9,21 @@ import ScheduleChangeNotice from '@/components/timetable/ScheduleChangeNotice.vu
 import TimetableActivityDialog from '@/components/timetable/TimetableActivityDialog.vue';
 import TimetableBlock from '@/components/timetable/TimetableBlock.vue';
 import type {
+    BusyTime,
+    Commitment,
     SupportCandidates,
+    TimePrefill,
     TimetableActivity,
     TimetableClassOption,
 } from '@/components/timetable/types';
 import { WEEKDAYS } from '@/components/timetable/types';
+import WeekEntry from '@/components/timetable/WeekEntry.vue';
+import WeekEntryDialog from '@/components/timetable/WeekEntryDialog.vue';
+import WeekGrid from '@/components/timetable/WeekGrid.vue';
 import { Button } from '@/components/ui/button';
 import { capitalizeFirst } from '@/lib/text';
+import { dateInWeek, overlaps, usualDuration } from '@/lib/weekGrid';
+import type { FreeCell, GridDay } from '@/lib/weekGrid';
 
 /**
  * «Acompanhamento → Horários e apoios» (E13, incremento D; EE08): os apoios do
@@ -23,6 +31,9 @@ import { capitalizeFirst } from '@/lib/text';
  * modalidade, local e os alunos que neles participam (com datas de entrada e de
  * saída). Não é um horário paralelo: são as mesmas atividades do Horário, com as
  * mesmas regras, vistas daqui para quem tem o Acompanhamento sem as aulas.
+ *
+ * NA GRELHA (0.267.0) estão os apoios e, só para consulta, as aulas e as outras atividades do
+ * próprio: assim uma hora livre está mesmo livre, e clicar nela abre o apoio com o dia e as horas.
  *
  * O diálogo é o mesmo das «outras atividades», com o mesmo pedido ao servidor; aqui muda onde
  * guarda e a APRESENTAÇÃO (`variant="support"`, contributo 2): fala de apoios e põe primeiro os
@@ -43,6 +54,8 @@ export type SupportToSchedule = {
 
 export type Props = {
     activities: TimetableActivity[];
+    /** O resto do horário do próprio nessa semana (aulas e outras atividades). Só se consulta. */
+    commitments?: Commitment[];
     modalities: { value: string; label: string }[];
     classes: TimetableClassOption[];
     candidates: SupportCandidates;
@@ -61,18 +74,21 @@ const props = defineProps<Props>();
 const KINDS = [{ value: 'student_support', label: 'Apoio a alunos' }];
 
 const dialogOpen = ref(false);
+const time = ref<TimePrefill | null>(null);
 const editing = ref<TimetableActivity | null>(null);
 const prefill = ref<{ student: { ulid: string; identification: string }; modality: string | null; starts_on: string } | null>(null);
 
-function add(): void {
+function add(cell?: FreeCell): void {
     editing.value = null;
     prefill.value = null;
+    time.value = cell ? { day_of_week: cell.weekday, starts_at: cell.startsAt, ends_at: cell.endsAt } : null;
     dialogOpen.value = true;
 }
 
 function edit(activity: TimetableActivity): void {
     editing.value = activity;
     prefill.value = null;
+    time.value = null;
     dialogOpen.value = true;
 }
 
@@ -86,6 +102,7 @@ function addFor(studentUlid: string): void {
 
     editing.value = null;
     prefill.value = { student, modality: null, starts_on: props.today };
+    time.value = null;
     dialogOpen.value = true;
 }
 
@@ -103,7 +120,95 @@ onMounted(() => {
 function schedule(row: SupportToSchedule): void {
     editing.value = null;
     prefill.value = { student: row.student, modality: row.modality, starts_on: row.starts_on };
+    time.value = null;
     dialogOpen.value = true;
+}
+
+// ------------------------------------------------------------------ a grelha
+
+type Entry = { key: string; startsAt: string; endsAt: string; activity?: TimetableActivity; commitment?: Commitment };
+
+/** O que não é apoio: os apoios já vêm em `activities`, com tudo o que se edita. */
+const others = computed(() => (props.commitments ?? []).filter((entry) => entry.kind !== 'support'));
+
+const gridDays = computed<GridDay<Entry>[]>(() =>
+    WEEKDAYS.map((weekday, index) => {
+        const date = dateInWeek(props.week.start, index + 1);
+        const name = capitalizeFirst(weekday);
+
+        return {
+            weekday: index + 1,
+            date,
+            name,
+            label: `${name}, ${dateLabel(date).slice(0, 5)}`,
+            isToday: date === props.today,
+            items: [
+                ...props.activities
+                    .filter((activity) => activity.day_of_week === index + 1)
+                    .map((activity) => ({ key: `activity-${activity.ulid}`, startsAt: activity.starts_at, endsAt: activity.ends_at, activity })),
+                ...others.value
+                    .filter((entry) => entry.day_of_week === index + 1)
+                    .map((entry) => ({ key: entry.key, startsAt: entry.starts_at, endsAt: entry.ends_at, commitment: entry })),
+            ],
+        };
+    }),
+);
+
+const duration = computed(() =>
+    usualDuration([...props.activities, ...others.value].map((entry) => ({ startsAt: entry.starts_at, endsAt: entry.ends_at }))),
+);
+
+const busy = computed<BusyTime[]>(() =>
+    (props.commitments ?? []).map((entry) => ({
+        key: entry.key,
+        day_of_week: entry.day_of_week,
+        starts_at: entry.starts_at,
+        ends_at: entry.ends_at,
+        label: entry.kind === 'lesson' ? `a sua aula ${entry.label} · ${entry.detail}` : `a sua atividade «${entry.label}»`,
+        refused: entry.kind !== 'lesson',
+    })),
+);
+
+const consulted = ref<{ entry: Commitment; day: GridDay<Entry> } | null>(null);
+const consultedEntry = computed(() =>
+    consulted.value === null
+        ? null
+        : {
+              title: consulted.value.entry.kind === 'lesson' ? `Aula ${consulted.value.entry.label}` : consulted.value.entry.label,
+              when: `${consulted.value.day.label}, ${consulted.value.entry.starts_at}–${consulted.value.entry.ends_at}`,
+              detail: consulted.value.entry.detail,
+              note: 'Altera-se no «Horário do Professor».',
+          },
+);
+
+/** Um apoio durante uma aula sua: começa na hora dela. */
+function addDuringLesson(): void {
+    const current = consulted.value;
+
+    if (current === null) {
+        return;
+    }
+
+    consulted.value = null;
+    add();
+    time.value = { day_of_week: current.entry.day_of_week, starts_at: current.entry.starts_at, ends_at: current.entry.ends_at };
+}
+
+/** O apoio cruza-se com uma aula sua. */
+function overLesson(item: Entry): boolean {
+    return others.value.some(
+        (entry) =>
+            entry.kind === 'lesson' &&
+            entry.day_of_week === item.activity?.day_of_week &&
+            overlaps(item, { startsAt: entry.starts_at, endsAt: entry.ends_at }),
+    );
+}
+
+/** «Apoio em grupo · Sala 12 · 2 alunos». */
+function supportDetail(activity: TimetableActivity): string {
+    const students = activity.participants?.length ?? 0;
+
+    return [activity.modality_label, activity.location, students > 0 ? `${students} ${students === 1 ? 'aluno' : 'alunos'}` : null].filter(Boolean).join(' · ');
 }
 
 const days = computed(() =>
@@ -133,10 +238,10 @@ function dateLabel(value: string): string {
 <template>
     <Head title="Horários e apoios" />
 
-    <div class="mx-auto w-full max-w-4xl space-y-2 p-4">
+    <div class="mx-auto w-full max-w-6xl space-y-2 p-4">
         <PageHeader title="Educação Especial e Inclusão" description="Os apoios do teu horário.">
             <template #actions>
-                <Button class="min-h-11" data-add-support @click="add"><Plus class="size-4" aria-hidden="true" /> Novo apoio</Button>
+                <Button class="min-h-11" data-add-support @click="add()"><Plus class="size-4" aria-hidden="true" /> Novo apoio</Button>
             </template>
         </PageHeader>
 
@@ -184,7 +289,33 @@ function dateLabel(value: string): string {
             :icon="HandHeart"
         />
 
-        <section v-for="entry in days" :key="entry.day" class="space-y-1" :aria-label="entry.label" data-testid="support-day">
+        <WeekGrid :days="gridDays" label="Horário semanal" action="marcar apoio" can-create :duration="duration" @free="add">
+            <template #item="{ item, day }">
+                <WeekEntry
+                    v-if="item.activity"
+                    kind="support"
+                    :starts-at="item.startsAt"
+                    :ends-at="item.endsAt"
+                    :title="item.activity.title"
+                    :detail="supportDetail(item.activity)"
+                    :conflict="overLesson(item) && item.activity.modality !== 'in_class_intervention'"
+                    :expected="overLesson(item) && item.activity.modality === 'in_class_intervention'"
+                    @select="edit(item.activity)"
+                />
+                <WeekEntry
+                    v-else-if="item.commitment"
+                    :kind="item.commitment.kind"
+                    :starts-at="item.startsAt"
+                    :ends-at="item.endsAt"
+                    :title="item.commitment.label"
+                    :detail="item.commitment.detail"
+                    @select="consulted = { entry: item.commitment, day }"
+                />
+            </template>
+        </WeekGrid>
+
+        <!-- Só na impressão: os apoios em lista, dia a dia. -->
+        <section v-for="entry in days" :key="entry.day" class="hidden space-y-1 print:block" :aria-label="entry.label" data-testid="support-day">
             <h2 class="text-sm font-semibold">{{ entry.label }}</h2>
             <ul class="divide-y rounded-xl border border-border">
                 <li v-for="activity in entry.items" :key="activity.ulid" data-testid="support-block">
@@ -200,6 +331,14 @@ function dateLabel(value: string): string {
             </ul>
         </section>
 
+        <WeekEntryDialog :entry="consultedEntry" @close="consulted = null">
+            <template #actions>
+                <Button v-if="consulted?.entry.kind === 'lesson'" type="button" class="min-h-11" data-testid="support-during-lesson" @click="addDuringLesson">
+                    Marcar apoio durante a aula
+                </Button>
+            </template>
+        </WeekEntryDialog>
+
         <TimetableActivityDialog
             v-model:open="dialogOpen"
             :activity="editing"
@@ -210,6 +349,8 @@ function dateLabel(value: string): string {
             :modalities="modalities"
             :candidates="candidates"
             :prefill="prefill"
+            :time="time"
+            :busy="busy"
             variant="support"
         />
     </div>

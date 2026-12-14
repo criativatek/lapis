@@ -718,6 +718,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     Route::middleware(['personal-collaboration'])->prefix('colaboracao')->name('personal-collaboration.')->group(function () {
         Route::get('colegas', [PersonalCollaborationController::class, 'colleagues'])->name('colleagues');
         Route::post('colegas/convites', [PersonalCollaborationController::class, 'invite'])->name('invitations.store');
+        // Procurar pelo nome (secção 16): 404 enquanto os textos legais que a descrevem não vigorarem.
+        Route::post('colegas/pesquisa', [PersonalCollaborationController::class, 'search'])->name('search');
+        Route::post('colegas/pesquisa/preferencia', [PersonalCollaborationController::class, 'discovery'])->name('search.discovery');
+        Route::post('colegas/convites/pessoa', [PersonalCollaborationController::class, 'inviteFound'])->name('invitations.person');
         Route::post('colegas/convites/codigo', [PersonalCollaborationController::class, 'inviteByCode'])->name('invitations.code');
         Route::post('colegas/convites/resgatar', [PersonalCollaborationController::class, 'redeem'])->name('invitations.redeem');
         Route::post('colegas/convites/{invitation}/resposta', [PersonalCollaborationController::class, 'respond'])->name('invitations.respond');
@@ -840,6 +844,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // sempre, ancorados no aluno. Abrir, exportar e derivar — quem acompanha HOJE o
         // aluno; escrever e finalizar — só o autor, enquanto acompanha (ReportPolicy). 404
         // a todos os outros. `sinteses/…` tem dois segmentos e nunca colide com os curingas.
+        Route::get('alunos/{student}/sinteses/opcoes', [AccompanimentSynthesisController::class, 'options'])->name('syntheses.options');
         Route::post('alunos/{student}/sinteses', [AccompanimentSynthesisController::class, 'store'])->name('syntheses.store');
         Route::get('sinteses/{synthesis}', [AccompanimentSynthesisController::class, 'show'])->name('syntheses.show');
         Route::delete('sinteses/{synthesis}', [AccompanimentSynthesisController::class, 'destroy'])->name('syntheses.destroy');

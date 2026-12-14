@@ -251,6 +251,8 @@ final class StudentWeekSchedule
                 'weekday_label' => self::WEEKDAYS[$date->dayOfWeekIso],
                 'is_today' => $day === $today->toDateString(),
                 'non_teaching' => $nonTeaching && $items === [],
+                // O dia é não letivo, mesmo que tenha uma atividade externa: não se marcam apoios nele.
+                'school_closed' => $nonTeaching,
                 'items' => $items,
             ];
         }
@@ -464,6 +466,8 @@ final class StudentWeekSchedule
                 // O título é texto livre do autor: só o próprio o lê aqui. Nunca o local.
                 'detail' => $own ? (string) __('Você').' · '.$activity->title : ($activity->user->name ?? ''),
                 'is_own' => $own,
+                // Só o do próprio se abre e edita a partir do horário (0.267.0).
+                'activity_ulid' => $own ? $activity->ulid : null,
                 'in_class' => $activity->modality === SupportModality::InClassIntervention,
             ];
         }

@@ -25,6 +25,141 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.271.0] — 2026-12-14
+
+> **Procurar colegas pelo nome** na colaboração entre contas pessoais. Só existe com
+> `LAPIS_LEGAL_COLLEAGUE_SEARCH_DATE` definida e alcançada. Migração
+> `2027_02_20_000100_add_name_search_to_personal_collaboration`: só colunas novas. O esquema de exportação não muda.
+
+### Acrescentado
+
+- **Em «Colaboração — Colegas»:** procurar um professor pelo nome e convidá-lo. Só aparece quem o autorizou, com o nome
+  e, se a pessoa a escreveu, uma informação profissional curta. O convite continua a depender da aceitação.
+- **«Permitir que outros professores me encontrem pelo nome»**, desligado por omissão, com a pré-visualização do que os
+  outros veem. Desligar tem efeito imediato.
+- **Proteção contra a recolha de nomes:** mínimo de três letras, até dez resultados sem total, limites por minuto e por
+  dia. O que se procura e quem se encontra não ficam registados, e o endereço de email nunca é mostrado.
+- **Termos e Política de Privacidade** descrevem a pesquisa a partir da data definida; sem ela, ficam como estavam.
+- **Centro de Ajuda:** «Encontrar e convidar colegas».
+
+### Corrigido
+
+- Em «Convites enviados», o endereço de um convite recusado desaparecia no momento da recusa. Passa a conservar-se até
+  ao fim da validade, como o dos convites sem resposta.
+
+## [0.270.0] — 2026-12-14
+
+> **Evolução por objetivo.** Sem migração e sem dados novos; o esquema de exportação não muda.
+
+### Acrescentado
+
+- **Na página de um objetivo, «Ao longo do tempo»**, a partir de três observações: uma linha por observação, por ordem de
+  data, com o indicador, a autonomia e o desempenho em colunas separadas.
+- **Gráfico, só em indicadores numéricos** (frequência, percentagem, duração): pontos nas datas reais e o alvo, se
+  existir. Os pontos não se unem e não se calcula nenhuma média nem tendência; um intervalo sem observações fica vazio.
+- **Objetivos continuados:** a mesma vista mostra também o objetivo anterior, separado pela data em que o novo começou,
+  quando quem o consulta já o podia ler por inteiro. Indicadores diferentes têm gráficos separados.
+
+### Alterado
+
+- **Na ficha do aluno,** os objetivos aparecem agrupados por área, cada um com a última observação. As restantes estão na
+  página do objetivo.
+
+Os professores da turma que não acompanham o aluno continuam a não receber observações, mesmo num objetivo partilhado.
+
+## [0.269.0] — 2026-12-14
+
+> **Relatórios que separam o previsto, a aplicação e a apreciação**, e que dizem de que dia são os dados. Sem migrações;
+> o esquema de exportação mantém-se.
+
+### Acrescentado
+
+- **Síntese de avaliação:** cada medida aparece em três blocos separados: «Previsto», «Registado sobre a aplicação» e
+  «Apreciação da eficácia». Sem registo, diz-se que não há informação ou que não foi avaliada; nada se deduz.
+- **Exceções à aplicação de adaptações:** entram na síntese e no relatório individual de quem leciona a turma do
+  elemento, só com o elemento, a data e o que aconteceu. A nota entra só se o autor o escolher.
+- **Escolher as medidas e os objetivos** ao preparar uma síntese. Por omissão entram todos; com escolha, o documento diz
+  que é parcial.
+- **Relatório individual:** nova secção opcional «Medidas: previsto, aplicação e apreciação», desligada por omissão.
+- **Data dos dados:** cada relatório e cada síntese diz de que dia são os dados, no ecrã, no PDF e no Word.
+- **Novo relatório:** quando o período escolhido já tem um final consolidado, o formulário diz a data dele e que os
+  números podem ser diferentes, com ligação ao momento.
+
+Os documentos já finalizados não mudam. Nada disto é enviado à IA.
+
+## [0.268.0] — 2026-12-14
+
+> **«Preparar este ano letivo» com sequências de aulas e turmas.** A página ganha dois blocos
+> facultativos ao lado dos perfis, com uma só confirmação e uma só transação. Sem migrações e sem
+> alterar a exportação (as sequências e as turmas já exportam-se).
+
+### Adicionado
+- **Sequências de aulas** — copia para o ano de destino sequências pessoais do próprio professor
+  que estão noutros anos, pelo mesmo `SaveLessonSequence`. As originais ficam como estavam; só
+  viaja o modelo reutilizável (nome, disciplina, ano de escolaridade e passos), sem ligações a
+  aulas nem estado de aplicação. Pede o módulo das aulas; uma sequência da mesma disciplina e
+  com o mesmo nome já no destino recusa o conjunto.
+- **Turmas em preparação** — cria, a partir de turmas do próprio professor noutros anos, turmas
+  novas no ano de destino, sem alunos, com a disciplina, o ano de escolaridade sugerido (o
+  seguinte quando o da origem é numérico, em branco caso contrário; editável) e a designação
+  (editável), pelo caminho único de criação de turmas (limite do plano incluído). A turma só nasce
+  associada a um perfil se o ano de destino tiver um único perfil disponível para a disciplina e o
+  ano de escolaridade; nunca a um perfil do ano anterior. A identidade é a de `ClassRequest` (ano,
+  disciplina e designação): repetir uma turma existente, ou escolher a mesma duas vezes, recusa o
+  conjunto.
+- **Painel** — a lista «Prepare o ano letivo» oferece a ligação «Preparar este ano letivo» quando
+  o ano escolhido está ativo, é posterior a outro e ainda não tem turmas do professor nem perfis.
+  Sem consultas novas; desaparece sozinha e dispensa-se com a lista.
+
+### Alterado
+- Cada bloco só se mostra, e só se aceita, a quem tem a sua permissão e o seu módulo: perfis a
+  quem os gere, sequências a quem tem as aulas (as suas), turmas a quem tem o módulo das turmas.
+  Um pedido só com `profiles` comporta-se como sempre.
+
+## [0.267.0] — 2026-12-14
+
+> **Horário semanal em que se marca diretamente.** Sem migrações; o esquema de exportação não muda.
+
+### Acrescentado
+
+- **Grelha semanal, a mesma no «Horário do Professor», em «Horários e apoios» e no horário do aluno:** dias e horas,
+  com cada aula, apoio e atividade na sua hora e as que coincidem lado a lado. Uma hora livre escolhe-se com o rato, o
+  toque ou o teclado e abre o formulário de sempre, com o dia e as horas já postos — e editáveis.
+- **Horário do aluno:** marca-se um apoio com o aluno já escolhido, sem sair da semana. Os próprios apoios editam-se
+  ali; as aulas, os apoios de colegas e as atividades externas consultam-se. A partir de uma aula pode marcar-se um
+  apoio durante ela.
+- **Horário do Professor:** a hora livre pergunta se é uma aula ou outra atividade. O fim de semana mostra-se quando é
+  preciso.
+- **Aviso antes de guardar** quando, nessa semana, já há uma aula ou outra marcação à mesma hora. Só avisa.
+
+### Alterado
+
+- **Telemóvel:** um dia de cada vez, com seletor de dia. A lista por dia fica para a impressão.
+- **«Horários e apoios»** mostra também, para consulta, as aulas e as outras atividades do próprio, para uma hora livre
+  estar mesmo livre.
+- **Turmas que só se observam:** as suas aulas consultam-se no horário; já não abrem um formulário que seria recusado.
+- **Pesquisa de medidas:** «adaptação curricular», no singular, encontra também as designações no plural da lei, e o
+  contrário.
+
+## [0.266.2] — 2026-12-14
+
+### Alterado
+
+- **Página de planos: «Sem renovação automática».** Fechada a condição Membro Fundador, o selo da página `/planos`
+  passa de «Cancela quando quiser» para «Sem renovação automática», que é o que as condições comerciais dizem: a
+  subscrição Pro é anual, paga por transferência, e não é renovada nem cobrada automaticamente.
+
+## [0.266.1] — 2026-12-14
+
+> **Escolher medidas sem a página saltar.** Sem migrações e sem alterações ao esquema de exportação (v51).
+
+### Corrigido
+
+- **Estratégias e Medidas, na turma e no acompanhamento:** escolher uma medida fazia a página saltar para «Raciocínio
+  pedagógico». A opção fica agora onde estava, com o rato, o toque ou o teclado, e podem escolher-se várias seguidas.
+- **«Selecionadas»**, que cresce por cima da lista a cada escolha, deixa de a empurrar. O mesmo ao remover uma medida e
+  nos atalhos «Adaptações mais usadas».
+
 ## [0.266.0] — 2026-12-14
 
 > **Exceções à aplicação das adaptações**, opcionais. Migração
@@ -193,6 +328,7 @@ O bloco não aparece no Mapa de Medidas, na Pauta, no pacote de reunião nem na 
   na contagem (as suas páginas já não abriam).
 - Exportação pessoal **v49**: os pedidos diretos levam o momento. A ligação ao aluno, à medida e ao elemento não
   viaja.
+
 ## [0.259.0] — 2026-12-13
 
 > **Colaboração entre contas pessoais: pronta a ligar.** Ficam cumpridas as condições de ativação
@@ -1618,6 +1754,7 @@ O bloco não aparece no Mapa de Medidas, na Pauta, no pacote de reunião nem na 
   singular nos cartões das turmas; espaço em falta na legenda da Pauta («…na escala Escala 1 a 5»); a Pauta
   não falha quando o perfil não tem modo de arredondamento; alvos tocáveis de 44px em ecrãs estreitos nas
   ligações novas.
+
 ## [0.220.0] — 2026-12-08
 
 > **Perfis de avaliação: histórico de versões legível, comparação, duplicação e descarte.** Sem migrações; o
@@ -2102,6 +2239,7 @@ Encontrado na validação no browser da candidata.
   é lido por versões anteriores da aplicação.
 - Reverter a migração recusa-se, sem alterar nada, enquanto existir uma pauta de
   intervalo.
+
 ## [0.212.0] — 2026-12-06
 
 > **Consolidação histórica da avaliação, conclusão da E08 (parte C): comparar
@@ -2170,6 +2308,7 @@ Encontrado na validação no browser da candidata.
   v27 não é lido por versões anteriores da aplicação.
 - Reverter a migração recusa-se, sem alterar nada, enquanto existir um momento
   com avaliação contínua guardada.
+
 ## [0.210.1] — 2026-12-05
 
 > **Backup e restauro: quatro limitações verificadas e resolvidas.** Uma
@@ -5291,6 +5430,7 @@ Encontrado na validação no browser da candidata.
 - **Os eventos e migrações anteriores não são reatribuídos:** ficam como estão.
 - Migration nova: `2026_11_20_000100_add_on_behalf_of_user_id_to_class_profile_migrations_table`
   (reversível).
+
 ## [0.165.1] — 2026-10-14
 
 > **Correção.** Numa turma avaliada em «Percentagem (0 a 100)», os seletores
@@ -7017,6 +7157,7 @@ não a transportam.
   manual, a coluna ignorada e a recusa por linha sem classificação. Até aqui
   cada pedido era testado sozinho, com uma carga escrita à mão pelo meio: era
   precisamente aí que o defeito cabia.
+
 ## [0.152.2] — 2026-09-21
 
 A hipótese de trabalho da 0.152.1 confirmou-se: a tabela real de uma escola
@@ -8119,6 +8260,7 @@ Sem migrations. Termos, Política de Privacidade e DPA sem alteração.
   [docs/roster-import.md](docs/roster-import.md) — os três passos, as regras de
   correspondência, e o que acontece ao remover um aluno. Não confundir com
   `docs/data-import.md`, que é o restauro de um backup da organização.
+
 ## [0.139.1] — 2026-09-09
 
 ### Corrigido
@@ -9553,6 +9695,7 @@ pesquisa competitiva (Additio, iDoceo) e um mockup aprovado visualmente.
 
 Implementação do sistema fica para fatias próprias — este commit é só a
 fonte de verdade.
+
 ## [0.123.0] — 2026-09-04
 
 ### Adicionado
@@ -10070,6 +10213,7 @@ preservado no registo de atividade. Ver [ADR-0014](docs/adr/0014-technical-suppo
   autorizado, as finalidades enumeradas, sem depender de pedido prévio, e
   sempre identificado como tal no registo de atividade — nunca como uma ação
   do professor. Versão `2026-09-03` nos três; sem reaceitação forçada.
+
 ## [0.113.0] — 2026-09-03
 
 Quem reporta um problema pode ditá-lo em vez de o escrever — e sabe, antes de
@@ -10466,6 +10610,7 @@ para outro lado, e era justamente essa a informação que se perdia no caminho.
 Primeira fatia do reporte de issues. Sem esquema novo, sem anexos, sem captura
 de ecrã e sem qualquer destinatário externo — essas fatias trazem trabalho legal
 próprio e não entram à boleia desta.
+
 ## [0.105.8] — 2026-09-01
 
 O processo de release passa a garantir que o bundle de SSR que viaja é o do
@@ -10608,7 +10753,6 @@ em `records/Show.vue`.
   manipulador de evento (clique, submissão) — auditados
   `academic-years/ExceptionsManager.vue`, `config-sharing/Export.vue` e
   `landing/LandingVoucher.vue`, todos já disparados só por interacção.
-
 
 ## [0.105.3] — 2026-09-01
 
@@ -10948,6 +11092,7 @@ nenhuma migração corre. O que muda é de onde o ecrã lê aquilo que mostra.
 - Uma sentinela estreita no lado Vue vigia «O(A) professor(a)». Não duplica a
   sentinela documental: vigia a única cadeia que sobreviveu à sua própria
   remoção do documento por não haver, deste lado, nenhum teste a olhar.
+
 ## [0.103.0] — 2026-08-31
 
 O relatório dizia a coisa certa e escrevia-a como um programa. «Foram registadas
@@ -12214,6 +12359,7 @@ fotografia, e a redução de 17 para ~10 secções.
 - `LandingSection.vue`: `tinted` deixa de pintar; `warm` passa a `blue-50/60`.
 - `LandingBenefits.vue`: faixa navy → azul-claro em tema claro.
 - Cores do cartão Fundador e dos botões de Planos/CTA final ainda navy/creme — próximo passo.
+
 ## [0.91.0] — 2026-08-30
 
 A aplicação passa a saber distinguir uma conta real de uma conta de ensaio. Até
@@ -13521,6 +13667,7 @@ Auditoria de fecho do rebranding, fora da landing. A landing não foi tocada.
 - **Os identificadores internos ficam todos.** `config/lapis.php` e as chaves que lê, os nomes das variáveis `LAPIS_*`, os comandos artisan `lapis:*`, `DB_DATABASE=lapis`, `lapis_testing`, `LapisGridContract`/`LapisGridDeclaration`, os nomes definidos `LAPIS_GRID` / `LAPIS_ITEM_*` dentro dos ficheiros Excel, `backup-lapis.json` (nome de entrada dentro do ZIP, lido de volta por `ReadBackupUpload`), as versões de prompt `lapis-rewrite/1` e `lapis-intervention-suggestion/2` (persistidas em `prompt_version`, onde são registo de auditoria), e os prefixos `tempnam()`. Nenhum deles chega ao utilizador; renomear qualquer um é uma migração, não um rebranding.
 
 - **Dois fixtures de teste continuam a dizer `product.name = "LAPIS"`**, agora com o motivo escrito por cima: representam um pacote exportado ANTES do rebranding, que é o que existe no disco de quem já exportou. O campo é informativo e nunca validado, e mantê-los assim afirma que um pacote antigo continua a importar.
+
 ## [0.79.1] — 2026-08-27
 
 ### Changed
@@ -14455,6 +14602,7 @@ Release consolidada: reúne tudo o que foi concluído e testado desde a v0.45.9 
 - **Limitação documentada: identidade global de `ulid`.** `classes.ulid`, `students.ulid` e `enrollments.ulid` são únicos em toda a base de dados, não por organização — restaurar para uma organização diferente da de origem só cria registos novos se a origem já não os tiver. O plano de importação deteta isto na pré-visualização (classificando a linha como inválida, com uma mensagem explícita) em vez de deixar a escrita falhar com um erro SQL bruto.
 - `php artisan data-imports:prune`, agendado de hora a hora, fecha restauros por confirmar passado o prazo de expiração e limpa o ficheiro carregado e quaisquer ficheiros órfãos — nunca os dados já restaurados.
 - `GenerateDataExport` passa a `schema_version = 3`: cada linha de `enrollments` no backup transporta agora `enrolled_on`, `left_on` e `class_number`, o mínimo necessário para recriar uma inscrição sem inventar uma data. Backups `schema_version = 2` já emitidos continuam legíveis; linhas que precisariam de `enrolled_on` para serem criadas ficam marcadas como não suportadas em vez de inventarem a data em falta.
+
 ## [0.43.0] — 2026-08-21
 
 ### Added

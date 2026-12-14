@@ -35,6 +35,8 @@ export type Props = {
     student: { ulid: string | null; identification: string | null; href?: string | null };
     /** Porque está só de leitura (acompanhamento terminado; adenda C1). */
     readOnlyNote?: string | null;
+    /** De que dia são os dados e, com escolha, que é parcial — como no PDF e no Word. */
+    notices?: string[];
     sections: SynthesisSection[];
     can: { update: boolean; finalize: boolean; delete: boolean; derive: boolean; export: boolean };
     area?: { organization: boolean };
@@ -186,6 +188,10 @@ function paragraphs(body: string | null): string[] {
             <Link v-if="synthesis.based_on" :href="`/acompanhamento/sinteses/${synthesis.based_on.ulid}`" class="inline-flex min-h-11 items-center text-xs underline underline-offset-4">
                 Criada a partir de «{{ synthesis.based_on.title }}»
             </Link>
+        </div>
+
+        <div v-if="(notices ?? []).length > 0" class="space-y-0.5 text-xs text-muted-foreground" data-testid="synthesis-notices">
+            <p v-for="notice in notices" :key="notice">{{ notice }}</p>
         </div>
 
         <p v-if="readOnlyNote" class="rounded-md border border-border bg-muted/50 p-3 text-sm" role="status" data-testid="synthesis-read-only">

@@ -199,8 +199,11 @@ class PrepareAcademicYearTest extends TestCase
         $colleague = User::factory()->create();
         $this->teacher->personalOrganization()->members()->attach($colleague, ['joined_at' => now()]);
 
+        // A página mostra-se pelo que a pessoa pode fazer: sem a gestão dos perfis, o bloco dos
+        // perfis não existe (os outros blocos, se os tiver, sim), e pedir perfis é recusado.
         $this->actingAs($colleague)->withSession(['organization_id' => $this->teacher->personalOrganization()->id])
-            ->get("/academic-years/{$this->target->ulid}/prepare")->assertForbidden();
+            ->get("/academic-years/{$this->target->ulid}/prepare")->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('can.profiles', false)->where('groups', []));
         $this->actingAs($colleague)->withSession(['organization_id' => $this->teacher->personalOrganization()->id])
             ->post("/academic-years/{$this->target->ulid}/prepare", ['profiles' => [$source->ulid]])->assertForbidden();
 

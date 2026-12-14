@@ -30,7 +30,8 @@ type CatalogueRow = {
 };
 
 type ContextPayload = {
-    periods: { id: number; label: string }[];
+    /** `consolidated`: o final consolidado em vigor desse período, quando existe. */
+    periods: { id: number; label: string; consolidated?: { reference_date: string; href: string } | null }[];
     enrollments: { id: number; class_number: number | null; name: string }[];
     interimAssessments: { id: number; name: string; reference_date: string }[];
 };
@@ -104,6 +105,8 @@ const form = useForm({
     // §50: the logo is an explicit decision about this document, never a
     // consequence of the school having uploaded one.
     show_logo: false,
+    // EE21: as notas das exceções à aplicação só entram por escolha expressa.
+    exception_notes: false,
     // §17: pre-selected, so the common case needs no choice.
     template: props.preferredTemplate ?? '',
     // Registos only.
@@ -235,6 +238,11 @@ function toggleSection(key: string, available: boolean) {
         form.sections.splice(index, 1);
     }
 }
+
+// Um relatório lê a situação atual; a Pauta consolidada guarda a do dia em que o foi. Só informa.
+const consolidated = computed(() =>
+    isHandover.value || form.interim_assessment_id !== null ? null : (context.value.periods.find((row) => row.id === form.academic_period_id)?.consolidated ?? null),
+);
 
 const chosenTemplate = computed(() => props.templates.find((row) => row.ulid === form.template) ?? null);
 
@@ -371,6 +379,11 @@ function submit() {
                             {{ period.label }}
                         </option>
                     </select>
+                    <p v-if="consolidated" class="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs" role="status" data-testid="report-consolidated">
+                        Este período tem um momento consolidado a {{ consolidated.reference_date.split('-').reverse().join('/') }}. Um relatório com a situação atual pode
+                        apresentar números diferentes.
+                        <a :href="consolidated.href" target="_blank" rel="noopener" class="inline-flex min-h-11 items-center text-primary underline underline-offset-4 sm:min-h-0">Ver o momento (abre noutro separador)</a>
+                    </p>
                     <p v-if="isHandover" class="text-xs text-muted-foreground">
                         Um período que ainda decorre lê-se até hoje. Em alternativa, indique as duas datas abaixo.
                     </p>
@@ -581,6 +594,16 @@ function submit() {
                         </span>
                     </label>
                 </div>
+
+                <label v-if="form.sections.includes('student_measures')" class="block rounded-lg border border-border p-3 text-sm" data-testid="report-exception-notes">
+                    <span class="flex items-center gap-2 font-medium">
+                        <input v-model="form.exception_notes" type="checkbox" class="size-4" />
+                        Incluir as notas das exceções à aplicação de adaptações
+                    </span>
+                    <span class="mt-1 block text-xs text-muted-foreground">
+                        Sem isto, entra só o facto: o elemento de avaliação, a data e o que aconteceu.
+                    </span>
+                </label>
 
                 <!-- §50: offered only where there is a logo to put on it, so a
                      school that never uploaded one is not asked about it. -->

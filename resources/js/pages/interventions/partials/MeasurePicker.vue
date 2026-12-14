@@ -19,6 +19,10 @@
  * por cima. O anel de foco é desenhado no card através de
  * `has-[:focus-visible]`, por isso navegar por Tab vê-se.
  *
+ * A `<label>` TEM DE SER `relative`. O input escondido é `position: absolute`:
+ * sem ascendente posicionado dentro da lista, não rola com ela, fica centenas
+ * de píxeis abaixo do card, e o foco ao clicar faz a página saltar até lá.
+ *
  * A COR NUNCA ESTÁ SOZINHA: o nível aparece sempre por extenso na pastilha,
  * a família tem ícone E texto, e o estado selecionado tem um ✓ além da
  * moldura.
@@ -195,7 +199,7 @@ function toggle(type: PresentedType): void {
                     <ul class="grid gap-1.5 sm:grid-cols-2">
                         <li v-for="type in subgroup.types" :key="type.value">
                             <label
-                                class="flex h-full min-h-11 cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50"
+                                class="relative flex h-full min-h-11 cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-50"
                                 :class="isSelected(type.value) ? 'border-primary bg-primary/5' : 'border-border hover:bg-muted/40'"
                             >
                                 <input

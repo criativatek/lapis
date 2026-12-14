@@ -43,7 +43,7 @@ const lead = computed(() =>
 const chips = computed(() =>
     props.founder.open
         ? ['Sem cartão', 'Sem pagamento mensal', 'Membro Fundador até 250']
-        : ['Sem cartão', 'Sem pagamento mensal', 'Cancela quando quiser'],
+        : ['Sem cartão', 'Sem pagamento mensal', 'Sem renovação automática'],
 );
 </script>
 

@@ -46,12 +46,12 @@ class CollaborationReportLookup extends Command
             }
 
             $this->table(['Campo', 'Valor'], [
-                ['Tipo', 'Convite ('.$invitation->channel->value.')'],
+                ['Tipo', 'Convite ('.($invitation->by_name ? 'pesquisa pelo nome' : $invitation->channel->value).')'],
                 ['Estado', $invitation->status->value],
                 ['Criado em', $invitation->created_at->toIso8601String()],
                 ['Válido até', $invitation->expires_at->toIso8601String()],
                 ['Quem convidou', $this->account($invitation->inviter)],
-                ['Quem aceitou', $this->account($invitation->invitee)],
+                [$invitation->by_name ? 'Quem foi convidado' : 'Quem aceitou', $this->account($invitation->invitee)],
             ]);
 
             return self::SUCCESS;

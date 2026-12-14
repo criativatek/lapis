@@ -16,6 +16,7 @@ import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import type { LinkedDirectRequest } from '@/lib/collaborationRequests';
 import { goalChoices, isCurricularAdaptation } from '@/lib/curricularAdaptation';
 import type { CurricularAdaptation, MeasureGoal } from '@/lib/curricularAdaptation';
+import { holdInPlace } from '@/lib/holdInPlace';
 import type { CatalogueType as InterventionType } from '@/lib/interventionPresentation';
 import { boundaryNotice, frameworkForDate, reconcileAcrossVersions } from '@/lib/legalFrameworkVersions';
 import type { FrameworkVersion } from '@/lib/legalFrameworkVersions';
@@ -1169,7 +1170,19 @@ const pickerSelection = computed<string[]>({
 });
 
 function removeSelectedType(value: string): void {
-    form.intervention_types = form.intervention_types.filter((type) => type !== value);
+    choose(form.intervention_types.filter((type) => type !== value));
+}
+
+/**
+ * Escolher muda a altura de «Selecionadas», que está por cima do catálogo: a
+ * opção em que se carregou fica onde estava, para escolher várias seguidas.
+ */
+const pickerBlock = ref<HTMLElement | null>(null);
+
+function choose(values: string[]): void {
+    void holdInPlace(pickerBlock.value, () => {
+        pickerSelection.value = values;
+    });
 }
 
 /**
@@ -1492,13 +1505,14 @@ function clearFilters(): void {
                     @remove="removeSelectedType"
                 />
 
-                <div class="space-y-2 border-t border-border pt-3">
+                <div ref="pickerBlock" class="space-y-2 border-t border-border pt-3">
                     <h3 class="text-sm font-medium">
                         {{ editingUlid ? 'Trocar por outra' : 'Adicionar estratégia ou medida' }}
                     </h3>
 
                     <MeasurePicker
-                        v-model="pickerSelection"
+                        :model-value="pickerSelection"
+                        @update:model-value="choose"
                         :types="chooserTypes"
                         :multiple="!editingUlid"
                         :max="editingUlid ? undefined : 10"

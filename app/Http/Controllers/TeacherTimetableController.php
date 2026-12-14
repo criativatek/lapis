@@ -90,6 +90,9 @@ class TeacherTimetableController extends Controller implements HasMiddleware
             $schoolClasses->modelKeys(),
         );
 
+        // As turmas em que só observa: vê-se o horário, e o servidor recusa qualquer alteração.
+        $writable = array_fill_keys(SchoolClass::query()->writtenBy($teacher)->pluck('id')->all(), true);
+
         $timezone = $this->currentOrganization->get()->timezone;
         $today = CarbonImmutable::now($timezone)->startOfDay();
 
@@ -151,6 +154,7 @@ class TeacherTimetableController extends Controller implements HasMiddleware
                     'ulid' => $slot->schoolClass->ulid,
                     'label' => $slot->schoolClass->label,
                     'identity_tone' => $tones[$slot->schoolClass->id] ?? null,
+                    'can_update' => isset($writable[$slot->schoolClass->id]),
                 ],
                 'subject' => $slot->schoolClass->subject->name,
             ])
@@ -169,6 +173,7 @@ class TeacherTimetableController extends Controller implements HasMiddleware
                 'label' => $schoolClass->label,
                 'subject' => $schoolClass->subject->name,
                 'identity_tone' => $tones[$schoolClass->id] ?? null,
+                'can_update' => isset($writable[$schoolClass->id]),
             ])
             ->values();
 

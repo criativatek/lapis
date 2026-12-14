@@ -37,8 +37,8 @@ use Illuminate\Support\Collection;
  */
 final class StudentGoalReader
 {
-    /** Quantas observações recentes cada objetivo mostra na ficha do aluno. */
-    public const RECENT_OBSERVATIONS = 5;
+    /** Cada objetivo mostra na ficha do aluno só a ÚLTIMA observação; as outras leem-se na sua página. */
+    public const RECENT_OBSERVATIONS = 1;
 
     /** O máximo de objetivos que a lista «Objetivos» mostra de uma vez. */
     public const MAX_ROWS = 200;
@@ -103,6 +103,43 @@ final class StudentGoalReader
         $goal->loadExists('continuations');
 
         return $this->present($goal, $viewer, null);
+    }
+
+    /**
+     * «AO LONGO DO TEMPO» (EE11): o objetivo ANTERIOR, de que este é a continuação (§10.19), com
+     * as três leituras de cada observação. Só quando quem lê já lê os DOIS por inteiro
+     * (`readsInFull`): a vista não abre nada. Nulo em qualquer outro caso, sem dizer porquê. Sem
+     * notas nem autores — leem-se na página desse objetivo. Só o imediatamente anterior: três
+     * consultas, seja qual for a história.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function previousInTime(StudentGoal $goal, User $viewer): ?array
+    {
+        if ($goal->continued_from_goal_id === null || ! $this->readsInFull($goal, $viewer)) {
+            return null;
+        }
+
+        $previous = $goal->continuedFrom()
+            ->where('student_id', $goal->student_id)
+            ->with(['accompaniment', 'observations' => fn ($query) => $query->orderBy('observed_on')->orderBy('id')])
+            ->first();
+
+        if ($previous === null || ! $this->readsInFull($previous, $viewer)) {
+            return null;
+        }
+
+        return [
+            'indicator' => $this->indicator($previous),
+            'observations' => $previous->observations
+                ->map(fn (StudentGoalObservation $observation): array => [
+                    'ulid' => $observation->ulid,
+                    'observed_on' => $observation->observed_on->toDateString(),
+                    ...$this->readings($previous, $observation),
+                ])
+                ->values()
+                ->all(),
+        ];
     }
 
     /**
@@ -346,9 +383,7 @@ final class StudentGoalReader
     {
         $active = $goal->isActive();
         $own = (int) $goal->created_by === (int) $viewer->getKey();
-        // Por inteiro: um objetivo ativo (quem acompanha hoje lê-o todo), ou a história
-        // que o próprio escreveu. A história de outro autor lê-se como a dos acompanhamentos.
-        $full = $active || $own;
+        $full = $this->readsInFull($goal, $viewer);
         $shared = $goal->share_with_class_teachers;
         $today = Accompaniment::tenantToday()->toDateString();
 
@@ -369,13 +404,7 @@ final class StudentGoalReader
             'to_review' => GoalTransition::toReview($goal, $goal->accompaniment, (bool) $goal->getAttribute('continuations_exists')),
             'shared' => $shared,
             'author' => $own ? (string) __('Você') : ($goal->author->name ?? ''),
-            'indicator' => [
-                'type' => $goal->indicator_type->value,
-                'label' => $goal->indicator_type->label(),
-                'unit' => $goal->indicator_unit,
-                'target' => $goal->indicator_target === null ? null : $this->number($goal->indicator_target),
-                'target_label' => $goal->indicator_target === null ? null : $this->valueLabel($goal->indicator_type, $goal->indicator_target, $goal->indicator_unit),
-            ],
+            'indicator' => $this->indicator($goal),
             'observations_count' => $goal->observations->count(),
         ];
 
@@ -446,6 +475,23 @@ final class StudentGoalReader
         return [
             'ulid' => $observation->ulid,
             'observed_on' => $observation->observed_on->toDateString(),
+            ...$this->readings($goal, $observation),
+            'note' => $observation->note,
+            'author' => $own ? (string) __('Você') : ($observation->author->name ?? ''),
+            'is_own' => $own,
+            'can_remove' => $own && $active,
+            'session_on' => $observation->session?->occurs_on->toDateString(),
+        ];
+    }
+
+    /**
+     * As três leituras de uma observação, SEPARADAS: o indicador, a autonomia, o desempenho.
+     *
+     * @return array<string, string|null>
+     */
+    private function readings(StudentGoal $goal, StudentGoalObservation $observation): array
+    {
+        return [
             'value' => $observation->value === null ? null : $this->number($observation->value),
             'value_label' => $observation->value === null ? null : $this->valueLabel($goal->indicator_type, $observation->value, $goal->indicator_unit),
             'scale_level' => $observation->scale_level?->value,
@@ -454,12 +500,30 @@ final class StudentGoalReader
             'autonomy_label' => $observation->autonomy_level?->label(),
             'performance' => $observation->performance?->value,
             'performance_label' => $observation->performance?->label(),
-            'note' => $observation->note,
-            'author' => $own ? (string) __('Você') : ($observation->author->name ?? ''),
-            'is_own' => $own,
-            'can_remove' => $own && $active,
-            'session_on' => $observation->session?->occurs_on->toDateString(),
         ];
+    }
+
+    /**
+     * @return array<string, string|null>
+     */
+    private function indicator(StudentGoal $goal): array
+    {
+        return [
+            'type' => $goal->indicator_type->value,
+            'label' => $goal->indicator_type->label(),
+            'unit' => $goal->indicator_unit,
+            'target' => $goal->indicator_target === null ? null : $this->number($goal->indicator_target),
+            'target_label' => $goal->indicator_target === null ? null : $this->valueLabel($goal->indicator_type, $goal->indicator_target, $goal->indicator_unit),
+        ];
+    }
+
+    /**
+     * Por inteiro: um objetivo ativo (quem acompanha hoje lê-o todo), ou a história que o
+     * próprio escreveu. A história de outro autor lê-se como a dos acompanhamentos.
+     */
+    private function readsInFull(StudentGoal $goal, User $viewer): bool
+    {
+        return $goal->isActive() || (int) $goal->created_by === (int) $viewer->getKey();
     }
 
     /**

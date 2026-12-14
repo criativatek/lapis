@@ -287,6 +287,9 @@ class AdaptationExceptionTest extends ClassAccessTestCase
             'Services/Interventions/AdaptationExceptions.php',
             'Services/Interventions/ElementAdaptations.php',
             'Services/Interventions/SinceMeasureStarted.php',
+            // EE21: os dois documentos que levam o facto, do autor que leciona a turma.
+            'Services/Reporting/Source/AccompanimentSynthesisSource.php',
+            'Services/Reporting/Source/StudentReportSource.php',
             'Support/Import/Backup/BackupSchemaCompatibility.php',
         ], $readers);
     }

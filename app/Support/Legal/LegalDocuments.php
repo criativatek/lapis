@@ -69,7 +69,7 @@ class LegalDocuments
 
     /**
      * A data de entrada em vigor dos Termos: a escrita à mão (`terms_effective_from`) ou, se for posterior, a da
-     * versão das condições comerciais (0.216.0) ou a da colaboração entre contas (0.259.0), quando já estão em vigor. O texto novo nunca aparece com a data
+     * versão das condições comerciais (0.216.0), a da colaboração entre contas (0.259.0) ou a da pesquisa de colegas pelo nome (0.271.0), quando já estão em vigor. O texto novo nunca aparece com a data
      * antiga, e uma conta criada depois da data regista a versão nova (`CreateNewUser`, `IssueConsent`).
      */
     public static function termsEffectiveFrom(): string
@@ -78,6 +78,7 @@ class LegalDocuments
             (string) config('lapis.legal.terms_effective_from'),
             PrivacyVersion::commercialTermsAt()?->toDateString() ?? '',
             PrivacyVersion::personalCollaborationAt()?->toDateString() ?? '',
+            PrivacyVersion::colleagueSearchAt()?->toDateString() ?? '',
         );
     }
 
@@ -251,6 +252,10 @@ class LegalDocuments
         return [
             'Um utilizador pode convidar outro utilizador do Lapispro a colaborar e, se o convite for aceite, os dois podem trocar pedidos de colaboração — pedidos, respostas e compromissos —, cada um a partir da sua conta pessoal. A relação existe só por iniciativa de ambos: de quem convida e de quem aceita. Nenhum dos dois passa a ter acesso às turmas, aos alunos, aos registos ou a qualquer outro conteúdo da conta do outro.',
             'Convites: para convidar, indica o endereço de email da outra pessoa e, se quiser, uma linha curta de apresentação, ou cria um código que entrega por uma via sua. O endereço é guardado cifrado enquanto o convite aguarda resposta e apagado quando deixa de ser necessário; para fazer cumprir o intervalo antes de se repetir um convite ao mesmo endereço, fica apenas uma representação irreversível dele. A aplicação não diz a quem convida se o endereço corresponde a uma conta.',
+            ...(PrivacyVersion::describesColleagueSearch() ? [
+                'Pesquisa pelo nome: pode permitir que outros professores com conta no Lapispro o encontrem pelo nome, para o convidarem a colaborar. Está desligada, a não ser que a ligue. Enquanto estiver ligada, um utilizador que possa enviar convites e procure pelo seu nome vê o nome da sua conta e, se a escrever, uma informação profissional curta, para o distinguir de quem tenha um nome igual — nunca o seu endereço de email, contactos, nem qualquer dado das suas turmas ou dos seus alunos. Pode desligá-la quando quiser, e deixa de aparecer de imediato; quem tiver bloqueado também não o encontra. Um convite feito a partir da pesquisa depende da sua aceitação, como qualquer outro, e não mostra o seu endereço a quem convida.',
+                'O que se guarda da pesquisa pelo nome: a sua preferência e a informação profissional que escrever, até a alterar, a apagar ou encerrar a conta; e, num convite feito a partir da pesquisa, a conta a que se dirige, pelos prazos dos restantes convites. Não guardamos os nomes procurados nem quem foi encontrado: contamos apenas quantas pesquisas faz cada conta, para as limitar, e registamos quando o limite diário é atingido e quando liga ou desliga a preferência.',
+            ] : []),
             'Dados de alunos num pedido: um pedido não tem de ser sobre um aluno. Quando é, pode conter uma identificação mínima do aluno, opcional, escrita por quem pede — a aplicação propõe as iniciais e a turma, que quem pede pode alterar, reduzir ou retirar —, e o texto do pedido: a finalidade, as observações e as estratégias já tentadas. É quem pede que escolhe o que escreve e o que envia, e quem responde que escolhe o que escreve na resposta. Nenhuma ficha, turma, classificação, registo ou ficheiro de qualquer das contas é transmitido.',
             'Quem responde pelos dados comunicados: cada profissional é responsável pelos dados que comunica num pedido ou numa resposta e pela legitimidade dessa comunicação, nos termos das regras e instruções da organização escolar no âmbito da qual intervém, que, enquanto responsável pelo tratamento dos dados dos alunos, define as condições em que podem ser comunicados. Deve comunicar apenas os dados necessários, e apenas a profissionais autorizados a intervir no percurso educativo do aluno.',
             'O nosso papel: a '.self::entity().' guarda o pedido e transmite-o entre as duas contas, por conta de quem o utiliza, aplicando minimização, isolamento e cifra: o texto dos pedidos e das respostas é guardado cifrado, fora da organização de cada um, e a aplicação só o mostra às duas partes. Quem recebe lê apenas o que lhe foi enviado. A aplicação não o mostra a mais ninguém — nem à administração de uma escola, nem à nossa equipa durante um acesso técnico a uma conta — e este conteúdo não é usado em funcionalidades de inteligência artificial, em pesquisas nem em emails.',
@@ -415,6 +420,7 @@ class LegalDocuments
                         'O Lapispro permite que dois utilizadores, cada um a partir da sua conta pessoal, troquem pedidos de colaboração depois de um convite aceite. Destina-se à articulação entre profissionais legitimados a intervir no percurso educativo dos alunos, e não exige a adesão da escola ao Lapispro. O que cada conta pode fazer — convidar, iniciar, receber e responder — depende do plano da sua conta pessoal.',
                         'Ao utilizá-la, é responsável pelos dados que comunica e pela legitimidade dessa comunicação, nos termos das regras e instruções da organização escolar no âmbito da qual intervém. Comunique apenas os dados necessários, e apenas a profissionais autorizados a intervir no percurso do aluno.',
                         'Não deve usar esta funcionalidade para enviar convites ou pedidos não solicitados, repetidos ou alheios à atividade profissional, nem para obter dados a que não tenha direito.',
+                        ...(PrivacyVersion::describesColleagueSearch() ? ['Outros professores com conta só o podem encontrar pelo nome se o permitir, nas preferências da colaboração; pode deixar de o permitir quando quiser. A pesquisa serve apenas para convidar colegas com quem pretende colaborar: não deve ser usada para reunir, copiar ou divulgar nomes ou informação profissional de outras pessoas.'] : []),
                         'Pode terminar uma relação ou bloquear outra pessoa a qualquer momento, e denunciar uma utilização abusiva a partir da página do convite ou do pedido. Uma utilização contrária a estes Termos pode levar-nos a limitar o acesso da conta responsável a esta funcionalidade ou ao serviço.',
                         'O que é guardado, quem o lê, o que acontece no encerramento de uma conta e os prazos de conservação estão descritos na secção «Colaboração entre contas» da Política de Privacidade.',
                     ],
