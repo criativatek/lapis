@@ -38,7 +38,7 @@ const showsWord = computed(() => !props.title.toLowerCase().startsWith(style.val
 <template>
     <button
         type="button"
-        class="flex h-full w-full flex-col items-start gap-0.5 overflow-hidden border-l-4 p-1.5 text-left text-xs outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+        class="flex h-full w-full flex-col items-start overflow-hidden border-l-4 px-1.5 py-1 text-left text-xs outline-none hover:brightness-95 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         :class="[style.classes, conflict ? 'ring-2 ring-amber-400 ring-inset' : '']"
         :title="`${startsAt}–${endsAt} · ${title}${detail ? ` · ${detail}` : ''}`"
         :data-kind="kind"
@@ -46,12 +46,12 @@ const showsWord = computed(() => !props.title.toLowerCase().startsWith(style.val
         data-testid="week-entry"
         @click="$emit('select')"
     >
-        <span class="flex w-full items-center gap-1 font-medium tabular-nums">
+        <span class="flex w-full items-center gap-1 font-medium whitespace-nowrap tabular-nums">
             <component :is="style.icon" class="size-3.5 shrink-0" aria-hidden="true" />
             {{ startsAt }}–{{ endsAt }}
             <TriangleAlert v-if="conflict" class="ml-auto size-3.5 shrink-0 text-amber-700 dark:text-amber-300" aria-hidden="true" />
         </span>
-        <span class="w-full text-sm leading-tight font-medium wrap-anywhere"><span v-if="showsWord" class="sr-only">{{ style.word }}: </span>{{ title }}</span>
+        <span class="w-full text-sm leading-4.5 font-medium wrap-anywhere"><span v-if="showsWord" class="sr-only">{{ style.word }}: </span>{{ title }}</span>
         <span v-if="detail" class="w-full text-muted-foreground wrap-anywhere">{{ detail }}</span>
         <span v-if="conflict" class="sr-only">Sobrepõe-se a outra marcação.</span>
         <span v-else-if="expected" class="text-muted-foreground">Coincide com a aula (esperado)</span>

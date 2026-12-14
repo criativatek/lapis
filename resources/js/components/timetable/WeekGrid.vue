@@ -1,5 +1,5 @@
 <script setup lang="ts" generic="T extends GridBlock">
-import { ChevronLeft, ChevronRight, Plus } from '@lucide/vue';
+import { Plus } from '@lucide/vue';
 import { useMediaQuery } from '@vueuse/core';
 import { computed, nextTick, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
@@ -38,7 +38,8 @@ const emit = defineEmits<{ free: [cell: FreeCell] }>();
 
 defineSlots<{ item(props: { item: T; day: GridDay<T> }): unknown }>();
 
-const PX_WIDE = 72;
+/** Um tempo de 50 minutos mostra as três linhas do bloco por inteiro. */
+const PX_WIDE = 80;
 /** Meia hora, a célula mais curta, dá 44 px já com a folga entre células. */
 const PX_NARROW = 92;
 
@@ -214,16 +215,6 @@ function choose(cell: FreeCell): void {
 
         <!-- TELEMÓVEL: um dia de cada vez. -->
         <nav v-if="!wide" class="flex items-center gap-1" aria-label="Dia da semana" data-testid="day-picker">
-            <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                class="size-11 shrink-0"
-                aria-label="Dia anterior"
-                :disabled="selectedDay?.weekday === shownDays[0]?.weekday"
-                @click="stepDay(-1)"
-                ><ChevronLeft class="size-4" aria-hidden="true"
-            /></Button>
             <div class="flex min-w-0 flex-1 justify-between gap-1">
                 <button
                     v-for="day in shownDays"
@@ -239,16 +230,6 @@ function choose(cell: FreeCell): void {
                     <span aria-hidden="true" class="size-1 rounded-full" :class="day.items.length > 0 ? 'bg-current' : ''"></span>
                 </button>
             </div>
-            <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                class="size-11 shrink-0"
-                aria-label="Dia seguinte"
-                :disabled="selectedDay?.weekday === shownDays[shownDays.length - 1]?.weekday"
-                @click="stepDay(1)"
-                ><ChevronRight class="size-4" aria-hidden="true"
-            /></Button>
         </nav>
 
         <div

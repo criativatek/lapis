@@ -141,7 +141,7 @@ final class OwnSupportSchedule
             ]);
 
         $lessons = ! $this->entitlements->canRead('lessons') ? collect() : RecurringLessonSlot::query()
-            ->whereHas('schoolClass', fn ($classes) => $classes->writtenBy($user))
+            ->whereIn('class_id', SchoolClass::query()->writtenBy($user)->select('id'))
             ->with(['schoolClass.subject'])
             ->orderBy('day_of_week')
             ->orderBy('starts_at')

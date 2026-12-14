@@ -663,7 +663,7 @@ function badgeOf(ulid: string): string {
         >
             <template #item="{ item, day }">
                 <TimetableBlock
-                    class="h-full gap-0.5! overflow-hidden p-1.5!"
+                    class="h-full gap-0! overflow-hidden px-1.5! py-0.5! [&>*]:leading-4! [&>time]:text-xs! [&>time]:whitespace-nowrap"
                     :title="describe(item)"
                     :lesson-slot="slotOf(item)"
                     :activity="activityOf(item)"
