@@ -286,6 +286,14 @@ uma coluna dessa questão.
   avaliação contínua e se conta para o acumulado.
 - **`class_profile_migrations`**: o registo de cada mudança de versão numa turma
   (origem, destino, impacto previsto, motivo, quem confirmou).
+- **`class_domain_reassociations`**: o registo de cada reassociação dos elementos
+  de avaliação de uma turma aos domínios da versão atual do perfil (decisão 9.6).
+  Guarda a versão em vigor, o mapeamento domínio de origem → domínio de destino, o
+  estado exato das alocações tocadas antes e depois (`allocations_before` e
+  `allocations_after`, por pergunta), o impacto nas propostas mostrado, o motivo,
+  quem confirmou e em nome de quem (acesso técnico). Imutável; não toca em
+  pontuações, cotações, momentos consolidados nem decisões. Fica fora do backup,
+  como `class_profile_migrations`.
 
 **Não existem** `profile_version_criteria`, `profile_version_instrument_types`
 nem `profile_version_coverage_rules`.

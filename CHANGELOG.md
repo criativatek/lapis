@@ -85,6 +85,49 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **Ensaio de fim de vida** como teste: exportação de cada parte, rotina dos convites com o relógio adiantado,
   encerramento e anonimização de uma das contas, e o que fica. Corrido também em MySQL 8.0.
 
+## [0.258.0] — 2026-12-14
+
+> **Fecho da E10 — associar os elementos de avaliação aos domínios do perfil atual.** Uma migração aditiva
+> (`2027_01_28_000100`) cria a tabela `class_domain_reassociations`, vazia, onde fica o registo de cada associação. Esta
+> tabela não entra no backup (como `class_profile_migrations`), e o esquema mantém-se na v48.
+
+### Adicionado
+
+- **«Associar elementos aos domínios do perfil»** na página da turma, quando há perguntas associadas a domínios fora do
+  cálculo atual (depois de mudar para um perfil de outra disciplina, ou para uma versão que retira domínios).
+  - Para cada domínio removido escolhe-se o domínio de destino do perfil atual (o homónimo vem sugerido) ou fica fora
+    do cálculo.
+  - «Ver impacto» mostra, por aluno, as propostas abertas antes e depois. As decisões confirmadas aparecem «mantida».
+  - A confirmação pede um motivo.
+  - Só as associações das perguntas mudam. Se uma pergunta já tinha o domínio de destino, as duas associações juntam-se
+    numa só e a soma continua 100 %, sem dupla contabilização.
+  - Pontuações, cotações, decisões confirmadas e momentos guardados não mudam, e só as propostas abertas são
+    recalculadas.
+  - O estado anterior e o novo de cada associação ficam registados, com o impacto mostrado, o motivo e a auditoria.
+  - Pode fazê-lo quem pode aplicar um perfil à turma.
+
+### Alterado
+
+- A pré-visualização da migração de perfil distingue os domínios **novos**, **alterados**, **removidos** e
+  **inalterados** (antes, um domínio só do perfil de destino aparecia como «alterado»). A comparação de versões e a
+  autoavaliação passam a dizer «removido» em vez de «retirado».
+- A tabela de impacto por aluno é a mesma na migração e na nova associação.
+- Um domínio fora do cálculo que veio de outro perfil diz de que perfil e versão veio («Matemática – 8.º Ano, versão 1»),
+  segundo a migração de perfil da turma. Sem esse registo (troca direta, sem classificações), fica «fora do cálculo
+  atual».
+
+### Corrigido
+
+- **Migração para um perfil em que a proposta deixa de ter valor:** uma proposta aberta deixa de ficar com o valor e a
+  versão do perfil anterior. Passa a ficar sem valor na versão nova, como a pré-visualização mostrava. Só acontece na
+  migração e na associação, e as decisões confirmadas não mudam.
+
+### Documentação
+
+- `docs/product-direction.md` §5.3 e §5.4: as questões já decididas (9.3 a 9.6, 3.4) remetem para essas decisões.
+- `docs/domain-model.md` (registo da associação) e `docs/backup-schema.md` (fora do backup).
+- Artigo de ajuda dos perfis.
+
 ## [0.257.0] — 2026-12-13
 
 > **Acabamentos das medidas e adaptações** (questões menores que ficaram da 0.255.0). Sem migrações; o esquema de

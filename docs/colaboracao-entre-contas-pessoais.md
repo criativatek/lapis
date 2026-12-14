@@ -388,7 +388,8 @@ Procedimento, no ambiente da instalação (produção incluída), **as duas chav
 1. `LAPIS_LEGAL_PERSONAL_COLLABORATION_DATE=AAAA-MM-DD` — a data a partir da qual os Termos, a Política e o Acordo
    descrevem a colaboração entre contas. Deve ser a do próprio dia da ativação (nunca posterior: a funcionalidade não
    se liga antes de os textos estarem em vigor). Vale nesse dia, sem anúncio prévio ([legal.md](legal.md),
-   «Colaboração entre contas»), e a faixa de aviso aparece a todos a partir daí.
+   «Colaboração entre contas»), e a faixa de aviso aparece a partir daí. **Limite:** a versão conta desde as 00:00 desse dia; quem tiver
+   fechado outra faixa no próprio dia, antes da ativação, não vê esta. Os textos, esses, valem para todos.
 2. `LAPIS_PERSONAL_COLLABORATION_ENABLED=true`.
 3. `php artisan config:cache`.
 

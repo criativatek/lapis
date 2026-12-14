@@ -286,8 +286,8 @@ final class PrivacyVersion
      * Política e o Acordo ficam exatamente como estavam. Independente de todas as outras datas.
      *
      * SEM ANÚNCIO COM ANTECEDÊNCIA, e de propósito: a versão descreve uma funcionalidade NOVA E FACULTATIVA, que só
-     * trata dados de quem a usa por iniciativa própria (um convite enviado e aceite). Nada muda, na data, para quem
-     * não a usa, e quem a usa encontra os textos e a faixa já em vigor desde o primeiro momento em que a pode usar
+     * trata dados quando um utilizador a usa por iniciativa própria. Nada muda, na data, para quem
+     * não a usa, e quem a usa encontra os textos já em vigor desde o primeiro momento em que a pode usar
      * — o aviso chega antes de qualquer tratamento que lhe diga respeito. A data define-se no mesmo momento em que
      * se liga a funcionalidade (docs/colaboracao-entre-contas-pessoais.md, secção 13).
      */

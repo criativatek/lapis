@@ -28,7 +28,7 @@ function mountWith(selfAssessment: Record<string, unknown> | undefined, comparis
                     domains_same: true,
                     weights_same: true,
                     rules_same: true,
-                    domains: [{ name: 'Oralidade', from_weight: '100', to_weight: '100', changed: false }],
+                    domains: [{ name: 'Oralidade', status: 'unchanged' as const, from_weight: '100', to_weight: '100', changed: false }],
                     ...comparison,
                 },
                 periods: [],
@@ -68,7 +68,7 @@ describe('ProfileMigration — Autoavaliação', () => {
         expect(text).toContain('Ficam ligadas aos critérios em que foram preenchidas: nada é apagado, convertido nem redistribuído.');
         expect(text).toContain('Depois de aplicar, pode iniciar uma nova autoavaliação com os critérios atuais na página Autoavaliação da turma.');
         expect(text).toContain('As respostas já dadas continuam na escala Percentagem (0 a 100).');
-        expect(text).toContain('Os domínios acrescentados só aparecem na nova autoavaliação; as respostas a domínios retirados ficam no histórico.');
+        expect(text).toContain('Os domínios novos só aparecem na nova autoavaliação; as respostas a domínios removidos ficam no histórico.');
     });
 
     it('kept without scale or domain changes leaves out the two extra sentences', () => {
@@ -76,7 +76,7 @@ describe('ProfileMigration — Autoavaliação', () => {
 
         expect(text).toContain('Já há 1 autoavaliação guardada (1.º Período).');
         expect(text).not.toContain('As respostas já dadas continuam na escala');
-        expect(text).not.toContain('Os domínios acrescentados');
+        expect(text).not.toContain('Os domínios novos');
     });
 
     it('unchanged', () => {

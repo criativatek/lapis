@@ -68,6 +68,7 @@ class SchoolClassHistory
         // Momentos de consolidação histórica: o cabeçalho que dá sentido às pautas guardadas.
         'assessment_moments' => 'momentos da avaliação',
         'class_profile_migrations' => 'migrações de perfil',
+        'class_domain_reassociations' => 'reassociações de domínios',
         'class_characterisations' => 'caracterização da turma',
         // A proveniência de uma importação confirmada. Bloqueia por ser o
         // registo de que aquilo entrou, de onde e por quem — apagá-la deixaria
