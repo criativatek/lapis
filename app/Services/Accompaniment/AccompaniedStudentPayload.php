@@ -57,7 +57,7 @@ class AccompaniedStudentPayload
             ],
             'own' => $this->ownBlock($own),
             'classes' => $enrollments->map(fn (Enrollment $enrollment): array => $this->classRow($enrollment, $taught))->values()->all(),
-            'measures' => $this->measures->forStudents([(int) $student->getKey()], $viewer)[(int) $student->getKey()] ?? [],
+            'measures' => $this->measures->forStudents([(int) $student->getKey()], $viewer, withConcretisation: true)[(int) $student->getKey()] ?? [],
             // O mapa de adaptações ao processo de avaliação (incremento F): as da turma e as
             // do acompanhamento, pela mesma fonte do aviso (AssessmentAdaptations).
             'assessmentAdaptations' => $this->adaptations->forStudent($student),

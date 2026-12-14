@@ -17,6 +17,27 @@ const adaptations = {
         { number: null, name: 'Rui Pires', adaptations: ['Realização da prova em sala à parte'] },
     ],
     class_wide: [],
+    by_adaptation: [
+        {
+            label: 'Leitura de enunciados',
+            reference: 'art. 28.º, n.º 2, al. g)',
+            curricular: false,
+            class_wide: false,
+            how: [],
+            students: [
+                { number: 3, name: 'Ana Costa', how: [] },
+                { number: 17, name: 'Marta Luz', how: [] },
+            ],
+        },
+        {
+            label: 'Adaptações curriculares não significativas',
+            reference: null,
+            curricular: true,
+            class_wide: false,
+            how: [],
+            students: [{ number: null, name: 'Rui Pires', how: ['Metade das perguntas.'] }],
+        },
+    ],
 };
 
 describe('AssessmentAdaptationsNotice', () => {
@@ -30,26 +51,48 @@ describe('AssessmentAdaptationsNotice', () => {
         expect(wrapper.find('button').classes()).toContain('min-h-11');
     });
 
-    it('expands to the student → designations list, and nothing else', async () => {
+    it('names the date the reading is about', () => {
+        const wrapper = mount(AssessmentAdaptationsNotice, { props: { adaptations: { ...adaptations, on: '2027-01-14' } } });
+
+        expect(wrapper.text()).toContain('em vigor a 14/01/2027');
+    });
+
+    it('offers the preparation sheet only for a saved element', async () => {
+        const wrapper = mount(AssessmentAdaptationsNotice, { props: { adaptations: { ...adaptations, sheet_href: '/instruments/el-1/preparacao' } } });
+
+        await wrapper.find('button').trigger('click');
+        expect(wrapper.get('[data-testid="preparation-sheet-link"]').attributes('href')).toBe('/instruments/el-1/preparacao');
+    });
+
+    it('expands to the list grouped by adaptation, with how it is assessed beside the student', async () => {
         const wrapper = mount(AssessmentAdaptationsNotice, { props: { adaptations } });
 
         await wrapper.find('button').trigger('click');
 
         expect(wrapper.find('button').attributes('aria-expanded')).toBe('true');
-        expect(wrapper.text()).toContain('N.º 3 · Ana Costa');
-        expect(wrapper.text()).toContain('Tempo suplementar; Leitura de enunciados');
-        expect(wrapper.text()).toContain('Rui Pires');
+        const groups = wrapper.findAll('[data-testid="adaptation-group"]');
+        expect(groups).toHaveLength(2);
+        expect(groups[0].text()).toContain('Leitura de enunciados · art. 28.º, n.º 2, al. g) — n.º 3 Ana Costa, n.º 17 Marta Luz');
+        expect(groups[0].find('[data-testid="adaptation-how"]').exists()).toBe(false);
+        expect(groups[1].get('[data-testid="adaptation-how"]').text()).toBe('Como se avalia — Rui Pires: Metade das perguntas.');
     });
 
     it('uses the singular for one student and lists class-wide adaptations apart', async () => {
         const wrapper = mount(AssessmentAdaptationsNotice, {
-            props: { adaptations: { count: 1, students: [adaptations.students[0]], class_wide: ['Leitura de enunciados'] } },
+            props: {
+                adaptations: {
+                    count: 1,
+                    students: [adaptations.students[0]],
+                    class_wide: ['Leitura de enunciados'],
+                    by_adaptation: [{ ...adaptations.by_adaptation[0], class_wide: true, students: [] }],
+                },
+            },
         });
 
         expect(wrapper.text()).toContain('1 aluno desta turma tem adaptações à avaliação, e há adaptações para toda a turma');
 
         await wrapper.find('button').trigger('click');
-        expect(wrapper.text()).toContain('Para toda a turma: Leitura de enunciados');
+        expect(wrapper.text()).toContain('— toda a turma');
     });
 
     it('is never drawn on paper', () => {

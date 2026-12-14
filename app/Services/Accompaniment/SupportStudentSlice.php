@@ -3,6 +3,7 @@
 namespace App\Services\Accompaniment;
 
 use App\Models\Accompaniment;
+use App\Models\Intervention;
 use App\Models\Student;
 use App\Models\StudentGoal;
 use App\Models\TimetableActivityParticipant;
@@ -162,6 +163,28 @@ final class SupportStudentSlice
     }
 
     /**
+     * As sessões do aluno LIGADAS a uma medida, desde o início dela — a mesma fatia de
+     * `interventions` sem o texto: dia, hora, estado, profissional, presença e apreciação.
+     * Lê-a quem acompanha hoje o aluno («Desde o início desta medida», §10.1).
+     *
+     * @return list<array{occurs_on: string, start_time: string, modality_label: string|null, status_label: string, professional: string, presence_label: string, appraisal_label: string|null}>
+     */
+    public function linkedToMeasure(Student $student, Intervention $measure, User $viewer): array
+    {
+        return array_values($this->participations($student, linkedTo: $measure)
+            ->map(fn (TimetableActivitySessionParticipant $row): array => [
+                'occurs_on' => $row->session->occurs_on->toDateString(),
+                'start_time' => substr($row->session->starts_at, 0, 5),
+                'modality_label' => $row->session->activity?->modality?->label(),
+                'status_label' => $row->session->status->label(),
+                'professional' => (int) $row->session->user_id === (int) $viewer->getKey() ? (string) __('Você') : ($row->session->user->name ?? ''),
+                'presence_label' => $row->presence->label(),
+                'appraisal_label' => $row->appraisal?->label(),
+            ])
+            ->all());
+    }
+
+    /**
      * O que foi partilhado com os professores da turma: observações individuais
      * marcadas e, por sessão, os próximos passos marcados. Poucos e recentes —
      * nunca uma cronologia (D7: não é o diário).
@@ -249,7 +272,7 @@ final class SupportStudentSlice
     /**
      * @return Collection<int, TimetableActivitySessionParticipant>
      */
-    private function participations(Student $student, bool $shared = false, ?int $workedGoalsOf = null): Collection
+    private function participations(Student $student, bool $shared = false, ?int $workedGoalsOf = null, ?Intervention $linkedTo = null): Collection
     {
         $query = TimetableActivitySessionParticipant::query()
             ->select('timetable_activity_session_participants.*')
@@ -263,6 +286,14 @@ final class SupportStudentSlice
             ->orderByDesc('support_sessions.occurs_on')
             ->orderByDesc('support_sessions.starts_at')
             ->orderByDesc('timetable_activity_session_participants.id');
+
+        if ($linkedTo !== null) {
+            $query->whereDate('support_sessions.occurs_on', '>=', $linkedTo->started_on->toDateString())
+                ->whereExists(fn ($links) => $links->selectRaw('1')
+                    ->from('timetable_activity_session_interventions as links')
+                    ->whereColumn('links.timetable_activity_session_id', 'support_sessions.id')
+                    ->where('links.intervention_id', $linkedTo->getKey()));
+        }
 
         if ($shared) {
             $query->where(fn ($inner) => $inner

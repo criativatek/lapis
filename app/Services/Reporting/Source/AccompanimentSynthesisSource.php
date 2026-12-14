@@ -23,6 +23,7 @@ use App\Models\TimetableActivitySessionParticipant;
 use App\Models\TimetableActivitySessionStatus;
 use App\Models\User;
 use App\Services\Lessons\ScheduleOccurrences;
+use App\Support\Interventions\CurricularAdaptationContent;
 use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\MeasureReferences;
 use App\Support\Interventions\MeasuresReachingEnrollment;
@@ -592,6 +593,8 @@ class AccompanimentSynthesisSource implements ReportSource
             'concluded_on' => $intervention->concluded_on?->toDateString(),
             'detail' => $detail,
             'strategy' => $detail ? PedagogicalText::meaningful($intervention->strategy_label) : null,
+            // O bloco «Adaptação curricular» (EE06), como a estratégia: só com o pormenor.
+            'curricular_adaptation' => $detail ? CurricularAdaptationContent::for($intervention) : null,
             'reviews' => $detail ? array_values($reviews->map(fn (InterventionReview $review): array => [
                 'date' => $review->reviewed_on->toDateString(),
                 'implementation_label' => $review->implementation?->label(),

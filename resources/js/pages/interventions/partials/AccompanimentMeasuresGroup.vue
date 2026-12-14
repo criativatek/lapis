@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import CurricularAdaptationBlock from '@/components/interventions/CurricularAdaptationBlock.vue';
+import MeasureGoals from '@/components/interventions/MeasureGoals.vue';
 import MeasureReferenceLine from '@/components/interventions/MeasureReferenceLine.vue';
+import type { CurricularAdaptation, MeasureGoal } from '@/lib/curricularAdaptation';
 import type { MeasureReference } from '@/lib/measureReferences';
 
 /**
@@ -27,6 +30,10 @@ export type AccompanimentMeasureRow = {
     started_on: string;
     expected_end_on: string | null;
     strategy: string | null;
+    /** «Adaptação curricular»: o que serve a quem a implementa e avalia. Traz também a estratégia. */
+    curricular_adaptation?: CurricularAdaptation | null;
+    /** Os objetivos partilhados com a turma que a medida serve. */
+    goals?: MeasureGoal[];
     context: string | null;
     subjects: string[];
     responsibles: string[];
@@ -70,10 +77,12 @@ function date(value: string): string {
                     </p>
                     <p v-if="measure.adaptation">{{ measure.adaptation }} <span class="text-muted-foreground">· Adaptação à avaliação</span></p>
                 </template>
-                <div v-if="measure.strategy || measure.context" class="space-y-0.5 border-l-2 border-border pl-2" data-testid="measure-concretisation">
+                <div v-if="measure.strategy || measure.context || measure.curricular_adaptation || measure.goals?.length" class="space-y-0.5 border-l-2 border-border pl-2" data-testid="measure-concretisation">
                     <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Concretização para o aluno</p>
-                    <p v-if="measure.strategy" class="text-muted-foreground"><span class="text-xs uppercase tracking-wide">Estratégia:</span> {{ measure.strategy }}</p>
+                    <CurricularAdaptationBlock v-if="measure.curricular_adaptation" :adaptation="measure.curricular_adaptation" />
+                    <p v-else-if="measure.strategy" class="text-muted-foreground"><span class="text-xs uppercase tracking-wide">Estratégia:</span> {{ measure.strategy }}</p>
                     <p v-if="measure.context" class="text-muted-foreground"><span class="text-xs uppercase tracking-wide">Contexto:</span> {{ measure.context }}</p>
+                    <MeasureGoals v-if="measure.goals?.length" :goals="measure.goals" />
                 </div>
                 <p class="text-xs text-muted-foreground">
                     Desde {{ date(measure.started_on) }}<template v-if="measure.expected_end_on"> · vigência até {{ date(measure.expected_end_on) }}</template>

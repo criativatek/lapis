@@ -1,6 +1,9 @@
 <script setup lang="ts">
+import CurricularAdaptationBlock from '@/components/interventions/CurricularAdaptationBlock.vue';
+import MeasureGoals from '@/components/interventions/MeasureGoals.vue';
 import MeasureReferenceLine from '@/components/interventions/MeasureReferenceLine.vue';
 import { Badge } from '@/components/ui/badge';
+import type { CurricularAdaptation, MeasureGoal } from '@/lib/curricularAdaptation';
 import type { MeasureReference } from '@/lib/measureReferences';
 
 /**
@@ -29,6 +32,9 @@ export type MeasureRow = {
     academic_year: string | null;
     /** Só numa medida ligada ao aluno: a estratégia, o contexto, as disciplinas e os responsáveis. */
     strategy?: string | null;
+    /** «Adaptação curricular» (EE06). Numa medida da turma só chega a quem a leciona. */
+    curricular_adaptation?: CurricularAdaptation | null;
+    goals?: MeasureGoal[];
     class_guidance?: string | null;
     context?: string | null;
     subjects?: string[];
@@ -73,11 +79,13 @@ function date(value: string): string {
                 <template v-if="measure.expected_end_on"> · vigência até {{ date(measure.expected_end_on) }}</template>
             </p>
             <!-- A CONCRETIZAÇÃO para este aluno — o que se escreveu para ele —, à parte da medida legal. -->
-            <div v-if="measure.class_guidance || measure.strategy || measure.context" class="space-y-0.5 border-l-2 border-border pl-2" data-testid="measure-concretisation">
+            <div v-if="measure.class_guidance || measure.strategy || measure.context || measure.curricular_adaptation || measure.goals?.length" class="space-y-0.5 border-l-2 border-border pl-2" data-testid="measure-concretisation">
                 <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Concretização para o aluno</p>
                 <p v-if="measure.class_guidance" class="text-xs"><span class="font-medium">Em aula:</span> {{ measure.class_guidance }}</p>
-                <p v-if="measure.strategy" class="text-xs"><span class="font-medium">Estratégia:</span> {{ measure.strategy }}</p>
+                <CurricularAdaptationBlock v-if="measure.curricular_adaptation" :adaptation="measure.curricular_adaptation" />
+                <p v-else-if="measure.strategy" class="text-xs"><span class="font-medium">Estratégia:</span> {{ measure.strategy }}</p>
                 <p v-if="measure.context" class="text-xs"><span class="font-medium">Contexto:</span> {{ measure.context }}</p>
+                <MeasureGoals v-if="measure.goals?.length" :goals="measure.goals" />
             </div>
             <p v-if="measure.responsibles && measure.responsibles.length > 0" class="text-xs text-muted-foreground">Também a implementam: {{ measure.responsibles.join(', ') }}</p>
             <div v-if="measure.detail && (measure.detail.motive || measure.detail.objective)" class="space-y-1 pt-1 text-xs">

@@ -27,6 +27,9 @@ use App\Models\User;
  * (§10.19), só quando esse objetivo também viaja no ficheiro (é do exportador); senão null.
  * O restauro liga-o depois de escrever todos os objetivos, ou deixa-o sem ligação.
  *
+ * Schema v50 (EE06): `measure_ulids` — as medidas que servem o objetivo, só as que viajam no
+ * mesmo ficheiro. Na importação, ligam-se onde a medida existir e disser respeito ao aluno.
+ *
  * Os textos são do próprio e viajam em claro no ficheiro, como o resto da exportação
  * pessoal (os acompanhamentos, os sumários).
  */
@@ -46,6 +49,12 @@ class StudentGoalBackupRows
                 'observations' => fn ($query) => $query->where('created_by', $user->getKey())->with('session:id,ulid,user_id')->orderBy('observed_on')->orderBy('id'),
                 'reviews' => fn ($query) => $query->where('reviewed_by', $user->getKey())->orderBy('reviewed_on')->orderBy('id'),
                 // Schema v37: as sessões DO EXPORTADOR em que o objetivo foi trabalhado.
+                // Schema v50 (EE06): as medidas que o servem — só as que este ficheiro pode trazer: as
+                // dos acompanhamentos do exportador e as das turmas que ele leciona.
+                'measures' => fn ($query) => $query->where(fn ($travels) => $travels
+                    ->whereHas('accompaniment', fn ($anchor) => $anchor->where('user_id', $user->getKey()))
+                    ->orWhereHas('schoolClass.teachers', fn ($teachers) => $teachers->whereKey($user->getKey())))
+                    ->orderBy('interventions.id'),
                 'workedInSessions' => fn ($query) => $query->where('timetable_activity_sessions.user_id', $user->getKey())->orderBy('timetable_activity_sessions.id'),
             ])
             ->orderBy('id')
@@ -83,6 +92,8 @@ class StudentGoalBackupRows
                     : null,
             ])->values()->all(),
             'worked_in_occurrence_ulids' => array_values($goal->workedInSessions->pluck('ulid')->all()),
+            // Schema v50 (EE06) — as medidas que servem o objetivo.
+            'measure_ulids' => array_values($goal->measures->pluck('ulid')->all()),
             // Schema v40 — a continuação (§10.19), só quando a origem também viaja.
             'continued_from_goal_ulid' => $goal->continuedFrom !== null && (int) $goal->continuedFrom->created_by === (int) $user->getKey()
                 ? $goal->continuedFrom->ulid

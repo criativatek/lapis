@@ -111,6 +111,9 @@ class AccompanimentAiExclusionTest extends TestCase
     // caminho mais largo de leitura que existe para ela.
     private const NOTEBOOK_ENTRY = 'REGISTO-DA-CADERNETA-NAO-PODE-SAIR';
 
+    // O bloco «Adaptação curricular» (EE06), numa medida do acompanhamento e numa da turma.
+    private const CURRICULAR = 'ADAPTACAO-CURRICULAR-NAO-PODE-SAIR';
+
     private User $teacher;
 
     private Organization $organization;
@@ -192,8 +195,23 @@ class AccompanimentAiExclusionTest extends TestCase
                 'motive_label' => self::MEASURE_MOTIVE, 'description' => self::MEASURE_MOTIVE, 'objective' => self::MEASURE_MOTIVE,
                 'class_guidance' => self::MEASURE_GUIDANCE, 'application_context' => self::MEASURE_CONTEXT,
                 'description_source' => InterventionDescriptionSource::Manual, 'status' => InterventionStatus::InProgress,
+                'support_measure_level' => 'additional', 'support_measure_code' => 'significant_curricular_adaptation',
+                'curricular_changes' => self::CURRICULAR, 'curricular_expectations' => self::CURRICULAR, 'curricular_assessment' => self::CURRICULAR,
                 'started_on' => '2026-09-20', 'available_for_reports' => false, 'created_by' => $this->teacher->id,
             ])->save();
+            $measure->goals()->attach($goal->id);
+
+            // Uma medida DA TURMA com o bloco: está na leitura da «Evolução», mas o bloco não sai.
+            $ofClass = Intervention::create([
+                'class_id' => $this->enrollment(1)->class_id, 'enrollment_id' => $this->enrollment(1)->id,
+                'target_type' => InterventionTargetType::Student, 'domain_relation' => InterventionDomainRelation::None,
+                'intervention_type' => InterventionType::NonSignificantCurricularAdaptation, 'title' => 'Adaptação curricular não significativa',
+                'curricular_changes' => self::CURRICULAR, 'curricular_expectations' => self::CURRICULAR, 'curricular_assessment' => self::CURRICULAR,
+                'description_source' => InterventionDescriptionSource::Manual, 'status' => InterventionStatus::InProgress,
+                'started_on' => '2026-09-20', 'created_by' => $this->teacher->id,
+            ]);
+            $ofClass->participants()->attach($this->enrollment(1)->id);
+            $ofClass->goals()->attach($goal->id);
 
             // O diário de intervenção (incremento D): um apoio com o aluno 1, uma sessão e as
             // notas. Nada disto pode chegar a um pedido ao motor de IA.
@@ -282,7 +300,7 @@ class AccompanimentAiExclusionTest extends TestCase
 
     private function assertNothingOfTheAccompanimentWasSent(string $sent): void
     {
-        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED, self::SUPPORT_NOTE, self::SUPPORT_STEPS, self::SUPPORT_SUMMARY, 'Apoio individual', self::GOAL, self::GOAL_STRATEGIES, self::GOAL_NOTE, self::GOAL_GROUNDS, 'Apoio pontual', self::DIARY_TAG, 'Com dificuldade', self::MEASURE_MOTIVE, self::MEASURE_GUIDANCE, self::MEASURE_CONTEXT, self::MEASURE_STRATEGY, self::PROFILE_INTERESTS, self::PROFILE_STRENGTHS, self::PROFILE_ACTIVITY, self::NOTEBOOK_ENTRY, self::RESOURCE, 'exemplo.test'] as $marker) {
+        foreach ([self::PURPOSE, self::NOTE, self::UNENROLLED, self::SUPPORT_NOTE, self::SUPPORT_STEPS, self::SUPPORT_SUMMARY, 'Apoio individual', self::GOAL, self::GOAL_STRATEGIES, self::GOAL_NOTE, self::GOAL_GROUNDS, 'Apoio pontual', self::DIARY_TAG, 'Com dificuldade', self::MEASURE_MOTIVE, self::MEASURE_GUIDANCE, self::MEASURE_CONTEXT, self::MEASURE_STRATEGY, self::CURRICULAR, self::PROFILE_INTERESTS, self::PROFILE_STRENGTHS, self::PROFILE_ACTIVITY, self::NOTEBOOK_ENTRY, self::RESOURCE, 'exemplo.test'] as $marker) {
             $this->assertStringNotContainsString($marker, $sent, "«{$marker}» chegou ao motor de IA.");
         }
 
@@ -307,7 +325,7 @@ class AccompanimentAiExclusionTest extends TestCase
             $files = is_dir($root) ? File::allFiles($root) : [new \SplFileInfo($root)];
 
             foreach ($files as $file) {
-                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored|StudentWeekSchedule|AccompaniedStudentProfile|PedagogicalProfile|pedagogical_profile|StudentExternalActivit|external_activit|SavePedagogicalProfile|StudentNotebook|student_notebook|SupportHandover|support_handover|PedagogicalResource|pedagogical_resource/', (string) file_get_contents($file->getPathname())) === 1) {
+                if (preg_match('/accompaniment|Accompaniment|shared_note|TimetableActivit|timetable_activit|SupportStudentSlice|SupportDiary|share_with_class_teachers|StudentGoal|student_goal|GoalSuggestions|DiaryTag|diary_tag|appraisal|Appraisal|accompaniment_id|application_context|class_guidance|StudentAnchoredMeasures|AnchoredMeasuresForClass|isStudentAnchored|studentAnchored|StudentWeekSchedule|AccompaniedStudentProfile|PedagogicalProfile|pedagogical_profile|StudentExternalActivit|external_activit|SavePedagogicalProfile|StudentNotebook|student_notebook|SupportHandover|support_handover|PedagogicalResource|pedagogical_resource|curricular_(changes|expectations|assessment|adaptation\b)|CurricularAdaptationContent|MeasureGoalLinks|intervention_student_goals|measureConcretisation/', (string) file_get_contents($file->getPathname())) === 1) {
                     $offenders[] = $file->getPathname();
                 }
             }

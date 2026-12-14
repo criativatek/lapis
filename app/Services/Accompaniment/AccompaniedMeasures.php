@@ -8,6 +8,7 @@ use App\Models\Intervention;
 use App\Models\InterventionStatus;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Support\Interventions\CurricularAdaptationContent;
 use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\MeasureDesignations;
 use App\Support\Interventions\MeasureReferences;
@@ -39,20 +40,24 @@ class AccompaniedMeasures
     public function __construct(
         protected LegalFrameworkResolver $frameworks,
         protected CurrentOrganization $currentOrganization,
+        protected MeasureGoalLinks $goals,
     ) {}
 
     /**
      * @param  array<int, int>  $studentIds
+     * @param  bool  $withConcretisation  traz também o bloco «Adaptação curricular» (o de uma medida
+     *                                    da turma só a quem a leciona) e os objetivos que a
+     *                                    medida serve — só para a ficha e a lista das medidas
      * @return array<int, list<array<string, mixed>>> medidas por id de aluno
      */
-    public function forStudents(array $studentIds, User $viewer): array
+    public function forStudents(array $studentIds, User $viewer, bool $withConcretisation = false): array
     {
         if ($studentIds === []) {
             return [];
         }
 
         $today = $this->currentOrganization->get()->today();
-        $anchored = $this->anchoredForStudents($studentIds, $viewer, $today);
+        $anchored = $this->anchoredForStudents($studentIds, $viewer, $today, withConcretisation: $withConcretisation);
 
         $enrollments = Enrollment::query()
             ->whereIn('student_id', $studentIds)
@@ -81,7 +86,12 @@ class AccompaniedMeasures
         $result = [];
 
         foreach ($interventions as $intervention) {
-            $row = $this->row($intervention, in_array((int) $intervention->class_id, $taught, true));
+            $teaches = in_array((int) $intervention->class_id, $taught, true);
+            $row = $this->row($intervention, $teaches);
+
+            if ($withConcretisation && $teaches) {
+                $row['curricular_adaptation'] = CurricularAdaptationContent::for($intervention);
+            }
 
             // QUEM A MEDIDA ALCANÇA: a regra única de MeasuresReachingEnrollment (individual,
             // grupo só participantes, turma inteira), dentro da turma da medida.
@@ -89,6 +99,17 @@ class AccompaniedMeasures
                 if ((int) $enrollment->class_id === (int) $intervention->class_id
                     && MeasuresReachingEnrollment::reaches($intervention, (int) $enrollment->id)) {
                     $result[(int) $enrollment->student_id][$intervention->ulid] = $row;
+                }
+            }
+        }
+
+        if ($withConcretisation) {
+            foreach ($result as $studentId => $rows) {
+                // Por aluno: numa medida de grupo, nunca os objetivos de um colega.
+                $goals = $this->goals->forMeasures($interventions->whereIn('ulid', array_keys($rows)), $viewer, $studentId);
+
+                foreach ($goals as $ulid => $measureGoals) {
+                    $result[$studentId][$ulid]['goals'] = $measureGoals;
                 }
             }
         }
@@ -172,7 +193,7 @@ class AccompaniedMeasures
      * @param  array<int, int>  $studentIds
      * @return array<int, list<array<string, mixed>>>
      */
-    private function anchoredForStudents(array $studentIds, User $viewer, CarbonInterface $on, bool $needingReview = false): array
+    private function anchoredForStudents(array $studentIds, User $viewer, CarbonInterface $on, bool $needingReview = false, bool $withConcretisation = false): array
     {
         $accompanied = Accompaniment::query()
             ->current()
@@ -204,9 +225,15 @@ class AccompaniedMeasures
             ->get();
 
         $result = [];
+        $goals = $withConcretisation ? $this->goals->forMeasures($interventions, $viewer) : [];
 
         foreach ($interventions as $intervention) {
             $row = $this->anchoredRow($intervention);
+
+            if ($withConcretisation) {
+                $row['curricular_adaptation'] = CurricularAdaptationContent::for($intervention);
+                $row['goals'] = $goals[$intervention->ulid] ?? [];
+            }
 
             if ($needingReview) {
                 $row += [

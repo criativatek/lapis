@@ -586,6 +586,9 @@ hoje são valores em memória.
   acompanhamento (`student_id` + `accompaniment_id`, `class_id` nulo). Uma só
   tabela, um só formulário: não há «medidas de Educação Especial» à parte.
 - **`intervention_enrollment`**: os alunos de uma medida de grupo.
+- **Conteúdo de uma adaptação curricular** (0.264.0, EE06): três colunas opcionais e cifradas em
+  `interventions`, iguais para as duas âncoras; ver §10.14.
+- **`intervention_student_goals`** (0.264.0): os objetivos individuais que a medida serve; ver §10.15.
 - **`intervention_support_measures`**: as medidas do catálogo legal associadas,
   com o nível e a versão do enquadramento sob a qual foram decididas.
 - **`intervention_reviews`**: acompanhamentos datados. Cada revisão distingue,
@@ -633,6 +636,34 @@ motivo, objetivo, descrição nem notas. Uma adaptação da turma inteira vem à
 parte e não entra na contagem de alunos. Inclui, no aviso dentro da aplicação, as
 adaptações das medidas ancoradas no aluno que se aplicam à turma (§10.14); o
 documento impresso (`respectReportFlag`) leva só as da turma.
+
+**Preparar e avaliar um elemento** (EE06, parte 2; 0.265.0; sem dados novos). A vigência à
+data de um elemento é UMA regra, `App\Support\Interventions\AdaptationValidity` (estado de
+hoje «Planeada» ou «Em curso», já começada, vigência por terminar), em consulta e em memória;
+quem entrou na turma depois da data não aparece, porque o elemento não se lhe aplica. Usam-na,
+por `AssessmentAdaptations`:
+- **o formulário do elemento**, para a data e a turma escolhidas, antes de gravar
+  (`instruments.adaptations`, JSON, `SchoolClassPolicy::assess`), agrupada por adaptação
+  (`ElementAdaptations`). Numa adaptação curricular lê-se também «Como se avalia»
+  (`CurricularAdaptationContent::assessmentFor`), e nada mais da medida;
+- **a folha de preparação** (`instruments.preparation-sheet`), documento próprio, pedido de
+  propósito: nome, número e designação; «Como se avalia» só com `?como=1`, e sem isso o texto
+  não sai do servidor. Um observador lê-a, sem ações;
+- **a grelha de correção**: um marcador junto ao nome, que se abre com rato, toque ou teclado e
+  se pode esconder (preferência do browser). Não entra em nenhum cálculo;
+- **o Painel**: em cada elemento próximo, quantos alunos têm adaptações (`countsForElements`, uma
+  consulta para todos, nenhuma sem elementos), com ligação à folha;
+- **«Desde o início desta medida»** (`SinceMeasureStarted`), pedida ao abrir, numa adaptação
+  aberta que nomeia alunos: os doze elementos mais recentes em que esteve em vigor, com a célula
+  da grelha (`officialCells`), e, no acompanhamento, as sessões do Diário ligadas à medida. Os
+  resultados só os recebe quem leciona a turma (D6). Não conclui nada, não calcula eficácia e não
+  cria pendências. Como a aplicação não guarda desde quando uma medida está suspensa ou
+  concluída, a leitura só se oferece enquanto está aberta.
+
+Nunca aparecem na grelha imprimível, nas exportações da turma, na Pauta, no pacote de reunião, na
+projeção, na pesquisa, em emails, em títulos nem em contextos de IA; o Mapa de Medidas continua a
+levar só designações. Os leitores são uma lista fechada, verificada por teste
+(`ElementAdaptationsTest`).
 - **`report_library_entries`**: biblioteca de dificuldades, estratégias e
   objetivos, partilhada com os Relatórios. A medida guarda cópia do texto
   escolhido, não uma ligação.
@@ -1395,6 +1426,45 @@ com a outra âncora — não uma segunda entidade.
   a implementam — só quem acompanha hoje o aluno ou leciona (sem ser observador)
   uma turma em que ele está inscrito. Nunca nomes em texto.
 
+**Adaptação curricular: o bloco opcional** (EE06, parte 1; 0.264.0,
+`2027_02_05_000100_add_curricular_adaptation_to_interventions`, aditiva, sem escrever em linhas
+existentes; a reversão recusa-se com dados). Quando a medida **é, ou inclui**, uma adaptação curricular
+não significativa (artigo 9.º, n.º 2, alínea b)) ou significativa (artigo 10.º, n.º 4, alínea b)) — os
+mesmos códigos nas redações de 2018 e de 2027 —, pelo tipo ou por uma medida legal associada, numa medida
+da turma ou do acompanhamento, há quatro elementos curtos, independentes e todos opcionais:
+
+| Elemento | Onde vive |
+|---|---|
+| O que se adapta | `interventions.curricular_changes` (até 1000, cifrado) |
+| O que se espera do aluno | `interventions.curricular_expectations` (idem) |
+| Estratégias e recursos | **Reutilizado:** a estratégia que a medida já tinha (`strategy_label`). O bloco mostra-a e o formulário leva até ao campo; não há segunda cópia |
+| Como se avalia | `interventions.curricular_assessment` (idem): critérios, tipo de tarefa, cotação |
+
+São colunas da medida, e não uma tabela 1:1, porque o conteúdo é dela, uma só vez, e tem de a seguir sem
+código próprio: continuar num acompanhamento novo, a transição de ano, eliminar e recuperar levam-no por
+construção. `CurricularAdaptationContent` é o **ponto único** de leitura (`for`, `assessmentFor`,
+`appliesTo`). Nunca é uma pendência, não bloqueia nada e o bloco nasce recolhido. Uma medida que deixa de
+ser uma adaptação curricular perde o bloco ao guardar — o formulário avisa antes —, para não ficar texto
+guardado sem ninguém o ver.
+
+**Quem lê** (`StudentReadingTable::CURRICULAR_ADAPTATION` e `CURRICULAR_ADAPTATION_OF_CLASS`): numa medida
+do acompanhamento, quem acompanha hoje o aluno e, se ela se aplica à turma, quem a leciona (é o que lhe
+serve para implementar e avaliar, D7) — nunca o motivo, a descrição nem as revisões. Numa medida da turma,
+só quem a leciona; quem acompanha o aluno sem a lecionar continua a ler só a designação.
+
+**Onde aparece:** na página da medida, na ficha do aluno acompanhado e em «Medidas e adaptações», e na
+«Evolução do aluno», sempre em «Concretização para o aluno», à parte da designação legal; e na síntese do
+acompanhamento (§10.17), citado como escrito, só para quem lê o pormenor da medida. **Nunca** no Mapa de
+Medidas, na Pauta, no pacote de reunião, na impressão da «Evolução», na pesquisa, em emails ou títulos, nem
+em contexto de IA (`AccompanimentAiExclusionTest`; a lista fechada dos ficheiros que o podem nomear está em
+`CurricularAdaptationTest`). Os relatórios finalizados não mudam.
+
+**O que a lei liga às adaptações significativas e não se codifica aqui:** até 31/12/2026 uma ACS exige o
+programa educativo individual, integrado no RTP (artigo 24.º); a partir de 2027, o plano de
+desenvolvimento individual, com a transição pós-escolar (artigos 21.º, 22.º e 25.º). São documentos do
+processo, com aprovações e prazos próprios: o bloco não os substitui, não os produz e não verifica se
+existem (D13).
+
 Tudo o resto reutiliza-se: fundamento (`motive_*`, descrição), objetivo,
 estratégia, vigência (`started_on`, `expected_end_on`), data de revisão
 (`review_on`), enquadramento legal pela data de início
@@ -1491,6 +1561,19 @@ Terminar um acompanhamento retira, no pedido seguinte, toda a leitura de quem o 
 vigente) e torna os objetivos ancorados nele história. A partilha é a regra mais simples coerente com
 D7: **um** interruptor por objetivo, que abre a descrição, a área, o prazo, o estado e as estratégias
 — e nada das observações nem das revisões.
+
+**Medidas que suportam um objetivo** (EE06, parte 1; 0.264.0; `intervention_student_goals`, pivô puro;
+`MeasureGoalLinks`). Uma medida do acompanhamento pode indicar os objetivos do seu aluno que serve; uma
+medida da turma, os dos alunos que **nomeia** (aluno ou grupo — nunca uma medida para toda a turma). É
+opcional e escolhe-se no formulário da medida; a página do objetivo mostra as medidas que o suportam
+(designação, estado, e ligação só a quem as pode abrir). Distingue-se do que já existia: as sessões do
+Diário ligam-se a medidas (§10.12) e a objetivos **trabalhados** (§10.16), que são factos de um dia; esta
+ligação diz para que serve a medida. **A ligação não abre nada** (`MEASURE_GOALS`): quem acompanha hoje o
+aluno lê os objetivos que já lia; quem só leciona a turma liga e lê apenas os ativos **partilhados** com
+ela. Um objetivo ligado que quem edita não pode ler não se mostra, não se conta e **não se desliga**;
+quando a medida deixa de nomear o aluno, a ligação sai. Numa medida de grupo, a página de um aluno nunca
+mostra o objetivo de um colega. Continuar um objetivo (§10.19) leva as ligações às medidas ainda abertas;
+o original conserva as suas. Auditoria: quantas ligações mudaram, nunca quais nem o texto.
 
 **Biblioteca.** Ao criar, sugerem-se textos da biblioteca pedagógica existente (`ReportLibraryEntry`):
 as entradas `KIND_OBJECTIVE` e o `objective` das estratégias, no âmbito da biblioteca (comuns do

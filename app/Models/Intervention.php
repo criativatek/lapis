@@ -39,6 +39,9 @@ use Illuminate\Support\Carbon;
  * @property int|null $accompaniment_id
  * @property string|null $application_context
  * @property string|null $class_guidance
+ * @property string|null $curricular_changes
+ * @property string|null $curricular_expectations
+ * @property string|null $curricular_assessment
  * @property int|null $enrollment_id
  * @property int|null $academic_period_id
  * @property int|null $domain_id
@@ -79,6 +82,7 @@ use Illuminate\Support\Carbon;
     'title', 'description', 'description_source', 'origin',
     'status', 'started_on', 'expected_end_on', 'review_on', 'concluded_on',
     'frequency', 'tracking_indicator', 'application_context',
+    'curricular_changes', 'curricular_expectations', 'curricular_assessment',
     'include_in_report', 'available_for_reports',
     'support_measure_level', 'support_measure_code', 'evaluation_adaptation_code',
     'legal_mapping_source', 'legal_framework_code', 'created_by',
@@ -122,6 +126,10 @@ class Intervention extends Model
             'legal_mapping_source' => LegalMappingSource::class,
             'application_context' => 'encrypted',
             'class_guidance' => 'encrypted',
+            // O conteúdo de uma adaptação curricular (CurricularAdaptationContent).
+            'curricular_changes' => 'encrypted',
+            'curricular_expectations' => 'encrypted',
+            'curricular_assessment' => 'encrypted',
         ];
     }
 
@@ -177,6 +185,19 @@ class Intervention extends Model
     public function responsibles(): BelongsToMany
     {
         return $this->belongsToMany(User::class, 'intervention_responsibles')
+            ->withTimestamps();
+    }
+
+    /**
+     * Os objetivos individuais que esta medida serve (EE06; MeasureGoalLinks). Numa medida da
+     * turma, só os de alunos que ela nomeia. QUEM LÊ CADA OBJETIVO decide-se em
+     * MeasureGoalLinks, nunca aqui: a ligação não abre nada.
+     *
+     * @return BelongsToMany<StudentGoal, $this>
+     */
+    public function goals(): BelongsToMany
+    {
+        return $this->belongsToMany(StudentGoal::class, 'intervention_student_goals', 'intervention_id', 'student_goal_id')
             ->withTimestamps();
     }
 

@@ -5,6 +5,7 @@ namespace App\Actions\Accompaniments\Goals;
 use App\Models\Accompaniment;
 use App\Models\GoalIndicatorType;
 use App\Models\GoalStatus;
+use App\Models\InterventionStatus;
 use App\Models\StudentGoal;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
@@ -69,6 +70,14 @@ class ContinueStudentGoal
             ])->save();
 
             $goal->responsibles()->sync([(int) $by->getKey()]);
+
+            // As medidas ainda abertas que serviam o original passam a servir também a
+            // continuação (EE06): é o mesmo objetivo, noutro acompanhamento. O original conserva
+            // as suas ligações.
+            $goal->measures()->sync($locked->measures()
+                ->whereIn('interventions.status', [InterventionStatus::New->value, InterventionStatus::InProgress->value])
+                ->pluck('interventions.id')
+                ->all());
 
             $this->audit->record(
                 'student_goal.continued',

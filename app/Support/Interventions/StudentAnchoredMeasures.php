@@ -6,7 +6,6 @@ use App\Models\Accompaniment;
 use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
 use App\Models\Intervention;
-use App\Models\InterventionStatus;
 use App\Models\SchoolClass;
 use App\Models\User;
 use Carbon\CarbonInterface;
@@ -45,10 +44,7 @@ final class StudentAnchoredMeasures
      */
     public static function constrainActive(Builder $query, CarbonInterface $today): void
     {
-        $query->whereIn($query->getModel()->qualifyColumn('status'), [InterventionStatus::New->value, InterventionStatus::InProgress->value])
-            ->where(fn (Builder $validity) => $validity
-                ->whereNull($query->getModel()->qualifyColumn('expected_end_on'))
-                ->orWhereDate($query->getModel()->qualifyColumn('expected_end_on'), '>=', $today->toDateString()));
+        AdaptationValidity::constrain($query, $today, started: false);
     }
 
     /**

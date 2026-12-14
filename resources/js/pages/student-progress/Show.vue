@@ -31,6 +31,8 @@ import type { AiReadingSection } from '@/components/ai/AiReadingPanel.vue';
 import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
 import LinkedDirectRequests from '@/components/collaboration/LinkedDirectRequests.vue';
 import Heading from '@/components/Heading.vue';
+import CurricularAdaptationBlock from '@/components/interventions/CurricularAdaptationBlock.vue';
+import MeasureGoals from '@/components/interventions/MeasureGoals.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import YearReadingSection from '@/components/student-progress/YearReading.vue';
 import { Button } from '@/components/ui/button';
@@ -45,6 +47,7 @@ import {
 } from '@/lib/chartTheme';
 import type { TooltipContent } from '@/lib/chartTheme';
 import type { LinkedDirectRequest } from '@/lib/collaborationRequests';
+import type { CurricularAdaptation, MeasureGoal } from '@/lib/curricularAdaptation';
 import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
 import { formatLessonNumber } from '@/lib/lessons';
 import { isOtherCriteria } from '@/lib/selfAssessmentReading';
@@ -366,6 +369,8 @@ const props = defineProps<{
     // E13, D7: ausente quando a organização não tem a área ou ninguém acompanha o aluno hoje.
     accompaniments?: AccompanimentNoticeRow[];
     /** «Consulta rápida» (E13, incremento F): só quando há o que mostrar. */
+    /** O que está escrito nas medidas da turma que chegam a este aluno (EE06), por ulid da medida. */
+    measureConcretisation?: Record<string, { curricular_adaptation: CurricularAdaptation | null; goals: MeasureGoal[] }>;
     accompanimentQuickView?: { measures: AccompanimentMeasureRow[]; assessment_adaptations: string[] };
     supportNotice?: SupportNotice;
     sharedGoals?: SharedGoalRow[];
@@ -1826,7 +1831,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                         <span class="w-14 shrink-0 pt-0.5 text-xs tabular-nums text-muted-foreground">
                             {{ shortDate(row.started_on) }}
                         </span>
-                        <span class="min-w-0 flex-1 border-l border-border pl-3">
+                        <div class="min-w-0 flex-1 border-l border-border pl-3">
                             <span class="block text-sm font-medium">{{ row.title }}</span>
 
                             <!-- Why it was created and what for, when the teacher
@@ -1885,7 +1890,18 @@ const PURPOSE_LABEL: Record<string, string> = {
                                 <Sparkles class="inline size-3" />
                                 {{ evolutionAfterStrategy(row.ulid)?.sentence }}
                             </span>
-                        </span>
+
+                            <!-- O que se escreveu para o aluno numa adaptação curricular, à parte da
+                                 designação legal. -->
+                            <div v-if="measureConcretisation?.[row.ulid]" class="mt-2 space-y-1.5" data-testid="measure-concretisation">
+                                <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Concretização para o aluno</p>
+                                <CurricularAdaptationBlock
+                                    v-if="measureConcretisation[row.ulid].curricular_adaptation"
+                                    :adaptation="measureConcretisation[row.ulid].curricular_adaptation!"
+                                />
+                                <MeasureGoals :goals="measureConcretisation[row.ulid].goals" />
+                            </div>
+                        </div>
                     </li>
                 </ol>
 

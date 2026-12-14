@@ -1448,6 +1448,8 @@ function submit(intent: 'save' | 'prepare'): void {
                 </div>
             </div>
 
+            <slot name="adaptations" :date="form.applied_on" />
+
             <div class="space-y-3">
                 <div>
                     <h2 class="text-sm font-semibold">Domínios avaliados</h2>
@@ -1707,6 +1709,8 @@ function submit(intent: 'save' | 'prepare'): void {
                 Permitir cotações de bónus acima do total
             </label>
         </section>
+
+        <slot v-if="creationMode === 'detailed'" name="adaptations" :date="form.applied_on" />
 
         <section v-if="creationMode === 'detailed'" class="space-y-3">
             <div>
