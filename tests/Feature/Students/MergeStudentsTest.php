@@ -54,9 +54,9 @@ class MergeStudentsTest extends TestCase
             'lesson_attendances' => ['status' => 'present'],
             'interventions' => ['class_id' => null, 'target_type' => 'student', 'domain_relation' => 'none', 'status' => 'in_progress', 'description_source' => 'manual', 'started_on' => '2026-09-20', 'title' => 'x', 'description' => 'x'],
             'reports' => ['type' => 'accompaniment_synthesis', 'status' => 'draft'],
-            'student_goals' => ['status' => 'in_progress', 'area' => 'learning', 'indicator_type' => 'none', 'title' => 'x'],
-            'student_notebook_entries' => ['scope' => 'private', 'kind' => 'achievement'],
-            'collaboration_requests' => ['kind' => 'information', 'status' => 'pending', 'recipient_type' => 'colleague'],
+            'student_goals' => ['status' => 'in_progress', 'area' => null, 'indicator_type' => 'narrative'],
+            'student_notebook_entries' => ['scope' => 'private', 'kind' => 'achievement', 'context' => 'general'],
+            'collaboration_requests' => ['kind' => 'consultation', 'status' => 'sent', 'recipient_type' => 'accompaniers', 'context_class_id' => null],
             'timetable_activity_session_participants' => ['presence' => 'present'],
             'support_handovers' => ['modality' => null],
         ];
@@ -75,13 +75,22 @@ class MergeStudentsTest extends TestCase
             'organizations' => $organization->id, 'users' => $user->id, 'students' => $absorbed->id,
             'enrollments' => $enrollment->id, 'accompaniments' => $accompaniment->id, 'classes' => $class->id,
         ];
+        $colleague = $this->plainUser('Colega Fictícia');
+        $relationship = $this->insertRow('collaboration_relationships', ['user_one_id' => min($user->id, $colleague->id), 'user_two_id' => max($user->id, $colleague->id), 'active_key' => 'chave', 'ended_at' => null], $parents);
+        $parents['direct_collaboration_requests'] = $this->insertRow('direct_collaboration_requests', ['relationship_id' => $relationship, 'requester_id' => $user->id, 'recipient_id' => $colleague->id, 'kind' => 'consultation', 'status' => 'sent'], $parents);
+        $parents['timetable_activities'] = $this->insertRow('timetable_activities', ['kind' => 'student_support', 'day_of_week' => 1, 'ends_at' => '11:00:00'], $parents);
+        $parents['timetable_activity_sessions'] = $this->insertRow('timetable_activity_sessions', ['activity_kind' => 'student_support', 'ends_at' => '11:00:00'], $parents);
         $before = [];
 
         foreach (StudentReferences::MOVED as $table) {
             if (in_array($table, ['enrollments', 'accompaniments'], true)) {
                 $id = $table === 'enrollments' ? $enrollment->id : $accompaniment->id;
             } else {
-                $anchored = $table === 'interventions' ? ['accompaniment_id' => $accompaniment->id] : [];
+                $anchored = match ($table) {
+                    'interventions', 'reports' => ['accompaniment_id' => $accompaniment->id],
+                    'collaboration_requests' => ['context_accompaniment_id' => $accompaniment->id],
+                    default => [],
+                };
                 $id = $this->insertRow($table, ['student_id' => $absorbed->id] + $anchored + ($this->closedValues()[$table] ?? []), $parents);
             }
 
