@@ -12,6 +12,7 @@ use App\Models\StudentItemScore;
 use App\Models\Subject;
 use App\Models\User;
 use App\Services\Dashboard\DashboardComposer;
+use App\Support\Entitlements\Entitlements;
 use App\Support\Retention\ResolveSelectedAcademicYear;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\Request;
@@ -31,6 +32,7 @@ class DashboardController extends Controller
         Request $request,
         ResolveSelectedAcademicYear $selectedYearResolver,
         DashboardComposer $composer,
+        Entitlements $entitlements,
     ): Response {
         $teacher = $this->user();
 
@@ -73,6 +75,7 @@ class DashboardController extends Controller
                 $selectedYearClasses,
                 $hasSubjects,
                 $accompanimentOnly,
+                $entitlements->allows('classes') || $entitlements->allows('lessons'),
             ),
             'firstSteps' => $this->firstSteps($teacher, $selectedYearClasses, $academicYears->isNotEmpty(), $hasSubjects, $accompanimentOnly),
             // O dia, a semana, a fila, o arrumado, as turmas e o período.
@@ -97,7 +100,7 @@ class DashboardController extends Controller
      * @param  Collection<int, AcademicYear>  $academicYears
      * @param  Collection<int, SchoolClass>  $selectedYearClasses  as turmas do professor no ano escolhido
      * @param  bool  $accompanimentOnly  vive dos acompanhamentos e não tem turmas neste ano: os passos de turma e de avaliação nunca são o seu «próximo passo», e o ano letivo não é porta dos blocos
-     * @return array{is_ready: bool, can_work: bool, items: list<array{id: string, tier: string, name: string, description: string, completed: bool, can_act: bool, is_next: bool, cta: array{label: string, href: string}|null}>}
+     * @return array{is_ready: bool, can_work: bool, prepare_year?: array{label: string, href: string}, items: list<array{id: string, tier: string, name: string, description: string, completed: bool, can_act: bool, is_next: bool, cta: array{label: string, href: string}|null}>}
      */
     private function readiness(
         Collection $academicYears,
@@ -105,6 +108,7 @@ class DashboardController extends Controller
         Collection $selectedYearClasses,
         bool $hasSubjects,
         bool $accompanimentOnly = false,
+        bool $canPrepareFromOtherYears = false,
     ): array {
         // «Ano letivo ativo» segue o ano escolhido: um ano já encerrado que se
         // está a consultar não é um passo por fazer, e um rascunho (escolhido
@@ -253,6 +257,19 @@ class DashboardController extends Controller
             ];
         });
 
+        // «Preparar este ano letivo» (9.4, 9.10): a ligação aparece numa lista que já
+        // se mostra, para um ano em curso e posterior a outro, que ainda não tem
+        // turmas do professor nem perfis. Deriva só do que a lista já leu (zero
+        // consultas novas) e desaparece sozinha quando há uma turma ou um perfil.
+        $prepareYear = ! $accompanimentOnly
+            && $selectedAcademicYear !== null
+            && $yearStatus === AcademicYearStatus::Active
+            && ! $hasClass && ! $hasAssessmentProfile && ! $hasProfileInPreparation
+            && ($profileCta !== null || $canPrepareFromOtherYears)
+            && $academicYears->contains(fn (AcademicYear $year): bool => $year->starts_on < $selectedAcademicYear->starts_on)
+                ? ['label' => 'Preparar este ano letivo', 'href' => route('academic-years.prepare', $selectedAcademicYear)]
+                : null;
+
         return [
             'is_ready' => $items->every(fn (array $item): bool => $item['completed']),
             // O que deixa os blocos de trabalho aparecer: há um ano letivo no
@@ -260,7 +277,7 @@ class DashboardController extends Controller
             // próprio estado vazio.
             'can_work' => $selectedAcademicYear !== null || $accompanimentOnly,
             'items' => array_values($mapped->all()),
-        ] + ($accompanimentOnly
+        ] + ($prepareYear !== null ? ['prepare_year' => $prepareYear] : []) + ($accompanimentOnly
             // Quem vive dos acompanhamentos e não tem turmas: a lista nasce
             // recolhida (fica a um clique), sem pressão para criar turmas. A chave
             // só existe quando é verdade, para o Painel dos outros não mudar.

@@ -36,7 +36,7 @@ type FirstStepsItem = {
 const props = defineProps<{
     teacherName: string;
     /** `is_ready`: a lista toda cumprida (só decide se o cartão se mostra) · `can_work`: há um ano letivo, logo os blocos trabalham. */
-    readiness: { is_ready: boolean; can_work: boolean; items: ReadinessItem[]; accompaniment_only?: boolean };
+    readiness: { is_ready: boolean; can_work: boolean; items: ReadinessItem[]; accompaniment_only?: boolean; prepare_year?: { label: string; href: string } };
     firstSteps: { dismissed: boolean; all_done: boolean; items: FirstStepsItem[] };
     /** O que o DashboardComposer sabe do dia: só factos, já gated por módulo. */
     dashboard: DashboardData;
@@ -274,6 +274,7 @@ function restoreReadiness(): void {
                 :can-work="true"
                 dismissible
                 :accompaniment-only="readiness.accompaniment_only === true"
+                :prepare-year="readiness.prepare_year ?? null"
                 @dismiss="dismissReadiness"
                 :show-getting-started-link="!showFirstSteps"
                 :getting-started-href="gettingStartedHref"
