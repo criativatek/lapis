@@ -1159,9 +1159,11 @@ describe('Adaptação curricular e objetivos (EE06, parte 1)', () => {
 
         expect(wrapper.find('[data-testid="concretisation-heading"]').exists()).toBe(true);
         const text = wrapper.find('[data-testid="curricular-adaptation"]').text();
+
         for (const expected of ['O que se adapta', 'Textos mais curtos', 'Estratégias e recursos', 'Guião de leitura', 'Como se avalia', 'Resposta curta']) {
             expect(text).toContain(expected);
         }
+
         expect(wrapper.find('[data-testid="measure-goals"] a').attributes('href')).toBe('/acompanhamento/objetivos/goal-ana');
     });
 
