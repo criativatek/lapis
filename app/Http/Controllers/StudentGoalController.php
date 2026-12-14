@@ -20,6 +20,7 @@ use App\Models\StudentGoal;
 use App\Models\StudentGoalObservation;
 use App\Models\User;
 use App\Services\Accompaniment\GoalSuggestions;
+use App\Services\Accompaniment\MeasureGoalLinks;
 use App\Services\Accompaniment\PedagogicalResourceLinks;
 use App\Services\Accompaniment\StudentGoalReader;
 use App\Services\Audit\AuditLog;
@@ -128,7 +129,7 @@ class StudentGoalController extends Controller
         return redirect()->route('accompaniment.goals.show', $goal->ulid);
     }
 
-    public function show(Request $request, StudentGoal $studentGoal): Response
+    public function show(Request $request, StudentGoal $studentGoal, MeasureGoalLinks $measures): Response
     {
         Gate::authorize('view', $studentGoal);
 
@@ -136,6 +137,8 @@ class StudentGoalController extends Controller
         $goal = $this->reader->one($studentGoal, $user);
         // Os recursos referidos (EE17): título, tipo e ligação — só a quem lê o objetivo por inteiro.
         $goal['resources'] = $goal['full'] ? $this->links->forGoal($studentGoal, $user) : [];
+        // As medidas que servem este objetivo (EE06): também só a quem o lê por inteiro.
+        $goal['measures'] = $goal['full'] ? $measures->measuresFor($studentGoal, $user) : [];
 
         return Inertia::render('accompaniment/Goal', [
             'goal' => $goal,

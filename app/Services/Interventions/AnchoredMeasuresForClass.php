@@ -6,6 +6,8 @@ use App\Models\Enrollment;
 use App\Models\Intervention;
 use App\Models\SchoolClass;
 use App\Models\User;
+use App\Services\Accompaniment\MeasureGoalLinks;
+use App\Support\Interventions\CurricularAdaptationContent;
 use App\Support\Interventions\InterventionLegalFramework;
 use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\MeasureDesignations;
@@ -34,7 +36,10 @@ class AnchoredMeasuresForClass
     /** @var array<string, InterventionLegalFramework> */
     private array $frameworkByDate = [];
 
-    public function __construct(private readonly LegalFrameworkResolver $frameworks) {}
+    public function __construct(
+        private readonly LegalFrameworkResolver $frameworks,
+        private readonly MeasureGoalLinks $goals,
+    ) {}
 
     /**
      * @return Collection<int, Intervention>
@@ -69,6 +74,7 @@ class AnchoredMeasuresForClass
         }
 
         $enrollments = $this->enrollmentsOf($class, $measures);
+        $goals = $this->goals->forMeasures($measures, $viewer);
         $rows = [];
 
         foreach ($measures as $intervention) {
@@ -91,6 +97,11 @@ class AnchoredMeasuresForClass
                 'status_label' => $intervention->status->label(),
                 'started_on' => $intervention->started_on->toDateString(),
                 'expected_end_on' => $intervention->expected_end_on?->toDateString(),
+                // «Adaptação curricular»: o que serve a quem a implementa (CURRICULAR_ADAPTATION). Só
+                // nestas linhas; o Mapa de Medidas não as usa.
+                'curricular_adaptation' => CurricularAdaptationContent::for($intervention),
+                // Os objetivos que a medida serve: numa turma, só os partilhados com ela.
+                'goals' => $goals[$intervention->ulid] ?? [],
                 'strategy' => PedagogicalText::meaningful($intervention->strategy_label),
                 'context' => $intervention->application_context,
                 'subjects' => $intervention->subjects->pluck('name')->values()->all(),

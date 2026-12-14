@@ -485,7 +485,7 @@ class RectificationsPageTest extends TestCase
         );
         $this->assertSame(['label', 'ulid'], self::keysOf($show['period']));
         $this->assertSame(['class_number', 'classification', 'enrollment_ulid', 'name'], self::keysOf($show['rows'][0]));
-        $this->assertSame(['decision', 'published_at', 'rectification', 'ulid'], self::keysOf($show['rows'][0]['classification']));
+        $this->assertSame(['decision', 'published_at', 'rectification', 'rectified_at', 'ulid'], self::keysOf($show['rows'][0]['classification']));
         $this->assertSame(
             ['code', 'is_percentage', 'label', 'scale_level_id', 'scale_name'],
             self::keysOf($show['rows'][0]['classification']['decision']),

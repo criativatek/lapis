@@ -70,6 +70,7 @@ class ExecuteDataImport
         private readonly WriteLessonOutcomeRectifications $lessonOutcomeRectificationsWriter,
         private readonly WriteResultsAnalysisNotes $resultsAnalysisNotesWriter,
         private readonly WriteInstrumentStudentComments $instrumentStudentCommentsWriter,
+        private readonly WriteAdaptationExceptions $adaptationExceptionsWriter,
         private readonly WriteLessonReminders $lessonRemindersWriter,
         private readonly WriteClassNotebookEntries $classNotebookEntriesWriter,
         private readonly WriteTimetableActivities $timetableActivitiesWriter,
@@ -289,6 +290,14 @@ class ExecuteDataImport
             $studentGoalsCreated = $this->studentGoalsWriter->write(
                 $rows['student_goals'] ?? [], $canonical['student_goals'] ?? [], $this->accompanimentsWriter->idsByUlid,
                 $this->timetableActivitySessionsWriter->writtenByUlid, $organization, $actor,
+                // Schema v50 (EE06) — the measures that serve a goal, of the class and of the accompaniment.
+                [...$this->recordsWriter->interventionIds, ...$this->accompanimentsWriter->measureIdsByUlid],
+            );
+
+            // Schema v51 (EE06) — the exceptions to an adaptation: after both kinds of measure.
+            $adaptationExceptionsCreated = $this->adaptationExceptionsWriter->write(
+                $rows['assessment_adaptation_exceptions'] ?? [], $dataResult['instrumentsByUlid'], $enrollmentSummary['byUlid'],
+                [...$this->recordsWriter->interventionIds, ...$this->accompanimentsWriter->measureIdsByUlid],
             );
 
             // Schema v38 (E13, contributo 1, decisão 1) — the actor's own finalized evaluation
@@ -376,6 +385,7 @@ class ExecuteDataImport
                 'lesson_reminders_created' => $lessonRemindersCreated,
                 'results_analysis_notes_created' => $resultsAnalysisNotesCreated,
                 'instrument_student_comments_created' => $instrumentStudentCommentsCreated,
+                'assessment_adaptation_exceptions_created' => $adaptationExceptionsCreated,
                 'class_notebook_entries_created' => $classNotebookEntriesCreated,
                 'accompaniments_created' => $accompanimentsCreated,
                 'accompaniment_measures_created' => $accompanimentMeasuresCreated,
@@ -394,7 +404,7 @@ class ExecuteDataImport
                 'record_followup_confirmations_incomplete' => $followupCounts['incomplete'],
                 'records_without_original_author' => $this->countUnresolvedAuthors($rows, [
                     'interim_assessments', 'evidence_records', 'interventions', 'intervention_reviews', 'reports',
-                    'lessons', 'lesson_plans', 'cancelled_lesson_occurrences', 'results_analysis_notes', 'instrument_student_comments',
+                    'lessons', 'lesson_plans', 'cancelled_lesson_occurrences', 'results_analysis_notes', 'instrument_student_comments', 'assessment_adaptation_exceptions',
                     'record_followup_confirmations', 'evaluation_sheet_exports', 'assessment_moments',
                 ]),
                 'classifications_left_unconfirmed' => $this->countUnresolvedAuthors($rows, ['classifications']),

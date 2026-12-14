@@ -123,6 +123,14 @@ final class StudentReadingTable
 
     public const ANCHORED_MEASURE_WRITE = 'anchored_measure_write';
 
+    // Adaptações curriculares e ligação a objetivos (EE06; §10.14, §10.15) —
+    // CurricularAdaptationContent, MeasureGoalLinks.
+    public const CURRICULAR_ADAPTATION = 'curricular_adaptation';
+
+    public const CURRICULAR_ADAPTATION_OF_CLASS = 'curricular_adaptation_of_class';
+
+    public const MEASURE_GOALS = 'measure_goals';
+
     // Ficha individual e horário do aluno (contributo 1, decisão 5) — StudentWeekSchedule.
     public const CLASS_TIMETABLE = 'class_timetable';
 
@@ -179,6 +187,9 @@ final class StudentReadingTable
         self::ANCHORED_MEASURE_DETAIL => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Motivo, descrição, objetivo, frequência, indicador e as revisões (notas, implementação, adequação, decisões) de uma medida ancorada no aluno: só quem o acompanha hoje (o autor incluído, enquanto acompanha).'],
         self::ANCHORED_MEASURE_HISTORY => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'As medidas de acompanhamentos já terminados ficam como história, com a autoria original: lê-as quem acompanha hoje o aluno (D8), e só um «Continuar esta medida» expresso as volta a aplicar.'],
         self::ANCHORED_MEASURE_WRITE => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Criar, editar, rever, mudar o estado ou eliminar uma medida ancorada no aluno: só quem o acompanha hoje, nas medidas vivas. Os professores das turmas mantêm as suas medidas da turma como sempre.'],
+        self::CURRICULAR_ADAPTATION => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'O bloco «Adaptação curricular» de uma medida ligada ao aluno — o que se adapta, o que se espera, estratégias e recursos, como se avalia: lê-o quem o acompanha hoje e, nas medidas que se aplicam à turma (ANCHORED_MEASURES), quem a leciona — é o que lhe serve para a implementar (D7). Nunca o motivo, a descrição, o objetivo escrito na medida nem as revisões, que continuam em ANCHORED_MEASURE_DETAIL. Fora do Mapa de Medidas, da Pauta, do pacote de reunião, da pesquisa e da IA.'],
+        self::CURRICULAR_ADAPTATION_OF_CLASS => ['accompanying' => false, 'class_teacher' => true, 'reason' => 'O mesmo bloco numa medida DA TURMA: como o resto do pormenor dessa medida (MEASURE_DETAIL), só o lê quem leciona a turma. Quem acompanha o aluno sem a lecionar lê a designação.'],
+        self::MEASURE_GOALS => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Os objetivos que uma medida serve. A ligação não abre nenhum objetivo: quem acompanha hoje o aluno lê os que já lia (GOALS_ACTIVE, GOALS_HISTORY); quem leciona a turma lê só os ativos partilhados com ela (GOALS_SHARED). O que não se pode ler não se mostra nem se conta.'],
         self::SUPPORT_UNSHARED_AND_OTHERS => ['accompanying' => false, 'class_teacher' => false, 'reason' => 'Sumário, próximos passos não partilhados e notas sobre outros alunos de um autor que não o próprio: nunca.'],
         self::GOALS_ACTIVE => ['accompanying' => true, 'class_teacher' => false, 'reason' => 'Os objetivos do aluno com a âncora em vigor, por inteiro, de qualquer autor: um só registo, lido e escrito por quem o acompanha hoje — nunca copiado.'],
         self::GOALS_SHARED => ['accompanying' => true, 'class_teacher' => true, 'reason' => 'Os objetivos ativos MARCADOS «partilhar com os professores da turma» (por objetivo, desligado por omissão): descrição, área, prazo, estado e estratégias — no bloco «Acompanhamento» da «Evolução do aluno».'],

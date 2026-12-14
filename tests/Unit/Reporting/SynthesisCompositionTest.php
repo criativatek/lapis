@@ -200,6 +200,19 @@ class SynthesisCompositionTest extends TestCase
         $this->assertStringContainsString('Sem revisão registada no intervalo; apreciação: Não avaliada.', (string) $this->body(new SynthesisMeasuresComposer, $facts));
     }
 
+    /** EE06: o bloco «Adaptação curricular», como a estratégia — só os elementos escritos, tal como escritos. */
+    #[Test]
+    public function the_content_of_a_curricular_adaptation_is_quoted_as_written(): void
+    {
+        $facts = $this->facts();
+        $facts['measures'][0]['curricular_adaptation'] = ['changes' => 'Textos mais curtos', 'expectations' => null, 'strategies' => 'Leitura orientada', 'assessment' => 'Resposta curta'];
+
+        $this->assertStringContainsString(
+            'O que se adapta: «Textos mais curtos». Como se avalia: «Resposta curta». Estratégia registada: «Leitura orientada».',
+            (string) $this->body(new SynthesisMeasuresComposer, $facts),
+        );
+    }
+
     #[Test]
     public function observations_and_next_steps_quote_what_was_written(): void
     {

@@ -5,12 +5,12 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import AdaptationMarker from '@/components/instruments/AdaptationMarker.vue';
 import CriterionNote from '@/components/instruments/CriterionNote.vue';
 import DeleteInstrumentButton from '@/components/instruments/DeleteInstrumentButton.vue';
 import DomainAssignmentCallout from '@/components/instruments/DomainAssignmentCallout.vue';
 import type { DomainAssignment } from '@/components/instruments/DomainAssignmentCallout.vue';
 import StudentCommentButton from '@/components/instruments/StudentCommentButton.vue';
-import type { AssessmentAdaptations } from '@/components/interventions/AssessmentAdaptationsNotice.vue';
 import AssessmentAdaptationsNotice from '@/components/interventions/AssessmentAdaptationsNotice.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
 import { Badge } from '@/components/ui/badge';
@@ -24,6 +24,8 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { computeStructuralFingerprint, useGridDraft } from '@/composables/useGridDraft';
+import { markersKey, readMarkersHidden, writeMarkersHidden } from '@/lib/assessmentAdaptations';
+import type { AssessmentAdaptations, MarkerAdaptation } from '@/lib/assessmentAdaptations';
 import { scaleBandFor } from '@/lib/instrumentQualitativeRating';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import { meanOf, resultTone, resultToneClasses, resultToneTitle } from '@/lib/resultTone';
@@ -70,6 +72,8 @@ type Student = {
     name: string;
     photo_url: string | null;
     class_number: number | null;
+    /** As adaptações à avaliação à data do elemento; ausente para quem não tem. */
+    adaptations?: MarkerAdaptation[];
     enrolled_on: string;
     is_late_entry: boolean;
     joined_after_instrument: boolean;
@@ -207,6 +211,18 @@ for (const score of props.scores) {
 
 const page = usePage();
 const organizationUlid = page.props.auth.organization?.ulid ?? '';
+
+// O marcador das adaptações junto ao nome pode esconder-se (quem corrige com o ecrã à vista de
+// outros). Preferência de apresentação, por pessoa e neste browser; não toca em mais nada.
+const adaptationMarkersKey = markersKey(page.props.auth.user.id);
+const adaptationMarkersHidden = ref(readMarkersHidden(adaptationMarkersKey));
+const hasAdaptationMarkers = computed(() => props.students.some((student) => (student.adaptations?.length ?? 0) > 0));
+
+function setAdaptationMarkers(visible: boolean): void {
+    adaptationMarkersHidden.value = !visible;
+    writeMarkersHidden(adaptationMarkersKey, !visible);
+}
+
 const currentFingerprint = computeStructuralFingerprint(props.items);
 const gridDraft = useGridDraft(
     {
@@ -1912,6 +1928,16 @@ function revertCancellation(): void {
 
         <!-- Só designações, recolhido por omissão; ausente quando a turma não tem adaptações. -->
         <AssessmentAdaptationsNotice v-if="assessmentAdaptations && !isCancelled" :adaptations="assessmentAdaptations" />
+        <label v-if="hasAdaptationMarkers" class="flex min-h-11 w-fit items-center gap-2 text-sm print:hidden">
+            <input
+                type="checkbox"
+                class="size-4"
+                :checked="!adaptationMarkersHidden"
+                data-testid="adaptation-markers-toggle"
+                @change="setAdaptationMarkers(($event.target as HTMLInputElement).checked)"
+            >
+            Mostrar na grelha quem tem adaptações
+        </label>
 
         <DomainAssignmentCallout
             v-if="domainAssignment"
@@ -2053,6 +2079,13 @@ function revertCancellation(): void {
                                     class="hidden sm:inline-flex"
                                 />
                                 <span class="font-medium">{{ student.name }}</span>
+                                <AdaptationMarker
+                                    v-if="!adaptationMarkersHidden && student.adaptations && student.adaptations.length > 0"
+                                    :student-name="student.name"
+                                    :adaptations="student.adaptations"
+                                    :enrollment-ulid="student.enrollment_ulid"
+                                    :exceptions="assessmentAdaptations?.exceptions"
+                                />
                                 <StudentCommentButton
                                     v-if="student.enrollment_ulid"
                                     :url="`/instruments/${instrument.ulid}/students/${student.enrollment_ulid}/comment`"

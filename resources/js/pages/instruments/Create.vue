@@ -5,6 +5,7 @@ import { ref } from 'vue';
 import ContextualHelp from '@/components/ContextualHelp.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
+import ElementAdaptationsField from '@/components/instruments/ElementAdaptationsField.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import InstrumentForm from './InstrumentForm.vue';
@@ -84,7 +85,11 @@ function continueToClass(): void {
             :school-class="schoolClass"
             :submit-url="`/classes/${schoolClass.ulid}/instruments`"
             method="post"
-        />
+        >
+            <template #adaptations="{ date }">
+                <ElementAdaptationsField :class-ulid="schoolClass.ulid" :date="date" />
+            </template>
+        </InstrumentForm>
     </div>
 
     <div v-else class="mx-auto w-full max-w-lg space-y-6 p-4">

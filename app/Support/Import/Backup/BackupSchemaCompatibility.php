@@ -7,7 +7,21 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (49) is what GenerateDataExport writes today. Version 49 (0.260.0 — direct collaboration in the
+ * CURRENT (51) is what GenerateDataExport writes today. Version 51 (0.266.0 — exceptions to the application of
+ * an adaptation; docs/domain-model.md §10.1) adds the `assessment_adaptation_exceptions` collection: what the
+ * teacher recorded as NOT having gone as planned, per element of assessment, enrolment, measure and adaptation
+ * code — `outcome` (`not_applied`, `applied_differently`) and an optional `note`. Only those whose measure
+ * travels in the same file. The absence of a row never means the adaptation was applied. Absent in a backup ≤50
+ * ⇒ nothing. Earlier code refuses a v51 backup (unsupported newer).
+ *
+ * Version 50 (0.264.0 — curricular adaptations;
+ * docs/domain-model.md §10.14, §10.15) adds three optional text FIELDS to each measure, of a class
+ * (`interventions[]`) and of an accompaniment (`accompaniments[].measures[]`): `curricular_changes`,
+ * `curricular_expectations` and `curricular_assessment`; and `student_goals[].measure_ulids`, the measures
+ * that serve the goal and travel in the same file. Absent in a backup ≤49 ⇒ null / none; a malformed one is
+ * dropped on its own, never the measure. Earlier code refuses a v50 backup (unsupported newer).
+ *
+ * Version 49 (0.260.0 — direct collaboration in the
  * contexts it starts from; docs/colaboracao-entre-contas-pessoais.md) adds three FIELDS to each row of the
  * read-only `direct_collaboration_requests` collection: `moment_on` (date), `moment_starts_at` and
  * `moment_ends_at` («HH:MM», both or neither, only with the day). The requester's LOCAL LINK to the student, the
@@ -368,7 +382,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 49;
+    public const int CURRENT = 51;
 
     public const int MINIMUM_SUPPORTED = 2;
 

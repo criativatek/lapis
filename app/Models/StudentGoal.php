@@ -184,6 +184,17 @@ class StudentGoal extends Model
     }
 
     /**
+     * As medidas que servem este objetivo (EE06; MeasureGoalLinks). As eliminadas ficam de fora.
+     *
+     * @return BelongsToMany<Intervention, $this>
+     */
+    public function measures(): BelongsToMany
+    {
+        return $this->belongsToMany(Intervention::class, 'intervention_student_goals', 'student_goal_id', 'intervention_id')
+            ->withTimestamps();
+    }
+
+    /**
      * Os recursos do banco de recursos e estratégias REFERIDOS neste objetivo (EE17, §10.24): quem
      * lê o objetivo por inteiro vê o título, o tipo e a ligação de cada um, por causa da
      * referência. Pela ordem em que foram escolhidos.

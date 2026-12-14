@@ -331,6 +331,10 @@ class BuildPedagogicalRecordsPlan
                 // pivot stamped and the intervention itself not.
                 'legal_framework_code' => $row['legal_framework_code'] ?? null,
                 'created_batch_ulid' => $row['created_batch_ulid'] ?? null, 'support_measures' => $row['support_measures'] ?? [],
+                // v50 (EE06) — pela mesma razão: o que não passa pelo plano não se restaura.
+                'curricular_changes' => $row['curricular_changes'] ?? null,
+                'curricular_expectations' => $row['curricular_expectations'] ?? null,
+                'curricular_assessment' => $row['curricular_assessment'] ?? null,
                 'created_by' => $authorId,
                 'author_unresolved' => $authorId === null,
                 'notice' => $authorId === null ? $this->unresolvedAuthorNotice('desta estratégia') : null,

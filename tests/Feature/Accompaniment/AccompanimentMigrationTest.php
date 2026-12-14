@@ -50,6 +50,8 @@ class AccompanimentMigrationTest extends TestCase
         $later = array_map(
             static fn (string $file): object => require base_path('database/migrations/'.$file),
             [
+                '2027_02_08_000100_create_assessment_adaptation_exceptions_table.php',
+                '2027_02_05_000100_add_curricular_adaptation_to_interventions.php',
                 '2027_01_11_000100_add_moment_and_completion_to_collaboration_requests.php',
                 '2027_01_02_000100_create_accompaniment_responsibilities_table.php',
                 '2026_12_27_000200_link_collaboration_requests_to_instruments.php',
@@ -92,6 +94,8 @@ class AccompanimentMigrationTest extends TestCase
         $this->assertTrue(Schema::hasTable('collaboration_request_events'));
         $this->assertTrue(Schema::hasColumn('collaboration_requests', 'instrument_id'));
         $this->assertTrue(Schema::hasTable('accompaniment_responsibilities'));
+        $this->assertTrue(Schema::hasTable('intervention_student_goals'));
+        $this->assertTrue(Schema::hasColumn('interventions', 'curricular_changes'));
     }
 
     /**

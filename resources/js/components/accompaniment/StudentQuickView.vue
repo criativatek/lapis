@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import CurricularAdaptationBlock from '@/components/interventions/CurricularAdaptationBlock.vue';
+import MeasureGoals from '@/components/interventions/MeasureGoals.vue';
 import type { AccompanimentMeasureRow } from '@/pages/interventions/partials/AccompanimentMeasuresGroup.vue';
 
 /**
@@ -19,8 +21,13 @@ defineProps<{ measures: AccompanimentMeasureRow[]; assessmentAdaptations: string
                 <p v-if="measure.class_guidance"><span class="text-xs font-medium uppercase tracking-wide text-muted-foreground">Em aula:</span> {{ measure.class_guidance }}</p>
                 <p class="text-muted-foreground">
                     {{ measure.measures.map((designation) => designation.label).join(' · ') }}<template v-if="measure.adaptation"> · {{ measure.adaptation }}</template>
-                    · {{ measure.status_label }}<template v-if="measure.strategy"> · {{ measure.strategy }}</template>
+                    · {{ measure.status_label }}<template v-if="measure.strategy && !measure.curricular_adaptation"> · {{ measure.strategy }}</template>
                 </p>
+                <div v-if="measure.curricular_adaptation || measure.goals?.length" class="space-y-1.5 border-l-2 border-border pl-2">
+                    <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Concretização para o aluno</p>
+                    <CurricularAdaptationBlock v-if="measure.curricular_adaptation" :adaptation="measure.curricular_adaptation" />
+                    <MeasureGoals v-if="measure.goals?.length" :goals="measure.goals" />
+                </div>
             </li>
         </ul>
         <p v-if="assessmentAdaptations.length > 0">

@@ -85,6 +85,7 @@ class EnrollmentHistory
      */
     protected const CLEARED_ON_CONFIRMATION = [
         'instrument_student_comments' => 'comentários nos elementos de avaliação',
+        'assessment_adaptation_exceptions' => 'exceções à aplicação de adaptações',
     ];
 
     /**
@@ -204,9 +205,9 @@ class EnrollmentHistory
      * Quais das inscrições desta turma têm algo que exige confirmação — uma
      * query por tabela com `IN`, nunca uma por aluno.
      *
-     * @return list<int> ids de inscrição
+     * @return array<int, list<string>> por id de inscrição, o que a confirmação apaga; só quem tem
      */
-    public function idsNeedingConfirmationIn(SchoolClass $class): array
+    public function labelsNeedingConfirmationIn(SchoolClass $class): array
     {
         $enrollmentIds = $class->enrollments()->pluck('id')->all();
 
@@ -216,28 +217,13 @@ class EnrollmentHistory
 
         $found = [];
 
-        foreach (array_keys(self::CLEARED_ON_CONFIRMATION) as $table) {
-            $found = array_merge($found, DB::table($table)
-                ->whereIn('enrollment_id', $enrollmentIds)
-                ->distinct()
-                ->pluck('enrollment_id')
-                ->map(fn ($id): int => (int) $id)
-                ->all());
+        foreach (self::CLEARED_ON_CONFIRMATION as $table => $label) {
+            foreach (DB::table($table)->whereIn('enrollment_id', $enrollmentIds)->distinct()->pluck('enrollment_id') as $id) {
+                $found[(int) $id][] = $label;
+            }
         }
 
-        return array_values(array_unique($found));
-    }
-
-    /**
-     * Os rótulos do que a confirmação apaga — para o ecrã da turma, que só os
-     * mostra a quem `idsNeedingConfirmationIn()` apontou. Hoje há uma só
-     * tabela; se vier a haver mais, esta lista tem de passar a ser por aluno.
-     *
-     * @return list<string>
-     */
-    public function discardLabels(): array
-    {
-        return array_values(array_unique(self::CLEARED_ON_CONFIRMATION));
+        return $found;
     }
 
     /**

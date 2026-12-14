@@ -43,7 +43,7 @@ use Inertia\Response;
  *   period: {ulid, label}
  *   rectificationReasons: RectificationReason::options()
  *   rows: list of {enrollment_ulid, class_number, name,
- *            classification: {ulid, published_at, decision, rectification}}
+ *            classification: {ulid, published_at, rectified_at, decision, rectification}}
  *     decision: {code, label, scale_level_id, is_percentage, scale_name}
  *     rectification: {allowed, needs_confirmation, blocked_reason, lock_version, count}
  *
@@ -176,6 +176,8 @@ class ClassificationRectificationController extends Controller
                 'classification' => [
                     'ulid' => $classification->ulid,
                     'published_at' => $classification->published_at?->toIso8601String(),
+                    // Preenchido só quando a decisão em vigor é uma retificação: a data é a dela.
+                    'rectified_at' => $classification->rectified_at?->toIso8601String(),
                     'decision' => $decisions->for($classification, $scale),
                     'rectification' => $rectification[(int) $classification->enrollment_id],
                 ],

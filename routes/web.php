@@ -20,6 +20,7 @@ use App\Http\Controllers\AccompanimentTermsController;
 use App\Http\Controllers\AccumulatedBreakdownController;
 use App\Http\Controllers\ActivityController;
 use App\Http\Controllers\ActivitySessionController;
+use App\Http\Controllers\AdaptationExceptionController;
 use App\Http\Controllers\AssessmentAnalysisController;
 use App\Http\Controllers\AssessmentAnalysisDocumentController;
 use App\Http\Controllers\AssessmentController;
@@ -70,6 +71,7 @@ use App\Http\Controllers\HomeController;
 use App\Http\Controllers\InovarExportController;
 use App\Http\Controllers\InstitutionAdminController;
 use App\Http\Controllers\InstitutionAiController;
+use App\Http\Controllers\InstrumentAdaptationsController;
 use App\Http\Controllers\InstrumentCommentsController;
 use App\Http\Controllers\InstrumentController;
 use App\Http\Controllers\InstrumentGridDocumentController;
@@ -94,6 +96,7 @@ use App\Http\Controllers\LessonSequenceController;
 use App\Http\Controllers\LessonServiceReportController;
 use App\Http\Controllers\LessonWeekController;
 use App\Http\Controllers\MarketingController;
+use App\Http\Controllers\MeasureMonitoringController;
 use App\Http\Controllers\NationalHolidaySuggestionController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\OrganizationController;
@@ -794,6 +797,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('alunos/{student}/medidas', [AccompanimentStudentMeasureController::class, 'store'])->name('students.measures.store');
         Route::put('medidas/{intervention}', [AccompanimentStudentMeasureController::class, 'update'])->name('measures.update');
         Route::patch('medidas/{intervention}', [AccompanimentStudentMeasureController::class, 'updateStatus'])->name('measures.status');
+        Route::get('medidas/{intervention}/desde-o-inicio', [MeasureMonitoringController::class, 'forAccompaniment'])->name('measures.since-start');
         Route::post('medidas/{intervention}/revisoes', [AccompanimentStudentMeasureController::class, 'addReview'])->name('measures.reviews.store');
         Route::post('medidas/{intervention}/continuar', [AccompanimentStudentMeasureController::class, 'continue'])->name('measures.continue');
         Route::delete('medidas/{intervention}', [AccompanimentStudentMeasureController::class, 'destroy'])->name('measures.destroy');
@@ -1042,6 +1046,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('instruments/create', [InstrumentController::class, 'createChoosingClass'])->name('instruments.create-picker');
         Route::get('classes/{class}/instruments/create', [InstrumentController::class, 'create'])->name('instruments.create');
         Route::post('classes/{class}/instruments', [InstrumentController::class, 'store'])->name('instruments.store');
+        // As adaptações à avaliação ao preparar (EE06/EE07): a leitura para a data escolhida no
+        // formulário, antes de gravar (JSON), e a folha de preparação, pedida de propósito.
+        Route::get('classes/{class}/instruments/adaptacoes', [InstrumentAdaptationsController::class, 'index'])->name('instruments.adaptations');
+        Route::get('instruments/{instrument}/preparacao', [InstrumentAdaptationsController::class, 'sheet'])->name('instruments.preparation-sheet');
         Route::get('instruments/{instrument}', [InstrumentController::class, 'show'])->name('instruments.show');
         // The Resultados tab next to the grid (design spec §6): statistical
         // analysis of one instrument's results, and its printable report.
@@ -1071,6 +1079,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('instruments/{instrument}/items/notes', [InstrumentController::class, 'updateItemNotes'])->name('instruments.items.notes');
         // O comentário privado sobre UM aluno neste elemento («Por aluno»); corpo vazio apaga.
         Route::put('instruments/{instrument}/students/{enrollment}/comment', [InstrumentStudentCommentController::class, 'update'])->name('instruments.students.comment');
+        // A exceção à aplicação de uma adaptação, para UM aluno; sem `outcome` retira-se.
+        Route::put('instruments/{instrument}/students/{enrollment}/adaptation-exception', [AdaptationExceptionController::class, 'update'])->name('instruments.students.adaptation-exception');
         Route::post('instruments/{instrument}/domains', [InstrumentController::class, 'assignDomains'])->name('instruments.domains.assign');
         // Saving and finishing are different acts: the grid's "Guardar" never
         // closes a correction, and closing one is its own explicit decision.
@@ -1527,6 +1537,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('classes/{class}/interventions/bulk-status', [InterventionController::class, 'bulkStatus'])->name('interventions.bulk-status');
         Route::put('interventions/{intervention}', [InterventionController::class, 'update'])->name('interventions.update');
         Route::patch('interventions/{intervention}', [InterventionController::class, 'updateStatus'])->name('interventions.status.update');
+        Route::get('interventions/{intervention}/desde-o-inicio', [MeasureMonitoringController::class, 'forClass'])->name('interventions.since-start');
         Route::post('interventions/{intervention}/reviews', [InterventionController::class, 'addReview'])->name('interventions.reviews.store');
         Route::delete('interventions/{intervention}', [InterventionController::class, 'destroy'])->name('interventions.destroy');
         Route::delete('interventions/{intervention}/batch', [InterventionController::class, 'destroyBatch'])->name('interventions.batch.destroy');

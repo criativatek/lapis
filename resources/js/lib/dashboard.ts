@@ -61,7 +61,10 @@ export type WeekDay = { date: string; day: number; weekday: string; is_today: bo
 
 export type WeekAgenda = { week: { start: string; end: string; is_current: boolean }; has_timetable: boolean; days: WeekDay[]; href: string };
 
-export type UpcomingItem = { date: string; days_away: number; kind: 'calendar' | 'instrument' | 'period_end' | 'collaboration'; title: string; subtitle: string; class: TurmaRef | null; href: string };
+export type UpcomingItem = { date: string; days_away: number; kind: 'calendar' | 'instrument' | 'period_end' | 'collaboration'; title: string; subtitle: string; class: TurmaRef | null; href: string;
+    /** Só num elemento de avaliação com adaptações em vigor nessa data: o número, e a folha de preparação. */
+    adaptations?: { students: number; class_wide: boolean; href: string };
+};
 
 export type PendingSummary = { ulid: string; starts_at: string; date: string; start_time: string; label: string; number: string | null; class: TurmaRef; attendance_recorded: boolean; href: string };
 

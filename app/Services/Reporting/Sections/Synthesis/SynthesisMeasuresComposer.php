@@ -68,6 +68,13 @@ class SynthesisMeasuresComposer implements SectionComposer
                 }
             }
 
+            // A concretização da adaptação curricular, TAL COMO ESCRITA.
+            foreach (['changes' => 'O que se adapta', 'expectations' => 'O que se espera do aluno', 'assessment' => 'Como se avalia'] as $element => $label) {
+                if (($measure['curricular_adaptation'][$element] ?? null) !== null) {
+                    $sentences[] = W::sentence($label.': '.W::quote((string) $measure['curricular_adaptation'][$element]));
+                }
+            }
+
             if (($measure['strategy'] ?? null) !== null) {
                 $sentences[] = W::sentence('Estratégia registada: '.W::quote((string) $measure['strategy']));
             }

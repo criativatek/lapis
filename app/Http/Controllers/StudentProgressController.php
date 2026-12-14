@@ -6,10 +6,12 @@ use App\Domain\Assessment\Bc;
 use App\Models\AcademicPeriod;
 use App\Models\Enrollment;
 use App\Models\Instrument;
+use App\Models\Intervention;
 use App\Models\InterventionPurpose;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Accompaniment\AccompanimentNotice;
+use App\Services\Accompaniment\MeasureGoalLinks;
 use App\Services\Accompaniment\PedagogicalProfileReader;
 use App\Services\Accompaniment\StudentGoalReader;
 use App\Services\Accompaniment\StudentNotebookReader;
@@ -35,8 +37,10 @@ use App\Services\Progress\Ai\StudentFollowupSynthesist;
 use App\Services\Reporting\Narrative\Phrase;
 use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Interventions\CurricularAdaptationContent;
 use App\Support\Privacy\Pseudonyms;
 use App\Support\Privacy\SensitiveFreeTextRefused;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -264,6 +268,45 @@ class StudentProgressController extends Controller
     }
 
     /**
+     * O QUE ESTÁ ESCRITO NAS MEDIDAS DA TURMA que chegam a este aluno (EE06): o bloco «Adaptação
+     * curricular» e os objetivos que quem lê já podia ler, por ulid da medida. FORA DE
+     * `$progress`, como o bloco do acompanhamento: nada disto chega à síntese, às propostas de
+     * IA nem à impressão. Ausente sem nada.
+     *
+     * @return array<string, mixed>
+     */
+    private function measureConcretisation(Request $request, Enrollment $enrollment): array
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        $measures = Intervention::query()
+            ->forClass((int) $enrollment->class_id)
+            ->forEnrollment((int) $enrollment->getKey())
+            ->where(function (Builder $written): void {
+                foreach (CurricularAdaptationContent::COLUMNS as $column) {
+                    $written->orWhereNotNull($column);
+                }
+
+                $written->orWhereHas('goals');
+            })
+            ->with('supportMeasures')
+            ->get();
+        $goals = app(MeasureGoalLinks::class)->forMeasures($measures, $user, (int) $enrollment->student_id);
+        $rows = [];
+
+        foreach ($measures as $measure) {
+            $adaptation = CurricularAdaptationContent::for($measure);
+
+            if ($adaptation !== null || isset($goals[$measure->ulid])) {
+                $rows[$measure->ulid] = ['curricular_adaptation' => $adaptation, 'goals' => $goals[$measure->ulid] ?? []];
+            }
+        }
+
+        return $rows === [] ? [] : ['measureConcretisation' => $rows];
+    }
+
+    /**
      * One student's year.
      *
      * The reading is a QUERY, not a setting: choosing it changes what this page
@@ -339,6 +382,7 @@ class StudentProgressController extends Controller
             // organização não tem a área ou ninguém o acompanha hoje: nenhuma
             // página sem acompanhamentos muda.
             ...$this->accompanimentProps($request, $enrollment),
+            ...$this->measureConcretisation($request, $enrollment),
             // «Colaboração» (E14; 0.242.0): pedir a partir desta turma. Já não depende da área
             // «Educação Especial e Inclusão»: basta poder criar pedidos nesta organização e
             // lecionar a turma sem ser observador, com o aluno inscrito e ativo.

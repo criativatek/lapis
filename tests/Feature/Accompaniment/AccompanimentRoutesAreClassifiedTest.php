@@ -76,6 +76,9 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.students.measures.store' => 'idem — StudentPolicy::manageMeasures; ancora no acompanhamento vigente de quem cria',
         'accompaniment.measures.update' => 'quem acompanha hoje o aluno, numa medida viva — StudentMeasureAccess::mayWrite (404 aos outros e às medidas da turma)',
         'accompaniment.measures.status' => 'idem — StudentMeasureAccess::mayWrite',
+        // «Desde o início desta medida» (§10.1): leitura. Os resultados só a quem leciona a turma (D6).
+        'accompaniment.measures.since-start' => 'quem acompanha hoje o aluno — StudentMeasureAccess::mayRead (404 aos outros e às medidas da turma); sem lecionar a turma, só as sessões',
+        'interventions.since-start' => 'quem leciona a turma da medida, observadores incluídos — SchoolClassPolicy::view; ancorada no aluno → 404',
         'accompaniment.measures.reviews.store' => 'idem — StudentMeasureAccess::mayWrite',
         'accompaniment.measures.destroy' => 'idem — StudentMeasureAccess::mayWrite',
         'accompaniment.measures.continue' => 'quem acompanha hoje o aluno, numa medida aberta de um acompanhamento terminado — StudentMeasureAccess::mayContinue (404 aos outros)',

@@ -155,6 +155,10 @@ const domainGroups: {
                 key: 'instrument_student_comments',
                 label: 'Comentários sobre alunos',
             },
+            {
+                key: 'assessment_adaptation_exceptions',
+                label: 'Exceções à aplicação de adaptações',
+            },
             { key: 'classifications', label: 'Classificações' },
             {
                 key: 'self_assessment_templates',
@@ -260,6 +264,10 @@ const summaryGroups: {
             {
                 key: 'instrument_student_comments_created',
                 label: 'Comentários sobre alunos',
+            },
+            {
+                key: 'assessment_adaptation_exceptions_created',
+                label: 'Exceções à aplicação de adaptações',
             },
             { key: 'classifications_created', label: 'Classificações' },
             { key: 'self_assessments_created', label: 'Autoavaliações' },

@@ -3,8 +3,8 @@ import { Head } from '@inertiajs/vue3';
 import { computed } from 'vue';
 import Heading from '@/components/Heading.vue';
 import DeleteInstrumentButton from '@/components/instruments/DeleteInstrumentButton.vue';
-import AssessmentAdaptationsNotice from '@/components/interventions/AssessmentAdaptationsNotice.vue';
-import type { AssessmentAdaptations } from '@/components/interventions/AssessmentAdaptationsNotice.vue';
+import ElementAdaptationsField from '@/components/instruments/ElementAdaptationsField.vue';
+import type { AssessmentAdaptations } from '@/lib/assessmentAdaptations';
 import InstrumentForm from './InstrumentForm.vue';
 
 type Option = { id: number; label: string; default_purpose?: string };
@@ -79,7 +79,6 @@ const initial = computed(() => ({
             :title="`Elemento de Avaliação — ${instrument.title}`"
             description="Grelha de correção — Defina os domínios, questões e cotações deste Elemento de Avaliação."
         />
-        <AssessmentAdaptationsNotice v-if="assessmentAdaptations" :adaptations="assessmentAdaptations" />
         <div v-if="can_delete" class="flex justify-end">
             <DeleteInstrumentButton :ulid="instrument.ulid" :title="instrument.title" />
         </div>
@@ -92,6 +91,16 @@ const initial = computed(() => ({
             :submit-url="`/instruments/${instrument.ulid}`"
             method="put"
             :already-prepared="instrument.status !== 'draft'"
-        />
+        >
+            <template #adaptations="{ date }">
+                <ElementAdaptationsField
+                    :class-ulid="schoolClass.ulid"
+                    :date="date"
+                    :element-ulid="instrument.ulid"
+                    :initial="assessmentAdaptations"
+                    :initial-date="instrument.applied_on"
+                />
+            </template>
+        </InstrumentForm>
     </div>
 </template>

@@ -64,7 +64,8 @@ const rows = [
         name: 'Carolina Nunes',
         classification: {
             ulid: 'cla-1',
-            published_at: '2026-07-10T09:00:00+01:00',
+            published_at: '2026-07-14T11:00:00+01:00',
+            rectified_at: '2026-07-14T11:00:00+01:00',
             decision: { code: '4', label: 'Bom', scale_level_id: 4, is_percentage: false, scale_name: null },
             rectification: state({ count: 1 }),
         },
@@ -76,6 +77,7 @@ const rows = [
         classification: {
             ulid: 'cla-2',
             published_at: '2026-07-10T09:00:00+01:00',
+            rectified_at: null,
             decision: { code: '65.000', label: null, scale_level_id: null, is_percentage: true, scale_name: 'Percentagem (0 a 100)' },
             rectification: state(),
         },
@@ -118,7 +120,9 @@ describe('Retificações — tabela de um período', () => {
 
         expect(rendered).toHaveLength(2);
         expect(rendered[0].text()).toContain('Carolina Nunes');
-        expect(rendered[0].text()).toContain('10/07/2026');
+        // A retificada diz que o é, com a data dela: nunca se lê como uma publicação nova.
+        expect(rendered[0].get('[data-testid="decided-on"]').text()).toBe('Retificada em 14/07/2026');
+        expect(rendered[1].get('[data-testid="decided-on"]').text()).toBe('Publicada em 10/07/2026');
         expect(rendered[1].text()).toContain('David Ramos');
         // Um valor decidido numa percentagem lê-se «65%», com o aviso da escala no título.
         expect(rendered[1].text()).toContain('65%');

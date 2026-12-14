@@ -48,6 +48,14 @@ class WritePedagogicalRecords
     public array $interimIds = [];
 
     /**
+     * v50 (EE06) — the measures this restore wrote or found, by the FILE's ulid: the goals that
+     * name them are written later (WriteStudentGoals).
+     *
+     * @var array<string, int>
+     */
+    public array $interventionIds = [];
+
+    /**
      * @param  array<int, array<string, mixed>>  $interimRows
      * @param  array<int, array<string, mixed>>  $evidenceRows
      * @param  array<int, array<string, mixed>>  $interventionRows
@@ -85,6 +93,7 @@ class WritePedagogicalRecords
         // (resolveRequiredId) instead of leaving a record without its student.
         $evidenceCreated = $this->writeEvidenceRecords($evidenceRows, $classesByUlid, $enrollmentsByUlid, $periodsByUlid, $domainsByUlid, $scalesByRef, $scaleLevelsByRef);
         ['byUlid' => $interventionsByUlid, 'created' => $interventionsCreated] = $this->writeInterventions($interventionRows, $classesByUlid, $enrollmentsByUlid, $periodsByUlid, $domainsByUlid);
+        $this->interventionIds = $interventionsByUlid;
         $reviewsCreated = $this->writeInterventionReviews($interventionReviewRows, $interventionsByUlid);
         $reportsCreated = $this->writeReports($reportRows, $classesByUlid, $enrollmentsByUlid, $periodsByUlid, $interimByUlid, $academicYearsByUlid);
 
@@ -214,6 +223,9 @@ class WritePedagogicalRecords
                     'support_measure_level' => $row['support_measure_level'], 'support_measure_code' => $row['support_measure_code'],
                     'evaluation_adaptation_code' => $row['evaluation_adaptation_code'], 'legal_mapping_source' => $row['legal_mapping_source'],
                     'legal_framework_code' => $row['legal_framework_code'] ?? null,
+                    'curricular_changes' => $row['curricular_changes'] ?? null,
+                    'curricular_expectations' => $row['curricular_expectations'] ?? null,
+                    'curricular_assessment' => $row['curricular_assessment'] ?? null,
                     'created_by' => $row['created_by'],
                 ]);
                 $intervention->save();

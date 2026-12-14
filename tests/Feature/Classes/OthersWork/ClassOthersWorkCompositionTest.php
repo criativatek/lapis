@@ -22,6 +22,7 @@ use App\Models\InterventionStatus;
 use App\Models\InterventionTargetType;
 use App\Models\Lesson;
 use App\Models\LessonStatus;
+use App\Models\RectificationReason;
 use App\Models\Report;
 use App\Models\ReportStatus;
 use App\Models\ReportType;
@@ -265,6 +266,35 @@ class ClassOthersWorkCompositionTest extends TestCase
             ['period' => '2.º Período', 'scope' => ClassificationScope::Period->label(), 'label' => 'Confirmadas', 'count' => 2, 'author_id' => $this->substitute->id],
             ['period' => '2.º Período', 'scope' => ClassificationScope::Period->label(), 'label' => 'Publicadas', 'count' => 2, 'author_id' => $this->substitute->id],
         ], $work['classifications']);
+    }
+
+    #[Test]
+    public function a_rectification_is_counted_only_as_one_and_not_as_a_confirmation(): void
+    {
+        $this->at('2027-01-13 15:00');
+
+        $this->inTenant(function (): void {
+            $version = AssessmentProfileVersion::factory()->recycle($this->organization)->create();
+            $cell = [
+                'enrollment_id' => collect($this->enrollments)->first()->id, 'academic_period_id' => $this->period->id, 'scope' => ClassificationScope::Period,
+                'assessment_profile_version_id' => $version->id, 'proposed_value' => '3',
+            ];
+            $owner = $this->class->teachers()->firstOrFail()->id;
+            $original = Classification::create([...$cell, 'status' => ClassificationStatus::Published, 'final_value' => '3', 'confirmed_by' => $owner, 'confirmed_at' => '2026-12-18 10:00:00', 'published_at' => '2026-12-18 10:00:00']);
+            $original->forceFill(['status' => ClassificationStatus::Superseded, 'superseded_by_id' => $original->id])->save();
+            // Como RectifyClassification a grava: os carimbos da decisão nova são todos do mesmo instante.
+            $by = $this->substitute->id;
+            $new = Classification::create([
+                ...$cell, 'status' => ClassificationStatus::Published, 'final_value' => '4', 'override_reason' => 'Erro de lançamento',
+                'overridden_by' => $by, 'overridden_at' => now(), 'confirmed_by' => $by, 'confirmed_at' => now(), 'published_at' => now(),
+                'rectifies_id' => $original->id, 'rectification_reason' => RectificationReason::EntryError, 'rectified_by' => $by, 'rectified_at' => now(),
+            ]);
+            $original->forceFill(['superseded_by_id' => $new->id])->save();
+        });
+
+        $this->assertSame([
+            ['period' => '2.º Período', 'scope' => ClassificationScope::Period->label(), 'label' => 'Retificadas', 'count' => 1, 'author_id' => $this->substitute->id],
+        ], $this->work()['classifications']);
     }
 
     #[Test]

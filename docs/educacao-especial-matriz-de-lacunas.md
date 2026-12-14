@@ -82,8 +82,8 @@ fase» segue as decisões de 2026-12-10 ([product-direction](product-direction.m
 | EE03 | parcial | Lista dos alunos acompanhados, com os acompanhamentos terminados; aluno sem turma numa conta pessoal (§10.11, §10.13) | Lista transversal com os filtros do referencial (escola, ciclo, medidas, modalidade, responsáveis, revisão) e grupos |
 | EE04 | parcial | Ficha só de leitura do aluno acompanhado; horário do aluno; perfil pedagógico (interesses, potencialidades, atividades extraescolares); caderneta; painel «Continuidade» (§10.18–§10.20, §10.22) | Contactos dos encarregados de educação (proposta, §10.20); documentos e evidências |
 | EE05 | implementado | Medida ancorada na turma ou no aluno num acompanhamento: enquadramento pela data de início, fundamento, vigência e fim, disciplinas, contexto, estratégias, responsáveis nomeados, adaptações em aula, revisões com decisão (§10.1, §10.14) | Recursos ligados à medida (os recursos referem-se só em objetivos e sessões, §10.24) |
-| EE06 | parcial | ACNS/ACS como medidas do catálogo legal, lidas nas adaptações à avaliação (§10.1) | Conteúdo estruturado da adaptação (aprendizagens, conteúdos, competências) e ligação aos elementos de avaliação |
-| EE07 | parcial | Adaptações à avaliação derivadas das medidas, de todas as origens, no aviso do elemento de avaliação, no Mapa de Medidas e nos mapas da turma e do aluno (§10.1, §10.14) | Validade própria por prova; distinção entre avaliação interna e externa |
+| EE06 | parcial | ACNS/ACS como medidas do catálogo legal, lidas nas adaptações à avaliação (§10.1). **Desde a 0.264.0:** conteúdo opcional da adaptação — o que se adapta, o que se espera, estratégias e recursos, como se avalia — e ligação aos objetivos individuais (§10.14, §10.15) | **Desde a 0.265.0**, «Como se avalia» lê-se ao preparar e ao corrigir um elemento, e a medida mostra os elementos desde o seu início (§10.1). Os documentos que a lei associa às adaptações significativas (PEI até 2026, PDI desde 2027) não se produzem nem se verificam (D13) |
+| EE07 | parcial | Adaptações à avaliação derivadas das medidas, de todas as origens, no aviso do elemento de avaliação, no Mapa de Medidas e nos mapas da turma e do aluno (§10.1, §10.14). **Desde a 0.265.0:** leitura por adaptação à data escolhida, folha de preparação, indicador no Painel, marcador na grelha e «Desde o início desta medida». **Desde a 0.266.0:** registo opcional da exceção à aplicação, por aluno e adaptação | Validade própria por prova; distinção entre avaliação interna e externa |
 | EE08 | implementado | Apoios como «outras atividades» com participantes datados, modalidade e local; reagendamento; horário do aluno com sobreposições como aviso; atividades externas; apoios «por agendar» numa reatribuição (§10.12, §10.18–§10.20) | Modalidade própria para CAA (hoje cabe em «outra») |
 | EE09 | implementado | Sessão com presença por aluno, estado parcial, motivo, duração, próximos passos, ligação a medidas, etiquetas, sumário gerado sem IA, apreciação, objetivos trabalhados e recursos referidos (§10.12, §10.16, §10.24) | — |
 | EE10 | implementado | Objetivos com área, situação inicial, resultado, prazo, critérios, indicador tipado, estratégias, responsáveis, observações datadas, revisões e estado; continuação; recursos referidos (§10.15, §10.19, §10.24) | Evidências em ficheiro (sem anexos nesta fase) |
@@ -594,9 +594,7 @@ fase» segue as decisões de 2026-12-10 ([product-direction](product-direction.m
 - **Complexidade:** L (secções, permissões para vários autores, estados, modelos, âncora).
 - **Dependências:** consequências do DL 208/2026, EE01/EE04, EE05, EE10, EE23.
 - **Riscos:** pressuposto legal não validado; documento sensível visível a todos os professores da
-  turma (a leitura segue a turma, `ReportPolicy.php:46-56`); a verificação `Report::isIntact()` tem
-  uma limitação conhecida em MySQL (`docs/status.md:122`), pelo que não serve hoje de prova de
-  integridade de um documento «aprovado».
+  turma (a leitura segue a turma, `ReportPolicy.php:46-56`).
 - **Critérios de aceitação:**
   - O documento gera-se a partir de caracterização, medidas e revisões sem redigitar.
   - Um finalizado não muda quando os registos mudam.

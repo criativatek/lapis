@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import AdaptationsIndicator from '@/components/dashboard/AdaptationsIndicator.vue';
 import SectionHeading from '@/components/dashboard/SectionHeading.vue';
 import type { PeriodRuler, UpcomingItem, WeekDay } from '@/lib/dashboard';
 import { dateLabel } from '@/lib/dashboard';
@@ -106,11 +107,12 @@ const twoPanes = computed(() => Boolean(props.wide) && !props.prominent && relev
             </p>
 
             <ol v-if="prominent && nextItems.length > 0" class="mt-3 divide-y divide-border border-t border-border" aria-label="A aproximar-se">
-                <li v-for="item in nextItems" :key="`${item.kind}-${item.date}-${item.title}-${item.href}`">
-                    <Link :href="item.href" class="flex items-center gap-3 py-2 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                <li v-for="item in nextItems" :key="`${item.kind}-${item.date}-${item.title}-${item.href}`" class="flex flex-wrap items-center gap-x-3">
+                    <Link :href="item.href" class="flex min-w-0 flex-1 basis-56 items-center gap-3 py-2 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                         <span class="w-[52px] shrink-0 text-[13px] font-semibold text-muted-foreground tabular-nums">{{ dateLabel(item.date, today) }}</span>
                         <span class="min-w-0 flex-1 truncate text-sm"><span class="font-semibold">{{ item.title }}</span><span v-if="item.class" class="text-muted-foreground"> — {{ item.class.label }}</span><span class="text-muted-foreground"> · {{ item.subtitle }}</span></span>
                     </Link>
+                    <AdaptationsIndicator v-if="item.adaptations" :adaptations="item.adaptations" :title="item.title" class="ml-16 sm:ml-0" />
                 </li>
             </ol>
         </div>

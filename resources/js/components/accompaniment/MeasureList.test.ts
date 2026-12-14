@@ -56,6 +56,27 @@ describe('MeasureList (ficha do aluno e separador «Medidas e adaptações»)', 
         expect(concretisation.text()).not.toContain('Adaptações curriculares significativas');
     });
 
+    it('reads the curricular adaptation and the goals inside the concretisation, without repeating the strategy', () => {
+        const wrapper = mount(MeasureList, {
+            props: {
+                measures: [
+                    {
+                        ...base,
+                        curricular_adaptation: { changes: 'Textos mais curtos', expectations: null, strategies: base.strategy ?? null, assessment: 'Resposta curta' },
+                        goals: [{ ulid: 'g', description: 'Ler com fluência', area_label: 'Leitura', status_label: 'Em curso', href: null }],
+                    },
+                ],
+            },
+        });
+        const text = wrapper.find('[data-testid="measure-concretisation"]').text();
+
+        expect(text).toContain('O que se adapta');
+        expect(text).toContain('Como se avalia');
+        expect(text).not.toContain('O que se espera do aluno');
+        expect(text).toContain('Serve o objetivo');
+        expect(text.split('Fichas com menos itens por página.')).toHaveLength(2);
+    });
+
     it('falls back to the designations when an older payload has no references', () => {
         const text = mount(MeasureList, { props: { measures: [base] } }).text();
 
