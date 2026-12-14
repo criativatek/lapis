@@ -122,7 +122,7 @@ describe('CompareVersions', () => {
         );
     });
 
-    it('says «novo» and «retirado» for a domain that only one version has', () => {
+    it('says «novo» and «removido» for a domain that only one version has', () => {
         const wrapper = mount(CompareVersions, {
             props: {
                 ...base,
@@ -155,7 +155,7 @@ describe('CompareVersions', () => {
         const markers = wrapper
             .findAll('[data-test="change-marker"]')
             .map((marker) => marker.text());
-        expect(markers).toEqual(['novo', 'retirado']);
+        expect(markers).toEqual(['novo', 'removido']);
     });
 
     it('says when the two versions are the same, and asks to choose when there is nothing to compare', () => {

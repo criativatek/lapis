@@ -180,6 +180,7 @@ class ClassWriteAccessMatrixTest extends ClassAccessTestCase
             'classes.students.exit-date.update' => [[$class, $e1], [], self::ARCHIVED],
             'classes.profile.update' => [[$class], ['assessment_profile_version_id' => 1], self::STATEFUL],
             'classes.profile-migration.store' => [[$class], [], self::STATEFUL],
+            'classes.domain-reassociation.store' => [[$class], [], self::STATEFUL],
             'interim-assessments.store' => [[$class], ['academic_period_id' => $period->id, 'reference_date' => '2026-12-14', 'name' => 'Outra'], self::ARCHIVED],
             'evaluation-sheets.store' => [[$class, $period->ulid], ['moment_label' => 'Momento', 'effective_at' => '2026-12-15', 'scope' => 'period'], self::ARCHIVED],
             'correction-imports.store' => [[], ['class_id' => $class->id, 'source' => 'generic', 'file' => UploadedFile::fake()->createWithContent('respostas.csv', 'Aluno;P1
@@ -219,7 +220,7 @@ Ana;1
             'classes.participations.store', 'classes.participations.reactivate', 'classes.external-results.store',
             'classes.students.late-assessment.store', 'classes.students.late-assessment.destroy',
             'classes.students.reactivation.store', 'classes.students.exit-date.update',
-            'classes.profile.update', 'classes.profile-migration.store',
+            'classes.profile.update', 'classes.profile-migration.store', 'classes.domain-reassociation.store',
             'interim-assessments.store', 'evaluation-sheets.store',
             'correction-imports.store',
         ];

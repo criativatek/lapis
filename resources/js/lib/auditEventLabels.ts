@@ -17,6 +17,7 @@ const labels: Record<string, string> = {
     'domain-appreciation.cleared':
         'Apreciação por domínio devolvida à proposta',
     'class.profile_migrated': 'Turma migrada de versão de perfil',
+    'class.domains_reassociated': 'Elementos da turma associados aos domínios do perfil',
     'class.reassigned': 'Turma atribuída a outro professor',
     'class.substitution_started': 'Substituição iniciada numa turma',
     'class.substitution_changed': 'Datas de uma substituição alteradas',

@@ -70,7 +70,7 @@ function domainMarker(domain: Comparison['domains'][number]): string | null {
         return 'novo';
     }
 
-    return domain.to_weight === null ? 'retirado' : 'alterado';
+    return domain.to_weight === null ? 'removido' : 'alterado';
 }
 
 function unchanged(comparison: Comparison): boolean {

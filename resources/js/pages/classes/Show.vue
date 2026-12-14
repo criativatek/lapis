@@ -137,6 +137,8 @@ const props = defineProps<{
         profile_update_blocked?: { version_number: number } | null;
         /** Só o professor titular aplica uma versão nova de perfil à turma. */
         can_apply_profile?: boolean;
+        /** Domínios fora do cálculo atual que os elementos da turma ainda usam (só para quem pode aplicar o perfil). */
+        domains_outside_count?: number;
         archived: boolean;
         archived_at: string | null;
         eligible_for_deletion_at: string | null;
@@ -919,6 +921,19 @@ function deleteResult(student: Student): void {
                     >
                 </template>
             </p>
+            <p
+                v-if="schoolClass.can_apply_profile && (schoolClass.domains_outside_count ?? 0) > 0"
+                class="text-sm text-muted-foreground"
+                data-testid="domain-reassociation-entry"
+            >
+                Há elementos de avaliação associados a domínios fora do
+                cálculo atual.
+                <Link
+                    :href="`/classes/${schoolClass.ulid}/domain-reassociation`"
+                    class="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-4 sm:min-h-0"
+                    >Associar elementos aos domínios do perfil</Link
+                >
+            </p>
             <div
                 v-if="schoolClass.profile_update"
                 data-testid="profile-update"
@@ -1018,7 +1033,7 @@ function deleteResult(student: Student): void {
                         aos domínios de {{ schoolClass.subject }} e deixam de
                         contar para as propostas até serem associados aos
                         domínios do novo perfil. Nada é apagado: ao voltar ao
-                        perfil anterior, voltam a contar.
+                        perfil anterior, voltam a contar. Depois da mudança, pode associar os elementos aos novos domínios de uma só vez, numa página própria que mostra o impacto antes de confirmar.
                     </p>
                     <p class="text-xs text-muted-foreground">
                         Se a turma já tem classificações, o passo seguinte
@@ -1082,7 +1097,7 @@ function deleteResult(student: Student): void {
                     elementos de avaliação desta turma estão associados aos
                     domínios de {{ schoolClass.subject }} e deixam de contar
                     para as propostas até serem associados aos domínios do novo
-                    perfil.
+                    perfil. Depois da mudança, pode associá-los de uma só vez numa página própria.
                 </p>
             </form>
             <p v-else-if="canUpdate" class="text-xs" data-test="no-available-profiles">

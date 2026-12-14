@@ -34,6 +34,7 @@ class DiscardDraftVersion
         ['classifications', 'assessment_profile_version_id'],
         ['class_profile_migrations', 'from_version_id'],
         ['class_profile_migrations', 'to_version_id'],
+        ['class_domain_reassociations', 'profile_version_id'],
         ['self_assessment_templates', 'assessment_profile_version_id'],
         ['assessment_moments', 'assessment_profile_version_id'],
         ['assessment_profiles', 'current_version_id'],
