@@ -8,6 +8,7 @@ use App\Models\InstrumentStatus;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Calendar\CollaborationCalendarItems;
+use App\Services\Interventions\AssessmentAdaptations;
 use Carbon\CarbonImmutable;
 
 /**
@@ -20,7 +21,10 @@ final class UpcomingEvents
 {
     public const HORIZON_DAYS = 14;
 
-    public function __construct(private readonly CollaborationCalendarItems $collaborations) {}
+    public function __construct(
+        private readonly CollaborationCalendarItems $collaborations,
+        private readonly AssessmentAdaptations $adaptations,
+    ) {}
 
     /**
      * @return list<array<string, mixed>>
@@ -48,9 +52,18 @@ final class UpcomingEvents
                 ->get();
 
             foreach ($instruments as $instrument) {
-                $instrumentClass = $context->classById((int) $instrument->class_id) ?? $instrument->schoolClass;
+                $instrument->setRelation('schoolClass', $context->classById((int) $instrument->class_id) ?? $instrument->schoolClass);
+            }
 
-                $items[] = $this->item(
+            // Quantos alunos têm adaptações em cada um: UMA consulta para todos os elementos
+            // próximos, e nenhuma quando não há elementos (AssessmentAdaptations). Só o número.
+            $adaptations = $context->hasInterventions ? $this->adaptations->countsForElements($instruments) : [];
+
+            foreach ($instruments as $instrument) {
+                $instrumentClass = $instrument->schoolClass;
+                $counts = $adaptations[(int) $instrument->getKey()] ?? null;
+
+                $items[] = [...$this->item(
                     $context->startOfToday(),
                     $instrument->applied_on->toImmutable(),
                     'instrument',
@@ -59,7 +72,7 @@ final class UpcomingEvents
                     $instrumentClass,
                     route('assessments.show', $instrument),
                     $context->tone((int) $instrumentClass->getKey()),
-                );
+                ), ...($counts === null ? [] : ['adaptations' => [...$counts, 'href' => route('instruments.preparation-sheet', $instrument->ulid)]])];
             }
         }
 

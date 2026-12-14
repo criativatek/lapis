@@ -48,6 +48,27 @@ final class MeasuresReachingEnrollment
     }
 
     /**
+     * O mesmo critério, numa subconsulta ligada à tabela `enrollments` da consulta de fora:
+     * as medidas que NOMEIAM essa inscrição (individuais e de grupo; nunca as da turma
+     * inteira). Vai à tabela de ligação e não à relação `participants`, que traria uma
+     * segunda `enrollments` para dentro da subconsulta.
+     *
+     * @param  Builder<Intervention>  $query
+     */
+    public static function constrainToOuterEnrollment(Builder $query): void
+    {
+        $query->where('interventions.target_type', '!=', InterventionTargetType::SchoolClass->value)
+            ->where(fn (Builder $reach) => $reach
+                ->whereExists(fn ($pivot) => $pivot->selectRaw('1')
+                    ->from('intervention_enrollment')
+                    ->whereColumn('intervention_enrollment.intervention_id', 'interventions.id')
+                    ->whereColumn('intervention_enrollment.enrollment_id', 'enrollments.id'))
+                ->orWhere(fn (Builder $legacy) => $legacy
+                    ->where('interventions.target_type', InterventionTargetType::Student->value)
+                    ->whereColumn('interventions.enrollment_id', 'enrollments.id')));
+    }
+
+    /**
      * O mesmo critério, em memória. Exige `participants` carregado (basta a
      * chave) para não haver uma consulta por medida.
      */

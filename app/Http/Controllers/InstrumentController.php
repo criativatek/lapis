@@ -16,7 +16,6 @@ use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
 use App\Models\User;
 use App\Policies\SchoolClassPolicy;
-use App\Services\Accompaniment\ElementCollaboration;
 use App\Services\Assessment\Analysis\BuildResultsAnalysis;
 use App\Services\Assessment\AssignGroupDomains;
 use App\Services\Assessment\CompleteCorrection;
@@ -28,12 +27,11 @@ use App\Services\Assessment\RemovedDomainContext;
 use App\Services\Assessment\WriteInstrumentResults;
 use App\Services\Audit\AuditLog;
 use App\Services\Import\Correction\WriteLapisGrid;
-use App\Services\Interventions\AssessmentAdaptations;
+use App\Services\Interventions\ElementAdaptations;
 use App\Support\Assessment\CorrectionWorkflowException;
 use App\Support\Assessment\EnrollmentNotAcceptingAssessmentsException;
 use App\Support\Assessment\InstrumentValidationException;
 use App\Support\Assessment\ScoreExceedsMaximumException;
-use App\Support\Entitlements\Entitlements;
 use App\Support\Help\HelpArticle;
 use App\Support\Help\HelpCenter;
 use App\Support\Tenancy\CurrentOrganization;
@@ -58,6 +56,7 @@ class InstrumentController extends Controller
         protected BuildResultsAnalysis $resultsAnalysis,
         protected InstrumentEligibility $eligibility,
         protected RemovedDomainContext $removedDomains,
+        protected ElementAdaptations $elementAdaptations,
     ) {}
 
     public function index(): Response
@@ -246,7 +245,7 @@ class InstrumentController extends Controller
         )->all();
 
         return Inertia::render('instruments/Edit', [
-            ...$this->assessmentAdaptationsProp($instrument),
+            ...$this->assessmentAdaptationsProp($instrument, $this->elementAdaptations->read($instrument->schoolClass, $instrument->applied_on, $this->user(), $instrument)),
             'can_delete' => ! $this->hasRecordedResults($instrument),
             'instrument' => [
                 'ulid' => $instrument->ulid,
@@ -632,8 +631,10 @@ class InstrumentController extends Controller
             $instrument->items->flatMap(fn (InstrumentItem $item) => $item->domainAllocations->pluck('domain_id')),
         );
 
+        $adaptations = $this->elementAdaptations->read($instrument->schoolClass, $instrument->applied_on, $this->user(), $instrument);
+
         return Inertia::render('instruments/Grid', [
-            ...$this->assessmentAdaptationsProp($instrument),
+            ...$this->assessmentAdaptationsProp($instrument, $adaptations),
             // Questions without a domain never reach the engine, so a grid full
             // of marks can still say «Por classificar» on every row. The grid
             // says why and offers the one step that fixes it — a domain per
@@ -693,6 +694,9 @@ class InstrumentController extends Controller
                 // identity is already eager-loaded, so this adds no query.
                 'photo_url' => $enrollment->student->photoUrl(),
                 'class_number' => $enrollment->class_number,
+                // O marcador junto ao nome: só nas linhas de quem tem adaptações à data
+                // do elemento. Informação de trabalho: nunca entra em nenhum cálculo.
+                ...(isset($adaptations['markers'][$enrollment->id]) ? ['adaptations' => $adaptations['markers'][$enrollment->id]] : []),
                 // The engine derives applicability from these dates (§11.4); the
                 // grid shows it so the teacher sees why a cell is not applicable.
                 'enrolled_on' => $enrollment->enrolled_on->toDateString(),
@@ -1160,57 +1164,30 @@ class InstrumentController extends Controller
     }
 
     /**
+     * «N alunos desta turma têm adaptações à avaliação» (ElementAdaptations): uma leitura
+     * derivada das medidas abertas, à data do elemento, para quem pode VER a turma — os
+     * observadores incluídos. Só com a ligação da folha de preparação a mais.
+     *
+     * A chave só existe quando há algo a mostrar — nas turmas sem adaptações, ou sem o módulo
+     * Estratégias e Medidas, a página fica exatamente como era. Nunca vai para a grelha
+     * imprimível, as exportações, a Pauta nem contextos de IA.
+     *
+     * @param  array{payload: array<string, mixed>, markers: array<int, mixed>}|null  $reading
+     * @return array<string, array<string, mixed>>
+     */
+    protected function assessmentAdaptationsProp(Instrument $instrument, ?array $reading): array
+    {
+        return $reading === null ? [] : ['assessmentAdaptations' => [
+            ...$reading['payload'],
+            'sheet_href' => route('instruments.preparation-sheet', $instrument->ulid),
+        ]];
+    }
+
+    /**
      * A cancelled instrument is read-only — no editing, no score entry — until
      * "Reverter anulação" (Task 4) brings it back. Shared by edit(), update(),
      * and saveScores().
      */
-    /**
-     * «N alunos desta turma têm adaptações à avaliação»: uma leitura derivada
-     * das medidas abertas (ver AssessmentAdaptations), só com designações.
-     *
-     * A chave só existe quando há algo a mostrar — nas turmas sem adaptações,
-     * ou sem o módulo Estratégias e Medidas, a página fica exatamente como era.
-     * Quem pode VER a turma vê o aviso (os observadores incluídos); nunca é
-     * escrito em páginas públicas, exportações nem contextos de IA.
-     *
-     * ARTICULAÇÃO COM OS PEDIDOS DE COLABORAÇÃO (E14; §10.23): só com a área concedida,
-     * cada aluno pode levar `collaboration` — a ligação para pedir colaboração a partir
-     * deste elemento (a quem pode pedir com esta turma como contexto) e o estado dos pedidos
-     * que quem vê já fez (ElementCollaboration). Sem a área a chave não existe e o aviso é o
-     * de sempre. A adaptação aplica-se haja ou não pedido.
-     *
-     * @return array<string, array<string, mixed>>
-     */
-    protected function assessmentAdaptationsProp(Instrument $instrument): array
-    {
-        if (! app(Entitlements::class)->canRead('interventions')) {
-            return [];
-        }
-
-        $adaptations = app(AssessmentAdaptations::class)->forClassWithEnrollments(
-            $instrument->schoolClass,
-            $instrument->applied_on,
-            elementDated: true,
-        );
-
-        if ($adaptations['count'] === 0 && $adaptations['class_wide'] === []) {
-            return [];
-        }
-
-        $collaboration = app(ElementCollaboration::class)->forElement($instrument, $this->user(), $adaptations['students']);
-
-        // As chaves internas (inscrição, aluno) ficam no servidor: a página recebe o de sempre
-        // e, só quando há, `collaboration`.
-        $adaptations['students'] = array_map(fn (array $row): array => [
-            'number' => $row['number'],
-            'name' => $row['name'],
-            'adaptations' => $row['adaptations'],
-            ...(isset($collaboration[$row['enrollment_id']]) ? ['collaboration' => $collaboration[$row['enrollment_id']]] : []),
-        ], $adaptations['students']);
-
-        return ['assessmentAdaptations' => $adaptations];
-    }
-
     protected function ensureNotCancelled(Instrument $instrument): void
     {
         abort_if(
