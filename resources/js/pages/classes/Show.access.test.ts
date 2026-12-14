@@ -98,6 +98,7 @@ function mountPage(access: Record<string, unknown> | null, schoolClass: Record<s
             classGroupsDefaultDate: null,
             subjectParticipationReasons: [],
             canManageSubjectParticipation: false,
+            previousClasses: [],
             ...extra,
         } as never,
     });

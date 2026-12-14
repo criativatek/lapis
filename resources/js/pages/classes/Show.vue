@@ -7,6 +7,7 @@ import type { ClassGroup } from '@/components/classes/ClassGroupsSection.vue';
 import ExistingStudentPicker from '@/components/classes/ExistingStudentPicker.vue';
 import FormerStudentsPanel from '@/components/classes/FormerStudentsPanel.vue';
 import type { ExceptionHistoryEntry } from '@/components/classes/FormerStudentsPanel.vue';
+import PreviousClassStudentsPicker from '@/components/classes/PreviousClassStudentsPicker.vue';
 import ContextualHelp from '@/components/ContextualHelp.vue';
 import FileInput from '@/components/FileInput.vue';
 import Heading from '@/components/Heading.vue';
@@ -14,6 +15,7 @@ import InputError from '@/components/InputError.vue';
 import LessonScheduleEditor from '@/components/lessons/LessonScheduleEditor.vue';
 import type { RecurringLessonSlot } from '@/components/lessons/LessonScheduleEditor.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
+import PossibleStudentsDialog from '@/components/students/PossibleStudentsDialog.vue';
 import TableShell from '@/components/TableShell.vue';
 import ScheduleChangeNotice from '@/components/timetable/ScheduleChangeNotice.vue';
 import { Badge } from '@/components/ui/badge';
@@ -30,6 +32,8 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useClassAccess } from '@/composables/useClassAccess';
+import { findPossibleStudents } from '@/lib/possibleStudents';
+import type { PossibleStudent } from '@/lib/possibleStudents';
 import { statusToneClasses } from '@/lib/statusTone';
 import { preparePhotoForUpload } from '@/lib/studentPhoto';
 
@@ -204,6 +208,7 @@ const props = defineProps<{
      * SubjectParticipationPolicy::manage()).
      */
     canManageSubjectParticipation: boolean;
+    previousClasses: { ulid: string; label: string; academic_year: string; students_count: number }[];
     /**
      * E09: se quem olha pode dar as duas autorizações excecionais sobre um
      * aluno que já não frequenta a turma. Apresentação apenas — o servidor
@@ -420,11 +425,83 @@ const form = useForm<{
     enrolled_on: '',
 });
 
-function enroll(): void {
-    form.post(`/classes/${props.schoolClass.ulid}/students`, {
-        preserveScroll: true,
-        onSuccess: () => form.reset(),
-    });
+// UM ALUNO TEM UMA IDENTIDADE ÚNICA. Antes de criar um aluno novo, pergunta-se se já existe um
+// parecido ao alcance do professor; ele escolhe «usar este» ou «é outro aluno». O servidor
+// também protege (`possible_duplicates`), e o ecrã abre o mesmo diálogo.
+const possibleStudents = ref<PossibleStudent[]>([]);
+const possibleDialogOpen = ref(false);
+const possibleBusy = ref(false);
+const possibleError = ref<string | null>(null);
+
+async function showPossibleStudents(): Promise<boolean> {
+    const found = await findPossibleStudents(
+        `/classes/${props.schoolClass.ulid}/possible-students`,
+        { name: form.name },
+    );
+
+    if (found === null || found.length === 0) {
+        return false;
+    }
+
+    possibleStudents.value = found;
+    possibleError.value = null;
+    possibleDialogOpen.value = true;
+
+    return true;
+}
+
+async function enroll(): Promise<void> {
+    if (form.name.trim() !== '' && (await showPossibleStudents())) {
+        return;
+    }
+
+    createNewStudent(false);
+}
+
+function createNewStudent(confirmNew: boolean): void {
+    form.transform((data) => ({ ...data, confirm_new: confirmNew })).post(
+        `/classes/${props.schoolClass.ulid}/students`,
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                form.reset();
+                possibleDialogOpen.value = false;
+            },
+            onError: (errors) => {
+                if (errors.possible_duplicates) {
+                    void showPossibleStudents();
+                }
+            },
+        },
+    );
+}
+
+function useExistingStudent(student: PossibleStudent): void {
+    possibleBusy.value = true;
+    possibleError.value = null;
+
+    router.post(
+        `/classes/${props.schoolClass.ulid}/existing-students`,
+        {
+            student_ulid: student.ulid,
+            class_number: form.class_number === '' ? null : form.class_number,
+            enrolled_on: form.enrolled_on === '' ? null : form.enrolled_on,
+        },
+        {
+            preserveScroll: true,
+            onSuccess: () => {
+                form.reset();
+                possibleDialogOpen.value = false;
+            },
+            onError: (errors) => {
+                possibleError.value =
+                    errors.student_ulid ?? errors.limit ?? 'Não foi possível usar o aluno.';
+            },
+            onFinish: () => {
+                possibleBusy.value = false;
+            },
+        },
+    );
 }
 
 // `limit` (App\Support\Limits\Limits::assertCanIncreaseFor) is never a field
@@ -1196,15 +1273,22 @@ function deleteResult(student: Student): void {
                     </Button>
                 </div>
             </div>
-            <!-- Turma de apoio: primeiro o aluno que já existe; o formulário
+            <!-- Turma normal ainda sem alunos: trazer os que transitam de uma
+                 turma anterior do professor (o mesmo aluno, inscrição nova). -->
+            <PreviousClassStudentsPicker
+                v-if="previousClasses.length && !students.length && !schoolClass.is_support_class"
+                :class-ulid="schoolClass.ulid"
+                :classes="previousClasses"
+            />
+            <!-- Qualquer turma: primeiro o aluno que já existe; o formulário
                  manual e a importação continuam logo abaixo para quem ainda
                  não está no Lapispro. -->
             <ExistingStudentPicker
-                v-if="schoolClass.is_support_class && !schoolClass.archived"
+                v-if="!schoolClass.archived"
                 :class-ulid="schoolClass.ulid"
             />
             <p
-                v-if="schoolClass.is_support_class && !schoolClass.archived"
+                v-if="!schoolClass.archived"
                 class="text-xs font-medium text-muted-foreground"
             >
                 Aluno ainda não existe no Lapispro? Adicione-o como novo:
@@ -1225,7 +1309,7 @@ function deleteResult(student: Student): void {
                         v-model="form.name"
                         placeholder="Nome do aluno"
                     />
-                    <InputError :message="form.errors.name" />
+                    <InputError :message="form.errors.name ?? (form.errors as Record<string, string | undefined>).possible_duplicates" />
                 </div>
                 <div class="grid gap-1.5">
                     <Label for="class_number" class="text-xs">Nº</Label>
@@ -1253,6 +1337,14 @@ function deleteResult(student: Student): void {
                 O nome fica guardado de forma cifrada e separada. Só o código
                 pseudónimo é usado no processamento por IA.
             </p>
+            <PossibleStudentsDialog
+                v-model:open="possibleDialogOpen"
+                :candidates="possibleStudents"
+                :busy="possibleBusy || form.processing"
+                :error="possibleError"
+                @use="useExistingStudent"
+                @create-new="createNewStudent(true)"
+            />
         </section>
 
         <!--

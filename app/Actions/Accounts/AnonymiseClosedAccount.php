@@ -127,6 +127,7 @@ class AnonymiseClosedAccount
             'accompaniment_synthesis_texts' => 0,
             'pedagogical_profiles' => 0,
             'student_notebook_entries' => 0,
+            'student_merge_identities' => 0,
         ];
 
         // ---- Files first: their paths are attributes of rows about to go. ----
@@ -333,6 +334,17 @@ class AnonymiseClosedAccount
                 $removed['student_notebook_entries'] = DB::table('student_notebook_entries')
                     ->where('organization_id', $personal->getKey())
                     ->delete();
+            }
+
+            // A UNIFICAÇÃO DE ALUNOS (§10.25): o rasto fica (ulid e pseudónimo absorvidos, manifesto de ids),
+            // mas os valores de identidade que a unificação descartou — nome, n.º de processo, data de
+            // nascimento, ficheiro da fotografia — são identificação como qualquer outra e saem com ela,
+            // na conta pessoal. Numa INSTITUIÇÃO ficam, cifrados, para o suporte poder reverter.
+            if ($personal !== null) {
+                $removed['student_merge_identities'] = DB::table('student_merges')
+                    ->where('organization_id', $personal->getKey())
+                    ->whereNotNull('discarded_identity')
+                    ->update(['discarded_identity' => null]);
             }
 
             // OS PEDIDOS DE COLABORAÇÃO (E14) da conta pessoal perdem o texto como o resto do

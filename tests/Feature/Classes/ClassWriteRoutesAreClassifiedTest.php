@@ -39,6 +39,8 @@ class ClassWriteRoutesAreClassifiedTest extends TestCase
         // Públicas ou fora da turma.
         'self-assessments.public.store' => 'ligação assinada do aluno — ClassWriteAccessPersonalTest',
         'classes.reassignment.assign' => 'responsável da organização (assignTeacher)',
+        // «Já existe um aluno parecido?»: POST só para o nome não ir no URL; não escreve nada — StudentIdentityUniquenessTest.
+        'classes.possible-students' => 'só leitura, por POST (manageRoster)',
         // Substituições: gerem quem leciona, não escrevem dados da turma — ClassSubstitutionTest.
         'classes.substitutions.store' => 'responsável da organização (manageSubstitutions)',
         'classes.substitutions.transfer' => 'responsável da organização (manageSubstitutions)',

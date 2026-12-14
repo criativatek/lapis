@@ -33,6 +33,20 @@ class StudentPolicy
     }
 
     /**
+     * Unir dois registos do mesmo aluno (docs/domain-model.md §10.25) e decidir que dois registos
+     * são alunos diferentes. Uma decisão sobre a organização inteira, não sobre uma turma:
+     * numa conta pessoal quem pode é o dono; numa instituição só o responsável da organização —
+     * um professor não une alunos de colegas. A todos os outros a página responde como se não
+     * existisse (404).
+     */
+    public function merge(User $user): Response
+    {
+        return $user->ownsCurrentOrganization()
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
+    /**
      * Abrir a ficha contextualizada de um aluno ACOMPANHADO: só com um
      * acompanhamento vigente. Quem não o tem recebe 404 — um professor da turma
      * (que lê o aluno pela «Evolução do aluno»), o responsável da organização, um
@@ -104,12 +118,20 @@ class StudentPolicy
 
     /**
      * Pode ser objeto de um acompanhamento criado pelo próprio (conta pessoal):
-     * um aluno de uma turma que o utilizador leciona. Numa instituição quem
+     * um aluno de uma turma que o utilizador leciona e, sendo ele o dono da conta
+     * pessoal, qualquer aluno da sua própria conta — com ou sem turma (um aluno
+     * criado em «EE/Inclusão» pode ainda não ter nenhuma). Numa instituição quem
      * escolhe o aluno é o responsável, que não passa por aqui.
      */
     public function accompany(User $user, Student $student): Response
     {
-        return app(StudentAccess::class)->teaches($user, $student)
+        if (app(StudentAccess::class)->teaches($user, $student)) {
+            return Response::allow();
+        }
+
+        $organization = Organization::query()->find($student->organization_id);
+
+        return $organization !== null && $organization->type === OrganizationType::Personal && $user->owns($organization)
             ? Response::allow()
             : Response::denyAsNotFound();
     }

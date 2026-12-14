@@ -287,6 +287,16 @@ class ClassController extends Controller
             )
             : [];
 
+        // «Trazer alunos de uma turma anterior»: só numa turma normal, sem alunos e onde
+        // o professor pode inscrever. Calculado só nesse caso — nunca numa turma já com
+        // alunos nem numa turma de apoio.
+        $previousClasses = ! $class->is_support_class
+            && ! $class->isArchived()
+            && ! $class->activeEnrollments()->exists()
+            && Gate::allows('manageRoster', $class)
+                ? $reusableStudents->previousClasses($class, $this->user())
+                : [];
+
         // Quem frequenta a disciplina HOJE, e quem não frequenta — o mesmo
         // resolver único que a análise de resultados já usa (ClassCohort),
         // para que esta secção nunca discorde da estatística sobre o que é
@@ -542,6 +552,8 @@ class ClassController extends Controller
             // SubjectParticipationPolicy::manage(), que o controlador volta
             // a verificar em cada pedido.
             'canManageSubjectParticipation' => $canManageParticipation,
+            // «Trazer alunos de uma turma anterior»: vazio fora de uma turma normal sem alunos.
+            'previousClasses' => $previousClasses,
             // O cartão «Caderno da turma»: só o NÚMERO dos registos de quem
             // olha — o caderno é privado do autor, nunca se conta o de outros.
             'notebook' => [

@@ -5,11 +5,11 @@ namespace App\Services\Import\Backup;
 use App\Models\Accompaniment;
 use App\Models\Organization;
 use App\Models\OrganizationType;
-use App\Models\Student;
 use App\Models\StudentExternalActivity;
 use App\Models\StudentPedagogicalProfile;
 use App\Models\User;
 use App\Services\Import\Backup\Concerns\ResolvesBackupReferences;
+use App\Support\Students\AbsorbedStudents;
 use Illuminate\Support\Collection;
 
 /**
@@ -61,7 +61,8 @@ class BuildPedagogicalProfilesPlan
         $activityUlids = collect($rowsIn)->flatMap(fn (array $row): array => array_column($row['activities'] ?? [], 'ulid'))->values();
         $activitiesTaken = $activityUlids->isEmpty() ? collect() : StudentExternalActivity::withoutGlobalScope('organization')->whereIn('ulid', $activityUlids)->pluck('ulid')->flip();
 
-        $studentIdsByUlid = Student::query()->where('organization_id', $destination->getKey())->whereIn('ulid', collect($rowsIn)->pluck('student_ulid'))->pluck('id', 'ulid');
+        // Um aluno unido a outro entretanto (MergeStudents) resolve-se para o que ficou.
+        $studentIdsByUlid = AbsorbedStudents::idsByUlid((int) $destination->getKey(), collect($rowsIn)->pluck('student_ulid'));
 
         // O aluno de cada acompanhamento do ficheiro, e o que o plano decidiu dele.
         $accompanimentPlan = collect($accompanimentRows)->keyBy('ulid');

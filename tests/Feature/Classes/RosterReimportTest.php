@@ -391,6 +391,8 @@ class RosterReimportTest extends TestCase
             'name' => $name,
             'class_number' => $classNumber,
             'enrolled_on' => '2026-09-14',
+            // Dois homónimos são duas pessoas: o professor confirma que é outro aluno.
+            'confirm_new' => true,
         ]);
 
         $enrollment = app(CurrentOrganization::class)->runFor(

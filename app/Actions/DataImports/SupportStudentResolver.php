@@ -5,6 +5,7 @@ namespace App\Actions\DataImports;
 use App\Models\Organization;
 use App\Models\Student;
 use App\Services\StudentEnrollmentService;
+use App\Support\Students\AbsorbedStudents;
 
 /**
  * Encontra (ou cria) o aluno de um participante de apoio ao restaurar o schema
@@ -41,10 +42,11 @@ class SupportStudentResolver
             return $this->created[$ulid];
         }
 
-        $byUlid = Student::query()->where('ulid', $ulid)->value('id');
+        // O aluno com este ulid, ou o que o absorveu (MergeStudents): nunca se recria um registo unido.
+        $byUlid = AbsorbedStudents::idForUlid((int) $organization->getKey(), $ulid);
 
         if ($byUlid !== null) {
-            return (int) $byUlid;
+            return $byUlid;
         }
 
         $ulidElsewhere = Student::query()->withoutGlobalScopes()->where('ulid', $ulid)->exists();

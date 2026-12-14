@@ -12,6 +12,7 @@ use App\Models\Subject;
 use App\Models\User;
 use App\Services\Import\Backup\Concerns\ResolvesBackupReferences;
 use App\Support\Retention\AcademicYearRetentionClassifier;
+use App\Support\Students\AbsorbedStudents;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -914,12 +915,26 @@ class BuildImportPlan
         $ulids = collect($studentsIn)->pluck('ulid');
         $existingByUlid = Student::query()->where('organization_id', $destination->getKey())->whereIn('ulid', $ulids)->with('identity')->get()->keyBy('ulid');
         $elsewhere = $this->ulidOrganizationsElsewhere(Student::class, $ulids, $destination->getKey());
+        // Um registo que entretanto foi unido a outro (MergeStudents): o ulid absorvido encontra o aluno
+        // que ficou, e não se recria. Os dados do ficheiro podem diferir (outro nome): não é um conflito.
+        $absorbedInto = AbsorbedStudents::idsByUlid((int) $destination->getKey(), $ulids)->reject(fn (int $id, string $ulid): bool => $existingByUlid->has($ulid));
 
         $codes = collect($studentsIn)->pluck('pseudonym_code');
         $existingByCode = Student::query()->where('organization_id', $destination->getKey())->whereIn('pseudonym_code', $codes)->with('identity')->get()->keyBy('pseudonym_code');
 
-        return collect($studentsIn)->map(function (array $row) use ($existingByUlid, $existingByCode, $elsewhere): array {
+        return collect($studentsIn)->map(function (array $row) use ($existingByUlid, $existingByCode, $elsewhere, $absorbedInto): array {
             $existing = $existingByUlid->get($row['ulid']);
+
+            if ($existing === null && $absorbedInto->has($row['ulid'])) {
+                return [
+                    'ulid' => $row['ulid'],
+                    'pseudonym_code' => $row['pseudonym_code'],
+                    'classification' => 'existing',
+                    'reason' => null,
+                    'existing_id' => $absorbedInto->get($row['ulid']),
+                    'absorbed' => true,
+                ];
+            }
 
             if ($existing !== null) {
                 $diverges = $existing->pseudonym_code !== $row['pseudonym_code']
@@ -1040,6 +1055,23 @@ class BuildImportPlan
                     'classification' => 'unsupported',
                     'reason' => $this->t('Este backup não inclui a data de inscrição — não é possível criar esta inscrição nesta versão.'),
                 ];
+            }
+
+            // UM ALUNO QUE ENTRETANTO SE UNIU A OUTRO (MergeStudents) e cuja inscrição nesta turma saiu
+            // por estar vazia: a que ficou é a dele. Recriá-la deixava-o duas vezes na mesma turma.
+            if (($student['absorbed'] ?? false) === true && $class['classification'] === 'existing') {
+                $same = $byBusinessKey->get("{$class['existing_id']}:{$student['existing_id']}:{$row['enrolled_on']}")
+                    ?? ($row['status'] === EnrollmentStatus::Active->value
+                        ? $byBusinessKey->first(fn (Enrollment $enrollment): bool => (int) $enrollment->class_id === (int) $class['existing_id']
+                            && (int) $enrollment->student_id === (int) $student['existing_id']
+                            && $enrollment->status === EnrollmentStatus::Active)
+                        : null);
+
+                if ($same !== null) {
+                    return $same->status->value !== $row['status']
+                        ? $stateChanged($row, $same)
+                        : ['ulid' => $row['ulid'], 'classification' => 'existing', 'reason' => null, 'existing_id' => $same->getKey()];
+                }
             }
 
             if ($elsewhere->has($row['ulid']) && $class['classification'] === 'existing' && $student['classification'] === 'existing') {

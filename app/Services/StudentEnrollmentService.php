@@ -83,7 +83,8 @@ class StudentEnrollmentService
     }
 
     /**
-     * Inscreve numa turma um aluno QUE JÁ EXISTE — a turma de apoio.
+     * Inscreve numa turma (de apoio ou não) um aluno QUE JÁ EXISTE: um aluno tem uma
+     * identidade única na organização, e quem o cria de novo duplica-o.
      *
      * NADA É CRIADO ALÉM DA INSCRIÇÃO. O Student, o pseudonym_code, a
      * identidade cifrada, o n.º de processo e a fotografia são os mesmos: a
@@ -91,18 +92,24 @@ class StudentEnrollmentService
      * inscrição. As inscrições noutras turmas ficam exatamente como estavam.
      *
      * O QUE O CHAMADOR JÁ GARANTIU: que este professor pode reutilizar este
-     * aluno (ReusableStudents::find()). O que se garante aqui, sob bloqueio da
+     * aluno (ReusableStudents::findEverywhere() ou PossibleStudents::find()). O que se garante aqui, sob bloqueio da
      * turma, é que não fica duas vezes ativo na mesma turma.
      *
      * A QUOTA DE ALUNOS ATIVOS só é consultada se o aluno não estiver já ativo
      * noutra turma — a mesma pergunta que fillFromRoster() faz. Uma pessoa
      * numa turma normal e numa de apoio é um aluno, não dois.
      *
+     * UM ESTADO QUE NÃO É «ATIVA» (uma linha de lista de turma já como «mudou
+     * de turma», por exemplo) cria a inscrição nesse estado e não consome nada:
+     * não há aqui um aluno que passe a contar.
+     *
      * @throws StudentAlreadyEnrolled
      */
-    public function enrollExisting(SchoolClass $class, Student $student, ?string $enrolledOn = null): Enrollment
+    public function enrollExisting(SchoolClass $class, Student $student, ?string $enrolledOn = null, ?string $status = null, ?string $statusReason = null): Enrollment
     {
-        return DB::transaction(function () use ($class, $student, $enrolledOn): Enrollment {
+        return DB::transaction(function () use ($class, $student, $enrolledOn, $status, $statusReason): Enrollment {
+            $status ??= EnrollmentStatus::Active->value;
+
             SchoolClass::query()->whereKey($class->getKey())->lockForUpdate()->first();
 
             if ($class->activeEnrollments()->where('student_id', $student->getKey())->exists()) {
@@ -117,22 +124,44 @@ class StudentEnrollmentService
 
             // Já conta se tem outra inscrição ativa OU um acompanhamento vigente
             // (E13, D3): um aluno é uma unidade, qualquer que seja o caminho.
-            $organization = Organization::query()
-                ->whereKey($this->currentOrganization->id())
-                ->lockForUpdate()
-                ->firstOrFail();
+            if ($status === EnrollmentStatus::Active->value) {
+                $organization = Organization::query()
+                    ->whereKey($this->currentOrganization->id())
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            if (! $this->limits->studentIsCounted($organization, (int) $student->getKey())) {
-                $this->limits->assertCanIncreaseFor($organization, LimitKey::ActiveStudents);
+                if (! $this->limits->studentIsCounted($organization, (int) $student->getKey())) {
+                    $this->limits->assertCanIncreaseFor($organization, LimitKey::ActiveStudents);
+                }
             }
 
             return $class->enrollments()->create([
                 'student_id' => $student->getKey(),
                 'enrolled_on' => $enrolledOn,
-                'status' => EnrollmentStatus::Active->value,
+                'status' => $status,
+                'status_reason' => $statusReason,
                 'is_late_entry' => Carbon::parse($enrolledOn)->greaterThan($class->academicYear->starts_on),
             ]);
         });
+    }
+
+    /**
+     * A DATA DE ENTRADA DE UM ALUNO QUE JÁ EXISTE: hoje, e não o início do ano.
+     * Um aluno que começa em dezembro não esteve lá em outubro: com a data de
+     * setembro, os instrumentos e as aulas anteriores passariam a contar-lhe
+     * (§11.4). Limitada ao ano letivo da turma, e corrigível depois em
+     * «Corrigir dados», como qualquer outra inscrição.
+     */
+    public function entryDateFor(SchoolClass $class): string
+    {
+        $today = Carbon::now($this->currentOrganization->get()->timezone)->startOfDay();
+        $year = $class->academicYear;
+
+        return match (true) {
+            $today->lessThan($year->starts_on) => $year->starts_on->toDateString(),
+            $today->greaterThan($year->ends_on) => $year->ends_on->toDateString(),
+            default => $today->toDateString(),
+        };
     }
 
     /**

@@ -103,6 +103,7 @@ use App\Http\Controllers\OrganizationController;
 use App\Http\Controllers\OrganizationMembershipController;
 use App\Http\Controllers\PedagogicalResourceController;
 use App\Http\Controllers\PersonalCollaborationController;
+use App\Http\Controllers\PreviousClassStudentController;
 use App\Http\Controllers\PrivacyNoticeController;
 use App\Http\Controllers\PublicSelfAssessmentController;
 use App\Http\Controllers\PublicSupportController;
@@ -122,6 +123,7 @@ use App\Http\Controllers\SelfAssessmentController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\StudentDirectoryController;
 use App\Http\Controllers\StudentGoalController;
+use App\Http\Controllers\StudentMergeController;
 use App\Http\Controllers\StudentNotebookController;
 use App\Http\Controllers\StudentPedagogicalProfileController;
 use App\Http\Controllers\StudentPhotoController;
@@ -539,13 +541,25 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('classes/{class}/domain-reassociation', [ClassDomainReassociationController::class, 'store'])->name('classes.domain-reassociation.store');
 
         Route::post('classes/{class}/students', [EnrollmentController::class, 'store'])->name('classes.students.store');
-        // Turma de apoio: inscrever um aluno que já existe, sem o criar de novo.
+        // «Já existe um aluno parecido?»: os candidatos ao nome que se vai inscrever. POST, para
+        // o nome do aluno nunca ir no URL.
+        Route::post('classes/{class}/possible-students', [EnrollmentController::class, 'possibleStudents'])
+            ->middleware('throttle:60,1')
+            ->name('classes.possible-students');
+        // Inscrever um aluno que já existe (de uma turma do professor, que ele acompanha ou, numa
+        // conta pessoal, da conta), sem o criar de novo — em qualquer turma, apoio ou não.
         // Antes de `classes/{class}/students/{enrollment}` não é preciso — o
         // segmento é outro —, mas fica ao lado do fluxo manual de propósito.
         Route::get('classes/{class}/existing-students', [SupportClassStudentController::class, 'search'])
             ->middleware('throttle:60,1')
             ->name('classes.existing-students.search');
         Route::post('classes/{class}/existing-students', [SupportClassStudentController::class, 'store'])->name('classes.existing-students.store');
+        // Turma normal, sem alunos: trazer alunos de uma turma anterior do professor
+        // (o mesmo aluno, uma inscrição nova). Nada da turma de origem é copiado.
+        Route::get('classes/{class}/previous-classes/{source}/students', [PreviousClassStudentController::class, 'index'])
+            ->middleware('throttle:60,1')
+            ->name('classes.previous-students.index');
+        Route::post('classes/{class}/previous-students', [PreviousClassStudentController::class, 'store'])->name('classes.previous-students.store');
         Route::put('classes/{class}/students/{enrollment}', [EnrollmentController::class, 'update'])->name('classes.students.update');
         // The school's own identifiers, saved as the teacher has them: a column.
         Route::put('classes/{class}/process-numbers', [EnrollmentController::class, 'updateProcessNumbers'])->name('classes.process-numbers.update');
@@ -668,6 +682,16 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::delete('classes/{class}/external-results/{externalSubjectResult}', [SubjectParticipationController::class, 'destroyResult'])->name('classes.external-results.destroy');
     });
 
+    // «Possíveis alunos duplicados» (docs/domain-model.md §10.25) — SEM `module:`: serve também
+    // quem só usa Educação Especial e Inclusão e nunca abriu o diretório. Só quem pode unir
+    // (StudentPolicy::merge); 404 a todos os outros. Os dois registos vão em `keep` e `absorb`
+    // (ulids na query ou no corpo), nunca em segmentos de rota: os literais não competem com
+    // nenhum curinga.
+    Route::get('alunos-duplicados', [StudentMergeController::class, 'index'])->name('students.duplicates.index');
+    Route::get('alunos-duplicados/rever', [StudentMergeController::class, 'review'])->name('students.duplicates.review');
+    Route::post('alunos-duplicados/unir', [StudentMergeController::class, 'store'])->name('students.duplicates.merge');
+    Route::post('alunos-duplicados/diferentes', [StudentMergeController::class, 'distinct'])->name('students.duplicates.distinct');
+
     // «Alunos» — the directory. Its own module gate, `students`, which is the
     // one config/navigation.php has always declared for this entry and which
     // routes/app.php's placeholder route already enforced: the entitlement
@@ -753,6 +777,10 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('alunos', [AccompanimentController::class, 'index'])->name('list');
         Route::get('novo', [AccompanimentController::class, 'create'])->name('create');
         Route::post('/', [AccompanimentController::class, 'store'])->name('store');
+        // Conta pessoal: procurar alunos da própria conta e ver se já existe um parecido, antes de
+        // criar. POST, para o nome nunca ir no URL; numa instituição respondem 404.
+        Route::post('pesquisa-alunos', [AccompanimentController::class, 'searchStudents'])->middleware('throttle:60,1')->name('students.search');
+        Route::post('alunos-parecidos', [AccompanimentController::class, 'possibleStudents'])->middleware('throttle:60,1')->name('students.possible');
         Route::get('medidas', [AccompanimentMeasuresController::class, 'index'])->name('measures');
         Route::get('organizacao', [AccompanimentOrganizationController::class, 'index'])->name('organization');
 

@@ -16,6 +16,8 @@ import {
 } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { describeOrigins } from '@/lib/possibleStudents';
+import type { PossibleStudent } from '@/lib/possibleStudents';
 
 /** One of the students already on the roll that a row could be about. */
 type Candidate = {
@@ -50,6 +52,10 @@ type PreviewRow = {
     /** More than one student on the roll answers to this row. */
     ambiguous: boolean;
     candidates: Candidate[];
+    /** Alunos que já existem e se parecem com esta linha (só as que criariam um aluno novo). */
+    possible_students: PossibleStudent[];
+    /** O aluno que já existe e esta linha usa (ULID), ou null para criar um novo. */
+    student_ulid: string | null;
     /** The name on record today, so a correction can be shown as a change. */
     current_name: string | null;
     name_changes: boolean;
@@ -266,7 +272,23 @@ function hasNameChange(row: FormRow): boolean {
 }
 
 function isNewStudent(row: FormRow): boolean {
-    return row.enrollment_id === null && !row.ambiguous;
+    return row.enrollment_id === null && !row.ambiguous && !row.student_ulid;
+}
+
+/**
+ * Usar o aluno que já existe (ou «criar novo», com ''). Só o professor decide: o servidor só
+ * deixa escolhido o que é o mesmo nome completo ou n.º de processo e é o único candidato.
+ */
+function chooseExisting(rowIndex: number, ulid: string): void {
+    form.rows[rowIndex].student_ulid = ulid === '' ? null : ulid;
+}
+
+function existingStudentLabel(student: PossibleStudent): string {
+    const where = describeOrigins(student);
+
+    return [student.name, student.pseudonym, where]
+        .filter((part) => part !== '')
+        .join(' · ');
 }
 
 /**
@@ -281,6 +303,9 @@ const summary = computed(() => {
     return {
         recognized: form.rows.filter((row) => row.already_enrolled).length,
         newStudents: included.filter(isNewStudent).length,
+        existingStudents: included.filter(
+            (row) => row.enrollment_id === null && !!row.student_ulid,
+        ).length,
         nameUpdates: included.filter(hasNameChange).length,
         photosAdded: included.filter(
             (row) => row.photo_index !== null && !row.has_photo_today,
@@ -365,6 +390,13 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                 <div class="flex justify-between gap-2">
                     <dt class="text-muted-foreground">A inscrever</dt>
                     <dd class="font-medium">{{ summary.newStudents }}</dd>
+                </div>
+                <div
+                    v-if="summary.existingStudents > 0"
+                    class="flex justify-between gap-2"
+                >
+                    <dt class="text-muted-foreground">Alunos que já existem</dt>
+                    <dd class="font-medium">{{ summary.existingStudents }}</dd>
                 </div>
                 <div class="flex justify-between gap-2">
                     <dt class="text-muted-foreground">Nomes a corrigir</dt>
@@ -600,6 +632,69 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                             É um aluno novo
                                         </option>
                                     </select>
+                                </div>
+
+                                <!-- JÁ EXISTE UM ALUNO PARECIDO. Um aluno tem uma
+                                     identidade única: sugere-se, nunca se decide.
+                                     «Usar» só vem escolhido quando é o mesmo nome
+                                     completo (ou n.º de processo) e o único
+                                     candidato; nos outros casos, «criar novo». -->
+                                <div
+                                    v-if="
+                                        row.enrollment_id === null &&
+                                        !row.ambiguous &&
+                                        row.possible_students.length > 0
+                                    "
+                                    class="space-y-1"
+                                    data-test="possible-students"
+                                >
+                                    <Badge
+                                        variant="outline"
+                                        class="border-amber-300 text-amber-900 dark:border-amber-800 dark:text-amber-200"
+                                        >já existe um aluno parecido</Badge
+                                    >
+                                    <select
+                                        class="min-h-11 w-full rounded-md border border-border bg-background px-2 text-xs"
+                                        :value="row.student_ulid ?? ''"
+                                        aria-label="Usar um aluno que já existe ou criar um novo"
+                                        @change="
+                                            chooseExisting(
+                                                index,
+                                                ($event.target as HTMLSelectElement)
+                                                    .value,
+                                            )
+                                        "
+                                    >
+                                        <option value="">
+                                            É outro aluno: criar novo
+                                        </option>
+                                        <option
+                                            v-for="candidate in row.possible_students"
+                                            :key="candidate.ulid"
+                                            :value="candidate.ulid"
+                                            :disabled="candidate.already_in_class"
+                                        >
+                                            Usar {{ existingStudentLabel(candidate) }}{{
+                                                candidate.already_in_class
+                                                    ? ' (já nesta turma)'
+                                                    : ''
+                                            }}
+                                        </option>
+                                    </select>
+                                    <p
+                                        v-if="!row.student_ulid"
+                                        class="text-xs text-amber-800 dark:text-amber-300"
+                                    >
+                                        Vai criar um aluno novo. Confirme que é
+                                        outra pessoa.
+                                    </p>
+                                    <InputError
+                                        :message="
+                                            (form.errors as Record<string, string>)[
+                                                `rows.${index}.student_ulid`
+                                            ]
+                                        "
+                                    />
                                 </div>
 
                                 <Badge

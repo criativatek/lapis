@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
+import DuplicateStudentsLink from '@/components/students/DuplicateStudentsLink.vue';
 import TableShell from '@/components/TableShell.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -68,6 +69,9 @@ export type Props = {
     classes: ClassOption[];
     academicYears: YearOption[];
     statuses: StatusOption[];
+    /** Só quem pode unir alunos (§10.25); a contagem chega diferida. */
+    canMergeStudents?: boolean;
+    duplicateStudents?: { count: number; truncated: boolean } | null;
 };
 
 const props = defineProps<Props>();
@@ -508,5 +512,7 @@ function followUpHref(enrollment: DirectoryEnrollment): string {
                 </template>
             </div>
         </template>
+
+        <DuplicateStudentsLink :can-merge="canMergeStudents === true" :duplicates="duplicateStudents" />
     </div>
 </template>

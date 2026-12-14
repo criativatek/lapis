@@ -19,9 +19,12 @@ use App\Models\StudentGoal;
 use App\Models\User;
 use App\Services\Accompaniment\AccompanimentSyntheses;
 use App\Services\Accompaniment\SupportStudentSlice;
+use App\Services\Students\PossibleStudents;
 use App\Support\Accompaniment\StudentAccess;
+use App\Support\Students\DuplicateStudentsHint;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -170,6 +173,8 @@ class AccompanimentController extends Controller
             'filter' => $filter,
             'canCreate' => $this->mayCreate($user, $organization),
             'area' => $this->areaFor($user, $organization),
+            'canMergeStudents' => DuplicateStudentsHint::canMerge($user),
+            'duplicateStudents' => DuplicateStudentsHint::count($user),
         ]);
     }
 
@@ -233,7 +238,38 @@ class AccompanimentController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    /**
+     * Numa conta pessoal, a pesquisa por nome ou pseudónimo entre os alunos da
+     * própria conta, com e sem turma (PossibleStudents). POST, para o nome nunca
+     * ir no URL. Numa instituição não existe: o profissional navega por turmas.
+     */
+    public function searchStudents(Request $request, PossibleStudents $possible): JsonResponse
+    {
+        $user = $this->user($request);
+        $this->authorizeCreation($user, $this->currentOrganization->get());
+        $this->abortInInstitution();
+
+        $data = $request->validate(['q' => ['nullable', 'string', 'max:100']]);
+
+        return response()->json(['data' => $possible->search($user, (string) ($data['q'] ?? ''))]);
+    }
+
+    /**
+     * «Já existe um aluno parecido?», antes de criar um aluno novo sem turma. Um
+     * pseudónimo puro não tem nome a comparar e devolve vazio.
+     */
+    public function possibleStudents(Request $request, PossibleStudents $possible): JsonResponse
+    {
+        $user = $this->user($request);
+        $this->authorizeCreation($user, $this->currentOrganization->get());
+        $this->abortInInstitution();
+
+        $data = $request->validate(['name' => ['nullable', 'string', 'max:120']]);
+
+        return response()->json(['data' => $possible->candidates($user, $data['name'] ?? null)]);
+    }
+
+    public function store(Request $request, PossibleStudents $possible): RedirectResponse
     {
         $this->refuseDuringImpersonation($request);
 
@@ -248,6 +284,8 @@ class AccompanimentController extends Controller
             'student' => ['required_if:mode,existing', 'nullable', 'string', 'size:26'],
             'identification_kind' => ['required_if:mode,new', 'nullable', Rule::in(['pseudonym', 'initials', 'name'])],
             'identification_text' => ['nullable', 'string', 'max:120'],
+            // «É outro aluno: criar novo» — o professor viu os parecidos e decidiu.
+            'confirm_new' => ['nullable', 'boolean'],
             'professional_id' => [$institutional ? 'required' : 'nullable', 'integer'],
             // A LISTA de responsabilidades (uma ou mais). A chave antiga `responsibility` continua
             // a ser aceite como lista de uma (páginas abertas antes da atualização).
@@ -286,6 +324,13 @@ class AccompanimentController extends Controller
 
             if ($kind !== 'pseudonym' && $text === '') {
                 return back()->withErrors(['identification_text' => __('Indique as iniciais ou o nome, ou escolha só o pseudónimo.')])->withInput();
+            }
+
+            // Um aluno tem uma identidade única: havendo um parecido ao alcance de quem
+            // regista, só se cria um novo depois de o confirmar. Sem nomes na sessão.
+            if ($kind !== 'pseudonym' && ! $request->boolean('confirm_new')
+                && $possible->candidates($user, $text) !== []) {
+                return back()->withErrors(['possible_duplicates' => __('Já existe um aluno parecido.')]);
             }
 
             $accompaniment = $this->creator->forNewStudent($organization, ['kind' => $kind, 'text' => $text], $professional, $user, $data);
@@ -365,6 +410,11 @@ class AccompanimentController extends Controller
     {
         return Gate::forUser($user)->allows('createOwn', [Accompaniment::class, $organization])
             || Gate::forUser($user)->allows('assign', [Accompaniment::class, $organization]);
+    }
+
+    private function abortInInstitution(): void
+    {
+        abort_if($this->currentOrganization->get()->type === OrganizationType::Institutional, 404);
     }
 
     private function authorizeCreation(User $user, Organization $organization): void

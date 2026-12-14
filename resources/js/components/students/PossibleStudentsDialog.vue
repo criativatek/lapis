@@ -1,0 +1,102 @@
+<script setup lang="ts">
+import { UserPlus } from '@lucide/vue';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import type { PossibleStudent } from '@/lib/possibleStudents';
+import { describeOrigins } from '@/lib/possibleStudents';
+
+/**
+ * «Já existe um aluno parecido» — o aviso antes de criar um aluno novo.
+ *
+ * Um aluno tem uma identidade única na organização: se já existe, usa-se; se é outra pessoa (um
+ * homónimo), cria-se um novo. O ecrã sugere e o professor decide. `canUse` é falso quando quem
+ * chama não pode usar o aluno (a pessoa já está na turma, ou o contexto não tem turma onde a pôr).
+ */
+defineProps<{
+    open: boolean;
+    candidates: PossibleStudent[];
+    busy?: boolean;
+    /** O que «usar» faz neste ecrã: «Usar este aluno» por omissão. */
+    useLabel?: string;
+    error?: string | null;
+}>();
+
+const emit = defineEmits<{
+    'update:open': [value: boolean];
+    use: [student: PossibleStudent];
+    'create-new': [];
+}>();
+</script>
+
+<template>
+    <Dialog :open="open" @update:open="emit('update:open', $event)">
+        <DialogContent class="max-h-[90vh] overflow-y-auto sm:max-w-lg" data-test="possible-students-dialog">
+            <DialogHeader>
+                <DialogTitle>Já existe um aluno parecido</DialogTitle>
+                <DialogDescription>
+                    Se é a mesma pessoa, use o aluno que já existe: fica com o mesmo
+                    nome, código e história. Se é outro aluno, crie um novo.
+                </DialogDescription>
+            </DialogHeader>
+
+            <ul class="space-y-3">
+                <li
+                    v-for="student in candidates"
+                    :key="student.ulid"
+                    class="space-y-2 rounded-lg border border-border p-3 text-sm"
+                    data-test="possible-student"
+                >
+                    <div>
+                        <p class="font-medium">{{ student.name }}</p>
+                        <p class="text-xs text-muted-foreground">
+                            <span class="font-mono">{{ student.pseudonym }}</span>
+                            <template v-if="student.process_number">
+                                · proc. {{ student.process_number }}
+                            </template>
+                        </p>
+                        <p v-if="student.origins.length" class="text-xs break-words text-muted-foreground">
+                            {{ describeOrigins(student) }}
+                        </p>
+                        <p v-if="student.accompanied" class="text-xs text-muted-foreground">
+                            Acompanha-o em EE/Inclusão.
+                        </p>
+                    </div>
+                    <p
+                        v-if="student.already_in_class"
+                        class="text-xs font-medium text-amber-700 dark:text-amber-400"
+                        data-test="already-in-class"
+                    >
+                        Este aluno já está nesta turma.
+                    </p>
+                    <Button
+                        v-else
+                        type="button"
+                        class="min-h-11 w-full sm:w-auto"
+                        :disabled="busy"
+                        @click="emit('use', student)"
+                    >
+                        <UserPlus class="size-4" /> {{ useLabel ?? 'Usar este aluno' }}
+                    </Button>
+                </li>
+            </ul>
+
+            <p v-if="error" class="text-sm text-destructive" role="alert">{{ error }}</p>
+
+            <DialogFooter class="gap-2 sm:justify-between">
+                <Button type="button" variant="ghost" class="min-h-11" :disabled="busy" @click="emit('update:open', false)">
+                    Cancelar
+                </Button>
+                <Button type="button" variant="outline" class="min-h-11" :disabled="busy" @click="emit('create-new')">
+                    É outro aluno: criar novo
+                </Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+</template>

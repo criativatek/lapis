@@ -6,6 +6,7 @@ import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue'
 import EndAccompanimentDialog from '@/components/accompaniment/EndAccompanimentDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import DuplicateStudentsLink from '@/components/students/DuplicateStudentsLink.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 
@@ -38,6 +39,9 @@ export type Props = {
     truncated?: boolean;
     canCreate: boolean;
     area: { organization: boolean };
+    /** Só quem pode unir alunos (§10.25); a contagem chega diferida. */
+    canMergeStudents?: boolean;
+    duplicateStudents?: { count: number; truncated: boolean } | null;
 };
 
 const props = defineProps<Props>();
@@ -174,6 +178,8 @@ function end(row: AccompanimentRow): void {
         </ul>
 
         <p v-if="truncated" class="text-xs text-muted-foreground" data-testid="truncated-note">Mostram-se os 200 mais recentes.</p>
+
+        <DuplicateStudentsLink :can-merge="canMergeStudents === true" :duplicates="duplicateStudents" />
 
         <EndAccompanimentDialog :ulid="ending?.ulid ?? null" who="self" :goals-in-progress="ending?.goals_in_progress ?? 0" @close="ending = null" />
     </div>

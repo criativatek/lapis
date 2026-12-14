@@ -1626,6 +1626,14 @@ quando a escolha é inequívoca. Arquivar as turmas do ano anterior e trazer alu
 turmas novas ficam de fora. O Painel oferece a ligação num ano ativo, posterior a outro, que
 ainda não tem turmas do professor nem perfis.
 
+**0.272.0 — Trazer alunos de uma turma anterior (9.4).** Numa turma normal sem alunos, o
+professor escolhe uma turma sua de um ano anterior e marca, um a um ou em conjunto, quem
+transita (ninguém vem marcado). O aluno é o mesmo: reutiliza-se a identidade e cria-se só
+uma inscrição nova, pelo caminho das turmas de apoio. O ano anterior fica intacto e não
+viaja nenhuma classificação, falta, registo, medida ou objetivo; a continuidade de medidas
+e objetivos faz-se pelos mecanismos de revisão existentes. Sem novos papéis: quem pode
+inscrever na turma de destino e leciona (sem ser observador) a de origem.
+
 ### 9.10 Decisões de fecho (2026-12-09) — Decidido
 
 **Aprovadas a 2026-12-09**, a fechar o que 9.2, 9.5, 9.7 e 9.8 deixaram por decidir.

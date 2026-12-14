@@ -166,6 +166,10 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'accompaniment.list' => 'Alunos acompanhados — qualquer membro com o módulo; lê só os acompanhamentos do próprio',
         'accompaniment.create' => 'o próprio numa conta pessoal; o responsável numa instituição — AccompanimentPolicy::createOwn / assign',
         'accompaniment.store' => 'idem — AccompanimentPolicy::createOwn / assign',
+        // Conta pessoal: procurar entre os alunos da própria conta e ver se já existe um parecido (PossibleStudents).
+        // Numa instituição respondem 404 — o profissional navega por turmas, nunca pesquisa a organização.
+        'accompaniment.students.search' => 'o próprio numa conta pessoal — AccompanimentPolicy::createOwn; só os alunos a que chega (PossibleStudents); 404 numa instituição',
+        'accompaniment.students.possible' => 'idem — só os alunos a que chega; 404 numa instituição',
         'accompaniment.measures' => 'Medidas e adaptações — qualquer membro com o módulo; lê só os alunos que o próprio acompanha hoje',
         'accompaniment.organization' => 'o responsável da instituição — AccompanimentPolicy::viewOrganizationAssignments (403 aos outros); só as atribuições',
         'accompaniment.supports.index' => 'Horários e apoios — qualquer membro com o módulo; lê só os apoios do próprio',
