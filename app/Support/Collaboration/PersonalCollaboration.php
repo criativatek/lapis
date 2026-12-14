@@ -139,9 +139,19 @@ final class PersonalCollaboration
     }
 
     /**
-     * Os convites POR ENDEREÇO que esta pessoa pode ver agora: dirigidos ao seu endereço
+     * O índice de um convite feito a partir da pesquisa: da PESSOA, nunca do endereço. Com o do
+     * endereço, um convite por email à mesma pessoa diria a quem convida que aquele endereço é dela.
+     */
+    public static function personHash(User $user): string
+    {
+        return BlindIndex::of('collaboration-invitation-person:'.$user->getKey());
+    }
+
+    /**
+     * Os convites POR ENDEREÇO e os feitos pelo nome que esta pessoa pode ver agora: com o endereço
      * VERIFICADO, por responder e dentro da validade, de quem ela não bloqueou — e nenhum, se
-     * desligou a receção de convites.
+     * desligou a receção de convites. De cada pessoa só um, e nenhum de quem já é colega: quem
+     * convidou pelos dois meios não aparece duas vezes.
      *
      * @return Collection<int, CollaborationInvitation>
      */
@@ -151,17 +161,26 @@ final class PersonalCollaboration
             return new Collection;
         }
 
-        return CollaborationInvitation::query()
+        $invitations = CollaborationInvitation::query()
             ->where('channel', CollaborationInvitationChannel::Email->value)
-            ->where('email_hash', self::emailHash((string) $user->email))
+            ->whereIn('email_hash', [self::emailHash((string) $user->email), self::personHash($user)])
             ->where('status', CollaborationInvitationStatus::Pending->value)
             ->where('expires_at', '>', now())
             ->where('inviter_id', '!=', $user->getKey())
             ->whereNotIn('inviter_id', CollaborationBlock::query()->where('blocker_id', $user->getKey())->select('blocked_id'))
             ->with('inviter:id,name')
             ->orderBy('created_at')
-            ->get()
-            // Um convite de alguém com quem já colabora não precisa de resposta: aceitá-lo não muda nada.
+            ->get();
+
+        if ($invitations->isEmpty()) {
+            return $invitations;
+        }
+
+        $colleagues = $this->activeRelationships($user)->map(fn (CollaborationRelationship $relationship): int => $relationship->otherId($user))->all();
+
+        // Um convite de alguém com quem já colabora não precisa de resposta: aceitá-lo não muda nada.
+        return $invitations->unique('inviter_id')
+            ->reject(fn (CollaborationInvitation $invitation): bool => in_array((int) $invitation->inviter_id, $colleagues, true))
             ->values();
     }
 

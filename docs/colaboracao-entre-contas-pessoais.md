@@ -36,7 +36,8 @@ Fica **fora**, por princípio e não por adiamento:
 - acesso a turmas, fichas, processos, medidas, resultados ou registos da outra conta;
 - um aluno «partilhado» entre contas, ou qualquer ligação entre as fichas que cada uma tem;
 - conversa livre, anexos, grupos e listas de distribuição;
-- pesquisa de profissionais (diretório) e sugestão de contactos.
+- diretório público, lista de utilizadores e sugestão de contactos. (A pesquisa de profissionais, que aqui ficava de
+  fora por inteiro, passou a existir **pelo nome e só entre quem o autoriza**: decisão de 2026-12-14, secção 16.)
 
 ## 2. A relação de colaboração
 
@@ -45,7 +46,9 @@ convite e aceitação.
 
 - **Convite.** Quem convida indica o endereço de email da outra pessoa e, opcionalmente, uma linha
   de apresentação de tamanho fixo e curto. O convite é dirigido a um endereço, não a uma conta: a
-  aplicação nunca confirma a quem convida se o endereço tem conta.
+  aplicação nunca confirma a quem convida se o endereço tem conta. Desde a 0.271.0 pode também
+  partir da **pesquisa pelo nome** (secção 16), e aí dirige-se à pessoa encontrada, sem mostrar o
+  seu endereço.
 - **Aceitação.** A pessoa convidada vê o convite na sua entrada «Colaboração» (se tiver conta com
   esse endereço verificado) e aceita, recusa ou ignora. Só a aceitação cria a relação. Uma recusa
   não é comunicada como tal: para quem convidou, o convite fica «sem resposta» e expira.
@@ -198,10 +201,13 @@ passaram em MySQL 8.0.46.
   | Repetir um convite ao mesmo endereço | Só 30 dias depois de o anterior expirar ou ser recusado |
   | Linha de apresentação do convite | Até 140 carateres, sem ligações |
   | Eliminação de um convite expirado | 30 dias depois de expirar (o tempo de fazer cumprir o intervalo de repetição) |
+  | Pesquisas pelo nome, por conta (secção 16) | 10 por minuto e 60 por dia |
+  | Resultados de uma pesquisa | Até 10, sem total nem páginas; mínimo de 3 letras |
 
   Atingido um limite, a resposta a quem convida é a mesma de sempre, com a indicação de que tem de
   esperar — nunca informação sobre o destinatário.
-- **Sem enumeração.** A resposta a «convidar» é sempre a mesma, exista ou não conta com o endereço.
+- **Sem enumeração.** A resposta a «convidar» é sempre a mesma, exista ou não conta com o endereço. Na
+  pesquisa pelo nome, quem não autorizou, quem bloqueou e quem não existe dão a mesma resposta (secção 16).
 - **Sem texto livre no convite** para além de uma linha curta; sem ligações.
 - **Bloqueio e denúncia.** Bloquear é imediato e silencioso; denunciar um convite ou um pedido
   entrega ao suporte os metadados (nunca o texto, salvo se quem denuncia o anexar por ato seu).
@@ -484,3 +490,57 @@ não (como as ligações dos pedidos internos a uma medida ou a um elemento).
 
 - A opção «Colega» a partir de uma instituição, para colegas que não são membros dela (hoje: só na conta pessoal).
 - A associação, por quem recebe, do pedido a um aluno seu (a referência local do lado de quem recebe).
+
+## 16. Procurar colegas pelo nome (0.271.0)
+
+**Decisão de 2026-12-14.** O responsável do produto aprovou a pesquisa de professores **pelo nome**, para criar
+relações de colaboração. **Altera expressamente a opção anterior** (secção 1) de não haver pesquisa de profissionais:
+até aqui só se convidava quem desse o seu email ou trocasse um código. Não é uma rede social, nem um diretório
+público, nem um módulo novo: é mais uma maneira de chegar ao mesmo convite, em «Colaboração — Colegas».
+
+**Só aparece quem o autoriza.** «Permitir que outros professores me encontrem pelo nome» está **desligada por
+omissão**. Ao ligá-la, a página diz o que os outros veem e mostra-o tal como aparece: o nome da conta e, se a pessoa a
+escrever, uma **informação profissional** (até 80 carateres, uma linha, sem emails, ligações nem telefones), para
+distinguir homónimos. Nunca o email, contactos, turmas, alunos ou qualquer dado pedagógico. Desligar tem efeito
+imediato.
+
+**Quem aparece** (`ColleagueSearch::candidates`): quem autorizou, aceita convites, tem o endereço verificado e uma
+conta ativa, sem encerramento pedido, e pode aceitar um convite pelo plano da conta pessoal. Ficam de fora as contas
+de teste, as de quem opera a plataforma, o próprio, e quem bloqueou ou foi bloqueado por quem pesquisa. **Todos esses
+casos são indistinguíveis de um nome que não existe.**
+
+**Quem pesquisa** é quem pode convidar (`collaboration_initiate` na conta pessoal, endereço verificado). Nunca numa
+sessão de suporte.
+
+**Contra a enumeração.**
+
+| Medida | Como |
+|---|---|
+| Mínimo e correspondência | Uma palavra com pelo menos 3 letras; início das palavras do nome, sem distinguir maiúsculas nem acentos. Os dois lados reduzem-se a letras e algarismos, por isso `%` e `_` não chegam à consulta, e o resultado é o mesmo em qualquer base de dados (`search_name`, guardado só enquanto a autorização está ligada). |
+| Resultados | Até 10, sem total nem páginas: «Há mais resultados. Escreva o nome mais completo.» |
+| Limites | 10 pesquisas por minuto e 60 por dia, por conta (`lapis.personal_collaboration.name_search`). |
+| O que se regista | Nada do que se procura nem de quem se encontra. O pedido é POST, para o nome não ficar nos endereços. A auditoria guarda só que o limite diário foi atingido (`collaboration_search.daily_limit_reached`, uma vez por dia) e que a preferência foi ligada ou desligada (`collaboration_search.discovery_changed`). |
+| O que chega ao browser | Nome, informação e uma **referência cifrada**, ligada a quem pesquisou e válida 15 minutos. Nunca um identificador nem o endereço. |
+
+**O convite é o de sempre.** A referência volta a ser verificada por inteiro no servidor e o convite passa pela ação
+dos convites por endereço: limites, intervalo de repetição, apresentação, aviso por email, aceitação, denúncia. Em
+«Convites enviados» mostra o **nome**; o endereço não entra no convite. O índice que serve o intervalo de repetição é
+da pessoa e não do endereço, e os dois nunca se comparam: um convite por email não faz a pesquisa dizer «convite
+enviado», porque isso revelaria de quem é o endereço. Quem for convidado pela mesma pessoa pelos dois meios vê um só
+convite, e recusá-lo recusa os dois.
+
+**Uma recusa continua a não se comunicar.** O endereço de um convite recusado passou a conservar-se até ao fim da
+validade, como o dos que esperam resposta: antes desaparecia da lista de quem convidou no momento da recusa.
+
+**Fim de vida.** O encerramento da conta apaga a preferência, a informação e os convites feitos pelo nome, incluindo
+os que esperam resposta. As preferências não fazem parte da exportação; o esquema não mudou.
+
+**Ativação.** `LAPIS_LEGAL_COLLEAGUE_SEARCH_DATE=AAAA-MM-DD` e `php artisan config:cache`. É a data a partir da qual os
+Termos e a Política descrevem a pesquisa ([legal.md](legal.md)), e é também o que a liga: sem ela, ou sem a
+colaboração entre contas ligada, as rotas respondem 404, a página fica como era e os textos não mudam. Retirar a data
+desliga a pesquisa sem apagar as preferências.
+
+**Migração** `2027_02_20_000100_add_name_search_to_personal_collaboration`: só colunas novas
+(`findable_by_name`, `professional_info` e `search_name` nas preferências; `by_name` nos convites). Não escreve em
+dados existentes, é idempotente, e a reversão recusa-se com dados. O código anterior lê estes convites como convites
+por endereço.

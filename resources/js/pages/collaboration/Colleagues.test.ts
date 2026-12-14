@@ -263,4 +263,71 @@ describe('collaboration/Colleagues', () => {
             false,
         );
     });
+
+    describe('search by name', () => {
+        const nameSearch = {
+            name: 'Maria Fictícia',
+            findable: false,
+            professional_info: null,
+            professional_info_max: 80,
+            min_letters: 3,
+            hint_key: 'hint-teste',
+        };
+
+        beforeEach(() => window.localStorage.clear());
+
+        it('does not exist while the installation does not offer it', () => {
+            const wrapper = mount(Colleagues, { props: props() });
+
+            for (const part of ['name-search', 'discovery', 'discovery-hint']) {
+                expect(
+                    wrapper.find(`[data-testid="${part}"]`).exists(),
+                ).toBe(false);
+            }
+
+            expect(wrapper.get('[data-testid="invite"] h2').text()).toBe(
+                'Convidar um colega',
+            );
+        });
+
+        it('comes before the address and the code, only for who may invite', () => {
+            const html = mount(Colleagues, {
+                props: props({ nameSearch }),
+            }).html();
+            expect(html.indexOf('data-testid="name-search"')).toBeLessThan(
+                html.indexOf('data-testid="invite"'),
+            );
+
+            const base = mount(Colleagues, {
+                props: props({ nameSearch, canInvite: false }),
+            });
+            expect(base.find('[data-testid="name-search"]').exists()).toBe(
+                false,
+            );
+            expect(base.find('[data-testid="discovery"]').exists()).toBe(true);
+        });
+
+        it('suggests the preference once, until dismissed or switched on', async () => {
+            const wrapper = mount(Colleagues, { props: props({ nameSearch }) });
+            await wrapper
+                .get('[data-testid="discovery-hint-dismiss"]')
+                .trigger('click');
+            expect(
+                wrapper.find('[data-testid="discovery-hint"]').exists(),
+            ).toBe(false);
+
+            const later = mount(Colleagues, { props: props({ nameSearch }) });
+            expect(later.find('[data-testid="discovery-hint"]').exists()).toBe(
+                false,
+            );
+
+            window.localStorage.clear();
+            const on = mount(Colleagues, {
+                props: props({ nameSearch: { ...nameSearch, findable: true } }),
+            });
+            expect(on.find('[data-testid="discovery-hint"]').exists()).toBe(
+                false,
+            );
+        });
+    });
 });

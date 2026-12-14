@@ -25,6 +25,28 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.271.0] — 2026-12-14
+
+> **Procurar colegas pelo nome** na colaboração entre contas pessoais. Só existe com
+> `LAPIS_LEGAL_COLLEAGUE_SEARCH_DATE` definida e alcançada. Migração
+> `2027_02_20_000100_add_name_search_to_personal_collaboration`: só colunas novas. O esquema de exportação não muda.
+
+### Acrescentado
+
+- **Em «Colaboração — Colegas»:** procurar um professor pelo nome e convidá-lo. Só aparece quem o autorizou, com o nome
+  e, se a pessoa a escreveu, uma informação profissional curta. O convite continua a depender da aceitação.
+- **«Permitir que outros professores me encontrem pelo nome»**, desligado por omissão, com a pré-visualização do que os
+  outros veem. Desligar tem efeito imediato.
+- **Proteção contra a recolha de nomes:** mínimo de três letras, até dez resultados sem total, limites por minuto e por
+  dia. O que se procura e quem se encontra não ficam registados, e o endereço de email nunca é mostrado.
+- **Termos e Política de Privacidade** descrevem a pesquisa a partir da data definida; sem ela, ficam como estavam.
+- **Centro de Ajuda:** «Encontrar e convidar colegas».
+
+### Corrigido
+
+- Em «Convites enviados», o endereço de um convite recusado desaparecia no momento da recusa. Passa a conservar-se até
+  ao fim da validade, como o dos convites sem resposta.
+
 ## [0.270.0] — 2026-12-14
 
 > **Evolução por objetivo.** Sem migração e sem dados novos; o esquema de exportação não muda.

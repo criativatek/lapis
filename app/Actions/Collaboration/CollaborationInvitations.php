@@ -10,9 +10,11 @@ use App\Models\CollaborationRelationship;
 use App\Models\PersonalCollaborationSetting;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
+use App\Support\Collaboration\ContactDetails;
 use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Collaboration\PersonalCollaborationNotice;
 use App\Support\Collaboration\PersonalCollaborationNotifier;
+use Closure;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -50,21 +52,55 @@ class CollaborationInvitations
             throw ValidationException::withMessages(['email' => (string) __('Esse é o seu próprio endereço.')]);
         }
 
-        $hash = PersonalCollaboration::emailHash($email);
+        return $this->send(
+            $inviter,
+            PersonalCollaboration::emailHash($email),
+            ['email' => $email],
+            $introduction,
+            fn (): ?User => $this->deliverableInvitee($inviter, $email),
+        );
+    }
 
-        return DB::transaction(function () use ($inviter, $email, $hash, $introduction): CollaborationInvitation {
+    /**
+     * Convidar quem se encontrou na PESQUISA PELO NOME (ColleagueSearch::resolve já verificou que
+     * ainda pode ser encontrado e convidado). As mesmas regras, limites e aviso do convite por
+     * endereço; o endereço não entra no convite, porque quem convida não o conhece.
+     */
+    public function inviteFound(User $inviter, User $invitee, ?string $introduction): CollaborationInvitation
+    {
+        if (CollaborationRelationship::activeBetween((int) $inviter->getKey(), (int) $invitee->getKey()) !== null) {
+            throw ValidationException::withMessages(['reference' => (string) __('Já colabora com esta pessoa.')]);
+        }
+
+        return $this->send(
+            $inviter,
+            PersonalCollaboration::personHash($invitee),
+            ['invitee_id' => $invitee->getKey(), 'by_name' => true],
+            $this->introduction($introduction),
+            fn (): User => $invitee,
+            byName: true,
+        );
+    }
+
+    /**
+     * @param  array<string, mixed>  $addressee
+     * @param  Closure(): ?User  $recipient  a quem o aviso por email pode ir
+     */
+    private function send(User $inviter, string $hash, array $addressee, ?string $introduction, Closure $recipient, bool $byName = false): CollaborationInvitation
+    {
+        return DB::transaction(function () use ($inviter, $hash, $addressee, $introduction, $recipient, $byName): CollaborationInvitation {
             // Bloqueia a conta de quem convida: dois envios ao mesmo tempo não passam os limites.
             User::query()->whereKey($inviter->getKey())->lockForUpdate()->first();
 
-            $this->ensureWithinLimits($inviter);
-            $this->ensureMayRepeat($inviter, $hash);
+            $this->ensureWithinLimits($inviter, $byName ? 'reference' : 'email');
+            $this->ensureMayRepeat($inviter, $hash, $byName);
 
             $invitation = new CollaborationInvitation;
             $invitation->forceFill([
+                ...$addressee,
                 'inviter_id' => $inviter->getKey(),
                 'channel' => CollaborationInvitationChannel::Email,
                 'email_hash' => $hash,
-                'email' => $email,
                 'introduction' => $introduction,
                 'status' => CollaborationInvitationStatus::Pending,
                 'expires_at' => now()->addDays(PersonalCollaboration::limits()['invitation_days']),
@@ -72,11 +108,11 @@ class CollaborationInvitations
 
             $this->audit->recordPlatform('collaboration_invitation.created', $inviter, (string) __('Convite de colaboração criado.'), [
                 'invitation_id' => $invitation->getKey(),
-                'channel' => 'email',
+                'channel' => $byName ? 'name' : 'email',
                 'has_introduction' => $introduction !== null,
             ]);
 
-            $this->notifier->notify($this->deliverableInvitee($inviter, $email), PersonalCollaborationNotice::Invitation);
+            $this->notifier->notify($recipient(), PersonalCollaborationNotice::Invitation);
 
             return $invitation;
         });
@@ -171,9 +207,16 @@ class CollaborationInvitations
                 'status' => CollaborationInvitationStatus::Declined,
                 'invitee_id' => $invitee->getKey(),
                 'responded_at' => now(),
-                // Já não é preciso para entregar nada.
-                'email' => null,
+                // O endereço fica até ao fim da validade (`sweep`): é o que quem convidou lê na sua
+                // lista, e vê-lo desaparecer diria que o convite foi recusado.
             ])->save();
+
+            // Outro convite da mesma pessoa, pelo outro meio (endereço ou nome), tem a mesma resposta.
+            CollaborationInvitation::query()
+                ->where('inviter_id', $locked->inviter_id)
+                ->where('status', CollaborationInvitationStatus::Pending->value)
+                ->whereIn('email_hash', [PersonalCollaboration::emailHash((string) $invitee->email), PersonalCollaboration::personHash($invitee)])
+                ->update(['status' => CollaborationInvitationStatus::Declined->value, 'invitee_id' => $invitee->getKey(), 'responded_at' => now(), 'updated_at' => now()]);
 
             $this->audit->recordPlatform('collaboration_invitation.declined', $invitee, (string) __('Convite de colaboração recusado.'), [
                 'invitation_id' => $locked->getKey(),
@@ -222,6 +265,13 @@ class CollaborationInvitations
             ->where('status', CollaborationInvitationStatus::Pending->value)
             ->where('expires_at', '<=', now())
             ->update(['status' => CollaborationInvitationStatus::Expired->value, 'email' => null, 'updated_at' => now()]);
+
+        // O endereço de um convite recusado sai com o dos outros: no fim da validade.
+        CollaborationInvitation::query()
+            ->where('status', CollaborationInvitationStatus::Declined->value)
+            ->where('expires_at', '<=', now())
+            ->whereNotNull('email')
+            ->update(['email' => null, 'updated_at' => now()]);
 
         $cutoff = now()->subDays($limits['purge_after_days']);
 
@@ -299,7 +349,7 @@ class CollaborationInvitations
         return $locked;
     }
 
-    private function ensureWithinLimits(User $inviter): void
+    private function ensureWithinLimits(User $inviter, string $field = 'email'): void
     {
         $limits = PersonalCollaboration::limits();
         $startOfDay = Carbon::now('Europe/Lisbon')->startOfDay()->utc();
@@ -310,7 +360,7 @@ class CollaborationInvitations
             ->count();
 
         if ($today >= $limits['invitations_per_day']) {
-            throw ValidationException::withMessages(['email' => (string) __('Atingiu o limite de :count convites por dia. Pode convidar de novo amanhã.', ['count' => $limits['invitations_per_day']])]);
+            throw ValidationException::withMessages([$field => (string) __('Atingiu o limite de :count convites por dia. Pode convidar de novo amanhã.', ['count' => $limits['invitations_per_day']])]);
         }
 
         $pending = CollaborationInvitation::query()
@@ -320,21 +370,21 @@ class CollaborationInvitations
             ->count();
 
         if ($pending >= $limits['pending_invitations']) {
-            throw ValidationException::withMessages(['email' => (string) __('Tem :count convites à espera de resposta, o máximo. Espere que expirem ou revogue algum.', ['count' => $limits['pending_invitations']])]);
+            throw ValidationException::withMessages([$field => (string) __('Tem :count convites à espera de resposta, o máximo. Espere que expirem ou revogue algum.', ['count' => $limits['pending_invitations']])]);
         }
     }
 
     /**
-     * Repetir um convite ao mesmo endereço só `repeat_after_days` depois de o anterior terminar.
+     * Repetir um convite ao mesmo endereço (ou à mesma pessoa) só `repeat_after_days` depois de o anterior terminar.
      * A data conta-se do fim da VALIDADE do anterior — também se tiver sido recusado —, para que a
      * data dita a quem convida nunca revele uma recusa.
      */
-    private function ensureMayRepeat(User $inviter, string $hash): void
+    private function ensureMayRepeat(User $inviter, string $hash, bool $byName): void
     {
         $previous = CollaborationInvitation::query()
             ->where('inviter_id', $inviter->getKey())
             ->where('email_hash', $hash)
-            ->whereIn('status', [CollaborationInvitationStatus::Pending->value, CollaborationInvitationStatus::Declined->value, CollaborationInvitationStatus::Expired->value])
+            ->repeatable()
             ->orderByDesc('expires_at')
             ->first();
 
@@ -343,13 +393,19 @@ class CollaborationInvitations
         }
 
         if ($previous->expires_at->isFuture()) {
-            throw ValidationException::withMessages(['email' => (string) __('Já tem um convite à espera de resposta para este endereço.')]);
+            throw ValidationException::withMessages($byName
+                ? ['reference' => (string) __('Já tem um convite à espera de resposta para esta pessoa.')]
+                : ['email' => (string) __('Já tem um convite à espera de resposta para este endereço.')]);
         }
 
-        $from = $previous->expires_at->copy()->addDays(PersonalCollaboration::limits()['repeat_after_days']);
+        $from = $previous->repeatableFrom();
 
         if ($from->isFuture()) {
-            throw ValidationException::withMessages(['email' => (string) __('Só pode voltar a convidar este endereço a partir de :date.', ['date' => $from->timezone('Europe/Lisbon')->format('d/m/Y')])]);
+            $date = ['date' => $from->timezone('Europe/Lisbon')->format('d/m/Y')];
+
+            throw ValidationException::withMessages($byName
+                ? ['reference' => (string) __('Só pode voltar a convidar esta pessoa a partir de :date.', $date)]
+                : ['email' => (string) __('Só pode voltar a convidar este endereço a partir de :date.', $date)]);
         }
     }
 
@@ -387,7 +443,7 @@ class CollaborationInvitations
             throw ValidationException::withMessages(['introduction' => (string) __('A apresentação tem no máximo :max carateres.', ['max' => PersonalCollaboration::limits()['introduction_max']])]);
         }
 
-        if (preg_match('~(https?:|www\.|://|[a-z0-9-]+\.(com|pt|net|org|io|ly|me|eu)\b)~iu', $introduction) === 1) {
+        if (ContactDetails::hasLink($introduction)) {
             throw ValidationException::withMessages(['introduction' => (string) __('A apresentação não pode ter ligações.')]);
         }
 

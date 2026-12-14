@@ -1426,6 +1426,12 @@ resposta revela se um endereço tem conta. A funcionalidade fica **desligada por
 condições de ativação ([colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md), secção 9); a
 exportação pessoal passa ao esquema v47.
 
+**0.271.0 — Procurar colegas pelo nome** (decisão de 2026-12-14; 1.3, ponto 6). Quem pode convidar procura um professor
+pelo nome e convida-o diretamente. Altera a opção anterior de não haver pesquisa de profissionais, com o limite que a
+decisão fixou: só aparece quem o autorizar (desligado por omissão), só com o nome e uma informação profissional curta
+que a própria pessoa escreve, e o convite continua a depender da aceitação. Não é uma rede social, um diretório
+público nem um módulo novo ([colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md), secção 16).
+
 ### 8.9 Decisões de 2026-12-09 (consolidação) — Decidido
 
 Respondem às duas questões deixadas «por decidir» em 0.229.0 e a uma terceira, sobre o aviso de apoio
