@@ -660,6 +660,21 @@ por `AssessmentAdaptations`:
   cria pendências. Como a aplicação não guarda desde quando uma medida está suspensa ou
   concluída, a leitura só se oferece enquanto está aberta.
 
+- **`assessment_adaptation_exceptions`** (0.266.0; `AdaptationExceptions`, o único sítio que as
+  escreve e lê): a **exceção** ao previsto, por elemento × inscrição × medida × código da adaptação
+  — «Não foi aplicada» ou «Aplicada de outra forma», com uma nota curta opcional, cifrada. Regista-a,
+  corrige-a e retira-a quem avalia a turma (`assess`), a partir do dia do elemento e só numa
+  adaptação desse aluno em vigor nessa data; lê-a quem lê os resultados do elemento. **A falta de
+  registo não quer dizer que a adaptação foi aplicada**: não há valor para isso, nem confirmação,
+  pendência, contagem ou aviso, e nenhum texto o sugere. Mostra-se no elemento, no marcador da
+  grelha e, junto ao resultado, em «Desde o início desta medida»; quem acompanha sem lecionar a
+  turma não a lê. Não se regista por aluno numa adaptação da turma inteira.
+  *Fim de vida:* se a medida deixa de estar em vigor, a exceção continua a ler-se e a poder
+  retirar-se; com a medida ou o elemento eliminados (eliminação lógica) deixa de se ler e volta com
+  eles; uma turma com alunos não se elimina; retirar um aluno da turma pede confirmação antes de as
+  apagar (`EnrollmentHistory`); no encerramento de uma conta pessoal apagam-se as notas e ficam os
+  valores. A auditoria leva ids e o valor, nunca a nota. Viaja na exportação pessoal (esquema v51).
+
 Nunca aparecem na grelha imprimível, nas exportações da turma, na Pauta, no pacote de reunião, na
 projeção, na pesquisa, em emails, em títulos nem em contextos de IA; o Mapa de Medidas continua a
 levar só designações. Os leitores são uma lista fechada, verificada por teste

@@ -294,6 +294,8 @@ class ValidateBackupPayload
 
             'instrument_student_comments' => $this->validInstrumentStudentCommentRows($decoded, $rowIssues),
 
+            'assessment_adaptation_exceptions' => app(ValidateAdaptationExceptionRows::class)->validate($decoded, $rowIssues),
+
             'class_notebook_entries' => $this->validClassNotebookEntryRows($decoded, $rowIssues),
         ];
 

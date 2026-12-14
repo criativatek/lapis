@@ -293,6 +293,16 @@ class AnonymiseClosedAccount
                 $removed['accompaniment_measure_texts'] = $this->eraseAnchoredMeasureTexts($personal);
             }
 
+            // AS NOTAS DAS EXCEÇÕES À APLICAÇÃO DE ADAPTAÇÕES (EE06) da conta pessoal saem: texto
+            // livre sobre um aluno. Fica o valor escolhido, já sem pessoa identificável. As de uma
+            // INSTITUIÇÃO ficam como história dela.
+            if ($personal !== null) {
+                $removed['adaptation_exception_notes'] = DB::table('assessment_adaptation_exceptions')
+                    ->where('organization_id', $personal->getKey())
+                    ->whereNotNull('note')
+                    ->update(['note' => null]);
+            }
+
             // AS SÍNTESES DE AVALIAÇÃO (E13, decisão 1) da conta pessoal perdem o texto como o
             // resto do acompanhamento: as secções dos rascunhos e, nas finalizadas, o documento
             // congelado — fica o esqueleto (o tipo, o intervalo, as datas e os títulos das

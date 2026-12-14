@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { computed, ref, useId } from 'vue';
+import AdaptationExceptionsPanel from '@/components/interventions/AdaptationExceptionsPanel.vue';
 import AdaptationGroups from '@/components/interventions/AdaptationGroups.vue';
 import { adaptationsHeadline } from '@/lib/assessmentAdaptations';
 import type { AssessmentAdaptations } from '@/lib/assessmentAdaptations';
@@ -49,7 +50,7 @@ function heading(student: AssessmentAdaptations['students'][number]): string {
         </button>
 
         <div v-if="open" :id="listId" class="space-y-3 border-t border-border px-3 py-3">
-            <AdaptationGroups :groups="adaptations.by_adaptation" />
+            <AdaptationGroups v-if="adaptations.by_adaptation.length > 0" :groups="adaptations.by_adaptation" />
 
             <Link
                 v-if="adaptations.sheet_href"
@@ -58,6 +59,8 @@ function heading(student: AssessmentAdaptations['students'][number]): string {
                 data-testid="preparation-sheet-link"
                 >Folha de preparação</Link
             >
+
+            <AdaptationExceptionsPanel v-if="adaptations.exceptions" :exceptions="adaptations.exceptions" />
 
             <div v-if="collaborating.length > 0" class="space-y-2 border-t border-border pt-3">
                 <p class="text-xs font-medium text-muted-foreground">Colaboração na aplicação</p>

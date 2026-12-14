@@ -5,6 +5,7 @@ namespace App\Actions\DataExports;
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
 use App\Models\Accompaniment;
+use App\Models\AssessmentAdaptationException;
 use App\Models\AssessmentMoment;
 use App\Models\AssessmentProfile;
 use App\Models\AssessmentProfileVersion;
@@ -230,6 +231,18 @@ class GenerateDataExport
         $instrumentStudentComments = InstrumentStudentComment::query()
             ->whereIn('instrument_id', $instruments->pluck('id'))
             ->with(['enrollment.student.identity'])
+            ->orderBy('id')
+            ->get();
+
+        // Schema v51 (EE06) — what did not go as planned with an adaptation, in an element of
+        // those classes; only when the measure travels in this same file: one of those classes,
+        // or one of the exporter's own accompaniments. Never a deleted measure.
+        $adaptationExceptions = AssessmentAdaptationException::query()
+            ->whereIn('instrument_id', $instruments->pluck('id'))
+            ->whereHas('intervention', fn ($measure) => $measure->where(fn ($travels) => $travels
+                ->whereIn('class_id', $classes->pluck('id'))
+                ->orWhereHas('accompaniment', fn ($anchor) => $anchor->where('user_id', $user->getKey()))))
+            ->with(['instrument:id,ulid', 'enrollment:id,ulid', 'intervention:id,ulid'])
             ->orderBy('id')
             ->get();
 
@@ -486,7 +499,7 @@ class GenerateDataExport
             $instruments, $itemScores, $classifications, $selfAssessments, $evidenceRecords, $interventions,
             $interventionReviews, $interimAssessments, $reports, $lessons, $lessonPlans,
             $cancelledLessonOccurrences, $lessonSummaries, $lessonAttendances, $resultsAnalysisNotes, $classNotebookEntries,
-            $instrumentStudentComments, $evaluationSheetExports, $assessmentMoments,
+            $instrumentStudentComments, $evaluationSheetExports, $assessmentMoments, $adaptationExceptions,
         );
 
         // Who confirmed or undid a declaration travels as an email, like every
@@ -650,6 +663,7 @@ class GenerateDataExport
             $lessonReminders,
             $evaluationSheetExports,
             $assessmentMoments,
+            $adaptationExceptions,
         ];
         $backupJson = $this->technicalBackup(...$backupArguments, sheetBlockOf: $blockOf, omitSheets: false, accompanimentRows: $accompanimentRows, studentGoalRows: $studentGoalRows, diaryTagRows: $diaryTagRows, synthesisRows: $synthesisRows, pedagogicalProfileRows: $pedagogicalProfileRows, studentNotebookRows: $studentNotebookRows, collaborationRequestRows: $collaborationRequestRows, resourceRows: $resourceRows, directCollaborationRows: $directCollaborationRows);
         $omitSheets = $this->sheetsExceedTheReaderLimits($zip, $backupJson, $sheetBlocks, $this->readme($organization, true));
@@ -1466,6 +1480,7 @@ class GenerateDataExport
      * @param  Collection<int, InstrumentStudentComment>  $instrumentStudentComments
      * @param  Collection<int, EvaluationSheetExport>  $evaluationSheetExports
      * @param  Collection<int, AssessmentMoment>  $assessmentMoments
+     * @param  Collection<int, AssessmentAdaptationException>  $adaptationExceptions
      * @return Collection<int, User>
      */
     protected function loadReferencedAuthors(
@@ -1488,6 +1503,7 @@ class GenerateDataExport
         Collection $instrumentStudentComments,
         Collection $evaluationSheetExports,
         Collection $assessmentMoments,
+        Collection $adaptationExceptions,
     ): Collection {
         $ids = $instruments->pluck('completed_by')
             ->merge($instruments->pluck('cancelled_by'))
@@ -1516,6 +1532,8 @@ class GenerateDataExport
             ->merge($evaluationSheetExports->pluck('exported_by'))
             ->merge($assessmentMoments->pluck('confirmed_by'))
             ->merge($assessmentMoments->pluck('annulled_by'))
+            ->merge($adaptationExceptions->pluck('created_by'))
+            ->merge($adaptationExceptions->pluck('updated_by'))
             ->filter()->unique();
 
         return User::query()->withoutGlobalScopes()->whereIn('id', $ids)->get();
@@ -2962,6 +2980,7 @@ class GenerateDataExport
      * @param  Collection<int, LessonReminder>|null  $lessonReminders
      * @param  Collection<int, EvaluationSheetExport>|null  $evaluationSheetExports
      * @param  Collection<int, AssessmentMoment>|null  $assessmentMoments
+     * @param  Collection<int, AssessmentAdaptationException>|null  $adaptationExceptions  schema v51
      * @param  array<string, string>  $sheetBlockOf  Pauta ulid => the zip entry that holds its payload
      * @param  bool  $omitSheets  leave out the Pautas and the moments, whole (they did not fit)
      * @param  array<int, array<string, mixed>>  $accompanimentRows  schema v33: the exporter's own accompaniments
@@ -3020,6 +3039,7 @@ class GenerateDataExport
         ?Collection $lessonReminders = null,
         ?Collection $evaluationSheetExports = null,
         ?Collection $assessmentMoments = null,
+        ?Collection $adaptationExceptions = null,
         array $sheetBlockOf = [],
         bool $omitSheets = false,
         array $accompanimentRows = [],
@@ -3036,6 +3056,7 @@ class GenerateDataExport
         $lessonReminders ??= new Collection;
         $evaluationSheetExports ??= new Collection;
         $assessmentMoments ??= new Collection;
+        $adaptationExceptions ??= new Collection;
 
         // The moments point at their content by ulid; every one of these is in the file.
         $momentRefs = [
@@ -3078,6 +3099,7 @@ class GenerateDataExport
                 'lessons', 'lesson_summaries', 'lesson_plans', 'lesson_attendances', 'lesson_outcome_rectifications', 'lesson_reminders',
                 'results_analysis_notes',
                 'instrument_student_comments',
+                'assessment_adaptation_exceptions',
                 'class_notebook_entries',
                 'record_followup_cases', 'record_followup_confirmations',
                 'timetable_activities',
@@ -3176,6 +3198,21 @@ class GenerateDataExport
 
             // Schema v23 — private comments on a student in an element of assessment.
             'instrument_student_comments' => $instrumentStudentComments->map(fn (InstrumentStudentComment $comment): array => $this->instrumentStudentCommentRow($comment, $refs))->values(),
+
+            // Schema v51 (EE06) — the exceptions to the application of an adaptation.
+            'assessment_adaptation_exceptions' => $adaptationExceptions->map(fn (AssessmentAdaptationException $exception): array => [
+                'ulid' => $exception->ulid,
+                'instrument_ulid' => $exception->instrument?->ulid,
+                'enrollment_ulid' => $exception->enrollment?->ulid,
+                'measure_ulid' => $exception->intervention?->ulid,
+                'adaptation_code' => $exception->adaptation_code,
+                'outcome' => $exception->outcome->value,
+                'note' => $exception->note,
+                'created_at' => $exception->created_at?->toIso8601String(),
+                'updated_at' => $exception->updated_at?->toIso8601String(),
+                'created_by_email' => $this->authorEmail($exception->created_by, $refs),
+                'updated_by_email' => $this->authorEmail($exception->updated_by, $refs),
+            ])->values(),
 
             'class_notebook_entries' => $classNotebookEntries->map(fn (ClassNotebookEntry $entry): array => $this->classNotebookEntryRow($entry, $refs))->values(),
 

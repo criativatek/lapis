@@ -537,12 +537,12 @@ class EnrollmentRemovalTest extends TestCase
 
         app(CurrentOrganization::class)->runFor(
             $organization,
-            fn () => $history->idsNeedingConfirmationIn($class),
+            fn () => $history->labelsNeedingConfirmationIn($class),
         );
 
-        // 1 pelos ids da turma + 1 por tabela de CLEARED_ON_CONFIRMATION (uma).
+        // 1 pelos ids da turma + 1 por tabela de CLEARED_ON_CONFIRMATION (duas).
         // Nunca por aluno: com doze ou com trinta, o custo é o mesmo.
-        $this->assertLessThanOrEqual(2, $queries, 'idsNeedingConfirmationIn cresceu com o número de alunos.');
+        $this->assertLessThanOrEqual(3, $queries, 'labelsNeedingConfirmationIn cresceu com o número de alunos.');
     }
 
     // ------------------------------------------ comentários: pergunta-se antes

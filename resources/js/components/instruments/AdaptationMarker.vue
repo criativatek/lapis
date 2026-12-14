@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { SlidersHorizontal } from '@lucide/vue';
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui';
-import type { MarkerAdaptation } from '@/lib/assessmentAdaptations';
+import { computed, ref } from 'vue';
+import AdaptationExceptionDialog from '@/components/interventions/AdaptationExceptionDialog.vue';
+import { exceptionKey } from '@/lib/assessmentAdaptations';
+import type { AdaptationExceptions, MarkerAdaptation } from '@/lib/assessmentAdaptations';
 
 /**
  * O marcador discreto junto ao nome, na grelha: este aluno tem adaptações à avaliação em vigor à
@@ -9,16 +12,36 @@ import type { MarkerAdaptation } from '@/lib/assessmentAdaptations';
  * devolve o foco). Informação de trabalho, nunca um rótulo: não entra em nenhum cálculo, não sai
  * no papel e pode esconder-se.
  *
+ * A partir do dia do elemento, quem avalia a turma pode registar aqui a exceção à aplicação de uma
+ * destas adaptações. Sem registo não se diz nada sobre ela.
+ *
  * Num PORTAL, porque a coluna «Aluno» é fixa e o painel da grelha corta o que transborda.
  */
-defineProps<{
+const props = defineProps<{
     studentName: string;
     adaptations: MarkerAdaptation[];
+    enrollmentUlid?: string;
+    exceptions?: AdaptationExceptions;
 }>();
+
+const open = ref(false);
+const dialogOpen = ref(false);
+const selected = ref<string | null>(null);
+
+const canWrite = computed(() => props.exceptions?.can_write === true);
+const canAdd = computed(() => props.exceptions?.can_add === true);
+const records = computed(() => (props.exceptions?.records ?? []).filter((record) => record.enrollment_ulid === props.enrollmentUlid && (record.exception !== null || canAdd.value)));
+const editing = computed(() => records.value.filter((record) => exceptionKey(record) === selected.value));
+
+function edit(key: string): void {
+    selected.value = key;
+    open.value = false;
+    dialogOpen.value = true;
+}
 </script>
 
 <template>
-    <PopoverRoot>
+    <PopoverRoot v-model:open="open">
         <PopoverTrigger as-child>
             <button
                 type="button"
@@ -50,7 +73,23 @@ defineProps<{
                         </p>
                     </li>
                 </ul>
+                <ul v-if="records.length > 0" class="border-t border-border pt-1">
+                    <li v-for="record in records" :key="exceptionKey(record)" class="break-words">
+                        <p v-if="record.exception" class="pt-2" data-testid="marker-exception-text">
+                            {{ record.label }} — <span class="font-medium">{{ record.exception.outcome_label }}</span><template v-if="record.exception.note">: {{ record.exception.note }}</template>
+                        </p>
+                        <button
+                            v-if="canWrite"
+                            type="button"
+                            class="inline-flex min-h-11 items-center text-left text-primary underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            :aria-label="record.exception ? `Alterar a exceção: ${record.label}` : undefined"
+                            data-testid="marker-exception"
+                            @click="edit(exceptionKey(record))"
+                        >{{ record.exception ? 'Alterar' : `Registar exceção: ${record.label}` }}</button>
+                    </li>
+                </ul>
             </PopoverContent>
         </PopoverPortal>
     </PopoverRoot>
+    <AdaptationExceptionDialog v-if="exceptions && canWrite" v-model:open="dialogOpen" :element-ulid="exceptions.element" :records="editing" :selected="selected" />
 </template>

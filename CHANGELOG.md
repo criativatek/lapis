@@ -25,6 +25,22 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.266.0] — 2026-12-14
+
+> **Exceções à aplicação das adaptações**, opcionais. Migração
+> `2027_02_08_000100_create_assessment_adaptation_exceptions_table`: só cria uma tabela. Esquema de exportação **v51**.
+
+### Acrescentado
+
+- **Num elemento de avaliação:** a partir do dia do elemento, o professor pode registar que uma adaptação de um aluno
+  não foi aplicada, ou que foi aplicada de outra forma, com uma nota curta opcional. Faz-se na leitura das adaptações do
+  elemento ou no marcador da grelha, e pode corrigir-se ou retirar-se. A nota guarda-se cifrada.
+- **Na medida:** «Desde o início desta medida» mostra a exceção junto do resultado do elemento.
+- **Exportação e restauro** das exceções. Os ficheiros anteriores restauram como antes.
+
+Só se registam exceções. Não há confirmações, pendências nem avisos, e a falta de registo não quer dizer que a adaptação
+foi aplicada. As exceções não entram em cálculos nem aparecem em documentos da turma, e não são enviadas à IA.
+
 ## [0.265.0] — 2026-12-14
 
 > **Preparar e avaliar um elemento numa turma com adaptações diferentes** (EE06, parte 2). Só leituras do que já está
