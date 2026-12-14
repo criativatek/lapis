@@ -895,8 +895,13 @@ class StudentProgressTest extends TestCase
         // (a single join, whatever the number of comments), measuring 100. The
         // ceiling moves to 110 for that constant cost — the shape it guards is
         // unchanged.
+        //
+        // 0.264.0 (EE06): what the class measures say about this student — the
+        // content of a curricular adaptation and the goals they serve — is read
+        // apart from the progress, with ONE query that comes back empty on this
+        // fixture (measured: 110). The ceiling moves to 120, the shape does not.
         $this->assertLessThan(
-            110,
+            120,
             $queries,
             'The student progress page is making more queries than a bounded read should.',
         );

@@ -40,6 +40,7 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Interventions\CurricularAdaptationContent;
 use App\Support\Privacy\Pseudonyms;
 use App\Support\Privacy\SensitiveFreeTextRefused;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -282,6 +283,13 @@ class StudentProgressController extends Controller
         $measures = Intervention::query()
             ->forClass((int) $enrollment->class_id)
             ->forEnrollment((int) $enrollment->getKey())
+            ->where(function (Builder $written): void {
+                foreach (CurricularAdaptationContent::COLUMNS as $column) {
+                    $written->orWhereNotNull($column);
+                }
+
+                $written->orWhereHas('goals');
+            })
             ->with('supportMeasures')
             ->get();
         $goals = app(MeasureGoalLinks::class)->forMeasures($measures, $user, (int) $enrollment->student_id);

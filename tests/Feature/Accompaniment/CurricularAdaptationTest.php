@@ -231,7 +231,7 @@ class CurricularAdaptationTest extends TestCase
         $measure = $this->inTenant($this->school, fn (): Intervention => Intervention::query()->with('supportMeasures')->sole());
         $this->assertSame($keeps, CurricularAdaptationContent::for($measure) !== null);
         $this->assertSame($keeps, $measure->getRawOriginal('curricular_changes') !== null);
-        $this->assertSame($startedOn < '2027-01-01' ? 'pt-inclusive-education' : 'pt-inclusive-education-2027', $measure->legal_framework_code);
+        $this->assertSame($startedOn < '2027-01-01' ? 'pt-inclusive-education-2018' : 'pt-inclusive-education-2027', $measure->legal_framework_code);
     }
 
     #[Test]
@@ -350,14 +350,19 @@ class CurricularAdaptationTest extends TestCase
     #[Test]
     public function the_measures_map_never_carries_the_block(): void
     {
-        $this->ofClass();
+        $measure = $this->ofClass();
+        $this->inTenant($this->school, function () use ($measure): void {
+            $measure->supportMeasures()->create(['support_measure_level' => 'selective', 'support_measure_code' => SupportMeasureCode::NonSignificantCurricularAdaptation]);
+            $measure->forceFill(['legal_mapping_source' => 'manual', 'legal_framework_code' => 'pt-inclusive-education-2018'])->save();
+        });
         $this->anchored();
 
         $response = $this->actAs($this->teacher, $this->school)->get("/reports/turma/{$this->class->ulid}/mapa-de-medidas")->assertOk();
         $body = $this->propsJson($response);
         // A medida está lá — a designação é do Mapa; o bloco não.
-        $this->assertStringContainsString('significativas', $body);
+        $this->assertStringContainsString('Adaptações curriculares não significativas', $body);
         $this->assertNoBlock($body);
+        $this->assertStringNotContainsString('curricular_adaptation"', $body);
     }
 
     /**
@@ -381,7 +386,7 @@ class CurricularAdaptationTest extends TestCase
         $found = [];
 
         foreach (File::allFiles(app_path()) as $file) {
-            if (preg_match('/curricular_(changes|expectations|assessment|adaptation\b)|CurricularAdaptationContent/', $file->getContents()) === 1) {
+            if (preg_match('/(?<!significant_)curricular_(changes|expectations|assessment|adaptation\b)|CurricularAdaptationContent/', $file->getContents()) === 1) {
                 $found[] = str_replace('\\', '/', $file->getRelativePathname());
             }
         }
