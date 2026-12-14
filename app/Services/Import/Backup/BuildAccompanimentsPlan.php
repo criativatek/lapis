@@ -46,7 +46,7 @@ class BuildAccompanimentsPlan
     /**
      * @param  array<int, array<string, mixed>>  $rowsIn
      * @param  Collection<string, array<string, mixed>>  $studentsByUlid  the plan rows of the file's own students
-     * @return array{rows: array{accompaniments: array<int, array<string, mixed>>}}
+     * @return array{rows: array{accompaniments: array<int, array<string, mixed>>, accompaniment_measures: array<int, array<string, mixed>>}}
      */
     public function build(array $rowsIn, Organization $destination, User $actor, Collection $studentsByUlid): array
     {

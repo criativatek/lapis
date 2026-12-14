@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
 
 /**
  * Uma exceção ao previsto na aplicação de uma adaptação, num elemento de avaliação
@@ -26,6 +27,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $lock_version
  * @property int|null $created_by
  * @property int|null $updated_by
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
  */
 #[Fillable(['instrument_id', 'enrollment_id', 'intervention_id', 'adaptation_code', 'outcome', 'note', 'lock_version', 'created_by', 'updated_by'])]
 class AssessmentAdaptationException extends Model

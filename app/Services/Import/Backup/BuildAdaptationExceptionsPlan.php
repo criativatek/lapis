@@ -80,9 +80,9 @@ class BuildAdaptationExceptionsPlan
                 'author_unresolved' => $unresolved,
                 'notice' => $unresolved ? $this->unresolvedAuthorNotice('desta exceção') : null,
             ];
-        })->values()->all();
+        })->all();
 
-        return ['rows' => ['assessment_adaptation_exceptions' => $rows]];
+        return ['rows' => ['assessment_adaptation_exceptions' => array_values($rows)]];
     }
 
     private function key(int|string|null $instrument, int|string|null $enrollment, int|string|null $measure, string $code): string
