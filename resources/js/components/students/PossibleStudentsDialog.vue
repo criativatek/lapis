@@ -78,7 +78,6 @@ const emit = defineEmits<{
                     <Button
                         v-else
                         type="button"
-                        variant="outline"
                         class="min-h-11 w-full sm:w-auto"
                         :disabled="busy"
                         @click="emit('use', student)"
@@ -94,7 +93,7 @@ const emit = defineEmits<{
                 <Button type="button" variant="ghost" class="min-h-11" :disabled="busy" @click="emit('update:open', false)">
                     Cancelar
                 </Button>
-                <Button type="button" class="min-h-11" :disabled="busy" @click="emit('create-new')">
+                <Button type="button" variant="outline" class="min-h-11" :disabled="busy" @click="emit('create-new')">
                     É outro aluno: criar novo
                 </Button>
             </DialogFooter>
