@@ -138,7 +138,14 @@ final class MeasureGoalLinks
     {
         $measures = EloquentCollection::make($measures);
 
-        if ($measures->isEmpty() || ! $this->enabled()) {
+        if ($measures->isEmpty()) {
+            return [];
+        }
+
+        // Sem ligações — o caso de quase todas as páginas — fica-se por uma consulta.
+        $measures->loadMissing('goals');
+
+        if ($measures->every(fn (Intervention $measure): bool => $measure->goals->isEmpty()) || ! $this->enabled()) {
             return [];
         }
 
