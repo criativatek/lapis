@@ -100,4 +100,9 @@ describe('the /planos hero', () => {
         expect(copy).not.toContain('29,90');
         expect(copy).toContain('44,90');
     });
+
+    it('says the subscription does not renew by itself once the Fundador condition has closed', () => {
+        expect(hero(false)).toContain('Sem renovação automática');
+        expect(hero(false)).not.toContain('Cancela quando quiser');
+    });
 });

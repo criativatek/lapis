@@ -47,6 +47,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **«Horários e apoios»** mostra também, para consulta, as aulas e as outras atividades do próprio, para uma hora livre
   estar mesmo livre.
 - **Turmas que só se observam:** as suas aulas consultam-se no horário; já não abrem um formulário que seria recusado.
+- **Pesquisa de medidas:** «adaptação curricular», no singular, encontra também as designações no plural da lei, e o
+  contrário.
+
+## [0.266.2] — 2026-12-14
+
+### Alterado
+
+- **Página de planos: «Sem renovação automática».** Fechada a condição Membro Fundador, o selo da página `/planos`
+  passa de «Cancela quando quiser» para «Sem renovação automática», que é o que as condições comerciais dizem: a
+  subscrição Pro é anual, paga por transferência, e não é renovada nem cobrada automaticamente.
 
 ## [0.266.1] — 2026-12-14
 
@@ -227,6 +237,7 @@ O bloco não aparece no Mapa de Medidas, na Pauta, no pacote de reunião nem na 
   na contagem (as suas páginas já não abriam).
 - Exportação pessoal **v49**: os pedidos diretos levam o momento. A ligação ao aluno, à medida e ao elemento não
   viaja.
+
 ## [0.259.0] — 2026-12-13
 
 > **Colaboração entre contas pessoais: pronta a ligar.** Ficam cumpridas as condições de ativação
@@ -1652,6 +1663,7 @@ O bloco não aparece no Mapa de Medidas, na Pauta, no pacote de reunião nem na 
   singular nos cartões das turmas; espaço em falta na legenda da Pauta («…na escala Escala 1 a 5»); a Pauta
   não falha quando o perfil não tem modo de arredondamento; alvos tocáveis de 44px em ecrãs estreitos nas
   ligações novas.
+
 ## [0.220.0] — 2026-12-08
 
 > **Perfis de avaliação: histórico de versões legível, comparação, duplicação e descarte.** Sem migrações; o
@@ -2136,6 +2148,7 @@ Encontrado na validação no browser da candidata.
   é lido por versões anteriores da aplicação.
 - Reverter a migração recusa-se, sem alterar nada, enquanto existir uma pauta de
   intervalo.
+
 ## [0.212.0] — 2026-12-06
 
 > **Consolidação histórica da avaliação, conclusão da E08 (parte C): comparar
@@ -2204,6 +2217,7 @@ Encontrado na validação no browser da candidata.
   v27 não é lido por versões anteriores da aplicação.
 - Reverter a migração recusa-se, sem alterar nada, enquanto existir um momento
   com avaliação contínua guardada.
+
 ## [0.210.1] — 2026-12-05
 
 > **Backup e restauro: quatro limitações verificadas e resolvidas.** Uma
@@ -5325,6 +5339,7 @@ Encontrado na validação no browser da candidata.
 - **Os eventos e migrações anteriores não são reatribuídos:** ficam como estão.
 - Migration nova: `2026_11_20_000100_add_on_behalf_of_user_id_to_class_profile_migrations_table`
   (reversível).
+
 ## [0.165.1] — 2026-10-14
 
 > **Correção.** Numa turma avaliada em «Percentagem (0 a 100)», os seletores
@@ -7051,6 +7066,7 @@ não a transportam.
   manual, a coluna ignorada e a recusa por linha sem classificação. Até aqui
   cada pedido era testado sozinho, com uma carga escrita à mão pelo meio: era
   precisamente aí que o defeito cabia.
+
 ## [0.152.2] — 2026-09-21
 
 A hipótese de trabalho da 0.152.1 confirmou-se: a tabela real de uma escola
@@ -8153,6 +8169,7 @@ Sem migrations. Termos, Política de Privacidade e DPA sem alteração.
   [docs/roster-import.md](docs/roster-import.md) — os três passos, as regras de
   correspondência, e o que acontece ao remover um aluno. Não confundir com
   `docs/data-import.md`, que é o restauro de um backup da organização.
+
 ## [0.139.1] — 2026-09-09
 
 ### Corrigido
@@ -9587,6 +9604,7 @@ pesquisa competitiva (Additio, iDoceo) e um mockup aprovado visualmente.
 
 Implementação do sistema fica para fatias próprias — este commit é só a
 fonte de verdade.
+
 ## [0.123.0] — 2026-09-04
 
 ### Adicionado
@@ -10104,6 +10122,7 @@ preservado no registo de atividade. Ver [ADR-0014](docs/adr/0014-technical-suppo
   autorizado, as finalidades enumeradas, sem depender de pedido prévio, e
   sempre identificado como tal no registo de atividade — nunca como uma ação
   do professor. Versão `2026-09-03` nos três; sem reaceitação forçada.
+
 ## [0.113.0] — 2026-09-03
 
 Quem reporta um problema pode ditá-lo em vez de o escrever — e sabe, antes de
@@ -10500,6 +10519,7 @@ para outro lado, e era justamente essa a informação que se perdia no caminho.
 Primeira fatia do reporte de issues. Sem esquema novo, sem anexos, sem captura
 de ecrã e sem qualquer destinatário externo — essas fatias trazem trabalho legal
 próprio e não entram à boleia desta.
+
 ## [0.105.8] — 2026-09-01
 
 O processo de release passa a garantir que o bundle de SSR que viaja é o do
@@ -10642,7 +10662,6 @@ em `records/Show.vue`.
   manipulador de evento (clique, submissão) — auditados
   `academic-years/ExceptionsManager.vue`, `config-sharing/Export.vue` e
   `landing/LandingVoucher.vue`, todos já disparados só por interacção.
-
 
 ## [0.105.3] — 2026-09-01
 
@@ -10982,6 +11001,7 @@ nenhuma migração corre. O que muda é de onde o ecrã lê aquilo que mostra.
 - Uma sentinela estreita no lado Vue vigia «O(A) professor(a)». Não duplica a
   sentinela documental: vigia a única cadeia que sobreviveu à sua própria
   remoção do documento por não haver, deste lado, nenhum teste a olhar.
+
 ## [0.103.0] — 2026-08-31
 
 O relatório dizia a coisa certa e escrevia-a como um programa. «Foram registadas
@@ -12248,6 +12268,7 @@ fotografia, e a redução de 17 para ~10 secções.
 - `LandingSection.vue`: `tinted` deixa de pintar; `warm` passa a `blue-50/60`.
 - `LandingBenefits.vue`: faixa navy → azul-claro em tema claro.
 - Cores do cartão Fundador e dos botões de Planos/CTA final ainda navy/creme — próximo passo.
+
 ## [0.91.0] — 2026-08-30
 
 A aplicação passa a saber distinguir uma conta real de uma conta de ensaio. Até
@@ -13555,6 +13576,7 @@ Auditoria de fecho do rebranding, fora da landing. A landing não foi tocada.
 - **Os identificadores internos ficam todos.** `config/lapis.php` e as chaves que lê, os nomes das variáveis `LAPIS_*`, os comandos artisan `lapis:*`, `DB_DATABASE=lapis`, `lapis_testing`, `LapisGridContract`/`LapisGridDeclaration`, os nomes definidos `LAPIS_GRID` / `LAPIS_ITEM_*` dentro dos ficheiros Excel, `backup-lapis.json` (nome de entrada dentro do ZIP, lido de volta por `ReadBackupUpload`), as versões de prompt `lapis-rewrite/1` e `lapis-intervention-suggestion/2` (persistidas em `prompt_version`, onde são registo de auditoria), e os prefixos `tempnam()`. Nenhum deles chega ao utilizador; renomear qualquer um é uma migração, não um rebranding.
 
 - **Dois fixtures de teste continuam a dizer `product.name = "LAPIS"`**, agora com o motivo escrito por cima: representam um pacote exportado ANTES do rebranding, que é o que existe no disco de quem já exportou. O campo é informativo e nunca validado, e mantê-los assim afirma que um pacote antigo continua a importar.
+
 ## [0.79.1] — 2026-08-27
 
 ### Changed
@@ -14489,6 +14511,7 @@ Release consolidada: reúne tudo o que foi concluído e testado desde a v0.45.9 
 - **Limitação documentada: identidade global de `ulid`.** `classes.ulid`, `students.ulid` e `enrollments.ulid` são únicos em toda a base de dados, não por organização — restaurar para uma organização diferente da de origem só cria registos novos se a origem já não os tiver. O plano de importação deteta isto na pré-visualização (classificando a linha como inválida, com uma mensagem explícita) em vez de deixar a escrita falhar com um erro SQL bruto.
 - `php artisan data-imports:prune`, agendado de hora a hora, fecha restauros por confirmar passado o prazo de expiração e limpa o ficheiro carregado e quaisquer ficheiros órfãos — nunca os dados já restaurados.
 - `GenerateDataExport` passa a `schema_version = 3`: cada linha de `enrollments` no backup transporta agora `enrolled_on`, `left_on` e `class_number`, o mínimo necessário para recriar uma inscrição sem inventar uma data. Backups `schema_version = 2` já emitidos continuam legíveis; linhas que precisariam de `enrolled_on` para serem criadas ficam marcadas como não suportadas em vez de inventarem a data em falta.
+
 ## [0.43.0] — 2026-08-21
 
 ### Added
