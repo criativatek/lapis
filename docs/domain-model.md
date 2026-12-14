@@ -2612,7 +2612,8 @@ email sai, e as tabelas existem vazias.
   (`direct_collaboration_requests` e `direct_collaboration_request_events`, sem `organization_id`, como os pedidos de
   suporte) entre duas pessoas ligadas por uma **relação de colaboração** (`collaboration_relationships`), que nasce de
   um **convite** aceite (`collaboration_invitations`, por endereço ou por código) e acaba pelo termo de qualquer das
-  duas ou por um **bloqueio** (`collaboration_blocks`). Preferências por pessoa em `personal_collaboration_settings`.
+  duas ou por um **bloqueio** (`collaboration_blocks`). Preferências por pessoa em `personal_collaboration_settings`, entre elas a autorização para
+  ser encontrado **pelo nome** (0.271.0, desligada por omissão); um convite feito a partir dessa pesquisa leva `by_name`.
   Migração aditiva `2027_01_20_000100_create_personal_collaboration_tables`: só cria tabelas, CHECK em MySQL (estados,
   canais, par ordenado, relação em vigor ⇔ `active_key`, tipos e estados dos pedidos e dos eventos); a reversão
   recusa-se com dados.

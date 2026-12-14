@@ -168,6 +168,10 @@ class HandleInertiaRequests extends Middleware
                 ...($user === null || ! PrivacyVersion::pendingPersonalCollaborationNotice($user->privacy_notice_dismissed_at)
                     ? []
                     : ['privacy_notice_personal_collaboration' => true]),
+                // A versão que descreve a pesquisa de colegas pelo nome, ainda por ler: o mesmo.
+                ...($user === null || ! PrivacyVersion::pendingColleagueSearchNotice($user->privacy_notice_dismissed_at)
+                    ? []
+                    : ['privacy_notice_colleague_search' => true]),
                 'organization' => $hasOrganization ? [
                     'ulid' => $currentOrganization->get()->ulid,
                     'name' => $currentOrganization->get()->name,

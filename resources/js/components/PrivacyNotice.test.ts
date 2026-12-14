@@ -222,4 +222,18 @@ describe('PrivacyNotice', () => {
         expect(latestIsAi.find('a[href="/privacidade"]').exists()).toBe(true);
         expect(latestIsAi.text()).not.toContain('novos canais de contacto');
     });
+
+    it('announces the search for colleagues by name with its own message and both documents', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'colleague_search',
+            privacy_notice_colleague_search: true,
+        });
+
+        expect(wrapper.text()).toContain('a pesquisa de colegas pelo nome');
+        expect(wrapper.text()).toContain('sem que o permita');
+        expect(wrapper.text()).not.toContain('novos canais de contacto');
+        expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/termos"]').exists()).toBe(true);
+    });
 });
