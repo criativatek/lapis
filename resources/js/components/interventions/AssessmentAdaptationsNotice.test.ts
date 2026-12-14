@@ -72,7 +72,7 @@ describe('AssessmentAdaptationsNotice', () => {
         expect(wrapper.find('button').attributes('aria-expanded')).toBe('true');
         const groups = wrapper.findAll('[data-testid="adaptation-group"]');
         expect(groups).toHaveLength(2);
-        expect(groups[0].text()).toContain('Leitura de enunciados (art. 28.º, n.º 2, al. g)) — n.º 3 Ana Costa, n.º 17 Marta Luz');
+        expect(groups[0].text()).toContain('Leitura de enunciados · art. 28.º, n.º 2, al. g) — n.º 3 Ana Costa, n.º 17 Marta Luz');
         expect(groups[0].find('[data-testid="adaptation-how"]').exists()).toBe(false);
         expect(groups[1].get('[data-testid="adaptation-how"]').text()).toBe('Como se avalia — Rui Pires: Metade das perguntas.');
     });

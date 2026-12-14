@@ -25,6 +25,32 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.265.0] — 2026-12-14
+
+> **Preparar e avaliar um elemento numa turma com adaptações diferentes** (EE06, parte 2). Só leituras do que já está
+> registado em Estratégias e Medidas: sem migrações, e o esquema de exportação mantém-se (v50).
+
+### Acrescentado
+
+- **Ao preparar:** o formulário do elemento de avaliação mostra as adaptações em vigor na data escolhida, antes de
+  gravar, agrupadas por adaptação («Leitura de enunciados — n.º 4, n.º 17»), com a referência legal. Numa adaptação
+  curricular mostra também «Como se avalia», quando foi escrito.
+- **Folha de preparação:** uma folha para imprimir, com o elemento, a data, a turma e a lista por adaptação. Leva só
+  nome, número e designação; «Como se avalia» junta-se por opção.
+- **No Painel:** os próximos elementos de avaliação dizem quantos alunos têm adaptações e abrem a folha.
+- **Ao avaliar:** na grelha, um marcador junto ao nome de quem tem adaptações à data do elemento, que se abre com o rato,
+  o toque ou o teclado. Pode esconder-se, e a escolha fica neste browser.
+- **Na medida:** «Desde o início desta medida» reúne os elementos de avaliação em que a adaptação esteve em vigor, com
+  o resultado que a grelha já mostra, e, no acompanhamento, as sessões do Diário ligadas. Os resultados só os lê quem
+  leciona a turma.
+
+### Alterado
+
+- O aviso de adaptações de um elemento já não lista quem entrou na turma depois da data do elemento.
+
+Nada disto entra em cálculos nem aparece na grelha imprimível, na Pauta, no Mapa de Medidas, no pacote de reunião, na
+projeção ou na pesquisa, nem é enviado à IA.
+
 ## [0.264.0] — 2026-12-14
 
 > **Adaptações curriculares com conteúdo e ligadas aos objetivos** (EE06, parte 1). Migração

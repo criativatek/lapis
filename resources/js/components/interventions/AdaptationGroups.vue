@@ -28,7 +28,7 @@ function notes(group: AdaptationGroup): { who: string; text: string }[] {
         <li v-for="group in groups" :key="`${group.label}-${group.reference}`" class="break-inside-avoid" data-testid="adaptation-group">
             <p class="break-words">
                 <span class="font-medium">{{ group.label }}</span>
-                <span v-if="group.reference" class="text-xs text-muted-foreground"> ({{ group.reference }})</span>
+                <span v-if="group.reference" class="text-xs text-muted-foreground"> · {{ group.reference }}</span>
                 — <span data-testid="adaptation-students">{{ names(group) }}</span>
             </p>
             <p v-for="(note, index) in notes(group)" :key="index" class="mt-1 border-l-2 border-border pl-2 break-words whitespace-pre-line text-muted-foreground" data-testid="adaptation-how">

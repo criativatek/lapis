@@ -636,6 +636,34 @@ motivo, objetivo, descrição nem notas. Uma adaptação da turma inteira vem à
 parte e não entra na contagem de alunos. Inclui, no aviso dentro da aplicação, as
 adaptações das medidas ancoradas no aluno que se aplicam à turma (§10.14); o
 documento impresso (`respectReportFlag`) leva só as da turma.
+
+**Preparar e avaliar um elemento** (EE06, parte 2; 0.265.0; sem dados novos). A vigência à
+data de um elemento é UMA regra, `App\Support\Interventions\AdaptationValidity` (estado de
+hoje «Planeada» ou «Em curso», já começada, vigência por terminar), em consulta e em memória;
+quem entrou na turma depois da data não aparece, porque o elemento não se lhe aplica. Usam-na,
+por `AssessmentAdaptations`:
+- **o formulário do elemento**, para a data e a turma escolhidas, antes de gravar
+  (`instruments.adaptations`, JSON, `SchoolClassPolicy::assess`), agrupada por adaptação
+  (`ElementAdaptations`). Numa adaptação curricular lê-se também «Como se avalia»
+  (`CurricularAdaptationContent::assessmentFor`), e nada mais da medida;
+- **a folha de preparação** (`instruments.preparation-sheet`), documento próprio, pedido de
+  propósito: nome, número e designação; «Como se avalia» só com `?como=1`, e sem isso o texto
+  não sai do servidor. Um observador lê-a, sem ações;
+- **a grelha de correção**: um marcador junto ao nome, que se abre com rato, toque ou teclado e
+  se pode esconder (preferência do browser). Não entra em nenhum cálculo;
+- **o Painel**: em cada elemento próximo, quantos alunos têm adaptações (`countsForElements`, uma
+  consulta para todos, nenhuma sem elementos), com ligação à folha;
+- **«Desde o início desta medida»** (`SinceMeasureStarted`), pedida ao abrir, numa adaptação
+  aberta que nomeia alunos: os doze elementos mais recentes em que esteve em vigor, com a célula
+  da grelha (`officialCells`), e, no acompanhamento, as sessões do Diário ligadas à medida. Os
+  resultados só os recebe quem leciona a turma (D6). Não conclui nada, não calcula eficácia e não
+  cria pendências. Como a aplicação não guarda desde quando uma medida está suspensa ou
+  concluída, a leitura só se oferece enquanto está aberta.
+
+Nunca aparecem na grelha imprimível, nas exportações da turma, na Pauta, no pacote de reunião, na
+projeção, na pesquisa, em emails, em títulos nem em contextos de IA; o Mapa de Medidas continua a
+levar só designações. Os leitores são uma lista fechada, verificada por teste
+(`ElementAdaptationsTest`).
 - **`report_library_entries`**: biblioteca de dificuldades, estratégias e
   objetivos, partilhada com os Relatórios. A medida guarda cópia do texto
   escolhido, não uma ligação.

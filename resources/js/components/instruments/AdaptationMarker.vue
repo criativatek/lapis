@@ -44,7 +44,7 @@ defineProps<{
                 <ul class="space-y-2">
                     <li v-for="adaptation in adaptations" :key="`${adaptation.label}-${adaptation.reference}`" class="break-words">
                         <span class="font-medium">{{ adaptation.label }}</span>
-                        <span v-if="adaptation.reference" class="text-xs text-muted-foreground"> ({{ adaptation.reference }})</span>
+                        <span v-if="adaptation.reference" class="text-xs text-muted-foreground"> · {{ adaptation.reference }}</span>
                         <p v-for="(text, index) in adaptation.how" :key="index" class="mt-1 whitespace-pre-line text-muted-foreground">
                             <span class="font-medium text-foreground">Como se avalia:</span> {{ text }}
                         </p>
