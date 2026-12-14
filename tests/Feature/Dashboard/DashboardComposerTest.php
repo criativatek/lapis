@@ -22,21 +22,17 @@ class DashboardComposerTest extends TestCase
     use BuildsDashboardFixtures, RefreshDatabase;
 
     /**
-     * O orçamento de consultas do painel: as leituras fixas (ano, turmas,
-     * tons, períodos, aulas e sessões da semana, os carregamentos da linha de
-     * aula e uma consulta agrupada por facto em cada bloco) mais a projeção
-     * do horário, que custa três consultas por turma dentro de
-     * ScheduleOccurrences (o ano, as exceções do calendário e os tempos).
-     * Medido com esta fixture — cada turma com tempo no horário, aluno, aula
-     * de grupo sumariada hoje e elemento em correção: 57 consultas para 3
-     * turmas e 76 para 8 — 79 desde a E14-4 (os pedidos de colaboração com
-     * dia, numa só leitura partilhada pela semana e por «a aproximar-se»). O teste imprime o número real; uma subida numa PR
-     * futura é uma regressão a explicar, e baixar o custo por turma passa por
-     * deixar ScheduleOccurrences receber tempos e exceções já carregados.
+     * O orçamento de consultas do painel, IGUAL para qualquer número de
+     * turmas: as leituras fixas (ano, turmas, tons, períodos, aulas e sessões
+     * da semana, os carregamentos da linha de aula e uma consulta agrupada por
+     * facto em cada bloco), com a projeção do horário lida de uma vez para
+     * todas as turmas (ScheduleOccurrences::forClassesOfYear). Medido com esta
+     * fixture — cada turma com tempo no horário, aluno, aula de grupo sumariada
+     * hoje e elemento em correção — com 8 turmas: 57 consultas, 58 com a
+     * colaboração entre contas ligada (antes da 0.263.0, 79 e 80). O teste
+     * imprime o número real; uma subida numa PR futura é uma regressão a explicar.
      */
-    private const QUERY_BUDGET_FIXED = 48;
-
-    private const QUERY_BUDGET_PER_CLASS = 4;
+    private const QUERY_BUDGET = 62;
 
     protected function setUp(): void
     {
@@ -184,7 +180,7 @@ class DashboardComposerTest extends TestCase
 
         $this->compose();
 
-        $budget = self::QUERY_BUDGET_FIXED + self::QUERY_BUDGET_PER_CLASS * count($classes);
+        $budget = self::QUERY_BUDGET;
         $this->assertLessThanOrEqual($budget, $queries, sprintf('o painel fez %d consultas para %d turmas (orçamento %d)', $queries, count($classes), $budget));
         fwrite(STDERR, sprintf("\n[dashboard] %d consultas para %d turmas (orçamento %d)\n", $queries, count($classes), $budget));
     }

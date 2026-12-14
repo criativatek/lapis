@@ -34,6 +34,8 @@ type Row = {
     classification: {
         ulid: string;
         published_at: string | null;
+        /** A data da retificação, quando a decisão em vigor é uma. */
+        rectified_at: string | null;
         decision: Decision | null;
         rectification: RectificationState;
     };
@@ -101,8 +103,15 @@ function historyUrl(row: Row): string {
     return `/classes/${props.schoolClass.ulid}/classifications/${row.classification.ulid}/rectification`;
 }
 
-function publishedOn(row: Row): string {
-    return row.classification.published_at === null ? '—' : rectificationDate(row.classification.published_at);
+/** A linha retificada nasce publicada no dia da retificação: diz-se o ato, para não se ler como uma publicação nova. */
+function decidedOn(row: Row): string {
+    const { published_at: publishedAt, rectified_at: rectifiedAt } = row.classification;
+
+    if (rectifiedAt !== null) {
+        return `Retificada em ${rectificationDate(rectifiedAt)}`;
+    }
+
+    return publishedAt === null ? '—' : `Publicada em ${rectificationDate(publishedAt)}`;
 }
 </script>
 
@@ -135,7 +144,7 @@ function publishedOn(row: Row): string {
                     <th class="px-3 py-2 font-medium">Nº</th>
                     <th class="px-3 py-2 font-medium">Aluno</th>
                     <th class="px-3 py-2 text-right font-medium">{{ schoolClass.decision_label }}</th>
-                    <th class="hidden px-3 py-2 font-medium sm:table-cell">Publicada em</th>
+                    <th class="hidden px-3 py-2 font-medium sm:table-cell">Publicação ou retificação</th>
                     <th class="px-3 py-2 text-right font-medium">Ação</th>
                 </tr>
             </template>
@@ -144,7 +153,7 @@ function publishedOn(row: Row): string {
                     <td class="px-3 py-2 text-muted-foreground tabular-nums">{{ row.class_number ?? '—' }}</td>
                     <td class="px-3 py-2">
                         <span class="font-medium">{{ row.name }}</span>
-                        <span class="block text-xs text-muted-foreground sm:hidden">{{ publishedOn(row) }}</span>
+                        <span class="block text-xs text-muted-foreground sm:hidden">{{ decidedOn(row) }}</span>
                     </td>
                     <td class="px-3 py-2 text-right font-semibold whitespace-nowrap tabular-nums">
                         <span v-if="row.classification.decision" :title="decisionTitle(row.classification.decision)">{{ decisionText(row.classification.decision) }}</span>
@@ -155,7 +164,7 @@ function publishedOn(row: Row): string {
                             :student-name="row.name"
                         />
                     </td>
-                    <td class="hidden px-3 py-2 text-muted-foreground tabular-nums sm:table-cell">{{ publishedOn(row) }}</td>
+                    <td class="hidden px-3 py-2 text-muted-foreground tabular-nums sm:table-cell" data-testid="decided-on">{{ decidedOn(row) }}</td>
                     <td class="px-3 py-2 text-right">
                         <RectifyDialog
                             v-if="row.classification.decision"

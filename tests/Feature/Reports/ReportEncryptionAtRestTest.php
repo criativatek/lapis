@@ -274,6 +274,33 @@ class ReportEncryptionAtRestTest extends TestCase
         $this->assertTrue($this->asTenant(fn (): bool => Report::query()->findOrFail($report->id)->isIntact()));
     }
 
+    /**
+     * Em claro, a coluna JSON do MySQL devolve as chaves por outra ordem: um relatório
+     * intacto tem de continuar a dizê-lo, e um alterado tem de se notar. A ordem trocada é
+     * escrita aqui à mão para o caso valer em qualquer motor.
+     */
+    #[Test]
+    public function the_integrity_check_ignores_key_order_and_still_notices_a_changed_value(): void
+    {
+        $report = $this->writtenReport();
+        $this->actingAs($this->teacher)->post("/reports/{$report->ulid}/finalizar")->assertRedirect();
+        $this->unsealEverything();
+
+        $intact = fn (): bool => $this->asTenant(fn (): bool => Report::query()->findOrFail($report->id)->isIntact());
+        $store = fn (array $document): int => DB::table('reports')->where('id', $report->id)->update(['document' => json_encode($document)]);
+        $document = $this->asTenant(fn (): array => (array) Report::query()->findOrFail($report->id)->document);
+
+        $this->assertTrue($intact(), 'Tal como ficou na base de dados.');
+
+        krsort($document);
+        $store($document);
+        $this->assertTrue($intact(), 'A ordem das chaves não é conteúdo.');
+
+        $document['sections'][0]['body'] = 'Texto trocado por fora.';
+        $store($document);
+        $this->assertFalse($intact());
+    }
+
     #[Test]
     public function a_legacy_finalized_report_in_plaintext_opens_exports_and_derives(): void
     {

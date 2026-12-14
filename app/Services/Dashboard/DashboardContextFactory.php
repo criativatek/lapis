@@ -22,9 +22,8 @@ use Illuminate\Database\Eloquent\Collection as EloquentCollection;
  * os módulos pelo Entitlements, e — só com o módulo `lessons` legível — a
  * projeção SÓ DE LEITURA das ocorrências do horário na semana de hoje.
  *
- * A projeção custa três consultas por turma (tempos do horário, ano letivo e
- * exceções do calendário, dentro de ScheduleOccurrences, que consulta a relação
- * em vez de a ler carregada); baixá-la é trabalho nesse serviço, não aqui.
+ * A projeção custa duas consultas para a lista inteira de turmas (tempos do
+ * horário e exceções do calendário), seja qual for o número delas.
  *
  * NUNCA MATERIALIZA UMA AULA. A página das aulas cria as ocorrências da semana
  * quando se abre (MaterializeLessonsForWeek); o painel projeta-as com
@@ -85,10 +84,8 @@ final class DashboardContextFactory
 
         $weekOccurrences = [];
 
-        if ($hasLessons && DashboardContext::yearAppliesToToday($academicYear, $currentAcademicYear, $now)) {
-            foreach ($classes as $class) {
-                $weekOccurrences[(int) $class->getKey()] = $this->occurrences->between($class, $weekStart, $weekEnd, null, true);
-            }
+        if ($hasLessons && $academicYear !== null && DashboardContext::yearAppliesToToday($academicYear, $currentAcademicYear, $now)) {
+            $weekOccurrences = $this->occurrences->forClassesOfYear($academicYear, $classes, $weekStart, $weekEnd);
         }
 
         return new DashboardContext(

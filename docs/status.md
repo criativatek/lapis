@@ -10,12 +10,14 @@ Inclusão (EE01–EE24) está em
 [educacao-especial-referencial-funcional.md](educacao-especial-referencial-funcional.md):
 é referência para decisões de arquitetura. A análise que pede (matriz de lacunas, validação
 legislativa, arquitetura, roadmap e decisões a aprovar) está feita e indicada na secção 8.6 de
-[product-direction.md](product-direction.md); nada dele está implementado.
+[product-direction.md](product-direction.md); o que já está implementado consta da secção 2 e, em pormenor, de
+[domain-model.md](domain-model.md) (§10.11 a §10.24).
 O ponto de situação da articulação entre profissionais (E14) e da continuidade pedagógica (E15), com as
 decisões a tomar, está em [articulacao-e-continuidade-decisoes.md](articulacao-e-continuidade-decisoes.md).
 
 **Revisto a 2026-12-02**, sobre `origin/main` em `bfd9e4ce` (código da 0.201.1). Este documento é
-uma visão de conjunto: não lista versões nem repete o changelog. O modelo de
+uma visão de conjunto: não lista versões nem repete o changelog. As secções 2 a 6
+foram atualizadas a 2026-12-14 (0.263.0) no que tinha mudado desde então. O modelo de
 dados está em [domain-model.md](domain-model.md).
 
 Marcas usadas: **[C]** confirmado no código ou no GitHub nesta revisão;
@@ -26,7 +28,7 @@ Marcas usadas: **[C]** confirmado no código ou no GitHub nesta revisão;
 
 | Item | Valor | Fonte |
 |---|---|---|
-| Versão em `main` | 0.262.0 (2026-12-14) | [C] changelog e Git |
+| Versão em `main` | 0.263.0 (2026-12-14) | [C] changelog e Git |
 | Versão em produção | 0.256.0, instalada a 2026-12-13 em [lapispro.com](https://lapispro.com): mudar o perfil de avaliação na página da turma (E10), sem migrações; antes dela, no mesmo dia, a 0.255.0 (medidas e adaptações organizadas pelos grupos legais, com as referências de artigo e alínea; backup v48), sem migrações. A 0.254.0, instalada no mesmo dia: a colaboração direta entre contas pessoais, implementada e desligada (chave `LAPIS_PERSONAL_COLLABORATION_ENABLED` ausente), com uma migração que cria seis tabelas vazias; antes dela, no mesmo dia, a 0.253.0 («Enquanto esteve ausente» na 0.252.0; momento, calendário e concretização dos pedidos de colaboração), com uma migração aditiva. A 0.251.0, instalada no mesmo dia: motor de texto Claude, consumo e limites de IA e textos legais (0.247.0–0.251.0), com a IA desligada; antes dela, no mesmo dia, a 0.246.0 (várias responsabilidades no mesmo acompanhamento; usabilidade de EE/Inclusão e rascunhos de relatórios de outros autores privados na 0.245.0). A 0.244.0, instalada a 2026-12-12: inclui a 0.241.0 (regras dos pedidos a uma responsabilidade), a 0.242.0 (entrada «Colaboração» em todos os planos, com início de pedidos diretos no Pro e no Institucional), a 0.243.0 (substituição temporária e definitiva de docentes numa instituição) e a passagem de testemunho, com quatro migrações aditivas (`2026_12_29_000100`, `2026_12_30_000100`, `2026_12_30_000200` e `2026_12_31_000100`); a primeira publica a versão seguinte de cada plano sem alterar as versões anteriores nem mover subscrições; a reposição é só de código. A versão anterior, 0.240.0, foi instalada no mesmo dia: inclui a 0.239.0 (pedidos de colaboração articulados com a avaliação, prazos como pendência, cancelar o compromisso e alterar o prazo) e o histórico da responsabilidade pela turma, com três migrações aditivas (`2026_12_27_000100`, `2026_12_27_000200` e `2026_12_28_000100`); a reposição é só de código. A versão anterior, 0.238.2, foi instalada a 2026-12-11: o módulo passa a chamar-se «Educação Especial e Inclusão» (no menu, «EE/Inclusão»), com uma migração de dados que só muda o nome no catálogo de módulos; endereços, chaves e dados não mudam. A 0.238.1, do mesmo dia, corrigiu o menu do professor, que na 0.238.0 mostrava uma cópia inativa «em breve» por baixo de cada ligação. A 0.238.0, também do mesmo dia, trouxe o módulo (então «Acompanhamento», 0.229.0–0.238.0) com doze migrações aditivas, de `2026_12_13_000100` a `2026_12_25_000100`, e cifra dos conteúdos dos relatórios ao gravar. O módulo continua fora de todos os planos: só fica disponível a uma conta por concessão temporária atribuída no backoffice; os relatórios gravados antes da instalação continuam em claro até se correr `lapis:reports-seal`. A versão anterior, 0.228.0, foi instalada a 2026-12-10 (consolidação E09–E12, redação de 2027 das medidas de suporte e correção da visibilidade das medidas de grupo); repor o código dessa versão exige primeiro `lapis:reports-unseal`. As condições comerciais dos Termos estão em vigor desde 2026-12-08 e a versão dos textos legais que identifica o fornecedor de IA desde 2026-12-07 ([legal.md](legal.md)) | [O] |
 | Esquema da exportação pessoal | v49 (momento dos pedidos diretos; v48: adaptações do artigo 28.º completas; v47: pedidos diretos entre contas pessoais, só leitura; v46: momento e concretização dos pedidos de colaboração; v45: várias responsabilidades no mesmo acompanhamento; v44: alteração do prazo nos eventos dos pedidos de colaboração externos, sem campos novos; v43: recursos e estratégias e as suas referências; v42: pedidos de colaboração externos; v41: caderneta pedagógica; v40: rascunhos de síntese e continuação dos objetivos; v39: perfil pedagógico; antes, v38: sínteses de avaliação finalizadas; antes, v37: objetivos do aluno e Diário com etiquetas; antes, v35: medidas do aluno no acompanhamento; antes, v34: apoios com participantes e diário de intervenção; antes, v33: acompanhamentos; v32: implementação, adequação e decisão nas revisões das medidas; antes, v31: medidas da redação de 2027; v30: arquivo dos perfis de avaliação; v29: momentos e Pautas guardadas, com o estado anulado, a avaliação contínua do final do ano, o intervalo dos momentos personalizados e os momentos convertidos do histórico anterior, E08) | [C] `BackupSchemaCompatibility::CURRENT` |
 | Bases de dados | Produção MySQL 8.0; CI MySQL 9.7; testes locais em SQLite | [O] |
@@ -38,7 +40,7 @@ produção só se conhece pelas notas de operação.
 | Chave | Por omissão | Em produção |
 |---|---|---|
 | `lapis.lesson_not_held_enabled` («Aula não realizada») | desligada | ligada desde 2026-11-02 [O] |
-| `lapis.strike_adhesion_recording` («Greve do professor») | desligada | desligada, à espera de validação jurídica [O] |
+| `lapis.strike_adhesion_recording` («Greve do professor») | desligada | desligada [O] |
 | `lapis.self_assessment.read_only`, `lapis.lesson_numbering_frozen` | desligadas | chaves de contenção para recuperação [?] |
 | `LAPIS_AI_DRIVER` (fornecedor de IA) | vazio: IA indisponível | [?] |
 | Recolha de métricas de utilização | não é uma chave: depende de um período aberto na base de dados | ver 4.3 |
@@ -59,7 +61,7 @@ Tudo o que se segue está em `main` [C]. A coluna «Plano» é o plano mínimo.
 | Análise avançada | Comparação de momentos, pontos fortes e dificuldades, tendências. | Pro | [advanced-assessment-analysis.md](advanced-assessment-analysis.md) |
 | Autoavaliação | Modelos e respostas por domínio, herdados da versão do perfil; ligações para os alunos responderem. | Base (ligações: Pro) | [self-assessment-recovery.md](self-assessment-recovery.md) |
 | Registos | Grelha de TPC, panorama da turma, pesquisa, alerta à terceira ocorrência, mensagem para copiar para o Inovar. | Base | [spec de 2026-10-12](superpowers/specs/2026-10-12-student-records-followup-design.md) |
-| Estratégias e Medidas | Medidas por aluno, grupo ou turma, com enquadramento legal versionado (Decreto-Lei n.º 54/2018) e Mapa de Medidas. | Base | [legal-frameworks.md](legal-frameworks.md) |
+| Estratégias e Medidas | Medidas por aluno, grupo ou turma, com enquadramento legal versionado (Decreto-Lei n.º 54/2018 e, para as medidas iniciadas a partir de 2027-01-01, a redação do Decreto-Lei n.º 208/2026) e Mapa de Medidas. | Base | [legal-frameworks.md](legal-frameworks.md) |
 | Caracterização e caderno | Caracterização por aluno e da turma, com histórico e importação assistida; caderno da turma, privado do autor. | Base | [spec da caracterização](superpowers/specs/2026-09-20-class-pedagogical-characterisation.md), [spec do caderno](superpowers/specs/2026-10-09-class-notebook-design.md) |
 | Horário, aulas e sumários | Horário corrigível, «Outras atividades» com sessões, aulas com sumário, número da lição, assiduidade, aulas não realizadas, sequências, pesquisa nos sumários, relatório «Serviço letivo». | Pro | [ADR-0016](adr/0016-lesson-numbering-fixed-and-suggested.md), [ADR-0017](adr/0017-one-lesson-one-number.md), [lesson-outcome-recovery.md](lesson-outcome-recovery.md) |
 | Calendário | Acontecimentos do professor, ligados às aulas com que coincidem. | Base | [ADR-0012](adr/0012-imported-calendar-dates-are-events-not-holidays.md) |
@@ -71,6 +73,10 @@ Tudo o que se segue está em `main` [C]. A coluna «Plano» é o plano mínimo.
 | Auditoria | Registo imutável; «Minha atividade» e auditoria da organização. | Todos / Institucional | [domain-model.md §10.5](domain-model.md) |
 | Planos e comercial | Planos versionados, lugares Fundador, vouchers, concessões temporárias, pagamentos registados à mão. | Backoffice | [ADR-0008](adr/0008-plan-versions.md), [ADR-0009](adr/0009-founder-seats.md), [ADR-0015](adr/0015-temporary-capability-grants.md), [backoffice.md](backoffice.md) |
 | Suporte | Central de Suporte, acesso técnico auditado, exportação de reportes (desligada por configuração). | Todos | [ADR-0011](adr/0011-support-centre.md), [ADR-0013](adr/0013-issue-export.md), [ADR-0014](adr/0014-technical-support-access.md) |
+| EE/Inclusão («Educação Especial e Inclusão») | Alunos acompanhados sem turma fictícia, com responsabilidades e vigência; apoios no horário e diário de intervenção; medidas, objetivos, sínteses de avaliação, ficha e horário do aluno, perfil pedagógico, caderneta, continuidade entre anos e banco de recursos. | Fora dos planos: por concessão | [domain-model.md §10.11 a §10.22 e §10.24](domain-model.md) |
+| Colaboração | Pedidos de colaboração, com compromisso, momento e concretização: entre membros de uma instituição, externos acompanhados à mão e, quando a chave `lapis.personal_collaboration_enabled` está ligada, diretos entre contas pessoais. | Base (iniciar pedidos diretos: Pro) | [domain-model.md §10.23](domain-model.md), [colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md) |
+| Substituições | Substituição temporária de um docente, com fim previsto e fim efetivo, e passagem definitiva da titularidade; histórico da responsabilidade pela turma; «Enquanto esteve ausente». | Institucional | [domain-model.md §12.5 e §12.6](domain-model.md) |
+| Passagem de testemunho | Síntese da turma para quem a vai assumir, composta sem IA a partir do que está registado, com nota de quem a passa. | Base | [reports-class-documents.md](reports-class-documents.md) |
 | Métricas de utilização | Painel interno por funcionalidade, sem conteúdos nem dados de alunos. | Backoffice | [usage-insights.md](usage-insights.md) |
 
 Não há páginas por construir no menu. Não existe integração com o Inovar, o
@@ -95,8 +101,9 @@ texto que o professor leva.
 - **Um período já decorrido é recalculado cada vez que se abre.** Só uma
   classificação confirmada, um momento guardado ou um relatório finalizado fixam
   o passado ([domain-model.md §6.8](domain-model.md)).
-- **Migrar uma turma de versão ou de perfil exige vários passos** em ecrãs
-  diferentes. Mudar para outro perfil a partir da página da turma está na PR #170.
+- **Migrar uma turma com classificações para outra versão ou outro perfil**
+  passa por uma pré-visualização com motivo obrigatório; começa na página da
+  turma («Mudar de perfil», 0.256.0).
 - **A exportação para o Inovar depende de um código por nível**, escrito pelo
   professor.
 - **Uma inscrição não se marca como transferida ou saída à mão.** Só a
@@ -123,8 +130,8 @@ texto que o professor leva.
 | **Restauro para uma turma que já existe** (issue #66). Medidas perdem o aluno; um relatório de aluno faz falhar a importação inteira em MySQL. | O restauro na própria conta, depois de apagar parte dos dados, falha ou perde ligações. | **Resolvida na 0.204.0** [C]: todos os escritores do restauro usam o mesmo mapa de inscrições, novas e existentes ([backup-schema.md](backup-schema.md)). |
 | **Restauro depois de eliminar dados** (issue #61). | Corrigido para os registos pedagógicos na 0.164.0; medidas, elementos e perfis continuam suspeitos, sem reprodução. | **Resolvida na 0.204.0** [C]: medidas, elementos e perfis eliminados deixam de fazer falhar a importação e ficam eliminados, salvo recuperação expressa na pré-visualização. |
 | **Ações sem evento de auditoria** (issue #13): fotografias de alunos, perfis e estrutura do ano letivo. | Lacunas no rasto. | **Resolvida na 0.205.0** [C]: cobertura completada pela E06 (lista em [domain-model.md §10.5](domain-model.md)). |
-| **`Report::isIntact()` dá falsos negativos.** O MySQL reordena as chaves do JSON assinado, pelo que a verificação falha em todos os relatórios finalizados. | Não serve para detetar adulteração. Não é corrupção de dados. | Por tratar: corrigir o hash invalida os já gravados. |
-| **Retificação aparece no Painel como «publicada hoje».** | Leitura enganadora. | [O], por tratar. O menu «Retificações», que era visível a quem não podia usar a página (403), só aparece em organizações institucionais desde a 0.221.0. |
+| **`Report::isIntact()` dava falsos negativos.** O MySQL reordena as chaves de uma coluna JSON, e o hash era calculado sobre a ordem em que o documento foi escrito. | Um relatório intacto dizia-se alterado. Nunca houve corrupção de dados. | **Resolvida na 0.117.0 e na 0.118.0** [C]: o hash passou a ser calculado sobre uma forma canónica e os já gravados foram recalculados pela migração `2026_09_30_000100`, sem alterar conteúdos ([domain-model.md §10.21](domain-model.md)). Confirmado em MySQL 8.0 a 2026-12-14, com relatórios finalizados, cifrados e em claro. |
+| **Retificação aparecia no Painel como «publicada hoje».** | Leitura enganadora. | **Resolvida na 0.263.0** [C]: em «Arrumado hoje» conta-se à parte («retificadas»), com a hora dela e só a quem a fez; a página «Retificações» diz «Retificada em» e «Enquanto esteve ausente» deixa de a contar também como confirmada. |
 | **Testes locais em SQLite escondem restrições** que o MySQL aplica. | Um teste novo pode passar localmente e falhar na CI ou em produção. | Prática: correr os testes novos em MySQL. |
 
 Dívida de dados: um aluno aparece duplicado entre duas organizações da base de
@@ -161,26 +168,20 @@ Nenhuma é uma proposta aprovada.
    estão configurados; nenhuma eliminação por antiguidade está implementada para
    eles ([data-lifecycle.md](data-lifecycle.md)).
 
-### 4.3 Pendências jurídicas e de operação
+### 4.3 Enquadramento legal e operação
 
-Este documento regista-as; não as resolve.
-
-- **Pontos por validar em [legal.md](legal.md)** («Pontos que continuam a exigir
-  validação jurídica»), incluindo dados de menores, categorias especiais em texto
-  livre e a repartição responsável/subcontratante.
-- **Métricas de utilização.** [usage-insights.md](usage-insights.md) e
-  [legal.md](legal.md) descrevem a recolha como desligada até à decisão de
-  ativação, com validação jurídica por fazer. As notas de operação registam um período de recolha aberto em
-  produção desde 2026-10-16 [O]. A divergência está por esclarecer por quem
-  decide; nenhum dos dois documentos foi alterado nesta revisão.
-- **Adesão individual à greve.** Construída e desligada, à espera de validação
-  própria ([legal/strike-adhesion-proposal.md](legal/strike-adhesion-proposal.md)).
-- **Decreto-Lei n.º 208/2026.** Não foi analisado nem codificado; o catálogo em
-  vigor é o do Decreto-Lei n.º 54/2018.
-- **Cópias de segurança fora do servidor, cópia da chave da aplicação e dos
-  ficheiros privados** [O]: por resolver com meios próprios. Existe uma cópia
-  remota feita pelo gestor do alojamento, cujo conteúdo e restauro estão por
-  confirmar [O]. Plano em [deployment.md](deployment.md).
+- **Textos legais e tratamento de dados.** O estado está em [legal.md](legal.md).
+- **Métricas de utilização.** Finalidade, limites e acesso em
+  [usage-insights.md](usage-insights.md).
+- **Adesão individual à greve.** Construída e desligada por omissão
+  ([legal/strike-adhesion-proposal.md](legal/strike-adhesion-proposal.md)).
+- **Decreto-Lei n.º 208/2026.** Analisado e codificado desde a 0.228.0 [C]: a
+  redação de 2027 das medidas aplica-se às medidas iniciadas a partir de
+  2027-01-01, sem retroatividade; as anteriores leem-se pela redação de 2018
+  ([legal-frameworks.md](legal-frameworks.md)). Os documentos formais do processo
+  (RTP, PEI) não são produzidos.
+- **Cópias de segurança e recuperação.** Procedimento em
+  [deployment.md](deployment.md).
 
 ## 5. Modelos pessoal e institucional
 
@@ -200,17 +201,18 @@ inclui a continuidade pedagógica e a substituição de docentes
 remoção, transferência de responsabilidade, turmas a reatribuir, papéis na turma
 (titular, coprofessor, observador), página «Retificações» do responsável,
 auditoria da organização, modelos de relatório institucionais, encerramento da
-organização com janela de 90 dias.
+organização com janela de 90 dias, substituição temporária e definitiva de
+docentes, passagem de testemunho e pedidos de colaboração entre membros.
 
 **O que não existe** (ver [domain-model.md §14.2](domain-model.md)): funções
-profissionais (direção, coordenação, direção de turma, Educação Especial);
-permissões independentes do papel na turma; acompanhamento de um aluno fora de
-uma turma do profissional; processo individual do aluno; notificações e pedidos
-de colaboração entre profissionais; substituição temporária de um docente e
-regresso do titular; transmissão de uma turma entre contas pessoais.
+profissionais (direção, coordenação, direção de turma) como papéis da
+organização, com permissões independentes do papel na turma; processo
+individual do aluno com documentos formais; notificações transversais com
+conteúdo; transmissão de uma turma entre contas pessoais. O acompanhamento de um
+aluno fora de uma turma existe, na área EE/Inclusão.
 
-Nada disto está especificado. As orientações são princípios para as decisões
-seguintes, não trabalho em curso.
+As orientações em [product-direction.md](product-direction.md) são princípios
+para as decisões seguintes, não trabalho em curso.
 
 **Pendência futura do modelo institucional — encerramento definitivo da
 organização.** O pedido de encerramento de uma organização institucional abre
@@ -223,10 +225,9 @@ houver instituições em produção; a tratar antes de as haver.
 
 ## 6. Trabalho em curso
 
-À data desta revisão [C]: PR #170 («mudar de perfil» na página da turma; o
-número de versão do título já está ocupado). A correção da issue #76 foi
-integrada na 0.203.0 (PR #181). As PR #142 e #73
-estão abertas sem atividade; a #142 é provavelmente obsoleta [?].
+As PR #142 e #73 estão abertas sem atividade; a #142 é provavelmente obsoleta [?].
+«Mudar de perfil» na página da turma foi integrado na 0.256.0, em substituição da
+PR #170.
 
 ## 7. Fontes de informação
 
@@ -234,7 +235,7 @@ estão abertas sem atividade; a #142 é provavelmente obsoleta [?].
 |---|---|
 | O que mudou em cada versão | [CHANGELOG.md](../CHANGELOG.md): a fonte mais completa, cronológica |
 | Que entidades existem e de quem são | [domain-model.md](domain-model.md) |
-| Porque se decidiu assim | [adr/](adr/) (0001 a 0018; não existe 0010) |
+| Porque se decidiu assim | [adr/](adr/) (0001 a 0019; não existe 0010) |
 | Para onde vai o produto | [product-direction.md](product-direction.md) |
 | Desenho de uma funcionalidade | [superpowers/specs/](superpowers/specs/), pela data e pelo nome |
 | Exportação e restauro | [backup-schema.md](backup-schema.md), [data-import.md](data-import.md) |

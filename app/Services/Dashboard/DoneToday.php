@@ -23,6 +23,10 @@ use Carbon\CarbonImmutable;
  * mesma aula são uma linha; doze classificações confirmadas na mesma turma
  * são uma linha com o número. Nenhuma hora é inventada: sem carimbo, não há
  * linha.
+ *
+ * Uma RETIFICAÇÃO nunca é uma publicação: a linha nova da cadeia nasce já
+ * publicada, com a data de hoje, e por isso conta-se à parte («retificadas»),
+ * com a hora da retificação e só a quem a fez (`rectified_by`).
  */
 final class DoneToday
 {
@@ -210,15 +214,31 @@ final class DoneToday
             ->join('enrollments', 'classifications.enrollment_id', '=', 'enrollments.id')
             ->whereIn('enrollments.class_id', $context->classIds())
             ->where('classifications.status', ClassificationStatus::Published->value)
-            ->whereBetween('classifications.published_at', [$from, $to])
-            ->selectRaw('enrollments.class_id, count(*) as total, max(classifications.published_at) as latest')
-            ->groupBy('enrollments.class_id')
+            // Uma leitura para os dois atos; `rectifies_id` é o que os distingue.
+            ->where(fn ($query) => $query
+                ->where(fn ($first) => $first
+                    ->whereNull('classifications.rectifies_id')
+                    ->whereBetween('classifications.published_at', [$from, $to]))
+                ->orWhere(fn ($rectified) => $rectified
+                    ->whereNotNull('classifications.rectifies_id')
+                    ->where('classifications.rectified_by', $teacherId)
+                    ->whereBetween('classifications.rectified_at', [$from, $to])))
+            ->selectRaw('enrollments.class_id, case when classifications.rectifies_id is null then 0 else 1 end as is_rectification, count(*) as total, max(case when classifications.rectifies_id is null then classifications.published_at else classifications.rectified_at end) as latest')
+            ->groupByRaw('enrollments.class_id, case when classifications.rectifies_id is null then 0 else 1 end')
             ->toBase()
             ->get();
 
+        [$rectified, $published] = $published->partition(fn (object $row): bool => (int) $row->is_rectification === 1);
+
         $items = [];
 
-        foreach ([['rows' => $confirmed, 'kind' => 'classifications_confirmed', 'word' => 'confirmadas'], ['rows' => $published, 'kind' => 'classifications_published', 'word' => 'publicadas']] as $group) {
+        $groups = [
+            ['rows' => $confirmed, 'kind' => 'classifications_confirmed', 'word' => 'confirmadas'],
+            ['rows' => $published, 'kind' => 'classifications_published', 'word' => 'publicadas'],
+            ['rows' => $rectified, 'kind' => 'classifications_rectified', 'word' => 'retificadas'],
+        ];
+
+        foreach ($groups as $group) {
             foreach ($group['rows'] as $row) {
                 $class = $context->classById((int) $row->class_id);
 

@@ -464,7 +464,8 @@ class ClassOthersWork
      * CLASSIFICAÇÕES DE PERÍODO. Contadas por período, ato e autor: confirmadas
      * (`confirmed_by`), alteradas pelo professor (`overridden_by`), retificadas
      * (`rectified_by`) e publicadas (auditoria `classification.published`, sobre a turma —
-     * a tabela não guarda quem publicou). Sem notas por aluno: essas leem-se nas
+     * a tabela não guarda quem publicou). A linha de uma retificação nasce com os carimbos
+     * de confirmação e de alteração da mesma decisão: conta-se só como retificada. Sem notas por aluno: essas leem-se nas
      * Classificações e na Pauta.
      *
      * @return list<array{period: string, scope: string, label: string, count: int, author_id: int}>
@@ -513,6 +514,10 @@ class ClassOthersWork
 
         foreach ($rows as $row) {
             foreach ($labels as $act => $label) {
+                if ($act !== 'rectified' && $row->rectified_at !== null) {
+                    continue;
+                }
+
                 $by = $row->{"{$act}_by"};
 
                 if ($by === null || (int) $by === $me || ! $this->within($row->{"{$act}_at"}, $start, $end)) {
