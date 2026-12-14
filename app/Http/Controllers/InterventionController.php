@@ -30,6 +30,7 @@ use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
 use App\Models\User;
 use App\Services\Accompaniment\MeasureCollaboration;
+use App\Services\Accompaniment\MeasureGoalLinks;
 use App\Services\Audit\AuditLog;
 use App\Services\Interventions\AnchoredMeasuresForClass;
 use App\Services\Interventions\AssessmentAdaptations;
@@ -93,7 +94,7 @@ class InterventionController extends Controller
         return Inertia::render('interventions/Index', ['classes' => $classes]);
     }
 
-    public function show(Request $request, SchoolClass $class, BulkChangeInterventionStatus $bulkPreview, AnchoredMeasuresForClass $anchoredMeasures, AssessmentAdaptations $adaptations, MeasureCollaboration $collaborations): Response
+    public function show(Request $request, SchoolClass $class, BulkChangeInterventionStatus $bulkPreview, AnchoredMeasuresForClass $anchoredMeasures, AssessmentAdaptations $adaptations, MeasureCollaboration $collaborations, MeasureGoalLinks $goals): Response
     {
         Gate::authorize('view', $class);
 
@@ -155,8 +156,11 @@ class InterventionController extends Controller
         // «Pedir colaboração» a partir de uma medida da turma e o estado dos pedidos de quem vê
         // (0.262.0; MeasureCollaboration) — por ulid da medida.
         $collaboration = $collaborations->forMeasures($interventions, $this->user(), $class);
+        // Os objetivos que cada medida serve, só os que quem vê já podia ler (MeasureGoalLinks).
+        $goalsByMeasure = $goals->forMeasures($interventions, $this->user());
         $interventions = $interventions->map(fn (Intervention $intervention): array => [
             ...$this->presentIntervention($intervention),
+            'goals' => $goalsByMeasure[$intervention->ulid] ?? [],
             // «Desde o início desta medida» (§10.1), pedida quando se abre: numa adaptação aberta
             // que nomeia alunos. Os resultados são os que quem leciona a turma já lê.
             'since_start_href' => $intervention->status->isOpen()
@@ -257,6 +261,8 @@ class InterventionController extends Controller
             'filters' => $filters,
             'interventions' => $interventions,
             'measureCollaboration' => (object) $collaboration,
+            // Os objetivos dos alunos da turma que uma medida pode servir (EE06).
+            'goalOptions' => $goals->optionsForClass($class, $this->user()),
             // «Medidas do acompanhamento do aluno» (E13, incremento F): as medidas
             // ancoradas no aluno que se aplicam a esta turma, SÓ LEITURA e só o que
             // serve à turma (StudentReadingTable::ANCHORED_MEASURES). Uma medida, muitos
@@ -427,7 +433,10 @@ class InterventionController extends Controller
         $reasoning = $this->resolveReasoning($validated);
         $batchUlid = count($picks) > 1 ? (string) Str::ulid() : null;
 
-        $interventions = DB::transaction(function () use ($class, $validated, $picks, $framework, $reasoning, $batchUlid): array {
+        /** @var array<string, array{added: int, removed: int}> $goalChanges */
+        $goalChanges = [];
+
+        $interventions = DB::transaction(function () use ($class, $validated, $picks, $framework, $reasoning, $batchUlid, &$goalChanges): array {
             $participantIds = $validated['enrollment_ids'] ?? [];
             $created = [];
 
@@ -478,6 +487,7 @@ class InterventionController extends Controller
                 );
 
                 $this->syncSupportMeasures($intervention, $measuresPayload, $framing);
+                $goalChanges[$intervention->ulid] = $this->syncCurricularAdaptation($intervention, $validated, $this->user());
                 $created[] = $intervention;
             }
 
@@ -485,7 +495,7 @@ class InterventionController extends Controller
         });
 
         foreach ($interventions as $intervention) {
-            $this->record('intervention.created', $intervention, ['created_batch_ulid' => $batchUlid]);
+            $this->record('intervention.created', $intervention, ['created_batch_ulid' => $batchUlid, ...$this->goalAudit($goalChanges[$intervention->ulid])]);
         }
 
         // Uma ação com N medidas criadas (um pedido com vários tipos), nunca N.
@@ -564,7 +574,7 @@ class InterventionController extends Controller
 
         $before = $usage->snapshot(fn (): array => UsageSnapshots::intervention($intervention->getKey()));
 
-        DB::transaction(function () use ($intervention, $validated, $type, $framing, $reasoning, $typeChanged, $labelWasTypeDerived, $previousLabel): void {
+        $goals = DB::transaction(function () use ($intervention, $validated, $type, $framing, $reasoning, $typeChanged, $labelWasTypeDerived, $previousLabel): array {
             $participantIds = $validated['enrollment_ids'] ?? [];
 
             $intervention->fill([
@@ -606,9 +616,11 @@ class InterventionController extends Controller
 
             $intervention->participants()->sync($participantIds);
             $this->syncSupportMeasures($intervention, $validated, $framing);
+
+            return $this->syncCurricularAdaptation($intervention, $validated, $this->user());
         });
 
-        $this->record('intervention.updated', $intervention->refresh());
+        $this->record('intervention.updated', $intervention->refresh(), $this->goalAudit($goals));
 
         $after = $usage->snapshot(fn (): array => UsageSnapshots::intervention($intervention->getKey()));
 

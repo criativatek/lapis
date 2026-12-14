@@ -25,6 +25,28 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.264.0] — 2026-12-14
+
+> **Adaptações curriculares com conteúdo e ligadas aos objetivos** (EE06, parte 1). Migração
+> `2027_02_05_000100_add_curricular_adaptation_to_interventions`: três colunas opcionais nas medidas e a tabela
+> `intervention_student_goals`; não escreve em dados existentes. Esquema de exportação **v50**.
+
+### Acrescentado
+
+- **Estratégias e Medidas, da turma e do acompanhamento:** numa adaptação curricular não significativa ou
+  significativa, um bloco opcional e recolhido para dizer o que se adapta, o que se espera do aluno e como se avalia.
+  «Estratégias e recursos» é o campo da estratégia que a medida já tinha. O texto guarda-se cifrado.
+- **Objetivos individuais:** uma medida pode indicar os objetivos do aluno que serve, e a página do objetivo mostra as
+  medidas que o suportam. Numa medida da turma escolhem-se só os objetivos partilhados com a turma, ou os dos alunos
+  que o próprio acompanha.
+- **Onde se lê:** na página da medida, em «Medidas e adaptações», na ficha do aluno acompanhado e na «Evolução do
+  aluno», em «Concretização para o aluno», à parte da designação legal. Os professores da turma leem-no nas medidas do
+  acompanhamento que se lhes aplicam, sem o motivo nem as revisões.
+- **Síntese do acompanhamento:** cita o conteúdo da adaptação, como já citava a estratégia.
+- **Exportação e restauro** do conteúdo e das ligações. Os ficheiros anteriores restauram como antes.
+
+O bloco não aparece no Mapa de Medidas, na Pauta, no pacote de reunião nem na pesquisa, e não é enviado à IA.
+
 ## [0.262.0] — 2026-12-14
 
 > **Pedir colaboração a partir das medidas da turma**, e o momento dos pedidos a colegas. Migração

@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import GoalObservationQuickAdd from '@/components/accompaniment/GoalObservationQuickAdd.vue';
 import InputError from '@/components/InputError.vue';
+import MeasureReferenceLine from '@/components/interventions/MeasureReferenceLine.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -149,6 +150,25 @@ useUnsavedForm(reviewForm, { label: 'Revisão do objetivo', submit: review });
                 <div v-if="goal.strategies">
                     <dt class="text-xs font-medium text-muted-foreground">Estratégias</dt>
                     <dd class="whitespace-pre-line">{{ goal.strategies }}</dd>
+                </div>
+                <div v-if="(goal.measures ?? []).length > 0" data-testid="goal-measures">
+                    <dt class="text-xs font-medium text-muted-foreground">Medidas que o suportam</dt>
+                    <dd>
+                        <ul class="space-y-2">
+                            <li v-for="measure in goal.measures" :key="measure.ulid" class="wrap-anywhere">
+                                <template v-if="measure.references.length > 0">
+                                    <MeasureReferenceLine v-for="reference in measure.references" :key="`${reference.kind}-${reference.label}`" :reference="reference" />
+                                </template>
+                                <p v-else>{{ measure.type_label }}</p>
+                                <p class="text-xs text-muted-foreground">
+                                    {{ measure.status_label }} · {{ measure.class_label ?? 'do acompanhamento' }}
+                                    <template v-if="measure.href">
+                                        · <Link :href="measure.href" class="inline-flex min-h-11 items-center text-primary underline-offset-4 hover:underline">Ver medida</Link>
+                                    </template>
+                                </p>
+                            </li>
+                        </ul>
+                    </dd>
                 </div>
                 <div v-if="(goal.resources ?? []).length > 0" data-testid="goal-resources">
                     <dt class="text-xs font-medium text-muted-foreground">Recursos da biblioteca</dt>

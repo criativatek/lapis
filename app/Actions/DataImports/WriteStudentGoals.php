@@ -6,12 +6,14 @@ use App\Actions\DataImports\Concerns\ResolvesWrittenReferences;
 use App\Models\Accompaniment;
 use App\Models\GoalIndicatorType;
 use App\Models\GoalStatus;
+use App\Models\Intervention;
 use App\Models\Organization;
 use App\Models\StudentGoal;
 use App\Models\StudentGoalObservation;
 use App\Models\StudentGoalReview;
 use App\Models\TimetableActivitySession;
 use App\Models\User;
+use App\Services\Accompaniment\MeasureGoalLinks;
 
 /**
  * Escreve os `student_goals` que o plano classificou como `new` (schema v36), DEPOIS dos
@@ -47,8 +49,9 @@ class WriteStudentGoals
      * @param  array<int, array<string, mixed>>  $canonical  the snapshot's goals
      * @param  array<string, int>  $accompanimentsByUlid  the accompaniments this restore wrote or found, by the file's ulid
      * @param  array<string, int>  $sessionsByUlid  the diary sessions this restore wrote or found, by the file's ulid
+     * @param  array<string, int>  $measuresByUlid  the measures this restore wrote or found, by the file's ulid (v50)
      */
-    public function write(array $rows, array $canonical, array $accompanimentsByUlid, array $sessionsByUlid, Organization $organization, User $actor): int
+    public function write(array $rows, array $canonical, array $accompanimentsByUlid, array $sessionsByUlid, Organization $organization, User $actor, array $measuresByUlid = []): int
     {
         $details = collect($canonical)->keyBy('ulid');
         $created = 0;
@@ -149,6 +152,8 @@ class WriteStudentGoals
                 $goal->workedInSessions()->syncWithoutDetaching(array_values(array_unique($worked)));
             }
 
+            $this->linkMeasures($goal, (array) ($detail['measure_ulids'] ?? []), $measuresByUlid);
+
             foreach ($detail['reviews'] as $review) {
                 $line = new StudentGoalReview;
                 $line->forceFill([
@@ -168,6 +173,33 @@ class WriteStudentGoals
         $this->linkContinuations($writtenByFileUlid, $idsByFileUlid, $details->all());
 
         return $created;
+    }
+
+    /**
+     * Schema v50 (EE06) — as medidas que servem o objetivo: ligam-se as que este restauro
+     * escreveu ou encontrou, ou que o destino já tem com esse ulid, e que dizem respeito ao aluno
+     * do objetivo. As outras ficam sem ligação; o objetivo restaura-se na mesma.
+     *
+     * @param  array<array-key, mixed>  $ulids
+     * @param  array<string, int>  $measuresByUlid
+     */
+    private function linkMeasures(StudentGoal $goal, array $ulids, array $measuresByUlid): void
+    {
+        $ids = [];
+
+        foreach ($ulids as $ulid) {
+            $measure = isset($measuresByUlid[(string) $ulid])
+                ? Intervention::query()->whereKey($measuresByUlid[(string) $ulid])->first()
+                : Intervention::query()->where('ulid', $ulid)->first();
+
+            if ($measure !== null && in_array((int) $goal->student_id, MeasureGoalLinks::studentIdsOf($measure), true)) {
+                $ids[] = (int) $measure->getKey();
+            }
+        }
+
+        if ($ids !== []) {
+            $goal->measures()->syncWithoutDetaching(array_values(array_unique($ids)));
+        }
     }
 
     /**

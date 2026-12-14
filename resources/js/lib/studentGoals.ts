@@ -1,3 +1,4 @@
+import type { MeasureReference } from '@/lib/measureReferences';
 import type { ResourceReference } from '@/lib/pedagogicalResources';
 
 /**
@@ -72,6 +73,16 @@ export type StudentGoal = {
     reviews: GoalReview[];
     /** Os recursos da biblioteca referidos (EE17): só na página do objetivo, a quem o lê por inteiro. */
     resources?: ResourceReference[];
+    /** As medidas que o suportam (EE06): também só na página do objetivo, a quem o lê por inteiro. */
+    measures?: {
+        ulid: string;
+        references: MeasureReference[];
+        type_label: string | null;
+        status_label: string;
+        started_on: string;
+        class_label: string | null;
+        href: string | null;
+    }[];
 };
 
 export type ObservationOptions = {
