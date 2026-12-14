@@ -12,6 +12,9 @@ use App\Domain\Reporting\SectionKey;
 use App\Http\Controllers\Controller;
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
+use App\Models\AssessmentMoment;
+use App\Models\AssessmentMomentKind;
+use App\Models\AssessmentMomentStatus;
 use App\Models\Domain;
 use App\Models\Enrollment;
 use App\Models\EvidenceKind;
@@ -37,6 +40,7 @@ use App\Services\Reporting\ReportCapabilities;
 use App\Services\Reporting\ReportComparison;
 use App\Services\Reporting\ReportLibraryProvider;
 use App\Services\Reporting\ReportListing;
+use App\Services\Reporting\ReportNotices;
 use App\Services\Reporting\Sections\Handover\HandoverNoteComposer;
 use App\Services\Reporting\Templates\TemplateResolver;
 use App\Services\Reporting\Writing\ReportWritingAssistant;
@@ -238,12 +242,28 @@ class ReportController extends Controller
     {
         Gate::authorize('view', $class);
 
+        // O final consolidado EM VIGOR de cada período (nunca um substituído nem anulado): um
+        // relatório lê a situação atual e pode dizer números diferentes. Só informa.
+        $consolidated = AssessmentMoment::query()
+            ->where('class_id', $class->id)
+            ->whereNotNull('academic_period_id')
+            ->where('status', AssessmentMomentStatus::Valid->value)
+            ->whereIn('kind', [AssessmentMomentKind::PeriodFinal->value, AssessmentMomentKind::YearFinal->value])
+            // Na última unidade, o final dela ganha ao do ano: fica o último lido.
+            ->orderByDesc('kind')
+            ->orderBy('confirmed_at')
+            ->get(['id', 'ulid', 'academic_period_id', 'reference_date'])
+            ->mapWithKeys(fn (AssessmentMoment $moment): array => [(int) $moment->academic_period_id => [
+                'reference_date' => $moment->reference_date->toDateString(),
+                'href' => route('evaluation-sheets.history', $class->ulid).'#momento-'.$moment->ulid,
+            ]]);
+
         return response()->json([
             'periods' => AcademicPeriod::query()
                 ->where('academic_year_id', $class->academic_year_id)
                 ->orderBy('sequence')
                 ->get()
-                ->map(fn (AcademicPeriod $period) => ['id' => $period->id, 'label' => $period->label])
+                ->map(fn (AcademicPeriod $period) => ['id' => $period->id, 'label' => $period->label, 'consolidated' => $consolidated[$period->id] ?? null])
                 ->all(),
             'enrollments' => $class->activeEnrollments()
                 ->with('student.identity')
@@ -322,6 +342,8 @@ class ReportController extends Controller
             // for the school's own screens is not a decision about what every
             // document leaving the building looks like.
             'show_logo' => ['nullable', 'boolean'],
+            // EE21: as notas das exceções à aplicação só entram por escolha expressa.
+            'exception_notes' => ['nullable', 'boolean'],
         ]);
 
         $type = ReportType::from($data['type']);
@@ -366,7 +388,7 @@ class ReportController extends Controller
                 period: $period,
                 sectionKeys: $data['sections'] ?? null,
                 tone: $tone,
-                options: $options,
+                options: [...$options, 'exception_notes' => (bool) ($data['exception_notes'] ?? false)],
                 title: $data['title'] ?? null,
                 template: $template,
             ),
@@ -520,6 +542,8 @@ class ReportController extends Controller
             // What the document is called, composed once for all three
             // renderings so the screen cannot disagree with the PDF (§47).
             'heading' => $this->documents->heading($report),
+            // De que dia são os dados (ReportNotices), como no PDF e no Word.
+            'notices' => app(ReportNotices::class)->forScreen($report),
             // §14: the caption under the signature rule, read from the same
             // constant the three renderings read. Copy duplicated on the
             // screen is copy that drifts from the file — which is exactly how

@@ -52,6 +52,7 @@ class FinalizeReport
     public function __construct(
         protected ReportContextFactory $contexts,
         protected AuditLog $audit,
+        protected ReportNotices $notices,
     ) {}
 
     public function finalize(Report $report, User $by): Report
@@ -131,6 +132,8 @@ class FinalizeReport
                 'student' => $context->fact('student'),
             ],
             'identity' => $this->identitySnapshot($report, $context),
+            // De que dia são os dados e, numa síntese com escolha, que é parcial (ReportNotices).
+            'notices' => $this->notices->atFinalization($report),
             'sections' => $sections->map(fn (ReportSection $section) => [
                 'key' => $section->key,
                 'heading' => $section->heading,

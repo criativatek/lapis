@@ -59,6 +59,11 @@ class SectionCatalogue
      *                    the one way a fabricated number could sneak into an
      *                    otherwise mechanical count.
      *
+     *   student_measures (medidas do relatório individual, EE21) separa o previsto, o
+     *                    registado sobre a aplicação e a apreciação. Reescrever a frase
+     *                    é a maneira de um bloco passar a concluir pelo outro, e os
+     *                    textos são do professor sobre um aluno.
+     *
      *   synthesis_*      (a síntese de avaliação do acompanhamento, E13) — TODAS as
      *                    secções. Dados sobre um aluno acompanhado nunca chegam a
      *                    um motor de IA (D9), e cada frase é a composição
@@ -89,6 +94,7 @@ class SectionCatalogue
         SectionKey::ClassAttendance,
         SectionKey::ClassLessons,
         SectionKey::StudentAttendance,
+        SectionKey::StudentMeasures,
         SectionKey::SynthesisScope,
         SectionKey::SynthesisInterventions,
         SectionKey::SynthesisActivities,
@@ -284,6 +290,14 @@ class SectionCatalogue
             new SectionDefinition(
                 SectionKey::StudentRecords,
                 'Registos e intervenções',
+            ),
+            // OPCIONAL E DESLIGADA (EE21): leva o que foi escrito sobre as medidas do aluno, e
+            // num relatório que sai para a família isso é uma decisão do professor.
+            new SectionDefinition(
+                SectionKey::StudentMeasures,
+                'Medidas: previsto, aplicação e apreciação',
+                module: 'interventions',
+                defaultIncluded: false,
             ),
             // A report about ONE student already names them (§28 does not
             // apply here the way it does on the class report), so this stays

@@ -124,4 +124,28 @@ describe('reports/Create.vue — client', () => {
             headers: { Accept: 'application/json' },
         });
     });
+
+    it('says the period has a consolidated moment and where it is, without getting in the way', async () => {
+        vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+            new Response(
+                JSON.stringify(contextPayload({ periods: [{ id: 10, label: '1º período', consolidated: { reference_date: '2026-12-15', href: '/historico#momento-x' } }, { id: 11, label: '2º período', consolidated: null }] })),
+                { status: 200 },
+            ),
+        );
+        const wrapper = mount(Create, { props: baseProps() });
+        wrappers.push(wrapper);
+        await vi.waitFor(() => expect(wrapper.text()).toContain('2º período'));
+        expect(wrapper.find('[data-testid="report-consolidated"]').exists()).toBe(false);
+
+        const [form] = created.forms;
+        form.academic_period_id = 10;
+        await wrapper.vm.$nextTick();
+        const notice = wrapper.get('[data-testid="report-consolidated"]');
+        expect(notice.text()).toContain('Este período tem um momento consolidado a 15/12/2026.');
+        expect(notice.get('a').attributes('href')).toBe('/historico#momento-x');
+
+        form.academic_period_id = 11;
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('[data-testid="report-consolidated"]').exists()).toBe(false);
+    });
 });

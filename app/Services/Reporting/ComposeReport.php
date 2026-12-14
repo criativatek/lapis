@@ -29,6 +29,7 @@ class ComposeReport
     public function __construct(
         protected ReportContextFactory $contexts,
         protected SectionComposerRegistry $composers,
+        protected ReportNotices $notices,
     ) {}
 
     /**
@@ -49,6 +50,8 @@ class ComposeReport
             }
         }
 
+        $report->update(['options' => $this->notices->recordReading($report)]);
+
         return $written;
     }
 
@@ -65,7 +68,10 @@ class ComposeReport
 
         $this->guardDraft($report);
 
-        return $this->write($section, $this->contexts->for($report), overwriteEdited: true);
+        $written = $this->write($section, $this->contexts->for($report), overwriteEdited: true);
+        $report->update(['options' => $this->notices->recordReading($report, $section->key)]);
+
+        return $written;
     }
 
     /**

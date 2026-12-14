@@ -171,6 +171,8 @@ class CreateReport
      * relatório deste motor ancorado no aluno e no acompanhamento VIGENTE de quem a
      * prepara, sobre um intervalo de datas já validado (nunca para lá de hoje). O título
      * não leva o nome do aluno — vai para a lista e para o nome do ficheiro.
+     *
+     * @param  array{measures: list<string>|null, goals: list<string>|null}|null  $selection  EE21-4: só estas medidas e objetivos, por ulid; null são todos
      */
     public function forAccompanimentSynthesis(
         Accompaniment $accompaniment,
@@ -179,6 +181,8 @@ class CreateReport
         CarbonInterface $endsOn,
         string $scopeLabel,
         ?string $preset = null,
+        ?array $selection = null,
+        bool $exceptionNotes = false,
     ): Report {
         $range = $startsOn->format('d/m/Y').' a '.$endsOn->format('d/m/Y');
 
@@ -195,7 +199,12 @@ class CreateReport
             ],
             title: ReportType::AccompanimentSynthesis->label().' · '.$range,
             tone: ReportTone::Objective,
-            options: ['preset' => $preset, 'show_logo' => false],
+            options: [
+                'preset' => $preset,
+                'show_logo' => false,
+                'exception_notes' => $exceptionNotes,
+                ...($selection === null ? [] : [ReportNotices::SELECTION => $selection]),
+            ],
         );
     }
 

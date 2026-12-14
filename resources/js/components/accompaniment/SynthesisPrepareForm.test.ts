@@ -90,4 +90,33 @@ describe('SynthesisPrepareForm', () => {
             expect(control.classes()).toContain('min-h-11');
         }
     });
+
+    it('includes everything by default, reads what there is to choose only when asked, and forgets it when the interval changes', async () => {
+        const fetchMock = vi.fn().mockResolvedValue({
+            ok: true,
+            status: 200,
+            json: () => Promise.resolve({ measures: [{ ulid: 'm-1', label: 'Tempo suplementar', scope: 'Acompanhamento' }, { ulid: 'm-2', label: 'Apoio tutorial', scope: 'Turma 7.º A' }], goals: [{ ulid: 'g-1', label: 'Ler textos curtos' }] }),
+        });
+        vi.stubGlobal('fetch', fetchMock);
+        const wrapper = mount(SynthesisPrepareForm, { props: { presets, studentUlid: 'stu-1' } });
+        await wrapper.get('[data-testid="synthesis-open"]').trigger('click');
+        const form = mocks.forms.at(-1)!;
+
+        expect(form.selection).toBeNull();
+        expect(form.exception_notes).toBe(false);
+        expect(fetchMock).not.toHaveBeenCalled();
+
+        await wrapper.get('[data-testid="synthesis-choose"]').trigger('click');
+        await vi.waitFor(() => expect(wrapper.findAll('[data-testid="synthesis-choice-measures"]')).toHaveLength(2));
+        expect(fetchMock.mock.calls[0][0]).toBe('/acompanhamento/alunos/stu-1/sinteses/opcoes?preset=period');
+        expect(form.selection).toEqual({ measures: ['m-1', 'm-2'], goals: ['g-1'] });
+
+        await wrapper.findAll('[data-testid="synthesis-choice-measures"]')[1].setValue(false);
+        expect(form.selection).toEqual({ measures: ['m-1'], goals: ['g-1'] });
+
+        await wrapper.findAll('[data-testid="synthesis-preset"] input')[1].setValue(true);
+        expect(form.selection).toBeNull();
+        expect(wrapper.find('[data-testid="synthesis-choose"]').exists()).toBe(true);
+        vi.unstubAllGlobals();
+    });
 });

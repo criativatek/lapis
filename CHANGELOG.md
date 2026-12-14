@@ -25,6 +25,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.269.0] — 2026-12-14
+
+> **Relatórios que separam o previsto, a aplicação e a apreciação**, e que dizem de que dia são os dados. Sem migrações;
+> o esquema de exportação mantém-se.
+
+### Acrescentado
+
+- **Síntese de avaliação:** cada medida aparece em três blocos separados: «Previsto», «Registado sobre a aplicação» e
+  «Apreciação da eficácia». Sem registo, diz-se que não há informação ou que não foi avaliada; nada se deduz.
+- **Exceções à aplicação de adaptações:** entram na síntese e no relatório individual de quem leciona a turma do
+  elemento, só com o elemento, a data e o que aconteceu. A nota entra só se o autor o escolher.
+- **Escolher as medidas e os objetivos** ao preparar uma síntese. Por omissão entram todos; com escolha, o documento diz
+  que é parcial.
+- **Relatório individual:** nova secção opcional «Medidas: previsto, aplicação e apreciação», desligada por omissão.
+- **Data dos dados:** cada relatório e cada síntese diz de que dia são os dados, no ecrã, no PDF e no Word.
+- **Novo relatório:** quando o período escolhido já tem um final consolidado, o formulário diz a data dele e que os
+  números podem ser diferentes, com ligação ao momento.
+
+Os documentos já finalizados não mudam. Nada disto é enviado à IA.
+
 ## [0.266.0] — 2026-12-14
 
 > **Exceções à aplicação das adaptações**, opcionais. Migração

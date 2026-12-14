@@ -10,6 +10,7 @@ use App\Models\Intervention;
 use App\Models\InterventionSupportMeasure;
 use App\Models\Report;
 use App\Models\ReportSection;
+use App\Services\Reporting\ReportNotices;
 
 /**
  * O estado de um registo e do que lhe pertence, lido com consultas NOVAS (nunca
@@ -39,6 +40,11 @@ final class UsageSnapshots
             ->all();
 
         $report = Report::query()->find($reportId);
+
+        // A data em que os dados foram lidos não é uma edição do professor (ReportNotices).
+        if ($report !== null) {
+            $report->options = array_diff_key($report->options ?? [], array_flip([ReportNotices::READ_ON, ReportNotices::SECTIONS_READ_ON]));
+        }
 
         return [
             'report' => $report === null ? [] : self::opened($recorder->stateOf($report), $report, ['document', 'teacher_input']),

@@ -7,6 +7,7 @@ use App\Models\ReportSection;
 use App\Services\Documents\DocumentIdentity;
 use App\Services\Documents\SchoolLogoService;
 use App\Services\Reporting\Narrative\Phrase;
+use App\Services\Reporting\ReportNotices;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 
@@ -56,7 +57,7 @@ class ReportDocumentBuilder
      */
     public const SIGNATURE_CAPTION = 'Docente responsável';
 
-    public function __construct(protected DocumentIdentity $identity) {}
+    public function __construct(protected DocumentIdentity $identity, protected ReportNotices $notices) {}
 
     /**
      * @return array<string, mixed>
@@ -122,6 +123,7 @@ class ReportDocumentBuilder
             'subtitle' => $heading['subtitle'],
             // Never labelled a draft: this one is signed.
             'draft_note' => null,
+            'notices' => $this->notices->forDocument($report),
             'identity' => $this->identityBlock(
                 $identity,
                 $report->showsLogo() ? (string) ($identity['logo_path'] ?? '') : '',
@@ -159,6 +161,7 @@ class ReportDocumentBuilder
             // STAMPED, NOT HIDDEN. A working copy that looks finished is how a
             // draft ends up in a parent's hands as though it were the record.
             'draft_note' => 'RASCUNHO — documento de trabalho, ainda não finalizado.',
+            'notices' => $this->notices->forDocument($report),
             'identity' => $this->identityBlock($identity, (string) $logoPath),
             'sections' => $this->sectionsFromRows($report),
             'meta' => [

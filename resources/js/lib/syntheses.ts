@@ -9,6 +9,12 @@ export type SynthesisPreset = {
     ends_on: string;
 };
 
+/** As medidas e os objetivos que a síntese levaria no intervalo, para escolher (EE21-4). */
+export type SynthesisChoices = {
+    measures: { ulid: string; label: string; scope: string }[];
+    goals: { ulid: string; label: string }[];
+};
+
 export type SynthesisRow = {
     ulid: string;
     title: string;

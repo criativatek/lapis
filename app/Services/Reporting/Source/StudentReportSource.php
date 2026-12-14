@@ -4,12 +4,15 @@ namespace App\Services\Reporting\Source;
 
 use App\Models\EvidenceRecord;
 use App\Models\Intervention;
+use App\Models\InterventionStatus;
 use App\Models\InterventionTargetType;
 use App\Models\Report;
 use App\Models\ReportScopeKind;
 use App\Models\SchoolClass;
+use App\Models\User;
 use App\Services\Assessment\BuildClassStatistics;
 use App\Services\Assessment\PrimaryResultScope;
+use App\Services\Interventions\AdaptationExceptions;
 use App\Services\Lessons\ClassAttendanceSummary;
 use App\Services\Lessons\StudentAttendanceHistory;
 
@@ -39,6 +42,8 @@ class StudentReportSource extends ClassReportSource
         PrimaryResultScope $scope,
         ClassAttendanceSummary $attendanceSummary,
         protected StudentAttendanceHistory $attendanceHistory,
+        protected MeasureFacts $measures,
+        protected AdaptationExceptions $exceptions,
     ) {
         parent::__construct($statistics, $scope, $attendanceSummary);
     }
@@ -60,7 +65,51 @@ class StudentReportSource extends ClassReportSource
             // assiduidade DESTE aluno, através da inscrição, tal como
             // `StudentAttendanceHistory` já faz para Evolução do Aluno.
             'attendance' => $this->studentAttendanceFacts($report),
+            'measures' => $this->measureFacts($report),
         ];
+    }
+
+    /**
+     * AS MEDIDAS DO ALUNO, uma a uma, para a secção opcional dos três blocos (EE21): as da turma
+     * que lhe chegam (individual, grupo, turma — a regra única), disponíveis para relatórios, com
+     * vigência no âmbito do relatório. As exceções à aplicação são lidas como o autor as pode ler.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function measureFacts(Report $report): array
+    {
+        $author = User::query()->find($report->created_by);
+
+        if ($report->class_id === null || $report->enrollment_id === null || ! $author instanceof User) {
+            return [];
+        }
+
+        $from = $report->starts_on?->toDateString();
+        $to = $report->ends_on?->toDateString();
+
+        $measures = Intervention::query()
+            ->where('class_id', $report->class_id)
+            ->where('available_for_reports', true)
+            ->where('status', '!=', InterventionStatus::Cancelled->value)
+            ->forEnrollment((int) $report->enrollment_id)
+            ->when($to !== null, fn ($query) => $query->whereDate('started_on', '<=', $to))
+            ->when($from !== null, fn ($query) => $query
+                ->where(fn ($inner) => $inner->whereNull('expected_end_on')->orWhereDate('expected_end_on', '>=', $from))
+                ->where(fn ($inner) => $inner->whereNull('concluded_on')->orWhereDate('concluded_on', '>=', $from)))
+            ->with(['supportMeasures', 'reviews'])
+            ->orderBy('started_on')
+            ->orderBy('id')
+            ->get();
+
+        $exceptions = $this->exceptions->forReport($author, array_values($measures->modelKeys()), [(int) $report->enrollment_id], $from, $to, (bool) $report->option('exception_notes', false));
+
+        // Quem escreveu pode já não lecionar a turma: então diz-se que não lê, não que não há.
+        $teaches = SchoolClass::query()->taughtBy($author)->whereKey($report->class_id)->exists();
+
+        return array_values($measures->map(fn (Intervention $measure): array => [
+            'exceptions_withheld' => ! $teaches,
+            'exceptions' => $exceptions[(int) $measure->getKey()] ?? [],
+        ] + $this->measures->row($measure, $report->organization, $from, $to, detail: true))->all());
     }
 
     /**

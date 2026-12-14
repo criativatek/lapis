@@ -120,6 +120,7 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
             <ul class="space-y-3">
                 <AssessmentMomentCard
                     v-for="chain in moments"
+                    :id="`momento-${chain.key}`"
                     :key="chain.key"
                     :class-ulid="schoolClass.ulid"
                     :chain="chain"
