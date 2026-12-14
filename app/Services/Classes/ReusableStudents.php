@@ -241,9 +241,9 @@ class ReusableStudents
      */
     public function previousClasses(SchoolClass $target, User $teacher): array
     {
-        return $this->previousClassesQuery($target, $teacher)
+        return array_values($this->previousClassesQuery($target, $teacher)
             ->with('academicYear:id,label,starts_on')
-            ->withCount(['enrollments as students_count' => fn (Builder $enrollments) => $enrollments->active()])
+            ->withCount('activeEnrollments')
             ->get()
             ->sortBy([
                 fn (SchoolClass $a, SchoolClass $b): int => $b->academicYear->starts_on <=> $a->academicYear->starts_on,
@@ -253,10 +253,9 @@ class ReusableStudents
                 'ulid' => $class->ulid,
                 'label' => $class->label,
                 'academic_year' => $class->academicYear->label,
-                'students_count' => (int) $class->students_count,
+                'students_count' => (int) $class->getAttribute('active_enrollments_count'),
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -273,7 +272,7 @@ class ReusableStudents
             $target->activeEnrollments()->pluck('student_id')->all(),
         ));
 
-        return $source->activeEnrollments()
+        return array_values($source->activeEnrollments()
             ->with('student.identity')
             ->inClassOrder()
             ->get()
@@ -285,8 +284,7 @@ class ReusableStudents
                 'photo_url' => $enrollment->student->photoUrl(),
                 'already_in_class' => isset($alreadyInClass[$enrollment->student_id]),
             ])
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
