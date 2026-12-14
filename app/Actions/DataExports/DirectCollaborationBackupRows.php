@@ -16,6 +16,10 @@ use App\Models\User;
  * outra parte não está lá). A coleção fica no ficheiro como registo do exportador.
  *
  * Nunca `id`, nem ids de utilizadores, nem endereços: a outra parte viaja pelo NOME que tinha.
+ *
+ * Schema v49 (0.260.0) acrescenta o MOMENTO (`moment_on`, `moment_starts_at`, `moment_ends_at`). A
+ * LIGAÇÃO LOCAL ao aluno, à medida e ao elemento de avaliação NÃO viaja — como as ligações dos
+ * pedidos internos a uma medida ou a um elemento.
  */
 class DirectCollaborationBackupRows
 {
@@ -48,6 +52,10 @@ class DirectCollaborationBackupRows
                 'observations' => $request->observations,
                 'strategies_tried' => $request->strategies_tried,
                 'due_on' => $request->due_on?->toDateString(),
+                // v49 (0.260.0): o momento, escrito por quem pede para as duas partes lerem.
+                'moment_on' => $request->moment()['on'] ?? null,
+                'moment_starts_at' => $request->moment()['starts_at'] ?? null,
+                'moment_ends_at' => $request->moment()['ends_at'] ?? null,
                 'completed_on' => $request->completed_on?->toDateString(),
                 'status' => $request->status->value,
                 'status_changed_at' => $request->status_changed_at?->toIso8601String(),

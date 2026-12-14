@@ -81,10 +81,22 @@ final class PersonalCollaboration
         return $personal === null ? AccessState::Locked : $this->entitlements->accessStateFor($personal, 'collaboration');
     }
 
+    /**
+     * O SUPORTE EM SESSÃO DE ACOMPANHAMENTO NÃO PARTICIPA: as rotas dos pedidos diretos já lhe
+     * respondem 404 (RequirePersonalCollaboration); aqui fecha-se o resto — a lista, a contagem, os
+     * estados nos contextos de origem, o calendário e a lista de colegas do formulário.
+     */
+    private static function inSupportSession(): bool
+    {
+        $request = request();
+
+        return $request->hasSession() && $request->session()->has('impersonator_id');
+    }
+
     /** Participa (vê a área, recebe, responde)? Com a chave ligada e `collaboration` na conta pessoal. */
     public function participates(User $user): bool
     {
-        return self::enabled() && $user->anonymized_at === null && $this->state($user) !== AccessState::Locked;
+        return self::enabled() && ! self::inSupportSession() && $user->anonymized_at === null && $this->state($user) !== AccessState::Locked;
     }
 
     /** Pode aceitar convites e resgatar códigos (endereço verificado, capacidade com escrita). */

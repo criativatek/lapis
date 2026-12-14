@@ -5,6 +5,7 @@ import { computed, ref } from 'vue';
 import CollaborationRequestNotice from '@/components/accompaniment/CollaborationRequestNotice.vue';
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
 import CollaborationSections from '@/components/collaboration/CollaborationSections.vue';
+import DirectRequestPreview from '@/components/collaboration/DirectRequestPreview.vue';
 import PersonalCollaborationDataNotice from '@/components/collaboration/PersonalCollaborationDataNotice.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -12,7 +13,6 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
-import { shortDate } from '@/lib/collaborationRequests';
 
 /**
  * Um PEDIDO DIRETO a um colega com quem tem uma relação de colaboração (conta pessoal; docs/
@@ -397,56 +397,15 @@ useUnsavedForm(form, {
                 </div>
             </details>
 
-            <section
-                class="space-y-2 rounded-lg border border-dashed border-border p-3"
-                data-testid="direct-preview"
-            >
-                <h2 class="text-sm font-medium">
-                    O que {{ colleague?.name ?? 'a outra pessoa' }} vai ler
-                </h2>
-                <dl
-                    class="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-[10rem_1fr]"
-                >
-                    <dt class="text-muted-foreground">Tipo</dt>
-                    <dd>{{ kindLabel }}</dd>
-                    <dt class="text-muted-foreground">Aluno</dt>
-                    <dd data-testid="preview-student">
-                        {{
-                            form.about_student &&
-                            form.student_label.trim() !== ''
-                                ? form.student_label.trim()
-                                : 'Sem aluno associado'
-                        }}
-                    </dd>
-                    <dt class="text-muted-foreground">Finalidade</dt>
-                    <dd class="whitespace-pre-line">
-                        {{ form.purpose.trim() || '—' }}
-                    </dd>
-                    <template v-if="form.observations.trim() !== ''">
-                        <dt class="text-muted-foreground">Observações</dt>
-                        <dd class="whitespace-pre-line">
-                            {{ form.observations.trim() }}
-                        </dd>
-                    </template>
-                    <template v-if="form.strategies_tried.trim() !== ''">
-                        <dt class="text-muted-foreground">
-                            Estratégias já tentadas
-                        </dt>
-                        <dd class="whitespace-pre-line">
-                            {{ form.strategies_tried.trim() }}
-                        </dd>
-                    </template>
-                    <template v-if="form.due_on !== ''">
-                        <dt class="text-muted-foreground">Prazo</dt>
-                        <dd>{{ shortDate(form.due_on) }}</dd>
-                    </template>
-                </dl>
-                <p class="text-xs text-muted-foreground">
-                    É só isto. Nenhuma ficha, turma, avaliação ou registo seu
-                    chega à outra conta. O aviso por email que a pessoa recebe
-                    não leva nada deste texto.
-                </p>
-            </section>
+            <DirectRequestPreview
+                :colleague="colleague?.name ?? null"
+                :kind-label="kindLabel"
+                :student-label="form.about_student ? form.student_label : null"
+                :purpose="form.purpose"
+                :observations="form.observations"
+                :strategies-tried="form.strategies_tried"
+                :due-on="form.due_on"
+            />
 
             <PersonalCollaborationDataNotice :text="dataNotice" />
 

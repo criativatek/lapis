@@ -7,6 +7,7 @@ import type { Props } from './RequestForm.vue';
 const mocks = vi.hoisted(() => ({ forms: [] as Record<string, unknown>[] }));
 
 vi.mock('@inertiajs/vue3', () => ({
+    router: { post: vi.fn(), visit: vi.fn() },
     Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
     Link: defineComponent({
         inheritAttrs: false,
@@ -182,5 +183,100 @@ describe('collaboration/RequestForm', () => {
         await wrapper.get('[data-testid="request-form"]').trigger('submit');
 
         expect(mocks.forms[0].transformed).toMatchObject({ instrument_ulid: null, due_on: null });
+    });
+
+    // ------------------------------------------------------------ 0.260.0: colega no Lapispro
+
+    const colleague = (relationships = [{ ulid: 'rel-1', name: 'Colega Fictícia', shared_institutions: [] as { ulid: string; name: string }[] }]) => ({
+        relationships,
+        student_proposal: 'A. F. · 5.º C',
+        student_label_max: 60,
+        colleagues_href: '/colaboracao/colegas',
+        data_notice: 'Comunique apenas os dados necessários.',
+        today: '2026-10-15',
+    });
+
+    const personalProps = (overrides: Partial<Props> = {}) =>
+        props({ personal: true, holders: [], members: [], contexts: [{ value: 'class:cls-1', label: 'Turma 5.º C' }], ...overrides });
+
+    it('offers a colleague and an external recipient, starting with the colleague, and the button says it sends', async () => {
+        const wrapper = mount(RequestForm, { props: personalProps({ colleague: colleague() }) });
+
+        expect(wrapper.find('[data-testid="recipient-colleague"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="recipient-external"]').exists()).toBe(true);
+        expect(wrapper.find('input[value="member"]').exists()).toBe(false);
+        expect((wrapper.get('[data-testid="recipient-colleague"]').element as HTMLInputElement).checked).toBe(true);
+        expect(wrapper.get('[data-testid="request-submit"]').text()).toBe('Enviar pedido');
+        expect(wrapper.find('[data-testid="request-external"]').exists()).toBe(false);
+
+        expect(wrapper.get('[data-testid="personal-collaboration-data-notice"]').text()).toBe('Comunique apenas os dados necessários.');
+
+        // A identificação mínima proposta, editável, e a pré-visualização do que o colega lê.
+        expect((wrapper.get('[data-testid="request-student-label-input"]').element as HTMLInputElement).value).toBe('A. F. · 5.º C');
+        await wrapper.get('#request-purpose').setValue('Articular a prova.');
+        expect(wrapper.get('[data-testid="direct-preview"]').text()).toContain('O que Colega Fictícia vai ler');
+        expect(wrapper.get('[data-testid="preview-student"]').text()).toBe('A. F. · 5.º C');
+        expect(wrapper.get('[data-testid="preview-purpose"]').text()).toBe('Articular a prova.');
+
+        // O externo continua: o botão volta a «Preparar pedido».
+        await wrapper.get('[data-testid="recipient-external"]').setValue(true);
+        expect(wrapper.get('[data-testid="request-submit"]').text()).toBe('Preparar pedido');
+        expect(wrapper.find('[data-testid="request-external"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="direct-preview"]').exists()).toBe(false);
+        expect(wrapper.find('[data-testid="personal-collaboration-data-notice"]').exists()).toBe(false);
+    });
+
+    it('sends the relationship and the reviewed identification only to a colleague, and none when it is removed', async () => {
+        const wrapper = mount(RequestForm, { props: personalProps({ colleague: colleague() }) });
+        const form = mocks.forms[0];
+
+        await wrapper.find('input[value="observation"]').setValue(true);
+        await wrapper.get('#request-purpose').setValue('Observar.');
+        await wrapper.get('[data-testid="request-form"]').trigger('submit');
+        expect(form.transformed).toMatchObject({ recipient_type: 'colleague', relationship: 'rel-1', student_label: 'A. F. · 5.º C', external_recipient: null });
+        expect(form.transformed).not.toHaveProperty('with_student');
+
+        await wrapper.get('[data-testid="request-with-student"]').setValue(false);
+        expect(wrapper.get('[data-testid="preview-student"]').text()).toBe('Sem aluno associado');
+        await wrapper.get('[data-testid="request-form"]').trigger('submit');
+        expect(form.transformed).toMatchObject({ student_label: null });
+
+        await wrapper.get('[data-testid="recipient-external"]').setValue(true);
+        await wrapper.get('[data-testid="request-external"]').setValue('Psicóloga');
+        await wrapper.get('[data-testid="request-form"]').trigger('submit');
+        expect(form.transformed).toMatchObject({ recipient_type: 'external', relationship: null, student_label: null, external_recipient: 'Psicóloga' });
+    });
+
+    it('shows the moment in the preview as the colleague will read it', async () => {
+        const wrapper = mount(RequestForm, {
+            props: personalProps({ colleague: colleague(), defaults: { context: 'class:cls-1', kind: null, purpose: '', intervention_ulid: null, moment_on: '2026-10-20', moment_starts_at: '10:00', moment_ends_at: '10:50' } }),
+        });
+
+        expect(wrapper.get('[data-testid="preview-moment"]').text()).toBe('20/10/2026, 10:00–10:50');
+    });
+
+    it('without colleagues, the colleague option says how to invite and does not send', async () => {
+        const wrapper = mount(RequestForm, { props: personalProps({ colleague: colleague([]) }) });
+
+        // Começa no externo (não há a quem enviar); escolher «Colega» explica como convidar.
+        expect(wrapper.get('[data-testid="request-submit"]').text()).toBe('Preparar pedido');
+        await wrapper.get('[data-testid="recipient-colleague"]').setValue(true);
+        expect(wrapper.get('[data-testid="no-colleagues"]').text()).toContain('Convide-o');
+        expect(wrapper.get('[data-testid="no-colleagues"] a').attributes('href')).toBe('/colaboracao/colegas');
+        expect(wrapper.get('[data-testid="request-submit"]').attributes('disabled')).toBeDefined();
+    });
+
+    it('proposes the institutional request when both are members of the same school', async () => {
+        const wrapper = mount(RequestForm, { props: personalProps({ colleague: colleague([{ ulid: 'rel-1', name: 'Colega Fictícia', shared_institutions: [{ ulid: 'org-1', name: 'Escola Fictícia' }] }]) }) });
+
+        expect(wrapper.get('[data-testid="institutional-preference"]').text()).toContain('«Escola Fictícia»');
+    });
+
+    it('keeps the recipient choices at least 44 px tall', () => {
+        const wrapper = mount(RequestForm, { props: personalProps({ colleague: colleague() }) });
+
+        for (const testid of ['recipient-colleague', 'recipient-external']) {
+            expect(wrapper.get(`[data-testid="${testid}"]`).element.closest('label')?.className).toContain('min-h-11');
+        }
     });
 });

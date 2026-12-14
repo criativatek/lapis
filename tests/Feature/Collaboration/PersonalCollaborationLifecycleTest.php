@@ -198,8 +198,8 @@ class PersonalCollaborationLifecycleTest extends TestCase
         $this->gesture($this->base, $request, 'propose_alternative', ['note' => 'ALTERNATIVA-DA-BASE'])->assertRedirect();
 
         $fromPro = $this->backupJson($this->backup($this->pro));
-        $this->assertSame(48, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(48, $fromPro['schema_version']);
+        $this->assertSame(49, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(49, $fromPro['schema_version']);
         $this->assertContains('direct_collaboration_requests', $fromPro['capabilities']);
         $row = $fromPro['direct_collaboration_requests'][0];
         $this->assertSame('requester', $row['role']);
@@ -235,15 +235,21 @@ class PersonalCollaborationLifecycleTest extends TestCase
     public function the_migration_is_idempotent_writes_nothing_and_refuses_to_reverse_with_data(): void
     {
         $migration = require base_path('database/migrations/2027_01_20_000100_create_personal_collaboration_tables.php');
+        // A migração posterior com chaves para estas tabelas (0.260.0) sai primeiro e volta depois,
+        // como num rollback real: o SQLite não recusa o DROP; o MySQL recusa.
+        $later = require base_path('database/migrations/2027_01_30_000100_link_direct_collaboration_requests_to_contexts.php');
 
         $migration->up();
         $this->assertTrue(Schema::hasTable('direct_collaboration_requests'));
 
+        $later->down();
         $migration->down();
         $this->assertFalse(Schema::hasTable('collaboration_invitations'));
         $migration->up();
         $migration->up();
+        $later->up();
         $this->assertTrue(Schema::hasTable('collaboration_invitations'));
+        $this->assertTrue(Schema::hasTable('direct_collaboration_request_links'));
         foreach (['personal_collaboration_settings', 'collaboration_invitations', 'collaboration_relationships', 'collaboration_blocks', 'direct_collaboration_requests', 'direct_collaboration_request_events'] as $table) {
             $this->assertSame(0, DB::table($table)->count(), $table);
         }

@@ -26,6 +26,7 @@ use App\Services\Assessment\Progress\BuildStudentProgress;
 use App\Services\Assessment\Progress\BuildStudentStrengths;
 use App\Services\Assessment\Progress\StudentProgressNarrative;
 use App\Services\Classes\ClassPickerList;
+use App\Services\Collaboration\DirectCollaborationOrigins;
 use App\Services\Interventions\Ai\InterventionStrategySuggester;
 use App\Services\Interventions\AnchoredMeasuresForClass;
 use App\Services\Interventions\AssessmentAdaptations;
@@ -184,23 +185,30 @@ class StudentProgressController extends Controller
     }
 
     /**
-     * @return array<string, string>
+     * «Pedir colaboração sobre este aluno» e, desde a 0.260.0, o estado dos pedidos DIRETOS a
+     * colegas que quem lê fez a partir deste aluno (a ligação local; só com a chave ligada).
+     * Cada chave fica AUSENTE quando não há nada a mostrar.
+     *
+     * @return array<string, mixed>
      */
     private function collaborationProps(Request $request, Enrollment $enrollment): array
     {
         $access = app(CollaborationRequestAccess::class);
 
-        if (! $access->mayCreateRequests()) {
-            return [];
-        }
-
         /** @var User $user */
         $user = $request->user();
+        $direct = app(DirectCollaborationOrigins::class)->forStudent($user, $enrollment->student);
+        $props = $direct === [] ? [] : ['directCollaborationRequests' => $direct];
+
+        if (! $access->mayCreateRequests()) {
+            return $props;
+        }
+
         $class = $enrollment->schoolClass;
 
         return $access->contextClasses($user, $enrollment->student)->contains('id', $class->getKey())
-            ? ['collaborationRequestHref' => route('collaboration.requests.create', ['student' => $enrollment->student->ulid, 'turma' => $class->ulid])]
-            : [];
+            ? ['collaborationRequestHref' => route('collaboration.requests.create', ['student' => $enrollment->student->ulid, 'turma' => $class->ulid])] + $props
+            : $props;
     }
 
     /**

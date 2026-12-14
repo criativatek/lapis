@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Actions\Accompaniments\Requests\CreateCollaborationRequest;
 use App\Actions\Accompaniments\Requests\TransitionCollaborationRequest;
+use App\Actions\Collaboration\DirectCollaborationRequests;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\Accompaniment;
 use App\Models\AccompanimentResponsibility;
 use App\Models\CollaborationRecipientType;
+use App\Models\CollaborationRelationship;
 use App\Models\CollaborationRequest;
 use App\Models\CollaborationRequestKind;
 use App\Models\Enrollment;
@@ -15,6 +17,7 @@ use App\Models\EnrollmentStatus;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
 use App\Models\Intervention;
+use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\TimetableActivitySession;
@@ -45,6 +48,11 @@ use Inertia\Response;
  * pedido não exige a área; o contexto «acompanhamento» e os pedidos dirigidos a quem
  * acompanha o aluno continuam a exigi-la. Iniciar pedidos numa instituição exige
  * `collaboration_initiate`; numa conta pessoal o pedido é externo e basta `collaboration`.
+ *
+ * DESDE A 0.260.0, NUMA CONTA PESSOAL o mesmo formulário pode dirigir o pedido a um COLEGA NO
+ * LAPISPRO (colaboração direta entre contas, com a chave ligada e `collaboration_initiate` na
+ * conta pessoal): `store` cria então o pedido direto (DirectCollaborationRequests) com a ligação
+ * local ao aluno, à medida e ao elemento — nada de novo nos pedidos internos.
  *
  * Os
  * pedidos de colaboração RECEBIDOS e ENVIADOS, a criação a partir da ficha do aluno, da
@@ -275,6 +283,10 @@ class CollaborationRequestController extends Controller
                 ->values()->all(),
             'today' => $today->toDateString(),
             'area' => $this->area($user),
+            // O destinatário «Colega no Lapispro» (0.260.0): só numa conta pessoal, com a chave
+            // ligada e a capacidade de iniciar (`collaboration_initiate`, na conta pessoal).
+            // AUSENTE — e o formulário fica exatamente como era — em qualquer outro caso.
+            ...$this->colleagueOption($user, $student, $classes, $wanted),
         ]);
     }
 
@@ -290,13 +302,17 @@ class CollaborationRequestController extends Controller
         abort_if($classes->isEmpty() && $accompaniments->isEmpty(), 404);
 
         $organization = $this->currentOrganization->get();
+        $colleague = $this->mayAskColleague($user);
+
         $validated = $request->validate([
             'context' => ['required', 'string', 'max:40'],
             'kind' => ['required', Rule::enum(CollaborationRequestKind::class)],
             'purpose' => ['required', 'string', 'max:2000'],
             'observations' => ['nullable', 'string', 'max:2000'],
             'strategies_tried' => ['nullable', 'string', 'max:2000'],
-            'recipient_type' => ['required', Rule::in($organization->isPersonal() ? ['external'] : ['member', 'accompaniers'])],
+            'recipient_type' => ['required', Rule::in($organization->isPersonal() ? ($colleague ? ['external', 'colleague'] : ['external']) : ['member', 'accompaniers'])],
+            'relationship' => ['nullable', 'required_if:recipient_type,colleague', 'string', 'max:26'],
+            'student_label' => ['nullable', 'string', 'max:'.DirectCollaborationRequests::STUDENT_LABEL_MAX],
             'recipient_id' => ['nullable', 'required_if:recipient_type,member', 'integer'],
             'recipient_responsibility' => ['nullable', Rule::enum(AccompanimentResponsibility::class)],
             'external_recipient' => ['nullable', 'required_if:recipient_type,external', 'string', 'max:200'],
@@ -313,7 +329,31 @@ class CollaborationRequestController extends Controller
         ]);
 
         $context = $this->resolveContext((string) $validated['context'], $classes, $accompaniments);
-        $type = CollaborationRecipientType::from((string) $validated['recipient_type']);
+        $colleagueRelationship = null;
+
+        if ($validated['recipient_type'] === 'colleague') {
+            // Só uma relação EM VIGOR de quem pede; qualquer outra responde como inexistente.
+            $colleagueRelationship = app(PersonalCollaboration::class)->activeRelationships($user)
+                ->first(fn (CollaborationRelationship $relationship): bool => $relationship->ulid === (string) $validated['relationship']
+                    && $relationship->other($user)->anonymized_at === null);
+
+            if ($colleagueRelationship === null) {
+                throw ValidationException::withMessages(['relationship' => __('Escolha um colega com quem colabora.')]);
+            }
+
+            // «Hoje» de um pedido direto é o dia de Lisboa: o envelope não pertence a nenhuma organização.
+            $lisbon = CarbonImmutable::now('Europe/Lisbon')->toDateString();
+
+            if (($validated['due_on'] ?? null) !== null && $validated['due_on'] < $lisbon) {
+                throw ValidationException::withMessages(['due_on' => __('O prazo não pode ser anterior a hoje.')]);
+            }
+
+            if (($validated['moment_on'] ?? null) !== null && $validated['moment_on'] < $lisbon) {
+                throw ValidationException::withMessages(['moment_on' => __('O momento não pode ser anterior a hoje.')]);
+            }
+        }
+
+        $type = $colleagueRelationship === null ? CollaborationRecipientType::from((string) $validated['recipient_type']) : null;
         $recipient = null;
         $responsibility = null;
 
@@ -357,6 +397,26 @@ class CollaborationRequestController extends Controller
             }
         }
 
+        if ($colleagueRelationship !== null) {
+            // O PEDIDO DIRETO, composto a partir deste contexto: o envelope leva só o que quem
+            // pede reviu (a identificação mínima, editável e retirável, e os textos); a ligação ao
+            // aluno, à medida e ao elemento fica na organização de quem pede.
+            $direct = app(DirectCollaborationRequests::class)->create($user, $colleagueRelationship, [
+                'kind' => (string) $validated['kind'],
+                'student_label' => $validated['student_label'] ?? null,
+                'purpose' => trim((string) $validated['purpose']),
+                'observations' => $this->text($validated['observations'] ?? null),
+                'strategies_tried' => $this->text($validated['strategies_tried'] ?? null),
+                'due_on' => $validated['due_on'] ?? null,
+                'moment' => self::moment($validated),
+            ], ['student' => $student, 'intervention' => $measure, 'instrument' => $instrument]);
+
+            Inertia::flash('toast', ['type' => 'success', 'message' => 'Pedido enviado.']);
+
+            return redirect()->route('personal-collaboration.requests.show', $direct->ulid);
+        }
+
+        /** @var CollaborationRecipientType $type */
         $created = $create->create($student, $context, $user, [
             'kind' => CollaborationRequestKind::from((string) $validated['kind']),
             'purpose' => trim((string) $validated['purpose']),
@@ -651,6 +711,66 @@ class CollaborationRequestController extends Controller
     private function text(mixed $value): ?string
     {
         return is_string($value) && trim($value) !== '' ? trim($value) : null;
+    }
+
+    /**
+     * Pode escolher «Colega no Lapispro» neste formulário? Só a trabalhar na conta pessoal, com a
+     * chave ligada e a capacidade de iniciar pedidos diretos (PersonalCollaboration::mayInitiate).
+     * Numa instituição prefere-se o mecanismo institucional (secção 2 do desenho): o destinatário
+     * é um membro ou quem acompanha o aluno, como sempre.
+     */
+    private function mayAskColleague(User $user): bool
+    {
+        return $this->currentOrganization->get()->isPersonal()
+            && app(PersonalCollaboration::class)->mayInitiate($user);
+    }
+
+    /**
+     * A opção «Colega no Lapispro» do formulário (0.260.0): as relações em vigor (o nome do colega
+     * e as instituições em comum, para a preferência institucional), a identificação mínima
+     * PROPOSTA para o aluno (as iniciais — ou o pseudónimo — e a turma; quem pede edita-a ou
+     * retira-a) e a ligação para «Colegas», onde se convida quem ainda não colabora consigo.
+     *
+     * @param  Collection<int, SchoolClass>  $classes
+     * @return array<string, mixed>
+     */
+    private function colleagueOption(User $user, Student $student, $classes, ?string $wanted): array
+    {
+        if (! $this->mayAskColleague($user)) {
+            return [];
+        }
+
+        $collaboration = app(PersonalCollaboration::class);
+
+        $relationships = $collaboration->activeRelationships($user)
+            ->reject(fn (CollaborationRelationship $relationship): bool => $relationship->other($user)->anonymized_at !== null)
+            ->map(fn (CollaborationRelationship $relationship): array => [
+                'ulid' => $relationship->ulid,
+                'name' => $relationship->other($user)->name,
+                'shared_institutions' => $collaboration->sharedInstitutions($user, $relationship->other($user))
+                    ->map(fn (Organization $organization): array => ['ulid' => $organization->ulid, 'name' => $organization->name])
+                    ->values()->all(),
+            ])->values()->all();
+
+        // A turma da proposta: a do contexto pedido, ou a primeira que quem pede leciona ao aluno.
+        $class = str_starts_with((string) $wanted, 'class:')
+            ? $classes->firstWhere('ulid', substr((string) $wanted, 6))
+            : null;
+        $class ??= $classes->first();
+
+        $name = $student->identity?->display_name;
+        $short = $name !== null && trim($name) !== '' ? PersonalCollaborationController::initials($name) : (string) $student->pseudonym_code;
+        $proposal = trim($short.($class === null ? '' : ' · '.$class->label), ' ·');
+
+        return ['colleague' => [
+            'relationships' => $relationships,
+            'student_proposal' => mb_substr($proposal, 0, DirectCollaborationRequests::STUDENT_LABEL_MAX),
+            'student_label_max' => DirectCollaborationRequests::STUDENT_LABEL_MAX,
+            'colleagues_href' => route('personal-collaboration.colleagues'),
+            // A frase de minimização (0.259.0), a mesma do formulário direto.
+            'data_notice' => PersonalCollaboration::DATA_NOTICE,
+            'today' => CarbonImmutable::now('Europe/Lisbon')->toDateString(),
+        ]];
     }
 
     /**

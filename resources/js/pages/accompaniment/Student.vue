@@ -10,9 +10,11 @@ import StudentGoalsSection from '@/components/accompaniment/StudentGoalsSection.
 import StudentNotebookSummary from '@/components/accompaniment/StudentNotebookSummary.vue';
 import StudentProfileCard from '@/components/accompaniment/StudentProfileCard.vue';
 import SynthesisPrepareForm from '@/components/accompaniment/SynthesisPrepareForm.vue';
+import LinkedDirectRequests from '@/components/collaboration/LinkedDirectRequests.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import type { LinkedDirectRequest } from '@/lib/collaborationRequests';
 import type { Continuity } from '@/lib/continuity';
 import type { ObservationOptions, StudentGoal } from '@/lib/studentGoals';
 import type { NotebookSummary } from '@/lib/studentNotebook';
@@ -107,6 +109,8 @@ export type Props = {
     pedagogicalProfile?: PedagogicalProfile | null;
     /** A caderneta pedagógica (§10.22): os registos mais recentes que quem acompanha lê. */
     studentNotebook?: NotebookSummary | null;
+    /** Os pedidos a colegas feitos a partir deste aluno (0.260.0): só para quem os fez. */
+    directCollaborationRequests?: LinkedDirectRequest[];
 };
 
 defineProps<Props>();
@@ -137,6 +141,8 @@ function date(value: string): string {
         </PageHeader>
 
         <AccompanimentTabs current="students" :area="area" />
+
+        <LinkedDirectRequests v-if="directCollaborationRequests" :requests="directCollaborationRequests" />
 
         <!--
             Secções recolhíveis (<details>): no telemóvel a ficha abre pela

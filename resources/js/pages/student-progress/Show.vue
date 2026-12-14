@@ -29,6 +29,7 @@ import StudentQuickView from '@/components/accompaniment/StudentQuickView.vue';
 import AiReadingPanel from '@/components/ai/AiReadingPanel.vue';
 import type { AiReadingSection } from '@/components/ai/AiReadingPanel.vue';
 import AiTextPrivacyNotice from '@/components/ai/AiTextPrivacyNotice.vue';
+import LinkedDirectRequests from '@/components/collaboration/LinkedDirectRequests.vue';
 import Heading from '@/components/Heading.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import YearReadingSection from '@/components/student-progress/YearReading.vue';
@@ -43,6 +44,7 @@ import {
     percentAxis,
 } from '@/lib/chartTheme';
 import type { TooltipContent } from '@/lib/chartTheme';
+import type { LinkedDirectRequest } from '@/lib/collaborationRequests';
 import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
 import { formatLessonNumber } from '@/lib/lessons';
 import { isOtherCriteria } from '@/lib/selfAssessmentReading';
@@ -379,6 +381,8 @@ const props = defineProps<{
      * sem ser observador; ausente nos outros casos.
      */
     collaborationRequestHref?: string;
+    /** Os pedidos a colegas feitos a partir deste aluno (0.260.0): só para quem os fez. */
+    directCollaborationRequests?: LinkedDirectRequest[];
     instrumentComments?: { instrument_title: string; applied_on: string; body: string; url: string }[];
     records: { total: number; kinds: { value: string; label: string; count: number }[]; rows: RecordRow[] };
     interventions: { total: number; individual: number; needing_review: number; rows: InterventionRow[] };
@@ -1042,6 +1046,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                 >Pedir colaboração sobre este aluno</Link
             >
         </p>
+        <LinkedDirectRequests v-if="directCollaborationRequests" :requests="directCollaborationRequests" />
 
         <StudentQuickView
             v-if="accompanimentQuickView"
