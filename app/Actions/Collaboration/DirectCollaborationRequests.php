@@ -134,6 +134,9 @@ class DirectCollaborationRequests
         });
     }
 
+    /**
+     * @param  array{on: string, starts_at: string|null, ends_at: string|null}|null  $moment  só em `change_moment`; nulo retira-o
+     */
     public function apply(
         DirectCollaborationRequest $request,
         User $actor,
@@ -142,10 +145,11 @@ class DirectCollaborationRequests
         ?CarbonInterface $dueOn = null,
         ?string $studentLabel = null,
         ?CarbonInterface $completedOn = null,
+        ?array $moment = null,
     ): DirectCollaborationRequest {
         $note = self::clean($note);
 
-        if (in_array($action, [Internal::CHANGE_DUE, DirectCollaborationAccess::CHANGE_STUDENT], true)) {
+        if (in_array($action, [Internal::CHANGE_DUE, Internal::CHANGE_MOMENT, DirectCollaborationAccess::CHANGE_STUDENT], true)) {
             $note = null;
         }
 
@@ -159,7 +163,7 @@ class DirectCollaborationRequests
             }]);
         }
 
-        return DB::transaction(function () use ($request, $actor, $action, $note, $dueOn, $studentLabel, $completedOn): DirectCollaborationRequest {
+        return DB::transaction(function () use ($request, $actor, $action, $note, $dueOn, $studentLabel, $completedOn, $moment): DirectCollaborationRequest {
             /** @var DirectCollaborationRequest $locked */
             $locked = DirectCollaborationRequest::query()->whereKey($request->getKey())->lockForUpdate()->firstOrFail();
 
@@ -188,6 +192,25 @@ class DirectCollaborationRequests
 
                 $changes['due_on'] = $new;
                 $note = TransitionCollaborationRequest::dueChangeNote($previous, $new);
+            }
+
+            if ($action === Internal::CHANGE_MOMENT) {
+                $previous = $locked->moment();
+
+                if ($previous === $moment) {
+                    throw ValidationException::withMessages(['moment_on' => (string) ($moment === null
+                        ? __('Este pedido já não tem momento.')
+                        : __('O momento indicado é o que o pedido já tem.'))]);
+                }
+
+                if ($moment !== null && $moment['on'] < $today) {
+                    throw ValidationException::withMessages(['moment_on' => (string) __('O momento não pode ser anterior a hoje.')]);
+                }
+
+                $changes['moment_on'] = $moment['on'] ?? null;
+                $changes['moment_starts_at'] = $moment['starts_at'] ?? null;
+                $changes['moment_ends_at'] = $moment['ends_at'] ?? null;
+                $note = TransitionCollaborationRequest::momentChangeNote($previous, $moment);
             }
 
             if ($action === DirectCollaborationAccess::CHANGE_STUDENT) {
@@ -231,8 +254,9 @@ class DirectCollaborationRequests
                 'action' => $action,
                 'from' => $from->value,
                 'to' => $to->value,
-                'has_note' => ! in_array($action, [Internal::CHANGE_DUE, DirectCollaborationAccess::CHANGE_STUDENT], true) && $note !== null,
+                'has_note' => ! in_array($action, [Internal::CHANGE_DUE, Internal::CHANGE_MOMENT, DirectCollaborationAccess::CHANGE_STUDENT], true) && $note !== null,
                 ...($action === Internal::CHANGE_DUE ? ['has_due_on' => $locked->due_on !== null] : []),
+                ...($action === Internal::CHANGE_MOMENT ? ['has_moment' => $locked->moment_on !== null, 'has_moment_hours' => $locked->moment_starts_at !== null] : []),
                 ...($action === DirectCollaborationAccess::CHANGE_STUDENT ? ['has_student' => $locked->student_label !== null] : []),
             ]);
 
@@ -260,6 +284,7 @@ class DirectCollaborationRequests
             Internal::FOLLOW_UP => [$from, CollaborationRequestEventType::FollowUp],
             Internal::CANCEL_COMMITMENT => [CollaborationRequestStatus::Unavailable, CollaborationRequestEventType::CommitmentCancelled],
             Internal::CHANGE_DUE => [$from, CollaborationRequestEventType::DueChanged],
+            Internal::CHANGE_MOMENT => [$from, CollaborationRequestEventType::MomentChanged],
             DirectCollaborationAccess::CHANGE_STUDENT => [$from, CollaborationRequestEventType::StudentChanged],
             default => throw new \InvalidArgumentException("Ação desconhecida: {$action}"),
         };

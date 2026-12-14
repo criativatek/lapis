@@ -3,7 +3,7 @@ import type { PendingVisit } from '@inertiajs/core';
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { CalendarClock, CheckCircle2, ChevronDown, FileText, Pencil, Trash2 } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import LinkedDirectRequests from '@/components/collaboration/LinkedDirectRequests.vue';
+import MeasureCollaboration from '@/components/collaboration/MeasureCollaboration.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import MeasureReferenceLine from '@/components/interventions/MeasureReferenceLine.vue';
@@ -176,8 +176,11 @@ const props = defineProps<{
     /** Nulo no modo «acompanhamento» (`anchor`): a medida não tem turma. */
     schoolClass: { ulid: string; label: string; subject: string } | null;
     anchor?: Anchor | null;
-    /** Os pedidos a colegas feitos a partir de cada medida (0.260.0), por ulid: só para quem os fez. */
-    directCollaborationRequests?: Record<string, LinkedDirectRequest[]>;
+    /**
+     * «Pedir colaboração» a partir de cada medida (0.262.0), por ulid: os alunos de quem se pode pedir
+     * e o estado dos pedidos de quem vê, internos e diretos. Só as medidas com algo a mostrar.
+     */
+    measureCollaboration?: Record<string, { students: { name: string; href: string }[]; requests: LinkedDirectRequest[] }>;
     /**
      * «Medidas do acompanhamento do aluno» que se aplicam a esta turma — só leitura,
      * e só o que serve à turma (StudentReadingTable::ANCHORED_MEASURES).
@@ -2158,7 +2161,12 @@ function clearFilters(): void {
                     >
                 </div>
 
-                <LinkedDirectRequests v-if="props.directCollaborationRequests?.[intervention.ulid]" :requests="props.directCollaborationRequests[intervention.ulid]" />
+                <MeasureCollaboration
+                    v-if="props.measureCollaboration?.[intervention.ulid]"
+                    :students="props.measureCollaboration[intervention.ulid].students"
+                    :requests="props.measureCollaboration[intervention.ulid].requests"
+                    :group="intervention.target_type === 'group'"
+                />
 
                 <div class="border-t border-border pt-3">
                     <!-- A pequena narrativa temporal: começou, foi acompanhada,

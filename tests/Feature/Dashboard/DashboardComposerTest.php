@@ -3,6 +3,9 @@
 namespace Tests\Feature\Dashboard;
 
 use App\Models\AcademicYear;
+use App\Models\CollaborationRelationship;
+use App\Models\CollaborationRequestStatus;
+use App\Models\DirectCollaborationRequest;
 use App\Models\InstrumentStatus;
 use App\Models\Lesson;
 use App\Models\SchoolClass;
@@ -122,6 +125,33 @@ class DashboardComposerTest extends TestCase
 
     #[Test]
     public function the_dashboard_stays_inside_its_query_budget_with_eight_classes(): void
+    {
+        $this->assertQueryBudget();
+    }
+
+    /** A colaboração entre contas ligada (como em produção) cabe no MESMO orçamento, com compromissos na semana. */
+    #[Test]
+    public function the_dashboard_stays_inside_the_same_budget_with_the_personal_collaboration_on(): void
+    {
+        config(['lapis.personal_collaboration_enabled' => true]);
+
+        $colleague = User::factory()->create();
+        $pair = [min($this->teacher->id, $colleague->id), max($this->teacher->id, $colleague->id)];
+        $relationship = new CollaborationRelationship;
+        $relationship->forceFill(['user_one_id' => $pair[0], 'user_two_id' => $pair[1], 'active_key' => CollaborationRelationship::keyFor(...$pair), 'started_at' => now()])->save();
+
+        foreach (['2026-10-27', '2026-10-28', '2026-10-30'] as $day) {
+            (new DirectCollaborationRequest)->forceFill([
+                'relationship_id' => $relationship->id, 'requester_id' => $colleague->id, 'recipient_id' => $this->teacher->id,
+                'kind' => 'support', 'purpose' => 'x', 'moment_on' => $day, 'status' => CollaborationRequestStatus::Accepted, 'status_changed_at' => now(),
+            ])->save();
+        }
+
+        $this->assertStringContainsString('/colaboracao/diretos/', (string) json_encode($this->compose(), JSON_UNESCAPED_SLASHES));
+        $this->assertQueryBudget();
+    }
+
+    private function assertQueryBudget(): void
     {
         $classes = [$this->schoolClass];
 

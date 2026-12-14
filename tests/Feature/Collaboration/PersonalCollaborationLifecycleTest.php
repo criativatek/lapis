@@ -239,15 +239,19 @@ class PersonalCollaborationLifecycleTest extends TestCase
         // como num rollback real: o SQLite não recusa o DROP; o MySQL recusa.
         $later = require base_path('database/migrations/2027_01_30_000100_link_direct_collaboration_requests_to_contexts.php');
 
+        $latest = require base_path('database/migrations/2027_02_01_000100_allow_moment_changed_on_direct_collaboration_events.php');
+
         $migration->up();
         $this->assertTrue(Schema::hasTable('direct_collaboration_requests'));
 
+        $latest->down();
         $later->down();
         $migration->down();
         $this->assertFalse(Schema::hasTable('collaboration_invitations'));
         $migration->up();
         $migration->up();
         $later->up();
+        $latest->up();
         $this->assertTrue(Schema::hasTable('collaboration_invitations'));
         $this->assertTrue(Schema::hasTable('direct_collaboration_request_links'));
         foreach (['personal_collaboration_settings', 'collaboration_invitations', 'collaboration_relationships', 'collaboration_blocks', 'direct_collaboration_requests', 'direct_collaboration_request_events'] as $table) {

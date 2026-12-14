@@ -21,6 +21,7 @@ use App\Models\SchoolClass;
 use App\Models\SupportRequest;
 use App\Models\User;
 use App\Services\Collaboration\DirectCollaborationReader;
+use App\Support\Accompaniment\CollaborationMoment;
 use App\Support\Collaboration\DirectCollaborationAccess;
 use App\Support\Collaboration\PersonalCollaboration;
 use App\Support\Tenancy\CurrentOrganization;
@@ -293,12 +294,22 @@ class PersonalCollaborationController extends Controller
             'observations' => ['nullable', 'string', 'max:2000'],
             'strategies_tried' => ['nullable', 'string', 'max:2000'],
             'due_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:'.CarbonImmutable::now('Europe/Lisbon')->toDateString()],
+            ...CollaborationMoment::rules(CarbonImmutable::now('Europe/Lisbon')->toDateString()),
         ], [
+            ...CollaborationMoment::messages(),
             'purpose.required' => __('Escreva a finalidade do pedido.'),
             'due_on.after_or_equal' => __('O prazo não pode ser anterior a hoje.'),
         ]);
 
-        $created = $requests->create($user, $relationship, $validated);
+        $created = $requests->create($user, $relationship, [
+            'kind' => (string) $validated['kind'],
+            'student_label' => $validated['student_label'] ?? null,
+            'purpose' => (string) $validated['purpose'],
+            'observations' => $validated['observations'] ?? null,
+            'strategies_tried' => $validated['strategies_tried'] ?? null,
+            'due_on' => $validated['due_on'] ?? null,
+            'moment' => CollaborationMoment::from($validated),
+        ]);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => (string) __('Pedido enviado.')]);
 
@@ -331,7 +342,8 @@ class PersonalCollaborationController extends Controller
             'due_on' => ['nullable', 'date_format:Y-m-d'],
             'student_label' => ['nullable', 'string', 'max:'.DirectCollaborationRequests::STUDENT_LABEL_MAX],
             'completed_on' => ['nullable', 'date_format:Y-m-d'],
-        ]);
+            ...CollaborationMoment::rules(null),
+        ], CollaborationMoment::messages());
 
         if (! $this->access->may($user, $model, $validated['action'])) {
             abort(403, __('Este pedido não permite essa ação agora.'));
@@ -345,6 +357,7 @@ class PersonalCollaborationController extends Controller
             dueOn: isset($validated['due_on']) ? CarbonImmutable::createFromFormat('!Y-m-d', $validated['due_on']) ?: null : null,
             studentLabel: $validated['student_label'] ?? null,
             completedOn: isset($validated['completed_on']) ? CarbonImmutable::createFromFormat('!Y-m-d', $validated['completed_on']) ?: null : null,
+            moment: CollaborationMoment::from($validated),
         );
 
         Inertia::flash('toast', ['type' => 'success', 'message' => (string) __('Pedido atualizado.')]);

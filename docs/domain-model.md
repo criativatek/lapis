@@ -2547,7 +2547,11 @@ email sai, e as tabelas existem vazias.
   medidas do acompanhamento) e na página do pedido. O envelope ganhou o **momento** (`moment_on`,
   `moment_starts_at`, `moment_ends_at`, CHECK em MySQL): o compromisso de quem assumiu e os pedidos abertos de quem
   pede entram no calendário e no Painel (informação derivada, só na conta pessoal), e o **aviso de horário** é só
-  do destinatário, do seu horário. Migração aditiva `2027_01_30_000100_link_direct_collaboration_requests_to_contexts`
+  do destinatário, do seu horário. Desde a 0.262.0, quem pede altera ou retira o momento enquanto o pedido está
+  aberto (`change_moment`, evento `moment_changed`; CHECK alargado em
+  `2027_02_01_000100_allow_moment_changed_on_direct_collaboration_events`), e as medidas **da turma** também têm «Pedir
+  colaboração» e o estado dos pedidos de quem vê (`MeasureCollaboration`): sempre sobre um aluno, nunca a partir de
+  uma medida para toda a turma. Migração aditiva `2027_01_30_000100_link_direct_collaboration_requests_to_contexts`
   (não escreve em dados existentes; a reversão recusa-se com dados). Exportação **v49**: o momento viaja; a ligação
   local não.
 

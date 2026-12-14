@@ -53,10 +53,11 @@ final class DirectCollaborationOrigins
     }
 
     /**
-     * Por id de medida: os pedidos diretos que quem lê fez a partir de cada uma.
+     * Por id de medida: os pedidos diretos que quem lê fez a partir de cada uma, com o aluno de cada
+     * pedido (uma medida de grupo tem vários). `student_id` é para quem chama decidir, no servidor.
      *
      * @param  list<int>  $interventionIds
-     * @return array<int, list<array{href: string, kind_label: string, status_label: string, phase: string, counterpart: string}>>
+     * @return array<int, list<array{href: string, kind_label: string, status_label: string, phase: string, counterpart: string, student: string, student_id: int}>>
      */
     public function forInterventions(User $user, array $interventionIds): array
     {
@@ -64,10 +65,16 @@ final class DirectCollaborationOrigins
             return [];
         }
 
-        return array_map(
-            fn (Collection $links): array => $this->rows($links),
-            $this->links($user)->whereIn('intervention_id', $interventionIds)->get()->groupBy('intervention_id')->all(),
-        );
+        $byMeasure = [];
+
+        foreach ($this->links($user)->whereIn('intervention_id', $interventionIds)->with('student.identity')->get() as $link) {
+            $byMeasure[(int) $link->intervention_id][] = $this->row($link) + [
+                'student' => $link->student->identificationLabel(),
+                'student_id' => (int) $link->student_id,
+            ];
+        }
+
+        return $byMeasure;
     }
 
     /**
@@ -141,12 +148,20 @@ final class DirectCollaborationOrigins
      */
     private function rows(Collection $links): array
     {
-        return array_values($links->map(fn (DirectCollaborationRequestLink $link): array => [
+        return array_values($links->map(fn (DirectCollaborationRequestLink $link): array => $this->row($link))->all());
+    }
+
+    /**
+     * @return array{href: string, kind_label: string, status_label: string, phase: string, counterpart: string}
+     */
+    private function row(DirectCollaborationRequestLink $link): array
+    {
+        return [
             'href' => route('personal-collaboration.requests.show', $link->request->ulid),
             'kind_label' => $link->request->kind->label(),
             'status_label' => $link->request->status->label(),
             'phase' => $link->request->status->phase(),
             'counterpart' => $link->request->recipient->name,
-        ])->all());
+        ];
     }
 }

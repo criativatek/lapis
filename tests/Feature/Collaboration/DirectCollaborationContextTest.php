@@ -302,7 +302,7 @@ class DirectCollaborationContextTest extends TestCase
 
         // E o estado aparece na medida e na ficha do aluno acompanhado.
         $measures = $this->props($this->pro, "/acompanhamento/alunos/{$this->student->ulid}/medidas");
-        $this->assertSame('Colega Pro Fictícia', $measures['directCollaborationRequests'][$measure->ulid][0]['counterpart']);
+        $this->assertSame('Colega Pro Fictícia', $measures['measureCollaboration'][$measure->ulid]['requests'][0]['counterpart']);
         $sheet = $this->props($this->pro, "/acompanhamento/alunos/{$this->student->ulid}");
         $this->assertSame(CollaborationRequestStatus::Sent->label(), $sheet['directCollaborationRequests'][0]['status_label']);
     }
@@ -514,6 +514,62 @@ class DirectCollaborationContextTest extends TestCase
             $this->assertStringNotContainsString('/colaboracao/diretos/', $json, $uri);
             $this->flushSession();
         }
+    }
+
+    // ------------------------------------------------------------ o momento depois de enviado (0.262.0)
+
+    #[Test]
+    public function the_requester_changes_and_removes_the_moment_of_an_open_direct_request(): void
+    {
+        $theirs = $this->personal($this->colleague);
+        $theirClass = $this->makeClass($theirs, '9.º C-COLEGA', [$this->colleague->id => 'owner']);
+        $this->lessonSlot($theirs, $theirClass, 4, '09:00', '09:50');
+
+        $request = $this->send(self::MOMENT);
+        $this->gesture($this->colleague, $request, 'accept')->assertRedirect();
+        $uri = "/colaboracao/diretos/{$request->ulid}";
+
+        $this->assertContains('change_moment', $this->props($this->pro, $uri)['request']['actions']);
+        $this->assertNotContains('change_moment', $this->props($this->colleague, $uri)['request']['actions']);
+        $this->gesture($this->colleague, $request, 'change_moment', ['moment_on' => '2026-10-23'])->assertForbidden();
+
+        $this->gesture($this->pro, $request, 'change_moment', self::MOMENT)->assertSessionHasErrors('moment_on');
+        $this->gesture($this->pro, $request, 'change_moment', ['moment_on' => '2026-10-14'])->assertSessionHasErrors('moment_on');
+        $this->gesture($this->pro, $request, 'change_moment', ['moment_on' => '2026-10-22', 'moment_starts_at' => '09:30'])->assertSessionHasErrors('moment_ends_at');
+
+        $this->gesture($this->pro, $request, 'change_moment', ['moment_on' => '2026-10-22', 'moment_starts_at' => '09:30', 'moment_ends_at' => '10:00', 'note' => 'TEXTO-IGNORADO'])
+            ->assertSessionHasNoErrors()->assertRedirect();
+
+        // O calendário e o aviso do destinatário acompanham: são derivados.
+        $this->assertSame([], $this->calendarDay($this->colleague, '2026-10-20'));
+        $this->assertCount(1, $this->calendarDay($this->colleague, '2026-10-22'));
+        $this->assertSame(['Aula 9.º C-COLEGA'], array_column($this->props($this->colleague, $uri)['request']['schedule_notice']['items'], 'label'));
+
+        $this->gesture($this->pro, $request, 'change_moment')->assertSessionHasNoErrors()->assertRedirect();
+        $this->assertNull($request->refresh()->moment());
+        $this->assertSame(CollaborationRequestStatus::Accepted, $request->status, 'O estado não muda.');
+        $this->assertSame([], $this->calendarDay($this->colleague, '2026-10-22'));
+
+        $this->assertSame(
+            ['Momento alterado de 20/10/2026, 10:00–11:00 para 22/10/2026, 09:30–10:00.', 'Momento retirado (era 22/10/2026, 09:30–10:00).'],
+            $request->events()->where('type', 'moment_changed')->orderBy('id')->get()->pluck('note')->all(),
+        );
+
+        $this->gesture($this->pro, $request, 'withdraw')->assertRedirect();
+        $this->gesture($this->pro, $request, 'change_moment', ['moment_on' => '2026-10-23'])->assertForbidden();
+    }
+
+    #[Test]
+    public function the_request_to_a_colleague_without_a_student_takes_a_moment_too(): void
+    {
+        $this->asPersonal($this->pro)->post('/colaboracao/diretos', ['relationship' => $this->relationship->ulid, 'kind' => 'consultation', 'purpose' => 'x', 'moment_starts_at' => '10:00', 'moment_ends_at' => '11:00'])
+            ->assertSessionHasErrors('moment_on');
+
+        $request = $this->directRequest($this->pro, $this->relationship, self::MOMENT);
+
+        $this->assertSame(['on' => '2026-10-20', 'starts_at' => '10:00', 'ends_at' => '11:00'], $request->moment());
+        $this->assertNull($request->student_label);
+        $this->assertSame(0, $this->links(), 'Sem aluno, não há ligação local.');
     }
 
     // ------------------------------------------------------------ migração e exportação

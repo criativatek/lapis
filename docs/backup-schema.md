@@ -1259,7 +1259,7 @@ relação e endereços de email nunca viajam):
 | `moment_on` / `moment_starts_at` / `moment_ends_at` | `Y-m-d` e `HH:MM`, ou `null` | **v49** — o momento (as horas vão as duas, só com o dia); ausentes num backup v≤48 |
 | `status` | código | `sent`, `accepted`, `unavailable`, `alternative_proposed`, `answered`, `completed`, `withdrawn` |
 | `status_changed_at` / `created_at` | ISO 8601 | |
-| `events[]` | lista | `type` (os dos pedidos internos, mais `student_changed`), `from_status`, `to_status`, `by` (`self`, `counterpart` ou `null`), `note` (em claro) e `occurred_at` |
+| `events[]` | lista | `type` (os dos pedidos internos, mais `student_changed`; `moment_changed` desde a 0.262.0, sem subir a versão: a coleção nunca se restaura), `from_status`, `to_status`, `by` (`self`, `counterpart` ou `null`), `note` (em claro) e `occurred_at` |
 
 **A ligação local não viaja (v49).** Desde a 0.260.0 quem pede a partir de um aluno, de uma medida ou de um
 elemento de avaliação guarda, na sua organização, a ligação do pedido a esse contexto

@@ -209,4 +209,19 @@ describe('collaboration/DirectRequestForm', () => {
         ).toBe(NOTICE);
         expect(form.find('input[type="checkbox"]').exists()).toBe(false);
     });
+
+    it('takes an optional moment, shows it in the preview and drops hours without a day', async () => {
+        const wrapper = mount(DirectRequestForm, { props: props() });
+        const form = mocks.forms[mocks.forms.length - 1];
+
+        await wrapper.get('[data-testid="request-moment-starts"]').setValue('10:00');
+        await wrapper.get('[data-testid="request-moment-ends"]').setValue('10:50');
+        await wrapper.get('[data-testid="direct-request-form"]').trigger('submit');
+        expect(form.transformed).toMatchObject({ moment_on: null, moment_starts_at: null, moment_ends_at: null });
+
+        await wrapper.get('[data-testid="request-moment-on"]').setValue('2026-10-20');
+        expect(wrapper.get('[data-testid="preview-moment"]').text()).toBe('20/10/2026, 10:00–10:50');
+        await wrapper.get('[data-testid="direct-request-form"]').trigger('submit');
+        expect(form.transformed).toMatchObject({ moment_on: '2026-10-20', moment_starts_at: '10:00', moment_ends_at: '10:50' });
+    });
 });
