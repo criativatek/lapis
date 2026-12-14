@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Support\Entitlements\AccessState;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Privacy\BlindIndex;
+use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -41,7 +42,10 @@ final class PersonalCollaboration
      */
     public const DATA_NOTICE = 'Comunique apenas os dados necessários, a profissionais autorizados a intervir no percurso do aluno, e de acordo com as regras e instruções da sua escola.';
 
-    public function __construct(private readonly Entitlements $entitlements) {}
+    public function __construct(
+        private readonly Entitlements $entitlements,
+        private readonly CurrentOrganization $currentOrganization,
+    ) {}
 
     public static function enabled(): bool
     {
@@ -68,6 +72,16 @@ final class PersonalCollaboration
 
     public function personalOrganization(User $user): ?Organization
     {
+        // A trabalhar na própria conta pessoal, é a organização já resolvida: nenhuma consulta (o
+        // Painel tem orçamento).
+        if ($this->currentOrganization->isResolved()) {
+            $current = $this->currentOrganization->get();
+
+            if ($current->isPersonal() && (int) $current->owner_id === (int) $user->getKey()) {
+                return $current;
+            }
+        }
+
         return $user->personalOrganization();
     }
 

@@ -6,6 +6,7 @@ import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue'
 import CollaborationRequestNotice from '@/components/accompaniment/CollaborationRequestNotice.vue';
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
 import DirectRequestPreview from '@/components/collaboration/DirectRequestPreview.vue';
+import MomentFields from '@/components/collaboration/MomentFields.vue';
 import PersonalCollaborationDataNotice from '@/components/collaboration/PersonalCollaborationDataNotice.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -13,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
+import { momentSentence, shortDate } from '@/lib/collaborationRequests';
 
 /**
  * Pedir colaboração sobre um aluno (E14). Rápido no telemóvel: o tipo, a quem, a
@@ -105,12 +107,6 @@ const form = useForm({
     instrument_ulid: props.defaults.instrument_ulid ?? '',
 });
 
-function shortDate(value: string): string {
-    const [year, month, day] = value.split('-');
-
-    return `${day}/${month}/${year}`;
-}
-
 /** Quem receberá um pedido à «responsabilidade competente», com a escolha feita. */
 const reached = computed(() =>
     props.holders.filter((holder) => form.recipient_responsibility === '' || holder.responsibilities.includes(form.recipient_responsibility)),
@@ -126,15 +122,7 @@ const kindLabel = computed(() => props.kinds.find((kind) => kind.value === form.
 const submitLabel = computed(() => (form.recipient_type === 'external' ? 'Preparar pedido' : 'Enviar pedido'));
 
 /** O momento tal como o colega o vai ler (a mesma frase do servidor). */
-const momentLabel = computed(() => {
-    if (form.moment_on === '') {
-        return null;
-    }
-
-    const day = shortDate(form.moment_on);
-
-    return form.moment_starts_at !== '' && form.moment_ends_at !== '' ? `${day}, ${form.moment_starts_at}–${form.moment_ends_at}` : day;
-});
+const momentLabel = computed(() => momentSentence(form.moment_on, form.moment_starts_at, form.moment_ends_at));
 
 /** Muda para a instituição em comum e abre o pedido interno (a preferência institucional). */
 function institutional(ulid: string): void {
@@ -362,25 +350,13 @@ useUnsavedForm(form, { label: 'Pedido de colaboração', submit });
                         <input id="request-due" v-model="form.due_on" type="date" :min="today" class="h-11 w-48 rounded-md border border-border bg-transparent px-3 text-sm" />
                         <InputError :message="form.errors.due_on" />
                     </div>
-                    <fieldset class="grid gap-2" data-testid="request-moment">
-                        <legend class="text-sm font-medium">Momento</legend>
-                        <div class="flex flex-wrap items-end gap-2">
-                            <div class="grid gap-1">
-                                <label for="request-moment-on" class="text-xs text-muted-foreground">Dia</label>
-                                <input id="request-moment-on" v-model="form.moment_on" type="date" :min="today" class="h-11 w-44 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="request-moment-on" />
-                            </div>
-                            <div class="grid gap-1">
-                                <label for="request-moment-starts" class="text-xs text-muted-foreground">Das (opcional)</label>
-                                <input id="request-moment-starts" v-model="form.moment_starts_at" type="time" class="h-11 w-32 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="request-moment-starts" />
-                            </div>
-                            <div class="grid gap-1">
-                                <label for="request-moment-ends" class="text-xs text-muted-foreground">Às</label>
-                                <input id="request-moment-ends" v-model="form.moment_ends_at" type="time" class="h-11 w-32 rounded-md border border-border bg-transparent px-3 text-sm" data-testid="request-moment-ends" />
-                            </div>
-                        </div>
-                        <p class="text-xs text-muted-foreground">Quando a colaboração deve acontecer (por exemplo, a aula do elemento de avaliação). Quem recebe vê, só para si, se tem aula ou apoio nesse momento; você não vê o horário de quem recebe.</p>
-                        <InputError :message="form.errors.moment_on ?? form.errors.moment_starts_at ?? form.errors.moment_ends_at" />
-                    </fieldset>
+                    <MomentFields
+                        v-model:on="form.moment_on"
+                        v-model:starts-at="form.moment_starts_at"
+                        v-model:ends-at="form.moment_ends_at"
+                        :today="today"
+                        :error="form.errors.moment_on ?? form.errors.moment_starts_at ?? form.errors.moment_ends_at"
+                    />
                 </div>
             </details>
 

@@ -29,11 +29,11 @@ withDefaults(
                 >
                     <span class="rounded-full border px-2 py-0.5 text-xs font-medium" :class="PHASES[request.phase].tone">{{ PHASES[request.phase].label }}</span>
                     <span>{{ request.kind_label }}</span>
-                    <span class="text-xs text-muted-foreground">{{ request.status_label }} · {{ request.counterpart }}</span>
+                    <span class="text-xs text-muted-foreground">{{ request.status_label }} · {{ request.counterpart }}<template v-if="request.student"> · sobre {{ request.student }}</template></span>
                     <span class="text-primary underline underline-offset-4">Ver pedido</span>
                 </Link>
             </li>
         </ul>
-        <p class="text-xs text-muted-foreground">Só você vê esta ligação; o colega lê apenas o que escreveu no pedido.</p>
+        <p class="text-xs text-muted-foreground">Só você vê esta ligação; quem recebe lê apenas o que escreveu no pedido.</p>
     </section>
 </template>

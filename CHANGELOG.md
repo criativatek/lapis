@@ -25,6 +25,27 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.262.0] — 2026-12-14
+
+> **Pedir colaboração a partir das medidas da turma**, e o momento dos pedidos a colegas. Migração
+> `2027_02_01_000100_allow_moment_changed_on_direct_collaboration_events`: só alarga a lista de eventos aceites na
+> base de dados; não escreve em dados existentes. O esquema de exportação mantém-se (v49).
+
+### Acrescentado
+
+- **Estratégias e Medidas da turma:** «Pedir colaboração» em cada medida aberta de um aluno; numa medida de grupo,
+  escolhe-se de que participante. O formulário abre com a turma e a medida, para os destinatários de sempre (colega,
+  externo ou institucional). Uma medida para toda a turma não tem pedido.
+- **Estado dos pedidos na medida:** quem pediu vê, em cada medida da turma ou do acompanhamento, o estado dos pedidos
+  que fez a partir dela — internos, externos e a colegas —, com o aluno a que dizem respeito.
+- **Pedidos a colegas:** quem pediu pode alterar ou retirar o momento enquanto o pedido está aberto, como nos pedidos
+  internos; fica no histórico, e o calendário e o aviso de horário do colega acompanham.
+- **Pedido a um colega sem aluno:** o formulário tem também o momento, opcional.
+
+### Alterado
+
+- O Painel mantém o mesmo limite de consultas com a colaboração entre contas ligada.
+
 ## [0.261.0] — 2026-12-14
 
 > **Consolidação: erros em português, substituições mais claras e eliminação de conta sem erro.** Sem migrações; o

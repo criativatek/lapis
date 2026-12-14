@@ -141,6 +141,8 @@ export type DirectRequestOrigin = {
  * «Evolução do aluno», a medida. Só o tipo, o estado, a fase, o colega e a ligação.
  */
 export type LinkedDirectRequest = {
+    /** Nos pedidos de uma medida (0.262.0): o aluno do pedido — uma medida de grupo tem vários. */
+    student?: string;
     href: string;
     kind_label: string;
     status_label: string;
@@ -200,6 +202,15 @@ export function scheduleNoticeText(notice: RequestScheduleNotice): string {
     const parts = notice.items.map((item) => `${item.label} (${item.starts_at}–${item.ends_at})`).join('; ');
 
     return `${notice.hours ? 'A essa hora tem' : 'Nesse dia tem'}: ${parts}.`;
+}
+
+/** O momento como as duas partes o leem: «20/10/2026, 10:00–10:50», ou só o dia; nulo sem dia. */
+export function momentSentence(on: string, startsAt: string, endsAt: string): string | null {
+    if (on === '') {
+        return null;
+    }
+
+    return startsAt !== '' && endsAt !== '' ? `${shortDate(on)}, ${startsAt}–${endsAt}` : shortDate(on);
 }
 
 export function shortDate(value: string): string {

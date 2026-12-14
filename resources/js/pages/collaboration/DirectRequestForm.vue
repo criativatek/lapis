@@ -6,6 +6,7 @@ import CollaborationRequestNotice from '@/components/accompaniment/Collaboration
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
 import CollaborationSections from '@/components/collaboration/CollaborationSections.vue';
 import DirectRequestPreview from '@/components/collaboration/DirectRequestPreview.vue';
+import MomentFields from '@/components/collaboration/MomentFields.vue';
 import PersonalCollaborationDataNotice from '@/components/collaboration/PersonalCollaborationDataNotice.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -13,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
+import { momentSentence } from '@/lib/collaborationRequests';
 
 /**
  * Um PEDIDO DIRETO a um colega com quem tem uma relação de colaboração (conta pessoal; docs/
@@ -67,6 +69,9 @@ const form = useForm({
     observations: '',
     strategies_tried: '',
     due_on: '',
+    moment_on: '',
+    moment_starts_at: '',
+    moment_ends_at: '',
 });
 
 const proposal = ref('');
@@ -102,6 +107,10 @@ function submit(): void {
         strategies_tried:
             data.strategies_tried === '' ? null : data.strategies_tried,
         due_on: data.due_on === '' ? null : data.due_on,
+        moment_on: data.moment_on === '' ? null : data.moment_on,
+        moment_starts_at:
+            data.moment_on === '' || data.moment_starts_at === '' ? null : data.moment_starts_at,
+        moment_ends_at: data.moment_on === '' || data.moment_ends_at === '' ? null : data.moment_ends_at,
     })).post('/colaboracao/diretos');
 }
 
@@ -344,13 +353,15 @@ useUnsavedForm(form, {
                 :open="
                     form.observations !== '' ||
                     form.strategies_tried !== '' ||
-                    form.due_on !== ''
+                    form.due_on !== '' ||
+                    form.moment_on !== ''
                 "
             >
                 <summary
                     class="flex min-h-11 cursor-pointer items-center justify-between px-3 text-sm font-medium"
                 >
-                    Mais (opcional): observações, estratégias já tentadas, prazo
+                    Mais (opcional): observações, estratégias já tentadas,
+                    prazo, momento
                     <ChevronDown
                         class="size-4 transition-transform group-open:rotate-180"
                         aria-hidden="true"
@@ -394,6 +405,17 @@ useUnsavedForm(form, {
                         />
                         <InputError :message="form.errors.due_on" />
                     </div>
+                    <MomentFields
+                        v-model:on="form.moment_on"
+                        v-model:starts-at="form.moment_starts_at"
+                        v-model:ends-at="form.moment_ends_at"
+                        :today="today"
+                        :error="
+                            form.errors.moment_on ??
+                            form.errors.moment_starts_at ??
+                            form.errors.moment_ends_at
+                        "
+                    />
                 </div>
             </details>
 
@@ -405,6 +427,13 @@ useUnsavedForm(form, {
                 :observations="form.observations"
                 :strategies-tried="form.strategies_tried"
                 :due-on="form.due_on"
+                :moment-label="
+                    momentSentence(
+                        form.moment_on,
+                        form.moment_starts_at,
+                        form.moment_ends_at,
+                    )
+                "
             />
 
             <PersonalCollaborationDataNotice :text="dataNotice" />

@@ -170,7 +170,7 @@ class TransitionCollaborationRequest
                 $changes['moment_on'] = $moment['on'] ?? null;
                 $changes['moment_starts_at'] = $moment['starts_at'] ?? null;
                 $changes['moment_ends_at'] = $moment['ends_at'] ?? null;
-                $note = $this->momentChangeNote($previous, $moment);
+                $note = self::momentChangeNote($previous, $moment);
             }
 
             if ($action === CollaborationRequestAccess::CHANGE_DUE) {
@@ -287,7 +287,7 @@ class TransitionCollaborationRequest
      * @param  array{on: string, starts_at: string|null, ends_at: string|null}|null  $previous
      * @param  array{on: string, starts_at: string|null, ends_at: string|null}|null  $new
      */
-    private function momentChangeNote(?array $previous, ?array $new): string
+    public static function momentChangeNote(?array $previous, ?array $new): string
     {
         return (string) match (true) {
             $previous === null => __('Momento definido: :new.', ['new' => self::momentLabel((array) $new)]),

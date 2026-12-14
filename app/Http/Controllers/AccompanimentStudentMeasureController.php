@@ -25,8 +25,8 @@ use App\Models\Student;
 use App\Models\Subject;
 use App\Models\User;
 use App\Rules\BelongsToCurrentOrganization;
+use App\Services\Accompaniment\MeasureCollaboration;
 use App\Services\Audit\AuditLog;
-use App\Services\Collaboration\DirectCollaborationOrigins;
 use App\Services\Reporting\ReportLibraryProvider;
 use App\Support\Accompaniment\StudentMeasureAccess;
 use App\Support\Interventions\CataloguePick;
@@ -175,10 +175,8 @@ class AccompanimentStudentMeasureController extends Controller
             'interventions' => $measures->map(fn (Intervention $intervention): array => $this->presentAnchored($intervention, $student, $user))->values()->all(),
             'bulkStatus' => [],
             'prefill' => null,
-            // Os pedidos DIRETOS a colegas feitos a partir de cada medida (0.260.0; a ligação
-            // local, só para quem pediu e só com a chave ligada), por ulid da medida. Ausente
-            // quando não há nenhum.
-            ...$this->directRequests($measures, $user),
+            // O estado dos pedidos que quem lê fez a partir de cada medida — internos e diretos.
+            'measureCollaboration' => (object) app(MeasureCollaboration::class)->forMeasures($measures, $user),
             'backTo' => $fromTab ? [
                 'label' => __('Voltar a Medidas e adaptações'),
                 'href' => route('accompaniment.measures'),
@@ -187,24 +185,6 @@ class AccompanimentStudentMeasureController extends Controller
                 'href' => route('accompaniment.students.show', $student->ulid),
             ],
         ]);
-    }
-
-    /**
-     * @param  \Illuminate\Support\Collection<int, Intervention>  $measures
-     * @return array<string, mixed>
-     */
-    private function directRequests($measures, User $user): array
-    {
-        $byId = app(DirectCollaborationOrigins::class)->forInterventions($user, array_values($measures->map(fn (Intervention $measure): int => (int) $measure->getKey())->all()));
-        $byUlid = [];
-
-        foreach ($measures as $measure) {
-            if (isset($byId[(int) $measure->getKey()])) {
-                $byUlid[$measure->ulid] = $byId[(int) $measure->getKey()];
-            }
-        }
-
-        return $byUlid === [] ? [] : ['directCollaborationRequests' => $byUlid];
     }
 
     private function cameFromTheMeasuresTab(Request $request): bool

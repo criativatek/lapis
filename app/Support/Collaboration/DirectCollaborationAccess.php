@@ -36,7 +36,7 @@ final class DirectCollaborationAccess
     public const ACTIONS = [
         Internal::ACCEPT, Internal::UNAVAILABLE, Internal::PROPOSE_ALTERNATIVE, Internal::ANSWER, Internal::COMPLETE,
         Internal::ACCEPT_ALTERNATIVE, Internal::WITHDRAW, Internal::FOLLOW_UP, Internal::CANCEL_COMMITMENT,
-        Internal::CHANGE_DUE, self::CHANGE_STUDENT,
+        Internal::CHANGE_DUE, Internal::CHANGE_MOMENT, self::CHANGE_STUDENT,
     ];
 
     public function __construct(private readonly PersonalCollaboration $collaboration) {}
@@ -100,6 +100,7 @@ final class DirectCollaborationAccess
 
             if (! $status->isClosed()) {
                 $actions[] = Internal::CHANGE_DUE;
+                $actions[] = Internal::CHANGE_MOMENT;
                 $actions[] = self::CHANGE_STUDENT;
             }
 

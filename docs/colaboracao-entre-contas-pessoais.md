@@ -431,7 +431,7 @@ que lá se tem. Na lista «Colaboração» de uma conta pessoal Pro, o botão qu
 
 **Pontos de entrada** (todos já abriam o formulário com o contexto; todos recebem agora a opção «Colega» quando
 se aplica): a «Evolução do aluno» (a ficha do aluno da turma), a ficha do aluno acompanhado (EE/Inclusão), as
-medidas do acompanhamento (Estratégias e Medidas), o aviso de adaptações de um elemento de avaliação e a área
+medidas (Estratégias e Medidas: as do acompanhamento e, desde a 0.262.0, as da turma), o aviso de adaptações de um elemento de avaliação e a área
 «Colaboração» («Pedido sobre um aluno» → escolher o aluno). As permissões de cada um não mudaram.
 
 **O que o colega lê — composto do contexto e revisto antes de enviar.** A identificação mínima do aluno é
@@ -459,14 +459,21 @@ como antes: a contagem na entrada «Colaboração» e os avisos por email sem co
 estados nos contextos, nem o calendário, nem os pedidos diretos na lista «Colaboração» (que até à 0.260.0 lá
 apareciam, sem o texto). A regra está num só sítio, `PersonalCollaboration::participates`.
 
+**As medidas da turma (0.262.0).** Em «Estratégias e Medidas», uma medida aberta de um aluno tem «Pedir colaboração»,
+com a turma como contexto e a medida ligada; numa de grupo escolhe-se o aluno entre os participantes com inscrição
+ativa; uma medida para toda a turma não tem pedido (E14-8). Valem as regras de `CollaborationRequestAccess` e as três
+modalidades de destinatário. Cada medida mostra a quem pediu o estado dos seus pedidos — internos, externos e
+diretos —, com o aluno de cada um (`MeasureCollaboration`).
+
 **O momento e o aviso de horário.** O envelope ganhou o momento (o dia e, se indicado, o intervalo de horas;
 CHECK em MySQL), escrito por quem pede e lido pelas duas partes. Quem **recebe** vê, só para si, se tem aula ou
 apoio nesse momento — calculado do **seu** horário, na organização em que está a trabalhar; quem pede nunca o vê,
 e nenhum horário passa de uma conta para a outra. O compromisso de quem assumiu (aceite ou respondido) e os pedidos
 abertos de quem pede entram no calendário e no Painel como informação derivada, com as etiquetas de sempre
 («Colaboração: compromisso», «Momento de pedido», «Prazo de pedido») e sem aluno nem texto — só a trabalhar na
-conta pessoal, como a lista. O momento de um pedido direto não se altera depois de enviar (nos pedidos internos
-altera-se; aqui fica para uma decisão).
+conta pessoal, como a lista. Desde a 0.262.0, quem pede altera-o ou retira-o enquanto o pedido está aberto
+(`change_moment`), com o evento `moment_changed` e a frase fixa dos pedidos internos; o pedido a um colega sem aluno
+também o aceita ao criar.
 
 **Migração** `2027_01_30_000100_link_direct_collaboration_requests_to_contexts`: aditiva — três colunas nulas no
 envelope e uma tabela nova; **não escreve em dados existentes**; idempotente; a reversão recusa-se com momentos ou
@@ -475,9 +482,5 @@ não (como as ligações dos pedidos internos a uma medida ou a um elemento).
 
 **Por decidir** (propostas, não implementadas):
 
-- Alterar o momento de um pedido direto depois de enviado (como `change_moment` nos pedidos internos), com o evento
-  `moment_changed` na lista fechada dos eventos diretos.
 - A opção «Colega» a partir de uma instituição, para colegas que não são membros dela (hoje: só na conta pessoal).
-- Mostrar os pedidos diretos ligados também nas medidas de turma (hoje: as medidas do acompanhamento, que são as que
-  têm «Pedir colaboração»).
 - A associação, por quem recebe, do pedido a um aluno seu (a referência local do lado de quem recebe).

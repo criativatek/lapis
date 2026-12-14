@@ -29,6 +29,7 @@ use App\Models\SchoolClass;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
 use App\Models\User;
+use App\Services\Accompaniment\MeasureCollaboration;
 use App\Services\Audit\AuditLog;
 use App\Services\Interventions\AnchoredMeasuresForClass;
 use App\Services\Interventions\AssessmentAdaptations;
@@ -92,7 +93,7 @@ class InterventionController extends Controller
         return Inertia::render('interventions/Index', ['classes' => $classes]);
     }
 
-    public function show(Request $request, SchoolClass $class, BulkChangeInterventionStatus $bulkPreview, AnchoredMeasuresForClass $anchoredMeasures, AssessmentAdaptations $adaptations): Response
+    public function show(Request $request, SchoolClass $class, BulkChangeInterventionStatus $bulkPreview, AnchoredMeasuresForClass $anchoredMeasures, AssessmentAdaptations $adaptations, MeasureCollaboration $collaborations): Response
     {
         Gate::authorize('view', $class);
 
@@ -149,8 +150,12 @@ class InterventionController extends Controller
             ->orderByDesc('started_on')
             ->orderByDesc('id')
             ->limit(200)
-            ->get()
-            ->map(fn (Intervention $intervention) => $this->presentIntervention($intervention));
+            ->get();
+
+        // «Pedir colaboração» a partir de uma medida da turma e o estado dos pedidos de quem vê
+        // (0.262.0; MeasureCollaboration) — por ulid da medida.
+        $collaboration = $collaborations->forMeasures($interventions, $this->user(), $class);
+        $interventions = $interventions->map(fn (Intervention $intervention) => $this->presentIntervention($intervention));
 
         return Inertia::render('interventions/Show', [
             'schoolClass' => ['ulid' => $class->ulid, 'label' => $class->label, 'subject' => $class->subject->name],
@@ -242,6 +247,7 @@ class InterventionController extends Controller
             ],
             'filters' => $filters,
             'interventions' => $interventions,
+            'measureCollaboration' => (object) $collaboration,
             // «Medidas do acompanhamento do aluno» (E13, incremento F): as medidas
             // ancoradas no aluno que se aplicam a esta turma, SÓ LEITURA e só o que
             // serve à turma (StudentReadingTable::ANCHORED_MEASURES). Uma medida, muitos
