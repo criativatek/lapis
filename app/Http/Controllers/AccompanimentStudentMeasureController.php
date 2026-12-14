@@ -27,6 +27,7 @@ use App\Models\User;
 use App\Rules\BelongsToCurrentOrganization;
 use App\Services\Accompaniment\MeasureCollaboration;
 use App\Services\Audit\AuditLog;
+use App\Services\Interventions\AssessmentAdaptations;
 use App\Services\Reporting\ReportLibraryProvider;
 use App\Support\Accompaniment\StudentMeasureAccess;
 use App\Support\Interventions\CataloguePick;
@@ -592,6 +593,11 @@ class AccompanimentStudentMeasureController extends Controller
                 ? ((int) $anchor->user_id === (int) $viewer->getKey() ? (string) __('Você') : $anchor->professional?->name)
                 : null,
             'anchor_ended_on' => $anchor instanceof Accompaniment && ! $live ? ($anchor->ends_on ?? $anchor->ended_at)?->toDateString() : null,
+            // «Desde o início desta medida» (§10.1): as sessões ligadas e, só a quem leciona a
+            // turma do aluno, os elementos de avaliação.
+            'since_start_href' => $intervention->status->isOpen() && app(AssessmentAdaptations::class)->isAdaptation($intervention)
+                ? route('accompaniment.measures.since-start', $intervention->ulid)
+                : null,
             'can_write' => $live,
             'can_continue' => ! $live && $intervention->status->isOpen(),
         ];

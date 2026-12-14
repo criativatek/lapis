@@ -4,9 +4,11 @@ namespace Tests\Feature\Dashboard;
 
 use App\Models\CalendarEvent;
 use App\Models\InstrumentStatus;
+use App\Models\Intervention;
 use App\Models\User;
 use App\Services\Dashboard\UpcomingEvents;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Feature\Dashboard\Concerns\BuildsDashboardFixtures;
 use Tests\TestCase;
@@ -64,5 +66,42 @@ class UpcomingEventsTest extends TestCase
         $items = $this->within(fn () => app(UpcomingEvents::class)->for($this->context()));
 
         $this->assertSame(['A minha reunião', 'Fim do 1.º Período'], array_column($items, 'title'));
+    }
+
+    /** O indicador do Painel: só o número e a folha, numa consulta, e nada sem adaptações. */
+    #[Test]
+    public function a_close_element_says_how_many_students_have_adaptations(): void
+    {
+        $student = $this->enroll('Aluno Fictício');
+        $other = $this->anotherClass('7.º B');
+        $with = $this->instrumentFor($this->schoolClass, 'Teste com adaptações', '2026-10-30', InstrumentStatus::Prepared);
+        $this->instrumentFor($other, 'Teste sem adaptações', '2026-10-31', InstrumentStatus::Prepared);
+        $queries = fn (): int => $this->within(function (): int {
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            app(UpcomingEvents::class)->for($this->context());
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        });
+        $queries();
+        $two = $queries();
+
+        $this->within(function () use ($student): void {
+            $measure = Intervention::create([
+                'class_id' => $this->schoolClass->id, 'enrollment_id' => $student->id, 'target_type' => 'student', 'intervention_type' => 'extra_time',
+                'domain_relation' => 'none', 'title' => 'Reservado', 'description_source' => 'manual', 'status' => 'in_progress', 'started_on' => '2026-10-01',
+                'evaluation_adaptation_code' => 'extra_time', 'created_by' => $this->teacher->id,
+            ]);
+            $measure->participants()->sync([$student->id]);
+        });
+
+        $items = collect($this->within(fn () => app(UpcomingEvents::class)->for($this->context())))->keyBy('title');
+        $this->assertSame(['students' => 1, 'class_wide' => false, 'href' => route('instruments.preparation-sheet', $with->ulid)], $items['Teste com adaptações']['adaptations']);
+        $this->assertArrayNotHasKey('adaptations', $items['Teste sem adaptações']);
+        $this->assertStringNotContainsString('Fictício', (string) json_encode($items, JSON_UNESCAPED_UNICODE));
+
+        $this->instrumentFor($other, 'Mais um', '2026-11-02', InstrumentStatus::Prepared);
+        $this->assertSame($two, $queries());
     }
 }

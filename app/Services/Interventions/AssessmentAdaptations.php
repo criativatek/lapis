@@ -12,6 +12,7 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\SupportMeasureCode;
 use App\Support\Interventions\AdaptationValidity;
+use App\Support\Interventions\CurricularAdaptationContent;
 use App\Support\Interventions\InterventionLegalFramework;
 use App\Support\Interventions\LegalFrameworkResolver;
 use App\Support\Interventions\MeasureReferences;
@@ -558,20 +559,12 @@ class AssessmentAdaptations
         foreach (array_unique($codes, SORT_REGULAR) as $code) {
             if (in_array($code, self::ADAPTATION_MEASURES, true)) {
                 $row = MeasureReferences::forMeasure($framework, $code);
-                $how ??= $withHow ? $this->howItIsAssessed($intervention) : [];
+                $how ??= $withHow ? array_values(array_filter([CurricularAdaptationContent::assessmentFor($intervention)])) : [];
                 $entries[] = ['label' => $row['label'], 'reference' => $row['reference'], 'curricular' => true, 'how' => $how];
             }
         }
 
         return $entries;
-    }
-
-    /**
-     * @return list<string>
-     */
-    protected function howItIsAssessed(Intervention $intervention): array
-    {
-        return [];
     }
 
     protected function frameworkFor(SchoolClass $class, Intervention $intervention): InterventionLegalFramework

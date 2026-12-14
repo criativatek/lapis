@@ -155,7 +155,16 @@ class InterventionController extends Controller
         // «Pedir colaboração» a partir de uma medida da turma e o estado dos pedidos de quem vê
         // (0.262.0; MeasureCollaboration) — por ulid da medida.
         $collaboration = $collaborations->forMeasures($interventions, $this->user(), $class);
-        $interventions = $interventions->map(fn (Intervention $intervention) => $this->presentIntervention($intervention));
+        $interventions = $interventions->map(fn (Intervention $intervention): array => [
+            ...$this->presentIntervention($intervention),
+            // «Desde o início desta medida» (§10.1), pedida quando se abre: numa adaptação aberta
+            // que nomeia alunos. Os resultados são os que quem leciona a turma já lê.
+            'since_start_href' => $intervention->status->isOpen()
+                && $intervention->target_type !== InterventionTargetType::SchoolClass
+                && $adaptations->isAdaptation($intervention)
+                    ? route('interventions.since-start', $intervention->ulid)
+                    : null,
+        ]);
 
         return Inertia::render('interventions/Show', [
             'schoolClass' => ['ulid' => $class->ulid, 'label' => $class->label, 'subject' => $class->subject->name],

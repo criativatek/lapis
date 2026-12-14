@@ -7,6 +7,7 @@ import MeasureCollaboration from '@/components/collaboration/MeasureCollaboratio
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import MeasureReferenceLine from '@/components/interventions/MeasureReferenceLine.vue';
+import SinceMeasureStarted from '@/components/interventions/SinceMeasureStarted.vue';
 import { Button } from '@/components/ui/button';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
@@ -123,6 +124,8 @@ type Intervention = {
     /** «Grupo · designação · referência» de cada medida e adaptação, na redação da data do registo. */
     legal_references?: MeasureReference[];
     reviews: Review[];
+    /** «Desde o início desta medida»: só numa adaptação (à avaliação ou curricular) aberta que nomeia alunos. */
+    since_start_href?: string | null;
     /**
      * Só numa medida ANCORADA NO ALUNO, num acompanhamento (E13, incremento F): o
      * âmbito, os responsáveis e o estado da âncora. Numa medida da turma não vêm.
@@ -2167,6 +2170,8 @@ function clearFilters(): void {
                     :requests="props.measureCollaboration[intervention.ulid].requests"
                     :group="intervention.target_type === 'group'"
                 />
+
+                <SinceMeasureStarted v-if="intervention.since_start_href" :url="intervention.since_start_href" />
 
                 <div class="border-t border-border pt-3">
                     <!-- A pequena narrativa temporal: começou, foi acompanhada,
