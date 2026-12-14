@@ -179,4 +179,47 @@ describe('PrivacyNotice', () => {
         expect(button.text()).toBe('Fechar');
         expect(classes).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11', 'sm:min-h-0', 'sm:min-w-0']));
     });
+
+    it('announces the personal collaboration version with its own message and both documents', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'personal_collaboration',
+            privacy_notice_personal_collaboration: true,
+        });
+        const text = wrapper.text();
+
+        expect(text).toContain('descrevem agora a colaboração entre contas');
+        expect(text).not.toContain('novos canais de contacto');
+        expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/termos"]').exists()).toBe(true);
+        expect(wrapper.find('[data-test="privacy-notice-dismiss"]').exists()).toBe(true);
+    });
+
+    it('keeps the AI notices beside the personal collaboration one, whichever is the latest', () => {
+        const latestIsCollaboration = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'personal_collaboration',
+            privacy_notice_personal_collaboration: true,
+            privacy_notice_ai: { usage_records: true, second_provider: { effective_from: '2026-12-28', in_force: false } },
+        });
+
+        expect(latestIsCollaboration.find('[data-test="privacy-notice-personal-collaboration"]').exists()).toBe(true);
+        expect(latestIsCollaboration.find('[data-test="privacy-notice-ai-usage-records"]').exists()).toBe(true);
+        expect(latestIsCollaboration.find('[data-test="privacy-notice-ai-second-provider-upcoming"]').exists()).toBe(true);
+        expect(latestIsCollaboration.find('a[href="/privacidade?versao=proxima"]').exists()).toBe(true);
+        expect(latestIsCollaboration.find('a[href="/privacidade"]').exists()).toBe(true);
+
+        const latestIsAi = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'ai_second_provider',
+            privacy_notice_personal_collaboration: true,
+            privacy_notice_ai: { usage_records: false, second_provider: { effective_from: '2026-12-28', in_force: false } },
+        });
+
+        expect(latestIsAi.find('[data-test="privacy-notice-personal-collaboration"]').exists()).toBe(true);
+        expect(latestIsAi.find('[data-test="privacy-notice-ai-second-provider-upcoming"]').exists()).toBe(true);
+        // Há uma versão em vigor para ler (a da colaboração): a ligação à Política atual também aparece.
+        expect(latestIsAi.find('a[href="/privacidade"]').exists()).toBe(true);
+        expect(latestIsAi.text()).not.toContain('novos canais de contacto');
+    });
 });

@@ -727,6 +727,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('diretos', [PersonalCollaborationController::class, 'store'])->name('requests.store');
         Route::get('diretos/{directRequest}', [PersonalCollaborationController::class, 'show'])->name('requests.show');
         Route::post('diretos/{directRequest}/eventos', [PersonalCollaborationController::class, 'transition'])->name('requests.transition');
+        // A denúncia abre um pedido de suporte só com metadados opacos (o tipo e o ULID); o throttle é o do suporte.
+        Route::middleware('throttle:6,1')->post('colegas/convites/{invitation}/denunciar', [PersonalCollaborationController::class, 'reportInvitation'])->name('invitations.report');
+        Route::middleware('throttle:6,1')->post('diretos/{directRequest}/denunciar', [PersonalCollaborationController::class, 'reportRequest'])->name('requests.report');
     });
 
     // Os endereços antigos dos pedidos (0.238.0–0.241.0, dentro de `/acompanhamento`): não se

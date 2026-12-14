@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { ref } from 'vue';
+import CollaborationAbuseReport from '@/components/collaboration/CollaborationAbuseReport.vue';
 import CollaborationSections from '@/components/collaboration/CollaborationSections.vue';
+import PersonalCollaborationDataNotice from '@/components/collaboration/PersonalCollaborationDataNotice.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -27,6 +29,8 @@ type Relationship = {
 };
 
 export type Props = {
+    /** A frase de minimização (`PersonalCollaboration::DATA_NOTICE`). */
+    dataNotice: string;
     canInvite: boolean;
     canAccept: boolean;
     verified: boolean;
@@ -182,6 +186,8 @@ async function copyCode(): Promise<void> {
 
         <CollaborationSections current="colleagues" />
 
+        <PersonalCollaborationDataNotice :text="dataNotice" />
+
         <p
             v-if="institution"
             class="rounded-md border border-blue-300 bg-blue-50 px-3 py-2 text-sm text-blue-950 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-100"
@@ -280,6 +286,10 @@ async function copyCode(): Promise<void> {
                             >Recusar e bloquear</Button
                         >
                     </div>
+                    <CollaborationAbuseReport
+                        :endpoint="`/colaboracao/colegas/convites/${invitation.ulid}/denunciar`"
+                        subject="invitation"
+                    />
                 </li>
             </ul>
         </section>
@@ -422,6 +432,12 @@ async function copyCode(): Promise<void> {
                     />
                     <InputError :message="invite.errors.introduction" />
                 </div>
+                <p
+                    class="text-xs text-muted-foreground"
+                    data-testid="invite-data-notice"
+                >
+                    {{ dataNotice }}
+                </p>
                 <div class="flex flex-wrap gap-2">
                     <Button
                         type="submit"

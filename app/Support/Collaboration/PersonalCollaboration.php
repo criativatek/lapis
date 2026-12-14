@@ -34,6 +34,13 @@ use Illuminate\Support\Collection;
  */
 final class PersonalCollaboration
 {
+    /**
+     * A FRASE DE MINIMIZAÇÃO (0.259.0), num só sítio: no convite, no formulário do pedido direto,
+     * na página de um pedido direto e no texto de ajuda de «Colegas». Viaja como prop, para que
+     * um teste do servidor a possa ler. Sem caixa de confirmação: informa, não bloqueia.
+     */
+    public const DATA_NOTICE = 'Comunique apenas os dados necessários, a profissionais autorizados a intervir no percurso do aluno, e de acordo com as regras e instruções da sua escola.';
+
     public function __construct(private readonly Entitlements $entitlements) {}
 
     public static function enabled(): bool

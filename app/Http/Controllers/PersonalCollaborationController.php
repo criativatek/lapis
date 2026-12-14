@@ -5,6 +5,8 @@ namespace App\Http\Controllers;
 use App\Actions\Collaboration\CollaborationInvitations;
 use App\Actions\Collaboration\CollaborationRelationships;
 use App\Actions\Collaboration\DirectCollaborationRequests;
+use App\Actions\Collaboration\ReportCollaborationAbuse;
+use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\CollaborationBlock;
 use App\Models\CollaborationInvitation;
 use App\Models\CollaborationInvitationChannel;
@@ -16,6 +18,7 @@ use App\Models\EnrollmentStatus;
 use App\Models\Organization;
 use App\Models\PersonalCollaborationSetting;
 use App\Models\SchoolClass;
+use App\Models\SupportRequest;
 use App\Models\User;
 use App\Services\Collaboration\DirectCollaborationReader;
 use App\Support\Collaboration\DirectCollaborationAccess;
@@ -46,6 +49,8 @@ use Inertia\Response;
  */
 class PersonalCollaborationController extends Controller
 {
+    use RefusesDuringImpersonation;
+
     public function __construct(
         private readonly PersonalCollaboration $collaboration,
         private readonly DirectCollaborationAccess $access,
@@ -70,6 +75,7 @@ class PersonalCollaborationController extends Controller
         $blocks = CollaborationBlock::query()->where('blocker_id', $user->getKey())->with('blocked:id,name')->orderBy('created_at')->get();
 
         return Inertia::render('collaboration/Colleagues', [
+            'dataNotice' => PersonalCollaboration::DATA_NOTICE,
             'canInvite' => $this->collaboration->mayInitiate($user),
             'canAccept' => $this->collaboration->mayAccept($user),
             'verified' => $user->hasVerifiedEmail(),
@@ -269,6 +275,7 @@ class PersonalCollaborationController extends Controller
             'studentLabelMax' => DirectCollaborationRequests::STUDENT_LABEL_MAX,
             'studentProposals' => $this->studentProposals($user),
             'institution' => $this->institutionContext(),
+            'dataNotice' => PersonalCollaboration::DATA_NOTICE,
         ]);
     }
 
@@ -306,6 +313,10 @@ class PersonalCollaborationController extends Controller
         return Inertia::render('collaboration/Request', [
             'request' => $this->reader->one($model, $user),
             'area' => ['organization' => false],
+            'personal' => [
+                'dataNotice' => PersonalCollaboration::DATA_NOTICE,
+                'reportEndpoint' => route('personal-collaboration.requests.report', $model->ulid, false),
+            ],
         ]);
     }
 
@@ -339,6 +350,61 @@ class PersonalCollaborationController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => (string) __('Pedido atualizado.')]);
 
         return to_route('personal-collaboration.requests.show', $model->ulid);
+    }
+
+    // ------------------------------------------------------------ denúncia
+
+    /**
+     * Denunciar um convite RECEBIDO (dirigido ao endereço desta conta, ou que ela aceitou). Abre um
+     * pedido de suporte com metadados opacos (ReportCollaborationAbuse). 404 a quem não o recebeu.
+     */
+    public function reportInvitation(Request $request, string $invitation, ReportCollaborationAbuse $reports): RedirectResponse
+    {
+        $user = $this->user($request);
+        $this->refuseDuringImpersonation($request);
+
+        /** @var CollaborationInvitation|null $model */
+        $model = CollaborationInvitation::query()->where('ulid', $invitation)
+            ->where('inviter_id', '!=', $user->getKey())
+            ->where(fn (Builder $query) => $query
+                ->where('invitee_id', $user->getKey())
+                ->orWhere(fn (Builder $byAddress) => $byAddress
+                    ->where('channel', CollaborationInvitationChannel::Email->value)
+                    ->where('email_hash', PersonalCollaboration::emailHash((string) $user->email))))
+            ->first();
+
+        if ($model === null) {
+            abort(404);
+        }
+
+        return $this->reported($reports->report($user, $model, $this->reportNote($request)));
+    }
+
+    /** Denunciar um pedido direto de que é parte. 404 a quem não é parte. */
+    public function reportRequest(Request $request, string $directRequest, ReportCollaborationAbuse $reports): RedirectResponse
+    {
+        $user = $this->user($request);
+        $this->refuseDuringImpersonation($request);
+        $model = $this->requestOf($user, $directRequest);
+
+        return $this->reported($reports->report($user, $model, $this->reportNote($request)));
+    }
+
+    private function reportNote(Request $request): ?string
+    {
+        $validated = $request->validate(['note' => ['nullable', 'string', 'max:'.ReportCollaborationAbuse::NOTE_MAX]]);
+
+        return $validated['note'] ?? null;
+    }
+
+    private function reported(SupportRequest $support): RedirectResponse
+    {
+        Inertia::flash('supportAcknowledgement', [
+            'reference' => $support->reference,
+            'emailDelivered' => $support->acknowledgementWasDelivered(),
+        ]);
+
+        return to_route('support.show', $support);
     }
 
     // ------------------------------------------------------------ internos
