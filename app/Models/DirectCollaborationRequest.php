@@ -14,7 +14,7 @@ use Illuminate\Support\Carbon;
  *
  * FORA DO ISOLAMENTO POR ORGANIZAÇÃO, e por isso SEM NADA DE NENHUMA ORGANIZAÇÃO: nenhuma chave
  * para alunos, turmas ou acompanhamentos. Guarda só o que foi escrito para as duas partes
- * lerem — o tipo, a finalidade, as observações, as estratégias já tentadas, o prazo e, se quem
+ * lerem — o tipo, a finalidade, as observações, as estratégias já tentadas, o prazo, o momento e, se quem
  * pede quis, uma IDENTIFICAÇÃO MÍNIMA do aluno escrita por ele (`student_label`). Tudo cifrado.
  *
  * Os tipos, os estados e os eventos são OS DOS PEDIDOS INTERNOS (CollaborationRequestKind,
@@ -36,6 +36,9 @@ use Illuminate\Support\Carbon;
  * @property string|null $observations
  * @property string|null $strategies_tried
  * @property Carbon|null $due_on
+ * @property Carbon|null $moment_on
+ * @property string|null $moment_starts_at
+ * @property string|null $moment_ends_at
  * @property CollaborationRequestStatus $status
  * @property Carbon|null $status_changed_at
  * @property Carbon|null $completed_on
@@ -69,6 +72,7 @@ class DirectCollaborationRequest extends Model
             'observations' => 'encrypted',
             'strategies_tried' => 'encrypted',
             'due_on' => 'date',
+            'moment_on' => 'date',
             'completed_on' => 'date',
             'status_changed_at' => 'datetime',
         ];
@@ -104,6 +108,25 @@ class DirectCollaborationRequest extends Model
     public function events(): HasMany
     {
         return $this->hasMany(DirectCollaborationRequestEvent::class);
+    }
+
+    /**
+     * O momento do pedido (0.260.0, como o dos pedidos internos, E14-3): o dia e, se indicado, o
+     * intervalo de horas («HH:MM»). Escrito por quem pede, lido pelas duas partes.
+     *
+     * @return array{on: string, starts_at: string|null, ends_at: string|null}|null
+     */
+    public function moment(): ?array
+    {
+        if ($this->moment_on === null) {
+            return null;
+        }
+
+        return [
+            'on' => $this->moment_on->toDateString(),
+            'starts_at' => $this->moment_starts_at === null ? null : substr($this->moment_starts_at, 0, 5),
+            'ends_at' => $this->moment_ends_at === null ? null : substr($this->moment_ends_at, 0, 5),
+        ];
     }
 
     public function isParty(User $user): bool

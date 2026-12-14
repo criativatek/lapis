@@ -29,7 +29,8 @@ Só a versão atual é `Supported`; todas as anteriores, até à 2, são
 
 | `schema_version` | Estado | Capacidade |
 |---|---|---|
-| 48 (atual) | `Supported` | **Adaptações do artigo 28.º completas** (contributo 3; [legal-frameworks.md](legal-frameworks.md)). **Sem campos novos**: acrescenta **valores** a um campo que já existia — `interventions[].evaluation_adaptation_code` passa a poder levar as alíneas do artigo 28.º que o catálogo não tinha (`diversified_collection_instruments`, `accessible_formats`, `sign_language_interpretation`, `support_products`, `answer_transcription`, `supervised_breaks`, `colour_coding`, `remote_professional_aptitude_exam`, `leaving_the_room`, `space_or_material_adaptation`, `dictionary_consultation`, `adapted_tests`, `second_language_exam`, `teacher_accompaniment`, `digital_tests`, `enlarged_tests`). Nenhum código existente muda. **Porque sobe a versão:** como na v31 e na v44, um valor novo num campo existente é um facto que um leitor v≤47 não saberia ler — poria a linha de parte —, por isso o código anterior recusa um backup v48 (`UnsupportedNewer`). Um backup v≤47 restaura-se exatamente como antes. |
+| 49 (atual) | `Supported` | **Pedidos diretos nos contextos de origem** (0.260.0; [colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md)). Acrescenta **três campos** às linhas da coleção só de leitura `direct_collaboration_requests`: `moment_on` (`Y-m-d`), `moment_starts_at` e `moment_ends_at` (`HH:MM`, as duas ou nenhuma, só com o dia) — o momento que quem pede escreveu. A **ligação local** do pedido ao aluno, à medida e ao elemento de avaliação (`direct_collaboration_request_links`, na organização de quem pede) **não viaja**, como as ligações dos pedidos internos a uma medida ou a um elemento. A coleção continua a não se restaurar. Ausente num backup v≤48 ⇒ nada. Um backup v49 é recusado por código anterior (`UnsupportedNewer`). Ver [Pedidos diretos entre contas pessoais (schema v47)](#pedidos-diretos-entre-contas-pessoais-schema-v47) |
+| 48 | `LegacyCompatible` | **Adaptações do artigo 28.º completas** (contributo 3; [legal-frameworks.md](legal-frameworks.md)). **Sem campos novos**: acrescenta **valores** a um campo que já existia — `interventions[].evaluation_adaptation_code` passa a poder levar as alíneas do artigo 28.º que o catálogo não tinha (`diversified_collection_instruments`, `accessible_formats`, `sign_language_interpretation`, `support_products`, `answer_transcription`, `supervised_breaks`, `colour_coding`, `remote_professional_aptitude_exam`, `leaving_the_room`, `space_or_material_adaptation`, `dictionary_consultation`, `adapted_tests`, `second_language_exam`, `teacher_accompaniment`, `digital_tests`, `enlarged_tests`). Nenhum código existente muda. **Porque sobe a versão:** como na v31 e na v44, um valor novo num campo existente é um facto que um leitor v≤47 não saberia ler — poria a linha de parte —, por isso o código anterior recusa um backup v48 (`UnsupportedNewer`). Um backup v≤47 restaura-se exatamente como antes. |
 | 47 | `LegacyCompatible` | **Pedidos diretos entre contas pessoais** ([colaboracao-entre-contas-pessoais.md](colaboracao-entre-contas-pessoais.md)). Acrescenta a coleção `direct_collaboration_requests`: os pedidos diretos em que o exportador participou, como quem pede ou como quem recebe, com o que cada parte escreveu e os eventos. É um **registo só de leitura**: o restauro **não recria** relações nem pedidos (a outra parte não está no ficheiro), e passa-lhe ao lado. Ausente num backup v≤46 ⇒ nada. Um backup v47 é recusado por código anterior (`UnsupportedNewer`). Ver [Pedidos diretos entre contas pessoais (schema v47)](#pedidos-diretos-entre-contas-pessoais-schema-v47) |
 | 46 | `LegacyCompatible` | **Pedidos de colaboração: momento e concretização** (E14-3, E14-5). Acrescenta **campos** às linhas de `collaboration_requests` que já existiam — `moment_on` (o dia do momento), `moment_starts_at` e `moment_ends_at` (`HH:MM`, as duas ou nenhuma, só com o dia e o fim depois do início) e `completed_on` (o dia em que a intervenção ocorreu) — e um **valor** a `events[].type`: `moment_changed` (quem pede definiu, alterou ou retirou o momento; `to_status` é `null` e `note` é uma frase fixa com o dia e as horas). A **sessão de apoio** referida na conclusão **não viaja**, como a ligação a uma medida ou a um elemento de avaliação. Ausentes num backup v≤45 ⇒ nulos, nunca um erro. Um backup v46 é recusado por código anterior (`UnsupportedNewer`). (A v45 está reservada para outra alteração.) Ver [Pedidos de colaboração (schema v42)](#pedidos-de-colabora%C3%A7%C3%A3o-schema-v42) |
 | 45 | `LegacyCompatible` | **Várias responsabilidades num acompanhamento** (`docs/domain-model.md` §10.11). Como a v44, acrescentando **um campo** a cada linha de `accompaniments`: `responsibilities`, a **lista** das responsabilidades do acompanhamento (vocabulário fechado, sem repetidas, nunca vazia, pela ordem do vocabulário). O campo antigo `responsibility` **continua a ser escrito** — é a responsabilidade principal, a primeira da lista —, para a linha continuar legível pelo nome de sempre. Um backup v≤44 não traz a lista: a `responsibility` única lê-se como lista de uma e restaura-se exatamente como antes. Restaurar duas vezes não duplica nenhuma linha da lista. **Porque sobe a versão:** um leitor v≤44 restauraria só a principal e largaria as outras em silêncio; por isso o código anterior recusa um backup v45 (`UnsupportedNewer`). Ver [Acompanhamentos (schema v33)](#acompanhamentos-schema-v33) |
@@ -387,6 +388,11 @@ plataforma — esta fatia também nunca escreve:
 - `Classification.calculation_snapshot_id` — sempre `null` numa linha
   restaurada
 - Chamadas a IA — não existem em nenhum ponto deste pipeline
+- Os registos de migração de perfil (`class_profile_migrations`) e de reassociação
+  dos elementos aos domínios (`class_domain_reassociations`, 0.258.0): auditoria da
+  turma na organização, não dado pedagógico do professor. Não são exportados nem
+  importados, e não mudaram a versão do esquema; as alocações dos elementos
+  (`item_domain_allocations`) viajam já no estado em que ficaram.
 - `ReportSection`, `ReportTemplate`, `ReportLibraryEntry`
 - O histórico da responsabilidade pelas turmas (`class_teaching_periods`,
   [domain-model.md §2.2](domain-model.md)) — é registo da organização, não dado
@@ -1238,8 +1244,8 @@ A exportação pessoal leva, numa coleção própria, `direct_collaboration_requ
 que o exportador é parte** — o que ele escreveu e, enquanto conteúdo que lhe foi dirigido, o que a outra parte
 escreveu.
 
-`direct_collaboration_requests[]` — catorze chaves (`id`, ids de utilizadores, da relação e endereços de email
-nunca viajam):
+`direct_collaboration_requests[]` — catorze chaves até à v48, dezassete desde a v49 (`id`, ids de utilizadores, da
+relação e endereços de email nunca viajam):
 
 | Campo | Forma | Notas |
 |---|---|---|
@@ -1250,9 +1256,15 @@ nunca viajam):
 | `student_label` | texto (≤60) ou `null` | a identificação mínima do aluno escrita por quem pediu; `null` sem aluno associado |
 | `purpose` / `observations` / `strategies_tried` | texto (≤2000) ou `null` | **em claro** no ficheiro |
 | `due_on` / `completed_on` | `Y-m-d` ou `null` | o prazo e a data em que a intervenção ocorreu |
+| `moment_on` / `moment_starts_at` / `moment_ends_at` | `Y-m-d` e `HH:MM`, ou `null` | **v49** — o momento (as horas vão as duas, só com o dia); ausentes num backup v≤48 |
 | `status` | código | `sent`, `accepted`, `unavailable`, `alternative_proposed`, `answered`, `completed`, `withdrawn` |
 | `status_changed_at` / `created_at` | ISO 8601 | |
 | `events[]` | lista | `type` (os dos pedidos internos, mais `student_changed`), `from_status`, `to_status`, `by` (`self`, `counterpart` ou `null`), `note` (em claro) e `occurred_at` |
+
+**A ligação local não viaja (v49).** Desde a 0.260.0 quem pede a partir de um aluno, de uma medida ou de um
+elemento de avaliação guarda, na sua organização, a ligação do pedido a esse contexto
+(`direct_collaboration_request_links`). Não entra na exportação — como as ligações dos pedidos internos a uma medida
+ou a um elemento — e o pedido exportado não leva nenhum identificador do aluno, da medida ou do elemento.
 
 **Restauro: nenhum.** Um pedido direto é uma troca entre duas pessoas; restaurá-lo noutra conta criaria uma parte
 que não consentiu. O importador lê a coleção e passa-lhe ao lado: o ficheiro é o registo do exportador.

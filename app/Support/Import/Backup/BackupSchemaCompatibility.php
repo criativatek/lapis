@@ -7,7 +7,15 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (48) is what GenerateDataExport writes today. Version 48 (contributo 3 — measures and
+ * CURRENT (49) is what GenerateDataExport writes today. Version 49 (0.260.0 — direct collaboration in the
+ * contexts it starts from; docs/colaboracao-entre-contas-pessoais.md) adds three FIELDS to each row of the
+ * read-only `direct_collaboration_requests` collection: `moment_on` (date), `moment_starts_at` and
+ * `moment_ends_at` («HH:MM», both or neither, only with the day). The requester's LOCAL LINK to the student, the
+ * measure and the assessment element (`direct_collaboration_request_links`) does NOT travel, like the links of
+ * internal requests. The collection is still never restored; absent in a backup ≤48 ⇒ nothing; earlier code
+ * refuses a v49 backup (unsupported newer), as with every version.
+ *
+ * Version 48 (contributo 3 — measures and
  * adaptations organised by the law; docs/legal-frameworks.md) adds no field: it adds VALUES to the existing
  * `evaluation_adaptation_code` of interventions — the alíneas of artigo 28.º the catalogue did not have
  * (`diversified_collection_instruments`, `accessible_formats`, … `enlarged_tests`). A reader ≤47 would not know
@@ -360,7 +368,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 48;
+    public const int CURRENT = 49;
 
     public const int MINIMUM_SUPPORTED = 2;
 

@@ -10,6 +10,10 @@ use App\Models\CollaborationRequestKind;
 use App\Models\CollaborationRequestStatus;
 use App\Models\DirectCollaborationRequest;
 use App\Models\DirectCollaborationRequestEvent;
+use App\Models\DirectCollaborationRequestLink;
+use App\Models\Instrument;
+use App\Models\Intervention;
+use App\Models\Student;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
 use App\Support\Accompaniment\CollaborationRequestAccess as Internal;
@@ -59,11 +63,17 @@ class DirectCollaborationRequests
     ) {}
 
     /**
-     * @param  array{kind: string, student_label?: string|null, purpose: string, observations?: string|null, strategies_tried?: string|null, due_on?: string|null}  $data
+     * O MOMENTO (0.260.0), opcional: o dia e, se quiser, o intervalo de horas — no envelope, que as
+     * duas partes leem. A LIGAÇÃO LOCAL (`$origin`, 0.260.0), opcional: o aluno, a medida e o
+     * elemento de avaliação de onde o pedido parte, já autorizados pelo controlador — gravada na
+     * organização em uso de quem pede (DirectCollaborationRequestLink), nunca no envelope.
+     *
+     * @param  array{kind: string, student_label?: string|null, purpose: string, observations?: string|null, strategies_tried?: string|null, due_on?: string|null, moment?: array{on: string, starts_at: string|null, ends_at: string|null}|null}  $data
+     * @param  array{student: Student, intervention?: Intervention|null, instrument?: Instrument|null}|null  $origin
      */
-    public function create(User $requester, CollaborationRelationship $relationship, array $data): DirectCollaborationRequest
+    public function create(User $requester, CollaborationRelationship $relationship, array $data, ?array $origin = null): DirectCollaborationRequest
     {
-        return DB::transaction(function () use ($requester, $relationship, $data): DirectCollaborationRequest {
+        return DB::transaction(function () use ($requester, $relationship, $data, $origin): DirectCollaborationRequest {
             /** @var CollaborationRelationship $locked */
             $locked = CollaborationRelationship::query()->whereKey($relationship->getKey())->lockForUpdate()->firstOrFail();
             $locked->load(['userOne', 'userTwo']);
@@ -89,9 +99,22 @@ class DirectCollaborationRequests
                 'observations' => self::clean($data['observations'] ?? null),
                 'strategies_tried' => self::clean($data['strategies_tried'] ?? null),
                 'due_on' => $data['due_on'] ?? null,
+                'moment_on' => $data['moment']['on'] ?? null,
+                'moment_starts_at' => $data['moment']['starts_at'] ?? null,
+                'moment_ends_at' => $data['moment']['ends_at'] ?? null,
                 'status' => CollaborationRequestStatus::Sent,
                 'status_changed_at' => now(),
             ])->save();
+
+            if ($origin !== null) {
+                $link = new DirectCollaborationRequestLink;
+                $link->forceFill([
+                    'direct_collaboration_request_id' => $request->getKey(),
+                    'student_id' => $origin['student']->getKey(),
+                    'intervention_id' => ($origin['intervention'] ?? null)?->getKey(),
+                    'instrument_id' => ($origin['instrument'] ?? null)?->getKey(),
+                ])->save();
+            }
 
             $this->event($request, CollaborationRequestEventType::Created, null, CollaborationRequestStatus::Sent, $requester, null);
 
@@ -101,6 +124,8 @@ class DirectCollaborationRequests
                 'kind' => $request->kind->value,
                 'has_student' => $request->student_label !== null,
                 'has_due_on' => $request->due_on !== null,
+                'has_moment' => $request->moment_on !== null,
+                'has_origin' => $origin !== null,
             ]);
 
             $this->notifier->notify($recipient, PersonalCollaborationNotice::Request);

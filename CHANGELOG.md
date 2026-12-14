@@ -54,6 +54,109 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **Encerramento da conta:** quando o pedido é recusado (por exemplo, a quem é responsável por uma instituição), a
   razão passa a aparecer; antes, nada acontecia à vista.
 
+## [0.260.0] — 2026-12-13
+
+> **Colaboração entre contas nos contextos de origem.** Ao pedir colaboração a partir de um aluno, o mesmo formulário
+> passa a oferecer um colega no Lapispro ao lado do destinatário externo. Migração aditiva
+> `2027_01_30_000100_link_direct_collaboration_requests_to_contexts` (não escreve em dados existentes); exportação
+> **v49**. Atrás da chave da colaboração entre contas: com ela desligada, nada muda.
+
+### Acrescentado
+
+- **«Para quem» com colega no Lapispro.** No formulário de pedido sobre um aluno, numa conta pessoal Pro, escolhe-se
+  entre **Colega no Lapispro** (entre os colegas com quem colabora) e **Destinatário externo** (como antes). O botão
+  diz o que acontece: «Enviar pedido» ao colega, «Preparar pedido» para enviar por fora. Sem colegas, a opção explica
+  como convidar. Numa instituição ficam os destinatários institucionais, como antes.
+- **Pedido composto do contexto e revisto antes de enviar:** a identificação mínima do aluno é proposta (iniciais e
+  turma), editável e retirável; a finalidade, o tipo, o prazo e o momento vêm do contexto (a partir de um elemento de
+  avaliação: as adaptações com a referência legal, o dia e as horas da aula). A pré-visualização mostra o que o colega
+  vai ler.
+- **Pontos de entrada:** «Evolução do aluno», ficha do aluno acompanhado, medidas do acompanhamento, aviso de
+  adaptações de um elemento de avaliação e a área «Colaboração» («Pedido sobre um aluno»).
+- **Estado nos contextos de origem:** quem pediu vê o estado dos pedidos a colegas no aviso de adaptações do
+  elemento, na «Evolução do aluno», na ficha do aluno acompanhado e na medida; na página do pedido, a que aluno,
+  medida e elemento o ligou. Essa ligação fica só na sua conta; o colega nunca a vê.
+- **Momento nos pedidos a colegas:** o dia e as horas; o compromisso entra no calendário e no Painel de quem o
+  assumiu, e só quem recebe vê, do seu próprio horário, se tem aula ou apoio nesse momento.
+
+### Alterado
+
+- Numa sessão de acompanhamento do suporte, os pedidos a colegas deixam de aparecer também na lista «Colaboração» e
+  na contagem (as suas páginas já não abriam).
+- Exportação pessoal **v49**: os pedidos diretos levam o momento. A ligação ao aluno, à medida e ao elemento não
+  viaja.
+## [0.259.0] — 2026-12-13
+
+> **Colaboração entre contas pessoais: pronta a ligar.** Ficam cumpridas as condições de ativação
+> (docs/colaboracao-entre-contas-pessoais.md, secções 9 e 13): textos legais, frase de minimização, denúncia e
+> ensaio de fim de vida. A chave continua desligada por omissão; liga-se no ambiente, com a data dos textos legais.
+> Sem migrações; planos, versões de plano e capacidades não mudam; o esquema de backup não muda.
+
+### Acrescentado
+
+- **Textos legais — versão da colaboração entre contas**, com data própria (`LAPIS_LEGAL_PERSONAL_COLLABORATION_DATE`,
+  vazia por omissão: sem ela, os textos ficam exatamente como estavam). A partir da data, os Termos ganham a secção
+  «Colaboração entre contas» (a quem se destina, a responsabilidade de cada profissional pelos dados que comunica,
+  a utilização não permitida, terminar, bloquear e denunciar); a Política ganha a secção com o mesmo nome (convites,
+  os dados de alunos que um pedido pode ter e quem os escolhe, quem responde por eles, o papel da plataforma,
+  termo e bloqueio, avisos por email, encerramento, exportação, conservação e denúncia), e o Acordo de Tratamento de
+  Dados descreve a transmissão de um pedido a outra conta como instrução de quem envia. Os três documentos passam a
+  ter essa data, e uma conta nova regista a versão nova dos Termos. Vale no próprio dia, sem anúncio prévio.
+- **Faixa de aviso** própria, a partir da data, que se fecha como as anteriores e convive com os avisos da IA (nenhum
+  cala o outro).
+- **Frase de minimização** em «Colegas», no convite, no formulário do pedido direto e na página de um pedido direto:
+  «Comunique apenas os dados necessários, a profissionais autorizados a intervir no percurso do aluno, e de acordo
+  com as regras e instruções da sua escola.» Sem caixas de confirmação novas.
+- **Denunciar utilização abusiva** num convite recebido e num pedido direto: abre um pedido de suporte comum, com o
+  tipo e uma referência opaca do convite ou do pedido e, se quem denuncia quiser, um comentário seu — nunca o
+  conteúdo. O suporte não ganha leitura do pedido; identifica as contas envolvidas com o comando
+  `collaboration:report-lookup`, que não mostra conteúdo.
+- **Ensaio de fim de vida** como teste: exportação de cada parte, rotina dos convites com o relógio adiantado,
+  encerramento e anonimização de uma das contas, e o que fica. Corrido também em MySQL 8.0.
+
+## [0.258.0] — 2026-12-14
+
+> **Fecho da E10 — associar os elementos de avaliação aos domínios do perfil atual.** Uma migração aditiva
+> (`2027_01_28_000100`) cria a tabela `class_domain_reassociations`, vazia, onde fica o registo de cada associação. Esta
+> tabela não entra no backup (como `class_profile_migrations`), e o esquema mantém-se na v48.
+
+### Adicionado
+
+- **«Associar elementos aos domínios do perfil»** na página da turma, quando há perguntas associadas a domínios fora do
+  cálculo atual (depois de mudar para um perfil de outra disciplina, ou para uma versão que retira domínios).
+  - Para cada domínio removido escolhe-se o domínio de destino do perfil atual (o homónimo vem sugerido) ou fica fora
+    do cálculo.
+  - «Ver impacto» mostra, por aluno, as propostas abertas antes e depois. As decisões confirmadas aparecem «mantida».
+  - A confirmação pede um motivo.
+  - Só as associações das perguntas mudam. Se uma pergunta já tinha o domínio de destino, as duas associações juntam-se
+    numa só e a soma continua 100 %, sem dupla contabilização.
+  - Pontuações, cotações, decisões confirmadas e momentos guardados não mudam, e só as propostas abertas são
+    recalculadas.
+  - O estado anterior e o novo de cada associação ficam registados, com o impacto mostrado, o motivo e a auditoria.
+  - Pode fazê-lo quem pode aplicar um perfil à turma.
+
+### Alterado
+
+- A pré-visualização da migração de perfil distingue os domínios **novos**, **alterados**, **removidos** e
+  **inalterados** (antes, um domínio só do perfil de destino aparecia como «alterado»). A comparação de versões e a
+  autoavaliação passam a dizer «removido» em vez de «retirado».
+- A tabela de impacto por aluno é a mesma na migração e na nova associação.
+- Um domínio fora do cálculo que veio de outro perfil diz de que perfil e versão veio («Matemática – 8.º Ano, versão 1»),
+  segundo a migração de perfil da turma. Sem esse registo (troca direta, sem classificações), fica «fora do cálculo
+  atual».
+
+### Corrigido
+
+- **Migração para um perfil em que a proposta deixa de ter valor:** uma proposta aberta deixa de ficar com o valor e a
+  versão do perfil anterior. Passa a ficar sem valor na versão nova, como a pré-visualização mostrava. Só acontece na
+  migração e na associação, e as decisões confirmadas não mudam.
+
+### Documentação
+
+- `docs/product-direction.md` §5.3 e §5.4: as questões já decididas (9.3 a 9.6, 3.4) remetem para essas decisões.
+- `docs/domain-model.md` (registo da associação) e `docs/backup-schema.md` (fora do backup).
+- Artigo de ajuda dos perfis.
+
 ## [0.257.0] — 2026-12-13
 
 > **Acabamentos das medidas e adaptações** (questões menores que ficaram da 0.255.0). Sem migrações; o esquema de

@@ -2,6 +2,7 @@
 
 namespace App\Services\Assessment;
 
+use App\Models\ClassProfileMigration;
 use App\Models\Domain;
 use App\Models\ProfileVersionDomain;
 use App\Models\SchoolClass;
@@ -46,36 +47,77 @@ class RemovedDomainContext
         $removed = array_values(array_diff($ids, $currentIds));
         $lastVersion = $version === null || $removed === [] ? [] : $this->lastVersionContaining($version->assessment_profile_id, $removed);
 
+        // Um domínio que nunca esteve neste perfil veio de OUTRO (mudança de disciplina):
+        // o histórico da própria turma diz de que perfil e versão.
+        $unplaced = array_values(array_diff($removed, array_keys($lastVersion)));
+        $origins = $unplaced === [] ? [] : $this->originFromMigrations($class, $unplaced);
+
         $context = [];
 
         foreach ($ids as $domainId) {
             $name = $names[$domainId] ?? __('Domínio removido');
             $isRemoved = in_array($domainId, $removed, true);
             $lastNumber = $lastVersion[$domainId] ?? null;
+            $origin = $origins[$domainId] ?? null;
 
             $context[$domainId] = [
                 'name' => $name,
                 'outside_calculation' => $isRemoved,
-                'last_version_number' => $lastNumber,
-                'label' => $isRemoved ? $this->label($name, $lastNumber) : $name,
-                'note' => $isRemoved ? $this->note($lastNumber) : null,
+                'last_version_number' => $lastNumber ?? ($origin['version_number'] ?? null),
+                'label' => $isRemoved ? $this->label($name, $lastNumber ?? ($origin['version_number'] ?? null), $origin['profile_name'] ?? null) : $name,
+                'note' => $isRemoved ? $this->note($lastNumber ?? ($origin['version_number'] ?? null), $origin['profile_name'] ?? null) : null,
             ];
         }
 
         return $context;
     }
 
-    public function label(string $name, ?int $lastVersionNumber): string
+    public function label(string $name, ?int $lastVersionNumber, ?string $profileName = null): string
     {
-        return "{$name} — {$this->note($lastVersionNumber)}";
+        return "{$name} — {$this->note($lastVersionNumber, $profileName)}";
     }
 
     /** O contexto sem o nome: «versão 2 do perfil; fora do cálculo atual». */
-    public function note(?int $lastVersionNumber): string
+    public function note(?int $lastVersionNumber, ?string $profileName = null): string
     {
+        if ($profileName !== null && $lastVersionNumber !== null) {
+            return __(':profile, versão :number · fora do cálculo atual', ['profile' => $profileName, 'number' => $lastVersionNumber]);
+        }
+
         return $lastVersionNumber === null
             ? __('fora do cálculo atual')
             : __('versão :number do perfil; fora do cálculo atual', ['number' => $lastVersionNumber]);
+    }
+
+    /**
+     * De que perfil e versão veio cada domínio, segundo a migração de perfil mais
+     * recente da turma cuja versão de origem o continha. Uma só consulta.
+     * Uma troca direta de perfil (sem classificações) não deixa registo aqui: nesse
+     * caso fica a nota genérica.
+     *
+     * @param  list<int>  $domainIds
+     * @return array<int, array{profile_name: string, version_number: int}>
+     */
+    protected function originFromMigrations(SchoolClass $class, array $domainIds): array
+    {
+        $rows = ClassProfileMigration::query()
+            ->join('profile_version_domains', 'profile_version_domains.assessment_profile_version_id', '=', 'class_profile_migrations.from_version_id')
+            ->join('assessment_profile_versions', 'assessment_profile_versions.id', '=', 'class_profile_migrations.from_version_id')
+            ->join('assessment_profiles', 'assessment_profiles.id', '=', 'assessment_profile_versions.assessment_profile_id')
+            ->where('class_profile_migrations.class_id', $class->getKey())
+            ->whereIn('profile_version_domains.domain_id', $domainIds)
+            ->orderByDesc('class_profile_migrations.confirmed_at')->orderByDesc('class_profile_migrations.id')
+            ->get(['profile_version_domains.domain_id', 'assessment_profiles.name', 'assessment_profile_versions.version_number']);
+
+        $origins = [];
+        foreach ($rows as $row) {
+            $origins[(int) $row->getAttribute('domain_id')] ??= [
+                'profile_name' => (string) $row->getAttribute('name'),
+                'version_number' => (int) $row->getAttribute('version_number'),
+            ];
+        }
+
+        return $origins;
     }
 
     /**

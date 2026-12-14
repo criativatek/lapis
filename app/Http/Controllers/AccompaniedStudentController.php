@@ -16,6 +16,7 @@ use App\Services\Accompaniment\StudentNotebookReader;
 use App\Services\Accompaniment\StudentWeekSchedule;
 use App\Services\Accompaniment\SynthesisIntervals;
 use App\Services\Audit\AuditLog;
+use App\Services\Collaboration\DirectCollaborationOrigins;
 use App\Support\Accompaniment\StudentAccess;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
@@ -74,6 +75,9 @@ class AccompaniedStudentController extends Controller
             'pedagogicalProfile' => app(PedagogicalProfileReader::class)->forViewer($student, $user),
             // Caderneta pedagógica (§10.22): os registos mais recentes que quem acompanha lê.
             'studentNotebook' => app(StudentNotebookReader::class)->summary($student, $user),
+            // Os pedidos DIRETOS a colegas feitos a partir deste aluno (0.260.0; a ligação local,
+            // só para quem pediu e só com a chave ligada). Ausente quando não há nenhum.
+            ...$this->directRequests($user, $student),
         ]);
     }
 
@@ -191,5 +195,15 @@ class AccompaniedStudentController extends Controller
             causer: $user,
             summary: __('Ficha de aluno acompanhado aberta.'),
         );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function directRequests(User $user, Student $student): array
+    {
+        $rows = app(DirectCollaborationOrigins::class)->forStudent($user, $student);
+
+        return $rows === [] ? [] : ['directCollaborationRequests' => $rows];
     }
 }

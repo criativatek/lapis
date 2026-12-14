@@ -1,9 +1,9 @@
 # Colaboração direta entre contas pessoais — desenho e condições de ativação
 
-Estado: **Implementado, desligado** (0.254.0). A funcionalidade existe no código atrás da chave
-`LAPIS_PERSONAL_COLLABORATION_ENABLED` (`config('lapis.personal_collaboration_enabled')`), **falsa por omissão e
-desligada em produção**; o que falta para a ligar está na secção 9, «Condições de ativação». A implementação e as
-decisões tomadas ao especificar estão na secção 12.
+Estado: **Implementado; condições de ativação cumpridas** (0.259.0). A funcionalidade existe no código atrás da
+chave `LAPIS_PERSONAL_COLLABORATION_ENABLED` (`config('lapis.personal_collaboration_enabled')`), **falsa por omissão**
+(instalações novas e testes). A **ativação global** foi decidida a 2026-12-13 e faz-se no ambiente, com a data dos
+textos legais (secção 13). As condições estão na secção 9; a implementação, nas secções 12 e 14.
 
 Desenho aprovado a 2026-12-12. O responsável do produto aprovou este
 desenho com ajustamentos, já incorporados no texto: a identificação do aluno é mínima e editável, e o
@@ -166,6 +166,25 @@ iniciar pedidos novos.
 - **Conservação.** Os envelopes seguem a conservação dos pedidos; um convite sem resposta expira
   ao fim de 14 dias e é eliminado 30 dias depois (secção 8).
 
+**Ensaio de fim de vida — 2026-12-13.** Feito com **dados sintéticos** (não há cópias de produção na estação de
+trabalho), em MySQL 8.0.46 — a versão de produção — numa base de dados descartável, apagada no fim, e transformado em
+teste permanente (`PersonalCollaborationEndOfLifeTest`, ao lado de `PersonalCollaborationLifecycleTest`). Cenário:
+quatro contas pessoais (duas Pro, duas Base), duas relações, convites em todos os estados (aceites, recusado com
+bloqueio, sem resposta para um endereço sem conta, pendente para um endereço de outra pessoa), um bloqueio, três
+pedidos diretos com eventos e notas das duas partes. Verificou-se:
+
+| Passo | Resultado |
+|---|---|
+| Exportação de cada parte (esquema v48) | Cada uma leva **só** os pedidos em que é parte (quem não é parte de um pedido não o vê no ficheiro), com o papel (`requester`/`recipient`), o nome da outra parte, o texto escrito por cada um e os eventos marcados `self`/`counterpart`. Sem `id`, sem chaves de utilizadores, relações ou atores, sem endereços de email. |
+| Restauro noutra conta | Termina sem erro e **não recria** relações nem pedidos (o número de envelopes e de relações não muda). |
+| `collaboration:sweep-invitations`, relógio + 14 dias | Os dois convites sem resposta passam a expirados e o endereço cifrado é apagado; o recusado fica recusado. Nada é eliminado. |
+| A mesma rotina, + 30 dias | Os três convites terminados sem relação (dois expirados, um recusado) são eliminados; os dois aceites ficam, ligados à relação. |
+| Encerramento e anonimização de uma conta | As duas relações dessa conta terminam; os seus convites (os dois aceites) e o bloqueio de que foi alvo saem; nos três pedidos que pediu sai a identificação do aluno, a finalidade, as observações e as estratégias, e a nota que escreveu num evento. A outra parte lê «Conta encerrada», mantém a sua nota e só pode cancelar o compromisso; a sua exportação passa a mostrar «Conta encerrada», o esqueleto e o seu próprio texto. Quem ficou com um pedido enviado a uma conta encerrada só o pode retirar, e já não a encontra para pedidos novos. |
+| O que fica, e até quando | O esqueleto dos pedidos (tipo, datas, estados, sequência de eventos), as relações terminadas e o texto da parte que continua, enquanto a conta desta existir; a rotina dos convites, dias depois, não lhe toca. Um convite por endereço ainda sem resposta dirigido a uma conta que entretanto foi encerrada fica pendente, invisível para todos (o endereço da conta mudou com a anonimização), até expirar — o endereço cifrado sai ao expirar e a linha 30 dias depois, como em qualquer convite sem resposta. Não se apaga no encerramento de propósito: fazê-lo desapareceria da lista de quem convidou e revelaria que o endereço tinha conta. |
+
+Não se encontrou nenhum defeito. Os testes da colaboração (incluindo a denúncia e a versão dos textos legais)
+passaram em MySQL 8.0.46.
+
 ## 8. Abuso e convites não solicitados
 
 - **Limites e validade — decisão de especificação.** Os valores com que a primeira fatia se
@@ -186,12 +205,34 @@ iniciar pedidos novos.
 - **Sem texto livre no convite** para além de uma linha curta; sem ligações.
 - **Bloqueio e denúncia.** Bloquear é imediato e silencioso; denunciar um convite ou um pedido
   entrega ao suporte os metadados (nunca o texto, salvo se quem denuncia o anexar por ato seu).
+  Implementado na 0.259.0 — ver «Como o suporte trata uma denúncia», a seguir.
 - **Verificação.** Só contas com o endereço de email verificado convidam ou aceitam.
 - **Desligar por conta.** Cada pessoa pode desligar a receção de convites.
 
-## 9. Condições de ativação
+**Como o suporte trata uma denúncia (0.259.0).** Na página de um convite recebido (em «Colegas») e na de um pedido
+direto, «Denunciar utilização abusiva» abre um formulário curto com um comentário opcional e envia
+(`ReportCollaborationAbuse`). Reutiliza a Central de Suporte, sem categoria nova:
 
-A modalidade só se liga quando estiver reunido o seguinte:
+1. Nasce um **pedido de suporte comum**, em nome de quem denuncia, com a categoria «Outro assunto», o assunto fixo
+   «Denúncia de utilização abusiva — colaboração entre contas», uma descrição fixa e o comentário de quem denuncia
+   (se o escreveu). A **referência técnica** é `colaboracao-convite:<ULID>` ou `colaboracao-pedido:<ULID>`; a rota
+   entra mascarada. **Nunca** a apresentação do convite, o texto do pedido, a identificação do aluno, notas ou o
+   endereço da outra parte. Quem denuncia segue para o pedido de suporte e acompanha-o aí.
+2. Só quem recebeu o convite (dirigido ao seu endereço, ou aceite por si) ou é parte do pedido pode denunciar: 404
+   a todos os outros, e 404 com a chave desligada. Durante uma sessão de suporte numa conta, a denúncia não se faz.
+3. A auditoria regista `collaboration.reported` com o tipo, o id do convite ou do pedido e se há comentário — sem a
+   referência do pedido de suporte, que a retenção do suporte anonimiza aos 24 meses (ADR-0011 §10).
+4. **O suporte não ganha leitura do pedido.** Para saber que contas estão envolvidas, o operador corre
+   `php artisan collaboration:report-lookup <referência>`: mostra o tipo, o estado, as datas e, de cada conta, o
+   nome e a organização pessoal (a chave da ficha da conta no backoffice) — nunca o conteúdo.
+5. **A decisão é do operador**, com as ferramentas que já existem: responder a quem denunciou pela Central de
+   Suporte; e, se a utilização for abusiva, limitar a conta denunciada pelo backoffice (desativar a conta, na ficha da
+   conta). Quem denunciou pode, ele próprio, bloquear a outra pessoa ou terminar a relação a qualquer momento; a
+   denúncia não bloqueia nem termina nada por si.
+
+## 9. Condições de ativação — cumpridas
+
+As condições definidas no desenho, e o seu estado na **0.259.0**:
 
 1. **Textos legais atualizados e publicados** antes da ativação, descrevendo: que um utilizador pode
    trocar pedidos de colaboração com outro utilizador da plataforma, por iniciativa de ambos; que
@@ -200,31 +241,29 @@ A modalidade só se liga quando estiver reunido o seguinte:
    o aviso por email, sem conteúdo pedagógico nem dados de alunos.
 2. **Definição dos papéis** de cada parte quanto aos dados de alunos trocados, refletida nesses
    textos e na informação mostrada no momento do envio.
-3. **Regras de minimização impostas pela interface** (secção 4) verificadas por testes: nenhuma
-   leitura cruzada de fichas, turmas ou processos; identificação mínima por omissão, editável, e
-   pedido possível sem aluno.
+3. **Regras de minimização impostas pela interface** (secção 4) verificadas por testes.
 4. **Mecanismos de abuso** (secção 8) em funcionamento: limites, bloqueio, denúncia, sem
    enumeração.
 5. **Fim de vida completo** (secção 7): encerramento de conta, exportação e conservação
    implementados e ensaiados.
-6. **Ativação faseada**, atrás de uma capacidade própria que se concede a um conjunto pequeno de
-   contas antes de entrar nos planos.
-
-**O que está cumprido e o que falta (0.254.0).** A chave de configuração desliga tudo (rotas em 404, nada na
-navegação, nos dados partilhados nem nos emails); ligá-la exige cumprir antes o que falta:
+6. ~~**Ativação faseada**, atrás de uma capacidade própria que se concede a um conjunto pequeno de
+   contas antes de entrar nos planos.~~ **Revogada a 2026-12-13** (ver abaixo).
 
 | Condição | Estado |
 |---|---|
-| 1. Textos legais | **Por fazer.** Os textos legais não foram alterados: falta descrever a troca de pedidos entre utilizadores, os dados de alunos que um pedido pode ter e quem os escolhe, a responsabilidade pelo conteúdo, o termo da relação, o encerramento de conta e o aviso por email. |
-| 2. Papéis quanto aos dados de alunos | **Por fazer** (depende de 1). A interface já mostra, antes de enviar, o que a outra parte vai ler e a frase sobre texto sensível; falta refletir os papéis nesses textos. |
-| 3. Minimização imposta pela interface | **Feito e testado:** pedido sem aluno por omissão; identificação mínima proposta (iniciais e turma), editável e retirável antes e depois de enviar; nenhuma chave para alunos, turmas ou organizações no envelope; nenhuma leitura cruzada. |
-| 4. Mecanismos de abuso | **Em parte.** Limites, validade, intervalo de repetição, bloqueio silencioso, desligar a receção de convites, convite só com endereço verificado e resposta igual exista ou não a conta: feitos e testados. **Falta a denúncia** (entregar ao suporte os metadados de um convite ou pedido). |
-| 5. Fim de vida | **Feito e testado:** encerramento de conta, exportação pessoal (esquema v47), expiração e eliminação dos convites (`collaboration:sweep-invitations`, diário). Falta o **ensaio** em cópia de produção. |
-| 6. Ativação faseada | **Por decidir.** Hoje a chave é global: ligada, a modalidade abre a todas as contas pessoais com `collaboration`. Para conceder a um grupo pequeno é preciso uma capacidade própria no catálogo (fora dos planos, por concessão, como `accompaniment`), que **não foi criada** — acrescentá-la escreve no catálogo de módulos e fica para quando se decidir ativar. |
+| 1. Textos legais | **Feito (0.259.0).** Os Termos, a Política e o Acordo descrevem a colaboração entre contas, numa versão com data própria (`LAPIS_LEGAL_PERSONAL_COLLABORATION_DATE`; [legal.md](legal.md), «Colaboração entre contas»), publicada no dia da ativação, com faixa de aviso própria. |
+| 2. Papéis quanto aos dados de alunos | **Feito (0.259.0).** Cada profissional é responsável pelos dados que comunica e pela legitimidade da comunicação, nos termos das regras e instruções da organização escolar, responsável pelo tratamento dos dados dos alunos; a plataforma guarda e transmite o pedido por conta de quem o usa. Escrito nos três documentos e resumido, no momento do envio, na frase «Comunique apenas os dados necessários, a profissionais autorizados a intervir no percurso do aluno, e de acordo com as regras e instruções da sua escola.» (convite, formulário e página do pedido direto, «Colegas»). |
+| 3. Minimização imposta pela interface | **Feito e testado (0.254.0):** pedido sem aluno por omissão; identificação mínima proposta (iniciais e turma), editável e retirável antes e depois de enviar; nenhuma chave para alunos, turmas ou organizações no envelope; nenhuma leitura cruzada. |
+| 4. Mecanismos de abuso | **Feito e testado.** Limites, validade, intervalo de repetição, bloqueio silencioso, desligar a receção de convites, convite só com endereço verificado e resposta igual exista ou não a conta (0.254.0); **denúncia** pela Central de Suporte, só com metadados opacos (0.259.0, secção 8). |
+| 5. Fim de vida | **Feito, testado e ensaiado.** Encerramento de conta, exportação pessoal, expiração e eliminação dos convites (`collaboration:sweep-invitations`, diário); ensaio de 2026-12-13 em MySQL 8.0.46 com dados sintéticos (secção 7). |
+| 6. Ativação faseada | **Revogada.** Não se criou capacidade nova no catálogo. |
 
-Ligar, depois disso: `LAPIS_PERSONAL_COLLABORATION_ENABLED=true` no ambiente e `php artisan config:cache`.
-Desligar de novo não apaga nada: as rotas voltam a 404 e os dados ficam, sujeitos às regras de encerramento e
-conservação (o agendador continua a expirar e a eliminar convites).
+**Decisão de 2026-12-13 — ativação global.** O responsável do produto aprovou a ativação **global** da colaboração
+direta entre contas pessoais e **revogou** a condição de ativação faseada por concessões. A modalidade destina-se à
+articulação entre profissionais legitimados a intervir no percurso educativo dos alunos, **sem exigir conta
+institucional da escola**, e abre com as capacidades dos planos já aprovadas: Base (`collaboration`) aceita convites,
+recebe, responde e propõe alternativas; Pro (`collaboration_initiate`) convida e inicia. Sem capacidades
+experimentais nem mecanismos paralelos.
 
 ## 10. Decisões funcionais — fechadas a 2026-12-12
 
@@ -253,8 +292,8 @@ uso.
    avaliação, acompanhamento), só dentro de cada organização; pontos de entrada contextualizados.
 4. **Fim de vida.** Encerramento de conta, exportação (versão nova do esquema) e conservação.
 5. **Abuso.** Denúncia, desligar a receção, afinação dos limites.
-6. **Ativação.** Textos legais publicados, concessão a um grupo pequeno, e só depois a entrada nos
-   planos (Base recebe; Pro inicia).
+6. **Ativação.** Textos legais publicados e entrada nos planos (Base recebe; Pro inicia). A concessão
+   prévia a um grupo pequeno foi revogada a 2026-12-13 (secção 9).
 
 ## 12. Implementação (0.254.0)
 
@@ -286,7 +325,7 @@ dois. Não há um segundo mecanismo: há o mesmo, com uma pessoa noutra conta co
 qualquer outra pessoa, ao responsável de uma instituição e ao suporte em sessão de acompanhamento. O envelope não
 tem nenhuma chave para alunos, turmas, acompanhamentos ou organizações, por isso nenhuma leitura de um pedido
 direto abre dados de uma organização à outra. A **referência local** (secção 3, ponto 2) **não foi implementada**:
-nesta versão nada liga o envelope ao aluno de nenhuma das contas.
+nesta versão nada liga o envelope ao aluno de nenhuma das contas (do lado de quem pede, chegou na 0.260.0, secção 15).
 
 **Planos.** As capacidades leem-se da **conta pessoal** de cada pessoa, seja qual for a organização em que está a
 trabalhar: `collaboration` (Base) — aceitar convites e códigos, terminar e bloquear, receber, aceitar, indicar
@@ -327,7 +366,7 @@ proteção dos dados, esta mensagem não inclui o conteúdo. Pode desligar estes
   `student_changed`, com uma frase fixa e sem o texto); a proposta das iniciais só aparece a quem está a trabalhar
   na conta pessoal e só com os alunos das suas turmas.
 - **O momento** (E14-3) e o aviso de horário não existem nos pedidos diretos: ver o horário da outra pessoa seria
-  uma leitura nova entre contas.
+  uma leitura nova entre contas. (Chegaram na 0.260.0, secção 15, sem essa leitura: cada um só vê o seu horário.)
 - **Termo da relação ou encerramento de uma conta:** quem pede só pode retirar; quem assumiu só pode cancelar o
   compromisso; quem recebeu e ainda não assumiu não faz nada.
 - **A preferência institucional** propõe, no formulário e nas relações, o pedido da instituição quando as duas
@@ -339,5 +378,106 @@ proteção dos dados, esta mensagem não inclui o conteúdo. Pode desligar estes
   `direct_collaboration_request.created` (tipo, se tem aluno, se tem prazo) e `.transitioned` (gesto, de/para, se
   tem nota). Nunca endereços nem texto.
 
-**Não implementado nesta versão:** a denúncia (secção 8), a referência local (secção 3, ponto 2) e a capacidade de
-ensaio para a ativação faseada (secção 9, ponto 6).
+**Não implementado nesta versão:** a denúncia (secção 8, feita na 0.259.0), a referência local (secção 3, ponto 2) e
+a capacidade de ensaio para a ativação faseada (secção 9, ponto 6, revogada a 2026-12-13).
+
+## 13. Ativação
+
+Procedimento, no ambiente da instalação (produção incluída), **as duas chaves no mesmo momento**:
+
+1. `LAPIS_LEGAL_PERSONAL_COLLABORATION_DATE=AAAA-MM-DD` — a data a partir da qual os Termos, a Política e o Acordo
+   descrevem a colaboração entre contas. Deve ser a do próprio dia da ativação (nunca posterior: a funcionalidade não
+   se liga antes de os textos estarem em vigor). Vale nesse dia, sem anúncio prévio ([legal.md](legal.md),
+   «Colaboração entre contas»), e a faixa de aviso aparece a partir daí. **Limite:** a versão conta desde as 00:00 desse dia; quem tiver
+   fechado outra faixa no próprio dia, antes da ativação, não vê esta. Os textos, esses, valem para todos.
+2. `LAPIS_PERSONAL_COLLABORATION_ENABLED=true`.
+3. `php artisan config:cache`.
+
+As outras datas dos textos legais ficam como estão. **Desligar** de novo (`false` e `config:cache`) não apaga
+nada: as rotas voltam a 404 e os dados ficam, sujeitos às regras de encerramento e conservação (o agendador
+continua a expirar e a eliminar convites). A data dos textos não se retira: os textos descrevem também o que
+acontece aos dados que já existam.
+
+## 14. O que a 0.259.0 acrescentou
+
+- A versão dos textos legais e a faixa de aviso (secção 13; [legal.md](legal.md)).
+- A frase de minimização, num só sítio (`PersonalCollaboration::DATA_NOTICE`), mostrada no convite, no formulário e
+  na página do pedido direto e em «Colegas». Sem caixas de confirmação novas.
+- A denúncia e o comando do suporte (secção 8).
+- O ensaio de fim de vida, como teste (secção 7).
+
+Sem migrações; planos, versões de plano e capacidades não mudaram; o esquema de exportação não mudou.
+
+## 15. Integração nos contextos (0.260.0)
+
+Decisão de 2026-12-13: ao pedir colaboração a partir da ficha de um aluno, «Para quem» só aceitava texto livre (o
+pedido externo preparado). A colaboração direta passa a estar **nos pontos de entrada contextuais que já existiam**,
+sem um circuito paralelo: o formulário de pedido sobre um aluno, o seu controlador e as suas permissões são os de
+sempre; o pedido a um colega é o pedido direto de sempre (o envelope, os gestos, a página, os avisos).
+
+**O destinatário, no mesmo formulário.** Só aparecem as opções aplicáveis:
+
+| Opção | Quando aparece | O que acontece | Botão |
+|---|---|---|---|
+| **Colega no Lapispro** | A trabalhar na **conta pessoal**, com a chave ligada e `collaboration_initiate` na conta pessoal (Pro) | Pedido direto a um dos colegas com quem tem uma relação em vigor; sem nenhuma, a opção diz como convidar (ligação para «Colegas») e não envia | «Enviar pedido» |
+| **Destinatário externo** | Na conta pessoal (como antes) | Texto livre; a aplicação prepara o texto e não envia nada | «Preparar pedido» |
+| **Destinatário institucional** | Numa instituição (como antes) | Quem acompanha o aluno (por responsabilidade) ou um membro | «Enviar pedido» |
+
+Com a chave desligada — ou numa conta Base, que recebe e responde mas não inicia — a opção «Colega» não existe e o
+formulário fica exatamente como era. **Numa instituição não há a opção «Colega»**: a preferência institucional
+(secção 2) aplica-se no próprio formulário; a colaboração direta faz-se a partir da conta pessoal, sobre o trabalho
+que lá se tem. Na lista «Colaboração» de uma conta pessoal Pro, o botão que abre este formulário passa a chamar-se
+«Pedido sobre um aluno» (o pedido sem aluno continua em «Pedido a um colega»).
+
+**Pontos de entrada** (todos já abriam o formulário com o contexto; todos recebem agora a opção «Colega» quando
+se aplica): a «Evolução do aluno» (a ficha do aluno da turma), a ficha do aluno acompanhado (EE/Inclusão), as
+medidas do acompanhamento (Estratégias e Medidas), o aviso de adaptações de um elemento de avaliação e a área
+«Colaboração» («Pedido sobre um aluno» → escolher o aluno). As permissões de cada um não mudaram.
+
+**O que o colega lê — composto do contexto e revisto antes de enviar.** A identificação mínima do aluno é
+**proposta** (as iniciais — ou o pseudónimo — e a turma), editável e retirável; a finalidade, o tipo, o prazo e o
+momento vêm do contexto como já vinham (a partir de um elemento de avaliação: o título, a data e as designações das
+adaptações com a sua referência legal; o dia do elemento e as horas da aula). A pré-visualização «O que … vai ler» é
+a do formulário direto, reutilizada. Nada mais do aluno viaja.
+
+**A referência local (secção 3, ponto 2), do lado de quem pede.** `direct_collaboration_request_links` liga o pedido
+direto ao aluno, à medida e ao elemento de avaliação de onde partiu — **dentro da organização de quem pede**
+(`organization_id`, âmbito por organização), uma linha por pedido. O envelope continua sem `organization_id` e sem
+chaves para dados de organizações. Só quem pediu a lê, e só nessa organização: noutra organização (por exemplo, a
+trabalhar numa instituição) a página do pedido não mostra a origem. Quem recebe nunca a lê. A medida e o elemento
+são `nullOnDelete` (apagá-los não é bloqueado por um pedido); o aluno é obrigatório. O encerramento da conta de quem
+pediu elimina as suas ligações. A associação do lado de quem recebe (secção 4, «quem recebe associa, ou não»)
+continua por fazer.
+
+**Acompanhamento nos contextos de origem.** Para quem pediu: no aviso de adaptações do elemento (ao lado dos
+pedidos internos, com o nome do colega; com um pedido aberto, «Pedir colaboração» dá lugar a «Ver pedido»), na
+«Evolução do aluno», na ficha do aluno acompanhado e em cada medida do acompanhamento — só o tipo, o estado, a fase,
+o colega e a ligação. Na página do pedido, «Ligado na sua conta a» (o aluno, a medida, o elemento). Notificações
+como antes: a contagem na entrada «Colaboração» e os avisos por email sem conteúdo, segundo as preferências.
+
+**Sessões de suporte.** Nada disto se lê numa sessão de acompanhamento do suporte: nem a opção «Colega», nem os
+estados nos contextos, nem o calendário, nem os pedidos diretos na lista «Colaboração» (que até à 0.260.0 lá
+apareciam, sem o texto). A regra está num só sítio, `PersonalCollaboration::participates`.
+
+**O momento e o aviso de horário.** O envelope ganhou o momento (o dia e, se indicado, o intervalo de horas;
+CHECK em MySQL), escrito por quem pede e lido pelas duas partes. Quem **recebe** vê, só para si, se tem aula ou
+apoio nesse momento — calculado do **seu** horário, na organização em que está a trabalhar; quem pede nunca o vê,
+e nenhum horário passa de uma conta para a outra. O compromisso de quem assumiu (aceite ou respondido) e os pedidos
+abertos de quem pede entram no calendário e no Painel como informação derivada, com as etiquetas de sempre
+(«Colaboração: compromisso», «Momento de pedido», «Prazo de pedido») e sem aluno nem texto — só a trabalhar na
+conta pessoal, como a lista. O momento de um pedido direto não se altera depois de enviar (nos pedidos internos
+altera-se; aqui fica para uma decisão).
+
+**Migração** `2027_01_30_000100_link_direct_collaboration_requests_to_contexts`: aditiva — três colunas nulas no
+envelope e uma tabela nova; **não escreve em dados existentes**; idempotente; a reversão recusa-se com momentos ou
+ligações gravados. **Exportação v49:** o momento viaja na coleção `direct_collaboration_requests`; a ligação local
+não (como as ligações dos pedidos internos a uma medida ou a um elemento).
+
+**Por decidir** (propostas, não implementadas):
+
+- Alterar o momento de um pedido direto depois de enviado (como `change_moment` nos pedidos internos), com o evento
+  `moment_changed` na lista fechada dos eventos diretos.
+- A opção «Colega» a partir de uma instituição, para colegas que não são membros dela (hoje: só na conta pessoal).
+- Mostrar os pedidos diretos ligados também nas medidas de turma (hoje: as medidas do acompanhamento, que são as que
+  têm «Pedir colaboração»).
+- A associação, por quem recebe, do pedido a um aluno seu (a referência local do lado de quem recebe).

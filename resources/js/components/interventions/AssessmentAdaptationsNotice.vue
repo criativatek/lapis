@@ -20,7 +20,8 @@ import type { RequestPhase } from '@/lib/collaborationRequests';
  */
 export type AdaptationCollaboration = {
     request_href: string | null;
-    requests: { href: string; status_label: string; phase: RequestPhase }[];
+    /** `counterpart`: só nos pedidos diretos a um colega noutra conta (0.260.0) — o nome do colega. */
+    requests: { href: string; status_label: string; phase: RequestPhase; counterpart?: string }[];
 };
 
 export type AssessmentAdaptations = {
@@ -85,7 +86,7 @@ function heading(student: AssessmentAdaptations['students'][number]): string {
                             data-testid="adaptation-request"
                         >
                             <span class="rounded-full border px-2 py-0.5 text-xs font-medium" :class="PHASES[request.phase].tone">{{ PHASES[request.phase].label }}</span>
-                            <span class="text-xs text-muted-foreground">{{ request.status_label }}</span>
+                            <span class="text-xs text-muted-foreground">{{ request.status_label }}<template v-if="request.counterpart"> · {{ request.counterpart }}</template></span>
                             <span class="text-primary underline underline-offset-4">Ver pedido</span>
                         </Link>
                         <Link

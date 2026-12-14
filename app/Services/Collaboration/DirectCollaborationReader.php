@@ -2,10 +2,12 @@
 
 namespace App\Services\Collaboration;
 
+use App\Actions\Accompaniments\Requests\TransitionCollaborationRequest;
 use App\Models\CollaborationRequestStatus;
 use App\Models\DirectCollaborationRequest;
 use App\Models\DirectCollaborationRequestEvent;
 use App\Models\User;
+use App\Services\Accompaniment\CollaborationMomentSchedule;
 use App\Support\Accompaniment\CollaborationRequestAccess as Internal;
 use App\Support\Collaboration\DirectCollaborationAccess;
 use Carbon\CarbonImmutable;
@@ -17,7 +19,7 @@ use Illuminate\Database\Eloquent\Collection;
  * (CollaborationRequestReader), para que as mesmas páginas os mostrem: a lista «Colaboração» e a
  * página do pedido.
  *
- * Só o que está no envelope: o tipo, os textos, o prazo, a identificação mínima do aluno que
+ * Só o que está no envelope: o tipo, os textos, o prazo, o momento, a identificação mínima do aluno que
  * quem pede escreveu (ou «Sem aluno associado») e a história dos eventos. Nada de nenhuma
  * organização: nem a ficha, nem a turma, nem o acompanhamento de nenhuma das partes.
  *
@@ -27,7 +29,10 @@ class DirectCollaborationReader
 {
     public const LIMIT = 200;
 
-    public function __construct(private readonly DirectCollaborationAccess $access) {}
+    public function __construct(
+        private readonly DirectCollaborationAccess $access,
+        private readonly CollaborationMomentSchedule $schedule,
+    ) {}
 
     /**
      * @return list<array<string, mixed>>
@@ -145,8 +150,13 @@ class DirectCollaborationReader
             'measure' => null,
             'instrument' => null,
             'completed_with' => null,
-            'moment' => null,
-            'schedule_notice' => null,
+            // O momento (0.260.0), lido pelas duas partes.
+            'moment' => $request->moment() === null ? null : $request->moment() + ['label' => TransitionCollaborationRequest::momentLabel($request->moment())],
+            // O aviso de horário: SÓ para quem recebe, do SEU horário, enquanto o pedido está aberto.
+            // Nunca se lê o horário de uma conta para a outra.
+            'schedule_notice' => $this->scheduleNotice($request, $viewer, $isRequester),
+            // De onde partiu (a ligação local): só para quem pediu, na organização onde o ligou.
+            'origin' => app(DirectCollaborationOrigins::class)->forRequest($request, $viewer),
             'completed_on' => $request->completed_on?->toDateString(),
             'completed_session' => null,
             'completion_sessions' => [],
@@ -166,6 +176,26 @@ class DirectCollaborationReader
             'completion_accompaniments' => [],
             'relationship_ended' => ! $this->access->relationshipHolds($request),
             'blocked_reason' => $this->access->blockedReason($viewer, $request, $actions),
+        ];
+    }
+
+    /**
+     * O que QUEM RECEBE tem no seu horário no momento do pedido — calculado para quem lê, que
+     * aqui é sempre o destinatário. Nulo para quem pede, sem momento ou com o pedido fechado.
+     *
+     * @return array{hours: bool, items: list<array{kind: string, label: string, starts_at: string, ends_at: string}>}|null
+     */
+    private function scheduleNotice(DirectCollaborationRequest $request, User $viewer, bool $isRequester): ?array
+    {
+        $moment = $request->moment();
+
+        if ($isRequester || $moment === null || $request->status->isClosed()) {
+            return null;
+        }
+
+        return [
+            'hours' => $moment['starts_at'] !== null,
+            'items' => $this->schedule->busy($viewer, $moment['on'], $moment['starts_at'], $moment['ends_at']),
         ];
     }
 

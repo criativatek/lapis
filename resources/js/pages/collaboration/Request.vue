@@ -4,7 +4,9 @@ import { computed, ref } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import CollaborationRequestNotice from '@/components/accompaniment/CollaborationRequestNotice.vue';
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
+import CollaborationAbuseReport from '@/components/collaboration/CollaborationAbuseReport.vue';
 import CollaborationSections from '@/components/collaboration/CollaborationSections.vue';
+import PersonalCollaborationDataNotice from '@/components/collaboration/PersonalCollaborationDataNotice.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -45,6 +47,8 @@ export type Props = {
     request: RequestDetail;
     /** `accompaniment`: a organização tem a área «Educação Especial e Inclusão» — só então se mostram os seus separadores. */
     area: { organization: boolean; accompaniment?: boolean };
+    /** Só num pedido DIRETO entre contas pessoais: a frase de minimização e o endereço da denúncia. */
+    personal?: { dataNotice: string; reportEndpoint: string };
 };
 
 const props = defineProps<Props>();
@@ -208,6 +212,19 @@ useUnsavedForm(form, {
                         <template v-else>{{ request.instrument.label }}</template>
                     </dd>
                 </template>
+                <template v-if="request.origin">
+                    <dt class="text-muted-foreground">Ligado na sua conta a</dt>
+                    <dd data-testid="request-origin">
+                        {{ request.origin.student }}
+                        <template v-if="request.origin.measure"> · medida «{{ request.origin.measure }}»</template>
+                        <template v-if="request.origin.instrument">
+                            ·
+                            <Link v-if="request.origin.instrument.href" :href="request.origin.instrument.href" class="inline-flex min-h-11 items-center underline underline-offset-4">{{ request.origin.instrument.label }}</Link>
+                            <template v-else>{{ request.origin.instrument.label }}</template>
+                        </template>
+                        <span class="block text-xs text-muted-foreground">Só você vê esta ligação; o colega lê apenas o que está no pedido.</span>
+                    </dd>
+                </template>
                 <template v-if="request.completed_with">
                     <dt class="text-muted-foreground">Concretizado no acompanhamento</dt>
                     <dd>{{ request.completed_with }}</dd>
@@ -247,6 +264,8 @@ useUnsavedForm(form, {
             <p v-if="request.instrument || request.kind === 'assessment_adaptations'" class="text-xs text-muted-foreground" data-testid="adaptation-independence">
                 As adaptações à avaliação aplicam-se independentemente da resposta a este pedido: o pedido serve só para articular a sua aplicação com outro profissional.
             </p>
+
+            <PersonalCollaborationDataNotice v-if="personal" :text="personal.dataNotice" />
 
             <CollaborationRequestNotice />
         </section>
@@ -372,5 +391,7 @@ useUnsavedForm(form, {
                 </li>
             </ol>
         </section>
+
+        <CollaborationAbuseReport v-if="personal" class="print:hidden" :endpoint="personal.reportEndpoint" subject="request" />
     </div>
 </template>

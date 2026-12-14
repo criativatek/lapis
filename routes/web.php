@@ -31,6 +31,7 @@ use App\Http\Controllers\ChangelogController;
 use App\Http\Controllers\CharacterisationImportController;
 use App\Http\Controllers\ClassCharacterisationController;
 use App\Http\Controllers\ClassController;
+use App\Http\Controllers\ClassDomainReassociationController;
 use App\Http\Controllers\ClassGroupController;
 use App\Http\Controllers\ClassificationController;
 use App\Http\Controllers\ClassificationRectificationController;
@@ -529,6 +530,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('classes/{class}/profile-migration', [ClassProfileMigrationController::class, 'create'])->name('classes.profile-migration.create');
         Route::post('classes/{class}/profile-migration', [ClassProfileMigrationController::class, 'store'])->name('classes.profile-migration.store');
 
+        // Reassociar os elementos da turma aos domínios do perfil atual (9.6): impacto
+        // nas propostas abertas, depois confirmar com um motivo.
+        Route::get('classes/{class}/domain-reassociation', [ClassDomainReassociationController::class, 'create'])->name('classes.domain-reassociation.create');
+        Route::post('classes/{class}/domain-reassociation', [ClassDomainReassociationController::class, 'store'])->name('classes.domain-reassociation.store');
+
         Route::post('classes/{class}/students', [EnrollmentController::class, 'store'])->name('classes.students.store');
         // Turma de apoio: inscrever um aluno que já existe, sem o criar de novo.
         // Antes de `classes/{class}/students/{enrollment}` não é preciso — o
@@ -721,6 +727,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('diretos', [PersonalCollaborationController::class, 'store'])->name('requests.store');
         Route::get('diretos/{directRequest}', [PersonalCollaborationController::class, 'show'])->name('requests.show');
         Route::post('diretos/{directRequest}/eventos', [PersonalCollaborationController::class, 'transition'])->name('requests.transition');
+        // A denúncia abre um pedido de suporte só com metadados opacos (o tipo e o ULID); o throttle é o do suporte.
+        Route::middleware('throttle:6,1')->post('colegas/convites/{invitation}/denunciar', [PersonalCollaborationController::class, 'reportInvitation'])->name('invitations.report');
+        Route::middleware('throttle:6,1')->post('diretos/{directRequest}/denunciar', [PersonalCollaborationController::class, 'reportRequest'])->name('requests.report');
     });
 
     // Os endereços antigos dos pedidos (0.238.0–0.241.0, dentro de `/acompanhamento`): não se

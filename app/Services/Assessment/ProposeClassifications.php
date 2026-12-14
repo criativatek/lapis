@@ -30,18 +30,18 @@ class ProposeClassifications
 
     /**
      * @param  bool  $refreshOnly  when true, only existing open proposals are recalculated — no new proposal rows are created. Used by a profile migration, whose preview showed only the impact on results that already exist.
-     * @return array{created: int, updated: int, skipped_frozen: int, no_value: int}
+     * @return array{created: int, updated: int, skipped_frozen: int, no_value: int, cleared: int}
      */
     public function forPeriod(SchoolClass $class, AcademicPeriod $period, ClassificationScope $scope = ClassificationScope::Period, bool $refreshOnly = false): array
     {
         $version = $class->profileVersion;
 
         if ($version === null) {
-            return ['created' => 0, 'updated' => 0, 'skipped_frozen' => 0, 'no_value' => 0];
+            return ['created' => 0, 'updated' => 0, 'skipped_frozen' => 0, 'no_value' => 0, 'cleared' => 0];
         }
 
         $results = $this->basis->forScope($class, $period, $scope);
-        $counts = ['created' => 0, 'updated' => 0, 'skipped_frozen' => 0, 'no_value' => 0];
+        $counts = ['created' => 0, 'updated' => 0, 'skipped_frozen' => 0, 'no_value' => 0, 'cleared' => 0];
 
         DB::transaction(function () use ($results, $period, $scope, $version, $refreshOnly, &$counts): void {
             foreach ($results as $row) {
@@ -49,6 +49,28 @@ class ProposeClassifications
 
                 if (! $outcome->hasValue()) {
                     $counts['no_value']++;
+
+                    // Uma migração (ou reassociação) já mostrou «—» para esta célula:
+                    // a proposta aberta não pode ficar com o valor e a versão antigos.
+                    // Só no refreshOnly; fora dele o comportamento é o de sempre.
+                    if ($refreshOnly) {
+                        $open = Classification::query()
+                            ->where('enrollment_id', $row['enrollment']->id)
+                            ->where('academic_period_id', $period->id)
+                            ->where('scope', $scope)
+                            ->whereNot('status', ClassificationStatus::Superseded)
+                            ->first();
+
+                        if ($open !== null && ! $open->status->isFrozen()) {
+                            $open->fill([
+                                'assessment_profile_version_id' => $version->id,
+                                'proposed_normalized_value' => null,
+                                'proposed_value' => null,
+                                'proposed_scale_level_id' => null,
+                            ])->save();
+                            $counts['cleared']++;
+                        }
+                    }
 
                     continue;
                 }

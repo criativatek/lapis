@@ -31,6 +31,7 @@ type PrivacyNoticeAuth = {
         | 'ai_usage_records'
         | 'ai_second_provider'
         | 'commercial_terms'
+        | 'personal_collaboration'
         | null;
     /** A versão do serviço letivo: anunciada (`in_force` false) ou já em vigor. */
     privacy_notice_lesson_service?: { effective_from: string; in_force: boolean } | null;
@@ -39,6 +40,8 @@ type PrivacyNoticeAuth = {
         usage_records: boolean;
         second_provider: { effective_from: string; in_force: boolean } | null;
     } | null;
+    /** A versão que descreve a colaboração entre contas, ainda por ler (só existe quando é verdade). */
+    privacy_notice_personal_collaboration?: boolean;
 };
 
 const auth = computed(
@@ -82,6 +85,16 @@ const aboutAiVersions = computed(() =>
     ),
 );
 
+// A colaboração entre contas também tem aviso próprio, ao lado dos da IA: nenhum cala o outro.
+const personalCollaboration = computed(
+    () => auth.value?.privacy_notice_personal_collaboration === true,
+);
+const aboutIndependentVersions = computed(
+    () =>
+        aboutAiVersions.value ||
+        auth.value?.privacy_notice_topic === 'personal_collaboration',
+);
+
 // A versão das condições comerciais (subscrição, pagamento, faturação) acrescenta os Termos de Utilização ao aviso.
 const aboutCommercialTerms = computed(
     () => auth.value?.privacy_notice_topic === 'commercial_terms',
@@ -110,10 +123,11 @@ function longDate(iso: string | undefined): string {
 // Só há ligação para a versão atual quando há alguma coisa já em vigor para ler.
 const onlyUpcoming = computed(
     () =>
-        lessonServiceUpcoming.value !== null ||
-        (aiSecondProviderUpcoming.value &&
-            !aiUsageRecords.value &&
-            aboutAiVersions.value),
+        !personalCollaboration.value &&
+        (lessonServiceUpcoming.value !== null ||
+            (aiSecondProviderUpcoming.value &&
+                !aiUsageRecords.value &&
+                aboutAiVersions.value)),
 );
 
 function dismiss(): void {
@@ -159,7 +173,7 @@ function dismiss(): void {
             faturação e os direitos dos consumidores, e a Política passa a
             indicar os dados de faturação.
         </span>
-        <span v-else-if="!aboutAiVersions">
+        <span v-else-if="!aboutIndependentVersions">
             Atualizámos a Política de Privacidade para incluir os novos canais
             de contacto e suporte e explicar os respetivos prazos de
             conservação.
@@ -183,6 +197,12 @@ function dismiss(): void {
             <a href="/subcontratantes" class="font-medium underline">lista de subcontratantes</a>,
             e a Política descreve onde esses dados podem ser tratados.
         </span>
+        <span v-if="personalCollaboration" data-test="privacy-notice-personal-collaboration">
+            Atualizámos os Termos de Utilização, a Política de Privacidade e o
+            Acordo de Tratamento de Dados: descrevem agora a colaboração entre
+            contas — os pedidos que pode trocar com outros profissionais, os
+            dados de alunos que podem conter e quem responde por eles.
+        </span>
         <a
             v-if="lessonServiceUpcoming || aiSecondProviderUpcoming"
             href="/privacidade?versao=proxima"
@@ -190,7 +210,7 @@ function dismiss(): void {
             >Ler a nova versão</a
         >
         <a v-if="!onlyUpcoming" href="/privacidade" class="font-medium underline">Ver a Política</a>
-        <a v-if="aboutCommercialTerms" href="/termos" class="font-medium underline">Ver os Termos</a>
+        <a v-if="aboutCommercialTerms || personalCollaboration" href="/termos" class="font-medium underline">Ver os Termos</a>
         <a
             v-if="aboutUsageMetrics"
             href="/settings/profile#metricas-de-utilizacao"

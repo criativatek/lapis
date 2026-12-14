@@ -34,6 +34,13 @@ use Illuminate\Support\Collection;
  */
 final class PersonalCollaboration
 {
+    /**
+     * A FRASE DE MINIMIZAÇÃO (0.259.0), num só sítio: no convite, no formulário do pedido direto,
+     * na página de um pedido direto e no texto de ajuda de «Colegas». Viaja como prop, para que
+     * um teste do servidor a possa ler. Sem caixa de confirmação: informa, não bloqueia.
+     */
+    public const DATA_NOTICE = 'Comunique apenas os dados necessários, a profissionais autorizados a intervir no percurso do aluno, e de acordo com as regras e instruções da sua escola.';
+
     public function __construct(private readonly Entitlements $entitlements) {}
 
     public static function enabled(): bool
@@ -74,10 +81,22 @@ final class PersonalCollaboration
         return $personal === null ? AccessState::Locked : $this->entitlements->accessStateFor($personal, 'collaboration');
     }
 
+    /**
+     * O SUPORTE EM SESSÃO DE ACOMPANHAMENTO NÃO PARTICIPA: as rotas dos pedidos diretos já lhe
+     * respondem 404 (RequirePersonalCollaboration); aqui fecha-se o resto — a lista, a contagem, os
+     * estados nos contextos de origem, o calendário e a lista de colegas do formulário.
+     */
+    private static function inSupportSession(): bool
+    {
+        $request = request();
+
+        return $request->hasSession() && $request->session()->has('impersonator_id');
+    }
+
     /** Participa (vê a área, recebe, responde)? Com a chave ligada e `collaboration` na conta pessoal. */
     public function participates(User $user): bool
     {
-        return self::enabled() && $user->anonymized_at === null && $this->state($user) !== AccessState::Locked;
+        return self::enabled() && ! self::inSupportSession() && $user->anonymized_at === null && $this->state($user) !== AccessState::Locked;
     }
 
     /** Pode aceitar convites e resgatar códigos (endereço verificado, capacidade com escrita). */

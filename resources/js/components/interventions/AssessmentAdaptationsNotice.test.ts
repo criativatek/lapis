@@ -120,4 +120,29 @@ describe('AssessmentAdaptationsNotice', () => {
         expect(request.classes()).toContain('min-h-11');
         expect(wrapper.find('[data-testid="adaptation-request-new"]').exists()).toBe(false);
     });
+
+    it('shows the colleague of a direct request to another account (0.260.0)', async () => {
+        const wrapper = mount(AssessmentAdaptationsNotice, {
+            props: {
+                adaptations: {
+                    ...adaptations,
+                    students: [
+                        {
+                            ...adaptations.students[0],
+                            collaboration: {
+                                request_href: null,
+                                requests: [{ href: '/colaboracao/diretos/d-1', status_label: 'Enviado — a aguardar resposta', phase: 'request' as const, counterpart: 'Colega Fictícia' }],
+                            },
+                        },
+                    ],
+                },
+            },
+        });
+
+        await wrapper.find('button').trigger('click');
+
+        const request = wrapper.get('[data-testid="adaptation-request"]');
+        expect(request.attributes('href')).toBe('/colaboracao/diretos/d-1');
+        expect(request.text()).toContain('Enviado — a aguardar resposta · Colega Fictícia');
+    });
 });
