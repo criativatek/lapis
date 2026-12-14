@@ -9,6 +9,7 @@ use App\Models\OrganizationType;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Import\Backup\Concerns\ResolvesBackupReferences;
+use App\Support\Students\AbsorbedStudents;
 use Illuminate\Support\Collection;
 
 /**
@@ -72,10 +73,8 @@ class BuildAccompanimentsPlan
             ->keyBy('ulid');
         $elsewhere = $this->ulidOrganizationsElsewhere(Accompaniment::class, $ulids, $destination->getKey());
         $studentUlids = collect($rowsIn)->pluck('student.ulid');
-        $studentIdsByUlid = Student::query()
-            ->where('organization_id', $destination->getKey())
-            ->whereIn('ulid', $studentUlids)
-            ->pluck('id', 'ulid');
+        // Um aluno que entretanto foi unido a outro (MergeStudents) resolve-se para o que ficou.
+        $studentIdsByUlid = AbsorbedStudents::idsByUlid((int) $destination->getKey(), $studentUlids);
         // A student this same file's source already put in the destination under a fresh
         // ulid (the source ulid belongs to another organization): recognised by its
         // pseudonym, like `classifyStudents()` does, so restoring twice finds it again.

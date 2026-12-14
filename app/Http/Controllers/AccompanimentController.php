@@ -21,6 +21,7 @@ use App\Services\Accompaniment\AccompanimentSyntheses;
 use App\Services\Accompaniment\SupportStudentSlice;
 use App\Services\Students\PossibleStudents;
 use App\Support\Accompaniment\StudentAccess;
+use App\Support\Students\DuplicateStudentsHint;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
@@ -172,6 +173,8 @@ class AccompanimentController extends Controller
             'filter' => $filter,
             'canCreate' => $this->mayCreate($user, $organization),
             'area' => $this->areaFor($user, $organization),
+            'canMergeStudents' => DuplicateStudentsHint::canMerge($user),
+            'duplicateStudents' => DuplicateStudentsHint::count($user),
         ]);
     }
 

@@ -183,6 +183,37 @@ class EnrollmentHistory
     }
 
     /**
+     * As tabelas que `clearAccompanying()` esvazia. Quem precisa de as conhecer (o manifesto da
+     * unificação de alunos) pergunta aqui, em vez de repetir a lista.
+     *
+     * @return list<string>
+     */
+    public function accompanyingTables(): array
+    {
+        return array_keys(self::CLEARED_WITH_ENROLLMENT);
+    }
+
+    /**
+     * O que sai COM a inscrição quando ela é removida (`clearAccompanying()`), por palavras.
+     * Lista vazia: nada acompanha a inscrição. Quem o diz ao professor (a unificação de
+     * alunos, antes de remover uma inscrição vazia) diz o que a mesma regra apagaria.
+     *
+     * @return list<string>
+     */
+    public function accompanyingLabels(Enrollment $enrollment): array
+    {
+        $found = [];
+
+        foreach (self::CLEARED_WITH_ENROLLMENT as $table => $label) {
+            if (DB::table($table)->where('enrollment_id', $enrollment->getKey())->exists()) {
+                $found[] = $label;
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * O que só sai desta inscrição se o professor o confirmar, por palavras.
      * Lista vazia significa «nada a confirmar».
      *

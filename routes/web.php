@@ -123,6 +123,7 @@ use App\Http\Controllers\SelfAssessmentController;
 use App\Http\Controllers\SeoController;
 use App\Http\Controllers\StudentDirectoryController;
 use App\Http\Controllers\StudentGoalController;
+use App\Http\Controllers\StudentMergeController;
 use App\Http\Controllers\StudentNotebookController;
 use App\Http\Controllers\StudentPedagogicalProfileController;
 use App\Http\Controllers\StudentPhotoController;
@@ -680,6 +681,16 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('classes/{class}/external-results', [SubjectParticipationController::class, 'storeResult'])->name('classes.external-results.store');
         Route::delete('classes/{class}/external-results/{externalSubjectResult}', [SubjectParticipationController::class, 'destroyResult'])->name('classes.external-results.destroy');
     });
+
+    // «Possíveis alunos duplicados» (docs/domain-model.md §10.25) — SEM `module:`: serve também
+    // quem só usa Educação Especial e Inclusão e nunca abriu o diretório. Só quem pode unir
+    // (StudentPolicy::merge); 404 a todos os outros. Os dois registos vão em `keep` e `absorb`
+    // (ulids na query ou no corpo), nunca em segmentos de rota: os literais não competem com
+    // nenhum curinga.
+    Route::get('alunos-duplicados', [StudentMergeController::class, 'index'])->name('students.duplicates.index');
+    Route::get('alunos-duplicados/rever', [StudentMergeController::class, 'review'])->name('students.duplicates.review');
+    Route::post('alunos-duplicados/unir', [StudentMergeController::class, 'store'])->name('students.duplicates.merge');
+    Route::post('alunos-duplicados/diferentes', [StudentMergeController::class, 'distinct'])->name('students.duplicates.distinct');
 
     // «Alunos» — the directory. Its own module gate, `students`, which is the
     // one config/navigation.php has always declared for this entry and which

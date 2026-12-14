@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\Accompaniment\StudentAccess;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Privacy\BlindIndex;
+use App\Support\Students\DuplicateStudentsHint;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
@@ -235,6 +236,8 @@ class StudentDirectoryController extends Controller
                 fn (EnrollmentStatus $case): array => ['value' => $case->value, 'label' => $case->label()],
                 EnrollmentStatus::cases(),
             ),
+            'canMergeStudents' => DuplicateStudentsHint::canMerge($this->user()),
+            'duplicateStudents' => DuplicateStudentsHint::count($this->user()),
         ]);
     }
 
