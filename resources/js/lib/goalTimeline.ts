@@ -78,8 +78,10 @@ export function goalChart(group: Segment[], continuedOn: string | null): GoalCha
     const chrome = chromeColours();
     const boundary = group.length > 1 && continuedOn !== null ? dayNumber(continuedOn) : null;
     const days = [...group.flatMap((segment) => measured(segment).map((observation) => dayNumber(observation.observed_on))), ...(boundary === null ? [] : [boundary])];
-    const start = Math.min(...days) - 1;
-    const end = Math.max(...days) + 1;
+    const [first, last] = [Math.min(...days), Math.max(...days)];
+    // Uma folga, para os pontos das pontas se verem inteiros.
+    const margin = Math.max(1, (last - first) * 0.04);
+    const [start, end] = [first - margin, last + margin];
     const numbers = group.flatMap((segment) => [...measured(segment).map((observation) => parse(String(observation.value))), ...(segment.indicator.target === null ? [] : [parse(segment.indicator.target)])]);
     // Começa sempre em zero, para não exagerar diferenças pequenas.
     const top = group[0].indicator.type === 'percentage' ? 100 : Math.max(1, Math.ceil(Math.max(...numbers) * 1.1));
@@ -95,6 +97,8 @@ export function goalChart(group: Segment[], continuedOn: string | null): GoalCha
             data: observations.map((observation) => ({ x: dayNumber(observation.observed_on), y: parse(String(observation.value)) })),
             // NUNCA uma linha entre observações: entre duas datas não se sabe nada.
             showLine: false,
+            // Um ponto no limite do eixo (0 % ou 100 %) desenha-se inteiro.
+            clip: false,
             pointStyle: segment.key === 'previous' ? 'rectRot' : 'circle',
             pointRadius: 5,
             pointHoverRadius: 7,
@@ -115,7 +119,7 @@ export function goalChart(group: Segment[], continuedOn: string | null): GoalCha
     }
 
     if (boundary !== null) {
-        datasets.push(guide([{ x: boundary, y: 0 }, { x: boundary, y: top }], chrome.text, []));
+        datasets.push(guide([{ x: boundary, y: 0 }, { x: boundary, y: top }], chrome.muted, []));
         points.push([null, null]);
     }
 
@@ -134,14 +138,18 @@ export function goalChart(group: Segment[], continuedOn: string | null): GoalCha
                         max: end,
                         border: { display: false },
                         grid: { display: false },
-                        ticks: { ...ticks, precision: 0, maxTicksLimit: 5, maxRotation: 0, autoSkip: true, callback: (value: string | number) => shortDate(dayFromNumber(Number(value))) },
+                        // Só datas que existem: a primeira e a última. As outras leem-se no ponto e na tabela.
+                        afterBuildTicks: (axis: { ticks: { value: number }[] }) => {
+                            axis.ticks = [...new Set([first, last])].map((value) => ({ value }));
+                        },
+                        ticks: { ...ticks, maxRotation: 0, autoSkip: false, callback: (value: string | number) => shortDate(dayFromNumber(Number(value))) },
                     },
                     y: {
                         min: 0,
                         max: top,
                         border: { display: false },
                         grid: { color: chrome.grid, drawTicks: false },
-                        ticks: { ...ticks, maxTicksLimit: 6, callback: (value: string | number) => String(value).replace('.', ',') + suffix(group[0].indicator.type) },
+                        ticks: { ...ticks, maxTicksLimit: 6, includeBounds: false, callback: (value: string | number) => String(value).replace('.', ',') + suffix(group[0].indicator.type) },
                     },
                 },
             },
