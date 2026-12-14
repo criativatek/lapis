@@ -114,6 +114,25 @@ export function goalTitle(goal: Pick<StudentGoal, 'description' | 'area_label'>)
     return goal.area_label ? `Objetivo de ${goal.area_label}` : 'Objetivo';
 }
 
+/**
+ * Os objetivos por área, as áreas por ordem alfabética — «Outra» e os sem área no fim —, sem
+ * mexer na ordem dos objetivos dentro de cada uma. Só arruma: nenhuma área tem pontuação.
+ */
+export function goalsByArea(goals: StudentGoal[]): { key: string; label: string; goals: StudentGoal[] }[] {
+    const groups = new Map<string, { key: string; label: string; goals: StudentGoal[] }>();
+
+    for (const goal of goals) {
+        const key = goal.area ?? '';
+        const group = groups.get(key) ?? { key, label: goal.area_label ?? 'Sem área indicada', goals: [] };
+        group.goals.push(goal);
+        groups.set(key, group);
+    }
+
+    const rank = (key: string): number => (key === '' ? 2 : key === 'other' ? 1 : 0);
+
+    return [...groups.values()].sort((a, b) => rank(a.key) - rank(b.key) || a.label.localeCompare(b.label, 'pt'));
+}
+
 /** O que uma observação diz, numa linha: valor, autonomia e desempenho, separados. */
 export function observationSummary(observation: GoalObservation): string {
     return [observation.value_label, observation.scale_label, observation.autonomy_label, observation.performance_label]
