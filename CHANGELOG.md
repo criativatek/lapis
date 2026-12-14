@@ -52,6 +52,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   **inalterados** (antes, um domínio só do perfil de destino aparecia como «alterado»). A comparação de versões e a
   autoavaliação passam a dizer «removido» em vez de «retirado».
 - A tabela de impacto por aluno é a mesma na migração e na nova associação.
+- Um domínio fora do cálculo que veio de outro perfil diz de que perfil e versão veio («Matemática – 8.º Ano, versão 1»),
+  segundo a migração de perfil da turma. Sem esse registo (troca direta, sem classificações), fica «fora do cálculo
+  atual».
 
 ### Corrigido
 
