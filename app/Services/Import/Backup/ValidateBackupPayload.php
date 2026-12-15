@@ -257,7 +257,7 @@ class ValidateBackupPayload
 
             'reports' => $this->whitelistRows($decoded, 'reports', [
                 'ulid', 'type', 'title', 'tone', 'scope_kind', 'scope_label', 'starts_on', 'ends_on', 'class_ulid',
-                'enrollment_ulid', 'academic_year', 'academic_period_ulid', 'interim_assessment_ulid', 'document',
+                'enrollment_ulid', 'academic_year', 'academic_period_ulid', 'interim_assessment_ulid', 'assessment_moment_ulid', 'document',
                 'document_version', 'document_hash', 'finalized_at', 'finalized_by_email', 'created_by_email',
                 'based_on_report_ulid', 'template_key', 'template_snapshot',
             ], function (array $row) use (&$rowIssues): ?array {
@@ -1809,6 +1809,8 @@ class ValidateBackupPayload
             'academic_year' => $this->nullableString($row['academic_year'] ?? null),
             'academic_period_ulid' => $this->nullableUlid($row['academic_period_ulid'] ?? null),
             'interim_assessment_ulid' => $this->nullableUlid($row['interim_assessment_ulid'] ?? null),
+            // Schema v52 (M5): a historical report's moment; absent in a backup ≤51.
+            'assessment_moment_ulid' => $this->nullableUlid($row['assessment_moment_ulid'] ?? null),
             'document' => $document,
             'document_version' => $this->nullableInt($row['document_version'] ?? null),
             'document_hash' => $row['document_hash'],

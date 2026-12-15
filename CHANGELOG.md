@@ -25,6 +25,34 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.274.0] — 2026-12-15
+
+> **Relatórios sobre um momento consolidado (M5).** Um relatório de turma ou de aluno pode ter como base um momento
+> consolidado: os números são os que o momento guardou, coincidem com os da Pauta e da comparação de momentos e não
+> mudam se uma pontuação for corrigida depois. Migração aditiva
+> `2027_02_27_000100_add_statistics_to_assessment_moments_and_anchor_reports`. Esquema de exportação v52.
+
+### Acrescentado
+
+- **Base do relatório:** «Situação atual» (como sempre) ou «Momento consolidado», com a lista dos momentos em vigor da
+  turma pela ordem do histórico, o tipo, a data de referência e a versão. Escolher uma avaliação intercalar abre o relatório
+  intercalar de sempre. Um momento sem leitura guardada aparece desativado. A sugestão do aviso «Este período tem um
+  momento consolidado…» ganha a ação «Usar o momento consolidado»; nunca é obrigatória.
+- **Leitura estatística guardada na consolidação** (`assessment_moments.statistics`): o mesmo documento da fotografia
+  intercalar, lido uma só vez pelo mesmo cálculo e sem corte, com hash canónico. Os momentos já existentes ficam sem ela,
+  e nada a reconstrói; uma retificação captura-a com os dados do dia. A fotografia intercalar passa a ser montada pelo
+  mesmo serviço, sem alterar o documento que guarda.
+- **Linha de origem:** «Com base no momento consolidado «X», de dd/mm/aaaa (versão N)» no rascunho e «Emitido a …, com
+  base no momento consolidado «X» (versão N)» no documento finalizado, com o intervalo a que se limitam os registos, as
+  medidas, a assiduidade e as aulas.
+- **Retificação e anulação:** um rascunho sobre uma versão substituída avisa, com a data e o motivo, e mantém a versão
+  até «Atualizar para a versão em vigor» (o texto escrito mantém-se); sobre um momento anulado não se finaliza; um
+  relatório finalizado mostra no ecrã, e só no ecrã, que a versão foi retificada ou anulada, com a ação «Criar relatório
+  sobre a versão em vigor». Nada se reemite.
+- **Cópia de segurança v52:** a leitura viaja com o momento e o relatório finalizado leva a referência ao momento;
+  ficheiros antigos continuam a importar. Um relatório cujo momento não vem nem existe fica sem base, e a
+  pré-visualização di-lo.
+
 ## [0.273.0] — 2026-12-14
 
 > **Um aluno, uma identidade.** Um aluno registado em Educação Especial e Inclusão deixa de ter de ser criado outra

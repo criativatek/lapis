@@ -45,7 +45,7 @@ class ClassDistributionComposer implements SectionComposer
             // no such block and never grows one (§30).
             return ComposedSection::of(
                 $context->readsSnapshot()
-                    ? 'A distribuição das classificações atribuídas não foi registada nesta avaliação intercalar.'
+                    ? 'A distribuição das classificações atribuídas não foi registada '.($context->fact('origin') === 'moment' ? 'neste momento consolidado.' : 'nesta avaliação intercalar.')
                     : Absence::noClassifications(),
                 [ContentSource::Classification],
             );

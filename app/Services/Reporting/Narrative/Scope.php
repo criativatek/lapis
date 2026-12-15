@@ -33,6 +33,7 @@ class Scope
     {
         return match ($report->scope_kind) {
             ReportScopeKind::Interim => 'à '.self::interimName($report),
+            ReportScopeKind::Moment => 'ao momento consolidado «'.($report->assessmentMoment->label ?? $report->scope_label).'»',
             ReportScopeKind::Period => 'ao '.$report->scope_label,
             ReportScopeKind::DateRange => self::rangeClause($report, $generatedOn),
             // §4: an open-ended year is stated as an interval with a real end,
@@ -55,6 +56,7 @@ class Scope
         return match ($report->scope_kind) {
             ReportScopeKind::Period => 'no '.$report->scope_label,
             ReportScopeKind::Interim => 'à data desta avaliação intercalar',
+            ReportScopeKind::Moment => 'à data deste momento consolidado',
             default => 'no período analisado',
         };
     }

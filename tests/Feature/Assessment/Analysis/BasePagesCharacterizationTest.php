@@ -55,13 +55,15 @@ class BasePagesCharacterizationTest extends TestCase
     {
         parent::setUp();
 
+        // O relógio acerta-se ANTES de criar os dados (senão ficam no futuro do relógio do teste).
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
+
         // A fixed name: the factory's is random, and the organization's name (the floor of the document letterhead in
         // `printDocument`) comes from it — a different one per process would be a difference that is not one.
         $this->teacher = User::factory()->create(['name' => 'Ana Martins', 'email' => 'ana.martins@lapis.test']);
         $this->seed(DemoDataSeeder::class);
 
         // Inside the 1.º Semestre of the demo (14/09/2026 to 29/01/2027), frozen so the payload is.
-        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
 
         $this->asTenant(function (): void {
             $class = SchoolClass::where('label', '7.º A')->firstOrFail();

@@ -42,6 +42,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $academic_year_id
  * @property int|null $academic_period_id
  * @property int|null $interim_assessment_id
+ * @property int|null $assessment_moment_id
  * @property int|null $student_id
  * @property int|null $accompaniment_id
  * @property ReportScopeKind $scope_kind
@@ -71,6 +72,7 @@ use Illuminate\Support\Carbon;
  * @property-read AcademicYear|null $academicYear
  * @property-read AcademicPeriod|null $academicPeriod
  * @property-read InterimAssessment|null $interimAssessment
+ * @property-read AssessmentMoment|null $assessmentMoment
  * @property-read Student|null $student
  * @property-read Accompaniment|null $accompaniment
  * @property-read self|null $basedOn
@@ -78,7 +80,7 @@ use Illuminate\Support\Carbon;
  */
 #[Fillable([
     'type', 'status', 'title', 'tone',
-    'class_id', 'enrollment_id', 'academic_year_id', 'academic_period_id', 'interim_assessment_id',
+    'class_id', 'enrollment_id', 'academic_year_id', 'academic_period_id', 'interim_assessment_id', 'assessment_moment_id',
     'student_id', 'accompaniment_id',
     'scope_kind', 'starts_on', 'ends_on', 'scope_label',
     'options', 'teacher_input', 'teacher_input_version',
@@ -409,6 +411,16 @@ class Report extends Model
     public function interimAssessment(): BelongsTo
     {
         return $this->belongsTo(InterimAssessment::class);
+    }
+
+    /**
+     * A VERSÃO concreta do momento consolidado em que um relatório histórico se apoia (M5).
+     *
+     * @return BelongsTo<AssessmentMoment, $this>
+     */
+    public function assessmentMoment(): BelongsTo
+    {
+        return $this->belongsTo(AssessmentMoment::class);
     }
 
     /**

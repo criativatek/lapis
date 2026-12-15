@@ -53,12 +53,19 @@ class FinalizeReport
         protected ReportContextFactory $contexts,
         protected AuditLog $audit,
         protected ReportNotices $notices,
+        protected MomentReportBasis $moments,
     ) {}
 
     public function finalize(Report $report, User $by): Report
     {
         if (! $report->isDraft()) {
             throw new \LogicException('Este relatório já se encontra finalizado.');
+        }
+
+        // M5: um rascunho sobre um momento anulado, sem base ou com a leitura corrompida não se
+        // finaliza. Um apoiado numa versão só substituída finaliza (o ecrã já avisou).
+        if (($refusal = $this->moments->finalizingRefusal($report)) !== null) {
+            throw $refusal;
         }
 
         $document = $this->document($report, $by);
@@ -128,6 +135,8 @@ class FinalizeReport
                 'enrollment' => $context->fact('enrollment'),
                 'roster' => $context->fact('roster'),
                 'period_label' => $context->fact('period_label'),
+                // M5: de que versão de que momento vêm os resultados (null nos outros relatórios).
+                'moment' => $context->fact('moment'),
                 // A síntese de avaliação (E13): o aluno, como estava identificado.
                 'student' => $context->fact('student'),
             ],

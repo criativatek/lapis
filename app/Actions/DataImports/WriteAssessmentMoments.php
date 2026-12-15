@@ -7,6 +7,7 @@ use App\Models\AssessmentMoment;
 use App\Models\AssessmentMomentStatus;
 use App\Support\Import\Backup\UnresolvedRestoreReferenceException;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
 /**
@@ -93,6 +94,8 @@ class WriteAssessmentMoments
                 'basis_hash' => $row['basis_hash'],
                 'synthesis' => $row['synthesis'] ?? null,
                 'synthesis_hash' => $row['synthesis_hash'] ?? null,
+                'statistics' => $row['statistics'] ?? null,
+                'statistics_hash' => $row['statistics_hash'] ?? null,
                 'version' => $row['version'],
                 'root_id' => $this->resolveRequiredId($row['root_ulid'], $this->idsByUlid, 'assessment_moment'),
                 'rectifies_id' => $this->resolveRequiredId($row['rectifies_ulid'], $this->idsByUlid, 'assessment_moment'),
@@ -115,6 +118,49 @@ class WriteAssessmentMoments
         $this->assertOneValidVersionPerChain(array_keys($touchedChains));
 
         return $created;
+    }
+
+    /**
+     * Schema v52 (M5): liga cada relatório finalizado restaurado à versão do momento em que
+     * se apoiava, agora que os momentos existem — os do ficheiro e os que a conta já tinha.
+     * Um momento que não vem nem existe deixa o relatório sem base (o documento não é afetado).
+     *
+     * Atualização em massa, e de propósito: um relatório finalizado não se reescreve pelo
+     * modelo, e esta coluna não faz parte do seu documento.
+     *
+     * @param  array<int, array<string, mixed>>  $reportRows
+     * @param  array<string, int>  $reportIdsByUlid  as relatórios que este restauro escreveu
+     */
+    public function anchorReports(array $reportRows, array $reportIdsByUlid, int $organizationId): int
+    {
+        $anchored = 0;
+
+        foreach ($reportRows as $row) {
+            $momentUlid = $row['assessment_moment_ulid'] ?? null;
+            $reportId = $reportIdsByUlid[$row['ulid']] ?? null;
+
+            if ($row['classification'] !== 'new' || $momentUlid === null || $reportId === null) {
+                continue;
+            }
+
+            $momentId = $this->idsByUlid[$momentUlid]
+                ?? AssessmentMoment::query()->where('organization_id', $organizationId)->where('ulid', $momentUlid)->value('id');
+
+            if ($momentId === null) {
+                continue;
+            }
+
+            // Só se o momento é da mesma turma que o relatório: nunca uma ligação por cima de turmas.
+            $sameClass = DB::table('reports')->where('id', $reportId)
+                ->whereIn('class_id', AssessmentMoment::query()->whereKey($momentId)->select('class_id'))->exists();
+
+            if ($sameClass) {
+                DB::table('reports')->where('id', $reportId)->update(['assessment_moment_id' => $momentId]);
+                $anchored++;
+            }
+        }
+
+        return $anchored;
     }
 
     /**

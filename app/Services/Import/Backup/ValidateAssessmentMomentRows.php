@@ -50,7 +50,7 @@ final class ValidateAssessmentMomentRows
     private const array MOMENT_KEYS = [
         'ulid', 'class_ulid', 'academic_period_ulid', 'kind', 'label', 'reference_date', 'interval_starts_on',
         'interval_ends_on', 'origin', 'period_sheet_ulid', 'accumulated_sheet_ulid', 'interim_assessment_ulid',
-        'assessment_profile_version_ulid', 'basis', 'basis_hash', 'synthesis', 'synthesis_hash', 'version', 'root_ulid', 'rectifies_ulid',
+        'assessment_profile_version_ulid', 'basis', 'basis_hash', 'synthesis', 'synthesis_hash', 'statistics', 'statistics_hash', 'version', 'root_ulid', 'rectifies_ulid',
         'rectification_reason', 'status', 'superseded_at', 'annulled_at', 'annulled_by_email', 'annulment_reason',
         'confirmed_by_email', 'confirmed_at',
     ];
@@ -378,6 +378,27 @@ final class ValidateAssessmentMomentRows
             }
         }
 
+        // Schema v52 (M5) — the class statistics reading frozen at consolidation: both or none,
+        // never on an interim moment (the photograph is its reading), and its hash must match
+        // the content as read back (never recomputed).
+        $statistics = $row['statistics'] ?? null;
+        $statisticsHash = $row['statistics_hash'] ?? null;
+
+        if (($statistics === null) !== ($statisticsHash === null)) {
+            return $issue('Momento com a leitura estatística incompleta (conteúdo e impressão digital vão sempre juntos).');
+        }
+
+        if ($statistics !== null) {
+            if ($kind === AssessmentMomentKind::Interim) {
+                return $issue('Momento intercalar com leitura estatística própria: a fotografia da avaliação intercalar já é a sua leitura.');
+            }
+
+            if (! is_array($statistics) || $statistics === [] || ! $this->isHash($statisticsHash)
+                || ! hash_equals((string) $statisticsHash, CanonicalPayload::hash($statistics))) {
+                return $issue('A leitura estatística deste momento não corresponde à sua impressão digital e não é restaurada.');
+            }
+        }
+
         // The version and the chain on their own (what the table's CHECK also says).
         $version = $row['version'] ?? null;
         $reason = $row['rectification_reason'] ?? null;
@@ -440,6 +461,8 @@ final class ValidateAssessmentMomentRows
             'basis_hash' => (string) $basisHash,
             'synthesis' => $synthesis,
             'synthesis_hash' => $synthesis === null ? null : (string) $synthesisHash,
+            'statistics' => $statistics,
+            'statistics_hash' => $statistics === null ? null : (string) $statisticsHash,
             'version' => $version,
             'root_ulid' => $root['value'],
             'rectifies_ulid' => $rectifies['value'],

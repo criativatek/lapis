@@ -2,6 +2,7 @@
 
 namespace App\Services\Reporting\Source;
 
+use App\Models\AssessmentMoment;
 use App\Models\EvidenceRecord;
 use App\Models\Intervention;
 use App\Models\InterventionTargetType;
@@ -12,7 +13,9 @@ use App\Services\Assessment\BuildClassStatistics;
 use App\Services\Assessment\PrimaryResultScope;
 use App\Services\Lessons\ClassAttendanceSummary;
 use App\Services\Lessons\ClassLessonRecord;
+use App\Services\Reporting\MomentReportBasis;
 use App\Support\Interventions\MeasuresReachingEnrollment;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -55,9 +58,12 @@ class ClassReportSource implements ReportSource
             return ['available' => false];
         }
 
-        $facts = $report->scope_kind === ReportScopeKind::Interim
-            ? $this->fromSnapshot($report, $class)
-            : $this->fromLive($report, $class);
+        $facts = match ($report->scope_kind) {
+            ReportScopeKind::Interim => $this->fromSnapshot($report, $class),
+            // M5: a leitura que o momento guardou — o motor nunca é chamado.
+            ReportScopeKind::Moment => $this->fromMoment($report, $class),
+            default => $this->fromLive($report, $class),
+        };
 
         return [
             ...$facts,
@@ -79,7 +85,7 @@ class ClassReportSource implements ReportSource
      */
     protected function lessonFacts(Report $report, SchoolClass $class): array
     {
-        if ($report->scope_kind === ReportScopeKind::Interim) {
+        if ($report->scope_kind === ReportScopeKind::Interim || ($report->scope_kind === ReportScopeKind::Moment && $this->momentWindow($report) === null)) {
             return ['available' => false];
         }
 
@@ -105,7 +111,7 @@ class ClassReportSource implements ReportSource
      */
     protected function attendanceFacts(Report $report, SchoolClass $class): array
     {
-        if ($report->scope_kind === ReportScopeKind::Interim) {
+        if ($report->scope_kind === ReportScopeKind::Interim || ($report->scope_kind === ReportScopeKind::Moment && $this->momentWindow($report) === null)) {
             return ['available' => false];
         }
 
@@ -146,7 +152,25 @@ class ClassReportSource implements ReportSource
                 null,
             ],
             ReportScopeKind::Interim => [null, null],
+            // O intervalo do momento, o mesmo das aulas, dos registos e das medidas (D3).
+            ReportScopeKind::Moment => $report->assessmentMoment === null
+                ? [null, null]
+                : app(MomentReportBasis::class)->window($report->assessmentMoment),
         };
+    }
+
+    /**
+     * O intervalo de um relatório sobre um momento consolidado, ou null nos outros.
+     *
+     * @return array{0: string, 1: string}|null
+     */
+    protected function momentWindow(Report $report): ?array
+    {
+        if ($report->scope_kind !== ReportScopeKind::Moment || $report->assessmentMoment === null) {
+            return null;
+        }
+
+        return app(MomentReportBasis::class)->window($report->assessmentMoment);
     }
 
     // ------------------------------------------------------------------ live
@@ -214,14 +238,137 @@ class ClassReportSource implements ReportSource
             return ['available' => false, 'origin' => 'interim_snapshot'];
         }
 
-        $snapshot = $interim->snapshot;
-        $version = (int) $interim->snapshot_version;
-
         return [
             'available' => true,
             'origin' => 'interim_snapshot',
-            'snapshot_version' => $version,
+            'snapshot_version' => (int) $interim->snapshot_version,
             'snapshot_intact' => $interim->isIntact(),
+            ...$this->fromDocument($interim->snapshot),
+        ];
+    }
+
+    /**
+     * A leitura estatística que um MOMENTO CONSOLIDADO guardou (M5), com a MESMA
+     * transformação da fotografia intercalar — o documento tem a mesma forma.
+     *
+     * NUNCA O MOTOR. Se o momento não tem leitura, ou se o hash não confere, os
+     * factos dizem que não estão disponíveis (e porquê), e nenhuma secção os
+     * reconstrói a partir de hoje: seria responder sobre dezembro com números de março.
+     *
+     * @return array<string, mixed>
+     */
+    protected function fromMoment(Report $report, SchoolClass $class): array
+    {
+        $moment = $report->assessmentMoment;
+
+        if (! $moment instanceof AssessmentMoment) {
+            return ['available' => false, 'origin' => 'moment', 'moment_problem' => 'missing'];
+        }
+
+        $about = [
+            'moment' => [
+                'label' => $moment->label,
+                'version' => (int) $moment->version,
+                'reference_date' => $moment->reference_date->toDateString(),
+                'kind' => $moment->kind->value,
+            ],
+        ];
+
+        if (! $moment->hasStatistics()) {
+            return ['available' => false, 'origin' => 'moment', 'moment_problem' => 'no_statistics', ...$about];
+        }
+
+        if (! $moment->statisticsAreIntact()) {
+            return ['available' => false, 'origin' => 'moment', 'moment_problem' => 'not_intact', ...$about];
+        }
+
+        $document = (array) $moment->statistics;
+        $facts = $this->fromDocument($document);
+
+        // QUAL DAS DUAS LEITURAS RESPONDE, pela regra única (PrimaryResultScope) e com o
+        // perfil em que o momento foi lido — não com o da turma hoje.
+        $kind = app(PrimaryResultScope::class)->forClass($class, null, $moment->profileVersion)[(int) ($document['period']['id'] ?? 0)] ?? 'period';
+
+        return [
+            'available' => true,
+            'origin' => 'moment',
+            'snapshot_intact' => true,
+            ...$about,
+            ...$facts,
+            'primary' => $this->primaryReading($kind),
+            'students' => array_map(fn (array $student): array => $this->inLiveVocabulary($student, $kind), $facts['students']),
+            // A data é a do momento, e não a em que a leitura foi tirada.
+            'reference_date' => $moment->reference_date->toDateString(),
+        ];
+    }
+
+    /**
+     * O que a leitura principal se chama, como o ecrã da Estatística a diz.
+     *
+     * @return array<string, mixed>
+     */
+    protected function primaryReading(string $kind): array
+    {
+        $continuous = $kind === 'accumulated';
+
+        return [
+            'kind' => $kind,
+            'label' => $continuous ? 'Média Ponderada Acumulada' : 'Média Ponderada',
+            'short_label' => $continuous ? 'Média acumulada da turma' : 'Média da turma',
+            'has_supplementary' => $continuous,
+        ];
+    }
+
+    /**
+     * Uma linha de aluno da leitura guardada, com os nomes que as secções leem na
+     * leitura viva: só se ACRESCENTAM chaves a partir do que a linha já traz, nenhum
+     * valor se calcula (a leitura principal escolhe entre as duas médias guardadas).
+     *
+     * @param  array<string, mixed>  $student
+     * @return array<string, mixed>
+     */
+    protected function inLiveVocabulary(array $student, string $kind): array
+    {
+        $accumulated = $kind === 'accumulated';
+        $final = $student['classification']['final'] ?? null;
+
+        return [
+            ...$student,
+            'primary_average' => $accumulated ? ($student['accumulated_average'] ?? null) : ($student['weighted_average'] ?? null),
+            'supplementary_average' => $accumulated ? ($student['weighted_average'] ?? null) : null,
+            'band' => $this->liveBand($student['band'] ?? null),
+            'assigned' => is_array($final) ? $final : null,
+            'domains' => array_values(array_map(fn ($cell): array => is_array($cell)
+                ? [...$cell, 'mention' => $this->liveBand($cell['mention'] ?? null)]
+                : [], (array) ($student['domains'] ?? []))),
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $band
+     * @return array<string, mixed>|null
+     */
+    protected function liveBand(?array $band): ?array
+    {
+        return $band === null ? null : [
+            'scale_level_id' => $band['scale_level_id'] ?? null,
+            'code' => $band['code_snapshot'] ?? null,
+            'label' => $band['label_snapshot'] ?? null,
+            'sequence' => $band['sequence'] ?? null,
+            'is_negative' => $band['is_negative'] ?? null,
+        ];
+    }
+
+    /**
+     * Os factos de um documento congelado (fotografia intercalar ou leitura de um
+     * momento): a ÚNICA transformação, para que as duas fontes nunca divirjam.
+     *
+     * @param  array<string, mixed>  $snapshot
+     * @return array<string, mixed>
+     */
+    protected function fromDocument(array $snapshot): array
+    {
+        return [
             'reference_date' => $snapshot['reference_date'] ?? null,
             'period_label' => $snapshot['period']['label_snapshot'] ?? null,
             'previous_period_label' => null,
@@ -245,6 +392,20 @@ class ClassReportSource implements ReportSource
             'cohort' => null,
             'notes' => null,
         ];
+    }
+
+    /**
+     * Medidas com vigência dentro do intervalo: começaram até ao fim dele e não
+     * terminaram antes do início.
+     *
+     * @param  Builder<Intervention>  $query
+     * @param  array{0: string, 1: string}  $window
+     */
+    protected function withinWindow($query, array $window): void
+    {
+        $query->whereDate('started_on', '<=', $window[1])
+            ->where(fn ($inner) => $inner->whereNull('expected_end_on')->orWhereDate('expected_end_on', '>=', $window[0]))
+            ->where(fn ($inner) => $inner->whereNull('concluded_on')->orWhereDate('concluded_on', '>=', $window[0]));
     }
 
     /**
@@ -369,7 +530,12 @@ class ClassReportSource implements ReportSource
     {
         $query = EvidenceRecord::query()->forClass($class->id);
 
-        if ($report->academic_period_id !== null) {
+        $window = $this->momentWindow($report);
+
+        if ($window !== null) {
+            // D3: lido no dia, limitado ao intervalo do momento.
+            $query->whereDate('occurred_at', '>=', $window[0])->whereDate('occurred_at', '<=', $window[1]);
+        } elseif ($report->academic_period_id !== null) {
             $query->where('academic_period_id', $report->academic_period_id);
         }
 
@@ -465,7 +631,11 @@ class ClassReportSource implements ReportSource
             ->where('class_id', $class->id)
             ->where('available_for_reports', true);
 
-        if ($report->academic_period_id !== null) {
+        $window = $this->momentWindow($report);
+
+        if ($window !== null) {
+            $this->withinWindow($query, $window);
+        } elseif ($report->academic_period_id !== null) {
             $query->where(function ($query) use ($report): void {
                 $query->where('academic_period_id', $report->academic_period_id)
                     ->orWhereNull('academic_period_id');

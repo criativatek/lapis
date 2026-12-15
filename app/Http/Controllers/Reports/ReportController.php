@@ -36,6 +36,7 @@ use App\Services\Reporting\CreateReport;
 use App\Services\Reporting\DeriveReport;
 use App\Services\Reporting\Export\ReportDocumentBuilder;
 use App\Services\Reporting\FinalizeReport;
+use App\Services\Reporting\MomentReportBasis;
 use App\Services\Reporting\ReportCapabilities;
 use App\Services\Reporting\ReportComparison;
 use App\Services\Reporting\ReportLibraryProvider;
@@ -43,9 +44,11 @@ use App\Services\Reporting\ReportListing;
 use App\Services\Reporting\ReportNotices;
 use App\Services\Reporting\Sections\Handover\HandoverNoteComposer;
 use App\Services\Reporting\Templates\TemplateResolver;
+use App\Services\Reporting\UpdateReportMoment;
 use App\Services\Reporting\Writing\ReportWritingAssistant;
 use App\Services\Reporting\Writing\WritingMode;
 use App\Support\Entitlements\Entitlements;
+use App\Support\Reporting\ReportMomentException;
 use App\Support\Tenancy\CurrentOrganization;
 use App\Support\Usage\UsageEventType;
 use App\Support\Usage\UsageRecorder;
@@ -58,6 +61,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -252,10 +256,12 @@ class ReportController extends Controller
             // Na última unidade, o final dela ganha ao do ano: fica o último lido.
             ->orderByDesc('kind')
             ->orderBy('confirmed_at')
-            ->get(['id', 'ulid', 'academic_period_id', 'reference_date'])
+            ->get(['id', 'ulid', 'academic_period_id', 'reference_date', 'statistics_hash', 'version'])
             ->mapWithKeys(fn (AssessmentMoment $moment): array => [(int) $moment->academic_period_id => [
                 'reference_date' => $moment->reference_date->toDateString(),
                 'href' => route('evaluation-sheets.history', $class->ulid).'#momento-'.$moment->ulid,
+                // M5: o momento pode servir de base ao relatório, se guardou a leitura estatística.
+                'moment' => $moment->statistics_hash === null ? null : $moment->ulid,
             ]]);
 
         return response()->json([
@@ -280,6 +286,9 @@ class ReportController extends Controller
             // Só as que estão em vigor: as substituídas por retificação não se
             // oferecem para um relatório novo (E08). Os relatórios já feitos
             // sobre elas guardam a sua própria cópia e abrem como estavam.
+            // M5: os momentos em vigor, pela ordem do histórico. Um sem leitura estatística
+            // guardada aparece desativado, com o motivo.
+            'moments' => app(MomentReportBasis::class)->optionsFor($class),
             'interimAssessments' => InterimAssessment::query()
                 ->inForce()
                 ->where('class_id', $class->id)
@@ -328,6 +337,8 @@ class ReportController extends Controller
             'academic_period_id' => ['nullable', new BelongsToCurrentOrganization(AcademicPeriod::class)],
             'enrollment_id' => ['nullable', new BelongsToCurrentOrganization(Enrollment::class)],
             'interim_assessment_id' => ['nullable', new BelongsToCurrentOrganization(InterimAssessment::class)],
+            // M5: a versão de um momento consolidado em que o relatório se apoia (o `ulid`).
+            'moment' => ['nullable', 'string', 'max:40'],
             'tone' => ['nullable', Rule::enum(ReportTone::class)],
             'title' => ['nullable', 'string', 'max:200'],
             'sections' => ['nullable', 'array'],
@@ -366,6 +377,14 @@ class ReportController extends Controller
             ? null
             : InterimAssessment::findOrFail((int) $data['interim_assessment_id']);
 
+        $moment = $this->momentFrom($data['moment'] ?? null);
+
+        // Um momento intercalar abre o relatório intercalar que já existe, como hoje.
+        if ($moment !== null && $moment->isInterim()) {
+            $interim = $moment->interimAssessment;
+            $moment = null;
+        }
+
         if ($class !== null) {
             $this->guardBelongsToClass($class, $period, $interim);
         }
@@ -381,7 +400,33 @@ class ReportController extends Controller
             return $this->storeClassHandover($this->requireClass($class), $period, $data, $options, $usage);
         }
 
-        $report = match ($type) {
+        try {
+            $report = $this->createReport($type, $class, $period, $interim, $moment, $data, $options, $tone, $template);
+        } catch (ReportMomentException $exception) {
+            throw ValidationException::withMessages(['moment' => $exception->getMessage()]);
+        }
+
+        $usage->action(UsageEventType::ReportCreated, $report);
+
+        return redirect()->route('reports.show', $report);
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     * @param  array<string, mixed>  $options
+     */
+    protected function createReport(
+        ReportType $type,
+        ?SchoolClass $class,
+        ?AcademicPeriod $period,
+        ?InterimAssessment $interim,
+        ?AssessmentMoment $moment,
+        array $data,
+        array $options,
+        ReportTone $tone,
+        ?ReportTemplate $template,
+    ): Report {
+        return match ($type) {
             ReportType::Student => $this->creator->forStudent(
                 enrollment: $this->enrollmentIn($this->requireClass($class), $data['enrollment_id'] ?? null),
                 author: $this->user(),
@@ -391,6 +436,7 @@ class ReportController extends Controller
                 options: [...$options, 'exception_notes' => (bool) ($data['exception_notes'] ?? false)],
                 title: $data['title'] ?? null,
                 template: $template,
+                moment: $moment,
             ),
             ReportType::School => $this->creator->forSchool(
                 year: $this->yearFor($class, $data['academic_year_id'] ?? null),
@@ -431,12 +477,30 @@ class ReportController extends Controller
                 options: $options,
                 title: $data['title'] ?? null,
                 template: $template,
+                moment: $moment,
             ),
         };
+    }
 
-        $usage->action(UsageEventType::ReportCreated, $report);
+    /**
+     * O momento consolidado escolhido, pelo `ulid`, dentro da organização (o escopo de
+     * organização do modelo faz de um `ulid` alheio um 404, nunca um dado de outro).
+     */
+    protected function momentFrom(mixed $ulid): ?AssessmentMoment
+    {
+        if (! is_string($ulid) || $ulid === '') {
+            return null;
+        }
 
-        return redirect()->route('reports.show', $report);
+        $moment = AssessmentMoment::query()->where('ulid', $ulid)->first();
+
+        if ($moment === null) {
+            throw ValidationException::withMessages(['moment' => 'Este momento já não existe.']);
+        }
+
+        Gate::authorize('view', $moment->schoolClass);
+
+        return $moment;
     }
 
     /**
@@ -544,6 +608,8 @@ class ReportController extends Controller
             'heading' => $this->documents->heading($report),
             // De que dia são os dados (ReportNotices), como no PDF e no Word.
             'notices' => app(ReportNotices::class)->forScreen($report),
+            // M5: o que mudou no momento em que o relatório se apoia (só no ecrã, nunca no documento).
+            'momentState' => app(MomentReportBasis::class)->stateFor($report),
             // §14: the caption under the signature rule, read from the same
             // constant the three renderings read. Copy duplicated on the
             // screen is copy that drifts from the file — which is exactly how
@@ -852,9 +918,36 @@ class ReportController extends Controller
     {
         Gate::authorize('finalize', $report);
 
-        $finalizer->finalize($report, $this->user());
+        try {
+            $finalizer->finalize($report, $this->user());
+        } catch (ReportMomentException $exception) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => $exception->getMessage()]);
+
+            return back();
+        }
 
         $usage->action(UsageEventType::ReportFinalized, $report);
+
+        return back();
+    }
+
+    /**
+     * «Atualizar para a versão em vigor» (M5): só um rascunho, só o autor — a mesma
+     * regra de editar. O texto que o professor escreveu mantém-se.
+     */
+    public function updateMoment(Report $report, UpdateReportMoment $updater): RedirectResponse
+    {
+        Gate::authorize('update', $report);
+
+        try {
+            $updater->update($report, $this->user());
+        } catch (ReportMomentException $exception) {
+            Inertia::flash('toast', ['type' => 'error', 'message' => $exception->getMessage()]);
+
+            return back();
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Relatório atualizado para a versão em vigor do momento.']);
 
         return back();
     }
@@ -870,6 +963,7 @@ class ReportController extends Controller
         $data = $request->validate([
             'academic_period_id' => ['nullable', new BelongsToCurrentOrganization(AcademicPeriod::class)],
             'interim_assessment_id' => ['nullable', new BelongsToCurrentOrganization(InterimAssessment::class)],
+            'moment' => ['nullable', 'string', 'max:40'],
         ]);
 
         $period = ($data['academic_period_id'] ?? null) === null
@@ -879,6 +973,13 @@ class ReportController extends Controller
         $interim = ($data['interim_assessment_id'] ?? null) === null
             ? null
             : InterimAssessment::findOrFail((int) $data['interim_assessment_id']);
+
+        $moment = $this->momentFrom($data['moment'] ?? null);
+
+        if ($moment !== null && $moment->isInterim()) {
+            $interim = $moment->interimAssessment;
+            $moment = null;
+        }
 
         if ($report->schoolClass !== null) {
             $this->guardBelongsToClass($report->schoolClass, $period, $interim);
@@ -893,9 +994,14 @@ class ReportController extends Controller
 
             $period = null;
             $interim = null;
+            $moment = null;
         }
 
-        $draft = $deriver->derive($report, $this->user(), $period, $interim);
+        try {
+            $draft = $deriver->derive($report, $this->user(), $period, $interim, moment: $moment);
+        } catch (ReportMomentException $exception) {
+            throw ValidationException::withMessages(['moment' => $exception->getMessage()]);
+        }
 
         return redirect()->route('reports.show', $draft);
     }

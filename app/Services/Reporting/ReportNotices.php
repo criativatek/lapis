@@ -2,6 +2,7 @@
 
 namespace App\Services\Reporting;
 
+use App\Models\AssessmentMoment;
 use App\Models\Report;
 use App\Models\ReportScopeKind;
 use App\Services\Reporting\Sections\Synthesis\SynthesisWriting as W;
@@ -88,6 +89,12 @@ final class ReportNotices
         $today = $this->today();
         $read = $report->option(self::READ_ON);
         $sections = $this->laterSections($report);
+        $moment = $this->momentOf($report);
+
+        if ($moment !== null) {
+            // M5: os resultados vêm do momento; o resto lê-se no dia e fica limitado ao intervalo.
+            return $this->lines($report, $this->aroundTheMoment($report, $moment, is_string($read) ? $read : $today, $sections), 'Emitido a '.W::date($today).', com base no momento consolidado «'.$moment->label.'» (versão '.$moment->version.').');
+        }
 
         $data = match (true) {
             ! is_string($read) => 'com os dados registados até essa data.',
@@ -104,6 +111,15 @@ final class ReportNotices
     private function draft(Report $report): array
     {
         $read = $report->option(self::READ_ON);
+        $moment = $this->momentOf($report);
+
+        if ($moment !== null) {
+            return $this->lines(
+                $report,
+                $this->aroundTheMoment($report, $moment, is_string($read) ? $read : $this->day($report->created_at), $this->laterSections($report)),
+                'Com base no momento consolidado «'.$moment->label.'», de '.W::date($moment->reference_date->toDateString()).' (versão '.$moment->version.').',
+            );
+        }
 
         return $this->lines($report, is_string($read)
             ? 'Calculado com os dados de '.W::date($read).$this->laterSections($report).'.'
@@ -114,16 +130,35 @@ final class ReportNotices
     /**
      * @return list<string>
      */
-    private function lines(Report $report, string $data): array
+    private function lines(Report $report, string $data, ?string $origin = null): array
     {
         $interim = $report->scope_kind === ReportScopeKind::Interim ? $report->interimAssessment : null;
 
         return array_values(array_filter([
+            // A origem dos resultados de um relatório sobre um momento consolidado (M5).
+            $origin,
             // Os resultados vêm da fotografia guardada; o resto (registos, medidas) lê-se no dia.
             $interim === null ? null : "Resultados da avaliação intercalar «{$interim->name}», de ".W::date($interim->reference_date->toDateString()).', tal como ficaram guardados.',
             $data,
             $report->option(self::SELECTION) === null ? null : 'Síntese parcial: inclui só as medidas e os objetivos escolhidos por quem a preparou.',
         ]));
+    }
+
+    private function momentOf(Report $report): ?AssessmentMoment
+    {
+        return $report->scope_kind === ReportScopeKind::Moment ? $report->assessmentMoment : null;
+    }
+
+    /**
+     * O que se lê no dia, num relatório sobre um momento: registos, medidas, assiduidade e aulas,
+     * limitados ao intervalo do momento (D3).
+     */
+    private function aroundTheMoment(Report $report, AssessmentMoment $moment, string $read, ?string $sections): string
+    {
+        $window = app(MomentReportBasis::class)->window($moment);
+
+        return 'Registos, medidas, assiduidade e aulas lidos com os dados de '.W::date($read).($sections ?? '')
+            .', no intervalo de '.W::date($window[0]).' a '.W::date($window[1]).'.';
     }
 
     private function laterSections(Report $report): ?string

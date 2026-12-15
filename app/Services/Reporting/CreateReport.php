@@ -6,6 +6,7 @@ use App\Domain\Reporting\SectionPlan;
 use App\Models\AcademicPeriod;
 use App\Models\AcademicYear;
 use App\Models\Accompaniment;
+use App\Models\AssessmentMoment;
 use App\Models\Enrollment;
 use App\Models\InterimAssessment;
 use App\Models\Report;
@@ -45,6 +46,7 @@ class CreateReport
         protected ReportCapabilities $capabilities,
         protected ComposeReport $composer,
         protected AuditLog $audit,
+        protected MomentReportBasis $moments,
     ) {}
 
     /**
@@ -61,18 +63,24 @@ class CreateReport
         array $options = [],
         ?string $title = null,
         ?ReportTemplate $template = null,
+        ?AssessmentMoment $moment = null,
     ): Report {
+        if ($moment !== null) {
+            $this->moments->guard($class, $moment);
+        }
+
         return $this->create(
             type: ReportType::SchoolClass,
             author: $author,
             attributes: [
                 'class_id' => $class->id,
                 'academic_year_id' => $class->academic_year_id,
-                'academic_period_id' => $period?->id,
+                'academic_period_id' => $moment->academic_period_id ?? $period->id ?? null,
                 'interim_assessment_id' => $interim?->id,
-                ...$this->scopeFor($period, $interim),
+                'assessment_moment_id' => $moment?->id,
+                ...$this->scopeFor($period, $interim, $moment),
             ],
-            title: $title ?? $this->defaultTitle(ReportType::SchoolClass, $class->label, $period, $interim),
+            title: $title ?? $this->defaultTitle(ReportType::SchoolClass, $class->label, $period, $interim, $moment),
             tone: $tone,
             sectionKeys: $sectionKeys,
             options: $options,
@@ -93,8 +101,13 @@ class CreateReport
         array $options = [],
         ?string $title = null,
         ?ReportTemplate $template = null,
+        ?AssessmentMoment $moment = null,
     ): Report {
         $class = $enrollment->schoolClass;
+
+        if ($moment !== null) {
+            $this->moments->guard($class, $moment, (int) $enrollment->id);
+        }
 
         return $this->create(
             type: ReportType::Student,
@@ -103,14 +116,16 @@ class CreateReport
                 'class_id' => $class->id,
                 'enrollment_id' => $enrollment->id,
                 'academic_year_id' => $class->academic_year_id,
-                'academic_period_id' => $period?->id,
-                ...$this->scopeFor($period, null),
+                'academic_period_id' => $moment->academic_period_id ?? $period->id ?? null,
+                'assessment_moment_id' => $moment?->id,
+                ...$this->scopeFor($period, null, $moment),
             ],
             title: $title ?? $this->defaultTitle(
                 ReportType::Student,
                 optional($enrollment->student->identity)->display_name ?? $class->label,
                 $period,
                 null,
+                $moment,
             ),
             tone: $tone,
             sectionKeys: $sectionKeys,
@@ -481,8 +496,12 @@ class CreateReport
      *
      * @return array<string, mixed>
      */
-    protected function scopeFor(?AcademicPeriod $period, ?InterimAssessment $interim): array
+    protected function scopeFor(?AcademicPeriod $period, ?InterimAssessment $interim, ?AssessmentMoment $moment = null): array
     {
+        if ($moment !== null) {
+            return self::momentScope($moment);
+        }
+
         if ($interim !== null) {
             return [
                 'scope_kind' => ReportScopeKind::Interim,
@@ -511,13 +530,31 @@ class CreateReport
         ];
     }
 
+    /**
+     * O âmbito de um relatório sobre uma VERSÃO de um momento consolidado: o intervalo do
+     * momento, até à sua data de referência (D3). Também o usa a atualização de versão.
+     *
+     * @return array<string, mixed>
+     */
+    public static function momentScope(AssessmentMoment $moment): array
+    {
+        return [
+            'scope_kind' => ReportScopeKind::Moment,
+            'scope_label' => $moment->label.' ('.$moment->reference_date->format('d/m/Y').', versão '.$moment->version.')',
+            'starts_on' => $moment->interval_starts_on,
+            'ends_on' => $moment->reference_date,
+        ];
+    }
+
     protected function defaultTitle(
         ReportType $type,
         string $subject,
         ?AcademicPeriod $period,
         ?InterimAssessment $interim,
+        ?AssessmentMoment $moment = null,
     ): string {
         $when = match (true) {
+            $moment !== null => $moment->label,
             $interim !== null => $interim->name,
             $period !== null => (string) $period->label,
             default => 'Ano letivo',

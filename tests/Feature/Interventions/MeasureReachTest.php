@@ -53,11 +53,13 @@ class MeasureReachTest extends TestCase
     {
         parent::setUp();
 
+        // O relógio acerta-se ANTES de criar os dados (senão ficam no futuro do relógio do teste).
+        $this->travelTo(Carbon::parse('2026-10-19 18:30:00'));
+
         $this->teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
         $this->seed(DemoDataSeeder::class);
 
         // O relógio antes de criar dados (CI em MySQL).
-        $this->travelTo(Carbon::parse('2026-10-19 18:30:00'));
 
         $this->class = $this->tenant(fn (): SchoolClass => SchoolClass::where('label', '7.º A')->firstOrFail());
         $this->ids = $this->tenant(fn (): array => $this->class->enrollments()->orderBy('class_number')->pluck('id')->map(fn ($id): int => (int) $id)->all());

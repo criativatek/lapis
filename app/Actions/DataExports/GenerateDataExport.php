@@ -373,7 +373,7 @@ class GenerateDataExport
             ->where(fn ($query) => $query
                 ->where('created_by', $user->getKey())
                 ->orWhere('status', ReportStatus::Finalized->value))
-            ->with(['enrollment.student'])
+            ->with(['enrollment.student', 'assessmentMoment:id,ulid'])
             ->get();
         $itemScores = StudentItemScore::query()
             ->whereIn('instrument_id', $instruments->pluck('id'))
@@ -2525,6 +2525,9 @@ class GenerateDataExport
             // Schema v27 — the year-final's continuous assessment (Quadro Síntese), frozen; null elsewhere.
             'synthesis' => $moment->synthesis,
             'synthesis_hash' => $moment->synthesis_hash,
+            // Schema v52 (M5) — the class statistics reading frozen at consolidation, in the shape of an interim snapshot; null before.
+            'statistics' => $moment->statistics,
+            'statistics_hash' => $moment->statistics_hash,
             'version' => (int) $moment->version,
             'root_ulid' => $moment->root_id === null ? null : $momentRefs['moments']->get($moment->root_id),
             'rectifies_ulid' => $moment->rectifies_id === null ? null : $momentRefs['moments']->get($moment->rectifies_id),
@@ -2659,6 +2662,8 @@ class GenerateDataExport
             'academic_year' => $report->academicYear?->label,
             'academic_period_ulid' => $this->periodUlid($report->academic_period_id, $refs),
             'interim_assessment_ulid' => $report->interimAssessment?->ulid,
+            // Schema v52 (M5) — the version of the consolidated moment a historical report rests on.
+            'assessment_moment_ulid' => $report->assessmentMoment?->ulid,
             'document' => $report->document,
             'document_version' => $report->document_version,
             'document_hash' => $report->document_hash,

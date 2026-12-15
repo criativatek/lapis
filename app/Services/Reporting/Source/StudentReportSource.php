@@ -117,7 +117,7 @@ class StudentReportSource extends ClassReportSource
      */
     protected function studentAttendanceFacts(Report $report): array
     {
-        if ($report->scope_kind === ReportScopeKind::Interim) {
+        if ($report->scope_kind === ReportScopeKind::Interim || ($report->scope_kind === ReportScopeKind::Moment && $this->momentWindow($report) === null)) {
             return ['available' => false];
         }
 
@@ -193,11 +193,16 @@ class StudentReportSource extends ClassReportSource
      */
     protected function recordFacts(Report $report, SchoolClass $class): array
     {
+        $window = $this->momentWindow($report);
+
         $records = EvidenceRecord::query()
             ->forClass($class->id)
             ->where('enrollment_id', $report->enrollment_id)
-            ->when($report->academic_period_id !== null,
-                fn ($query) => $query->where('academic_period_id', $report->academic_period_id))
+            ->when($window !== null,
+                // D3: lido no dia, limitado ao intervalo do momento.
+                fn ($query) => $query->whereDate('occurred_at', '>=', $window[0] ?? '')->whereDate('occurred_at', '<=', $window[1] ?? ''),
+                fn ($query) => $query->when($report->academic_period_id !== null,
+                    fn ($inner) => $inner->where('academic_period_id', $report->academic_period_id)))
             ->get(['id', 'kind', 'enrollment_id', 'homework_status', 'occurred_at']);
 
         $byKind = [];
@@ -235,16 +240,20 @@ class StudentReportSource extends ClassReportSource
      */
     protected function interventionFacts(Report $report, SchoolClass $class): array
     {
+        $window = $this->momentWindow($report);
+
         $interventions = Intervention::query()
             ->where('class_id', $class->id)
             ->where('available_for_reports', true)
             // A regra única de alcance: individual, grupo (só participantes) ou
             // turma — nunca «enrollment_id nulo = turma inteira».
             ->forEnrollment((int) $report->enrollment_id)
-            ->when($report->academic_period_id !== null, fn ($query) => $query
-                ->where(fn ($inner) => $inner
-                    ->where('academic_period_id', $report->academic_period_id)
-                    ->orWhereNull('academic_period_id')))
+            ->when($this->momentWindow($report) !== null,
+                fn ($query) => $this->withinWindow($query, $window ?? ['', '']),
+                fn ($query) => $query->when($report->academic_period_id !== null, fn ($inner) => $inner
+                    ->where(fn ($either) => $either
+                        ->where('academic_period_id', $report->academic_period_id)
+                        ->orWhereNull('academic_period_id'))))
             ->with(['domain', 'reviews'])
             ->orderBy('started_on')
             ->get();

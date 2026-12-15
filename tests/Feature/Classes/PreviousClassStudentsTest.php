@@ -184,7 +184,8 @@ class PreviousClassStudentsTest extends TestCase
         $this->actingAs($this->teacher)->get("/classes/{$target->ulid}")
             ->assertInertia(fn (AssertableInertia $page) => $page
                 ->has('students', 2)
-                ->where('students.0.name', 'Ana Costa'));
+                // Sem número na turma, a ordem entre os dois não está definida: confere-se o conjunto.
+                ->where('students', fn ($students): bool => collect($students)->pluck('name')->sort()->values()->all() === ['Ana Costa', 'Rui Dias']));
     }
 
     #[Test]

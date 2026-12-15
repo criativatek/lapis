@@ -114,6 +114,7 @@ const labels: Record<string, string> = {
         'Análise de avaliação pedida à IA',
     'report.created': 'Relatório criado',
     'report.derived': 'Relatório criado a partir de outro',
+    'report.moment_updated': 'Relatório atualizado para a versão em vigor do momento',
     'report.finalized': 'Relatório finalizado',
     'report.exported': 'Documento exportado',
     'report.deleted': 'Relatório eliminado',

@@ -5,6 +5,7 @@ namespace App\Services\Reporting;
 use App\Domain\Reporting\SectionCatalogue;
 use App\Domain\Reporting\SectionDefinition;
 use App\Models\AcademicPeriod;
+use App\Models\AssessmentMoment;
 use App\Models\InterimAssessment;
 use App\Models\Report;
 use App\Models\ReportScopeKind;
@@ -60,12 +61,18 @@ class DeriveReport
         ?AcademicPeriod $period = null,
         ?InterimAssessment $interim = null,
         ?string $title = null,
+        ?AssessmentMoment $moment = null,
     ): Report {
-        $draft = DB::transaction(function () use ($source, $author, $period, $interim, $title): Report {
+        if ($moment !== null && $source->schoolClass !== null) {
+            // O mesmo critério de CreateReport: um momento que não serve de base não se escolhe.
+            app(MomentReportBasis::class)->guard($source->schoolClass, $moment, $source->enrollment_id === null ? null : (int) $source->enrollment_id);
+        }
+
+        $draft = DB::transaction(function () use ($source, $author, $period, $interim, $title, $moment): Report {
             $draft = Report::create([
                 'type' => $source->type,
                 'status' => ReportStatus::Draft,
-                'title' => $title ?? $this->derivedTitle($source, $period, $interim),
+                'title' => $title ?? $this->derivedTitle($source, $period, $interim, $moment),
                 'tone' => $source->tone,
                 'class_id' => $source->class_id,
                 'enrollment_id' => $source->enrollment_id,
@@ -75,9 +82,11 @@ class DeriveReport
                 'academic_year_id' => $source->academic_year_id,
                 // The new moment, or the same one when none was chosen. `->`
                 // rather than `?->`: ?? already tolerates a null object.
-                'academic_period_id' => $period->id ?? $source->academic_period_id,
+                'academic_period_id' => $moment->academic_period_id ?? $period->id ?? $source->academic_period_id,
                 'interim_assessment_id' => $interim?->id,
-                ...$this->scopeFor($source, $period, $interim),
+                // Sem escolher outro âmbito, um relatório sobre um momento continua sobre ele.
+                'assessment_moment_id' => $moment->id ?? ($period === null && $interim === null && $source->scope_kind === ReportScopeKind::Moment ? $source->assessment_moment_id : null),
+                ...$this->scopeFor($source, $period, $interim, $moment),
                 'options' => $source->options,
                 // §33: the teacher's own statements travel. They are judgements
                 // about a class, not measurements of it.
@@ -166,8 +175,12 @@ class DeriveReport
     /**
      * @return array<string, mixed>
      */
-    protected function scopeFor(Report $source, ?AcademicPeriod $period, ?InterimAssessment $interim): array
+    protected function scopeFor(Report $source, ?AcademicPeriod $period, ?InterimAssessment $interim, ?AssessmentMoment $moment = null): array
     {
+        if ($moment !== null) {
+            return CreateReport::momentScope($moment);
+        }
+
         if ($interim !== null) {
             return [
                 'scope_kind' => ReportScopeKind::Interim,
@@ -215,8 +228,12 @@ class DeriveReport
         return ['student_id' => (int) $source->student_id, 'accompaniment_id' => (int) $accompaniment->getKey()];
     }
 
-    protected function derivedTitle(Report $source, ?AcademicPeriod $period, ?InterimAssessment $interim): string
+    protected function derivedTitle(Report $source, ?AcademicPeriod $period, ?InterimAssessment $interim, ?AssessmentMoment $moment = null): string
     {
+        if ($moment !== null) {
+            return $source->type->label().' · '.$this->subjectOf($source).' · '.$moment->label;
+        }
+
         if ($period !== null) {
             // Replace the old moment in the title rather than appending to it,
             // so a report derived three times is not «… (cópia) (cópia)».

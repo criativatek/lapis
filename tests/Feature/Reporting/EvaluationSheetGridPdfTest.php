@@ -61,12 +61,14 @@ class EvaluationSheetGridPdfTest extends TestCase
     {
         parent::setUp();
 
+        // Inside the 1.º Semestre of the demo (14/09/2026 to 29/01/2027).
+        // O relógio acerta-se ANTES de criar os dados: depois desta data, dados criados com a
+        // hora real ficariam no futuro do relógio do teste.
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
+
         $this->teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
         $this->seed(DemoDataSeeder::class);
         $this->organization = $this->teacher->personalOrganization();
-
-        // Inside the 1.º Semestre of the demo (14/09/2026 to 29/01/2027).
-        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
 
         $this->asTenant(function (): void {
             $class = SchoolClass::where('label', '7.º A')->firstOrFail();

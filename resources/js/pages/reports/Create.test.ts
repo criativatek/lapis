@@ -5,7 +5,13 @@ import type * as VueModule from 'vue';
 import { defineComponent, h } from 'vue';
 import Create from './Create.vue';
 
-type FormLike = { class_id: number; enrollment_id: number | null; academic_period_id: number | null };
+type FormLike = {
+    class_id: number;
+    enrollment_id: number | null;
+    academic_period_id: number | null;
+    interim_assessment_id: number | null;
+    moment: string | null;
+};
 
 // Captured as the mocked useForm() creates it, rather than reached for via
 // wrapper.vm.$.setupState — the same reactive proxy Create.vue holds as `form`.
@@ -147,5 +153,79 @@ describe('reports/Create.vue — client', () => {
         form.academic_period_id = 11;
         await wrapper.vm.$nextTick();
         expect(wrapper.find('[data-testid="report-consolidated"]').exists()).toBe(false);
+    });
+
+    describe('a base do relatório (M5)', () => {
+        const moments = [
+            { ulid: 'm-final', label: 'Final do 1.º período', kind_label: 'Final de período', reference_date: '2026-12-15', version: 2, interim_assessment_id: null, usable: true, unavailable: null },
+            { ulid: 'm-old', label: 'Antigo', kind_label: 'Personalizado', reference_date: '2026-10-01', version: 1, interim_assessment_id: null, usable: false, unavailable: 'Sem leitura estatística guardada: consolidado antes desta versão.' },
+            { ulid: 'm-interim', label: 'Intercalar', kind_label: 'Intercalar', reference_date: '2026-11-10', version: 1, interim_assessment_id: 7, usable: true, unavailable: null },
+        ];
+
+        function mountClass(periods: unknown[] = [{ id: 10, label: '1º período' }]) {
+            vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+                new Response(JSON.stringify(contextPayload({ periods, moments, interimAssessments: [{ id: 7, name: 'Intercalar', reference_date: '2026-11-10' }] })), { status: 200 }),
+            );
+            const wrapper = mount(Create, { props: baseProps({ type: 'class' }) });
+            wrappers.push(wrapper);
+
+            return wrapper;
+        }
+
+        it('offers «Situação atual» and «Momento consolidado», and the moments in the history order with type, date and version', async () => {
+            const wrapper = mountClass();
+            await vi.waitFor(() => expect(wrapper.find('[data-testid="report-base"]').exists()).toBe(true));
+
+            expect(wrapper.get('[data-testid="report-base"]').text()).toContain('Situação atual');
+            expect(wrapper.find('#moment').exists()).toBe(false);
+
+            await wrapper.get('[data-testid="report-base"] input[type="radio"]:not(:checked)').setValue(true);
+            const options = wrapper.findAll('#moment option').map((option) => option.text());
+
+            expect(options[1]).toBe('Final do 1.º período · Final de período · 15/12/2026 · versão 2');
+            expect(options[2]).toContain('Sem leitura estatística guardada: consolidado antes desta versão.');
+            expect(wrapper.findAll('#moment option')[2].attributes('disabled')).toBeDefined();
+        });
+
+        it('sends the moment, never the period, and an interim moment goes the existing interim way', async () => {
+            const wrapper = mountClass();
+            await vi.waitFor(() => expect(wrapper.find('[data-testid="report-base"]').exists()).toBe(true));
+            const [form] = created.forms;
+            form.academic_period_id = 10;
+
+            await wrapper.get('[data-testid="report-base"] input[type="radio"]:not(:checked)').setValue(true);
+            await wrapper.get('#moment').setValue('m-final');
+            expect(form.moment).toBe('m-final');
+            expect(form.interim_assessment_id).toBeNull();
+            expect(form.academic_period_id).toBeNull();
+
+            await wrapper.get('#moment').setValue('m-interim');
+            expect(form.moment).toBeNull();
+            expect(form.interim_assessment_id).toBe(7);
+        });
+
+        it('never forces the moment: the consolidated notice only offers it, with an action', async () => {
+            const wrapper = mountClass([{ id: 10, label: '1º período', consolidated: { reference_date: '2026-12-15', href: '/h#m', moment: 'm-final' } }]);
+            await vi.waitFor(() => expect(wrapper.find('[data-testid="report-base"]').exists()).toBe(true));
+            const [form] = created.forms;
+
+            form.academic_period_id = 10;
+            await wrapper.vm.$nextTick();
+            expect(form.moment).toBeNull();
+
+            await wrapper.get('[data-testid="report-use-consolidated"]').trigger('click');
+            expect(form.moment).toBe('m-final');
+            expect(wrapper.find('[data-testid="report-consolidated"]').exists()).toBe(false);
+        });
+
+        it('does not offer the action when the moment kept no reading', async () => {
+            const wrapper = mountClass([{ id: 10, label: '1º período', consolidated: { reference_date: '2026-12-15', href: '/h#m', moment: null } }]);
+            await vi.waitFor(() => expect(wrapper.find('[data-testid="report-base"]').exists()).toBe(true));
+            created.forms[0].academic_period_id = 10;
+            await wrapper.vm.$nextTick();
+
+            expect(wrapper.find('[data-testid="report-consolidated"]').exists()).toBe(true);
+            expect(wrapper.find('[data-testid="report-use-consolidated"]').exists()).toBe(false);
+        });
     });
 });

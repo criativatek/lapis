@@ -55,7 +55,7 @@ readonly class ReportContext
      */
     public function readsSnapshot(): bool
     {
-        return ($this->facts['origin'] ?? null) === 'interim_snapshot';
+        return in_array($this->facts['origin'] ?? null, ['interim_snapshot', 'moment'], true);
     }
 
     /**

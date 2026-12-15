@@ -84,7 +84,7 @@ class PersonalCollaborationEndOfLifeTest extends TestCase
         $json = json_decode((string) $zip->getFromName('backup-lapis.json'), true);
         $zip->close();
 
-        $this->assertSame(51, $json['schema_version']);
+        $this->assertSame(52, $json['schema_version']);
 
         return $json['direct_collaboration_requests'];
     }

@@ -8,10 +8,13 @@ use App\Models\AuditEvent;
 use App\Models\DataImport;
 use App\Models\EvaluationSheetExport;
 use App\Models\Organization;
+use App\Models\Report;
+use App\Models\ReportScopeKind;
 use App\Models\SchoolClass;
 use App\Models\StudentItemScore;
 use App\Models\User;
 use App\Services\Assessment\CaptureEvaluationSheet;
+use App\Services\Import\Backup\BuildImportPlan;
 use App\Support\Hashing\CanonicalPayload;
 use App\Support\Import\Backup\BackupSchemaCompatibility;
 use Database\Seeders\DemoDataSeeder;
@@ -235,8 +238,8 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $file = $this->exportBackup($this->teacher, $this->org($this->teacher));
         $json = $this->backupJson($file);
 
-        $this->assertSame(51, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(51, $json['schema_version']);
+        $this->assertSame(52, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(52, $json['schema_version']);
         $this->assertContains('assessment_moments', $json['capabilities']);
 
         // v1 (2 pautas) + v2 (2 pautas) + a solta.
@@ -657,7 +660,7 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $this->yearFinalWorld();
         $json = $this->sourceJson();
 
-        $this->assertSame(51, $json['schema_version']);
+        $this->assertSame(52, $json['schema_version']);
         $row = $this->yearFinalRow($json);
         $this->assertNotNull($row['synthesis']);
         $this->assertSame(CanonicalPayload::hash($row['synthesis']), $row['synthesis_hash']);
@@ -770,7 +773,7 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $before = $this->history($this->teacher);
         $json = $this->sourceJson();
 
-        $this->assertSame(51, $json['schema_version']);
+        $this->assertSame(52, $json['schema_version']);
         $annulled = array_values(array_filter($json['assessment_moments'], fn (array $row): bool => $row['status'] === 'annulled'));
         $this->assertCount(1, $annulled);
         $this->assertSame('Pauta guardada por engano.', $annulled[0]['annulment_reason']);
@@ -900,6 +903,118 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $this->restore($this->fileOf($json), $this->other);
 
         $this->assertSame(0, $this->counts($this->other)['moments']);
+    }
+
+    // ------------------------------------------------- v52: relatórios sobre um momento (M5)
+
+    /** Um relatório finalizado apoiado na versão em vigor do momento de `sourceWorld()`. */
+    private function historicalReport(): void
+    {
+        $class = $this->sourceClass();
+        $moment = $this->inTenant($this->org($this->teacher), fn (): AssessmentMoment => AssessmentMoment::query()->where('status', 'valid')->firstOrFail());
+
+        $this->actingAs($this->teacher)->post('/reports', ['type' => 'class', 'class_id' => $class->id, 'moment' => $moment->ulid])
+            ->assertSessionHasNoErrors()->assertRedirect();
+        $report = $this->inTenant($this->org($this->teacher), fn () => Report::query()->latest('id')->firstOrFail());
+        $this->actingAs($this->teacher)->post("/reports/{$report->ulid}/finalizar")->assertRedirect();
+    }
+
+    #[Test]
+    public function the_reading_travels_with_the_moment_and_the_report_with_its_reference(): void
+    {
+        $this->sourceWorld();
+        $this->historicalReport();
+        $json = $this->sourceJson();
+
+        $this->assertSame(52, $json['schema_version']);
+        $valid = collect($json['assessment_moments'])->firstWhere('status', 'valid');
+        $this->assertNotNull($valid['statistics']);
+        $this->assertSame(CanonicalPayload::hash($valid['statistics']), $valid['statistics_hash']);
+        $this->assertCount(1, $json['reports']);
+        $this->assertSame($valid['ulid'], $json['reports'][0]['assessment_moment_ulid']);
+        $this->assertSame('moment', $json['reports'][0]['scope_kind']);
+    }
+
+    #[Test]
+    public function a_restore_brings_the_report_back_linked_to_the_same_moment_with_the_same_numbers(): void
+    {
+        $this->sourceWorld();
+        $this->historicalReport();
+        $json = $this->sourceJson();
+        $reading = collect($json['assessment_moments'])->firstWhere('status', 'valid');
+
+        $this->restore($this->fileOf($json), $this->other);
+
+        $this->inTenant($this->org($this->other), function () use ($reading): void {
+            $report = Report::query()->firstOrFail();
+            $moment = AssessmentMoment::query()->where('status', 'valid')->firstOrFail();
+
+            $this->assertSame($moment->id, $report->assessment_moment_id);
+            $this->assertSame($reading['statistics_hash'], $moment->statistics_hash);
+            $this->assertTrue($moment->statisticsAreIntact());
+            $this->assertSame(ReportScopeKind::Moment, $report->scope_kind);
+            $this->assertTrue($report->isIntact());
+        });
+    }
+
+    #[Test]
+    public function a_reading_that_does_not_match_its_hash_is_refused_with_its_moment(): void
+    {
+        $this->sourceWorld(rectify: false);
+        $json = $this->sourceJson();
+        $i = array_search('valid', array_column($json['assessment_moments'], 'status'), true);
+        $json['assessment_moments'][$i]['statistics']['summary']['students_total'] = 999;
+
+        $this->restore($this->fileOf($json), $this->other);
+
+        $this->assertSame(0, $this->counts($this->other)['moments']);
+    }
+
+    #[Test]
+    public function a_v51_file_without_the_reading_restores_the_moment_without_it(): void
+    {
+        $this->sourceWorld(rectify: false);
+        $json = $this->sourceJson();
+        $json['schema_version'] = 51;
+
+        foreach ($json['assessment_moments'] as &$row) {
+            unset($row['statistics'], $row['statistics_hash']);
+        }
+        unset($row);
+
+        $this->restore($this->fileOf($json), $this->other);
+
+        $this->inTenant($this->org($this->other), function (): void {
+            $moment = AssessmentMoment::query()->firstOrFail();
+            $this->assertNull($moment->statistics);
+            $this->assertFalse($moment->hasStatistics());
+        });
+    }
+
+    #[Test]
+    public function a_report_whose_moment_comes_neither_in_the_file_nor_exists_is_restored_without_a_base(): void
+    {
+        $this->sourceWorld();
+        $this->historicalReport();
+        $json = $this->sourceJson();
+        $json['assessment_moments'] = [];
+        $json['evaluation_sheet_exports'] = [];
+
+        $import = $this->uploadInto($this->fileOf($json), $this->other, $this->org($this->other));
+        $plan = $this->inTenant($this->org($this->other), fn (): array => app(BuildImportPlan::class)
+            ->build($import->canonical_snapshot ?? [], $this->org($this->other), $this->other, []));
+
+        // A pré-visualização di-lo.
+        $this->assertStringContainsString('fica sem base', (string) collect($plan['rows']['reports'])->first()['warning']);
+
+        $this->confirmImport($import, $this->other, $this->org($this->other));
+
+        $this->inTenant($this->org($this->other), function (): void {
+            $report = Report::query()->firstOrFail();
+            $this->assertNull($report->assessment_moment_id);
+            // O documento finalizado não é afetado.
+            $this->assertTrue($report->isIntact());
+        });
     }
 
     #[Test]
