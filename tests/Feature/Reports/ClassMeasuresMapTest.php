@@ -88,7 +88,6 @@ class ClassMeasuresMapTest extends TestCase
         $this->seed(DemoDataSeeder::class);
         $this->organization = $this->teacher->personalOrganization();
 
-
         $this->seed(EntitlementsSeeder::class);
         $this->subscribeToBase($this->organization);
 
