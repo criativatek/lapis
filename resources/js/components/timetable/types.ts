@@ -46,6 +46,9 @@ export type TimePrefill = { day_of_week: number; starts_at: string; ends_at: str
  */
 export type BusyTime = TimePrefill & { key: string; label: string; refused?: boolean };
 
+/** A vigência que um horário ou uma atividade NOVOS propõem (0.276.0): o ano letivo do contexto, do dia de hoje ao fim. */
+export type DefaultValidity = { starts_on: string; ends_on: string; label: string };
+
 /** O que o próprio já tem no horário (OwnSupportSchedule::commitments). */
 export type Commitment = TimePrefill & {
     key: string;

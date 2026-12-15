@@ -14,12 +14,16 @@ import { computed, ref } from 'vue';
 import SessionRegistrationDialog from '@/components/activity-sessions/SessionRegistrationDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
+import ActivityActions from '@/components/timetable/ActivityActions.vue';
+import ActivityPlaceDialog from '@/components/timetable/ActivityPlaceDialog.vue';
+import PasteBar from '@/components/timetable/PasteBar.vue';
 import ScheduleChangeNotice from '@/components/timetable/ScheduleChangeNotice.vue';
 import TimetableActivityDialog from '@/components/timetable/TimetableActivityDialog.vue';
 import TimetableBlock from '@/components/timetable/TimetableBlock.vue';
 import TimetableSlotDialog from '@/components/timetable/TimetableSlotDialog.vue';
 import type {
     BusyTime,
+    DefaultValidity,
     TimePrefill,
     TimetableActivity,
     TimetableActivityKindOption,
@@ -37,6 +41,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { useActivityPlacement } from '@/composables/useActivityPlacement';
 import { compareActivitySessions } from '@/lib/activitySessions';
 import type { ActivitySessionItem, SupportOption } from '@/lib/activitySessions';
 import type { DiaryTagLibrary } from '@/lib/diaryTags';
@@ -64,6 +69,8 @@ const props = withDefaults(
         activityKinds?: TimetableActivityKindOption[];
         week?: ConsultedWeek;
         today?: string;
+        /** A vigência que um tempo ou uma atividade NOVOS propõem (0.276.0): o ano letivo do contexto. */
+        defaultValidity?: DefaultValidity | null;
         /** Os motivos de «não se realizou» do registo do Diário — só quando a semana tem um apoio com participantes. */
         supportReasons?: SupportOption[];
         /** As etiquetas do diário de quem regista (decisão 4) — nas mesmas condições. */
@@ -75,6 +82,7 @@ const props = withDefaults(
         activityKinds: () => [],
         supportReasons: () => [],
         supportDiaryTags: null,
+        defaultValidity: null,
     },
 );
 
@@ -310,6 +318,45 @@ const canCreate = computed(
         ).includes('lessons'),
 );
 
+// ------------------------------- copiar, colar, duplicar, mover e arrastar (0.276.0)
+
+/** Mover/copiar para… : o pequeno diálogo de dia e hora, a alternativa ao arrastar. */
+const placeDialogOpen = ref(false);
+const placeMode = ref<'move' | 'copy'>('move');
+const placing = ref<TimetableActivity | null>(null);
+/** «Duplicar…»: a atividade cuja configuração preenche o formulário novo. */
+const duplicating = ref<TimetableActivity | null>(null);
+
+const placement = useActivityPlacement({
+    endpoint: '/timetable-activities',
+    today: () => props.today ?? '',
+    weekStart: () => props.week?.start ?? '',
+    find: (key) => props.activities.find((activity) => `activity-${activity.ulid}` === key),
+});
+
+/** Só as atividades se copiam e arrastam — e só com o plano a deixar escrever (o servidor recusa na mesma). */
+function canDragItem(item: DayItem): boolean {
+    return canCreate.value && 'activity' in item;
+}
+
+/** Com uma atividade copiada, a hora livre é «colar aqui» (e escolher cola, em vez de perguntar o quê). */
+const gridAction = computed(() =>
+    placement.clipboard.value === null ? 'acrescentar aula ou atividade' : 'colar aqui',
+);
+
+function openPlace(activity: TimetableActivity, mode: 'move' | 'copy'): void {
+    placing.value = activity;
+    placeMode.value = mode;
+    placeDialogOpen.value = true;
+}
+
+function duplicate(activity: TimetableActivity): void {
+    duplicating.value = activity;
+    editingActivity.value = null;
+    time.value = null;
+    activityDialogOpen.value = true;
+}
+
 /** As turmas em que pode marcar aulas: nunca as que só observa. */
 const writableClasses = computed(() =>
     props.classes.filter((option) => option.can_update !== false),
@@ -346,6 +393,12 @@ const busy = computed<BusyTime[]>(() => [
 ]);
 
 function chooseAt(cell: FreeCell): void {
+    if (placement.clipboard.value !== null) {
+        placement.pasteAt(cell);
+
+        return;
+    }
+
     choosing.value = cell;
 }
 
@@ -378,6 +431,7 @@ function addLessonAt(): void {
 
 function addActivityAt(): void {
     takeChosenTime();
+    duplicating.value = null;
     editingActivity.value = null;
     activityDialogOpen.value = true;
 }
@@ -407,11 +461,13 @@ function editSlot(slot: TimetableSlot): void {
 
 function addActivity(): void {
     time.value = null;
+    duplicating.value = null;
     editingActivity.value = null;
     activityDialogOpen.value = true;
 }
 
 function editActivity(activity: TimetableActivity): void {
+    duplicating.value = null;
     editingActivity.value = activity;
     activityDialogOpen.value = true;
 }
@@ -652,14 +708,22 @@ function badgeOf(ulid: string): string {
             sem nada marcado — é ali que um horário vazio se começa. No
             telemóvel, um dia de cada vez.
         -->
+        <PasteBar
+            v-if="placement.clipboard.value !== null"
+            :title="placement.clipboard.value.title"
+            @cancel="placement.cancel()"
+        />
+
         <WeekGrid
             :days="gridDays"
             label="Horário semanal"
-            action="acrescentar aula ou atividade"
+            :action="gridAction"
             empty-text="Sem aulas"
             :can-create="canCreate"
             :duration="duration"
+            :can-drag="canDragItem"
             @free="chooseAt"
+            @drop="(cell, key) => placement.dropAt(cell, key)"
         >
             <template #item="{ item, day }">
                 <TimetableBlock
@@ -679,6 +743,15 @@ function badgeOf(ulid: string): string {
                             : undefined
                     "
                     @select="selectItem(item, day.label)"
+                />
+                <ActivityActions
+                    v-if="canCreate && 'activity' in item"
+                    class="absolute top-0.5 right-0.5 z-10"
+                    :activity="item.activity"
+                    @move="openPlace(item.activity, 'move')"
+                    @copy-to="openPlace(item.activity, 'copy')"
+                    @copy="placement.copy(item.activity)"
+                    @duplicate="duplicate(item.activity)"
                 />
             </template>
         </WeekGrid>
@@ -858,6 +931,7 @@ function badgeOf(ulid: string): string {
             :lesson-slot="editingSlot"
             :classes="classes"
             :time="time"
+            :default-validity="defaultValidity"
         />
         <TimetableActivityDialog
             v-model:open="activityDialogOpen"
@@ -866,6 +940,16 @@ function badgeOf(ulid: string): string {
             :classes="classes"
             :today="today"
             :time="time"
+            :busy="busy"
+            :default-validity="defaultValidity"
+            :template="duplicating"
+        />
+        <ActivityPlaceDialog
+            v-model:open="placeDialogOpen"
+            :mode="placeMode"
+            :activity="placing"
+            :today="today ?? ''"
+            :from="placement.effectiveFrom()"
             :busy="busy"
         />
         <!-- Um apoio com participantes abre o registo do Diário; as outras atividades, o de sempre. -->

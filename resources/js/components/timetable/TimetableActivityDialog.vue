@@ -20,6 +20,7 @@ import { useUnsavedForm } from '@/composables/useUnsavedForms';
 import { capitalizeFirst } from '@/lib/text';
 import type {
     BusyTime,
+    DefaultValidity,
     SupportCandidates,
     SupportParticipantRow,
     TimePrefill,
@@ -78,6 +79,17 @@ const props = defineProps<{
     time?: TimePrefill | null;
     /** O que já está marcado nessa semana, para avisar ANTES de guardar. Nunca impede: quem recusa é o servidor. */
     busy?: BusyTime[];
+    /**
+     * A vigência que uma atividade NOVA propõe (0.276.0): o ano letivo do contexto, nunca com o início antes de
+     * hoje. As duas datas são editáveis e vazias significam «sem limite».
+     */
+    defaultValidity?: DefaultValidity | null;
+    /**
+     * «DUPLICAR» (0.276.0): numa atividade nova, o formulário abre já preenchido com a configuração desta — tipo,
+     * designação, turma, dia, horas, numeração, modalidade, local e participantes que ainda contam — para editar
+     * antes de gravar. Nunca leva sessões nem registos; a vigência é a por omissão, e não a da origem.
+     */
+    template?: TimetableActivity | null;
     /** `support`: a apresentação dos apoios de «Educação Especial e Inclusão». Por omissão, a do Horário. */
     variant?: 'timetable' | 'support';
 }>();
@@ -163,14 +175,19 @@ watch(
         form.day_of_week = props.activity?.day_of_week ?? props.time?.day_of_week ?? props.defaultDay ?? 1;
         form.starts_at = props.activity?.starts_at ?? props.time?.starts_at ?? '';
         form.ends_at = props.activity?.ends_at ?? props.time?.ends_at ?? '';
-        form.starts_on = props.activity?.starts_on ?? '';
-        form.ends_on = props.activity?.ends_on ?? '';
+        // Só uma atividade NOVA propõe a vigência do ano; uma que existe mostra a sua (vazia = sem limite).
+        form.starts_on = props.activity ? (props.activity.starts_on ?? '') : (props.defaultValidity?.starts_on ?? '');
+        form.ends_on = props.activity ? (props.activity.ends_on ?? '') : (props.defaultValidity?.ends_on ?? '');
         form.numbering_enabled = props.activity?.numbering_enabled ?? false;
         form.numbering_start = props.activity?.numbering_start ?? 1;
         form.modality = props.activity?.modality ?? '';
         form.location = props.activity?.location ?? '';
         participants.value = (props.activity?.participants ?? []).map((row) => ({ ...row }));
         addStudent.value = '';
+
+        if (props.activity === null && props.template) {
+            applyTemplate(props.template);
+        }
 
         if (props.activity === null && props.prefill) {
             form.kind = 'student_support';
@@ -194,8 +211,12 @@ watch(
 
             if (props.activity === null) {
                 form.kind = 'student_support';
-                proposedTitle.value = modalityLabel(form.modality) ?? SUPPORT_TITLE;
-                form.title = proposedTitle.value;
+
+                // Duplicar mantém a designação da origem; só um apoio novo propõe o nome da modalidade.
+                if (!props.template) {
+                    proposedTitle.value = modalityLabel(form.modality) ?? SUPPORT_TITLE;
+                    form.title = proposedTitle.value;
+                }
             }
 
             baseline.value = snapshot();
@@ -203,6 +224,25 @@ watch(
     },
     { immediate: true },
 );
+
+/** O formulário de uma atividade nova, com a configuração da que se duplica (sem datas de vigência nem registos). */
+function applyTemplate(template: TimetableActivity): void {
+    form.kind = template.kind;
+    form.title = template.title;
+    form.class_ulid = template.school_class?.ulid ?? '';
+    form.day_of_week = props.time?.day_of_week ?? template.day_of_week;
+    form.starts_at = props.time?.starts_at ?? template.starts_at;
+    form.ends_at = props.time?.ends_at ?? template.ends_at;
+    form.numbering_enabled = template.numbering_enabled ?? false;
+    form.numbering_start = template.numbering_start ?? 1;
+    form.modality = template.modality ?? '';
+    form.location = template.location ?? '';
+    // Só quem ainda conta a partir do início da vigência proposta, e com a entrada nunca antes dele.
+    const from = form.starts_on !== '' ? form.starts_on : (props.today ?? '');
+    participants.value = (template.participants ?? [])
+        .filter((row) => row.ends_on === null || row.ends_on === '' || row.ends_on >= from)
+        .map((row) => ({ ...row, ulid: null, starts_on: row.starts_on > from ? row.starts_on : from }));
+}
 
 /** As marcações da semana que se cruzam com o dia e as horas escritos. */
 const clashes = computed(() =>
@@ -440,10 +480,10 @@ function remove(): void {
 
 const title = computed(() => {
     if (support.value) {
-        return props.activity === null ? 'Novo apoio' : 'Editar apoio';
+        return props.activity === null ? (props.template ? 'Duplicar apoio' : 'Novo apoio') : 'Editar apoio';
     }
 
-    return props.activity === null ? 'Adicionar outra atividade' : 'Editar outra atividade';
+    return props.activity === null ? (props.template ? 'Duplicar atividade' : 'Adicionar outra atividade') : 'Editar outra atividade';
 });
 </script>
 

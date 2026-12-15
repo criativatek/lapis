@@ -2,10 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Timetable\CopyTimetableActivity;
+use App\Actions\Timetable\MoveTimetableActivity;
 use App\Actions\Timetable\ReconcileActivitySessions;
 use App\Actions\Timetable\RemoveTimetableActivity;
 use App\Actions\Timetable\SyncActivityParticipants;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
+use App\Http\Requests\Timetable\PlaceTimetableActivityRequest;
 use App\Http\Requests\Timetable\RemoveTimetableActivityRequest;
 use App\Http\Requests\Timetable\TimetableActivityRequest;
 use App\Models\TimetableActivity;
@@ -44,6 +47,8 @@ class TimetableActivityController extends Controller implements HasMiddleware
         protected RemoveTimetableActivity $remove,
         protected SyncActivityParticipants $participants,
         protected SupportScheduleOverlap $overlap,
+        protected MoveTimetableActivity $mover,
+        protected CopyTimetableActivity $copier,
     ) {}
 
     /**
@@ -98,6 +103,71 @@ class TimetableActivityController extends Controller implements HasMiddleware
             Inertia::flash('scheduleNotice', ['message' => $notice]);
         } else {
             $this->flashOverlap($request, $timetableActivity);
+        }
+
+        return back();
+    }
+
+    /**
+     * «Mover…» e arrastar (0.276.0): outro dia e hora, a partir de hoje. O que já aconteceu fica
+     * onde estava — ver `MoveTimetableActivity`.
+     */
+    public function move(PlaceTimetableActivityRequest $request, TimetableActivity $timetableActivity): RedirectResponse
+    {
+        $this->refuseDuringImpersonation($request);
+
+        $result = $this->mover->execute($timetableActivity, $this->user($request), $request->target(), $request->effectiveFrom());
+        $activity = $result['activity'];
+
+        if ($result['outcome'] === 'unchanged') {
+            Inertia::flash('toast', ['type' => 'info', 'message' => 'A atividade já estava nesse dia e hora.']);
+
+            return back();
+        }
+
+        $from = CarbonImmutable::parse($result['effective_from'])->format('d/m/Y');
+
+        if ($result['outcome'] === 'versioned') {
+            Inertia::flash('toast', ['type' => 'success', 'message' => sprintf('«%s» passa para %s a partir de %s.', $activity->title, $this->describePlace($activity), $from)]);
+            Inertia::flash('scheduleNotice', ['message' => $this->versionedNotice($activity, $from, $result['skipped'])]);
+
+            return back();
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => sprintf('«%s» passa para %s.', $activity->title, $this->describePlace($activity))]);
+        $firstPreserved = $result['preserved']->first();
+        $notice = ScheduleChangeNotice::describeActivitySessions(
+            $result['preserved'],
+            $firstPreserved instanceof TimetableActivitySession ? $firstPreserved->activity_title : $activity->title,
+            'Horário guardado.',
+        );
+
+        if ($notice !== null) {
+            Inertia::flash('scheduleNotice', ['message' => $notice]);
+        } else {
+            $this->flashOverlap($request, $activity);
+        }
+
+        return back();
+    }
+
+    /**
+     * «Copiar» + «Colar aqui» e «Copiar para…» (0.276.0): uma atividade nova, igual, noutro dia e
+     * hora. Nunca leva sessões nem registos — ver `CopyTimetableActivity`.
+     */
+    public function copy(PlaceTimetableActivityRequest $request, TimetableActivity $timetableActivity): RedirectResponse
+    {
+        $this->refuseDuringImpersonation($request);
+
+        $result = DB::transaction(fn (): array => $this->copier->execute($timetableActivity, $this->user($request), $request->target(), $request->effectiveFrom()));
+        $copy = $result['activity'];
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => sprintf('«%s» copiada para %s.', $copy->title, $this->describePlace($copy))]);
+
+        if ($result['skipped'] > 0) {
+            Inertia::flash('scheduleNotice', ['message' => $this->skippedNotice($result['skipped'])]);
+        } else {
+            $this->flashOverlap($request, $copy);
         }
 
         return back();
@@ -161,6 +231,29 @@ class TimetableActivityController extends Controller implements HasMiddleware
         ];
     }
 
+    private function describePlace(TimetableActivity $activity): string
+    {
+        $days = ['segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado', 'domingo'];
+
+        return sprintf('%s, %s–%s', $days[max(1, min(7, (int) $activity->day_of_week)) - 1], substr($activity->starts_at, 0, 5), substr($activity->ends_at, 0, 5));
+    }
+
+    private function skippedNotice(int $skipped): string
+    {
+        return sprintf('Participantes que já não podes apoiar não foram levados para a atividade nova (%d). Podes acrescentar outros no formulário.', $skipped);
+    }
+
+    private function versionedNotice(TimetableActivity $activity, string $from, int $skipped): string
+    {
+        $notice = sprintf('O que já aconteceu fica onde estava: as sessões anteriores a %s continuam no dia e na hora em que se realizaram.', $from);
+
+        if ($skipped > 0) {
+            $notice .= ' '.$this->skippedNotice($skipped);
+        }
+
+        return $notice;
+    }
+
     private function cleanText(mixed $text): ?string
     {
         $clean = is_string($text) ? trim($text) : '';
@@ -184,7 +277,7 @@ class TimetableActivityController extends Controller implements HasMiddleware
     /**
      * O aviso (não uma recusa) de que um apoio coincide com uma aula do próprio.
      */
-    private function flashOverlap(TimetableActivityRequest $request, TimetableActivity $activity): void
+    private function flashOverlap(Request $request, TimetableActivity $activity): void
     {
         if ($activity->kind !== TimetableActivityKind::StudentSupport) {
             return;

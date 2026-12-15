@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Timetable\CopyTimetableActivity;
+use App\Actions\Timetable\MoveTimetableActivity;
 use App\Actions\Timetable\ReconcileActivitySessions;
 use App\Actions\Timetable\RemoveTimetableActivity;
 use App\Actions\Timetable\SyncActivityParticipants;
@@ -10,6 +12,7 @@ use App\Models\SupportHandover;
 use App\Models\SupportModality;
 use App\Models\User;
 use App\Services\Accompaniment\OwnSupportSchedule;
+use App\Services\Timetable\DefaultValidity;
 use App\Services\Timetable\SupportScheduleOverlap;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonImmutable;
@@ -41,10 +44,13 @@ class AccompanimentSupportController extends TimetableActivityController
         RemoveTimetableActivity $remove,
         SyncActivityParticipants $participants,
         SupportScheduleOverlap $overlap,
+        MoveTimetableActivity $mover,
+        CopyTimetableActivity $copier,
         protected CurrentOrganization $currentOrganization,
         protected OwnSupportSchedule $schedule,
+        protected DefaultValidity $defaultValidity,
     ) {
-        parent::__construct($reconcile, $remove, $participants, $overlap);
+        parent::__construct($reconcile, $remove, $participants, $overlap, $mover, $copier);
     }
 
     /**
@@ -82,6 +88,7 @@ class AccompanimentSupportController extends TimetableActivityController
                 'is_current' => $weekStart->equalTo($today->startOfWeek()),
             ],
             'today' => $today->toDateString(),
+            'defaultValidity' => $this->defaultValidity->forRequest($request),
             'area' => ['organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $this->currentOrganization->get()])],
         ]);
     }

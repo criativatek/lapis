@@ -796,6 +796,8 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('horarios/atividades', [AccompanimentSupportController::class, 'store'])->name('supports.store');
         Route::put('horarios/atividades/{timetableActivity}', [AccompanimentSupportController::class, 'update'])->name('supports.update');
         Route::delete('horarios/atividades/{timetableActivity}', [AccompanimentSupportController::class, 'destroy'])->name('supports.destroy');
+        Route::post('horarios/atividades/{timetableActivity}/mover', [AccompanimentSupportController::class, 'move'])->name('supports.move');
+        Route::post('horarios/atividades/{timetableActivity}/copiar', [AccompanimentSupportController::class, 'copy'])->name('supports.copy');
         Route::get('diario', [AccompanimentDiaryController::class, 'index'])->name('diary.index');
         Route::get('diario/exportar', [AccompanimentDiaryController::class, 'export'])->name('diary.export');
         Route::post('diario/sessoes', [AccompanimentDiaryController::class, 'store'])->name('diary.sessions.store');
@@ -1035,6 +1037,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::post('timetable-activities', [TimetableActivityController::class, 'store'])->name('timetable-activities.store');
         Route::put('timetable-activities/{timetableActivity}', [TimetableActivityController::class, 'update'])->name('timetable-activities.update');
         Route::delete('timetable-activities/{timetableActivity}', [TimetableActivityController::class, 'destroy'])->name('timetable-activities.destroy');
+        // Mover e copiar para outro dia e hora (0.276.0): o arrastar, o «Mover…» e o «Colar aqui».
+        Route::post('timetable-activities/{timetableActivity}/move', [TimetableActivityController::class, 'move'])->name('timetable-activities.move');
+        Route::post('timetable-activities/{timetableActivity}/copy', [TimetableActivityController::class, 'copy'])->name('timetable-activities.copy');
         Route::post('classes/{class}/lessons/materialize', [LessonScheduleController::class, 'materialize'])->name('lessons.materialize');
 
         // Os grupos em que uma turma se desdobra (T1/T2). Aqui dentro, e não

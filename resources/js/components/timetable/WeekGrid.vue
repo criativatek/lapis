@@ -30,11 +30,16 @@ const props = withDefaults(
         duration?: number;
         /** O que se diz num dia sem blocos. */
         emptyText?: string;
+        /**
+         * ARRASTAR (0.276.0): que blocos se podem arrastar. Ausente, nenhum. Arrastar só liga um bloco a uma hora
+         * livre (`drop`); quem move é a página, e há sempre uma alternativa por menu, teclado e toque.
+         */
+        canDrag?: (item: T) => boolean;
     }>(),
-    { canCreate: false, action: 'marcar', duration: 50, emptyText: 'Nada marcado' },
+    { canCreate: false, action: 'marcar', duration: 50, emptyText: 'Nada marcado', canDrag: undefined },
 );
 
-const emit = defineEmits<{ free: [cell: FreeCell] }>();
+const emit = defineEmits<{ free: [cell: FreeCell]; drop: [cell: FreeCell, key: string] }>();
 
 defineSlots<{ item(props: { item: T; day: GridDay<T> }): unknown }>();
 
@@ -192,6 +197,48 @@ function choose(cell: FreeCell): void {
     activeKey.value = cell.key;
     emit('free', cell);
 }
+
+// ------------------------------------------------------------- arrastar
+
+const dragging = ref<string | null>(null);
+const dropTarget = ref<string | null>(null);
+
+function startDrag(event: DragEvent, item: T): void {
+    dragging.value = item.key;
+    event.dataTransfer?.setData('text/plain', item.key);
+
+    if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'move';
+    }
+}
+
+function endDrag(): void {
+    dragging.value = null;
+    dropTarget.value = null;
+}
+
+function overCell(event: DragEvent, cell: FreeCell): void {
+    if (dragging.value === null) {
+        return;
+    }
+
+    event.preventDefault();
+    dropTarget.value = cell.key;
+
+    if (event.dataTransfer) {
+        event.dataTransfer.dropEffect = 'move';
+    }
+}
+
+function dropOn(event: DragEvent, cell: FreeCell): void {
+    const key = dragging.value ?? event.dataTransfer?.getData('text/plain') ?? null;
+    event.preventDefault();
+    endDrag();
+
+    if (key !== null && key !== '') {
+        emit('drop', cell, key);
+    }
+}
 </script>
 
 <template>
@@ -277,9 +324,13 @@ function choose(cell: FreeCell): void {
                             v-for="block in column.blocks"
                             :key="block.item.key"
                             class="absolute z-10 overflow-hidden rounded-md border border-border bg-card shadow-xs focus-within:z-20"
+                            :class="[canDrag?.(block.item) ? 'cursor-grab' : '', dragging === block.item.key ? 'opacity-50' : '']"
                             :style="block.style"
                             :data-lanes="block.lanes"
                             data-testid="grid-block"
+                            :draggable="canDrag?.(block.item) ? 'true' : undefined"
+                            @dragstart="canDrag?.(block.item) && startDrag($event, block.item)"
+                            @dragend="endDrag"
                         >
                             <slot name="item" :item="block.item" :day="column.day" />
                         </li>
@@ -289,7 +340,8 @@ function choose(cell: FreeCell): void {
                         v-for="cell in column.cells"
                         :key="cell.key"
                         type="button"
-                        class="group absolute inset-x-0.5 flex items-center justify-center rounded-md border border-dashed border-transparent text-xs text-muted-foreground outline-none hover:border-primary/60 hover:bg-primary/5 hover:text-primary focus-visible:border-primary focus-visible:bg-primary/5 focus-visible:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                        class="group absolute inset-x-0.5 flex items-center justify-center rounded-md border border-dashed text-xs text-muted-foreground outline-none hover:border-primary/60 hover:bg-primary/5 hover:text-primary focus-visible:border-primary focus-visible:bg-primary/5 focus-visible:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                        :class="dragging !== null ? (dropTarget === cell.key ? 'border-primary bg-primary/10 text-primary' : 'border-primary/40') : 'border-transparent'"
                         :style="{ top: `${y(cell.top) + 1}px`, height: `${y(cell.bottom) - y(cell.top) - 2}px` }"
                         :tabindex="cell.key === tabStop ? 0 : -1"
                         :aria-label="cellName(column.day, cell)"
@@ -297,10 +349,21 @@ function choose(cell: FreeCell): void {
                         @click="choose(cell)"
                         @focus="activeKey = cell.key"
                         @keydown="move($event, columnIndex, cell)"
+                        @dragover="overCell($event, cell)"
+                        @dragleave="dropTarget === cell.key && (dropTarget = null)"
+                        @drop="dropOn($event, cell)"
                     >
                         <span
                             class="flex items-center gap-1 tabular-nums"
-                            :class="wide ? 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100' : 'opacity-60'"
+                            :class="
+                                dragging !== null
+                                    ? dropTarget === cell.key
+                                        ? 'opacity-100'
+                                        : 'opacity-60'
+                                    : wide
+                                      ? 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'
+                                      : 'opacity-60'
+                            "
                             aria-hidden="true"
                             ><Plus class="size-3.5" /> {{ cell.startsAt }}</span
                         >

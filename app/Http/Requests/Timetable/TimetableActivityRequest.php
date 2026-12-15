@@ -8,8 +8,8 @@ use App\Models\TimetableActivity;
 use App\Models\TimetableActivityKind;
 use App\Models\User;
 use App\Rules\BelongsToCurrentOrganization;
+use App\Services\Timetable\ActivityClashes;
 use App\Support\Entitlements\Entitlements;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
@@ -221,26 +221,19 @@ class TimetableActivityRequest extends FormRequest
         $own = $this->route('timetableActivity');
         $ownId = $own instanceof TimetableActivity ? $own->getKey() : null;
 
-        $clash = TimetableActivity::query()
-            ->where('user_id', $user->getKey())
-            ->where('day_of_week', $this->integer('day_of_week'))
-            ->when($ownId !== null, fn (Builder $query) => $query->whereKeyNot($ownId))
-            ->where('starts_at', '<', $this->string('ends_at')->toString().':00')
-            ->where('ends_at', '>', $this->string('starts_at')->toString().':00')
-            ->when($endsOn !== null, fn (Builder $query) => $query->where(
-                fn (Builder $inner) => $inner->whereNull('starts_on')->orWhere('starts_on', '<=', $endsOn),
-            ))
-            ->when($startsOn !== null, fn (Builder $query) => $query->where(
-                fn (Builder $inner) => $inner->whereNull('ends_on')->orWhere('ends_on', '>=', $startsOn),
-            ))
-            ->first();
+        $clashes = app(ActivityClashes::class);
+        $clash = $clashes->find(
+            $user,
+            $this->integer('day_of_week'),
+            $this->string('starts_at')->toString(),
+            $this->string('ends_at')->toString(),
+            $startsOn,
+            $endsOn,
+            $ownId,
+        );
 
         if ($clash !== null) {
-            $validator->errors()->add('starts_at', __('Já tens a atividade «:title» (:start–:end) neste dia, em vigor no mesmo período.', [
-                'title' => $clash->title,
-                'start' => substr($clash->starts_at, 0, 5),
-                'end' => substr($clash->ends_at, 0, 5),
-            ]));
+            $validator->errors()->add('starts_at', $clashes->message($clash));
         }
     }
 }

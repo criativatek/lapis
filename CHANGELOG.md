@@ -25,6 +25,47 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.276.0] — 2026-12-15
+
+> **Horário semanal interativo.** Copiar, colar, duplicar, mover e arrastar as «outras atividades» (apoios incluídos) na
+> grelha, com a vigência de um horário ou de uma atividade nova já preenchida com o ano letivo. Sem migrações e sem
+> mudança no formato do backup: não há tabelas nem colunas novas.
+
+### Acrescentado
+
+- **Vigência por omissão.** Um tempo de aula ou uma atividade recorrente novos propõem «Válido desde» e «Válido até» com o
+  ano letivo do contexto (o escolhido no chip da barra superior; na página da turma, o ano dessa turma). A regra: o fim é o
+  último dia do ano letivo; o início é **hoje** se o ano já começou e ainda não acabou, senão o primeiro dia do ano — uma
+  atividade nova não reclama semanas que já passaram. As duas datas são editáveis e vazias continuam a significar «sem
+  limite». Um tempo ou uma atividade que já existem mostram a sua vigência de sempre.
+- **Menu da atividade na grelha** (Horário do Professor e «Horários e apoios»): «Mover…», «Copiar», «Copiar para…» e
+  «Duplicar…». Só aparece a quem pode escrever (plano em só-leitura não o vê) e o servidor recusa na mesma: só o autor, 404 a
+  todos os outros.
+- **Copiar e colar.** «Copiar» põe a atividade na área de transferência, aparece uma barra («A copiar «…»») e cada hora livre
+  passa a «colar aqui». Funciona com o rato, por toque e por teclado (Tab até às horas livres, setas, Enter ou Espaço) e
+  cancela-se com «Cancelar» ou Esc. A cópia leva a configuração — tipo, designação, turma, modalidade, local, numeração,
+  duração e os participantes que o autor ainda pode apoiar — e **nunca** sessões, presenças, observações nem registos
+  históricos. Começa hoje (nunca antes) e acaba onde a de origem acaba.
+- **Duplicar** abre o formulário de criação já preenchido para editar antes de gravar.
+- **Arrastar** uma atividade para uma hora livre, por HTML5 (sem biblioteca nova). No telemóvel e por teclado servem o menu
+  («Mover…»: dia, hora e «a partir de») e «Copiar» + «Colar aqui».
+- **Mover uma atividade recorrente preserva o histórico.** A atividade em vigor fecha na véspera da data de aplicação (hoje,
+  por omissão; nunca no passado, e nunca antes do dia seguinte à última sessão com registos) e uma atividade nova, com a
+  mesma configuração, passa a vigorar no novo dia e hora a partir dessa data. As sessões anteriores ficam ligadas à antiga,
+  ao dia e à hora em que aconteceram, e as semanas passadas continuam a mostrá-la onde estava; a numeração das sessões
+  continua. Se a atividade ainda nem tinha começado, muda no lugar. É o mecanismo de vigências que o domínio já usava ao
+  eliminar uma atividade com histórico.
+- Rotas novas: `timetable-activities.move` e `.copy` (módulo das aulas) e `accompaniment.supports.move` e `.copy` (módulo do
+  Acompanhamento), classificadas em `AccompanimentRoutesAreClassifiedTest`.
+
+### Mantido
+
+- Duas atividades do mesmo professor continuam a não poder sobrepor-se no mesmo dia e período (agora numa só classe,
+  `ActivityClashes`, partilhada por criar, editar, copiar e mover); uma aula do próprio no mesmo horário continua a dar só o
+  aviso, sem bloquear.
+- Os tempos de **aula** (`recurring_lesson_slots`) não se copiam nem se arrastam nesta versão: têm o seu próprio mecanismo de
+  versões («Aplicar alteração a partir de») e uma turma associada.
+
 ## [0.275.0] — 2026-12-15
 
 > **Alunos por turma e nome corrigível no painel.** O painel «Alunos» passa a poder ver-se agrupado por turma, e o nome

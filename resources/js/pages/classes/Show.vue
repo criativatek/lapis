@@ -187,6 +187,8 @@ const props = defineProps<{
     profilesInPreparation?: boolean;
     canManageProfiles?: boolean;
     recurringLessonSlots: RecurringLessonSlot[] | null;
+    /** A vigência que um tempo novo propõe (0.276.0): o ano letivo desta turma. */
+    scheduleDefaultValidity?: { starts_on: string; ends_on: string; label: string } | null;
     /**
      * `null` — e não uma lista vazia — quando o módulo das aulas não está no
      * plano. É o mesmo sinal que `recurringLessonSlots` dá, e é o que faz a
@@ -1196,6 +1198,7 @@ function deleteResult(student: Student): void {
                 :class-id="schoolClass.id"
                 :slots="recurringLessonSlots"
                 :groups="classGroups ?? []"
+                :default-validity="scheduleDefaultValidity"
             />
         </div>
 

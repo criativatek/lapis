@@ -33,6 +33,7 @@ use App\Services\Classes\SchoolClassHistory;
 use App\Services\ClassService;
 use App\Services\EnrollmentHistory;
 use App\Services\Enrollments\FormerStudentsPayload;
+use App\Services\Timetable\DefaultValidity;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Help\HelpArticle;
 use App\Support\Help\HelpCenter;
@@ -410,6 +411,8 @@ class ClassController extends Controller
                         ],
                     )->values()
                 : null,
+            // A vigência que um tempo NOVO propõe (0.276.0): do início ao fim do ano desta turma.
+            'scheduleDefaultValidity' => $hasLessonsModule ? app(DefaultValidity::class)->forYear($class->academicYear) : null,
             // A secção «Grupos». `null` — e não uma lista vazia — quando o
             // módulo das aulas não está no plano: é o mesmo sinal que
             // `recurringLessonSlots` dá, e é o que faz a secção inteira não
