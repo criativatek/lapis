@@ -136,6 +136,19 @@ type Comparison = {
     caveat: string;
 };
 
+type MomentState = {
+    kind: 'missing' | 'annulled' | 'superseded' | 'unusable';
+    finalized: boolean;
+    message: string;
+    reason: string | null;
+    date: string | null;
+    blocks_finalizing: boolean;
+    can_update: boolean;
+    can_derive: boolean;
+    current_version?: number;
+    current_moment_ulid?: string;
+};
+
 const props = defineProps<{
     report: ReportPayload;
     sections: SectionPayload[];
@@ -143,6 +156,8 @@ const props = defineProps<{
     heading: Heading;
     /** De que dia são os dados (ReportNotices), como no PDF e no Word. */
     notices?: string[];
+    /** M5: o que mudou no momento em que o relatório se apoia. Só no ecrã, nunca no documento. */
+    momentState?: MomentState | null;
     // §14: «Docente responsável», from ReportDocumentBuilder::SIGNATURE_CAPTION.
     // A role, never a gender, and never retyped on this side.
     signatureCaption: string;
@@ -622,6 +637,16 @@ function derive() {
     router.post(`/reports/${props.report.ulid}/derivar`, {});
 }
 
+// M5: «Atualizar para a versão em vigor» troca a versão do momento e mantém o texto escrito.
+function updateMoment() {
+    router.post(`/reports/${props.report.ulid}/momento`, {}, { preserveScroll: true });
+}
+
+// M5: um relatório novo sobre a versão em vigor, pela derivação que já existe.
+function deriveOnCurrentMoment() {
+    router.post(`/reports/${props.report.ulid}/derivar`, { moment: props.momentState?.current_moment_ulid ?? null });
+}
+
 /**
  * IMPRIMIR A PRÉ-VISUALIZAÇÃO, e não uma composição só para o papel (§45).
  *
@@ -738,6 +763,24 @@ function print(): void {
             <Button v-if="can.derive" variant="outline" size="sm" class="mt-3" @click="derive">
                 <Copy class="size-3.5" />
                 Criar novo a partir deste
+            </Button>
+        </div>
+
+        <!-- M5: o momento em que o relatório se apoia mudou. Só informa e oferece a ação; nada se
+             reemite, e o documento guardado não leva esta nota. -->
+        <div
+            v-if="momentState"
+            class="rounded-lg border border-amber-500/40 bg-amber-500/5 p-4 text-sm"
+            role="status"
+            data-testid="report-moment-state"
+        >
+            <p>{{ momentState.message }}</p>
+            <p v-if="momentState.reason" class="mt-1 text-muted-foreground">Motivo: {{ momentState.reason }}</p>
+            <Button v-if="momentState.can_update && can.update" size="sm" variant="outline" class="mt-3" data-testid="report-moment-update" @click="updateMoment">
+                Atualizar para a versão em vigor
+            </Button>
+            <Button v-if="momentState.can_derive && can.derive" size="sm" variant="outline" class="mt-3" data-testid="report-moment-derive" @click="deriveOnCurrentMoment">
+                Criar relatório sobre a versão em vigor
             </Button>
         </div>
 

@@ -198,8 +198,8 @@ class PersonalCollaborationLifecycleTest extends TestCase
         $this->gesture($this->base, $request, 'propose_alternative', ['note' => 'ALTERNATIVA-DA-BASE'])->assertRedirect();
 
         $fromPro = $this->backupJson($this->backup($this->pro));
-        $this->assertSame(51, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(51, $fromPro['schema_version']);
+        $this->assertSame(52, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(52, $fromPro['schema_version']);
         $this->assertContains('direct_collaboration_requests', $fromPro['capabilities']);
         $row = $fromPro['direct_collaboration_requests'][0];
         $this->assertSame('requester', $row['role']);

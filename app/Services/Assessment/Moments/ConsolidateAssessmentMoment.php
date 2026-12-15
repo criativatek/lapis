@@ -51,6 +51,7 @@ class ConsolidateAssessmentMoment
         protected AssessmentMomentBasis $basis,
         protected AuditLog $audit,
         protected CaptureYearSynthesis $synthesis,
+        protected CaptureMomentStatistics $statistics,
     ) {}
 
     /**
@@ -395,6 +396,14 @@ class ConsolidateAssessmentMoment
         // construída, o momento cria-se na mesma, sem ela (nunca se inventa).
         $synthesis = $kind === AssessmentMomentKind::YearFinal ? $this->synthesis->capture($class) : null;
 
+        // A LEITURA ESTATÍSTICA (M5, D1): congela-se na mesma operação, do mesmo
+        // cálculo e SEM corte, como a Pauta final foi capturada. Um intervalo
+        // próprio não tem leitura (não é a de uma unidade): as secções dizem-no.
+        // Se não puder ser lida, o momento cria-se na mesma, sem ela.
+        $statistics = $interval === null
+            ? $this->statistics->capture($class, $period, Carbon::parse($primary->effective_at->toDateString()))
+            : null;
+
         $record = AssessmentMoment::create([
             'class_id' => $class->id,
             'academic_period_id' => $period->id,
@@ -412,6 +421,8 @@ class ConsolidateAssessmentMoment
             'basis_hash' => $built['hash'],
             'synthesis' => $synthesis['synthesis'] ?? null,
             'synthesis_hash' => $synthesis['hash'] ?? null,
+            'statistics' => $statistics['statistics'] ?? null,
+            'statistics_hash' => $statistics['hash'] ?? null,
             'version' => 1,
             'status' => AssessmentMomentStatus::Valid,
             'confirmed_by' => $author->id,

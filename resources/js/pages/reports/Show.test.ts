@@ -347,3 +347,67 @@ describe('reports/Show — imprimir', () => {
         expect(preview.classes()).toContain('document-print');
     });
 });
+
+describe('reports/Show — o momento em que o relatório se apoia mudou (M5)', () => {
+    const state = (overrides: Record<string, unknown> = {}) => ({
+        kind: 'superseded' as 'superseded' | 'annulled',
+        finalized: false,
+        message: 'O momento foi retificado a 10/01/2027. Este relatório usa a versão 1.',
+        reason: 'Corrigi um lançamento.',
+        date: '10/01/2027',
+        blocks_finalizing: false,
+        can_update: true,
+        can_derive: false,
+        current_version: 2,
+        current_moment_ulid: 'm2',
+        ...overrides,
+    });
+
+    function renderWith(momentState: ReturnType<typeof state> | null, can: Record<string, boolean> = { update: true, derive: false }) {
+        const props = baseProps();
+        const wrapper = mount(Show, {
+            props: {
+                ...props,
+                report: { ...props.report, status: 'draft', status_label: 'Rascunho', finalized_at: null, finalized_by: null },
+                can: { ...props.can, ...can },
+                momentState,
+            },
+        });
+        wrappers.push(wrapper);
+
+        return wrapper;
+    }
+
+    it('avisa o rascunho, com o motivo, e oferece só «Atualizar para a versão em vigor»', async () => {
+        const wrapper = renderWith(state());
+        const note = wrapper.get('[data-testid="report-moment-state"]');
+
+        expect(note.text()).toContain('Este relatório usa a versão 1.');
+        expect(note.text()).toContain('Motivo: Corrigi um lançamento.');
+        expect(wrapper.find('[data-testid="report-moment-derive"]').exists()).toBe(false);
+
+        await wrapper.get('[data-testid="report-moment-update"]').trigger('click');
+        const { router } = await import('@inertiajs/vue3');
+        expect(router.post).toHaveBeenCalledWith('/reports/report-1/momento', {}, { preserveScroll: true });
+    });
+
+    it('um anulado só avisa: não há ação, e o rascunho não finaliza', () => {
+        const wrapper = renderWith(state({ kind: 'annulled', message: 'O momento foi anulado a 10/01/2027.', can_update: false, blocks_finalizing: true }));
+
+        expect(wrapper.get('[data-testid="report-moment-state"]').text()).toContain('anulado');
+        expect(wrapper.find('[data-testid="report-moment-update"]').exists()).toBe(false);
+    });
+
+    it('um relatório finalizado oferece «Criar relatório sobre a versão em vigor» e não o atualiza', async () => {
+        const wrapper = renderWith(state({ finalized: true, can_update: false, can_derive: true, message: 'Emitido com base na versão 1, entretanto retificada a 10/01/2027.' }), { update: false, derive: true });
+
+        expect(wrapper.find('[data-testid="report-moment-update"]').exists()).toBe(false);
+        await wrapper.get('[data-testid="report-moment-derive"]').trigger('click');
+        const { router } = await import('@inertiajs/vue3');
+        expect(router.post).toHaveBeenCalledWith('/reports/report-1/derivar', { moment: 'm2' });
+    });
+
+    it('sem alteração do momento não mostra nada', () => {
+        expect(renderWith(null).find('[data-testid="report-moment-state"]').exists()).toBe(false);
+    });
+});

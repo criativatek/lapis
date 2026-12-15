@@ -7,7 +7,16 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (51) is what GenerateDataExport writes today. Version 51 (0.266.0 — exceptions to the application of
+ * CURRENT (52) is what GenerateDataExport writes today. Version 52 (0.274.0 — reports on a consolidated moment;
+ * docs/domain-model.md §10.8) adds two optional FIELDS to each `assessment_moments` row — `statistics` and
+ * `statistics_hash`, the class statistics reading frozen at consolidation, in the shape of an interim
+ * snapshot, with a canonical hash that is checked on restore — and one to each finalized `reports` row,
+ * `assessment_moment_ulid`, the version of the moment a historical report rests on. Absent in a backup ≤51 ⇒
+ * null (no reading; a report without a moment). A report whose moment neither comes in the file nor exists in
+ * the account is restored without a base; its finalized document is never affected. Earlier code refuses a v52
+ * backup (unsupported newer).
+ *
+ * Version 51 (0.266.0 — exceptions to the application of
  * an adaptation; docs/domain-model.md §10.1) adds the `assessment_adaptation_exceptions` collection: what the
  * teacher recorded as NOT having gone as planned, per element of assessment, enrolment, measure and adaptation
  * code — `outcome` (`not_applied`, `applied_differently`) and an optional `note`. Only those whose measure
@@ -382,7 +391,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 51;
+    public const int CURRENT = 52;
 
     public const int MINIMUM_SUPPORTED = 2;
 

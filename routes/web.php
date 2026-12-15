@@ -1449,6 +1449,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // correcting a finished report means deriving a new one (§32).
         Route::post('reports/{report}/finalizar', [ReportController::class, 'finalize'])->name('reports.finalize');
         Route::post('reports/{report}/derivar', [ReportController::class, 'derive'])->name('reports.derive');
+        Route::post('reports/{report}/momento', [ReportController::class, 'updateMoment'])->name('reports.moment');
         // §18: the draft's arrangement, kept for next time. Structure only.
         Route::post('reports/{report}/guardar-modelo', [ReportTemplateController::class, 'storeFromReport'])
             ->name('reports.templates.from-report');

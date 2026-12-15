@@ -48,6 +48,13 @@ class WritePedagogicalRecords
     public array $interimIds = [];
 
     /**
+     * Source ulid → id of every report this restore wrote (M5: the moment they rest on is anchored after the moments are written).
+     *
+     * @var array<string, int>
+     */
+    public array $reportIds = [];
+
+    /**
      * v50 (EE06) — the measures this restore wrote or found, by the FILE's ulid: the goals that
      * name them are written later (WriteStudentGoals).
      *
@@ -87,6 +94,7 @@ class WritePedagogicalRecords
     ): array {
         ['byUlid' => $interimByUlid, 'created' => $interimCreated] = $this->writeInterimAssessments($interimRows, $classesByUlid, $periodsByUlid);
         $this->interimIds = $interimByUlid;
+        $this->reportIds = [];
         // The enrollment map is new ∪ existing: whatever is restored into a
         // class that already exists keeps its student. An enrollment the plan
         // vouched for that does not resolve aborts the restore
@@ -332,6 +340,7 @@ class WritePedagogicalRecords
             ]);
             $report->save();
             $byUlid[$row['ulid']] = $report->getKey();
+            $this->reportIds[$row['ulid']] = $report->getKey();
             $created++;
 
             if ($row['based_on_report_ulid'] !== null) {

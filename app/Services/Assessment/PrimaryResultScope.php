@@ -3,6 +3,7 @@
 namespace App\Services\Assessment;
 
 use App\Models\AcademicPeriod;
+use App\Models\AssessmentProfileVersion;
 use App\Models\SchoolClass;
 
 /**
@@ -42,9 +43,10 @@ class PrimaryResultScope
      * size of the class.
      *
      * @param  list<array<string, mixed>>|null  $periods  in sequence, when the caller already has them
+     * @param  AssessmentProfileVersion|null  $profileVersion  a versão de perfil em que um momento guardado foi lido; null é a da turma hoje
      * @return array<int, 'period'|'accumulated'>
      */
-    public function forClass(SchoolClass $class, ?array $periods = null): array
+    public function forClass(SchoolClass $class, ?array $periods = null, ?AssessmentProfileVersion $profileVersion = null): array
     {
         $ordered = $periods ?? AcademicPeriod::query()
             ->where('academic_year_id', $class->academic_year_id)
@@ -53,7 +55,7 @@ class PrimaryResultScope
             ->map(fn (AcademicPeriod $period): array => ['id' => (int) $period->id])
             ->all();
 
-        $contributes = $class->profileVersion?->periods()
+        $contributes = ($profileVersion ?? $class->profileVersion)?->periods()
             ->pluck('contributes_to_accumulated', 'academic_period_id');
 
         $scopes = [];

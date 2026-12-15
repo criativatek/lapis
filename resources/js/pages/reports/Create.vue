@@ -31,9 +31,23 @@ type CatalogueRow = {
 
 type ContextPayload = {
     /** `consolidated`: o final consolidado em vigor desse período, quando existe. */
-    periods: { id: number; label: string; consolidated?: { reference_date: string; href: string } | null }[];
+    periods: { id: number; label: string; consolidated?: { reference_date: string; href: string; moment?: string | null } | null }[];
     enrollments: { id: number; class_number: number | null; name: string }[];
     interimAssessments: { id: number; name: string; reference_date: string }[];
+    /** M5: os momentos consolidados em vigor, pela ordem do histórico. Um sem leitura guardada vem desativado. */
+    moments?: MomentOption[];
+};
+
+type MomentOption = {
+    ulid: string;
+    label: string;
+    kind_label: string;
+    reference_date: string;
+    version: number;
+    /** Um momento intercalar abre o relatório intercalar que já existe. */
+    interim_assessment_id: number | null;
+    usable: boolean;
+    unavailable: string | null;
 };
 
 type RecordKind = { value: string; label: string; group: string };
@@ -98,6 +112,8 @@ const form = useForm({
     academic_period_id: props.preselected?.academic_period_id ?? null,
     enrollment_id: props.preselected?.enrollment_id ?? null,
     interim_assessment_id: null as number | null,
+    // M5: a versão do momento consolidado em que o relatório se apoia (o ulid).
+    moment: null as string | null,
     tone: props.tones[0]?.value ?? 'objective',
     title: '',
     sections: props.catalogue.filter((row) => row.default_included).map((row) => row.key),
@@ -118,12 +134,12 @@ const form = useForm({
     handover_note: '',
 });
 
-const context = ref<ContextPayload>({ periods: [], enrollments: [], interimAssessments: [] });
+const context = ref<ContextPayload>({ periods: [], enrollments: [], interimAssessments: [], moments: [] });
 const loadingContext = ref(false);
 
 async function loadContext(classId: number | null) {
     if (classId === null) {
-        context.value = { periods: [], enrollments: [], interimAssessments: [] };
+        context.value = { periods: [], enrollments: [], interimAssessments: [], moments: [] };
 
         return;
     }
@@ -163,6 +179,9 @@ watch(
         form.academic_period_id = null;
         form.enrollment_id = null;
         form.interim_assessment_id = null;
+        form.moment = null;
+        base.value = 'current';
+        chosenMoment.value = '';
 
         void loadContext(classId);
     },
@@ -214,6 +233,63 @@ function toggleKind(value: string) {
     }
 }
 
+// M5: a base do relatório. «Situação atual» lê os dados de hoje; «Momento consolidado» lê o que
+// o momento guardou e nunca o reconstrói a partir dos números de hoje, por isso o período
+// deixa de se escolher. Um momento intercalar abre a avaliação intercalar que o guarda.
+const base = ref<'current' | 'moment'>('current');
+const chosenMoment = ref('');
+
+// Os momentos que se oferecem: num relatório individual, sem os intercalares (não têm esse caminho).
+// Uma intercalar em vigor que nenhum momento aponta (nunca devia existir) continua a poder escolher-se.
+const momentOptions = computed<MomentOption[]>(() => {
+    const moments = (context.value.moments ?? []).filter((row) => !isStudentReport.value || row.interim_assessment_id === null);
+    const covered = new Set(moments.map((row) => row.interim_assessment_id).filter((id): id is number => id !== null));
+    const loose = isStudentReport.value
+        ? []
+        : context.value.interimAssessments
+              .filter((row) => !covered.has(row.id))
+              .map((row): MomentOption => ({
+                  ulid: `interim:${row.id}`,
+                  label: row.name,
+                  kind_label: 'Intercalar',
+                  reference_date: row.reference_date,
+                  version: 1,
+                  interim_assessment_id: row.id,
+                  usable: true,
+                  unavailable: null,
+              }));
+
+    return [...moments, ...loose];
+});
+
+const showBase = computed(() => !isHandover.value && !isSchoolReport.value && !isRecordsReport.value && momentOptions.value.length > 0);
+
+function momentLabel(option: MomentOption): string {
+    const date = option.reference_date.split('-').reverse().join('/');
+    const text = `${option.label} · ${option.kind_label} · ${date} · versão ${option.version}`;
+
+    return option.usable ? text : `${text} — ${option.unavailable ?? ''}`;
+}
+
+function chooseBase(value: 'current' | 'moment') {
+    base.value = value;
+
+    if (value === 'current') {
+        chosenMoment.value = '';
+    }
+}
+
+watch([base, chosenMoment, momentOptions], () => {
+    const option = base.value === 'moment' ? momentOptions.value.find((row) => row.ulid === chosenMoment.value) : undefined;
+
+    form.interim_assessment_id = option?.interim_assessment_id ?? null;
+    form.moment = option !== undefined && option.interim_assessment_id === null ? option.ulid : null;
+
+    if (option !== undefined) {
+        form.academic_period_id = null;
+    }
+});
+
 // A report built on a photograph reads the photograph and never reconstructs it
 // from today's numbers, so the two choices are mutually exclusive.
 watch(
@@ -241,8 +317,22 @@ function toggleSection(key: string, available: boolean) {
 
 // Um relatório lê a situação atual; a Pauta consolidada guarda a do dia em que o foi. Só informa.
 const consolidated = computed(() =>
-    isHandover.value || form.interim_assessment_id !== null ? null : (context.value.periods.find((row) => row.id === form.academic_period_id)?.consolidated ?? null),
+    isHandover.value || form.interim_assessment_id !== null || form.moment !== null
+        ? null
+        : (context.value.periods.find((row) => row.id === form.academic_period_id)?.consolidated ?? null),
 );
+
+// A ação do aviso: só quando o momento guardou a leitura (e, num relatório individual, quando serve).
+function useConsolidated() {
+    const ulid = consolidated.value?.moment ?? null;
+
+    if (ulid === null) {
+        return;
+    }
+
+    base.value = 'moment';
+    chosenMoment.value = ulid;
+}
 
 const chosenTemplate = computed(() => props.templates.find((row) => row.ulid === form.template) ?? null);
 
@@ -370,7 +460,7 @@ function submit() {
                         id="period"
                         v-model.number="form.academic_period_id"
                         class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-                        :disabled="loadingContext || form.interim_assessment_id !== null"
+                        :disabled="loadingContext || form.interim_assessment_id !== null || form.moment !== null"
                     >
                         <option :value="null">
                             {{ isHandover ? 'Do início do ano letivo até hoje' : 'Ano letivo até ao momento' }}
@@ -383,6 +473,17 @@ function submit() {
                         Este período tem um momento consolidado a {{ consolidated.reference_date.split('-').reverse().join('/') }}. Um relatório com a situação atual pode
                         apresentar números diferentes.
                         <a :href="consolidated.href" target="_blank" rel="noopener" class="inline-flex min-h-11 items-center text-primary underline underline-offset-4 sm:min-h-0">Ver o momento (abre noutro separador)</a>
+                        <Button
+                            v-if="consolidated.moment && showBase"
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            class="ml-2"
+                            data-testid="report-use-consolidated"
+                            @click="useConsolidated"
+                        >
+                            Usar o momento consolidado
+                        </Button>
                     </p>
                     <p v-if="isHandover" class="text-xs text-muted-foreground">
                         Um período que ainda decorre lê-se até hoje. Em alternativa, indique as duas datas abaixo.
@@ -424,23 +525,42 @@ function submit() {
                     </div>
                 </div>
 
-                <div v-if="context.interimAssessments.length > 0 && !isStudentReport && !isHandover" class="grid gap-2">
-                    <Label for="interim">Ou partir de uma avaliação intercalar</Label>
-                    <select
-                        id="interim"
-                        v-model.number="form.interim_assessment_id"
-                        class="h-9 rounded-md border border-border bg-background px-2 text-sm"
-                    >
-                        <option :value="null">Não — usar os dados atuais</option>
-                        <option v-for="interim in context.interimAssessments" :key="interim.id" :value="interim.id">
-                            {{ interim.name }} ({{ interim.reference_date }})
-                        </option>
-                    </select>
-                    <p class="text-xs text-muted-foreground">
-                        Um relatório sobre uma intercalar lê a fotografia guardada. Não é reconstruído a partir
-                        dos números de hoje.
+                <!-- M5: a base do relatório. A sugestão do momento consolidado nunca é obrigatória. -->
+                <fieldset v-if="showBase" class="grid gap-2" data-testid="report-base">
+                    <legend class="text-sm font-medium">Base do relatório</legend>
+                    <div class="flex flex-wrap gap-4">
+                        <label class="flex min-h-11 items-center gap-2 text-sm sm:min-h-0">
+                            <input type="radio" name="report-base" :checked="base === 'current'" @change="chooseBase('current')" />
+                            Situação atual
+                        </label>
+                        <label class="flex min-h-11 items-center gap-2 text-sm sm:min-h-0">
+                            <input type="radio" name="report-base" :checked="base === 'moment'" @change="chooseBase('moment')" />
+                            Momento consolidado
+                        </label>
+                    </div>
+                    <template v-if="base === 'moment'">
+                        <Label for="moment">Momento</Label>
+                        <select
+                            id="moment"
+                            v-model="chosenMoment"
+                            class="h-9 rounded-md border border-border bg-background px-2 text-sm"
+                            :aria-invalid="form.errors.moment ? 'true' : undefined"
+                        >
+                            <option value="">Selecione um momento</option>
+                            <option v-for="option in momentOptions" :key="option.ulid" :value="option.ulid" :disabled="!option.usable">
+                                {{ momentLabel(option) }}
+                            </option>
+                        </select>
+                        <p v-if="form.errors.moment" class="text-xs text-destructive" role="alert">{{ form.errors.moment }}</p>
+                        <p class="text-xs text-muted-foreground">
+                            Os resultados são os que o momento guardou e não mudam. Os registos, as medidas, a assiduidade e as aulas
+                            leem-se no dia, limitados ao intervalo do momento.
+                        </p>
+                    </template>
+                    <p v-else class="text-xs text-muted-foreground">
+                        Os números calculam-se com os dados de hoje e podem mudar até finalizar o relatório.
                     </p>
-                </div>
+                </fieldset>
 
                 <!-- §21: an interval is what a logbook question is really
                      about. Offered instead of a period, not beside it. -->

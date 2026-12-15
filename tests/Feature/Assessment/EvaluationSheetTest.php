@@ -64,6 +64,7 @@ class EvaluationSheetTest extends TestCase
         '2026_12_06_000100_add_year_synthesis_to_assessment_moments.php',
         '2026_12_07_000100_add_custom_interval_to_evaluation_sheet_exports.php',
         '2026_12_08_000100_allow_legacy_conversion_moment_origin.php',
+        '2027_02_27_000100_add_statistics_to_assessment_moments_and_anchor_reports.php',
     ];
 
     #[Test]

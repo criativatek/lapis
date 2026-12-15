@@ -58,6 +58,7 @@ class RectifyAssessmentMoment
         protected AssessmentMomentBasis $basis,
         protected AuditLog $audit,
         protected CaptureYearSynthesis $synthesis,
+        protected CaptureMomentStatistics $statistics,
     ) {}
 
     public function rectify(AssessmentMoment $moment, User $actor, string $reason): AssessmentMoment
@@ -79,6 +80,7 @@ class RectifyAssessmentMoment
             $class = $previous->schoolClass;
             $period = $previous->academicPeriod;
             $synthesis = null;
+            $statistics = null;
             $referenceDate = Carbon::parse($previous->reference_date->toDateString());
             $intervalDates = null;
             $academicPeriodId = $previous->academic_period_id;
@@ -116,6 +118,11 @@ class RectifyAssessmentMoment
                 // A VERSÃO NOVA DE UM FINAL DO ANO captura uma síntese nova, e
                 // «nada mudou» conta também a avaliação contínua.
                 $synthesis = $previous->kind === AssessmentMomentKind::YearFinal ? $this->synthesis->capture($class) : null;
+
+                // A VERSÃO NOVA CAPTURA A LEITURA ESTATÍSTICA COM OS DADOS DO DIA
+                // DA RETIFICAÇÃO (M5), sem corte, como as duas pautas acabadas de
+                // capturar. Num intervalo próprio não há leitura.
+                $statistics = $interval === null ? $this->statistics->capture($class, $period, $referenceDate) : null;
 
                 if ($oldPeriod !== null && $oldAccumulated !== null
                     && $this->sameSheet($newPeriod, $oldPeriod)
@@ -157,6 +164,8 @@ class RectifyAssessmentMoment
                 'basis_hash' => $built['hash'],
                 'synthesis' => $synthesis['synthesis'] ?? null,
                 'synthesis_hash' => $synthesis['hash'] ?? null,
+                'statistics' => $statistics['statistics'] ?? null,
+                'statistics_hash' => $statistics['hash'] ?? null,
                 'version' => $previous->version + 1,
                 'root_id' => $previous->chainRootId(),
                 'rectifies_id' => $previous->id,

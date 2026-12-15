@@ -27,6 +27,9 @@ enum ReportScopeKind: string
     /** A kept photograph — an avaliação intercalar (§30). */
     case Interim = 'interim';
 
+    /** A version of a consolidated moment, read from what it kept (M5). */
+    case Moment = 'moment';
+
     /** An explicit pair of dates, as the logbook reports use. */
     case DateRange = 'date_range';
 
@@ -39,6 +42,7 @@ enum ReportScopeKind: string
             self::Period => __('Período isolado'),
             self::Accumulated => __('Acumulado'),
             self::Interim => __('Avaliação intercalar'),
+            self::Moment => __('Momento consolidado'),
             self::DateRange => __('Intervalo de datas'),
             self::Year => __('Ano letivo'),
         };
@@ -50,7 +54,7 @@ enum ReportScopeKind: string
      */
     public function readsSnapshot(): bool
     {
-        return $this === self::Interim;
+        return $this === self::Interim || $this === self::Moment;
     }
 
     public function needsDates(): bool

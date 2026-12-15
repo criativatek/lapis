@@ -908,6 +908,37 @@ professor da turma a recebia e podia substituí-la. Desde a 0.203.0:
   disto não se reescreve: a linha só aparece no ecrã. No formulário, um período
   com um final consolidado **em vigor** (`period_final` ou `year_final`) diz a
   data dele e que os números podem diferir, com ligação ao momento; só informa.
+- **Relatório sobre um momento consolidado** (0.274.0, M5; `ReportScopeKind::Moment`,
+  `reports.assessment_moment_id`). A base de um relatório de turma ou de aluno é a
+  «Situação atual» (o relatório de trabalho, que recalcula) ou um «Momento
+  consolidado» (o relatório histórico). O histórico aponta para uma **versão
+  concreta** do momento (chave `restrict`, sem cascata) e lê só o que ela guardou:
+  `assessment_moments.statistics` e `statistics_hash`, a leitura estatística da
+  turma congelada **na consolidação** (opção B da especificação), com a forma
+  exata da fotografia de uma avaliação intercalar (`BuildStatisticsSnapshot`, a
+  mesma extração que a intercalar usa) e hash canónico. Captura-se em
+  `ConsolidateAssessmentMoment::header()` pelo mesmo `BuildClassStatistics` e **sem
+  corte**, como a Pauta final; num intervalo próprio fica nula (as secções dizem
+  que não está disponível) e numa intercalar não se duplica (a leitura é a
+  fotografia). Se a captura falhar, o momento cria-se na mesma, sem ela
+  (`CaptureMomentStatistics`). Uma retificação captura a leitura com os dados do dia
+  dela. **Os momentos anteriores ficam sem leitura e não se reconstrói nenhuma**:
+  aparecem desativados no formulário. O relatório nunca chama o motor de cálculo
+  (`ClassReportSource::fromMoment` reutiliza a transformação da intercalar); a
+  leitura principal escolhe-se pela regra única (`PrimaryResultScope`) com o perfil
+  do momento. Registos, medidas, assiduidade e aulas leem-se no dia, limitados ao
+  intervalo do momento (`interval_starts_on` até `reference_date`). Um hash que não
+  confere impede criar o relatório; num rascunho existente abre com aviso e não
+  finaliza. Escolher um momento **intercalar** abre o relatório intercalar de
+  sempre (`interim_assessment_id`); não há segundo caminho. A linha de origem
+  («Com base no momento consolidado …, de … (versão N)») fica congelada ao
+  finalizar. **Retificação e anulação** (`MomentReportBasis`, só no ecrã, nunca no
+  documento guardado): um rascunho sobre uma versão substituída avisa, com a data e
+  o motivo, e mantém a versão até «Atualizar para a versão em vigor»
+  (`UpdateReportMoment`, que mantém o texto escrito); sobre um momento anulado avisa
+  e `FinalizeReport` recusa; um finalizado mostra a nota «entretanto retificada» ou
+  «entretanto anulada» e a ação «Criar relatório sobre a versão em vigor»
+  (`DeriveReport`). Nada se reemite. Sem regras de permissão novas.
 - **Relatório individual, «Medidas: previsto, aplicação e apreciação»**
   (0.269.0, EE21; `student_measures`): secção opcional, desligada por omissão,
   com os três blocos de §10.17. Só medidas com `available_for_reports` e que

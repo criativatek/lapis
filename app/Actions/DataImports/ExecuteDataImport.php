@@ -217,6 +217,10 @@ class ExecuteDataImport
                 $this->evaluationSheetExportsWriter->idsByUlid, $this->recordsWriter->interimIds,
                 $structure['profileVersionsByUlid'], (int) $organization->getKey(),
             );
+            // Schema v52 (M5): os relatórios históricos voltam ligados ao mesmo momento.
+            $this->assessmentMomentsWriter->anchorReports(
+                $rows['reports'] ?? [], $this->recordsWriter->reportIds, (int) $organization->getKey(),
+            );
 
             $lessonCounts = $this->lessonsWriter->write(
                 $rows['class_groups'], $rows['class_group_memberships'], $rows['recurring_lesson_slots'],
