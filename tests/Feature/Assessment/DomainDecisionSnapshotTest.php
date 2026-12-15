@@ -39,11 +39,12 @@ class DomainDecisionSnapshotTest extends TestCase
 
     private function seedDemo(): User
     {
+        // Dentro do 1.º Semestre do cenário demo (14/09/2026 a 29/01/2027). O relógio acerta-se
+        // ANTES de criar os dados (senão ficam no futuro do relógio do teste).
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
+
         $teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
         $this->seed(DemoDataSeeder::class);
-
-        // Dentro do 1.º Semestre do cenário demo (14/09/2026 a 29/01/2027).
-        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
 
         return $teacher;
     }

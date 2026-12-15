@@ -58,12 +58,14 @@ class AnalysisDocumentTest extends TestCase
     {
         parent::setUp();
 
+        // O relógio acerta-se ANTES de criar os dados (senão ficam no futuro do relógio do teste).
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
+
         // A fixed name: the refusals below assert that the page carries no student's name, and the page always
         // carries the name of whoever is signed in. A name drawn by Faker (pt_PT has «Carolina») made the
         // assertion fail by chance, with no leak at all.
         $this->teacher = User::factory()->create(['name' => 'Ana Martins', 'email' => 'ana.martins@lapis.test']);
         $this->seed(DemoDataSeeder::class);
-        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
         $this->subscribe('pro');
 
         $this->asTenant(function (): void {

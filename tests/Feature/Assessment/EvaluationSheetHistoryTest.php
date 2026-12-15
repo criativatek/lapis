@@ -38,6 +38,9 @@ class EvaluationSheetHistoryTest extends TestCase
     {
         parent::setUp();
 
+        // O relógio acerta-se ANTES de criar os dados (senão ficam no futuro do relógio do teste).
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
+
         $this->teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
         $this->seed(DemoDataSeeder::class);
 
@@ -46,7 +49,6 @@ class EvaluationSheetHistoryTest extends TestCase
         // recusado de propósito — uma fotografia de um momento que ainda não
         // chegou seria a fotografia de nada — por isso o relógio do teste tem
         // de estar DENTRO do período que está a ser fotografado.
-        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
     }
 
     /**

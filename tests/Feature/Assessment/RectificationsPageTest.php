@@ -53,13 +53,15 @@ class RectificationsPageTest extends TestCase
     {
         parent::setUp();
 
+        // O relógio acerta-se ANTES de criar os dados (senão ficam no futuro do relógio do teste).
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
+
         // The pages exist now (the component check is on); only the server's
         // props are under test, so the Vite manifest is not needed.
         $this->withoutVite();
 
         $this->ana = User::factory()->create(['email' => 'ana.martins@lapis.test']);
         $this->seed(DemoDataSeeder::class);
-        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
 
         $this->organization = $this->ana->personalOrganization();
         $this->asTenant(function (): void {

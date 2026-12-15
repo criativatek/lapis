@@ -51,11 +51,13 @@ class BaseSurfacesUnchangedTest extends TestCase
     {
         parent::setUp();
 
+        // O relógio acerta-se ANTES de criar os dados (senão ficam no futuro do relógio do teste).
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
+
         // A fixed name: the factory's is random, and the teacher's name is printed on several surfaces (the author of a
         // kept moment, the header of the documents) — a different one per process would be a difference that is not one.
         $this->teacher = User::factory()->create(['name' => 'Ana Martins', 'email' => 'ana.martins@lapis.test']);
         $this->seed(DemoDataSeeder::class);
-        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
 
         // The Base plan: what these surfaces are asked for.
         OrganizationSubscription::withoutGlobalScope('organization')->updateOrCreate(

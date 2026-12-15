@@ -77,6 +77,9 @@ class ClassMeasuresMapTest extends TestCase
     {
         parent::setUp();
 
+        // O relógio acerta-se ANTES de criar os dados (senão ficam no futuro do relógio do teste).
+        $this->travelTo(Carbon::parse('2026-10-19 18:30:00'));
+
         // The preview is an Inertia page; the compiled assets are not what is
         // under test (and a fresh checkout has no public/build).
         $this->withoutVite();
@@ -85,7 +88,6 @@ class ClassMeasuresMapTest extends TestCase
         $this->seed(DemoDataSeeder::class);
         $this->organization = $this->teacher->personalOrganization();
 
-        $this->travelTo(Carbon::parse('2026-10-19 18:30:00'));
 
         $this->seed(EntitlementsSeeder::class);
         $this->subscribeToBase($this->organization);

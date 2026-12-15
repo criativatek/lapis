@@ -59,10 +59,12 @@ class RectifyClassificationTest extends TestCase
     {
         parent::setUp();
 
+        // O relógio acerta-se ANTES de criar os dados (senão ficam no futuro do relógio do teste).
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
+
         $this->ana = User::factory()->create(['email' => 'ana.martins@lapis.test']);
         $this->seed(DemoDataSeeder::class);
         // Inside the demo scenario's first semester, as the other classification tests do.
-        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
 
         $this->organization = $this->ana->personalOrganization();
         $this->carolina = $this->asTenant(function (): Classification {
