@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Accompaniments\UpdateStudentIdentification;
 use App\Models\AcademicYear;
 use App\Models\Accompaniment;
 use App\Models\Enrollment;
@@ -16,6 +17,7 @@ use App\Support\Students\DuplicateStudentsHint;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
@@ -57,6 +59,14 @@ class StudentDirectoryController extends Controller
      * one decrypted identity, and a teacher's roll is hundreds of real people.
      */
     protected const PER_PAGE = 100;
+
+    /**
+     * «Por turma» não pagina alunos — um grupo cortado a meio diria que a turma
+     * tem menos gente do que tem —, por isso o limite é global: acima destas
+     * linhas só se devolvem as turmas que cabem INTEIRAS e diz-se que a lista
+     * está incompleta.
+     */
+    protected const GROUPED_ROW_CAP = 600;
 
     public function __construct(
         protected CurrentOrganization $currentOrganization,
@@ -103,6 +113,20 @@ class StudentDirectoryController extends Controller
         // only accompanied (no turma at all) is left out when one is set.
         $withAccompaniments = $this->entitlements->allows('accompaniment');
         $includeAccompanied = $withAccompaniments && $class === null && $academicYear === null && $status === null;
+
+        if ($request->query('view') === 'class') {
+            return $this->groupedIndex(
+                $visibleClasses, $scopedClassIds, $term, $status, $includeAccompanied, $withAccompaniments,
+                [
+                    'q' => $term,
+                    'class' => $class?->ulid,
+                    'year' => $academicYear?->ulid,
+                    'status' => $status?->value,
+                ],
+            );
+        }
+
+        $writableClassIds = $this->writableClassIds($visibleClasses);
 
         $students = Student::query()
             // WHO APPEARS: anybody with at least one enrolment in the turmas the
@@ -177,6 +201,10 @@ class StudentDirectoryController extends Controller
 
         $students->through(fn (Student $student): array => [
             'student_ulid' => $student->ulid,
+            // Pode corrigir o nome pela mesma regra de quem o corrige pela turma:
+            // alguma das turmas DESTE professor em que o aluno está é uma em que
+            // ele escreve. Calculado a partir do que já está carregado.
+            'can_edit_identification' => $student->enrollments->contains(fn (Enrollment $enrollment): bool => isset($writableClassIds[$enrollment->class_id])),
             // Shown to the teacher of their own turma, who is authorized to know
             // it. The pseudonym is what leaves the application (§19.3).
             // `optional()` and not `?->`: the same idiom ClassController and
@@ -212,13 +240,29 @@ class StudentDirectoryController extends Controller
         ]);
 
         return Inertia::render('students/Index', [
+            'view' => 'list',
             'students' => $students,
+            'groups' => null,
+            'truncated' => false,
             'filters' => [
                 'q' => $term,
                 'class' => $class?->ulid,
                 'year' => $academicYear?->ulid,
                 'status' => $status?->value,
             ],
+            ...$this->catalogue($visibleClasses),
+        ]);
+    }
+
+    /**
+     * What both modes share: the filter catalogue and the duplicates hint.
+     *
+     * @param  EloquentCollection<int, SchoolClass>  $visibleClasses
+     * @return array<string, mixed>
+     */
+    protected function catalogue(EloquentCollection $visibleClasses): array
+    {
+        return [
             'classes' => $visibleClasses->map(fn (SchoolClass $schoolClass): array => [
                 'ulid' => $schoolClass->ulid,
                 'label' => $schoolClass->label,
@@ -238,7 +282,268 @@ class StudentDirectoryController extends Controller
             ),
             'canMergeStudents' => DuplicateStudentsHint::canMerge($this->user()),
             'duplicateStudents' => DuplicateStudentsHint::count($this->user()),
+        ];
+    }
+
+    /**
+     * The turmas of this teacher where they WRITE — not observer, not archived —
+     * keyed by id. It is the same question `SchoolClassPolicy::manageRoster` and
+     * `StudentPolicy::renameFromClass` answer, asked once for every turma on the
+     * page so no row asks it again.
+     *
+     * @param  EloquentCollection<int, SchoolClass>  $visibleClasses
+     * @return array<int, true>
+     */
+    protected function writableClassIds(EloquentCollection $visibleClasses): array
+    {
+        $ids = SchoolClass::query()
+            ->writtenBy($this->user())
+            ->whereNull('archived_at')
+            ->whereIn('id', $visibleClasses->modelKeys())
+            ->pluck('id');
+
+        return array_fill_keys($ids->all(), true);
+    }
+
+    /**
+     * «Por turma»: every group COMPLETE, or not shown at all.
+     *
+     * Counts first (one query), then the rows of the turmas that fit under the
+     * cap (one query), then the accompanied-only group (one or two more). A
+     * student in two turmas is a row in each — same ulid, same links.
+     *
+     * @param  EloquentCollection<int, SchoolClass>  $visibleClasses
+     * @param  array<int, int|string>  $scopedClassIds
+     * @param  array<string, mixed>  $filters
+     */
+    protected function groupedIndex(
+        EloquentCollection $visibleClasses,
+        array $scopedClassIds,
+        string $term,
+        ?EnrollmentStatus $status,
+        bool $includeAccompanied,
+        bool $withAccompaniments,
+        array $filters,
+    ): Response {
+        $organizationId = $this->currentOrganization->id();
+        $user = $this->user();
+
+        $counts = $this->matchingEnrollments($scopedClassIds, $status, $term, $organizationId)
+            ->selectRaw('class_id, count(distinct student_id) as students_count')
+            ->groupBy('class_id')
+            ->pluck('students_count', 'class_id');
+
+        $budget = $this->groupedRowCap();
+        $truncated = false;
+        $chosen = [];
+
+        foreach ($visibleClasses->whereIn('id', $scopedClassIds) as $schoolClass) {
+            $count = (int) ($counts[$schoolClass->getKey()] ?? 0);
+
+            if ($count === 0) {
+                continue;
+            }
+
+            if ($count > $budget) {
+                $truncated = true;
+                break;
+            }
+
+            $budget -= $count;
+            $chosen[] = $schoolClass;
+        }
+
+        $chosenIds = array_map(fn (SchoolClass $schoolClass): int => $schoolClass->getKey(), $chosen);
+
+        $rows = $chosenIds === []
+            ? collect()
+            : $this->matchingEnrollments($scopedClassIds, $status, $term, $organizationId)
+                ->whereIn('class_id', $chosenIds)
+                ->with(['student.identity'])
+                // The roll's own order; the id breaks ties so nothing moves between visits.
+                ->orderByRaw('class_number is null')
+                ->orderBy('class_number')
+                ->orderBy('id')
+                ->get();
+
+        // The accompanied-only group: this teacher's accompanied students with no
+        // enrolment in ANY turma they teach. Last, and only if it fits whole.
+        $accompaniedOnly = new EloquentCollection;
+
+        if ($includeAccompanied && ! $truncated) {
+            $query = Student::query()
+                ->tap(fn (Builder $accompanied) => $this->access->scopeAccompaniedBy($accompanied, $user))
+                ->whereDoesntHave('enrollments', fn (Builder $enrolments) => $enrolments->whereIn('class_id', $visibleClasses->modelKeys()))
+                ->when($term !== '', fn (Builder $inner) => $inner->where(
+                    fn (Builder $search) => $this->applySearch($search, $term, $organizationId),
+                ));
+
+            if ($query->count() > $budget) {
+                $truncated = true;
+            } else {
+                $accompaniedOnly = $query->with('identity')->orderBy('students.id')->get();
+            }
+        }
+
+        $studentIds = $rows->pluck('student_id')->merge($accompaniedOnly->modelKeys())->unique()->values()->all();
+
+        // One query tells which of THESE students the teacher accompanies today.
+        $accompaniedIds = $withAccompaniments && $studentIds !== []
+            ? Accompaniment::query()->current()->forProfessional($user)
+                ->whereIn('student_id', $studentIds)
+                ->pluck('student_id')->flip()
+            : collect();
+
+        $writable = $this->writableClassIds($visibleClasses);
+
+        $groups = [];
+
+        foreach ($chosen as $schoolClass) {
+            $inClass = $rows->where('class_id', $schoolClass->getKey());
+
+            // A student re-enrolled in the same turma is ONE person in it: the
+            // current enrolment speaks for them, else the last one.
+            $perStudent = $inClass->groupBy('student_id')->map(
+                fn ($own) => $own->first(fn (Enrollment $enrollment): bool => $enrollment->status->isCurrent()) ?? $own->last(),
+            )->values();
+
+            $groups[] = [
+                'key' => $schoolClass->ulid,
+                'kind' => 'class',
+                'class_ulid' => $schoolClass->ulid,
+                'label' => $schoolClass->label,
+                'subject' => $schoolClass->subject->name,
+                'academic_year' => $schoolClass->academicYear->label,
+                'count' => $perStudent->count(),
+                'students' => $perStudent->map(fn (Enrollment $enrollment): array => [
+                    'student_ulid' => $enrollment->student->ulid,
+                    'name' => optional($enrollment->student->identity)->display_name ?? __('(sem identidade)'),
+                    'pseudonym' => $enrollment->student->pseudonym_code,
+                    'photo_url' => $enrollment->student->photoUrl(),
+                    'enrollment_ulid' => $enrollment->ulid,
+                    'class_number' => $enrollment->class_number,
+                    'status_label' => $enrollment->status->label(),
+                    'is_current' => $enrollment->status->isCurrent(),
+                    'can_edit_identification' => isset($writable[$enrollment->class_id]),
+                    'accompaniment_href' => $accompaniedIds->has($enrollment->student_id)
+                        ? route('accompaniment.students.show', $enrollment->student->ulid)
+                        : null,
+                ])->all(),
+            ];
+        }
+
+        if ($accompaniedOnly->isNotEmpty()) {
+            $groups[] = [
+                'key' => 'accompanied',
+                'kind' => 'accompanied',
+                'class_ulid' => null,
+                'label' => 'Acompanhados sem turma',
+                'subject' => null,
+                'academic_year' => null,
+                'count' => $accompaniedOnly->count(),
+                'students' => $accompaniedOnly->map(fn (Student $student): array => [
+                    'student_ulid' => $student->ulid,
+                    'name' => $student->identificationLabel(),
+                    'pseudonym' => $student->pseudonym_code,
+                    'photo_url' => $student->photoUrl(),
+                    'enrollment_ulid' => null,
+                    'class_number' => null,
+                    'status_label' => 'Acompanhado',
+                    'is_current' => true,
+                    'can_edit_identification' => false,
+                    'accompaniment_href' => route('accompaniment.students.show', $student->ulid),
+                ])->values()->all(),
+            ];
+        }
+
+        return Inertia::render('students/Index', [
+            'view' => 'class',
+            'students' => null,
+            'groups' => $groups,
+            'truncated' => $truncated,
+            'filters' => $filters,
+            ...$this->catalogue($visibleClasses),
         ]);
+    }
+
+    /**
+     * The enrolments the filters leave standing: in these turmas, in this state, of a
+     * student the search finds.
+     *
+     * @param  array<int, int|string>  $classIds
+     * @return Builder<Enrollment>
+     */
+    protected function matchingEnrollments(array $classIds, ?EnrollmentStatus $status, string $term, int $organizationId): Builder
+    {
+        return Enrollment::query()
+            ->whereIn('class_id', $classIds)
+            ->when($status !== null, fn (Builder $query) => $query->where('status', $status))
+            ->when($term !== '', fn (Builder $query) => $query->whereIn(
+                'student_id',
+                Student::query()
+                    ->where(fn (Builder $inner) => $this->applySearch($inner, $term, $organizationId))
+                    ->select('students.id'),
+            ));
+    }
+
+    /** The cap of «Por turma», in one place so a test can lower it without 600 fixtures. */
+    protected function groupedRowCap(): int
+    {
+        return self::GROUPED_ROW_CAP;
+    }
+
+    /**
+     * Corrigir o nome de um aluno a partir do painel. A mesma identidade que a
+     * edição pela turma muda (`student_identities`), por isso reflete-se em toda a
+     * aplicação; o pseudónimo e o histórico não se tocam.
+     */
+    public function editIdentification(Request $request, Student $student): Response
+    {
+        Gate::authorize('renameFromClass', $student);
+
+        $student->load('identity');
+
+        return Inertia::render('students/Identification', [
+            'student' => [
+                'ulid' => $student->ulid,
+                'pseudonym' => $student->pseudonym_code,
+                'name' => optional($student->identity)->display_name ?? '',
+            ],
+            'voltar' => $this->returnPath($request),
+        ]);
+    }
+
+    public function updateIdentification(Request $request, Student $student, UpdateStudentIdentification $update): RedirectResponse
+    {
+        abort_if($request->session()->has('impersonator_id'), 403, __('Não é possível realizar esta ação durante uma sessão de suporte.'));
+        Gate::authorize('renameFromClass', $student);
+
+        $validated = $request->validate([
+            // As na edição pela turma: obrigatório, até 255.
+            'name' => ['required', 'string', 'max:255'],
+        ]);
+
+        $update->update($student, $this->user(), 'name', $validated['name']);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Nome atualizado.']);
+
+        return redirect($this->returnPath($request));
+    }
+
+    /**
+     * Para onde voltar: SÓ o próprio painel, com a sua pesquisa (`/students` ou
+     * `/students?…`). Qualquer outra coisa — outro caminho, um endereço completo,
+     * `//host` — cai no painel simples.
+     */
+    protected function returnPath(Request $request): string
+    {
+        $candidate = $request->input('voltar', $request->query('voltar'));
+
+        if (is_string($candidate) && preg_match('#^/students(\?[A-Za-z0-9%=&_.\[\]~+,:-]*)?$#', $candidate) === 1) {
+            return $candidate;
+        }
+
+        return route('students.index', [], false);
     }
 
     /**

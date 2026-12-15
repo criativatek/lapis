@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Accompaniment\StudentNotebookReader;
 use App\Support\Accompaniment\StudentAccess;
 use Illuminate\Auth\Access\Response;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * A student has no single "owning" class — they may be enrolled in several.
@@ -158,5 +159,26 @@ class StudentPolicy
         return $student->enrollments()->exists()
             ? Response::deny((string) __('Este aluno tem turmas: a identificação corrige-se na turma, onde os alunos se editam.'))
             : Response::allow();
+    }
+
+    /**
+     * Corrigir o NOME de um aluno a partir do painel «Alunos»: exatamente quem já o corrige pela
+     * turma (`SchoolClassPolicy::manageRoster` — leciona, sem ser como observador, uma turma NÃO
+     * ARQUIVADA em que o aluno tem inscrição, seja qual for o estado dela). Nenhum poder novo: é a
+     * mesma pergunta feita pelo aluno e não pela turma. Quem não pode responde como se o aluno não
+     * existisse (404). Não dá o que `editIdentification` dá (voltar a «só o pseudónimo»): pela turma
+     * o nome nunca se remove, e aqui também não.
+     */
+    public function renameFromClass(User $user, Student $student): Response
+    {
+        $allowed = $student->enrollments()
+            ->whereHas('schoolClass', fn (Builder $classes) => $classes
+                ->whereNull('archived_at')
+                ->whereHas('teachers', fn (Builder $teachers) => $teachers
+                    ->whereKey($user->getKey())
+                    ->where('class_teachers.role', '!=', 'observer')))
+            ->exists();
+
+        return $allowed ? Response::allow() : Response::denyAsNotFound();
     }
 }
