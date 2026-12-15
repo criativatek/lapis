@@ -522,7 +522,8 @@ class StudentDirectoryTest extends TestCase
         $row = $props['students']['data'][0];
 
         $this->assertSame(
-            ['student_ulid', 'name', 'pseudonym', 'photo_url', 'enrollments'],
+            // `can_edit_identification` is one boolean — «posso corrigir o nome?» — and no data.
+            ['student_ulid', 'can_edit_identification', 'name', 'pseudonym', 'photo_url', 'enrollments'],
             array_keys($row),
         );
         $this->assertSame(

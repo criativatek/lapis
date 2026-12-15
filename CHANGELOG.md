@@ -25,6 +25,25 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.275.0] — 2026-12-15
+
+> **Alunos por turma e nome corrigível no painel.** O painel «Alunos» passa a poder ver-se agrupado por turma, e o nome
+> do aluno corrige-se a partir dele. Sem migrações; o esquema de exportação não muda.
+
+### Acrescentado
+
+- **«Lista | Por turma»:** a lista de sempre mantém-se; «Por turma» mostra um grupo por turma (turma, disciplina, ano
+  letivo e contagem), que se abre e fecha — abertos se forem poucos, fechados se forem muitos — e, quando a área de
+  acompanhamento está ativa e nenhum filtro de turma, ano ou estado a exclui, um grupo «Acompanhados sem turma». Um aluno
+  em duas turmas aparece nas duas, sempre a mesma pessoa. Respeita a pesquisa e os filtros, e só mostra turmas que
+  leciona. Os grupos vêm completos: acima de 600 linhas só vêm as turmas que cabem inteiras e o ecrã diz que a lista está
+  incompleta e sugere filtrar por turma. A escolha fica memorizada neste navegador, por utilizador e organização.
+- **Editar a identificação a partir do painel:** o nome do aluno é uma ligação e há a ação «Editar identificação», nas
+  duas vistas, para quem já corrige o nome pela turma (leciona sem ser como observador uma turma não arquivada em que o
+  aluno está). Guarda na identidade única do aluno, por isso reflete-se em toda a aplicação; o pseudónimo e o histórico não
+  mudam, e fica o registo de auditoria de sempre. Depois de guardar volta-se ao painel, com a pesquisa e a vista em que
+  estava.
+
 ## [0.274.0] — 2026-12-15
 
 > **Relatórios sobre um momento consolidado (M5).** Um relatório de turma ou de aluno pode ter como base um momento

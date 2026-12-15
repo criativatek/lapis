@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { ChevronDown, Footprints, GraduationCap, Plus, Search, Users } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { ChevronDown, Footprints, GraduationCap, Pencil, Plus, Search, Users } from '@lucide/vue';
+import { computed, onMounted, ref, watch } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
 import DuplicateStudentsLink from '@/components/students/DuplicateStudentsLink.vue';
+import StudentGroups from '@/components/students/StudentGroups.vue';
+import type { StudentGroup } from '@/components/students/StudentGroups.vue';
 import TableShell from '@/components/TableShell.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -42,6 +44,8 @@ export type DirectoryStudent = {
     pseudonym: string;
     photo_url: string | null;
     enrollments: DirectoryEnrollment[];
+    /** Quem pode corrigir o nome (o mesmo que o corrige pela turma); calculado no servidor. */
+    can_edit_identification?: boolean;
     /**
      * Where this teacher reaches the student from (E13). Present only in
      * organizations that have «Acompanhamento»; the colleagues' turmas are never
@@ -63,8 +67,16 @@ export type ClassOption = { ulid: string; label: string; subject: string; academ
 export type YearOption = { ulid: string; label: string };
 export type StatusOption = { value: string; label: string };
 
+export type StudentsView = 'list' | 'class';
+
 export type Props = {
-    students: Paginator;
+    /** «Lista» (paginada) ou «Por turma» (grupos completos, sem paginar alunos). */
+    view?: StudentsView;
+    /** `null` em «Por turma». */
+    students: Paginator | null;
+    groups?: StudentGroup[] | null;
+    /** «Por turma» devolveu só os grupos que cabem: a lista está incompleta. */
+    truncated?: boolean;
     filters: { q: string; class: string | null; year: string | null; status: string | null };
     classes: ClassOption[];
     academicYears: YearOption[];
@@ -92,12 +104,83 @@ const canOpenClasses = computed(() => canRead('classes'));
 
 // ------------------------------------------------------------ server filters
 
+const view = computed<StudentsView>(() => (props.view === 'class' ? 'class' : 'list'));
+const grouped = computed(() => view.value === 'class');
+
+const EMPTY_LIST: Paginator = { data: [], links: [], total: 0, from: null, to: null };
+const list = computed<Paginator>(() => props.students ?? EMPTY_LIST);
+
+/** Pessoas distintas nos grupos: quem está em duas turmas conta uma vez. */
+const groupedTotal = computed(
+    () => new Set((props.groups ?? []).flatMap((group) => group.students.map((student) => student.student_ulid))).size,
+);
+const total = computed(() => (grouped.value ? groupedTotal.value : list.value.total));
+
+// ----------------------------------------------------------- remembered view
+
+/**
+ * A preferência do professor («Lista» ou «Por turma») fica no `localStorage`,
+ * por utilizador e organização — o mesmo mecanismo da disposição do Painel, que é
+ * o único que a aplicação tem para preferências de apresentação (não há colunas
+ * de preferências no servidor). Nunca é essencial: sem armazenamento vale só
+ * nesta visita. O endereço manda: com `?view=` explícito não se reaplica nada.
+ */
+const viewStorageKey = computed(
+    () => `lapis:students-view:${page.props.auth?.user?.id ?? 'x'}:${page.props.auth?.organization?.ulid ?? 'x'}`,
+);
+
+function storedView(): StudentsView | null {
+    try {
+        const value = window.localStorage.getItem(viewStorageKey.value);
+
+        return value === 'class' || value === 'list' ? value : null;
+    } catch {
+        return null;
+    }
+}
+
+function rememberView(value: StudentsView): void {
+    try {
+        window.localStorage.setItem(viewStorageKey.value, value);
+    } catch {
+        // Sem armazenamento a preferência vale só nesta visita.
+    }
+}
+
+function chooseView(value: StudentsView): void {
+    if (value === view.value) {
+        return;
+    }
+
+    rememberView(value);
+    go(value);
+}
+
+onMounted(() => {
+    const explicit = new URLSearchParams(window.location.search).has('view');
+
+    if (!explicit && storedView() === 'class') {
+        go('class');
+    }
+});
+
+/** Para onde a edição da identificação volta: este painel, com a pesquisa e a vista de agora. */
+const returnPath = computed(() => {
+    const url = page.url;
+
+    return typeof url === 'string' && url.startsWith('/students') ? url : '/students';
+});
+
 const term = ref(props.filters.q);
 const classUlid = ref(props.filters.class ?? '');
 const yearUlid = ref(props.filters.year ?? '');
 const status = ref(props.filters.status ?? '');
 
 function reload(): void {
+    go(view.value);
+}
+
+function go(forView: StudentsView): void {
     // A server reload rebuilds the page's rows; a local refinement kept from
     // the previous page would silently cut the fresh list.
     pageFilter.value = '';
@@ -109,6 +192,7 @@ function reload(): void {
             class: classUlid.value || undefined,
             year: yearUlid.value || undefined,
             status: status.value || undefined,
+            view: forView,
         },
         { replace: true, preserveState: true, preserveScroll: true },
     );
@@ -153,19 +237,50 @@ function fold(value: string): string {
         .trim();
 }
 
-const rows = computed(() => {
-    const needle = fold(pageFilter.value);
+const needle = computed(() => fold(pageFilter.value));
 
-    if (needle === '') {
-        return props.students.data;
+const rows = computed(() => {
+    if (needle.value === '') {
+        return list.value.data;
     }
 
-    return props.students.data.filter(
-        (student) => fold(student.name).includes(needle) || fold(student.pseudonym).includes(needle),
+    return list.value.data.filter(
+        (student) => fold(student.name).includes(needle.value) || fold(student.pseudonym).includes(needle.value),
     );
 });
 
-const paginated = computed(() => props.students.links.length > 3);
+const paginated = computed(() => list.value.links.length > 3);
+
+/** Em «Por turma», quantos alunos sobram depois de afinar (somados por grupo). */
+const groupedMatches = computed(() =>
+    needle.value === ''
+        ? groupedTotal.value
+        : new Set(
+              (props.groups ?? []).flatMap((group) =>
+                  group.students
+                      .filter((student) => fold(student.name).includes(needle.value) || fold(student.pseudonym).includes(needle.value))
+                      .map((student) => student.student_ulid),
+              ),
+          ).size,
+);
+
+function identificationHref(student: DirectoryStudent): string {
+    return `/students/${student.student_ulid}/identificacao?voltar=${encodeURIComponent(returnPath.value)}`;
+}
+
+/** O nome leva a editar quando se pode; senão ao destino de sempre; senão é texto. */
+function nameHref(student: DirectoryStudent): string | null {
+    if (student.can_edit_identification) {
+        return identificationHref(student);
+    }
+
+    // Sem poder editar: o destino de sempre — o acompanhamento na turma, se for só uma —, ou texto.
+    if (canFollowUp.value && student.enrollments.length === 1) {
+        return followUpHref(student.enrollments[0]);
+    }
+
+    return student.accompaniment_href ?? null;
+}
 
 // ------------------------------------------------------------- row helpers
 
@@ -225,7 +340,7 @@ function followUpHref(enrollment: DirectoryEnrollment): string {
         <!-- A) NO TURMAS AT ALL. Not "no students": there is nowhere for a
              student to be yet, and the answer is a turma, not a search. -->
         <EmptyState
-            v-if="classes.length === 0 && students.total === 0 && !hasFilters"
+            v-if="classes.length === 0 && total === 0 && !hasFilters"
             title="Ainda não tem turmas."
             description="Os alunos aparecem aqui assim que existir uma turma com inscrições."
             :icon="Users"
@@ -239,6 +354,32 @@ function followUpHref(enrollment: DirectoryEnrollment): string {
 
         <template v-else>
             <div class="flex flex-wrap items-end gap-3">
+                <div class="grid gap-1 text-sm" role="group" aria-label="Como ver os alunos">
+                    <span class="text-xs font-medium text-muted-foreground">Ver</span>
+                    <div class="flex">
+                        <Button
+                            type="button"
+                            size="sm"
+                            class="rounded-r-none"
+                            :variant="grouped ? 'outline' : 'default'"
+                            :aria-pressed="!grouped"
+                            @click="chooseView('list')"
+                        >
+                            Lista
+                        </Button>
+                        <Button
+                            type="button"
+                            size="sm"
+                            class="-ml-px rounded-l-none"
+                            :variant="grouped ? 'default' : 'outline'"
+                            :aria-pressed="grouped"
+                            @click="chooseView('class')"
+                        >
+                            Por turma
+                        </Button>
+                    </div>
+                </div>
+
                 <form class="grid gap-1 text-sm" @submit.prevent="reload">
                     <label class="text-xs font-medium text-muted-foreground" for="students-search">
                         Procurar
@@ -308,17 +449,24 @@ function followUpHref(enrollment: DirectoryEnrollment): string {
 
             <div class="flex flex-wrap items-center justify-between gap-3">
                 <p class="text-sm text-muted-foreground">
-                    <template v-if="students.total === 0">Sem alunos</template>
+                    <template v-if="total === 0">Sem alunos</template>
+                    <template v-else-if="grouped && pageFilter !== ''">
+                        {{ groupedMatches }} de {{ total }} alunos em {{ groups?.length }} {{ groups?.length === 1 ? 'grupo' : 'grupos' }}
+                    </template>
+                    <template v-else-if="grouped">
+                        {{ total }} {{ total === 1 ? 'aluno' : 'alunos' }} em {{ groups?.length }}
+                        {{ groups?.length === 1 ? 'grupo' : 'grupos' }}
+                    </template>
                     <template v-else-if="pageFilter !== ''">
-                        {{ rows.length }} de {{ students.data.length }} nesta lista ({{ students.total }} no total)
+                        {{ rows.length }} de {{ list.data.length }} nesta lista ({{ list.total }} no total)
                     </template>
                     <template v-else-if="paginated">
-                        {{ students.from }}–{{ students.to }} de {{ students.total }} alunos
+                        {{ list.from }}–{{ list.to }} de {{ list.total }} alunos
                     </template>
-                    <template v-else>{{ students.total }} {{ students.total === 1 ? 'aluno' : 'alunos' }}</template>
+                    <template v-else>{{ list.total }} {{ list.total === 1 ? 'aluno' : 'alunos' }}</template>
                 </p>
 
-                <label v-if="students.data.length > 0" class="grid gap-1 text-sm">
+                <label v-if="total > 0" class="grid gap-1 text-sm">
                     <span class="text-xs font-medium text-muted-foreground">Afinar nesta lista (parte do nome)</span>
                     <input
                         v-model="pageFilter"
@@ -336,7 +484,7 @@ function followUpHref(enrollment: DirectoryEnrollment): string {
             <!-- C) FILTERS OR SEARCH FOUND NOBODY. Says so about the filters,
                  never about the account: there ARE students, just not these. -->
             <EmptyState
-                v-if="students.total === 0 && hasFilters"
+                v-if="total === 0 && hasFilters"
                 title="Nenhum aluno corresponde a esta pesquisa."
                 description="Experimente limpar os filtros. Se procurou por nome, tem de ser o nome completo."
                 :icon="Search"
@@ -349,7 +497,7 @@ function followUpHref(enrollment: DirectoryEnrollment): string {
             <!-- B) TURMAS, BUT NOBODY IN THEM. The answer is the roll, and the
                  roll is imported or typed in the turma — never here. -->
             <EmptyState
-                v-else-if="students.total === 0"
+                v-else-if="total === 0"
                 title="As suas turmas ainda não têm alunos."
                 description="Os alunos entram pela turma — importando a Relação de Turma ou inscrevendo um a um."
                 :icon="GraduationCap"
@@ -363,6 +511,28 @@ function followUpHref(enrollment: DirectoryEnrollment): string {
 
             <!-- The page filter emptied the visible rows, but the page is not
                  empty. A different sentence, because it is a different fact. -->
+            <template v-else-if="grouped">
+                <!-- A lista cortada diz-se: um grupo incompleto nunca se mostra
+                     como se fosse a turma toda — só entram as turmas inteiras. -->
+                <p
+                    v-if="truncated"
+                    class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+                    role="status"
+                    data-testid="groups-truncated"
+                >
+                    Esta lista está <strong>incompleta</strong>: há demasiados alunos para mostrar de uma vez e ficaram
+                    de fora turmas inteiras. Escolha uma turma ou um ano letivo nos filtros para ver as que faltam.
+                </p>
+
+                <StudentGroups
+                    :groups="groups ?? []"
+                    :needle="needle"
+                    :can-follow-up="canFollowUp"
+                    :can-open-classes="canOpenClasses"
+                    :return-path="returnPath"
+                />
+            </template>
+
             <EmptyState v-else-if="rows.length === 0" :title="`Nenhum aluno desta página corresponde a «${pageFilter}».`">
                 <template #action>
                     <Button variant="ghost" size="sm" @click="pageFilter = ''">Limpar filtro</Button>
@@ -384,7 +554,14 @@ function followUpHref(enrollment: DirectoryEnrollment): string {
                                 <div class="flex items-center gap-2">
                                     <StudentAvatar :photo-url="student.photo_url" :student-name="student.name" zoomable />
                                     <span>
-                                        <span class="block font-medium">{{ student.name }}</span>
+                                        <Link
+                                            v-if="nameHref(student)"
+                                            :href="nameHref(student) as string"
+                                            class="block font-medium hover:underline"
+                                        >
+                                            {{ student.name }}
+                                        </Link>
+                                        <span v-else class="block font-medium">{{ student.name }}</span>
                                         <span class="block font-mono text-xs text-muted-foreground">
                                             {{ student.pseudonym }}
                                         </span>
@@ -454,6 +631,10 @@ function followUpHref(enrollment: DirectoryEnrollment): string {
                                         <Link :href="student.accompaniment_href">Ficha do acompanhamento</Link>
                                     </Button>
 
+                                    <Button v-if="student.can_edit_identification" as-child variant="ghost" size="sm">
+                                        <Link :href="identificationHref(student)"><Pencil class="size-4" /> Editar identificação</Link>
+                                    </Button>
+
                                     <!-- ABRIR TURMA — where editing, removing,
                                          the N.º de processo, the photos and the
                                          import all still live. Not recreated
@@ -489,8 +670,8 @@ function followUpHref(enrollment: DirectoryEnrollment): string {
                 </template>
             </TableShell>
 
-            <div v-if="paginated" class="flex flex-wrap gap-1">
-                <template v-for="(link, index) in students.links" :key="index">
+            <div v-if="!grouped && paginated" class="flex flex-wrap gap-1">
+                <template v-for="(link, index) in list.links" :key="index">
                     <!-- The label is the paginator's own («&laquo; Anterior»),
                          so it carries entities and has to be rendered as HTML —
                          on a native element, because v-html on <Link> would

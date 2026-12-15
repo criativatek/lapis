@@ -91,6 +91,10 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         'interventions.batch.destroy' => 'idem — SchoolClassPolicy::update; ancorada no aluno → 404',
         // A fotografia continua a ser da turma: o acompanhamento não a abre.
         'students.photo' => 'quem leciona uma turma ativa do aluno — StudentPolicy::viewPhoto',
+        // Corrigir o NOME a partir do painel «Alunos»: quem já o corrige pela turma (leciona, sem ser como
+        // observador, uma turma não arquivada em que o aluno está). A matriz está em StudentDirectoryGroupedTest.
+        'students.identification.edit' => 'quem escreve na turma do aluno — StudentPolicy::renameFromClass (404 aos outros: observadores, colegas, turma arquivada, aluno só acompanhado)',
+        'students.identification.update' => 'idem — StudentPolicy::renameFromClass; a autorização corre antes da validação',
         // Objetivos individuais (EE10, EE11): só quem acompanha HOJE o aluno — StudentGoalPolicy
         // (404 a todos os outros, o responsável e os professores da turma incluídos). Escrever
         // exige ainda a âncora do objetivo em vigor (403 com o motivo a quem já o lê). A matriz

@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
+import type { GroupStudent, StudentGroup } from '@/components/students/StudentGroups.vue';
 import Index from './Index.vue';
 import type { DirectoryEnrollment, DirectoryStudent, Paginator, Props } from './Index.vue';
 
@@ -413,5 +414,135 @@ describe('students/Index — a segunda origem: o acompanhamento (E13)', () => {
 
         expect(wrapper.find('[data-testid="origin-accompaniment"]').exists()).toBe(false);
         expect(wrapper.text()).not.toContain('Ficha do acompanhamento');
+    });
+});
+
+function groupStudent(overrides: Partial<GroupStudent> = {}): GroupStudent {
+    return {
+        student_ulid: 'stu-1',
+        name: 'Ana Silva',
+        pseudonym: 'ALU-AB12',
+        photo_url: null,
+        enrollment_ulid: 'enr-1',
+        class_number: 3,
+        status_label: 'Inscrito',
+        is_current: true,
+        can_edit_identification: false,
+        accompaniment_href: null,
+        ...overrides,
+    };
+}
+
+function group(overrides: Partial<StudentGroup> = {}): StudentGroup {
+    const students = overrides.students ?? [groupStudent()];
+
+    return {
+        key: 'cls-1',
+        kind: 'class',
+        class_ulid: 'cls-1',
+        label: '7.º A',
+        subject: 'Português',
+        academic_year: '2026/2027',
+        count: students.length,
+        students,
+        ...overrides,
+    };
+}
+
+describe('students/Index — por turma e edição da identificação', () => {
+    beforeEach(() => {
+        window.localStorage.clear();
+    });
+
+    it('oferece a alternância «Lista | Por turma» e pede o servidor ao mudar, memorizando a escolha', () => {
+        const wrapper = mountIndex();
+
+        const buttons = wrapper.findAll('button').filter((b) => ['Lista', 'Por turma'].includes(b.text()));
+        expect(buttons.map((b) => b.text())).toEqual(['Lista', 'Por turma']);
+
+        return buttons[1].trigger('click').then(() => {
+            expect(inertia.routerGet).toHaveBeenCalledWith(
+                '/students',
+                expect.objectContaining({ view: 'class' }),
+                expect.anything(),
+            );
+            expect(window.localStorage.getItem('lapis:students-view:x:x')).toBe('class');
+        });
+    });
+
+    it('reaplica a vista guardada quando o endereço não diz nenhuma', () => {
+        window.localStorage.setItem('lapis:students-view:x:x', 'class');
+
+        mountIndex();
+
+        expect(inertia.routerGet).toHaveBeenCalledWith('/students', expect.objectContaining({ view: 'class' }), expect.anything());
+    });
+
+    it('mostra os grupos com turma, disciplina, ano e contagem, e o mesmo aluno em dois deles', () => {
+        const wrapper = mountIndex({
+            view: 'class',
+            students: null,
+            groups: [
+                group(),
+                group({ key: 'cls-2', class_ulid: 'cls-2', label: '8.º B', students: [groupStudent({ enrollment_ulid: 'enr-2' })] }),
+            ],
+        });
+
+        expect(wrapper.text()).toContain('7.º A');
+        expect(wrapper.text()).toContain('8.º B');
+        expect(wrapper.text()).toContain('1 aluno');
+        // Uma pessoa, duas turmas: conta-se uma vez.
+        expect(wrapper.text()).toContain('1 aluno em 2 grupos');
+        expect(wrapper.findAll('[data-group]')).toHaveLength(2);
+    });
+
+    it('fecha os grupos quando são muitos e abre quando são poucos', () => {
+        const many = Array.from({ length: 5 }, (_, i) =>
+            group({ key: `c${i}`, class_ulid: `c${i}`, label: `Turma ${i}`, students: [groupStudent({ student_ulid: `s${i}` })] }),
+        );
+
+        const closed = mountIndex({ view: 'class', students: null, groups: many });
+        expect(closed.find('[data-group="c0"] ul').isVisible()).toBe(false);
+
+        const opened = mountIndex({ view: 'class', students: null, groups: many.slice(0, 2) });
+        expect(opened.find('[data-group="c0"] ul').isVisible()).toBe(true);
+    });
+
+    it('diz que a lista está incompleta quando o servidor cortou', () => {
+        const wrapper = mountIndex({ view: 'class', students: null, groups: [group()], truncated: true });
+
+        expect(wrapper.find('[data-testid="groups-truncated"]').text()).toContain('incompleta');
+        expect(mountIndex({ view: 'class', students: null, groups: [group()] }).find('[data-testid="groups-truncated"]').exists()).toBe(false);
+    });
+
+    it('o nome leva a editar a identificação só a quem pode, com regresso ao painel', () => {
+        const wrapper = mountIndex({
+            view: 'class',
+            students: null,
+            groups: [
+                group({
+                    students: [
+                        groupStudent({ student_ulid: 'stu-1', name: 'Pode Editar', can_edit_identification: true }),
+                        groupStudent({ student_ulid: 'stu-2', name: 'Só Observa', enrollment_ulid: 'enr-2' }),
+                    ],
+                }),
+            ],
+        });
+
+        const edit = wrapper.find('a[href^="/students/stu-1/identificacao"]');
+        expect(edit.exists()).toBe(true);
+        expect(edit.attributes('href')).toContain('voltar=%2Fstudents');
+        expect(wrapper.text()).toContain('Editar identificação');
+        expect(wrapper.find('a[href^="/students/stu-2/identificacao"]').exists()).toBe(false);
+    });
+
+    it('na lista, a ação «Editar identificação» aparece só quando o servidor a autoriza', () => {
+        const allowed = mountIndex({ students: paginator([student({ can_edit_identification: true })]) });
+        expect(allowed.text()).toContain('Editar identificação');
+        expect(allowed.find('a[href^="/students/stu-1/identificacao"]').exists()).toBe(true);
+
+        const denied = mountIndex({ students: paginator([student({ can_edit_identification: false })]) });
+        expect(denied.text()).not.toContain('Editar identificação');
+        expect(denied.find('a[href^="/students/stu-1/identificacao"]').exists()).toBe(false);
     });
 });
