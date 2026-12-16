@@ -21,10 +21,12 @@ use App\Models\InterventionDomainRelation;
 use App\Models\InterventionEffectiveness;
 use App\Models\InterventionImplementation;
 use App\Models\InterventionPurpose;
+use App\Models\InterventionReadingAnchor;
 use App\Models\InterventionReview;
 use App\Models\InterventionStatus;
 use App\Models\InterventionTargetType;
 use App\Models\InterventionType;
+use App\Models\ReadingAnchorCriterion;
 use App\Models\SchoolClass;
 use App\Models\SupportMeasureCode;
 use App\Models\SupportMeasureLevel;
@@ -34,7 +36,11 @@ use App\Services\Accompaniment\MeasureGoalLinks;
 use App\Services\Audit\AuditLog;
 use App\Services\Interventions\AnchoredMeasuresForClass;
 use App\Services\Interventions\AssessmentAdaptations;
+use App\Services\Interventions\BuildReadingAnchor;
+use App\Services\Interventions\BuiltReadingAnchor;
+use App\Services\Interventions\ReadingAnchorPresenter;
 use App\Services\Reporting\ReportLibraryProvider;
+use App\Support\Entitlements\Entitlements;
 use App\Support\Interventions\CataloguePick;
 use App\Support\Interventions\InterventionAuditProperties;
 use App\Support\Interventions\InterventionLegalFramework;
@@ -68,11 +74,15 @@ class InterventionController extends Controller
 {
     use HandlesInterventionPayload;
 
+    /** A point key as the Análise writes it: `period:<ulid>` or `moment:<ulid>`. */
+    private const READING_POINT = '/^(period|moment):[0-9a-z]{26}$/';
+
     public function __construct(
         protected LegalFrameworkResolver $frameworks,
         protected ReportLibraryProvider $library,
         protected AuditLog $audit,
         protected CreateIntervention $creator,
+        protected BuildReadingAnchor $readingAnchors,
     ) {}
 
     public function index(): Response
@@ -94,7 +104,7 @@ class InterventionController extends Controller
         return Inertia::render('interventions/Index', ['classes' => $classes]);
     }
 
-    public function show(Request $request, SchoolClass $class, BulkChangeInterventionStatus $bulkPreview, AnchoredMeasuresForClass $anchoredMeasures, AssessmentAdaptations $adaptations, MeasureCollaboration $collaborations, MeasureGoalLinks $goals): Response
+    public function show(Request $request, SchoolClass $class, BulkChangeInterventionStatus $bulkPreview, AnchoredMeasuresForClass $anchoredMeasures, AssessmentAdaptations $adaptations, MeasureCollaboration $collaborations, MeasureGoalLinks $goals, ReadingAnchorPresenter $readingAnchorPresenter): Response
     {
         Gate::authorize('view', $class);
 
@@ -147,7 +157,7 @@ class InterventionController extends Controller
             // Eager-loaded in one go: the list presents participants, the
             // domain and the follow-up history for every row, and a page that
             // asked per intervention would be a query per row (§78).
-            ->with(['participants.student.identity', 'domain', 'reviews', 'creator', 'supportMeasures'])
+            ->with(['participants.student.identity', 'domain', 'reviews', 'creator', 'supportMeasures', 'readingAnchor.assessmentMoment', 'readingAnchor.domain'])
             ->orderByDesc('started_on')
             ->orderByDesc('id')
             ->limit(200)
@@ -158,9 +168,12 @@ class InterventionController extends Controller
         $collaboration = $collaborations->forMeasures($interventions, $this->user(), $class);
         // Os objetivos que cada medida serve, só os que quem vê já podia ler (MeasureGoalLinks).
         $goalsByMeasure = $goals->forMeasures($interventions, $this->user());
+        // A observação que fundamentou cada medida, quando a houve (E17, P2): os valores só para quem lê resultados.
+        $readingAnchorsByMeasure = $readingAnchorPresenter->forMeasures($interventions, $class);
         $interventions = $interventions->map(fn (Intervention $intervention): array => [
             ...$this->presentIntervention($intervention),
             'goals' => $goalsByMeasure[$intervention->ulid] ?? [],
+            'reading_anchor' => $readingAnchorsByMeasure[$intervention->ulid] ?? null,
             // «Desde o início desta medida» (§10.1), pedida quando se abre: numa adaptação aberta
             // que nomeia alunos. Os resultados são os que quem leciona a turma já lê.
             'since_start_href' => $intervention->status->isOpen()
@@ -324,15 +337,10 @@ class InterventionController extends Controller
      */
     protected function prefillFrom(Request $request, SchoolClass $class): ?array
     {
-        $ulid = $request->query('aluno');
+        $reading = $this->readingFrom($request, $class);
+        $enrollments = $this->prefillEnrollments($request, $class);
 
-        if (! is_string($ulid) || $ulid === '') {
-            return null;
-        }
-
-        $enrollment = $class->activeEnrollments()->where('ulid', $ulid)->first();
-
-        if ($enrollment === null) {
+        if ($enrollments === [] && $reading === null) {
             return null;
         }
 
@@ -344,14 +352,33 @@ class InterventionController extends Controller
                 ->whereKey($domainId)
                 ->first();
 
+        // O domínio da leitura é o domínio visado, quando o pedido não nomeou outro.
+        $domain ??= $reading === null || $reading['domain_ulid'] === null
+            ? null
+            : Domain::query()->where('subject_id', $class->subject_id)->where('ulid', $reading['domain_ulid'])->first();
+
         return [
-            'target_type' => InterventionTargetType::Student->value,
-            'enrollment_ids' => [$enrollment->id],
-            'name' => optional($enrollment->student->identity)->display_name,
+            'target_type' => match (true) {
+                count($enrollments) === 1 => InterventionTargetType::Student->value,
+                count($enrollments) >= 2 => InterventionTargetType::Group->value,
+                default => InterventionTargetType::SchoolClass->value,
+            },
+            'enrollment_ids' => array_map(fn (Enrollment $enrollment): int => $enrollment->id, $enrollments),
+            'name' => count($enrollments) === 1 ? optional($enrollments[0]->student->identity)->display_name : null,
             'domain_relation' => $domain === null
                 ? InterventionDomainRelation::None->value
                 : InterventionDomainRelation::Specific->value,
             'domain_id' => $domain?->getKey(),
+            // Uma estratégia pedagógica corrente não é uma medida formal: quem chega de uma leitura
+            // de resultados abre o formulário SEM enquadramento legal (E17, P1). O professor pode
+            // escolher outro caminho antes de gravar.
+            'legal_framing' => $reading === null ? null : 'none',
+            // A chave do que se leu, só: o servidor relê tudo ao gravar (BuildReadingAnchor).
+            'reading_anchor' => $reading === null ? null : [
+                'leitura' => $reading['leitura'],
+                'criterio' => $reading['criterio'],
+                'dominio' => $reading['domain_ulid'],
+            ],
             'suggestion' => [
                 'motive_label' => $this->queryText($request, 'motivo', 300),
                 'strategy_label' => $this->queryText($request, 'estrategia', 300),
@@ -362,6 +389,66 @@ class InterventionController extends Controller
                 'tracking_indicator' => $this->queryText($request, 'indicador', 300),
                 'review_suggestion' => $this->queryText($request, 'revisao', 500),
             ],
+        ];
+    }
+
+    /**
+     * Quem abre o formulário: um aluno (`aluno`) ou vários (`alunos[]`, uma medida de grupo), sempre
+     * inscrições ATIVAS desta turma — o que não for, ignora-se em silêncio, como o resto do prefill.
+     *
+     * @return list<Enrollment>
+     */
+    protected function prefillEnrollments(Request $request, SchoolClass $class): array
+    {
+        $ulids = [];
+
+        $single = $request->query('aluno');
+        if (is_string($single) && $single !== '') {
+            $ulids[] = $single;
+        }
+
+        $many = $request->query('alunos');
+        if (is_array($many)) {
+            foreach (array_slice($many, 0, 200) as $ulid) {
+                if (is_string($ulid) && $ulid !== '') {
+                    $ulids[] = $ulid;
+                }
+            }
+        }
+
+        if ($ulids === []) {
+            return [];
+        }
+
+        return array_values($class->activeEnrollments()->with('student.identity')->whereIn('ulid', array_unique($ulids))->inClassOrder()->get()->all());
+    }
+
+    /**
+     * A leitura de resultados de que a medida pode nascer (E17, P1/P2): o ponto da Análise, o
+     * critério com que se escolheram os alunos e o domínio. Só a FORMA se confere aqui — o que ela
+     * diz relê-se no servidor ao gravar — e só para quem pode ler a Análise (a mesma regra da
+     * página): sem ela, o formulário abre como sempre abriu.
+     *
+     * @return array{leitura: string, criterio: string, domain_ulid: string|null}|null
+     */
+    protected function readingFrom(Request $request, SchoolClass $class): ?array
+    {
+        $point = $request->query('leitura');
+        $criterion = ReadingAnchorCriterion::tryFrom((string) $request->query('criterio'));
+        $domain = $request->query('dominio_leitura');
+
+        if (! is_string($point) || preg_match(self::READING_POINT, $point) !== 1 || $criterion === null) {
+            return null;
+        }
+
+        if (! app(Entitlements::class)->allows(BuildReadingAnchor::ANALYTICS_MODULE)) {
+            return null;
+        }
+
+        return [
+            'leitura' => $point,
+            'criterio' => $criterion->value,
+            'domain_ulid' => is_string($domain) && preg_match('/^[0-9a-z]{26}$/', $domain) === 1 ? $domain : null,
         ];
     }
 
@@ -428,6 +515,10 @@ class InterventionController extends Controller
         $picks = array_map(CataloguePick::from(...), $typeValues);
         $this->guardCrossReferences($class, $validated, isNew: true);
 
+        // A leitura de resultados de que a medida nasce (E17, P2): facultativa, relida no servidor
+        // e nunca a razão de a medida falhar. Fora da transação, que é só de escrita.
+        $anchor = $this->readingAnchorFor($request, $class, $validated);
+
         // Resolved at the intervention's own date, not today's.
         $framework = $this->frameworkFor(Carbon::parse($validated['started_on']));
         $reasoning = $this->resolveReasoning($validated);
@@ -436,7 +527,7 @@ class InterventionController extends Controller
         /** @var array<string, array{added: int, removed: int}> $goalChanges */
         $goalChanges = [];
 
-        $interventions = DB::transaction(function () use ($class, $validated, $picks, $framework, $reasoning, $batchUlid, &$goalChanges): array {
+        $interventions = DB::transaction(function () use ($class, $validated, $picks, $framework, $reasoning, $batchUlid, $anchor, &$goalChanges): array {
             $participantIds = $validated['enrollment_ids'] ?? [];
             $created = [];
 
@@ -488,6 +579,16 @@ class InterventionController extends Controller
 
                 $this->syncSupportMeasures($intervention, $measuresPayload, $framing);
                 $goalChanges[$intervention->ulid] = $this->syncCurricularAdaptation($intervention, $validated, $this->user());
+
+                if ($anchor?->attributes !== null) {
+                    InterventionReadingAnchor::create([
+                        ...$anchor->attributes,
+                        'intervention_id' => $intervention->getKey(),
+                        'created_by' => $this->user()->getKey(),
+                        'created_at' => now(),
+                    ]);
+                }
+
                 $created[] = $intervention;
             }
 
@@ -495,7 +596,11 @@ class InterventionController extends Controller
         });
 
         foreach ($interventions as $intervention) {
-            $this->record('intervention.created', $intervention, ['created_batch_ulid' => $batchUlid, ...$this->goalAudit($goalChanges[$intervention->ulid])]);
+            $this->record('intervention.created', $intervention, [
+                'created_batch_ulid' => $batchUlid,
+                ...$this->goalAudit($goalChanges[$intervention->ulid]),
+                ...InterventionAuditProperties::readingAnchor($intervention->readingAnchor),
+            ]);
         }
 
         // Uma ação com N medidas criadas (um pedido com vários tipos), nunca N.
@@ -505,11 +610,48 @@ class InterventionController extends Controller
             count($interventions),
         );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => count($interventions) === 1
+        $registered = count($interventions) === 1
             ? __('Intervenção registada.')
-            : __(':count medidas pedagógicas registadas.', ['count' => count($interventions)])]);
+            : __(':count medidas pedagógicas registadas.', ['count' => count($interventions)]);
+
+        // Pedida a leitura e não reproduzida: a medida existe e o aviso di-lo, sem valores nem nomes.
+        Inertia::flash('toast', $anchor !== null && ! $anchor->isBuilt()
+            ? ['type' => 'warning', 'message' => $registered.' '.$anchor->notice]
+            : ['type' => 'success', 'message' => $registered]);
 
         return back();
+    }
+
+    /**
+     * A âncora de leitura pedida com a medida, se a houver (E17, P2). Do cliente só vêm três chaves
+     * (o ponto lido, o critério e o domínio); os alunos são os da própria medida, já validados.
+     *
+     * @param  array<string, mixed>  $validated
+     */
+    protected function readingAnchorFor(Request $request, SchoolClass $class, array $validated): ?BuiltReadingAnchor
+    {
+        $asked = $request->validate([
+            'reading_anchor' => ['nullable', 'array'],
+            'reading_anchor.leitura' => ['required_with:reading_anchor', 'string', 'regex:'.self::READING_POINT],
+            'reading_anchor.criterio' => ['required_with:reading_anchor', Rule::enum(ReadingAnchorCriterion::class)],
+            'reading_anchor.dominio' => ['nullable', 'string', 'regex:/^[0-9a-z]{26}$/'],
+        ])['reading_anchor'] ?? null;
+
+        if (! is_array($asked) || ! isset($asked['leitura'], $asked['criterio'])) {
+            return null;
+        }
+
+        /** @var list<int> $participantIds */
+        $participantIds = array_values(array_unique($validated['enrollment_ids'] ?? []));
+        $participants = $validated['target_type'] === InterventionTargetType::SchoolClass->value
+            ? $class->activeEnrollments()->get()
+            : $class->activeEnrollments()->whereKey($participantIds)->get();
+
+        return $this->readingAnchors->build($class, $this->user(), array_values($participants->all()), [
+            'leitura' => (string) $asked['leitura'],
+            'criterio' => (string) $asked['criterio'],
+            'dominio' => isset($asked['dominio']) ? (string) $asked['dominio'] : null,
+        ]);
     }
 
     /**

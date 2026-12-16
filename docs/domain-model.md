@@ -725,6 +725,63 @@ acompanhamento; a **concretização para o aluno** (estratégia, adaptações em
 contexto, descrição) mostra-se sempre à parte. Relatórios finalizados não mudam
 (o documento está congelado).
 
+#### Âncora de leitura (E17, P2; 0.279.0)
+
+Uma medida pode nascer de uma **leitura de resultados** (a página «Análise da avaliação») e, se nasce, guarda
+a observação que a fundamentou. Nada disto é obrigatório: criar uma medida continua a funcionar exatamente como
+sempre, e uma medida sem âncora é uma medida completa.
+
+- **`intervention_reading_anchors`**: no máximo uma por medida da turma (`intervention_id` único). Guarda
+  `source_kind`, `assessment_moment_id` (só em `moment`), `domain_id` (nulo = o resultado global), `criterion`,
+  `read_on` (a data em que se leu), `basis` (assinatura mínima do ponto lido, só em `live`) e `student_values`
+  (cifrado, só em `live`). **Sem texto livre e sem coluna de resultado, causa ou eficácia.**
+- **Duas origens.** `moment`: o ponto lido é um momento histórico consolidado (§10.8). A âncora aponta para o
+  momento e **não copia valor nenhum** — o conteúdo congelado do momento é imutável e já é a evidência.
+  `live`: o ponto é um período lido com os dados de hoje, que nada congela; a âncora guarda, cifrados, só os
+  valores dos alunos da medida (`enrollment_ulid`, `value`, `band_code`, `band_label`; sem dados = nulo, nunca
+  zero), com a assinatura do ponto (versão do perfil, escala, pesos dos domínios, denominador). Um momento
+  guardado que ainda não tem cabeçalho de consolidação (anterior à consolidação) não serve de origem: a medida
+  nasce sem âncora, e o aviso di-lo.
+- **Imutável.** Nasce com a medida e nunca se reescreve: alterar depois uma pontuação, uma classificação ou a
+  decisão do professor não muda o que ficou registado — o momento consolidado não se move (retificá-lo cria uma
+  versão nova, e a âncora continua ligada à versão que se leu) e os valores ao vivo são os de então. O modelo
+  recusa qualquer `update`.
+- **Construída no servidor.** O pedido de criação traz só três chaves — `reading_anchor` {`leitura`: a chave do
+  ponto temporal (`period:<ulid>` ou `moment:<ulid>`, como na Análise), `criterio`, `dominio`: o ulid do domínio
+  ou nada} — e `BuildReadingAnchor` **relê** a leitura com os mesmos serviços da página
+  (`BuildAssessmentTimeline`, `ClassDomainStudentReading`). Nunca aceita valores, bandas nem nomes do cliente.
+  Exige que quem cria possa ver a turma e que a organização tenha `advanced_analytics`; os alunos são os da
+  própria medida (a turma inteira numa medida da turma). Dentro da mesma transação da medida. Se a leitura já não
+  se reproduz (o momento mudou, o domínio saiu, o critério deixou de se aplicar à escala, sem Análise no plano),
+  **a medida cria-se sem âncora e a resposta di-lo** (aviso); nunca falha por causa dela.
+- **Critérios que respeitam a escala** (`ReadingAnchorCriterion`): «abaixo do nível positivo», «abaixo do nível
+  positivo em momentos seguidos» (a leitura persistente de `TrajectoryReading`, sobre a série até ao ponto lido),
+  «no nível positivo ou acima» (consolidação, aprofundamento) e «escolha livre». Os três primeiros dependem de a
+  escala **do momento lido** desenhar a linha entre positivo e negativo: sem ela só a escolha livre se aplica e
+  diz-se porquê — nunca se empresta a linha da escala de hoje. O critério descreve **como a lista foi pedida**,
+  não rotula os alunos nem diz porque estão onde estão, e o professor pode alterar a lista antes de gravar.
+- **Da análise à estratégia ou à medida** (`ClassDomainStudentReading`; `studentReading` no payload da Análise,
+  `?dominio_leitura=<ulid do domínio>`): para um ponto e um domínio, os alunos um a um (valor, banda,
+  «abaixo do nível positivo», «sem dados») e a elegibilidade de cada critério, derivados dos **mesmos dados** de
+  `BuildClassStrengths` e `BuildClassTrends` (há teste de paridade). O denominador é sempre dito; um aluno sem
+  valor aparece como «sem dados», nunca como zero. O formulário de «Estratégias e Medidas» abre pré-preenchido por
+  `?alunos[]=<ulid da inscrição>&leitura=&criterio=&dominio_leitura=` (uma medida de grupo, ou de um aluno):
+  **uma estratégia pedagógica corrente não é uma medida formal**, por isso o pré-preenchimento pede
+  `legal_framing = none` — sem enquadramento legal e sem medidas de suporte —, e o professor pode escolher outro
+  caminho antes de gravar.
+- **Quem lê.** Qualquer professor da turma que abra a medida vê a origem, a data, o domínio e o critério. Os
+  **valores** (do momento congelado ou guardados na âncora) só os recebe quem lê os resultados — a regra de
+  «Desde o início desta medida» (`canRead('instruments')` e lecionar a turma) — e **apenas os dos alunos que a
+  medida alcança hoje** (`MeasuresReachingEnrollment`). O aviso, em texto estático: «Registo do que se viu
+  quando a estratégia foi decidida. Não é uma medida de eficácia.»
+- **O que não é.** Não mede a eficácia da medida, não estabelece causalidade, não infere aprendizagens
+  específicas de um domínio a partir de um resultado genérico e não depende de IA. Não altera planos, módulos
+  nem permissões. Nunca aparece em documentos da turma, pauta, pacote de reunião, pesquisa, emails, títulos nem
+  contexto de IA.
+- **Auditoria, portabilidade e fim de vida.** A criação regista só ids, critério e contagem
+  (`InterventionAuditProperties::readingAnchor`). Viaja na exportação pessoal (esquema v53) e restaura-se só por
+  inserção. Detalhe em [data-lifecycle.md](data-lifecycle.md) e [backup-schema.md](backup-schema.md).
+
 ### 10.2 Registos pedagógicos e acompanhamento
 
 - **`evidence_records`**: registos qualitativos datados, por turma e, quase

@@ -25,6 +25,23 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.279.0] — 2026-12-16
+
+> **Âncora de leitura (E17, «Avaliação para a aprendizagem»).** Uma estratégia ou medida pode nascer de uma leitura de
+> resultados e passa a guardar o que se viu quando foi decidida. Tudo é facultativo: criar medidas continua como antes.
+> Esta entrega é a parte de servidor; os ecrãs vêm depois.
+
+### Adicionado
+
+- **Registo imutável da leitura numa medida**: origem (momento consolidado ou período lido ao vivo), data, domínio e
+  critério de escolha dos alunos. Sobre um momento consolidado, os valores ficam no momento e não se copiam; sobre um
+  período ao vivo, guardam-se cifrados e apenas os dos alunos da medida. Não é uma medida de eficácia.
+- **Alunos por domínio na Análise da avaliação** (dados da página): valor, menção, sem dados e que critérios de
+  seleção se aplicam à escala daquele momento. Sem linha negativa conhecida, só a escolha livre.
+- **Formulário de medida pré-preenchido a partir de uma leitura**, como estratégia pedagógica sem enquadramento legal.
+- **Cópia de segurança, esquema v53**: as âncoras de leitura viajam e restauram-se; os ficheiros anteriores continuam
+  a ser aceites.
+
 ## [0.278.0] — 2026-12-16
 
 > **Restauro sobre turmas e alunos alterados depois da exportação (issue #214).** É o caso análogo ao da inscrição que

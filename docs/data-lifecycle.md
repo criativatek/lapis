@@ -423,6 +423,33 @@ nunca recria um registo eliminado e nunca atribui uma declaração a quem
 importa. O dump diário integral leva as duas tabelas. Detalhe em
 [backup-schema.md](backup-schema.md#acompanhamento-dos-registos-schema-v15).
 
+## Âncora de leitura de uma medida (0.279.0, E17)
+
+`intervention_reading_anchors` guarda, para a medida da turma que nasceu de uma leitura de resultados, a
+observação que a fundamentou: origem (um momento consolidado ou um período lido ao vivo), data da leitura,
+domínio, critério com que se escolheram os alunos e, só numa leitura ao vivo, os valores (e bandas) dos
+alunos da medida, **cifrados** (`student_values`). **Não tem texto livre**, nem coluna de resultado ou
+eficácia, e é **imutável**: nunca se atualiza.
+
+- **Fonte dos valores.** Num momento consolidado, nenhum valor se copia: ficam no conteúdo congelado do
+  momento, que já tem o seu ciclo de vida (§3 de [product-direction.md](product-direction.md)). Numa leitura
+  ao vivo, os valores só existem na âncora.
+- **Eliminação.** Segue a da medida (eliminação lógica; a âncora fica com ela e volta com ela). Nada a apaga
+  por si, e a chave é RESTRICT: um momento com medidas apoiadas nele não se elimina.
+- **Eliminar uma inscrição.** A âncora não tem chave para a inscrição: identifica os alunos por `enrollment_ulid`
+  dentro dos valores. Uma inscrição com uma medida de aluno ou de grupo é impedida de sair pela mesma regra de
+  sempre (`intervention_enrollment`, «estratégias e medidas»); numa medida da turma, a inscrição que pode sair
+  (sem avaliações) nunca tem valor — só uma entrada «sem dados» —, que deixa de se ler.
+- **Encerramento de uma conta pessoal** (`AnonymiseClosedAccount`). **A âncora fica como está.** É a regra que
+  já existe para os resultados dos alunos: as classificações, as pautas e os momentos ficam (sem identidade, que
+  sai com a conta), e o que sai é o texto livre. Os valores da âncora são números e bandas desses mesmos resultados,
+  cifrados e sem nome; não há texto a apagar. Em instituições fica como história delas.
+- **Exportação e restauro (schema v53).** Viaja com a medida; restauro só de inserção, sem reescrever uma âncora
+  que a conta já tem. Detalhe em [backup-schema.md](backup-schema.md).
+- **Auditoria.** A criação da medida regista só ids, o critério e uma contagem (`reading_anchor`): nunca valores,
+  bandas, nomes nem datas de aluno.
+- **Fora de qualquer contexto externo**: nada dela entra em pesquisa, emails, títulos nem pedidos à IA.
+
 ## Métricas de utilização (0.163.0)
 
 `usage_events` e `usage_daily_rollups` (painel interno `/admin/usage`, ver
