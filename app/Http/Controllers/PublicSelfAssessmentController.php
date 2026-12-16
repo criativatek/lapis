@@ -19,6 +19,7 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -99,7 +100,9 @@ class PublicSelfAssessmentController extends Controller
         $grant = SelfAssessmentGrant::current($request->session());
         $access = $grant === null ? null : $this->accessOf($grant);
 
-        if ($grant === null || $access === null) {
+        // A reload, the history, or the address typed by the next person: the
+        // form is not served twice.
+        if ($grant === null || $access === null || ! SelfAssessmentGrant::takeFormPass($request->session())) {
             return $this->startOver($request);
         }
 
@@ -125,8 +128,6 @@ class PublicSelfAssessmentController extends Controller
 
     public function submit(Request $request): RedirectResponse
     {
-        $validated = $this->validatedAnswers($request);
-
         $grant = SelfAssessmentGrant::current($request->session());
 
         // A form left open while somebody else typed their code on this computer
@@ -135,6 +136,21 @@ class PublicSelfAssessmentController extends Controller
             return $this->startOver($request);
         }
 
+        try {
+            return $this->handIn($request, $grant, $this->validatedAnswers($request));
+        } catch (ValidationException $exception) {
+            // Back to the form with what was wrong: it may be served once more.
+            SelfAssessmentGrant::allowForm($request->session());
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    protected function handIn(Request $request, SelfAssessmentGrant $grant, array $validated): RedirectResponse
+    {
         $access = $this->accessOf($grant);
 
         $destination = $access === null ? null : $this->withAccess(

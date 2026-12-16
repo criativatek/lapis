@@ -763,6 +763,10 @@ cifrado para se poder reimprimir e em HMAC para se procurar, com `expires_at`
   com o código no fragmento (`/auto#CODIGO`), que nunca chega aos registos do
   servidor. O código certo abre uma autorização de sessão de 45 minutos para essa
   única autoavaliação, confirmada contra a linha em cada pedido.
+- **Computadores partilhados.** O formulário é servido uma só vez por cada entrada
+  do código (e outra a seguir a um erro de validação): qualquer outro pedido
+  termina a autorização e volta a `/auto`. As páginas do aluno e a dos cartões
+  cifram o histórico do Inertia; terminar, ou terminar sessão, deita a chave fora.
 - **Entregue é fechado.** Havendo autoavaliação atual (modelo ativo) que não seja
   rascunho, gravada pelo aluno ou pelo professor, o lado público só diz que foi
   entregue. **Reabrir** não toca na autoavaliação: marca `reopened_at` e gera um

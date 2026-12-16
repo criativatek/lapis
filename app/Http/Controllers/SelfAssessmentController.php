@@ -303,6 +303,10 @@ class SelfAssessmentController extends Controller
 
         $entryUrl = route('self-assessments.public.enter');
 
+        // The page carries every student's code: kept encrypted in the browser's
+        // history, and unreadable once the session ends (the key is thrown away).
+        Inertia::encryptHistory();
+
         return Inertia::render('self-assessments/Links', [
             'schoolClass' => ['ulid' => $class->ulid, 'label' => $class->label, 'subject' => $class->subject->name],
             'period' => ['ulid' => $selected->ulid, 'label' => $selected->label],

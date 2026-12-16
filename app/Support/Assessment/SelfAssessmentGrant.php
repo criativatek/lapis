@@ -10,6 +10,11 @@ use Illuminate\Support\Str;
  * What a student's browser holds after typing a valid code: the right to see and answer ONE
  * self-assessment, for a short while. One per session — a second code replaces the first — and
  * it is checked against the access row on every request, so revoking or replacing a code ends it.
+ *
+ * THE FORM IS SERVED ONCE. On a shared computer, whoever types the form's address or finds it in
+ * the history must not meet the previous student's answers: the grant holds one pass to show the
+ * page, given when the code is entered and again after a submission that failed validation. Any
+ * other visit ends the grant.
  */
 final class SelfAssessmentGrant
 {
@@ -36,7 +41,28 @@ final class SelfAssessmentGrant
             // one student cannot be saved under the next one's grant.
             'ticket' => Str::random(40),
             'until' => now()->addMinutes(self::LIFETIME_MINUTES)->getTimestamp(),
+            'show' => true,
         ]);
+    }
+
+    /** Lets the form be served one more time. */
+    public static function allowForm(Session $session): void
+    {
+        if ($session->has(self::KEY)) {
+            $session->put(self::KEY.'.show', true);
+        }
+    }
+
+    /** Uses up the pass to serve the form; false when there is none left. */
+    public static function takeFormPass(Session $session): bool
+    {
+        $pass = $session->get(self::KEY.'.show') === true;
+
+        if ($pass) {
+            $session->put(self::KEY.'.show', false);
+        }
+
+        return $pass;
     }
 
     public static function current(Session $session): ?self

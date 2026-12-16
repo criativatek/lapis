@@ -26,11 +26,7 @@ withDefaults(
     { photo: null },
 );
 
-const chips = [
-    'Sem compromisso',
-    'Sem cartão',
-    'Comece pelo Plano Base',
-] as const;
+const chips = ['Sem compromisso', 'Sem cartão'] as const;
 </script>
 
 <template>
@@ -86,7 +82,7 @@ const chips = [
                             {{
                                 authenticated
                                     ? 'Ir para o painel'
-                                    : 'Começar gratuitamente'
+                                    : 'Criar conta gratuita'
                             }}
                             <ArrowRight
                                 aria-hidden="true"
@@ -95,12 +91,13 @@ const chips = [
                         </Link>
                     </Button>
                     <Button
+                        v-if="!authenticated"
                         as-child
                         variant="outline"
                         size="lg"
                         class="rounded-full border-white/40 bg-transparent px-6 text-white transition-transform duration-300 hover:bg-white/10 hover:text-white motion-safe:hover:-translate-y-0.5"
                     >
-                        <Link href="/planos">Conhecer o Pro</Link>
+                        <Link :href="login()">Entrar</Link>
                     </Button>
                 </div>
                 <ul
@@ -117,13 +114,6 @@ const chips = [
                             class="size-4 text-emerald-300"
                         />
                         {{ chip }}
-                    </li>
-                    <li v-if="!authenticated">
-                        <Link
-                            :href="login()"
-                            class="rounded font-medium text-white underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
-                            >Já tenho conta</Link
-                        >
                     </li>
                 </ul>
             </div>

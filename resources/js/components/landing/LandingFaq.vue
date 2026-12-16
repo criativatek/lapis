@@ -123,7 +123,7 @@ const questions = computed(() => [
                         :class="LANDING_PRIMARY"
                     >
                         <Link :href="register()">
-                            Experimentar Lapispro
+                            Criar conta gratuita
                             <ArrowRight
                                 aria-hidden="true"
                                 class="transition-transform duration-300 group-hover/cta:translate-x-0.5"

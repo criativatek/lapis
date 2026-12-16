@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
+import { onBeforeUnmount } from 'vue';
 import SelfAssessmentBlocks from '@/components/SelfAssessmentBlocks.vue';
 import SelfAssessmentReadOnlyNotice from '@/components/SelfAssessmentReadOnlyNotice.vue';
 import AuthSimpleLayout from '@/layouts/auth/AuthSimpleLayout.vue';
@@ -74,6 +75,15 @@ function submit(): void {
     form.post(props.submitUrl);
 }
 
+// Leaving the form by any in-app link must not let «Atrás» redraw it from the
+// browser's history: the key that reads it is thrown away, so the server is asked
+// again and answers that the form is served only once.
+onBeforeUnmount(() => {
+    if (props.leaveUrl) {
+        router.clearHistory();
+    }
+});
+
 function leave(): void {
     if (props.leaveUrl) {
         router.post(props.leaveUrl);
@@ -142,6 +152,9 @@ function leave(): void {
                 </button>
             </div>
             <p class="text-xs text-muted-foreground">Confirma tudo antes de entregar: depois de entregue não podes ver nem alterar as respostas.</p>
+            <p v-if="leaveUrl" class="text-xs text-muted-foreground">
+                Se saíres ou atualizares a página antes de entregar, perdes o que escreveste e tens de escrever o código outra vez.
+            </p>
         </form>
 
         <div v-if="leaveUrl" class="border-t border-border pt-4 text-center">

@@ -18,12 +18,14 @@ namespace App\Support\Seo;
  * structured data is one of the approved figures — none of which can be
  * checked against a string typed inside a template.
  *
- * INERTIA SSR IS OFF (config/inertia.php), so ANY tag written by the Vue
- * `<Head>` lands only after the bundle has run. Everything a robot must read
- * is rendered by the server, from here. That is also why the structured data
- * below carries a real `featureList`: it is the one substantial, machine-
- * readable description of the product that exists in the HTML source before a
- * single line of JavaScript executes.
+ * EVERYTHING A ROBOT MUST READ IS RENDERED BY THE BLADE, from here — even
+ * though Inertia SSR is on (config/inertia.php). SSR renders the page body;
+ * the head stays in the blade so that it never depends on the SSR process
+ * being up (when it is down, the page still ships with its title, canonical,
+ * Open Graph and JSON-LD) and so that one source feeds every copy of each
+ * string. That is also why the structured data below carries a real
+ * `featureList`: a substantial, machine-readable description of the product
+ * that is in the HTML source whatever happens to the JavaScript.
  */
 class LandingSeo
 {
@@ -40,7 +42,7 @@ class LandingSeo
      * Open Graph title, a section heading and the body copy do not already
      * carry with room to say it properly.
      */
-    public const TITLE = 'Lapispro | Plataforma para Professores — Avaliação e Turmas';
+    public const TITLE = 'Lapispro — Plataforma de apoio ao trabalho docente';
 
     /**
      * 157 characters. Says what the product IS in the first three words,
@@ -48,10 +50,10 @@ class LandingSeo
      * people read, and closes on the position that separates this from a
      * content generator.
      */
-    public const DESCRIPTION = 'Plataforma para professores: gestão de turmas, avaliação de alunos, acompanhamento pedagógico, aulas, sumários e relatórios. A IA sugere; o professor decide.';
+    public const DESCRIPTION = 'Plataforma de apoio ao trabalho docente: avaliação com critérios e ponderações, turmas, aulas e sumários, Educação Especial e Inclusão, colaboração e IA.';
 
     /** Shorter, because a social card truncates harder than a result page. */
-    public const SOCIAL_TITLE = 'Lapispro — Plataforma para Professores';
+    public const SOCIAL_TITLE = 'Lapispro — Plataforma de apoio ao trabalho docente';
 
     public const SOCIAL_DESCRIPTION = 'Avaliação de alunos, gestão de turmas, acompanhamento pedagógico, aulas, sumários, relatórios e IA pedagógica numa única plataforma para professores.';
 
@@ -126,6 +128,9 @@ class LandingSeo
             'Análise da Avaliação: comparação de períodos e momentos, tendências e documento da análise',
             'IA pedagógica de apoio à decisão do professor',
             'Gestão pedagógica para escolas e agrupamentos',
+            'Educação Especial e Inclusão: acompanhamento, medidas, objetivos e apoios',
+            'Colaboração entre professores',
+            'Importação de grelhas do Intuitivo e preenchimento de grelhas do INOVAR',
         ];
     }
 

@@ -44,6 +44,9 @@ class SelfAssessmentAccessTest extends TestCase
     /** @var list<string> */
     private array $enrollments;
 
+    /** @var array<string, mixed>|null the form page the «browser» is showing */
+    private ?array $openForm = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -113,6 +116,8 @@ class SelfAssessmentAccessTest extends TestCase
 
     private function enterCode(string $code): TestResponse
     {
+        $this->openForm = null;
+
         return $this->from('/auto')->post('/auto', ['code' => $code]);
     }
 
@@ -121,7 +126,18 @@ class SelfAssessmentAccessTest extends TestCase
      */
     private function formProps(): array
     {
-        return $this->get('/auto/responder')->assertOk()->viewData('page')['props'];
+        return $this->formPage()['props'];
+    }
+
+    /**
+     * The form as the browser got it after entering the code. It is served once, so a test
+     * that reads it again keeps the first copy, as a browser tab does.
+     *
+     * @return array<string, mixed>
+     */
+    private function formPage(): array
+    {
+        return $this->openForm ??= $this->get('/auto/responder')->assertOk()->viewData('page');
     }
 
     private function rationaleId(): int
@@ -389,11 +405,54 @@ class SelfAssessmentAccessTest extends TestCase
         $this->issueCards();
         $this->enterCode($this->codeOf($this->enrollments[0]))->assertRedirect('/auto/responder');
 
-        $this->travel(44)->minutes();
-        $this->get('/auto/responder')->assertOk();
+        $ticket = $this->formProps()['ticket'];
 
-        $this->travel(2)->minutes();
+        $this->travel(46)->minutes();
+        $this->post('/auto/responder', ['ticket' => $ticket, 'answers' => []])->assertRedirect('/auto');
+        $this->assertSame(0, $this->asTenant(fn () => SelfAssessment::count()));
+    }
+
+    #[Test]
+    public function the_form_is_served_only_once_after_the_code(): void
+    {
+        $this->issueCards();
+        $this->enterCode($this->codeOf($this->enrollments[0]))->assertRedirect('/auto/responder');
+        $ticket = $this->formProps()['ticket'];
+
+        // A reload, the history, or the address typed by whoever sits down next.
         $this->get('/auto/responder')->assertRedirect('/auto');
+
+        // And that ended the grant: the tab left behind saves nothing.
+        $this->post('/auto/responder', ['ticket' => $ticket, 'answers' => []])->assertRedirect('/auto');
+        $this->assertSame(0, $this->asTenant(fn () => SelfAssessment::count()));
+    }
+
+    #[Test]
+    public function after_a_validation_error_the_form_is_served_once_more(): void
+    {
+        $this->issueCards();
+        $this->enterCode($this->codeOf($this->enrollments[0]))->assertRedirect('/auto/responder');
+        $ticket = $this->formProps()['ticket'];
+
+        // Refused by the request rules, and refused by the recorder.
+        foreach ([['texts' => 'não é uma lista'], ['texts' => [999999 => 'x']]] as $payload) {
+            $this->from('/auto/responder')->post('/auto/responder', ['ticket' => $ticket, ...$payload])
+                ->assertRedirect('/auto/responder')->assertSessionHasErrors();
+
+            $this->get('/auto/responder')->assertOk();
+        }
+
+        $this->get('/auto/responder')->assertRedirect('/auto');
+    }
+
+    #[Test]
+    public function the_pages_with_codes_or_answers_are_kept_encrypted_and_signing_out_drops_the_key(): void
+    {
+        $links = $this->actingAs($this->teacher)->get($this->teacherUrl('/links'))->assertOk()->viewData('page');
+        $this->assertTrue($links['encryptHistory']);
+
+        $this->post('/logout')->assertRedirect('/');
+        $this->assertTrue($this->get('/')->assertOk()->viewData('page')['clearHistory']);
     }
 
     #[Test]
@@ -415,7 +474,7 @@ class SelfAssessmentAccessTest extends TestCase
         $this->assertSame(0, $this->asTenant(fn () => SelfAssessment::count()));
 
         // Arriving at the common address closes whatever was open, and so does «Terminar».
-        $this->enterCode($first);
+        $this->enterCode($first)->assertRedirect('/auto/responder');
         $this->get('/auto')->assertOk();
         $this->get('/auto/responder')->assertRedirect('/auto');
 

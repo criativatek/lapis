@@ -4,8 +4,11 @@ import { defineComponent, h, reactive } from 'vue';
 import type { SelfAssessmentQuestion } from '@/types/self-assessment';
 import PublicEdit from './PublicEdit.vue';
 
+const clearHistory = vi.fn();
+
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
+    router: { post: vi.fn(), clearHistory: () => clearHistory() },
     useForm: <T extends object>(data: T) => reactive({ ...data, errors: {}, processing: false, post: vi.fn() }),
 }));
 
@@ -132,6 +135,15 @@ describe('self-assessments/PublicEdit — came in with a card', () => {
     it('offers «Terminar sem entregar» only when there is an access to close', () => {
         expect(mountWith().find('[data-test="leave"]').exists()).toBe(false);
         expect(mountWith({ leaveUrl: '/auto/terminar', ticket: 't' }).get('[data-test="leave"]').text()).toBe('Terminar sem entregar');
+    });
+
+    it('throws the history key away when the form of a card is left, and only then', () => {
+        clearHistory.mockClear();
+        mountWith().unmount();
+        expect(clearHistory).not.toHaveBeenCalled();
+
+        mountWith({ leaveUrl: '/auto/terminar', ticket: 't' }).unmount();
+        expect(clearHistory).toHaveBeenCalledOnce();
     });
 
     it('warns that answers cannot be seen again once handed in', () => {
