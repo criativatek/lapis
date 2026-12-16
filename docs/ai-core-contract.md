@@ -189,6 +189,37 @@ pede raciocínio adaptativo com esforço baixo só aos modelos que o aceitam e, 
 modelos que o suportam, ativa a retoma de recusas no próprio fornecedor —
 `AiAnswer::model` é o modelo que respondeu.
 
+### Lista de modelos
+
+`AiModelCatalog` pergunta ao fornecedor que modelos oferece, com a credencial
+guardada ou, na sua falta, a do ambiente. É só de leitura: não altera definições
+e não passa pelo gateway, porque não envia conteúdo nem gasta tokens.
+
+| Driver | De onde vem a lista | Ordem dentro da família |
+|---|---|---|
+| `anthropic` | `models->list()` do SDK | data de criação, depois versão |
+| `gemini` | `GET {base_url}/models`, só os que suportam `generateContent`, chave no cabeçalho | versão no id (a API não dá data) |
+| `chat-completions`, `fake` | não há lista: o nome é texto livre | — |
+
+- O ecrã pede-a em `GET /admin/ai/models?provider=…[&refresh=1]`
+  (`platform-admin`, 20 pedidos por minuto). Desenhar a página não chama nenhum
+  fornecedor. Só a lista do fornecedor guardado é pedida sozinha; a de outro
+  espera por um clique, porque o pedido lhe envia a credencial.
+- Guardada em cache 6 horas; a chave de cache leva o fornecedor e um HMAC da
+  credencial. Uma falha não é guardada.
+- **Nenhum nome de modelo está escrito no código para decidir qual é o mais
+  recente.** A família sai do id (`claude-sonnet-…` → `sonnet`,
+  `gemini-…-flash-lite` → `flash-lite`). Ids com data ou revisão, `preview`,
+  `exp`, `latest`, os descontinuados e os Gemini que não são de texto aparecem na
+  lista mas nunca como «mais recente». Recomendado: o mais recente de `sonnet`
+  (Anthropic) ou de `flash` (Gemini).
+- **Ao guardar**, um nome que não consta da lista é recusado com o nome provável.
+  Aceita-se o alias sem data de um id datado. Se a lista não estiver disponível
+  (sem credencial, chave rejeitada, fornecedor em baixo), aceita-se o nome. Com a
+  IA desmarcada e fornecedor e modelo por alterar, não se verifica nada.
+- Um modelo sem entrada em `lapis.ai.prices` funciona na mesma; o custo fica
+  desconhecido, nunca zero.
+
 ## 4. Erros e estados
 
 | Exceção | Significado para quem lê o ecrã | Métodos |
@@ -564,7 +595,8 @@ Nenhuma deve ser tomada em código sem falar com o responsável do produto
   A coluna existe porque esta instalação não tem gestor de segredos, não porque a
   base de dados seja o sítio certo para uma credencial.
 - Único caminho de leitura do valor: `PlatformSetting::aiCredential()`, chamado
-  só pelo `AppServiceProvider`. Não existe rota que a devolva.
+  pelo `AppServiceProvider` e pelo `AiModelCatalog` (que a envia ao fornecedor
+  num cabeçalho, para listar modelos). Não existe rota que a devolva.
 - Não aparece em nenhum payload Inertia, log, exceção ou linha de auditoria. A
   Administração mostra «configurada», a data, e os últimos 4 caracteres quando a
   chave tem 20 ou mais.

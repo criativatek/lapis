@@ -137,6 +137,11 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
         // that exists (§4 of the AI Core brief).
         Route::get('ai', [AdminAiController::class, 'edit'])->name('ai.edit');
         Route::put('ai', [AdminAiController::class, 'update'])->name('ai.update');
+        // The vendor's model list, asked for by the screen. Its own throttle
+        // bucket, so that browsing models never uses up the tests below.
+        Route::get('ai/models', [AdminAiController::class, 'models'])
+            ->middleware('throttle:20,1,ai-models')
+            ->name('ai.models');
         Route::post('ai/credential', [AdminAiController::class, 'storeCredential'])->name('ai.credential.store');
         Route::delete('ai/credential', [AdminAiController::class, 'destroyCredential'])->name('ai.credential.destroy');
         // Spends real tokens on the operator's own account, so it is throttled.

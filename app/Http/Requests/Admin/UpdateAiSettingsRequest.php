@@ -2,10 +2,13 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Models\PlatformSetting;
+use App\Services\Ai\AiModelCatalog;
 use App\Services\Ai\Gateway\AiCapability;
 use App\Services\Ai\Gateway\AiQuota;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
 
 /**
  * The AI engine's configuration, as an operator types it.
@@ -28,6 +31,13 @@ use Illuminate\Validation\Rule;
  * `fake` IS OFFERABLE OUTSIDE PRODUCTION ONLY. It is how a developer gets the
  * whole flow without an account anywhere; on a live installation it would look
  * exactly like a feature that works, so it is not even a valid value there.
+ *
+ * THE MODEL NAME IS CHECKED AGAINST THE VENDOR'S OWN LIST, when there is one. A
+ * name that does not exist fails every request with a 404, so it is refused here
+ * with the likely intended id. No list (no credential, vendor unreachable, a
+ * driver that has none) means the name is accepted: the check must never stand
+ * between an operator and their configuration — least of all between them and
+ * the off switch.
  *
  * NULLABLE MEANS «FALL BACK TO THE ENVIRONMENT». A blank timeout is not zero: it
  * is the operator declining to decide here, and the stored null lets
@@ -93,6 +103,52 @@ class UpdateAiSettingsRequest extends FormRequest
             'ai_quotas.'.AiQuota::USER_TOKENS_LIMIT_KEY => ['nullable', 'array:monthly'],
             'ai_quotas.'.AiQuota::USER_TOKENS_LIMIT_KEY.'.monthly' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
         ];
+    }
+
+    /**
+     * @return list<callable(Validator): void>
+     */
+    public function after(AiModelCatalog $catalog): array
+    {
+        return [function (Validator $validator) use ($catalog): void {
+            if ($validator->errors()->hasAny(['ai_provider', 'ai_model', 'ai_enabled'])) {
+                return;
+            }
+
+            $model = (string) $this->input('ai_model');
+            $settings = PlatformSetting::query()->first();
+            $provider = $this->input('ai_provider')
+                // A blank provider means the environment's, which is only still
+                // readable from config when nothing stored has replaced it.
+                ?: ($settings?->ai_provider === null ? config('lapis.ai.driver') : null);
+
+            if ($model === '' || ! is_string($provider)) {
+                return;
+            }
+
+            $unchanged = $model === $settings?->ai_model && $this->input('ai_provider') === $settings->ai_provider;
+
+            // Switching off, or saving limits with the engine off.
+            if ($unchanged && ! $this->boolean('ai_enabled')) {
+                return;
+            }
+
+            $list = $catalog->for($provider);
+
+            // A model released since the list was cached: ask again before refusing.
+            if ($list->cached && ! $list->has($model)) {
+                $list = $catalog->for($provider, refresh: true);
+            }
+
+            if (! $list->isAvailable() || $list->has($model)) {
+                return;
+            }
+
+            $suggestion = $list->suggestionFor($model);
+
+            $validator->errors()->add('ai_model', 'O modelo «'.$model.'» não existe neste fornecedor. '
+                .($suggestion === null ? 'Escolha um modelo da lista.' : 'Quis dizer «'.$suggestion.'»?'));
+        }];
     }
 
     /**

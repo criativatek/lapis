@@ -155,8 +155,9 @@ class PlatformSetting extends Model
      *
      * THE ONLY READ PATH, and it exists so there is exactly one. It is called
      * from AppServiceProvider (to put the key into config for the request) and
-     * from nowhere else — no controller, no Inertia payload, no log line, no
-     * audit row. A caller that wants to know whether a credential EXISTS calls
+     * from AiModelCatalog (to ask the vendor which models it offers), and from
+     * nowhere else — no controller, no Inertia payload, no log line, no audit
+     * row. A caller that wants to know whether a credential EXISTS calls
      * `aiCredentialConfigured()` instead and never touches the value.
      */
     public function aiCredential(): ?string

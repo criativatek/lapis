@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
+import AiModelPicker from '@/components/admin/ai/AiModelPicker.vue';
 
 /**
  * Admin → Inteligência Artificial.
@@ -173,6 +174,15 @@ function inherited(value: number): string {
     return props.settings.server_prevails ? `Servidor: ${value}` : 'Herdado do .env';
 }
 
+// An unset vendor means the server's, which is what the model list is about.
+const formProvider = computed(() => form.ai_provider || (props.settings.ai_provider === null ? props.status.effective.driver : null));
+const savedProvider = computed(() => props.settings.ai_provider ?? props.status.effective.driver);
+
+// Said out loud because choosing is not saving.
+const engineUnsaved = computed(
+    () => form.ai_provider !== (props.settings.ai_provider ?? '') || form.ai_model !== (props.settings.ai_model ?? ''),
+);
+
 // Its own form, so the credential never shares a submit — or a set of flashed
 // old-input values — with an ordinary settings change.
 const credentialForm = useForm({ ai_credential: '' });
@@ -307,11 +317,19 @@ function probeCapability(): void {
                     <span v-if="form.errors.ai_provider" class="mt-1 block text-xs text-red-600">{{ form.errors.ai_provider }}</span>
                 </label>
 
-                <label class="text-sm">
-                    <span class="mb-1 block font-medium">Modelo</span>
-                    <input v-model="form.ai_model" type="text" :placeholder="form.ai_provider === 'anthropic' ? 'Ex.: claude-sonnet-5-5' : 'Ex.: gemini-3.5-flash'" class="w-full rounded-md border border-border bg-background px-3 py-2" />
-                    <span v-if="form.errors.ai_model" class="mt-1 block text-xs text-red-600">{{ form.errors.ai_model }}</span>
-                </label>
+                <AiModelPicker
+                    v-model="form.ai_model"
+                    class="sm:col-span-2"
+                    :provider="formProvider"
+                    :saved-provider="savedProvider"
+                    :saved-model="settings.ai_model"
+                    :credential-set-at="settings.credential_set_at"
+                    :error="form.errors.ai_model"
+                />
+
+                <p v-if="engineUnsaved" class="rounded-md border border-amber-600/40 bg-amber-500/5 p-2 text-xs sm:col-span-2" role="status" data-test="engine-unsaved">
+                    Alteração por guardar: o fornecedor e o modelo só mudam depois de carregar em «Guardar».
+                </p>
 
                 <div v-if="settings.server_prevails" class="sm:col-span-2">
                     <p v-if="settings.server_prevails" :class="serverNoteClass" data-test="server-limits-note">{{ serverLimitsNote }}</p>
@@ -431,7 +449,8 @@ function probeCapability(): void {
                 </div>
             </div>
 
-            <div class="flex justify-end border-t border-border pt-4">
+            <div class="flex items-center justify-end gap-3 border-t border-border pt-4">
+                <span v-if="engineUnsaved" class="text-xs text-amber-600">Modelo ou fornecedor ainda não guardado.</span>
                 <button type="submit" class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50" :disabled="form.processing">
                     Guardar
                 </button>

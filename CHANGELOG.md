@@ -25,6 +25,25 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.286.0] — 2026-12-16
+
+> **Inteligência Artificial: o modelo escolhe-se numa lista pedida ao fornecedor.** Um nome escrito de memória
+> (por exemplo «Sonnet») falhava em todos os pedidos; agora a aplicação oferece os nomes válidos.
+
+### Adicionado
+
+- **Lista de modelos no backoffice.** Em Inteligência Artificial, o campo «Modelo» passa a ser uma lista, agrupada por
+  família, pedida ao próprio fornecedor (Claude e Gemini) com a credencial configurada. Marca o mais recente de cada
+  família e o recomendado, tem atalhos para os escolher e «Outro» para escrever o nome. A lista é guardada durante
+  seis horas e pode ser atualizada a pedido.
+- **Avisos.** Modelo guardado que não existe no fornecedor, modelo mais recente na mesma família e alteração por
+  guardar. Nada muda o modelo nem liga a IA sozinho.
+
+### Alterado
+
+- **Gravação.** Um nome que não consta da lista do fornecedor é recusado, com a sugestão do nome provável. Sem lista
+  disponível, o nome é aceite, e desligar a IA nunca é impedido.
+
 ## [0.280.0] — 2026-12-16
 
 > **Site público: correções factuais e orientação de posicionamento (E22, primeira parte).** As páginas públicas

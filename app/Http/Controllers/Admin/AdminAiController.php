@@ -7,6 +7,7 @@ use App\Http\Requests\Admin\StoreAiCredentialRequest;
 use App\Http\Requests\Admin\UpdateAiSettingsRequest;
 use App\Models\Plan;
 use App\Models\PlatformSetting;
+use App\Services\Ai\AiModelCatalog;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\AiTextProviders;
 use App\Services\Ai\AiUnavailable;
@@ -19,6 +20,7 @@ use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Audit\AuditLog;
 use App\Services\Diagnostics\Ai\AiCapabilityProbe;
 use App\Support\Privacy\AiPayloadSanitizer;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -32,8 +34,9 @@ use Inertia\Response;
  * non-secret setting. THE CREDENTIAL ITSELF NEVER DOES — not on first render,
  * not after saving it, not in a validation error, not in flashed old input
  * (`StoreAiCredentialRequest::$dontFlash`), not in an audit row. The only read
- * path for the value is `PlatformSetting::aiCredential()`, and its only caller
- * is `AppServiceProvider`, putting it into config for the request (§4).
+ * path for the value is `PlatformSetting::aiCredential()`, and its only callers
+ * are `AppServiceProvider`, putting it into config for the request, and
+ * `AiModelCatalog`, sending it to the vendor in a header to list models (§4).
  *
  * THE ACTION IS «SUBSTITUIR CREDENCIAL», NEVER «MOSTRAR CHAVE». There is no
  * route that returns it, so there is nothing for a compromised admin session, a
@@ -75,6 +78,21 @@ class AdminAiController extends Controller
             // nothing read them.
             'usage' => $this->usage->platform(now()->startOfMonth()),
         ]);
+    }
+
+    /**
+     * The chosen vendor's model list, loaded by the screen on demand so that
+     * rendering the page never waits for a third party. Always 200: a list that
+     * could not be fetched is an answer the screen shows, not an error.
+     */
+    public function models(Request $request, AiModelCatalog $catalog): JsonResponse
+    {
+        $data = $request->validate([
+            'provider' => ['nullable', 'string', 'max:32'],
+            'refresh' => ['nullable', 'boolean'],
+        ]);
+
+        return response()->json($catalog->for($data['provider'] ?? null, $request->boolean('refresh'))->toArray());
     }
 
     public function update(UpdateAiSettingsRequest $request): RedirectResponse

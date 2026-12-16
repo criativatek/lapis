@@ -82,3 +82,18 @@ describe('Definições de IA — que configuração está em vigor', () => {
         expect(wrapper.find('input[placeholder="Herdado do .env"]').exists()).toBe(true);
     });
 });
+
+describe('Definições de IA — modelo por guardar', () => {
+    it('diz que o modelo escolhido ainda não está guardado, sem tocar em «IA ativa»', async () => {
+        const wrapper = mount(Ai, { props: props(false, 1000) });
+        const enabled = () => (wrapper.find('input[type="checkbox"]').element as HTMLInputElement).checked;
+        const before = enabled();
+
+        expect(wrapper.find('[data-test="engine-unsaved"]').exists()).toBe(false);
+
+        await wrapper.find('[data-test="model-input"]').setValue('outro-modelo');
+
+        expect(wrapper.find('[data-test="engine-unsaved"]').text()).toContain('Guardar');
+        expect(enabled()).toBe(before);
+    });
+});

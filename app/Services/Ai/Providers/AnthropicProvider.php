@@ -64,7 +64,7 @@ class AnthropicProvider implements AiTextProvider
      * Explicit so that the SDK does not take a destination from the process
      * environment (`ANTHROPIC_BASE_URL`): where the text goes is not ambient.
      */
-    protected const BASE_URL = 'https://api.anthropic.com';
+    public const BASE_URL = 'https://api.anthropic.com';
 
     /** Models that accept adaptive thinking together with `effort`. Exact ids, no guessing. */
     protected const ADAPTIVE_THINKING_MODELS = [
