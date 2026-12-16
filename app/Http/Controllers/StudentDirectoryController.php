@@ -7,6 +7,7 @@ use App\Models\AcademicYear;
 use App\Models\Accompaniment;
 use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
+use App\Models\OrganizationType;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
@@ -199,6 +200,9 @@ class StudentDirectoryController extends Controller
                 ->pluck('student_id')->flip()
             : collect();
 
+        // Quais destes se corrigem pelo acompanhamento: uma só consulta, nunca uma por linha.
+        $editableFromAccompaniment = $this->editableFromAccompaniment($accompaniedIds->keys()->all());
+
         $students->through(fn (Student $student): array => [
             'student_ulid' => $student->ulid,
             // Pode corrigir o nome pela mesma regra de quem o corrige pela turma:
@@ -206,7 +210,7 @@ class StudentDirectoryController extends Controller
             // ele escreve. Calculado a partir do que já está carregado.
             // Ou a corrige a partir do acompanhamento (aluno acompanhado, ainda sem turmas).
             'can_edit_identification' => $student->enrollments->contains(fn (Enrollment $enrollment): bool => isset($writableClassIds[$enrollment->class_id]))
-                || ($accompaniedIds->has($student->getKey()) && $this->mayEditFromAccompaniment($student)),
+                || isset($editableFromAccompaniment[$student->getKey()]),
             // Shown to the teacher of their own turma, who is authorized to know
             // it. The pseudonym is what leaves the application (§19.3).
             // `optional()` and not `?->`: the same idiom ClassController and
@@ -397,6 +401,7 @@ class StudentDirectoryController extends Controller
             : collect();
 
         $writable = $this->writableClassIds($visibleClasses);
+        $editableFromAccompaniment = $this->editableFromAccompaniment($accompaniedOnly->modelKeys());
 
         $groups = [];
 
@@ -452,7 +457,7 @@ class StudentDirectoryController extends Controller
                     'class_number' => null,
                     'status_label' => 'Acompanhado',
                     'is_current' => true,
-                    'can_edit_identification' => $this->mayEditFromAccompaniment($student),
+                    'can_edit_identification' => isset($editableFromAccompaniment[$student->getKey()]),
                     'accompaniment_href' => route('accompaniment.students.show', $student->ulid),
                 ])->values()->all(),
             ];
@@ -534,11 +539,24 @@ class StudentDirectoryController extends Controller
 
     /**
      * A regra do acompanhamento para corrigir a identificação (`StudentPolicy::editIdentification`),
-     * perguntada pelo painel: o aluno acompanhado, ainda sem turmas, da conta pessoal do próprio.
+     * perguntada de uma vez para os alunos acompanhados da página: a conta pessoal do próprio e o
+     * aluno ainda sem nenhuma inscrição. A autorização de cada pedido continua a ser a da política;
+     * isto só decide quando mostrar a ligação, sem uma consulta por linha.
+     *
+     * @param  array<int, int|string>  $accompaniedStudentIds  os alunos que quem lê acompanha hoje
+     * @return array<int|string, true>
      */
-    protected function mayEditFromAccompaniment(Student $student): bool
+    protected function editableFromAccompaniment(array $accompaniedStudentIds): array
     {
-        return Gate::forUser($this->user())->allows('editIdentification', $student);
+        $organization = $this->currentOrganization->get();
+
+        if ($accompaniedStudentIds === [] || $organization->type !== OrganizationType::Personal || ! $this->user()->owns($organization)) {
+            return [];
+        }
+
+        $withClasses = Enrollment::query()->whereIn('student_id', $accompaniedStudentIds)->distinct()->pluck('student_id')->flip();
+
+        return array_fill_keys(array_values(array_filter($accompaniedStudentIds, fn ($id): bool => ! $withClasses->has($id))), true);
     }
 
     /**
