@@ -1815,3 +1815,26 @@ atribuído a alunos.
 Não cria um segundo motor de avaliação, não substitui o catálogo de medidas, não classifica alunos, não conclui sobre
 a eficácia de uma estratégia e não obriga o professor a nenhum passo novo. As propostas posteriores só se
 implementam depois de o primeiro bloco estar publicado e de ser conferido o seu uso.
+
+---
+
+## 12. Informação sensível relevante para a intervenção pedagógica
+
+**Aprovado a 2026-12-16.** Frente de evolução do módulo «Educação Especial e Inclusão», aplicável aos dois modelos.
+**Não implementada nem disponível.**
+
+### 12.1 Orientação — Decidido
+
+Permitir aos professores, incluindo os que têm conta individual, o registo reservado de informação sensível relevante
+para a intervenção pedagógica, incluindo diagnósticos, sem depender da adesão comercial da escola.
+
+1. A autorização institucional é distinta da adesão comercial da instituição.
+2. O professor responde pela legitimidade, necessidade, pertinência e exatidão do que regista, e aceita uma
+   declaração específica de responsabilidade profissional, registada e versionada.
+3. As obrigações legais do Lapispro são cumpridas pelo Lapispro e não se transferem para o utilizador.
+4. Cifragem, acesso restrito, rastreabilidade e confidencialidade.
+5. Esta informação está excluída dos serviços de IA, em absoluto.
+6. Reutilizam-se ao máximo os mecanismos existentes, com simplicidade e sem burocracia desproporcionada.
+
+O tratamento de dados reais deste tipo só é disponibilizado quando estiverem reunidas as condições necessárias. Até lá,
+mantém-se a regra de não escrever diagnósticos nos campos comuns.
