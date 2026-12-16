@@ -37,4 +37,13 @@ describe('LandingFooter', () => {
         expect(link.attributes('target')).toBe('_blank');
         expect(link.attributes('rel')).toBe('noopener noreferrer');
     });
+
+    it('liga ao contacto e à lista de subcontratantes', () => {
+        const text = mount(LandingFooter, {
+            props: { authenticated: false },
+        }).text();
+
+        expect(text).toContain('Contacto');
+        expect(text).toContain('Subcontratantes');
+    });
 });

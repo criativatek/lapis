@@ -31,5 +31,6 @@ export const FEATURE_NAV: readonly LandingNavItem[] = [
 export const COMPANY_NAV: readonly LandingNavItem[] = [
     { label: 'Planos', href: '/planos' },
     { label: 'Segurança e dados', href: '/seguranca' },
-    { label: 'Sobre e contacto', href: '/sobre' },
+    { label: 'Sobre', href: '/sobre' },
+    { label: 'Contacto', href: '/contacto' },
 ];

@@ -212,6 +212,12 @@ const entity = computed(() => usePage().props.legalEntity);
                         :class="CHROME_LINK"
                         >Acordo de Tratamento de Dados</Link
                     >
+                    <Link
+                        href="/subcontratantes"
+                        class="rounded transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        :class="CHROME_LINK"
+                        >Subcontratantes</Link
+                    >
                     <a
                         href="https://www.livroreclamacoes.pt"
                         target="_blank"
