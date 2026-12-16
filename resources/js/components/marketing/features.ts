@@ -133,6 +133,14 @@ export const FEATURES: readonly Feature[] = [
                 label: 'Relatórios e pautas',
                 href: '/funcionalidades/relatorios',
             },
+            {
+                label: 'Como calcular uma classificação com critérios e ponderações',
+                href: '/recursos/calcular-classificacao-com-ponderacoes',
+            },
+            {
+                label: 'Avaliação em falta não é zero',
+                href: '/recursos/avaliacao-em-falta-nao-e-zero',
+            },
         ],
     },
     {
@@ -251,6 +259,10 @@ export const FEATURES: readonly Feature[] = [
             {
                 label: 'Relatórios e pautas',
                 href: '/funcionalidades/relatorios',
+            },
+            {
+                label: 'Grelha de avaliação por domínios: como montar',
+                href: '/recursos/grelha-de-avaliacao-por-dominios',
             },
         ],
     },

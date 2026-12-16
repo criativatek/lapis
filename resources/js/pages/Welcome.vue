@@ -155,6 +155,24 @@ const measures = [
         body: 'As ações relevantes ficam ligadas a quem as realizou.',
     },
 ] as const;
+
+const guides = [
+    {
+        title: 'Como calcular uma classificação com critérios e ponderações',
+        body: 'A classificação de um período parte de duas decisões da escola: que domínios se avaliam e quanto pesa cada um.',
+        href: '/recursos/calcular-classificacao-com-ponderacoes',
+    },
+    {
+        title: 'Avaliação em falta não é zero',
+        body: 'Uma célula vazia numa grelha pode querer dizer muitas coisas: o teste ainda não foi corrigido, o aluno faltou com justificação, entrou na turma depois, ou aquele critério não se lhe aplica.',
+        href: '/recursos/avaliacao-em-falta-nao-e-zero',
+    },
+    {
+        title: 'Grelha de avaliação por domínios: como montar',
+        body: 'Uma boa grelha poupa horas no fim do período e evita discussões difíceis com alunos e famílias.',
+        href: '/recursos/grelha-de-avaliacao-por-dominios',
+    },
+] as const;
 </script>
 
 <template>
@@ -368,6 +386,47 @@ const measures = [
                 <ArrowRight class="size-4" aria-hidden="true" />
             </Link>
         </ColorBand>
+
+        <section class="px-4 py-14 sm:px-6 sm:py-20">
+            <div class="mx-auto w-full max-w-6xl">
+                <div class="max-w-3xl">
+                    <p
+                        class="text-xs font-semibold tracking-[0.14em] text-blue-700 uppercase"
+                    >
+                        Guias práticos
+                    </p>
+                    <h2
+                        class="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl"
+                    >
+                        Recursos para professores
+                    </h2>
+                </div>
+                <div class="mt-8 grid gap-4 md:grid-cols-3">
+                    <Link
+                        v-for="guide in guides"
+                        :key="guide.href"
+                        :href="guide.href"
+                        class="group rounded-2xl border border-slate-200 bg-white p-6 card-soft transition-transform focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-safe:hover:-translate-y-1"
+                    >
+                        <h3 class="font-semibold tracking-tight">
+                            {{ guide.title }}
+                        </h3>
+                        <p
+                            class="mt-2 text-sm leading-relaxed text-muted-foreground"
+                        >
+                            {{ guide.body }}
+                        </p>
+                    </Link>
+                </div>
+                <Link
+                    href="/recursos"
+                    class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-blue-700 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                    Ver todos os guias
+                    <ArrowRight class="size-4" aria-hidden="true" />
+                </Link>
+            </div>
+        </section>
 
         <section class="px-4 py-10 sm:px-6">
             <div

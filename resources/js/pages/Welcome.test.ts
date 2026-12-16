@@ -106,3 +106,19 @@ describe('the public landing plan invitation', () => {
         expect(wrapper.text()).not.toContain('Fundador');
     });
 });
+
+describe('the public landing resources', () => {
+    it('shows the three guides before the Base plan invitation', () => {
+        const wrapper = welcome();
+        const text = wrapper.text();
+
+        expect(text).toContain('Recursos para professores');
+        expect(wrapper.findAll('a[href^="/recursos/"]')).toHaveLength(3);
+        expect(wrapper.find('a[href="/recursos"]').text()).toContain(
+            'Ver todos os guias',
+        );
+        expect(text.indexOf('Recursos para professores')).toBeLessThan(
+            text.indexOf('O plano Base é gratuito'),
+        );
+    });
+});
