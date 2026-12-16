@@ -91,7 +91,8 @@ describe('accompaniment/Student', () => {
     it('says plainly when there are no active measures and renders no placeholder sections', () => {
         const text = mount(Student, { props: props() }).text();
 
-        expect(text).toContain('Não há medidas, estratégias ou adaptações ativas registadas.');
+        expect(text).toContain('Não há medidas, estratégias ou adaptações ativas registadas no acompanhamento.');
+        expect(text).toContain('Não há medidas ativas registadas nas turmas deste aluno.');
 
         // Sem marcadores «em breve»: as secções dos apoios e das intervenções existem, e dizem o que não há.
         expect(text).not.toContain('em breve');
@@ -135,9 +136,12 @@ describe('accompaniment/Student', () => {
     it('lists the active measures with designation, level and dates', () => {
         const wrapper = mount(Student, {
             props: props({
-                measures: [
+                classMeasures: [
                     {
                         ulid: 'm-1',
+                        anchor: 'class',
+                        can_open: false,
+                        class_ulid: 'C1',
                         measures: [{ level: 'Medida seletiva', label: 'Apoio tutorial' }],
                         adaptation: null,
                         status: 'in_progress',
@@ -155,6 +159,29 @@ describe('accompaniment/Student', () => {
         expect(wrapper.text()).toContain('Apoio tutorial');
         expect(wrapper.text()).toContain('Medida seletiva');
         expect(wrapper.text()).toContain('desde 20/09/2026');
+        // Turma que quem lê não pode abrir: a medida vê-se, a ligação à turma não existe.
+        expect(wrapper.find('a[href="/classes/C1"]').exists()).toBe(false);
+    });
+
+    it('links a class measure to its class only when the viewer may open it', () => {
+        const row = {
+            ulid: 'm-2',
+            anchor: 'class' as const,
+            can_open: true,
+            class_ulid: 'C2',
+            measures: [{ level: null, label: 'Apoio tutorial' }],
+            adaptation: null,
+            status: 'in_progress',
+            status_label: 'Em curso',
+            started_on: '2026-09-20',
+            expected_end_on: null,
+            class_label: '8.º B',
+            subject: 'Matemática',
+            academic_year: '2026/2027',
+        };
+        const wrapper = mount(Student, { props: props({ classMeasures: [row] }) });
+
+        expect(wrapper.find('a[href="/classes/C2"]').exists()).toBe(true);
     });
 
     it('opens with the individual profile when the server sends it, and not before', () => {

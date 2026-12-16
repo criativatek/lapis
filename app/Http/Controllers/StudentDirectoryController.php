@@ -7,6 +7,7 @@ use App\Models\AcademicYear;
 use App\Models\Accompaniment;
 use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
+use App\Models\OrganizationType;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
@@ -199,12 +200,17 @@ class StudentDirectoryController extends Controller
                 ->pluck('student_id')->flip()
             : collect();
 
+        // Quais destes se corrigem pelo acompanhamento: uma só consulta, nunca uma por linha.
+        $editableFromAccompaniment = $this->editableFromAccompaniment($accompaniedIds->keys()->all());
+
         $students->through(fn (Student $student): array => [
             'student_ulid' => $student->ulid,
             // Pode corrigir o nome pela mesma regra de quem o corrige pela turma:
             // alguma das turmas DESTE professor em que o aluno está é uma em que
             // ele escreve. Calculado a partir do que já está carregado.
-            'can_edit_identification' => $student->enrollments->contains(fn (Enrollment $enrollment): bool => isset($writableClassIds[$enrollment->class_id])),
+            // Ou a corrige a partir do acompanhamento (aluno acompanhado, ainda sem turmas).
+            'can_edit_identification' => $student->enrollments->contains(fn (Enrollment $enrollment): bool => isset($writableClassIds[$enrollment->class_id]))
+                || isset($editableFromAccompaniment[$student->getKey()]),
             // Shown to the teacher of their own turma, who is authorized to know
             // it. The pseudonym is what leaves the application (§19.3).
             // `optional()` and not `?->`: the same idiom ClassController and
@@ -395,6 +401,7 @@ class StudentDirectoryController extends Controller
             : collect();
 
         $writable = $this->writableClassIds($visibleClasses);
+        $editableFromAccompaniment = $this->editableFromAccompaniment($accompaniedOnly->modelKeys());
 
         $groups = [];
 
@@ -450,7 +457,7 @@ class StudentDirectoryController extends Controller
                     'class_number' => null,
                     'status_label' => 'Acompanhado',
                     'is_current' => true,
-                    'can_edit_identification' => false,
+                    'can_edit_identification' => isset($editableFromAccompaniment[$student->getKey()]),
                     'accompaniment_href' => route('accompaniment.students.show', $student->ulid),
                 ])->values()->all(),
             ];
@@ -499,7 +506,7 @@ class StudentDirectoryController extends Controller
      */
     public function editIdentification(Request $request, Student $student): Response
     {
-        Gate::authorize('renameFromClass', $student);
+        Gate::authorize('renameFromDirectory', $student);
 
         $student->load('identity');
 
@@ -516,7 +523,7 @@ class StudentDirectoryController extends Controller
     public function updateIdentification(Request $request, Student $student, UpdateStudentIdentification $update): RedirectResponse
     {
         abort_if($request->session()->has('impersonator_id'), 403, __('Não é possível realizar esta ação durante uma sessão de suporte.'));
-        Gate::authorize('renameFromClass', $student);
+        Gate::authorize('renameFromDirectory', $student);
 
         $validated = $request->validate([
             // As na edição pela turma: obrigatório, até 255.
@@ -528,6 +535,28 @@ class StudentDirectoryController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Nome atualizado.']);
 
         return redirect($this->returnPath($request));
+    }
+
+    /**
+     * A regra do acompanhamento para corrigir a identificação (`StudentPolicy::editIdentification`),
+     * perguntada de uma vez para os alunos acompanhados da página: a conta pessoal do próprio e o
+     * aluno ainda sem nenhuma inscrição. A autorização de cada pedido continua a ser a da política;
+     * isto só decide quando mostrar a ligação, sem uma consulta por linha.
+     *
+     * @param  array<int, int|string>  $accompaniedStudentIds  os alunos que quem lê acompanha hoje
+     * @return array<int|string, true>
+     */
+    protected function editableFromAccompaniment(array $accompaniedStudentIds): array
+    {
+        $organization = $this->currentOrganization->get();
+
+        if ($accompaniedStudentIds === [] || $organization->type !== OrganizationType::Personal || ! $this->user()->owns($organization)) {
+            return [];
+        }
+
+        $withClasses = Enrollment::query()->whereIn('student_id', $accompaniedStudentIds)->distinct()->pluck('student_id')->flip();
+
+        return array_fill_keys(array_values(array_filter($accompaniedStudentIds, fn ($id): bool => ! $withClasses->has($id))), true);
     }
 
     /**

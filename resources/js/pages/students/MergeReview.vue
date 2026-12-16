@@ -62,6 +62,10 @@ const form = useForm({
     keep: props.plan.kept.ulid,
     absorb: props.plan.absorbed.ulid,
     name_from: props.plan.suggestedName,
+    // Só há escolha onde os dois registos têm valores diferentes; o servidor recusa sem ela.
+    process_number_from: '' as '' | 'kept' | 'absorbed',
+    birth_date_from: '' as '' | 'kept' | 'absorbed',
+    photo_from: '' as '' | 'kept' | 'absorbed',
     signature: props.plan.signature,
     confirmed: true,
 });
@@ -83,6 +87,49 @@ const serverError = computed(
             ?.merge ?? null,
 );
 const blocked = computed(() => props.plan.blockers.length > 0);
+
+// As divergências a resolver uma a uma antes de unir.
+const divergences = computed(() => {
+    const { identity, kept, absorbed } = props.plan;
+    const rows: {
+        field: 'process_number_from' | 'birth_date_from' | 'photo_from';
+        legend: string;
+        keptText: string;
+        absorbedText: string;
+    }[] = [];
+
+    if (identity.process_number === 'conflict') {
+        rows.push({
+            field: 'process_number_from',
+            legend: 'Os n.os de processo são diferentes. Qual fica?',
+            keptText: kept.process_number ?? '',
+            absorbedText: absorbed.process_number ?? '',
+        });
+    }
+
+    if (identity.birth_date === 'conflict') {
+        rows.push({
+            field: 'birth_date_from',
+            legend: 'As datas de nascimento são diferentes. Qual fica?',
+            keptText: kept.birth_date ? date(kept.birth_date) : '',
+            absorbedText: absorbed.birth_date ? date(absorbed.birth_date) : '',
+        });
+    }
+
+    if (identity.photo === 'both') {
+        rows.push({
+            field: 'photo_from',
+            legend: 'Os dois têm fotografia. Qual fica? A outra é apagada depois de unir.',
+            keptText: 'A fotografia do registo que se mantém',
+            absorbedText: 'A fotografia do outro registo',
+        });
+    }
+
+    return rows;
+});
+const choicesPending = computed(() =>
+    divergences.value.some((row) => form[row.field] === ''),
+);
 
 function label(card: ReviewCard): string {
     return card.name ?? card.pseudonym;
@@ -107,31 +154,21 @@ const identityLines = computed(() => {
 
     if (identity.process_number === 'filled') {
         lines.push('O n.º de processo preenche-se com o do outro registo.');
-    } else if (identity.process_number === 'conflict') {
-        lines.push(
-            'Os n.os de processo são diferentes: fica o do registo que se mantém.',
-        );
     }
 
     if (identity.birth_date === 'filled') {
         lines.push('A data de nascimento preenche-se com a do outro registo.');
-    } else if (identity.birth_date === 'conflict') {
-        lines.push(
-            'As datas de nascimento são diferentes: fica a do registo que se mantém.',
-        );
     }
 
     if (identity.photo === 'filled') {
         lines.push('A fotografia passa para o registo que se mantém.');
-    } else if (identity.photo === 'both') {
-        lines.push('Os dois têm fotografia: fica a do registo que se mantém.');
     }
 
     return lines;
 });
 
 function submit(): void {
-    if (blocked.value || form.processing) {
+    if (blocked.value || choicesPending.value || form.processing) {
         return;
     }
 
@@ -155,6 +192,14 @@ function submit(): void {
             data-testid="merge-error"
         >
             {{ serverError }}
+        </p>
+
+        <p class="text-sm" data-testid="merge-explainer">
+            Escolhe-se a identidade que permanece: o código do aluno que fica e
+            os dados de identificação que ainda diferem. Toda a informação
+            pedagógica dos dois registos — inscrições, medidas, objetivos,
+            registos, avaliações e relatórios — é reunida no aluno que fica, sem
+            se perder nada.
         </p>
 
         <div class="grid gap-4 md:grid-cols-2">
@@ -301,6 +346,45 @@ function submit(): void {
                     >
                 </label>
             </fieldset>
+            <fieldset
+                v-for="row in divergences"
+                :key="row.field"
+                class="space-y-2"
+                :data-testid="`merge-choice-${row.field}`"
+            >
+                <legend class="text-sm">{{ row.legend }}</legend>
+                <label
+                    class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-2"
+                >
+                    <input
+                        v-model="form[row.field]"
+                        type="radio"
+                        value="kept"
+                        class="size-5 shrink-0"
+                        :data-testid="`merge-choice-${row.field}-kept`"
+                    />
+                    <span>{{ row.keptText }}</span>
+                </label>
+                <label
+                    class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-2"
+                >
+                    <input
+                        v-model="form[row.field]"
+                        type="radio"
+                        value="absorbed"
+                        class="size-5 shrink-0"
+                        :data-testid="`merge-choice-${row.field}-absorbed`"
+                    />
+                    <span>{{ row.absorbedText }}</span>
+                </label>
+            </fieldset>
+            <p
+                v-if="divergences.length > 0"
+                class="text-xs text-muted-foreground"
+            >
+                O valor que não ficar continua guardado, cifrado, no registo da
+                união.
+            </p>
             <p v-for="line in identityLines" :key="line">{{ line }}</p>
         </section>
 
@@ -359,7 +443,7 @@ function submit(): void {
                 <Button
                     type="submit"
                     class="min-h-11"
-                    :disabled="blocked || form.processing"
+                    :disabled="blocked || choicesPending || form.processing"
                     data-testid="merge-submit"
                     >Unir os dois registos</Button
                 >

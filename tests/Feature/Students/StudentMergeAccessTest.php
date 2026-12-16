@@ -248,6 +248,23 @@ class StudentMergeAccessTest extends TestCase
     }
 
     #[Test]
+    public function a_divergent_process_number_needs_a_choice_on_the_server_too(): void
+    {
+        $kept = $this->unenrolled($this->personal, 'Maria Silva', ['school_number' => '111']);
+        $absorbed = $this->unenrolled($this->personal, 'Maria Silva', ['school_number' => '222']);
+        $signature = $this->plan($this->personal, $kept, $absorbed)->signature;
+        $body = ['keep' => $kept->ulid, 'absorb' => $absorbed->ulid, 'name_from' => 'kept', 'signature' => $signature, 'confirmed' => true];
+
+        $this->actAs($this->owner, $this->personal)->post('/alunos-duplicados/unir', $body)->assertSessionHasErrors('merge');
+        $this->assertTrue($this->studentExists($absorbed));
+
+        $this->actAs($this->owner, $this->personal)
+            ->post('/alunos-duplicados/unir', $body + ['process_number_from' => 'absorbed'])
+            ->assertRedirect('/alunos-duplicados');
+        $this->assertFalse($this->studentExists($absorbed));
+    }
+
+    #[Test]
     public function two_enrollments_with_history_in_one_class_are_refused_with_the_class_named(): void
     {
         $kept = $this->enrolled($this->personal, $this->class, 'Maria Silva');

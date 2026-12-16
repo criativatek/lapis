@@ -72,15 +72,15 @@ class PlanStudentMerge
         $identity = $this->planIdentity($keptIdentity, $absorbedIdentity);
 
         if ($identity['process_number'] === 'conflict') {
-            $attention[] = __('Os números de processo são diferentes: fica o do registo que se mantém.');
+            $attention[] = __('Os números de processo são diferentes: escolha qual fica. O outro fica guardado, cifrado, no registo da união.');
         }
 
         if ($identity['birth_date'] === 'conflict') {
-            $attention[] = __('As datas de nascimento são diferentes: fica a do registo que se mantém.');
+            $attention[] = __('As datas de nascimento são diferentes: escolha qual fica. A outra fica guardada, cifrada, no registo da união.');
         }
 
         if ($identity['photo'] === 'both') {
-            $attention[] = __('Os dois têm fotografia: fica a do registo que se mantém e a outra é apagada.');
+            $attention[] = __('Os dois têm fotografia: escolha qual fica. A outra é apagada do armazenamento só depois de a união terminar.');
         }
 
         if ($keptIdentity !== null && $absorbedIdentity !== null && StudentLikeness::ofIdentities($keptIdentity, $absorbedIdentity) === null) {

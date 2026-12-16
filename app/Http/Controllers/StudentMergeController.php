@@ -84,6 +84,10 @@ class StudentMergeController extends Controller
             'keep' => ['required', 'string', 'size:26'],
             'absorb' => ['required', 'string', 'size:26'],
             'name_from' => ['required', 'in:kept,absorbed'],
+            // Só são obrigatórias quando os dois registos têm valores diferentes: a união recusa sem elas.
+            'process_number_from' => ['nullable', 'in:kept,absorbed'],
+            'birth_date_from' => ['nullable', 'in:kept,absorbed'],
+            'photo_from' => ['nullable', 'in:kept,absorbed'],
             'signature' => ['required', 'string', 'size:64'],
             'confirmed' => ['accepted'],
         ]);
@@ -91,7 +95,11 @@ class StudentMergeController extends Controller
         [$kept, $absorbed] = $this->resolvePair($validated['keep'], $validated['absorb']);
 
         try {
-            $this->merger->execute($request->user(), $kept, $absorbed, $validated['name_from'], $validated['signature']);
+            $this->merger->execute($request->user(), $kept, $absorbed, $validated['name_from'], $validated['signature'], array_filter([
+                'process_number' => $validated['process_number_from'] ?? null,
+                'birth_date' => $validated['birth_date_from'] ?? null,
+                'photo' => $validated['photo_from'] ?? null,
+            ]));
         } catch (StudentMergeRefused $refusal) {
             return redirect()
                 ->route('students.duplicates.review', ['keep' => $kept->ulid, 'absorb' => $absorbed->ulid])
