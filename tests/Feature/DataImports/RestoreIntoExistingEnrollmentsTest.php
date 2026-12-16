@@ -634,6 +634,213 @@ class RestoreIntoExistingEnrollmentsTest extends TestCase
         ), $destination);
     }
 
+    /**
+     * Issue #214 — the case analogous to #189. A class or a student with the SAME identity
+     * (the same ulid in this organization) whose data changed after the export is still the
+     * same class or student: the current data stays, and what the account is missing comes
+     * back through it. A match only by business key (designation, code) is ambiguous: no
+     * automatic association, and what hangs from it is not restored.
+     */
+    private function changeClassAndStudentsAfterTheExport(): void
+    {
+        $this->inTenant(function (): void {
+            $this->class->forceFill(['label' => '7.º A Renomeada'])->save();
+            $student = $this->enrollments[0]->student;
+            $student->forceFill(['pseudonym_code' => 'NOVO-CODIGO'])->save();
+            $student->identity->forceFill(['display_name' => 'Aluno Um Renomeado'])->save();
+        });
+    }
+
+    /** @return array<string, mixed> */
+    private function currentClassAndStudentData(): array
+    {
+        return $this->inTenant(fn (): array => [
+            'label' => $this->class->fresh()->label,
+            'students' => Student::query()->with('identity')->orderBy('id')->get()
+                ->map(fn (Student $student): array => [$student->pseudonym_code, $student->identity?->display_name])->all(),
+        ]);
+    }
+
+    #[Test]
+    public function the_history_of_a_class_and_a_student_changed_after_the_export_comes_back_without_touching_their_data(): void
+    {
+        $file = $this->backupUpload();
+        $before = $this->tableCounts();
+        $enrollmentIds = collect($this->enrollments)->map->id->all();
+
+        $this->changeClassAndStudentsAfterTheExport();
+        $current = $this->currentClassAndStudentData();
+        $this->deleteWhatHangsFromEnrollments();
+        $this->inTenant(function (): void {
+            DB::table('item_domain_allocations')->delete();
+            DB::table('instrument_items')->delete();
+            Instrument::withTrashed()->forceDelete();
+        });
+
+        $import = $this->uploadInto($this->organization, $this->teacher, $file);
+        $plan = $this->planFor($import, $this->teacher, $this->organization);
+
+        $classRow = collect($plan['rows']['classes'])->sole();
+        $this->assertSame(['conflict', true, true], [$classRow['classification'], $classRow['history_anchor'], $classRow['changed']]);
+        $this->assertSame($this->class->id, $classRow['existing_id']);
+        $this->assertStringContainsString('(a designação)', $classRow['reason']);
+        $this->assertStringContainsString('Mantêm-se os dados atuais da turma', $classRow['reason']);
+
+        $studentRow = collect($plan['rows']['students'])->firstWhere('history_anchor', true);
+        $this->assertNotNull($studentRow);
+        $this->assertStringContainsString('(o código, o nome)', $studentRow['reason']);
+        // Shown by its code only: neither the account's current name nor the file's.
+        $this->assertArrayNotHasKey('label', $studentRow);
+        $this->assertStringNotContainsString('Aluno Um', (string) json_encode($plan['rows']['students'], JSON_UNESCAPED_UNICODE));
+        $this->assertSame(1, collect($plan['rows']['students'])->where('classification', 'existing')->count());
+
+        $this->assertTrue($plan['can_confirm']);
+        $this->assertSame(1, collect($plan['rows']['instruments'])->where('classification', 'new')->where('history_recovery', true)->count());
+        $this->assertSame(4, collect($plan['rows']['student_item_scores'])->where('history_recovery', true)->count());
+        $this->assertTrue(collect($plan['rows']['interventions'])->firstWhere('classification', 'new')['history_recovery']);
+
+        $done = $this->confirm($this->organization, $this->teacher, $import);
+
+        $this->assertSame($before, $this->tableCounts(), 'O histórico volta; nada se duplica.');
+        $this->assertSame($current, $this->currentClassAndStudentData(), 'Os dados atuais da turma e dos alunos não mudam.');
+        $this->assertSame(0, $done->summary['classes']['created']);
+        $this->assertSame(0, $done->summary['students']['created']);
+        $this->assertSame(0, $done->summary['enrollments']['created']);
+        $this->assertSame(1, $done->summary['history_reference_classes']);
+        $this->assertSame(1, $done->summary['history_reference_students']);
+        $this->assertSame(0, $done->summary['history_reference_enrollments']);
+        $this->assertSame(4, $done->summary['student_item_scores_created']);
+        $this->assertSame(1, $done->summary['classifications_created']);
+        $this->assertSame(1, $done->summary['interventions_created']);
+        $this->assertSame(1, $done->summary['evidence_records_created']);
+        $this->assertSame(2, $done->summary['reports_created']);
+        $this->assertSame(
+            collect($plan['rows'])->flatten(1)->filter(fn ($row): bool => is_array($row) && ($row['classification'] ?? null) === 'new' && ($row['history_recovery'] ?? false) === true)->count(),
+            $done->summary['history_records_recovered'],
+        );
+
+        $this->inTenant(function () use ($enrollmentIds): void {
+            [$first, $second] = $enrollmentIds;
+
+            $this->assertSame($this->class->id, Instrument::sole()->class_id);
+            $this->assertSame($first, Intervention::sole()->enrollment_id);
+            $this->assertSame($first, Classification::sole()->enrollment_id);
+            $this->assertSame($second, SelfAssessment::sole()->enrollment_id);
+            $this->assertSame([$first => 2, $second => 2], StudentItemScore::query()->selectRaw('enrollment_id, count(*) as total')->groupBy('enrollment_id')->pluck('total', 'enrollment_id')->all());
+            $this->assertSame($this->teacher->id, EvidenceRecord::sole()->created_by);
+        });
+
+        $event = AuditEvent::withoutGlobalScope('organization')->where('event', 'data_import.completed')->latest('id')->firstOrFail();
+        $this->assertSame(1, $event->properties['history_reference_classes']);
+        $this->assertSame(1, $event->properties['history_reference_students']);
+
+        // A second time: nothing new, nothing duplicated, the current data still stands.
+        $again = $this->planFor($this->uploadInto($this->organization, $this->teacher, $file), $this->teacher, $this->organization);
+        $this->assertSame(0, collect($again['counts'])->sum('new'));
+        $this->assertFalse($again['can_confirm']);
+        $this->assertSame($before, $this->tableCounts());
+        $this->assertSame($current, $this->currentClassAndStudentData());
+    }
+
+    #[Test]
+    public function a_missing_enrollment_of_a_changed_student_comes_back_once_and_the_student_is_not_duplicated(): void
+    {
+        $file = $this->backupUpload();
+        $this->changeClassAndStudentsAfterTheExport();
+        $current = $this->currentClassAndStudentData();
+        $this->inTenant(function (): void {
+            DB::table('student_item_scores')->where('enrollment_id', $this->enrollments[0]->id)->delete();
+            DB::table('classifications')->delete();
+            DB::table('intervention_reviews')->delete();
+            DB::table('intervention_enrollment')->delete();
+            Intervention::withTrashed()->forceDelete();
+            EvidenceRecord::withTrashed()->forceDelete();
+            DB::table('enrollments')->where('id', $this->enrollments[0]->id)->delete();
+        });
+
+        $import = $this->uploadInto($this->organization, $this->teacher, $file);
+        $plan = $this->planFor($import, $this->teacher, $this->organization);
+
+        $newEnrollment = collect($plan['rows']['enrollments'])->firstWhere('classification', 'new');
+        $this->assertNotNull($newEnrollment);
+        $this->assertTrue($newEnrollment['history_recovery']);
+
+        $done = $this->confirm($this->organization, $this->teacher, $import);
+
+        $this->assertSame(1, $done->summary['enrollments']['created']);
+        $this->assertSame(0, $done->summary['students']['created']);
+        $this->assertSame($current, $this->currentClassAndStudentData());
+        $this->inTenant(function (): void {
+            $student = $this->enrollments[0]->student()->firstOrFail();
+            $this->assertSame(2, Student::count());
+            $this->assertSame(1, Enrollment::where('student_id', $student->id)->where('class_id', $this->class->id)->count());
+            $this->assertSame(2, StudentItemScore::whereIn('enrollment_id', Enrollment::where('student_id', $student->id)->pluck('id'))->count());
+        });
+    }
+
+    #[Test]
+    public function a_class_or_a_student_that_only_shares_a_designation_or_a_code_is_never_associated(): void
+    {
+        // Other ulids, the same designation and the same codes: possibly other entities.
+        $file = $this->rewriteBackup($this->backupUpload(), function (array $json): array {
+            $map = [];
+
+            foreach (['classes', 'students', 'enrollments'] as $domain) {
+                foreach ($json[$domain] as $index => $row) {
+                    $map[$row['ulid']] = (string) Str::ulid();
+                    $json[$domain][$index]['ulid'] = $map[$row['ulid']];
+                }
+            }
+
+            return json_decode(strtr((string) json_encode($json), $map), true);
+        });
+        $before = $this->tableCounts();
+        $this->deleteWhatHangsFromEnrollments();
+        $afterDelete = $this->tableCounts();
+
+        $import = $this->uploadInto($this->organization, $this->teacher, $file);
+        $plan = $this->planFor($import, $this->teacher, $this->organization);
+
+        $classRow = collect($plan['rows']['classes'])->sole();
+        $this->assertSame('conflict', $classRow['classification']);
+        $this->assertArrayNotHasKey('history_anchor', $classRow);
+        $this->assertArrayNotHasKey('existing_id', $classRow);
+        $this->assertStringContainsString('Não é associada automaticamente', $classRow['reason']);
+
+        foreach ($plan['rows']['students'] as $row) {
+            $this->assertSame('conflict', $row['classification']);
+            $this->assertArrayNotHasKey('history_anchor', $row);
+            $this->assertStringContainsString('Não é associado automaticamente', $row['reason']);
+        }
+
+        $this->assertSame(0, collect($plan['rows'])->flatten(1)->filter(fn ($row): bool => is_array($row) && ($row['history_recovery'] ?? false) === true)->count());
+        $this->assertSame(0, collect($plan['rows']['enrollments'])->where('classification', 'new')->count());
+        $this->assertSame(0, collect($plan['rows']['student_item_scores'] ?? [])->where('classification', 'new')->count());
+
+        if ($plan['can_confirm']) {
+            $this->confirm($this->organization, $this->teacher, $import);
+        }
+
+        $after = $this->tableCounts();
+        $this->assertSame([$before['classes'], $before['students'], $before['enrollments']], [$after['classes'], $after['students'], $after['enrollments']], 'Nenhuma turma, aluno ou inscrição duplicados.');
+        $this->assertSame($afterDelete['scores'], $after['scores']);
+    }
+
+    #[Test]
+    public function a_student_identity_erased_in_the_account_never_reappears_in_the_preview_through_the_backup(): void
+    {
+        $file = $this->backupUpload();
+        $this->changeEnrollmentStates([['status' => EnrollmentStatus::Left, 'left_on' => '2026-02-01']]);
+        $this->inTenant(fn () => StudentIdentity::query()->where('student_id', $this->enrollments[0]->student_id)->delete());
+
+        $plan = $this->planFor($this->uploadInto($this->organization, $this->teacher, $file), $this->teacher, $this->organization);
+
+        $anchor = collect($plan['rows']['enrollments'])->firstWhere('history_anchor', true);
+        $this->assertSame('7.º A Existente', $anchor['label']);
+        $this->assertStringNotContainsString('Aluno Um', (string) json_encode($plan['rows'], JSON_UNESCAPED_UNICODE));
+        $this->inTenant(fn () => $this->assertSame(0, StudentIdentity::query()->where('student_id', $this->enrollments[0]->student_id)->count()));
+    }
+
     #[Test]
     public function resolve_required_id_returns_null_only_for_no_reference_and_throws_for_a_missing_one(): void
     {

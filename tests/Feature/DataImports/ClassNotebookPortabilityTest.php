@@ -913,8 +913,10 @@ class ClassNotebookPortabilityTest extends TestCase
         ['class' => $class, 'entries' => [$first, $second]] = $this->fixture();
         $file = $this->backupUpload($this->teacher, $organization);
 
-        // The class was renamed after the export: it is a `conflict` now, and
-        // the entries are gone, so nothing anchors them.
+        // The class was renamed after the export. Since issue #214 it is the same class
+        // (same identity): a `conflict` that keeps its current data and serves as the
+        // reference, so its own entries come back. An entry whose class is not in the
+        // backup at all still cannot be restored.
         $this->hardDeleteEntries($organization);
         $this->inTenant($organization, fn () => SchoolClass::whereKey($class->id)->update(['label' => '7.º Z renomeada']));
 
@@ -934,14 +936,20 @@ class ClassNotebookPortabilityTest extends TestCase
         $import = $this->uploadInto($mutated, $this->teacher, $organization);
         $plan = $this->planFor($import, $this->teacher, $organization);
 
-        $this->assertSame('conflict', collect($plan['rows']['classes'])->firstWhere('ulid', $class->ulid)['classification']);
+        $classRow = collect($plan['rows']['classes'])->firstWhere('ulid', $class->ulid);
+        $this->assertSame(['conflict', true], [$classRow['classification'], $classRow['history_anchor']]);
 
-        foreach ($plan['rows']['class_notebook_entries'] as $row) {
-            $this->assertSame('invalid', $row['classification']);
-            $this->assertSame(self::REASON_CLASS, $row['reason']);
+        $orphan = collect($plan['rows']['class_notebook_entries'])->firstWhere('ulid', $second->ulid);
+        $this->assertSame('invalid', $orphan['classification']);
+        $this->assertSame(self::REASON_CLASS, $orphan['reason']);
+        $this->assertSame(1, $plan['counts']['class_notebook_entries']['invalid']);
+
+        foreach (collect($plan['rows']['class_notebook_entries'])->reject(fn (array $row): bool => $row['ulid'] === $second->ulid) as $row) {
+            $this->assertSame('new', $row['classification']);
+            $this->assertTrue($row['history_recovery']);
         }
-        $this->assertSame(3, $plan['counts']['class_notebook_entries']['invalid']);
         $this->assertSame(0, $this->entryCount($organization));
+        $this->inTenant($organization, fn () => $this->assertSame('7.º Z renomeada', SchoolClass::whereKey($class->id)->value('label')));
     }
 
     #[Test]

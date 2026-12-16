@@ -388,8 +388,18 @@ const summaryGroups: {
         ],
     },
     {
-        title: 'Histórico de alunos cuja inscrição mudou de estado',
+        title: 'Histórico recuperado sem alterar os dados atuais',
         items: [
+            {
+                key: 'history_reference_classes',
+                label: 'Turmas que mantiveram os dados atuais',
+                unit: 'sem alteração',
+            },
+            {
+                key: 'history_reference_students',
+                label: 'Alunos que mantiveram os dados atuais',
+                unit: 'sem alteração',
+            },
             {
                 key: 'history_reference_enrollments',
                 label: 'Inscrições que mantiveram o estado atual',
@@ -559,8 +569,9 @@ const allIssueRows = computed<{ domain: string; row: PlanRow }[]>(() => {
         rows
             .filter(
                 (row) =>
-                    // An enrolment that only changed state is not a point to
-                    // review: it has its own section, said in its own terms.
+                    // An enrolment that only changed state, or a class or a
+                    // student whose data changed (same identity), is not a
+                    // point to review: it has its own section.
                     row.history_anchor !== true &&
                     (row.classification === 'conflict' ||
                         row.classification === 'invalid' ||
@@ -571,15 +582,26 @@ const allIssueRows = computed<{ domain: string; row: PlanRow }[]>(() => {
 });
 
 /**
- * Issue #189 — two different things, shown apart: the enrolments whose state
- * changed since the export (the state stays), and the history that comes
- * back through them (new rows, by kind).
+ * Issues #189 and #214 — two different things, shown apart: what changed since
+ * the export and keeps its current data (enrolments keep their state; classes
+ * and students keep their designation, name and code), and the history that
+ * comes back through them (new rows, by kind).
  */
-const historyAnchors = computed<PlanRow[]>(() =>
-    (props.plan?.rows.enrollments ?? []).filter(
+function anchorsOf(domain: string): PlanRow[] {
+    return (props.plan?.rows[domain] ?? []).filter(
         (row) => row.history_anchor === true,
-    ),
-);
+    );
+}
+
+const historyAnchors = computed<PlanRow[]>(() => anchorsOf('enrollments'));
+const classAnchors = computed<PlanRow[]>(() => anchorsOf('classes'));
+const studentAnchors = computed<PlanRow[]>(() => anchorsOf('students'));
+
+const anchorRows = computed<{ kind: string | null; row: PlanRow }[]>(() => [
+    ...classAnchors.value.map((row) => ({ kind: 'Turma', row })),
+    ...studentAnchors.value.map((row) => ({ kind: 'Aluno', row })),
+    ...historyAnchors.value.map((row) => ({ kind: null, row })),
+]);
 
 const historyRecovered = computed<{ label: string; count: number }[]>(() => {
     if (props.plan === null) {
@@ -1274,24 +1296,49 @@ const needingReassignment = computed(() => {
                 </div>
             </div>
 
-            <!-- Inscrições cujo estado mudou desde a exportação: o estado fica,
-                 o histórico em falta volta. Duas coisas, ditas em separado. -->
+            <!-- Turmas, alunos e inscrições que mudaram desde a exportação (#189, #214):
+                 os dados atuais ficam, o histórico em falta volta. Duas coisas, ditas em separado. -->
             <div
-                v-if="historyAnchors.length > 0"
+                v-if="anchorRows.length > 0"
                 class="space-y-3 rounded-lg border border-border p-4 text-sm"
                 data-test="history-recovery"
             >
                 <h2 class="font-medium">
-                    Alunos cuja inscrição mudou de estado depois da exportação
+                    {{
+                        classAnchors.length + studentAnchors.length > 0
+                            ? 'Turmas, alunos ou inscrições que mudaram depois da exportação'
+                            : 'Alunos cuja inscrição mudou de estado depois da exportação'
+                    }}
                 </h2>
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div class="space-y-1.5" data-test="history-state">
                         <h3
                             class="text-xs font-semibold tracking-wider text-muted-foreground uppercase"
                         >
-                            Estado da inscrição — não é alterado
+                            O que existe hoje na conta — não é alterado
                         </h3>
-                        <p class="text-muted-foreground">
+                        <p
+                            v-if="classAnchors.length > 0"
+                            class="text-muted-foreground"
+                            data-test="history-state-classes"
+                        >
+                            Turmas que mantêm os dados que têm hoje na conta:
+                            {{ classAnchors.length }}. Nenhuma turma é renomeada
+                            nem muda de estado.
+                        </p>
+                        <p
+                            v-if="studentAnchors.length > 0"
+                            class="text-muted-foreground"
+                            data-test="history-state-students"
+                        >
+                            Alunos que mantêm os dados que têm hoje na conta:
+                            {{ studentAnchors.length }}. Nenhum nome nem código
+                            é alterado, e nenhum aluno é duplicado.
+                        </p>
+                        <p
+                            v-if="historyAnchors.length > 0"
+                            class="text-muted-foreground"
+                        >
                             Inscrições que mantêm o estado que têm hoje na
                             conta: {{ historyAnchors.length }}. Nenhum aluno é
                             reinscrito nem reativado por este restauro.
@@ -1318,28 +1365,31 @@ const needingReassignment = computed(() => {
                             </li>
                         </ul>
                         <p v-else class="text-muted-foreground">
-                            Não falta nada na conta: o histórico destes alunos
-                            já lá está.
+                            Não falta nada na conta: este histórico já lá está.
                         </p>
                     </div>
                 </div>
                 <ul class="space-y-1 border-t border-border pt-3">
                     <li
-                        v-for="(row, index) in historyAnchors.slice(0, 20)"
-                        :key="row.ulid ?? index"
+                        v-for="(entry, index) in anchorRows.slice(0, 20)"
+                        :key="entry.row.ulid ?? index"
                         data-test="history-anchor-row"
                     >
-                        <strong>{{ rowLabel(row) }}</strong>
+                        <span
+                            v-if="entry.kind !== null"
+                            class="text-muted-foreground"
+                            >{{ `${entry.kind} ` }}</span
+                        ><strong>{{ rowLabel(entry.row) }}</strong>
                         <span class="text-muted-foreground">
-                            — {{ row.reason }}</span
+                            — {{ entry.row.reason }}</span
                         >
                     </li>
                 </ul>
                 <p
-                    v-if="historyAnchors.length > 20"
+                    v-if="anchorRows.length > 20"
                     class="text-xs text-muted-foreground"
                 >
-                    E mais {{ historyAnchors.length - 20 }} inscrição(ões).
+                    E mais {{ anchorRows.length - 20 }}.
                 </p>
                 <p class="text-xs text-muted-foreground">
                     Recuperar o histórico não permite, por si, lançar novas

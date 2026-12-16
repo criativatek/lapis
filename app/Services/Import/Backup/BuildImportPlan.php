@@ -152,10 +152,17 @@ class BuildImportPlan
         );
 
         $classRows = $this->classifyClasses($classesIn, $destination, $actor, $academicYears['byLabel'], $subjects['byName'], $structure['profileVersionsByUlid']);
-        $classesByUlid = collect($classRows)->keyBy('ulid');
-
         $studentRows = $this->classifyStudents($studentsIn, $destination);
-        $studentsByUlid = collect($studentRows)->keyBy('ulid');
+
+        // Issue #214 (o caso análogo ao da #189). Uma turma ou um aluno com a MESMA identidade
+        // técnica (o mesmo ulid nesta organização) cujos dados mudaram desde a exportação continua
+        // a ser a mesma turma ou o mesmo aluno. A linha continua `conflict` (ficam os dados atuais,
+        // nada é renomeado nem reativado), mas o que dela depende resolve-se contra ela como contra
+        // qualquer turma ou aluno que já existe: o que falta na conta volta, sem duplicados. Uma
+        // correspondência só pela chave de negócio (designação, código) é ambígua e não leva âncora.
+        // Só os dependentes veem esta vista; `rows['classes']`/`rows['students']` guardam a real.
+        $classesByUlid = collect($classRows)->keyBy('ulid')->map($this->asExisting(...));
+        $studentsByUlid = collect($studentRows)->keyBy('ulid')->map($this->asExisting(...));
 
         $enrollmentRows = $this->classifyEnrollments($enrollmentsIn, $destination, $classesByUlid, $studentsByUlid, $studentsIn);
 
@@ -175,8 +182,7 @@ class BuildImportPlan
         // everything that hangs from it resolves against it as against any enrolment that is
         // already there: the history comes back, the state does not move. Only the
         // collaborators see this view; `rows['enrollments']` keeps the real classification.
-        $enrollmentsByUlid = collect($enrollmentRows)->keyBy('ulid')
-            ->map(fn (array $row): array => ($row['history_anchor'] ?? false) === true ? ['classification' => 'existing'] + $row : $row);
+        $enrollmentsByUlid = collect($enrollmentRows)->keyBy('ulid')->map($this->asExisting(...));
 
         // Schema v14 — needs only the classes, and decides its own author
         // gate before looking at anything in the destination.
@@ -426,7 +432,7 @@ class BuildImportPlan
             $recordFollowups['rows'],
         );
 
-        $rows = $this->markHistoryRecovered($this->markRecoveredAndChanged($rows));
+        $rows = $this->markHistoryRecovered($this->markRecoveredAndChanged($rows), $enrollmentsIn);
 
         // Computed BEFORE the validation issues join the rows: the executor never
         // gets them, and the two plans must hash the same thing.
@@ -518,84 +524,106 @@ class BuildImportPlan
     }
 
     /**
-     * Issue #189. The rows that will be written ONLY because an enrolment whose state
-     * changed since the export served as their reference are marked, so the preview can
-     * say «histórico recuperado» apart from «estado da inscrição» — two different things
-     * (product-direction §4.2.4). A mark, never a classification: the row is `new` like
-     * any other, and the fingerprint does not read it.
+     * Issues #189 and #214. The rows that will be written ONLY because an enrolment whose
+     * state changed, or a class or a student whose data changed, served as their reference
+     * are marked, so the preview can say «histórico recuperado» apart from «dados atuais» —
+     * two different things (product-direction §4.2.4). A mark, never a classification: the
+     * row is `new` like any other, and the fingerprint does not read it.
+     *
+     * The references spread down the graph: an enrolment of an anchored class or student is
+     * a reference too (even one that already exists), and a `new` row that hangs from a
+     * marked row is marked as well — it is `new` only because its parent is, so the count
+     * would otherwise stop at the parents and understate what came back. A row points at its
+     * parents by the `*_ulid` / `*_ulids` fields it carries.
      *
      * @param  array<string, array<int, array<string, mixed>>>  $rows
+     * @param  array<int, array<string, mixed>>  $enrollmentsIn  the file's enrolments: an existing one carries no class or student of its own in the plan
      * @return array<string, array<int, array<string, mixed>>>
      */
-    private function markHistoryRecovered(array $rows): array
+    private function markHistoryRecovered(array $rows, array $enrollmentsIn = []): array
     {
-        $anchors = [];
+        $references = [];
 
-        foreach ($rows['enrollments'] ?? [] as $row) {
-            if (($row['history_anchor'] ?? false) === true) {
-                $anchors[(string) $row['ulid']] = true;
+        foreach (['classes', 'students', 'enrollments'] as $domain) {
+            foreach ($rows[$domain] ?? [] as $row) {
+                if (($row['history_anchor'] ?? false) === true && is_string($row['ulid'] ?? null)) {
+                    $references[$row['ulid']] = true;
+                }
             }
         }
 
-        if ($anchors === []) {
+        if ($references === []) {
             return $rows;
         }
 
-        foreach ($rows as $domain => $domainRows) {
-            foreach ($domainRows as $index => $row) {
-                if (($row['classification'] ?? null) !== 'new') {
-                    continue;
-                }
+        foreach ($enrollmentsIn as $enrollment) {
+            if (is_string($enrollment['ulid'] ?? null)
+                && (isset($references[(string) ($enrollment['class_ulid'] ?? '')]) || isset($references[(string) ($enrollment['student_ulid'] ?? '')]))) {
+                $references[$enrollment['ulid']] = true;
+            }
+        }
 
-                $references = array_merge(
-                    is_string($row['enrollment_ulid'] ?? null) ? [$row['enrollment_ulid']] : [],
-                    is_array($row['participant_enrollment_ulids'] ?? null) ? $row['participant_enrollment_ulids'] : [],
-                );
+        do {
+            $grew = false;
 
-                foreach ($references as $reference) {
-                    if (isset($anchors[$reference])) {
+            foreach ($rows as $domain => $domainRows) {
+                foreach ($domainRows as $index => $row) {
+                    if (($row['classification'] ?? null) !== 'new' || ($row['history_recovery'] ?? false) === true) {
+                        continue;
+                    }
+
+                    if ($this->pointsAtAny($row, $references)) {
                         $rows[$domain][$index]['history_recovery'] = true;
+                        $grew = true;
 
-                        break;
+                        if (is_string($row['ulid'] ?? null)) {
+                            $references[$row['ulid']] = true;
+                        }
+                    }
+                }
+            }
+        } while ($grew);
+
+        return $rows;
+    }
+
+    /**
+     * The view the dependents see of a row that carries `history_anchor` (issues #189 and
+     * #214): the same entity, so `existing`. The plan's own rows keep the real classification.
+     *
+     * @param  array<string, mixed>  $row
+     * @return array<string, mixed>
+     */
+    private function asExisting(array $row): array
+    {
+        return ($row['history_anchor'] ?? false) === true ? ['classification' => 'existing'] + $row : $row;
+    }
+
+    /**
+     * @param  array<string, mixed>  $row
+     * @param  array<string, true>  $references
+     */
+    private function pointsAtAny(array $row, array $references): bool
+    {
+        foreach ($row as $key => $value) {
+            if ($key === 'ulid') {
+                continue;
+            }
+
+            if (str_ends_with($key, '_ulid') && is_string($value) && isset($references[$value])) {
+                return true;
+            }
+
+            if (str_ends_with($key, '_ulids') && is_array($value)) {
+                foreach ($value as $item) {
+                    if (is_string($item) && isset($references[$item])) {
+                        return true;
                     }
                 }
             }
         }
 
-        // A child row has no enrolment of its own: it hangs from a parent that
-        // does. It is `new` only because that parent is `new`, so when the
-        // parent is history recovery the child is too — otherwise the count
-        // would stop at the parents and understate what came back. Only the
-        // domains whose parent can itself carry `history_recovery`.
-        $childrenOf = [
-            'intervention_reviews' => ['intervention_ulid', 'interventions'],
-            'self_assessment_responses' => ['self_assessment_ulid', 'self_assessments'],
-            'record_followup_confirmations' => ['case_ulid', 'record_followup_cases'],
-        ];
-
-        foreach ($childrenOf as $childDomain => [$parentKey, $parentDomain]) {
-            $recoveredParents = [];
-
-            foreach ($rows[$parentDomain] ?? [] as $parent) {
-                if (($parent['history_recovery'] ?? false) === true && is_string($parent['ulid'] ?? null)) {
-                    $recoveredParents[$parent['ulid']] = true;
-                }
-            }
-
-            if ($recoveredParents === []) {
-                continue;
-            }
-
-            foreach ($rows[$childDomain] ?? [] as $index => $child) {
-                if (($child['classification'] ?? null) === 'new'
-                    && is_string($child[$parentKey] ?? null)
-                    && isset($recoveredParents[$child[$parentKey]])) {
-                    $rows[$childDomain][$index]['history_recovery'] = true;
-                }
-            }
-        }
-
-        return $rows;
+        return false;
     }
 
     /**
@@ -821,14 +849,26 @@ class BuildImportPlan
             $profileVersion = $profileVersionUlid !== null ? $profileVersionsByUlid->get($profileVersionUlid) : null;
 
             if ($existing !== null) {
-                $diverges = $existing->label !== $row['label'] || $existing->status->value !== $row['status']
-                    || $existing->is_support_class !== ($row['is_support_class'] ?? false);
+                $changed = array_keys(array_filter([
+                    $this->t('a designação') => $existing->label !== $row['label'],
+                    $this->t('o estado') => $existing->status->value !== $row['status'],
+                    $this->t('a indicação de turma de apoio') => $existing->is_support_class !== ($row['is_support_class'] ?? false),
+                ]));
 
+                if ($changed === []) {
+                    return ['ulid' => $row['ulid'], 'label' => $row['label'], 'classification' => 'existing', 'reason' => null, 'existing_id' => $existing->getKey()];
+                }
+
+                // Issue #214: a mesma turma (o mesmo ulid nesta organização), alterada depois da
+                // exportação. Ficam os dados atuais; serve de referência para o que faltar.
                 return [
                     'ulid' => $row['ulid'],
                     'label' => $row['label'],
-                    'classification' => $diverges ? 'conflict' : 'existing',
-                    'reason' => $diverges ? $this->t('Já existe uma turma com esta identidade, mas os dados diferem.') : null,
+                    'classification' => 'conflict',
+                    'history_anchor' => true,
+                    'reason' => $this->t('Esta turma mudou desde a exportação (:fields). Mantêm-se os dados atuais da turma. Só é recuperada a informação que faltar na conta.', [
+                        'fields' => implode(', ', $changed),
+                    ]),
                     'existing_id' => $existing->getKey(),
                 ];
             }
@@ -872,11 +912,12 @@ class BuildImportPlan
                     ];
                 }
 
+                // Só a chave de negócio coincide: pode ser outra turma. Ambíguo — não se associa.
                 return [
                     'ulid' => $row['ulid'],
                     'label' => $row['label'],
                     'classification' => 'conflict',
-                    'reason' => $this->t('Já existe uma turma com esta identidade, mas os dados diferem.'),
+                    'reason' => $this->t('Já existe nesta conta outra turma com o mesmo ano letivo, disciplina e designação. Não é associada automaticamente: o que dela depende neste backup não é restaurado.'),
                 ];
             }
 
@@ -938,14 +979,27 @@ class BuildImportPlan
             }
 
             if ($existing !== null) {
-                $diverges = $existing->pseudonym_code !== $row['pseudonym_code']
-                    || $existing->identity?->display_name !== $row['display_name'];
+                $changed = array_keys(array_filter([
+                    $this->t('o código') => $existing->pseudonym_code !== $row['pseudonym_code'],
+                    $this->t('o nome') => $existing->identity?->display_name !== $row['display_name'],
+                ]));
 
+                if ($changed === []) {
+                    return ['ulid' => $row['ulid'], 'pseudonym_code' => $row['pseudonym_code'], 'classification' => 'existing', 'reason' => null, 'existing_id' => $existing->getKey()];
+                }
+
+                // Issue #214: o mesmo aluno (o mesmo ulid nesta organização), alterado depois da
+                // exportação. Ficam os dados atuais. A linha identifica-se só pelo código: nem o
+                // nome atual nem o do ficheiro — uma identidade apagada na conta não reaparece na
+                // pré-visualização por via do backup.
                 return [
                     'ulid' => $row['ulid'],
                     'pseudonym_code' => $row['pseudonym_code'],
-                    'classification' => $diverges ? 'conflict' : 'existing',
-                    'reason' => $diverges ? $this->t('Já existe um aluno com esta identidade, mas os dados diferem.') : null,
+                    'classification' => 'conflict',
+                    'history_anchor' => true,
+                    'reason' => $this->t('Os dados deste aluno mudaram desde a exportação (:fields). Mantêm-se os dados atuais do aluno. Só é recuperada a informação que faltar na conta.', [
+                        'fields' => implode(', ', $changed),
+                    ]),
                     'existing_id' => $existing->getKey(),
                 ];
             }
@@ -965,11 +1019,12 @@ class BuildImportPlan
                     ];
                 }
 
+                // Só o código coincide: pode ser outro aluno. Ambíguo — não se associa.
                 return [
                     'ulid' => $row['ulid'],
                     'pseudonym_code' => $row['pseudonym_code'],
                     'classification' => 'conflict',
-                    'reason' => $this->t('Já existe um aluno com esta identidade, mas os dados diferem.'),
+                    'reason' => $this->t('Já existe nesta conta outro aluno com o mesmo código. Não é associado automaticamente: o que dele depende neste backup não é restaurado.'),
                 ];
             }
 
@@ -1001,7 +1056,10 @@ class BuildImportPlan
         // it the same enrolment is its identity, and what a restore may never do is move it.
         $stateChanged = function (array $row, Enrollment $current) use ($classesByUlid, $studentNames): array {
             $fromBackup = EnrollmentStatus::tryFrom((string) $row['status']);
-            $label = collect([$studentNames->get($row['student_ulid'] ?? ''), $classesByUlid->get($row['class_ulid'] ?? '')['label'] ?? null])
+            // The file's name, and only while the account still holds an identity for that
+            // student: an identity erased in the account never reappears through the backup.
+            $name = $current->student()->whereHas('identity')->exists() ? $studentNames->get($row['student_ulid'] ?? '') : null;
+            $label = collect([$name, $classesByUlid->get($row['class_ulid'] ?? '')['label'] ?? null])
                 ->filter(fn (mixed $part): bool => is_string($part) && $part !== '')->implode(' — ');
 
             return array_filter([

@@ -176,8 +176,9 @@ organização de origem é atualizada, apagada ou reutilizada como destino.
 
 Uma linha cujo `ulid` já existe no destino, mas cujos dados divergem (rótulo
 de turma diferente, código de aluno diferente, estado de inscrição
-diferente), é classificada `conflict`. (Uma inscrição que só difere no estado
-tem regra própria, descrita abaixo.) A pré-visualização mostra-a; a
+diferente), é classificada `conflict`. (Uma inscrição que só difere no estado,
+e uma turma ou um aluno com a mesma identidade e dados alterados, têm regra
+própria, descrita abaixo.) A pré-visualização mostra-a; a
 confirmação **nunca a escreve** — nem substitui o registo existente, nem
 cria um duplicado. As únicas ações possíveis sobre um conflito, hoje, são
 ignorá-lo (não confirmar essa linha) ou cancelar a importação inteira. Não
@@ -225,8 +226,52 @@ O resumo da importação e o evento de auditoria `data_import.completed` levam
 duas contagens — `history_reference_enrollments` e `history_records_recovered`
 — e nunca que alunos nem que registos.
 
-Uma **turma** ou um **aluno** cujos dados diferem continuam a ser um conflito
-que retém o que deles depende: essa regra não foi alterada.
+### Turma ou aluno cujos dados mudaram desde a exportação (issue #214)
+
+É o caso análogo ao da inscrição, com a mesma arquitetura. O que decide é a
+**identidade**, e só a identidade técnica é inequívoca:
+
+- **Mesma identidade, dados alterados.** Considera-se a mesma turma ou o mesmo aluno
+  quando o `ulid` do backup já existe **nesta organização**. Isto inclui uma
+  turma que mudou de designação, que foi reativada ou que mudou a indicação de
+  turma de apoio, e um aluno que mudou de código ou de nome.
+  - A linha continua `conflict` (conta em «Alterados»: ficam os dados atuais),
+    leva `history_anchor` e serve de referência ao que dela depende.
+  - Nenhuma turma é renomeada nem muda de estado.
+  - Nenhum aluno muda de nome ou de código, e nenhum é duplicado.
+  - O que falta na conta volta como `new`, com `history_recovery`: inscrições,
+    elementos de avaliação, pontuações, classificações, registos, medidas,
+    relatórios, diário, horário e o resto.
+  - O que já lá está fica como está.
+- **Identidade ambígua.** Quando só coincide a chave de negócio (outra turma com
+  o mesmo ano letivo, disciplina e designação; outro aluno com o mesmo código), a
+  linha continua `conflict`, **sem** `history_anchor` e sem associação automática.
+  O que dela depende no backup não é restaurado e aparece em «Pontos a rever».
+  - O motivo diz-o: «Não é associada (associado) automaticamente».
+  - O mesmo vale quando o `ulid` do backup existe noutra organização e a chave
+    de negócio coincide, mas os dados diferem.
+- **A pré-visualização** mostra estas turmas e alunos na mesma secção das
+  inscrições da #189, em duas colunas:
+  - «O que existe hoje na conta — não é alterado»;
+  - «Histórico — é recuperado o que falta», com a contagem por tipo.
+
+  O motivo diz o que mudou (a designação, o estado, o código, o nome), mas não
+  mostra os valores. Um aluno aparece só pelo código: nem o nome atual nem o do
+  ficheiro, para que uma identidade apagada na conta não reapareça por via do
+  backup. Estas linhas deixam de aparecer em «Pontos a rever».
+- **O resumo e o evento `data_import.completed`** levam
+  `history_reference_classes` e `history_reference_students`, ao lado de
+  `history_reference_enrollments` e `history_records_recovered`. São só
+  contagens.
+- **Continuam a aplicar-se as regras de sempre:**
+  - uma turma arquivada, ou em que quem importa só observa ou não leciona,
+    continua recusada antes de tudo isto;
+  - a autoria é a do backup;
+  - o que é só do autor só é reposto ao autor;
+  - o que o destino eliminou continua a depender de recuperação expressa.
+- **Unificação de alunos.** Um aluno que foi unido a outro depois da exportação
+  é encontrado pelo registo que ficou e é tratado como existente, como antes.
+  Esta regra não muda.
 
 Uma segunda origem de "existente" independente do `ulid`: um aluno com o
 mesmo `pseudonym_code`, ou uma turma com a mesma combinação
