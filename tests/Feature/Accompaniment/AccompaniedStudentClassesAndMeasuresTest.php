@@ -71,16 +71,33 @@ class AccompaniedStudentClassesAndMeasuresTest extends TestCase
     }
 
     #[Test]
-    public function class_measures_list_only_the_classes_the_viewer_may_read_with_their_origin(): void
+    public function class_measures_keep_every_class_with_the_link_only_where_the_viewer_may_open_it(): void
     {
         $this->actAs($this->professional, $this->school)->get("/acompanhamento/alunos/{$this->student->ulid}")
             ->assertOk()
-            ->assertInertia(fn (Assert $page) => $page
-                ->has('classMeasures', 1)
-                ->where('classMeasures.0.anchor', 'class')
-                ->where('classMeasures.0.class_ulid', $this->readableClass->ulid)
-                ->where('classMeasures.0.class_label', '7.º B')
-                ->has('classMeasures.0.subject'));
+            ->assertInertia(function (Assert $page): void {
+                $rows = collect($page->toArray()['props']['classMeasures'])->keyBy('class_ulid');
+
+                $this->assertEqualsCanonicalizing([$this->colleagueClass->ulid, $this->readableClass->ulid], $rows->keys()->all());
+                $this->assertFalse($rows[$this->colleagueClass->ulid]['can_open'], 'Turma de colega: visível, sem ligação.');
+                $this->assertSame('7.º A', $rows[$this->colleagueClass->ulid]['class_label']);
+                $this->assertNotEmpty($rows[$this->colleagueClass->ulid]['measures']);
+                $this->assertArrayNotHasKey('detail', $rows[$this->colleagueClass->ulid], 'O pormenor só é de quem leciona a turma.');
+                $this->assertTrue($rows[$this->readableClass->ulid]['can_open']);
+                $this->assertArrayHasKey('detail', $rows[$this->readableClass->ulid]);
+            });
+    }
+
+    #[Test]
+    public function without_the_classes_module_nothing_is_offered_to_enrol_in(): void
+    {
+        $this->overrideModule($this->school, 'classes', false);
+
+        $this->actAs($this->professional, $this->school)->get("/acompanhamento/alunos/{$this->student->ulid}")
+            ->assertOk()
+            ->assertInertia(function (Assert $page): void {
+                $this->assertSame([], $page->toArray()['props']['enrollableClasses']);
+            });
     }
 
     #[Test]

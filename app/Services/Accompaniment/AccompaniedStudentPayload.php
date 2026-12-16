@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\Interventions\AssessmentAdaptations;
 use App\Services\StudentEnrollmentService;
 use App\Support\Accompaniment\StudentAccess;
+use App\Support\Entitlements\Entitlements;
 use Illuminate\Support\Collection;
 
 /**
@@ -62,7 +63,7 @@ class AccompaniedStudentPayload
             'classes' => $enrollments->map(fn (Enrollment $enrollment): array => $this->classRow($enrollment, $taught))->values()->all(),
             'measures' => $measures,
             // «Medidas registadas nas turmas» (0.277.0): só leitura, à parte das do acompanhamento, e
-            // só das turmas que quem lê pode ler (as que leciona, observador incluído).
+            // de todas as turmas do aluno, com a ligação à turma só para quem a pode abrir.
             'classMeasures' => $this->classMeasures($measures, $enrollments, $taught),
             // «Adicionar a uma turma»: as turmas onde quem lê pode inscrever alunos e onde este ainda não está.
             'enrollableClasses' => $this->enrollableClasses($student, $viewer),
@@ -82,8 +83,10 @@ class AccompaniedStudentPayload
     }
 
     /**
-     * As medidas ancoradas na TURMA, das turmas que quem lê pode ler. Cada linha leva a turma de
-     * origem (`class_ulid`, `class_label`, `subject`); nada se copia nem se escreve a partir daqui.
+     * As medidas ancoradas na TURMA, de todas as turmas do aluno, com o pormenor que a regra
+     * existente dá a cada leitor (o motivo e o objetivo só a quem leciona a turma da medida). Cada
+     * linha leva a turma de origem e `can_open`: a ligação à turma só se mostra a quem a pode abrir
+     * (quem a leciona, observador incluído). Nada se copia nem se escreve a partir daqui.
      *
      * @param  list<array<string, mixed>>  $measures
      * @param  Collection<int, Enrollment>  $enrollments
@@ -98,14 +101,19 @@ class AccompaniedStudentPayload
             ->unique()
             ->flip();
 
-        return array_values(array_filter(
-            $measures,
-            fn (array $row): bool => ($row['anchor'] ?? null) === 'class' && $readable->has($row['class_ulid'] ?? ''),
-        ));
+        $rows = [];
+
+        foreach ($measures as $row) {
+            if (($row['anchor'] ?? null) === 'class') {
+                $rows[] = $row + ['can_open' => $readable->has($row['class_ulid'] ?? '')];
+            }
+        }
+
+        return $rows;
     }
 
     /**
-     * As turmas onde quem lê pode inscrever alunos (`SchoolClassPolicy::manageRoster`: leciona sem ser
+     * Vazio sem acesso ao módulo de turmas. As turmas onde quem lê pode inscrever alunos (`SchoolClassPolicy::manageRoster`: leciona sem ser
      * observador e a turma não está arquivada), da organização atual, e onde o aluno não tem já uma
      * inscrição ativa. A data de entrada sugerida é a de «Adicionar aluno existente».
      *
@@ -113,6 +121,11 @@ class AccompaniedStudentPayload
      */
     private function enrollableClasses(Student $student, User $viewer): array
     {
+        // A mesma porta da rota `existing-students` (módulo de turmas): sem ela, nada a oferecer.
+        if (! app(Entitlements::class)->allows('classes')) {
+            return [];
+        }
+
         $service = app(StudentEnrollmentService::class);
 
         $rows = SchoolClass::query()

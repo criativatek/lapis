@@ -91,7 +91,7 @@ export type Props = {
     classes: ClassRow[];
     measures: MeasureRow[];
     /** «Medidas registadas nas turmas» (só leitura): as das turmas que quem lê pode ler. */
-    classMeasures?: MeasureRow[];
+    classMeasures?: (MeasureRow & { can_open?: boolean })[];
     /** As turmas onde quem lê pode inscrever este aluno. */
     enrollableClasses?: EnrollableClass[];
     /** O mapa de adaptações ao processo de avaliação (incremento F): da turma e do acompanhamento. */
@@ -131,7 +131,7 @@ const classMeasureLinks = computed(() => {
     const seen = new Map<string, { ulid: string; label: string }>();
 
     for (const row of props.classMeasures ?? []) {
-        if (row.class_ulid && !seen.has(row.class_ulid)) {
+        if (row.can_open && row.class_ulid && !seen.has(row.class_ulid)) {
             seen.set(row.class_ulid, { ulid: row.class_ulid, label: row.class_label ?? 'a turma' });
         }
     }
@@ -242,7 +242,7 @@ function date(value: string): string {
                             </Link>
                         </li>
                     </ul>
-                    <AddStudentToClass v-if="enrollableClasses" class="mt-3" :student-ulid="student.ulid" :classes="enrollableClasses" />
+                    <AddStudentToClass v-if="enrollableClasses && enrollableClasses.length > 0" class="mt-3" :student-ulid="student.ulid" :classes="enrollableClasses" />
                 </div>
             </details>
 
@@ -294,8 +294,8 @@ function date(value: string): string {
                     <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
                 </summary>
                 <div class="space-y-3 px-4 pb-4">
-                    <p class="text-xs text-muted-foreground">Só leitura: estas medidas foram registadas pelos professores das turmas e corrigem-se lá. Só se mostram as turmas que leciona.</p>
-                    <p v-if="!classMeasures || classMeasures.length === 0" class="text-sm text-muted-foreground" data-testid="class-measures-none">Não há medidas ativas registadas nas suas turmas deste aluno.</p>
+                    <p class="text-xs text-muted-foreground">Só leitura: estas medidas foram registadas pelos professores das turmas e corrigem-se lá. A ligação à turma só aparece nas turmas que leciona.</p>
+                    <p v-if="!classMeasures || classMeasures.length === 0" class="text-sm text-muted-foreground" data-testid="class-measures-none">Não há medidas ativas registadas nas turmas deste aluno.</p>
                     <template v-else>
                         <MeasureList :measures="classMeasures" />
                         <ul class="flex flex-wrap gap-x-4 text-sm">
