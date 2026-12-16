@@ -679,8 +679,8 @@ por `AssessmentAdaptations`:
   adaptação desse aluno em vigor nessa data; lê-a quem lê os resultados do elemento. **A falta de
   registo não quer dizer que a adaptação foi aplicada**: não há valor para isso, nem confirmação,
   pendência, contagem ou aviso, e nenhum texto o sugere. Mostra-se no elemento, no marcador da
-  grelha e, junto ao resultado, em «Desde o início desta medida»; quem acompanha sem lecionar a
-  turma não a lê. Não se regista por aluno numa adaptação da turma inteira.
+  grelha e, junto ao resultado, em «Desde o início desta medida» e ao lado de uma revisão da
+  medida (0.288.0); quem acompanha sem lecionar a turma não a lê. Não se regista por aluno numa adaptação da turma inteira.
   *Fim de vida:* se a medida deixa de estar em vigor, a exceção continua a ler-se e a poder
   retirar-se; com a medida ou o elemento eliminados (eliminação lógica) deixa de se ler e volta com
   eles; uma turma com alunos não se elimina; retirar um aluno da turma pede confirmação antes de as
@@ -780,6 +780,19 @@ sempre, e uma medida sem âncora é uma medida completa.
   específicas de um domínio a partir de um resultado genérico e não depende de IA. Não altera planos, módulos
   nem permissões. Nunca aparece em documentos da turma, pauta, pacote de reunião, pesquisa, emails, títulos nem
   contexto de IA.
+- **Antes e depois** (P3, 0.288.0; `MeasureDomainComparison`, `interventions.comparison`, pedida ao abrir): só
+  numa medida com âncora. No domínio dela (ou no resultado global), os elementos que contam para os resultados
+  (`InstrumentEligibility`) anteriores a `started_on` e os desse dia em diante, até hoje; o valor de cada aluno da
+  medida em cada lado é o do motor de sempre (`ClassResultsCalculator::forElements`, com as regras do perfil em
+  vigor) e a variação é `BuildResultsProgression::movement()`. **Nada se guarda.** Sem valor é «sem dados», nunca
+  zero. Não há subida nem descida quando os pesos ou a escala de hoje não são, demonstravelmente, os da leitura
+  guardada (`TimelineComparability`) ou, no resultado global, quando os domínios com valor diferem entre os dois
+  lados; diz-se ainda se o grupo mudou (só numa âncora `live`). Exige lecionar a turma, `canRead('instruments')` e
+  `advanced_analytics`. Não é uma medida de eficácia.
+- **Ao lado de uma revisão** (P5, 0.288.0; `MeasureReviewContext`): o antes e depois, a implementação e a adequação
+  já registadas, a frequência e o indicador, as exceções da medida (só a quem lê resultados) e as sessões do Diário
+  ligadas — numa medida da turma só as de quem vê; numa do acompanhamento, as que já lê. Só mostra: não
+  pré-preenche nem torna obrigatório nenhum campo da revisão.
 - **Auditoria, portabilidade e fim de vida.** A criação regista só ids, critério e contagem
   (`InterventionAuditProperties::readingAnchor`). Viaja na exportação pessoal (esquema v53) e restaura-se só por
   inserção. Detalhe em [data-lifecycle.md](data-lifecycle.md) e [backup-schema.md](backup-schema.md).
