@@ -704,7 +704,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
     // dotted form is what every other real destination uses.
     Route::middleware(['module:students', 'usage:classes'])->group(function () {
         Route::get('students', [StudentDirectoryController::class, 'index'])->name('students.index');
-        // Corrigir o nome a partir do painel: quem já o corrige pela turma (StudentPolicy::renameFromClass).
+        // Corrigir o nome a partir do painel: quem já o corrige pela turma ou pelo acompanhamento (StudentPolicy::renameFromDirectory).
         Route::get('students/{student}/identificacao', [StudentDirectoryController::class, 'editIdentification'])->name('students.identification.edit');
         Route::put('students/{student}/identificacao', [StudentDirectoryController::class, 'updateIdentification'])->name('students.identification.update');
     });

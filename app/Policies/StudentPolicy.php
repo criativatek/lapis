@@ -181,4 +181,20 @@ class StudentPolicy
 
         return $allowed ? Response::allow() : Response::denyAsNotFound();
     }
+
+    /**
+     * Corrigir o NOME a partir do painel «Alunos»: quem o corrige pela turma (`renameFromClass`)
+     * OU quem o corrige a partir do acompanhamento (`editIdentification`: o dono da conta pessoal
+     * que acompanha hoje um aluno ainda sem turmas). Nenhum poder novo — a união das duas regras
+     * que já existem, para o aluno «Acompanhado sem turma» também poder ser corrigido no painel.
+     * Quem não cumpre nenhuma responde como se o aluno não existisse (404).
+     */
+    public function renameFromDirectory(User $user, Student $student): Response
+    {
+        if ($this->renameFromClass($user, $student)->allowed() || $this->editIdentification($user, $student)->allowed()) {
+            return Response::allow();
+        }
+
+        return Response::denyAsNotFound();
+    }
 }

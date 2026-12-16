@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Students;
 
+use App\Actions\Students\MergeStudents;
 use App\Models\AuditEvent;
 use App\Models\Enrollment;
 use App\Models\Organization;
@@ -244,6 +245,68 @@ class MergeStudentsTest extends TestCase
         $this->assertSame('2012-05-06', substr((string) $identity->birth_date, 0, 10));
         $this->assertSame('222', $merge->discarded_identity['school_number']);
         $this->assertSame('2012-07-08', $merge->discarded_identity['birth_date']);
+    }
+
+    #[Test]
+    public function the_user_can_choose_the_absorbed_value_for_each_divergent_field(): void
+    {
+        Storage::fake('local');
+        [$user, $organization] = $this->world();
+        Storage::disk('local')->put('student-photos/a.jpg', 'a');
+        Storage::disk('local')->put('student-photos/b.jpg', 'b');
+        $kept = $this->unenrolled($organization, 'Maria Silva', ['school_number' => '111', 'birth_date' => '2012-05-06', 'photo_path' => 'student-photos/a.jpg']);
+        $absorbed = $this->unenrolled($organization, 'Maria Silva', ['school_number' => '222', 'birth_date' => '2012-07-08', 'photo_path' => 'student-photos/b.jpg']);
+
+        $merge = $this->merge($user, $organization, $kept, $absorbed, 'kept', null, ['process_number' => 'absorbed', 'birth_date' => 'absorbed', 'photo' => 'absorbed']);
+
+        $identity = DB::table('student_identities')->where('student_id', $kept->id)->first();
+        $this->assertSame('222', Crypt::decryptString($identity->school_number));
+        $this->assertSame('2012-07-08', substr((string) $identity->birth_date, 0, 10));
+        $this->assertSame('student-photos/b.jpg', $identity->photo_path);
+        $this->assertSame('111', $merge->discarded_identity['school_number']);
+        $this->assertSame('2012-05-06', $merge->discarded_identity['birth_date']);
+        $this->assertSame('student-photos/a.jpg', $merge->discarded_identity['photo_path']);
+        $this->assertFalse(Storage::disk('local')->exists('student-photos/a.jpg'), 'A fotografia não escolhida apaga-se depois do commit.');
+        $this->assertTrue(Storage::disk('local')->exists('student-photos/b.jpg'));
+    }
+
+    #[Test]
+    public function a_divergence_without_a_choice_is_refused_and_nothing_changes(): void
+    {
+        Storage::fake('local');
+        [$user, $organization] = $this->world();
+        Storage::disk('local')->put('student-photos/a.jpg', 'a');
+        Storage::disk('local')->put('student-photos/b.jpg', 'b');
+        $kept = $this->unenrolled($organization, 'Maria Silva', ['school_number' => '111', 'birth_date' => '2012-05-06', 'photo_path' => 'student-photos/a.jpg']);
+        $absorbed = $this->unenrolled($organization, 'Maria Silva', ['school_number' => '222', 'birth_date' => '2012-07-08', 'photo_path' => 'student-photos/b.jpg']);
+        $signature = $this->plan($organization, $kept, $absorbed)->signature;
+
+        try {
+            $this->inTenant($organization, fn () => app(MergeStudents::class)->execute($user, $kept->fresh(), $absorbed->fresh(), 'kept', $signature, ['process_number' => 'kept']));
+            $this->fail('Sem escolha para a data de nascimento e a fotografia, a união devia ser recusada.');
+        } catch (StudentMergeRefused $refusal) {
+            $this->assertStringContainsString('data de nascimento', $refusal->getMessage());
+            $this->assertStringContainsString('fotografia', $refusal->getMessage());
+        }
+
+        $this->assertSame(2, DB::table('student_identities')->where('organization_id', $organization->id)->count());
+        $this->assertSame(0, DB::table('student_merges')->count());
+        $this->assertTrue(Storage::disk('local')->exists('student-photos/a.jpg'));
+        $this->assertTrue(Storage::disk('local')->exists('student-photos/b.jpg'));
+    }
+
+    #[Test]
+    public function equal_or_one_sided_values_need_no_choice(): void
+    {
+        [$user, $organization] = $this->world();
+        $kept = $this->unenrolled($organization, 'Maria Silva', ['school_number' => '111']);
+        $absorbed = $this->unenrolled($organization, 'Maria Silva', ['school_number' => '111', 'birth_date' => '2012-07-08']);
+        $signature = $this->plan($organization, $kept, $absorbed)->signature;
+
+        $this->inTenant($organization, fn () => app(MergeStudents::class)->execute($user, $kept->fresh(), $absorbed->fresh(), 'kept', $signature));
+
+        $identity = DB::table('student_identities')->where('student_id', $kept->id)->first();
+        $this->assertSame('2012-07-08', substr((string) $identity->birth_date, 0, 10));
     }
 
     #[Test]

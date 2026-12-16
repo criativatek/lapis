@@ -30,11 +30,15 @@ trait BuildsStudentMergeFixtures
         return $this->inTenant($organization, fn (): StudentMergePlan => app(PlanStudentMerge::class)->plan($kept->fresh(), $absorbed->fresh()));
     }
 
-    protected function merge(User $actor, Organization $organization, Student $kept, Student $absorbed, string $nameFrom = 'kept', ?string $signature = null): StudentMerge
+    /**
+     * @param  array<string, string>  $choices  as escolhas de identificação; o que não vier fica com o registo mantido
+     */
+    protected function merge(User $actor, Organization $organization, Student $kept, Student $absorbed, string $nameFrom = 'kept', ?string $signature = null, array $choices = []): StudentMerge
     {
         $signature ??= $this->plan($organization, $kept, $absorbed)->signature;
+        $choices += ['process_number' => 'kept', 'birth_date' => 'kept', 'photo' => 'kept'];
 
-        return $this->inTenant($organization, fn (): StudentMerge => app(MergeStudents::class)->execute($actor, $kept->fresh(), $absorbed->fresh(), $nameFrom, $signature));
+        return $this->inTenant($organization, fn (): StudentMerge => app(MergeStudents::class)->execute($actor, $kept->fresh(), $absorbed->fresh(), $nameFrom, $signature, $choices));
     }
 
     /**

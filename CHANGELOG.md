@@ -25,6 +25,34 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.277.0] — 2026-12-16
+
+> **Um aluno, uma identidade, tudo à vista.** O nome de um aluno acompanhado sem turma corrige-se no painel «Alunos»; a
+> ficha de EE/Inclusão passa a inscrever o aluno numa turma e a mostrar as medidas registadas nas turmas; e a unificação
+> de dois registos deixa escolher, um a um, o que fica quando os dois têm dados diferentes. Sem migrações e sem mudança no
+> formato do backup.
+
+### Acrescentado
+
+- **Corrigir o nome no painel «Alunos», também de quem só é acompanhado.** Quem já corrige a identificação de um aluno a
+  partir de EE/Inclusão (a conta pessoal que o acompanha hoje, enquanto ele não tem turmas) passa a poder fazê-lo também
+  na linha «Acompanhados sem turma». Ninguém mais ganha esse poder.
+- **«Adicionar a uma turma» na ficha do aluno acompanhado.** Escolhe-se uma das turmas onde o professor escreve (não
+  arquivadas) e o mesmo aluno é inscrito nela — não se cria outro. Entra com a data de hoje e uma inscrição ativa repetida é
+  recusada.
+- **«Medidas registadas nas turmas».** A ficha mostra, à parte das medidas do acompanhamento e só para leitura, as medidas
+  das turmas do aluno que o professor leciona, com a turma e a disciplina de origem e a ligação para a turma. Nada se copia
+  nem se edita a partir da ficha.
+- **Unificação: escolher o que fica.** Quando os dois registos têm n.º de processo, data de nascimento ou fotografia
+  diferentes, o ecrã pede a escolha de cada um antes de unir (e o servidor recusa sem ela). O valor que não fica continua
+  guardado, cifrado, no registo da união; a fotografia que não ficar só é apagada depois de unir. Valores iguais, ou só
+  de um dos lados, não perguntam nada.
+
+### Alterado
+
+- O ecrã de unificação explica que se escolhe a identidade que permanece e que toda a informação pedagógica dos dois
+  registos — inscrições, medidas, objetivos, registos, avaliações e relatórios — é reunida no aluno que fica.
+
 ## [0.276.0] — 2026-12-15
 
 > **Horário semanal interativo.** Copiar, colar, duplicar, mover e arrastar as «outras atividades» (apoios incluídos) na

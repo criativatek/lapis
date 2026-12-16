@@ -8,7 +8,9 @@ use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\User;
 use App\Services\Interventions\AssessmentAdaptations;
+use App\Services\StudentEnrollmentService;
 use App\Support\Accompaniment\StudentAccess;
+use App\Support\Entitlements\Entitlements;
 use Illuminate\Support\Collection;
 
 /**
@@ -49,6 +51,8 @@ class AccompaniedStudentPayload
             ->orderBy('id')
             ->get();
 
+        $measures = $this->measures->forStudents([(int) $student->getKey()], $viewer, withConcretisation: true)[(int) $student->getKey()] ?? [];
+
         return [
             'student' => [
                 'ulid' => $student->ulid,
@@ -57,7 +61,12 @@ class AccompaniedStudentPayload
             ],
             'own' => $this->ownBlock($own),
             'classes' => $enrollments->map(fn (Enrollment $enrollment): array => $this->classRow($enrollment, $taught))->values()->all(),
-            'measures' => $this->measures->forStudents([(int) $student->getKey()], $viewer, withConcretisation: true)[(int) $student->getKey()] ?? [],
+            'measures' => $measures,
+            // «Medidas registadas nas turmas» (0.277.0): só leitura, à parte das do acompanhamento, e
+            // de todas as turmas do aluno, com a ligação à turma só para quem a pode abrir.
+            'classMeasures' => $this->classMeasures($measures, $enrollments, $taught),
+            // «Adicionar a uma turma»: as turmas onde quem lê pode inscrever alunos e onde este ainda não está.
+            'enrollableClasses' => $this->enrollableClasses($student, $viewer),
             // O mapa de adaptações ao processo de avaliação (incremento F): as da turma e as
             // do acompanhamento, pela mesma fonte do aviso (AssessmentAdaptations).
             'assessmentAdaptations' => $this->adaptations->forStudent($student),
@@ -71,6 +80,76 @@ class AccompaniedStudentPayload
             // e o horário da semana. O resto da ficha compõe-se, no ecrã, dos blocos acima.
             'profile' => $this->profile->for($student, $viewer, $enrollments, $taught, Accompaniment::tenantToday()),
         ];
+    }
+
+    /**
+     * As medidas ancoradas na TURMA, de todas as turmas do aluno, com o pormenor que a regra
+     * existente dá a cada leitor (o motivo e o objetivo só a quem leciona a turma da medida). Cada
+     * linha leva a turma de origem e `can_open`: a ligação à turma só se mostra a quem a pode abrir
+     * (quem a leciona, observador incluído). Nada se copia nem se escreve a partir daqui.
+     *
+     * @param  list<array<string, mixed>>  $measures
+     * @param  Collection<int, Enrollment>  $enrollments
+     * @param  array<int, int>  $taught
+     * @return list<array<string, mixed>>
+     */
+    private function classMeasures(array $measures, Collection $enrollments, array $taught): array
+    {
+        $readable = $enrollments
+            ->filter(fn (Enrollment $enrollment): bool => in_array((int) $enrollment->class_id, $taught, true))
+            ->map(fn (Enrollment $enrollment): string => $enrollment->schoolClass->ulid)
+            ->unique()
+            ->flip();
+
+        $rows = [];
+
+        foreach ($measures as $row) {
+            if (($row['anchor'] ?? null) === 'class') {
+                $rows[] = $row + ['can_open' => $readable->has($row['class_ulid'] ?? '')];
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Vazio sem acesso ao módulo de turmas. As turmas onde quem lê pode inscrever alunos (`SchoolClassPolicy::manageRoster`: leciona sem ser
+     * observador e a turma não está arquivada), da organização atual, e onde o aluno não tem já uma
+     * inscrição ativa. A data de entrada sugerida é a de «Adicionar aluno existente».
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function enrollableClasses(Student $student, User $viewer): array
+    {
+        // A mesma porta da rota `existing-students` (módulo de turmas): sem ela, nada a oferecer.
+        if (! app(Entitlements::class)->allows('classes')) {
+            return [];
+        }
+
+        $service = app(StudentEnrollmentService::class);
+
+        $rows = SchoolClass::query()
+            ->writtenBy($viewer)
+            ->whereNull('archived_at')
+            ->whereDoesntHave('activeEnrollments', fn ($enrollments) => $enrollments->where('student_id', $student->getKey()))
+            ->with(['subject', 'academicYear'])
+            ->get()
+            ->sortBy([
+                fn (SchoolClass $a, SchoolClass $b): int => $b->academicYear->starts_on <=> $a->academicYear->starts_on,
+                fn (SchoolClass $a, SchoolClass $b): int => strcmp($a->label, $b->label),
+                fn (SchoolClass $a, SchoolClass $b): int => (int) $a->getKey() <=> (int) $b->getKey(),
+            ])
+            ->map(fn (SchoolClass $class): array => [
+                'ulid' => $class->ulid,
+                'label' => $class->label,
+                'subject' => $class->subject->name,
+                'academic_year' => $class->academicYear->label,
+                'entry_date' => $service->entryDateFor($class),
+            ])
+            ->values()
+            ->all();
+
+        return array_values($rows);
     }
 
     /**

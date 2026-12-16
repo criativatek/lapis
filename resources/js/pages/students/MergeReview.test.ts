@@ -147,9 +147,53 @@ describe('students/MergeReview', () => {
         const text = wrapper.get('[data-testid="merge-identity"]').text();
 
         expect(text).toContain('O código do aluno que fica é AL-keep1');
-        expect(text).toContain('fica o do registo que se mantém');
         expect(text).toContain('A data de nascimento preenche-se');
-        expect(text).toContain('Os dois têm fotografia');
+        expect(text).toContain('Os dois têm fotografia. Qual fica?');
+        expect(text).toContain(
+            'Os n.os de processo são diferentes. Qual fica?',
+        );
+    });
+
+    it('explains that the pedagogical information is gathered in the student that stays', () => {
+        const wrapper = mount(MergeReview, { props: { plan: plan() } });
+        const text = wrapper.get('[data-testid="merge-explainer"]').text();
+
+        expect(text).toContain('identidade que permanece');
+        expect(text).toContain('reunida no aluno que fica');
+    });
+
+    it('does not submit while a divergence has no choice, then sends the choices', async () => {
+        const wrapper = mount(MergeReview, {
+            props: {
+                plan: plan({
+                    identity: {
+                        name_choice: false,
+                        process_number: 'conflict',
+                        birth_date: 'none',
+                        photo: 'both',
+                    },
+                }),
+            },
+        });
+        const form = mocks.forms.at(-1)!;
+
+        expect(
+            wrapper.get('[data-testid="merge-submit"]').attributes('disabled'),
+        ).toBeDefined();
+        await wrapper.get('form').trigger('submit');
+        expect(form.post).not.toHaveBeenCalled();
+
+        await wrapper
+            .get('[data-testid="merge-choice-process_number_from-absorbed"]')
+            .setValue(true);
+        await wrapper
+            .get('[data-testid="merge-choice-photo_from-kept"]')
+            .setValue(true);
+        await wrapper.get('form').trigger('submit');
+
+        expect(form.process_number_from).toBe('absorbed');
+        expect(form.photo_from).toBe('kept');
+        expect(form.post).toHaveBeenCalledWith('/alunos-duplicados/unir');
     });
 
     it('asks for an explicit action and says it cannot be undone here', async () => {

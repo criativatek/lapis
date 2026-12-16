@@ -27,6 +27,7 @@ export type MeasureRow = {
     started_on: string;
     expected_end_on: string | null;
     /** Nulos numa medida ligada ao aluno, que não tem turma. */
+    class_ulid?: string | null;
     class_label: string | null;
     subject: string | null;
     academic_year: string | null;

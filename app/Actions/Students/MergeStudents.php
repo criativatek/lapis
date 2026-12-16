@@ -32,9 +32,10 @@ use Illuminate\Support\Facades\Storage;
  *  - Tudo numa transação, com a organização e os dois alunos bloqueados por ordem de id.
  *  - Tudo se move por `DB::table()`: inclui as linhas com eliminação lógica, não dispara eventos
  *    nem toca em `updated_at`, autoria ou histórico. Cada linha mantém o id, o ulid e as datas.
- *  - A identificação funde-se (nome escolhido; n.º de processo, data de nascimento e fotografia
- *    preenchem-se onde faltarem; em conflito fica a de A). O que se descarta fica cifrado em
- *    `student_merges.discarded_identity`.
+ *  - A identificação funde-se: o nome e, quando os dois registos têm valores DIFERENTES, também o
+ *    n.º de processo, a data de nascimento e a fotografia são ESCOLHIDOS pelo utilizador (sem
+ *    escolha, recusa); onde só um dos lados tem valor, esse fica. O que se descarta fica cifrado
+ *    em `student_merges.discarded_identity`.
  *  - Se uma chave que sobra impedir de apagar B, a base de dados recusa e TUDO reverte.
  *
  * O ficheiro da fotografia de B, se A já tinha uma, só se apaga DEPOIS de a transação fechar.
@@ -47,10 +48,16 @@ class MergeStudents
         protected AuditLog $audit,
     ) {}
 
+    /** Os campos de identificação em que, havendo divergência, o utilizador escolhe o que fica. */
+    public const CHOICE_FIELDS = ['process_number', 'birth_date', 'photo'];
+
     /**
      * @param  string  $nameFrom  `kept` ou `absorbed`: o nome que fica, quando os dois têm nome diferente
+     * @param  array<string, string>  $choices  por campo (`process_number`, `birth_date`, `photo`): `kept` ou
+     *                                          `absorbed`, o registo de onde vem o valor que fica. Obrigatório
+     *                                          nos campos em que os dois registos têm valores diferentes.
      */
-    public function execute(User $actor, Student $kept, Student $absorbed, string $nameFrom, string $signature): StudentMerge
+    public function execute(User $actor, Student $kept, Student $absorbed, string $nameFrom, string $signature, array $choices = []): StudentMerge
     {
         if ($kept->getKey() === $absorbed->getKey() || (int) $kept->organization_id !== (int) $absorbed->organization_id) {
             throw new StudentMergeRefused((string) __('Só se unem dois registos diferentes da mesma organização.'));
@@ -60,7 +67,7 @@ class MergeStudents
         $photoToDelete = null;
 
         try {
-            $merge = DB::transaction(function () use ($actor, $kept, $absorbed, $nameFrom, $signature, $organizationId, &$photoToDelete): StudentMerge {
+            $merge = DB::transaction(function () use ($actor, $kept, $absorbed, $nameFrom, $signature, $choices, $organizationId, &$photoToDelete): StudentMerge {
                 // A organização primeiro e os alunos por ordem de id: dois pedidos em sentido
                 // contrário (A→B e B→A) esperam um pelo outro em vez de se cruzarem.
                 Organization::query()->whereKey($organizationId)->lockForUpdate()->firstOrFail();
@@ -91,12 +98,14 @@ class MergeStudents
                     throw StudentMergeRefused::changed();
                 }
 
+                $this->assertChoices($plan, $choices);
+
                 $manifest = ['moved' => [], 'removed' => []];
                 $discarded = [];
 
                 $this->removeEmptyEnrollments($plan, $manifest);
                 $this->resolveSessionParticipants($plan, $manifest);
-                $photoToDelete = $this->mergeIdentity($plan, $nameFrom, $manifest, $discarded);
+                $photoToDelete = $this->mergeIdentity($plan, $nameFrom, $choices, $manifest, $discarded);
                 $this->mergeProfile($plan, $manifest);
 
                 foreach (StudentReferences::MOVED as $table) {
@@ -204,11 +213,44 @@ class MergeStudents
     }
 
     /**
+     * Cada divergência de identificação tem de ter a sua escolha, e só `kept` ou `absorbed` valem.
+     * Corre antes de tocar em nada: a união recusada não altera nada.
+     *
+     * @param  array<string, string>  $choices
+     */
+    protected function assertChoices(StudentMergePlan $plan, array $choices): void
+    {
+        $labels = [
+            'process_number' => (string) __('o n.º de processo'),
+            'birth_date' => (string) __('a data de nascimento'),
+            'photo' => (string) __('a fotografia'),
+        ];
+        $missing = [];
+
+        foreach (self::CHOICE_FIELDS as $field) {
+            $diverges = $plan->identity[$field] === ($field === 'photo' ? 'both' : 'conflict');
+
+            if (! $diverges) {
+                continue;
+            }
+
+            if (! in_array($choices[$field] ?? null, ['kept', 'absorbed'], true)) {
+                $missing[] = $labels[$field];
+            }
+        }
+
+        if ($missing !== []) {
+            throw new StudentMergeRefused((string) __('Os dois registos têm valores diferentes: escolha qual fica para :fields antes de unir.', ['fields' => implode(', ', $missing)]));
+        }
+    }
+
+    /**
+     * @param  array<string, string>  $choices
      * @param  array<string, array<string, array<int>>>  $manifest
      * @param  array<string, mixed>  $discarded
      * @return string|null o ficheiro da fotografia a apagar depois do commit
      */
-    protected function mergeIdentity(StudentMergePlan $plan, string $nameFrom, array &$manifest, array &$discarded): ?string
+    protected function mergeIdentity(StudentMergePlan $plan, string $nameFrom, array $choices, array &$manifest, array &$discarded): ?string
     {
         $theirs = DB::table('student_identities')->where('student_id', $plan->absorbedId)->first();
 
@@ -245,13 +287,23 @@ class MergeStudents
         if ($plan->identity['process_number'] === 'filled') {
             $update['school_number'] = Crypt::encryptString((string) $theirNumber);
         } elseif ($plan->identity['process_number'] === 'conflict') {
-            $discarded['school_number'] = $theirNumber;
+            if ($choices['process_number'] === 'absorbed') {
+                $update['school_number'] = Crypt::encryptString((string) $theirNumber);
+                $discarded['school_number'] = $mineNumber;
+            } else {
+                $discarded['school_number'] = $theirNumber;
+            }
         }
 
         if ($plan->identity['birth_date'] === 'filled') {
             $update['birth_date'] = $theirs->birth_date;
         } elseif ($plan->identity['birth_date'] === 'conflict') {
-            $discarded['birth_date'] = substr((string) $theirs->birth_date, 0, 10);
+            if ($choices['birth_date'] === 'absorbed') {
+                $update['birth_date'] = $theirs->birth_date;
+                $discarded['birth_date'] = substr((string) $mine->birth_date, 0, 10);
+            } else {
+                $discarded['birth_date'] = substr((string) $theirs->birth_date, 0, 10);
+            }
         }
 
         $photoToDelete = null;
@@ -259,11 +311,16 @@ class MergeStudents
         if ($plan->identity['photo'] === 'filled') {
             $update['photo_path'] = $theirs->photo_path;
         } elseif ($plan->identity['photo'] === 'both') {
-            $discarded['photo_path'] = $theirs->photo_path;
-            $photoToDelete = (string) $theirs->photo_path;
+            // A fotografia que NÃO foi escolhida é a única que se apaga, e só depois do commit.
+            if ($choices['photo'] === 'absorbed') {
+                $update['photo_path'] = $theirs->photo_path;
+                $discarded['photo_path'] = $mine->photo_path;
+                $photoToDelete = (string) $mine->photo_path;
+            } else {
+                $discarded['photo_path'] = $theirs->photo_path;
+                $photoToDelete = (string) $theirs->photo_path;
+            }
         }
-
-        unset($mineNumber);
 
         if ($update !== []) {
             DB::table('student_identities')->where('id', $mine->id)->update($update);
