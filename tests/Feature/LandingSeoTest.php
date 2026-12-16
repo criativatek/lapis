@@ -28,7 +28,7 @@ class LandingSeoTest extends TestCase
     {
         $this->assertLessThanOrEqual(60, mb_strlen(LandingSeo::TITLE));
         $this->assertStringContainsString('Lapispro', LandingSeo::TITLE);
-        $this->assertStringContainsString('Professores', LandingSeo::TITLE);
+        $this->assertStringContainsString('apoio ao trabalho docente', LandingSeo::TITLE);
     }
 
     /** Long enough to be worth reading, short enough not to be cut. */
