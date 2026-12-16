@@ -10,7 +10,7 @@ import {
     CHROME_MUTED,
     CHROME_SURFACE,
 } from './chrome';
-import { COMPANY_NAV, FEATURE_NAV } from './navigation';
+import { COMPANY_NAV, FEATURE_NAV, RESOURCE_NAV } from './navigation';
 
 /**
  * Produto, conta e os documentos legais.
@@ -36,7 +36,7 @@ const entity = computed(() => usePage().props.legalEntity);
 <template>
     <footer class="border-t" :class="[CHROME_SURFACE, CHROME_BORDER]">
         <div
-            class="mx-auto grid w-full max-w-6xl gap-10 px-6 py-14 sm:px-8 md:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))]"
+            class="mx-auto grid w-full max-w-6xl gap-10 px-6 py-14 sm:px-8 md:grid-cols-3 lg:grid-cols-[minmax(0,1.4fr)_repeat(5,minmax(0,1fr))]"
         >
             <div>
                 <span class="flex items-center gap-2.5">
@@ -113,6 +113,25 @@ const entity = computed(() => usePage().props.legalEntity);
                 </h2>
                 <ul class="mt-4 space-y-2.5 text-sm">
                     <li v-for="item in COMPANY_NAV" :key="item.href">
+                        <Link
+                            :href="item.href"
+                            class="inline-block rounded transition-all duration-300 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-safe:hover:translate-x-0.5"
+                            :class="CHROME_LINK"
+                            >{{ item.label }}</Link
+                        >
+                    </li>
+                </ul>
+            </nav>
+            <nav aria-labelledby="footer-resources">
+                <h2
+                    id="footer-resources"
+                    class="text-[11px] font-semibold tracking-[0.14em] uppercase"
+                    :class="CHROME_MUTED"
+                >
+                    Recursos
+                </h2>
+                <ul class="mt-4 space-y-2.5 text-sm">
+                    <li v-for="item in RESOURCE_NAV" :key="item.href">
                         <Link
                             :href="item.href"
                             class="inline-block rounded transition-all duration-300 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-safe:hover:translate-x-0.5"

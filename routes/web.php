@@ -148,6 +148,8 @@ Route::get('/', HomeController::class)->name('home');
 Route::get('funcionalidades', [MarketingController::class, 'features'])->name('marketing.features');
 Route::get('funcionalidades/{slug}', [MarketingController::class, 'feature'])->name('marketing.feature');
 Route::get('planos', [MarketingController::class, 'plans'])->name('marketing.plans');
+Route::get('recursos', [MarketingController::class, 'resources'])->name('marketing.resources');
+Route::get('recursos/{slug}', [MarketingController::class, 'guide'])->name('marketing.guide');
 Route::get('seguranca', [MarketingController::class, 'security'])->name('marketing.security');
 Route::get('sobre', [MarketingController::class, 'about'])->name('marketing.about');
 

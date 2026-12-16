@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { FEATURE_NAV, LANDING_NAV } from './navigation';
+import { FEATURE_NAV, LANDING_NAV, RESOURCE_NAV } from './navigation';
 
 describe('public navigation', () => {
-    it('uses the four specified primary destinations', () => {
+    it('uses the five specified primary destinations', () => {
         expect(LANDING_NAV).toEqual([
             { label: 'Funcionalidades', href: '/funcionalidades' },
             {
@@ -11,6 +11,7 @@ describe('public navigation', () => {
                 ariaLabel: 'Educação Especial e Inclusão',
             },
             { label: 'Planos', href: '/planos' },
+            { label: 'Recursos', href: '/recursos' },
             { label: 'Segurança', href: '/seguranca' },
         ]);
     });
@@ -20,6 +21,14 @@ describe('public navigation', () => {
         expect(FEATURE_NAV[0]).toEqual({
             label: 'Todas as funcionalidades',
             href: '/funcionalidades',
+        });
+    });
+
+    it('links the footer to the resources index and all three guides', () => {
+        expect(RESOURCE_NAV).toHaveLength(4);
+        expect(RESOURCE_NAV[0]).toEqual({
+            label: 'Todos os guias',
+            href: '/recursos',
         });
     });
 });

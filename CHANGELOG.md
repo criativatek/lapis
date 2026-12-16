@@ -25,6 +25,16 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.282.0] — 2026-12-16
+
+> **Recursos e guias para professores (E22, terceira parte).** O site público passa a reunir três guias práticos sobre avaliação, com exemplos completos e ligações às funcionalidades relacionadas.
+
+### Acrescentado
+
+- Nova área pública **Recursos**, acessível pela navegação e pelo rodapé, com guias sobre classificação com ponderações, avaliações em falta e grelhas por domínios.
+- Conteúdo estruturado e acessível para os guias: tabelas adaptadas ao telemóvel, ligações internas sem HTML injetado, dados `Article`, breadcrumbs, sitemap e robots.
+- Secção de recursos na página principal e ligações contextuais a partir das páginas de Avaliação e Acompanhamento.
+
 ## [0.281.0] — 2026-12-16
 
 > **Site público: página principal e páginas novas de funcionalidades (E22, segunda parte).** O Lapispro apresenta-se

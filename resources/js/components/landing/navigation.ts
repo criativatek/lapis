@@ -19,6 +19,7 @@ export const LANDING_NAV: readonly LandingNavItem[] = [
         ariaLabel: 'Educação Especial e Inclusão',
     },
     { label: 'Planos', href: '/planos' },
+    { label: 'Recursos', href: '/recursos' },
     { label: 'Segurança', href: '/seguranca' },
 ];
 
@@ -46,4 +47,20 @@ export const COMPANY_NAV: readonly LandingNavItem[] = [
     { label: 'Segurança e dados', href: '/seguranca' },
     { label: 'Sobre', href: '/sobre' },
     { label: 'Contacto', href: '/contacto' },
+];
+
+export const RESOURCE_NAV: readonly LandingNavItem[] = [
+    { label: 'Todos os guias', href: '/recursos' },
+    {
+        label: 'Classificação com ponderações',
+        href: '/recursos/calcular-classificacao-com-ponderacoes',
+    },
+    {
+        label: 'Avaliação em falta',
+        href: '/recursos/avaliacao-em-falta-nao-e-zero',
+    },
+    {
+        label: 'Grelha por domínios',
+        href: '/recursos/grelha-de-avaliacao-por-dominios',
+    },
 ];
