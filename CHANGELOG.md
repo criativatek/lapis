@@ -25,6 +25,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.282.1] — 2026-12-16
+
+### Alterado
+
+- **Texto da lista de subcontratantes.** O armazenamento dos dados do segundo prestador de IA passa a descrever-se
+  pela única localização disponível; fontes relidas.
+
 ## [0.282.0] — 2026-12-16
 
 > **Recursos e guias para professores (E22, terceira parte).** O site público passa a reunir três guias práticos sobre avaliação, com exemplos completos e ligações às funcionalidades relacionadas.
