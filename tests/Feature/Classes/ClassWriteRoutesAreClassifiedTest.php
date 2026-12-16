@@ -38,6 +38,10 @@ class ClassWriteRoutesAreClassifiedTest extends TestCase
         'lessons.reminder.update' => 'lembrete pessoal da aula (autor) — ClassWriteAccessPersonalTest',
         // Públicas ou fora da turma.
         'self-assessments.public.store' => 'ligação assinada do aluno — ClassWriteAccessPersonalTest',
+        // O acesso do aluno com o código do cartão: sem conta, a turma vem do código — SelfAssessmentAccessTest.
+        'self-assessments.public.open' => 'entrada do aluno com o código — SelfAssessmentAccessTest',
+        'self-assessments.public.submit' => 'entrega do aluno com o código — SelfAssessmentAccessTest',
+        'self-assessments.public.leave' => 'só fecha a sessão do aluno — SelfAssessmentAccessTest',
         'classes.reassignment.assign' => 'responsável da organização (assignTeacher)',
         // «Já existe um aluno parecido?»: POST só para o nome não ir no URL; não escreve nada — StudentIdentityUniquenessTest.
         'classes.possible-students' => 'só leitura, por POST (manageRoster)',

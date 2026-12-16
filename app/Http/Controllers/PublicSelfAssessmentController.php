@@ -4,11 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Models\AcademicPeriod;
 use App\Models\Enrollment;
+use App\Models\Organization;
 use App\Models\SchoolClass;
+use App\Models\SelfAssessmentAccess;
 use App\Models\SelfAssessmentFilledBy;
+use App\Services\Assessment\SelfAssessmentAccesses;
 use App\Services\Assessment\SelfAssessmentRecorder;
 use App\Services\Assessment\SelfAssessmentTemplateProvider;
 use App\Services\Audit\AuditLog;
+use App\Support\Assessment\SelfAssessmentAccessCode;
+use App\Support\Assessment\SelfAssessmentCodeAttempts;
+use App\Support\Assessment\SelfAssessmentGrant;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Http\RedirectResponse;
@@ -17,39 +23,176 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The student's own, no-login entry point into a self-assessment (§15) — reached
- * only via a signed, expiring link the teacher generates and hands out (projected,
- * or pasted into Teams). There is no student account: the signature on the URL
- * *is* the authorization, so every action here must stand on its own — nothing
- * assumes an authenticated user or a resolved tenant the way the rest of the app
- * does, both of which we have to establish by hand from the class in the URL.
+ * The student's own, no-login way into a self-assessment (§15). There is no student account:
+ * either the personal code of their card — typed at the common address, or carried by the QR —
+ * opens a short session grant for that one self-assessment, or (for links handed out before
+ * cards existed) a signed, expiring URL does, while no card was ever made for that student.
+ *
+ * Every action stands on its own: nothing assumes an authenticated user or a resolved tenant,
+ * and both ways apply the same rules — the module, the class not archived, the student still
+ * attending, and ANSWERED IS CLOSED (SelfAssessmentAccesses).
  */
 class PublicSelfAssessmentController extends Controller
 {
+    /** Said for any code that does not work, whatever the reason: it never says which. */
+    private const REFUSED_CODE = 'Este código não é válido ou já não está em vigor. Confirma o teu cartão ou pede um novo ao teu professor.';
+
     public function __construct(
         protected SelfAssessmentRecorder $recorder,
         protected SelfAssessmentTemplateProvider $templates,
+        protected SelfAssessmentAccesses $accesses,
+        protected SelfAssessmentCodeAttempts $attempts,
         protected AuditLog $audit,
     ) {}
 
-    public function edit(Request $request, string $classUlid, string $periodUlid, string $enrollmentUlid): Response
+    // ------------------------------------------------------------------ the code way
+
+    /** The common address. Arriving here ends whatever the browser had open. */
+    public function enter(Request $request): Response
     {
-        return $this->withResolvedContext($classUlid, $periodUlid, $enrollmentUlid, function ($class, $period, $enrollment) use ($request) {
-            // Uma turma arquivada só se consulta: abrir a ligação não faz nascer o modelo.
-            $mayPersist = ! $class->isArchived();
-            $form = $this->recorder->formProps($class, $period, $enrollment, $mayPersist);
-            $template = $this->templates->forClass($class, $mayPersist);
+        SelfAssessmentGrant::close($request->session());
+        Inertia::clearHistory();
 
-            // What an earlier round HELD is the teacher's to read; the student is
-            // told only that there is one.
-            $hasEarlierRound = $this->recorder->hasEarlierRound($class, $period, $enrollment, $template);
-            unset($form['earlierRounds']);
+        return Inertia::render('self-assessments/PublicAccess', [
+            'notice' => $request->session()->get('self_assessment_notice'),
+        ]);
+    }
 
-            return Inertia::render('self-assessments/PublicEdit', [
-                ...$form,
-                'hasEarlierRound' => $hasEarlierRound,
-                // Uma turma arquivada já não aceita respostas: a página lê-se, sem formulário a gravar.
-                'archived' => $class->isArchived(),
+    /** A code typed, or brought by the QR. */
+    public function open(Request $request): RedirectResponse
+    {
+        SelfAssessmentGrant::close($request->session());
+
+        if ($this->attempts->exhausted($request->ip())) {
+            return back()->withErrors(['code' => __('Demasiadas tentativas. Espera uns minutos e tenta outra vez.')]);
+        }
+
+        $typed = $request->input('code');
+        $code = is_string($typed) && strlen($typed) <= 40 ? SelfAssessmentAccessCode::normalise($typed) : null;
+        $access = $code === null ? null : $this->accesses->findByCode($code);
+
+        $destination = $access === null ? null : $this->withAccess(
+            $access,
+            function (SchoolClass $class, AcademicPeriod $period, Enrollment $enrollment) use ($request, $access): RedirectResponse {
+                if ($this->accesses->isClosed($class, $period, $enrollment, $access)) {
+                    return redirect()->route('self-assessments.public.done');
+                }
+
+                SelfAssessmentGrant::open($request->session(), $access);
+
+                return redirect()->route('self-assessments.public.form');
+            },
+        );
+
+        if ($destination === null) {
+            $this->attempts->failed($request->ip());
+
+            // Without the input: the code is not kept in the session.
+            return back()->withErrors(['code' => __(self::REFUSED_CODE)]);
+        }
+
+        return $destination;
+    }
+
+    public function form(Request $request): Response|RedirectResponse
+    {
+        $grant = SelfAssessmentGrant::current($request->session());
+        $access = $grant === null ? null : $this->accessOf($grant);
+
+        if ($grant === null || $access === null) {
+            return $this->startOver($request);
+        }
+
+        $page = $this->withAccess(
+            $access,
+            function (SchoolClass $class, AcademicPeriod $period, Enrollment $enrollment) use ($request, $access, $grant): Response|RedirectResponse {
+                if ($this->accesses->isClosed($class, $period, $enrollment, $access)) {
+                    SelfAssessmentGrant::close($request->session());
+
+                    return redirect()->route('self-assessments.public.done');
+                }
+
+                return $this->formPage($class, $period, $enrollment, [
+                    'submitUrl' => route('self-assessments.public.submit', absolute: false),
+                    'leaveUrl' => route('self-assessments.public.leave', absolute: false),
+                    'ticket' => $grant->ticket,
+                ]);
+            },
+        );
+
+        return $page ?? $this->startOver($request);
+    }
+
+    public function submit(Request $request): RedirectResponse
+    {
+        $validated = $this->validatedAnswers($request);
+
+        $grant = SelfAssessmentGrant::current($request->session());
+
+        // A form left open while somebody else typed their code on this computer
+        // is not saved under that code.
+        if ($grant === null || ! hash_equals($grant->ticket, (string) $request->input('ticket'))) {
+            return $this->startOver($request);
+        }
+
+        $access = $this->accessOf($grant);
+
+        $destination = $access === null ? null : $this->withAccess(
+            $access,
+            function (SchoolClass $class, AcademicPeriod $period, Enrollment $enrollment) use ($request, $access, $validated): RedirectResponse {
+                $saved = $this->accesses->locked($class, function () use ($class, $period, $enrollment, $access, $validated): bool {
+                    // Read again under the lock: revoked, replaced, or answered
+                    // by the teacher while the form was open.
+                    $current = $this->accesses->find($enrollment, $period);
+
+                    if ($current === null || ! $current->isUsable() || $current->code_hash !== $access->code_hash
+                        || $this->accesses->isClosed($class, $period, $enrollment, $current)) {
+                        return false;
+                    }
+
+                    $this->save($class, $period, $enrollment, $validated, 'student_access_code');
+
+                    return true;
+                });
+
+                SelfAssessmentGrant::close($request->session());
+                Inertia::clearHistory();
+
+                return $saved
+                    ? redirect()->route('self-assessments.public.done')
+                    : redirect()->route('self-assessments.public.enter')->with(
+                        'self_assessment_notice',
+                        __('Nada foi guardado. Fala com o teu professor.'),
+                    );
+            },
+        );
+
+        return $destination ?? $this->startOver($request);
+    }
+
+    /** «Terminar»: the next person on this computer finds nothing open. */
+    public function leave(Request $request): RedirectResponse
+    {
+        SelfAssessmentGrant::close($request->session());
+        Inertia::clearHistory();
+
+        return redirect()->route('self-assessments.public.enter');
+    }
+
+    /** Only says that it was handed in: no name, no class, no answers. */
+    public function done(): Response
+    {
+        Inertia::clearHistory();
+
+        return Inertia::render('self-assessments/PublicDone');
+    }
+
+    // ------------------------------------------------------- the signed link handed out before
+
+    public function edit(Request $request, string $classUlid, string $periodUlid, string $enrollmentUlid): Response|RedirectResponse
+    {
+        return $this->withSignedContext($classUlid, $periodUlid, $enrollmentUlid, function (SchoolClass $class, AcademicPeriod $period, Enrollment $enrollment) use ($request): Response|RedirectResponse {
+            return $this->refusalOfSignedLink($class, $period, $enrollment) ?? $this->formPage($class, $period, $enrollment, [
                 // The exact signed URL (path + expires + signature) the form
                 // posts back to — a signature covers the path and query
                 // string, not the verb, so re-submitting it as a POST is
@@ -61,7 +204,80 @@ class PublicSelfAssessmentController extends Controller
 
     public function store(Request $request, string $classUlid, string $periodUlid, string $enrollmentUlid): RedirectResponse
     {
-        $validated = $request->validate([
+        $validated = $this->validatedAnswers($request);
+
+        return $this->withSignedContext($classUlid, $periodUlid, $enrollmentUlid, function (SchoolClass $class, AcademicPeriod $period, Enrollment $enrollment) use ($validated): RedirectResponse {
+            $refusal = $this->accesses->locked($class, function () use ($class, $period, $enrollment, $validated): ?RedirectResponse {
+                $refusal = $this->refusalOfSignedLink($class, $period, $enrollment);
+
+                if ($refusal === null) {
+                    $this->save($class, $period, $enrollment, $validated, 'student_public_link');
+                }
+
+                return $refusal;
+            });
+
+            Inertia::clearHistory();
+
+            return $refusal ?? redirect()->route('self-assessments.public.done');
+        });
+    }
+
+    // ------------------------------------------------------------------------ shared
+
+    /**
+     * Why an old signed link does not open, or null when it does.
+     */
+    protected function refusalOfSignedLink(SchoolClass $class, AcademicPeriod $period, Enrollment $enrollment): ?RedirectResponse
+    {
+        // E09 and product-direction §9.2: an archived class or a student who left
+        // gets the same «not available» a wrong link gets.
+        abort_unless($this->accesses->acceptsStudent($class, $enrollment), 404);
+
+        // A card was made (or revoked, or reopened) for this student: from then
+        // on only the card's code counts.
+        if ($this->accesses->find($enrollment, $period) !== null) {
+            return redirect()->route('self-assessments.public.enter')->with(
+                'self_assessment_notice',
+                __('Esta ligação deixou de ser válida. Escreve o código do teu cartão ou pede um ao teu professor.'),
+            );
+        }
+
+        return $this->accesses->isClosed($class, $period, $enrollment, null)
+            ? redirect()->route('self-assessments.public.done')
+            : null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $extra
+     */
+    protected function formPage(SchoolClass $class, AcademicPeriod $period, Enrollment $enrollment, array $extra): Response
+    {
+        $form = $this->recorder->formProps($class, $period, $enrollment);
+        $template = $this->templates->forClass($class);
+
+        // What an earlier round HELD is the teacher's to read; the student is
+        // told only that there is one.
+        $hasEarlierRound = $this->recorder->hasEarlierRound($class, $period, $enrollment, $template);
+        unset($form['earlierRounds']);
+
+        // The page carries the student's name and answers: the browser keeps it
+        // encrypted, and the key is thrown away when they finish.
+        Inertia::encryptHistory();
+
+        return Inertia::render('self-assessments/PublicEdit', [
+            ...$form,
+            'hasEarlierRound' => $hasEarlierRound,
+            ...$extra,
+        ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function validatedAnswers(Request $request): array
+    {
+        return $request->validate([
             'answers' => ['array'],
             'answers.*' => ['nullable', 'integer'],
             'texts' => ['array'],
@@ -71,41 +287,86 @@ class PublicSelfAssessmentController extends Controller
             'template' => ['nullable', 'string', 'max:26'],
             'revision' => ['nullable', 'string', 'max:64'],
         ]);
+    }
 
-        return $this->withResolvedContext($classUlid, $periodUlid, $enrollmentUlid, function ($class, $period, $enrollment) use ($request, $validated) {
-            // E09: the same «not available» a wrong link gets. The link may have
-            // been handed out while the student still attended; reading stays
-            // allowed, writing does not.
-            abort_unless($enrollment->acceptsNewAssessments(), 404);
+    /**
+     * @param  array<string, mixed>  $validated
+     */
+    protected function save(SchoolClass $class, AcademicPeriod $period, Enrollment $enrollment, array $validated, string $origin): void
+    {
+        $this->recorder->save($class, $period, $enrollment, $validated, SelfAssessmentFilledBy::Student);
+        $this->accesses->closeReopening($enrollment, $period);
 
-            // Uma turma arquivada não aceita novas avaliações (product-direction §9.2):
-            // o mesmo «indisponível» de uma ligação errada. Ler o que já foi respondido
-            // (`edit`) não muda.
-            abort_if($class->isArchived(), 404);
+        // SEM CAUSADOR, DE PROPÓSITO: quem preenche é o aluno, que não tem
+        // conta. Um professor com sessão no mesmo navegador não é quem agiu,
+        // por isso `recordWithoutCauser()` nunca olha para `auth()`. Nem
+        // respostas, nem código, nem endereço: só ids e a origem.
+        $this->audit->recordWithoutCauser(
+            'self_assessment.submitted_by_student',
+            $enrollment,
+            "Autoavaliação submetida pelo aluno — {$class->label}.",
+            [
+                'class_id' => $class->id,
+                'academic_period_id' => $period->id,
+                'enrollment_id' => $enrollment->id,
+                'origin' => $origin,
+            ],
+        );
+    }
 
-            $this->recorder->save($class, $period, $enrollment, $validated, SelfAssessmentFilledBy::Student);
+    /** Back to the common address, saying only that there is nothing open. */
+    protected function startOver(Request $request): RedirectResponse
+    {
+        SelfAssessmentGrant::close($request->session());
+        Inertia::clearHistory();
 
-            // SEM CAUSADOR, DE PROPÓSITO: quem preenche é o aluno, que não tem
-            // conta. Um professor com sessão no mesmo navegador não é quem agiu,
-            // por isso `recordWithoutCauser()` nunca olha para `auth()`. Nem
-            // respostas, nem o URL assinado: só ids e a origem.
-            $this->audit->recordWithoutCauser(
-                'self_assessment.submitted_by_student',
-                $enrollment,
-                "Autoavaliação submetida pelo aluno na ligação pública — {$class->label}.",
-                [
-                    'class_id' => $class->id,
-                    'academic_period_id' => $period->id,
-                    'enrollment_id' => $enrollment->id,
-                    'origin' => 'student_public_link',
-                ],
-            );
+        return redirect()->route('self-assessments.public.enter')->with(
+            'self_assessment_notice',
+            __('A tua sessão terminou e nada foi alterado. Escreve outra vez o código do teu cartão.'),
+        );
+    }
 
-            Inertia::flash('toast', ['type' => 'success', 'message' => __('Autoavaliação guardada.')]);
+    /** The row the grant was opened on, only while it still holds the same code. */
+    protected function accessOf(SelfAssessmentGrant $grant): ?SelfAssessmentAccess
+    {
+        $access = SelfAssessmentAccess::withoutGlobalScope('organization')->find($grant->accessId);
 
-            // Back to this exact signed URL (same path + expires + signature),
-            // never to an authenticated route the student has no access to.
-            return redirect()->to($request->fullUrl());
+        return $access !== null && hash_equals($grant->codeHash, (string) $access->code_hash) ? $access : null;
+    }
+
+    /**
+     * Runs the callback inside the tenant of this access, or returns null when the access does
+     * not let anybody in: revoked or expired code, no module, archived class, student who left.
+     *
+     * @template TReturn
+     *
+     * @param  callable(SchoolClass, AcademicPeriod, Enrollment): TReturn  $callback
+     * @return TReturn|null
+     */
+    protected function withAccess(SelfAssessmentAccess $access, callable $callback): mixed
+    {
+        $organization = Organization::query()->find($access->organization_id);
+
+        if ($organization === null || ! $access->isUsable()) {
+            return null;
+        }
+
+        return app(CurrentOrganization::class)->runFor($organization, function () use ($access, $organization, $callback): mixed {
+            if (! app(Entitlements::class)->allowsFor($organization, 'self_assessment_links')) {
+                return null;
+            }
+
+            $enrollment = Enrollment::query()->find($access->enrollment_id);
+            $class = $enrollment?->schoolClass;
+            $period = $class === null ? null : AcademicPeriod::query()
+                ->where('academic_year_id', $class->academic_year_id)
+                ->find($access->academic_period_id);
+
+            if ($enrollment === null || $class === null || $period === null || ! $this->accesses->acceptsStudent($class, $enrollment)) {
+                return null;
+            }
+
+            return $callback($class, $period, $enrollment);
         });
     }
 
@@ -122,12 +383,12 @@ class PublicSelfAssessmentController extends Controller
      * @param  callable(SchoolClass, AcademicPeriod, Enrollment): TReturn  $callback
      * @return TReturn
      */
-    protected function withResolvedContext(string $classUlid, string $periodUlid, string $enrollmentUlid, callable $callback): mixed
+    protected function withSignedContext(string $classUlid, string $periodUlid, string $enrollmentUlid, callable $callback): mixed
     {
         $class = SchoolClass::withoutGlobalScope('organization')->where('ulid', $classUlid)->firstOrFail();
 
         return app(CurrentOrganization::class)->runFor($class->organization, function () use ($class, $periodUlid, $enrollmentUlid, $callback) {
-            // Re-checked here, not just on the link-generation page: a plan
+            // Re-checked here, not just on the teacher's page: a plan
             // downgrade or a removed override must stop an already-shared
             // link from working, not just future ones from being generated.
             abort_unless(app(Entitlements::class)->allowsFor($class->organization, 'self_assessment_links'), 403);

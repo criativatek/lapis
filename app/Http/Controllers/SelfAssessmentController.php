@@ -8,17 +8,20 @@ use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
 use App\Models\SchoolClass;
 use App\Models\SelfAssessment;
+use App\Models\SelfAssessmentAccess;
 use App\Models\SelfAssessmentFilledBy;
 use App\Models\User;
+use App\Services\Assessment\SelfAssessmentAccesses;
 use App\Services\Assessment\SelfAssessmentCriteria;
 use App\Services\Assessment\SelfAssessmentRecorder;
 use App\Services\Assessment\SelfAssessmentTemplateProvider;
 use App\Services\Audit\AuditLog;
+use App\Support\Assessment\QrSvg;
+use App\Support\Assessment\SelfAssessmentAccessCode;
 use App\Support\Assessment\SelfAssessmentRenewalException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -26,21 +29,18 @@ use Inertia\Response;
 /**
  * Self-assessment (§15): the student reflects by domain, proposes an overall
  * level of their own and writes about the period — in an interview with the
- * teacher, or alone through a signed link. The comparison with the calculated
+ * teacher, or alone, with the personal code of their card. The comparison with the calculated
  * result happens afterwards, in Resultados, so that the two readings are made
  * independently. Nothing here feeds the engine.
  */
 class SelfAssessmentController extends Controller
 {
-    /** How long a self-fill link stays usable once generated — long enough to
-     *  cover a homework-style task shared via Teams, short enough not to linger. */
-    protected const LINK_LIFETIME_DAYS = 7;
-
     public function __construct(
         protected SelfAssessmentRecorder $recorder,
         protected SelfAssessmentTemplateProvider $templates,
         protected SelfAssessmentCriteria $criteria,
         protected AuditLog $audit,
+        protected SelfAssessmentAccesses $accesses,
     ) {}
 
     public function index(): Response
@@ -258,7 +258,12 @@ class SelfAssessmentController extends Controller
             'revision' => ['nullable', 'string', 'max:64'],
         ]);
 
-        $this->recorder->save($class, $selected, $enrollment, $validated, SelfAssessmentFilledBy::TeacherInterview);
+        // What the teacher saves closes a reopening: the student does not go on
+        // to read or rewrite it.
+        $this->accesses->locked($class, function () use ($class, $selected, $enrollment, $validated): void {
+            $this->recorder->save($class, $selected, $enrollment, $validated, SelfAssessmentFilledBy::TeacherInterview);
+            $this->accesses->closeReopening($enrollment, $selected);
+        });
 
         $this->audit->record(
             'self_assessment.recorded',
@@ -274,50 +279,215 @@ class SelfAssessmentController extends Controller
     }
 
     /**
-     * A page meant to be projected or copied into a chat — one signed, no-login
-     * link per student, so each can fill in their own self-assessment on their
-     * own device without the teacher handing over theirs (§15). The signature
-     * is the only access control: no password, no student account created.
+     * The students' access cards for one period: who has answered, and — only for whoever may
+     * assess the class — the personal code, address and QR of each card, to print or to hand to
+     * that one student (§15). Nothing is issued by opening the page.
      */
     public function links(SchoolClass $class, string $period): Response
     {
         Gate::authorize('view', $class);
 
-        $selected = AcademicPeriod::where('academic_year_id', $class->academic_year_id)
-            ->where('ulid', $period)->firstOrFail();
+        $selected = $this->periodOf($class, $period);
+        $canManage = Gate::allows('assess', $class);
 
         // Asking a student who has left the class to self-assess would be asking
         // the wrong person; their earlier answers are untouched (§17).
         $enrollments = $class->activeEnrollments()->with('student.identity')->inClassOrder()->get();
 
-        $filled = SelfAssessment::query()
+        $submissions = $this->accesses->submissions($class, $selected, $enrollments->pluck('id'));
+
+        $accesses = SelfAssessmentAccess::query()
             ->where('academic_period_id', $selected->id)
             ->whereIn('enrollment_id', $enrollments->pluck('id'))
-            ->oldestRoundFirst()
             ->get()->keyBy('enrollment_id');
 
-        $expiresAt = now()->addDays(self::LINK_LIFETIME_DAYS);
+        $entryUrl = route('self-assessments.public.enter');
 
         return Inertia::render('self-assessments/Links', [
             'schoolClass' => ['ulid' => $class->ulid, 'label' => $class->label, 'subject' => $class->subject->name],
             'period' => ['ulid' => $selected->ulid, 'label' => $selected->label],
-            'expiresAt' => $expiresAt->toIso8601String(),
-            'rows' => $enrollments->map(function (Enrollment $enrollment) use ($filled, $class, $selected, $expiresAt) {
-                /** @var SelfAssessment|null $selfAssessment */
-                $selfAssessment = $filled->get($enrollment->id);
+            'canManage' => $canManage,
+            // What is printed for a student to type: without the scheme.
+            'entryAddress' => preg_replace('#^https?://#', '', $entryUrl),
+            'rows' => $enrollments->map(function (Enrollment $enrollment) use ($submissions, $accesses, $canManage, $entryUrl): array {
+                /** @var SelfAssessmentAccess|null $access */
+                $access = $accesses->get($enrollment->id);
+                $answered = array_key_exists($enrollment->id, $submissions);
+                $reopened = $answered && ($access?->isReopenedAfter($submissions[$enrollment->id]) ?? false);
 
                 return [
+                    'enrollment_ulid' => $enrollment->ulid,
                     'name' => optional($enrollment->student->identity)->display_name ?? '(sem identidade)',
-                    'status_label' => $selfAssessment?->status->label(),
-                    'status' => $selfAssessment?->status->value,
-                    'link' => URL::temporarySignedRoute('self-assessments.public.edit', $expiresAt, [
-                        'classUlid' => $class->ulid,
-                        'periodUlid' => $selected->ulid,
-                        'enrollmentUlid' => $enrollment->ulid,
-                    ]),
+                    'class_number' => $enrollment->class_number,
+                    'state' => $reopened ? 'reopened' : ($answered ? 'answered' : 'pending'),
+                    'access' => match (true) {
+                        $access === null => 'none',
+                        $access->revoked_at !== null => 'revoked',
+                        $access->isUsable() => 'active',
+                        default => 'expired',
+                    },
+                    'card' => $canManage && $access !== null && $access->isUsable()
+                        ? $this->card($access, $entryUrl)
+                        : null,
                 ];
-            }),
+            })->values(),
         ]);
+    }
+
+    /**
+     * Issue the cards still missing: every student who has not answered and has no code in use.
+     * A code in use is kept, so the card already in a student's hand stays good.
+     */
+    public function issueCards(SchoolClass $class, string $period): RedirectResponse
+    {
+        Gate::authorize('assess', $class);
+
+        $selected = $this->periodOf($class, $period);
+        $enrollments = $class->activeEnrollments()->inClassOrder()->get();
+
+        $issued = $this->accesses->locked($class, function () use ($class, $selected, $enrollments): int {
+            $issued = 0;
+
+            foreach ($enrollments as $enrollment) {
+                $access = $this->accesses->find($enrollment, $selected);
+
+                if ($access?->isUsable() === true || $this->accesses->isClosed($class, $selected, $enrollment, $access)) {
+                    continue;
+                }
+
+                $this->accesses->issue($class, $selected, $enrollment, $this->user());
+                $issued++;
+            }
+
+            return $issued;
+        });
+
+        if ($issued > 0) {
+            $this->audit->record(
+                'self_assessment.access_issued',
+                $class,
+                $this->user(),
+                "Cartões de autoavaliação gerados — {$class->label}.",
+                ['class_id' => $class->id, 'academic_period_id' => $selected->id, 'count' => $issued],
+            );
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => match ($issued) {
+            0 => __('Não havia cartões por gerar.'),
+            1 => __('1 cartão gerado.'),
+            default => __(':count cartões gerados.', ['count' => $issued]),
+        }]);
+
+        return back();
+    }
+
+    /** A new card for one student: whatever code they had stops working. */
+    public function reissueCard(SchoolClass $class, string $period, Enrollment $enrollment): RedirectResponse
+    {
+        Gate::authorize('assess', $class);
+
+        $selected = $this->periodOf($class, $period);
+        $this->ensureActiveIn($class, $enrollment);
+
+        $this->accesses->locked($class, function () use ($class, $selected, $enrollment): void {
+            if ($this->accesses->isClosed($class, $selected, $enrollment, $this->accesses->find($enrollment, $selected))) {
+                throw ValidationException::withMessages([
+                    'card' => __('Este aluno já respondeu. Para voltar a responder, use «Reabrir».'),
+                ]);
+            }
+
+            $this->accesses->issue($class, $selected, $enrollment, $this->user());
+        });
+
+        $this->recordAccess('self_assessment.access_reissued', 'Cartão de autoavaliação reemitido', $class, $selected, $enrollment);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Novo cartão gerado. O anterior deixou de funcionar.')]);
+
+        return back();
+    }
+
+    public function revokeCard(SchoolClass $class, string $period, Enrollment $enrollment): RedirectResponse
+    {
+        Gate::authorize('assess', $class);
+
+        $selected = $this->periodOf($class, $period);
+        $this->ensureEnrolledIn($class, $enrollment);
+
+        $this->accesses->revoke($class, $selected, $enrollment, $this->user());
+
+        $this->recordAccess('self_assessment.access_revoked', 'Cartão de autoavaliação anulado', $class, $selected, $enrollment);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Cartão anulado.')]);
+
+        return back();
+    }
+
+    /**
+     * Let a student who has answered see and change the answers again, with a new card. The
+     * answers already saved stay as they are until somebody saves over them.
+     */
+    public function reopenCard(SchoolClass $class, string $period, Enrollment $enrollment): RedirectResponse
+    {
+        Gate::authorize('assess', $class);
+
+        $selected = $this->periodOf($class, $period);
+        $this->ensureActiveIn($class, $enrollment);
+
+        $this->accesses->locked($class, function () use ($class, $selected, $enrollment): void {
+            if (! array_key_exists($enrollment->id, $this->accesses->submissions($class, $selected, [$enrollment->id]))) {
+                throw ValidationException::withMessages([
+                    'card' => __('Este aluno ainda não respondeu: não há nada para reabrir.'),
+                ]);
+            }
+
+            $this->accesses->reopen($class, $selected, $enrollment, $this->user());
+        });
+
+        $this->recordAccess('self_assessment.access_reopened', 'Autoavaliação reaberta ao aluno', $class, $selected, $enrollment);
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Autoavaliação reaberta, com um cartão novo. As respostas guardadas mantêm-se.')]);
+
+        return back();
+    }
+
+    /**
+     * The address and the QR carry the same code, in the fragment: a browser never sends it in
+     * the request line, so it does not end up in server logs.
+     *
+     * @return array{code: string, url: string, qr: string, valid_until: string}
+     */
+    protected function card(SelfAssessmentAccess $access, string $entryUrl): array
+    {
+        $url = $entryUrl.'#'.$access->code_encrypted;
+
+        return [
+            'code' => SelfAssessmentAccessCode::format((string) $access->code_encrypted),
+            'url' => $url,
+            'qr' => QrSvg::dataUri($url),
+            'valid_until' => $access->expires_at?->timezone('Europe/Lisbon')->format('d/m/Y, H:i') ?? '',
+        ];
+    }
+
+    /** Only ids: never the code, never the address. */
+    protected function recordAccess(string $event, string $what, SchoolClass $class, AcademicPeriod $period, Enrollment $enrollment): void
+    {
+        $this->audit->record(
+            $event,
+            $enrollment,
+            $this->user(),
+            "{$what} — {$class->label}.",
+            ['class_id' => $class->id, 'academic_period_id' => $period->id, 'enrollment_id' => $enrollment->id],
+        );
+    }
+
+    protected function periodOf(SchoolClass $class, string $period): AcademicPeriod
+    {
+        return AcademicPeriod::where('academic_year_id', $class->academic_year_id)
+            ->where('ulid', $period)->firstOrFail();
+    }
+
+    /** A card is only made for a student of this class who still attends it. */
+    protected function ensureActiveIn(SchoolClass $class, Enrollment $enrollment): void
+    {
+        $this->ensureEnrolledIn($class, $enrollment);
+        abort_unless($enrollment->status->isCurrent(), 404);
     }
 
     /**

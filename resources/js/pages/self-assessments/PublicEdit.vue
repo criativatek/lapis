@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm } from '@inertiajs/vue3';
 import SelfAssessmentBlocks from '@/components/SelfAssessmentBlocks.vue';
 import SelfAssessmentReadOnlyNotice from '@/components/SelfAssessmentReadOnlyNotice.vue';
 import AuthSimpleLayout from '@/layouts/auth/AuthSimpleLayout.vue';
@@ -24,14 +24,16 @@ const props = defineProps<{
     criteriaState?: 'current' | 'previous';
     /** Containment mode: the form is shown with what is saved, and nothing can be saved. */
     readOnly?: boolean;
-    /** A turma está arquivada: o que já foi respondido lê-se, mas já não se aceitam respostas. */
-    archived?: boolean;
     /** The student already answered this period under earlier criteria. The answer itself is never sent. */
     hasEarlierRound?: boolean;
     questions: SelfAssessmentQuestion[];
     earlierReflection: string | null;
     status: string | null;
     submitUrl: string;
+    /** Present when the student came in with the code of their card. */
+    leaveUrl?: string | null;
+    /** Ties this form to the access it was opened with: another code typed since and nothing is saved. */
+    ticket?: string | null;
 }>();
 
 const answers: Record<number, number | null> = {};
@@ -49,7 +51,8 @@ for (const question of props.questions) {
     texts[question.id] = question.answer_text ?? '';
 }
 
-const form = useForm<{ template: string | null; revision: string | null; answers: Record<number, number | null>; texts: Record<number, string>; numbers: Record<number, string> }>({
+const form = useForm<{ ticket: string | null; template: string | null; revision: string | null; answers: Record<number, number | null>; texts: Record<number, string>; numbers: Record<number, string> }>({
+    ticket: props.ticket ?? null,
     template: props.template ?? null,
     revision: props.revision ?? null,
     answers,
@@ -62,14 +65,19 @@ function weight(value: string): string {
 }
 
 function submit(): void {
-    if (props.readOnly || props.archived) {
+    if (props.readOnly) {
         return;
     }
 
-    // Posts back to the exact signed URL this page was opened with — never a
-    // route built from the path params alone, which would be missing the
-    // signature and get rejected.
+    // Posts to the address the server gave: for a signed link, the exact signed
+    // URL this page was opened with.
     form.post(props.submitUrl);
+}
+
+function leave(): void {
+    if (props.leaveUrl) {
+        router.post(props.leaveUrl);
+    }
 }
 </script>
 
@@ -96,15 +104,6 @@ function submit(): void {
 
         <SelfAssessmentReadOnlyNotice v-if="readOnly" audience="student" />
 
-        <p
-            v-if="archived"
-            role="status"
-            class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
-            data-test="archived-notice"
-        >
-            Esta turma está arquivada e já não aceita respostas. O que já foi respondido continua visível.
-        </p>
-
         <section v-if="criteria" class="space-y-2 rounded-lg border border-border p-3 text-sm" aria-labelledby="how-assessed-title" data-test="how-assessed">
             <h2 id="how-assessed-title" class="font-semibold">{{ criteriaState === 'previous' ? 'Critérios desta autoavaliação' : 'Como é feita a avaliação nesta disciplina' }}</h2>
             <p v-if="criteriaState === 'previous'" data-test="criteria-previous">Esta autoavaliação mantém os critérios com que foi iniciada.</p>
@@ -119,7 +118,6 @@ function submit(): void {
         </p>
 
         <form class="space-y-6" @submit.prevent="submit">
-          <fieldset :disabled="archived" class="min-w-0 space-y-6 border-0 p-0">
             <p v-if="form.errors.answers" role="alert" class="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
                 {{ form.errors.answers }}
             </p>
@@ -138,13 +136,18 @@ function submit(): void {
                 <button
                     type="submit"
                     class="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
-                    v-if="!archived"
                     :disabled="form.processing || readOnly"
                 >
-                    Guardar autoavaliação
+                    Entregar autoavaliação
                 </button>
             </div>
-          </fieldset>
+            <p class="text-xs text-muted-foreground">Confirma tudo antes de entregar: depois de entregue não podes ver nem alterar as respostas.</p>
         </form>
+
+        <div v-if="leaveUrl" class="border-t border-border pt-4 text-center">
+            <button type="button" class="min-h-11 rounded-md border border-border px-4 py-2 text-sm hover:bg-muted/40" data-test="leave" @click="leave">
+                Terminar sem entregar
+            </button>
+        </div>
     </div>
 </template>

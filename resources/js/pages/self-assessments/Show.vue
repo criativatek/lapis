@@ -159,7 +159,7 @@ function saveReflections(): void {
                     :href="`/classes/${schoolClass.ulid}/self-assessments/${selectedPeriod()?.ulid}/links`"
                     class="inline-flex min-h-11 items-center rounded-md border border-border px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted/40"
                 >
-                    Ligações para os alunos
+                    Cartões para os alunos
                 </Link>
             </div>
         </div>

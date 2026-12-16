@@ -443,17 +443,21 @@ class SelfAssessmentInheritedCriteriaTest extends TestCase
         $this->save(['numbers' => [$global['id'] => '80']])->assertSessionHasNoErrors();
         $this->inTenant(fn () => $this->assertSame('80.000', SelfAssessmentResponse::where('self_assessment_question_id', $global['id'])->sole()->numeric_value));
 
-        // …and the student, through the signed link, on exactly the same terms.
+        // …and the student, through the signed link, on exactly the same terms. What the
+        // teacher recorded would close the link, so the student starts from nothing.
+        $this->inTenant(function (): void {
+            SelfAssessmentResponse::query()->delete();
+            SelfAssessment::query()->delete();
+        });
+        auth()->logout();
         $link = $this->signedUrl();
         $this->post($link, ['numbers' => [$global['id'] => '100.5']])->assertSessionHasErrors("numbers.{$global['id']}");
         $this->post($link, ['numbers' => [$global['id'] => '95']])->assertSessionHasNoErrors();
 
         $this->inTenant(fn () => $this->assertSame('95.000', SelfAssessmentResponse::where('self_assessment_question_id', $global['id'])->sole()->numeric_value));
 
-        /** @var array<string, mixed> $public */
-        $public = $this->get($link)->assertOk()->viewData('page')['props'];
-        $this->assertSame('95', $this->question($public, 'role', 'global')['answer_number']);
-        $this->assertSame('number', $this->question($public, 'role', 'global')['answer']['mode']);
+        // Handed in: the link no longer shows what was answered.
+        $this->get($link)->assertRedirect('/auto/entregue');
     }
 
     // ============================== 4. configuração inválida

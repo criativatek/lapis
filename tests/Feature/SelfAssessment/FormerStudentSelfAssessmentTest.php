@@ -118,11 +118,13 @@ class FormerStudentSelfAssessmentTest extends TestCase
         $this->post($url, ['answers' => []])->assertNotFound();
         $this->assertSame(0, $this->selfAssessmentCount());
 
-        // Reading stays allowed.
-        $this->get($url)->assertOk();
+        // The student does not read either (0.285.0).
+        $this->get($url)->assertNotFound();
 
         $this->authorize();
 
+        // Authorized, the form opens again and what is sent is saved.
+        $this->get($url)->assertOk();
         $this->post($url, ['answers' => []])->assertRedirect();
         $this->assertSame(1, $this->selfAssessmentCount());
     }
@@ -179,9 +181,7 @@ class FormerStudentSelfAssessmentTest extends TestCase
         $this->actingAs($this->teacher)->get("/classes/{$this->classUlid}/self-assessments/{$this->periodUlid}/links")
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('rows', fn ($rows) => collect($rows)->every(
-                    fn ($row) => ! str_contains((string) $row['link'], $this->enrollmentUlid),
-                )));
+                ->where('rows', fn ($rows) => ! collect($rows)->contains('enrollment_ulid', $this->enrollmentUlid)));
     }
 
     #[Test]

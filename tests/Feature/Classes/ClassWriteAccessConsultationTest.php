@@ -302,8 +302,8 @@ class ClassWriteAccessConsultationTest extends ClassAccessTestCase
 
         $this->archive();
 
-        // Ler o que já foi respondido continua a abrir; novas respostas são recusadas.
-        $this->get($url)->assertOk()->assertInertia(fn ($page) => $page->where('archived', true));
+        // Numa turma arquivada o aluno não lê nem grava (0.285.0).
+        $this->get($url)->assertNotFound();
         $this->post($url, ['answers' => [], 'texts' => []])->assertNotFound();
     }
 
@@ -570,7 +570,7 @@ class ClassWriteAccessConsultationTest extends ClassAccessTestCase
         $this->archive();
         $before = $this->snapshot();
 
-        $this->get($this->signedUrl())->assertOk();
+        $this->get($this->signedUrl())->assertNotFound();
 
         $this->assertSame($before, $this->snapshot());
     }

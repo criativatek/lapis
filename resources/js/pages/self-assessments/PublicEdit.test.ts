@@ -128,19 +128,13 @@ describe('self-assessments/PublicEdit — read-only mode', () => {
     });
 });
 
-describe('self-assessments/PublicEdit — turma arquivada', () => {
-    it('diz que a turma está arquivada e já não aceita respostas, sem botão de guardar', () => {
-        const wrapper = mountWith({ archived: true });
-
-        expect(wrapper.get('[data-test="archived-notice"]').text()).toContain('Esta turma está arquivada e já não aceita respostas.');
-        expect(wrapper.find('button[type="submit"]').exists()).toBe(false);
-        expect(wrapper.get('fieldset').attributes('disabled')).toBeDefined();
+describe('self-assessments/PublicEdit — came in with a card', () => {
+    it('offers «Terminar sem entregar» only when there is an access to close', () => {
+        expect(mountWith().find('[data-test="leave"]').exists()).toBe(false);
+        expect(mountWith({ leaveUrl: '/auto/terminar', ticket: 't' }).get('[data-test="leave"]').text()).toBe('Terminar sem entregar');
     });
 
-    it('numa turma ativa o formulário é o de sempre', () => {
-        const wrapper = mountWith();
-
-        expect(wrapper.find('[data-test="archived-notice"]').exists()).toBe(false);
-        expect(wrapper.find('button[type="submit"]').exists()).toBe(true);
+    it('warns that answers cannot be seen again once handed in', () => {
+        expect(mountWith().text()).toContain('depois de entregue não podes ver nem alterar as respostas');
     });
 });

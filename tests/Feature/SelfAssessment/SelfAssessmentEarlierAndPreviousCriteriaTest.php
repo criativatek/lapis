@@ -705,8 +705,13 @@ class SelfAssessmentEarlierAndPreviousCriteriaTest extends TestCase
         $this->assertSame('current', $first['criteriaState']);
         $this->assertSame('current', $this->formPage()['criteriaState']);
 
+        // A classmate answers, so that the template stays when the class moves on.
         $global = $this->question($first, 'role', 'global');
-        $this->post($link, ['template' => $first['template'], 'answers' => [$global['id'] => $global['levels'][3]['id']]])->assertSessionHasNoErrors();
+        $classmate = $this->inTenant(fn (): string => (string) $this->class->enrollments()->orderBy('class_number')->skip(1)->firstOrFail()->ulid);
+        $this->actingAs($this->teacher)
+            ->post(str_replace($this->enrollmentUlid, $classmate, $this->formUrl()), ['template' => $first['template'], 'answers' => [$global['id'] => $global['levels'][3]['id']]])
+            ->assertSessionHasNoErrors();
+        auth()->logout();
 
         // The class moves on and nobody restarts: the form keeps the criteria it began with.
         $this->migrate($this->activateVersion('Percentagem (0 a 100)'));

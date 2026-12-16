@@ -80,7 +80,7 @@ class PublicSelfAssessmentTest extends TestCase
     }
 
     #[Test]
-    public function a_pro_teacher_gets_one_signed_link_per_student(): void
+    public function a_pro_teacher_sees_one_row_per_student_and_no_signed_link(): void
     {
         [$classUlid, $periodUlid] = $this->seedContext();
         $teacher = User::where('email', 'ana.martins@lapis.test')->firstOrFail();
@@ -89,7 +89,7 @@ class PublicSelfAssessmentTest extends TestCase
         $this->actingAs($teacher)->get("/classes/{$classUlid}/self-assessments/{$periodUlid}/links")->assertInertia(
             fn ($page) => $page
                 ->component('self-assessments/Links')
-                ->where('rows', fn ($rows) => count($rows) > 0 && str_contains($rows[0]['link'], 'signature='))
+                ->where('rows', fn ($rows) => count($rows) > 0 && ! str_contains((string) json_encode($rows), 'signature='))
         );
     }
 

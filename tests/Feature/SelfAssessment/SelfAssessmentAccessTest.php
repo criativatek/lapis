@@ -1,0 +1,689 @@
+<?php
+
+namespace Tests\Feature\SelfAssessment;
+
+use App\Models\AuditEvent;
+use App\Models\DataExport;
+use App\Models\Enrollment;
+use App\Models\SchoolClass;
+use App\Models\SelfAssessment;
+use App\Models\SelfAssessmentAccess;
+use App\Models\SelfAssessmentFilledBy;
+use App\Models\SelfAssessmentQuestionRole;
+use App\Models\User;
+use App\Services\Assessment\SelfAssessmentTemplateProvider;
+use App\Support\Assessment\SelfAssessmentAccessCode;
+use App\Support\Assessment\SelfAssessmentCodeAttempts;
+use App\Support\Tenancy\CurrentOrganization;
+use Database\Seeders\DemoDataSeeder;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Testing\TestResponse;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\Concerns\SubscribesOrganizations;
+use Tests\TestCase;
+use ZipArchive;
+
+/**
+ * The students' access cards (§15): a personal code and QR, typed at a common address, that
+ * opens ONE self-assessment for a short while and closes once it is handed in.
+ */
+class SelfAssessmentAccessTest extends TestCase
+{
+    use RefreshDatabase, SubscribesOrganizations;
+
+    private User $teacher;
+
+    private string $classUlid;
+
+    private string $periodUlid;
+
+    /** @var list<string> */
+    private array $enrollments;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // The clock is fixed before any data is made.
+        $this->travelTo(Carbon::parse('2026-12-15 10:00:00'));
+
+        $this->teacher = User::factory()->create(['email' => 'ana.martins@lapis.test']);
+        $this->seed(DemoDataSeeder::class);
+        $this->subscribeOrganizationTo($this->teacher->personalOrganization(), 'pro');
+
+        [$this->classUlid, $this->periodUlid, $this->enrollments] = $this->asTenant(function (): array {
+            $class = SchoolClass::where('label', '7.º A')->firstOrFail();
+
+            return [
+                $class->ulid,
+                $class->academicYear->periods()->where('sequence', 1)->firstOrFail()->ulid,
+                $class->activeEnrollments()->inClassOrder()->get()->pluck('ulid')->all(),
+            ];
+        });
+    }
+
+    /**
+     * @template TReturn
+     *
+     * @param  callable(): TReturn  $callback
+     * @return TReturn
+     */
+    private function asTenant(callable $callback): mixed
+    {
+        return app(CurrentOrganization::class)->runFor($this->teacher->personalOrganization(), $callback);
+    }
+
+    private function teacherUrl(string $suffix): string
+    {
+        return "/classes/{$this->classUlid}/self-assessments/{$this->periodUlid}{$suffix}";
+    }
+
+    private function issueCards(): void
+    {
+        $this->actingAs($this->teacher)->post($this->teacherUrl('/cards'))->assertRedirect()->assertSessionHasNoErrors();
+        $this->asStudent();
+    }
+
+    /** Nobody signed in: what a school computer looks like to a student. */
+    private function asStudent(): void
+    {
+        auth()->logout();
+    }
+
+    /**
+     * @return array<string, mixed> the teacher's row of this student
+     */
+    private function row(string $enrollmentUlid): array
+    {
+        $rows = $this->actingAs($this->teacher)->get($this->teacherUrl('/links'))->assertOk()
+            ->viewData('page')['props']['rows'];
+        $this->asStudent();
+
+        return collect($rows)->firstWhere('enrollment_ulid', $enrollmentUlid);
+    }
+
+    private function codeOf(string $enrollmentUlid): string
+    {
+        return $this->row($enrollmentUlid)['card']['code'];
+    }
+
+    private function enterCode(string $code): TestResponse
+    {
+        return $this->from('/auto')->post('/auto', ['code' => $code]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function formProps(): array
+    {
+        return $this->get('/auto/responder')->assertOk()->viewData('page')['props'];
+    }
+
+    private function rationaleId(): int
+    {
+        return $this->asTenant(fn (): int => app(SelfAssessmentTemplateProvider::class)
+            ->forClass(SchoolClass::where('ulid', $this->classUlid)->firstOrFail())
+            ->questions->firstWhere('role', SelfAssessmentQuestionRole::Rationale)->id);
+    }
+
+    private function handIn(string $text): TestResponse
+    {
+        $props = $this->formProps();
+
+        return $this->from('/auto/responder')->post('/auto/responder', [
+            'ticket' => $props['ticket'],
+            'template' => $props['template'],
+            'revision' => $props['revision'],
+            'answers' => [],
+            'texts' => [$this->rationaleId() => $text],
+        ]);
+    }
+
+    private function answerOf(string $enrollmentUlid): ?string
+    {
+        $rationale = $this->rationaleId();
+
+        return $this->asTenant(function () use ($enrollmentUlid, $rationale): ?string {
+            $enrollment = Enrollment::where('ulid', $enrollmentUlid)->firstOrFail();
+
+            return SelfAssessment::where('enrollment_id', $enrollment->id)->first()
+                ?->responses()->where('self_assessment_question_id', $rationale)->first()?->text_value;
+        });
+    }
+
+    private function signedUrl(string $enrollmentUlid): string
+    {
+        return URL::temporarySignedRoute('self-assessments.public.edit', now()->addDays(7), [
+            'classUlid' => $this->classUlid,
+            'periodUlid' => $this->periodUlid,
+            'enrollmentUlid' => $enrollmentUlid,
+        ]);
+    }
+
+    private function studentName(string $enrollmentUlid): string
+    {
+        return $this->asTenant(fn (): string => Enrollment::where('ulid', $enrollmentUlid)->firstOrFail()->student->identity->display_name);
+    }
+
+    // ------------------------------------------------------------------ the cards
+
+    #[Test]
+    public function opening_the_cards_page_issues_nothing(): void
+    {
+        $row = $this->row($this->enrollments[0]);
+
+        $this->assertSame('none', $row['access']);
+        $this->assertNull($row['card']);
+        $this->assertSame(0, $this->asTenant(fn () => SelfAssessmentAccess::count()));
+    }
+
+    #[Test]
+    public function each_student_gets_a_short_personal_code_with_a_qr_of_the_same_access(): void
+    {
+        $this->issueCards();
+
+        $codes = [];
+
+        foreach ($this->enrollments as $enrollment) {
+            $card = $this->row($enrollment)['card'];
+            $codes[] = $card['code'];
+
+            $this->assertMatchesRegularExpression('/^['.SelfAssessmentAccessCode::ALPHABET.']{4}-['.SelfAssessmentAccessCode::ALPHABET.']{4}$/', $card['code']);
+            // The code is in the fragment: it is never part of a request line.
+            $this->assertStringEndsWith('/auto#'.str_replace('-', '', $card['code']), $card['url']);
+            $this->assertStringStartsWith('data:image/svg+xml;base64,', $card['qr']);
+            $this->assertSame('22/12/2026, 10:00', $card['valid_until']);
+        }
+
+        $this->assertSame($codes, array_unique($codes));
+    }
+
+    #[Test]
+    public function generating_again_keeps_the_cards_already_in_use(): void
+    {
+        $this->issueCards();
+        $code = $this->codeOf($this->enrollments[0]);
+
+        $this->issueCards();
+
+        $this->assertSame($code, $this->codeOf($this->enrollments[0]));
+        $this->assertSame(count($this->enrollments), $this->asTenant(fn () => SelfAssessmentAccess::count()));
+    }
+
+    #[Test]
+    public function the_code_is_not_stored_readable(): void
+    {
+        $this->issueCards();
+        $code = str_replace('-', '', $this->codeOf($this->enrollments[0]));
+
+        $stored = json_encode(DB::table('self_assessment_accesses')->get());
+
+        $this->assertStringNotContainsString($code, (string) $stored);
+    }
+
+    #[Test]
+    public function an_observer_sees_the_states_and_never_a_code(): void
+    {
+        $this->issueCards();
+        $observer = User::factory()->create();
+        $organization = $this->teacher->personalOrganization();
+        $organization->members()->attach($observer, ['joined_at' => now()]);
+        $this->asTenant(fn () => SchoolClass::where('ulid', $this->classUlid)->firstOrFail()->teachers()->attach($observer, ['role' => 'observer']));
+        $asObserver = fn () => $this->actingAs($observer)->withSession(['organization_id' => $organization->id]);
+
+        $props = $asObserver()->get($this->teacherUrl('/links'))->assertOk()->viewData('page')['props'];
+
+        $this->assertFalse($props['canManage']);
+        $this->assertSame([null], collect($props['rows'])->pluck('card')->unique()->values()->all());
+        $asObserver()->post($this->teacherUrl('/cards'))->assertForbidden();
+        $asObserver()->post($this->teacherUrl("/cards/{$this->enrollments[0]}"))->assertForbidden();
+        $asObserver()->delete($this->teacherUrl("/cards/{$this->enrollments[0]}"))->assertForbidden();
+        $asObserver()->post($this->teacherUrl("/cards/{$this->enrollments[0]}/reopen"))->assertForbidden();
+    }
+
+    #[Test]
+    public function a_card_cannot_be_made_for_a_student_of_another_class(): void
+    {
+        $other = $this->asTenant(function (): string {
+            $class = SchoolClass::where('ulid', $this->classUlid)->firstOrFail();
+            $elsewhere = $class->replicate(['ulid']);
+            $elsewhere->label = '7.º Z';
+            $elsewhere->save();
+
+            return Enrollment::create([
+                'class_id' => $elsewhere->id,
+                'student_id' => $class->enrollments()->firstOrFail()->student_id,
+                'class_number' => 1,
+                'enrolled_on' => '2026-09-14',
+                'status' => 'active',
+            ])->ulid;
+        });
+
+        $this->actingAs($this->teacher)->post($this->teacherUrl("/cards/{$other}"))->assertNotFound();
+        $this->assertSame(0, $this->asTenant(fn () => SelfAssessmentAccess::count()));
+    }
+
+    #[Test]
+    public function the_base_plan_cannot_issue_cards(): void
+    {
+        $this->subscribeOrganizationTo($this->teacher->personalOrganization(), 'base');
+
+        $this->actingAs($this->teacher)->post($this->teacherUrl('/cards'))->assertForbidden();
+    }
+
+    #[Test]
+    public function the_audit_trail_holds_ids_and_counts_never_codes(): void
+    {
+        $this->issueCards();
+        $code = $this->codeOf($this->enrollments[0]);
+        $this->actingAs($this->teacher)->post($this->teacherUrl("/cards/{$this->enrollments[0]}"))->assertRedirect();
+        $this->actingAs($this->teacher)->delete($this->teacherUrl("/cards/{$this->enrollments[0]}"))->assertRedirect();
+
+        $events = $this->asTenant(fn () => AuditEvent::where('event', 'like', 'self_assessment.access_%')->get());
+
+        $this->assertSame(
+            ['self_assessment.access_issued', 'self_assessment.access_reissued', 'self_assessment.access_revoked'],
+            $events->pluck('event')->all(),
+        );
+        $trail = (string) json_encode($events->map->only(['summary', 'properties']));
+        $this->assertStringNotContainsString($code, $trail);
+        $this->assertStringNotContainsString(str_replace('-', '', $code), $trail);
+        $this->assertStringNotContainsString('auto#', $trail);
+    }
+
+    // ------------------------------------------------------------------ getting in
+
+    #[Test]
+    public function a_code_typed_any_way_opens_that_students_form_and_no_other(): void
+    {
+        $this->issueCards();
+        $code = $this->codeOf($this->enrollments[0]);
+
+        $this->enterCode(' '.strtolower(str_replace('-', ' ', $code)).' ')->assertRedirect('/auto/responder');
+
+        $props = $this->formProps();
+        $this->assertSame($this->studentName($this->enrollments[0]), $props['student']);
+        $this->assertSame($this->enrollments[0], $props['enrollmentUlid']);
+        $this->assertArrayNotHasKey('earlierRounds', $props);
+    }
+
+    #[Test]
+    public function the_form_needs_a_grant(): void
+    {
+        $this->issueCards();
+
+        $this->get('/auto/responder')->assertRedirect('/auto');
+        $this->post('/auto/responder', ['ticket' => 'x', 'answers' => []])->assertRedirect('/auto');
+        $this->assertSame(0, $this->asTenant(fn () => SelfAssessment::count()));
+    }
+
+    #[Test]
+    public function the_public_pages_are_not_cached(): void
+    {
+        $this->get('/auto')->assertOk()->assertHeader('Cache-Control', 'no-store, private');
+    }
+
+    #[Test]
+    public function every_code_that_does_not_work_is_refused_with_the_same_words(): void
+    {
+        $this->issueCards();
+        $revoked = $this->codeOf($this->enrollments[0]);
+        $replaced = $this->codeOf($this->enrollments[1]);
+        $this->actingAs($this->teacher)->delete($this->teacherUrl("/cards/{$this->enrollments[0]}"))->assertRedirect();
+        $this->actingAs($this->teacher)->post($this->teacherUrl("/cards/{$this->enrollments[1]}"))->assertRedirect();
+        $this->asStudent();
+
+        $messages = [];
+
+        foreach (['2222-2222', 'não é um código', $revoked, $replaced] as $code) {
+            $this->enterCode($code)->assertRedirect('/auto')->assertSessionHasErrors('code');
+            $messages[] = session('errors')->first('code');
+        }
+
+        $valid = $this->codeOf($this->enrollments[2]);
+        $this->travel(7)->days();
+        $this->enterCode($valid)->assertSessionHasErrors('code');
+        $messages[] = session('errors')->first('code');
+
+        $this->assertCount(1, array_unique($messages));
+        $this->assertNull(session('_old_input.code'));
+    }
+
+    #[Test]
+    public function a_reissued_card_replaces_the_previous_one(): void
+    {
+        $this->issueCards();
+        $old = $this->codeOf($this->enrollments[0]);
+        $this->actingAs($this->teacher)->post($this->teacherUrl("/cards/{$this->enrollments[0]}"))->assertRedirect();
+        $this->asStudent();
+        $new = $this->codeOf($this->enrollments[0]);
+
+        $this->assertNotSame($old, $new);
+        $this->enterCode($old)->assertSessionHasErrors('code');
+        $this->enterCode($new)->assertRedirect('/auto/responder');
+    }
+
+    #[Test]
+    public function revoking_ends_a_grant_already_open(): void
+    {
+        $this->issueCards();
+        $this->enterCode($this->codeOf($this->enrollments[0]))->assertRedirect('/auto/responder');
+        $ticket = $this->formProps()['ticket'];
+
+        $this->actingAs($this->teacher)->delete($this->teacherUrl("/cards/{$this->enrollments[0]}"))->assertRedirect();
+        $this->asStudent();
+
+        $this->post('/auto/responder', ['ticket' => $ticket, 'answers' => []])->assertRedirect('/auto');
+        $this->assertSame(0, $this->asTenant(fn () => SelfAssessment::count()));
+        $this->get('/auto/responder')->assertRedirect('/auto');
+    }
+
+    #[Test]
+    public function the_grant_lasts_a_short_while(): void
+    {
+        $this->issueCards();
+        $this->enterCode($this->codeOf($this->enrollments[0]))->assertRedirect('/auto/responder');
+
+        $this->travel(44)->minutes();
+        $this->get('/auto/responder')->assertOk();
+
+        $this->travel(2)->minutes();
+        $this->get('/auto/responder')->assertRedirect('/auto');
+    }
+
+    #[Test]
+    public function on_a_shared_computer_the_next_student_never_inherits_the_previous_form(): void
+    {
+        $this->issueCards();
+        $first = $this->codeOf($this->enrollments[0]);
+        $second = $this->codeOf($this->enrollments[1]);
+
+        $this->enterCode($first)->assertRedirect('/auto/responder');
+        $staleTicket = $this->formProps()['ticket'];
+
+        $this->enterCode($second)->assertRedirect('/auto/responder');
+        $this->assertSame($this->studentName($this->enrollments[1]), $this->formProps()['student']);
+
+        // The first student's form, still open in another tab: saved for nobody.
+        $this->post('/auto/responder', ['ticket' => $staleTicket, 'answers' => [], 'texts' => [$this->rationaleId() => 'Meu texto.']])
+            ->assertRedirect('/auto');
+        $this->assertSame(0, $this->asTenant(fn () => SelfAssessment::count()));
+
+        // Arriving at the common address closes whatever was open, and so does «Terminar».
+        $this->enterCode($first);
+        $this->get('/auto')->assertOk();
+        $this->get('/auto/responder')->assertRedirect('/auto');
+
+        $this->enterCode($first);
+        $this->post('/auto/terminar')->assertRedirect('/auto');
+        $this->get('/auto/responder')->assertRedirect('/auto');
+    }
+
+    // ------------------------------------------------------------------ guessing
+
+    #[Test]
+    public function repeated_wrong_codes_from_one_address_are_stopped(): void
+    {
+        $this->issueCards();
+        $code = $this->codeOf($this->enrollments[0]);
+
+        for ($attempt = 0; $attempt < SelfAssessmentCodeAttempts::PER_ADDRESS; $attempt++) {
+            $this->enterCode('2222-2222')->assertSessionHasErrors('code');
+        }
+
+        // Even the right code, from that address, waits.
+        $this->enterCode($code)->assertSessionHasErrors('code');
+        $this->get('/auto/responder')->assertRedirect('/auto');
+
+        // Another address is not affected.
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])->enterCode($code)->assertRedirect('/auto/responder');
+    }
+
+    #[Test]
+    public function two_classes_behind_one_school_address_are_never_throttled(): void
+    {
+        $this->issueCards();
+        $codes = array_map(fn (string $enrollment): string => $this->codeOf($enrollment), array_slice($this->enrollments, 0, 4));
+
+        // 56 students, each mistyping once, and every page of the way.
+        for ($student = 0; $student < 56; $student++) {
+            $this->get('/auto')->assertOk();
+            $this->enterCode('2222-2222')->assertSessionHasErrors('code');
+            $this->enterCode($codes[$student % 4])->assertRedirect('/auto/responder');
+            $this->get('/auto/responder')->assertOk();
+        }
+    }
+
+    // ------------------------------------------------------------------ handed in
+
+    #[Test]
+    public function once_handed_in_the_public_side_only_says_so(): void
+    {
+        $this->issueCards();
+        $code = $this->codeOf($this->enrollments[0]);
+        $signed = $this->signedUrl($this->enrollments[0]);
+        $this->enterCode($code);
+        $ticket = $this->formProps()['ticket'];
+
+        $this->handIn('Correu bem.')->assertRedirect('/auto/entregue');
+
+        $done = $this->get('/auto/entregue')->assertOk()->viewData('page');
+        $this->assertSame('self-assessments/PublicDone', $done['component']);
+        $this->assertArrayNotHasKey('student', $done['props']);
+        $this->assertArrayNotHasKey('questions', $done['props']);
+
+        // The grant is gone, the code only confirms, and nothing can be changed.
+        $this->get('/auto/responder')->assertRedirect('/auto');
+        $this->enterCode($code)->assertRedirect('/auto/entregue');
+        $this->get('/auto/responder')->assertRedirect('/auto');
+        $this->post('/auto/responder', ['ticket' => $ticket, 'answers' => [], 'texts' => [$this->rationaleId() => 'Outra coisa.']]);
+        $this->get($signed)->assertRedirect('/auto');
+        $this->post($signed, ['answers' => [], 'texts' => [$this->rationaleId() => 'Outra coisa.']])->assertRedirect('/auto');
+
+        $this->assertSame('Correu bem.', $this->answerOf($this->enrollments[0]));
+        $this->assertSame('answered', $this->row($this->enrollments[0])['state']);
+    }
+
+    #[Test]
+    public function what_the_teacher_recorded_is_never_shown_to_the_student(): void
+    {
+        $signed = $this->signedUrl($this->enrollments[0]);
+
+        $this->actingAs($this->teacher)->post($this->teacherUrl("/{$this->enrollments[0]}"), [
+            'answers' => [], 'texts' => [$this->rationaleId() => 'Dito na entrevista.'],
+        ])->assertSessionHasNoErrors();
+        $this->asStudent();
+
+        // Old link, no card yet.
+        $this->get($signed)->assertRedirect('/auto/entregue');
+        $this->post($signed, ['answers' => [], 'texts' => [$this->rationaleId() => 'Reescrito.']])->assertRedirect('/auto/entregue');
+        $this->assertSame('Dito na entrevista.', $this->answerOf($this->enrollments[0]));
+
+        // And no card is generated for somebody who has answered.
+        $this->issueCards();
+        $this->assertSame('none', $this->row($this->enrollments[0])['access']);
+    }
+
+    #[Test]
+    public function reopening_keeps_the_answers_and_the_next_hand_in_closes_it_again(): void
+    {
+        $this->issueCards();
+        $old = $this->codeOf($this->enrollments[0]);
+        $this->enterCode($old);
+        $this->handIn('Primeira versão.')->assertRedirect('/auto/entregue');
+        $before = $this->asTenant(fn () => SelfAssessment::with('responses')->firstOrFail()->toArray());
+
+        $this->actingAs($this->teacher)->post($this->teacherUrl("/cards/{$this->enrollments[0]}/reopen"))->assertSessionHasNoErrors();
+        $this->asStudent();
+
+        // Reopening writes nothing on the self-assessment.
+        $this->assertSame($before, $this->asTenant(fn () => SelfAssessment::with('responses')->firstOrFail()->toArray()));
+
+        $row = $this->row($this->enrollments[0]);
+        $this->assertSame('reopened', $row['state']);
+        $this->assertNotSame($old, $row['card']['code']);
+        $this->enterCode($old)->assertSessionHasErrors('code');
+
+        $this->enterCode($row['card']['code'])->assertRedirect('/auto/responder');
+        $texts = collect($this->formProps()['questions'])->pluck('answer_text', 'id');
+        $this->assertSame('Primeira versão.', $texts[$this->rationaleId()]);
+
+        $this->handIn('Segunda versão.')->assertRedirect('/auto/entregue');
+        $this->assertSame('Segunda versão.', $this->answerOf($this->enrollments[0]));
+        $this->assertSame('answered', $this->row($this->enrollments[0])['state']);
+        $this->enterCode($row['card']['code'])->assertRedirect('/auto/entregue');
+    }
+
+    #[Test]
+    public function a_save_by_the_teacher_closes_a_reopening(): void
+    {
+        $this->issueCards();
+        $this->enterCode($this->codeOf($this->enrollments[0]));
+        $this->handIn('Do aluno.');
+        $this->actingAs($this->teacher)->post($this->teacherUrl("/cards/{$this->enrollments[0]}/reopen"))->assertSessionHasNoErrors();
+        $this->actingAs($this->teacher)->post($this->teacherUrl("/{$this->enrollments[0]}"), ['answers' => []])->assertSessionHasNoErrors();
+        $this->asStudent();
+
+        $row = $this->row($this->enrollments[0]);
+        $this->assertSame('answered', $row['state']);
+        $this->enterCode($row['card']['code'])->assertRedirect('/auto/entregue');
+    }
+
+    #[Test]
+    public function only_an_answered_self_assessment_can_be_reopened(): void
+    {
+        $this->actingAs($this->teacher)->post($this->teacherUrl("/cards/{$this->enrollments[0]}/reopen"))->assertSessionHasErrors('card');
+    }
+
+    #[Test]
+    public function the_student_is_recorded_as_the_author_without_a_causer(): void
+    {
+        $this->issueCards();
+        $code = $this->codeOf($this->enrollments[0]);
+        $this->enterCode($code);
+        $this->handIn('Texto pessoal do aluno.');
+
+        $assessment = $this->asTenant(fn () => SelfAssessment::firstOrFail());
+        $this->assertSame(SelfAssessmentFilledBy::Student, $assessment->filled_by);
+
+        $event = $this->asTenant(fn () => AuditEvent::where('event', 'self_assessment.submitted_by_student')->sole());
+        $this->assertNull($event->causer_id);
+        $this->assertSame('student_access_code', $event->properties['origin']);
+        $trail = (string) json_encode($event->only(['summary', 'properties']));
+        $this->assertStringNotContainsString(str_replace('-', '', $code), $trail);
+        $this->assertStringNotContainsString('Texto pessoal', $trail);
+    }
+
+    // ------------------------------------------------------------------ the old links
+
+    #[Test]
+    public function an_old_signed_link_works_only_until_a_card_exists(): void
+    {
+        $issued = $this->signedUrl($this->enrollments[0]);
+        $revoked = $this->signedUrl($this->enrollments[1]);
+        $this->get($issued)->assertOk();
+
+        $this->actingAs($this->teacher)->post($this->teacherUrl("/cards/{$this->enrollments[0]}"))->assertRedirect();
+        // Revoking alone is enough, even if there never was a card.
+        $this->actingAs($this->teacher)->delete($this->teacherUrl("/cards/{$this->enrollments[1]}"))->assertRedirect();
+        $this->asStudent();
+
+        foreach ([$issued, $revoked] as $url) {
+            $this->get($url)->assertRedirect('/auto');
+            $this->post($url, ['answers' => []])->assertRedirect('/auto');
+        }
+
+        $this->assertSame(0, $this->asTenant(fn () => SelfAssessment::count()));
+    }
+
+    // ------------------------------------------------------------- who is let in
+
+    #[Test]
+    public function an_archived_class_lets_nobody_in(): void
+    {
+        $this->issueCards();
+        $code = $this->codeOf($this->enrollments[0]);
+        $this->enterCode($code);
+        $ticket = $this->formProps()['ticket'];
+        $signed = $this->signedUrl($this->enrollments[1]);
+
+        $this->asTenant(fn () => SchoolClass::where('ulid', $this->classUlid)->firstOrFail()->forceFill(['archived_at' => now()])->save());
+
+        $this->get('/auto/responder')->assertRedirect('/auto');
+        $this->post('/auto/responder', ['ticket' => $ticket, 'answers' => []])->assertRedirect('/auto');
+        $this->enterCode($code)->assertSessionHasErrors('code');
+        $this->get($signed)->assertNotFound();
+        $this->assertSame(0, $this->asTenant(fn () => SelfAssessment::count()));
+    }
+
+    #[Test]
+    public function a_student_who_left_is_not_let_in(): void
+    {
+        $this->issueCards();
+        $code = $this->codeOf($this->enrollments[0]);
+
+        $this->asTenant(fn () => Enrollment::where('ulid', $this->enrollments[0])->firstOrFail()
+            ->forceFill(['status' => 'left', 'left_on' => '2026-12-14'])->save());
+
+        $this->enterCode($code)->assertSessionHasErrors('code');
+    }
+
+    #[Test]
+    public function losing_the_module_closes_the_cards(): void
+    {
+        $this->issueCards();
+        $code = $this->codeOf($this->enrollments[0]);
+
+        $this->subscribeOrganizationTo($this->teacher->personalOrganization(), 'base');
+
+        $this->enterCode($code)->assertSessionHasErrors('code');
+    }
+
+    // ------------------------------------------------------------------ retention
+
+    #[Test]
+    public function removing_a_student_from_the_class_removes_the_access(): void
+    {
+        $this->actingAs($this->teacher)->post("/classes/{$this->classUlid}/students", ['name' => 'Rita Enganada', 'enrolled_on' => '2026-12-01'])
+            ->assertSessionHasNoErrors();
+        $enrollment = $this->asTenant(fn () => Enrollment::query()->latest('id')->firstOrFail());
+        $this->actingAs($this->teacher)->post($this->teacherUrl("/cards/{$enrollment->ulid}"))->assertSessionHasNoErrors();
+        $this->assertSame(1, $this->asTenant(fn () => SelfAssessmentAccess::count()));
+
+        $this->actingAs($this->teacher)->delete("/classes/{$this->classUlid}/students/{$enrollment->ulid}")->assertRedirect();
+
+        $this->assertNull($this->asTenant(fn () => Enrollment::find($enrollment->id)));
+        $this->assertSame(0, $this->asTenant(fn () => SelfAssessmentAccess::count()));
+    }
+
+    #[Test]
+    public function the_personal_export_carries_no_codes(): void
+    {
+        Storage::fake('local');
+        $this->issueCards();
+        $code = $this->codeOf($this->enrollments[0]);
+        $hashes = $this->asTenant(fn () => SelfAssessmentAccess::query()->pluck('code_hash')->all());
+
+        $this->actingAs($this->teacher)->post('/data-exports')->assertRedirect()->assertSessionHasNoErrors();
+        $export = DataExport::withoutGlobalScope('organization')->latest('id')->firstOrFail();
+
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open(Storage::disk('local')->path($export->disk_path)));
+        $this->assertNotFalse($zip->getFromName('backup-lapis.json'));
+
+        for ($index = 0; $index < $zip->numFiles; $index++) {
+            $contents = (string) $zip->getFromIndex($index);
+
+            foreach ([$code, str_replace('-', '', $code), 'self_assessment_accesses', 'code_hash', 'code_encrypted', ...$hashes] as $needle) {
+                $this->assertStringNotContainsString($needle, $contents, (string) $zip->getNameIndex($index));
+            }
+        }
+
+        $zip->close();
+    }
+}

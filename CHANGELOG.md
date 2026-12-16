@@ -25,6 +25,35 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.285.0] — 2026-12-16
+
+> **Autoavaliação: um cartão por aluno, com código pessoal e QR.** Substitui a lista de ligações para projetar ou
+> distribuir em conjunto.
+
+### Adicionado
+
+- **Cartões individuais para imprimir** (A4, 10 por folha, com linhas de corte), com o número, o nome, a turma, a
+  disciplina, o período, o QR, o endereço, o código e a validade. Imprimem-se todos, só o de um aluno ou só os de quem
+  falta responder.
+- **Entrada sem telemóvel.** No computador da escola, o aluno abre um endereço comum e escreve o código do cartão
+  (8 caracteres; maiúsculas, espaços e hífen são indiferentes). O QR leva ao mesmo sítio, com o mesmo código.
+- **Por aluno:** gerar, anular, anular e reemitir (o código anterior deixa de funcionar) e reabrir. O código vale 7 dias.
+- **Reabrir** uma autoavaliação entregue mantém as respostas guardadas e dá ao aluno um cartão novo.
+
+### Alterado
+
+- **Depois de entregue, o aluno já não vê nem altera as respostas** — nem quando foi o professor a registá-las. Fica só a
+  confirmação de que foi entregue.
+- **Turma arquivada ou aluno que já não frequenta:** o acesso do aluno deixa de abrir, também para consulta (antes,
+  mostrava o que estava guardado sem permitir gravar).
+- **Ligações geradas antes desta versão** continuam a abrir só enquanto não for gerado um cartão para esse aluno e a
+  autoavaliação não estiver entregue.
+
+### Removido
+
+- «Copiar tudo», a impressão da lista de ligações e as sugestões de as projetar ou colar numa conversa. A cópia é
+  individual e identificada como pessoal.
+
 ## [0.278.0] — 2026-12-16
 
 > **Restauro sobre turmas e alunos alterados depois da exportação (issue #214).** É o caso análogo ao da inscrição que

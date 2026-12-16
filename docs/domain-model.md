@@ -753,6 +753,34 @@ As faltas de presença não são registos: leem-se da assiduidade das aulas
 A autoavaliação herda domínios, pesos e escala da versão do perfil da turma e
 **nunca é somada nem entra no cálculo**. Não há resultado global calculado.
 
+**Acesso do aluno (0.285.0, módulo `self_assessment_links`).** O aluno não tem
+conta. `self_assessment_accesses` guarda **uma linha por inscrição e período** —
+o cartão: código de 8 caracteres (alfabeto sem ambíguos, mostrado `XXXX-XXXX`),
+cifrado para se poder reimprimir e em HMAC para se procurar, com `expires_at`
+(7 dias), `revoked_at`, `reopened_at` e `created_by`.
+
+- **Entrada.** Endereço comum `/auto`; o QR e a ligação pessoal são esse endereço
+  com o código no fragmento (`/auto#CODIGO`), que nunca chega aos registos do
+  servidor. O código certo abre uma autorização de sessão de 45 minutos para essa
+  única autoavaliação, confirmada contra a linha em cada pedido.
+- **Entregue é fechado.** Havendo autoavaliação atual (modelo ativo) que não seja
+  rascunho, gravada pelo aluno ou pelo professor, o lado público só diz que foi
+  entregue. **Reabrir** não toca na autoavaliação: marca `reopened_at` e gera um
+  código novo; a gravação seguinte, de quem for, volta a fechar.
+- **Anular e reemitir** invalida o código anterior. Anular apaga o código e
+  mantém a linha.
+- **Ligações assinadas** emitidas antes: só abrem enquanto não existir linha para
+  essa inscrição e período e nada estiver entregue.
+- **Quem entra.** Turma não arquivada, inscrição que aceita novas avaliações
+  (E09) e módulo ativo. Uma recusa diz sempre o mesmo, seja qual for a razão.
+- **Adivinhação.** Só as falhas contam, com um teto por endereço e outro global
+  (`SelfAssessmentCodeAttempts`); uma sala inteira atrás do mesmo endereço não é
+  travada.
+- **Permissões.** Gerar, ver o código, imprimir, anular e reabrir: `assess` (quem
+  leciona, sem observadores, turma não arquivada).
+- **Retenção.** A linha sai com a inscrição, com o período e com a organização
+  (cascata). Não vai em exportações nem backups.
+
 ### 10.4 Importações e exportações
 
 - **`correction_imports`**: importação de grelhas de correção (§4).
@@ -782,7 +810,10 @@ deixa **um** evento agregado, com contagens. As propriedades levam só ids,
 contagens, tipos e datas de calendário: nunca texto escrito por pessoas, nomes
 de alunos, nomes ou caminhos de ficheiros, respostas, tokens ou URLs assinados.
 Acrescentados pela E06: `self_assessment.submitted_by_student` (sem causador, de
-propósito: o aluno da ligação pública não tem conta — `AuditLog::recordWithoutCauser()`),
+propósito: o aluno não tem conta — `AuditLog::recordWithoutCauser()`; a origem diz se
+entrou com o código do cartão ou com uma ligação assinada),
+`self_assessment.access_issued` / `.access_reissued` / `.access_revoked` /
+`.access_reopened` (0.285.0: ids e contagens, nunca o código),
 `student_photo.uploaded` / `.removed`, `lesson_sequence.deleted`,
 `assessment_profile.created` / `.updated` / `.deleted`, `academic_year.created` /
 `.updated` / `.deleted`, `academic_calendar_exception.created` / `.updated` /
