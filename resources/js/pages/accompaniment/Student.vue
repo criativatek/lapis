@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import { ChevronDown } from '@lucide/vue';
+import { computed } from 'vue';
 import type { PreviousSharedItem } from '@/components/accompaniment/AccompanimentBlock.vue';
 import AccompanimentContinuityPanel from '@/components/accompaniment/AccompanimentContinuityPanel.vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
+import type { EnrollableClass } from '@/components/accompaniment/AddStudentToClass.vue';
+import AddStudentToClass from '@/components/accompaniment/AddStudentToClass.vue';
 import MeasureList from '@/components/accompaniment/MeasureList.vue';
 import type { MeasureRow } from '@/components/accompaniment/MeasureList.vue';
 import StudentGoalsSection from '@/components/accompaniment/StudentGoalsSection.vue';
@@ -87,6 +90,10 @@ export type Props = {
     };
     classes: ClassRow[];
     measures: MeasureRow[];
+    /** «Medidas registadas nas turmas» (só leitura): as das turmas que quem lê pode ler. */
+    classMeasures?: MeasureRow[];
+    /** As turmas onde quem lê pode inscrever este aluno. */
+    enrollableClasses?: EnrollableClass[];
     /** O mapa de adaptações ao processo de avaliação (incremento F): da turma e do acompanhamento. */
     assessmentAdaptations?: { designation: string; scope: string; anchor: 'class' | 'accompaniment'; started_on: string | null; expected_end_on: string | null }[];
     accompaniments: HistoryRow[];
@@ -113,7 +120,24 @@ export type Props = {
     directCollaborationRequests?: LinkedDirectRequest[];
 };
 
-defineProps<Props>();
+const props = defineProps<Props>();
+
+/** As do acompanhamento (ligadas ao aluno); as das turmas leem-se à parte, só leitura. */
+function accompanimentMeasures(rows: MeasureRow[]): MeasureRow[] {
+    return rows.filter((row) => row.anchor === 'accompaniment');
+}
+
+const classMeasureLinks = computed(() => {
+    const seen = new Map<string, { ulid: string; label: string }>();
+
+    for (const row of props.classMeasures ?? []) {
+        if (row.class_ulid && !seen.has(row.class_ulid)) {
+            seen.set(row.class_ulid, { ulid: row.class_ulid, label: row.class_label ?? 'a turma' });
+        }
+    }
+
+    return [...seen.values()];
+});
 
 function date(value: string): string {
     const [year, month, day] = value.split('-');
@@ -218,6 +242,7 @@ function date(value: string): string {
                             </Link>
                         </li>
                     </ul>
+                    <AddStudentToClass v-if="enrollableClasses" class="mt-3" :student-ulid="student.ulid" :classes="enrollableClasses" />
                 </div>
             </details>
 
@@ -227,8 +252,8 @@ function date(value: string): string {
                     <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
                 </summary>
                 <div class="space-y-3 px-4 pb-4">
-                    <p v-if="measures.length === 0" class="text-sm text-muted-foreground">Não há medidas, estratégias ou adaptações ativas registadas.</p>
-                    <MeasureList v-else :measures="measures" />
+                    <p v-if="accompanimentMeasures(measures).length === 0" class="text-sm text-muted-foreground">Não há medidas, estratégias ou adaptações ativas registadas no acompanhamento.</p>
+                    <MeasureList v-else :measures="accompanimentMeasures(measures)" />
                     <div v-if="assessmentAdaptations && assessmentAdaptations.length > 0" class="space-y-1" data-testid="assessment-adaptations-map">
                         <h3 class="text-sm font-semibold">Adaptações ao processo de avaliação</h3>
                         <ul class="divide-y divide-border text-sm">
@@ -258,6 +283,27 @@ function date(value: string): string {
                             Medidas do acompanhamento e história
                         </Link>
                     </div>
+                </div>
+            </details>
+
+            <!-- As medidas registadas nas turmas do aluno (0.277.0): só leitura, com a turma e a disciplina
+                 de origem, à parte das do acompanhamento. Nada se copia nem se edita a partir daqui. -->
+            <details id="seccao-medidas-turmas" class="group scroll-mt-4 rounded-xl border border-border" open data-testid="section-class-measures">
+                <summary class="flex min-h-11 cursor-pointer items-center justify-between gap-2 px-4 py-2 text-sm font-semibold">
+                    Medidas registadas nas turmas
+                    <ChevronDown class="size-4 transition-transform group-open:rotate-180" aria-hidden="true" />
+                </summary>
+                <div class="space-y-3 px-4 pb-4">
+                    <p class="text-xs text-muted-foreground">Só leitura: estas medidas foram registadas pelos professores das turmas e corrigem-se lá. Só se mostram as turmas que leciona.</p>
+                    <p v-if="!classMeasures || classMeasures.length === 0" class="text-sm text-muted-foreground" data-testid="class-measures-none">Não há medidas ativas registadas nas suas turmas deste aluno.</p>
+                    <template v-else>
+                        <MeasureList :measures="classMeasures" />
+                        <ul class="flex flex-wrap gap-x-4 text-sm">
+                            <li v-for="link in classMeasureLinks" :key="link.ulid">
+                                <Link :href="`/classes/${link.ulid}`" class="inline-flex min-h-11 items-center underline underline-offset-4">Abrir {{ link.label }}</Link>
+                            </li>
+                        </ul>
+                    </template>
                 </div>
             </details>
 

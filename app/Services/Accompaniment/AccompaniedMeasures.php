@@ -315,6 +315,7 @@ class AccompaniedMeasures
             'status_label' => $intervention->status->label(),
             'started_on' => $intervention->started_on->toDateString(),
             'expected_end_on' => $intervention->expected_end_on?->toDateString(),
+            'class_ulid' => $class->ulid,
             'class_label' => $class->label,
             'subject' => $class->subject->name,
             'academic_year' => $class->academicYear->label,

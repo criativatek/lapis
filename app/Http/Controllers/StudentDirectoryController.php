@@ -204,7 +204,9 @@ class StudentDirectoryController extends Controller
             // Pode corrigir o nome pela mesma regra de quem o corrige pela turma:
             // alguma das turmas DESTE professor em que o aluno está é uma em que
             // ele escreve. Calculado a partir do que já está carregado.
-            'can_edit_identification' => $student->enrollments->contains(fn (Enrollment $enrollment): bool => isset($writableClassIds[$enrollment->class_id])),
+            // Ou a corrige a partir do acompanhamento (aluno acompanhado, ainda sem turmas).
+            'can_edit_identification' => $student->enrollments->contains(fn (Enrollment $enrollment): bool => isset($writableClassIds[$enrollment->class_id]))
+                || ($accompaniedIds->has($student->getKey()) && $this->mayEditFromAccompaniment($student)),
             // Shown to the teacher of their own turma, who is authorized to know
             // it. The pseudonym is what leaves the application (§19.3).
             // `optional()` and not `?->`: the same idiom ClassController and
@@ -450,7 +452,7 @@ class StudentDirectoryController extends Controller
                     'class_number' => null,
                     'status_label' => 'Acompanhado',
                     'is_current' => true,
-                    'can_edit_identification' => false,
+                    'can_edit_identification' => $this->mayEditFromAccompaniment($student),
                     'accompaniment_href' => route('accompaniment.students.show', $student->ulid),
                 ])->values()->all(),
             ];
@@ -499,7 +501,7 @@ class StudentDirectoryController extends Controller
      */
     public function editIdentification(Request $request, Student $student): Response
     {
-        Gate::authorize('renameFromClass', $student);
+        Gate::authorize('renameFromDirectory', $student);
 
         $student->load('identity');
 
@@ -516,7 +518,7 @@ class StudentDirectoryController extends Controller
     public function updateIdentification(Request $request, Student $student, UpdateStudentIdentification $update): RedirectResponse
     {
         abort_if($request->session()->has('impersonator_id'), 403, __('Não é possível realizar esta ação durante uma sessão de suporte.'));
-        Gate::authorize('renameFromClass', $student);
+        Gate::authorize('renameFromDirectory', $student);
 
         $validated = $request->validate([
             // As na edição pela turma: obrigatório, até 255.
@@ -528,6 +530,15 @@ class StudentDirectoryController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Nome atualizado.']);
 
         return redirect($this->returnPath($request));
+    }
+
+    /**
+     * A regra do acompanhamento para corrigir a identificação (`StudentPolicy::editIdentification`),
+     * perguntada pelo painel: o aluno acompanhado, ainda sem turmas, da conta pessoal do próprio.
+     */
+    protected function mayEditFromAccompaniment(Student $student): bool
+    {
+        return Gate::forUser($this->user())->allows('editIdentification', $student);
     }
 
     /**
