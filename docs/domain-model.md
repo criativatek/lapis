@@ -768,7 +768,9 @@ sempre, e uma medida sem âncora é uma medida completa.
   `?alunos[]=<ulid da inscrição>&leitura=&criterio=&dominio_leitura=` (uma medida de grupo, ou de um aluno):
   **uma estratégia pedagógica corrente não é uma medida formal**, por isso o pré-preenchimento pede
   `legal_framing = none` — sem enquadramento legal e sem medidas de suporte —, e o professor pode escolher outro
-  caminho antes de gravar.
+  caminho antes de gravar. Uma medida ou adaptação escolhida pelo nome é uma escolha expressa e mantém o
+  enquadramento habitual. Quem já saiu da turma aparece na lista (`in_class` falso) e não se pode selecionar; o
+  aviso «Nasce desta leitura» lê `prefill.reading_summary`, que é só apresentação e não volta no pedido.
 - **Quem lê.** Qualquer professor da turma que abra a medida vê a origem, a data, o domínio e o critério. Os
   **valores** (do momento congelado ou guardados na âncora) só os recebe quem lê os resultados — a regra de
   «Desde o início desta medida» (`canRead('instruments')` e lecionar a turma) — e **apenas os dos alunos que a

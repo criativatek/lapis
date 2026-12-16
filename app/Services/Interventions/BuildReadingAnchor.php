@@ -111,6 +111,46 @@ class BuildReadingAnchor
     }
 
     /**
+     * A origem, o domínio, o critério e a data da leitura que o formulário pré-preenchido mostra,
+     * lidos da mesma linha temporal da Análise. Um ponto ou um domínio que já não existam ficam a nulo
+     * (ao gravar, `build()` diz que a medida ficou sem a leitura). Só apresentação: nada disto volta
+     * no pedido de criação.
+     *
+     * @param  array{leitura: string, criterio: string, domain_ulid: string|null}  $reading
+     * @return array{source: string|null, domain: string|null, criterion_label: string, date: string}
+     *
+     * @throws AdvancedAnalyticsUnavailable
+     */
+    public function summarise(SchoolClass $class, array $reading): array
+    {
+        $timeline = $this->timeline->for($class);
+        $source = null;
+
+        foreach ($timeline['points'] as $point) {
+            if ($point['key'] === $reading['leitura']) {
+                $source = (string) ($point['kind'] === 'kept_moment'
+                    ? __('Momento guardado «:label»', ['label' => $point['label']])
+                    : __('Período «:label», com os dados de hoje', ['label' => $point['label']]));
+            }
+        }
+
+        $domain = $reading['domain_ulid'] === null ? (string) __('Resultado global') : null;
+
+        foreach ($timeline['domains'] as $candidate) {
+            if ($candidate['ulid'] === $reading['domain_ulid']) {
+                $domain = (string) $candidate['name'];
+            }
+        }
+
+        return [
+            'source' => $source,
+            'domain' => $domain,
+            'criterion_label' => ReadingAnchorCriterion::from($reading['criterio'])->label(),
+            'date' => Carbon::today()->toDateString(),
+        ];
+    }
+
+    /**
      * @param  array<string, mixed>  $timeline
      * @return array<string, mixed>
      */

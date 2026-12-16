@@ -467,13 +467,18 @@ class ReadingAnchorTest extends TestCase
             ->where('prefill.domain_relation', 'specific')
             ->where('prefill.reading_anchor.leitura', $this->periodKey())
             ->where('prefill.reading_anchor.criterio', 'below_positive')
-            ->where('prefill.reading_anchor.dominio', $domain));
+            ->where('prefill.reading_anchor.dominio', $domain)
+            ->where('prefill.reading_summary.criterion_label', 'Abaixo do nível positivo')
+            ->where('prefill.reading_summary.date', '2026-12-15')
+            ->whereNot('prefill.reading_summary.source', null)
+            ->whereNot('prefill.reading_summary.domain', null));
 
         $this->subscribe('base');
         $this->actingAs($this->teacher)->get($url)->assertOk()->assertInertia(fn ($page) => $page
             ->where('prefill.target_type', 'group')
             ->where('prefill.legal_framing', null)
-            ->where('prefill.reading_anchor', null));
+            ->where('prefill.reading_anchor', null)
+            ->where('prefill.reading_summary', null));
     }
 
     // ================================================================= auditoria, eliminação, custo

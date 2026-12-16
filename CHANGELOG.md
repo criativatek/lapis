@@ -41,6 +41,10 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **Formulário de medida pré-preenchido a partir de uma leitura**, como estratégia pedagógica sem enquadramento legal.
 - **Cópia de segurança, esquema v53**: as âncoras de leitura viajam e restauram-se; os ficheiros anteriores continuam
   a ser aceites.
+- **«Selecionar alunos» na Análise da avaliação**, recolhido por defeito: momento, domínio, critério, lista editável e
+  o botão «Criar estratégia para estes alunos».
+- **No formulário**, o aviso «Nasce desta leitura», com forma de retirar a ligação antes de gravar; **na medida**, o
+  bloco «O que se viu quando decidiu»; **no restauro**, a contagem das leituras.
 
 ## [0.282.0] — 2026-12-16
 

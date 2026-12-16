@@ -82,6 +82,16 @@ class AssessmentAnalysisController extends Controller
             return $this->unavailable($request);
         }
 
+        // Quem já saiu da turma continua na leitura (os números são os do momento), mas não pode
+        // entrar numa estratégia nova: a página tem de o saber antes de oferecer a seleção.
+        if ($reading !== null) {
+            $inClass = $class->activeEnrollments()->pluck('ulid')->flip();
+            $reading['students'] = array_map(
+                fn (array $student): array => [...$student, 'in_class' => $inClass->has($student['enrollment_ulid'])],
+                $reading['students'],
+            );
+        }
+
         $scale = $class->profileVersion?->scale;
 
         return Inertia::render('assessment-analysis/Show', [

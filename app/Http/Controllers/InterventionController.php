@@ -379,6 +379,9 @@ class InterventionController extends Controller
                 'criterio' => $reading['criterio'],
                 'dominio' => $reading['domain_ulid'],
             ],
+            // As palavras com que o formulário diz de que leitura nasce. Só para mostrar: não voltam
+            // no pedido de criação.
+            'reading_summary' => $reading === null ? null : $this->readingAnchors->summarise($class, $reading),
             'suggestion' => [
                 'motive_label' => $this->queryText($request, 'motivo', 300),
                 'strategy_label' => $this->queryText($request, 'estrategia', 300),
