@@ -166,20 +166,38 @@ class ClassResultsCalculator
      */
     public function forInstrumentCohort(SchoolClass $class, Instrument $instrument, Collection $enrollments): array
     {
+        return $this->forElements($class, collect([$instrument]), $enrollments);
+    }
+
+    /**
+     * The result of every given enrollment over a CHOSEN set of elements, taken together — the same
+     * engine, rules and inputs as above; only the set of instruments is the caller's. It is how a
+     * reading that is not a period (the elements before and after a measure started, E17) gets its
+     * figures without a second calculation. The caller applies the eligibility rule
+     * (`InstrumentEligibility::constrain()`); constant number of queries whatever the class.
+     *
+     * @param  Collection<int, Instrument>  $instruments
+     * @param  Collection<int, Enrollment>  $enrollments
+     * @return array<int, CalculationOutcome> keyed by enrollment id; empty without a profile, elements or students
+     */
+    public function forElements(SchoolClass $class, Collection $instruments, Collection $enrollments): array
+    {
         $version = $class->profileVersion;
 
-        if ($version === null || $enrollments->isEmpty()) {
+        if ($version === null || $instruments->isEmpty() || $enrollments->isEmpty()) {
             return [];
         }
 
         [$rule, $domainWeights, $scaleBands] = $this->calculationConfiguration($version);
 
-        $instrument->loadMissing('items.domainAllocations');
+        foreach ($instruments as $instrument) {
+            $instrument->loadMissing('items.domainAllocations');
+        }
 
         $enrollmentIds = $enrollments->map(fn (Enrollment $enrollment): int => (int) $enrollment->getKey());
 
         $scores = StudentItemScore::query()
-            ->where('instrument_id', $instrument->getKey())
+            ->whereIn('instrument_id', $instruments->map(fn (Instrument $instrument): int => (int) $instrument->getKey())->values()->all())
             ->whereIn('enrollment_id', $enrollmentIds)
             ->get()
             ->keyBy(fn (StudentItemScore $score) => $score->enrollment_id.':'.$score->instrument_item_id);
@@ -189,7 +207,7 @@ class ClassResultsCalculator
         $results = [];
 
         foreach ($enrollments as $enrollment) {
-            $inputs = $this->scoreInputsFor($enrollment, collect([$instrument]), $scores, $windows);
+            $inputs = $this->scoreInputsFor($enrollment, $instruments, $scores, $windows);
             $results[(int) $enrollment->getKey()] = $this->engine->calculate($inputs, $domainWeights, $rule, $scaleBands);
         }
 

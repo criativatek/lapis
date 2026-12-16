@@ -185,6 +185,42 @@ final class SupportStudentSlice
     }
 
     /**
+     * As sessões do Diário DE QUEM ESTÁ A VER ligadas a uma medida da turma, desde que ela começou,
+     * para acompanhar a revisão (E17, P5). Só as suas: o diário de um colega não é da turma. De cada
+     * sessão só os alunos da medida, com a presença e a apreciação — nunca o sumário nem as notas.
+     *
+     * @param  array<int, string>  $names  os alunos da medida, por id de aluno
+     * @return list<array{occurs_on: string, modality_label: string|null, status_label: string, professional: null, students: list<array{name: string, presence_label: string, appraisal_label: string|null}>}>
+     */
+    public function ownLinkedToMeasure(Intervention $measure, User $viewer, array $names): array
+    {
+        return array_values(TimetableActivitySession::query()
+            ->where('user_id', $viewer->getKey())
+            ->whereDate('occurs_on', '>=', $measure->started_on->toDateString())
+            ->whereHas('interventions', fn ($linked) => $linked->whereKey($measure->getKey()))
+            ->with(['activity', 'participants'])
+            ->orderByDesc('occurs_on')
+            ->orderByDesc('starts_at')
+            ->limit(self::LIMIT)
+            ->get()
+            ->map(fn (TimetableActivitySession $session): array => [
+                'occurs_on' => $session->occurs_on->toDateString(),
+                'modality_label' => $session->activity?->modality?->label(),
+                'status_label' => $session->status->label(),
+                'professional' => null,
+                'students' => array_values($session->participants
+                    ->filter(fn (TimetableActivitySessionParticipant $row): bool => isset($names[(int) $row->student_id]))
+                    ->map(fn (TimetableActivitySessionParticipant $row): array => [
+                        'name' => $names[(int) $row->student_id],
+                        'presence_label' => $row->presence->label(),
+                        'appraisal_label' => $row->appraisal?->label(),
+                    ])
+                    ->all()),
+            ])
+            ->all());
+    }
+
+    /**
      * O que foi partilhado com os professores da turma: observações individuais
      * marcadas e, por sessão, os próximos passos marcados. Poucos e recentes —
      * nunca uma cronologia (D7: não é o diário).

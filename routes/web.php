@@ -838,6 +838,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('medidas/{intervention}', [AccompanimentStudentMeasureController::class, 'update'])->name('measures.update');
         Route::patch('medidas/{intervention}', [AccompanimentStudentMeasureController::class, 'updateStatus'])->name('measures.status');
         Route::get('medidas/{intervention}/desde-o-inicio', [MeasureMonitoringController::class, 'forAccompaniment'])->name('measures.since-start');
+        Route::get('medidas/{intervention}/apoio-revisao', [MeasureMonitoringController::class, 'reviewContextForAccompaniment'])->name('measures.review-context');
         Route::post('medidas/{intervention}/revisoes', [AccompanimentStudentMeasureController::class, 'addReview'])->name('measures.reviews.store');
         Route::post('medidas/{intervention}/continuar', [AccompanimentStudentMeasureController::class, 'continue'])->name('measures.continue');
         Route::delete('medidas/{intervention}', [AccompanimentStudentMeasureController::class, 'destroy'])->name('measures.destroy');
@@ -1583,6 +1584,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('interventions/{intervention}', [InterventionController::class, 'update'])->name('interventions.update');
         Route::patch('interventions/{intervention}', [InterventionController::class, 'updateStatus'])->name('interventions.status.update');
         Route::get('interventions/{intervention}/desde-o-inicio', [MeasureMonitoringController::class, 'forClass'])->name('interventions.since-start');
+        // E17, P3: leitura da camada analítica, com o módulo dela, como a Análise.
+        Route::get('interventions/{intervention}/antes-e-depois', [MeasureMonitoringController::class, 'comparison'])
+            ->middleware('module:advanced_analytics')
+            ->name('interventions.comparison');
+        Route::get('interventions/{intervention}/apoio-revisao', [MeasureMonitoringController::class, 'reviewContext'])->name('interventions.review-context');
         Route::post('interventions/{intervention}/reviews', [InterventionController::class, 'addReview'])->name('interventions.reviews.store');
         Route::delete('interventions/{intervention}', [InterventionController::class, 'destroy'])->name('interventions.destroy');
         Route::delete('interventions/{intervention}/batch', [InterventionController::class, 'destroyBatch'])->name('interventions.batch.destroy');
