@@ -1435,6 +1435,20 @@ próprio (coadjuvação incluída) ou sobre o que o aluno já tem guarda-se e av
 professor à mesma hora continuam recusadas. Com o plano em só-leitura não há horas livres, e as aulas de uma turma
 que só se observa consultam-se. Teclado: as horas livres são uma paragem de Tab, com setas entre elas.
 
+**Copiar, colar, duplicar, mover e arrastar** (0.276.0; sem esquema novo, o backup não muda). Só atividades (`timetable_activities`,
+apoios incluídos); os tempos de aula têm o seu mecanismo de versões. Rotas `POST …/{atividade}/move` e `…/copy` (e `mover`/`copiar`
+em `/acompanhamento/horarios/atividades`), só do autor (404 aos outros). **Copiar** (`CopyTimetableActivity`) cria uma atividade
+nova com a configuração — tipo, designação, turma, modalidade, local, numeração e os participantes que ainda contam e que o autor
+ainda pode apoiar — e nunca sessões, presenças, observações nem objetivos; a vigência começa na data de aplicação (por omissão hoje,
+nunca antes) e acaba onde a de origem acaba. **Mover** (`MoveTimetableActivity`) não reescreve o passado: a atividade em vigor fecha
+em `ends_on` = véspera da data de aplicação (hoje, ou o dia seguinte à última sessão com registos, se for depois) e uma atividade
+nova, com a mesma configuração e a numeração a continuar, vigora no novo dia e hora a partir dela; as sessões, realizadas ou não,
+ficam ligadas à antiga e as semanas passadas mostram-na onde estava; os participantes saem da antiga na véspera. Se a atividade
+ainda não começou na data de aplicação, muda no lugar. A sobreposição de duas atividades do mesmo professor continua recusada
+(`ActivityClashes`, uma só regra para criar, editar, copiar e mover); uma aula do próprio só avisa. **Vigência por omissão**
+(`DefaultValidity`): um tempo de aula ou uma atividade novos propõem do início ao fim do ano letivo do contexto — hoje, se o ano já
+começou e não acabou; senão o primeiro dia —, editáveis e vazias = sem limite.
+
 **Alterações por guardar** (contributo 2, dificuldade 2; vale para toda a área). Sair de um formulário
 mexido pergunta primeiro. Não há mecanismo novo: é a guarda das Aulas e Sumários
 (`useUnsavedChangesGuard`) e o seu diálogo «Tens alterações por guardar»

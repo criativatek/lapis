@@ -63,9 +63,13 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         // chega-lhes pela página do aluno e pela da turma (StudentReadingTable, `SUPPORT_*`), nunca por estas.
         'accompaniment.supports.update' => 'o autor do apoio — TimetableActivityPolicy::update (404 aos outros)',
         'accompaniment.supports.destroy' => 'o autor do apoio — TimetableActivityPolicy::delete (404 aos outros)',
+        'accompaniment.supports.move' => 'o autor do apoio — TimetableActivityPolicy::update (404 aos outros)',
+        'accompaniment.supports.copy' => 'o autor do apoio — TimetableActivityPolicy::update (404 aos outros)',
         'accompaniment.diary.sessions.update' => 'o autor da sessão — TimetableActivitySessionPolicy::update (404 aos outros)',
         'timetable-activities.update' => 'o autor da atividade (módulo das aulas) — TimetableActivityPolicy::update (404 aos outros)',
         'timetable-activities.destroy' => 'o autor da atividade (módulo das aulas) — TimetableActivityPolicy::delete (404 aos outros)',
+        'timetable-activities.move' => 'o autor da atividade (módulo das aulas) — TimetableActivityPolicy::update (404 aos outros)',
+        'timetable-activities.copy' => 'o autor da atividade (módulo das aulas) — TimetableActivityPolicy::update (404 aos outros)',
         'activity-sessions.update' => 'o autor da sessão (módulo das aulas) — TimetableActivitySessionPolicy::update (404 aos outros)',
         // A correção de uma presença é da aula: passa pela turma (ClassWriteAccessMatrixTest).
         'lessons.attendance.correct' => 'quem escreve na turma da aula — LessonPolicy / SchoolClassPolicy::update; o acompanhamento não a abre',

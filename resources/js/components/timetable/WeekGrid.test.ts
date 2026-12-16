@@ -111,3 +111,51 @@ describe('WeekGrid', () => {
         expect((document.activeElement as HTMLElement).dataset.freeCell).toBe('2-10:00');
     });
 });
+
+describe('WeekGrid: arrastar (0.276.0)', () => {
+    const items = [{ key: 'activity-a', startsAt: '10:00', endsAt: '10:50' }, { key: 'slot-b', startsAt: '12:00', endsAt: '12:50' }];
+
+    function dragEvent(type: string): Event {
+        const store: Record<string, string> = {};
+        const event = new Event(type, { bubbles: true, cancelable: true });
+        Object.assign(event, { dataTransfer: { setData: (key: string, value: string) => (store[key] = value), getData: (key: string) => store[key] ?? '', effectAllowed: '', dropEffect: '' } });
+
+        return event;
+    }
+
+    it('só os blocos que a página autoriza se podem arrastar', () => {
+        const wrapper = render({ days: days({ 1: { items } }), canDrag: (item: { key: string }) => item.key.startsWith('activity-') });
+        const blocks = wrapper.findAll('[data-testid="grid-block"]');
+
+        expect(blocks[0].attributes('draggable')).toBe('true');
+        expect(blocks[1].attributes('draggable')).toBeUndefined();
+        expect(render({ days: days({ 1: { items } }) }).findAll('[data-testid="grid-block"]')[0].attributes('draggable')).toBeUndefined();
+    });
+
+    it('soltar numa hora livre emite o bloco e a célula; sem arrastar, soltar não faz nada', async () => {
+        const wrapper = render({ days: days({ 1: { items } }), canDrag: () => true });
+        const cell = wrapper.get('[data-free-cell="3-09:00"]');
+
+        await cell.element.dispatchEvent(dragEvent('drop'));
+        expect(wrapper.emitted('drop')).toBeUndefined();
+
+        wrapper.get('[data-testid="grid-block"]').element.dispatchEvent(dragEvent('dragstart'));
+        await wrapper.vm.$nextTick();
+        const over = dragEvent('dragover');
+        cell.element.dispatchEvent(over);
+        expect(over.defaultPrevented).toBe(true);
+
+        cell.element.dispatchEvent(dragEvent('drop'));
+        expect(wrapper.emitted('drop')?.[0]).toEqual([expect.objectContaining({ weekday: 3, startsAt: '09:00' }), 'activity-a']);
+    });
+
+    it('a hora livre continua a ser um botão que se escolhe com o teclado (a alternativa ao arrastar)', async () => {
+        const wrapper = render({ days: days({ 1: { items } }), canDrag: () => true, action: 'colar aqui' });
+        const cell = wrapper.get('[data-free-cell="3-09:00"]');
+
+        expect(cell.element.tagName).toBe('BUTTON');
+        expect(cell.attributes('aria-label')).toBe('Quarta-feira, 09:00, livre — colar aqui');
+        await cell.trigger('click');
+        expect(wrapper.emitted('free')).toHaveLength(1);
+    });
+});

@@ -13,6 +13,7 @@ use App\Services\Accompaniment\DiaryTagLibrary;
 use App\Services\Classes\ClassArchivalWindow;
 use App\Services\Classes\ClassIdentityTones;
 use App\Services\Timetable\ActivitySessionWeek;
+use App\Services\Timetable\DefaultValidity;
 use App\Services\Timetable\SupportDiaryPresenter;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
@@ -51,6 +52,7 @@ class TeacherTimetableController extends Controller implements HasMiddleware
         protected ActivitySessionWeek $activitySessions,
         protected SupportDiaryPresenter $supportDiary,
         protected Entitlements $entitlements,
+        protected DefaultValidity $defaultValidity,
     ) {}
 
     /**
@@ -276,6 +278,8 @@ class TeacherTimetableController extends Controller implements HasMiddleware
                 'is_current' => $weekStart->equalTo($today->startOfWeek()),
             ],
             'today' => $today->toDateString(),
+            // A vigência que um tempo ou uma atividade NOVOS propõem (0.276.0): o ano letivo do contexto.
+            'defaultValidity' => $this->defaultValidity->forRequest($request),
             // Só quando a semana tem um apoio com participantes: as restantes páginas não mudam.
             ...($supportReasons === null ? [] : [
                 'supportReasons' => $supportReasons,

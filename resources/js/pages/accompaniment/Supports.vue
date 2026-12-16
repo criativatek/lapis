@@ -5,12 +5,16 @@ import { computed, onMounted, ref } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
+import ActivityActions from '@/components/timetable/ActivityActions.vue';
+import ActivityPlaceDialog from '@/components/timetable/ActivityPlaceDialog.vue';
+import PasteBar from '@/components/timetable/PasteBar.vue';
 import ScheduleChangeNotice from '@/components/timetable/ScheduleChangeNotice.vue';
 import TimetableActivityDialog from '@/components/timetable/TimetableActivityDialog.vue';
 import TimetableBlock from '@/components/timetable/TimetableBlock.vue';
 import type {
     BusyTime,
     Commitment,
+    DefaultValidity,
     SupportCandidates,
     TimePrefill,
     TimetableActivity,
@@ -21,6 +25,7 @@ import WeekEntry from '@/components/timetable/WeekEntry.vue';
 import WeekEntryDialog from '@/components/timetable/WeekEntryDialog.vue';
 import WeekGrid from '@/components/timetable/WeekGrid.vue';
 import { Button } from '@/components/ui/button';
+import { useActivityPlacement } from '@/composables/useActivityPlacement';
 import { capitalizeFirst } from '@/lib/text';
 import { dateInWeek, overlaps, usualDuration } from '@/lib/weekGrid';
 import type { FreeCell, GridDay } from '@/lib/weekGrid';
@@ -66,6 +71,8 @@ export type Props = {
     toSchedule?: SupportToSchedule[];
     week: { start: string; end: string; is_current: boolean };
     today: string;
+    /** A vigência que um apoio NOVO propõe (0.276.0): o ano letivo do contexto. */
+    defaultValidity?: DefaultValidity | null;
     area: { organization: boolean };
 };
 
@@ -76,9 +83,21 @@ const KINDS = [{ value: 'student_support', label: 'Apoio a alunos' }];
 const dialogOpen = ref(false);
 const time = ref<TimePrefill | null>(null);
 const editing = ref<TimetableActivity | null>(null);
+/** «Duplicar…» (0.276.0): o apoio cuja configuração preenche o formulário novo. */
+const duplicating = ref<TimetableActivity | null>(null);
+const placeDialogOpen = ref(false);
+const placeMode = ref<'move' | 'copy'>('move');
+const placing = ref<TimetableActivity | null>(null);
 const prefill = ref<{ student: { ulid: string; identification: string }; modality: string | null; starts_on: string } | null>(null);
 
 function add(cell?: FreeCell): void {
+    if (cell && placement.clipboard.value !== null) {
+        placement.pasteAt(cell);
+
+        return;
+    }
+
+    duplicating.value = null;
     editing.value = null;
     prefill.value = null;
     time.value = cell ? { day_of_week: cell.weekday, starts_at: cell.startsAt, ends_at: cell.endsAt } : null;
@@ -86,6 +105,7 @@ function add(cell?: FreeCell): void {
 }
 
 function edit(activity: TimetableActivity): void {
+    duplicating.value = null;
     editing.value = activity;
     prefill.value = null;
     time.value = null;
@@ -104,6 +124,33 @@ function addFor(studentUlid: string): void {
     prefill.value = { student, modality: null, starts_on: props.today };
     time.value = null;
     dialogOpen.value = true;
+}
+
+function duplicate(activity: TimetableActivity): void {
+    duplicating.value = activity;
+    editing.value = null;
+    prefill.value = null;
+    time.value = null;
+    dialogOpen.value = true;
+}
+
+function openPlace(activity: TimetableActivity, mode: 'move' | 'copy'): void {
+    placing.value = activity;
+    placeMode.value = mode;
+    placeDialogOpen.value = true;
+}
+
+const placement = useActivityPlacement({
+    endpoint: '/acompanhamento/horarios/atividades',
+    today: () => props.today,
+    weekStart: () => props.week.start,
+    find: (key) => props.activities.find((activity) => `activity-${activity.ulid}` === key),
+});
+
+const gridAction = computed(() => (placement.clipboard.value === null ? 'marcar apoio' : 'colar aqui'));
+
+function canDragItem(item: Entry): boolean {
+    return item.activity !== undefined;
 }
 
 onMounted(() => {
@@ -289,7 +336,18 @@ function dateLabel(value: string): string {
             :icon="HandHeart"
         />
 
-        <WeekGrid :days="gridDays" label="Horário semanal" action="marcar apoio" can-create :duration="duration" @free="add">
+        <PasteBar v-if="placement.clipboard.value !== null" :title="placement.clipboard.value.title" @cancel="placement.cancel()" />
+
+        <WeekGrid
+            :days="gridDays"
+            label="Horário semanal"
+            :action="gridAction"
+            can-create
+            :duration="duration"
+            :can-drag="canDragItem"
+            @free="add"
+            @drop="(cell, key) => placement.dropAt(cell, key)"
+        >
             <template #item="{ item, day }">
                 <WeekEntry
                     v-if="item.activity"
@@ -310,6 +368,15 @@ function dateLabel(value: string): string {
                     :title="item.commitment.label"
                     :detail="item.commitment.detail"
                     @select="consulted = { entry: item.commitment, day }"
+                />
+                <ActivityActions
+                    v-if="item.activity"
+                    class="absolute top-0.5 right-0.5 z-10"
+                    :activity="item.activity"
+                    @move="openPlace(item.activity, 'move')"
+                    @copy-to="openPlace(item.activity, 'copy')"
+                    @copy="placement.copy(item.activity)"
+                    @duplicate="duplicate(item.activity)"
                 />
             </template>
         </WeekGrid>
@@ -351,7 +418,18 @@ function dateLabel(value: string): string {
             :prefill="prefill"
             :time="time"
             :busy="busy"
+            :default-validity="defaultValidity"
+            :template="duplicating"
             variant="support"
+        />
+        <ActivityPlaceDialog
+            v-model:open="placeDialogOpen"
+            :mode="placeMode"
+            :activity="placing"
+            endpoint="/acompanhamento/horarios/atividades"
+            :today="today"
+            :from="placement.effectiveFrom()"
+            :busy="busy"
         />
     </div>
 </template>

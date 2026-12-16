@@ -942,7 +942,7 @@ describe('timetable — corrigir o horário e outras atividades', () => {
         });
 
         const tuesday = wrapper.find('section[aria-label="Terça-feira"]');
-        const blocks = tuesday.findAll('li button');
+        const blocks = tuesday.findAll('li button:not([data-testid="activity-actions"])');
 
         expect(blocks).toHaveLength(2);
         expect(blocks[0].attributes('data-activity-block')).toBeUndefined();
@@ -951,6 +951,144 @@ describe('timetable — corrigir o horário e outras atividades', () => {
         expect(blocks[1].text()).toContain('Direção de turma');
         expect(blocks[1].text()).toContain('10:30–11:20');
         expect(tuesday.findAll('a')).toHaveLength(0);
+        wrapper.unmount();
+    });
+
+    // O menu real abre num portal; aqui cada ação é um botão, e o menu tem o seu próprio teste.
+    const ActivityActionsStub = defineComponent({
+        props: { activity: { type: Object, required: true } },
+        emits: ['move', 'copy-to', 'copy', 'duplicate'],
+        setup:
+            (_, { emit }) =>
+            () =>
+                h(
+                    'div',
+                    { 'data-testid': 'activity-actions' },
+                    ['move', 'copy-to', 'copy', 'duplicate'].map((name) =>
+                        h('button', { type: 'button', 'data-action': name, onClick: () => emit(name as 'move') }, name),
+                    ),
+                ),
+    });
+
+    function mountInteractive(props: Record<string, unknown> = {}) {
+        return mount(Index, {
+            props: { slots: [], classes, activityKinds: kinds, activities: [activity], today: '2026-10-15', week: { start: '2026-10-12', end: '2026-10-18', is_current: true }, ...props },
+            global: { stubs: { ActivityActions: ActivityActionsStub } },
+            attachTo: document.body,
+        });
+    }
+
+    it('offers the activity menu only on activities, and only to who can write', () => {
+        pageState.props = {};
+        const writable = mountInteractive({ slots: [slot({ day_of_week: 2, starts_at: '09:00', ends_at: '09:50' })] });
+
+        expect(writable.findAll('[data-testid="activity-actions"]')).toHaveLength(1);
+        writable.unmount();
+
+        pageState.props = { readOnlyModules: ['lessons'] };
+        const readOnly = mountInteractive();
+        expect(readOnly.find('[data-testid="activity-actions"]').exists()).toBe(false);
+        expect(readOnly.find('[data-testid="week-grid"] [draggable="true"]').exists()).toBe(false);
+        readOnly.unmount();
+        pageState.props = {};
+    });
+
+    it('copy + paste here: the free hours say «colar aqui», paste posts a copy from today, and Esc cancels', async () => {
+        pageState.props = {};
+        routerPost.mockClear();
+        const wrapper = mountInteractive();
+
+        expect(wrapper.find('[data-testid="paste-bar"]').exists()).toBe(false);
+        await wrapper.get('[data-action="copy"]').trigger('click');
+
+        expect(wrapper.get('[data-testid="paste-bar"]').text()).toContain('DT 6.º D');
+        const cell = wrapper.get('[data-free-cell="3-08:00"]');
+        expect(cell.attributes('aria-label')).toContain('colar aqui');
+
+        await cell.trigger('click');
+        expect(routerPost).toHaveBeenCalledTimes(1);
+        expect(routerPost.mock.calls[0][0]).toBe('/timetable-activities/act-1/copy');
+        // A duração é a da atividade (50 minutos), e a data de aplicação é hoje.
+        expect(routerPost.mock.calls[0][1]).toEqual({ day_of_week: 3, starts_at: '08:00', ends_at: '08:50', effective_from: '2026-10-15' });
+        // Sem o diálogo «O que queres acrescentar?»: colar não pergunta.
+        expect(document.body.querySelector('[data-testid="choose-entry"]')).toBeNull();
+
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await wrapper.vm.$nextTick();
+        expect(wrapper.find('[data-testid="paste-bar"]').exists()).toBe(false);
+        expect(wrapper.get('[data-free-cell="3-08:00"]').attributes('aria-label')).toContain('acrescentar aula ou atividade');
+        wrapper.unmount();
+    });
+
+    it('«Mover…» opens the day and time dialog with the day and times of the activity', async () => {
+        pageState.props = {};
+        const wrapper = mountInteractive();
+
+        await wrapper.get('[data-action="move"]').trigger('click');
+        await wrapper.vm.$nextTick();
+
+        const dialog = document.body.querySelector('[data-testid="activity-place-dialog"]');
+        expect(dialog?.textContent).toContain('Mover «DT 6.º D»');
+        expect((document.body.querySelector('#place-start') as HTMLInputElement).value).toBe('10:30');
+        expect((document.body.querySelector('#place-from') as HTMLInputElement).value).toBe('2026-10-15');
+        wrapper.unmount();
+    });
+
+    it('«Duplicar…» opens the creation form already filled in, to edit before saving', async () => {
+        pageState.props = {};
+        formSubmits.length = 0;
+        const wrapper = mountInteractive({ defaultValidity: { starts_on: '2026-10-15', ends_on: '2027-06-30', label: '2026/2027' } });
+
+        await wrapper.get('[data-action="duplicate"]').trigger('click');
+        await wrapper.vm.$nextTick();
+
+        expect(document.body.textContent).toContain('Duplicar atividade');
+        expect((document.body.querySelector('#timetable-activity-title') as HTMLInputElement).value).toBe('DT 6.º D');
+        expect((document.body.querySelector('#timetable-activity-starts-on') as HTMLInputElement).value).toBe('2026-10-15');
+
+        (document.body.querySelector('form') as HTMLFormElement).dispatchEvent(new Event('submit'));
+        expect(formSubmits[0]).toMatchObject({ method: 'post', url: '/timetable-activities' });
+        wrapper.unmount();
+    });
+
+    it('a new lesson proposes the school year as its validity; an existing one keeps its own', async () => {
+        pageState.props = {};
+        const year = { starts_on: '2026-10-15', ends_on: '2027-06-30', label: '2026/2027' };
+        const wrapper = mountInteractive({ defaultValidity: year, slots: [slot({ starts_on: null, ends_on: null })] });
+
+        await wrapper.get('[data-add-lesson]').trigger('click');
+        await wrapper.vm.$nextTick();
+        expect((document.body.querySelector('#timetable-slot-starts-on') as HTMLInputElement).value).toBe('2026-10-15');
+        expect((document.body.querySelector('#timetable-slot-ends-on') as HTMLInputElement).value).toBe('2027-06-30');
+        wrapper.unmount();
+        document.body.innerHTML = '';
+
+        const editing = mountInteractive({ defaultValidity: year, slots: [slot({ starts_on: null, ends_on: null })] });
+        await editing.get('section[aria-label^="Segunda-feira"] li button').trigger('click');
+        await editing.vm.$nextTick();
+        expect((document.body.querySelector('#timetable-slot-starts-on') as HTMLInputElement).value).toBe('');
+        editing.unmount();
+    });
+
+    it('dragging an activity onto a free hour moves it there', async () => {
+        pageState.props = {};
+        routerPost.mockClear();
+        const wrapper = mountInteractive();
+        const store: Record<string, string> = {};
+        const event = (type: string): Event => {
+            const e = new Event(type, { bubbles: true, cancelable: true });
+            Object.assign(e, { dataTransfer: { setData: (k: string, v: string) => (store[k] = v), getData: (k: string) => store[k] ?? '', effectAllowed: '', dropEffect: '' } });
+
+            return e;
+        };
+
+        wrapper.get('[data-testid="grid-block"][draggable="true"]').element.dispatchEvent(event('dragstart'));
+        await wrapper.vm.$nextTick();
+        wrapper.get('[data-free-cell="4-14:00"]').element.dispatchEvent(event('drop'));
+
+        expect(routerPost).toHaveBeenCalledTimes(1);
+        expect(routerPost.mock.calls[0][0]).toBe('/timetable-activities/act-1/move');
+        expect(routerPost.mock.calls[0][1]).toMatchObject({ day_of_week: 4, starts_at: '14:00', ends_at: '14:50' });
         wrapper.unmount();
     });
 

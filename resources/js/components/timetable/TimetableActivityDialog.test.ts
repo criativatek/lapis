@@ -463,3 +463,89 @@ describe('TimetableActivityDialog aberto de «Educação Especial e Inclusão» 
         wrapper.unmount();
     });
 });
+
+describe('TimetableActivityDialog: vigência por omissão e duplicar (0.276.0)', () => {
+    const YEAR = { starts_on: '2026-10-15', ends_on: '2027-06-30', label: '2026/2027' };
+
+    // O diálogo está num portal: lê-se do documento.
+    function value(id: string): string {
+        return (document.body.querySelector(`#${id}`) as HTMLInputElement).value;
+    }
+
+    async function submit(): Promise<void> {
+        (document.body.querySelector('[data-testid="timetable-activity-form"]') as HTMLFormElement).dispatchEvent(new Event('submit'));
+        await nextTick();
+    }
+
+    it('uma atividade nova propõe o ano letivo do contexto, e as duas datas continuam editáveis', async () => {
+        await open({ defaultValidity: YEAR });
+
+        expect(value('timetable-activity-starts-on')).toBe('2026-10-15');
+        expect(value('timetable-activity-ends-on')).toBe('2027-06-30');
+
+        const ends = document.body.querySelector('#timetable-activity-ends-on') as HTMLInputElement;
+        ends.value = '';
+        ends.dispatchEvent(new Event('input'));
+        await nextTick();
+        expect(value('timetable-activity-ends-on')).toBe('');
+    });
+
+    it('sem ano letivo, as datas ficam vazias como sempre', async () => {
+        await open({ defaultValidity: null });
+
+        expect(value('timetable-activity-starts-on')).toBe('');
+        expect(value('timetable-activity-ends-on')).toBe('');
+    });
+
+    it('uma atividade que já existe mostra a sua vigência, vazia incluída (nunca a do ano)', async () => {
+        await open({ activity: ACTIVITY, defaultValidity: YEAR });
+
+        expect(value('timetable-activity-starts-on')).toBe('');
+        expect(value('timetable-activity-ends-on')).toBe('');
+    });
+
+    it('duplicar abre o formulário de criação já preenchido, com a vigência por omissão, e grava como atividade nova', async () => {
+        await open({
+            defaultValidity: YEAR,
+            template: { ...ACTIVITY, starts_on: '2026-09-14', ends_on: '2026-12-18', numbering_enabled: true, numbering_start: 4, records_count: 7 },
+        });
+
+        expect(text(document.body.querySelector('[role="dialog"] h2'))).toBe('Duplicar atividade');
+        expect(value('timetable-activity-title')).toBe('DT 6.º D');
+        expect(value('timetable-activity-class')).toBe('cls-1');
+        expect(value('timetable-activity-day')).toBe('3');
+        expect(value('timetable-activity-start')).toBe('10:00');
+        expect(value('timetable-activity-end')).toBe('10:50');
+        // A vigência é a por omissão, e não a da origem (nunca antes de hoje).
+        expect(value('timetable-activity-starts-on')).toBe('2026-10-15');
+        expect(value('timetable-activity-ends-on')).toBe('2027-06-30');
+
+        await submit();
+        expect(formSubmits).toHaveLength(1);
+        expect(formSubmits[0].method).toBe('post');
+        expect(formSubmits[0].url).toBe('/timetable-activities');
+        expect(formSubmits[0].data).toMatchObject({ title: 'DT 6.º D', numbering_enabled: true, numbering_start: 4, starts_on: '2026-10-15' });
+    });
+
+    it('duplicar um apoio leva só os participantes que ainda contam, como linhas novas', async () => {
+        await open({
+            modalities: [{ value: 'group_support', label: 'Apoio em grupo' }],
+            candidates: { accompanied: [], classes: [] },
+            defaultValidity: YEAR,
+            template: {
+                ...ACTIVITY,
+                kind: 'student_support',
+                modality: 'group_support',
+                location: 'Sala 12',
+                participants: [
+                    { ulid: 'p-1', student: 'stu-1', identification: 'Aluno 1', starts_on: '2026-09-14', ends_on: null },
+                    { ulid: 'p-2', student: 'stu-2', identification: 'Aluno 2', starts_on: '2026-09-14', ends_on: '2026-10-01' },
+                ],
+            },
+        });
+
+        await submit();
+        expect(formSubmits[0].data.location).toBe('Sala 12');
+        expect(formSubmits[0].data.participants).toEqual([{ ulid: null, student: 'stu-1', starts_on: '2026-10-15', ends_on: null }]);
+    });
+});

@@ -4,13 +4,14 @@ import { defineComponent, h } from 'vue';
 import Supports from './Supports.vue';
 import type { Props } from './Supports.vue';
 
+const routerPost = vi.hoisted(() => vi.fn());
 const formSubmits = vi.hoisted(() => [] as Array<{ method: string; url: string; data: Record<string, unknown> }>);
 
 vi.mock('@inertiajs/vue3', async () => {
     const { reactive } = await import('vue');
 
     return {
-        router: { get: vi.fn(), delete: vi.fn() },
+        router: { get: vi.fn(), delete: vi.fn(), post: routerPost },
         usePage: () => ({ props: {}, flash: {} }),
         useForm: (initial: Record<string, unknown>) => {
             let transformer = (data: Record<string, unknown>) => data;
@@ -281,6 +282,36 @@ describe('accompaniment/Supports', () => {
 
         await wrapper.get('[data-testid="week-entry"][data-kind="support"]').trigger('click');
         expect(document.body.querySelector('[data-testid="schedule-clash"]')).toBeNull();
+        wrapper.unmount();
+    });
+
+    it('copy + paste here, from the menu of a support, posts to the accompaniment copy route from today', async () => {
+        routerPost.mockClear();
+        const wrapper = mount(Supports, { props: props({ defaultValidity: { starts_on: '2026-10-15', ends_on: '2027-06-30', label: '2026/2027' } }), attachTo: document.body });
+
+        await wrapper.get('[data-testid="activity-actions"]').trigger('keydown', { key: 'Enter' });
+        await wrapper.vm.$nextTick();
+        await wrapper.vm.$nextTick();
+        (document.body.querySelector('[data-action="copy"]') as HTMLElement).click();
+        await wrapper.vm.$nextTick();
+
+        expect(wrapper.get('[data-testid="paste-bar"]').text()).toContain('Apoio Tutorial');
+        await wrapper.get('[data-free-cell="4-11:00"]').trigger('click');
+
+        expect(routerPost).toHaveBeenCalledTimes(1);
+        expect(routerPost.mock.calls[0][0]).toBe('/acompanhamento/horarios/atividades/act-1/copiar');
+        expect(routerPost.mock.calls[0][1]).toEqual({ day_of_week: 4, starts_at: '11:00', ends_at: '11:45', effective_from: '2026-10-15' });
+        // Colar não abre o diálogo de um apoio novo.
+        expect(document.body.querySelector('#timetable-activity-start')).toBeNull();
+        wrapper.unmount();
+    });
+
+    it('a new support proposes the school year as its validity', async () => {
+        const wrapper = mount(Supports, { props: props({ defaultValidity: { starts_on: '2026-10-15', ends_on: '2027-06-30', label: '2026/2027' } }), attachTo: document.body });
+
+        await wrapper.get('[data-free-cell="3-09:00"]').trigger('click');
+        expect((document.body.querySelector('#timetable-activity-starts-on') as HTMLInputElement).value).toBe('2026-10-15');
+        expect((document.body.querySelector('#timetable-activity-ends-on') as HTMLInputElement).value).toBe('2027-06-30');
         wrapper.unmount();
     });
 });

@@ -6,7 +6,7 @@
 // (update/destroy), TimetableActivityController, ActivitySessionController e
 // TimetableImportController::confirm, e em resources/js/pages/timetable/Index.vue —
 // routes 'timetable.index', 'lesson-slots.*', 'timetable-activities.*',
-// 'activity-sessions.*'.
+// 'activity-sessions.*', 'timetable-activities.move|copy' (0.276.0).
 
 return [
     'title' => 'Corrigir o horário e registar as outras atividades',
@@ -24,9 +24,12 @@ return [
         'Se quiser contar as sessões («Sessão 1», «Sessão 2»…), ative «Numerar as sessões» na atividade e, se precisar, indique o número inicial. A numeração é só dessa atividade e de cada ano letivo, conta as sessões realizadas e é independente da numeração das lições. Sem ela, a sessão é identificada só pela data.',
         'Se editar o horário de uma atividade que já tem registos, as sessões com registos ficam na data e hora em que estavam, para não se perder o que lá está, e o Lapispro avisa-o de quais foram. Se a eliminar e já tiver registos, a atividade não é apagada: deixa de vigorar a partir da data que escolher e o histórico fica guardado.',
         'As outras atividades não geram aulas nem faltas e não entram na numeração das aulas. Não confunda com o desfecho «Turma em outras atividades letivas», que se escolhe numa aula para dizer que a turma não esteve na sala: aquilo é o resultado de uma aula do horário; as outras atividades do horário são as suas, e só suas — mais nenhum colega as vê, nem os que lecionam a mesma turma. Não podem sobrepor-se umas às outras no mesmo dia e período, mas podem coincidir com uma aula; nesse caso aparecem lado a lado. Entram no backup dos seus dados.',
+        'Uma atividade nova, e um tempo de aula novo, propõem como vigência o resto do ano letivo: «Válido desde» é hoje (ou o primeiro dia do ano, se ainda não começou) e «Válido até» é o último dia do ano. Pode mudar ou apagar as duas datas.',
+        'Para reorganizar a semana sem refazer o formulário, use o menu «⋯» de uma atividade: «Mover…» pede o novo dia e hora; «Copiar» e, depois, «colar aqui» numa hora livre cria outra igual; «Copiar para…» pede o dia e a hora; «Duplicar…» abre o formulário de uma atividade nova já preenchido, para editar antes de guardar. No computador também pode arrastar a atividade para uma hora livre. Tudo isto funciona por toque e por teclado: a barra «A copiar…» diz o que está copiado e Esc cancela. Copiar leva a designação, o tipo, a turma, o local, os alunos que ainda pode apoiar e a duração — nunca sessões, presenças nem observações. Se a nova hora coincidir com uma aula sua, guarda-se e é avisado; duas atividades suas não podem coincidir.',
+        'Mover uma atividade que se repete não reescreve o que já aconteceu: a atividade antiga deixa de vigorar na véspera da data escolhida (por omissão, hoje) e fica com as suas sessões, no dia e hora em que se realizaram, e a nova passa a vigorar a partir dessa data. As semanas passadas continuam a mostrá-la onde estava.',
         'Os grupos de uma turma (T1/T2) continuam a gerir-se na página da turma, que também tem o seu próprio editor do horário.',
     ],
-    'keywords' => ['grelha', 'hora livre', 'marcar', 'horário', 'horario', 'corrigir', 'editar', 'importar', 'pdf', 'turma errada', 'horas', 'outras atividades', 'outra atividade', 'atividade não letiva', 'clube', 'sumário da sessão', 'histórico', 'direção de turma', 'DT', 'apoio', 'reunião', 'coordenação', 'cargo', 'aplicar alteração', 'eliminar aula'],
+    'keywords' => ['grelha', 'hora livre', 'marcar', 'horário', 'horario', 'corrigir', 'editar', 'importar', 'pdf', 'turma errada', 'horas', 'outras atividades', 'outra atividade', 'atividade não letiva', 'clube', 'sumário da sessão', 'histórico', 'direção de turma', 'DT', 'apoio', 'reunião', 'coordenação', 'cargo', 'aplicar alteração', 'eliminar aula', 'copiar', 'colar', 'duplicar', 'mover', 'arrastar', 'vigência', 'ano letivo'],
     'related' => ['lessons.summary', 'classes.create'],
     'contexts' => [],
 ];

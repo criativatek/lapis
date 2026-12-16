@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { capitalizeFirst } from '@/lib/text';
-import type { TimePrefill, TimetableClassOption, TimetableSlot } from './types';
+import type { DefaultValidity, TimePrefill, TimetableClassOption, TimetableSlot } from './types';
 import { WEEKDAYS } from './types';
 
 /**
@@ -37,6 +37,8 @@ const props = defineProps<{
     defaultDay?: number;
     /** A célula livre da grelha (0.267.0): o dia e as horas já postos num tempo novo. */
     time?: TimePrefill | null;
+    /** A vigência que um tempo NOVO propõe (0.276.0): o ano letivo do contexto. Editável; vazias = todo o ano. */
+    defaultValidity?: DefaultValidity | null;
 }>();
 
 const emit = defineEmits<{ 'update:open': [value: boolean] }>();
@@ -146,8 +148,9 @@ watch(
         form.starts_at =
             props.lessonSlot?.starts_at ?? props.time?.starts_at ?? '';
         form.ends_at = props.lessonSlot?.ends_at ?? props.time?.ends_at ?? '';
-        form.starts_on = props.lessonSlot?.starts_on ?? '';
-        form.ends_on = props.lessonSlot?.ends_on ?? '';
+        // Só um tempo NOVO propõe a vigência do ano; um que existe mostra a sua (vazia = todo o ano).
+        form.starts_on = props.lessonSlot ? (props.lessonSlot.starts_on ?? '') : (props.defaultValidity?.starts_on ?? '');
+        form.ends_on = props.lessonSlot ? (props.lessonSlot.ends_on ?? '') : (props.defaultValidity?.ends_on ?? '');
         form.effective_from = todayIsoDate();
     },
     { immediate: true },

@@ -33,6 +33,11 @@ const props = defineProps<{
      * uma só opção é ruído (§12 do briefing).
      */
     groups: { ulid: string; id: number; label: string; archived: boolean }[];
+    /**
+     * A vigência que um tempo NOVO propõe (0.276.0): do dia de hoje (ou do primeiro dia do ano, se ainda não
+     * começou) ao fim do ano letivo da turma. Editável; vazias significam «todo o ano».
+     */
+    defaultValidity?: { starts_on: string; ends_on: string } | null;
 }>();
 
 // Só os grupos que ainda aceitam trabalho novo. Um grupo arquivado continua
@@ -68,8 +73,8 @@ const form = useForm<{
     day_of_week: 1,
     starts_at: '',
     ends_at: '',
-    starts_on: '',
-    ends_on: '',
+    starts_on: props.defaultValidity?.starts_on ?? '',
+    ends_on: props.defaultValidity?.ends_on ?? '',
     effective_from: '',
     same_lesson_as: null,
 });
@@ -137,6 +142,8 @@ function todayIsoDate(): string {
 function resetForm(): void {
     editingUlid.value = null;
     form.reset();
+    form.starts_on = props.defaultValidity?.starts_on ?? '';
+    form.ends_on = props.defaultValidity?.ends_on ?? '';
     form.class_id = props.classId;
     form.class_group_id = null;
     form.effective_from = '';
