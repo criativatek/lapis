@@ -416,6 +416,12 @@ class ExecuteDataImport
                 // the export, and how many such enrolments there were. Their state is untouched.
                 'history_reference_enrollments' => collect($rows['enrollments'])
                     ->filter(fn (array $row): bool => ($row['history_anchor'] ?? false) === true)->count(),
+                // Issue #214: classes and students whose data changed since the export. Their
+                // current data is untouched; they served as the reference for what was missing.
+                'history_reference_classes' => collect($rows['classes'])
+                    ->filter(fn (array $row): bool => ($row['history_anchor'] ?? false) === true)->count(),
+                'history_reference_students' => collect($rows['students'])
+                    ->filter(fn (array $row): bool => ($row['history_anchor'] ?? false) === true)->count(),
                 'history_records_recovered' => collect($rows)->flatten(1)
                     ->filter(fn (mixed $row): bool => is_array($row) && ($row['classification'] ?? null) === 'new' && ($row['history_recovery'] ?? false) === true)
                     ->count(),
@@ -454,6 +460,8 @@ class ExecuteDataImport
                     'rectifications_without_original_author' => $summary['rectifications_without_original_author'],
                     // E09: só contagens — nunca que alunos nem que registos.
                     'history_reference_enrollments' => $summary['history_reference_enrollments'],
+                    'history_reference_classes' => $summary['history_reference_classes'],
+                    'history_reference_students' => $summary['history_reference_students'],
                     'history_records_recovered' => $summary['history_records_recovered'],
                     'unresolved_author_count' => $summary['records_without_original_author'] + $summary['classifications_left_unconfirmed'] + $summary['rectifications_without_original_author'],
                 ],
@@ -593,7 +601,9 @@ class ExecuteDataImport
 
                 $byUlid[$row['ulid']] = $class->getKey();
                 $created++;
-            } elseif ($row['classification'] === 'existing' && isset($row['existing_id'])) {
+            } elseif (($row['classification'] === 'existing' || ($row['history_anchor'] ?? false) === true) && isset($row['existing_id'])) {
+                // `history_anchor` (issue #214): the same class or student, changed since the
+                // export. In the map so what is missing can come back; never written.
                 $byUlid[$row['ulid']] = (int) $row['existing_id'];
             }
         }
@@ -625,7 +635,9 @@ class ExecuteDataImport
 
                 $byUlid[$row['ulid']] = $student->getKey();
                 $created++;
-            } elseif ($row['classification'] === 'existing' && isset($row['existing_id'])) {
+            } elseif (($row['classification'] === 'existing' || ($row['history_anchor'] ?? false) === true) && isset($row['existing_id'])) {
+                // `history_anchor` (issue #214): the same class or student, changed since the
+                // export. In the map so what is missing can come back; never written.
                 $byUlid[$row['ulid']] = (int) $row['existing_id'];
             }
         }

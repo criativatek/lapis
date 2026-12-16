@@ -516,6 +516,49 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
         expect(wrapper.text()).not.toContain('Pontos a rever');
     });
 
+    it('uma turma ou um aluno que mudaram (mesma identidade) ficam com os dados atuais, o histórico volta, e não são pontos a rever', () => {
+        const wrapper = mountPlan(
+            {
+                classes: [
+                    { classification: 'conflict', changed: true, history_anchor: true, reason: 'Esta turma mudou desde a exportação (a designação).', label: '7.º Z', ulid: 'K1' },
+                ],
+                students: [
+                    { classification: 'conflict', changed: true, history_anchor: true, reason: 'Os dados deste aluno mudaram desde a exportação (o nome).', pseudonym_code: 'F01', ulid: 'S1' },
+                    { classification: 'conflict', reason: 'Já existe nesta conta outro aluno com o mesmo código.', pseudonym_code: 'F02', ulid: 'S2' },
+                ],
+                enrollments: [{ classification: 'new', reason: null, history_recovery: true, ulid: 'E9' }],
+            },
+            {
+                classes: tally({ conflict: 1, changed: 1 }),
+                students: tally({ conflict: 2, changed: 1 }),
+                enrollments: tally({ new: 1 }),
+            },
+            { can_confirm: true },
+        );
+
+        const section = wrapper.get('[data-test="history-recovery"]');
+        expect(section.text()).toContain('Turmas, alunos ou inscrições que mudaram depois da exportação');
+        expect(section.get('[data-test="history-state-classes"]').text()).toContain('conta: 1.');
+        expect(section.get('[data-test="history-state-classes"]').text()).toContain('Nenhuma turma é renomeada');
+        expect(section.get('[data-test="history-state-students"]').text()).toContain('Nenhum nome nem código é alterado');
+        expect(section.get('[data-test="history-records"]').text()).toContain('1 · Inscrições');
+        const rows = section.findAll('[data-test="history-anchor-row"]');
+        expect(rows).toHaveLength(2);
+        expect(rows[0].text()).toContain('Turma 7.º Z');
+        expect(rows[1].text()).toContain('Aluno F01');
+        // A correspondência só pelo código é ambígua: continua a ser um ponto a rever.
+        expect(wrapper.text()).toContain('Pontos a rever');
+        expect(wrapper.text()).toContain('Já existe nesta conta outro aluno com o mesmo código.');
+    });
+
+    it('o resumo diz quantas turmas e alunos mantiveram os dados atuais', () => {
+        const text = mountPlan({}, {}, {}, { history_reference_classes: 1, history_reference_students: 3, history_records_recovered: 4 }).text();
+
+        expect(text).toContain('Turmas que mantiveram os dados atuais');
+        expect(text).toContain('Alunos que mantiveram os dados atuais');
+        expect(text).toContain('3 sem alteração');
+    });
+
     it('sem inscrições que mudaram de estado, a secção não aparece', () => {
         expect(plan().find('[data-test="history-recovery"]').exists()).toBe(false);
     });
@@ -523,7 +566,7 @@ describe('imports/data/Preview — recuperação de informação eliminada', () 
     it('o resumo diz quantas inscrições mantiveram o estado e quanto histórico voltou', () => {
         const text = mountPlan({}, {}, {}, { history_reference_enrollments: 2, history_records_recovered: 9 }).text();
 
-        expect(text).toContain('Histórico de alunos cuja inscrição mudou de estado');
+        expect(text).toContain('Histórico recuperado sem alterar os dados atuais');
         expect(text).toContain('2 sem alteração');
         expect(text).toContain('9 recuperados');
     });

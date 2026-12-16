@@ -25,6 +25,33 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.278.0] — 2026-12-16
+
+> **Restauro sobre turmas e alunos alterados depois da exportação (issue #214).** É o caso análogo ao da inscrição que
+> mudou de estado (#189), resolvido da mesma forma.
+
+### Alterado
+
+- **Mesma identidade, dados alterados.** Uma turma ou um aluno que já existem na conta com a mesma identidade técnica
+  passam a servir de referência ao restauro. Isto vale quando a turma mudou de designação, foi reativada ou mudou a
+  indicação de turma de apoio, e quando o aluno mudou de código ou de nome.
+  - Recupera-se o que faltar na conta: inscrições, elementos de avaliação, pontuações, classificações, registos,
+    medidas, relatórios e o resto.
+  - Os dados atuais ficam como estão: nada é renomeado, reativado nem duplicado, e o que já existe não é substituído.
+- **Identidade ambígua.** Quando só coincidem a designação da turma (mesmo ano letivo e disciplina) ou o código do
+  aluno, não há associação automática. A divergência aparece em «Pontos a rever», com um motivo que o diz, e o que
+  depende dessa turma ou desse aluno no backup não é restaurado.
+- **Pré-visualização.** As turmas e os alunos alterados aparecem na mesma secção das inscrições que mudaram de estado.
+  - De um lado: «O que existe hoje na conta — não é alterado».
+  - Do outro: «Histórico — é recuperado o que falta», com a contagem por tipo.
+  - O motivo diz o que mudou (a designação, o estado, o código, o nome), mas não mostra os valores; um aluno aparece só
+    pelo código, para que uma identidade apagada na conta não reapareça por via do backup.
+- **Resumo e auditoria.** O resumo do restauro e o evento de auditoria passam a contar as turmas e os alunos que
+  serviram de referência (só contagens).
+- **Identidade apagada.** Nas inscrições que mudaram de estado (#189), o nome do aluno só aparece na pré-visualização
+  se a conta ainda tiver a identidade dele. Uma identidade apagada na conta deixa de reaparecer por via do backup.
+- **Sem alterações** às recusas por turma arquivada ou sem docência, às regras de autoria e à unificação de alunos.
+
 ## [0.277.0] — 2026-12-16
 
 > **Um aluno, uma identidade, tudo à vista.** O nome de um aluno acompanhado sem turma corrige-se no painel «Alunos»; a

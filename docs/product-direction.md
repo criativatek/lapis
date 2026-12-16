@@ -835,8 +835,6 @@ Não foram aprovadas orientações complementares para esta secção.
 - **Delegação da competência institucional.** Nesta fase o responsável
   competente é o responsável da organização (decidido a 2026-12-07). Fica por
   decidir a quem pode ser delegada.
-- **Restauro sobre uma turma ou um aluno cujos dados diferem** (issue #214): o
-  caso análogo ao da #189, que não foi alargado.
 - **Limites legais das exceções.** Requer validação jurídica.
 
 ### 4.7 Ligações ao que já existe
@@ -850,6 +848,7 @@ Pontos de partida conhecidos; nenhum foi reavaliado para este registo.
 | Saída de um professor | [membership-lifecycle.md](membership-lifecycle.md), secção 2 deste documento | A reatribuição de turmas sem professor já existe; a continuidade pedagógica está orientada na secção 2. |
 | Estado da inscrição e histórico | [domain-model.md §2.2 e §11](domain-model.md) | A saída de um aluno é um estado da inscrição, e é à inscrição que se liga a história. Os estados de saída só são escritos pela importação da lista de turma. |
 | Restauro e estado da inscrição | Issue #189 (fechada, 0.217.0); [data-import.md](data-import.md) | Aplicação do ponto 5 de 4.2: uma inscrição cujo estado mudou serve de referência para repor o histórico em falta, em todos os estados, e o estado atual nunca é alterado. A pré-visualização diz as duas coisas em separado. |
+| Restauro sobre turma ou aluno alterados | Issue #214 (0.278.0); [data-import.md](data-import.md) | O mesmo princípio para a turma e o aluno. Com a mesma identidade técnica, os dados atuais ficam e o que falta volta. Quando só coincidem a designação ou o código, a identidade é ambígua: não há associação automática e o que deles depende não é restaurado. |
 | Avaliações após a saída e reativação | [domain-model.md §2.2](domain-model.md) (0.218.0 e 0.219.0) | Aplicação de 4.3. Distingue-se a avaliação nova do registo de uma avaliação feita antes da saída, que não precisa de exceção. Classificações, Pauta, intercalares e comentários concluem o período de frequência e não são bloqueados. As duas exceções exigem justificação, confirmação expressa e auditoria: no contexto pessoal confirma quem leciona a turma e não é observador; no institucional, o responsável da organização, numa página que não lhe abre as turmas dos colegas. |
 | Dados especialmente sensíveis | Princípio 11 de 1.2; [legal.md](legal.md) | A inclusão, a partilha e o tratamento por IA dependem de validação jurídica. |
 
