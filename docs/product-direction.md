@@ -1756,6 +1756,19 @@ segundo motor de avaliação, um novo sistema de medidas nem um módulo paralelo
 funcionalidade toca duas frentes, fica na que é dona do dado e a outra apenas a liga. As versões e as publicações
 coordenam-se entre sessões.
 
+#### Necessidades registadas na E16 — Em estudo
+
+As duas necessidades estão integradas na E16; as soluções estão em estudo e nada está aprovado para implementar.
+
+1. **Distribuir de forma mais prática as ligações de autoavaliação.** Estudar alternativas à entrega manual de ligações
+   individuais, como cartões com código QR ou uma ligação comum por turma com autenticação individual simples, sem
+   permitir a um aluno aceder às autoavaliações de outros.
+2. **Tornar evidente a continuidade da avaliação entre semestres até à classificação final.** Verificar o percurso do
+   professor, a ajuda no próprio local e a distinção entre resultado do semestre, avaliação contínua, desempenho
+   acumulado e classificação final, sem reformular o motor de cálculo nem reabrir decisões aprovadas.
+
+Critério comum: facilidade de utilização para quem tem pouco tempo para explorar a aplicação.
+
 ### 11.2 E17: o ciclo e as suas fronteiras — Decidido
 
 O ciclo é **avaliar → compreender → intervir → monitorizar → reavaliar**, para ajudar o professor a usar os
