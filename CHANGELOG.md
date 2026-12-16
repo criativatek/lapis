@@ -25,11 +25,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
-## [0.279.0] — 2026-12-16
+## [0.287.0] — 2026-12-16
 
 > **Âncora de leitura (E17, «Avaliação para a aprendizagem»).** Uma estratégia ou medida pode nascer de uma leitura de
 > resultados e passa a guardar o que se viu quando foi decidida. Tudo é facultativo: criar medidas continua como antes.
-> Esta entrega é a parte de servidor; os ecrãs vêm depois.
+> Os ecrãs estão na Análise da avaliação (secção «Selecionar alunos»), nas Estratégias e Medidas e no restauro.
 
 ### Adicionado
 
@@ -41,6 +41,74 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **Formulário de medida pré-preenchido a partir de uma leitura**, como estratégia pedagógica sem enquadramento legal.
 - **Cópia de segurança, esquema v53**: as âncoras de leitura viajam e restauram-se; os ficheiros anteriores continuam
   a ser aceites.
+
+## [0.282.0] — 2026-12-16
+
+> **Recursos e guias para professores (E22, terceira parte).** O site público passa a reunir três guias práticos sobre avaliação, com exemplos completos e ligações às funcionalidades relacionadas.
+
+### Acrescentado
+
+- Nova área pública **Recursos**, acessível pela navegação e pelo rodapé, com guias sobre classificação com ponderações, avaliações em falta e grelhas por domínios.
+- Conteúdo estruturado e acessível para os guias: tabelas adaptadas ao telemóvel, ligações internas sem HTML injetado, dados `Article`, breadcrumbs, sitemap e robots.
+- Secção de recursos na página principal e ligações contextuais a partir das páginas de Avaliação e Acompanhamento.
+
+## [0.281.0] — 2026-12-16
+
+> **Site público: página principal e páginas novas de funcionalidades (E22, segunda parte).** O Lapispro apresenta-se
+> como plataforma de apoio ao trabalho docente e mostra a sua dimensão funcional completa.
+
+### Alterado
+
+- **Página principal.**
+  - Título «Plataforma de apoio ao trabalho docente», com «Avaliar. Compreender. Agir.» como assinatura.
+  - A fotografia dá lugar a uma captura real da grelha, com dados fictícios.
+  - Oito áreas, cada uma com a sua página, entre elas Educação Especial e Inclusão, Colaboração e Importar e exportar.
+  - Nova secção «Adapta-se à organização da sua escola».
+  - Os preços e a condição Fundador passam a estar só em «Planos». Na página principal fica uma linha sobre o plano
+    Base gratuito.
+- **Cabeçalho.** «Entrar» e «Criar conta» estão sempre à vista, também no telemóvel. «Experimentar Lapispro» passa a
+  «Criar conta gratuita».
+- **Rodapé.** Liga a todas as páginas de funcionalidades.
+
+### Acrescentado
+
+- **`/funcionalidades`:** o índice das oito áreas, com a inteligência artificial em destaque.
+- **`/funcionalidades/educacao-especial-e-inclusao`:**
+  - acompanhamento de alunos com ou sem turma;
+  - medidas e adaptações;
+  - objetivos;
+  - apoios no horário;
+  - diário de intervenção;
+  - responsabilidades dos profissionais e colaboração pedagógica;
+  - o enquadramento legal português numa secção própria.
+- **`/funcionalidades/colaboracao`:** pedidos entre colegas, partilha de configuração e continuidade na substituição.
+- **`/funcionalidades/importar-e-exportar`:**
+  - Intuitivo, INOVAR;
+  - listas de turma;
+  - horário e calendário;
+  - exportação e cópia de segurança completas.
+- As páginas novas entram no `sitemap.xml` e no `robots.txt`. O índice publica uma `ItemList` nos dados estruturados,
+  e o breadcrumb das páginas de funcionalidade passa a apontar para ele.
+
+## [0.280.0] — 2026-12-16
+
+> **Site público: correções factuais e orientação de posicionamento (E22, primeira parte).** As páginas públicas
+> deixam de restringir o Lapispro a Portugal e de enumerar níveis de ensino que não foram verificados.
+
+### Alterado
+
+- **Página principal.** Sai o selo «Básico · Secundário · Profissional · Universitário».
+- **Sobre.** «Feito em Portugal, para o sistema português» passa a «Feito em Portugal, adaptável à sua escola»: períodos
+  ou semestres, escalas próprias, domínios e ponderações, pensado a partir da escola portuguesa e configurável para
+  outras formas de organizar a avaliação. A descrição da página nos resultados de pesquisa diz o mesmo.
+- **Rodapé.** Passa a ligar a «Contacto» e a «Subcontratantes».
+
+### Documentação
+
+- `docs/product-direction.md`, nova secção 10: identidade pública, verdade funcional (IA e Educação Especial e
+  Inclusão incluídas), posicionamento internacional e regras de pesquisa orgânica.
+- Os comentários sobre o SSR em `LandingSeo` e `app.blade.php` passam a descrever o que acontece: o SSR está ligado, e
+  o cabeçalho continua no servidor para não depender dele.
 
 ## [0.278.0] — 2026-12-16
 

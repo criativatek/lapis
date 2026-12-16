@@ -115,6 +115,7 @@ const current = computed(() => new URL(page.url, 'http://x').pathname);
                         current === item.href ? 'text-foreground' : '',
                     ]"
                     :aria-current="current === item.href ? 'page' : undefined"
+                    :aria-label="item.ariaLabel"
                 >
                     {{ item.label }}
                     <span
@@ -142,24 +143,24 @@ const current = computed(() => new URL(page.url, 'http://x').pathname);
                         as-child
                         variant="ghost"
                         size="sm"
-                        class="hidden sm:inline-flex"
+                        class="inline-flex"
                         :class="[CHROME_LINK, CHROME_GHOST_HOVER]"
                     >
                         <Link :href="login()" data-test="landing-header-login"
                             >Entrar</Link
                         >
                     </Button>
-                    <Button as-child size="sm" :class="LANDING_PRIMARY">
+                    <Button
+                        as-child
+                        size="sm"
+                        class="hidden sm:inline-flex"
+                        :class="LANDING_PRIMARY"
+                    >
                         <!-- At 375px the full label plus the logo and the menu
                              button ran 49px past the viewport; at 360px the short
                              one still ran 13px past, hence the smaller logo
                              and tighter gaps below 380px (0.146.4). -->
-                        <Link :href="register()">
-                            <span class="sm:hidden">Experimentar</span>
-                            <span class="hidden sm:inline"
-                                >Experimentar Lapispro</span
-                            >
-                        </Link>
+                        <Link :href="register()"> Criar conta </Link>
                     </Button>
                 </template>
 
@@ -202,19 +203,28 @@ const current = computed(() => new URL(page.url, 'http://x').pathname);
                                     >Ir para o painel</Link
                                 >
                             </Button>
-                            <Button
-                                v-else
-                                as-child
-                                variant="outline"
-                                class="h-11 w-full"
-                            >
-                                <Link
-                                    :href="login()"
-                                    data-test="landing-mobile-login"
-                                    @click="mobileOpen = false"
-                                    >Entrar</Link
+                            <template v-else>
+                                <Button
+                                    as-child
+                                    variant="outline"
+                                    class="h-11 w-full"
                                 >
-                            </Button>
+                                    <Link
+                                        :href="login()"
+                                        data-test="landing-mobile-login"
+                                        @click="mobileOpen = false"
+                                        >Entrar</Link
+                                    >
+                                </Button>
+                                <Button as-child class="mt-3 h-11 w-full">
+                                    <Link
+                                        :href="register()"
+                                        data-test="landing-mobile-register"
+                                        @click="mobileOpen = false"
+                                        >Criar conta</Link
+                                    >
+                                </Button>
+                            </template>
                         </div>
                         <nav
                             class="flex flex-col gap-1 border-t border-border pt-4"
@@ -233,6 +243,7 @@ const current = computed(() => new URL(page.url, 'http://x').pathname);
                                 :aria-current="
                                     current === item.href ? 'page' : undefined
                                 "
+                                :aria-label="item.ariaLabel"
                                 @click="mobileOpen = false"
                             >
                                 {{ item.label }}

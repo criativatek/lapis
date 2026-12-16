@@ -423,7 +423,7 @@ nunca recria um registo eliminado e nunca atribui uma declaração a quem
 importa. O dump diário integral leva as duas tabelas. Detalhe em
 [backup-schema.md](backup-schema.md#acompanhamento-dos-registos-schema-v15).
 
-## Âncora de leitura de uma medida (0.279.0, E17)
+## Âncora de leitura de uma medida (0.287.0, E17)
 
 `intervention_reading_anchors` guarda, para a medida da turma que nasceu de uma leitura de resultados, a
 observação que a fundamentou: origem (um momento consolidado ou um período lido ao vivo), data da leitura,

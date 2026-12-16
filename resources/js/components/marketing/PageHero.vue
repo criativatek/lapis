@@ -26,7 +26,9 @@ withDefaults(
         title: string;
         titleAccent?: string;
         lead: string;
-        image: { src: string; alt: string };
+        /** Absent on a page that has no real picture of what it describes: the text takes the full width. */
+        image?: { src: string; alt: string; width?: number; height?: number };
+        imageKind?: 'photo' | 'screenshot';
         authenticated: boolean;
         cta?: string;
         /** Short, true facts under the buttons. Three at most. */
@@ -35,7 +37,8 @@ withDefaults(
     {
         eyebrow: undefined,
         titleAccent: undefined,
-        cta: 'Experimentar Lapispro',
+        imageKind: 'photo',
+        cta: 'Criar conta gratuita',
         chips: () => [
             'Sem cartão',
             'RGPD desde a arquitetura',
@@ -48,7 +51,10 @@ withDefaults(
 <template>
     <section class="px-4 pt-4 pb-12 sm:px-6 sm:pt-6 sm:pb-16">
         <div
-            class="relative mx-auto grid w-full max-w-6xl overflow-hidden rounded-[2rem] bg-slate-50 card-soft sm:rounded-[2.5rem] lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]"
+            class="relative mx-auto grid w-full max-w-6xl overflow-hidden rounded-[2rem] bg-slate-50 card-soft sm:rounded-[2.5rem]"
+            :class="
+                image ? 'lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]' : ''
+            "
         >
             <div class="min-w-0 px-6 py-12 sm:px-10 sm:py-16 lg:py-20">
                 <p
@@ -107,15 +113,20 @@ withDefaults(
                 </ul>
             </div>
 
-            <div class="relative min-w-0 lg:min-h-0">
+            <div v-if="image" class="relative min-w-0 lg:min-h-0">
                 <img
                     :src="image.src"
                     :alt="image.alt"
-                    width="1600"
-                    height="1067"
+                    :width="image.width ?? 1600"
+                    :height="image.height ?? 1067"
                     fetchpriority="high"
                     decoding="async"
-                    class="h-64 w-full object-cover sm:h-80 lg:absolute lg:inset-0 lg:h-full"
+                    class="w-full"
+                    :class="
+                        imageKind === 'screenshot'
+                            ? 'm-auto rounded-xl object-contain shadow-2xl ring-1 ring-black/10 lg:max-h-[34rem] lg:w-[calc(100%-3rem)]'
+                            : 'h-64 object-cover sm:h-80 lg:absolute lg:inset-0 lg:h-full'
+                    "
                 />
                 <!-- Whatever floats over the photo: a card with the product,
                      or nothing. Kept out of this component so each page can

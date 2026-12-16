@@ -244,12 +244,12 @@ class BuildAssessmentTimelineTest extends TestCase
             'app/Services/Assessment/Advanced/BuildClassStrengths.php',
             'app/Services/Assessment/Advanced/BuildClassTrends.php',
             'app/Services/Assessment/Advanced/BuildStudentYear.php',
-            // E17 (0.279.0): the students of one point, on the gated analysis page.
+            // E17 (0.287.0): the students of one point, on the gated analysis page.
             'app/Services/Assessment/Advanced/ClassDomainStudentReading.php',
             'app/Services/Assessment/Advanced/Document/BuildAnalysisDocument.php',
             'app/Services/Assessment/Advanced/TimelineSeries.php',
             'app/Services/Assessment/Advanced/TrajectoryReading.php',
-            // E17 (0.279.0): re-reads the point a measure was decided on. The route of the measures is a
+            // E17 (0.287.0): re-reads the point a measure was decided on. The route of the measures is a
             // Base route and stays ungated: the service's own refusal is the gate, and the measure is then
             // created without anchor (`ReadingAnchorTest::a_base_organization_creates_the_measure_without_anchor`).
             'app/Services/Interventions/BuildReadingAnchor.php',

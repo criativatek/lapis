@@ -11,7 +11,7 @@ import PageHero from '@/components/marketing/PageHero.vue';
 import ScreenFrame from '@/components/marketing/ScreenFrame.vue';
 
 /**
- * One of the five feature pages. The words come from features.ts by slug;
+ * One of the feature pages. The words come from features.ts by slug;
  * the <title> a crawler reads is rendered by the server from PublicPages, and
  * this <Head> only keeps the tab in agreement with it.
  */
@@ -34,12 +34,14 @@ const feature = computed(() => featureFor(props.slug));
             :title="feature.title"
             :title-accent="feature.titleAccent"
             :lead="feature.lead"
-            :image="feature.photo"
+            :image="feature.photo ?? feature.screenshot"
+            :image-kind="feature.photo ? 'photo' : 'screenshot'"
             :authenticated="authenticated"
         />
 
         <ColorBand tone="blue" :title="feature.claim">
             <ScreenFrame
+                v-if="feature.screenshot"
                 :src="feature.screenshot.src"
                 :alt="feature.screenshot.alt"
                 :width="feature.screenshot.width"
@@ -66,6 +68,17 @@ const feature = computed(() => featureFor(props.slug));
                     "
                 />
             </div>
+            <aside
+                v-if="feature.framework"
+                class="mt-8 rounded-3xl border border-slate-200 bg-slate-50 p-6 sm:p-8"
+            >
+                <h3 class="text-lg font-semibold tracking-tight">
+                    {{ feature.framework.title }}
+                </h3>
+                <p class="mt-3 max-w-4xl leading-relaxed text-slate-700">
+                    {{ feature.framework.body }}
+                </p>
+            </aside>
         </ColorBand>
 
         <ColorBand

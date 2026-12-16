@@ -22,7 +22,31 @@ use App\Support\Legal\LegalDocuments;
  */
 class PublicPages
 {
-    public const FEATURE_SLUGS = ['avaliacao', 'turmas', 'acompanhamento', 'aulas-e-sumarios', 'relatorios'];
+    public const FEATURE_SLUGS = ['avaliacao', 'turmas', 'acompanhamento', 'aulas-e-sumarios', 'relatorios', 'educacao-especial-e-inclusao', 'colaboracao', 'importar-e-exportar'];
+
+    public const GUIDE_SLUGS = ['calcular-classificacao-com-ponderacoes', 'avaliacao-em-falta-nao-e-zero', 'grelha-de-avaliacao-por-dominios'];
+
+    public const GUIDE_NAMES = [
+        'calcular-classificacao-com-ponderacoes' => 'Como calcular uma classificação com critérios e ponderações',
+        'avaliacao-em-falta-nao-e-zero' => 'Avaliação em falta não é zero',
+        'grelha-de-avaliacao-por-dominios' => 'Grelha de avaliação por domínios: como montar',
+    ];
+
+    /**
+     * The name each feature page goes by in the index's ItemList, in the
+     * index's order. Keyed by the same slugs as FEATURE_SLUGS — a test keeps
+     * the two lists equal.
+     */
+    public const FEATURE_NAMES = [
+        'avaliacao' => 'Avaliação de alunos',
+        'turmas' => 'Turmas e alunos',
+        'acompanhamento' => 'Acompanhamento pedagógico',
+        'aulas-e-sumarios' => 'Aulas, sumários e horário',
+        'relatorios' => 'Relatórios e pautas',
+        'educacao-especial-e-inclusao' => 'Educação Especial e Inclusão',
+        'colaboracao' => 'Colaboração',
+        'importar-e-exportar' => 'Importar e exportar',
+    ];
 
     /**
      * @return list<PublicPage>
@@ -31,6 +55,9 @@ class PublicPages
     {
         return [
             self::page('/', 'Welcome', LandingSeo::TITLE, LandingSeo::DESCRIPTION, 'weekly', '1.0'),
+
+            self::page('/funcionalidades', 'marketing/Features', 'Funcionalidades para professores | Lapispro',
+                'Avaliação, turmas, acompanhamento, aulas e sumários, relatórios, Educação Especial e Inclusão, colaboração e IA: o que o Lapispro faz ao longo do ano letivo.', 'monthly', '0.8'),
 
             self::feature('avaliacao', 'Avaliação de alunos com critérios próprios | Lapispro',
                 'Domínios, ponderações, instrumentos e escala da sua escola. O Lapispro calcula a média ponderada e propõe a classificação; o professor decide sempre.'),
@@ -42,16 +69,30 @@ class PublicPages
                 'Horário semanal, aulas com sumário, sequências reutilizáveis e a agenda do ano letivo — ao lado das turmas e das classificações.'),
             self::feature('relatorios', 'Relatórios de avaliação e pautas | Lapispro',
                 'Relatórios cujas secções partem do que já registou, pautas por período e quadro síntese exportável. Finalizar fixa o documento.'),
+            self::feature('educacao-especial-e-inclusao', 'Educação Especial e Inclusão para professores | Lapispro',
+                'Acompanhe alunos com ou sem turma: medidas, adaptações, objetivos, apoios no horário, diário de intervenção e colaboração entre profissionais.'),
+            self::feature('colaboracao', 'Colaboração entre professores | Lapispro',
+                'Pedidos de colaboração entre colegas, com prazos e respostas registadas, partilha da configuração de avaliação e continuidade quando um professor é substituído.'),
+            self::feature('importar-e-exportar', 'Importar do Intuitivo e preencher o INOVAR | Lapispro',
+                'Traga as correções de testes do Intuitivo, preencha a grelha de avaliação do INOVAR, importe listas de turma e exporte todos os seus dados.'),
 
             self::page('/planos', 'marketing/Plans', 'Planos e preços para professores | Lapispro',
                 'Base gratuito, sem cartão. Pro por 44,90 € por ano, sem pagamento mensal, para comparar períodos e analisar a evolução da turma. Institucional para escolas.', 'weekly', '0.9'),
+            self::page('/recursos', 'marketing/Resources', 'Recursos e guias para professores | Lapispro',
+                'Guias práticos para professores: calcular classificações com ponderações, tratar avaliações em falta e montar uma grelha de avaliação por domínios.', 'monthly', '0.7'),
+            self::guide('calcular-classificacao-com-ponderacoes', 'Como calcular a classificação com critérios e ponderações',
+                'Exemplo passo a passo: média ponderada por elemento e por domínio, conversão para níveis de 1 a 5 ou para 0 a 20, e os erros mais comuns nas folhas de cálculo.'),
+            self::guide('avaliacao-em-falta-nao-e-zero', 'Avaliação em falta não é zero: como tratar elementos',
+                'Faltas a testes, elementos por realizar, «não aplicável» e alunos que chegam a meio do período: como cada caso muda a média e como evitar um zero que ninguém deu.'),
+            self::guide('grelha-de-avaliacao-por-dominios', 'Grelha de avaliação por domínios: como montar | Lapispro',
+                'Dos critérios da escola à grelha da turma: domínios e pesos, elementos de avaliação, descritores por nível e as verificações que evitam surpresas no fim do período.'),
             self::page('/seguranca', 'marketing/Security', 'Segurança e proteção de dados de alunos | Lapispro',
                 'Pseudonimização, isolamento por organização, 2FA e passkeys, registo de operações e IA com dados pseudonimizados. RGPD desde a arquitetura.', 'monthly', '0.7'),
             self::page('/contacto', 'marketing/Contacto', 'Contacto e suporte | Lapispro',
                 'Fale com a equipa do Lapispro. Abra um pedido de suporte mesmo sem conta — respondemos por email.', 'monthly', '0.5'),
 
             self::page('/sobre', 'marketing/About', 'Sobre o Lapispro e contacto | Lapispro',
-                'Quem faz o Lapispro, a entidade responsável pelos dados e como falar connosco. Software para professores feito em Portugal.', 'monthly', '0.5'),
+                'Quem faz o Lapispro, a entidade responsável pelos dados e como falar connosco. Feito em Portugal, adaptável à organização de cada escola.', 'monthly', '0.5'),
 
             self::page('/termos', 'legal/Document', 'Termos de Utilização — Lapispro', 'Os termos que regem a utilização do Lapispro.', 'yearly', '0.3'),
             self::page('/privacidade', 'legal/Document', 'Política de Privacidade — Lapispro', 'Como o Lapispro trata os dados pessoais de professores e alunos.', 'yearly', '0.3'),
@@ -109,7 +150,11 @@ class PublicPages
         $crumbs = [['name' => 'Lapispro', 'item' => self::url('/')]];
 
         if (str_starts_with($page['path'], '/funcionalidades/')) {
-            $crumbs[] = ['name' => 'Funcionalidades', 'item' => self::url('/funcionalidades/avaliacao')];
+            $crumbs[] = ['name' => 'Funcionalidades', 'item' => self::url('/funcionalidades')];
+        }
+
+        if (str_starts_with($page['path'], '/recursos/')) {
+            $crumbs[] = ['name' => 'Recursos', 'item' => self::url('/recursos')];
         }
 
         $crumbs[] = ['name' => self::shortTitle($page['title']), 'item' => $url];
@@ -137,30 +182,50 @@ class PublicPages
             ],
         ];
 
-        if ($page['path'] === '/sobre') {
-            $controller = LegalDocuments::controller();
-            $organization = [
+        if ($page['path'] === '/funcionalidades') {
+            $blocks[] = [
                 '@context' => 'https://schema.org',
-                '@type' => 'Organization',
-                'name' => 'Lapispro',
-                'url' => self::url('/'),
-                'logo' => self::url('/apple-touch-icon.png'),
-                'email' => config('lapis.legal.support_email'),
+                '@type' => 'ItemList',
+                'itemListElement' => array_map(fn (string $slug, string $name, int $index): array => [
+                    '@type' => 'ListItem',
+                    'position' => $index + 1,
+                    'name' => $name,
+                    'url' => self::url('/funcionalidades/'.$slug),
+                ], array_keys(self::FEATURE_NAMES), array_values(self::FEATURE_NAMES), range(0, count(self::FEATURE_NAMES) - 1)),
             ];
+        }
 
-            if ($controller['name'] !== null) {
-                $organization['legalName'] = $controller['name'];
-            }
+        if ($page['path'] === '/recursos') {
+            $blocks[] = [
+                '@context' => 'https://schema.org',
+                '@type' => 'ItemList',
+                'itemListElement' => array_map(fn (string $slug, string $name, int $index): array => [
+                    '@type' => 'ListItem',
+                    'position' => $index + 1,
+                    'name' => $name,
+                    'url' => self::url('/recursos/'.$slug),
+                ], array_keys(self::GUIDE_NAMES), array_values(self::GUIDE_NAMES), range(0, count(self::GUIDE_NAMES) - 1)),
+            ];
+        }
 
-            if ($controller['vat'] !== null) {
-                $organization['vatID'] = 'PT'.$controller['vat'];
-            }
+        if (str_starts_with($page['path'], '/recursos/')) {
+            $organization = self::organization();
+            $guideSlug = $page['slug'] ?? '';
+            $blocks[] = [
+                '@context' => 'https://schema.org',
+                '@type' => 'Article',
+                'headline' => self::GUIDE_NAMES[$guideSlug] ?? self::shortTitle($page['title']),
+                'description' => $page['description'],
+                'inLanguage' => 'pt-PT',
+                'datePublished' => '2026-12-16',
+                'dateModified' => '2026-12-16',
+                'author' => $organization,
+                'publisher' => $organization,
+            ];
+        }
 
-            if ($controller['address'] !== null) {
-                $organization['address'] = ['@type' => 'PostalAddress', 'streetAddress' => $controller['address'], 'addressCountry' => 'PT'];
-            }
-
-            $blocks[] = $organization;
+        if ($page['path'] === '/sobre') {
+            $blocks[] = self::organization(withContext: true);
         }
 
         return $blocks;
@@ -184,6 +249,45 @@ class PublicPages
     private static function feature(string $slug, string $title, string $description): array
     {
         return [...self::page('/funcionalidades/'.$slug, 'marketing/Feature', $title, $description, 'monthly', '0.8'), 'slug' => $slug];
+    }
+
+    /**
+     * @return PublicPage
+     */
+    private static function guide(string $slug, string $title, string $description): array
+    {
+        return [...self::page('/recursos/'.$slug, 'marketing/Guide', $title, $description, 'monthly', '0.6'), 'slug' => $slug];
+    }
+
+    /** @return array<string, mixed> */
+    private static function organization(bool $withContext = false): array
+    {
+        $controller = LegalDocuments::controller();
+        $organization = [
+            '@type' => 'Organization',
+            'name' => 'Lapispro',
+            'url' => self::url('/'),
+            'logo' => self::url('/apple-touch-icon.png'),
+            'email' => config('lapis.legal.support_email'),
+        ];
+
+        if ($withContext) {
+            $organization = ['@context' => 'https://schema.org', ...$organization];
+        }
+
+        if ($controller['name'] !== null) {
+            $organization['legalName'] = $controller['name'];
+        }
+
+        if ($controller['vat'] !== null) {
+            $organization['vatID'] = 'PT'.$controller['vat'];
+        }
+
+        if ($controller['address'] !== null) {
+            $organization['address'] = ['@type' => 'PostalAddress', 'streetAddress' => $controller['address'], 'addressCountry' => 'PT'];
+        }
+
+        return $organization;
     }
 
     /**

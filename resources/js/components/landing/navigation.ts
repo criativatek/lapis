@@ -1,6 +1,7 @@
 export type LandingNavItem = {
     label: string;
     href: string;
+    ariaLabel?: string;
 };
 
 /**
@@ -11,25 +12,55 @@ export type LandingNavItem = {
  * 404, which MarketingPagesTest catches by visiting every entry.
  */
 export const LANDING_NAV: readonly LandingNavItem[] = [
-    { label: 'Avaliação', href: '/funcionalidades/avaliacao' },
-    { label: 'Turmas', href: '/funcionalidades/turmas' },
-    { label: 'Acompanhamento', href: '/funcionalidades/acompanhamento' },
-    { label: 'Aulas', href: '/funcionalidades/aulas-e-sumarios' },
+    { label: 'Funcionalidades', href: '/funcionalidades' },
+    {
+        label: 'Inclusão',
+        href: '/funcionalidades/educacao-especial-e-inclusao',
+        ariaLabel: 'Educação Especial e Inclusão',
+    },
     { label: 'Planos', href: '/planos' },
+    { label: 'Recursos', href: '/recursos' },
     { label: 'Segurança', href: '/seguranca' },
 ];
 
 /** The feature pages, in the order the product is used. */
 export const FEATURE_NAV: readonly LandingNavItem[] = [
+    { label: 'Todas as funcionalidades', href: '/funcionalidades' },
     { label: 'Avaliação de alunos', href: '/funcionalidades/avaliacao' },
     { label: 'Turmas e alunos', href: '/funcionalidades/turmas' },
     { label: 'Acompanhamento', href: '/funcionalidades/acompanhamento' },
     { label: 'Aulas e sumários', href: '/funcionalidades/aulas-e-sumarios' },
     { label: 'Relatórios e pautas', href: '/funcionalidades/relatorios' },
+    {
+        label: 'Educação Especial e Inclusão',
+        href: '/funcionalidades/educacao-especial-e-inclusao',
+    },
+    { label: 'Colaboração', href: '/funcionalidades/colaboracao' },
+    {
+        label: 'Importar e exportar',
+        href: '/funcionalidades/importar-e-exportar',
+    },
 ];
 
 export const COMPANY_NAV: readonly LandingNavItem[] = [
     { label: 'Planos', href: '/planos' },
     { label: 'Segurança e dados', href: '/seguranca' },
-    { label: 'Sobre e contacto', href: '/sobre' },
+    { label: 'Sobre', href: '/sobre' },
+    { label: 'Contacto', href: '/contacto' },
+];
+
+export const RESOURCE_NAV: readonly LandingNavItem[] = [
+    { label: 'Todos os guias', href: '/recursos' },
+    {
+        label: 'Classificação com ponderações',
+        href: '/recursos/calcular-classificacao-com-ponderacoes',
+    },
+    {
+        label: 'Avaliação em falta',
+        href: '/recursos/avaliacao-em-falta-nao-e-zero',
+    },
+    {
+        label: 'Grelha por domínios',
+        href: '/recursos/grelha-de-avaliacao-por-dominios',
+    },
 ];

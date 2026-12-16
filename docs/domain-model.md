@@ -725,7 +725,7 @@ acompanhamento; a **concretização para o aluno** (estratégia, adaptações em
 contexto, descrição) mostra-se sempre à parte. Relatórios finalizados não mudam
 (o documento está congelado).
 
-#### Âncora de leitura (E17, P2; 0.279.0)
+#### Âncora de leitura (E17, P2; 0.287.0)
 
 Uma medida pode nascer de uma **leitura de resultados** (a página «Análise da avaliação») e, se nasce, guarda
 a observação que a fundamentou. Nada disto é obrigatório: criar uma medida continua a funcionar exatamente como

@@ -42,12 +42,14 @@ export type Feature = {
     /** The second line of the headline, in blue. */
     titleAccent?: string;
     lead: string;
-    photo: { src: string; alt: string };
-    screenshot: { src: string; alt: string; width: number; height: number };
+    photo?: { src: string; alt: string };
+    /** A real capture of the application. Absent until there is one that shows what the page describes. */
+    screenshot?: { src: string; alt: string; width: number; height: number };
     /** The sentence over the screenshot, on the blue band. */
     claim: string;
     benefits: readonly FeatureBenefit[];
     steps: readonly FeatureStep[];
+    framework?: { title: string; body: string };
     /** The pages a reader of this one is most likely to want next. */
     related: readonly { label: string; href: string }[];
 };
@@ -130,6 +132,14 @@ export const FEATURES: readonly Feature[] = [
             {
                 label: 'Relatórios e pautas',
                 href: '/funcionalidades/relatorios',
+            },
+            {
+                label: 'Como calcular uma classificação com critérios e ponderações',
+                href: '/recursos/calcular-classificacao-com-ponderacoes',
+            },
+            {
+                label: 'Avaliação em falta não é zero',
+                href: '/recursos/avaliacao-em-falta-nao-e-zero',
             },
         ],
     },
@@ -250,11 +260,15 @@ export const FEATURES: readonly Feature[] = [
                 label: 'Relatórios e pautas',
                 href: '/funcionalidades/relatorios',
             },
+            {
+                label: 'Grelha de avaliação por domínios: como montar',
+                href: '/recursos/grelha-de-avaliacao-por-dominios',
+            },
         ],
     },
     {
         slug: 'aulas-e-sumarios',
-        eyebrow: 'Aulas, sumários e horário',
+        eyebrow: 'Organização do trabalho docente',
         title: 'Planeie a semana, escreva o sumário.',
         titleAccent: 'O ano inteiro no mesmo sítio.',
         lead: 'O horário do professor, as aulas com sumário, as sequências reutilizáveis e a agenda do ano letivo — ao lado das turmas e das classificações, não noutra aplicação.',
@@ -365,6 +379,201 @@ export const FEATURES: readonly Feature[] = [
             {
                 label: 'Avaliação de alunos',
                 href: '/funcionalidades/avaliacao',
+            },
+        ],
+    },
+    {
+        slug: 'educacao-especial-e-inclusao',
+        eyebrow: 'Educação Especial e Inclusão',
+        title: 'Cada aluno acompanhado, com ou sem turma.',
+        titleAccent: 'E uma equipa que trabalha em conjunto.',
+        lead: 'Para docentes de Educação Especial, diretores de turma e professores que acompanham alunos com medidas de suporte à aprendizagem e à inclusão. Registe as medidas e as adaptações, defina objetivos, organize os apoios no horário e acompanhe a evolução — sem depender de uma turma e sem espalhar a informação por documentos soltos.',
+        claim: 'O que cada profissional faz por um aluno, num único sítio — e só visível a quem o acompanha.',
+        benefits: [
+            {
+                icon: Users,
+                title: 'Alunos com ou sem turma',
+                body: 'Acompanhe um aluno mesmo que não lhe dê aulas numa turma. A ficha junta identificação, turmas, potencialidades e interesses, medidas, objetivos e apoios.',
+            },
+            {
+                icon: Route,
+                title: 'Medidas e adaptações',
+                body: 'Registe cada medida com fundamento, vigência, responsáveis e revisões. As adaptações curriculares e à avaliação aparecem a quem prepara um teste ou uma grelha, e o mapa de medidas da turma sai em PDF.',
+            },
+            {
+                icon: TrendingUp,
+                title: 'Objetivos com evolução',
+                body: 'Objetivos individuais com situação inicial, resultado esperado, prazo e indicador, observações datadas e revisões — e continuação no ano seguinte.',
+            },
+            {
+                icon: CalendarDays,
+                title: 'Apoios e horários',
+                body: 'Os apoios entram no horário, com participantes, modalidade e local. O horário do aluno mostra sobreposições como aviso, sem bloquear.',
+            },
+            {
+                icon: NotebookPen,
+                title: 'Diário de intervenção',
+                body: 'Cada sessão regista presenças, o que foi feito e os próximos passos, ligada às medidas e aos objetivos. Exporta para Excel.',
+            },
+            {
+                icon: ClipboardCheck,
+                title: 'Responsabilidades claras',
+                body: 'Apoio direto, coadjuvação, tutoria, direção de turma, coordenação do plano do aluno: cada profissional sabe o que lhe cabe, e a escola vê quem acompanha quem sem ver o conteúdo.',
+            },
+            {
+                icon: BookOpen,
+                title: 'Colaboração pedagógica',
+                body: 'Uma caderneta partilhada com âmbitos de partilha, pedidos de colaboração aos colegas e sínteses de avaliação por aluno, em PDF ou Word.',
+            },
+            {
+                icon: Lock,
+                title: 'Dados protegidos',
+                body: 'Os textos sensíveis ficam cifrados, quem não acompanha o aluno não os vê, e nada desta área é enviado à IA.',
+            },
+        ],
+        framework: {
+            title: 'Enquadramento legal português',
+            body: 'Em Portugal, o catálogo de medidas segue o regime legal em vigor na data em que cada medida começa — o Decreto-Lei n.º 54/2018 e o regime que vigora a partir de 1 de janeiro de 2027 —, sem reclassificar o que já foi registado. As capacidades pedagógicas acima não dependem deste enquadramento.',
+        },
+        steps: [
+            {
+                title: 'Crie o acompanhamento',
+                body: 'Indique o aluno, a sua responsabilidade e as datas. Com ou sem turma.',
+            },
+            {
+                title: 'Registe medidas e objetivos',
+                body: 'Fundamento, vigência, adaptações, objetivos e indicadores, revistos ao longo do ano.',
+            },
+            {
+                title: 'Trabalhe em equipa',
+                body: 'Apoios no horário, diário das sessões, caderneta partilhada e sínteses de avaliação.',
+            },
+        ],
+        related: [
+            {
+                label: 'Acompanhamento pedagógico',
+                href: '/funcionalidades/acompanhamento',
+            },
+            { label: 'Colaboração', href: '/funcionalidades/colaboracao' },
+        ],
+    },
+    {
+        slug: 'colaboracao',
+        eyebrow: 'Colaboração',
+        title: 'Trabalhar com colegas, sem perder o fio.',
+        lead: 'Peça uma observação, uma consulta ou um apoio a um colega, combine um prazo e fique com o registo do que foi pedido e respondido. Partilhe a configuração de avaliação com quem ensina a mesma disciplina, e mantenha a continuidade quando um professor é substituído.',
+        claim: 'Cada pedido tem um prazo, uma resposta e um rasto — sem conversas perdidas no email.',
+        benefits: [
+            {
+                icon: ClipboardCheck,
+                title: 'Pedidos com prazo e resposta',
+                body: 'Observação, consulta, apoio, colaboração, apreciação de necessidades ou adaptações à avaliação: cada pedido tem estado, prazo e notas de seguimento.',
+            },
+            {
+                icon: Users,
+                title: 'Entre colegas, também em contas pessoais',
+                body: 'Convide um colega por email ou por código e colabore diretamente, sem depender de uma conta da escola.',
+            },
+            {
+                icon: Scale,
+                title: 'Partilhar a configuração',
+                body: 'Exporte escalas, disciplinas e perfis de avaliação para um colega importar, com pré-visualização antes de confirmar.',
+            },
+            {
+                icon: Route,
+                title: 'Continuidade na substituição',
+                body: 'Numa escola, uma substituição tem início e fim, e quem regressa vê o que foi registado na sua ausência.',
+            },
+        ],
+        steps: [
+            {
+                title: 'Prepare o pedido',
+                body: 'Escolha o tipo, o colega e o prazo.',
+            },
+            {
+                title: 'Acompanhe a resposta',
+                body: 'Aceite, alternativa proposta ou respondido: o estado é sempre claro.',
+            },
+            {
+                title: 'Feche com registo',
+                body: 'O que foi pedido e respondido fica guardado para consulta.',
+            },
+        ],
+        related: [
+            {
+                label: 'Educação Especial e Inclusão',
+                href: '/funcionalidades/educacao-especial-e-inclusao',
+            },
+            { label: 'Turmas e alunos', href: '/funcionalidades/turmas' },
+        ],
+    },
+    {
+        slug: 'importar-e-exportar',
+        eyebrow: 'Importar e exportar',
+        title: 'Aproveite os ficheiros que já tem.',
+        lead: 'O Lapispro lê os ficheiros que as plataformas da escola já exportam — sem ligação direta e sem pedir credenciais — e devolve os seus dados quando precisar deles, num formato que abre sem o Lapispro.',
+        screenshot: {
+            src: '/images/landing/roster.webp',
+            alt: 'Lista de alunos importada no Lapispro, com número, nome e pseudónimo.',
+            width: 1600,
+            height: 1058,
+        },
+        claim: 'Nenhum valor é sobrescrito em silêncio, e uma célula vazia nunca vira zero.',
+        benefits: [
+            {
+                icon: ClipboardCheck,
+                title: 'Correções do Intuitivo',
+                body: 'Importe a folha de notas exportada do Intuitivo, com os itens e as cotações, para um elemento de avaliação — como resultado global ou questão a questão.',
+            },
+            {
+                icon: ListChecks,
+                title: 'Grelha do INOVAR preenchida',
+                body: 'Carregue a grelha de avaliação qualitativa exportada do INOVAR e receba o mesmo ficheiro com as menções preenchidas, depois de confirmar cada uma.',
+            },
+            {
+                icon: Camera,
+                title: 'Listas de turma e fotografias',
+                body: 'A relação de turma em Excel e as fotografias em Word entram no mesmo passo.',
+            },
+            {
+                icon: CalendarDays,
+                title: 'Horário e calendário',
+                body: 'O horário a partir do PDF da escola e o calendário do agrupamento a partir de Excel.',
+            },
+            {
+                icon: Lock,
+                title: 'Os seus dados, sempre seus',
+                body: 'Exporte tudo num ZIP com Excel, JSON e os relatórios em PDF, e restaure uma cópia de segurança com pré-visualização.',
+            },
+            {
+                icon: FileText,
+                title: 'Para a reunião de avaliação',
+                body: 'A pauta, o quadro síntese e as grelhas de cada elemento num pacote de Excel, pronto a levar.',
+            },
+        ],
+        framework: {
+            title: 'Integrações específicas de Portugal',
+            body: 'O Intuitivo e o INOVAR são plataformas usadas nas escolas portuguesas. A importação de folhas de cálculo, a exportação dos dados e a cópia de segurança funcionam em qualquer contexto.',
+        },
+        steps: [
+            {
+                title: 'Exporte da outra plataforma',
+                body: 'O ficheiro que já costuma descarregar.',
+            },
+            {
+                title: 'Reveja a pré-visualização',
+                body: 'Alunos associados, colunas reconhecidas e o que vai mudar.',
+            },
+            { title: 'Confirme', body: 'Só entra o que confirmou.' },
+        ],
+        related: [
+            {
+                label: 'Avaliação de alunos',
+                href: '/funcionalidades/avaliacao',
+            },
+            {
+                label: 'Relatórios e pautas',
+                href: '/funcionalidades/relatorios',
             },
         ],
     },
