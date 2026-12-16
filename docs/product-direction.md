@@ -1731,3 +1731,87 @@ no CHANGELOG, a partir da 0.280.0.
 - Os endereços públicos já indexados preservam-se. Um redirecionamento permanente só
   se usa quando for indispensável.
 - As áreas privadas e os dados dos utilizadores ficam fora do índice.
+
+---
+
+## 11. Frentes estratégicas E16–E22 e orientação da E17
+
+**Aprovado a 2026-12-16.** Aplica-se aos dois modelos. Esta secção só regista o que foi aprovado; o que está
+implementado consta de [status.md](status.md) e do [CHANGELOG](../CHANGELOG.md).
+
+### 11.1 As frentes — Decidido
+
+| Frente | Âmbito | Estado |
+|---|---|---|
+| **E16** | Produtividade docente: redução de tarefas repetitivas, operações em grupo e reutilização de informação. | Orientação aprovada; sem implementação própria |
+| **E17** | Avaliação para a aprendizagem: articulação entre avaliação, evidências, estratégias, medidas, monitorização e reavaliação (11.2 a 11.5). | Orientação aprovada; primeiro bloco em implementação |
+| **E18** | Acompanhamento integral do aluno. | Orientação aprovada; sem implementação própria |
+| **E19** | Comunicação pedagógica. | Orientação aprovada; sem implementação própria |
+| **E20** | Organização do trabalho docente: evolução do Painel do Professor, indicadores operacionais e acessos diretos às tarefas. | Orientação aprovada; sem implementação própria |
+| **E21** | Evolução institucional. | Orientação aprovada; sem implementação própria |
+| **E22** | Identidade pública, posicionamento e SEO. | Registada na secção 10 |
+
+**Como se coordenam.** Cada frente é dona do seu âmbito e reutiliza o que as outras já construíram: nenhuma cria um
+segundo motor de avaliação, um novo sistema de medidas nem um módulo paralelo de acompanhamento. Quando uma
+funcionalidade toca duas frentes, fica na que é dona do dado e a outra apenas a liga. As versões e as publicações
+coordenam-se entre sessões.
+
+#### Necessidades registadas na E16 — Em estudo
+
+As duas necessidades estão integradas na E16; as soluções estão em estudo e nada está aprovado para implementar.
+
+1. **Distribuir de forma mais prática as ligações de autoavaliação.** Estudar alternativas à entrega manual de ligações
+   individuais, como cartões com código QR ou uma ligação comum por turma com autenticação individual simples, sem
+   permitir a um aluno aceder às autoavaliações de outros.
+2. **Tornar evidente a continuidade da avaliação entre semestres até à classificação final.** Verificar o percurso do
+   professor, a ajuda no próprio local e a distinção entre resultado do semestre, avaliação contínua, desempenho
+   acumulado e classificação final, sem reformular o motor de cálculo nem reabrir decisões aprovadas.
+
+Critério comum: facilidade de utilização para quem tem pouco tempo para explorar a aplicação.
+
+### 11.2 E17: o ciclo e as suas fronteiras — Decidido
+
+O ciclo é **avaliar → compreender → intervir → monitorizar → reavaliar**, para ajudar o professor a usar os
+resultados da avaliação na orientação do ensino, e não apenas no cálculo de classificações. Parte do que existe:
+as leituras da Análise Avançada, as «Estratégias e Medidas» com as suas revisões, a autoavaliação, o Diário e o
+planeamento. A E17 acrescenta ligações, não módulos.
+
+Três categorias nunca se confundem, nem no dado nem no texto: o **resultado observado**, a **interpretação
+pedagógica** e a **decisão do professor**. Nenhuma relação de causalidade entre uma intervenção e a evolução das
+classificações é estabelecida automaticamente, nenhuma decisão pedagógica é automatizada e nenhum rótulo é
+atribuído a alunos.
+
+### 11.3 E17: princípios — Decidido
+
+1. **Estratégia corrente não é medida formal.** Uma dificuldade observada pode justificar uma intervenção
+   pedagógica simples, sem formalização desnecessária.
+2. **A seleção de alunos não se limita ao que está abaixo do nível positivo.** O professor também seleciona alunos
+   para consolidação, aprofundamento ou enriquecimento, com critérios que respeitam a escala e o modelo de avaliação.
+3. **A âncora de leitura preserva a evidência** que fundamentou a decisão (origem, data e valores relevantes). Uma
+   alteração posterior dos resultados não reescreve o passado em silêncio. Reutiliza os momentos consolidados quando
+   existem e guarda só a informação adicional indispensável.
+4. **As comparações respeitam** a comparabilidade dos resultados, a composição dos grupos, os alunos sem dados e as
+   alterações dos critérios. A evolução observada não é prova de causalidade.
+5. **Não se inferem dificuldades em aprendizagens específicas** a partir de resultados genéricos de um domínio.
+6. **O percurso é facultativo, simples e integrado.** Nenhuma etapa obrigatória é acrescentada ao trabalho habitual.
+7. **Permissões e direitos funcionais dos planos ficam como estão.** Nenhuma alteração comercial.
+8. **Nada depende da IA.** Pode vir a apoiar a interpretação e a redação; o professor decide sempre.
+
+### 11.4 E17: propostas aprovadas — Decidido
+
+| # | Proposta | Estado |
+|---|---|---|
+| P2 | A medida guarda a observação que a motivou (âncora de leitura) | Primeiro bloco, em implementação |
+| P1 | Da análise de resultados à medida ou à estratégia, com a seleção de alunos pronta | Primeiro bloco, em implementação |
+| P3 | Comparação antes/depois no domínio visado, sem veredicto | Primeiro bloco, em implementação |
+| P5 | Apreciação fundamentada da eficácia, apoiada no que já se regista | Primeiro bloco, em implementação |
+| P4 | Alunos com necessidades ou propósitos semelhantes para uma intervenção comum | Orientação para evolução posterior |
+| P6 | Autoavaliação ao lado do resultado, só para quem leciona a turma | Orientação para evolução posterior |
+| P7 | Síntese em três colunas: observado, interpretado, decidido | Orientação para evolução posterior |
+| P8 | Leitura por item ou aprendizagem, só quando os dados o permitirem | Orientação para evolução posterior |
+
+### 11.5 E17: o que esta orientação não é — Decidido
+
+Não cria um segundo motor de avaliação, não substitui o catálogo de medidas, não classifica alunos, não conclui sobre
+a eficácia de uma estratégia e não obriga o professor a nenhum passo novo. As propostas posteriores só se
+implementam depois de o primeiro bloco estar publicado e de ser conferido o seu uso.
