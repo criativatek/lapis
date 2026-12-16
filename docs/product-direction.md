@@ -1664,3 +1664,70 @@ letivo: um ano novo volta a mostrá-la. Quando tudo está feito, desaparece sozi
 **Elementos de avaliação.** A lista global segue o ano letivo escolhido na barra
 superior, com a possibilidade de consultar os outros anos, como acontece nas turmas;
 os filtros só oferecem valores do ano em vista.
+
+## 10. Presença pública, posicionamento e internacionalização (2026-12-16)
+
+**Aprovadas a 2026-12-16** (frente E22). Condicionam o site público, os textos de
+apresentação do produto e a estratégia de pesquisa orgânica. A aplicação regista-se
+no CHANGELOG, a partir da 0.280.0.
+
+### 10.1 Identidade pública — Decidido
+
+- O Lapispro apresenta-se como uma **plataforma de apoio ao trabalho docente**: uma
+  ferramenta de trabalho profissional, não uma campanha. «Avaliar. Compreender.
+  Agir.» é a assinatura, não o título.
+- A página principal tem conteúdo público e indexável. Não se reduz a um formulário
+  de autenticação, mas o **acesso à conta** e a **informação sobre o produto** são
+  claramente distintos.
+- Mostra-se a aplicação real, com dados fictícios, em vez de fotografias genéricas.
+- Preços e condições comerciais ficam na página de planos.
+- Cada página explica o que o professor consegue fazer e o benefício concreto para o
+  seu trabalho, em vez de enumerar funcionalidades.
+
+### 10.2 Verdade funcional — Decidido
+
+- A apresentação reflete a dimensão funcional completa do produto: avaliação, turmas
+  e alunos, acompanhamento pedagógico, organização do trabalho docente, Educação
+  Especial e Inclusão, colaboração e inteligência artificial.
+- Só se descreve o que está desenvolvido. Uma funcionalidade desligada por omissão ou
+  ainda por validar não se anuncia como disponível.
+- A apresentação funcional não se confunde com as condições de acesso: uma área pode
+  ser apresentada pelo que faz sem se prometer a sua inclusão num plano que não a
+  disponibiliza.
+- **Inteligência artificial:** é uma capacidade relevante do produto e apresenta-se
+  como tal, com o princípio de sempre: a IA apoia, o professor decide. As páginas
+  públicas não nomeiam fornecedores; esses vivem na lista de subcontratantes e na
+  Política de Privacidade.
+- **Educação Especial e Inclusão:** é uma área funcional e estratégica, com página
+  própria e relevância igual às restantes. Separam-se as capacidades pedagógicas
+  transversais (acompanhamento de alunos com ou sem turma, objetivos, apoios e
+  horários, responsabilidades dos profissionais, colaboração) do enquadramento
+  legislativo especificamente português.
+
+### 10.3 Posicionamento internacional — Decidido
+
+- **Portugal é o mercado prioritário, não o exclusivo.** Outros países e comunidades
+  de língua portuguesa estão contemplados no posicionamento.
+- O que é universal apresenta-se como capacidade do produto: perfis de avaliação,
+  escalas e níveis, domínios, ponderações, períodos ou semestres, calendário do ano.
+- O que é português apresenta-se como específico: integrações com o Inovar e o
+  Intuitivo, catálogo legal da inclusão, terminologia como «direção de turma» ou
+  «conselho de turma».
+- Não se afirma compatibilidade com sistemas educativos cuja adequação não tenha sido
+  verificada.
+- Traduções e adaptações legislativas a outros países exigem decisão própria.
+- Os endereços públicos atuais são a versão em português de Portugal, sem prefixo de
+  idioma. Uma variante futura entra com prefixo próprio e `hreflang`, sem alterar os
+  endereços existentes.
+
+### 10.4 Pesquisa orgânica — Decidido
+
+- Uma página por intenção real de pesquisa. Não se criam páginas só para palavras-
+  -chave, nem conteúdos em massa, nem repetição artificial.
+- As expressões relevantes surgem naturalmente nos títulos, textos, exemplos e
+  ligações internas.
+- Os guias e recursos publicam-se pela qualidade, pertinência e utilidade, não por
+  calendário.
+- Os endereços públicos já indexados preservam-se. Um redirecionamento permanente só
+  se usa quando for indispensável.
+- As áreas privadas e os dados dos utilizadores ficam fora do índice.

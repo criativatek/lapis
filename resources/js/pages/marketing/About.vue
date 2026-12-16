@@ -34,8 +34,8 @@ const principles = [
         body: 'Uma célula por preencher não é uma nota. Parece um detalhe; é a diferença entre um aluno prejudicado e um aluno avaliado.',
     },
     {
-        title: 'Feito em Portugal, para o sistema português',
-        body: 'Períodos e semestres, escalas de 1 a 5 e de 0 a 20, a pauta do Intuitivo, o calendário da escola. Não é uma tradução.',
+        title: 'Feito em Portugal, adaptável à sua escola',
+        body: 'Períodos ou semestres, escalas de 1 a 5, de 0 a 20 ou as da sua escola, domínios e ponderações próprios. Pensado a partir da escola portuguesa e configurável para outras formas de organizar a avaliação.',
     },
 ] as const;
 </script>

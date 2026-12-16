@@ -51,7 +51,7 @@ class PublicPages
                 'Fale com a equipa do Lapispro. Abra um pedido de suporte mesmo sem conta — respondemos por email.', 'monthly', '0.5'),
 
             self::page('/sobre', 'marketing/About', 'Sobre o Lapispro e contacto | Lapispro',
-                'Quem faz o Lapispro, a entidade responsável pelos dados e como falar connosco. Software para professores feito em Portugal.', 'monthly', '0.5'),
+                'Quem faz o Lapispro, a entidade responsável pelos dados e como falar connosco. Feito em Portugal, adaptável à organização de cada escola.', 'monthly', '0.5'),
 
             self::page('/termos', 'legal/Document', 'Termos de Utilização — Lapispro', 'Os termos que regem a utilização do Lapispro.', 'yearly', '0.3'),
             self::page('/privacidade', 'legal/Document', 'Política de Privacidade — Lapispro', 'Como o Lapispro trata os dados pessoais de professores e alunos.', 'yearly', '0.3'),

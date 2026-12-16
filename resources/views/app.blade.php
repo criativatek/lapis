@@ -56,11 +56,12 @@
 
         {{-- Server-rendered SEO for the public landing page.
 
-             It lives HERE and not in the Vue <Head>, because Inertia SSR is off
-             (config/inertia.php): an Inertia <Head> only writes these tags once
-             the bundle has run, which is after a crawler has already read the
-             document. The tab title stays in the component; everything a robot
-             reads has to be in the response. --}}
+             It lives HERE and not in the Vue <Head>. Inertia SSR is on
+             (config/inertia.php) and renders the body, but the head must not
+             depend on the SSR process being up: if it is down, the response
+             still carries every tag a robot reads. The tab title stays in the
+             component, and with SSR on it must equal the blade <title>
+             (PublicPages / LandingSeo are the one source for both). --}}
         @php($component = $page['component'] ?? null)
         @php($public = $component === null ? null : \App\Support\Seo\PublicPages::current($component, request()->path()))
         @php($isLanding = $component === 'Welcome')

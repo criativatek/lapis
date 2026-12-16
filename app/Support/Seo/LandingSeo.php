@@ -18,12 +18,14 @@ namespace App\Support\Seo;
  * structured data is one of the approved figures — none of which can be
  * checked against a string typed inside a template.
  *
- * INERTIA SSR IS OFF (config/inertia.php), so ANY tag written by the Vue
- * `<Head>` lands only after the bundle has run. Everything a robot must read
- * is rendered by the server, from here. That is also why the structured data
- * below carries a real `featureList`: it is the one substantial, machine-
- * readable description of the product that exists in the HTML source before a
- * single line of JavaScript executes.
+ * EVERYTHING A ROBOT MUST READ IS RENDERED BY THE BLADE, from here — even
+ * though Inertia SSR is on (config/inertia.php). SSR renders the page body;
+ * the head stays in the blade so that it never depends on the SSR process
+ * being up (when it is down, the page still ships with its title, canonical,
+ * Open Graph and JSON-LD) and so that one source feeds every copy of each
+ * string. That is also why the structured data below carries a real
+ * `featureList`: a substantial, machine-readable description of the product
+ * that is in the HTML source whatever happens to the JavaScript.
  */
 class LandingSeo
 {

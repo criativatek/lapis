@@ -25,6 +25,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.280.0] — 2026-12-16
+
+> **Site público: correções factuais e orientação de posicionamento (E22, primeira parte).** As páginas públicas
+> deixam de restringir o Lapispro a Portugal e de enumerar níveis de ensino que não foram verificados.
+
+### Alterado
+
+- **Página principal.** Sai o selo «Básico · Secundário · Profissional · Universitário».
+- **Sobre.** «Feito em Portugal, para o sistema português» passa a «Feito em Portugal, adaptável à sua escola»: períodos
+  ou semestres, escalas próprias, domínios e ponderações, pensado a partir da escola portuguesa e configurável para
+  outras formas de organizar a avaliação. A descrição da página nos resultados de pesquisa diz o mesmo.
+- **Rodapé.** Passa a ligar a «Contacto» e a «Subcontratantes».
+
+### Documentação
+
+- `docs/product-direction.md`, nova secção 10: identidade pública, verdade funcional (IA e Educação Especial e
+  Inclusão incluídas), posicionamento internacional e regras de pesquisa orgânica.
+- Os comentários sobre o SSR em `LandingSeo` e `app.blade.php` passam a descrever o que acontece: o SSR está ligado, e
+  o cabeçalho continua no servidor para não depender dele.
+
 ## [0.278.0] — 2026-12-16
 
 > **Restauro sobre turmas e alunos alterados depois da exportação (issue #214).** É o caso análogo ao da inscrição que
