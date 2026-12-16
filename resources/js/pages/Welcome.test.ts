@@ -71,50 +71,38 @@ function welcome() {
     });
 }
 
-describe('the landing «Pro em destaque»', () => {
-    it('shows the short version, with the way to /planos, and does not repeat the whole section', () => {
+describe('the landing feature index', () => {
+    it('shows all eight areas and removes the Pro highlights', () => {
         const wrapper = welcome();
         const text = wrapper.text();
 
-        expect(text).toContain(
-            'No Pro, vê a turma ao longo do ano — não só num momento.',
-        );
-        expect(text).toContain('Compare dois momentos');
-        expect(text).toContain('Pontos fortes e resultados a observar');
-        expect(text).toContain('Tendências e resultados persistentes');
-        // Os outros dois blocos vivem só em /planos.
-        expect(text).not.toContain('Cada aluno, ao longo do ano');
-        expect(text).not.toContain('Leve a análise para o papel');
-
-        const link = wrapper
-            .findAll('a')
-            .find((a) => a.attributes('href') === '/planos#pro-em-destaque');
-
-        expect(link).toBeDefined();
-        expect(text).not.toContain('44,90');
+        expect(text).toContain('Educação Especial e Inclusão');
+        expect(text).toContain('Colaboração');
+        expect(text).toContain('Importar e exportar');
+        expect(
+            wrapper
+                .findAll('a')
+                .filter((link) => link.text().includes('Saber mais')),
+        ).toHaveLength(8);
+        expect(text).not.toContain('No Pro, vê a turma ao longo do ano');
     });
 });
 
 describe('the public landing plan invitation', () => {
-    it('leads with the free Base offer and keeps plan discovery available', () => {
+    it('states the factual Base offer and links to plan comparison', () => {
         const wrapper = welcome();
         const links = wrapper.findAll('a');
 
         expect(wrapper.text()).toContain(
-            'Comece gratuitamente no ano letivo 2026/27.',
+            'O plano Base é gratuito no ano letivo 2026/27, sem cartão.',
         );
-        expect(wrapper.text()).toContain(
-            'Organize turmas, avaliações, aulas e informação pedagógica sem compromisso.',
-        );
-        expect(
-            links.some((link) => link.text().includes('Criar conta gratuita')),
-        ).toBe(true);
 
         const plansLink = links.find((link) =>
-            link.text().includes('Conhecer os planos'),
+            link.text().includes('Comparar planos'),
         );
 
         expect(plansLink?.attributes('href')).toBe('/planos');
-        expect(wrapper.text()).not.toContain('44,90');
+        expect(wrapper.text()).not.toContain('€');
+        expect(wrapper.text()).not.toContain('Fundador');
     });
 });

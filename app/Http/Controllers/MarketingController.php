@@ -34,6 +34,14 @@ class MarketingController extends Controller
         ]);
     }
 
+    public function features(): Response
+    {
+        return Inertia::render('marketing/Features', [
+            'seoTitle' => $this->seoTitle('marketing/Features', '/funcionalidades'),
+            'contactEmail' => fn (): ?string => PlatformSetting::current()->publicContactEmail(),
+        ]);
+    }
+
     public function plans(): Response
     {
         return Inertia::render('marketing/Plans', [

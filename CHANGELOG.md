@@ -25,6 +25,12 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.281.0] — 2026-12-16
+
+- A página principal apresenta agora o Lapispro como plataforma de apoio ao trabalho docente, mostra uma captura real da grelha e separa claramente as portas de criação de conta e entrada. A informação comercial detalhada fica na página de planos.
+- Quatro páginas novas explicam o conjunto das funcionalidades, a Educação Especial e Inclusão, a colaboração entre professores e a importação e exportação de dados.
+- A navegação e o rodapé passam a dar acesso direto ao índice de funcionalidades e às novas áreas.
+
 ## [0.280.0] — 2026-12-16
 
 > **Site público: correções factuais e orientação de posicionamento (E22, primeira parte).** As páginas públicas

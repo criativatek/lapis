@@ -22,7 +22,23 @@ use App\Support\Legal\LegalDocuments;
  */
 class PublicPages
 {
-    public const FEATURE_SLUGS = ['avaliacao', 'turmas', 'acompanhamento', 'aulas-e-sumarios', 'relatorios'];
+    public const FEATURE_SLUGS = ['avaliacao', 'turmas', 'acompanhamento', 'aulas-e-sumarios', 'relatorios', 'educacao-especial-e-inclusao', 'colaboracao', 'importar-e-exportar'];
+
+    /**
+     * The name each feature page goes by in the index's ItemList, in the
+     * index's order. Keyed by the same slugs as FEATURE_SLUGS — a test keeps
+     * the two lists equal.
+     */
+    public const FEATURE_NAMES = [
+        'avaliacao' => 'Avaliação de alunos',
+        'turmas' => 'Turmas e alunos',
+        'acompanhamento' => 'Acompanhamento pedagógico',
+        'aulas-e-sumarios' => 'Aulas, sumários e horário',
+        'relatorios' => 'Relatórios e pautas',
+        'educacao-especial-e-inclusao' => 'Educação Especial e Inclusão',
+        'colaboracao' => 'Colaboração',
+        'importar-e-exportar' => 'Importar e exportar',
+    ];
 
     /**
      * @return list<PublicPage>
@@ -31,6 +47,9 @@ class PublicPages
     {
         return [
             self::page('/', 'Welcome', LandingSeo::TITLE, LandingSeo::DESCRIPTION, 'weekly', '1.0'),
+
+            self::page('/funcionalidades', 'marketing/Features', 'Funcionalidades para professores | Lapispro',
+                'Avaliação, turmas, acompanhamento, aulas e sumários, relatórios, Educação Especial e Inclusão, colaboração e IA: o que o Lapispro faz ao longo do ano letivo.', 'monthly', '0.8'),
 
             self::feature('avaliacao', 'Avaliação de alunos com critérios próprios | Lapispro',
                 'Domínios, ponderações, instrumentos e escala da sua escola. O Lapispro calcula a média ponderada e propõe a classificação; o professor decide sempre.'),
@@ -42,6 +61,12 @@ class PublicPages
                 'Horário semanal, aulas com sumário, sequências reutilizáveis e a agenda do ano letivo — ao lado das turmas e das classificações.'),
             self::feature('relatorios', 'Relatórios de avaliação e pautas | Lapispro',
                 'Relatórios cujas secções partem do que já registou, pautas por período e quadro síntese exportável. Finalizar fixa o documento.'),
+            self::feature('educacao-especial-e-inclusao', 'Educação Especial e Inclusão para professores | Lapispro',
+                'Acompanhe alunos com ou sem turma: medidas, adaptações, objetivos, apoios no horário, diário de intervenção e colaboração entre profissionais.'),
+            self::feature('colaboracao', 'Colaboração entre professores | Lapispro',
+                'Pedidos de colaboração entre colegas, com prazos e respostas registadas, partilha da configuração de avaliação e continuidade quando um professor é substituído.'),
+            self::feature('importar-e-exportar', 'Importar do Intuitivo e preencher o INOVAR | Lapispro',
+                'Traga as correções de testes do Intuitivo, preencha a grelha de avaliação do INOVAR, importe listas de turma e exporte todos os seus dados.'),
 
             self::page('/planos', 'marketing/Plans', 'Planos e preços para professores | Lapispro',
                 'Base gratuito, sem cartão. Pro por 44,90 € por ano, sem pagamento mensal, para comparar períodos e analisar a evolução da turma. Institucional para escolas.', 'weekly', '0.9'),
@@ -109,7 +134,7 @@ class PublicPages
         $crumbs = [['name' => 'Lapispro', 'item' => self::url('/')]];
 
         if (str_starts_with($page['path'], '/funcionalidades/')) {
-            $crumbs[] = ['name' => 'Funcionalidades', 'item' => self::url('/funcionalidades/avaliacao')];
+            $crumbs[] = ['name' => 'Funcionalidades', 'item' => self::url('/funcionalidades')];
         }
 
         $crumbs[] = ['name' => self::shortTitle($page['title']), 'item' => $url];
@@ -136,6 +161,19 @@ class PublicPages
                 ], $crumbs, array_keys($crumbs)),
             ],
         ];
+
+        if ($page['path'] === '/funcionalidades') {
+            $blocks[] = [
+                '@context' => 'https://schema.org',
+                '@type' => 'ItemList',
+                'itemListElement' => array_map(fn (string $slug, string $name, int $index): array => [
+                    '@type' => 'ListItem',
+                    'position' => $index + 1,
+                    'name' => $name,
+                    'url' => self::url('/funcionalidades/'.$slug),
+                ], array_keys(self::FEATURE_NAMES), array_values(self::FEATURE_NAMES), range(0, count(self::FEATURE_NAMES) - 1)),
+            ];
+        }
 
         if ($page['path'] === '/sobre') {
             $controller = LegalDocuments::controller();
