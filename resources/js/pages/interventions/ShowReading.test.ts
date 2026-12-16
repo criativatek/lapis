@@ -327,3 +327,29 @@ describe('Estratégias e Medidas — nasce de uma leitura', () => {
         expect(blocks[0].text()).toContain('sem dados');
     });
 });
+
+/** E17, P3 e P5: o antes e depois só onde o servidor o oferece; o registado ao lado da revisão. */
+describe('Estratégias e Medidas — antes e depois, e ao lado da revisão', () => {
+    afterEach(() => vi.unstubAllGlobals());
+
+    it('offers the comparison only where the server does, and reads nothing before it is opened', () => {
+        vi.stubGlobal('fetch', vi.fn());
+        const wrapper = render({
+            interventions: [intervention({ comparison_href: '/interventions/int-1/antes-e-depois' }), intervention({ ulid: 'int-2', comparison_href: null })],
+        });
+
+        expect(wrapper.findAll('[data-testid="comparison-disclosure"]')).toHaveLength(1);
+        expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('reads what is registered only when a review is opened', async () => {
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ comparison: null, exceptions: [], sessions: [] }) }));
+        const wrapper = render({ interventions: [intervention({ review_context_href: '/interventions/int-1/apoio-revisao' })] });
+
+        expect(fetch).not.toHaveBeenCalled();
+
+        await wrapper.findAll('button').find((button) => button.text() === '+ Acompanhamento')!.trigger('click');
+
+        expect(fetch).toHaveBeenCalledOnce();
+    });
+});
