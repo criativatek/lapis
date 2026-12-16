@@ -145,6 +145,7 @@ Route::get('/', HomeController::class)->name('home');
 
 // The rest of the marketing site — one page per search intent. Public, no
 // tenant. The list of what exists is App\Support\Seo\PublicPages.
+Route::get('funcionalidades', [MarketingController::class, 'features'])->name('marketing.features');
 Route::get('funcionalidades/{slug}', [MarketingController::class, 'feature'])->name('marketing.feature');
 Route::get('planos', [MarketingController::class, 'plans'])->name('marketing.plans');
 Route::get('seguranca', [MarketingController::class, 'security'])->name('marketing.security');

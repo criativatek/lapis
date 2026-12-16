@@ -11,20 +11,16 @@ import {
     Scale,
     Users,
 } from '@lucide/vue';
-import { LANDING_PRIMARY } from '@/components/landing/chrome';
 import LandingAi from '@/components/landing/LandingAi.vue';
 import LandingFinalCta from '@/components/landing/LandingFinalCta.vue';
 import LandingHowItWorks from '@/components/landing/LandingHowItWorks.vue';
-import LandingProHighlights from '@/components/landing/LandingProHighlights.vue';
 import RevealOnScroll from '@/components/landing/RevealOnScroll.vue';
 import ColorBand from '@/components/marketing/ColorBand.vue';
-import HeroCard from '@/components/marketing/HeroCard.vue';
 import MarketingShell from '@/components/marketing/MarketingShell.vue';
 import PageHero from '@/components/marketing/PageHero.vue';
-import PhotoBand from '@/components/marketing/PhotoBand.vue';
 import ScreenFrame from '@/components/marketing/ScreenFrame.vue';
 import TileArt from '@/components/marketing/TileArt.vue';
-import { dashboard, register } from '@/routes';
+import { dashboard } from '@/routes';
 
 /**
  * The home page of the marketing site.
@@ -67,7 +63,7 @@ const areas = [
     },
     {
         icon: BarChart3,
-        title: 'Acompanhamento',
+        title: 'Acompanhamento pedagógico',
         body: 'Quadro síntese, evolução por aluno, estratégias e registos — fora do cálculo.',
         href: '/funcionalidades/acompanhamento',
         tone: 'bg-emerald-100 text-emerald-700',
@@ -75,7 +71,7 @@ const areas = [
     },
     {
         icon: CalendarDays,
-        title: 'Aulas e sumários',
+        title: 'Aulas, sumários e horário',
         body: 'Horário, aulas com sumário, sequências reutilizáveis e a agenda do ano letivo.',
         href: '/funcionalidades/aulas-e-sumarios',
         tone: 'bg-blue-100 text-blue-700',
@@ -88,6 +84,30 @@ const areas = [
         href: '/funcionalidades/relatorios',
         tone: 'bg-amber-100 text-amber-700',
         art: 'report',
+    },
+    {
+        icon: Users,
+        title: 'Educação Especial e Inclusão',
+        body: 'Acompanhamento com ou sem turma, medidas, objetivos, apoios e trabalho em equipa.',
+        href: '/funcionalidades/educacao-especial-e-inclusao',
+        tone: 'bg-emerald-100 text-emerald-700',
+        art: null,
+    },
+    {
+        icon: Users,
+        title: 'Colaboração',
+        body: 'Pedidos entre colegas, partilha de configurações e continuidade nas substituições.',
+        href: '/funcionalidades/colaboracao',
+        tone: 'bg-blue-100 text-blue-700',
+        art: null,
+    },
+    {
+        icon: Database,
+        title: 'Importar e exportar',
+        body: 'Intuitivo, INOVAR, listas de turma e uma cópia completa dos seus dados.',
+        href: '/funcionalidades/importar-e-exportar',
+        tone: 'bg-amber-100 text-amber-700',
+        art: null,
     },
 ] as const;
 
@@ -112,8 +132,8 @@ const facts = [
     },
     {
         icon: Database,
-        value: '0 €',
-        label: 'no plano Base, sem cartão, gratuito no ano letivo 2026/27',
+        value: 'Plano Base',
+        label: 'gratuito no ano letivo 2026/27, sem cartão',
         tone: 'bg-blue-100 text-blue-700',
     },
 ] as const;
@@ -144,29 +164,34 @@ const measures = [
         title that already names the brand alone, so this one survives intact
         instead of coming out as «… - Lapispro».
     -->
-    <Head title="Lapispro | Plataforma para Professores — Avaliação e Turmas" />
+    <Head title="Lapispro — Plataforma de apoio ao trabalho docente" />
 
     <MarketingShell v-slot="{ authenticated }" :contact-email="contactEmail">
         <PageHero
-            title="Avaliar. Compreender. Agir."
-            title-accent="Menos peso administrativo. Mais espaço para ser professor."
-            lead="O Lapispro é uma plataforma para professores que reúne avaliação de alunos, gestão de turmas, acompanhamento pedagógico, aulas, sumários e relatórios num único lugar — com IA que interpreta e um professor que decide sempre."
+            eyebrow="Avaliar. Compreender. Agir."
+            title="Plataforma de apoio ao trabalho docente"
+            lead="Avalie com os critérios da sua escola, organize turmas, aulas e sumários, acompanhe cada aluno — também na Educação Especial e Inclusão — e prepare relatórios e reuniões sem refazer contas. A IA ajuda a ler e a escrever; o professor decide sempre."
             :image="{
-                src: '/images/marketing/hero.webp',
-                alt: 'Mãos de uma professora a escrever num caderno ao lado de um portátil aberto.',
+                src: '/images/landing/grid.webp',
+                alt: 'Grelha de resultados de uma turma no Lapispro, com dados fictícios: média ponderada por domínio, proposta na escala e nível atribuído pelo professor.',
+                width: 1600,
+                height: 854,
             }"
+            image-kind="screenshot"
             :authenticated="authenticated"
+            cta="Criar conta gratuita"
         >
             <template #secondary>
                 <Link
-                    href="/funcionalidades/avaliacao"
-                    class="inline-flex h-10 items-center rounded-full border border-slate-300 bg-white px-5 text-sm font-medium text-slate-800 transition-colors hover:border-slate-400 hover:bg-slate-50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                    :href="authenticated ? dashboard() : '/login'"
+                    class="inline-flex h-10 items-center px-2 text-sm font-medium text-blue-700 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
-                    Ver como funciona
+                    {{
+                        authenticated
+                            ? 'Ir para o painel'
+                            : 'Já tem conta? Entrar'
+                    }}
                 </Link>
-            </template>
-            <template #figure>
-                <HeroCard />
             </template>
         </PageHero>
 
@@ -225,7 +250,7 @@ const measures = [
             id="funcionalidades"
             eyebrow="Funcionalidades"
             title="Um ano letivo de ponta a ponta."
-            lead="Organizar, avaliar, acompanhar, planear e documentar — pela ordem por que o trabalho do professor acontece. Cada área tem a sua página."
+            lead="Avaliar, acompanhar, planear e documentar — pela ordem em que o trabalho do professor acontece. Cada área tem a sua página."
         >
             <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 <Link
@@ -284,67 +309,10 @@ const measures = [
                         />
                     </span>
                 </Link>
-                <div
-                    class="flex flex-col justify-between gap-6 rounded-3xl bg-amber-100 dots-pattern p-6 transition-[box-shadow,transform] duration-300 hover:card-soft-hover motion-safe:hover:-translate-y-1 sm:col-span-2 sm:p-7 lg:col-span-3"
-                >
-                    <div>
-                        <p
-                            class="text-[12px] font-semibold tracking-[0.12em] text-amber-800 uppercase"
-                        >
-                            Planos
-                        </p>
-                        <h3
-                            class="mt-3 text-2xl font-semibold tracking-tight text-balance"
-                        >
-                            Comece gratuitamente no ano letivo 2026/27.
-                        </h3>
-                        <p
-                            class="mt-3 max-w-2xl text-sm leading-relaxed text-amber-950/75 sm:text-base"
-                        >
-                            Organize turmas, avaliações, aulas e informação
-                            pedagógica sem compromisso.
-                        </p>
-                    </div>
-                    <div class="flex flex-wrap items-center gap-3">
-                        <Link
-                            :href="authenticated ? dashboard() : register()"
-                            class="group/cta inline-flex items-center gap-1.5 px-5 py-2.5 text-sm font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            :class="LANDING_PRIMARY"
-                        >
-                            Criar conta gratuita
-                            <ArrowRight
-                                aria-hidden="true"
-                                class="size-4 transition-transform duration-300 group-hover/cta:translate-x-0.5"
-                            />
-                        </Link>
-                        <Link
-                            href="/planos"
-                            class="inline-flex items-center rounded-full border border-amber-900/30 px-5 py-2.5 text-sm font-medium text-amber-950 transition-colors hover:bg-amber-900/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                        >
-                            Conhecer os planos
-                        </Link>
-                    </div>
-                </div>
             </div>
         </ColorBand>
 
         <LandingHowItWorks />
-
-        <!-- Three of the five, and the way to /planos: the full section lives
-             there, so the two pages never repeat each other. -->
-        <LandingProHighlights compact />
-
-        <PhotoBand
-            eyebrow="A regra da casa"
-            title="O sistema propõe. O professor decide."
-            body="Nenhuma classificação é atribuída, alterada ou decidida por um modelo. O cálculo é determinístico e explicável, a proposta é do Lapispro, e a confirmação é sempre do professor — com o que entrou no resultado disponível para consulta."
-            :image="{
-                src: '/images/marketing/teacher-laptop.webp',
-                alt: 'Professora numa sala de professores a consultar o portátil, com um caderno ao lado.',
-            }"
-            flip
-            prominent
-        />
 
         <LandingAi />
 
@@ -387,12 +355,35 @@ const measures = [
             </Link>
         </ColorBand>
 
-        <LandingFinalCta
-            :authenticated="authenticated"
-            :photo="{
-                src: '/images/marketing/teacher-students.webp',
-                alt: 'Professora de pé junto a uma mesa, inclinada sobre o trabalho de três alunos.',
-            }"
-        />
+        <ColorBand
+            eyebrow="Adapta-se à sua escola"
+            title="Adapta-se à organização da sua escola"
+            lead="Escalas de 1 a 5, de 0 a 20 ou as que a escola definir, menções, domínios e ponderações próprios, períodos ou semestres e o calendário do ano. O Lapispro foi pensado a partir da escola portuguesa — com ligação ao Inovar e ao Intuitivo — e configura-se para outras formas de organizar a avaliação."
+        >
+            <Link
+                href="/funcionalidades"
+                class="inline-flex items-center gap-2 text-sm font-medium text-blue-700 underline underline-offset-4"
+            >
+                Ver todas as funcionalidades
+                <ArrowRight class="size-4" aria-hidden="true" />
+            </Link>
+        </ColorBand>
+
+        <section class="px-4 py-10 sm:px-6">
+            <div
+                class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6"
+            >
+                <p class="font-medium">
+                    O plano Base é gratuito no ano letivo 2026/27, sem cartão.
+                </p>
+                <Link
+                    href="/planos"
+                    class="text-sm font-medium text-blue-700 underline underline-offset-4"
+                    >Comparar planos</Link
+                >
+            </div>
+        </section>
+
+        <LandingFinalCta :authenticated="authenticated" />
     </MarketingShell>
 </template>

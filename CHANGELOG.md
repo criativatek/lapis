@@ -25,6 +25,44 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.281.0] — 2026-12-16
+
+> **Site público: página principal e páginas novas de funcionalidades (E22, segunda parte).** O Lapispro apresenta-se
+> como plataforma de apoio ao trabalho docente e mostra a sua dimensão funcional completa.
+
+### Alterado
+
+- **Página principal.**
+  - Título «Plataforma de apoio ao trabalho docente», com «Avaliar. Compreender. Agir.» como assinatura.
+  - A fotografia dá lugar a uma captura real da grelha, com dados fictícios.
+  - Oito áreas, cada uma com a sua página, entre elas Educação Especial e Inclusão, Colaboração e Importar e exportar.
+  - Nova secção «Adapta-se à organização da sua escola».
+  - Os preços e a condição Fundador passam a estar só em «Planos». Na página principal fica uma linha sobre o plano
+    Base gratuito.
+- **Cabeçalho.** «Entrar» e «Criar conta» estão sempre à vista, também no telemóvel. «Experimentar Lapispro» passa a
+  «Criar conta gratuita».
+- **Rodapé.** Liga a todas as páginas de funcionalidades.
+
+### Acrescentado
+
+- **`/funcionalidades`:** o índice das oito áreas, com a inteligência artificial em destaque.
+- **`/funcionalidades/educacao-especial-e-inclusao`:**
+  - acompanhamento de alunos com ou sem turma;
+  - medidas e adaptações;
+  - objetivos;
+  - apoios no horário;
+  - diário de intervenção;
+  - responsabilidades dos profissionais e colaboração pedagógica;
+  - o enquadramento legal português numa secção própria.
+- **`/funcionalidades/colaboracao`:** pedidos entre colegas, partilha de configuração e continuidade na substituição.
+- **`/funcionalidades/importar-e-exportar`:**
+  - Intuitivo, INOVAR;
+  - listas de turma;
+  - horário e calendário;
+  - exportação e cópia de segurança completas.
+- As páginas novas entram no `sitemap.xml` e no `robots.txt`. O índice publica uma `ItemList` nos dados estruturados,
+  e o breadcrumb das páginas de funcionalidade passa a apontar para ele.
+
 ## [0.280.0] — 2026-12-16
 
 > **Site público: correções factuais e orientação de posicionamento (E22, primeira parte).** As páginas públicas

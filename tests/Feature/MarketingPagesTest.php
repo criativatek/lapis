@@ -138,6 +138,31 @@ class MarketingPagesTest extends TestCase
     }
 
     #[Test]
+    public function the_feature_index_lists_all_eight_features_in_structured_data(): void
+    {
+        $html = $this->get('/funcionalidades')->assertOk()->getContent();
+
+        $this->assertStringContainsString('"@type":"ItemList"', $html);
+        // 8 in the ItemList, plus the two crumbs of the breadcrumb (Lapispro › Funcionalidades).
+        $this->assertSame(8 + 2, substr_count($html, '"@type":"ListItem"'));
+        $this->assertSame(PublicPages::FEATURE_SLUGS, array_keys(PublicPages::FEATURE_NAMES));
+    }
+
+    #[Test]
+    public function the_new_pages_use_their_declared_components_and_titles(): void
+    {
+        $this->get('/funcionalidades')->assertInertia(fn ($page) => $page
+            ->component('marketing/Features')
+            ->where('seoTitle', 'Funcionalidades para professores | Lapispro'));
+
+        foreach (['educacao-especial-e-inclusao', 'colaboracao', 'importar-e-exportar'] as $slug) {
+            $this->get('/funcionalidades/'.$slug)->assertInertia(fn ($page) => $page
+                ->component('marketing/Feature')
+                ->where('slug', $slug));
+        }
+    }
+
+    #[Test]
     public function the_plans_page_carries_the_plan_cards(): void
     {
         $this->get('/planos')
