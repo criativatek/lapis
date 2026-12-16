@@ -142,6 +142,10 @@ class AiSecondProviderLegalVersionTest extends TestCase
         ] as $statement) {
             $this->assertStringContainsString($statement, $list);
         }
+
+        $this->assertStringContainsString('a única localização de armazenamento que a Anthropic disponibiliza é a dos Estados Unidos da América', $list);
+        $this->assertStringNotContainsString('ficam armazenados', $list);
+        $this->assertStringNotContainsString('retenção zero', mb_strtolower($list));
     }
 
     #[Test]
