@@ -168,7 +168,7 @@ class PendingWorkTest extends TestCase
         $this->inTenant($this->organization, function (): void {
             $this->assertSame(
                 InterventionStatus::InProgress,
-                Intervention::where('title', 'Só vigência')->firstOrFail()->status,
+                Intervention::query()->get()->firstWhere('title', 'Só vigência')->status,
             );
         });
     }

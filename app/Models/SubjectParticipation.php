@@ -58,6 +58,7 @@ class SubjectParticipation extends Model
             'reason' => SubjectParticipationReason::class,
             'effective_from' => 'date',
             'effective_until' => 'date',
+            'note' => 'encrypted',
         ];
     }
 

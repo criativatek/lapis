@@ -56,6 +56,7 @@ class SelfAssessment extends Model
             'filled_by' => SelfAssessmentFilledBy::class,
             'submitted_at' => 'datetime',
             'reviewed_at' => 'datetime',
+            'reflection' => 'encrypted',
         ];
     }
 

@@ -19,6 +19,7 @@ use App\Support\Reporting\SealedReportContent;
 use App\Support\Retention\ClosureRetention;
 use App\Support\Tenancy\CurrentOrganization;
 use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
@@ -438,7 +439,7 @@ class AnonymiseClosedAccount
 
         DB::table('intervention_reviews')->whereIn('intervention_id', $ids)->whereNotNull('notes')->update(['notes' => null]);
 
-        return DB::table('interventions')->whereIn('id', $ids)->update([
+        $erased = [
             'motive_label' => null,
             'strategy_label' => null,
             'objective' => null,
@@ -450,8 +451,25 @@ class AnonymiseClosedAccount
             'curricular_changes' => null,
             'curricular_expectations' => null,
             'curricular_assessment' => null,
-            'title' => DB::raw("COALESCE(intervention_type_label, 'Medida')"),
-        ]);
+        ];
+
+        $count = 0;
+
+        // O título fica com o nome do tipo de medida (o texto do catálogo, nunca o do
+        // profissional). Como a coluna é cifrada, escreve-se já cifrado, linha a linha:
+        // um COALESCE em SQL deixaria o texto em claro numa coluna que só se lê cifrada.
+        foreach ($ids->chunk(200) as $chunk) {
+            $labels = DB::table('interventions')->whereIn('id', $chunk)->pluck('intervention_type_label', 'id');
+
+            foreach ($chunk as $id) {
+                $title = (string) ($labels[$id] ?? '');
+                $count += DB::table('interventions')->where('id', $id)->update($erased + [
+                    'title' => Crypt::encryptString($title === '' ? 'Medida' : $title),
+                ]);
+            }
+        }
+
+        return $count;
     }
 
     /**

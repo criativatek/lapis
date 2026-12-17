@@ -54,6 +54,7 @@ class ExternalSubjectResult extends Model
         return [
             'numeric_value' => 'decimal:3',
             'recorded_on' => 'date',
+            'note' => 'encrypted',
         ];
     }
 

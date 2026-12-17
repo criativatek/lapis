@@ -3001,6 +3001,69 @@ confirma. A prevenção ao criar é de outro ramo; isto trata o que já existe.
 - **Por reverter**: não há reversão no ecrã; o manifesto e os valores descartados existem para o suporte.
 
 
+### 10.26 Texto sobre alunos cifrado em repouso (0.294.0)
+
+Um aluno é descrito, sobretudo, por **texto livre que um professor escreve** (um registo, uma
+medida, um comentário, uma caracterização). A regra do produto, desde a identidade do aluno, é que esse
+texto se guarda **cifrado em repouso** (cast `encrypted`, AES com a `APP_KEY`). A 0.294.0 estende-a a
+todos os campos de texto livre sobre um aluno que ainda estavam em claro. O inventário completo — cifrados e
+não cifrados, com a razão de cada um — é este.
+
+**Cifrados desde a 0.294.0** (a coluna passa a `TEXT`; a migração `2027_03_10_000100_encrypt_free_text_about_students`
+cifra as linhas existentes):
+
+| Tabela | Colunas |
+|---|---|
+| `interventions` (medida da turma e do acompanhamento) | `title`, `description`, `objective`, `motive_label`, `strategy_label`, `frequency`, `tracking_indicator` |
+| `intervention_reviews` | `notes` |
+| `evidence_records` (Registos) | `description` (NOT NULL: o vazio guarda-se também cifrado) |
+| `instrument_student_comments` | `body` |
+| `subject_participations`, `external_subject_results` | `note` |
+| `enrollment_characterisations` | `summary`, `strengths`, `interests`, `needs`, `barriers`, `participation` |
+| `characterisation_revisions` | `previous_values` (a coluna deixa de ser JSON: `LONGTEXT` com o JSON cifrado, `encrypted:array`) |
+| `self_assessments`, `self_assessment_responses` | `reflection`, `text_value` |
+
+**Já cifrados antes**: a identidade do aluno, o acompanhamento, os objetivos, o caderno do aluno, os perfis
+pedagógicos, os pedidos de colaboração, as exceções de adaptação, as adaptações curriculares da medida
+(`application_context`, `class_guidance`, `curricular_*`), o conteúdo dos relatórios e das sínteses.
+
+**Deliberadamente NÃO cifrados** (e porquê):
+
+- **Catálogo ou enumeração** — `intervention_type_label` (o nome do tipo de medida, do catálogo; é também o
+  título que fica numa medida anonimizada), `description_source`, `reason_detail`, `status_reason`, rótulos de
+  escala, de domínio e de grupo.
+- **Texto da turma, da aula ou da organização, sem um aluno** — o caderno da turma (a pesquisa por SQL do
+  título e do corpo é um comportamento aprovado), sumários, planos e notas privadas das aulas, lembretes,
+  observações dos Resultados, `class_characterisations.summary`, notas dos períodos intercalares, motivos de
+  aulas não realizadas, recursos pedagógicos (pesquisáveis por SQL).
+- **Texto que o diário de auditoria já regista por desenho** — `classifications.override_reason` e
+  `rectification_note` (a observação do professor numa decisão de classificação fica no rasto de auditoria, que é
+  imutável, e na Pauta) e `enrollments.late_assessment_reason` (idem). Cifrar a coluna sem retirar o texto
+  do rasto não protegeria nada, e retirá-lo do rasto muda um comportamento aprovado: fica por decisão.
+- **Texto administrativo curto** — `enrollments.late_entry_note` e `import_note`.
+
+**Nada disto se filtra, ordena ou pesquisa por SQL** — foi verificado (nenhuma `WHERE`/`LIKE`/`ORDER BY`/`GROUP BY`
+sobre estas colunas); a pesquisa, quando existe, faz-se em PHP depois de hidratar o modelo. O que lê estas
+colunas sem passar pelo modelo (uma junção que traz o `body` de um comentário) abre o valor à mão
+(`InstrumentStudentComment::openBody`). Uma escrita em massa por SQL (`DB::table(...)->update`, `Model::query()->update`)
+**não cifra**: escreve-se pelo modelo (ou, num caso como a anonimização de uma conta encerrada, com
+`Crypt::encryptString`).
+
+**Rastos em claro retirados.** O resumo da auditoria de uma medida da turma deixou de levar o título
+(`Intervenção — 7.º A`); as entradas antigas do diário, que são imutáveis, mantêm o título com que foram escritas.
+
+**Cópia de segurança e importação: sem mudança de esquema.** O ficheiro continua a levar o texto **em claro**, como
+os outros textos cifrados (as exportações lêem pelo modelo), e o restauro volta a cifrar ao gravar. Por isso a versão
+do esquema (v51) não muda e um ficheiro de qualquer versão anterior restaura-se tal como antes.
+Pesquisas, relatórios, o Excel e o PDF, e o pacote de reunião lêem sempre pelo modelo.
+
+**Migração, idempotência e reversão.** Cifra por blocos de 200 linhas; reconhece o que já está cifrado por abrir
+com a chave (por isso volta a correr-se sem recifrar); abre e compara o valor cifrado antes de o gravar e só grava
+se a linha ainda tiver o valor lido; **nunca apaga** — uma linha que falhe fica em claro e a migração falha sem se
+registar. `down()` decifra (as colunas ficam `TEXT`). Fazer só *rollback do código* depois da migração **não é
+seguro**: o código anterior lê o valor cifrado como texto ilegível — reverter é `migrate:rollback` desta migração
+e só depois trocar o código. Sem a `APP_KEY` da instalação, o que está cifrado não se recupera.
+
 ---
 
 ## 11. Arquivo e eliminação
