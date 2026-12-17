@@ -131,9 +131,11 @@ class TransitionClarityTest extends TestCase
         });
 
         $this->asTenant(function () use ($second): void {
+            $levelId = $this->schoolClass()->profileVersion->scale->levels->first()->id;
+
             Classification::query()
                 ->where('academic_period_id', AcademicPeriod::where('ulid', $second)->firstOrFail()->id)
-                ->update(['proposed_normalized_value' => '5.000000', 'proposed_value' => '1.000', 'status' => ClassificationStatus::Confirmed]);
+                ->update(['final_scale_level_id' => $levelId, 'proposed_normalized_value' => '5.000000', 'proposed_value' => '1.000', 'status' => ClassificationStatus::Confirmed, 'confirmed_by' => $this->teacher->id, 'confirmed_at' => now()]);
         });
 
         $this->assertSame([], $this->stale("/classes/{$class}/results/{$second}", false));
@@ -165,6 +167,7 @@ class TransitionClarityTest extends TestCase
             $classification->update([
                 'status' => ClassificationStatus::Confirmed,
                 'final_scale_level_id' => $other->id,
+                'confirmed_by' => $this->teacher->id,
                 'confirmed_at' => now(),
             ]);
 
