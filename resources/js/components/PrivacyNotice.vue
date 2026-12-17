@@ -33,6 +33,7 @@ type PrivacyNoticeAuth = {
         | 'commercial_terms'
         | 'personal_collaboration'
         | 'colleague_search'
+        | 'self_assessment_access'
         | null;
     /** A versão do serviço letivo: anunciada (`in_force` false) ou já em vigor. */
     privacy_notice_lesson_service?: { effective_from: string; in_force: boolean } | null;
@@ -45,6 +46,8 @@ type PrivacyNoticeAuth = {
     privacy_notice_personal_collaboration?: boolean;
     /** A versão que descreve a pesquisa de colegas pelo nome, ainda por ler (idem). */
     privacy_notice_colleague_search?: boolean;
+    /** A versão que descreve o acesso do aluno à autoavaliação, ainda por ler (idem). */
+    privacy_notice_self_assessment_access?: boolean;
 };
 
 const auth = computed(
@@ -96,11 +99,16 @@ const personalCollaboration = computed(
 const colleagueSearch = computed(
     () => auth.value?.privacy_notice_colleague_search === true,
 );
+// E o acesso do aluno à autoavaliação.
+const selfAssessmentAccess = computed(
+    () => auth.value?.privacy_notice_self_assessment_access === true,
+);
 const aboutIndependentVersions = computed(
     () =>
         aboutAiVersions.value ||
         auth.value?.privacy_notice_topic === 'personal_collaboration' ||
-        auth.value?.privacy_notice_topic === 'colleague_search',
+        auth.value?.privacy_notice_topic === 'colleague_search' ||
+        auth.value?.privacy_notice_topic === 'self_assessment_access',
 );
 
 // A versão das condições comerciais (subscrição, pagamento, faturação) acrescenta os Termos de Utilização ao aviso.
@@ -133,6 +141,7 @@ const onlyUpcoming = computed(
     () =>
         !personalCollaboration.value &&
         !colleagueSearch.value &&
+        !selfAssessmentAccess.value &&
         (lessonServiceUpcoming.value !== null ||
             (aiSecondProviderUpcoming.value &&
                 !aiUsageRecords.value &&
@@ -217,6 +226,12 @@ function dismiss(): void {
             descrevem agora a pesquisa de colegas pelo nome. Ninguém o encontra
             sem que o permita, nas preferências da colaboração.
         </span>
+        <span v-if="selfAssessmentAccess" data-test="privacy-notice-self-assessment-access">
+            Atualizámos os Termos de Utilização, a Política de Privacidade e o
+            Acordo de Tratamento de Dados: descrevem agora o acesso temporário
+            do aluno à sua autoavaliação, com um código ou uma ligação que o
+            professor lhe entrega.
+        </span>
         <a
             v-if="lessonServiceUpcoming || aiSecondProviderUpcoming"
             href="/privacidade?versao=proxima"
@@ -224,7 +239,7 @@ function dismiss(): void {
             >Ler a nova versão</a
         >
         <a v-if="!onlyUpcoming" href="/privacidade" class="font-medium underline">Ver a Política</a>
-        <a v-if="aboutCommercialTerms || personalCollaboration || colleagueSearch" href="/termos" class="font-medium underline">Ver os Termos</a>
+        <a v-if="aboutCommercialTerms || personalCollaboration || colleagueSearch || selfAssessmentAccess" href="/termos" class="font-medium underline">Ver os Termos</a>
         <a
             v-if="aboutUsageMetrics"
             href="/settings/profile#metricas-de-utilizacao"

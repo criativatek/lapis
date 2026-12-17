@@ -731,6 +731,37 @@ não há maneira de a ligar sem os textos. A partir da data:
 | Não se guardam os nomes procurados nem quem foi encontrado | `ColleagueNameSearchTest` |
 | Guarda-se a preferência até a alterar ou encerrar a conta | `SetColleagueDiscovery`, `ErasePersonalCollaboration` |
 
+## Acesso do aluno à autoavaliação (0.285.0)
+
+**Mecanismo.** `lapis.legal.self_assessment_access_effective_from`, com a data de publicação (`2026-12-17`) escrita na
+própria configuração: não pede nada ao `.env` de produção (`LAPIS_LEGAL_SELF_ASSESSMENT_ACCESS_DATE` só serve para a
+substituir). Sem data (ou com uma data futura ou inválida) os documentos são byte a byte os de antes
+(`SelfAssessmentAccessLegalVersionTest`). A partir da data:
+
+- os **Termos** deixam de dizer que não há sessão nem acesso para alunos e passam a ter esta data, que é a versão que
+  uma conta nova regista — não há re-aceitação;
+- a **Política** muda em «Dados dos alunos», «Dados técnicos», «Dados de menores» e «Cookies e armazenamento no
+  navegador»;
+- o **Acordo** acrescenta às categorias de dados o código de acesso e os dados técnicos da sessão do aluno;
+- a **faixa** aparece uma vez (`privacy_notice_topic = self_assessment_access`, e o aviso próprio
+  `privacy_notice_self_assessment_access`);
+- a versão anunciada do segundo prestador de IA (`?versao=proxima`) inclui estas alterações.
+
+**Sem anúncio prévio — decisão do responsável pelo produto.** Parte do que o texto corrige já acontecia com a ligação
+assinada anterior. **Nenhuma base jurídica nova é afirmada.**
+
+| Afirmação | Origem |
+|---|---|
+| Sessão de 45 minutos no máximo, só para essa autoavaliação | `SelfAssessmentGrant::LIFETIME_MINUTES`, verificada contra o acesso em cada pedido |
+| Termina ao entregar, ao sair, ao abrir `/auto`, com outro código ou quando o acesso deixa de valer | `PublicSelfAssessmentController` |
+| Registo de sessão com IP, navegador e último endereço | tabela `sessions` (`SESSION_DRIVER=database`) |
+| Respostas na sessão por instantes quando a validação falha | `old input` do Laravel no redirecionamento |
+| Tentativas falhadas, 10 minutos, chave derivada do IP | `SelfAssessmentCodeAttempts` |
+| Código cifrado, com validade de 7 dias | `self_assessment_accesses`, `SelfAssessmentAccesses::LIFETIME_DAYS` |
+| Chaves de cifra do histórico no armazenamento de sessão | `Inertia::encryptHistory()` |
+
+As ligações assinadas geradas antes da 0.285.0 abrem até expirarem (7 dias) sem o limite de 45 minutos.
+
 ## Pontos que continuam a exigir validação jurídica
 
 Escritos de forma prudente, e por confirmar:

@@ -39,6 +39,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   (8 caracteres; maiúsculas, espaços e hífen são indiferentes). O QR leva ao mesmo sítio, com o mesmo código.
 - **Por aluno:** gerar, anular, anular e reemitir (o código anterior deixa de funcionar) e reabrir. O código vale 7 dias.
 - **Reabrir** uma autoavaliação entregue mantém as respostas guardadas e dá ao aluno um cartão novo.
+- **Textos legais** (em vigor a 2026-12-17, sem anúncio prévio): os Termos, a Política e o Acordo descrevem o acesso
+  temporário do aluno à autoavaliação e os dados que trata; a faixa aparece uma vez. Sem nova aceitação dos Termos.
 - **Computadores partilhados.** O formulário do aluno abre uma só vez depois de escrito o código: atualizar a página,
   voltar atrás ou abrir o endereço pelo histórico pede o código outra vez. A página de cartões do professor deixa de se
   poder rever com «Atrás» depois de terminar sessão.

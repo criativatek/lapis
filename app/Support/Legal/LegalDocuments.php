@@ -69,7 +69,7 @@ class LegalDocuments
 
     /**
      * A data de entrada em vigor dos Termos: a escrita à mão (`terms_effective_from`) ou, se for posterior, a da
-     * versão das condições comerciais (0.216.0), a da colaboração entre contas (0.259.0) ou a da pesquisa de colegas pelo nome (0.271.0), quando já estão em vigor. O texto novo nunca aparece com a data
+     * versão das condições comerciais (0.216.0), a da colaboração entre contas (0.259.0), a da pesquisa de colegas pelo nome (0.271.0) ou a do acesso do aluno à autoavaliação (0.285.0), quando já estão em vigor. O texto novo nunca aparece com a data
      * antiga, e uma conta criada depois da data regista a versão nova (`CreateNewUser`, `IssueConsent`).
      */
     public static function termsEffectiveFrom(): string
@@ -79,6 +79,7 @@ class LegalDocuments
             PrivacyVersion::commercialTermsAt()?->toDateString() ?? '',
             PrivacyVersion::personalCollaborationAt()?->toDateString() ?? '',
             PrivacyVersion::colleagueSearchAt()?->toDateString() ?? '',
+            PrivacyVersion::selfAssessmentAccessAt()?->toDateString() ?? '',
         );
     }
 
@@ -240,6 +241,16 @@ class LegalDocuments
     }
 
     /**
+     * A VERSÃO QUE DESCREVE O ACESSO DO ALUNO À AUTOAVALIAÇÃO (0.285.0): o aluno não tem conta, mas pode preencher a
+     * sua autoavaliação numa sessão temporária (`PublicSelfAssessmentController`, `SelfAssessmentGrant`). Só com a
+     * sua data alcançada (`PrivacyVersion::selfAssessmentAccessAt`).
+     */
+    private static function describesSelfAssessmentAccess(): bool
+    {
+        return PrivacyVersion::describesSelfAssessmentAccess();
+    }
+
+    /**
      * A secção «Colaboração entre contas» da Política (0.259.0). Os prazos dos convites leem-se de onde a rotina
      * os cumpre (`lapis.personal_collaboration`), como todos os outros prazos destes documentos.
      *
@@ -367,7 +378,9 @@ class LegalDocuments
                     'body' => [
                         'O Lapispro é um serviço disponibilizado pela '.self::entity().'.',
                         'O Lapispro é uma plataforma para professores que reúne a gestão de turmas e alunos, os critérios e instrumentos de avaliação, o cálculo e a decisão de classificações, o acompanhamento pedagógico, as aulas e sumários, e os relatórios.',
-                        'Destina-se a professores. Não é uma plataforma para alunos nem para encarregados de educação: não existe registo, sessão ou acesso próprio para estes.',
+                        self::describesSelfAssessmentAccess()
+                            ? 'Destina-se a professores. Não é uma plataforma para alunos nem para encarregados de educação: não existe registo de conta nem acesso geral para estes. Quando o professor o decide, um aluno pode preencher a sua autoavaliação através de uma ligação ou de um código que o professor lhe entrega, numa sessão temporária limitada a essa autoavaliação.'
+                            : 'Destina-se a professores. Não é uma plataforma para alunos nem para encarregados de educação: não existe registo, sessão ou acesso próprio para estes.',
                         'A utilização por escolas e agrupamentos, com vários professores sob uma administração comum, está prevista mas ainda não se encontra disponível para adesão. Enquanto não estiver, estes Termos regulam a utilização por professores a título individual.',
                     ],
                 ],
@@ -559,13 +572,21 @@ class LegalDocuments
                         'Não é necessário anonimizar os alunos antes de os introduzir: a proteção é aplicada pelo Lapispro.',
                         'Podem ainda existir data de nascimento e fotografia, quando são introduzidas.',
                         'Dados pedagógicos: turmas e inscrições, classificações e resultados por domínio, instrumentos de avaliação, registos de acompanhamento, autoavaliações, estratégias e medidas, aulas e sumários, o resultado de cada aula (incluindo a indicação de que a turma esteve em outra atividade letiva e uma descrição curta opcional dessa atividade'.(self::describesLessonService() ? ', e a indicação de que uma aula prevista não se realizou, com a causa' : '').'), assiduidade por aula (presente/falta), e relatórios.',
-                        'O aluno não tem conta, sessão nem acesso próprio ao Lapispro. Os seus dados são introduzidos e geridos através da conta do professor.',
+                        ...(self::describesSelfAssessmentAccess() ? [
+                            'O aluno não tem conta no Lapispro. Se o professor disponibilizar a autoavaliação, o aluno preenche-a através de um código ou de uma ligação, numa sessão temporária de 45 minutos no máximo, que só dá acesso a essa autoavaliação e termina quando a entrega, sai ou o acesso deixa de valer.',
+                            'Os dados do aluno são introduzidos e geridos através da conta do professor; na autoavaliação disponibilizada ao aluno, as respostas são escritas por ele.',
+                        ] : [
+                            'O aluno não tem conta, sessão nem acesso próprio ao Lapispro. Os seus dados são introduzidos e geridos através da conta do professor.',
+                        ]),
                     ],
                 ],
                 [
                     'heading' => 'Dados técnicos',
                     'body' => [
                         'Sessões: para manter a sua autenticação, é guardado um registo de sessão que inclui o endereço IP e o identificador do navegador.',
+                        ...(self::describesSelfAssessmentAccess() ? [
+                            'Autoavaliação preenchida pelo aluno: é guardado um registo de sessão temporário, sem conta associada, com o endereço IP, o identificador do navegador, o endereço da última página visitada, o necessário para manter o acesso aberto e proteger o formulário, e mensagens temporárias — se a entrega for recusada por um erro, estas incluem por instantes as respostas escritas. O registo expira por inatividade e é depois eliminado automaticamente. Para impedir que se adivinhem códigos, as tentativas falhadas são contadas, associadas a uma representação do endereço IP, durante 10 minutos.',
+                        ] : []),
                         'Registo de atividade (auditoria): que ação foi feita, por quem, sobre o quê e quando. Não inclui endereço IP nem identificador de navegador.',
                         ...(self::describesUsageMetrics() ? ['Métricas de utilização do serviço: que funcionalidades usa e que tipo de ações conclui, por dia, sem o conteúdo do que escreve ou consulta — descritas na secção com esse nome.'] : []),
                         'Registos técnicos do servidor, para diagnóstico de erros e segurança.',
@@ -680,7 +701,9 @@ class LegalDocuments
                     'heading' => 'Dados de menores',
                     'body' => [
                         'A maioria dos alunos cujos dados são tratados no Lapispro são menores de idade, e o tratamento é feito com esse pressuposto em todas as decisões técnicas do produto.',
-                        'O Lapispro não é oferecido a menores nem a encarregados de educação. Os alunos não criam conta, não iniciam sessão e não acedem à aplicação; os seus dados são introduzidos e geridos através da conta do professor. Por isso não recolhemos nem verificamos consentimento parental: não é sobre um consentimento dado ao Lapispro que este tratamento assenta.',
+                        self::describesSelfAssessmentAccess()
+                            ? 'O Lapispro não é oferecido a menores nem a encarregados de educação. Os alunos não criam conta nem têm acesso geral à aplicação; os seus dados são introduzidos e geridos através da conta do professor. A exceção é a autoavaliação que o professor decida disponibilizar: o próprio aluno preenche-a, numa sessão temporária limitada a essa autoavaliação. Em qualquer caso, não recolhemos nem verificamos consentimento parental: não é sobre um consentimento dado ao Lapispro que este tratamento assenta.'
+                            : 'O Lapispro não é oferecido a menores nem a encarregados de educação. Os alunos não criam conta, não iniciam sessão e não acedem à aplicação; os seus dados são introduzidos e geridos através da conta do professor. Por isso não recolhemos nem verificamos consentimento parental: não é sobre um consentimento dado ao Lapispro que este tratamento assenta.',
                         'Cabe ao responsável pelo tratamento — o professor que exerça a atividade a título próprio, ou a escola ou agrupamento sob cuja autoridade ele atue — assegurar que existe fundamento legítimo para tratar os dados dos alunos no exercício da atividade educativa, e que apenas são introduzidos os dados necessários.',
                         'Do lado do Lapispro, aplicamos minimização — a aplicação trabalha com um pseudónimo e não com o nome —, cifragem da identidade, isolamento entre organizações e controlo de acesso verificado no servidor.',
                         'Pedidos relativos aos dados de um aluno devem ser dirigidos ao responsável pelo tratamento — o professor ou a escola, consoante o caso. Se nos chegar um pedido desses, encaminhamo-lo e prestamos a assistência que nos for pedida.',
@@ -763,6 +786,9 @@ class LegalDocuments
                         'A auditoria técnica ao produto encontrou apenas cookies estritamente necessários e de funcionamento. Não há cookies de publicidade, de marketing ou de análise de tráfego, e não é carregado qualquer serviço de terceiros no seu navegador — os tipos de letra são servidos do nosso próprio domínio.',
                         'Cookie de sessão: mantém a sua autenticação entre páginas.',
                         'Cookie de proteção contra falsificação de pedidos (CSRF): protege os formulários.',
+                        ...(self::describesSelfAssessmentAccess() ? [
+                            'Autoavaliação preenchida pelo aluno: usa estes dois cookies, o de sessão para manter aberto o acesso a essa autoavaliação e o de proteção dos formulários. Nas páginas que mostram códigos ou respostas de autoavaliação, o navegador guarda ainda, no armazenamento de sessão, as chaves que cifram o histórico dessas páginas.',
+                        ] : []),
                         'Preferências de interface: o tema claro/escuro e o estado do menu lateral.',
                         'Além de cookies, o Lapispro guarda no armazenamento local do seu navegador a preferência de tema e rascunhos de grelhas de correção ainda por submeter. Os rascunhos ficam apenas no seu equipamento, nunca são enviados por si só, e são removidos quando a grelha é guardada.',
                         'Não é apresentado pedido de consentimento porque não identificámos nenhuma finalidade que o exija. Esta é a descrição do que a auditoria encontrou; a qualificação jurídica de cada um destes elementos está sujeita a validação, e se dela resultar que algum exige consentimento, passará a ser pedido.',
@@ -831,6 +857,7 @@ class LegalDocuments
                 PrivacyVersion::aiProviderAt()?->toDateString() ?? '',
                 PrivacyVersion::aiSecondProviderAt()?->toDateString() ?? '',
                 PrivacyVersion::personalCollaborationAt()?->toDateString() ?? '',
+                PrivacyVersion::selfAssessmentAccessAt()?->toDateString() ?? '',
             ),
             'intro' => 'Quando são registados alunos no Lapispro, as finalidades desses dados são determinadas pelo responsável pelo tratamento, e o Lapispro trata-os por conta dele. Este documento descreve as condições dessa relação. É deliberadamente curto, porque um acordo que ninguém lê não protege ninguém.',
             'related' => [
@@ -870,6 +897,9 @@ class LegalDocuments
                         'Duração: enquanto a conta existir, e depois durante o período de recuperação previsto nos Termos.',
                         'Titulares dos dados: os alunos cujos dados sejam registados através da conta.',
                         'Categorias de dados: identificação do aluno (nome e, quando indicado, número de processo), eventualmente data de nascimento e fotografia, e dados pedagógicos — turmas e inscrições, classificações e resultados, instrumentos de avaliação, registos de acompanhamento, autoavaliações, estratégias e medidas, aulas e sumários, o resultado da ocorrência de cada aula, a indicação e descrição curta opcional de atividade letiva da turma fora da aula, assiduidade por aula (presente/falta), e relatórios.',
+                        ...(self::describesSelfAssessmentAccess() ? [
+                            'Quando o professor disponibiliza a autoavaliação ao aluno: o código de acesso de cada aluno (guardado cifrado, com o período a que respeita e a sua validade) e os dados técnicos da sessão temporária do aluno — endereço IP, identificador do navegador e endereço da última página visitada.',
+                        ] : []),
                         'Associada aos registos de aula pode existir ainda a categoria operacional de ausência do professor (formação, serviço oficial, outro), quando registada. É escolhida entre opções fechadas, sem texto livre sobre o motivo, e não constitui categoria especial de dados.',
                         ...(self::describesLessonService() ? [
                             'Associada ao resultado de uma aula prevista e não realizada pode existir ainda a causa operacional, escolhida entre opções fechadas (incluindo a greve e a escola encerrada por causa da greve), com uma descrição curta quando a causa é «outra», e, a título facultativo e reservado ao próprio professor, a indicação da sua própria situação perante uma greve. Cada correção a um resultado de aula guarda o seu autor, a data, os valores anteriores e novos e um motivo curto. Estes registos dizem respeito à atividade do professor e não identificam alunos.',
