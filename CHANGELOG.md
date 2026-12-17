@@ -40,8 +40,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **Por aluno:** gerar, anular, anular e reemitir (o código anterior deixa de funcionar) e reabrir. O código vale 7 dias.
 - **Reabrir** uma autoavaliação entregue mantém as respostas guardadas e dá ao aluno um cartão novo.
 - **Computadores partilhados.** O formulário do aluno abre uma só vez depois de escrito o código: atualizar a página,
-  voltar atrás ou abrir o endereço pelo histórico pede o código outra vez. A página de cartões do professor deixa de se
-  poder rever com «Atrás» depois de terminar sessão.
+  voltar atrás ou abrir o endereço pelo histórico pede o código outra vez, e um formulário esquecido aberto limpa-se do
+  ecrã ao fim de 45 minutos. A página de cartões do professor deixa de se poder rever com «Atrás» depois de terminar
+  sessão ou de a sessão expirar.
 
 ### Alterado
 
@@ -50,7 +51,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **Turma arquivada ou aluno que já não frequenta:** o acesso do aluno deixa de abrir, também para consulta (antes,
   mostrava o que estava guardado sem permitir gravar).
 - **Ligações geradas antes desta versão** continuam a abrir só enquanto não for gerado um cartão para esse aluno e a
-  autoavaliação não estiver entregue.
+  autoavaliação não estiver entregue, e passam a seguir as mesmas regras do cartão: o formulário abre uma vez, durante
+  45 minutos.
 
 ### Removido
 

@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineComponent, h } from 'vue';
+import { resetHistoryRestorationForTests, startHistoryRestorationTracking } from '@/lib/historyRestoration';
 import Links from './Links.vue';
 
 const post = vi.fn();
@@ -97,5 +98,24 @@ describe('self-assessments/Links', () => {
         expect(wrapper.find('[data-test="issue-cards"]').exists()).toBe(false);
         expect(wrapper.find('[data-test="access-card"]').exists()).toBe(false);
         expect(wrapper.text()).not.toContain('Copiar ligação');
+    });
+});
+
+describe('self-assessments/Links — brought back by the browser', () => {
+    it('shows no code and asks the server again', () => {
+        const reload = vi.fn();
+        vi.stubGlobal('location', { ...window.location, reload });
+        startHistoryRestorationTracking();
+        window.dispatchEvent(new PopStateEvent('popstate'));
+
+        const wrapper = mountWith([row(1)]);
+
+        expect(reload).toHaveBeenCalledOnce();
+        expect(wrapper.text()).not.toContain('ABCD-');
+        expect(wrapper.find('[data-test="access-card"]').exists()).toBe(false);
+
+        wrapper.unmount();
+        resetHistoryRestorationForTests();
+        vi.unstubAllGlobals();
     });
 });

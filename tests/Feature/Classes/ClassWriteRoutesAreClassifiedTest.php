@@ -37,7 +37,7 @@ class ClassWriteRoutesAreClassifiedTest extends TestCase
         'classes.notebook.pin' => 'caderno da turma (autor)',
         'lessons.reminder.update' => 'lembrete pessoal da aula (autor) — ClassWriteAccessPersonalTest',
         // Públicas ou fora da turma.
-        'self-assessments.public.store' => 'ligação assinada do aluno — ClassWriteAccessPersonalTest',
+        'self-assessments.public.store' => 'ligação assinada antiga: já não grava nada — SelfAssessmentAccessTest',
         // O acesso do aluno com o código do cartão: sem conta, a turma vem do código — SelfAssessmentAccessTest.
         'self-assessments.public.open' => 'entrada do aluno com o código — SelfAssessmentAccessTest',
         'self-assessments.public.submit' => 'entrega do aluno com o código — SelfAssessmentAccessTest',

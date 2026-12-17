@@ -4,6 +4,7 @@ import { Check, Copy, Printer } from '@lucide/vue';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import PrintableDocument from '@/components/documents/PrintableDocument.vue';
 import Heading from '@/components/Heading.vue';
+import { useServerCopyOnly } from '@/composables/useServerCopyOnly';
 import { statusToneClasses } from '@/lib/statusTone';
 
 type Card = { code: string; url: string; qr: string; valid_until: string };
@@ -28,6 +29,9 @@ const props = defineProps<{
 }>();
 
 const CARDS_PER_SHEET = 10;
+
+// The page holds every student's code: never redrawn from the browser's history.
+const stale = useServerCopyOnly();
 
 const base = computed(() => `/classes/${props.schoolClass.ulid}/self-assessments/${props.period.ulid}`);
 const cardError = computed(() => usePage().props.errors?.card as string | undefined);
@@ -129,7 +133,7 @@ const button =
 <template>
     <Head :title="`Cartões de autoavaliação — ${schoolClass.label}`" />
 
-    <div class="mx-auto w-full max-w-3xl space-y-4 p-4">
+    <div v-if="!stale" class="mx-auto w-full max-w-3xl space-y-4 p-4">
         <div>
             <Heading :title="`Cartões de autoavaliação — ${schoolClass.label}`" :description="`${schoolClass.subject} · ${period.label}`" />
             <Link :href="base" class="text-sm text-muted-foreground hover:underline">← Voltar à turma</Link>
@@ -203,7 +207,7 @@ const button =
     </div>
 
     <!-- The sheet that is printed: A4, 2 × 5 cards with cut lines. Never on screen. -->
-    <PrintableDocument v-if="canManage && sheets.length > 0" compact class="hidden print:block">
+    <PrintableDocument v-if="!stale && canManage && sheets.length > 0" compact class="hidden print:block">
         <div v-for="(sheet, sheetIndex) in sheets" :key="sheetIndex" class="card-sheet" data-test="card-sheet">
             <article v-for="row in sheet" :key="row.enrollment_ulid" class="access-card" data-test="access-card">
                 <div class="access-card-text">

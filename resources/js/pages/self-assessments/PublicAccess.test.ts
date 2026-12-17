@@ -8,7 +8,7 @@ const post = vi.fn();
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
     useForm: <T extends object>(data: T) => {
-        const form = reactive({ ...data, errors: {}, processing: false, post: (url: string) => post(url, (form as unknown as { code: string }).code) });
+        const form = reactive({ ...data, errors: {}, processing: false, post: (url: string, options: object) => post(url, (form as unknown as { code: string }).code, options) });
 
         return form;
     },
@@ -35,7 +35,18 @@ describe('self-assessments/PublicAccess', () => {
         const wrapper = mount(PublicAccess);
 
         expect(window.location.hash).toBe('');
-        expect(post).toHaveBeenCalledWith('/auto', 'ABCD2345');
+        // Replacing the history entry: «Atrás» must not find the address with the code.
+        expect(post).toHaveBeenCalledWith('/auto', 'ABCD2345', { replace: true });
+        wrapper.unmount();
+    });
+
+    it('keeps the history entry when the code is typed', async () => {
+        const wrapper = mount(PublicAccess);
+
+        await wrapper.get('input').setValue('ABCD-2345');
+        await wrapper.get('form').trigger('submit');
+
+        expect(post).toHaveBeenCalledWith('/auto', 'ABCD-2345', { replace: false });
         wrapper.unmount();
     });
 });

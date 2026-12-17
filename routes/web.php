@@ -266,10 +266,9 @@ Route::middleware(['throttle:self-assessment-public', KeepOutOfCaches::class])->
     Route::get('auto/entregue', [PublicSelfAssessmentController::class, 'done'])->name('self-assessments.public.done');
 
     // Signed links handed out before the cards: they open only while no card was
-    // ever made for that student and nothing was answered. GET and POST share the
-    // exact same path on purpose: a signature covers the path + query string, not
-    // the HTTP verb, so the same link a student opens is also what the form posts
-    // back to.
+    // ever made for that student and nothing was answered, and then only lead to
+    // the same grant and form as a code. The POST saves nothing: it answers a page
+    // left open from before.
     Route::middleware('signed')->group(function () {
         Route::get('auto/{classUlid}/{periodUlid}/{enrollmentUlid}', [PublicSelfAssessmentController::class, 'edit'])
             ->name('self-assessments.public.edit');
@@ -1581,7 +1580,9 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // own module — the base plan keeps self_assessments (the teacher fills it
         // in an interview) but not the student's own, no-login way in.
         Route::middleware('module:self_assessment_links')->group(function () {
+            // Kept out of the browser's cache: the page carries every student's code.
             Route::get('classes/{class}/self-assessments/{period}/links', [SelfAssessmentController::class, 'links'])
+                ->middleware(KeepOutOfCaches::class)
                 ->name('self-assessments.links');
             Route::post('classes/{class}/self-assessments/{period}/cards', [SelfAssessmentController::class, 'issueCards'])
                 ->name('self-assessments.cards.issue');

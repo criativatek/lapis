@@ -2,6 +2,7 @@
 import { Head, useForm } from '@inertiajs/vue3';
 import { onBeforeUnmount, onMounted } from 'vue';
 import AuthSimpleLayout from '@/layouts/auth/AuthSimpleLayout.vue';
+import { consumeRedraw } from '@/lib/historyRestoration';
 
 defineOptions({ layout: AuthSimpleLayout });
 
@@ -12,8 +13,15 @@ defineProps<{
 
 const form = useForm({ code: '' });
 
-function submit(): void {
-    form.post('/auto');
+/**
+ * `replace`: the code came in the address, so that history entry must go — Inertia writes the
+ * «#» back into it, and «Atrás» would walk straight into the form again.
+ */
+function submit(replace = false): void {
+    // «Atrás» até aqui (ou uma segunda ligação colada, que só muda o «#») não
+    // conta contra o formulário que o servidor vai agora entregar.
+    consumeRedraw();
+    form.post('/auto', { replace });
 }
 
 /**
@@ -29,7 +37,7 @@ function useCodeFromAddress(): void {
 
     window.history.replaceState(window.history.state, '', window.location.pathname);
     form.code = code;
-    submit();
+    submit(true);
 }
 
 onMounted(() => {
@@ -51,7 +59,7 @@ onBeforeUnmount(() => window.removeEventListener('hashchange', useCodeFromAddres
 
         <p v-if="notice" role="status" class="rounded-md border border-border bg-muted/30 px-3 py-2 text-sm" data-test="notice">{{ notice }}</p>
 
-        <form class="space-y-3" @submit.prevent="submit">
+        <form class="space-y-3" @submit.prevent="submit()">
             <label for="code" class="sr-only">Código do cartão</label>
             <input
                 id="code"

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { Head, router, useForm } from '@inertiajs/vue3';
-import { onBeforeUnmount } from 'vue';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import SelfAssessmentBlocks from '@/components/SelfAssessmentBlocks.vue';
 import SelfAssessmentReadOnlyNotice from '@/components/SelfAssessmentReadOnlyNotice.vue';
+import { useServerCopyOnly } from '@/composables/useServerCopyOnly';
 import AuthSimpleLayout from '@/layouts/auth/AuthSimpleLayout.vue';
 import type { SelfAssessmentCriteria, SelfAssessmentQuestion } from '@/types/self-assessment';
 
@@ -31,10 +32,12 @@ const props = defineProps<{
     earlierReflection: string | null;
     status: string | null;
     submitUrl: string;
-    /** Present when the student came in with the code of their card. */
+    /** «Terminar sem entregar»: closes what the code or the link opened. */
     leaveUrl?: string | null;
     /** Ties this form to the access it was opened with: another code typed since and nothing is saved. */
     ticket?: string | null;
+    /** How long the access still lasts; after that the page clears itself. */
+    expiresInSeconds?: number | null;
 }>();
 
 const answers: Record<number, number | null> = {};
@@ -75,6 +78,34 @@ function submit(): void {
     form.post(props.submitUrl);
 }
 
+// On a shared computer: nothing the browser brings back is shown, and a form left
+// open past its time does not stay readable on the screen. The server would
+// refuse it anyway, so nothing that could still be saved is lost.
+const stale = useServerCopyOnly();
+const expired = ref(false);
+const deadline = props.expiresInSeconds == null ? null : Date.now() + props.expiresInSeconds * 1000;
+let timer: ReturnType<typeof setInterval> | null = null;
+
+// By the clock, not by counting: a computer that slept still expires on waking.
+function checkExpiry(): void {
+    if (deadline !== null && !expired.value && Date.now() >= deadline) {
+        expired.value = true;
+        router.clearHistory();
+    }
+}
+
+onMounted(() => {
+    timer = setInterval(checkExpiry, 5_000);
+    document.addEventListener('visibilitychange', checkExpiry);
+});
+onBeforeUnmount(() => {
+    if (timer !== null) {
+        clearInterval(timer);
+    }
+
+    document.removeEventListener('visibilitychange', checkExpiry);
+});
+
 // Leaving the form by any in-app link must not let «Atrás» redraw it from the
 // browser's history: the key that reads it is thrown away, so the server is asked
 // again and answers that the form is served only once.
@@ -92,9 +123,16 @@ function leave(): void {
 </script>
 
 <template>
-    <Head :title="`Autoavaliação — ${student}`" />
+    <!-- Without the name: the title stays in the browser's history list. -->
+    <Head title="Autoavaliação" />
 
-    <div class="w-full space-y-4">
+    <div v-if="expired" class="w-full space-y-4 text-center" data-test="expired">
+        <h1 class="text-xl font-medium">O tempo para responder terminou</h1>
+        <p class="text-sm text-muted-foreground">Nada foi guardado. Volta a escrever o código do teu cartão ou a abrir a tua ligação.</p>
+        <a href="/auto" class="inline-flex min-h-11 items-center rounded-md border border-border px-4 py-2 text-sm hover:bg-muted/40">Começar de novo</a>
+    </div>
+
+    <div v-else-if="!stale" class="w-full space-y-4">
         <div class="space-y-3 text-center">
             <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Autoavaliação</p>
 
@@ -153,7 +191,8 @@ function leave(): void {
             </div>
             <p class="text-xs text-muted-foreground">Confirma tudo antes de entregar: depois de entregue não podes ver nem alterar as respostas.</p>
             <p v-if="leaveUrl" class="text-xs text-muted-foreground">
-                Se saíres ou atualizares a página antes de entregar, perdes o que escreveste e tens de escrever o código outra vez.
+                Tens 45 minutos para entregar. Se saíres ou atualizares a página antes disso, perdes o que escreveste e tens de escrever o código ou
+                abrir a ligação outra vez.
             </p>
         </form>
 

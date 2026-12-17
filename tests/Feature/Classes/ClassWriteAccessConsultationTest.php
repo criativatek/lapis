@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\URL;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Concerns\UsesSignedSelfAssessmentLinks;
 
 /**
  * O que continua a funcionar quando uma turma só se consulta (product-direction
@@ -32,6 +33,8 @@ use PHPUnit\Framework\Attributes\Test;
  */
 class ClassWriteAccessConsultationTest extends ClassAccessTestCase
 {
+    use UsesSignedSelfAssessmentLinks;
+
     /**
      * As páginas de consulta de uma turma, por nome de rota: o observador abre-as
      * todas, e uma turma arquivada também.
@@ -298,13 +301,13 @@ class ClassWriteAccessConsultationTest extends ClassAccessTestCase
     {
         $url = $this->signedUrl();
 
-        $this->post($url, ['answers' => [], 'texts' => []])->assertRedirect();
+        $this->submitThroughSignedLink($url, ['answers' => [], 'texts' => []])->assertRedirect();
 
         $this->archive();
 
         // Numa turma arquivada o aluno não lê nem grava (0.285.0).
         $this->get($url)->assertNotFound();
-        $this->post($url, ['answers' => [], 'texts' => []])->assertNotFound();
+        $this->submitThroughSignedLink($url, ['answers' => [], 'texts' => []])->assertNotFound();
     }
 
     // ------------------------------------------------- as escritas com a turma no corpo

@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Concerns\UsesSignedSelfAssessmentLinks;
 use Tests\TestCase;
 
 /**
@@ -27,6 +28,7 @@ use Tests\TestCase;
 class FormerStudentSelfAssessmentTest extends TestCase
 {
     use RefreshDatabase;
+    use UsesSignedSelfAssessmentLinks;
 
     protected User $teacher;
 
@@ -115,7 +117,7 @@ class FormerStudentSelfAssessmentTest extends TestCase
     {
         $url = $this->signedUrl();
 
-        $this->post($url, ['answers' => []])->assertNotFound();
+        $this->submitThroughSignedLink($url, ['answers' => []])->assertNotFound();
         $this->assertSame(0, $this->selfAssessmentCount());
 
         // The student does not read either (0.285.0).
@@ -124,8 +126,8 @@ class FormerStudentSelfAssessmentTest extends TestCase
         $this->authorize();
 
         // Authorized, the form opens again and what is sent is saved.
-        $this->get($url)->assertOk();
-        $this->post($url, ['answers' => []])->assertRedirect();
+        $this->openSignedLink($url)->assertOk();
+        $this->submitThroughSignedLink($url, ['answers' => []])->assertRedirect();
         $this->assertSame(1, $this->selfAssessmentCount());
     }
 

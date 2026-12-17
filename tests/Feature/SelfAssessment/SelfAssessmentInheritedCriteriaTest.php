@@ -39,6 +39,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Concerns\UsesSignedSelfAssessmentLinks;
 use Tests\TestCase;
 
 /**
@@ -55,6 +56,7 @@ use Tests\TestCase;
 class SelfAssessmentInheritedCriteriaTest extends TestCase
 {
     use RefreshDatabase;
+    use UsesSignedSelfAssessmentLinks;
 
     private User $teacher;
 
@@ -451,8 +453,8 @@ class SelfAssessmentInheritedCriteriaTest extends TestCase
         });
         auth()->logout();
         $link = $this->signedUrl();
-        $this->post($link, ['numbers' => [$global['id'] => '100.5']])->assertSessionHasErrors("numbers.{$global['id']}");
-        $this->post($link, ['numbers' => [$global['id'] => '95']])->assertSessionHasNoErrors();
+        $this->submitThroughSignedLink($link, ['numbers' => [$global['id'] => '100.5']])->assertSessionHasErrors("numbers.{$global['id']}");
+        $this->submitThroughSignedLink($link, ['numbers' => [$global['id'] => '95']])->assertSessionHasNoErrors();
 
         $this->inTenant(fn () => $this->assertSame('95.000', SelfAssessmentResponse::where('self_assessment_question_id', $global['id'])->sole()->numeric_value));
 
@@ -804,11 +806,11 @@ class SelfAssessmentInheritedCriteriaTest extends TestCase
         $link = $this->signedUrl();
 
         /** @var array<string, mixed> $first */
-        $first = $this->get($link)->assertOk()->viewData('page')['props'];
+        $first = $this->openSignedLink($link)->assertOk()->viewData('page')['props'];
         $this->assertFalse($first['hasEarlierRound']);
         $oldGlobal = $this->question($first, 'role', 'global');
 
-        $this->post($link, ['template' => $first['template'], 'answers' => [$oldGlobal['id'] => $oldGlobal['levels'][3]['id']]])->assertSessionHasNoErrors();
+        $this->submitThroughSignedLink($link, ['template' => $first['template'], 'answers' => [$oldGlobal['id'] => $oldGlobal['levels'][3]['id']]])->assertSessionHasNoErrors();
 
         $reading = app(SelfAssessmentReading::class);
         $this->inTenant(fn () => $this->assertSame('4', $reading->global($reading->forClassPeriod($this->class, $this->period)->first())['code']));
@@ -821,7 +823,7 @@ class SelfAssessmentInheritedCriteriaTest extends TestCase
         $this->inTenant(fn () => $this->assertSame('4', $reading->global($reading->forClassPeriod($this->class, $this->period)->first())['code']));
 
         /** @var array<string, mixed> $second */
-        $second = $this->get($link)->assertOk()->viewData('page')['props'];
+        $second = $this->openSignedLink($link)->assertOk()->viewData('page')['props'];
 
         $this->assertTrue($second['hasEarlierRound']);
         $this->assertArrayNotHasKey('earlierRounds', $second);
@@ -832,7 +834,7 @@ class SelfAssessmentInheritedCriteriaTest extends TestCase
         $newGlobal = $this->question($second, 'role', 'global');
         $this->assertSame('number', $newGlobal['answer']['mode']);
 
-        $this->post($link, ['template' => $second['template'], 'numbers' => [$newGlobal['id'] => '16']])->assertSessionHasNoErrors();
+        $this->submitThroughSignedLink($link, ['template' => $second['template'], 'numbers' => [$newGlobal['id'] => '16']])->assertSessionHasNoErrors();
 
         $this->inTenant(function () use ($reading, $oldGlobal): void {
             $this->assertSame(2, SelfAssessment::count(), 'uma autoavaliação por modelo');

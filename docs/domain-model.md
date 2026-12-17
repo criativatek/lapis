@@ -764,9 +764,13 @@ cifrado para se poder reimprimir e em HMAC para se procurar, com `expires_at`
   servidor. O código certo abre uma autorização de sessão de 45 minutos para essa
   única autoavaliação, confirmada contra a linha em cada pedido.
 - **Computadores partilhados.** O formulário é servido uma só vez por cada entrada
-  do código (e outra a seguir a um erro de validação): qualquer outro pedido
-  termina a autorização e volta a `/auto`. As páginas do aluno e a dos cartões
-  cifram o histórico do Inertia; terminar, ou terminar sessão, deita a chave fora.
+  (e outra a seguir a um erro de validação): qualquer outro pedido termina a
+  autorização e volta a `/auto`. Ao fim do tempo da autorização o ecrã limpa-se.
+  As páginas do aluno e a dos cartões vão com `no-store`, cifram o histórico do
+  Inertia (terminar, ou terminar sessão, deita a chave fora) e, quando o browser as
+  repõe («Atrás», separador reaberto, bfcache), são pedidas outra vez ao servidor
+  (`useServerCopyOnly`). O código trazido no endereço não fica numa entrada do
+  histórico a que se volte com «Atrás».
 - **Entregue é fechado.** Havendo autoavaliação atual (modelo ativo) que não seja
   rascunho, gravada pelo aluno ou pelo professor, o lado público só diz que foi
   entregue. **Reabrir** não toca na autoavaliação: marca `reopened_at` e gera um
@@ -774,7 +778,10 @@ cifrado para se poder reimprimir e em HMAC para se procurar, com `expires_at`
 - **Anular e reemitir** invalida o código anterior. Anular apaga o código e
   mantém a linha.
 - **Ligações assinadas** emitidas antes: só abrem enquanto não existir linha para
-  essa inscrição e período e nada estiver entregue.
+  essa inscrição e período e nada estiver entregue. A ligação não desenha o
+  formulário: abre a mesma autorização de sessão (nunca para além da validade da
+  própria ligação) e segue para o formulário, com as mesmas regras de um código.
+  Um `POST` para a ligação não grava nada.
 - **Quem entra.** Turma não arquivada, inscrição que aceita novas avaliações
   (E09) e módulo ativo. Uma recusa diz sempre o mesmo, seja qual for a razão.
 - **Adivinhação.** Só as falhas contam, com um teto por endereço e outro global

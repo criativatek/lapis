@@ -7,13 +7,14 @@ use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Str;
 
 /**
- * What a student's browser holds after typing a valid code: the right to see and answer ONE
- * self-assessment, for a short while. One per session — a second code replaces the first — and
- * it is checked against the access row on every request, so revoking or replacing a code ends it.
+ * What a student's browser holds after typing a valid code, or following a signed link handed out
+ * before the cards: the right to see and answer ONE self-assessment, for a short while. One per
+ * session — a second code replaces the first — and it is checked against the database on every
+ * request, so revoking or replacing a code ends it.
  *
  * THE FORM IS SERVED ONCE. On a shared computer, whoever types the form's address or finds it in
  * the history must not meet the previous student's answers: the grant holds one pass to show the
- * page, given when the code is entered and again after a submission that failed validation. Any
+ * page, given when the grant is opened and again after a submission that failed validation. Any
  * other visit ends the grant.
  */
 final class SelfAssessmentGrant
@@ -23,26 +24,26 @@ final class SelfAssessmentGrant
     /** Long enough to write the reflections, short enough for a shared computer. */
     public const LIFETIME_MINUTES = 45;
 
+    /**
+     * @param  array{string, string, string}|null  $link  class, period and enrollment of a signed link
+     */
     private function __construct(
-        public readonly int $accessId,
+        public readonly ?int $accessId,
         public readonly string $codeHash,
+        public readonly ?array $link,
         public readonly string $ticket,
+        public readonly int $until,
     ) {}
 
     public static function open(Session $session, SelfAssessmentAccess $access): void
     {
-        // A new session id, and the old one destroyed, before anything is granted.
-        $session->regenerate(true);
+        self::start($session, ['access' => (int) $access->id, 'code' => (string) $access->code_hash]);
+    }
 
-        $session->put(self::KEY, [
-            'access' => (int) $access->id,
-            'code' => (string) $access->code_hash,
-            // Goes into the form and comes back with it: a form left open for
-            // one student cannot be saved under the next one's grant.
-            'ticket' => Str::random(40),
-            'until' => now()->addMinutes(self::LIFETIME_MINUTES)->getTimestamp(),
-            'show' => true,
-        ]);
+    /** For a signed link: the grant never outlasts the link itself. */
+    public static function openForLink(Session $session, string $classUlid, string $periodUlid, string $enrollmentUlid, int $linkExpiresAt): void
+    {
+        self::start($session, ['link' => [$classUlid, $periodUlid, $enrollmentUlid]], $linkExpiresAt);
     }
 
     /** Lets the form be served one more time. */
@@ -75,7 +76,13 @@ final class SelfAssessmentGrant
             return null;
         }
 
-        return new self((int) $grant['access'], (string) $grant['code'], (string) $grant['ticket']);
+        return new self(
+            isset($grant['access']) ? (int) $grant['access'] : null,
+            (string) ($grant['code'] ?? ''),
+            $grant['link'] ?? null,
+            (string) $grant['ticket'],
+            (int) $grant['until'],
+        );
     }
 
     public static function close(Session $session): void
@@ -84,5 +91,25 @@ final class SelfAssessmentGrant
             $session->forget(self::KEY);
             $session->regenerate(true);
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $what
+     */
+    private static function start(Session $session, array $what, ?int $notAfter = null): void
+    {
+        // A new session id, and the old one destroyed, before anything is granted.
+        $session->regenerate(true);
+
+        $until = now()->addMinutes(self::LIFETIME_MINUTES)->getTimestamp();
+
+        $session->put(self::KEY, [
+            ...$what,
+            // Goes into the form and comes back with it: a form left open for
+            // one student cannot be saved under the next one's grant.
+            'ticket' => Str::random(40),
+            'until' => $notAfter === null ? $until : min($until, $notAfter),
+            'show' => true,
+        ]);
     }
 }

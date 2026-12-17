@@ -560,7 +560,7 @@ class SelfAssessmentAccessTest extends TestCase
 
         // Old link, no card yet.
         $this->get($signed)->assertRedirect('/auto/entregue');
-        $this->post($signed, ['answers' => [], 'texts' => [$this->rationaleId() => 'Reescrito.']])->assertRedirect('/auto/entregue');
+        $this->post($signed, ['answers' => [], 'texts' => [$this->rationaleId() => 'Reescrito.']])->assertRedirect('/auto');
         $this->assertSame('Dito na entrevista.', $this->answerOf($this->enrollments[0]));
 
         // And no card is generated for somebody who has answered.
@@ -645,7 +645,7 @@ class SelfAssessmentAccessTest extends TestCase
     {
         $issued = $this->signedUrl($this->enrollments[0]);
         $revoked = $this->signedUrl($this->enrollments[1]);
-        $this->get($issued)->assertOk();
+        $this->get($issued)->assertRedirect('/auto/responder');
 
         $this->actingAs($this->teacher)->post($this->teacherUrl("/cards/{$this->enrollments[0]}"))->assertRedirect();
         // Revoking alone is enough, even if there never was a card.
@@ -658,6 +658,129 @@ class SelfAssessmentAccessTest extends TestCase
         }
 
         $this->assertSame(0, $this->asTenant(fn () => SelfAssessment::count()));
+    }
+
+    #[Test]
+    public function an_old_signed_link_opens_the_same_grant_and_the_form_is_served_once(): void
+    {
+        $signed = $this->signedUrl($this->enrollments[0]);
+
+        // The link itself draws nothing: it leads to the form, as a code does.
+        $this->get($signed)->assertRedirect('/auto/responder');
+        $props = $this->formProps();
+        $this->assertSame($this->studentName($this->enrollments[0]), $props['student']);
+        $this->assertSame('/auto/responder', $props['submitUrl']);
+        $this->assertSame(45 * 60, $props['expiresInSeconds']);
+        $this->assertTrue($this->openForm['encryptHistory']);
+
+        // Reload or history: not served again, and the tab left behind saves nothing.
+        $this->get('/auto/responder')->assertRedirect('/auto');
+        $this->post('/auto/responder', ['ticket' => $props['ticket'], 'answers' => []])->assertRedirect('/auto');
+        $this->assertSame(0, $this->asTenant(fn () => SelfAssessment::count()));
+
+        // The link, followed again while nothing was handed in, works again.
+        $this->openForm = null;
+        $this->get($signed)->assertRedirect('/auto/responder');
+        $this->handIn('Pela ligação.')->assertRedirect('/auto/entregue');
+
+        $this->assertSame('Pela ligação.', $this->answerOf($this->enrollments[0]));
+        $event = $this->asTenant(fn () => AuditEvent::where('event', 'self_assessment.submitted_by_student')->sole());
+        $this->assertSame('student_public_link', $event->properties['origin']);
+
+        // Handed in: the link only says so, and the sent form cannot be sent again.
+        $this->get($signed)->assertRedirect('/auto/entregue');
+        $this->get('/auto/responder')->assertRedirect('/auto');
+        $this->post('/auto/responder', ['ticket' => $props['ticket'], 'answers' => [], 'texts' => [$this->rationaleId() => 'Outra.']])
+            ->assertRedirect('/auto');
+        $this->assertSame('Pela ligação.', $this->answerOf($this->enrollments[0]));
+    }
+
+    #[Test]
+    public function posting_straight_to_an_old_link_saves_nothing(): void
+    {
+        $this->post($this->signedUrl($this->enrollments[0]), ['answers' => [], 'texts' => [$this->rationaleId() => 'Direto.']])
+            ->assertRedirect('/auto')
+            ->assertSessionHas('self_assessment_notice');
+
+        $this->assertSame(0, $this->asTenant(fn () => SelfAssessment::count()));
+    }
+
+    #[Test]
+    public function the_grant_of_a_link_is_as_short_and_never_outlasts_the_link(): void
+    {
+        $this->get($this->signedUrl($this->enrollments[0]))->assertRedirect('/auto/responder');
+        $ticket = $this->formProps()['ticket'];
+        $this->travel(46)->minutes();
+        $this->post('/auto/responder', ['ticket' => $ticket, 'answers' => []])->assertRedirect('/auto');
+
+        $signed = $this->signedUrl($this->enrollments[0]);
+        $this->travel(7 * 24 * 60 - 10)->minutes();
+        $this->openForm = null;
+        $this->get($signed)->assertRedirect('/auto/responder');
+        $this->assertSame(10 * 60, $this->formProps()['expiresInSeconds']);
+        $ticket = $this->formProps()['ticket'];
+        $this->travel(11)->minutes();
+        $this->post('/auto/responder', ['ticket' => $ticket, 'answers' => []])->assertRedirect('/auto');
+
+        $this->assertSame(0, $this->asTenant(fn () => SelfAssessment::count()));
+    }
+
+    #[Test]
+    public function a_card_made_while_the_form_of_a_link_is_open_closes_it(): void
+    {
+        $this->get($this->signedUrl($this->enrollments[0]))->assertRedirect('/auto/responder');
+        $this->formProps();
+
+        $this->actingAs($this->teacher)->post($this->teacherUrl("/cards/{$this->enrollments[0]}"))->assertRedirect();
+        $this->asStudent();
+
+        $this->handIn('Tarde demais.')->assertRedirect('/auto');
+        $this->assertSame(0, $this->asTenant(fn () => SelfAssessment::count()));
+    }
+
+    // ------------------------------------------------- the teacher records while a form is open
+
+    #[Test]
+    public function what_the_teacher_records_while_the_form_is_open_is_neither_shown_nor_overwritten(): void
+    {
+        $this->issueCards();
+        $signed = $this->signedUrl($this->enrollments[1]);
+        $code = $this->codeOf($this->enrollments[0]);
+
+        foreach ([
+            0 => fn () => $this->enterCode($code),
+            1 => function () use ($signed): void {
+                $this->openForm = null;
+                $this->actingAs($this->teacher)->delete($this->teacherUrl("/cards/{$this->enrollments[1]}"));
+                $this->asTenant(fn () => SelfAssessmentAccess::query()
+                    ->whereRelation('enrollment', 'ulid', $this->enrollments[1])->delete());
+                $this->asStudent();
+                $this->get($signed)->assertRedirect('/auto/responder');
+            },
+        ] as $index => $open) {
+            $open();
+            $ticket = $this->formProps()['ticket'];
+
+            // A validation error first: the form has one more pass to be served.
+            $this->from('/auto/responder')->post('/auto/responder', ['ticket' => $ticket, 'texts' => 'x'])->assertSessionHasErrors();
+
+            $this->actingAs($this->teacher)->post($this->teacherUrl("/{$this->enrollments[$index]}"), [
+                'answers' => [], 'texts' => [$this->rationaleId() => 'Dito na entrevista.'],
+            ])->assertSessionHasNoErrors();
+            $this->asStudent();
+
+            // The pass does not show what the teacher wrote, nor does the open form replace it.
+            $this->get('/auto/responder')->assertRedirect('/auto/entregue');
+            $this->handIn('Por cima.')->assertRedirect('/auto');
+            $this->assertSame('Dito na entrevista.', $this->answerOf($this->enrollments[$index]));
+        }
+    }
+
+    #[Test]
+    public function the_teachers_cards_page_is_not_kept_by_the_browser(): void
+    {
+        $this->actingAs($this->teacher)->get($this->teacherUrl('/links'))->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private');
     }
 
     // ------------------------------------------------------------- who is let in
