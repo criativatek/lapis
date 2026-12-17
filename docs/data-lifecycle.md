@@ -380,6 +380,11 @@ linhas e só para elas — uma sessão **sem** participantes continua a comporta
 
 `accompaniments` guarda a relação entre um profissional e um aluno, com a finalidade da
 intervenção e a informação partilhada — **texto cifrado em repouso** sobre uma criança.
+
+> **Nota de 2026-12-17.** A cifra descrita aqui é a do próprio acompanhamento. O texto das medidas e das suas
+> revisões, e a descrição dos registos pedagógicos, estão em campos que ainda **não** são cifrados (extensão em
+> curso; ver [educacao-especial-arquitetura.md](educacao-especial-arquitetura.md) §6, «Estado da cifra»). A
+> avaliação de impacto do conjunto está em [aipd-dados-alunos.md](aipd-dados-alunos.md).
 Nunca se apaga pela aplicação: terminar preenche `ended_at`/`ended_by` e fecha `ends_on`.
 Todas as chaves são `restrict`: nem um aluno nem uma conta desaparecem levando a história.
 
