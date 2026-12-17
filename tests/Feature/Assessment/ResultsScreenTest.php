@@ -79,14 +79,14 @@ class ResultsScreenTest extends TestCase
     {
         $screen = $this->screen();
 
-        foreach (['Proposta', 'Autoavaliação'] as $heading) {
-            $this->assertStringContainsString("font-medium\">{$heading}</th>", $screen);
-        }
+        $this->assertStringContainsString('font-medium">Autoavaliação</th>', $screen);
+        // «Proposta», e «Proposta calculada» na unidade que fecha o ano.
+        $this->assertStringContainsString('{{ proposalHeading(isFinalUnit === true) }}', $screen);
 
         // The third is named by the scale — «Nível atribuído» where the scale is
         // made of bands, «Classificação atribuída» where it is an interval — so
         // the heading is the one the server chose, not a word fixed here.
-        $this->assertStringContainsString('font-medium">{{ decision.label }}</th>', $screen);
+        $this->assertStringContainsString('{{ decisionHeading(isFinalUnit === true, decision.label) }}', $screen);
     }
 
     #[Test]

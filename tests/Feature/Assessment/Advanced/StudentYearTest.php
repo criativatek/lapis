@@ -402,7 +402,7 @@ class StudentYearTest extends TestCase
         $year = $this->year('Carolina Nunes');
 
         $this->assertSame(['reading', 'movement', 'levels', 'comparable', 'basis'], array_column($year['explanations'], 'key'));
-        $this->assertStringContainsString('leitura contínua', $year['explanations'][0]['text']);
+        $this->assertStringContainsString('Desempenho acumulado', $year['explanations'][0]['text']);
         $this->assertStringContainsString('não explicam causas nem fazem um diagnóstico', $year['explanations'][4]['text']);
     }
 

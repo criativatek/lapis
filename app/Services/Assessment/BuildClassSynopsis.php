@@ -187,6 +187,11 @@ class BuildClassSynopsis
                     'period_ulid' => (string) $period->ulid,
                     'period_label' => (string) $period->label,
                     'kind' => $kind->value,
+                    // A unidade que FECHA O ANO (havendo outras antes dela): é
+                    // nela que a classificação final do ano se atribui, e por
+                    // isso é a única cuja coluna não leva a decisão do ano
+                    // como se fosse a apreciação do semestre.
+                    'closes_year' => $periods->count() > 1 && (int) $period->getKey() === (int) $periods->last()->getKey(),
                     'label' => $kind->tabLabel($period),
                     'moment_label' => $kind->momentLabel($period),
                     'kind_label' => $period->kind->label(),
@@ -345,7 +350,10 @@ class BuildClassSynopsis
                     continue;
                 }
 
-                $overall = SynopticReading::overallAppreciation($student, $scale);
+                // Na unidade que fecha o ano, a coluna do semestre mostra a
+                // apreciação do SEMESTRE; a classificação final do ano vive na
+                // leitura anual (`continuous`), identificada como tal.
+                $overall = SynopticReading::overallAppreciation($student, $scale, (bool) ($moment['closes_year'] ?? false));
                 $trend = SynopticReading::trend($previousOverall, $overall, $previousLabel);
 
                 $domainCells = [];

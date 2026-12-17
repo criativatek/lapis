@@ -10,6 +10,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { CALCULATED_PROPOSAL, decisionHeading } from '@/lib/finalClassification';
 import { pct } from '@/lib/results';
 import { anyOtherCriteria, EARLIER_LEGEND } from '@/lib/selfAssessmentReading';
 import type {
@@ -43,6 +44,8 @@ const props = defineProps<{
     saving: boolean;
     /** A recusa do servidor, dita por palavras. Nunca uma célula a fingir que guardou. */
     error: string | null;
+    /** A unidade que fecha o ano: a proposta é a calculada e a decisão é a classificação final. */
+    isFinalUnit?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -250,7 +253,7 @@ function onOpenChange(open: boolean): void {
                  sistema propôs, o que já está atribuído, e as evidências. -->
             <div class="grid gap-2 sm:grid-cols-2">
                 <div class="rounded-md border border-border bg-muted/20 px-3 py-2">
-                    <p class="text-xs text-muted-foreground">Proposta do Lapispro</p>
+                    <p class="text-xs text-muted-foreground">{{ isFinalUnit ? `${CALCULATED_PROPOSAL} do Lapispro` : 'Proposta do Lapispro' }}</p>
                     <p class="text-sm font-medium">{{ proposal }}</p>
                     <!-- DE QUE NÚMERO ELA NASCE, quando não é o desta unidade.
                          No fecho do ano a proposta é a avaliação contínua final,
@@ -262,7 +265,7 @@ function onOpenChange(open: boolean): void {
                     </p>
                 </div>
                 <div class="rounded-md border border-border bg-muted/20 px-3 py-2">
-                    <p class="text-xs text-muted-foreground">{{ decision.label }}</p>
+                    <p class="text-xs text-muted-foreground">{{ decisionHeading(isFinalUnit === true, decision.label) }}</p>
                     <p class="text-sm font-medium">{{ assigned ?? 'Ainda não atribuído' }}</p>
                 </div>
             </div>
@@ -331,7 +334,7 @@ function onOpenChange(open: boolean): void {
                  o intervalo da própria escala quando é isso que ela é. -->
             <div class="space-y-1">
                 <label :for="`decisao-${student.enrollment_id}`" class="text-sm font-medium">
-                    {{ decision.label }}
+                    {{ decisionHeading(isFinalUnit === true, decision.label) }}
                 </label>
                 <select
                     v-if="decision.classifies_by_level"

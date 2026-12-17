@@ -100,7 +100,7 @@ class StudentEvolutionComposer implements SectionComposer
 
         // No parenthetical dashes explaining the method mid-sentence (§1).
         return Phrase::sentence(
-            'Na avaliação contínua, que considera o percurso acumulado até ao momento, o desempenho',
+            'No desempenho acumulado, que considera os elementos de avaliação até ao momento, o desempenho',
             $this->direction((string) ($continuous['direction'] ?? 'stable')),
             $this->magnitude((string) ($continuous['direction'] ?? 'stable'), $points),
         );

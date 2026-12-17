@@ -12,6 +12,7 @@ import EvaluationSheetViewControls from '@/components/evaluation-sheets/Evaluati
 import FormalMomentNotice from '@/components/evaluation-sheets/FormalMomentNotice.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import FinalUnitNotice from '@/components/results/FinalUnitNotice.vue';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { SAFETY_PX, fitNotice, fitToPage, usableAreaPx } from '@/lib/printFit';
@@ -83,7 +84,9 @@ const props = withDefaults(defineProps<{
     readiness?: EvaluationSheetReadiness | null;
     /** Os momentos finais por consolidar relativos à unidade aberta; derivado, nunca guardado. */
     formalMoments?: FormalMoment[];
-}>(), { canConsolidate: true });
+    /** A unidade que fecha o ano (havendo outras): a proposta nasce da avaliação contínua do ano. */
+    isFinalUnit?: boolean;
+}>(), { canConsolidate: true, isFinalUnit: false });
 
 const page = usePage();
 
@@ -1006,6 +1009,12 @@ function submitSave(): void {
                 <p class="text-xs">Impresso em {{ printedOn }}</p>
             </div>
 
+            <FinalUnitNotice
+                v-if="isFinalUnit && selectedMoment === 'final' && sheet !== null && sheet.students.length > 0"
+                class="print:hidden"
+                :period-label="selectedPeriod?.label"
+            />
+
             <p v-if="!schoolClass.has_profile" class="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
                 Esta turma não tem perfil de avaliação associado, por isso não há pauta a mostrar.
             </p>
@@ -1087,6 +1096,7 @@ function submitSave(): void {
             :domains="sheet.domains"
             :saving="saving"
             :error="decisionError"
+            :is-final-unit="isFinalUnit"
             @close="closeDecision"
             @save="postDecision"
             @use-proposal="postDecision({ final_scale_level_id: null, final_value: null })"
