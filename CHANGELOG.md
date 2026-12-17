@@ -38,7 +38,8 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   redação em vigor hoje; quando já se conhece a seguinte (a de 1 de janeiro de 2027), a página di-lo.
 - É só de leitura: não depende de nenhum aluno, turma ou acompanhamento, não regista nada e não tem botões para aplicar
   medidas. Está ao alcance de quem tem as Estratégias e Medidas, Plano Base incluído.
-- Acesso rápido na «Visão geral» de Educação Especial e Inclusão.
+- Acesso rápido na «Visão geral» de Educação Especial e Inclusão e no topo das «Estratégias e Medidas», onde o
+  encontra quem não tem a área de Educação Especial e Inclusão.
 
 ## [0.291.0] — 2026-12-17
 
