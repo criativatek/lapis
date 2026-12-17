@@ -743,7 +743,7 @@ class WritingAssistantTest extends TestCase
     public function invented_legislation_is_not_applied(): void
     {
         $report = $this->report();
-        $section = $this->sectionWith($report, 'Foram adotadas medidas de suporte à aprendizagem.');
+        $section = $this->sectionWith($report, 'Foram adotadas várias medidas ao longo do período.');
 
         $this->engine->willAppend('As medidas foram adotadas nos termos do regime legal aplicável.');
 
