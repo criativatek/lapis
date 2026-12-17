@@ -38,6 +38,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   - Deixou de haver um teto global que suspendia a entrada a todos. O limite por endereço passa de 100 para 200
     códigos errados em 10 minutos e um IPv6 conta como o seu /64. Havendo suspeita de adivinhação (3000 erros de
     todo o lado), fica um aviso no registo e o limite baixa só para os endereços que já enviaram 20 erros.
+- **Site público:** destaques institucionais no cabeçalho, #322.
 
 ## [0.290.0] — 2026-12-17
 
