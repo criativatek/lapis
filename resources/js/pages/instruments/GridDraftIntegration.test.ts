@@ -297,7 +297,7 @@ describe('Grid local protection integration', () => {
 
         await editPoints(wrapper, '12');
         expect(wrapper.text()).toContain('1 alteração protegida neste dispositivo');
-        expect(wrapper.get('button[title]').attributes('disabled')).toBeUndefined();
+        expect(wrapper.get('button[title^="Guardar"]').attributes('disabled')).toBeUndefined();
 
         window.dispatchEvent(new Event('online'));
         await nextTick();

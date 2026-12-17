@@ -25,6 +25,27 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.298.0] — 2026-12-17
+
+> **E16 — Produtividade docente.** Duas melhorias à grelha de correção e à página de comentários do elemento de avaliação.
+
+### Adicionado
+
+- **Anular e Refazer nas classificações da grelha.** Dois botões discretos («Anular» e «Refazer», desativados quando não há
+  nada a fazer) e os atalhos Ctrl+Z, Ctrl+Y e Ctrl+Shift+Z (Cmd+Z e Cmd+Shift+Z no macOS) recuperam uma nota apagada ou
+  substituída, uma alteração de cada vez e por várias vezes. Aplicar um estado a uma linha inteira é uma só entrada. O valor
+  anterior volta pelo mesmo caminho de qualquer edição (célula por guardar, gravação automática ou «Guardar»), por isso
+  funciona também depois de a grelha ter gravado sozinha, e o servidor volta a validar tudo (correção fechada, antigos
+  alunos, cotação); os totais e as menções recalculam-se dos valores, sem cálculo à parte. Se a classificação mudou entretanto
+  (outro separador, resposta do servidor), não se repõe e a grelha avisa. O histórico é só desta grelha e esquece-se ao sair.
+  Os atalhos nunca tiram o Ctrl+Z nativo a quem escreve texto: numa caixa com texto por confirmar, no campo de observações
+  ou num diálogo, o Ctrl+Z é do browser. Novo `useUndoHistory` (genérico e pequeno) e artigo de ajuda «Registar resultados».
+
+### Alterado
+
+- **«Guardar observações» passa para logo a seguir ao campo de observações** (Comentários do elemento de avaliação), antes
+  dos textos de ajuda, e não antes do campo. Os restantes botões «Guardar» do ecrã já seguiam o seu campo.
+
 ## [0.291.0] — 2026-12-17
 
 ### Alterado

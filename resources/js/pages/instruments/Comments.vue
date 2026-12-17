@@ -235,13 +235,14 @@ function formatPoints(points: number | null): string {
                 placeholder="Escreva aqui as suas observações sobre este instrumento."
             />
             <InputError :message="noteForm.errors.body" />
+            <!-- O botão vem logo a seguir ao campo a que diz respeito: escrever, rever, guardar. -->
+            <Button v-if="can_edit" type="button" size="sm" :disabled="noteForm.processing" @click="submitNote">
+                Guardar observações
+            </Button>
             <p class="text-xs text-muted-foreground">
                 As observações ficam guardadas à parte e não se perdem quando os indicadores são recalculados.
             </p>
             <p v-if="noteUpdatedLabel" class="text-xs text-muted-foreground">Última alteração: {{ noteUpdatedLabel }}</p>
-            <Button v-if="can_edit" type="button" size="sm" :disabled="noteForm.processing" @click="submitNote">
-                Guardar observações
-            </Button>
         </section>
 
         <!-- Por questão / critério: sobre a pergunta, nunca sobre um aluno -->
