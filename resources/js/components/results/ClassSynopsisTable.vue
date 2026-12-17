@@ -192,7 +192,11 @@ function removedReading(removed: NonNullable<SynopticElementResult['removed_doma
 
 function momentTitle(moment: SynopticMoment): string {
     if (moment.is_formal) {
-        return `${moment.moment_label} — resultado formal da unidade. Entra na avaliação contínua.`;
+        const closing = moment.closes_year === true
+            ? ' A apreciação é a do próprio resultado desta unidade; a classificação final do ano está na leitura anual, à direita.'
+            : '';
+
+        return `${moment.moment_label} — resultado formal da unidade. Entra na avaliação contínua.${closing}`;
     }
 
     if (moment.snapshot === null) {
@@ -288,7 +292,7 @@ const continuousUnitsSentence = computed(() => {
                             :aria-label="continuousUnitsSentence"
                             scope="colgroup"
                         >
-                            {{ CONTINUOUS }}
+                            Leitura anual ({{ CONTINUOUS.toLowerCase() }})
                         </th>
                     </tr>
 
@@ -329,10 +333,17 @@ const continuousUnitsSentence = computed(() => {
                             class="border-b border-border px-2 py-1 text-center font-medium"
                             :class="showQuantitative ? '' : 'border-l-4'"
                             scope="col"
+                            title="Proposta calculada a partir da avaliação contínua do ano."
                         >
                             Proposta
                         </th>
-                        <th class="border-b border-border px-2 py-1 text-center font-medium" scope="col">Decisão</th>
+                        <th
+                            class="border-b border-border px-2 py-1 text-center font-medium"
+                            scope="col"
+                            title="Classificação final do ano, atribuída pelo professor na última unidade."
+                        >
+                            Decisão
+                        </th>
                     </tr>
                 </thead>
 

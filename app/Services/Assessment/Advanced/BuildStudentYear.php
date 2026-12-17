@@ -289,7 +289,7 @@ class BuildStudentYear
     private function explanations(): array
     {
         return [
-            ['key' => 'reading', 'title' => __('Que resultado é este'), 'text' => __('Cada momento mostra o resultado do próprio período, o mesmo de Resultados. A «leitura contínua» da página junta os períodos; por isso os números podem ser diferentes e nenhum está errado.')],
+            ['key' => 'reading', 'title' => __('Que resultado é este'), 'text' => __('Cada momento mostra o resultado do próprio período, o mesmo de Resultados. O «Desempenho acumulado» da página junta os períodos; por isso os números podem ser diferentes e nenhum está errado.')],
             ['key' => 'movement', 'title' => __('Subiu, manteve-se, desceu'), 'text' => __('Compara-se o resultado nos dois momentos, na casa decimal em que é mostrado: é a mesma regra de Resultados, sem margem escolhida à parte. A variação vem em pontos percentuais (p.p.).')],
             ['key' => 'levels', 'title' => __('Mudanças de nível'), 'text' => __('Um nível «subiu» quando está mais acima na escala; «passou a positivo» ou «a negativo» quando atravessa a linha que a escola definiu. Só se comparam níveis quando a escala é demonstravelmente a mesma nos dois momentos.')],
             ['key' => 'comparable', 'title' => __('Quando não se compara'), 'text' => __('Se os domínios, os pesos ou a escala mudaram entre os dois momentos, os números aparecem lado a lado e não se subtraem. Um resultado em falta não é zero: é «sem comparação».')],
