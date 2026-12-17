@@ -18,6 +18,8 @@ import {
     Wand2,
 } from '@lucide/vue';
 import type { Component } from 'vue';
+import { CAPTURES } from './captures';
+import type { Capture } from './captures';
 
 /**
  * The copy of the five feature pages, keyed by the slug the route carries.
@@ -42,9 +44,10 @@ export type Feature = {
     /** The second line of the headline, in blue. */
     titleAccent?: string;
     lead: string;
-    photo?: { src: string; alt: string };
+    /** The capture beside the headline. */
+    figure?: Capture;
     /** A real capture of the application. Absent until there is one that shows what the page describes. */
-    screenshot?: { src: string; alt: string; width: number; height: number };
+    screenshot?: Capture;
     /** The sentence over the screenshot, on the blue band. */
     claim: string;
     benefits: readonly FeatureBenefit[];
@@ -54,25 +57,6 @@ export type Feature = {
     related: readonly { label: string; href: string }[];
 };
 
-const PHOTOS = {
-    hands: {
-        src: '/images/marketing/hero.webp',
-        alt: 'Mãos de uma professora a escrever num caderno ao lado de um portátil aberto.',
-    },
-    classroom: {
-        src: '/images/marketing/classroom.webp',
-        alt: 'Sala de aula vazia ao fim da tarde, com luz a entrar pela janela.',
-    },
-    board: {
-        src: '/images/marketing/teacher-back.webp',
-        alt: 'Professora de costas a olhar para um quadro com anotações.',
-    },
-    planning: {
-        src: '/images/marketing/planning.webp',
-        alt: 'Mesa vista de cima com um planificador semanal, caneta e café.',
-    },
-} as const;
-
 export const FEATURES: readonly Feature[] = [
     {
         slug: 'avaliacao',
@@ -80,13 +64,8 @@ export const FEATURES: readonly Feature[] = [
         title: 'Os seus critérios, o seu peso, a sua escala.',
         titleAccent: 'O professor decide.',
         lead: 'Domínios com os nomes que a escola usa, ponderações por elemento, e uma escala de 1 a 5, de 0 a 20 ou a que a escola definiu. O Lapispro calcula a média ponderada e propõe a classificação — o professor confirma, corrige ou descarta.',
-        photo: PHOTOS.hands,
-        screenshot: {
-            src: '/images/landing/grid.webp',
-            alt: 'Grelha de resultados de uma turma no Lapispro: média ponderada por domínio, proposta na escala e nível atribuído pelo professor.',
-            width: 1600,
-            height: 854,
-        },
+        figure: CAPTURES.perfil,
+        screenshot: CAPTURES.grelha,
         claim: 'Uma grelha que sabe o que aconteceu — e nunca inventa um zero.',
         benefits: [
             {
@@ -149,13 +128,7 @@ export const FEATURES: readonly Feature[] = [
         title: 'As suas turmas, prontas em minutos.',
         titleAccent: 'Sem as escrever outra vez.',
         lead: 'Importe a pauta que a escola já lhe deu — números, nomes e fotografias no mesmo passo. Cada turma fica ligada ao ano letivo, à disciplina e ao perfil de avaliação com que é avaliada.',
-        photo: PHOTOS.classroom,
-        screenshot: {
-            src: '/images/landing/roster.webp',
-            alt: 'Ecrã de uma turma no Lapispro: a lista de alunos importada da pauta, com número, nome e pseudónimo.',
-            width: 1600,
-            height: 1058,
-        },
+        screenshot: CAPTURES.alunos,
         claim: 'Da pauta da escola a uma turma pronta a avaliar, em minutos.',
         benefits: [
             {
@@ -207,13 +180,8 @@ export const FEATURES: readonly Feature[] = [
         title: 'A turma inteira num ecrã.',
         titleAccent: 'Cada aluno, ao longo do ano.',
         lead: 'Quadro síntese por domínio e por período, estatística da turma, evolução de cada aluno. E o que o professor faz com isso — estratégias, medidas e registos — fica no processo do aluno, fora do cálculo.',
-        photo: PHOTOS.board,
-        screenshot: {
-            src: '/images/landing/analysis.webp',
-            alt: 'Quadro síntese de uma turma no Lapispro: por domínio, a média de cada período, a evolução, o acumulado e a menção na escala.',
-            width: 1600,
-            height: 800,
-        },
+        figure: CAPTURES.estatistica,
+        screenshot: CAPTURES.quadroSintese,
         claim: 'Ver quem subiu, quem desceu e onde — antes da reunião, não depois.',
         benefits: [
             {
@@ -272,13 +240,8 @@ export const FEATURES: readonly Feature[] = [
         title: 'Planeie a semana, escreva o sumário.',
         titleAccent: 'O ano inteiro no mesmo sítio.',
         lead: 'O horário do professor, as aulas com sumário, as sequências reutilizáveis e a agenda do ano letivo — ao lado das turmas e das classificações, não noutra aplicação.',
-        photo: PHOTOS.planning,
-        screenshot: {
-            src: '/images/landing/calendar.webp',
-            alt: 'Calendário do ano letivo no Lapispro: o mês com os períodos, as interrupções e os acontecimentos marcados pelo professor.',
-            width: 1600,
-            height: 1017,
-        },
+        figure: CAPTURES.horario,
+        screenshot: CAPTURES.aulas,
         claim: 'O sumário como centro da aula — com notas, recursos e trabalho de casa no mesmo registo.',
         benefits: [
             {
@@ -327,13 +290,8 @@ export const FEATURES: readonly Feature[] = [
         title: 'O relatório parte do que já registou.',
         titleAccent: 'Já vem meio escrito.',
         lead: 'Relatórios de avaliação cujas secções partem do que já registou — resultados, classificações, estratégias. Pautas por período e quadro síntese exportáveis. Finalizar fixa o documento; corrigir depois deriva outro.',
-        photo: PHOTOS.hands,
-        screenshot: {
-            src: '/images/landing/analysis.webp',
-            alt: 'Quadro síntese exportável de uma turma no Lapispro.',
-            width: 1600,
-            height: 800,
-        },
+        figure: CAPTURES.relatorio,
+        screenshot: CAPTURES.pauta,
         claim: 'Do que está registado ao documento que a escola pede — sem recomeçar do zero.',
         benefits: [
             {
@@ -388,6 +346,8 @@ export const FEATURES: readonly Feature[] = [
         title: 'Cada aluno acompanhado, com ou sem turma.',
         titleAccent: 'E uma equipa que trabalha em conjunto.',
         lead: 'Para docentes de Educação Especial, diretores de turma e professores que acompanham alunos com medidas de suporte à aprendizagem e à inclusão. Registe as medidas e as adaptações, defina objetivos, organize os apoios no horário e acompanhe a evolução — sem depender de uma turma e sem espalhar a informação por documentos soltos.',
+        figure: CAPTURES.objetivo,
+        screenshot: CAPTURES.apoios,
         claim: 'O que cada profissional faz por um aluno, num único sítio — e só visível a quem o acompanha.',
         benefits: [
             {
@@ -462,6 +422,8 @@ export const FEATURES: readonly Feature[] = [
         eyebrow: 'Colaboração',
         title: 'Trabalhar com colegas, sem perder o fio.',
         lead: 'Peça uma observação, uma consulta ou um apoio a um colega, combine um prazo e fique com o registo do que foi pedido e respondido. Partilhe a configuração de avaliação com quem ensina a mesma disciplina, e mantenha a continuidade quando um professor é substituído.',
+        figure: CAPTURES.pedido,
+        screenshot: CAPTURES.pedidos,
         claim: 'Cada pedido tem um prazo, uma resposta e um rasto — sem conversas perdidas no email.',
         benefits: [
             {
@@ -512,12 +474,7 @@ export const FEATURES: readonly Feature[] = [
         eyebrow: 'Importar e exportar',
         title: 'Aproveite os ficheiros que já tem.',
         lead: 'O Lapispro lê os ficheiros que as plataformas da escola já exportam — sem ligação direta e sem pedir credenciais — e devolve os seus dados quando precisar deles, num formato que abre sem o Lapispro.',
-        screenshot: {
-            src: '/images/landing/roster.webp',
-            alt: 'Lista de alunos importada no Lapispro, com número, nome e pseudónimo.',
-            width: 1600,
-            height: 1058,
-        },
+        screenshot: CAPTURES.turma,
         claim: 'Nenhum valor é sobrescrito em silêncio, e uma célula vazia nunca vira zero.',
         benefits: [
             {

@@ -6,6 +6,7 @@ use App\Services\Ai\Providers\AnthropicProvider;
 use App\Services\Ai\Providers\ChatCompletionsProvider;
 use App\Services\Ai\Providers\FakeAiTextProvider;
 use App\Services\Ai\Providers\GeminiProvider;
+use Closure;
 use Illuminate\Contracts\Foundation\Application;
 
 /**
@@ -95,6 +96,43 @@ class AiTextProviders
         // two calls in one request see the same engine — which is what lets a
         // test script a sequence of answers and have them arrive in order.
         return $this->app->make($driver);
+    }
+
+    /**
+     * Runs `$work` with another configuration in force, to try a model before
+     * adopting it, and puts the previous one back. The driver instances are
+     * singletons, so they are dropped on the way in and on the way out.
+     *
+     * @template T
+     *
+     * @param  array<string, mixed>  $overrides  config keys
+     * @param  Closure(): T  $work
+     * @return T
+     */
+    public function trying(array $overrides, Closure $work): mixed
+    {
+        $previous = [];
+
+        foreach (array_keys($overrides) as $key) {
+            $previous[$key] = config($key);
+        }
+
+        config($overrides);
+        $this->forgetDrivers();
+
+        try {
+            return $work();
+        } finally {
+            config($previous);
+            $this->forgetDrivers();
+        }
+    }
+
+    protected function forgetDrivers(): void
+    {
+        foreach ([GeminiProvider::class, AnthropicProvider::class, ChatCompletionsProvider::class] as $driver) {
+            $this->app->forgetInstance($driver);
+        }
     }
 
     /**

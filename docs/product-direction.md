@@ -1825,8 +1825,8 @@ atribuído a alunos.
 |---|---|---|
 | P2 | A medida guarda a observação que a motivou (âncora de leitura) | Primeiro bloco, em implementação |
 | P1 | Da análise de resultados à medida ou à estratégia, com a seleção de alunos pronta | Primeiro bloco, em implementação |
-| P3 | Comparação antes/depois no domínio visado, sem veredicto | Primeiro bloco, em implementação |
-| P5 | Apreciação fundamentada da eficácia, apoiada no que já se regista | Primeiro bloco, em implementação |
+| P3 | Comparação antes/depois no domínio visado, sem veredicto | Primeiro bloco, implementada na 0.288.0 (nas medidas com âncora); por publicar |
+| P5 | Apreciação fundamentada da eficácia, apoiada no que já se regista | Primeiro bloco, implementada na 0.288.0; por publicar |
 | P4 | Alunos com necessidades ou propósitos semelhantes para uma intervenção comum | Orientação para evolução posterior |
 | P6 | Autoavaliação ao lado do resultado, só para quem leciona a turma | Orientação para evolução posterior |
 | P7 | Síntese em três colunas: observado, interpretado, decidido | Orientação para evolução posterior |

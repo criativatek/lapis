@@ -34,18 +34,15 @@ const feature = computed(() => featureFor(props.slug));
             :title="feature.title"
             :title-accent="feature.titleAccent"
             :lead="feature.lead"
-            :image="feature.photo ?? feature.screenshot"
-            :image-kind="feature.photo ? 'photo' : 'screenshot'"
+            :image="feature.figure"
+            image-kind="screenshot"
             :authenticated="authenticated"
         />
 
         <ColorBand tone="blue" :title="feature.claim">
             <ScreenFrame
                 v-if="feature.screenshot"
-                :src="feature.screenshot.src"
-                :alt="feature.screenshot.alt"
-                :width="feature.screenshot.width"
-                :height="feature.screenshot.height"
+                v-bind="feature.screenshot"
                 eager
             />
         </ColorBand>

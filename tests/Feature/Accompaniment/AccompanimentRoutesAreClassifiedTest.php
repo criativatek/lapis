@@ -83,6 +83,9 @@ class AccompanimentRoutesAreClassifiedTest extends TestCase
         // «Desde o início desta medida» (§10.1): leitura. Os resultados só a quem leciona a turma (D6).
         'accompaniment.measures.since-start' => 'quem acompanha hoje o aluno — StudentMeasureAccess::mayRead (404 aos outros e às medidas da turma); sem lecionar a turma, só as sessões',
         'interventions.since-start' => 'quem leciona a turma da medida, observadores incluídos — SchoolClassPolicy::view; ancorada no aluno → 404',
+        'accompaniment.measures.review-context' => 'quem acompanha hoje o aluno — StudentMeasureAccess::mayRead (404 aos outros e às medidas da turma); exceções só a quem leciona a turma',
+        'interventions.review-context' => 'quem leciona a turma da medida — SchoolClassPolicy::view; ancorada no aluno → 404; do Diário só as sessões de quem vê',
+        'interventions.comparison' => 'quem leciona a turma da medida e lê resultados com a Análise — MeasureDomainComparison; sem leitura guardada → 404',
         'accompaniment.measures.reviews.store' => 'idem — StudentMeasureAccess::mayWrite',
         'accompaniment.measures.destroy' => 'idem — StudentMeasureAccess::mayWrite',
         'accompaniment.measures.continue' => 'quem acompanha hoje o aluno, numa medida aberta de um acompanhamento terminado — StudentMeasureAccess::mayContinue (404 aos outros)',

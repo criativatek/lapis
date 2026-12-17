@@ -296,6 +296,8 @@ class ValidateBackupPayload
 
             'assessment_adaptation_exceptions' => app(ValidateAdaptationExceptionRows::class)->validate($decoded, $rowIssues),
 
+            'intervention_reading_anchors' => app(ValidateReadingAnchorRows::class)->validate($decoded, $rowIssues),
+
             'class_notebook_entries' => $this->validClassNotebookEntryRows($decoded, $rowIssues),
         ];
 

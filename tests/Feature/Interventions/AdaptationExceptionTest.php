@@ -286,6 +286,8 @@ class AdaptationExceptionTest extends ClassAccessTestCase
             'Services/Import/Backup/ValidateBackupPayload.php',
             'Services/Interventions/AdaptationExceptions.php',
             'Services/Interventions/ElementAdaptations.php',
+            // E17, P5: ao lado da revisão da medida, só a quem lê os resultados da turma.
+            'Services/Interventions/MeasureReviewContext.php',
             'Services/Interventions/SinceMeasureStarted.php',
             // EE21: os dois documentos que levam o facto, do autor que leciona a turma.
             'Services/Reporting/Source/AccompanimentSynthesisSource.php',
