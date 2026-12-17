@@ -88,27 +88,20 @@ describe('the landing feature index', () => {
     });
 });
 
-describe('the public landing plan invitation', () => {
-    it('states the factual Base offer and links to plan comparison', () => {
+describe('the public landing account invitation', () => {
+    it('keeps the Base fact but removes the repeated plan invitation', () => {
         const wrapper = welcome();
-        const links = wrapper.findAll('a');
 
-        expect(wrapper.text()).toContain(
-            'O plano Base é gratuito no ano letivo 2026/27, sem cartão.',
-        );
-
-        const plansLink = links.find((link) =>
-            link.text().includes('Comparar planos'),
-        );
-
-        expect(plansLink?.attributes('href')).toBe('/planos');
+        expect(wrapper.text()).toContain('gratuito no ano letivo 2026/27');
+        expect(wrapper.text()).not.toContain('Comparar planos');
+        expect(wrapper.text()).not.toContain('sem cartão');
         expect(wrapper.text()).not.toContain('€');
         expect(wrapper.text()).not.toContain('Fundador');
     });
 });
 
 describe('the public landing resources', () => {
-    it('shows the three guides before the Base plan invitation', () => {
+    it('shows the three guides', () => {
         const wrapper = welcome();
         const text = wrapper.text();
 
@@ -116,9 +109,6 @@ describe('the public landing resources', () => {
         expect(wrapper.findAll('a[href^="/recursos/"]')).toHaveLength(3);
         expect(wrapper.find('a[href="/recursos"]').text()).toContain(
             'Ver todos os guias',
-        );
-        expect(text.indexOf('Recursos para professores')).toBeLessThan(
-            text.indexOf('O plano Base é gratuito'),
         );
     });
 });

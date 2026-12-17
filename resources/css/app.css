@@ -55,6 +55,7 @@
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
+    --color-brand-yellow: var(--brand-yellow);
 
     --color-chart-1: var(--chart-1);
     --color-chart-2: var(--chart-2);
@@ -116,6 +117,7 @@
  * Time anything that has to keep step with these off the perceptual number.
  */
 :root {
+    --brand-yellow: #f9b04e;
     /* perceptual 0.2s — snappy, no overshoot: opening, crossfades */
     --ease-snap: linear(
         0,
@@ -417,6 +419,7 @@
  *     próprio HSL e parte o commit que o quebrar.
  */
 .dark {
+    --brand-yellow: #f9b04e;
     --background: hsl(222 20% 8%);
     --foreground: hsl(214 25% 94%);
     --card: hsl(222 18% 11%);

@@ -53,9 +53,14 @@ export default defineConfig({
                 }),
                 // A voz humana do DESIGN.md — só saudação, horas do
                 // «Arrumado» e frase de fecho. Dose pequena por regra.
+                // Sem preload: só a usa o painel (saudação e pouco mais), e
+                // seis ficheiros pré-carregados em todas as páginas atrasavam a
+                // fonte do texto e o CSS no site público em rede móvel (0.296.0).
+                // O @font-face continua lá; descarrega-se quando é usada.
                 bunny('Newsreader', {
                     weights: [400, 500, 600],
                     styles: ['normal', 'italic'],
+                    preload: false,
                 }),
             ],
         }),

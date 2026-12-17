@@ -1695,9 +1695,14 @@ no CHANGELOG, a partir da 0.280.0.
 
 ### 10.1 Identidade pública — Decidido
 
-- O Lapispro apresenta-se como uma **plataforma de apoio ao trabalho docente**: uma
-  ferramenta de trabalho profissional, não uma campanha. «Avaliar. Compreender.
-  Agir.» é a assinatura, não o título.
+- O Lapispro apresenta-se como uma **plataforma de apoio ao trabalho dos
+  professores**: uma ferramenta de trabalho profissional, não uma campanha. O
+  site é institucional e informativo, não predominantemente comercial.
+- **Duas assinaturas complementares, nenhuma substitui a outra** (2026-12-17):
+  «A tecnologia apoia. O professor transforma.» é a assinatura institucional
+  (filosofia do Lapispro; na aplicação junto ao logótipo e no rodapé do site);
+  «Avaliar. Compreender. Agir.» traduz o ciclo de trabalho pedagógico (destaque
+  na página inicial e, quando pertinente, nas funcionalidades). Nenhuma é o título.
 - A página principal tem conteúdo público e indexável. Não se reduz a um formulário
   de autenticação, mas o **acesso à conta** e a **informação sobre o produto** são
   claramente distintos.
@@ -1753,6 +1758,27 @@ no CHANGELOG, a partir da 0.280.0.
 - Os endereços públicos já indexados preservam-se. Um redirecionamento permanente só
   se usa quando for indispensável.
 - As áreas privadas e os dados dos utilizadores ficam fora do índice.
+
+### 10.5 Porta de entrada e identidade visual (2026-12-17) — Decidido
+
+- A página inicial é **primeiro a porta de entrada** de quem já usa a aplicação e só
+  depois a apresentação institucional. A hierarquia é inequívoca, em computador e
+  telemóvel: 1) **Entrar na aplicação**; 2) **Conhecer as funcionalidades**;
+  3) **Criar conta**, discreta. No cabeçalho, «Entrar» é o botão principal. Não se
+  repetem apelos à criação de conta pelas secções; a página de planos é a exceção,
+  porque é onde a conta faz sentido.
+- Os destaques junto às ações são institucionais, sem promessas absolutas: «Plano Base
+  gratuito», «Privacidade desde a conceção», «Autonomia pedagógica do professor».
+- **Cor:** o azul é a cor institucional. O amarelo do logótipo (`#f9b04e`, a mesma
+  tonalidade do ficheiro original) usa-se pontualmente e só em elementos gráficos
+  (barras antes dos títulos de secção, sublinhados, ícones decorativos, separadores).
+  Nunca como cor de texto corrido nem em grandes superfícies: sobre branco não tem
+  contraste para texto.
+- Os logótipos não se alteram (símbolo, tipografia, cores, proporções), nem a
+  identidade visual da aplicação.
+- O tom procurado: institucional sem ser formal, profissional sem ser frio, acolhedor
+  sem ser informal, moderno sem excessos decorativos, centrado na autonomia
+  pedagógica do professor.
 
 ---
 

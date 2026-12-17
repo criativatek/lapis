@@ -25,6 +25,34 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.296.0] — 2026-12-17
+
+> **Site público: porta de entrada para quem já usa o Lapispro (E22, ajustes finais).** «Entrar» passa a ser a ação
+> principal. O site ganha o amarelo do logótipo em pequenos destaques e fica mais próximo, sem perder a sobriedade.
+
+### Alterado
+
+- **Acesso.** No cabeçalho, «Entrar» é o botão principal e «Criar conta» fica secundário. Na apresentação de cada
+  página, o botão principal é «Entrar na aplicação». Na página inicial, o segundo botão é «Conhecer as
+  funcionalidades», e por baixo aparece, discreto, «Ainda não tem conta? Criar conta gratuita». A página de planos
+  mantém a criação de conta como ação principal.
+- **Página inicial.** Novo título, «Plataforma de apoio ao trabalho dos professores», e um texto de abertura mais
+  curto. A apresentação ocupa menos altura e a imagem da aplicação é maior, por isso a secção seguinte já se vê sem
+  deslizar a página. Saíram os apelos repetidos à criação de conta e a faixa de planos.
+- **Destaques junto às ações.** «Plano Base gratuito», «Privacidade desde a conceção» e «Autonomia pedagógica do
+  professor».
+- **Cor.** O amarelo do logótipo aparece nos títulos de secção, no sublinhado do título principal, nos ícones dos
+  destaques, na navegação e no rodapé. Os logótipos não mudaram.
+- **Assinaturas.** «Avaliar. Compreender. Agir.» passa a abrir também a página de funcionalidades. Na aplicação, a
+  assinatura «A tecnologia apoia. O professor transforma.» junto ao logótipo lê-se melhor na barra lateral.
+- **Título e descrição para os motores de pesquisa** da página inicial revistos em conformidade, e nova imagem de
+  partilha.
+
+### Corrigido
+
+- **Desempenho em telemóvel.** O site deixa de pré-carregar a fonte serifada em todas as páginas; só a usa o painel.
+- **Acessibilidade.** Estrutura da lista de factos da página inicial e contraste dos números nas ilustrações.
+
 ## [0.290.0] — 2026-12-17
 
 > **Site público: a aplicação real em todas as páginas de funcionalidades (E22, fecho).** As páginas mostram ecrãs do
