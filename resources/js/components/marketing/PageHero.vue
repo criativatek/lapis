@@ -41,9 +41,9 @@ withDefaults(
         imageKind: 'photo',
         cta: 'Criar conta gratuita',
         chips: () => [
-            'Sem cartão',
-            'RGPD desde a arquitetura',
-            'O professor decide',
+            'Plano Base gratuito',
+            'Privacidade desde a conceção',
+            'Autonomia pedagógica do professor',
         ],
     },
 );
