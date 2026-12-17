@@ -180,6 +180,20 @@ describe('PrivacyNotice', () => {
         expect(classes).toEqual(expect.arrayContaining(['min-h-11', 'min-w-11', 'sm:min-h-0', 'sm:min-w-0']));
     });
 
+    it('announces the student self-assessment access version, linking the Policy and the Terms', () => {
+        const wrapper = mountWith({
+            should_see_privacy_notice: true,
+            privacy_notice_topic: 'self_assessment_access',
+            privacy_notice_self_assessment_access: true,
+        });
+        const text = wrapper.text().replace(/\s+/g, ' ');
+
+        expect(text).toContain('acesso temporário do aluno à sua autoavaliação');
+        expect(text).not.toContain('novos canais de contacto');
+        expect(wrapper.find('a[href="/privacidade"]').exists()).toBe(true);
+        expect(wrapper.find('a[href="/termos"]').exists()).toBe(true);
+    });
+
     it('announces the personal collaboration version with its own message and both documents', () => {
         const wrapper = mountWith({
             should_see_privacy_notice: true,

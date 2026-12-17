@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Concerns\UsesSignedSelfAssessmentLinks;
 use Tests\TestCase;
 
 /**
@@ -27,6 +28,7 @@ use Tests\TestCase;
 class FormerStudentSelfAssessmentTest extends TestCase
 {
     use RefreshDatabase;
+    use UsesSignedSelfAssessmentLinks;
 
     protected User $teacher;
 
@@ -115,15 +117,17 @@ class FormerStudentSelfAssessmentTest extends TestCase
     {
         $url = $this->signedUrl();
 
-        $this->post($url, ['answers' => []])->assertNotFound();
+        $this->submitThroughSignedLink($url, ['answers' => []])->assertNotFound();
         $this->assertSame(0, $this->selfAssessmentCount());
 
-        // Reading stays allowed.
-        $this->get($url)->assertOk();
+        // The student does not read either (0.285.0).
+        $this->get($url)->assertNotFound();
 
         $this->authorize();
 
-        $this->post($url, ['answers' => []])->assertRedirect();
+        // Authorized, the form opens again and what is sent is saved.
+        $this->openSignedLink($url)->assertOk();
+        $this->submitThroughSignedLink($url, ['answers' => []])->assertRedirect();
         $this->assertSame(1, $this->selfAssessmentCount());
     }
 
@@ -179,9 +183,7 @@ class FormerStudentSelfAssessmentTest extends TestCase
         $this->actingAs($this->teacher)->get("/classes/{$this->classUlid}/self-assessments/{$this->periodUlid}/links")
             ->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
-                ->where('rows', fn ($rows) => collect($rows)->every(
-                    fn ($row) => ! str_contains((string) $row['link'], $this->enrollmentUlid),
-                )));
+                ->where('rows', fn ($rows) => ! collect($rows)->contains('enrollment_ulid', $this->enrollmentUlid)));
     }
 
     #[Test]

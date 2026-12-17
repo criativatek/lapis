@@ -125,6 +125,8 @@ class EnrollmentHistory
         // mais poderia ser removido da turma, por causa de uma marcação e não
         // de uma avaliação.
         'subject_participations' => 'registos de frequência da disciplina',
+        // O código do cartão de autoavaliação: uma credencial, não é história.
+        'self_assessment_accesses' => 'cartões de autoavaliação',
     ];
 
     /**

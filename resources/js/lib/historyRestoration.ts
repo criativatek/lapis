@@ -22,6 +22,8 @@
 export const RESTORATION_WINDOW_MS = 4_000;
 
 let restoredAt: number | null = null;
+/** The document itself was loaded by «Atrás» or by reopening a tab; spent by `consumeRedraw`. */
+let restoredDocument = false;
 let started = false;
 const persistedListeners = new Set<() => void>();
 
@@ -49,6 +51,8 @@ export function startHistoryRestorationTracking(): void {
     }
 
     started = true;
+    const navigation = window.performance?.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined;
+    restoredDocument = navigation?.type === 'back_forward';
     window.addEventListener('popstate', mark);
     window.addEventListener('pageshow', onPageShow);
 }
@@ -64,6 +68,19 @@ export function consumeRestoration(windowMs: number = RESTORATION_WINDOW_MS): bo
     restoredAt = null;
 
     return recent;
+}
+
+/**
+ * A página que vai ser desenhada veio do browser e não do servidor? Cobre o
+ * «Atrás» dentro da aplicação e o documento reaberto pelo histórico (o Inertia
+ * redesenha-o a partir de `history.state`, ignorando a resposta). Gasta as duas
+ * marcas.
+ */
+export function consumeRedraw(): boolean {
+    const redrawn = consumeRestoration() || restoredDocument;
+    restoredDocument = false;
+
+    return redrawn;
 }
 
 /**
@@ -89,5 +106,6 @@ export function resetHistoryRestorationForTests(): void {
 
     started = false;
     restoredAt = null;
+    restoredDocument = false;
     persistedListeners.clear();
 }
