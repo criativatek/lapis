@@ -9,6 +9,8 @@ import Heading from '@/components/Heading.vue';
 import CurricularAdaptationBlock from '@/components/interventions/CurricularAdaptationBlock.vue';
 import MeasureGoals from '@/components/interventions/MeasureGoals.vue';
 import MeasureReferenceLine from '@/components/interventions/MeasureReferenceLine.vue';
+import ReadingAnchorBlock from '@/components/interventions/ReadingAnchorBlock.vue';
+import ReadingOrigin from '@/components/interventions/ReadingOrigin.vue';
 import SinceMeasureStarted from '@/components/interventions/SinceMeasureStarted.vue';
 import { Button } from '@/components/ui/button';
 import { useClassAccess } from '@/composables/useClassAccess';
@@ -22,6 +24,7 @@ import { boundaryNotice, frameworkForDate, reconcileAcrossVersions } from '@/lib
 import type { FrameworkVersion } from '@/lib/legalFrameworkVersions';
 import type { MeasureReference } from '@/lib/measureReferences';
 import { statusToneClasses } from '@/lib/statusTone';
+import type { ReadingAnchorKeys, ReadingAnchorView, ReadingSummary } from '@/lib/studentReading';
 import AccompanimentMeasuresGroup from './partials/AccompanimentMeasuresGroup.vue';
 import type { AccompanimentMeasureRow } from './partials/AccompanimentMeasuresGroup.vue';
 import BulkStatusActions from './partials/BulkStatusActions.vue';
@@ -81,6 +84,8 @@ type Intervention = {
     curricular_adaptation?: CurricularAdaptation | null;
     /** Os objetivos individuais que a medida serve, só os que quem vê já podia ler. */
     goals?: MeasureGoal[];
+    /** A leitura de resultados de que nasceu (E17), quando houve uma. */
+    reading_anchor?: ReadingAnchorView | null;
     review_on: string | null;
     needs_review: boolean;
     /** Recuperação / Consolidação / Melhoria. Null on a row recorded before this existed. */
@@ -282,6 +287,10 @@ const props = defineProps<{
         name: string | null;
         domain_relation: DomainRelation;
         domain_id: number | null;
+        /** Só ao chegar da Análise (E17): sem enquadramento, e com a leitura de que nasce. */
+        legal_framing?: LegalFraming;
+        reading_anchor?: ReadingAnchorKeys | null;
+        reading_summary?: ReadingSummary | null;
         suggestion?: {
             motive_label: string | null;
             strategy_label: string | null;
@@ -389,6 +398,17 @@ type FormData = {
 };
 
 const suggestion = props.prefill?.suggestion ?? null;
+
+/**
+ * A LEITURA DE QUE A ESTRATÉGIA NASCE (E17). Guardada aqui, e não lida das props, porque um filtro
+ * ou uma mudança de estado devolve a página sem `prefill` e o formulário a meio continua a ser o
+ * mesmo. `pendingReading` é a ligação que se grava (retirável); `fromReading` lembra que o
+ * formulário abriu sem enquadramento legal, mesmo depois de retirada a ligação.
+ */
+const pendingReading = ref(
+    props.prefill?.reading_anchor ? { keys: props.prefill.reading_anchor, summary: props.prefill.reading_summary ?? null } : null,
+);
+const fromReading = ref(props.prefill?.legal_framing === 'none');
 
 const form = useForm<FormData>({
     target_type: props.prefill?.target_type ?? 'student',
@@ -715,7 +735,7 @@ watch(
     () => form.intervention_types.length,
     (count) => {
         if (!editingUlid.value && count > 1) {
-            form.legal_framing = 'auto';
+            form.legal_framing = fromReading.value && form.legal_framing === 'none' ? 'none' : 'auto';
             form.confirm_suggested_framing = false;
             form.support_measures = [];
             form.support_measure_level = null;
@@ -825,7 +845,39 @@ function removeFraming(): void {
     manualAdaptationOpen.value = false;
 }
 
+/** Uma estratégia corrente não é uma medida formal: ao chegar de uma leitura, o enquadramento é nenhum. */
+function applyReadingFraming(): void {
+    if (fromReading.value) {
+        form.legal_framing = 'none';
+    }
+}
+
+/** Uma medida ou adaptação escolhida PELO NOME é uma escolha legal expressa do professor. */
+const picksLegalEntry = computed(() => form.intervention_types.some((value) => value.startsWith('measure:') || value.startsWith('adaptation:')));
+
+watch(picksLegalEntry, (picks) => {
+    if (!fromReading.value || editingUlid.value) {
+        return;
+    }
+
+    if (picks && form.legal_framing === 'none') {
+        form.legal_framing = null;
+    } else if (!picks && form.legal_framing === null) {
+        form.legal_framing = 'none';
+    }
+});
+
+/** Diz-se que não há enquadramento onde o formulário habitual mostraria o que o sistema sugere. */
+const showsNoFramingNotice = computed(
+    () =>
+        fromReading.value &&
+        !editingUlid.value &&
+        form.legal_framing === 'none' &&
+        (form.intervention_types.length > 1 || selectedMapping.value?.mode === 'direct' || selectedMapping.value?.mode === 'evaluation_only'),
+);
+
 resetAutomaticFraming();
+applyReadingFraming();
 // O enquadramento automático acima já é o ESTADO INICIAL do formulário (um tipo
 // com enquadramento legal nasce em «auto»), não uma edição do professor: sem
 // reancorar os valores por omissão, `isDirty` nascia verdadeiro e sair da página
@@ -943,6 +995,7 @@ function cancelEdit(): void {
     form.reset();
     form.clearErrors();
     resetAutomaticFraming();
+    applyReadingFraming();
     syncFrameworkBaseline();
 }
 
@@ -995,11 +1048,15 @@ function submit(): void {
             optional.goal_ulids = data.goal_ulids.filter((ulid) => shown.has(ulid));
         }
 
-        return payload;
+        // A leitura só viaja numa estratégia nova e enquanto o professor a mantiver.
+        return pendingReading.value && !editingUlid.value && !isAnchored.value
+            ? { ...payload, reading_anchor: pendingReading.value.keys }
+            : payload;
     });
 
     submittingFromThisPage.value = true;
 
+    const creating = !editingUlid.value;
     const options = {
         preserveScroll: true,
         onSuccess: () => {
@@ -1007,7 +1064,15 @@ function submit(): void {
             editingParticipantIds.value = [];
             editingFramingSource.value = null;
             form.reset();
+
+            // A leitura ficou na estratégia gravada (ou o servidor avisou que não): a seguinte começa limpa.
+            if (creating) {
+                pendingReading.value = null;
+                fromReading.value = false;
+            }
+
             resetAutomaticFraming();
+            applyReadingFraming();
             syncFrameworkBaseline();
         },
         onFinish: () => {
@@ -1435,6 +1500,8 @@ function clearFilters(): void {
         </p>
 
         <form v-if="mayCreate" class="space-y-3 rounded-lg border border-border p-4" @submit.prevent="submit">
+            <ReadingOrigin v-if="pendingReading && !editingUlid" :summary="pendingReading.summary" @remove="pendingReading = null" />
+
             <!-- ESCOLHER UM DE TRÊS É UM GRUPO DE RÁDIOS, não três botões.
                  Como botões, o escolhido distinguia-se apenas por um fundo
                  mais escuro: nada o dizia a um leitor de ecrã e nada o dizia
@@ -1890,7 +1957,11 @@ function clearFilters(): void {
                 </div>
             </div>
 
-            <p v-if="!editingUlid && form.intervention_types.length > 1" class="text-xs text-muted-foreground">
+            <div v-if="showsNoFramingNotice" class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground" data-testid="no-framing-notice">
+                <span>Estratégia sem enquadramento legal.</span>
+                <button type="button" class="inline-flex min-h-11 items-center text-primary hover:underline" @click="form.legal_framing = 'auto'">Aplicar o enquadramento sugerido</button>
+            </div>
+            <p v-else-if="!editingUlid && form.intervention_types.length > 1" class="text-xs text-muted-foreground">
                 O enquadramento automático será calculado separadamente para cada medida. Pode ajustá-lo depois em cada registo.
             </p>
             <div v-else-if="selectedMapping?.mode === 'direct'" class="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
@@ -2268,6 +2339,8 @@ function clearFilters(): void {
                         >Pedir colaboração</Link
                     >
                 </div>
+
+                <ReadingAnchorBlock v-if="intervention.reading_anchor" :anchor="intervention.reading_anchor" :names="enrollments" />
 
                 <MeasureCollaboration
                     v-if="props.measureCollaboration?.[intervention.ulid]"

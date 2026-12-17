@@ -118,7 +118,7 @@ class MergedStudentRestoreTest extends TestCase
     #[Test]
     public function the_format_version_did_not_change(): void
     {
-        $this->assertSame(52, BackupSchemaCompatibility::CURRENT, 'A unificação não muda o formato da cópia de segurança (a v52 é da M5).');
+        $this->assertSame(53, BackupSchemaCompatibility::CURRENT, 'A unificação não muda o formato da cópia de segurança (a v52 é da M5; a v53 são as âncoras de leitura).');
     }
 
     #[Test]
