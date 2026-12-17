@@ -189,4 +189,34 @@ class FreeTextGuardTest extends TestCase
             $this->assertNull($guard->firstSensitiveTerm($sentence), $sentence);
         }
     }
+
+    #[Test]
+    public function a_conceptual_reference_to_support_or_inclusive_education_is_not_refused(): void
+    {
+        $guard = $this->guard();
+
+        foreach ([
+            'Foram adotadas medidas de suporte à aprendizagem.',
+            'A escola promove a educação inclusiva e a diferenciação pedagógica.',
+            'Os apoios de suporte à aprendizagem e à inclusão estão previstos para toda a turma.',
+            'As medidas de suporte à aprendizagem são universais e dirigidas a todos os alunos.',
+        ] as $sentence) {
+            $this->assertNull($guard->firstSensitiveTerm($sentence), $sentence);
+        }
+    }
+
+    #[Test]
+    public function the_same_concept_tied_to_a_student_s_specific_measure_is_still_refused(): void
+    {
+        $guard = $this->guard();
+
+        foreach ([
+            'O aluno tem medidas seletivas e medidas adicionais de suporte à aprendizagem.',
+            'Beneficia de adaptação curricular significativa e de apoio psicopedagógico.',
+            'Tem programa educativo individual e relatório técnico-pedagógico.',
+            'Tem dislexia e usufrui de medidas de suporte à aprendizagem.',
+        ] as $sentence) {
+            $this->assertNotNull($guard->firstSensitiveTerm($sentence), $sentence);
+        }
+    }
 }

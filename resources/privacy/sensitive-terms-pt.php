@@ -90,7 +90,7 @@ return [
     // every catalogue item that `MeasureDisclosure` withholds are added from the catalogue itself; these are the
     // words around them that a teacher writes without quoting the designation.
     'psicopedagog*', 'adaptacao curricular*', 'adaptacoes curricular*', 'medida seletiva', 'medidas seletivas',
-    'medida adicional', 'medidas adicionais', 'medidas de suporte', 'suporte a aprendizagem e a inclusao',
+    'medida adicional', 'medidas adicionais',
     'percurso curricular diferenciado', 'percursos curriculares diferenciados', 'plano individual de transicao',
     'programa educativo individual', 'pei', 'rtp', 'relatorio tecnico pedagogico', 'equipa multidisciplinar',
     'emaei', 'tempo suplementar', 'sala a parte', 'produtos de apoio', 'lingua gestual', 'lgp', 'braille',
