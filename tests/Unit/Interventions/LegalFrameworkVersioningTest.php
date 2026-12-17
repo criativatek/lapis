@@ -130,7 +130,7 @@ class LegalFrameworkVersioningTest extends TestCase
         // original would cite a text that no longer exists in that form.
         $this->assertStringContainsString('116/2019', $framework->legalReference());
         $this->assertStringContainsString('62/2023', $framework->legalReference());
-        $this->assertSame('2018-07-07', $framework->validFrom()?->toDateString());
+        $this->assertSame('2018-07-11', $framework->validFrom()?->toDateString());
         // Decreto-Lei n.º 208/2026 produces effects on 2027-01-01.
         $this->assertSame('2026-12-31', $framework->validUntil()?->toDateString());
     }

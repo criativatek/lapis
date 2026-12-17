@@ -19,10 +19,19 @@ function props(overrides: Partial<Props> = {}): Props {
             legal_reference: 'DL 54/2018',
             wording: 'DL 54/2018, na redação do DL 62/2023',
             status: 'active',
-            valid_from: '2018-07-07',
+            valid_from: '2018-07-11',
             valid_until: '2026-12-31',
+            sources: [{ label: 'Texto consolidado', url: 'https://fonte.example/consolidado' }],
         },
-        upcomingFramework: { title: 'Decreto-Lei n.º 208/2026', wording: 'DL 54/2018, na redação do DL 208/2026', valid_from: '2027-01-01' },
+        upcomingFramework: {
+            title: 'Decreto-Lei n.º 208/2026',
+            wording: 'DL 54/2018, na redação do DL 208/2026',
+            valid_from: '2027-01-01',
+            sources: [
+                { label: 'Texto consolidado', url: 'https://fonte.example/consolidado' },
+                { label: 'Diploma de alteração', url: 'https://fonte.example/alteracao' },
+            ],
+        },
         levels: [
             {
                 value: 'universal',
@@ -89,7 +98,7 @@ describe('measures-reference/Index', () => {
     it('names the regime in force and the one that comes next', () => {
         const wrapper = mount(Index, { props: props() });
 
-        expect(wrapper.find('[data-testid="reference-framework"]').text()).toContain('desde 07/07/2018 até 31/12/2026');
+        expect(wrapper.find('[data-testid="reference-framework"]').text()).toContain('desde 11/07/2018 até 31/12/2026');
         expect(wrapper.find('[data-testid="reference-upcoming"]').text()).toContain('A partir de 01/01/2027');
     });
 
@@ -118,5 +127,13 @@ describe('measures-reference/Index', () => {
 
         expect(wrapper.text()).toContain('Ainda não há um referencial legal');
         expect(wrapper.find('#reference-search').exists()).toBe(false);
+    });
+    it('links the official legislation once each, opening in a new tab', () => {
+        const wrapper = mount(Index, { props: props() });
+        const links = wrapper.findAll('[data-testid="reference-sources"] a');
+
+        expect(links.map((link) => link.attributes('href'))).toEqual(['https://fonte.example/consolidado', 'https://fonte.example/alteracao']);
+        expect(links[0].attributes('target')).toBe('_blank');
+        expect(links[0].attributes('rel')).toContain('noopener');
     });
 });

@@ -67,6 +67,15 @@ final class PortugalInclusiveEducationFramework2027 extends PortugueseInclusiveE
         return __('DL 54/2018, na redação do DL 208/2026');
     }
 
+    /** The consolidated text and the amending decree (both checked on 2026-12-17). */
+    public function officialSources(): array
+    {
+        return [
+            ['label' => (string) __('Decreto-Lei n.º 54/2018 (texto consolidado, Diário da República)'), 'url' => 'https://diariodarepublica.pt/dr/legislacao-consolidada/decreto-lei/2018-115654476'],
+            ['label' => (string) __('Decreto-Lei n.º 208/2026, de 3 de novembro (Diário da República)'), 'url' => 'https://diariodarepublica.pt/dr/detalhe/decreto-lei/208-2026-1190370815'],
+        ];
+    }
+
     /** Article 8.º of Decreto-Lei n.º 208/2026: «produz efeitos a 1 de janeiro de 2027». */
     public function validFrom(): CarbonInterface
     {

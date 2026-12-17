@@ -133,8 +133,11 @@ class MeasuresReferenceTest extends TestCase
 
         $this->actAs($user, $user->personalOrganization())->get(self::URL)->assertOk()
             ->assertInertia(fn (AssertableInertia $page) => $page
+                ->where('legalFramework.valid_from', '2018-07-11')
                 ->where('legalFramework.valid_until', '2026-12-31')
-                ->where('upcomingFramework.valid_from', '2027-01-01'));
+                ->where('legalFramework.sources.0.url', 'https://diariodarepublica.pt/dr/legislacao-consolidada/decreto-lei/2018-115654476')
+                ->where('upcomingFramework.valid_from', '2027-01-01')
+                ->where('upcomingFramework.sources.1.url', 'https://diariodarepublica.pt/dr/detalhe/decreto-lei/208-2026-1190370815'));
     }
 
     #[Test]

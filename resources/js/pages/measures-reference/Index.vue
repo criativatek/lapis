@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
-import { BookOpenText, Info, Search, X } from '@lucide/vue';
+import { BookOpenText, ExternalLink, Info, Search, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -46,6 +46,9 @@ export type ReferenceAdaptation = {
     list_label: string | null;
 };
 
+/** Uma página oficial da lei (Diário da República). */
+export type OfficialSource = { label: string; url: string };
+
 export type Props = {
     legalFramework: {
         code: string;
@@ -55,13 +58,21 @@ export type Props = {
         status: string;
         valid_from: string | null;
         valid_until: string | null;
+        sources: OfficialSource[];
     } | null;
-    upcomingFramework: { title: string; wording: string; valid_from: string | null } | null;
+    upcomingFramework: { title: string; wording: string; valid_from: string | null; sources: OfficialSource[] } | null;
     levels: ReferenceLevel[];
     adaptations: ReferenceAdaptation[];
 };
 
 const props = defineProps<Props>();
+
+/** As páginas oficiais do referencial em vigor e, sem repetir, as do que se segue. */
+const officialSources = computed<OfficialSource[]>(() => {
+    const all = [...(props.legalFramework?.sources ?? []), ...(props.upcomingFramework?.sources ?? [])];
+
+    return all.filter((source, index) => all.findIndex((other) => other.url === source.url) === index);
+});
 
 const query = ref('');
 
@@ -160,6 +171,23 @@ const total = computed(
                 <p v-if="upcomingFramework" class="text-muted-foreground" data-testid="reference-upcoming">
                     A partir de {{ date(upcomingFramework.valid_from) }} aplica-se {{ upcomingFramework.title }} ({{ upcomingFramework.wording }}). Esta página passa a mostrá-lo nessa data; até lá mostra o que está em vigor.
                 </p>
+                <div v-if="officialSources.length > 0" data-testid="reference-sources">
+                    <p class="font-semibold">Legislação oficial:</p>
+                    <ul class="mt-1 space-y-1">
+                        <li v-for="source in officialSources" :key="source.url">
+                            <a
+                                :href="source.url"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="inline-flex min-h-11 items-center gap-1 text-primary underline underline-offset-2 hover:no-underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none sm:min-h-0"
+                            >
+                                {{ source.label }}
+                                <ExternalLink class="size-3.5 shrink-0" aria-hidden="true" />
+                                <span class="sr-only">(abre noutro separador)</span>
+                            </a>
+                        </li>
+                    </ul>
+                </div>
             </section>
 
             <div class="relative">

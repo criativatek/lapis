@@ -27,9 +27,9 @@ final class MeasureDescriptions
             SupportMeasureCode::ProSocialBehaviourPromotion => __('Promoção de comportamentos de cooperação, relação com os outros e participação.'),
             SupportMeasureCode::AcademicFocusSmallGroup => __('Trabalho em pequenos grupos, com foco em aprendizagens ou em comportamento.'),
             SupportMeasureCode::PsychopedagogicalTutoring => __('Tutoria preventiva e temporária, de natureza psicopedagógica ou de outro tipo.'),
-            SupportMeasureCode::DifferentiatedCurricularPaths => __('Percurso com organização curricular própria, para um grupo de alunos.'),
+            SupportMeasureCode::DifferentiatedCurricularPaths => __('Percurso com organização curricular própria.'),
             SupportMeasureCode::NonSignificantCurricularAdaptation => __('Alterações ao currículo que não comprometem as aprendizagens previstas nos documentos curriculares.'),
-            SupportMeasureCode::PsychopedagogicalSupport => __('Apoio de natureza psicopedagógica, dado por técnico ou docente com essa formação.'),
+            SupportMeasureCode::PsychopedagogicalSupport => __('Apoio de natureza psicopedagógica.'),
             SupportMeasureCode::AnticipationLearningReinforcement => __('Trabalhar antes ou reforçar depois as aprendizagens da aula.'),
             SupportMeasureCode::TutorialSupport => __('Acompanhamento por um professor tutor.'),
             SupportMeasureCode::FlexibleAttendanceRegime => __('Assiduidade gerida de forma flexível e temporária, em percursos curriculares diferenciados.'),
@@ -38,7 +38,7 @@ final class MeasureDescriptions
             SupportMeasureCode::IndividualTransitionPlan => __('Plano de preparação da transição para a vida pós-escolar.'),
             SupportMeasureCode::StructuredTeachingMethodologies => __('Ensino estruturado: organização previsível do espaço, do tempo e das tarefas.'),
             SupportMeasureCode::PersonalSocialAutonomySkills => __('Desenvolvimento da autonomia pessoal e social.'),
-            SupportMeasureCode::AdditionalDifferentiatedCurricularPaths => __('Percurso curricular diferenciado, como medida adicional.'),
+            SupportMeasureCode::AdditionalDifferentiatedCurricularPaths => __('Percurso orientado para o enriquecimento e o aprofundamento das aprendizagens, que pode flexibilizar a progressão, mediante aprovação ministerial.'),
         };
     }
 

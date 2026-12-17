@@ -19,9 +19,10 @@ use Carbon\CarbonInterface;
  * ## The boundaries, decided and consistent across the domain
  *
  * **`from` is INCLUSIVE.** A diploma that enters into force on a date is in
- * force ON that date. Decreto-Lei n.º 54/2018 was published on 6 July 2018 and
- * entered into force the day after, so its start is 2018-07-07 and an
- * intervention dated 2018-07-07 is covered by it.
+ * force ON that date. Decreto-Lei n.º 54/2018 was published on 6 July 2018 and,
+ * fixing no date of its own, entered into force on the fifth day after
+ * (Lei n.º 74/98), so its start is 2018-07-11 and an intervention dated
+ * 2018-07-11 is covered by it.
  *
  * **`until` is INCLUSIVE.** It names the LAST day the version was in force,
  * not the first day it was not. An exclusive bound reads as a date on which

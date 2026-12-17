@@ -68,11 +68,13 @@ class MeasuresReferenceController extends Controller
                 'status' => $framework->status()->value,
                 'valid_from' => $framework->validFrom()?->toDateString(),
                 'valid_until' => $framework->validUntil()?->toDateString(),
+                'sources' => $framework->officialSources(),
             ],
             'upcomingFramework' => $upcoming === null ? null : [
                 'title' => $upcoming->title(),
                 'wording' => $upcoming->wording(),
                 'valid_from' => $upcoming->validFrom()?->toDateString(),
+                'sources' => $upcoming->officialSources(),
             ],
             'levels' => $framework->supportMeasureLevels(),
             'adaptations' => array_map(

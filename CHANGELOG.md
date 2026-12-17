@@ -40,6 +40,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   medidas. Está ao alcance de quem tem as Estratégias e Medidas, Plano Base incluído.
 - Acesso rápido na «Visão geral» de Educação Especial e Inclusão e no topo das «Estratégias e Medidas», onde o
   encontra quem não tem a área de Educação Especial e Inclusão.
+- Ligações à legislação oficial no Diário da República: o texto consolidado do Decreto-Lei n.º 54/2018 e, para a
+  redação de 2027, o Decreto-Lei n.º 208/2026.
+
+### Corrigido
+
+- Conferência do catálogo com o texto oficial (as duas redações): artigos, números, alíneas e designações conferem.
+  A entrada em vigor do Decreto-Lei n.º 54/2018 passa a 11 de julho de 2018 (o diploma não fixa data; vale o quinto
+  dia após a publicação, como regista o Diário da República), em vez de 7 de julho.
+- Três descrições aproximadas à lei: «Percursos curriculares diferenciados» e «Apoio psicopedagógico» deixam de
+  acrescentar o que a lei não diz; a dos percursos curriculares diferenciados como medida adicional (redação de 2027)
+  passa a dizer que se orientam para o enriquecimento e o aprofundamento das aprendizagens.
 
 ## [0.291.0] — 2026-12-17
 
