@@ -151,6 +151,10 @@ class ClassWriteAccessMatrixTest extends ClassAccessTestCase
             'self-assessments.renew' => [[$class], [], self::ARCHIVED],
             'self-assessments.questions.update' => [[$class], ['prompts' => []], self::ARCHIVED],
             'self-assessments.store' => [[$class, $period->ulid, $e1], [], self::ARCHIVED],
+            'self-assessments.cards.issue' => [[$class, $period->ulid], [], self::ARCHIVED],
+            'self-assessments.cards.reissue' => [[$class, $period->ulid, $e1], [], self::ARCHIVED],
+            'self-assessments.cards.revoke' => [[$class, $period->ulid, $e1], [], self::ARCHIVED],
+            'self-assessments.cards.reopen' => [[$class, $period->ulid, $e1], [], self::ARCHIVED],
             // Medidas, registos
             'interventions.store' => [[$class], $this->interventionPayload(), self::ARCHIVED],
             'interventions.bulk-status' => [[$class], ['status' => 'in_progress'], self::ARCHIVED],
@@ -213,6 +217,7 @@ Ana;1
             'classifications.propose', 'classifications.publish', 'classifications.decide',
             'evaluation-sheets.domain-decision', 'results.final-domain-decision',
             'self-assessments.renew', 'self-assessments.questions.update', 'self-assessments.store',
+            'self-assessments.cards.issue', 'self-assessments.cards.reissue', 'self-assessments.cards.revoke', 'self-assessments.cards.reopen',
             'interventions.store', 'interventions.bulk-status',
             'records.store', 'records.incident.rewrite', 'records.homework-batch.update', 'records.homework-batch.destroy',
             'interventions.update', 'interventions.status.update', 'interventions.reviews.store', 'interventions.destroy',

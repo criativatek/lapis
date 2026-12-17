@@ -170,6 +170,13 @@ return [
         // PESQUISA E A PREFERÊNCIA NÃO EXISTEM — não há outra chave. Vale no próprio dia, sem anúncio prévio.
         'colleague_search_effective_from' => env('LAPIS_LEGAL_COLLEAGUE_SEARCH_DATE'),
 
+        // A VERSÃO QUE DESCREVE O ACESSO DO ALUNO À AUTOAVALIAÇÃO (0.285.0): os Termos, a Política e o Acordo passam a
+        // dizer que um aluno, sem conta, pode preencher a sua autoavaliação com um código ou uma ligação, numa sessão
+        // temporária, e que dados isso trata. Escrita aqui, com a data de publicação, porque a funcionalidade entra
+        // com o próprio código: publicar não pede nada ao `.env`. Vale no próprio dia, sem anúncio prévio
+        // (PrivacyVersion).
+        'self_assessment_access_effective_from' => env('LAPIS_LEGAL_SELF_ASSESSMENT_ACCESS_DATE', '2026-12-17'),
+
     ],
 
     /*

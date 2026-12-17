@@ -125,7 +125,7 @@ describe('accompaniment/Create', () => {
 
         await wrapper.find('#class-picker').setValue('c-1');
 
-        expect(mocks.get).toHaveBeenCalledWith('/acompanhamento/novo', { turma: 'c-1' }, expect.objectContaining({ only: ['students', 'selectedClass', 'code'] }));
+        expect(mocks.get).toHaveBeenCalledWith('/acompanhamento/novo', { turma: 'c-1' }, expect.objectContaining({ only: ['students', 'selectedClass', 'code', 'defaultDates'] }));
     });
 
     it('in an institution offers the professional and the exact pseudonym, never new students or texts', () => {
@@ -201,6 +201,42 @@ describe('accompaniment/Create', () => {
         expect(link.text()).toContain('Acrescentar a responsabilidade ao acompanhamento existente');
         expect(link.attributes('href')).toBe('/acompanhamento/01JEXISTINGACCOMPANIMENT00/condicoes');
         expect(link.classes()).toContain('min-h-11');
+    });
+
+    it('proposes the first and last day of the academic year, editable, with a way to clear the end', async () => {
+        const wrapper = mount(Create, { props: props({ defaultDates: { starts_on: '2026-09-14', ends_on: '2027-06-30', label: '2026/2027' } }) });
+        const form = mocks.forms[0];
+
+        expect(form.starts_on).toBe('2026-09-14');
+        expect(form.ends_on).toBe('2027-06-30');
+        expect(wrapper.text()).toContain('calendário do ano letivo 2026/2027');
+
+        const clear = wrapper.findAll('button').find((button) => button.text() === 'Limpar');
+        await clear!.trigger('click');
+
+        expect(form.ends_on).toBe('');
+        expect(wrapper.findAll('button').some((button) => button.text() === 'Limpar')).toBe(false);
+    });
+
+    it('without an academic year keeps today as the start and no end', () => {
+        mount(Create, { props: props({ defaultDates: null }) });
+
+        expect(mocks.forms[0].starts_on).toBe('2026-10-15');
+        expect(mocks.forms[0].ends_on).toBe('');
+    });
+
+    it('follows the year of a newly chosen class only while the teacher has not changed the dates', async () => {
+        const wrapper = mount(Create, { props: props({ defaultDates: { starts_on: '2026-09-14', ends_on: '2027-06-30', label: '2026/2027' } }) });
+        const form = mocks.forms[0];
+
+        await wrapper.setProps({ defaultDates: { starts_on: '2025-09-15', ends_on: '2026-06-30', label: '2025/2026' } });
+        expect(form.starts_on).toBe('2025-09-15');
+        expect(form.ends_on).toBe('2026-06-30');
+
+        form.starts_on = '2025-10-01';
+        await wrapper.setProps({ defaultDates: { starts_on: '2026-09-14', ends_on: '2027-06-30', label: '2026/2027' } });
+        expect(form.starts_on).toBe('2025-10-01');
+        expect(form.ends_on).toBe('2026-06-30');
     });
 
     it('submits to the one creation route', async () => {

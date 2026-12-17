@@ -39,6 +39,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Concerns\UsesSignedSelfAssessmentLinks;
 use Tests\TestCase;
 
 /**
@@ -57,6 +58,7 @@ use Tests\TestCase;
 class SelfAssessmentEarlierAndPreviousCriteriaTest extends TestCase
 {
     use RefreshDatabase;
+    use UsesSignedSelfAssessmentLinks;
 
     private const OLD_CRITERIA = 'Avaliação final · versão 1 · Escala 1 a 5';
 
@@ -701,18 +703,23 @@ class SelfAssessmentEarlierAndPreviousCriteriaTest extends TestCase
         $link = $this->signedUrl();
 
         /** @var array<string, mixed> $first */
-        $first = $this->get($link)->assertOk()->viewData('page')['props'];
+        $first = $this->openSignedLink($link)->assertOk()->viewData('page')['props'];
         $this->assertSame('current', $first['criteriaState']);
         $this->assertSame('current', $this->formPage()['criteriaState']);
 
+        // A classmate answers, so that the template stays when the class moves on.
         $global = $this->question($first, 'role', 'global');
-        $this->post($link, ['template' => $first['template'], 'answers' => [$global['id'] => $global['levels'][3]['id']]])->assertSessionHasNoErrors();
+        $classmate = $this->inTenant(fn (): string => (string) $this->class->enrollments()->orderBy('class_number')->skip(1)->firstOrFail()->ulid);
+        $this->actingAs($this->teacher)
+            ->post(str_replace($this->enrollmentUlid, $classmate, $this->formUrl()), ['template' => $first['template'], 'answers' => [$global['id'] => $global['levels'][3]['id']]])
+            ->assertSessionHasNoErrors();
+        auth()->logout();
 
         // The class moves on and nobody restarts: the form keeps the criteria it began with.
         $this->migrate($this->activateVersion('Percentagem (0 a 100)'));
 
         /** @var array<string, mixed> $second */
-        $second = $this->get($link)->assertOk()->viewData('page')['props'];
+        $second = $this->openSignedLink($link)->assertOk()->viewData('page')['props'];
         $this->assertSame('previous', $second['criteriaState']);
         $this->assertSame('Escala 1 a 5', $second['criteria']['scale']);
         $this->assertSame('previous', $this->formPage()['criteriaState']);
@@ -720,7 +727,7 @@ class SelfAssessmentEarlierAndPreviousCriteriaTest extends TestCase
         // Started anew: the criteria are the class's again.
         $this->renew();
         /** @var array<string, mixed> $third */
-        $third = $this->get($link)->assertOk()->viewData('page')['props'];
+        $third = $this->openSignedLink($link)->assertOk()->viewData('page')['props'];
         $this->assertSame('current', $third['criteriaState']);
         $this->assertSame('Percentagem (0 a 100)', $third['criteria']['scale']);
     }
@@ -739,7 +746,7 @@ class SelfAssessmentEarlierAndPreviousCriteriaTest extends TestCase
         $message = 'A autoavaliação está temporariamente só de leitura. As respostas guardadas continuam visíveis, mas por agora não é possível guardar alterações.';
 
         $this->save($payload)->assertSessionHasErrors(['answers' => $message]);
-        $this->post($this->signedUrl(), $payload)->assertSessionHasErrors(['answers' => $message]);
+        $this->submitThroughSignedLink($this->signedUrl(), $payload)->assertSessionHasErrors(['answers' => $message]);
 
         $this->assertSame(0, $this->inTenant(fn () => SelfAssessment::count()));
         $this->assertSame(0, $this->inTenant(fn () => SelfAssessmentResponse::count()));

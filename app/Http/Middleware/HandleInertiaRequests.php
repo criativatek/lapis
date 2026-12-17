@@ -172,6 +172,10 @@ class HandleInertiaRequests extends Middleware
                 ...($user === null || ! PrivacyVersion::pendingColleagueSearchNotice($user->privacy_notice_dismissed_at)
                     ? []
                     : ['privacy_notice_colleague_search' => true]),
+                // A versão que descreve o acesso do aluno à autoavaliação, ainda por ler: o mesmo.
+                ...($user === null || ! PrivacyVersion::pendingSelfAssessmentAccessNotice($user->privacy_notice_dismissed_at)
+                    ? []
+                    : ['privacy_notice_self_assessment_access' => true]),
                 'organization' => $hasOrganization ? [
                     'ulid' => $currentOrganization->get()->ulid,
                     'name' => $currentOrganization->get()->name,

@@ -397,6 +397,9 @@ plataforma — esta fatia também nunca escreve:
   turma na organização, não dado pedagógico do professor. Não são exportados nem
   importados, e não mudaram a versão do esquema; as alocações dos elementos
   (`item_domain_allocations`) viajam já no estado em que ficaram.
+- Os códigos dos cartões de autoavaliação (`self_assessment_accesses`, 0.285.0): são
+  credenciais, não dados pedagógicos. Não são exportados nem importados, e não mudaram
+  a versão do esquema; depois de um restauro geram-se cartões novos.
 - `ReportSection`, `ReportTemplate`, `ReportLibraryEntry`
 - O histórico da responsabilidade pelas turmas (`class_teaching_periods`,
   [domain-model.md §2.2](domain-model.md)) — é registo da organização, não dado

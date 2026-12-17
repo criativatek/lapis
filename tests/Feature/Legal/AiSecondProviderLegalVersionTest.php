@@ -31,6 +31,8 @@ class AiSecondProviderLegalVersionTest extends TestCase
         parent::setUp();
         $this->travelTo(CarbonImmutable::parse('2026-12-22 10:00:00', (string) config('app.timezone')));
         config(['lapis.legal.ai_provider_effective_from' => self::PROVIDER_PUBLISHED_ON]);
+        // A versão do acesso do aluno à autoavaliação tem a sua própria data (em vigor por omissão): estes testes são de outras.
+        config(['lapis.legal.self_assessment_access_effective_from' => null]);
     }
 
     private function publish(): void
@@ -142,6 +144,10 @@ class AiSecondProviderLegalVersionTest extends TestCase
         ] as $statement) {
             $this->assertStringContainsString($statement, $list);
         }
+
+        $this->assertStringContainsString('a única localização de armazenamento que a Anthropic disponibiliza é a dos Estados Unidos da América', $list);
+        $this->assertStringNotContainsString('ficam armazenados', $list);
+        $this->assertStringNotContainsString('retenção zero', mb_strtolower($list));
     }
 
     #[Test]
