@@ -679,8 +679,8 @@ por `AssessmentAdaptations`:
   adaptação desse aluno em vigor nessa data; lê-a quem lê os resultados do elemento. **A falta de
   registo não quer dizer que a adaptação foi aplicada**: não há valor para isso, nem confirmação,
   pendência, contagem ou aviso, e nenhum texto o sugere. Mostra-se no elemento, no marcador da
-  grelha e, junto ao resultado, em «Desde o início desta medida»; quem acompanha sem lecionar a
-  turma não a lê. Não se regista por aluno numa adaptação da turma inteira.
+  grelha e, junto ao resultado, em «Desde o início desta medida» e ao lado de uma revisão da
+  medida (0.288.0); quem acompanha sem lecionar a turma não a lê. Não se regista por aluno numa adaptação da turma inteira.
   *Fim de vida:* se a medida deixa de estar em vigor, a exceção continua a ler-se e a poder
   retirar-se; com a medida ou o elemento eliminados (eliminação lógica) deixa de se ler e volta com
   eles; uma turma com alunos não se elimina; retirar um aluno da turma pede confirmação antes de as
@@ -724,6 +724,78 @@ de adaptações, pela Evolução do aluno, pelo Mapa de Medidas e pela síntese 
 acompanhamento; a **concretização para o aluno** (estratégia, adaptações em aula,
 contexto, descrição) mostra-se sempre à parte. Relatórios finalizados não mudam
 (o documento está congelado).
+
+#### Âncora de leitura (E17, P2; 0.287.0)
+
+Uma medida pode nascer de uma **leitura de resultados** (a página «Análise da avaliação») e, se nasce, guarda
+a observação que a fundamentou. Nada disto é obrigatório: criar uma medida continua a funcionar exatamente como
+sempre, e uma medida sem âncora é uma medida completa.
+
+- **`intervention_reading_anchors`**: no máximo uma por medida da turma (`intervention_id` único). Guarda
+  `source_kind`, `assessment_moment_id` (só em `moment`), `domain_id` (nulo = o resultado global), `criterion`,
+  `read_on` (a data em que se leu), `basis` (assinatura mínima do ponto lido, só em `live`) e `student_values`
+  (cifrado, só em `live`). **Sem texto livre e sem coluna de resultado, causa ou eficácia.**
+- **Duas origens.** `moment`: o ponto lido é um momento histórico consolidado (§10.8). A âncora aponta para o
+  momento e **não copia valor nenhum** — o conteúdo congelado do momento é imutável e já é a evidência.
+  `live`: o ponto é um período lido com os dados de hoje, que nada congela; a âncora guarda, cifrados, só os
+  valores dos alunos da medida (`enrollment_ulid`, `value`, `band_code`, `band_label`; sem dados = nulo, nunca
+  zero), com a assinatura do ponto (versão do perfil, escala, pesos dos domínios, denominador). Um momento
+  guardado que ainda não tem cabeçalho de consolidação (anterior à consolidação) não serve de origem: a medida
+  nasce sem âncora, e o aviso di-lo.
+- **Imutável.** Nasce com a medida e nunca se reescreve: alterar depois uma pontuação, uma classificação ou a
+  decisão do professor não muda o que ficou registado — o momento consolidado não se move (retificá-lo cria uma
+  versão nova, e a âncora continua ligada à versão que se leu) e os valores ao vivo são os de então. O modelo
+  recusa qualquer `update`.
+- **Construída no servidor.** O pedido de criação traz só três chaves — `reading_anchor` {`leitura`: a chave do
+  ponto temporal (`period:<ulid>` ou `moment:<ulid>`, como na Análise), `criterio`, `dominio`: o ulid do domínio
+  ou nada} — e `BuildReadingAnchor` **relê** a leitura com os mesmos serviços da página
+  (`BuildAssessmentTimeline`, `ClassDomainStudentReading`). Nunca aceita valores, bandas nem nomes do cliente.
+  Exige que quem cria possa ver a turma e que a organização tenha `advanced_analytics`; os alunos são os da
+  própria medida (a turma inteira numa medida da turma). Dentro da mesma transação da medida. Se a leitura já não
+  se reproduz (o momento mudou, o domínio saiu, o critério deixou de se aplicar à escala, sem Análise no plano),
+  **a medida cria-se sem âncora e a resposta di-lo** (aviso); nunca falha por causa dela.
+- **Critérios que respeitam a escala** (`ReadingAnchorCriterion`): «abaixo do nível positivo», «abaixo do nível
+  positivo em momentos seguidos» (a leitura persistente de `TrajectoryReading`, sobre a série até ao ponto lido),
+  «no nível positivo ou acima» (consolidação, aprofundamento) e «escolha livre». Os três primeiros dependem de a
+  escala **do momento lido** desenhar a linha entre positivo e negativo: sem ela só a escolha livre se aplica e
+  diz-se porquê — nunca se empresta a linha da escala de hoje. O critério descreve **como a lista foi pedida**,
+  não rotula os alunos nem diz porque estão onde estão, e o professor pode alterar a lista antes de gravar.
+- **Da análise à estratégia ou à medida** (`ClassDomainStudentReading`; `studentReading` no payload da Análise,
+  `?dominio_leitura=<ulid do domínio>`): para um ponto e um domínio, os alunos um a um (valor, banda,
+  «abaixo do nível positivo», «sem dados») e a elegibilidade de cada critério, derivados dos **mesmos dados** de
+  `BuildClassStrengths` e `BuildClassTrends` (há teste de paridade). O denominador é sempre dito; um aluno sem
+  valor aparece como «sem dados», nunca como zero. O formulário de «Estratégias e Medidas» abre pré-preenchido por
+  `?alunos[]=<ulid da inscrição>&leitura=&criterio=&dominio_leitura=` (uma medida de grupo, ou de um aluno):
+  **uma estratégia pedagógica corrente não é uma medida formal**, por isso o pré-preenchimento pede
+  `legal_framing = none` — sem enquadramento legal e sem medidas de suporte —, e o professor pode escolher outro
+  caminho antes de gravar. Uma medida ou adaptação escolhida pelo nome é uma escolha expressa e mantém o
+  enquadramento habitual. Quem já saiu da turma aparece na lista (`in_class` falso) e não se pode selecionar; o
+  aviso «Nasce desta leitura» lê `prefill.reading_summary`, que é só apresentação e não volta no pedido.
+- **Quem lê.** Qualquer professor da turma que abra a medida vê a origem, a data, o domínio e o critério. Os
+  **valores** (do momento congelado ou guardados na âncora) só os recebe quem lê os resultados — a regra de
+  «Desde o início desta medida» (`canRead('instruments')` e lecionar a turma) — e **apenas os dos alunos que a
+  medida alcança hoje** (`MeasuresReachingEnrollment`). O aviso, em texto estático: «Registo do que se viu
+  quando a estratégia foi decidida. Não é uma medida de eficácia.»
+- **O que não é.** Não mede a eficácia da medida, não estabelece causalidade, não infere aprendizagens
+  específicas de um domínio a partir de um resultado genérico e não depende de IA. Não altera planos, módulos
+  nem permissões. Nunca aparece em documentos da turma, pauta, pacote de reunião, pesquisa, emails, títulos nem
+  contexto de IA.
+- **Antes e depois** (P3, 0.288.0; `MeasureDomainComparison`, `interventions.comparison`, pedida ao abrir): só
+  numa medida com âncora. No domínio dela (ou no resultado global), os elementos que contam para os resultados
+  (`InstrumentEligibility`) anteriores a `started_on` e os desse dia em diante, até hoje; o valor de cada aluno da
+  medida em cada lado é o do motor de sempre (`ClassResultsCalculator::forElements`, com as regras do perfil em
+  vigor) e a variação é `BuildResultsProgression::movement()`. **Nada se guarda.** Sem valor é «sem dados», nunca
+  zero. Não há subida nem descida quando os pesos ou a escala de hoje não são, demonstravelmente, os da leitura
+  guardada (`TimelineComparability`) ou, no resultado global, quando os domínios com valor diferem entre os dois
+  lados; diz-se ainda se o grupo mudou (só numa âncora `live`). Exige lecionar a turma, `canRead('instruments')` e
+  `advanced_analytics`. Não é uma medida de eficácia.
+- **Ao lado de uma revisão** (P5, 0.288.0; `MeasureReviewContext`): o antes e depois, a implementação e a adequação
+  já registadas, a frequência e o indicador, as exceções da medida (só a quem lê resultados) e as sessões do Diário
+  ligadas — numa medida da turma só as de quem vê; numa do acompanhamento, as que já lê. Só mostra: não
+  pré-preenche nem torna obrigatório nenhum campo da revisão.
+- **Auditoria, portabilidade e fim de vida.** A criação regista só ids, critério e contagem
+  (`InterventionAuditProperties::readingAnchor`). Viaja na exportação pessoal (esquema v53) e restaura-se só por
+  inserção. Detalhe em [data-lifecycle.md](data-lifecycle.md) e [backup-schema.md](backup-schema.md).
 
 ### 10.2 Registos pedagógicos e acompanhamento
 
@@ -1258,7 +1330,7 @@ Tabela `accompaniments`:
 | `organization_id`, `student_id`, `user_id` | O profissional é membro da organização; `restrict` em todas as chaves — nada se apaga levando a história atrás. |
 | `responsibility` | `AccompanimentResponsibility`: o código fica guardado, a designação é texto de apresentação traduzível. **Legado** desde as responsabilidades múltiplas (ver abaixo): guarda a responsabilidade **principal** — a primeira da lista —, escrita em paralelo; nenhuma leitura decide por ela. A retirar numa versão futura. |
 | `starts_on`, `ends_on` | Vigência. `CHECK (ends_on >= starts_on)` em MySQL; o serviço valida em qualquer motor. |
-| `purpose`, `shared_note` | **Cifrados** (`encrypted`). A finalidade da intervenção só a lê quem acompanha; a informação partilhada é o que quem acompanha escolheu mostrar aos professores das turmas do aluno. A interface avisa para descrever funcionamento, necessidades e estratégias, e **não** escrever diagnósticos nem dados de saúde (D9). |
+| `purpose`, `shared_note` | **Cifrados** (`encrypted`). A finalidade da intervenção só a lê quem acompanha; `shared_note` é o campo **«O que fazer na aula com este aluno»** (0.289.0; antes «Informação partilhada»; a coluna e a chave do backup mantêm o nome), o único texto livre do acompanhamento escrito para os professores das turmas do aluno: indicações só pedagógicas, que não repetem o perfil pedagógico, as medidas nem os objetivos partilhados. A interface pede para **não** escrever diagnósticos nem informação clínica (D9). Não há segundo campo com o mesmo público. |
 | `assigned_by` | Quem atribuiu (o próprio numa conta pessoal; o responsável numa instituição). |
 | `ended_by`, `ended_at` | Terminar nunca apaga: preenche-se o fim e fecha-se `ends_on`. |
 
@@ -3107,7 +3179,7 @@ Regras por entidade:
 |---|---|
 | **Da organização**, visíveis a todos os membros | Anos letivos, períodos, feriados, disciplinas, domínios, escalas, perfis de avaliação, identidade da escola. |
 | **Da turma**, visíveis a quem a leciona; só o titular e os coprofessores os alteram (§12.1) | Inscrições, elementos e pontuações, classificações, aulas, sumários, assiduidade, registos pedagógicos, medidas, caracterização, relatórios da turma. A causa de uma aula não realizada também é da turma. |
-| **Do acompanhamento** | A finalidade da intervenção (`accompaniments.purpose`): só quem acompanha, enquanto o acompanhamento está em vigor. A informação partilhada (`shared_note`): quem acompanha escreve; lêem-na os professores das turmas do aluno, os observadores e quem acompanha o aluno hoje. A atribuição (quem, responsabilidade, datas): quem a gere. |
+| **Do acompanhamento** | A finalidade da intervenção (`accompaniments.purpose`): só quem acompanha, enquanto o acompanhamento está em vigor. «O que fazer na aula com este aluno» (`shared_note`): quem acompanha escreve; lêem-na os professores das turmas do aluno, os observadores e quem acompanha o aluno hoje. A atribuição (quem, responsabilidade, datas): quem a gere. |
 | **Do apoio (sessão com alunos)** | Uma sessão com participantes é **história do acompanhamento** (§10.12): o autor lê-a e escreve-a; quem acompanha o aluno lê a fatia dele; o professor da turma lê só o que o autor marcou partilhar. Numa instituição sobrevive à saída do autor; numa conta pessoal elimina-se o texto com o encerramento. |
 | **Só do autor** | Caderno da turma (`author_id`), lembretes pessoais das aulas (`lesson_reminders.user_id`, §10.6), outras atividades e as suas sessões **sem alunos** (`user_id`), sequências de aulas (`user_id`), acontecimentos do calendário (`user_id`), modelos de relatório pessoais, e a especificação da greve e o motivo de uma ausência (só os lê quem os registou). |
 

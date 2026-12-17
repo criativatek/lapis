@@ -200,7 +200,7 @@ function date(value: string): string {
                         <p v-else class="text-muted-foreground">Sem texto.</p>
                     </div>
                     <div>
-                        <p class="text-xs font-medium text-muted-foreground">Informação partilhada com os professores das turmas do aluno</p>
+                        <p class="text-xs font-medium text-muted-foreground">O que fazer na aula com este aluno</p>
                         <p v-if="own.shared_note" class="whitespace-pre-line">{{ own.shared_note }}</p>
                         <p v-else class="text-muted-foreground">Sem texto.</p>
                     </div>
@@ -415,7 +415,10 @@ function date(value: string): string {
                             {{ row.responsibility_label }} · desde {{ date(row.starts_on) }}
                             <template v-if="row.ends_on"> até {{ date(row.ends_on) }}</template>
                         </p>
-                        <p v-if="row.shared_note && row.ulid !== own.ulid" class="whitespace-pre-line rounded-md bg-muted/40 p-2 text-xs">{{ row.shared_note }}</p>
+                        <p v-if="row.shared_note && row.ulid !== own.ulid" class="whitespace-pre-line rounded-md bg-muted/40 p-2 text-xs">
+                                <span class="block font-medium text-muted-foreground">O que fazer na aula com este aluno</span>
+                                {{ row.shared_note }}
+                            </p>
                         <ul v-if="row.shared && row.shared.length > 0" class="space-y-1" data-testid="history-shared">
                             <li v-for="(item, index) in row.shared" :key="index" class="space-y-0.5 rounded-md bg-muted/40 p-2 text-xs">
                                 <p class="text-muted-foreground">{{ date(item.occurs_on) }}</p>

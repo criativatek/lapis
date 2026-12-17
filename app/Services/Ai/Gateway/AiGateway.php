@@ -12,6 +12,7 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Privacy\AiPayloadSanitizer;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Support\Facades\RateLimiter;
+use LogicException;
 
 /**
  * THE ONLY DOOR OUT OF THE BUILDING.
@@ -177,6 +178,28 @@ class AiGateway
         }
 
         return $this->send($ask, $organization, $user);
+    }
+
+    /**
+     * The operator's test of a model that is NOT the configured one, before it
+     * replaces it — the same request path as everything else, with `$overrides`
+     * in force for this one call.
+     *
+     * ONLY FOR THE PLATFORM'S OWN USE CASES, and with no user: the row it leaves
+     * belongs to no organization and no person, so it counts against nobody's
+     * quota.
+     *
+     * @param  array<string, mixed>  $overrides  config keys
+     *
+     * @throws AiUnavailable|AiRequestFailed
+     */
+    public function askCandidate(AiAsk $ask, array $overrides): AiAnswer
+    {
+        if ($ask->capability() !== null) {
+            throw new LogicException('Only a platform use case may try another model.');
+        }
+
+        return $this->providers->trying($overrides, fn (): AiAnswer => $this->send($ask, null, null));
     }
 
     /**

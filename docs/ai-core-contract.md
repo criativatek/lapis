@@ -262,6 +262,69 @@ pede raciocínio adaptativo com esforço baixo só aos modelos que o aceitam e, 
 modelos que o suportam, ativa a retoma de recusas no próprio fornecedor —
 `AiAnswer::model` é o modelo que respondeu.
 
+### Lista de modelos
+
+`AiModelCatalog` pergunta ao fornecedor que modelos oferece, com a credencial
+guardada ou, na sua falta, a do ambiente. É só de leitura: não altera definições
+e não passa pelo gateway, porque não envia conteúdo nem gasta tokens.
+
+| Driver | De onde vem a lista | Ordem dentro da família |
+|---|---|---|
+| `anthropic` | `models->list()` do SDK | data de criação, depois versão |
+| `gemini` | `GET {base_url}/models`, só os que suportam `generateContent`, chave no cabeçalho | versão no id (a API não dá data) |
+| `chat-completions`, `fake` | não há lista: o nome é texto livre | — |
+
+- O ecrã pede-a em `GET /admin/ai/models?provider=…[&refresh=1]`
+  (`platform-admin`, 20 pedidos por minuto). Desenhar a página não chama nenhum
+  fornecedor. Só a lista do fornecedor guardado é pedida sozinha; a de outro
+  espera por um clique, porque o pedido lhe envia a credencial.
+- Guardada em cache 6 horas; a chave de cache leva o fornecedor e um HMAC da
+  credencial. Uma falha não é guardada.
+- **Nenhum nome de modelo está escrito no código para decidir qual é o mais
+  recente.** A família sai do id (`claude-sonnet-…` → `sonnet`,
+  `gemini-…-flash-lite` → `flash-lite`). Ids com data ou revisão, `preview`,
+  `exp`, `latest`, os descontinuados e os Gemini que não são de texto aparecem na
+  lista mas nunca como «mais recente». Recomendado: o mais recente de `sonnet`
+  (Anthropic) ou de `flash` (Gemini).
+- **Ao guardar**, um nome que não consta da lista é recusado com o nome provável.
+  Aceita-se o alias sem data de um id datado. Se a lista não estiver disponível
+  (sem credencial, chave rejeitada, fornecedor em baixo), aceita-se o nome. Com a
+  IA desmarcada e fornecedor e modelo por alterar, não se verifica nada.
+- Um modelo sem entrada em `lapis.ai.prices` funciona na mesma; o custo fica
+  desconhecido, nunca zero.
+
+### Seleção automática do modelo
+
+Dois modos, em Administração → IA: **manual** (a predefinição, também para uma
+instalação já existente) e **automático**. Só com a Anthropic; o Gemini fica
+manual, porque a sua lista não traz datas e a tabela não tem os seus preços.
+
+`AiModelUpdater` corre em `ai:update-model` (diário, `withoutOverlapping`) e
+quando o modo, o fornecedor ou «IA ativa» são guardados com o modo automático.
+Nunca corre num pedido de IA. Não faz nada em modo manual, com a IA desativada,
+com outro fornecedor ou sem credencial.
+
+1. Pede a lista ao fornecedor, sem cache.
+2. O candidato é o modelo estável mais recente da **mesma família** do atual
+   (`sonnet` quando não há modelo ou o nome não é um id `claude-…`). Nunca um
+   `preview`/experimental, um id datado ou um descontinuado, nem uma versão
+   anterior à atual enquanto esta for servida.
+3. Só muda sozinho se os dois modelos estiverem em `lapis.ai.prices`, o novo não
+   for mais caro à entrada nem à saída, e constar de
+   `AnthropicProvider::ADAPTIVE_THINKING_MODELS`. Caso contrário fica **a
+   aguardar validação**, e o administrador aceita-o com um clique
+   (`POST /admin/ai/model/accept`).
+4. Antes de mudar (sozinho ou aceite), o candidato responde ao teste de
+   capacidade (`AiCapabilityProbe`: registo fictício, instrução e parser reais),
+   pelo `AiGateway`, sem organização nem utilizador — não conta para a quota de
+   ninguém.
+5. Qualquer falha mantém o modelo atual e fica registada no ecrã (data e causa).
+   Cada mudança automática ou aceite fica na auditoria (`ai.model_updated`: de,
+   para, origem).
+
+Ao acrescentar um modelo novo a `lapis.ai.prices`, acrescentá-lo também à lista
+do `AnthropicProvider`, ou a mudança automática continua a pedir validação.
+
 ## 4. Erros e estados
 
 | Exceção | Significado para quem lê o ecrã | Métodos |
@@ -658,7 +721,8 @@ Nenhuma deve ser tomada em código sem falar com o responsável do produto
   A coluna existe porque esta instalação não tem gestor de segredos, não porque a
   base de dados seja o sítio certo para uma credencial.
 - Único caminho de leitura do valor: `PlatformSetting::aiCredential()`, chamado
-  só pelo `AppServiceProvider`. Não existe rota que a devolva.
+  pelo `AppServiceProvider` e pelo `AiModelCatalog` (que a envia ao fornecedor
+  num cabeçalho, para listar modelos). Não existe rota que a devolva.
 - Não aparece em nenhum payload Inertia, log, exceção ou linha de auditoria. A
   Administração mostra «configurada», a data, e os últimos 4 caracteres quando a
   chave tem 20 ou mais.

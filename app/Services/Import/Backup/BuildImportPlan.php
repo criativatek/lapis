@@ -99,6 +99,7 @@ class BuildImportPlan
         private readonly BuildResultsAnalysisNotesPlan $resultsAnalysisNotesPlan,
         private readonly BuildInstrumentStudentCommentsPlan $instrumentStudentCommentsPlan,
         private readonly BuildAdaptationExceptionsPlan $adaptationExceptionsPlan,
+        private readonly BuildReadingAnchorsPlan $readingAnchorsPlan,
         private readonly BuildClassNotebookEntriesPlan $classNotebookEntriesPlan,
         private readonly BuildTimetableActivitiesPlan $timetableActivitiesPlan,
         private readonly BuildTimetableActivitySessionsPlan $timetableActivitySessionsPlan,
@@ -299,6 +300,18 @@ class BuildImportPlan
             collect([...$records['rows']['interventions'], ...$accompaniments['rows']['accompaniment_measures']])->keyBy('ulid'),
         );
 
+        // Schema v53 (E17, P2) — the reading anchors of the measures: needs the measures, the moments
+        // and the domains classified above, and the enrolments whose values it carries.
+        $readingAnchors = $this->readingAnchorsPlan->build(
+            $canonical['intervention_reading_anchors'] ?? [],
+            $destination,
+            $actor,
+            collect($records['rows']['interventions'])->keyBy('ulid'),
+            collect($assessmentMoments['rows']['assessment_moments'])->keyBy('ulid'),
+            $structure['domainsByUlid'],
+            $enrollmentsByUlid,
+        );
+
         $lessons = $this->lessonsPlan->build(
             $canonical['class_groups'] ?? [],
             $canonical['class_group_memberships'] ?? [],
@@ -418,6 +431,7 @@ class BuildImportPlan
             $resultsAnalysisNotes['rows'],
             $instrumentStudentComments['rows'],
             $adaptationExceptions['rows'],
+            $readingAnchors['rows'],
             $classNotebookEntries['rows'],
             $accompaniments['rows'],
             $timetableActivities['rows'],

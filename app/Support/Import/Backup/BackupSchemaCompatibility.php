@@ -7,7 +7,16 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (52) is what GenerateDataExport writes today. Version 52 (0.274.0 — reports on a consolidated moment;
+ * CURRENT (53) is what GenerateDataExport writes today. Version 53 (0.287.0 — the reading anchor of a measure, E17;
+ * docs/domain-model.md §10.1) adds the `intervention_reading_anchors` collection: for a measure that was born of a
+ * reading of results, where it was read (`source_kind` `moment` with a `moment_ulid`, or `live`), the domain
+ * (`domain_ulid`, null = overall result), the `criterion` the students were chosen by, the `read_on` date, a minimal
+ * `basis` and, for a live reading only, the `student_values` of the measure's students (`enrollment_ulid`, `value`,
+ * `band_code`, `band_label`; a missing value is null, never zero). A moment never copies values: they stay in the
+ * moment's frozen content. Absent in a backup ≤52 ⇒ nothing (a measure without an anchor, as always). Earlier code
+ * refuses a v53 backup (unsupported newer).
+ *
+ * Version 52 (0.274.0 — reports on a consolidated moment;
  * docs/domain-model.md §10.8) adds two optional FIELDS to each `assessment_moments` row — `statistics` and
  * `statistics_hash`, the class statistics reading frozen at consolidation, in the shape of an interim
  * snapshot, with a canonical hash that is checked on restore — and one to each finalized `reports` row,
@@ -391,7 +400,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 52;
+    public const int CURRENT = 53;
 
     public const int MINIMUM_SUPPORTED = 2;
 

@@ -24,6 +24,12 @@ use Illuminate\Support\Facades\Crypt;
  * @property bool $ai_enabled
  * @property string|null $ai_provider
  * @property string|null $ai_model
+ * @property string|null $ai_model_mode `manual` (the default) or `automatic`
+ * @property string|null $ai_model_pending
+ * @property Carbon|null $ai_model_changed_at
+ * @property Carbon|null $ai_model_checked_at
+ * @property string|null $ai_model_failure
+ * @property Carbon|null $ai_model_failed_at
  * @property int|null $ai_timeout_seconds
  * @property int|null $ai_max_output_tokens
  * @property int|null $ai_per_minute
@@ -46,10 +52,14 @@ use Illuminate\Support\Facades\Crypt;
     // also stamps `ai_credential_set_at` — so the two can never disagree, and a
     // stray `fill()` from a validated request can never touch a credential.
     'ai_enabled', 'ai_provider', 'ai_model', 'ai_timeout_seconds', 'ai_max_output_tokens',
-    'ai_per_minute', 'ai_organization_per_minute', 'ai_quotas',
+    'ai_per_minute', 'ai_organization_per_minute', 'ai_quotas', 'ai_model_mode',
 ])]
 class PlatformSetting extends Model
 {
+    public const MODEL_MANUAL = 'manual';
+
+    public const MODEL_AUTOMATIC = 'automatic';
+
     /**
      * How much of the credential the backoffice is allowed to show, and the
      * shortest key for which showing it is defensible.
@@ -78,6 +88,9 @@ class PlatformSetting extends Model
             'ai_per_minute' => 'integer',
             'ai_organization_per_minute' => 'integer',
             'ai_credential_set_at' => 'datetime',
+            'ai_model_changed_at' => 'datetime',
+            'ai_model_checked_at' => 'datetime',
+            'ai_model_failed_at' => 'datetime',
         ];
     }
 
@@ -155,8 +168,10 @@ class PlatformSetting extends Model
      *
      * THE ONLY READ PATH, and it exists so there is exactly one. It is called
      * from AppServiceProvider (to put the key into config for the request) and
-     * from nowhere else — no controller, no Inertia payload, no log line, no
-     * audit row. A caller that wants to know whether a credential EXISTS calls
+     * from AiModelCatalog (to ask the vendor which models it offers) and
+     * AiModelUpdater (to try a model before adopting it), and from
+     * nowhere else — no controller, no Inertia payload, no log line, no audit
+     * row. A caller that wants to know whether a credential EXISTS calls
      * `aiCredentialConfigured()` instead and never touches the value.
      */
     public function aiCredential(): ?string
