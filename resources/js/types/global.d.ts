@@ -28,6 +28,11 @@ declare global {
      * to label its structured error log without a second source of truth.
      */
     const __APP_VERSION__: string;
+
+    interface Window {
+        /** A student's card code, taken off the address bar by the head script of the entry page. */
+        __selfAssessmentCode?: string;
+    }
 }
 
 declare module '@inertiajs/core' {
