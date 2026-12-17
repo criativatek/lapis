@@ -605,6 +605,8 @@ class AccompanimentStudentMeasureController extends Controller
             'since_start_href' => $intervention->status->isOpen() && app(AssessmentAdaptations::class)->isAdaptation($intervention)
                 ? route('accompaniment.measures.since-start', $intervention->ulid)
                 : null,
+            // O que se mostra ao lado de uma revisão (E17, P5), pedido quando se abre.
+            'review_context_href' => route('accompaniment.measures.review-context', $intervention->ulid),
             'can_write' => $live,
             'can_continue' => ! $live && $intervention->status->isOpen(),
         ];

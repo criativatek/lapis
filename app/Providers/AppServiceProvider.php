@@ -214,6 +214,11 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function limitWritingAssistant(): void
     {
+        // The student's public self-assessment pages. Only a flood ceiling: a
+        // classroom or two share one school address (see SelfAssessmentCodeAttempts
+        // for what stops guessing).
+        RateLimiter::for('self-assessment-public', fn (Request $request): Limit => Limit::perMinute(1200)->by((string) $request->ip()));
+
         RateLimiter::for('report-writing-assistant', function (Request $request): array {
             $organization = app(CurrentOrganization::class);
 

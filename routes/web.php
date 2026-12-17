@@ -137,6 +137,7 @@ use App\Http\Controllers\TeamController;
 use App\Http\Controllers\TimetableActivityController;
 use App\Http\Controllers\TimetableImportController;
 use App\Http\Controllers\VoucherValidationController;
+use App\Http\Middleware\KeepOutOfCaches;
 use Illuminate\Support\Facades\Route;
 
 // The public landing page. A GET (not Route::inertia) because the plan cards
@@ -250,16 +251,30 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 // The student's no-login entry into a self-assessment (§15): no 'auth', no
-// 'organization' — the signed URL itself is the only access control, and the
-// controller resolves the tenant by hand from the class in the URL. GET and
-// POST share the exact same path on purpose: a signed URL's signature covers
-// the path + query string, not the HTTP verb, so the same link a student
-// opens is also what the form posts back to.
-Route::middleware(['signed', 'throttle:120,1'])->group(function () {
-    Route::get('auto/{classUlid}/{periodUlid}/{enrollmentUlid}', [PublicSelfAssessmentController::class, 'edit'])
-        ->name('self-assessments.public.edit');
-    Route::post('auto/{classUlid}/{periodUlid}/{enrollmentUlid}', [PublicSelfAssessmentController::class, 'store'])
-        ->name('self-assessments.public.store');
+// 'organization'. The common address takes the personal code of the student's
+// card (or the QR's, which carries it in the fragment) and opens a short session
+// grant; the controller resolves the tenant by hand from what the code points at.
+// The throttle is only a flood ceiling, generous because a whole classroom sits
+// behind one address: guessing codes is stopped by counting failures
+// (SelfAssessmentCodeAttempts).
+Route::middleware(['throttle:self-assessment-public', KeepOutOfCaches::class])->group(function () {
+    Route::get('auto', [PublicSelfAssessmentController::class, 'enter'])->name('self-assessments.public.enter');
+    Route::post('auto', [PublicSelfAssessmentController::class, 'open'])->name('self-assessments.public.open');
+    Route::get('auto/responder', [PublicSelfAssessmentController::class, 'form'])->name('self-assessments.public.form');
+    Route::post('auto/responder', [PublicSelfAssessmentController::class, 'submit'])->name('self-assessments.public.submit');
+    Route::post('auto/terminar', [PublicSelfAssessmentController::class, 'leave'])->name('self-assessments.public.leave');
+    Route::get('auto/entregue', [PublicSelfAssessmentController::class, 'done'])->name('self-assessments.public.done');
+
+    // Signed links handed out before the cards: they open only while no card was
+    // ever made for that student and nothing was answered, and then only lead to
+    // the same grant and form as a code. The POST saves nothing: it answers a page
+    // left open from before.
+    Route::middleware('signed')->group(function () {
+        Route::get('auto/{classUlid}/{periodUlid}/{enrollmentUlid}', [PublicSelfAssessmentController::class, 'edit'])
+            ->name('self-assessments.public.edit');
+        Route::post('auto/{classUlid}/{periodUlid}/{enrollmentUlid}', [PublicSelfAssessmentController::class, 'store'])
+            ->name('self-assessments.public.store');
+    });
 });
 
 // An invitation into an institutional organization (Fatia 3): no `auth`, no
@@ -838,6 +853,7 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('medidas/{intervention}', [AccompanimentStudentMeasureController::class, 'update'])->name('measures.update');
         Route::patch('medidas/{intervention}', [AccompanimentStudentMeasureController::class, 'updateStatus'])->name('measures.status');
         Route::get('medidas/{intervention}/desde-o-inicio', [MeasureMonitoringController::class, 'forAccompaniment'])->name('measures.since-start');
+        Route::get('medidas/{intervention}/apoio-revisao', [MeasureMonitoringController::class, 'reviewContextForAccompaniment'])->name('measures.review-context');
         Route::post('medidas/{intervention}/revisoes', [AccompanimentStudentMeasureController::class, 'addReview'])->name('measures.reviews.store');
         Route::post('medidas/{intervention}/continuar', [AccompanimentStudentMeasureController::class, 'continue'])->name('measures.continue');
         Route::delete('medidas/{intervention}', [AccompanimentStudentMeasureController::class, 'destroy'])->name('measures.destroy');
@@ -1560,13 +1576,24 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         // the reflection questions. Both before the {period}/{enrollment} routes.
         Route::post('classes/{class}/self-assessments/renew', [SelfAssessmentController::class, 'renew'])->name('self-assessments.renew');
         Route::put('classes/{class}/self-assessments/questions', [SelfAssessmentController::class, 'updateQuestions'])->name('self-assessments.questions.update');
-        // Must come before the {enrollment} wildcard route below, or "links"
-        // would itself be swallowed as an (invalid) enrollment ulid. Gated by
-        // its own module — the base plan keeps self_assessments (the teacher
-        // fills it in an interview) but not the student's no-login link.
-        Route::get('classes/{class}/self-assessments/{period}/links', [SelfAssessmentController::class, 'links'])
-            ->middleware('module:self_assessment_links')
-            ->name('self-assessments.links');
+        // Must come before the {enrollment} wildcard routes below, or "links" and
+        // "cards" would be swallowed as (invalid) enrollment ulids. Gated by its
+        // own module — the base plan keeps self_assessments (the teacher fills it
+        // in an interview) but not the student's own, no-login way in.
+        Route::middleware('module:self_assessment_links')->group(function () {
+            // Kept out of the browser's cache: the page carries every student's code.
+            Route::get('classes/{class}/self-assessments/{period}/links', [SelfAssessmentController::class, 'links'])
+                ->middleware(KeepOutOfCaches::class)
+                ->name('self-assessments.links');
+            Route::post('classes/{class}/self-assessments/{period}/cards', [SelfAssessmentController::class, 'issueCards'])
+                ->name('self-assessments.cards.issue');
+            Route::post('classes/{class}/self-assessments/{period}/cards/{enrollment}', [SelfAssessmentController::class, 'reissueCard'])
+                ->name('self-assessments.cards.reissue');
+            Route::delete('classes/{class}/self-assessments/{period}/cards/{enrollment}', [SelfAssessmentController::class, 'revokeCard'])
+                ->name('self-assessments.cards.revoke');
+            Route::post('classes/{class}/self-assessments/{period}/cards/{enrollment}/reopen', [SelfAssessmentController::class, 'reopenCard'])
+                ->name('self-assessments.cards.reopen');
+        });
         Route::get('classes/{class}/self-assessments/{period}/{enrollment}', [SelfAssessmentController::class, 'edit'])->name('self-assessments.edit');
         Route::post('classes/{class}/self-assessments/{period}/{enrollment}', [SelfAssessmentController::class, 'store'])->name('self-assessments.store');
     });
@@ -1583,6 +1610,11 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::put('interventions/{intervention}', [InterventionController::class, 'update'])->name('interventions.update');
         Route::patch('interventions/{intervention}', [InterventionController::class, 'updateStatus'])->name('interventions.status.update');
         Route::get('interventions/{intervention}/desde-o-inicio', [MeasureMonitoringController::class, 'forClass'])->name('interventions.since-start');
+        // E17, P3: leitura da camada analítica, com o módulo dela, como a Análise.
+        Route::get('interventions/{intervention}/antes-e-depois', [MeasureMonitoringController::class, 'comparison'])
+            ->middleware('module:advanced_analytics')
+            ->name('interventions.comparison');
+        Route::get('interventions/{intervention}/apoio-revisao', [MeasureMonitoringController::class, 'reviewContext'])->name('interventions.review-context');
         Route::post('interventions/{intervention}/reviews', [InterventionController::class, 'addReview'])->name('interventions.reviews.store');
         Route::delete('interventions/{intervention}', [InterventionController::class, 'destroy'])->name('interventions.destroy');
         Route::delete('interventions/{intervention}/batch', [InterventionController::class, 'destroyBatch'])->name('interventions.batch.destroy');

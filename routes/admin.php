@@ -137,6 +137,11 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
         // that exists (§4 of the AI Core brief).
         Route::get('ai', [AdminAiController::class, 'edit'])->name('ai.edit');
         Route::put('ai', [AdminAiController::class, 'update'])->name('ai.update');
+        // The vendor's model list, asked for by the screen. Its own throttle
+        // bucket, so that browsing models never uses up the tests below.
+        Route::get('ai/models', [AdminAiController::class, 'models'])
+            ->middleware('throttle:20,1,ai-models')
+            ->name('ai.models');
         Route::post('ai/credential', [AdminAiController::class, 'storeCredential'])->name('ai.credential.store');
         Route::delete('ai/credential', [AdminAiController::class, 'destroyCredential'])->name('ai.credential.destroy');
         // Spends real tokens on the operator's own account, so it is throttled.
@@ -144,6 +149,12 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
         Route::post('ai/test', [AdminAiController::class, 'test'])
             ->middleware('throttle:6,1')
             ->name('ai.test');
+
+        // Accepts the model the automatic mode set aside, after testing it — as
+        // dear as the capability probe, and limited like it.
+        Route::post('ai/model/accept', [AdminAiController::class, 'acceptModel'])
+            ->middleware('throttle:3,1,ai-model-accept')
+            ->name('ai.model.accept');
 
         // The capability probe sends a full instruction and asks for a full
         // answer, so one click costs roughly what a real síntese costs —

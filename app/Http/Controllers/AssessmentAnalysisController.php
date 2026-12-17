@@ -8,6 +8,7 @@ use App\Services\Assessment\Advanced\BuildAssessmentComparison;
 use App\Services\Assessment\Advanced\BuildAssessmentTimeline;
 use App\Services\Assessment\Advanced\BuildClassStrengths;
 use App\Services\Assessment\Advanced\BuildClassTrends;
+use App\Services\Assessment\Advanced\ClassDomainStudentReading;
 use App\Support\Entitlements\Entitlements;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -46,6 +47,7 @@ class AssessmentAnalysisController extends Controller
         protected BuildAssessmentComparison $comparison,
         protected BuildClassStrengths $strengths,
         protected BuildClassTrends $trends,
+        protected ClassDomainStudentReading $reading,
         protected Entitlements $entitlements,
     ) {}
 
@@ -58,6 +60,9 @@ class AssessmentAnalysisController extends Controller
             'para' => ['nullable', 'string', 'regex:'.self::POINT_KEY],
             // Pontos fortes e dificuldades: um único momento, sem depender da comparação.
             'momento' => ['nullable', 'string', 'regex:'.self::POINT_KEY],
+            // Os alunos de um domínio num momento, para os levar a uma estratégia ou medida (E17, P1).
+            // O momento é o `momento` acima, ou o da leitura dos pontos fortes.
+            'dominio_leitura' => ['nullable', 'string', 'regex:/^[0-9a-z]{26}$/'],
         ]);
 
         if (! $this->entitlements->allows(BuildAssessmentTimeline::ANALYTICS_MODULE)) {
@@ -69,8 +74,22 @@ class AssessmentAnalysisController extends Controller
             $comparison = $this->comparison->between($timeline, $validated['de'] ?? null, $validated['para'] ?? null);
             $strengths = $this->strengths->for($timeline, $validated['momento'] ?? null);
             $trends = $this->trends->for($timeline);
+            // Os mesmos dados dos pontos fortes e das tendências, aluno a aluno: só lê a linha temporal.
+            $reading = $strengths['state'] === 'ready'
+                ? $this->reading->for($timeline, (string) $strengths['selection']['moment'], $validated['dominio_leitura'] ?? null)
+                : null;
         } catch (AdvancedAnalyticsUnavailable) {
             return $this->unavailable($request);
+        }
+
+        // Quem já saiu da turma continua na leitura (os números são os do momento), mas não pode
+        // entrar numa estratégia nova: a página tem de o saber antes de oferecer a seleção.
+        if ($reading !== null) {
+            $inClass = $class->activeEnrollments()->pluck('ulid')->flip();
+            $reading['students'] = array_map(
+                fn (array $student): array => [...$student, 'in_class' => $inClass->has($student['enrollment_ulid'])],
+                $reading['students'],
+            );
         }
 
         $scale = $class->profileVersion?->scale;
@@ -87,6 +106,7 @@ class AssessmentAnalysisController extends Controller
             'comparison' => $comparison,
             'strengths' => $strengths,
             'trends' => $trends,
+            'studentReading' => $reading,
         ]);
     }
 

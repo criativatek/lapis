@@ -71,6 +71,7 @@ class ExecuteDataImport
         private readonly WriteResultsAnalysisNotes $resultsAnalysisNotesWriter,
         private readonly WriteInstrumentStudentComments $instrumentStudentCommentsWriter,
         private readonly WriteAdaptationExceptions $adaptationExceptionsWriter,
+        private readonly WriteReadingAnchors $readingAnchorsWriter,
         private readonly WriteLessonReminders $lessonRemindersWriter,
         private readonly WriteClassNotebookEntries $classNotebookEntriesWriter,
         private readonly WriteTimetableActivities $timetableActivitiesWriter,
@@ -304,6 +305,13 @@ class ExecuteDataImport
                 [...$this->recordsWriter->interventionIds, ...$this->accompanimentsWriter->measureIdsByUlid],
             );
 
+            // Schema v53 (E17, P2) — the reading anchors of the class measures, AFTER the measures and
+            // the moments they point at. Insert-only: an anchor never changes once it exists.
+            $readingAnchorsCreated = $this->readingAnchorsWriter->write(
+                $rows['intervention_reading_anchors'] ?? [], (int) $organization->getKey(), $this->recordsWriter->interventionIds,
+                $this->assessmentMomentsWriter->idsByUlid, $structure['domainsByUlid'], $enrollmentSummary['byUlid'],
+            );
+
             // Schema v38 (E13, contributo 1, decisão 1) — the actor's own finalized evaluation
             // syntheses, AFTER the accompaniments they anchor on. Copied as frozen, never recomposed.
             $synthesesCreated = $this->synthesesWriter->write(
@@ -390,6 +398,7 @@ class ExecuteDataImport
                 'results_analysis_notes_created' => $resultsAnalysisNotesCreated,
                 'instrument_student_comments_created' => $instrumentStudentCommentsCreated,
                 'assessment_adaptation_exceptions_created' => $adaptationExceptionsCreated,
+                'intervention_reading_anchors_created' => $readingAnchorsCreated,
                 'class_notebook_entries_created' => $classNotebookEntriesCreated,
                 'accompaniments_created' => $accompanimentsCreated,
                 'accompaniment_measures_created' => $accompanimentMeasuresCreated,
@@ -408,7 +417,7 @@ class ExecuteDataImport
                 'record_followup_confirmations_incomplete' => $followupCounts['incomplete'],
                 'records_without_original_author' => $this->countUnresolvedAuthors($rows, [
                     'interim_assessments', 'evidence_records', 'interventions', 'intervention_reviews', 'reports',
-                    'lessons', 'lesson_plans', 'cancelled_lesson_occurrences', 'results_analysis_notes', 'instrument_student_comments', 'assessment_adaptation_exceptions',
+                    'lessons', 'lesson_plans', 'cancelled_lesson_occurrences', 'results_analysis_notes', 'instrument_student_comments', 'assessment_adaptation_exceptions', 'intervention_reading_anchors',
                     'record_followup_confirmations', 'evaluation_sheet_exports', 'assessment_moments',
                 ]),
                 'classifications_left_unconfirmed' => $this->countUnresolvedAuthors($rows, ['classifications']),

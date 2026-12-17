@@ -39,6 +39,137 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **`sitemap.xml`.** Indica a data da última alteração das páginas cujo conteúdo mudou. Uma página sem data conhecida
   não leva nenhuma.
 
+## [0.289.0] — 2026-12-17
+
+> **Educação Especial e Inclusão: «O que fazer na aula com este aluno».** A informação partilhada com os professores
+> das turmas passa a ter um nome e uma ajuda que dizem para que serve.
+
+### Alterado
+
+- O campo «Informação partilhada com os professores das turmas do aluno» chama-se agora **«O que fazer na aula com este
+  aluno»**, na criação e na edição do acompanhamento, na ficha do aluno e na «Evolução do aluno». É o mesmo campo: o
+  texto já escrito mantém-se e é lido pelas mesmas pessoas.
+- A ajuda do campo diz que é só para indicações pedagógicas, sem diagnósticos nem informação clínica, e que não repete o
+  perfil pedagógico, as medidas nem os objetivos partilhados.
+
+### Acrescentado
+
+- Artigo de ajuda «O que fazer na aula com este aluno».
+
+Sem migrações, sem alterações de acesso, de planos ou do formato do backup. O campo continua cifrado e fora de qualquer
+pedido à IA.
+
+## [0.288.0] — 2026-12-16
+
+> **Antes e depois, sem veredicto (E17, «Avaliação para a aprendizagem»).** Numa medida que nasceu de uma leitura de
+> resultados, veem-se os elementos anteriores ao início e os posteriores; e, ao escrever uma revisão, o que já está
+> registado fica à vista. A apreciação continua a ser do professor.
+
+### Adicionado
+
+- **«Antes e depois do início» em Estratégias e Medidas**: no domínio da leitura guardada (ou no resultado global) e
+  para os alunos da medida, o valor de cada um nos elementos anteriores ao início e nos posteriores, calculados pelo
+  mesmo motor de sempre, com os elementos usados, quem não tem dados e quantos subiram, ficaram igual ou desceram.
+  Não mede o efeito da medida. Sem subida nem descida quando os domínios, os pesos ou a escala mudaram desde a
+  leitura, ou quando o resultado global assenta em domínios diferentes; avisa se o grupo mudou.
+- **Ao lado de uma revisão**: o antes e depois, a implementação já registada, a frequência e o indicador, as exceções
+  à aplicação das adaptações e as sessões do Diário ligadas à medida (numa medida da turma, só as de quem vê).
+  Nada se preenche sozinho e não há passos nem campos obrigatórios novos.
+
+A comparação segue as regras da leitura guardada e da Análise: é preciso lecionar a turma, poder ler resultados e ter a
+Análise no plano. Medidas sem leitura guardada ficam como estavam. Sem migrações e sem dados novos.
+
+## [0.287.0] — 2026-12-16
+
+> **Âncora de leitura (E17, «Avaliação para a aprendizagem»).** Uma estratégia ou medida pode nascer de uma leitura de
+> resultados e passa a guardar o que se viu quando foi decidida. Tudo é facultativo: criar medidas continua como antes.
+> Os ecrãs estão na Análise da avaliação (secção «Selecionar alunos»), nas Estratégias e Medidas e no restauro.
+
+### Adicionado
+
+- **Registo imutável da leitura numa medida**: origem (momento consolidado ou período lido ao vivo), data, domínio e
+  critério de escolha dos alunos. Sobre um momento consolidado, os valores ficam no momento e não se copiam; sobre um
+  período ao vivo, guardam-se cifrados e apenas os dos alunos da medida. Não é uma medida de eficácia.
+- **Alunos por domínio na Análise da avaliação** (dados da página): valor, menção, sem dados e que critérios de
+  seleção se aplicam à escala daquele momento. Sem linha negativa conhecida, só a escolha livre.
+- **Formulário de medida pré-preenchido a partir de uma leitura**, como estratégia pedagógica sem enquadramento legal.
+- **Cópia de segurança, esquema v53**: as âncoras de leitura viajam e restauram-se; os ficheiros anteriores continuam
+  a ser aceites.
+- **«Selecionar alunos» na Análise da avaliação**, recolhido por defeito: momento, domínio, critério, lista editável e
+  o botão «Criar estratégia para estes alunos».
+- **No formulário**, o aviso «Nasce desta leitura», com forma de retirar a ligação antes de gravar; **na medida**, o
+  bloco «O que se viu quando decidiu»; **no restauro**, a contagem das leituras.
+
+## [0.286.0] — 2026-12-16
+
+> **Inteligência Artificial: o modelo escolhe-se numa lista pedida ao fornecedor.** Um nome escrito de memória
+> (por exemplo «Sonnet») falhava em todos os pedidos; agora a aplicação oferece os nomes válidos.
+
+### Adicionado
+
+- **Lista de modelos no backoffice.** Em Inteligência Artificial, o campo «Modelo» passa a ser uma lista, agrupada por
+  família, pedida ao próprio fornecedor (Claude e Gemini) com a credencial configurada. Marca o mais recente de cada
+  família e o recomendado, tem atalhos para os escolher e «Outro» para escrever o nome. A lista é guardada durante
+  seis horas e pode ser atualizada a pedido.
+- **Avisos.** Modelo guardado que não existe no fornecedor, modelo mais recente na mesma família e alteração por
+  guardar. Em modo manual, nada muda o modelo nem liga a IA sozinho.
+- **Escolha manual ou automática do modelo (Claude).** A predefinição é **manual**, também nas instalações existentes: a
+  atualização não muda o fornecedor, o modelo, o estado da IA nem a credencial, e não contacta o fornecedor. Em modo
+  automático, uma verificação diária passa para o modelo estável mais recente da mesma família (Claude Sonnet por
+  omissão), depois de um teste com conteúdo fictício. Um modelo mais caro, sem preço conhecido ou que a aplicação não
+  conhece fica «a aguardar validação», com aceitação num clique. Uma falha mantém o modelo anterior.
+- **Registo.** O ecrã mostra o modelo em uso, a data da última atualização, da última verificação e da última falha;
+  cada mudança automática fica na auditoria.
+
+### Alterado
+
+- **Gravação.** Um nome que não consta da lista do fornecedor é recusado, com a sugestão do nome provável. Sem lista
+  disponível, o nome é aceite, e desligar a IA nunca é impedido.
+
+## [0.285.1] — 2026-12-17
+
+### Corrigido
+
+- **Proposta na grelha de resultados.** Na unidade que fecha o ano, a coluna «Proposta» mostrava a proposta calculada
+  só com essa unidade, enquanto «Usar proposta» gravava a da avaliação contínua. A grelha passa a mostrar exatamente
+  a proposta que é gravada, a mesma de Classificações e da Pauta. O cálculo não muda.
+
+## [0.285.0] — 2026-12-16
+
+> **Autoavaliação: um cartão por aluno, com código pessoal e QR.** Substitui a lista de ligações para projetar ou
+> distribuir em conjunto.
+
+### Adicionado
+
+- **Cartões individuais para imprimir** (A4, 10 por folha, com linhas de corte), com o número, o nome, a turma, a
+  disciplina, o período, o QR, o endereço, o código e a validade. Imprimem-se todos, só o de um aluno ou só os de quem
+  falta responder.
+- **Entrada sem telemóvel.** No computador da escola, o aluno abre um endereço comum e escreve o código do cartão
+  (8 caracteres; maiúsculas, espaços e hífen são indiferentes). O QR leva ao mesmo sítio, com o mesmo código.
+- **Por aluno:** gerar, anular, anular e reemitir (o código anterior deixa de funcionar) e reabrir. O código vale 7 dias.
+- **Reabrir** uma autoavaliação entregue mantém as respostas guardadas e dá ao aluno um cartão novo.
+- **Textos legais** (em vigor a 2026-12-17, sem anúncio prévio): os Termos, a Política e o Acordo descrevem o acesso
+  temporário do aluno à autoavaliação e os dados que trata; a faixa aparece uma vez. Sem nova aceitação dos Termos.
+- **Computadores partilhados.** O formulário do aluno abre uma só vez depois de escrito o código: atualizar a página,
+  voltar atrás ou abrir o endereço pelo histórico pede o código outra vez, e um formulário esquecido aberto limpa-se do
+  ecrã ao fim de 45 minutos. A página de cartões do professor deixa de se poder rever com «Atrás» depois de terminar
+  sessão ou de a sessão expirar.
+
+### Alterado
+
+- **Depois de entregue, o aluno já não vê nem altera as respostas** — nem quando foi o professor a registá-las. Fica só a
+  confirmação de que foi entregue.
+- **Turma arquivada ou aluno que já não frequenta:** o acesso do aluno deixa de abrir, também para consulta (antes,
+  mostrava o que estava guardado sem permitir gravar).
+- **Ligações geradas antes desta versão** continuam a abrir só enquanto não for gerado um cartão para esse aluno e a
+  autoavaliação não estiver entregue, e passam a seguir as mesmas regras do cartão: o formulário abre uma vez, durante
+  45 minutos.
+
+### Removido
+
+- «Copiar tudo», a impressão da lista de ligações e as sugestões de as projetar ou colar numa conversa. A cópia é
+  individual e identificada como pessoal.
+
 ## [0.283.0] — 2026-12-16
 
 > **Datas do ano letivo em «Criar acompanhamento».** Contributo de uma professora de Educação Especial.
