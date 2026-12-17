@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Assessment\CalculationOutcome;
+use App\Domain\Assessment\ScaleProposal;
 use App\Models\AcademicPeriod;
 use App\Models\Classification;
 use App\Models\ClassificationScope;
 use App\Models\Domain;
 use App\Models\RectificationReason;
+use App\Models\Scale;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Ai\AiRequestFailed;
@@ -17,6 +20,7 @@ use App\Services\Assessment\BuildClassSynopsis;
 use App\Services\Assessment\BuildResultsProgression;
 use App\Services\Assessment\ClassResultsCalculator;
 use App\Services\Assessment\CoverageExplanation;
+use App\Services\Assessment\FormalProposalBasis;
 use App\Services\Assessment\ScaleProposalResolver;
 use App\Services\Classes\ClassPickerList;
 use App\Services\Documents\DocumentIdentity;
@@ -37,6 +41,7 @@ class ResultsController extends Controller
         protected CoverageExplanation $coverage,
         protected BuildResultsProgression $progression,
         protected ResultsAnalyst $analyst,
+        protected FormalProposalBasis $basis,
     ) {}
 
     public function index(): Response
@@ -287,6 +292,18 @@ class ResultsController extends Controller
         // searching, and asked for once rather than per student (§16).
         $progression = $selected === null ? [] : $this->progressionFor($class, $selected);
 
+        // What the proposal is born from — the same service Classificações and
+        // the Pauta go through. In the unit that closes the year that is the
+        // continuous assessment, not the unit's own result; the rows above stay
+        // the period's own evidence.
+        $basis = [];
+
+        if ($selected !== null) {
+            foreach ($this->basis->forRows($class, $selected, ClassificationScope::Period, $results) as $row) {
+                $basis[$row['enrollment']->getKey()] = $row['outcome'];
+            }
+        }
+
         // «Média Ponderada» is this period's own evidence. The screen shows
         // exactly that — forPeriod, not forAccumulated — so it is never labelled
         // «Acumulada» for convenience (§4).
@@ -333,16 +350,15 @@ class ResultsController extends Controller
                 'photo_url' => $row['enrollment']->student->photoUrl(),
                 'class_number' => $row['enrollment']->class_number,
                 'overall' => $row['outcome']->normalizedValue,
-                // The result stays a percentage; the proposal is that result read
-                // on the profile's own scale — a 4, a 16, an 80%, a "Bom".
-                'proposal' => $this->proposals->resolve(
+                // The result stays a percentage; the proposal is read on the
+                // profile's own scale — a 4, a 16, an 80%, a "Bom".
+                'proposal' => $this->shownProposal(
+                    $progression[$row['enrollment']->getKey()]['classification'] ?? null,
+                    $basis[$row['enrollment']->getKey()],
                     $scale,
-                    $row['outcome']->scaleLevelId,
-                    $row['outcome']->normalizedValue,
-                    $row['outcome']->proposedValue,
                     $roundingMode,
                     $roundingScale,
-                )->toPayload(),
+                ),
                 'has_value' => $row['outcome']->hasValue(),
                 'coverage_warning' => $row['outcome']->coverageWarning,
                 'coverage' => $coverageNotes[$row['enrollment']->getKey()]['overall'] ?? CoverageExplanation::none(),
@@ -364,6 +380,40 @@ class ResultsController extends Controller
                 'classification' => $progression[$row['enrollment']->getKey()]['classification'] ?? null,
             ], $results),
         ];
+    }
+
+    /**
+     * The proposal this screen shows: the one «Usar proposta» records.
+     *
+     * A stored proposal is what gets recorded, so it is shown as it stands — the
+     * very figure Classificações shows. Without one, it is what «Gerar
+     * propostas» would store today.
+     *
+     * @param  array<string, mixed>|null  $classification  the progression's row for this student and period
+     * @param  CalculationOutcome  $basis  from `FormalProposalBasis`
+     * @return array{value: string|null, state: string, is_percentage: bool}
+     */
+    protected function shownProposal(
+        ?array $classification,
+        CalculationOutcome $basis,
+        ?Scale $scale,
+        string $roundingMode,
+        int $roundingScale,
+    ): array {
+        $stored = $classification['proposal'] ?? null;
+
+        if ($stored !== null && $stored['state'] !== ScaleProposal::NO_RESULT) {
+            return $stored;
+        }
+
+        return $this->proposals->resolve(
+            $scale,
+            $basis->scaleLevelId,
+            $basis->normalizedValue,
+            $basis->proposedValue,
+            $roundingMode,
+            $roundingScale,
+        )->toPayload();
     }
 
     /**
