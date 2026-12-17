@@ -784,13 +784,37 @@ cifrado para se poder reimprimir e em HMAC para se procurar, com `expires_at`
   Um `POST` para a ligação não grava nada.
 - **Quem entra.** Turma não arquivada, inscrição que aceita novas avaliações
   (E09) e módulo ativo. Uma recusa diz sempre o mesmo, seja qual for a razão.
-- **Adivinhação.** Só as falhas contam, com um teto por endereço e outro global
-  (`SelfAssessmentCodeAttempts`); uma sala inteira atrás do mesmo endereço não é
-  travada.
+- **Adivinhação.** Só as falhas contam, endereço a endereço (`SelfAssessmentCodeAttempts`):
+  200 códigos errados por endereço em 10 minutos (um IPv6 conta como o seu /64), e
+  depois esse endereço espera até ao fim da janela. O espaço é 31^8 ≈ 8,5 × 10^11
+  códigos (39,6 bits); 200 em 10 minutos são, no máximo, 28 800 tentativas por dia e
+  por endereço, ou seja, da ordem de uma em dez mil de acertar em *algum* cartão
+  (com alguns milhares em uso), e um código acertado abre um formulário, uma vez.
+  **Não há teto que pare toda a gente.** Passados 3000 erros de todo o lado numa
+  janela fica só um aviso no registo (um número, nunca códigos nem endereços) e o
+  limite baixa para 20 erros apenas nos endereços que já enviaram tantos; um
+  endereço com o registo limpo (uma turma que acabou de se sentar) nunca é
+  afetado. Uma sala, ou duas, atrás do mesmo endereço não é travada. Limite
+  conhecido: quem estiver dentro da mesma rede pode esgotar o limite desse
+  endereço e fazê-lo esperar até 10 minutos.
+- **Código no endereço.** O QR e a ligação pessoal levam o código no fragmento.
+  Um pequeno `script` no `<head>` da entrada tira-o da barra de endereços antes de o
+  *bundle* carregar (fica só em memória até ser enviado) e a entrada do histórico da
+  sessão fica sem ele. **Limite que não se resolve:** o histórico global do navegador
+  regista o endereço tal como foi aberto, fragmento incluído (verificado no Edge e
+  no Firefox). O que o limita: um cartão só serve até ser entregue, caduca aos
+  7 dias e o código é apagado um dia depois; num computador partilhado o código
+  escreve-se (não deixa endereço), e o QR é para o telemóvel do aluno.
+- **Códigos expirados.** `self-assessment-codes:prune` (diário, 03:20) apaga
+  `code_encrypted` e `code_hash` das linhas expiradas há mais de um dia
+  (`EXPIRED_CODE_RETENTION_DAYS`); a linha fica (é ela que mantém mortas as
+  ligações assinadas antigas e o estado entregue/reaberto). É idempotente, não toca
+  em cartões em uso e deixa um evento de auditoria só com a contagem.
 - **Permissões.** Gerar, ver o código, imprimir, anular e reabrir: `assess` (quem
   leciona, sem observadores, turma não arquivada).
 - **Retenção.** A linha sai com a inscrição, com o período e com a organização
-  (cascata). Não vai em exportações nem backups.
+  (cascata); o código sai um dia depois de expirar (acima). Não vai em exportações
+  nem backups.
 
 ### 10.4 Importações e exportações
 

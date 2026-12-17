@@ -150,3 +150,10 @@ Schedule::command('collaboration:sweep-invitations')
     ->dailyAt('03:35')
     ->withoutOverlapping()
     ->onFailure($reportFailure('collaboration:sweep-invitations'));
+
+// Os códigos dos cartões de autoavaliação que expiraram há mais de um dia deixam de ser
+// guardados (docs/domain-model.md §10.3). A linha fica; só o código se apaga. Idempotente.
+Schedule::command('self-assessment-codes:prune')
+    ->dailyAt('03:20')
+    ->withoutOverlapping()
+    ->onFailure($reportFailure('self-assessment-codes:prune'));
