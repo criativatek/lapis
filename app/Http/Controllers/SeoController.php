@@ -26,7 +26,7 @@ use Illuminate\Http\Response;
  * file before Laravel ever sees the request, so leaving it there would have
  * meant this route never ran and nobody noticing.
  *
- * The sitemap lists ONE url, because one public page exists. A sitemap padded
+ * The sitemap lists the public pages and nothing else. A sitemap padded
  * with `/login` and `/register` — which the meta robots on those pages now
  * tells crawlers to skip — would be a sitemap contradicting itself.
  */
@@ -70,6 +70,7 @@ class SeoController extends Controller
         // priority are declared there, next to the page they describe.
         $pages = array_map(fn (array $page): array => [
             'loc' => PublicPages::url($page['path']),
+            'lastmod' => PublicPages::UPDATED[$page['path']] ?? null,
             'changefreq' => $page['changefreq'],
             'priority' => $page['priority'],
         ], PublicPages::all());
@@ -77,10 +78,13 @@ class SeoController extends Controller
         $entries = '';
 
         foreach ($pages as $page) {
+            // Absent rather than invented: see PublicPages::UPDATED.
+            $lastmod = $page['lastmod'] === null ? '' : "\n        <lastmod>{$page['lastmod']}</lastmod>";
+
             $entries .= <<<XML
 
                 <url>
-                    <loc>{$this->escape($page['loc'])}</loc>
+                    <loc>{$this->escape($page['loc'])}</loc>{$lastmod}
                     <changefreq>{$page['changefreq']}</changefreq>
                     <priority>{$page['priority']}</priority>
                 </url>

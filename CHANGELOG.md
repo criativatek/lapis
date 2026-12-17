@@ -39,6 +39,20 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
     códigos errados em 10 minutos e um IPv6 conta como o seu /64. Havendo suspeita de adivinhação (3000 erros de
     todo o lado), fica um aviso no registo e o limite baixa só para os endereços que já enviaram 20 erros.
 
+## [0.290.0] — 2026-12-17
+
+> **Site público: a aplicação real em todas as páginas de funcionalidades (E22, fecho).** As páginas mostram ecrãs do
+> Lapispro, com dados fictícios, em vez de fotografias genéricas.
+
+### Alterado
+
+- **Páginas de funcionalidades.** Cada uma mostra o ecrã de que fala. A Educação Especial e Inclusão (horário de apoios
+  e objetivo individual) e a Colaboração (pedidos entre colegas) passam a ter imagem própria.
+- **Página principal.** A pauta de avaliação abre a página. A grelha de resultados foi capturada de novo.
+- **Imagem de partilha.** As ligações partilhadas mostram o título atual e a aplicação, em vez da página antiga.
+- **`sitemap.xml`.** Indica a data da última alteração das páginas cujo conteúdo mudou. Uma página sem data conhecida
+  não leva nenhuma.
+
 ## [0.289.0] — 2026-12-17
 
 > **Educação Especial e Inclusão: «O que fazer na aula com este aluno».** A informação partilhada com os professores
