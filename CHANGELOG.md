@@ -51,6 +51,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **Gravação.** Um nome que não consta da lista do fornecedor é recusado, com a sugestão do nome provável. Sem lista
   disponível, o nome é aceite, e desligar a IA nunca é impedido.
 
+## [0.285.1] — 2026-12-17
+
+### Corrigido
+
+- **Proposta na grelha de resultados.** Na unidade que fecha o ano, a coluna «Proposta» mostrava a proposta calculada
+  só com essa unidade, enquanto «Usar proposta» gravava a da avaliação contínua. A grelha passa a mostrar exatamente
+  a proposta que é gravada, a mesma de Classificações e da Pauta. O cálculo não muda.
+
 ## [0.285.0] — 2026-12-16
 
 > **Autoavaliação: um cartão por aluno, com código pessoal e QR.** Substitui a lista de ligações para projetar ou
