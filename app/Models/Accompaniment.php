@@ -38,6 +38,10 @@ use InvalidArgumentException;
  * da versão anterior continue a funcionar — a retirar numa versão futura. Nenhuma leitura
  * nova deve decidir por ela.
  *
+ * `shared_note` é o campo «O que fazer na aula com este aluno»: indicações só pedagógicas
+ * para os professores das turmas do aluno (sem diagnósticos nem informação clínica). A
+ * coluna e a chave do backup mantêm o nome antigo.
+ *
  * `purpose` e `shared_note` são texto livre cifrado em repouso. Nunca entram em
  * exportações fora do âmbito de quem os escreveu, em notificações, emails,
  * títulos de página, pesquisa, nem em contexto enviado à IA.

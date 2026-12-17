@@ -30,7 +30,26 @@ describe('accompaniment/Edit', () => {
 
         expect(wrapper.find('[data-testid="sensitive-text-hint"]').text()).toContain('Não escreva diagnósticos nem dados de saúde');
         expect(wrapper.text()).toContain('Só quem acompanha o aluno lê este texto.');
-        expect(wrapper.text()).toContain('Os professores das turmas do aluno leem isto');
+        expect(wrapper.text()).toContain('Leem-no os professores das turmas do aluno');
+    });
+
+    it('asks only for what to do in class, without diagnoses, clinical information or repetition', () => {
+        const wrapper = mount(Edit, { props });
+
+        expect(wrapper.find('label[for="shared-note"]').text()).toBe('O que fazer na aula com este aluno');
+
+        const help = wrapper.find('[data-testid="class-guidance-help"]').text();
+        expect(help).toContain('Não escreva diagnósticos nem informação clínica.');
+        expect(help).toContain('Não repita o perfil pedagógico, as medidas nem os objetivos partilhados.');
+        expect(wrapper.find('#shared-note').attributes('aria-describedby')).toBe('shared-note-help');
+    });
+
+    it('sends what was typed in the class guidance field', async () => {
+        const wrapper = mount(Edit, { props });
+
+        await wrapper.find('#shared-note').setValue('Dar instruções uma de cada vez.');
+
+        expect(mocks.forms.at(-1)!.shared_note).toBe('Dar instruções uma de cada vez.');
     });
 
     it('starts from what was written and saves through the one update route', async () => {

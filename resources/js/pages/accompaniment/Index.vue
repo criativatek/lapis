@@ -165,7 +165,7 @@ function end(row: AccompanimentRow): void {
 
                 <div v-if="row.can_edit || row.can_edit_terms || row.can_end" class="flex flex-wrap gap-2">
                     <Button v-if="row.can_edit" as-child variant="outline" size="sm" class="min-h-11">
-                        <Link :href="`/acompanhamento/${row.ulid}/editar`">Finalidade e informação partilhada</Link>
+                        <Link :href="`/acompanhamento/${row.ulid}/editar`">Finalidade e o que fazer na aula</Link>
                     </Button>
                     <Button v-if="row.can_edit_terms" as-child variant="outline" size="sm" class="min-h-11">
                         <Link :href="`/acompanhamento/${row.ulid}/condicoes`">Responsabilidades e datas</Link>

@@ -5,8 +5,8 @@ import { ChevronDown, HandHeart } from '@lucide/vue';
 /**
  * O bloco discreto «Acompanhamento» que um professor da turma lê sobre um aluno
  * seu (E13, D7): que o aluno é acompanhado, por quem, com que responsabilidade,
- * desde quando — e a informação que quem acompanha PARTILHOU com os professores
- * da turma. Nunca a finalidade nem nada mais. Só leitura; os observadores
+ * desde quando — e o que quem acompanha escreveu em «O que fazer na aula com este
+ * aluno» para os professores da turma. Nunca a finalidade nem nada mais. Só leitura; os observadores
  * leem-no como os restantes.
  */
 export type AccompanimentNoticeRow = {
@@ -132,7 +132,7 @@ function since(date: string): string {
                     <span class="text-muted-foreground"> · {{ row.responsibility_label }} · desde {{ since(row.starts_on) }}</span>
                 </p>
                 <p v-if="row.shared_note" class="whitespace-pre-line rounded-md bg-background p-3 text-sm">
-                    <span class="mb-1 block text-xs font-medium text-muted-foreground">Informação partilhada com os professores da turma</span>
+                    <span class="mb-1 block text-xs font-medium text-muted-foreground">O que fazer na aula com este aluno</span>
                     {{ row.shared_note }}
                 </p>
             </li>
@@ -197,7 +197,7 @@ function since(date: string): string {
                         </span>
                     </p>
                     <p v-if="row.shared_note" class="whitespace-pre-line rounded-md bg-background p-3 text-sm">
-                        <span class="mb-1 block text-xs font-medium text-muted-foreground">Informação partilhada com os professores da turma</span>
+                        <span class="mb-1 block text-xs font-medium text-muted-foreground">O que fazer na aula com este aluno</span>
                         {{ row.shared_note }}
                     </p>
                     <div v-if="row.syntheses && row.syntheses.length > 0" class="space-y-1 rounded-md bg-background p-3 text-sm" data-testid="previous-syntheses">

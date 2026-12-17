@@ -238,8 +238,8 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $file = $this->exportBackup($this->teacher, $this->org($this->teacher));
         $json = $this->backupJson($file);
 
-        $this->assertSame(52, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(52, $json['schema_version']);
+        $this->assertSame(53, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(53, $json['schema_version']);
         $this->assertContains('assessment_moments', $json['capabilities']);
 
         // v1 (2 pautas) + v2 (2 pautas) + a solta.
@@ -660,7 +660,7 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $this->yearFinalWorld();
         $json = $this->sourceJson();
 
-        $this->assertSame(52, $json['schema_version']);
+        $this->assertSame(53, $json['schema_version']);
         $row = $this->yearFinalRow($json);
         $this->assertNotNull($row['synthesis']);
         $this->assertSame(CanonicalPayload::hash($row['synthesis']), $row['synthesis_hash']);
@@ -773,7 +773,7 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $before = $this->history($this->teacher);
         $json = $this->sourceJson();
 
-        $this->assertSame(52, $json['schema_version']);
+        $this->assertSame(53, $json['schema_version']);
         $annulled = array_values(array_filter($json['assessment_moments'], fn (array $row): bool => $row['status'] === 'annulled'));
         $this->assertCount(1, $annulled);
         $this->assertSame('Pauta guardada por engano.', $annulled[0]['annulment_reason']);
@@ -926,7 +926,7 @@ class AssessmentMomentsPortabilityTest extends TestCase
         $this->historicalReport();
         $json = $this->sourceJson();
 
-        $this->assertSame(52, $json['schema_version']);
+        $this->assertSame(53, $json['schema_version']);
         $valid = collect($json['assessment_moments'])->firstWhere('status', 'valid');
         $this->assertNotNull($valid['statistics']);
         $this->assertSame(CanonicalPayload::hash($valid['statistics']), $valid['statistics_hash']);

@@ -176,6 +176,10 @@ const domainGroups: {
             { key: 'evidence_records', label: 'Registos pedagógicos' },
             { key: 'interventions', label: 'Estratégias e medidas' },
             { key: 'intervention_reviews', label: 'Revisões de estratégias' },
+            {
+                key: 'intervention_reading_anchors',
+                label: 'Leituras que fundamentaram estratégias',
+            },
             { key: 'class_notebook_entries', label: 'Caderno da turma' },
             { key: 'accompaniments', label: 'Acompanhamentos' },
             { key: 'student_goals', label: 'Objetivos individuais' },
@@ -290,6 +294,10 @@ const summaryGroups: {
             },
             { key: 'evidence_records_created', label: 'Registos pedagógicos' },
             { key: 'interventions_created', label: 'Estratégias e medidas' },
+            {
+                key: 'intervention_reading_anchors_created',
+                label: 'Leituras que fundamentaram estratégias',
+            },
             {
                 key: 'class_notebook_entries_created',
                 label: 'Registos do caderno da turma',
