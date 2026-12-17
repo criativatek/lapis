@@ -29,6 +29,7 @@ use App\Models\InstrumentStudentComment;
 use App\Models\InstrumentType;
 use App\Models\InterimAssessment;
 use App\Models\Intervention;
+use App\Models\InterventionReadingAnchor;
 use App\Models\InterventionReview;
 use App\Models\InterventionSupportMeasure;
 use App\Models\ItemDomainAllocation;
@@ -363,7 +364,7 @@ class GenerateDataExport
             ->orderBy('id')
             ->get()
             ->keyBy('id');
-        $interventions = Intervention::query()->whereIn('class_id', $classIds)->with(['participants', 'supportMeasures'])->get();
+        $interventions = Intervention::query()->whereIn('class_id', $classIds)->with(['participants', 'supportMeasures', 'readingAnchor'])->get();
         $interventionReviews = InterventionReview::query()->whereIn('intervention_id', $interventions->pluck('id'))->get();
         // Os relatórios das turmas do exportador: os seus (rascunhos incluídos) e, de outros
         // autores, só os finalizados — o rascunho de outra pessoa é privado (ReportPolicy) e
@@ -1532,6 +1533,7 @@ class GenerateDataExport
             ->merge($evaluationSheetExports->pluck('exported_by'))
             ->merge($assessmentMoments->pluck('confirmed_by'))
             ->merge($assessmentMoments->pluck('annulled_by'))
+            ->merge($interventions->map(fn (Intervention $intervention): ?int => $intervention->readingAnchor?->created_by))
             ->merge($adaptationExceptions->pluck('created_by'))
             ->merge($adaptationExceptions->pluck('updated_by'))
             ->filter()->unique();
@@ -1565,6 +1567,7 @@ class GenerateDataExport
             ->merge($instrumentItems->flatMap(fn (InstrumentItem $item) => $item->domainAllocations->pluck('domain_id')))
             ->merge($evidenceRecords->pluck('domain_id'))
             ->merge($interventions->pluck('domain_id'))
+            ->merge($interventions->map(fn (Intervention $intervention): ?int => $intervention->readingAnchor?->domain_id))
             ->merge($selfAssessmentQuestions->pluck('domain_id'))
             ->filter()->unique();
 
@@ -2622,6 +2625,28 @@ class GenerateDataExport
     }
 
     /**
+     * @param  array<string, mixed>  $momentRefs
+     * @param  BackupRefs  $refs
+     * @return array<string, mixed>
+     */
+    protected function readingAnchorRow(InterventionReadingAnchor $anchor, array $momentRefs, array $refs): array
+    {
+        return [
+            'ulid' => $anchor->ulid,
+            'measure_ulid' => $refs['interventionsById']->get($anchor->intervention_id)?->ulid,
+            'source_kind' => $anchor->source_kind->value,
+            'moment_ulid' => $anchor->assessment_moment_id === null ? null : ($momentRefs['moments'][$anchor->assessment_moment_id] ?? null),
+            'domain_ulid' => $this->domainUlid($anchor->domain_id, $refs),
+            'criterion' => $anchor->criterion->value,
+            'read_on' => $anchor->read_on->toDateString(),
+            'basis' => $anchor->basis,
+            'student_values' => $anchor->student_values,
+            'created_at' => $anchor->created_at?->toIso8601String(),
+            'created_by_email' => $this->authorEmail($anchor->created_by, $refs),
+        ];
+    }
+
+    /**
      * @param  BackupRefs  $refs
      * @return array<string, mixed>
      */
@@ -3099,7 +3124,7 @@ class GenerateDataExport
                 'instruments', 'instrument_groups', 'instrument_items', 'item_domain_allocations', 'student_item_scores',
                 'classifications', 'self_assessment_templates', 'self_assessment_questions', 'self_assessments',
                 'self_assessment_responses', 'interim_assessments', 'evidence_records', 'interventions',
-                'intervention_reviews', 'reports',
+                'intervention_reviews', 'intervention_reading_anchors', 'reports',
                 'class_groups', 'class_group_memberships', 'recurring_lesson_slots', 'cancelled_lesson_occurrences',
                 'lessons', 'lesson_summaries', 'lesson_plans', 'lesson_attendances', 'lesson_outcome_rectifications', 'lesson_reminders',
                 'results_analysis_notes',
@@ -3174,6 +3199,14 @@ class GenerateDataExport
 
             'interventions' => $interventions->map(fn (Intervention $intervention): array => $this->interventionRow($intervention, $refs))->values(),
             'intervention_reviews' => $interventionReviews->map(fn (InterventionReview $review): array => $this->interventionReviewRow($review, $refs))->values(),
+
+            // Schema v53 (E17, P2) — the observation that grounded a measure: where it was read, when,
+            // the domain, the criterion and, for a live reading only, the values of the measure's students.
+            'intervention_reading_anchors' => $interventions
+                ->map(fn (Intervention $intervention): ?InterventionReadingAnchor => $intervention->readingAnchor)
+                ->filter()
+                ->map(fn (InterventionReadingAnchor $anchor): array => $this->readingAnchorRow($anchor, $momentRefs, $refs))
+                ->values(),
 
             // Only finalized reports: a draft "regenerates from whatever the
             // data says now" (ReportStatus docblock) — it is not a frozen

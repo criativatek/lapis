@@ -653,3 +653,37 @@ describe('imports/data/Preview — pautas guardadas omitidas por tamanho (v25)',
         expect(mountImported(false).find('[data-test="sheets-omitted-done"]').exists()).toBe(false);
     });
 });
+
+describe('imports/data/Preview — leituras que fundamentaram estratégias (v53)', () => {
+    it('conta-as no plano e no resumo do que foi criado', () => {
+        const pending = mount(Preview, {
+            props: {
+                dataImport: {
+                    ulid: '01J0000000000000000000000E',
+                    status: 'pending',
+                    status_label: 'Por confirmar',
+                    original_filename: 'backup.zip',
+                    source_schema_version: 53,
+                    source_app_version: '0.287.0',
+                    source_generated_at: null,
+                    source_organization: null,
+                    summary: null,
+                    failure_reason: null,
+                },
+                destination: { name: 'Org fictícia', type: 'personal' },
+                plan: {
+                    rows: { intervention_reading_anchors: [{ classification: 'new', reason: null, label: 'Estratégia fictícia' }] },
+                    counts: { intervention_reading_anchors: tally({ new: 1 }) },
+                    can_confirm: true,
+                },
+            },
+        });
+        wrappers.push(pending);
+
+        expect(pending.text()).toContain('Leituras que fundamentaram estratégias');
+
+        const imported = mountFollowupPreview({ intervention_reading_anchors_created: 2 });
+
+        expect(imported.text()).toContain('Leituras que fundamentaram estratégias');
+    });
+});
