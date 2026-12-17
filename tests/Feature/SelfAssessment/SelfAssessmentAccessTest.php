@@ -11,6 +11,7 @@ use App\Models\SelfAssessmentAccess;
 use App\Models\SelfAssessmentFilledBy;
 use App\Models\SelfAssessmentQuestionRole;
 use App\Models\User;
+use App\Services\Assessment\SelfAssessmentAccesses;
 use App\Services\Assessment\SelfAssessmentTemplateProvider;
 use App\Support\Assessment\SelfAssessmentAccessCode;
 use App\Support\Assessment\SelfAssessmentCodeAttempts;
@@ -19,6 +20,7 @@ use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
@@ -345,6 +347,18 @@ class SelfAssessmentAccessTest extends TestCase
     }
 
     #[Test]
+    public function the_entry_page_takes_the_code_off_the_address_bar_before_anything_else_loads(): void
+    {
+        $head = $this->get('/auto')->assertOk()->getContent();
+
+        $this->assertStringContainsString('window.__selfAssessmentCode', $head);
+        $this->assertLessThan(strpos($head, '/build/assets/'), strpos($head, 'window.__selfAssessmentCode'));
+
+        // Only that page: no other page is handed a code from its address.
+        $this->get('/')->assertOk()->assertDontSee('__selfAssessmentCode', false);
+    }
+
+    #[Test]
     public function every_code_that_does_not_work_is_refused_with_the_same_words(): void
     {
         $this->issueCards();
@@ -516,6 +530,147 @@ class SelfAssessmentAccessTest extends TestCase
             $this->enterCode($codes[$student % 4])->assertRedirect('/auto/responder');
             $this->get('/auto/responder')->assertOk();
         }
+    }
+
+    #[Test]
+    public function guessing_from_everywhere_never_stops_an_address_with_a_clean_record(): void
+    {
+        $this->issueCards();
+        $code = $this->codeOf($this->enrollments[0]);
+        Log::spy();
+
+        // Wrong codes from all over, about a dozen from each of 250 addresses, and a few more after that.
+        $attempts = app(SelfAssessmentCodeAttempts::class);
+
+        for ($failure = 0; $failure < SelfAssessmentCodeAttempts::OVERALL + 100; $failure++) {
+            $attempts->failed('198.51.100.'.($failure % 250));
+        }
+
+        // Said once, with a number and nothing else.
+        Log::shouldHaveReceived('warning')->once()->with(
+            'self_assessment.code_guessing_suspected',
+            ['wrong_codes' => SelfAssessmentCodeAttempts::OVERALL, 'window_seconds' => SelfAssessmentCodeAttempts::WINDOW_SECONDS],
+        );
+
+        // A school that has just sat down gets in.
+        $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.9'])->enterCode($code)->assertRedirect('/auto/responder');
+
+        // Under suspicion an address that already sent a lot of wrong codes is the one that waits.
+        for ($failure = 0; $failure < SelfAssessmentCodeAttempts::UNDER_PRESSURE; $failure++) {
+            $attempts->failed('192.0.2.77');
+        }
+
+        $this->assertTrue($attempts->exhausted('192.0.2.77'));
+        $this->assertFalse($attempts->exhausted('192.0.2.78'));
+        $this->withServerVariables(['REMOTE_ADDR' => '192.0.2.77'])->enterCode($code)->assertSessionHasErrors('code');
+    }
+
+    #[Test]
+    public function without_suspicion_a_few_wrong_codes_never_stop_an_address(): void
+    {
+        $attempts = app(SelfAssessmentCodeAttempts::class);
+
+        for ($failure = 0; $failure < SelfAssessmentCodeAttempts::PER_ADDRESS - 1; $failure++) {
+            $attempts->failed('192.0.2.50');
+        }
+
+        $this->assertFalse($attempts->exhausted('192.0.2.50'));
+
+        $attempts->failed('192.0.2.50');
+        $this->assertTrue($attempts->exhausted('192.0.2.50'));
+
+        // Ten minutes later it is let back in.
+        $this->travel(SelfAssessmentCodeAttempts::WINDOW_SECONDS + 1)->seconds();
+        $this->assertFalse($attempts->exhausted('192.0.2.50'));
+    }
+
+    #[Test]
+    public function an_ipv6_address_counts_as_its_64_and_changing_the_last_bits_buys_nothing(): void
+    {
+        $attempts = app(SelfAssessmentCodeAttempts::class);
+
+        for ($failure = 0; $failure < SelfAssessmentCodeAttempts::PER_ADDRESS; $failure++) {
+            $attempts->failed('2001:db8:1:2:'.dechex($failure + 1).'::1');
+        }
+
+        $this->assertTrue($attempts->exhausted('2001:db8:1:2:ffff:ffff:ffff:ffff'));
+        $this->assertFalse($attempts->exhausted('2001:db8:1:3::1'));
+    }
+
+    // ------------------------------------------------------------------ expired codes
+
+    #[Test]
+    public function a_code_is_erased_a_day_after_it_expires_and_the_row_stays(): void
+    {
+        $this->issueCards();
+        $code = $this->codeOf($this->enrollments[0]);
+        $total = SelfAssessmentAccess::withoutGlobalScope('organization')->count();
+
+        // Expired, but only just: still kept for the day.
+        $this->travel(SelfAssessmentAccesses::LIFETIME_DAYS * 24 + 23)->hours();
+        $this->artisan('self-assessment-codes:prune')->expectsOutputToContain('0 código(s)')->assertSuccessful();
+        $this->assertSame($total, SelfAssessmentAccess::withoutGlobalScope('organization')->whereNotNull('code_hash')->whereNotNull('code_encrypted')->count());
+
+        // A card issued now is in use, and stays so.
+        $this->actingAs($this->teacher)->post($this->teacherUrl("/cards/{$this->enrollments[1]}"))->assertRedirect();
+        $this->asStudent();
+        $kept = $this->codeOf($this->enrollments[1]);
+
+        $this->travel(2)->hours();
+        $this->artisan('self-assessment-codes:prune')->expectsOutputToContain(($total - 1).' código(s)')->assertSuccessful();
+
+        $rows = SelfAssessmentAccess::withoutGlobalScope('organization')->get();
+        $this->assertCount($total, $rows);
+        $this->assertCount(1, $rows->filter(fn (SelfAssessmentAccess $access): bool => $access->code_hash !== null));
+        $this->assertTrue($rows->every(fn (SelfAssessmentAccess $access): bool => $access->code_hash !== null || ($access->code_encrypted === null && $access->expires_at !== null)));
+
+        // An erased code refuses, with the same words as any other; the one in use still opens.
+        $this->enterCode($code)->assertSessionHasErrors('code');
+        $this->enterCode($kept)->assertRedirect('/auto/responder');
+
+        // The old signed link stays dead, because the row stays.
+        $this->get($this->signedUrl($this->enrollments[0]))->assertRedirect('/auto')->assertSessionHas('self_assessment_notice');
+
+        // The teacher sees an expired card, and can issue another.
+        $this->assertSame('expired', $this->row($this->enrollments[0])['access']);
+        $this->actingAs($this->teacher)->post($this->teacherUrl("/cards/{$this->enrollments[0]}"))->assertRedirect();
+        $this->asStudent();
+        $this->assertSame('active', $this->row($this->enrollments[0])['access']);
+    }
+
+    #[Test]
+    public function erasing_expired_codes_is_idempotent_and_audited_with_counts_only(): void
+    {
+        $this->issueCards();
+        $code = $this->codeOf($this->enrollments[0]);
+        $total = SelfAssessmentAccess::withoutGlobalScope('organization')->count();
+
+        $this->travel(9)->days();
+        $this->artisan('self-assessment-codes:prune')->assertSuccessful();
+        $this->artisan('self-assessment-codes:prune')->expectsOutputToContain('0 código(s)')->assertSuccessful();
+
+        $events = AuditEvent::withoutGlobalScopes()->where('event', 'self_assessment.expired_codes_erased')->get();
+        $this->assertCount(1, $events);
+        $this->assertSame($total, $events->first()->properties['cards']);
+        $this->assertNull($events->first()->causer_id);
+
+        $trail = (string) json_encode($events->map->only(['summary', 'properties']));
+        $this->assertStringNotContainsString($code, $trail);
+        $this->assertStringNotContainsString(str_replace('-', '', $code), $trail);
+    }
+
+    #[Test]
+    public function a_revoked_card_and_a_card_with_no_code_are_left_as_they_are(): void
+    {
+        $this->issueCards();
+        $this->actingAs($this->teacher)->delete($this->teacherUrl("/cards/{$this->enrollments[0]}"))->assertRedirect();
+        $before = SelfAssessmentAccess::withoutGlobalScope('organization')->orderBy('id')->get(['id', 'revoked_at', 'expires_at', 'reopened_at'])->toArray();
+
+        $this->travel(30)->days();
+        $this->artisan('self-assessment-codes:prune')->assertSuccessful();
+
+        $after = SelfAssessmentAccess::withoutGlobalScope('organization')->orderBy('id')->get(['id', 'revoked_at', 'expires_at', 'reopened_at'])->toArray();
+        $this->assertSame($before, $after);
     }
 
     // ------------------------------------------------------------------ handed in
