@@ -6,6 +6,7 @@ use App\Actions\Accompaniments\CreateAccompaniment;
 use App\Actions\Accompaniments\EndAccompaniment;
 use App\Actions\Accompaniments\UpdateAccompanimentContent;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
+use App\Models\AcademicYear;
 use App\Models\Accompaniment;
 use App\Models\AccompanimentResponsibility;
 use App\Models\Enrollment;
@@ -21,6 +22,7 @@ use App\Services\Accompaniment\AccompanimentSyntheses;
 use App\Services\Accompaniment\SupportStudentSlice;
 use App\Services\Students\PossibleStudents;
 use App\Support\Accompaniment\StudentAccess;
+use App\Support\Retention\ResolveSelectedAcademicYear;
 use App\Support\Students\DuplicateStudentsHint;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Database\Eloquent\Builder;
@@ -178,7 +180,7 @@ class AccompanimentController extends Controller
         ]);
     }
 
-    public function create(Request $request): Response
+    public function create(Request $request, ResolveSelectedAcademicYear $resolveYear): Response
     {
         $user = $this->user($request);
         $organization = $this->currentOrganization->get();
@@ -234,8 +236,30 @@ class AccompanimentController extends Controller
             'canCreateStudent' => ! $institutional,
             'responsibilities' => AccompanimentResponsibility::options(),
             'today' => $organization->today()->toDateString(),
+            'defaultDates' => $this->defaultDates($selected->academicYear ?? $resolveYear->forRequest(AcademicYear::query()->orderByDesc('starts_on')->get(), $request)),
             'area' => $this->areaFor($user, $organization),
         ]);
+    }
+
+    /**
+     * As datas que um acompanhamento NOVO propõe (0.283.0): do primeiro ao último dia do ano letivo
+     * configurado — o da turma escolhida, ou o do contexto (chip da barra superior, ou o em curso).
+     * Só preenchem o formulário de criação; são editáveis e o fim pode ficar vazio. Sem ano letivo,
+     * o formulário fica como antes (início hoje, sem fim).
+     *
+     * @return array{starts_on: string, ends_on: string, label: string}|null
+     */
+    protected function defaultDates(?AcademicYear $year): ?array
+    {
+        if ($year === null) {
+            return null;
+        }
+
+        return [
+            'starts_on' => $year->starts_on->toDateString(),
+            'ends_on' => $year->ends_on->toDateString(),
+            'label' => $year->label,
+        ];
     }
 
     /**
