@@ -59,6 +59,27 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - «Copiar tudo», a impressão da lista de ligações e as sugestões de as projetar ou colar numa conversa. A cópia é
   individual e identificada como pessoal.
 
+## [0.283.0] — 2026-12-16
+
+> **Datas do ano letivo em «Criar acompanhamento».** Contributo de uma professora de Educação Especial.
+
+### Alterado
+
+- **Início e fim já preenchidos.** Ao criar um acompanhamento, o início é o primeiro dia do ano letivo e o fim o último,
+  tal como estão configurados no calendário: o ano da turma escolhida ou, sem turma, o ano letivo em contexto.
+  - As duas datas continuam editáveis, e o fim continua opcional: o botão «Limpar» deixa o acompanhamento sem data de
+    fim, em curso até ser terminado.
+  - Ao escolher uma turma de outro ano letivo, as datas acompanham esse ano enquanto o professor não as alterar.
+  - Sem ano letivo configurado, o formulário fica como antes: início hoje, sem fim.
+- Só a criação muda: as datas dos acompanhamentos existentes não são tocadas. Sem migrações.
+
+## [0.282.1] — 2026-12-16
+
+### Alterado
+
+- **Texto da lista de subcontratantes.** O armazenamento dos dados do segundo prestador de IA passa a descrever-se
+  pela única localização disponível; fontes relidas.
+
 ## [0.282.0] — 2026-12-16
 
 > **Recursos e guias para professores (E22, terceira parte).** O site público passa a reunir três guias práticos sobre avaliação, com exemplos completos e ligações às funcionalidades relacionadas.
