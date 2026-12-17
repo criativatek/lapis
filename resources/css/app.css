@@ -117,7 +117,6 @@
  * Time anything that has to keep step with these off the perceptual number.
  */
 :root {
-    --brand-yellow: #f9b04e;
     /* perceptual 0.2s — snappy, no overshoot: opening, crossfades */
     --ease-snap: linear(
         0,
@@ -386,6 +385,10 @@
     --chart-5: hsl(27 87% 67%);
     --radius: 0.5rem;
     --brand-amber: hsl(38 88% 65%);
+    /* O amarelo exato do logótipo (AppLogoWordmark, favicon). Só para
+       elementos gráficos do site público: sobre branco não tem contraste
+       para texto (0.296.0). */
+    --brand-yellow: #f9b04e;
     --sidebar-background: hsl(219 41% 14%);
     --sidebar-foreground: hsl(214 32% 82%);
     --sidebar-primary: hsl(38 88% 65%);
