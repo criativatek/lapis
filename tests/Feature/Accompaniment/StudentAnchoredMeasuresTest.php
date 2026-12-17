@@ -27,6 +27,7 @@ use App\Support\Interventions\ActiveSupportMeasures;
 use App\Support\Interventions\LegalFrameworkResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
@@ -578,7 +579,8 @@ class StudentAnchoredMeasuresTest extends TestCase
         foreach (['motive_label', 'description', 'objective', 'class_guidance', 'application_context', 'strategy_label'] as $column) {
             $this->assertNull($row->{$column}, $column);
         }
-        $this->assertSame('Outro', $row->title);
+        // O título fica com o nome do tipo, e escreve-se cifrado como a coluna.
+        $this->assertSame('Outro', Crypt::decryptString($row->title));
         $this->assertNull(DB::table('intervention_reviews')->where('intervention_id', $measure->id)->value('notes'));
         $this->assertSame('maintain', DB::table('intervention_reviews')->where('intervention_id', $measure->id)->value('decision'));
     }

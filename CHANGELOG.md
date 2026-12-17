@@ -25,6 +25,32 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.294.0] — 2026-12-17
+
+> **Texto sobre alunos cifrado em repouso.** O texto livre que descreve um aluno e que ainda estava em claro na base
+> de dados passa a guardar-se cifrado, como a identidade do aluno e o acompanhamento. Os ecrãs, pesquisas, relatórios,
+> exportações, cópias de segurança e restauros funcionam como antes: o texto lê-se e escreve-se igual, e só a forma
+> como fica guardado muda.
+
+### Alterado
+
+- **Campos cifrados.** Medidas e estratégias (título, descrição, objetivo, motivo, estratégia, frequência e indicador),
+  notas das revisões de uma medida, descrição dos Registos, comentários da grelha, notas de não-frequência e de
+  resultados externos, as seis secções da caracterização pedagógica de um aluno e o histórico das suas alterações,
+  e a reflexão e as respostas de texto da autoavaliação.
+- **Migração `2027_03_10_000100`.** Alarga as colunas e cifra as linhas existentes por blocos, sem apagar nada,
+  de forma idempotente (uma segunda execução não recifra), com prova de ida-e-volta antes de gravar cada valor; a reversão
+  decifra. Fazer só rollback do código depois dela não é seguro — ver `docs/domain-model.md` §10.26.
+- **Cópias de segurança.** Sem alteração de esquema (continua a v51): o ficheiro leva o texto em claro e o restauro volta
+  a cifrá-lo; qualquer backup anterior restaura-se tal como antes.
+- **Diário de auditoria.** O resumo de uma ação sobre uma medida da turma deixou de incluir o título da medida.
+- **Anonimização de uma conta encerrada.** O título que fica nas medidas do acompanhamento passa a escrever-se já cifrado.
+
+### Documentação
+
+- `docs/domain-model.md` §10.26: inventário completo — o que se cifra, o que não se cifra e porquê;
+  `docs/backup-schema.md` e `docs/data-lifecycle.md`: efeito nas cópias de segurança e na `APP_KEY`.
+
 ## [0.290.0] — 2026-12-17
 
 > **Site público: a aplicação real em todas as páginas de funcionalidades (E22, fecho).** As páginas mostram ecrãs do

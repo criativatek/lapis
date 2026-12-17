@@ -3,6 +3,7 @@
 namespace Tests\Feature\Characterisation;
 
 use App\Models\AcademicYear;
+use App\Models\EnrollmentCharacterisation;
 use App\Models\SchoolClass;
 use App\Models\Subject;
 use App\Models\User;
@@ -350,9 +351,7 @@ class CharacterisationRealisticTableImportTest extends TestCase
 
         $confirm->assertRedirect();
 
-        $this->assertDatabaseHas('enrollment_characterisations', [
-            'enrollment_id' => $enrollment->id,
-            'summary' => 'Texto qualquer.',
-        ]);
+        // O texto é cifrado na base de dados: lê-se pelo modelo.
+        $this->assertSame('Texto qualquer.', EnrollmentCharacterisation::withoutGlobalScopes()->where('enrollment_id', $enrollment->id)->value('summary'));
     }
 }

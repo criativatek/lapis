@@ -465,7 +465,8 @@ class RecordFollowupPortabilityTest extends TestCase
         $this->assertSame(DataImportStatus::Imported, $import->status);
 
         $this->inTenant($destination, function (): void {
-            $this->assertSame(3, EvidenceRecord::query()->where('kind', 'homework')->where('description', '')->count());
+            // A descrição é cifrada na base de dados: filtra-se depois de hidratar.
+            $this->assertSame(3, EvidenceRecord::query()->where('kind', 'homework')->get()->where('description', '')->count());
             $tpc = RecordFollowupConfirmation::query()->whereHas('followupCase', fn ($query) => $query->where('category', 'homework_not_done'))->sole();
             $this->assertNotContains(null, array_column($tpc->occurrences, 'ulid'));
         });

@@ -125,6 +125,14 @@ class Intervention extends Model
             'support_measure_code' => SupportMeasureCode::class,
             'evaluation_adaptation_code' => EvaluationAdaptationCode::class,
             'legal_mapping_source' => LegalMappingSource::class,
+            // Texto livre sobre uma criança, cifrado em repouso (0.294.0). Nunca se filtra nem se ordena por SQL.
+            'title' => 'encrypted',
+            'description' => 'encrypted',
+            'objective' => 'encrypted',
+            'motive_label' => 'encrypted',
+            'strategy_label' => 'encrypted',
+            'frequency' => 'encrypted',
+            'tracking_indicator' => 'encrypted',
             'application_context' => 'encrypted',
             'class_guidance' => 'encrypted',
             // O conteúdo de uma adaptação curricular (CurricularAdaptationContent).

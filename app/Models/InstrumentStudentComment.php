@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Crypt;
 
 /**
  * O comentário privado do professor sobre um aluno num elemento de avaliação.
@@ -51,6 +52,24 @@ class InstrumentStudentComment extends Model
     }
 
     /**
+     * O texto de um comentário pronto a gravar SEM passar pelo modelo (uma gravação condicional por
+     * SQL): cifra-o como o cast.
+     */
+    public static function sealBody(string $body): string
+    {
+        return Crypt::encryptString($body);
+    }
+
+    /**
+     * O texto de um comentário lido SEM passar pelo modelo (uma junção que traz a coluna
+     * `body` em bruto): abre o que está cifrado, tal como o faz o cast.
+     */
+    public static function openBody(string $stored): string
+    {
+        return (new self)->fromEncryptedString($stored);
+    }
+
+    /**
      * @return list<string>
      */
     public function uniqueIds(): array
@@ -67,6 +86,8 @@ class InstrumentStudentComment extends Model
     {
         return [
             'lock_version' => 'integer',
+            // Comentário sobre um aluno, cifrado em repouso (0.294.0).
+            'body' => 'encrypted',
         ];
     }
 
