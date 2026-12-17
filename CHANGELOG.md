@@ -25,6 +25,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.288.0] — 2026-12-16
+
+> **Antes e depois, sem veredicto (E17, «Avaliação para a aprendizagem»).** Numa medida que nasceu de uma leitura de
+> resultados, veem-se os elementos anteriores ao início e os posteriores; e, ao escrever uma revisão, o que já está
+> registado fica à vista. A apreciação continua a ser do professor.
+
+### Adicionado
+
+- **«Antes e depois do início» em Estratégias e Medidas**: no domínio da leitura guardada (ou no resultado global) e
+  para os alunos da medida, o valor de cada um nos elementos anteriores ao início e nos posteriores, calculados pelo
+  mesmo motor de sempre, com os elementos usados, quem não tem dados e quantos subiram, ficaram igual ou desceram.
+  Não mede o efeito da medida. Sem subida nem descida quando os domínios, os pesos ou a escala mudaram desde a
+  leitura, ou quando o resultado global assenta em domínios diferentes; avisa se o grupo mudou.
+- **Ao lado de uma revisão**: o antes e depois, a implementação já registada, a frequência e o indicador, as exceções
+  à aplicação das adaptações e as sessões do Diário ligadas à medida (numa medida da turma, só as de quem vê).
+  Nada se preenche sozinho e não há passos nem campos obrigatórios novos.
+
+A comparação segue as regras da leitura guardada e da Análise: é preciso lecionar a turma, poder ler resultados e ter a
+Análise no plano. Medidas sem leitura guardada ficam como estavam. Sem migrações e sem dados novos.
+
 ## [0.287.0] — 2026-12-16
 
 > **Âncora de leitura (E17, «Avaliação para a aprendizagem»).** Uma estratégia ou medida pode nascer de uma leitura de

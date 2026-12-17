@@ -143,4 +143,23 @@ class SinceMeasureStartedTest extends TestCase
         $ofClass = $this->adaptationFor($this->school, $this->class, $this->student, $this->teacher);
         $this->actAs($this->special, $this->school)->getJson(route('accompaniment.measures.since-start', $ofClass->ulid, false))->assertNotFound();
     }
+
+    #[Test]
+    public function beside_a_review_who_does_not_teach_reads_only_the_sessions(): void
+    {
+        $response = $this->actAs($this->special, $this->school)->getJson(route('accompaniment.measures.review-context', $this->measure->ulid, false))->assertOk();
+
+        $response->assertJsonPath('comparison', null)->assertJsonPath('exceptions', []);
+        $this->assertSame(['2026-10-06'], array_column($response->json('sessions'), 'occurs_on'));
+
+        foreach (['SUMARIO-PRIVADO', 'OBSERVACAO-PRIVADA'] as $marker) {
+            $this->assertStringNotContainsString($marker, (string) $response->getContent());
+        }
+
+        foreach ([$this->teacher, $this->head] as $user) {
+            $this->actAs($user, $this->school)->getJson(route('accompaniment.measures.review-context', $this->measure->ulid, false))->assertNotFound();
+        }
+
+        $this->actAs($this->teacher, $this->school)->getJson(route('interventions.review-context', $this->measure->ulid, false))->assertNotFound();
+    }
 }

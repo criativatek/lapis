@@ -7,10 +7,12 @@ import MeasureCollaboration from '@/components/collaboration/MeasureCollaboratio
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import CurricularAdaptationBlock from '@/components/interventions/CurricularAdaptationBlock.vue';
+import MeasureComparison from '@/components/interventions/MeasureComparison.vue';
 import MeasureGoals from '@/components/interventions/MeasureGoals.vue';
 import MeasureReferenceLine from '@/components/interventions/MeasureReferenceLine.vue';
 import ReadingAnchorBlock from '@/components/interventions/ReadingAnchorBlock.vue';
 import ReadingOrigin from '@/components/interventions/ReadingOrigin.vue';
+import ReviewContext from '@/components/interventions/ReviewContext.vue';
 import SinceMeasureStarted from '@/components/interventions/SinceMeasureStarted.vue';
 import { Button } from '@/components/ui/button';
 import { useClassAccess } from '@/composables/useClassAccess';
@@ -86,6 +88,10 @@ type Intervention = {
     goals?: MeasureGoal[];
     /** A leitura de resultados de que nasceu (E17), quando houve uma. */
     reading_anchor?: ReadingAnchorView | null;
+    /** «Antes e depois»: só com leitura guardada e para quem a pode comparar. */
+    comparison_href?: string | null;
+    /** O que já está registado, para mostrar ao lado de uma revisão. */
+    review_context_href?: string | null;
     review_on: string | null;
     needs_review: boolean;
     /** Recuperação / Consolidação / Melhoria. Null on a row recorded before this existed. */
@@ -2342,6 +2348,8 @@ function clearFilters(): void {
 
                 <ReadingAnchorBlock v-if="intervention.reading_anchor" :anchor="intervention.reading_anchor" :names="enrollments" />
 
+                <MeasureComparison v-if="intervention.comparison_href" :url="intervention.comparison_href" />
+
                 <MeasureCollaboration
                     v-if="props.measureCollaboration?.[intervention.ulid]"
                     :students="props.measureCollaboration[intervention.ulid].students"
@@ -2397,6 +2405,14 @@ function clearFilters(): void {
                     <!-- Uma coluna em telemóvel, lado a lado a partir de sm:
                          estes campos são preenchidos de pé, num corredor (§76). -->
                     <div v-if="openReview === intervention.ulid" class="space-y-2">
+                        <ReviewContext
+                            v-if="intervention.review_context_href"
+                            :url="intervention.review_context_href"
+                            :reviews="intervention.reviews"
+                            :frequency="intervention.frequency"
+                            :indicator="intervention.tracking_indicator"
+                        />
+
                         <div class="grid gap-2 sm:grid-cols-2">
                             <label class="text-sm">
                                 <span class="mb-1 block text-xs text-muted-foreground">Data da observação</span>

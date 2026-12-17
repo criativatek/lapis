@@ -130,6 +130,35 @@ final class AdaptationExceptions
     }
 
     /**
+     * As exceções escritas sobre ESTA medida nos elementos não anulados desta turma, das mais
+     * recentes para as mais antigas — ao lado da revisão da medida. Quem chama só o pede a quem
+     * lê os resultados da turma. A lista vazia não diz que a adaptação foi aplicada.
+     *
+     * @return list<array{element: string, applied_on: string, name: string, outcome_label: string, note: string|null}>
+     */
+    public function ofMeasure(Intervention $intervention, SchoolClass $class): array
+    {
+        $rows = AssessmentAdaptationException::query()
+            ->where('intervention_id', $intervention->getKey())
+            ->whereHas('intervention')
+            ->whereHas('instrument', fn ($element) => $element
+                ->where('class_id', $class->getKey())
+                ->where('status', '!=', InstrumentStatus::Cancelled->value))
+            ->with(['instrument:id,title,applied_on', 'enrollment.student.identity'])
+            ->orderBy('id')
+            ->get()
+            ->sortByDesc(fn (AssessmentAdaptationException $row): string => (string) $row->instrument?->applied_on->toDateString());
+
+        return array_values($rows->map(fn (AssessmentAdaptationException $row): array => [
+            'element' => (string) $row->instrument?->title,
+            'applied_on' => (string) $row->instrument?->applied_on->toDateString(),
+            'name' => (string) ($row->enrollment->student->identity->display_name ?? __('(sem identidade)')),
+            'outcome_label' => $row->outcome->label(),
+            'note' => $row->note,
+        ])->all());
+    }
+
+    /**
      * As exceções que entram num DOCUMENTO escrito por `$author` (EE21: síntese de avaliação e
      * relatório individual), por medida: só de elementos não anulados das turmas que ele leciona,
      * no intervalo, e só o facto — o elemento, a data e o que foi registado. A NOTA só quando o

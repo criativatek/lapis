@@ -253,6 +253,9 @@ class BuildAssessmentTimelineTest extends TestCase
             // Base route and stays ungated: the service's own refusal is the gate, and the measure is then
             // created without anchor (`ReadingAnchorTest::a_base_organization_creates_the_measure_without_anchor`).
             'app/Services/Interventions/BuildReadingAnchor.php',
+            // E17, P3: só a chave do módulo; a rota está atrás de `module:advanced_analytics` e o
+            // serviço volta a verificá-la para o painel ao lado da revisão.
+            'app/Services/Interventions/MeasureDomainComparison.php',
         ], $users);
 
         // The student page is a Base page with a Pro section: its one call to the timeline sits inside the

@@ -38,6 +38,7 @@ use App\Services\Interventions\AnchoredMeasuresForClass;
 use App\Services\Interventions\AssessmentAdaptations;
 use App\Services\Interventions\BuildReadingAnchor;
 use App\Services\Interventions\BuiltReadingAnchor;
+use App\Services\Interventions\MeasureDomainComparison;
 use App\Services\Interventions\ReadingAnchorPresenter;
 use App\Services\Reporting\ReportLibraryProvider;
 use App\Support\Entitlements\Entitlements;
@@ -170,10 +171,17 @@ class InterventionController extends Controller
         $goalsByMeasure = $goals->forMeasures($interventions, $this->user());
         // A observação que fundamentou cada medida, quando a houve (E17, P2): os valores só para quem lê resultados.
         $readingAnchorsByMeasure = $readingAnchorPresenter->forMeasures($interventions, $class);
+        // «Antes e depois» (E17, P3): só numa medida com leitura guardada e para quem a pode comparar.
+        $compares = app(MeasureDomainComparison::class)->isAvailable();
         $interventions = $interventions->map(fn (Intervention $intervention): array => [
             ...$this->presentIntervention($intervention),
             'goals' => $goalsByMeasure[$intervention->ulid] ?? [],
             'reading_anchor' => $readingAnchorsByMeasure[$intervention->ulid] ?? null,
+            'comparison_href' => $compares && $intervention->readingAnchor !== null
+                ? route('interventions.comparison', $intervention->ulid)
+                : null,
+            // O que se mostra ao lado de uma revisão (E17, P5), pedido quando se abre.
+            'review_context_href' => route('interventions.review-context', $intervention->ulid),
             // «Desde o início desta medida» (§10.1), pedida quando se abre: numa adaptação aberta
             // que nomeia alunos. Os resultados são os que quem leciona a turma já lê.
             'since_start_href' => $intervention->status->isOpen()
