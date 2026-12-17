@@ -6,10 +6,12 @@ import RectificationHistory from '@/components/classifications/RectificationHist
 import RectifyDialog from '@/components/classifications/RectifyDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
+import FinalUnitNotice from '@/components/results/FinalUnitNotice.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { decidedScaleNote } from '@/lib/decidedValue';
+import { decisionHeading, FINAL_CLASSIFICATION, proposalHeading } from '@/lib/finalClassification';
 import { ACCUMULATED, ACCUMULATED_EXPLANATION, ACCUMULATED_LONG } from '@/lib/readings';
 import type { RectificationReasonOption, RectificationScale, RectificationState } from '@/lib/rectification';
 import { anyOtherCriteria, EARLIER_LEGEND } from '@/lib/selfAssessmentReading';
@@ -40,6 +42,8 @@ type Classification = {
     status_label: string;
     proposal: Proposal;
     proposed_scale_level_id: number | null;
+    /** A proposta guardada já não corresponde aos dados de hoje — «Usar proposta» seria recusada. */
+    proposal_is_stale?: boolean;
     decision: Decision | null;
     overridden: boolean;
     observation: string | null;
@@ -77,6 +81,8 @@ const props = defineProps<{
     };
     periods: { ulid: string; label: string; selected: boolean }[];
     rows: Row[];
+    /** A unidade que fecha o ano: a proposta nasce da avaliação contínua do ano. */
+    isFinalUnit?: boolean;
     /** O que publicar faz ao momento final da unidade; null sem perfil ou sem unidade. */
     finalMoment?: { state: 'consolidated' | 'automatic' | 'optional'; unit_label: string } | null;
     rectificationReasons?: RectificationReasonOption[];
@@ -418,6 +424,8 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                 {{ errorFor }}
             </p>
 
+            <FinalUnitNotice v-if="isFinalUnit && rows.length > 0" :period-label="selectedPeriod?.label" />
+
             <EmptyState v-if="rows.length === 0" title="Sem alunos neste período." />
 
             <div v-else class="overflow-x-auto rounded-lg border border-border">
@@ -432,9 +440,11 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                             <th class="px-3 py-2 text-right font-medium">
                                 Média Ponderada
                             </th>
-                            <th class="px-3 py-2 text-right font-medium">Proposta</th>
+                            <th class="px-3 py-2 text-right font-medium">{{ proposalHeading(isFinalUnit === true) }}</th>
                             <th class="px-3 py-2 text-right font-medium">Autoavaliação</th>
-                            <th class="px-3 py-2 text-right font-medium">{{ schoolClass.decision_label }}</th>
+                            <th class="px-3 py-2 text-right font-medium" :title="isFinalUnit ? `${schoolClass.decision_label} no fim do ano letivo` : undefined">
+                                {{ decisionHeading(isFinalUnit === true, schoolClass.decision_label) }}
+                            </th>
                             <th class="px-3 py-2 text-right font-medium">Ação</th>
                         </tr>
                     </thead>
@@ -468,6 +478,17 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
                                         class="pencil-note"
                                     >{{ proposalLabel(row.classification.proposal) }}</span>
                                     <span v-else class="text-muted-foreground">—</span>
+                                    <!-- A guardada já não corresponde aos dados de hoje: a
+                                         mesma regra que recusa «Usar proposta» e a mesma
+                                         fonte da Pauta, dita antes de se clicar. -->
+                                    <span
+                                        v-if="row.classification?.proposal_is_stale"
+                                        class="ml-1 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 text-[11px] text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                                        title="Proposta desatualizada: as pontuações mudaram desde que foi gerada. Use «Gerar / atualizar propostas» antes de a usar."
+                                        data-test="stale-proposal"
+                                    >
+                                        <CircleAlert class="size-3" aria-hidden="true" /> Desatualizada
+                                    </span>
                                 </td>
                                 <td class="px-3 py-2 text-right tabular-nums">
                                     <SelfAssessmentValue v-if="row.self_assessment" :reading="row.self_assessment" compact />
@@ -625,9 +646,21 @@ const errorFor = computed(() => (page.props.errors as Record<string, string>)?.f
         <p class="flex items-start gap-2 text-xs text-muted-foreground">
             <CircleAlert class="mt-0.5 size-3.5 shrink-0" />
             <span>
-                A <strong>Média Ponderada</strong> é o resultado deste período em percentagem, e a
-                <strong>Proposta</strong> é esse resultado lido na escala do perfil<template v-if="schoolClass.scale_name">
-                ({{ schoolClass.scale_name }})</template>. O <strong>{{ schoolClass.decision_label }}</strong>
+                A <strong>Média Ponderada</strong> é o resultado deste período em percentagem.
+                <template v-if="isFinalUnit">
+                    A <strong>{{ proposalHeading(true) }}</strong> é a avaliação contínua do ano — a média dos
+                    resultados de cada período — lida na escala do perfil
+                </template>
+                <template v-else>
+                    A <strong>Proposta</strong> é esse resultado lido na escala do perfil
+                </template><template v-if="schoolClass.scale_name">
+                ({{ schoolClass.scale_name }})</template>.
+                <template v-if="isFinalUnit">
+                    A <strong>{{ FINAL_CLASSIFICATION }}</strong> ({{ schoolClass.decision_label.toLowerCase() }} no fim do ano)
+                </template>
+                <template v-else>
+                    O <strong>{{ schoolClass.decision_label }}</strong>
+                </template>
                 é a decisão do professor, dada nessa mesma escala e nunca em percentagem — «Usar proposta» adota
                 a proposta, «Alterar» atribui outra. Atribuir diferente da proposta não exige justificação; a
                 observação é opcional e fica registada, tal como a proposta original, o autor e a data.

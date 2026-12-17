@@ -216,6 +216,7 @@ class EvaluationSheetMomentsTest extends TestCase
         // final o fecha ainda — o separador existe para se PREPARAR o fecho.
         $running = $this->props($this->actingAs($teacher)->get("/classes/{$classUlid}/pauta-avaliacao"));
         $this->assertFalse($running['readiness']['moment']['is_closing']);
+        $firstPeriod = collect($running['periods'])->firstWhere('selected', true)['ulid'];
 
         $interim = $this->props($this->actingAs($teacher)->get("/classes/{$classUlid}/pauta-avaliacao?momento=interim"));
         $this->assertFalse($interim['readiness']['moment']['is_closing']);
@@ -225,10 +226,12 @@ class EvaluationSheetMomentsTest extends TestCase
         // continua a não fechar coisa nenhuma, que é a sua definição.
         $this->travelTo(Carbon::parse('2027-02-10 10:00:00'));
 
-        $closed = $this->props($this->actingAs($teacher)->get("/classes/{$classUlid}/pauta-avaliacao"));
+        // (Sem período no pedido a Pauta abre agora no corrente, o 2.º Semestre;
+        // este teste é sobre o 1.º, que se pede.)
+        $closed = $this->props($this->actingAs($teacher)->get("/classes/{$classUlid}/pauta-avaliacao/{$firstPeriod}"));
         $this->assertTrue($closed['readiness']['moment']['is_closing']);
 
-        $stillInterim = $this->props($this->actingAs($teacher)->get("/classes/{$classUlid}/pauta-avaliacao?momento=interim"));
+        $stillInterim = $this->props($this->actingAs($teacher)->get("/classes/{$classUlid}/pauta-avaliacao/{$firstPeriod}?momento=interim"));
         $this->assertFalse($stillInterim['readiness']['moment']['is_closing']);
     }
 
