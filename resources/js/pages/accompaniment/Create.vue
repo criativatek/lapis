@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import ResponsibilityChecklist from '@/components/accompaniment/ResponsibilityChecklist.vue';
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
@@ -18,6 +18,7 @@ export type ClassOption = { ulid: string; label: string; subject: string; academ
 export type StudentOption = { ulid: string; identification: string; pseudonym: string; class_number: number | null };
 export type MemberOption = { id: number; name: string };
 export type ResponsibilityOption = { value: string; label: string };
+export type DefaultDates = { starts_on: string; ends_on: string; label: string };
 
 export type Props = {
     mode: 'personal' | 'institution';
@@ -29,6 +30,7 @@ export type Props = {
     canCreateStudent: boolean;
     responsibilities: ResponsibilityOption[];
     today: string;
+    defaultDates?: DefaultDates | null;
     area: { organization: boolean };
 };
 
@@ -44,13 +46,32 @@ const form = useForm({
     professional_id: '' as number | '',
     // Uma ou mais: nenhuma vem escolhida, para que nenhuma seja atribuída por engano.
     responsibilities: [] as string[],
-    starts_on: props.today,
-    ends_on: '',
+    // Do primeiro ao último dia do ano letivo (0.283.0); editáveis, e o fim pode ficar vazio.
+    starts_on: props.defaultDates?.starts_on ?? props.today,
+    ends_on: props.defaultDates?.ends_on ?? '',
     purpose: '',
     shared_note: '',
 });
 
 const classUlid = ref(props.selectedClass ?? '');
+
+/**
+ * Escolher uma turma de outro ano letivo atualiza as datas propostas — mas só se o professor
+ * ainda não as mudou: o que ele escreveu nunca é substituído.
+ */
+watch(
+    () => props.defaultDates,
+    (now, before) => {
+        if (!now || !before) {
+            return;
+        }
+
+        if (form.starts_on === before.starts_on && form.ends_on === before.ends_on) {
+            form.starts_on = now.starts_on;
+            form.ends_on = now.ends_on;
+        }
+    },
+);
 const codeTerm = ref(props.code);
 
 /**
@@ -60,7 +81,7 @@ const codeTerm = ref(props.code);
  */
 function chooseClass(): void {
     form.student = '';
-    router.get('/acompanhamento/novo', { turma: classUlid.value || undefined }, { preserveState: true, preserveScroll: true, replace: true, only: ['students', 'selectedClass', 'code'] });
+    router.get('/acompanhamento/novo', { turma: classUlid.value || undefined }, { preserveState: true, preserveScroll: true, replace: true, only: ['students', 'selectedClass', 'code', 'defaultDates'] });
 }
 
 function lookUp(): void {
@@ -328,10 +349,16 @@ useUnsavedForm(form, { label: 'Novo acompanhamento', submit });
                     </div>
                     <div class="grid gap-2">
                         <Label for="ends-on">Fim (opcional)</Label>
-                        <Input id="ends-on" v-model="form.ends_on" type="date" class="h-11" />
+                        <div class="flex gap-2">
+                            <Input id="ends-on" v-model="form.ends_on" type="date" class="h-11" />
+                            <Button v-if="form.ends_on" type="button" variant="outline" class="h-11" @click="form.ends_on = ''">Limpar</Button>
+                        </div>
                         <InputError :message="form.errors.ends_on" />
                     </div>
                 </div>
+                <p v-if="defaultDates" class="text-sm text-muted-foreground">
+                    Datas propostas pelo calendário do ano letivo {{ defaultDates.label }}. Pode alterá-las; sem data de fim, o acompanhamento fica em curso até ser terminado.
+                </p>
             </fieldset>
 
             <!-- 4. O TEXTO — de quem acompanha, nunca de quem atribui -->

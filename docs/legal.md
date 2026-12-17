@@ -509,7 +509,7 @@ O motor não deve ser ativado antes da data (ver «Subcontratantes: procedimento
 
 ### O que se afirma sobre o segundo prestador, e de onde vem
 
-Fontes oficiais lidas a 2026-12-12.
+Fontes oficiais lidas a 2026-12-12 e relidas a 2026-12-16.
 
 | Afirmação | Fonte | Texto de origem |
 |---|---|---|
@@ -520,8 +520,15 @@ Fontes oficiais lidas a 2026-12-12.
 | Cláusulas contratuais-tipo para transferências | Mesmo acordo, A.8 e I.1 | «to the extent required by Applicable Data Protection Laws, […] the SCCs Module Two […] and/or Module Three […] are hereby incorporated by reference» |
 | Eliminação em 30 dias, com exceções | [Retenção para produtos comerciais](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) | «we automatically delete inputs and outputs on our backend within 30 days of receipt or generation, except […] to enforce our Usage Policy […] In compliance with the law» |
 | Conteúdo assinalado: até 2 anos; pontuações: até 7 anos | Mesma página | «inputs and outputs for up to 2 years and trust and safety classification scores for up to 7 years» |
-| Sem opção de tratamento na UE; inferência em qualquer região; dados em repouso nos EUA | [Data residency](https://platform.claude.com/docs/en/manage-claude/data-residency) | «Only "us" and "global" are available»; «Currently, "us" is the only available workspace geo» |
+| Sem opção de tratamento na UE; inferência em qualquer região; a única localização de armazenamento disponível é a dos EUA | [Data residency](https://platform.claude.com/docs/en/manage-claude/data-residency) | «Only "us" and "global" are available»; «Currently, "us" is the only available workspace geo» |
 | Lista dos subcontratantes da Anthropic | Data Processing Addendum, Schedule 4 | «available at https://www.anthropic.com/subprocessors» |
+| Sem categorias especiais de dados declaradas; titulares e dados definidos pelo cliente | Data Processing Addendum, Schedule 1, B.3 | «Special categories of personal data (if applicable)»: «None.»; categorias de titulares e de dados: «Determined by Customer» |
+| Notificação de violação de dados em 48 horas | Data Processing Addendum, G.1 | «without undue delay, but in any event within 48 hours» |
+| Novos subcontratantes: aviso, com oposição em 15 dias por razões de privacidade ou segurança | Data Processing Addendum, C.3 | «reasonable notice of the new Subprocessor»; objeção em 15 dias, «on the basis of reasonable data privacy or data security concerns» |
+| Cláusulas contratuais-tipo (Módulos 2 e 3), adenda do Reino Unido e adenda suíça, lei irlandesa | Data Processing Addendum, Schedule 3 | SCCs (Módulos 2 e 3), UK Addendum e Swiss Addendum, lei irlandesa |
+| Eliminação no prazo de 30 dias após o termo do serviço, com exceções | Data Processing Addendum, H.1 | «Within thirty (30) days of the date of termination or expiration of the Agreement»; exceções: exigência legal, resolução de litígio, combate à utilização abusiva |
+| Retenção zero só por acordo | Página de retenção, atualizada em «July 1, 2026» | «agreed otherwise (e.g. zero data retention agreement)» |
+| O acordo de tratamento de dados faz parte dos termos comerciais | Commercial Terms, secção C | o DPA é «incorporated into these Terms by reference» |
 
 A lista não afirma retenção zero, residência de dados na União Europeia, decisões de adequação nem
 certificações.
@@ -730,6 +737,37 @@ não há maneira de a ligar sem os textos. A partir da data:
 | Não mostra o endereço a quem convida | `CollaborationInvitations::inviteFound` (o convite não o guarda) |
 | Não se guardam os nomes procurados nem quem foi encontrado | `ColleagueNameSearchTest` |
 | Guarda-se a preferência até a alterar ou encerrar a conta | `SetColleagueDiscovery`, `ErasePersonalCollaboration` |
+
+## Acesso do aluno à autoavaliação (0.285.0)
+
+**Mecanismo.** `lapis.legal.self_assessment_access_effective_from`, com a data de publicação (`2026-12-17`) escrita na
+própria configuração: não pede nada ao `.env` de produção (`LAPIS_LEGAL_SELF_ASSESSMENT_ACCESS_DATE` só serve para a
+substituir). Sem data (ou com uma data futura ou inválida) os documentos são byte a byte os de antes
+(`SelfAssessmentAccessLegalVersionTest`). A partir da data:
+
+- os **Termos** deixam de dizer que não há sessão nem acesso para alunos e passam a ter esta data, que é a versão que
+  uma conta nova regista — não há re-aceitação;
+- a **Política** muda em «Dados dos alunos», «Dados técnicos», «Dados de menores» e «Cookies e armazenamento no
+  navegador»;
+- o **Acordo** acrescenta às categorias de dados o código de acesso e os dados técnicos da sessão do aluno;
+- a **faixa** aparece uma vez (`privacy_notice_topic = self_assessment_access`, e o aviso próprio
+  `privacy_notice_self_assessment_access`);
+- a versão anunciada do segundo prestador de IA (`?versao=proxima`) inclui estas alterações.
+
+**Sem anúncio prévio — decisão do responsável pelo produto.** Parte do que o texto corrige já acontecia com a ligação
+assinada anterior. **Nenhuma base jurídica nova é afirmada.**
+
+| Afirmação | Origem |
+|---|---|
+| Sessão de 45 minutos no máximo, só para essa autoavaliação | `SelfAssessmentGrant::LIFETIME_MINUTES`, verificada contra o acesso em cada pedido |
+| Termina ao entregar, ao sair, ao abrir `/auto`, com outro código ou quando o acesso deixa de valer | `PublicSelfAssessmentController` |
+| Registo de sessão com IP, navegador e último endereço | tabela `sessions` (`SESSION_DRIVER=database`) |
+| Respostas na sessão por instantes quando a validação falha | `old input` do Laravel no redirecionamento |
+| Tentativas falhadas, 10 minutos, chave derivada do IP | `SelfAssessmentCodeAttempts` |
+| Código cifrado, com validade de 7 dias | `self_assessment_accesses`, `SelfAssessmentAccesses::LIFETIME_DAYS` |
+| Chaves de cifra do histórico no armazenamento de sessão | `Inertia::encryptHistory()` |
+
+As ligações assinadas geradas antes da 0.285.0 continuam a valer até expirarem (7 dias), mas passam a abrir a mesma autorização curta do código (45 minutos, nunca para além da validade da ligação), a que se aplica tudo o que está dito acima.
 
 ## Pontos que continuam a exigir validação jurídica
 
