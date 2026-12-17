@@ -767,7 +767,7 @@ assinada anterior. **Nenhuma base jurídica nova é afirmada.**
 | Código cifrado, com validade de 7 dias | `self_assessment_accesses`, `SelfAssessmentAccesses::LIFETIME_DAYS` |
 | Chaves de cifra do histórico no armazenamento de sessão | `Inertia::encryptHistory()` |
 
-As ligações assinadas geradas antes da 0.285.0 abrem até expirarem (7 dias) sem o limite de 45 minutos.
+As ligações assinadas geradas antes da 0.285.0 continuam a valer até expirarem (7 dias), mas passam a abrir a mesma autorização curta do código (45 minutos, nunca para além da validade da ligação), a que se aplica tudo o que está dito acima.
 
 ## Pontos que continuam a exigir validação jurídica
 
