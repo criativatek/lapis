@@ -97,6 +97,7 @@ use App\Http\Controllers\LessonServiceReportController;
 use App\Http\Controllers\LessonWeekController;
 use App\Http\Controllers\MarketingController;
 use App\Http\Controllers\MeasureMonitoringController;
+use App\Http\Controllers\MeasuresReferenceController;
 use App\Http\Controllers\NationalHolidaySuggestionController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\OrganizationController;
@@ -1597,6 +1598,12 @@ Route::middleware(['auth', 'verified', 'organization'])->group(function () {
         Route::get('classes/{class}/self-assessments/{period}/{enrollment}', [SelfAssessmentController::class, 'edit'])->name('self-assessments.edit');
         Route::post('classes/{class}/self-assessments/{period}/{enrollment}', [SelfAssessmentController::class, 'store'])->name('self-assessments.store');
     });
+
+    // «Consultar medidas e adaptações»: o referencial das medidas universais, seletivas e
+    // adicionais e das adaptações ao processo de avaliação, só para ler. FORA de
+    // `module:accompaniment` de propósito: o catálogo é o das Estratégias e Medidas, e o módulo
+    // `interventions` está em todos os planos, Base incluído. Sem aluno, turma nem formulários.
+    Route::middleware('module:interventions')->get('medidas-e-adaptacoes', [MeasuresReferenceController::class, 'index'])->name('measures-reference.index');
 
     // Interventions (§14): what the teacher did, for a student, a group or the
     // whole class — never part of the calculation. PATCH stays the light

@@ -25,6 +25,21 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.299.0] — 2026-12-17
+
+> **Consultar medidas e adaptações.** Uma página para ler o referencial das medidas e das adaptações ao processo de
+> avaliação, sem escolher aluno nem turma.
+
+### Adicionado
+
+- **«Consultar medidas e adaptações»** (`/medidas-e-adaptacoes`). Mostra as medidas universais, seletivas e adicionais
+  e as adaptações ao processo de avaliação, com o artigo e a alínea e a descrição de cada uma, e um campo de pesquisa
+  (por nome, descrição ou referência). Lê as mesmas listas e designações que os formulários de medidas e mostra a
+  redação em vigor hoje; quando já se conhece a seguinte (a de 1 de janeiro de 2027), a página di-lo.
+- É só de leitura: não depende de nenhum aluno, turma ou acompanhamento, não regista nada e não tem botões para aplicar
+  medidas. Está ao alcance de quem tem as Estratégias e Medidas, Plano Base incluído.
+- Acesso rápido na «Visão geral» de Educação Especial e Inclusão.
+
 ## [0.291.0] — 2026-12-17
 
 ### Alterado

@@ -92,6 +92,20 @@ describe('accompaniment/Overview', () => {
         expect(wrapper.find('[data-head]').attributes('data-head')).toBe('Educação Especial e Inclusão');
     });
 
+    it('offers «Consultar medidas e adaptações» at the top, also without any accompanied student', () => {
+        const withWork = mount(Overview, { props: props({ measuresReferenceHref: '/medidas-e-adaptacoes' }) });
+        const empty = mount(Overview, { props: props({ hasWork: false, accompanied: [], measuresReferenceHref: '/medidas-e-adaptacoes' }) });
+
+        for (const wrapper of [withWork, empty]) {
+            const link = wrapper.find('[data-testid="overview-measures-reference"]');
+
+            expect(link.attributes('href')).toBe('/medidas-e-adaptacoes');
+            expect(link.text()).toContain('Consultar medidas e adaptações');
+        }
+
+        expect(mount(Overview, { props: props() }).find('[data-testid="overview-measures-reference"]').exists()).toBe(false);
+    });
+
     it('is the first tab of the area and links each accompanied student to the individual page', () => {
         const wrapper = mount(Overview, { props: props() });
 

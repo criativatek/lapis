@@ -1752,6 +1752,19 @@ da turma, o aviso das adaptações nos elementos (`AssessmentAdaptations`, fonte
 única) e a «consulta rápida» na «Evolução do aluno». **Uma medida, muitos
 leitores**: nunca se copia para a turma.
 
+
+**Consultar o referencial, sem aluno (0.299.0).** `/medidas-e-adaptacoes`
+(`MeasuresReferenceController`, `measures-reference.index`) é uma página de
+consulta das medidas universais, seletivas e adicionais e das adaptações ao
+processo de avaliação, com o artigo e a alínea e a descrição de cada uma, pela
+redação em vigor hoje para a jurisdição da organização (`LegalFrameworkResolver`;
+se já se conhece a seguinte, di-lo). Não tem catálogo próprio: serve
+`supportMeasureLevels()` e `evaluationAdaptations()` do referencial, as mesmas
+listas dos formulários de medidas. É só de leitura (só GET), não leva `{student}`
+nem `{class}`, não regista nada e não oferece ligações para criar medidas. Vive
+**fora** de `module:accompaniment` e atrás de `module:interventions`, que está em
+todos os planos: um professor do Plano Base lê-a sem o acesso ao acompanhamento.
+A «Visão geral» de EE/Inclusão tem o acesso rápido.
 **Fim do acompanhamento e continuidade (D8).** Terminado o acompanhamento, as suas
 medidas ficam como história, com a autoria. Quem acompanhar depois o mesmo aluno
 lê-as e pode, por um gesto expresso, «Continuar esta medida»: a **mesma** medida
