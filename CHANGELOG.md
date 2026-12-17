@@ -25,6 +25,36 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.292.0] — 2026-12-17
+
+> **Transição entre semestres e classificação final: mais claras.** Só linguagem, apresentação, o período aberto por
+> omissão, ajuda e avisos. O cálculo — valores, fórmulas, arredondamentos e a base da proposta — não muda.
+
+### Alterado
+
+- **«Desempenho acumulado» onde o número é o acumulado.** Na Estatística (interruptor, legenda, evolução e comparação
+  com a fotografia intercalar), na Evolução do aluno e nos relatórios que descrevem a evolução, o que se chamava
+  «Avaliação contínua» é o desempenho acumulado dos elementos do ano. A «Avaliação contínua» formal (a média dos
+  resultados de cada semestre) mantém o nome e vê-se no Quadro Síntese. O texto que dizia que a classificação se decide
+  sobre esse número foi corrigido.
+- **Última unidade do ano: «Proposta calculada» e «Classificação final».** Em Resultados, Classificações e Pauta, na
+  unidade que fecha o ano (havendo outras antes), a proposta chama-se «Proposta calculada», a decisão do professor
+  «Classificação final», e uma caixa curta explica que a proposta nasce da avaliação contínua do ano e não só do
+  resultado do período. As legendas deixam de dizer que a proposta é só o resultado do período.
+- **Quadro Síntese.** Na unidade que fecha o ano, a coluna do semestre mostra a apreciação do próprio semestre; a
+  proposta e a classificação final do ano ficam na «Leitura anual (avaliação contínua)», à direita, identificadas.
+- **Resultados, Classificações e Pauta abrem no período corrente** quando o pedido não traz período: o que contém hoje,
+  senão o último já começado, senão o primeiro. Uma escolha explícita prevalece sempre. A exportação CSV da Pauta segue
+  a mesma regra.
+
+### Adicionado
+
+- **Aviso de «proposta desatualizada»** na grelha de Resultados e nas Classificações, antes de «Usar proposta» ser
+  recusada. Reutiliza a regra da Pauta (`ProposalFreshness`), que passa a ser uma só.
+- **Artigo de ajuda «Continuidade da avaliação e classificação final»**, com o caminho ao longo dos semestres, a
+  diferença entre resultado do semestre, avaliação contínua, desempenho acumulado e classificação final, e onde clicar;
+  ligado a partir da caixa da última unidade, do Quadro Síntese e da Estatística.
+
 ## [0.285.1] — 2026-12-17
 
 ### Corrigido

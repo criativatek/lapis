@@ -1163,7 +1163,7 @@ const PURPOSE_LABEL: Record<string, string> = {
                             :aria-pressed="reading.kind === 'accumulated'"
                             @click="setReading('accumulated')"
                         >
-                            Avaliação contínua
+                            Desempenho acumulado
                         </button>
                         <button
                             type="button"

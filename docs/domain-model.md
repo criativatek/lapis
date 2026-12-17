@@ -469,6 +469,31 @@ As avaliações intercalares são fotografias e não entram na avaliação cont�
 Uma unidade sem resultado não é um zero e não entra no denominador. Os exemplos
 trabalhados estão no documento arquivado, §6.4 a §6.4.1.
 
+**Como cada uma se chama nos ecrãs (0.292.0).** Só linguagem e apresentação; nenhum
+valor muda.
+
+| Nome | O que é | Onde se vê |
+|---|---|---|
+| Resultado do período | Média ponderada dos elementos desse período | Resultados, coluna «Média Ponderada» |
+| Avaliação contínua | A leitura formal do ano (acima) | Quadro Síntese, «Leitura anual (avaliação contínua)» |
+| Desempenho acumulado | Os elementos do ano reprocessados pelo motor | Estatística, Evolução do aluno, relatórios de evolução |
+| Proposta calculada | A proposta do Lapispro **na unidade que fecha o ano**: nasce da avaliação contínua (`FormalProposalBasis`), e não só do resultado da unidade | Resultados, Classificações, Pauta |
+| Classificação final | A decisão do professor na unidade que fecha o ano | Resultados, Classificações, Pauta, Quadro Síntese |
+
+«Avaliação contínua» nunca nomeia o desempenho acumulado, e vice-versa. A unidade que
+fecha o ano só se distingue havendo mais do que uma; o servidor decide-o
+(`FormalProposalBasis::isFinalUnit`) e as páginas recebem `isFinalUnit`.
+
+**Período aberto por omissão.** Resultados, Classificações e Pauta (e a exportação CSV
+da Pauta), sem período no pedido, abrem o corrente (`CurrentPeriod::among`): o que
+contém hoje; senão o último já iniciado; senão o primeiro. Um período pedido
+explicitamente prevalece. Não se calcula nada: só se escolhe qual mostrar.
+
+**Proposta desatualizada.** A regra de comparação entre a proposta guardada e a que os
+dados de hoje produzem é única (`ProposalFreshness`) e é a mesma que
+`ConfirmClassification` aplica antes de deixar confirmar; a Pauta, a grelha de
+Resultados e as Classificações usam-na para avisar antes de «Usar proposta».
+
 ### 6.5 Momentos e fotografias
 
 Cada unidade temporal tem dois momentos (`SheetMomentKind`): intercalar e final.
@@ -490,6 +515,11 @@ não muda com nenhuma das duas.
 
 `BuildClassSynopsis` agrega a Pauta viva, as fotografias guardadas, os elementos
 e a avaliação contínua. Não tem tabela própria.
+
+Na unidade que fecha o ano (havendo outras antes, `closes_year` no momento), a coluna
+do semestre mostra a apreciação do **próprio resultado do semestre**; a proposta e a
+decisão guardadas nessa unidade são a classificação final do ano e vivem na «Leitura
+anual (avaliação contínua)», já identificadas. Os domínios não mudam.
 
 ### 6.8 O que é persistido e o que é calculado
 
