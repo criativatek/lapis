@@ -27,6 +27,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Concerns\UsesSignedSelfAssessmentLinks;
 use Tests\TestCase;
 
 /**
@@ -45,6 +46,7 @@ use Tests\TestCase;
 class SelfAssessmentScaleOfTheClassTest extends TestCase
 {
     use RefreshDatabase;
+    use UsesSignedSelfAssessmentLinks;
 
     private User $teacher;
 
@@ -439,7 +441,7 @@ class SelfAssessmentScaleOfTheClassTest extends TestCase
         ]);
 
         /** @var array<string, mixed> $before */
-        $before = $this->get($url)->assertOk()->viewData('page')['props'];
+        $before = $this->openSignedLink($url)->assertOk()->viewData('page')['props'];
         $this->assertSame([], $this->scaleQuestions($before)[0]['levels']);
         $this->assertSame('Percentagem (0 a 100)', $this->scaleQuestions($before)[0]['scale']);
         // How the class is configured is the teacher's business.
@@ -453,12 +455,12 @@ class SelfAssessmentScaleOfTheClassTest extends TestCase
         $this->inTenant(fn () => SchoolClass::whereKey($this->class->id)->firstOrFail()->update(['assessment_profile_version_id' => $this->levelVersion->id]));
 
         /** @var array<string, mixed> $after */
-        $after = $this->get($url)->assertOk()->viewData('page')['props'];
+        $after = $this->openSignedLink($url)->assertOk()->viewData('page')['props'];
         $global = $this->firstWhere($this->scaleQuestions($after), 'role', 'global');
         $this->assertNotNull($global);
         $this->assertSame(['1', '2', '3', '4', '5'], array_column($global['levels'], 'code'));
 
-        $this->post($url, ['answers' => [$global['id'] => $global['levels'][2]['id']], 'texts' => []])->assertSessionHasNoErrors();
+        $this->submitThroughSignedLink($url, ['answers' => [$global['id'] => $global['levels'][2]['id']], 'texts' => []])->assertSessionHasNoErrors();
 
         $this->inTenant(function () use ($global): void {
             $this->assertSame($global['levels'][2]['id'], SelfAssessmentResponse::where('self_assessment_question_id', $global['id'])->sole()->scale_level_id);

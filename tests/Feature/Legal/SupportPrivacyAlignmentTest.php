@@ -262,6 +262,9 @@ class SupportPrivacyAlignmentTest extends TestCase
     #[Test]
     public function the_effective_dates_moved_for_all_three_legal_documents(): void
     {
+        // Mede a data escrita à mão, sem a versão do acesso do aluno à autoavaliação (própria data, em vigor por omissão).
+        config(['lapis.legal.self_assessment_access_effective_from' => null]);
+
         $this->assertSame(
             config('lapis.legal.privacy_effective_from'),
             LegalDocuments::privacy()['effective_from'],

@@ -1,11 +1,14 @@
 import { mount } from '@vue/test-utils';
-import { describe, expect, it, vi } from 'vitest';
-import { defineComponent, h, reactive } from 'vue';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { defineComponent, h, nextTick, reactive } from 'vue';
 import type { SelfAssessmentQuestion } from '@/types/self-assessment';
 import PublicEdit from './PublicEdit.vue';
 
+const clearHistory = vi.fn();
+
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
+    router: { post: vi.fn(), clearHistory: () => clearHistory() },
     useForm: <T extends object>(data: T) => reactive({ ...data, errors: {}, processing: false, post: vi.fn() }),
 }));
 
@@ -128,19 +131,58 @@ describe('self-assessments/PublicEdit — read-only mode', () => {
     });
 });
 
-describe('self-assessments/PublicEdit — turma arquivada', () => {
-    it('diz que a turma está arquivada e já não aceita respostas, sem botão de guardar', () => {
-        const wrapper = mountWith({ archived: true });
-
-        expect(wrapper.get('[data-test="archived-notice"]').text()).toContain('Esta turma está arquivada e já não aceita respostas.');
-        expect(wrapper.find('button[type="submit"]').exists()).toBe(false);
-        expect(wrapper.get('fieldset').attributes('disabled')).toBeDefined();
+describe('self-assessments/PublicEdit — came in with a card', () => {
+    it('offers «Terminar sem entregar» only when there is an access to close', () => {
+        expect(mountWith().find('[data-test="leave"]').exists()).toBe(false);
+        expect(mountWith({ leaveUrl: '/auto/terminar', ticket: 't' }).get('[data-test="leave"]').text()).toBe('Terminar sem entregar');
     });
 
-    it('numa turma ativa o formulário é o de sempre', () => {
-        const wrapper = mountWith();
+    it('throws the history key away when the form of a card is left, and only then', () => {
+        clearHistory.mockClear();
+        mountWith().unmount();
+        expect(clearHistory).not.toHaveBeenCalled();
 
-        expect(wrapper.find('[data-test="archived-notice"]').exists()).toBe(false);
-        expect(wrapper.find('button[type="submit"]').exists()).toBe(true);
+        mountWith({ leaveUrl: '/auto/terminar', ticket: 't' }).unmount();
+        expect(clearHistory).toHaveBeenCalledOnce();
+    });
+
+    it('warns that answers cannot be seen again once handed in', () => {
+        expect(mountWith().text()).toContain('depois de entregue não podes ver nem alterar as respostas');
+    });
+});
+
+describe('self-assessments/PublicEdit — left open on a shared computer', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    it('clears the name and the form once the access has run out', async () => {
+        vi.useFakeTimers();
+        clearHistory.mockClear();
+        const wrapper = mountWith({ leaveUrl: '/auto/terminar', expiresInSeconds: 60 });
+
+        vi.advanceTimersByTime(55_000);
+        await nextTick();
+        expect(wrapper.text()).toContain('Aluno de teste');
+
+        vi.advanceTimersByTime(5_000);
+        await nextTick();
+        expect(wrapper.text()).not.toContain('Aluno de teste');
+        expect(wrapper.find('form').exists()).toBe(false);
+        expect(wrapper.get('[data-test="expired"]').text()).toContain('O tempo para responder terminou');
+        expect(clearHistory).toHaveBeenCalled();
+        wrapper.unmount();
+    });
+
+    it('expires by the clock when the computer slept, as soon as the tab is back', async () => {
+        vi.useFakeTimers();
+        const wrapper = mountWith({ expiresInSeconds: 60 });
+
+        vi.setSystemTime(Date.now() + 3_600_000);
+        document.dispatchEvent(new Event('visibilitychange'));
+        await nextTick();
+
+        expect(wrapper.find('form').exists()).toBe(false);
+        wrapper.unmount();
     });
 });

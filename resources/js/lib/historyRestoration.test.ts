@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+    consumeRedraw,
     consumeRestoration,
     onPersistedRestore,
     resetHistoryRestorationForTests,
@@ -29,6 +30,22 @@ describe('historyRestoration', () => {
     it('sem nenhuma reposição não há nada a consumir', () => {
         expect(restoredRecently()).toBe(false);
         expect(consumeRestoration()).toBe(false);
+    });
+
+    it('um documento carregado por «Atrás» conta como redesenhado, uma só vez', () => {
+        resetHistoryRestorationForTests();
+        vi.stubGlobal('performance', { now: () => 0, getEntriesByType: () => [{ type: 'back_forward' }] });
+        startHistoryRestorationTracking();
+
+        expect(consumeRedraw()).toBe(true);
+        expect(consumeRedraw()).toBe(false);
+    });
+
+    it('um carregamento normal não é redesenho; um popstate é', () => {
+        expect(consumeRedraw()).toBe(false);
+
+        window.dispatchEvent(new PopStateEvent('popstate'));
+        expect(consumeRedraw()).toBe(true);
     });
 
     it('o popstate marca a reposição', () => {

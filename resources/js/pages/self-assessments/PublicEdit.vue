@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { Head, useForm } from '@inertiajs/vue3';
+import { Head, router, useForm } from '@inertiajs/vue3';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import SelfAssessmentBlocks from '@/components/SelfAssessmentBlocks.vue';
 import SelfAssessmentReadOnlyNotice from '@/components/SelfAssessmentReadOnlyNotice.vue';
+import { useServerCopyOnly } from '@/composables/useServerCopyOnly';
 import AuthSimpleLayout from '@/layouts/auth/AuthSimpleLayout.vue';
 import type { SelfAssessmentCriteria, SelfAssessmentQuestion } from '@/types/self-assessment';
 
@@ -24,14 +26,18 @@ const props = defineProps<{
     criteriaState?: 'current' | 'previous';
     /** Containment mode: the form is shown with what is saved, and nothing can be saved. */
     readOnly?: boolean;
-    /** A turma está arquivada: o que já foi respondido lê-se, mas já não se aceitam respostas. */
-    archived?: boolean;
     /** The student already answered this period under earlier criteria. The answer itself is never sent. */
     hasEarlierRound?: boolean;
     questions: SelfAssessmentQuestion[];
     earlierReflection: string | null;
     status: string | null;
     submitUrl: string;
+    /** «Terminar sem entregar»: closes what the code or the link opened. */
+    leaveUrl?: string | null;
+    /** Ties this form to the access it was opened with: another code typed since and nothing is saved. */
+    ticket?: string | null;
+    /** How long the access still lasts; after that the page clears itself. */
+    expiresInSeconds?: number | null;
 }>();
 
 const answers: Record<number, number | null> = {};
@@ -49,7 +55,8 @@ for (const question of props.questions) {
     texts[question.id] = question.answer_text ?? '';
 }
 
-const form = useForm<{ template: string | null; revision: string | null; answers: Record<number, number | null>; texts: Record<number, string>; numbers: Record<number, string> }>({
+const form = useForm<{ ticket: string | null; template: string | null; revision: string | null; answers: Record<number, number | null>; texts: Record<number, string>; numbers: Record<number, string> }>({
+    ticket: props.ticket ?? null,
     template: props.template ?? null,
     revision: props.revision ?? null,
     answers,
@@ -62,21 +69,70 @@ function weight(value: string): string {
 }
 
 function submit(): void {
-    if (props.readOnly || props.archived) {
+    if (props.readOnly) {
         return;
     }
 
-    // Posts back to the exact signed URL this page was opened with — never a
-    // route built from the path params alone, which would be missing the
-    // signature and get rejected.
+    // Posts to the address the server gave: for a signed link, the exact signed
+    // URL this page was opened with.
     form.post(props.submitUrl);
+}
+
+// On a shared computer: nothing the browser brings back is shown, and a form left
+// open past its time does not stay readable on the screen. The server would
+// refuse it anyway, so nothing that could still be saved is lost.
+const stale = useServerCopyOnly();
+const expired = ref(false);
+const deadline = props.expiresInSeconds == null ? null : Date.now() + props.expiresInSeconds * 1000;
+let timer: ReturnType<typeof setInterval> | null = null;
+
+// By the clock, not by counting: a computer that slept still expires on waking.
+function checkExpiry(): void {
+    if (deadline !== null && !expired.value && Date.now() >= deadline) {
+        expired.value = true;
+        router.clearHistory();
+    }
+}
+
+onMounted(() => {
+    timer = setInterval(checkExpiry, 5_000);
+    document.addEventListener('visibilitychange', checkExpiry);
+});
+onBeforeUnmount(() => {
+    if (timer !== null) {
+        clearInterval(timer);
+    }
+
+    document.removeEventListener('visibilitychange', checkExpiry);
+});
+
+// Leaving the form by any in-app link must not let «Atrás» redraw it from the
+// browser's history: the key that reads it is thrown away, so the server is asked
+// again and answers that the form is served only once.
+onBeforeUnmount(() => {
+    if (props.leaveUrl) {
+        router.clearHistory();
+    }
+});
+
+function leave(): void {
+    if (props.leaveUrl) {
+        router.post(props.leaveUrl);
+    }
 }
 </script>
 
 <template>
-    <Head :title="`Autoavaliação — ${student}`" />
+    <!-- Without the name: the title stays in the browser's history list. -->
+    <Head title="Autoavaliação" />
 
-    <div class="w-full space-y-4">
+    <div v-if="expired" class="w-full space-y-4 text-center" data-test="expired">
+        <h1 class="text-xl font-medium">O tempo para responder terminou</h1>
+        <p class="text-sm text-muted-foreground">Nada foi guardado. Volta a escrever o código do teu cartão ou a abrir a tua ligação.</p>
+        <a href="/auto" class="inline-flex min-h-11 items-center rounded-md border border-border px-4 py-2 text-sm hover:bg-muted/40">Começar de novo</a>
+    </div>
+
+    <div v-else-if="!stale" class="w-full space-y-4">
         <div class="space-y-3 text-center">
             <p class="text-xs font-medium tracking-wide text-muted-foreground uppercase">Autoavaliação</p>
 
@@ -96,15 +152,6 @@ function submit(): void {
 
         <SelfAssessmentReadOnlyNotice v-if="readOnly" audience="student" />
 
-        <p
-            v-if="archived"
-            role="status"
-            class="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200"
-            data-test="archived-notice"
-        >
-            Esta turma está arquivada e já não aceita respostas. O que já foi respondido continua visível.
-        </p>
-
         <section v-if="criteria" class="space-y-2 rounded-lg border border-border p-3 text-sm" aria-labelledby="how-assessed-title" data-test="how-assessed">
             <h2 id="how-assessed-title" class="font-semibold">{{ criteriaState === 'previous' ? 'Critérios desta autoavaliação' : 'Como é feita a avaliação nesta disciplina' }}</h2>
             <p v-if="criteriaState === 'previous'" data-test="criteria-previous">Esta autoavaliação mantém os critérios com que foi iniciada.</p>
@@ -119,7 +166,6 @@ function submit(): void {
         </p>
 
         <form class="space-y-6" @submit.prevent="submit">
-          <fieldset :disabled="archived" class="min-w-0 space-y-6 border-0 p-0">
             <p v-if="form.errors.answers" role="alert" class="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive">
                 {{ form.errors.answers }}
             </p>
@@ -138,13 +184,22 @@ function submit(): void {
                 <button
                     type="submit"
                     class="min-h-11 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
-                    v-if="!archived"
                     :disabled="form.processing || readOnly"
                 >
-                    Guardar autoavaliação
+                    Entregar autoavaliação
                 </button>
             </div>
-          </fieldset>
+            <p class="text-xs text-muted-foreground">Confirma tudo antes de entregar: depois de entregue não podes ver nem alterar as respostas.</p>
+            <p v-if="leaveUrl" class="text-xs text-muted-foreground">
+                Tens 45 minutos para entregar. Se saíres ou atualizares a página antes disso, perdes o que escreveste e tens de escrever o código ou
+                abrir a ligação outra vez.
+            </p>
         </form>
+
+        <div v-if="leaveUrl" class="border-t border-border pt-4 text-center">
+            <button type="button" class="min-h-11 rounded-md border border-border px-4 py-2 text-sm hover:bg-muted/40" data-test="leave" @click="leave">
+                Terminar sem entregar
+            </button>
+        </div>
     </div>
 </template>

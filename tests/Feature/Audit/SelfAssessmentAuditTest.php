@@ -18,6 +18,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Concerns\UsesSignedSelfAssessmentLinks;
 use Tests\Feature\Audit\Concerns\ReadsAuditTrail;
 use Tests\TestCase;
 
@@ -28,6 +29,7 @@ use Tests\TestCase;
 class SelfAssessmentAuditTest extends TestCase
 {
     use ReadsAuditTrail, RefreshDatabase;
+    use UsesSignedSelfAssessmentLinks;
 
     private User $teacher;
 
@@ -84,7 +86,7 @@ class SelfAssessmentAuditTest extends TestCase
     {
         $url = $this->signedUrl();
 
-        $this->post($url, ['answers' => [], 'texts' => [$this->rationaleId() => 'Resposta secreta do aluno.']])->assertRedirect();
+        $this->submitThroughSignedLink($url, ['answers' => [], 'texts' => [$this->rationaleId() => 'Resposta secreta do aluno.']])->assertRedirect();
 
         $row = $this->auditEvent('self_assessment.submitted_by_student');
 
@@ -107,7 +109,7 @@ class SelfAssessmentAuditTest extends TestCase
         $url = $this->signedUrl();
 
         $this->actingAs($this->teacher)
-            ->post($url, ['answers' => [], 'texts' => [$this->rationaleId() => 'Texto.']])
+            ->submitThroughSignedLink($url, ['answers' => [], 'texts' => [$this->rationaleId() => 'Texto.']])
             ->assertRedirect();
 
         $this->assertNull($this->auditEvent('self_assessment.submitted_by_student')->causer_id);
@@ -121,7 +123,7 @@ class SelfAssessmentAuditTest extends TestCase
 
         $this->actingAs($this->teacher)
             ->withSession(['impersonator_id' => $admin->getKey()])
-            ->post($this->signedUrl(), ['answers' => [], 'texts' => [$this->rationaleId() => 'Texto.']])
+            ->submitThroughSignedLink($this->signedUrl(), ['answers' => [], 'texts' => [$this->rationaleId() => 'Texto.']])
             ->assertRedirect();
 
         $row = $this->auditEvent('self_assessment.submitted_by_student');
@@ -132,13 +134,17 @@ class SelfAssessmentAuditTest extends TestCase
     #[Test]
     public function one_submission_is_exactly_one_event_and_a_refused_link_writes_none(): void
     {
-        $this->post($this->signedUrl(), ['answers' => [], 'texts' => [$this->rationaleId() => 'Texto.']])->assertSessionHasNoErrors();
+        // Validação falhada: sem evento.
+        $this->submitThroughSignedLink($this->signedUrl(), ['answers' => 'não é uma lista'])->assertSessionHasErrors('answers');
+        $this->assertCount(0, $this->auditEvents('self_assessment.submitted_by_student'));
+
+        $this->submitThroughSignedLink($this->signedUrl(), ['answers' => [], 'texts' => [$this->rationaleId() => 'Texto.']])->assertSessionHasNoErrors();
         $this->assertCount(1, $this->auditEvents('self_assessment.submitted_by_student'));
 
         // Ligação expirada: 403, sem evento novo.
-        $this->post($this->signedUrl(Carbon::now()->subMinute()), ['answers' => [], 'texts' => [$this->rationaleId() => 'Texto.']])->assertForbidden();
-        // Validação falhada: sem evento novo.
-        $this->post($this->signedUrl(), ['answers' => 'não é uma lista'])->assertSessionHasErrors('answers');
+        $this->submitThroughSignedLink($this->signedUrl(Carbon::now()->subMinute()), ['answers' => [], 'texts' => [$this->rationaleId() => 'Texto.']])->assertForbidden();
+        // Já entregue: a ligação só o diz, sem evento novo.
+        $this->submitThroughSignedLink($this->signedUrl(), ['answers' => [], 'texts' => [$this->rationaleId() => 'Outra.']])->assertRedirect('/auto/entregue');
 
         $this->assertCount(1, $this->auditEvents('self_assessment.submitted_by_student'));
     }
@@ -146,7 +152,7 @@ class SelfAssessmentAuditTest extends TestCase
     #[Test]
     public function the_event_is_not_visible_to_another_organization(): void
     {
-        $this->post($this->signedUrl(), ['answers' => [], 'texts' => [$this->rationaleId() => 'Texto.']])->assertSessionHasNoErrors();
+        $this->submitThroughSignedLink($this->signedUrl(), ['answers' => [], 'texts' => [$this->rationaleId() => 'Texto.']])->assertSessionHasNoErrors();
 
         $stranger = User::factory()->create();
 
