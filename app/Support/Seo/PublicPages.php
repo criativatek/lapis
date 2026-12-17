@@ -33,6 +33,32 @@ class PublicPages
     ];
 
     /**
+     * When the CONTENT of a page last changed — the sitemap's `<lastmod>`.
+     *
+     * ONLY DATES SOMEBODY CAN VOUCH FOR. A page absent from this list has no
+     * `<lastmod>` at all: a search engine that catches the date lying stops
+     * reading it for the whole site. Edited together with the page's copy,
+     * never stamped by a deploy.
+     */
+    public const UPDATED = [
+        '/' => '2026-12-17',
+        '/funcionalidades' => '2026-12-17',
+        '/funcionalidades/avaliacao' => '2026-12-17',
+        '/funcionalidades/turmas' => '2026-12-17',
+        '/funcionalidades/acompanhamento' => '2026-12-17',
+        '/funcionalidades/aulas-e-sumarios' => '2026-12-17',
+        '/funcionalidades/relatorios' => '2026-12-17',
+        '/funcionalidades/educacao-especial-e-inclusao' => '2026-12-17',
+        '/funcionalidades/colaboracao' => '2026-12-17',
+        '/funcionalidades/importar-e-exportar' => '2026-12-17',
+        '/recursos' => '2026-12-16',
+        '/recursos/calcular-classificacao-com-ponderacoes' => '2026-12-16',
+        '/recursos/avaliacao-em-falta-nao-e-zero' => '2026-12-16',
+        '/recursos/grelha-de-avaliacao-por-dominios' => '2026-12-16',
+        '/sobre' => '2026-12-16',
+    ];
+
+    /**
      * The name each feature page goes by in the index's ItemList, in the
      * index's order. Keyed by the same slugs as FEATURE_SLUGS — a test keeps
      * the two lists equal.
@@ -218,7 +244,7 @@ class PublicPages
                 'description' => $page['description'],
                 'inLanguage' => 'pt-PT',
                 'datePublished' => '2026-12-16',
-                'dateModified' => '2026-12-16',
+                'dateModified' => self::UPDATED[$page['path']] ?? '2026-12-16',
                 'author' => $organization,
                 'publisher' => $organization,
             ];

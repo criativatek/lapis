@@ -3,6 +3,7 @@ import { Head, Link, router } from '@inertiajs/vue3';
 import { ArrowDownRight, ArrowRight, ArrowUpRight, CircleAlert, Info, Minus, Scale, TrendingUp, Users } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import StrengthsSection from '@/components/assessment-analysis/StrengthsSection.vue';
+import StudentSelectionSection from '@/components/assessment-analysis/StudentSelectionSection.vue';
 import TrendsSection from '@/components/assessment-analysis/TrendsSection.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
@@ -19,6 +20,7 @@ import {
 } from '@/lib/assessmentComparison';
 import type { Comparison, ComparedStudent, Counts, PointInfo, StudentMovement } from '@/lib/assessmentComparison';
 import type { ClassStrengths } from '@/lib/classStrengths';
+import type { StudentReading } from '@/lib/studentReading';
 import { card } from '@/lib/surfaces';
 import type { ClassTrends } from '@/lib/trajectories';
 
@@ -44,6 +46,8 @@ const props = defineProps<{
     comparison: Comparison;
     strengths: ClassStrengths;
     trends: ClassTrends;
+    /** Os alunos do momento dos pontos fortes, para os levar a uma estratégia (E17). */
+    studentReading?: StudentReading | null;
 }>();
 
 const base = computed(() => `/classes/${props.schoolClass.ulid}/analise-avaliacao`);
@@ -75,7 +79,7 @@ function choose(): void {
  * The two sections of the page share one URL: asking for other moments in one keeps what the other
  * is showing, so choosing a moment for the strengths never undoes the comparison and vice versa.
  */
-function visit(changes: { de?: string; para?: string; momento?: string }): void {
+function visit(changes: { de?: string; para?: string; momento?: string; dominio_leitura?: string | null }): void {
     const query: Record<string, string> = {};
     const comparisonIsExplicit = !props.comparison.selection.defaulted;
     const from = changes.de ?? (comparisonIsExplicit ? props.comparison.selection.from : null);
@@ -89,6 +93,13 @@ function visit(changes: { de?: string; para?: string; momento?: string }): void 
 
     if (moment) {
         query.momento = moment;
+    }
+
+    // O domínio da seleção de alunos acompanha as outras escolhas; `null` volta ao resultado global.
+    const domain = changes.dominio_leitura === undefined ? (props.studentReading?.domain?.ulid ?? null) : changes.dominio_leitura;
+
+    if (domain) {
+        query.dominio_leitura = domain;
     }
 
     router.get(base.value, query, { preserveScroll: true, preserveState: true, replace: true });
@@ -625,6 +636,16 @@ const MOVEMENT_CLASS: Record<StudentMovement['state'], string> = {
         <hr class="border-border" />
 
         <StrengthsSection :strengths="strengths" @select="chooseMoment" />
+
+        <StudentSelectionSection
+            v-if="studentReading"
+            :class-ulid="schoolClass.ulid"
+            :reading="studentReading"
+            :points="strengths.options"
+            :domains="strengths.domains"
+            @select-moment="chooseMoment"
+            @select-domain="(ulid) => visit({ dominio_leitura: ulid })"
+        />
 
         <hr class="border-border" />
 

@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -311,6 +312,17 @@ class Intervention extends Model
         return $this->hasMany(InterventionReview::class)
             ->orderByDesc('reviewed_on')
             ->orderByDesc('id');
+    }
+
+    /**
+     * A observação que fundamentou a medida, quando nasceu de uma leitura de resultados (E17, P2).
+     * Facultativa e imutável.
+     *
+     * @return HasOne<InterventionReadingAnchor, $this>
+     */
+    public function readingAnchor(): HasOne
+    {
+        return $this->hasOne(InterventionReadingAnchor::class);
     }
 
     /**

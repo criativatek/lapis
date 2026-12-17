@@ -2,6 +2,7 @@
 import { Head, Link, router, useForm } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
+import ClassGuidanceField from '@/components/accompaniment/ClassGuidanceField.vue';
 import ResponsibilityChecklist from '@/components/accompaniment/ResponsibilityChecklist.vue';
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
 import InputError from '@/components/InputError.vue';
@@ -370,12 +371,7 @@ useUnsavedForm(form, { label: 'Novo acompanhamento', submit });
                     <textarea id="purpose" v-model="form.purpose" rows="3" maxlength="1000" class="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm" />
                     <InputError :message="form.errors.purpose" />
                 </div>
-                <div class="grid gap-2">
-                    <Label for="shared-note">Informação partilhada com os professores das turmas do aluno</Label>
-                    <textarea id="shared-note" v-model="form.shared_note" rows="3" maxlength="2000" class="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm" />
-                    <p class="text-xs text-muted-foreground">Só o que ajuda o trabalho deles: estratégias pertinentes. Nunca a finalidade.</p>
-                    <InputError :message="form.errors.shared_note" />
-                </div>
+                <ClassGuidanceField v-model="form.shared_note" :rows="3" :error="form.errors.shared_note" />
             </fieldset>
 
             <PossibleStudentsDialog
