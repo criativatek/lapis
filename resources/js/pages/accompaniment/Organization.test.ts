@@ -71,7 +71,7 @@ describe('accompaniment/Organization', () => {
         expect(wrapper.text()).toContain('Apoio direto');
         expect(wrapper.text()).toContain('desde 14/09/2026');
         expect(wrapper.text()).toContain('O responsável vê as atribuições, não o conteúdo dos acompanhamentos.');
-        expect(wrapper.text()).not.toMatch(/finalidade|informação partilhada/i);
+        expect(wrapper.text()).not.toMatch(/finalidade|informação partilhada|o que fazer na aula/i);
     });
 
     it('offers to assign a student and to end an assignment after confirming', async () => {

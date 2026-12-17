@@ -36,14 +36,14 @@ describe('AccompanimentBlock', () => {
             props: { accompaniments: [row({ shared_note: 'Funciona melhor com instruções curtas.' })] },
         });
 
-        expect(wrapper.text()).toContain('Informação partilhada com os professores da turma');
+        expect(wrapper.text()).toContain('O que fazer na aula com este aluno');
         expect(wrapper.text()).toContain('Funciona melhor com instruções curtas.');
     });
 
     it('shows no note block at all when nothing was shared', () => {
         const wrapper = mount(AccompanimentBlock, { props: { accompaniments: [row()] } });
 
-        expect(wrapper.text()).not.toContain('Informação partilhada');
+        expect(wrapper.text()).not.toContain('O que fazer na aula');
     });
 
     it('renders nothing when nobody accompanies the student', () => {

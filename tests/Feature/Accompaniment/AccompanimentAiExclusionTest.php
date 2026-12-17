@@ -408,6 +408,39 @@ class AccompanimentAiExclusionTest extends TestCase
     }
 
     /**
+     * «O QUE FAZER NA AULA COM ESTE ALUNO» (`shared_note`, 0.289.0) é texto escrito para os
+     * professores das turmas: os dois fluxos de IA que leem a TURMA desse aluno também não o
+     * enviam, e nenhum código que chama a IA fora das pastas `Ai` lê o campo.
+     */
+    #[Test]
+    public function the_class_guidance_never_reaches_the_ai_through_the_class_analyses(): void
+    {
+        $offenders = [];
+
+        foreach (File::allFiles(app_path()) as $file) {
+            $code = (string) file_get_contents($file->getPathname());
+
+            if (preg_match('/AiGateway|AiAsk\b|AiTextRequest|AiContext/', $code) === 1 && preg_match('/shared_note|AccompanimentNotice|AccompaniedStudentPayload/', $code) === 1) {
+                $offenders[] = $file->getRelativePathname();
+            }
+        }
+
+        // O único que junta as duas coisas é o controlador da «Evolução»: mostra o bloco no ecrã,
+        // e os testes da síntese e da sugestão, acima, provam o que ele envia.
+        $this->assertSame(['Http'.DIRECTORY_SEPARATOR.'Controllers'.DIRECTORY_SEPARATOR.'StudentProgressController.php'], $offenders);
+
+        $class = $this->schoolClass();
+
+        foreach (['results/analise-ia', 'results/estatistica/analise-ia'] as $path) {
+            $engine = $this->engine('SINTESE: Texto de teste.');
+
+            $this->actingAs($this->teacher)->post("/classes/{$class->ulid}/{$path}");
+
+            $this->assertStringNotContainsString(self::NOTE, $this->sent($engine), $path);
+        }
+    }
+
+    /**
      * CONTINUIDADE (§10.19): o painel, a decisão de transição de uma medida, o objetivo
      * continuado e a reatribuição não têm porta para a IA — nem no código, nem num pedido.
      */
