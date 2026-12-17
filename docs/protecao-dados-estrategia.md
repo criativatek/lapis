@@ -49,10 +49,12 @@ Orientação: **manter A com E**, e estudar **C com D** só para a informação 
 
 ## 3. Melhorias imediatas previstas
 
-Todas dentro do âmbito aprovado e sem alterar o produto:
+Todas dentro do âmbito aprovado e sem alterar o produto. **Estado:** em produção desde a 0.293.0 — o teste de
+arquitetura e a generalização/exclusão das designações de medidas enviadas à IA, e o reforço da barreira de texto
+livre; desenvolvida mas ainda não publicada — a cifra do texto livre; as restantes estão apenas previstas.
 
-- cifrar o texto livre das medidas, das suas revisões e dos registos pedagógicos ainda em claro (**em curso, outra
-  frente**; ver [educacao-especial-arquitetura.md](educacao-especial-arquitetura.md) §6);
+- cifrar o texto livre das medidas, das suas revisões e dos registos pedagógicos ainda em claro (**desenvolvido, ainda não
+  publicado**; ver [educacao-especial-arquitetura.md](educacao-especial-arquitetura.md) §6);
 - teste de arquitetura que impeça modelos de Educação Especial, acompanhamento, objetivos e colaboração de entrarem em
   contextos de IA;
 - generalização das designações de medidas enviadas à IA (ponto 6 acima);

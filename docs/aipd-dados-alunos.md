@@ -155,19 +155,21 @@ Escala: **probabilidade** (P) e **gravidade** (G) em baixa / média / alta, ante
 
 **Lacuna conhecida (em curso).** Parte do texto livre das medidas (título, descrição, objetivo, designações,
 frequência), das revisões das medidas e da descrição dos registos pedagógicos **ainda não está cifrada** em
-repouso; a extensão da cifra está em curso, noutra frente, e este documento será atualizado quando houver versão
-publicada. Até lá, estes campos contam como risco residual de R1, R2 e R4 (ver
+repouso; a extensão da cifra está desenvolvida mas ainda não publicada, e este documento será atualizado quando houver
+versão publicada. Até lá, estes campos contam como risco residual de R1, R2 e R4 (ver
 [educacao-especial-arquitetura.md](educacao-especial-arquitetura.md) §6).
 
-### 5.2 PROPOSTO (não existe)
+### 5.2 PROPOSTO ou ainda não em produção
+
+O estado de cada linha está na última coluna. «Em produção» só se escreve para o que foi publicado; o que está desenvolvido mas não publicado, ou apenas decidido, **não conta como proteção existente**.
 
 | Medida | Riscos | Estado |
 |---|---|---|
-| Cifrar os campos acima referidos | R1, R2, R4 | em curso |
-| Teste de arquitetura que falha se um contexto de IA referenciar modelos de EE, acompanhamento, objetivos ou colaboração | R5, R8 | proposto |
-| Generalizar ou excluir automaticamente as designações de medidas enviadas à IA | R5 | decidido em princípio; por implementar |
+| Cifrar os campos acima referidos | R1, R2, R4 | desenvolvido, **ainda não em produção** |
+| Teste de arquitetura que falha se um contexto de IA referenciar modelos de EE, acompanhamento, objetivos ou colaboração; teste que impede a transmissão de informação clínica ou especialmente sensível, incluindo a estruturada que a revele indiretamente | R5, R8 | **em produção desde a 0.293.0** |
+| Generalizar ou excluir automaticamente as designações de medidas enviadas à IA | R5 | **em produção desde a 0.293.0** (a referência conceptual genérica a medidas de suporte ou educação inclusiva não é recusada; as designações específicas continuam a sê-lo) |
 | Pré-visualização, antes do envio, do que vai para o fornecedor de IA | R8 | proposto |
-| Reforçar a barreira de texto livre | R8 | proposto |
+| Reforçar a barreira de texto livre | R8 | **em produção desde a 0.293.0** |
 | Mínimo de alunos por grupo ou arredondamento nas análises de turma | R7 | proposto |
 | Procedimento ensaiado de rotação da chave da aplicação e do índice cego | R3, R4 | proposto |
 | Opção de cifrar os relatórios no ficheiro de exportação | R13 | proposto |
