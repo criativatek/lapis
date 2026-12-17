@@ -68,18 +68,18 @@ beforeEach(() => {
 });
 
 describe('self-assessments/Show — self_assessment_links gating on the frontend', () => {
-    it('hides "Ligações para os alunos" when the organization lacks self_assessment_links (Base)', () => {
+    it('hides "Cartões para os alunos" when the organization lacks self_assessment_links (Base)', () => {
         const wrapper = mount(Show, { props: baseProps() });
 
-        expect(linkText(wrapper)).not.toContain('Ligações para os alunos');
+        expect(linkText(wrapper)).not.toContain('Cartões para os alunos');
     });
 
-    it('shows "Ligações para os alunos" when self_assessment_links is present and a period is selected (Pro/Institucional)', () => {
+    it('shows "Cartões para os alunos" when self_assessment_links is present and a period is selected (Pro/Institucional)', () => {
         inertia.page.props.modules = ['self_assessment_links'];
 
         const wrapper = mount(Show, { props: baseProps() });
 
-        expect(linkText(wrapper)).toContain('Ligações para os alunos');
+        expect(linkText(wrapper)).toContain('Cartões para os alunos');
     });
 
     it('still hides the link when entitled but no period is selected', () => {
@@ -92,7 +92,7 @@ describe('self-assessments/Show — self_assessment_links gating on the frontend
             },
         });
 
-        expect(linkText(wrapper)).not.toContain('Ligações para os alunos');
+        expect(linkText(wrapper)).not.toContain('Cartões para os alunos');
     });
 });
 

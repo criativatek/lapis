@@ -39,7 +39,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::aiSecondProviderAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceAt(), self::aiProviderAt(), self::aiSecondProviderAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -57,7 +57,7 @@ final class PrivacyVersion
     {
         $latest = null;
 
-        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt()] as $instant) {
+        foreach ([self::writtenAt(), self::usageMetricsActivatedAt(), self::lessonServiceNoticeAt(), self::aiProviderAt(), self::aiSecondProviderNoticeAt(), self::aiUsageRecordsAt(), self::commercialTermsAt(), self::personalCollaborationAt(), self::colleagueSearchAt(), self::selfAssessmentAccessAt()] as $instant) {
             if ($instant !== null && ($latest === null || $instant->greaterThan($latest))) {
                 $latest = $instant;
             }
@@ -72,9 +72,10 @@ final class PrivacyVersion
      * fornecedor de IA), `ai_usage_records` (a versão que descreve os registos de utilização da IA),
      * `ai_second_provider` (a versão que acrescenta o segundo prestador de IA, anunciada ou já em vigor),
      * `commercial_terms` (a versão das condições comerciais), `personal_collaboration` (a versão que descreve a
-     * colaboração entre contas), `colleague_search` (a versão que descreve a pesquisa de colegas pelo nome) ou `general` (a data escrita à mão). Ganha a mais recente.
+     * colaboração entre contas), `colleague_search` (a versão que descreve a pesquisa de colegas pelo nome), `self_assessment_access` (a versão que descreve o
+     * acesso do aluno à autoavaliação) ou `general` (a data escrita à mão). Ganha a mais recente.
      *
-     * @return 'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'|'personal_collaboration'|'colleague_search'
+     * @return 'general'|'usage_metrics'|'lesson_service'|'ai_provider'|'ai_usage_records'|'ai_second_provider'|'commercial_terms'|'personal_collaboration'|'colleague_search'|'self_assessment_access'
      */
     public static function latestChange(): string
     {
@@ -88,6 +89,7 @@ final class PrivacyVersion
             'commercial_terms' => self::commercialTermsAt(),
             'personal_collaboration' => self::personalCollaborationAt(),
             'colleague_search' => self::colleagueSearchAt(),
+            'self_assessment_access' => self::selfAssessmentAccessAt(),
         ];
         $winner = 'general';
         $latest = null;
@@ -347,6 +349,33 @@ final class PrivacyVersion
     public static function pendingColleagueSearchNotice(?CarbonInterface $dismissedAt): bool
     {
         $since = self::colleagueSearchAt();
+
+        return $since !== null && ($dismissedAt === null || $dismissedAt->lt($since));
+    }
+
+    /**
+     * A VERSÃO QUE DESCREVE O ACESSO DO ALUNO À AUTOAVALIAÇÃO JÁ ESTÁ EM VIGOR (0.285.0): há uma data
+     * (`lapis.legal.self_assessment_access_effective_from`) e já chegou. Independente de todas as outras datas.
+     *
+     * SEM ANÚNCIO COM ANTECEDÊNCIA, por decisão: vale no dia em que é publicada, com a faixa uma vez.
+     */
+    public static function describesSelfAssessmentAccess(): bool
+    {
+        return self::selfAssessmentAccessAt() !== null;
+    }
+
+    /** O instante em que a versão do acesso do aluno à autoavaliação entra em vigor, ou nulo enquanto não vale. */
+    public static function selfAssessmentAccessAt(): ?CarbonImmutable
+    {
+        $at = self::configuredDate('lapis.legal.self_assessment_access_effective_from');
+
+        return $at !== null && $at->lessThanOrEqualTo(self::now()) ? $at : null;
+    }
+
+    /** Como pendingPersonalCollaborationNotice(): aviso próprio, para que nenhum cale o outro. */
+    public static function pendingSelfAssessmentAccessNotice(?CarbonInterface $dismissedAt): bool
+    {
+        $since = self::selfAssessmentAccessAt();
 
         return $since !== null && ($dismissedAt === null || $dismissedAt->lt($since));
     }

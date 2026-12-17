@@ -19,6 +19,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\URL;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Concerns\UsesSignedSelfAssessmentLinks;
 use Tests\TestCase;
 
 /**
@@ -29,6 +30,7 @@ use Tests\TestCase;
 class PublicSelfAssessmentTest extends TestCase
 {
     use RefreshDatabase;
+    use UsesSignedSelfAssessmentLinks;
 
     /** @return array{string, string, string} class ulid, period ulid, enrollment ulid */
     private function seedContext(): array
@@ -80,7 +82,7 @@ class PublicSelfAssessmentTest extends TestCase
     }
 
     #[Test]
-    public function a_pro_teacher_gets_one_signed_link_per_student(): void
+    public function a_pro_teacher_sees_one_row_per_student_and_no_signed_link(): void
     {
         [$classUlid, $periodUlid] = $this->seedContext();
         $teacher = User::where('email', 'ana.martins@lapis.test')->firstOrFail();
@@ -89,7 +91,7 @@ class PublicSelfAssessmentTest extends TestCase
         $this->actingAs($teacher)->get("/classes/{$classUlid}/self-assessments/{$periodUlid}/links")->assertInertia(
             fn ($page) => $page
                 ->component('self-assessments/Links')
-                ->where('rows', fn ($rows) => count($rows) > 0 && str_contains($rows[0]['link'], 'signature='))
+                ->where('rows', fn ($rows) => count($rows) > 0 && ! str_contains((string) json_encode($rows), 'signature='))
         );
     }
 
@@ -102,7 +104,7 @@ class PublicSelfAssessmentTest extends TestCase
         $url = $this->signedEditUrl($classUlid, $periodUlid, $enrollmentUlid);
 
         // No actingAs() at all — this is the whole point.
-        $this->get($url)->assertOk()->assertInertia(
+        $this->openSignedLink($url)->assertOk()->assertInertia(
             fn ($page) => $page->component('self-assessments/PublicEdit')->has('questions')
         );
     }
@@ -132,9 +134,9 @@ class PublicSelfAssessmentTest extends TestCase
         // The identity shown comes from the enrollment the SIGNATURE resolves
         // to, never from anything the caller can choose — this is the whole
         // point of proving A's link shows A and B's link shows B.
-        $this->get($this->signedEditUrl($classUlid, $periodUlid, $firstEnrollmentUlid))
+        $this->openSignedLink($this->signedEditUrl($classUlid, $periodUlid, $firstEnrollmentUlid))
             ->assertInertia(fn ($page) => $page->where('student', $firstName));
-        $this->get($this->signedEditUrl($classUlid, $periodUlid, $secondEnrollmentUlid))
+        $this->openSignedLink($this->signedEditUrl($classUlid, $periodUlid, $secondEnrollmentUlid))
             ->assertInertia(fn ($page) => $page->where('student', $secondName));
     }
 
@@ -227,7 +229,7 @@ class PublicSelfAssessmentTest extends TestCase
                 ->questions->firstWhere('role', SelfAssessmentQuestionRole::Rationale)->id;
         });
 
-        $this->post($url, ['answers' => [], 'texts' => [$rationaleId => 'Acho que fui bem na leitura.']])->assertRedirect();
+        $this->submitThroughSignedLink($url, ['answers' => [], 'texts' => [$rationaleId => 'Acho que fui bem na leitura.']])->assertRedirect();
 
         app(CurrentOrganization::class)->runFor($teacher->personalOrganization(), function () use ($rationaleId): void {
             $selfAssessment = SelfAssessment::with('responses')->firstOrFail();
