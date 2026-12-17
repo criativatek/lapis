@@ -25,6 +25,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.285.1] — 2026-12-17
+
+### Corrigido
+
+- **Proposta na grelha de resultados.** Na unidade que fecha o ano, a coluna «Proposta» mostrava a proposta calculada
+  só com essa unidade, enquanto «Usar proposta» gravava a da avaliação contínua. A grelha passa a mostrar exatamente
+  a proposta que é gravada, a mesma de Classificações e da Pauta. O cálculo não muda.
+
 ## [0.285.0] — 2026-12-16
 
 > **Autoavaliação: um cartão por aluno, com código pessoal e QR.** Substitui a lista de ligações para projetar ou
