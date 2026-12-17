@@ -25,6 +25,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.289.0] — 2026-12-17
+
+> **Educação Especial e Inclusão: «O que fazer na aula com este aluno».** A informação partilhada com os professores
+> das turmas passa a ter um nome e uma ajuda que dizem para que serve.
+
+### Alterado
+
+- O campo «Informação partilhada com os professores das turmas do aluno» chama-se agora **«O que fazer na aula com este
+  aluno»**, na criação e na edição do acompanhamento, na ficha do aluno e na «Evolução do aluno». É o mesmo campo: o
+  texto já escrito mantém-se e é lido pelas mesmas pessoas.
+- A ajuda do campo diz que é só para indicações pedagógicas, sem diagnósticos nem informação clínica, e que não repete o
+  perfil pedagógico, as medidas nem os objetivos partilhados.
+
+### Acrescentado
+
+- Artigo de ajuda «O que fazer na aula com este aluno».
+
+Sem migrações, sem alterações de acesso, de planos ou do formato do backup. O campo continua cifrado e fora de qualquer
+pedido à IA.
+
 ## [0.288.0] — 2026-12-16
 
 > **Antes e depois, sem veredicto (E17, «Avaliação para a aprendizagem»).** Numa medida que nasceu de uma leitura de

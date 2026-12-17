@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
+import ClassGuidanceField from '@/components/accompaniment/ClassGuidanceField.vue';
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
 import InputError from '@/components/InputError.vue';
 import PageHeader from '@/components/PageHeader.vue';
@@ -33,7 +34,7 @@ useUnsavedForm(form, { label: 'Editar acompanhamento', submit });
     <Head title="Educação Especial e Inclusão" />
 
     <div class="mx-auto w-full max-w-2xl space-y-2 p-4">
-        <PageHeader title="Finalidade e informação partilhada" :description="accompaniment.responsibility_label" />
+        <PageHeader title="Finalidade e o que fazer na aula" :description="accompaniment.responsibility_label" />
 
         <AccompanimentTabs current="students" :area="area" />
 
@@ -47,12 +48,7 @@ useUnsavedForm(form, { label: 'Editar acompanhamento', submit });
                 <InputError :message="form.errors.purpose" />
             </div>
 
-            <div class="grid gap-2">
-                <Label for="shared-note">Informação partilhada com os professores das turmas do aluno</Label>
-                <textarea id="shared-note" v-model="form.shared_note" rows="4" maxlength="2000" class="w-full rounded-md border border-border bg-transparent px-3 py-2 text-sm" />
-                <p class="text-xs text-muted-foreground">Os professores das turmas do aluno leem isto na «Evolução do aluno». Escreva só o que ajuda o trabalho deles.</p>
-                <InputError :message="form.errors.shared_note" />
-            </div>
+            <ClassGuidanceField v-model="form.shared_note" :error="form.errors.shared_note" />
 
             <div class="flex flex-wrap gap-2">
                 <Button type="submit" class="min-h-11" :disabled="form.processing">Guardar</Button>
