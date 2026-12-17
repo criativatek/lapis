@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { CheckCircle2, ChevronDown, CircleAlert, Redo2, Save, Undo2, WifiOff } from '@lucide/vue';
+import { CheckCircle2, ChevronDown, CircleAlert, Info, Redo2, Save, Undo2, WifiOff } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
@@ -28,6 +28,7 @@ import { isTextEditingTarget, undoShortcutFor, useUndoHistory } from '@/composab
 import type { UndoChange } from '@/composables/useUndoHistory';
 import { markersKey, readMarkersHidden, writeMarkersHidden } from '@/lib/assessmentAdaptations';
 import type { AssessmentAdaptations, MarkerAdaptation } from '@/lib/assessmentAdaptations';
+import { describeGlobalWeights, globalWeights } from '@/lib/globalWeights';
 import { scaleBandFor } from '@/lib/instrumentQualitativeRating';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import { meanOf, resultTone, resultToneClasses, resultToneTitle } from '@/lib/resultTone';
@@ -151,7 +152,7 @@ const props = withDefaults(defineProps<{
         status: 'official' | 'provisional';
         label: string;
         threshold: string | null;
-        domains: Array<{ key: string; id: number; name: string }>;
+        domains: Array<{ key: string; id: number; name: string; weight_percent?: string | null }>;
         students: Record<string, { status: string; status_label: string; global: OfficialCell; domains: Record<string, OfficialCell | null> }>;
     };
 }>(), { can_edit: undefined });
@@ -1047,6 +1048,11 @@ function toneClass(tone: ResultTone | null): string {
 function officialFor(student: Student) {
     return props.official.students[String(student.enrollment_id)] ?? null;
 }
+
+/** Os pesos que a «Global ponderada» usou (os do perfil, para os domínios deste elemento). */
+const weightsUsed = computed(() => globalWeights(props.official.domains));
+const weightsDescription = computed(() => describeGlobalWeights(weightsUsed.value));
+const globalInfoOpen = ref(false);
 
 function officialCellDisplay(cell: OfficialCell): string {
     const raw = cell.value_precise ?? cell.value;
@@ -2195,13 +2201,7 @@ function revertCancellation(): void {
                             <div class="text-[10px] font-normal text-muted-foreground">pontos obtidos / cotação</div>
                         </th>
                         <th rowspan="2" class="min-w-40 px-3 py-2 text-left font-medium">
-                            <div class="flex items-center gap-1.5">
-                                <span>{{ official.label }}</span>
-                                <span
-                                    v-if="official.status === 'provisional'"
-                                    class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-normal text-amber-900"
-                                >provisória</span>
-                            </div>
+                            <div>{{ official.label }}</div>
                         </th>
                     </tr>
                     <tr class="bg-muted">
@@ -2235,13 +2235,7 @@ function revertCancellation(): void {
                             <div class="text-[10px] font-normal text-muted-foreground">pontos obtidos / cotação</div>
                         </th>
                         <th class="min-w-40 px-3 py-2 text-left font-medium">
-                            <div class="flex items-center gap-1.5">
-                                <span>{{ official.label }}</span>
-                                <span
-                                    v-if="official.status === 'provisional'"
-                                    class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-normal text-amber-900"
-                                >provisória</span>
-                            </div>
+                            <div>{{ official.label }}</div>
                         </th>
                         </template>
                     </tr>
@@ -2496,27 +2490,8 @@ function revertCancellation(): void {
                              («Educação Literária 15,83/20 79,2 % Bom») em duas ou três e cada aluno passava a ocupar 300 px. -->
                         <td class="min-w-80 px-3 py-0.5 text-left">
                             <div class="flex flex-col gap-1">
-                                <div class="flex items-center gap-1.5 border-b border-border/40 pb-1 whitespace-nowrap">
-                                    <span class="w-16 shrink-0 text-xs font-medium text-muted-foreground">Global</span>
-                                    <template v-if="officialFor(student)">
-                                        <template v-if="officialFor(student)!.global.value !== null || officialFor(student)!.global.value_precise !== null">
-                                            <span class="text-xs tabular-nums" :class="toneClass(officialTone(officialFor(student)!.global, 'global'))" :title="officialTone(officialFor(student)!.global, 'global') ? resultToneTitle[officialTone(officialFor(student)!.global, 'global')!] : undefined" data-testid="official-global-value">{{ officialCellDisplay(officialFor(student)!.global) }}</span>
-                                            <span v-if="officialTone(officialFor(student)!.global, 'global')" class="sr-only">{{ resultToneTitle[officialTone(officialFor(student)!.global, 'global')!] }}</span>
-                                            <Badge v-if="officialFor(student)!.global.band" :class="officialToneClass(officialFor(student)!.global)" class="text-[10px]">
-                                                {{ officialFor(student)!.global.band!.label }}
-                                            </Badge>
-                                        </template>
-                                        <span v-else class="text-xs text-muted-foreground">{{ officialFor(student)!.status_label }}</span>
-                                    </template>
-                                    <span v-else class="text-xs text-muted-foreground">—</span>
-                                    <span
-                                        v-if="studentIsDirty(student)"
-                                        class="text-[10px] text-amber-600"
-                                        title="Os valores oficiais só refletem o que está guardado."
-                                    >guarde para recalcular</span>
-                                </div>
                                 <div v-for="domain in official.domains" :key="domain.key" class="flex items-center gap-1.5 whitespace-nowrap">
-                                    <span class="w-16 shrink-0 truncate text-xs text-muted-foreground" :title="domain.name">{{ domain.name }}</span>
+                                    <span class="w-40 shrink-0 text-xs leading-tight whitespace-normal text-muted-foreground" :title="domain.name">{{ domain.name }}</span>
                                     <template v-if="officialFor(student)?.domains[domain.key]">
                                         <span class="flex items-center gap-1.5 whitespace-nowrap">
                                             <span
@@ -2540,6 +2515,37 @@ function revertCancellation(): void {
                                     </template>
                                     <span v-else class="text-xs text-muted-foreground">—</span>
                                 </div>
+                                <div class="flex flex-wrap items-center gap-1.5 border-t border-border/40 pt-1 text-[11px] whitespace-nowrap text-muted-foreground" data-testid="official-global">
+                                    <span class="w-40 shrink-0">
+                                        Global ponderada
+                                        <button
+                                            v-if="weightsUsed.length > 0"
+                                            type="button"
+                                            class="ml-0.5 inline-flex align-middle text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                            :aria-expanded="globalInfoOpen"
+                                            aria-controls="global-weights-info"
+                                            aria-label="O que é a Global ponderada e que pesos usa"
+                                            :title="`Indicador de síntese deste elemento. Pesos usados: ${weightsDescription}.`"
+                                            data-testid="global-info"
+                                            @click="globalInfoOpen = !globalInfoOpen"
+                                        >
+                                            <Info class="size-3.5" aria-hidden="true" />
+                                        </button>
+                                    </span>
+                                    <template v-if="officialFor(student)">
+                                        <template v-if="officialFor(student)!.global.value !== null || officialFor(student)!.global.value_precise !== null">
+                                            <span class="tabular-nums" :class="toneClass(officialTone(officialFor(student)!.global, 'global'))" :title="officialTone(officialFor(student)!.global, 'global') ? resultToneTitle[officialTone(officialFor(student)!.global, 'global')!] : undefined" data-testid="official-global-value">{{ officialCellDisplay(officialFor(student)!.global) }}</span>
+                                            <span v-if="officialTone(officialFor(student)!.global, 'global')" class="sr-only">{{ resultToneTitle[officialTone(officialFor(student)!.global, 'global')!] }}</span>
+                                        </template>
+                                        <span v-else>{{ officialFor(student)!.status_label }}</span>
+                                    </template>
+                                    <span v-else>—</span>
+                                    <span
+                                        v-if="studentIsDirty(student)"
+                                        class="text-[10px] text-amber-600"
+                                        title="Os valores oficiais só refletem o que está guardado."
+                                    >guarde para recalcular</span>
+                                </div>
                             </div>
                         </td>
                     </tr>
@@ -2558,6 +2564,18 @@ function revertCancellation(): void {
         >
             <div class="h-px" :style="{ width: `${scrollBarWidth}px` }" />
         </div>
+
+        <p
+            v-if="globalInfoOpen && weightsUsed.length > 0"
+            id="global-weights-info"
+            class="text-xs text-muted-foreground"
+            data-testid="global-weights-info"
+        >
+            <strong class="font-medium text-foreground">Global ponderada:</strong> indicador de síntese deste elemento de avaliação,
+            calculado pelo motor com os pesos dos domínios do perfil da turma. Não é a classificação do período e não
+            substitui a leitura por domínio. Pesos usados: {{ weightsDescription }}. Os pesos aplicam-se proporcionalmente:
+            um domínio sem resultado fica de fora e os restantes reajustam-se.
+        </p>
 
         <p
             v-if="official.status === 'provisional'"

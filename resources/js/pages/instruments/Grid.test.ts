@@ -91,9 +91,9 @@ function props(overrides: Record<string, unknown> = {}) {
         ],
         official: {
             status: 'official' as 'official' | 'provisional',
-            label: 'Classificação oficial',
+            label: 'Desempenho por domínio',
             threshold: '49.5' as string | null,
-            domains: [{ key: 'd4', id: 4, name: 'Conhecimento' }],
+            domains: [{ key: 'd4', id: 4, name: 'Conhecimento', weight_percent: '100' as string | null }],
             students: {
                 11: {
                     status: 'classified',
@@ -255,7 +255,7 @@ describe('instruments/Grid — coerência dos resultados com o motor', () => {
     it('mostra o valor e a banda do servidor na coluna oficial', () => {
         const wrapper = mount(Grid, { props: props() });
 
-        expect(wrapper.text()).toContain('Classificação oficial');
+        expect(wrapper.text()).toContain('Desempenho por domínio');
         expect(wrapper.text()).toContain('72,4 %');
         expect(wrapper.text()).toContain('Suficiente');
     });
@@ -270,20 +270,88 @@ describe('instruments/Grid — coerência dos resultados com o motor', () => {
 
         const wrapper = mount(Grid, { props: overrides });
 
-        expect(wrapper.text()).toContain('49,46 %');
-        expect(wrapper.text()).toContain('Insuficiente');
+        // O valor preciso mantém-se; a Global ponderada já não leva menção qualitativa.
+        expect(wrapper.get('[data-testid="official-global"]').text()).toContain('49,46 %');
+        expect(wrapper.get('[data-testid="official-global"]').text()).not.toContain('Insuficiente');
     });
 
-    it('mostra a etiqueta «provisória» quando os resultados ainda não são oficiais', () => {
+    it('o cabeçalho é sempre «Desempenho por domínio», concluída a correção ou não, sem selo próprio', () => {
+        const concluded = mount(Grid, { props: props() });
         const overrides = props();
         overrides.official.status = 'provisional';
-        overrides.official.label = 'Classificação provisória';
+        const open = mount(Grid, { props: overrides });
+
+        for (const wrapper of [concluded, open]) {
+            expect(wrapper.text()).toContain('Desempenho por domínio');
+            expect(wrapper.text()).not.toContain('Classificação oficial');
+            expect(wrapper.text()).not.toContain('Classificação provisória');
+        }
+
+        expect(open.text()).not.toMatch(/Desempenho por domínio\s*provisória/);
+    });
+
+    it('mantém o aviso de valores provisórios por baixo da grelha enquanto a correção não está concluída', () => {
+        const overrides = props();
+        overrides.official.status = 'provisional';
 
         const wrapper = mount(Grid, { props: overrides });
 
-        expect(wrapper.text()).toContain('provisória');
-        expect(wrapper.text()).toContain('Classificação provisória');
         expect(wrapper.text()).toContain('Valores provisórios: a correção ainda não está concluída.');
+        expect(mount(Grid, { props: props() }).text()).not.toContain('Valores provisórios');
+    });
+
+    it('mostra os domínios primeiro e a «Global ponderada» no fim, discreta e sem menção qualitativa', () => {
+        const overrides = props();
+        overrides.official.domains = [
+            { key: 'd4', id: 4, name: 'Conhecimento', weight_percent: '60' },
+            { key: 'd5', id: 5, name: 'Educação Literária', weight_percent: '40' },
+        ];
+        (overrides.official.students[11].domains as Record<string, unknown>).d5 = overrides.official.students[11].domains.d4;
+
+        const wrapper = mount(Grid, { props: overrides });
+        const cell = wrapper.get('[data-testid="official-global"]').element.parentElement!;
+        const text = cell.textContent ?? '';
+
+        expect(text.indexOf('Educação Literária')).toBeGreaterThan(-1);
+        expect(text.indexOf('Educação Literária')).toBeLessThan(text.indexOf('Global ponderada'));
+        expect(text).toContain('Conhecimento');
+        // Os nomes dos domínios não se abreviam.
+        expect(cell.querySelector('.truncate')).toBeNull();
+
+        const global = wrapper.get('[data-testid="official-global"]');
+        expect(global.text()).toContain('72,4 %');
+        expect(global.text()).not.toContain('Suficiente');
+        expect(global.find('.badge, [class*="bg-emerald"], [class*="bg-amber-100"]').exists()).toBe(false);
+        // Os domínios continuam com a sua menção.
+        expect(cell.textContent).toContain('Suficiente');
+    });
+
+    it('o ícone da Global ponderada explica a finalidade e lê os pesos dos dados', async () => {
+        const overrides = props();
+        overrides.official.domains = [
+            { key: 'd4', id: 4, name: 'Leitura', weight_percent: '30' },
+            { key: 'd5', id: 5, name: 'Escrita', weight_percent: '20' },
+        ];
+
+        const wrapper = mount(Grid, { props: overrides });
+        const info = wrapper.get('[data-testid="global-info"]');
+
+        expect(info.attributes('aria-expanded')).toBe('false');
+        expect(info.attributes('title')).toContain('Leitura 30 % (efetivo 60 %)');
+        expect(wrapper.find('[data-testid="global-weights-info"]').exists()).toBe(false);
+
+        await info.trigger('click');
+
+        const panel = wrapper.get('[data-testid="global-weights-info"]').text();
+        expect(panel).toContain('Não é a classificação do período');
+        expect(panel).toContain('Escrita 20 % (efetivo 40 %)');
+    });
+
+    it('sem pesos nos dados não há ícone a inventar valores', () => {
+        const overrides = props();
+        overrides.official.domains = [{ key: 'd4', id: 4, name: 'Conhecimento', weight_percent: null }];
+
+        expect(mount(Grid, { props: overrides }).find('[data-testid="global-info"]').exists()).toBe(false);
     });
 
     it('mostra «guarde para recalcular» junto ao valor oficial depois de editar uma célula por guardar', async () => {

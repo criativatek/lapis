@@ -134,7 +134,7 @@ function props(instrumentUlid = 'instrument-a') {
         ],
         official: {
             status: 'official' as 'official' | 'provisional',
-            label: 'Classificação oficial',
+            label: 'Desempenho por domínio',
             threshold: '49.5' as string | null,
             domains: [{ key: 'd4', id: 4, name: 'Conhecimento' }],
             students: {

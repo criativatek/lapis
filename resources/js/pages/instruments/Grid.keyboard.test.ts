@@ -52,7 +52,7 @@ function build(overrides: { completed?: boolean; scores?: ReturnType<typeof scor
                 { value: 'absent', label: 'Faltou', carries_value: false, resolves: true },
             ],
             scaleBands: [],
-            official: { status: 'provisional', label: 'Classificação provisória', threshold: null, domains: [], students: {} },
+            official: { status: 'provisional', label: 'Desempenho por domínio', threshold: null, domains: [], students: {} },
         },
     });
 

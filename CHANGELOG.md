@@ -25,6 +25,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.300.0] — 2026-12-17
+
+> **E16 — Produtividade docente.** Hierarquia visual dos resultados na grelha de classificação. Só apresentação: o
+> motor de cálculo, as ponderações e os resultados não mudam.
+
+### Alterado
+
+- **«Desempenho por domínio» à frente, «Global ponderada» no fim.** Na grelha de classificação de um elemento de
+  avaliação, a coluna de resultados mostra primeiro cada domínio (pontos, percentagem e menção, com o nome completo) e, no
+  fim, a «Global ponderada» numa linha discreta, de letra mais pequena e sem menção qualitativa. A coluna «Pontuação
+  bruta» não muda.
+- **O cabeçalho deixa de alternar.** «Classificação provisória» e «Classificação oficial» dão lugar a «Desempenho por
+  domínio», concluída a correção ou não: o estado já está identificado ao nível do elemento. Mantém-se o aviso por baixo
+  da grelha («Valores provisórios…», porque a correção em curso ainda não tem resultados oficiais nos Resultados) e o
+  «guarde para recalcular». A folha Excel dos resultados mantém «Classificação oficial/provisória» no cabeçalho: um
+  ficheiro sai da aplicação e o estado tem de viajar com ele.
+- **Ícone informativo.** Junto à «Global ponderada», explica a finalidade do indicador (síntese deste elemento; não é a
+  classificação do período) e os pesos usados, lidos do perfil da turma para os domínios do elemento; quando não somam
+  100 % mostra também o peso efetivo.
+
 ## [0.298.0] — 2026-12-17
 
 > **E16 — Produtividade docente.** Duas melhorias à grelha de correção e à página de comentários do elemento de avaliação.

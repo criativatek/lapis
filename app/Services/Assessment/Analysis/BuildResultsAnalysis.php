@@ -106,7 +106,7 @@ class BuildResultsAnalysis
     }
 
     /**
-     * The grid's «Classificação oficial/provisória» column (design addendum
+     * The grid's «Desempenho por domínio» column (design addendum
      * §4): the SAME `InstrumentResultsContext` + `cell()` code path Results
      * uses to build its own `students` payload — `studentsPayload()` itself —
      * so the grid and the Resultados tab can never show different numbers for

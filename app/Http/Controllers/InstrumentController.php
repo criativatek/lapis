@@ -607,18 +607,28 @@ class InstrumentController extends Controller
 
         // Additive to the grid: the SAME cells Results computes, through the
         // same InstrumentResultsContext + cell() path (BuildResultsAnalysis::
-        // officialCells()), so the grid's «Classificação oficial/provisória»
+        // officialCells()), so the grid's «Desempenho por domínio»
         // column can never disagree with the Resultados tab for this
         // instrument. Computed for any non-draft instrument (draft already
         // redirected above), including in_correction — the grid needs the
         // working values while correcting; "official" only labels whether the
         // correction is concluded.
         $isConcluded = $instrument->status->isConcluded();
+        $officialCells = $this->resultsAnalysis->officialCells($instrument);
+        // Só apresentação: os pesos que o perfil da turma dá a cada domínio (os do cálculo), para o ícone
+        // informativo da «Global ponderada». Lidos da versão do perfil, nunca escritos aqui.
+        $domainWeights = $instrument->schoolClass->profileVersion?->domains()->pluck('weight_percent', 'domain_id') ?? collect();
         $official = [
             'status' => $isConcluded ? 'official' : 'provisional',
-            'label' => $isConcluded ? 'Classificação oficial' : 'Classificação provisória',
+            // O estado da correção está identificado ao nível do elemento (selo de estado); o cabeçalho não alterna.
+            'label' => 'Desempenho por domínio',
             'threshold' => $this->resultsAnalysis->officialThreshold($instrument),
-            ...$this->resultsAnalysis->officialCells($instrument),
+            ...$officialCells,
+            'domains' => array_map(
+                fn (array $domain): array => $domain + ['weight_percent' => $domainWeights->has($domain['id']) ? (string) $domainWeights->get($domain['id']) : null],
+                $officialCells['domains'],
+            ),
+            'domain_weight_mode' => $instrument->schoolClass->profileVersion?->domain_weight_mode,
         ];
 
         $studentComments = InstrumentStudentComment::query()
