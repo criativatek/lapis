@@ -241,7 +241,7 @@ class ReadingAnchorPortabilityTest extends TestCase
 
         $organization = $this->other->personalOrganization();
         $this->assertSame([], $this->anchorsOf($organization));
-        $this->assertSame(2, $this->inTenant($organization, fn (): int => Intervention::query()->whereIn('description', ['Sobre o período', 'Sobre o momento'])->count()));
+        $this->assertSame(2, $this->inTenant($organization, fn (): int => Intervention::query()->get()->whereIn('description', ['Sobre o período', 'Sobre o momento'])->count()));
 
         $third = User::factory()->create(['email' => 'eva.sousa@lapis.test']);
         $malformed = $this->rewriteBackup($this->backup(), function (array $json): array {
