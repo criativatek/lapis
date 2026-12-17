@@ -15,6 +15,20 @@ class AiPriceTable
     /** O custo em USD, ou null quando o modelo não tem preço. */
     public function estimate(string $model, int $inputTokens, int $outputTokens): ?float
     {
+        $price = $this->price($model);
+
+        return $price === null
+            ? null
+            : ($inputTokens * $price['input'] + $outputTokens * $price['output']) / 1_000_000;
+    }
+
+    /**
+     * USD por milhão de tokens, ou null quando o modelo não tem preço.
+     *
+     * @return array{input: float, output: float}|null
+     */
+    public function price(string $model): ?array
+    {
         // Lido como array inteiro e não por `config('lapis.ai.prices.'.$model)`:
         // há nomes de modelo com pontos, que a notação de pontos partiria.
         $prices = config('lapis.ai.prices');
@@ -24,6 +38,6 @@ class AiPriceTable
             return null;
         }
 
-        return ($inputTokens * (float) $price['input'] + $outputTokens * (float) $price['output']) / 1_000_000;
+        return ['input' => (float) $price['input'], 'output' => (float) $price['output']];
     }
 }

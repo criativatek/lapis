@@ -12,6 +12,7 @@ vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
     Link: defineComponent({ inheritAttrs: false, setup: (_, { attrs, slots }) => () => h('a', attrs, slots.default?.()) }),
     router: { get: (...args: unknown[]) => get(...args) },
+    usePage: () => ({ props: {} }),
 }));
 
 /**
@@ -137,6 +138,32 @@ function mountPage(data: Comparison) {
 }
 
 describe('assessment-analysis/Show', () => {
+    it('keeps the chosen domain of the selection when another moment is asked for', async () => {
+        get.mockClear();
+        const wrapper = mount(Show, {
+            props: {
+                schoolClass: { ulid: 'c1', label: '7.º A', subject: 'Português', has_profile: true, scale_name: null },
+                availability: { comparison: true, trends: false, reason: null },
+                comparison: comparison(),
+                strengths: strengths(),
+                trends: trends(),
+                studentReading: {
+                    state: 'unavailable', reason: 'x', point: { key: 'period:p2', kind: 'period', label: '2.º Semestre' },
+                    domain: { ulid: 'd1', name: 'Leitura' }, negative_line: { known: false, reason: null, text: null },
+                    denominator: 0, with_value: 0, students: [], criteria: {} as never,
+                },
+            },
+        });
+
+        await wrapper.find('[data-test="strengths-select"]').setValue('period:p1');
+
+        expect(get.mock.calls[0][1]).toEqual({ momento: 'period:p1', dominio_leitura: 'd1' });
+    });
+
+    it('has no student selection when the server sends no reading', () => {
+        expect(mountPage(comparison()).find('[data-test="student-selection"]').exists()).toBe(false);
+    });
+
     it('shows the class evolution, the counts and each moment\'s mean as the server sent them', () => {
         const wrapper = mountPage(comparison());
         const text = wrapper.text();

@@ -151,6 +151,15 @@ Schedule::command('collaboration:sweep-invitations')
     ->withoutOverlapping()
     ->onFailure($reportFailure('collaboration:sweep-invitations'));
 
+// Modo automático do modelo de IA (docs/ai-core-contract.md): consulta a lista
+// oficial do fornecedor uma vez por dia e só muda de modelo depois de o
+// verificar. Em modo manual (a predefinição) ou com a IA desligada não faz
+// pedido nenhum.
+Schedule::command('ai:update-model')
+    ->dailyAt('04:10')
+    ->withoutOverlapping()
+    ->onFailure($reportFailure('ai:update-model'));
+
 // Os códigos dos cartões de autoavaliação que expiraram há mais de um dia deixam de ser
 // guardados (docs/domain-model.md §10.3). A linha fica; só o código se apaga. Idempotente.
 Schedule::command('self-assessment-codes:prune')

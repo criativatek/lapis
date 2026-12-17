@@ -3,6 +3,7 @@
 namespace App\Support\Interventions;
 
 use App\Models\Intervention;
+use App\Models\InterventionReadingAnchor;
 
 /**
  * The base `intervention.created` / `intervention.updated` property set,
@@ -44,5 +45,26 @@ final class InterventionAuditProperties
             'intervention_type' => $intervention->intervention_type?->value,
             'status' => $intervention->status->value,
         ];
+    }
+
+    /**
+     * O que a auditoria da criação diz de uma âncora de leitura (E17, P2): só ids, o critério e uma
+     * contagem — nunca um valor, uma banda, um nome nem uma data de aluno.
+     *
+     * @return array<string, mixed>
+     */
+    public static function readingAnchor(?InterventionReadingAnchor $anchor): array
+    {
+        if ($anchor === null) {
+            return [];
+        }
+
+        return ['reading_anchor' => [
+            'source_kind' => $anchor->source_kind->value,
+            'criterion' => $anchor->criterion->value,
+            'assessment_moment_id' => $anchor->assessment_moment_id === null ? null : (int) $anchor->assessment_moment_id,
+            'domain_id' => $anchor->domain_id === null ? null : (int) $anchor->domain_id,
+            'students' => is_array($anchor->student_values) ? count($anchor->student_values) : null,
+        ]];
     }
 }
