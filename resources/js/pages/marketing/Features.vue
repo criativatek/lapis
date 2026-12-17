@@ -2,6 +2,7 @@
 import { Head, Link } from '@inertiajs/vue3';
 import { ArrowRight, Sparkles } from '@lucide/vue';
 import LandingFinalCta from '@/components/landing/LandingFinalCta.vue';
+import { CAPTURES } from '@/components/marketing/captures';
 import ColorBand from '@/components/marketing/ColorBand.vue';
 import MarketingShell from '@/components/marketing/MarketingShell.vue';
 import PageHero from '@/components/marketing/PageHero.vue';
@@ -63,12 +64,7 @@ const areas = [
             eyebrow="Funcionalidades"
             title="Tudo o que o Lapispro faz, pela ordem do ano letivo"
             lead="Do perfil de avaliação no início do ano ao relatório no fim do período, passando pelas aulas, pelo acompanhamento de cada aluno e pela colaboração com colegas. Cada área tem uma página com o que faz e para que serve."
-            :image="{
-                src: '/images/landing/grid.webp',
-                alt: 'Grelha de resultados de uma turma no Lapispro, com dados fictícios.',
-                width: 1600,
-                height: 854,
-            }"
+            :image="CAPTURES.aulas"
             image-kind="screenshot"
             :authenticated="authenticated"
             cta="Criar conta gratuita"
