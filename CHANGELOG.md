@@ -46,6 +46,14 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **No formulário**, o aviso «Nasce desta leitura», com forma de retirar a ligação antes de gravar; **na medida**, o
   bloco «O que se viu quando decidiu»; **no restauro**, a contagem das leituras.
 
+## [0.285.1] — 2026-12-17
+
+### Corrigido
+
+- **Proposta na grelha de resultados.** Na unidade que fecha o ano, a coluna «Proposta» mostrava a proposta calculada
+  só com essa unidade, enquanto «Usar proposta» gravava a da avaliação contínua. A grelha passa a mostrar exatamente
+  a proposta que é gravada, a mesma de Classificações e da Pauta. O cálculo não muda.
+
 ## [0.285.0] — 2026-12-16
 
 > **Autoavaliação: um cartão por aluno, com código pessoal e QR.** Substitui a lista de ligações para projetar ou
