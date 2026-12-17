@@ -15,6 +15,7 @@ import LandingAi from '@/components/landing/LandingAi.vue';
 import LandingFinalCta from '@/components/landing/LandingFinalCta.vue';
 import LandingHowItWorks from '@/components/landing/LandingHowItWorks.vue';
 import RevealOnScroll from '@/components/landing/RevealOnScroll.vue';
+import { CAPTURES } from '@/components/marketing/captures';
 import ColorBand from '@/components/marketing/ColorBand.vue';
 import MarketingShell from '@/components/marketing/MarketingShell.vue';
 import PageHero from '@/components/marketing/PageHero.vue';
@@ -189,12 +190,7 @@ const guides = [
             eyebrow="Avaliar. Compreender. Agir."
             title="Plataforma de apoio ao trabalho docente"
             lead="Avalie com os critérios da sua escola, organize turmas, aulas e sumários, acompanhe cada aluno — também na Educação Especial e Inclusão — e prepare relatórios e reuniões sem refazer contas. A IA ajuda a ler e a escrever; o professor decide sempre."
-            :image="{
-                src: '/images/landing/grid.webp',
-                alt: 'Grelha de resultados de uma turma no Lapispro, com dados fictícios: média ponderada por domínio, proposta na escala e nível atribuído pelo professor.',
-                width: 1600,
-                height: 854,
-            }"
+            :image="CAPTURES.pauta"
             image-kind="screenshot"
             :authenticated="authenticated"
             cta="Criar conta gratuita"
@@ -255,13 +251,7 @@ const guides = [
             title="Uma grelha que sabe o que aconteceu — e nunca inventa um zero."
             lead="Média ponderada por domínio, proposta na escala da escola e o nível que o professor atribui. Vazio não é zero, «não aplicável» sai do denominador, quem chega tarde não é penalizado."
         >
-            <ScreenFrame
-                :src="'/images/landing/grid.webp'"
-                alt="Grelha de resultados de uma turma no Lapispro: média ponderada por domínio, proposta na escala e nível atribuído pelo professor."
-                :width="1600"
-                :height="854"
-                eager
-            />
+            <ScreenFrame v-bind="CAPTURES.grelha" eager />
         </ColorBand>
 
         <ColorBand
@@ -285,10 +275,10 @@ const guides = [
                     <!-- The bento's big tile: the first area shows the product. -->
                     <img
                         v-if="index === 0"
-                        :src="'/images/landing/grid.webp'"
+                        :src="CAPTURES.perfil.src"
                         alt=""
-                        width="1600"
-                        height="854"
+                        :width="CAPTURES.perfil.width"
+                        :height="CAPTURES.perfil.height"
                         loading="lazy"
                         decoding="async"
                         class="pointer-events-none absolute top-8 -right-6 hidden h-[calc(100%-2rem)] w-[52%] rounded-tl-2xl object-cover object-left-top shadow-[0_20px_50px_-20px_rgba(15,23,42,0.4)] ring-1 ring-black/10 transition-transform duration-500 group-hover:-translate-y-1 lg:block"

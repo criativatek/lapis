@@ -148,6 +148,35 @@ class MarketingPagesTest extends TestCase
     }
 
     #[Test]
+    public function the_sitemap_dates_only_the_pages_somebody_dated(): void
+    {
+        $paths = array_column(PublicPages::all(), 'path');
+
+        foreach (PublicPages::UPDATED as $path => $date) {
+            $this->assertContains($path, $paths);
+            $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2}$/', $date);
+        }
+
+        $sitemap = simplexml_load_string((string) $this->get('/sitemap.xml')->assertOk()->getContent());
+        $this->assertNotFalse($sitemap);
+        $dated = [];
+
+        foreach ($sitemap->url as $url) {
+            if ((string) $url->lastmod !== '') {
+                $dated[(string) $url->loc] = (string) $url->lastmod;
+            }
+        }
+
+        $expected = [];
+
+        foreach (PublicPages::UPDATED as $path => $date) {
+            $expected[PublicPages::url($path)] = $date;
+        }
+
+        $this->assertEquals($expected, $dated);
+    }
+
+    #[Test]
     public function an_unknown_feature_is_a_404_not_a_page(): void
     {
         $this->get('/funcionalidades/inventada')->assertNotFound();
