@@ -105,6 +105,12 @@ class AnthropicProvider implements AiTextProvider
         protected ?Closure $handler = null,
     ) {}
 
+    /** Whether the model is one this driver sends its full set of parameters to. */
+    public static function knows(string $model): bool
+    {
+        return in_array($model, self::ADAPTIVE_THINKING_MODELS, strict: true);
+    }
+
     public function name(): string
     {
         return 'anthropic';

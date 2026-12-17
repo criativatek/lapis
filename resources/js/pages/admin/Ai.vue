@@ -75,6 +75,15 @@ type Settings = {
     ai_enabled: boolean;
     ai_provider: string | null;
     ai_model: string | null;
+    ai_model_mode?: 'manual' | 'automatic';
+    model_selection?: {
+        changed_at: string | null;
+        checked_at: string | null;
+        failed_at: string | null;
+        failure: string | null;
+        pending: string | null;
+        pending_reason: string | null;
+    };
     ai_timeout_seconds: number | null;
     ai_max_output_tokens: number | null;
     ai_per_minute: number | null;
@@ -147,6 +156,7 @@ const form = useForm({
     ai_enabled: props.settings.ai_enabled,
     ai_provider: props.settings.ai_provider ?? '',
     ai_model: props.settings.ai_model ?? '',
+    ai_model_mode: props.settings.ai_model_mode ?? 'manual',
     ...limitValues(props.settings),
 });
 
@@ -180,8 +190,44 @@ const savedProvider = computed(() => props.settings.ai_provider ?? props.status.
 
 // Said out loud because choosing is not saving.
 const engineUnsaved = computed(
-    () => form.ai_provider !== (props.settings.ai_provider ?? '') || form.ai_model !== (props.settings.ai_model ?? ''),
+    () =>
+        form.ai_provider !== (props.settings.ai_provider ?? '') ||
+        form.ai_model !== (props.settings.ai_model ?? '') ||
+        form.ai_model_mode !== (props.settings.ai_model_mode ?? 'manual'),
 );
+
+// The automatic mode exists for Claude only.
+watch(formProvider, (provider) => {
+    if (provider !== 'anthropic') {
+        form.ai_model_mode = 'manual';
+    }
+});
+
+// The server changes the model too (the automatic mode): the form follows it.
+watch(
+    () => props.settings.ai_model,
+    (model) => {
+        form.defaults('ai_model', model ?? '');
+        form.ai_model = model ?? '';
+    },
+);
+
+const selection = computed(() => props.settings.model_selection);
+
+const pendingReasons: Record<string, string> = {
+    price_unknown: 'O preço deste modelo não está na tabela da aplicação.',
+    current_price_unknown: 'O preço do modelo atual não está na tabela, por isso não é possível compará-los.',
+    more_expensive: 'É mais caro do que o modelo atual.',
+    unknown_to_application: 'A aplicação ainda não conhece este modelo.',
+};
+
+function dateTime(value: string | null | undefined): string {
+    return value ? new Date(value).toLocaleString('pt-PT', { dateStyle: 'long', timeStyle: 'short' }) : '—';
+}
+
+function acceptModel(model: string): void {
+    router.post('/admin/ai/model/accept', { model }, { preserveScroll: true });
+}
 
 // Its own form, so the credential never shares a submit — or a set of flashed
 // old-input values — with an ordinary settings change.
@@ -317,7 +363,50 @@ function probeCapability(): void {
                     <span v-if="form.errors.ai_provider" class="mt-1 block text-xs text-red-600">{{ form.errors.ai_provider }}</span>
                 </label>
 
+                <fieldset v-if="formProvider === 'anthropic'" class="space-y-1 text-sm sm:col-span-2" data-test="model-mode">
+                    <legend class="mb-1 font-medium">Escolha do modelo</legend>
+                    <label class="flex items-center gap-2">
+                        <input v-model="form.ai_model_mode" type="radio" value="manual" data-test="mode-manual" />
+                        Manual
+                    </label>
+                    <label class="flex items-center gap-2">
+                        <input v-model="form.ai_model_mode" type="radio" value="automatic" data-test="mode-automatic" />
+                        Automática
+                    </label>
+                    <p class="text-xs text-muted-foreground">
+                        No modo automático, a aplicação consulta uma vez por dia a lista do fornecedor e passa para o modelo
+                        estável mais recente da mesma família (Claude Sonnet por omissão), depois de o testar com um texto
+                        fictício. Um modelo mais caro, ou sem preço conhecido, fica a aguardar a sua validação.
+                    </p>
+                    <p class="text-xs text-amber-600" data-test="mode-note">
+                        Ao ligar o modo automático e guardar, com a IA ativa, o modelo que passar a verificação fica
+                        operacional de imediato.
+                    </p>
+                    <span v-if="form.errors.ai_model_mode" class="block text-xs text-red-600">{{ form.errors.ai_model_mode }}</span>
+                </fieldset>
+
+                <div
+                    v-if="form.ai_model_mode === 'automatic'"
+                    class="space-y-1 rounded-md bg-muted/40 p-3 text-sm sm:col-span-2"
+                    data-test="model-automatic"
+                >
+                    <p>Modelo em uso: <strong>{{ settings.ai_model ?? status.effective.model ?? '—' }}</strong></p>
+                    <p class="text-xs text-muted-foreground">Última atualização do modelo: {{ dateTime(selection?.changed_at) }}</p>
+                    <p class="text-xs text-muted-foreground">Última verificação: {{ dateTime(selection?.checked_at) }}</p>
+                    <p v-if="selection?.failure" class="text-xs text-red-600" data-test="model-failure">
+                        Última falha, em {{ dateTime(selection.failed_at) }}: {{ selection.failure }}
+                    </p>
+                    <div v-if="selection?.pending" class="rounded-md border border-amber-600/40 bg-amber-500/5 p-2 text-xs" data-test="model-pending">
+                        <strong>{{ selection.pending }}</strong> — a aguardar validação.
+                        {{ pendingReasons[selection.pending_reason ?? ''] ?? '' }}
+                        <button type="button" class="ml-2 rounded-md border border-border px-3 py-1.5 hover:bg-muted/40" data-test="model-accept" @click="acceptModel(selection.pending)">
+                            Testar e aceitar
+                        </button>
+                    </div>
+                </div>
+
                 <AiModelPicker
+                    v-else
                     v-model="form.ai_model"
                     class="sm:col-span-2"
                     :provider="formProvider"

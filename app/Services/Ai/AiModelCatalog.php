@@ -23,8 +23,9 @@ use Throwable;
  * shape of the id, the order from the creation date (or the version, when the
  * API gives no date).
  *
- * READ ONLY, AND IT NEVER CHANGES A SETTING. It informs the backoffice screen
- * and the validation of what is typed there.
+ * READ ONLY, AND IT NEVER CHANGES A SETTING. It informs the backoffice screen,
+ * the validation of what is typed there, and `AiModelUpdater`, which is the one
+ * that decides whether anything changes.
  *
  * NOTHING SECRET LEAVES IT. The key travels in a header, the cache key holds a
  * keyed hash of it, and a failure is reduced to a category before it is logged
@@ -103,6 +104,18 @@ class AiModelCatalog
         Cache::put($cacheKey, $entry, now()->addHours(self::TTL_HOURS));
 
         return new AiModelList($provider, AiModelList::OK, $entry['models'], fetchedAt: $entry['fetched_at']);
+    }
+
+    /** The family a model id belongs to: `claude-sonnet-5-5` is «sonnet». */
+    public function familyOf(string $model): string
+    {
+        return $this->describe($model)[0];
+    }
+
+    /** Whether the application already knows how to ask this Claude model for an answer. */
+    public function knowsHowToRequest(string $model): bool
+    {
+        return AnthropicProvider::knows($model);
     }
 
     /**

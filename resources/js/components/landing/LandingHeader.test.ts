@@ -121,7 +121,7 @@ describe('LandingHeader — guest', () => {
         ).toBeTruthy();
     });
 
-    it('keeps the desktop bar: «Entrar» and «Experimentar», no panel', () => {
+    it('keeps the desktop bar: «Entrar» and «Criar conta», no panel', () => {
         const wrapper = mountHeader(false);
 
         expect(
@@ -130,7 +130,7 @@ describe('LandingHeader — guest', () => {
                 .attributes('href'),
         ).toBe(login().url);
         expect(wrapper.find(`a[href="${register().url}"]`).text()).toContain(
-            'Experimentar',
+            'Criar conta',
         );
         expect(
             wrapper.find('[data-test="landing-header-dashboard"]').exists(),

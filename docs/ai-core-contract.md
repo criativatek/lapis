@@ -220,6 +220,38 @@ e não passa pelo gateway, porque não envia conteúdo nem gasta tokens.
 - Um modelo sem entrada em `lapis.ai.prices` funciona na mesma; o custo fica
   desconhecido, nunca zero.
 
+### Seleção automática do modelo
+
+Dois modos, em Administração → IA: **manual** (a predefinição, também para uma
+instalação já existente) e **automático**. Só com a Anthropic; o Gemini fica
+manual, porque a sua lista não traz datas e a tabela não tem os seus preços.
+
+`AiModelUpdater` corre em `ai:update-model` (diário, `withoutOverlapping`) e
+quando o modo, o fornecedor ou «IA ativa» são guardados com o modo automático.
+Nunca corre num pedido de IA. Não faz nada em modo manual, com a IA desativada,
+com outro fornecedor ou sem credencial.
+
+1. Pede a lista ao fornecedor, sem cache.
+2. O candidato é o modelo estável mais recente da **mesma família** do atual
+   (`sonnet` quando não há modelo ou o nome não é um id `claude-…`). Nunca um
+   `preview`/experimental, um id datado ou um descontinuado, nem uma versão
+   anterior à atual enquanto esta for servida.
+3. Só muda sozinho se os dois modelos estiverem em `lapis.ai.prices`, o novo não
+   for mais caro à entrada nem à saída, e constar de
+   `AnthropicProvider::ADAPTIVE_THINKING_MODELS`. Caso contrário fica **a
+   aguardar validação**, e o administrador aceita-o com um clique
+   (`POST /admin/ai/model/accept`).
+4. Antes de mudar (sozinho ou aceite), o candidato responde ao teste de
+   capacidade (`AiCapabilityProbe`: registo fictício, instrução e parser reais),
+   pelo `AiGateway`, sem organização nem utilizador — não conta para a quota de
+   ninguém.
+5. Qualquer falha mantém o modelo atual e fica registada no ecrã (data e causa).
+   Cada mudança automática ou aceite fica na auditoria (`ai.model_updated`: de,
+   para, origem).
+
+Ao acrescentar um modelo novo a `lapis.ai.prices`, acrescentá-lo também à lista
+do `AnthropicProvider`, ou a mudança automática continua a pedir validação.
+
 ## 4. Erros e estados
 
 | Exceção | Significado para quem lê o ecrã | Métodos |

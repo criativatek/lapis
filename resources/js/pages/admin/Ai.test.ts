@@ -97,3 +97,77 @@ describe('Definições de IA — modelo por guardar', () => {
         expect(enabled()).toBe(before);
     });
 });
+
+describe('Definições de IA — modo de escolha do modelo', () => {
+    function automatic(overrides: Record<string, unknown> = {}) {
+        const base = props(false, 1000);
+
+        return {
+            ...base,
+            settings: {
+                ...base.settings,
+                ai_provider: 'anthropic',
+                ai_model: 'claude-sonnet-5',
+                ai_model_mode: 'automatic' as const,
+                model_selection: {
+                    changed_at: '2026-12-10T04:10:00Z',
+                    checked_at: '2026-12-17T04:10:00Z',
+                    failed_at: null,
+                    failure: null,
+                    pending: 'claude-sonnet-6',
+                    pending_reason: 'price_unknown',
+                },
+                ...overrides,
+            },
+        };
+    }
+
+    it('é manual por omissão, com o aviso junto da opção, e permite ligar o automático', async () => {
+        const base = props(false, 1000);
+        const wrapper = mount(Ai, { props: { ...base, settings: { ...base.settings, ai_provider: 'anthropic' } } });
+
+        expect((wrapper.find('[data-test="mode-manual"]').element as HTMLInputElement).checked).toBe(true);
+        expect(wrapper.find('[data-test="mode-note"]').text()).toContain('operacional de imediato');
+        expect(wrapper.find('[data-test="model-automatic"]').exists()).toBe(false);
+
+        await wrapper.find('[data-test="mode-automatic"]').setValue();
+
+        expect(wrapper.find('[data-test="model-input"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="engine-unsaved"]').exists()).toBe(true);
+    });
+
+    it('não oferece o modo automático a outro fornecedor', () => {
+        const base = props(false, 1000);
+        const wrapper = mount(Ai, { props: { ...base, settings: { ...base.settings, ai_provider: 'gemini' } } });
+
+        expect(wrapper.find('[data-test="model-mode"]').exists()).toBe(false);
+    });
+
+    it('mostra o modelo em uso, o que aguarda validação e a última falha, e deixa voltar ao manual', async () => {
+        const wrapper = mount(Ai, { props: automatic() });
+        const panel = () => wrapper.find('[data-test="model-automatic"]').text();
+
+        expect(panel()).toContain('claude-sonnet-5');
+        expect(panel()).toContain('dezembro de 2026');
+        expect(wrapper.find('[data-test="model-pending"]').text()).toContain('claude-sonnet-6');
+        expect(wrapper.find('[data-test="model-pending"]').text()).toContain('não está na tabela');
+        expect(wrapper.find('[data-test="model-failure"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="engine-unsaved"]').exists()).toBe(false);
+
+        await wrapper.setProps(
+            automatic({
+                ai_model: 'claude-sonnet-6',
+                model_selection: { ...automatic().settings.model_selection, pending: null, failure: 'O fornecedor devolveu um erro.' },
+            }),
+        );
+
+        expect(panel()).toContain('claude-sonnet-6');
+        expect(wrapper.find('[data-test="model-pending"]').exists()).toBe(false);
+        expect(wrapper.find('[data-test="model-failure"]').text()).toContain('devolveu um erro');
+        expect(wrapper.find('[data-test="engine-unsaved"]').exists()).toBe(false);
+
+        await wrapper.find('[data-test="mode-manual"]').setValue();
+
+        expect(wrapper.find('[data-test="model-input"]').exists()).toBe(true);
+    });
+});

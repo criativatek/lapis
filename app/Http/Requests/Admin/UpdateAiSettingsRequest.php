@@ -65,6 +65,9 @@ class UpdateAiSettingsRequest extends FormRequest
             // become a URL path segment, and GeminiProvider escapes it there.
             'ai_model' => ['nullable', 'string', 'max:64'],
 
+            // In automatic mode the model above is ignored (see the controller).
+            'ai_model_mode' => ['sometimes', Rule::in([PlatformSetting::MODEL_MANUAL, PlatformSetting::MODEL_AUTOMATIC])],
+
             // Seconds. Floor of 1 because zero means «no timeout» to most HTTP
             // clients, which is the opposite of what an operator typing 0 wants.
             // Ceiling of 120 because a teacher waiting two minutes on a
@@ -121,6 +124,15 @@ class UpdateAiSettingsRequest extends FormRequest
                 // A blank provider means the environment's, which is only still
                 // readable from config when nothing stored has replaced it.
                 ?: ($settings?->ai_provider === null ? config('lapis.ai.driver') : null);
+
+            if ($this->input('ai_model_mode', $settings?->ai_model_mode) === PlatformSetting::MODEL_AUTOMATIC) {
+                if ($provider !== 'anthropic') {
+                    $validator->errors()->add('ai_model_mode', 'O modo automático só está disponível com a Anthropic (Claude).');
+                }
+
+                // The typed model is not saved in this mode.
+                return;
+            }
 
             if ($model === '' || ! is_string($provider)) {
                 return;

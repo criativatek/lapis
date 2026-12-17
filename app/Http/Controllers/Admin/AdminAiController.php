@@ -19,6 +19,7 @@ use App\Services\Ai\Gateway\AiUsageSummary;
 use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Audit\AuditLog;
 use App\Services\Diagnostics\Ai\AiCapabilityProbe;
+use App\Services\Diagnostics\Ai\AiModelUpdater;
 use App\Support\Privacy\AiPayloadSanitizer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -35,8 +36,9 @@ use Inertia\Response;
  * not after saving it, not in a validation error, not in flashed old input
  * (`StoreAiCredentialRequest::$dontFlash`), not in an audit row. The only read
  * path for the value is `PlatformSetting::aiCredential()`, and its only callers
- * are `AppServiceProvider`, putting it into config for the request, and
- * `AiModelCatalog`, sending it to the vendor in a header to list models (§4).
+ * are `AppServiceProvider`, putting it into config for the request,
+ * `AiModelCatalog`, sending it to the vendor in a header to list models, and
+ * `AiModelUpdater`, to try a model before adopting it (§4).
  *
  * THE ACTION IS «SUBSTITUIR CREDENCIAL», NEVER «MOSTRAR CHAVE». There is no
  * route that returns it, so there is nothing for a compromised admin session, a
@@ -51,7 +53,8 @@ use Inertia\Response;
  * shown a green light that no teacher's screen agrees with (§4).
  *
  * FOUR WRITES, FOUR AUDIT EVENTS, ALL PLATFORM-SCOPED. Settings, credential
- * created, credential replaced, credential removed — plus the connection test.
+ * created, credential replaced, credential removed — plus the connection test
+ * and, from `AiModelUpdater`, a model changed by the automatic mode.
  * They go through `AuditLog::recordPlatform()` because turning the engine on is
  * an act of the operator that affects every tenant and belongs to none (§9).
  */
@@ -61,6 +64,7 @@ class AdminAiController extends Controller
         protected AiTextProviders $providers,
         protected AuditLog $audit,
         protected AiUsageSummary $usage,
+        protected AiModelUpdater $updater,
     ) {}
 
     public function edit(): Response
@@ -99,11 +103,37 @@ class AdminAiController extends Controller
     {
         $settings = PlatformSetting::current();
 
-        $settings->fill($request->validated());
+        $data = $request->validated();
+        $automatic = ($data['ai_model_mode'] ?? $settings->ai_model_mode) === PlatformSetting::MODEL_AUTOMATIC;
+
+        // The automatic mode owns the model: a form opened before the last
+        // update must not put the previous one back.
+        if ($automatic) {
+            unset($data['ai_model']);
+        }
+
+        $settings->fill($data);
+
+        if ($settings->isDirty('ai_model')) {
+            $settings->forceFill(['ai_model_changed_at' => now()]);
+        }
+
+        // What was set aside or failed says nothing about a configuration that
+        // is no longer automatic, or is another vendor's.
+        if (! $automatic || $settings->isDirty('ai_provider')) {
+            $settings->forceFill(['ai_model_pending' => null, 'ai_model_failure' => null, 'ai_model_failed_at' => null]);
+        }
+
+        // Turning the automatic mode on (or the engine, with it on) is checked
+        // now rather than at the next daily run.
+        $checkNow = $automatic && $settings->isDirty(['ai_model_mode', 'ai_enabled', 'ai_provider']);
 
         // Read BEFORE save: after it, everything is clean and the trail would
         // say a change happened without saying what changed.
-        $changed = array_keys($settings->getDirty());
+        $changed = array_values(array_diff(
+            array_keys($settings->getDirty()),
+            ['ai_model_changed_at', 'ai_model_pending', 'ai_model_failure', 'ai_model_failed_at'],
+        ));
 
         $settings->save();
 
@@ -124,9 +154,51 @@ class AdminAiController extends Controller
             );
         }
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Definições de IA guardadas.')]);
+        if ($checkNow) {
+            $this->flashModelOutcome($this->updater->check(), __('Definições de IA guardadas.'));
+        } else {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('Definições de IA guardadas.')]);
+        }
 
         return back();
+    }
+
+    /**
+     * «Aceitar» a model the automatic mode would not adopt by itself. The id
+     * sent is the one the screen showed, so the click cannot accept another.
+     */
+    public function acceptModel(Request $request): RedirectResponse
+    {
+        $data = $request->validate(['model' => ['required', 'string', 'max:64']]);
+
+        $this->flashModelOutcome($this->updater->accept($data['model']), __('Pedido registado.'));
+
+        return back();
+    }
+
+    protected function flashModelOutcome(string $outcome, string $done): void
+    {
+        $settings = PlatformSetting::current();
+
+        [$type, $message] = match ($outcome) {
+            AiModelUpdater::UPDATED => ['success', __('Modelo verificado e em uso: :model.', ['model' => $settings->ai_model])],
+            AiModelUpdater::CURRENT => ['success', __('O modelo em uso já é o mais recente.')],
+            AiModelUpdater::PENDING => ['success', __('Há um modelo novo a aguardar validação: :model.', ['model' => $settings->ai_model_pending])],
+            AiModelUpdater::FAILED => ['error', __('A verificação do modelo falhou e mantém-se o anterior. :cause', ['cause' => $this->modelFailure($settings->ai_model_failure)])],
+            default => ['success', ''],
+        };
+
+        Inertia::flash('toast', ['type' => $type, 'message' => trim($done.' '.$message)]);
+    }
+
+    protected function modelFailure(?string $category): ?string
+    {
+        return match ($category) {
+            null => null,
+            'list_unavailable' => 'Não foi possível obter a lista de modelos do fornecedor.',
+            'no_candidate' => 'O fornecedor não apresenta nenhum modelo estável desta família.',
+            default => $this->explain($category),
+        };
     }
 
     /**
@@ -408,6 +480,18 @@ class AdminAiController extends Controller
             'ai_enabled' => (bool) $settings->ai_enabled,
             'ai_provider' => $settings->ai_provider,
             'ai_model' => $settings->ai_model,
+            'ai_model_mode' => $settings->ai_model_mode ?? PlatformSetting::MODEL_MANUAL,
+            'model_selection' => [
+                'changed_at' => $settings->ai_model_changed_at?->toIso8601String(),
+                'checked_at' => $settings->ai_model_checked_at?->toIso8601String(),
+                'failed_at' => $settings->ai_model_failed_at?->toIso8601String(),
+                'failure' => $this->modelFailure($settings->ai_model_failure),
+                'pending' => $settings->ai_model_pending,
+                'pending_reason' => $settings->ai_model_pending === null ? null : $this->updater->reasonToAsk(
+                    $settings->ai_model ?? (string) config('lapis.ai.model'),
+                    $settings->ai_model_pending,
+                ),
+            ],
             'ai_timeout_seconds' => $serverPrevails ? null : $settings->ai_timeout_seconds,
             'ai_max_output_tokens' => $serverPrevails ? null : $settings->ai_max_output_tokens,
             'ai_per_minute' => $serverPrevails ? null : $settings->ai_per_minute,

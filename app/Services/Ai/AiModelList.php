@@ -55,13 +55,23 @@ class AiModelList
      */
     public function has(string $model): bool
     {
+        return $this->find($model) !== null;
+    }
+
+    /**
+     * The listed entry a name stands for, by the same rule as `has()`.
+     *
+     * @return ListedModel|null
+     */
+    public function find(string $model): ?array
+    {
         foreach ($this->models as $listed) {
             if ($listed['id'] === $model || preg_match('/^'.preg_quote($model, '/').'-\d{8}$/', $listed['id']) === 1) {
-                return true;
+                return $listed;
             }
         }
 
-        return false;
+        return null;
     }
 
     /**

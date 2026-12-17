@@ -150,6 +150,12 @@ Route::middleware(['auth', 'verified', 'platform-admin'])
             ->middleware('throttle:6,1')
             ->name('ai.test');
 
+        // Accepts the model the automatic mode set aside, after testing it — as
+        // dear as the capability probe, and limited like it.
+        Route::post('ai/model/accept', [AdminAiController::class, 'acceptModel'])
+            ->middleware('throttle:3,1,ai-model-accept')
+            ->name('ai.model.accept');
+
         // The capability probe sends a full instruction and asks for a full
         // answer, so one click costs roughly what a real síntese costs —
         // materially more than «OK». Throttled harder for that reason alone:

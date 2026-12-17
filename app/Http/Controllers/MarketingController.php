@@ -34,6 +34,33 @@ class MarketingController extends Controller
         ]);
     }
 
+    public function features(): Response
+    {
+        return Inertia::render('marketing/Features', [
+            'seoTitle' => $this->seoTitle('marketing/Features', '/funcionalidades'),
+            'contactEmail' => fn (): ?string => PlatformSetting::current()->publicContactEmail(),
+        ]);
+    }
+
+    public function resources(): Response
+    {
+        return Inertia::render('marketing/Resources', [
+            'seoTitle' => $this->seoTitle('marketing/Resources', '/recursos'),
+            'contactEmail' => fn (): ?string => PlatformSetting::current()->publicContactEmail(),
+        ]);
+    }
+
+    public function guide(string $slug): Response
+    {
+        abort_unless(in_array($slug, PublicPages::GUIDE_SLUGS, true), 404);
+
+        return Inertia::render('marketing/Guide', [
+            'slug' => $slug,
+            'seoTitle' => $this->seoTitle('marketing/Guide', '/recursos/'.$slug),
+            'contactEmail' => fn (): ?string => PlatformSetting::current()->publicContactEmail(),
+        ]);
+    }
+
     public function plans(): Response
     {
         return Inertia::render('marketing/Plans', [

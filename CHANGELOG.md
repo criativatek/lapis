@@ -37,12 +37,74 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   família e o recomendado, tem atalhos para os escolher e «Outro» para escrever o nome. A lista é guardada durante
   seis horas e pode ser atualizada a pedido.
 - **Avisos.** Modelo guardado que não existe no fornecedor, modelo mais recente na mesma família e alteração por
-  guardar. Nada muda o modelo nem liga a IA sozinho.
+  guardar. Em modo manual, nada muda o modelo nem liga a IA sozinho.
+- **Escolha manual ou automática do modelo (Claude).** A predefinição é **manual**, também nas instalações existentes: a
+  atualização não muda o fornecedor, o modelo, o estado da IA nem a credencial, e não contacta o fornecedor. Em modo
+  automático, uma verificação diária passa para o modelo estável mais recente da mesma família (Claude Sonnet por
+  omissão), depois de um teste com conteúdo fictício. Um modelo mais caro, sem preço conhecido ou que a aplicação não
+  conhece fica «a aguardar validação», com aceitação num clique. Uma falha mantém o modelo anterior.
+- **Registo.** O ecrã mostra o modelo em uso, a data da última atualização, da última verificação e da última falha;
+  cada mudança automática fica na auditoria.
 
 ### Alterado
 
 - **Gravação.** Um nome que não consta da lista do fornecedor é recusado, com a sugestão do nome provável. Sem lista
   disponível, o nome é aceite, e desligar a IA nunca é impedido.
+
+## [0.282.1] — 2026-12-16
+
+### Alterado
+
+- **Texto da lista de subcontratantes.** O armazenamento dos dados do segundo prestador de IA passa a descrever-se
+  pela única localização disponível; fontes relidas.
+
+## [0.282.0] — 2026-12-16
+
+> **Recursos e guias para professores (E22, terceira parte).** O site público passa a reunir três guias práticos sobre avaliação, com exemplos completos e ligações às funcionalidades relacionadas.
+
+### Acrescentado
+
+- Nova área pública **Recursos**, acessível pela navegação e pelo rodapé, com guias sobre classificação com ponderações, avaliações em falta e grelhas por domínios.
+- Conteúdo estruturado e acessível para os guias: tabelas adaptadas ao telemóvel, ligações internas sem HTML injetado, dados `Article`, breadcrumbs, sitemap e robots.
+- Secção de recursos na página principal e ligações contextuais a partir das páginas de Avaliação e Acompanhamento.
+
+## [0.281.0] — 2026-12-16
+
+> **Site público: página principal e páginas novas de funcionalidades (E22, segunda parte).** O Lapispro apresenta-se
+> como plataforma de apoio ao trabalho docente e mostra a sua dimensão funcional completa.
+
+### Alterado
+
+- **Página principal.**
+  - Título «Plataforma de apoio ao trabalho docente», com «Avaliar. Compreender. Agir.» como assinatura.
+  - A fotografia dá lugar a uma captura real da grelha, com dados fictícios.
+  - Oito áreas, cada uma com a sua página, entre elas Educação Especial e Inclusão, Colaboração e Importar e exportar.
+  - Nova secção «Adapta-se à organização da sua escola».
+  - Os preços e a condição Fundador passam a estar só em «Planos». Na página principal fica uma linha sobre o plano
+    Base gratuito.
+- **Cabeçalho.** «Entrar» e «Criar conta» estão sempre à vista, também no telemóvel. «Experimentar Lapispro» passa a
+  «Criar conta gratuita».
+- **Rodapé.** Liga a todas as páginas de funcionalidades.
+
+### Acrescentado
+
+- **`/funcionalidades`:** o índice das oito áreas, com a inteligência artificial em destaque.
+- **`/funcionalidades/educacao-especial-e-inclusao`:**
+  - acompanhamento de alunos com ou sem turma;
+  - medidas e adaptações;
+  - objetivos;
+  - apoios no horário;
+  - diário de intervenção;
+  - responsabilidades dos profissionais e colaboração pedagógica;
+  - o enquadramento legal português numa secção própria.
+- **`/funcionalidades/colaboracao`:** pedidos entre colegas, partilha de configuração e continuidade na substituição.
+- **`/funcionalidades/importar-e-exportar`:**
+  - Intuitivo, INOVAR;
+  - listas de turma;
+  - horário e calendário;
+  - exportação e cópia de segurança completas.
+- As páginas novas entram no `sitemap.xml` e no `robots.txt`. O índice publica uma `ItemList` nos dados estruturados,
+  e o breadcrumb das páginas de funcionalidade passa a apontar para ele.
 
 ## [0.280.0] — 2026-12-16
 
