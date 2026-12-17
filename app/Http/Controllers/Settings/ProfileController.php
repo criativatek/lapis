@@ -161,6 +161,8 @@ class ProfileController extends Controller
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+        // What the browser kept of the closed account is unreadable from here on.
+        Inertia::clearHistory();
 
         return redirect('/');
     }
