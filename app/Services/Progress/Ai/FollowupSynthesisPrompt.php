@@ -32,7 +32,7 @@ namespace App\Services\Progress\Ai;
  */
 class FollowupSynthesisPrompt
 {
-    public const VERSION = 'lapis-followup-synthesis/1';
+    public const VERSION = 'lapis-followup-synthesis/2';
 
     public static function text(): string
     {
@@ -106,7 +106,7 @@ class FollowupSynthesisPrompt
 
         A AUTOAVALIAÇÃO é o que o aluno disse sobre si próprio. Podes assinalar que a perceção registada e a evidência disponível podem não coincidir, e que isso pode ser um bom ponto de partida para uma conversa. Não podes concluir daí nada sobre o aluno — nem que se sobrestima, nem que se subestima, nem que não tem noção do seu trabalho.
 
-        AS INTERVENÇÕES chegam-te como estados e categorias, nunca como o texto que as descreve. Podes assinalar que uma intervenção está em curso, concluída, ou à espera de revisão, e podes observar o que aconteceu aos resultados desde que começou. Não podes avaliar se foi bem escolhida, nem declarar que foi ela a causa do que mudou.
+        AS INTERVENÇÕES chegam-te como estados e categorias, nunca como o texto que as descreve. O tipo de uma intervenção chega num rótulo genérico, ou como «não designado» quando a designação não é enviada de propósito; não tentes adivinhar o que está por trás de um tipo não designado nem porque foi aplicada. Podes assinalar que uma intervenção está em curso, concluída, ou à espera de revisão, e podes observar o que aconteceu aos resultados desde que começou. Não podes avaliar se foi bem escolhida, nem declarar que foi ela a causa do que mudou.
         PROMPT;
     }
 

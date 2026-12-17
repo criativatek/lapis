@@ -25,6 +25,39 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.293.0] — 2026-12-17
+
+> **Informação sensível e IA: a proteção passa a estar na arquitetura.** O que pode revelar uma necessidade de um aluno
+> deixa de sair para o motor de IA por decisão do código, e já não depende de o professor reparar, pedido a pedido.
+
+### Segurança
+
+- **Designações de medidas generalizadas ou retiradas.** A Evolução do Aluno (síntese) e as sugestões de estratégias
+  já não enviam o nome de uma medida do catálogo («Apoio psicopedagógico», adaptações curriculares, tempo suplementar,
+  etc.). Cada item dos catálogos de tipos, medidas legais e adaptações da avaliação foi classificado à mão: ou se
+  reduz a uma de cinco famílias genéricas («Apoio pedagógico», «Apoio às competências de língua», «Apoio ao estudo e à
+  organização», «Diferenciação pedagógica», «Promoção de competências sociais»), ou **não é enviado** e só conta numa
+  frase igual para todas («N estratégias registadas sem designação enviada»). As medidas seletivas e adicionais, as
+  psicológicas e todas as adaptações do processo de avaliação ficam de fora; uma medida enquadrada num nível seletivo
+  ou adicional, ou pertencente a um acompanhamento, fica de fora qualquer que seja o seu tipo.
+- **Menos indicadores indiretos.** Os registos de tipo «Apoio» e «Contacto» deixam de ser contados na síntese, e o total
+  envia só o que se nomeia; a data de início de uma intervenção passa a ser só o mês; o nome de um domínio que
+  mencione uma categoria especial não é enviado.
+- **Texto livre mais bem guardado.** Passam a ser reconhecidos o nome escrito em minúsculas, o apelido isolado e, onde
+  o texto não regressa ao professor (Centro de Ajuda, objetivo nas estratégias), qualquer palavra com maiúscula a meio
+  da frase que não seja vocabulário escolar. A lista de termos que recusam o pedido cresce com formulações de saúde,
+  família e medidas sem o termo clínico, e com a designação de cada medida retirada do contexto estruturado.
+- **Testes de arquitetura.** Falha a execução dos testes se algum contexto de IA passar a ler modelos, colunas ou
+  serviços de Educação Especial, acompanhamento, objetivos, colaboração, perfil pedagógico, caderno ou medidas; se um
+  item novo de um catálogo ficar sem classificação; ou se alguma designação retirada aparecer no que seria enviado.
+
+### Alterado
+
+- As instruções à IA da síntese e das estratégias mudam de versão (`lapis-followup-synthesis/2`,
+  `lapis-intervention-suggestion/4`): dizem que o tipo de uma medida pode vir genérico ou «não designado».
+- Reescrever uma secção de relatório que mencione a designação de uma medida retirada passa a ser recusado, como já
+  acontecia com a saúde.
+
 ## [0.285.1] — 2026-12-17
 
 ### Corrigido

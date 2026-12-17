@@ -86,6 +86,31 @@ return [
     'homossexual*', 'bissexual*', 'heterossexual*', 'gay', 'lesbica*', 'transgenero*', 'transexual*',
     'identidade de genero', 'lgbt*',
 
+    // Supports and measures that reveal a need (Decreto-Lei n.º 54/2018 and n.º 208/2026). The designations of
+    // every catalogue item that `MeasureDisclosure` withholds are added from the catalogue itself; these are the
+    // words around them that a teacher writes without quoting the designation.
+    'psicopedagog*', 'adaptacao curricular*', 'adaptacoes curricular*', 'medida seletiva', 'medidas seletivas',
+    'medida adicional', 'medidas adicionais', 'medidas de suporte', 'suporte a aprendizagem e a inclusao',
+    'percurso curricular diferenciado', 'percursos curriculares diferenciados', 'plano individual de transicao',
+    'programa educativo individual', 'pei', 'rtp', 'relatorio tecnico pedagogico', 'equipa multidisciplinar',
+    'emaei', 'tempo suplementar', 'sala a parte', 'produtos de apoio', 'lingua gestual', 'lgp', 'braille',
+    'ensino estruturado', 'professor de educacao especial', 'docente de educacao especial',
+
+    // Health, described without a diagnosis word
+    'atraso cognitivo', 'atraso mental', 'atraso do desenvolvimento', 'atraso de desenvolvimento', 'retardo*',
+    'desenvolvimento atipico', 'dificuldades cognitivas', 'limitacoes cognitivas', 'problemas cognitivos',
+    'problema cognitivo', 'problemas emocionais', 'problema emocional', 'problemas psicologicos', 'problema psicologico',
+    'visao reduzida', 'baixa visao', 'audicao reduzida', 'perda auditiva', 'hipoacusi*', 'aparelho auditivo',
+    'implante coclear', 'cadeira de rodas', 'muleta*', 'mobilidade reduzida', 'daltonismo', 'daltonic*', 'tourette', 'cardiopati*', 'cardiac*', 'hemofili*', 'anemi*', 'lupus', 'esclerose*', 'distrofia*',
+    'espinha bifida', 'microcefali*', 'hidrocefali*', 'cromossom*', 'fibrose quistica', 'sofre de', 'sofre com',
+    'a ser seguido', 'a ser seguida', 'sinalizad*', 'sinalizacao',
+
+    // Family and protection, described without the listed words
+    'passa fome', 'fome', 'nao tem casa', 'vive com a avo', 'vive com o avo', 'vive com os avos', 'vive com a tia',
+    'vive com o tio', 'vive numa instituicao', 'abuso sexual', 'assedio sexual',
+    'preso', 'prisao', 'bebedo*', 'bebado*', 'embriagad*',
+    'banco alimentar', 'apoio social', 'subsidio*', 'pais ausentes', 'pai ausente', 'mae ausente',
+
     // Political and union opinion
     'partido politico', 'militante*', 'sindicat*',
 ];
