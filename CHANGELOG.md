@@ -45,6 +45,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   classificação do período) e os pesos usados, lidos do perfil da turma para os domínios do elemento; quando não somam
   100 % mostra também o peso efetivo.
 
+
 ## [0.298.0] — 2026-12-17
 
 > **E16 — Produtividade docente.** Duas melhorias à grelha de correção e à página de comentários do elemento de avaliação.
