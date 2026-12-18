@@ -1695,8 +1695,9 @@ no CHANGELOG, a partir da 0.280.0.
 
 ### 10.1 Identidade pública — Decidido
 
-- O Lapispro apresenta-se como uma **plataforma de apoio ao trabalho dos
-  professores**: uma ferramenta de trabalho profissional, não uma campanha. O
+- O Lapispro apresenta-se como uma **plataforma de apoio aos professores na
+  organização e gestão do trabalho letivo** (H1 desde 2026-12-18; antes «de apoio ao
+  trabalho dos professores»): uma ferramenta de trabalho profissional, não uma campanha. O
   site é institucional e informativo, não predominantemente comercial.
 - **Duas assinaturas complementares, nenhuma substitui a outra** (2026-12-17):
   «A tecnologia apoia. O professor transforma.» é a assinatura institucional
@@ -1779,6 +1780,17 @@ no CHANGELOG, a partir da 0.280.0.
 - O tom procurado: institucional sem ser formal, profissional sem ser frio, acolhedor
   sem ser informal, moderno sem excessos decorativos, centrado na autonomia
   pedagógica do professor.
+- **Simplificação da entrada (2026-12-18).** O primeiro ecrã da página inicial tem um
+  único H1, «Plataforma de apoio aos professores na organização e gestão do trabalho
+  letivo», em dois tamanhos (a primeira parte maior, a segunda menor), sem parágrafo
+  introdutório. «Professores» mantém o sublinhado amarelo e «Avaliar. Compreender.
+  Agir.» mantém-se por cima. O acesso à aplicação é o elemento com mais destaque e a
+  captura fica à direita, centrada verticalmente. Os três destaques ficam discretos
+  e a ligação para criar conta não repete «gratuita». Não há cartões de factos por
+  baixo: o que diziam está nas páginas de funcionalidades, segurança e planos.
+- **A IA não entra no título nem no texto de abertura** (título da página, descrição
+  para os motores de busca e partilha social incluídos). Continua nas secções que a
+  explicam.
 
 ---
 

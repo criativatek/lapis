@@ -80,7 +80,10 @@ const rules = [
         <div
             class="grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16"
         >
-            <dl class="grid gap-7 sm:grid-cols-2 sm:gap-x-8">
+            <!-- Paragraphs, not a <dl>: RevealOnScroll wraps each pair in a
+                 div of its own, which a <dl> may not hold (Lighthouse,
+                 0.302.0). -->
+            <div class="grid gap-7 sm:grid-cols-2 sm:gap-x-8">
                 <RevealOnScroll
                     v-for="(use, index) in uses"
                     :key="use.title"
@@ -94,18 +97,18 @@ const rules = [
                             <Check class="size-3" />
                         </span>
                         <div class="min-w-0">
-                            <dt class="font-medium tracking-tight text-pretty">
+                            <p class="font-medium tracking-tight text-pretty">
                                 {{ use.title }}
-                            </dt>
-                            <dd
+                            </p>
+                            <p
                                 class="mt-1 text-sm leading-relaxed text-pretty text-muted-foreground"
                             >
                                 {{ use.body }}
-                            </dd>
+                            </p>
                         </div>
                     </div>
                 </RevealOnScroll>
-            </dl>
+            </div>
 
             <RevealOnScroll :delay="120" variant="right">
                 <!-- A mock of `BuildStudentInsights` + the strategy suggester
@@ -195,25 +198,25 @@ const rules = [
                 Três regras que uma folha de cálculo não trata sozinha
             </h3>
         </RevealOnScroll>
-        <dl class="mt-5 grid gap-8 sm:grid-cols-3 sm:gap-6">
+        <div class="mt-5 grid gap-8 sm:grid-cols-3 sm:gap-6">
             <RevealOnScroll
                 v-for="(rule, index) in rules"
                 :key="rule.claim"
                 :delay="index * 80"
             >
                 <div class="border-t-2 border-blue-100 pt-5">
-                    <dt
+                    <p
                         class="text-lg font-semibold tracking-tight text-balance"
                     >
                         {{ rule.claim }}
-                    </dt>
-                    <dd
+                    </p>
+                    <p
                         class="mt-2 text-sm leading-relaxed text-muted-foreground"
                     >
                         {{ rule.body }}
-                    </dd>
+                    </p>
                 </div>
             </RevealOnScroll>
-        </dl>
+        </div>
     </LandingSection>
 </template>

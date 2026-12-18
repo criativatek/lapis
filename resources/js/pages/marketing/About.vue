@@ -86,7 +86,7 @@ const principles = [
                     <h3 class="mt-5 text-lg font-semibold">
                         Perguntas e escolas
                     </h3>
-                    <p class="mt-2 text-sm leading-relaxed text-blue-100">
+                    <p class="mt-2 text-sm leading-relaxed text-white">
                         Para conhecer o Lapispro, pedir uma demonstração ou
                         falar sobre o plano Institucional.
                     </p>

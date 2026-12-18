@@ -25,6 +25,26 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.302.0] — 2026-12-18
+
+> **E22 — Simplificação da página de entrada.** O primeiro ecrã passa a ser uma porta de entrada sóbria: um só título,
+> o acesso à aplicação em destaque e a captura ao lado. Só o site público; nenhum comportamento da aplicação muda.
+
+### Alterado
+- Página inicial: um único H1, «Plataforma de apoio aos professores na organização e gestão do trabalho letivo», em
+  dois tamanhos e sem parágrafo introdutório. «Professores» mantém o sublinhado amarelo e «Avaliar. Compreender.
+  Agir.» continua por cima. O botão «Entrar na aplicação» é maior e a captura fica à direita, centrada verticalmente,
+  com margens iguais.
+- Retirados os quatro cartões por baixo do primeiro ecrã. A informação continua em /funcionalidades (regras de
+  cálculo), /seguranca (pseudónimos, autenticação em dois passos) e /planos (Plano Base gratuito em 2026/27).
+- Os três destaques ficam mais discretos e a ligação do primeiro ecrã passa a «Criar conta», sem repetir «gratuita».
+- Título da página, descrição para os motores de busca e partilha social alinhados com o novo H1, sem referência à
+  IA. A imagem de partilha (og.jpg) foi refeita com o novo título.
+
+### Corrigido
+- Acessibilidade: as listas da secção de IA da página inicial deixam de usar `<dl>` com elementos que ela não pode
+  conter, e o texto do cartão de contacto em /sobre passa a ter contraste suficiente.
+
 ## [0.301.0] — 2026-12-18
 
 > **Textos legais: o código de acesso da autoavaliação.** O parágrafo do Acordo sobre o código de acesso do aluno passa
