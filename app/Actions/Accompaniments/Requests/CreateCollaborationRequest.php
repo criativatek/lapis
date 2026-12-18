@@ -33,7 +33,7 @@ class CreateCollaborationRequest
     public function __construct(protected AuditLog $audit) {}
 
     /**
-     * @param  array{kind: CollaborationRequestKind, purpose: string, observations: ?string, strategies_tried: ?string, due_on: ?string, recipient_type: CollaborationRecipientType, recipient: ?User, recipient_responsibility: ?AccompanimentResponsibility, external_recipient: ?string, intervention: ?Intervention, instrument?: ?Instrument, moment?: array{on: string, starts_at: string|null, ends_at: string|null}|null}  $data
+     * @param  array{kind: CollaborationRequestKind, kind_other?: ?string, purpose: string, observations: ?string, strategies_tried: ?string, due_on: ?string, recipient_type: CollaborationRecipientType, recipient: ?User, recipient_responsibility: ?AccompanimentResponsibility, external_recipient: ?string, intervention: ?Intervention, instrument?: ?Instrument, moment?: array{on: string, starts_at: string|null, ends_at: string|null}|null}  $data
      */
     public function create(Student $student, SchoolClass|Accompaniment $context, User $requester, array $data): CollaborationRequest
     {
@@ -51,6 +51,7 @@ class CreateCollaborationRequest
                 'intervention_id' => $data['intervention']?->getKey(),
                 'instrument_id' => ($data['instrument'] ?? null)?->getKey(),
                 'kind' => $data['kind'],
+                'kind_other' => $data['kind_other'] ?? null,
                 'recipient_type' => $data['recipient_type'],
                 'recipient_id' => $data['recipient']?->getKey(),
                 'recipient_responsibility' => $data['recipient_responsibility'],

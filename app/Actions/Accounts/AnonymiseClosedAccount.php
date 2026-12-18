@@ -473,6 +473,7 @@ class AnonymiseClosedAccount
             'purpose' => null,
             'observations' => null,
             'strategies_tried' => null,
+            'kind_other' => null,
         ]);
     }
 

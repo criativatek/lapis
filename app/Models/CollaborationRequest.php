@@ -37,6 +37,7 @@ use Illuminate\Support\Carbon;
  * @property int|null $intervention_id
  * @property int|null $instrument_id
  * @property CollaborationRequestKind $kind
+ * @property string|null $kind_other
  * @property CollaborationRecipientType $recipient_type
  * @property int|null $recipient_id
  * @property AccompanimentResponsibility|null $recipient_responsibility
@@ -86,6 +87,7 @@ class CollaborationRequest extends Model
             'recipient_responsibility' => AccompanimentResponsibility::class,
             'status' => CollaborationRequestStatus::class,
             'external_recipient' => 'encrypted',
+            'kind_other' => 'encrypted',
             'purpose' => 'encrypted',
             'observations' => 'encrypted',
             'strategies_tried' => 'encrypted',
@@ -94,6 +96,23 @@ class CollaborationRequest extends Model
             'completed_on' => 'date',
             'status_changed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * A designação CURTA do tipo (só a categoria): a de defeito, para notificações, emails, agendas,
+     * resumos e registos. Nunca leva a especificação de «Outros».
+     */
+    public function kindLabel(): string
+    {
+        return $this->kind->label();
+    }
+
+    /**
+     * A designação COMPLETA («Outros — {especificação}»): só para os ecrãs de quem pode ler o pedido.
+     */
+    public function kindFullLabel(): string
+    {
+        return $this->kind->displayLabel($this->kind_other);
     }
 
     /**

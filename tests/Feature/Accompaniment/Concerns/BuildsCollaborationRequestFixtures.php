@@ -24,7 +24,7 @@ trait BuildsCollaborationRequestFixtures
     {
         return $overrides + [
             'context' => $context instanceof SchoolClass ? 'class:'.$context->ulid : $context,
-            'kind' => 'observation',
+            'kind' => 'observation_monitoring',
             'purpose' => 'FINALIDADE-DO-PEDIDO-FICTICIA',
             'observations' => 'OBSERVACOES-RELEVANTES-FICTICIAS',
             'strategies_tried' => 'ESTRATEGIAS-JA-TENTADAS-FICTICIAS',

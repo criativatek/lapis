@@ -99,7 +99,7 @@ class PersonalCollaborationLifecycleTest extends TestCase
         $this->asPersonal($this->pro)->get('/colaboracao/colegas')->assertNotFound();
         $this->asPersonal($this->pro)->get('/colaboracao/diretos/novo')->assertNotFound();
         $this->asPersonal($this->pro)->get("/colaboracao/diretos/{$request->ulid}")->assertNotFound();
-        $this->asPersonal($this->pro)->post('/colaboracao/diretos', ['relationship' => $relationship->ulid, 'kind' => 'consultation', 'purpose' => 'X'])->assertNotFound();
+        $this->asPersonal($this->pro)->post('/colaboracao/diretos', ['relationship' => $relationship->ulid, 'kind' => 'reflection_advice', 'purpose' => 'X'])->assertNotFound();
         $this->asPersonal($this->base)->post("/colaboracao/diretos/{$request->ulid}/eventos", ['action' => 'accept'])->assertNotFound();
         $this->asPersonal($this->pro)->post('/colaboracao/colegas/convites', ['email' => 'alguem@example.test'])->assertNotFound();
         $this->asPersonal($this->pro)->post('/colaboracao/colegas/convites/codigo')->assertNotFound();
@@ -194,17 +194,19 @@ class PersonalCollaborationLifecycleTest extends TestCase
     public function the_personal_export_carries_the_requests_each_party_took_part_in_and_a_restore_recreates_nothing(): void
     {
         $relationship = $this->relate($this->pro, $this->base);
-        $request = $this->directRequest($this->pro, $relationship, ['student_label' => 'A. B.']);
+        $request = $this->directRequest($this->pro, $relationship, ['student_label' => 'A. B.', 'kind' => 'other', 'kind_other' => 'Transição de ciclo']);
         $this->gesture($this->base, $request, 'propose_alternative', ['note' => 'ALTERNATIVA-DA-BASE'])->assertRedirect();
 
         $fromPro = $this->backupJson($this->backup($this->pro));
-        $this->assertSame(53, BackupSchemaCompatibility::CURRENT);
-        $this->assertSame(53, $fromPro['schema_version']);
+        $this->assertSame(54, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(54, $fromPro['schema_version']);
         $this->assertContains('direct_collaboration_requests', $fromPro['capabilities']);
         $row = $fromPro['direct_collaboration_requests'][0];
         $this->assertSame('requester', $row['role']);
         $this->assertSame('Professora Base Fictícia', $row['counterpart_name']);
         $this->assertSame('A. B.', $row['student_label']);
+        $this->assertSame('other', $row['kind']);
+        $this->assertSame('Transição de ciclo', $row['kind_other']);
         $this->assertSame([['created', 'self'], ['alternative_proposed', 'counterpart']], array_map(fn (array $event): array => [$event['type'], $event['by']], $row['events']));
         $this->assertSame('ALTERNATIVA-DA-BASE', $row['events'][1]['note']);
         foreach (['"id"', 'requester_id', 'recipient_id', 'relationship_id', 'actor_id', 'base-ficticia@example.test'] as $forbidden) {

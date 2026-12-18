@@ -127,7 +127,7 @@ class CollaborationRequestReader
             return [
                 'ulid' => $request->ulid,
                 'href' => route('collaboration.requests.show', $request->ulid),
-                'kind_label' => $request->kind->label(),
+                'kind_label' => $request->kindFullLabel(),
                 'status' => $request->status->value,
                 'status_label' => $request->status->label(),
                 'phase' => $request->status->phase(),
@@ -176,7 +176,7 @@ class CollaborationRequestReader
         return [
             'ulid' => $request->ulid,
             'kind' => $request->kind->value,
-            'kind_label' => $request->kind->label(),
+            'kind_label' => $request->kindFullLabel(),
             'status' => $request->status->value,
             'status_label' => $request->status->label(),
             'phase' => $request->status->phase(),

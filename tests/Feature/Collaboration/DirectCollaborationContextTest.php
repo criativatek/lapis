@@ -562,7 +562,7 @@ class DirectCollaborationContextTest extends TestCase
     #[Test]
     public function the_request_to_a_colleague_without_a_student_takes_a_moment_too(): void
     {
-        $this->asPersonal($this->pro)->post('/colaboracao/diretos', ['relationship' => $this->relationship->ulid, 'kind' => 'consultation', 'purpose' => 'x', 'moment_starts_at' => '10:00', 'moment_ends_at' => '11:00'])
+        $this->asPersonal($this->pro)->post('/colaboracao/diretos', ['relationship' => $this->relationship->ulid, 'kind' => 'reflection_advice', 'purpose' => 'x', 'moment_starts_at' => '10:00', 'moment_ends_at' => '11:00'])
             ->assertSessionHasErrors('moment_on');
 
         $request = $this->directRequest($this->pro, $this->relationship, self::MOMENT);

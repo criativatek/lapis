@@ -68,7 +68,7 @@ class DirectCollaborationRequests
      * elemento de avaliação de onde o pedido parte, já autorizados pelo controlador — gravada na
      * organização em uso de quem pede (DirectCollaborationRequestLink), nunca no envelope.
      *
-     * @param  array{kind: string, student_label?: string|null, purpose: string, observations?: string|null, strategies_tried?: string|null, due_on?: string|null, moment?: array{on: string, starts_at: string|null, ends_at: string|null}|null}  $data
+     * @param  array{kind: string, kind_other?: string|null, student_label?: string|null, purpose: string, observations?: string|null, strategies_tried?: string|null, due_on?: string|null, moment?: array{on: string, starts_at: string|null, ends_at: string|null}|null}  $data
      * @param  array{student: Student, intervention?: Intervention|null, instrument?: Instrument|null}|null  $origin
      */
     public function create(User $requester, CollaborationRelationship $relationship, array $data, ?array $origin = null): DirectCollaborationRequest
@@ -94,6 +94,7 @@ class DirectCollaborationRequests
                 'requester_id' => $requester->getKey(),
                 'recipient_id' => $recipient->getKey(),
                 'kind' => CollaborationRequestKind::from($data['kind']),
+                'kind_other' => self::clean($data['kind_other'] ?? null),
                 'student_label' => self::clean($data['student_label'] ?? null),
                 'purpose' => self::clean($data['purpose']),
                 'observations' => self::clean($data['observations'] ?? null),

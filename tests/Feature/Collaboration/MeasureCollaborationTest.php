@@ -110,6 +110,8 @@ class MeasureCollaborationTest extends TestCase
 
         $form = AssertableInertia::fromTestResponse($this->actAs($this->teacher, $this->school)->get($entry['students'][0]['href'])->assertOk())->toArray()['props'];
         $this->assertSame('class:'.$this->class->ulid, $form['defaults']['context']);
+        // Sem correspondência inventada: o tipo «Colaboração» (histórico) já não se pré-seleciona.
+        $this->assertNull($form['defaults']['kind']);
         $this->assertSame($measure->ulid, $form['defaults']['intervention_ulid']);
 
         $request = $this->sendRequest($this->teacher, $this->school, $this->ana, $this->requestPayload($this->class, ['recipient_id' => $this->member->id, 'intervention_ulid' => $measure->ulid]));
@@ -119,7 +121,7 @@ class MeasureCollaborationTest extends TestCase
         $this->assertSame([], $entry['students'], 'Com um pedido aberto, dá lugar a «Ver pedido».');
         $this->assertSame([[
             'href' => route('collaboration.requests.show', $request->ulid),
-            'kind_label' => 'Observação',
+            'kind_label' => 'Observação e monitorização',
             'status_label' => CollaborationRequestStatus::Sent->label(),
             'phase' => 'request',
             'counterpart' => 'Membro Fictício',
@@ -185,7 +187,7 @@ class MeasureCollaborationTest extends TestCase
 
         $this->assertCount(2, $this->entry($pro, $mine, $class, $group)['students']);
 
-        $payload = ['context' => 'class:'.$class->ulid, 'kind' => 'support', 'purpose' => 'x', 'intervention_ulid' => $group->ulid];
+        $payload = ['context' => 'class:'.$class->ulid, 'kind' => 'direct_intervention', 'purpose' => 'x', 'intervention_ulid' => $group->ulid];
         $this->asPersonal($pro)->post("/colaboracao/alunos/{$ana->ulid}/pedidos", $payload + ['recipient_type' => 'colleague', 'relationship' => $relationship->ulid, 'student_label' => 'A. F.'])->assertSessionHasNoErrors()->assertRedirect();
         $this->asPersonal($pro)->post("/colaboracao/alunos/{$bruno->ulid}/pedidos", $payload + ['recipient_type' => 'external', 'external_recipient' => 'Psicóloga fictícia'])->assertSessionHasNoErrors()->assertRedirect();
 

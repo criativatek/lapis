@@ -168,7 +168,7 @@ class DirectCollaborationRequestsTest extends TestCase
     {
         $this->asPersonal($this->base)->get('/colaboracao/diretos/novo')->assertForbidden();
         $this->asPersonal($this->base)->post('/colaboracao/diretos', [
-            'relationship' => $this->relationship->ulid, 'kind' => 'consultation', 'purpose' => 'X',
+            'relationship' => $this->relationship->ulid, 'kind' => 'reflection_advice', 'purpose' => 'X',
         ])->assertForbidden();
         $this->assertSame(0, DirectCollaborationRequest::query()->count());
 
@@ -181,13 +181,13 @@ class DirectCollaborationRequestsTest extends TestCase
     {
         $stranger = $this->proAccount('Terceira Fictícia', 'terceira@example.test');
         $this->asPersonal($stranger)->post('/colaboracao/diretos', [
-            'relationship' => $this->relationship->ulid, 'kind' => 'consultation', 'purpose' => 'X',
+            'relationship' => $this->relationship->ulid, 'kind' => 'reflection_advice', 'purpose' => 'X',
         ])->assertNotFound();
 
-        $this->asPersonal($this->pro)->post('/colaboracao/diretos', ['relationship' => 'inexistente', 'kind' => 'consultation', 'purpose' => 'X'])->assertNotFound();
-        $this->asPersonal($this->pro)->post('/colaboracao/diretos', ['relationship' => $this->relationship->ulid, 'kind' => 'consultation', 'purpose' => ''])
+        $this->asPersonal($this->pro)->post('/colaboracao/diretos', ['relationship' => 'inexistente', 'kind' => 'reflection_advice', 'purpose' => 'X'])->assertNotFound();
+        $this->asPersonal($this->pro)->post('/colaboracao/diretos', ['relationship' => $this->relationship->ulid, 'kind' => 'reflection_advice', 'purpose' => ''])
             ->assertSessionHasErrors(['purpose' => 'Escreva a finalidade do pedido.']);
-        $this->asPersonal($this->pro)->post('/colaboracao/diretos', ['relationship' => $this->relationship->ulid, 'kind' => 'consultation', 'purpose' => 'X', 'due_on' => '2026-10-14'])
+        $this->asPersonal($this->pro)->post('/colaboracao/diretos', ['relationship' => $this->relationship->ulid, 'kind' => 'reflection_advice', 'purpose' => 'X', 'due_on' => '2026-10-14'])
             ->assertSessionHasErrors(['due_on' => 'O prazo não pode ser anterior a hoje.']);
     }
 
@@ -199,7 +199,7 @@ class DirectCollaborationRequestsTest extends TestCase
         $this->assertStringNotContainsString('A. B.', (string) DB::table('direct_collaboration_requests')->value('student_label'));
 
         $this->asPersonal($this->pro)->post('/colaboracao/diretos', [
-            'relationship' => $this->relationship->ulid, 'kind' => 'consultation', 'purpose' => 'X', 'student_label' => str_repeat('x', 61),
+            'relationship' => $this->relationship->ulid, 'kind' => 'reflection_advice', 'purpose' => 'X', 'student_label' => str_repeat('x', 61),
         ])->assertSessionHasErrors('student_label');
 
         $this->gesture($this->base, $request, 'change_student', ['student_label' => 'Outra'])->assertForbidden();
@@ -238,6 +238,52 @@ class DirectCollaborationRequestsTest extends TestCase
     }
 
     #[Test]
+    public function a_direct_request_takes_the_current_kinds_and_refuses_the_historical_ones(): void
+    {
+        foreach (['observation_monitoring', 'reflection_advice', 'direct_intervention', 'assessment_adaptations', 'communication_documentation'] as $kind) {
+            $this->directRequest($this->pro, $this->relationship, ['kind' => $kind]);
+        }
+
+        foreach (['observation', 'consultation', 'support', 'collaboration', 'needs_appraisal'] as $kind) {
+            $this->asPersonal($this->pro)->post('/colaboracao/diretos', ['relationship' => $this->relationship->ulid, 'kind' => $kind, 'purpose' => 'X'])
+                ->assertSessionHasErrors('kind');
+        }
+
+        $this->assertSame(5, DirectCollaborationRequest::query()->count());
+    }
+
+    #[Test]
+    public function other_needs_its_specification_which_the_notice_and_the_audit_never_carry(): void
+    {
+        $this->asPersonal($this->pro)->post('/colaboracao/diretos', ['relationship' => $this->relationship->ulid, 'kind' => 'other', 'purpose' => 'X'])
+            ->assertSessionHasErrors(['kind_other' => 'Especifique o tipo de pedido.']);
+
+        $request = $this->directRequest($this->pro, $this->relationship, ['kind' => 'other', 'kind_other' => 'Transição de ciclo']);
+
+        $this->assertSame('Transição de ciclo', $request->kind_other);
+        $this->assertSame('Outros', $request->kindLabel());
+        $this->assertSame('Outros — Transição de ciclo', $request->kindFullLabel());
+
+        // A página do pedido (as duas partes) mostra a forma completa.
+        $json = $this->propsJson($this->asPersonal($this->base)->get("/colaboracao/diretos/{$request->ulid}"));
+        $this->assertStringContainsString('Outros — Transição de ciclo', $json);
+
+        // O aviso por email, a auditoria e os eventos nunca a levam.
+        Mail::assertSent(PersonalCollaborationNoticeMail::class, function (PersonalCollaborationNoticeMail $mail): bool {
+            $this->assertStringNotContainsString('Transição de ciclo', $mail->render());
+            $this->assertStringNotContainsString('Outros', $mail->render());
+
+            return true;
+        });
+
+        foreach (['audit_events', 'direct_collaboration_request_events', 'notifications'] as $table) {
+            if (\Schema::hasTable($table)) {
+                $this->assertStringNotContainsString('Transição de ciclo', (string) json_encode(DB::table($table)->get(), JSON_UNESCAPED_UNICODE), $table);
+            }
+        }
+    }
+
+    #[Test]
     public function the_emails_carry_no_pedagogical_content_and_respect_the_preference(): void
     {
         $this->directRequest($this->pro, $this->relationship, ['student_label' => 'ALUNO-FICTICIO', 'observations' => 'OBSERVACOES-FICTICIAS']);
@@ -248,7 +294,7 @@ class DirectCollaborationRequestsTest extends TestCase
             $this->assertSame('Tem um pedido de colaboração no Lapispro', $mail->build()->subject);
             $this->assertStringContainsString('Tem um pedido de colaboração à espera na sua conta Lapispro.', $body);
 
-            foreach (['FINALIDADE', 'ALUNO-FICTICIO', 'OBSERVACOES', 'Consultoria', 'Professora Pro'] as $forbidden) {
+            foreach (['FINALIDADE', 'ALUNO-FICTICIO', 'OBSERVACOES', 'Reflexão e aconselhamento', 'Professora Pro'] as $forbidden) {
                 $this->assertStringNotContainsString($forbidden, $body);
             }
 
@@ -276,7 +322,7 @@ class DirectCollaborationRequestsTest extends TestCase
         $this->gesture($this->base, $open, 'accept')->assertForbidden();
 
         // Novo pedido: a relação já não serve.
-        $this->asPersonal($this->pro)->post('/colaboracao/diretos', ['relationship' => $this->relationship->ulid, 'kind' => 'consultation', 'purpose' => 'X'])->assertNotFound();
+        $this->asPersonal($this->pro)->post('/colaboracao/diretos', ['relationship' => $this->relationship->ulid, 'kind' => 'reflection_advice', 'purpose' => 'X'])->assertNotFound();
 
         $this->gesture($this->pro, $open, 'withdraw')->assertRedirect();
         $this->gesture($this->base, $committed, 'cancel_commitment', ['note' => 'Terminou.'])->assertRedirect();

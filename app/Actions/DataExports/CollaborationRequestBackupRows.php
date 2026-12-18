@@ -52,6 +52,8 @@ class CollaborationRequestBackupRows
                 'class_ulid' => $request->contextClass?->ulid,
                 'student_ulid' => $request->student->ulid,
                 'kind' => $request->kind->value,
+                // v54 (0.303.0): a especificação de «Outros»; nula nos restantes tipos.
+                'kind_other' => $request->kind_other,
                 'external_recipient' => $request->external_recipient,
                 'purpose' => $request->purpose,
                 'observations' => $request->observations,

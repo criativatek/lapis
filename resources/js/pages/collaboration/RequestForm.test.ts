@@ -36,8 +36,9 @@ function props(overrides: Partial<Props> = {}): Props {
         ],
         defaults: { context: 'class:cls-1', kind: null, purpose: '', intervention_ulid: null },
         kinds: [
-            { value: 'observation', label: 'Observação' },
-            { value: 'consultation', label: 'Consultoria' },
+            { value: 'observation_monitoring', label: 'Observação e monitorização', note: 'Identificação de barreiras à aprendizagem, acompanhamento e avaliação da eficácia das medidas.' },
+            { value: 'reflection_advice', label: 'Reflexão e aconselhamento', note: 'Análise de situações, estratégias inclusivas, diferenciação pedagógica e adaptação de materiais e ambientes.' },
+            { value: 'other', label: 'Outros', note: 'Pedidos que não se enquadrem nas categorias anteriores. É necessário especificar.' },
         ],
         responsibilities: [
             { value: 'direct_support', label: 'Apoio direto' },
@@ -105,12 +106,27 @@ describe('collaboration/RequestForm', () => {
 
         await wrapper.find('input[value="member"]').setValue(true);
         await wrapper.get('#request-member').setValue('7');
-        await wrapper.find('input[value="observation"]').setValue(true);
+        await wrapper.find('input[value="observation_monitoring"]').setValue(true);
         await wrapper.get('#request-purpose').setValue('Observar a leitura em aula.');
         await wrapper.get('[data-testid="request-form"]').trigger('submit');
 
+        expect(form.transformed).toMatchObject({ kind: 'observation_monitoring', kind_other: null });
         expect(form.post).toHaveBeenCalledWith('/colaboracao/alunos/stu-1/pedidos', { preserveScroll: true });
         expect(form.transformed).toMatchObject({ recipient_type: 'member', recipient_responsibility: null, external_recipient: null, due_on: null, intervention_ulid: null });
+    });
+
+    it('sends the specification only when «Outros» is chosen', async () => {
+        const wrapper = mount(RequestForm, { props: props() });
+        const form = mocks.forms[0];
+
+        await wrapper.find('input[value="member"]').setValue(true);
+        await wrapper.get('#request-member').setValue('7');
+        await wrapper.find('input[value="other"]').setValue(true);
+        await wrapper.get('[data-testid="kind-other"]').setValue('  Visita ao espaço  ');
+        await wrapper.get('#request-purpose').setValue('Preparar a visita.');
+        await wrapper.get('[data-testid="request-form"]').trigger('submit');
+
+        expect(form.transformed).toMatchObject({ kind: 'other', kind_other: 'Visita ao espaço' });
     });
 
     it('in a personal account asks only for someone outside and says nothing is sent', () => {
@@ -125,7 +141,7 @@ describe('collaboration/RequestForm', () => {
 
     it('carries the measure it started from and warns against diagnoses', () => {
         const wrapper = mount(RequestForm, {
-            props: props({ defaults: { context: 'accompaniment:acc-1', kind: 'consultation', purpose: 'A propósito da medida «Tempo suplementar»: ', intervention_ulid: 'int-1' } }),
+            props: props({ defaults: { context: 'accompaniment:acc-1', kind: 'reflection_advice', purpose: 'A propósito da medida «Tempo suplementar»: ', intervention_ulid: 'int-1' } }),
         });
 
         expect((wrapper.get('#request-purpose').element as HTMLTextAreaElement).value).toBe('A propósito da medida «Tempo suplementar»: ');
@@ -151,7 +167,7 @@ describe('collaboration/RequestForm', () => {
             props: props({
                 defaults: {
                     context: 'class:cls-1',
-                    kind: 'observation',
+                    kind: 'observation_monitoring',
                     purpose: 'Articulação para aplicar adaptações à avaliação no elemento «Teste de leitura», previsto para 20/10/2026: Tempo suplementar. ',
                     intervention_ulid: null,
                     instrument_ulid: 'el-1',
@@ -172,7 +188,7 @@ describe('collaboration/RequestForm', () => {
 
         await wrapper.get('[data-testid="request-form"]').trigger('submit');
 
-        expect(form.transformed).toMatchObject({ instrument_ulid: 'el-1', due_on: '2026-10-20', kind: 'observation' });
+        expect(form.transformed).toMatchObject({ instrument_ulid: 'el-1', due_on: '2026-10-20', kind: 'observation_monitoring' });
     });
 
     it('shows no element block and sends no element in the ordinary form', async () => {
@@ -230,7 +246,7 @@ describe('collaboration/RequestForm', () => {
         const wrapper = mount(RequestForm, { props: personalProps({ colleague: colleague() }) });
         const form = mocks.forms[0];
 
-        await wrapper.find('input[value="observation"]').setValue(true);
+        await wrapper.find('input[value="observation_monitoring"]').setValue(true);
         await wrapper.get('#request-purpose').setValue('Observar.');
         await wrapper.get('[data-testid="request-form"]').trigger('submit');
         expect(form.transformed).toMatchObject({ recipient_type: 'colleague', relationship: 'rel-1', student_label: 'A. F. · 5.º C', external_recipient: null });

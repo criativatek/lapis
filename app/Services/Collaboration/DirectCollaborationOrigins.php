@@ -138,7 +138,7 @@ final class DirectCollaborationOrigins
     {
         return DirectCollaborationRequestLink::query()
             ->whereHas('request', fn (Builder $request) => $request->where('requester_id', $user->getKey()))
-            ->with(['request:id,ulid,kind,status,recipient_id', 'request.recipient:id,name'])
+            ->with(['request:id,ulid,kind,kind_other,status,recipient_id', 'request.recipient:id,name'])
             ->orderBy('id');
     }
 
@@ -158,7 +158,7 @@ final class DirectCollaborationOrigins
     {
         return [
             'href' => route('personal-collaboration.requests.show', $link->request->ulid),
-            'kind_label' => $link->request->kind->label(),
+            'kind_label' => $link->request->kindLabel(),
             'status_label' => $link->request->status->label(),
             'phase' => $link->request->status->phase(),
             'counterpart' => $link->request->recipient->name,

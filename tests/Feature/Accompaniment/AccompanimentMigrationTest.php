@@ -50,6 +50,7 @@ class AccompanimentMigrationTest extends TestCase
         $later = array_map(
             static fn (string $file): object => require base_path('database/migrations/'.$file),
             [
+                '2027_03_02_000100_add_kind_other_and_widen_kind_of_collaboration_requests.php',
                 '2027_02_28_000100_create_intervention_reading_anchors_table.php',
                 '2027_02_08_000100_create_assessment_adaptation_exceptions_table.php',
                 '2027_02_05_000100_add_curricular_adaptation_to_interventions.php',

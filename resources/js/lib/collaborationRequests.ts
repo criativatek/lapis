@@ -264,3 +264,19 @@ export function composeRequestText(request: Pick<RequestDetail, 'kind_label' | '
 
     return lines.join('\n');
 }
+
+/** Um tipo de pedido que o servidor oferece (0.303.0): a nota explicativa só existe nas categorias atuais. */
+export type KindOption = { value: string; label: string; note?: string | null };
+
+/** A designação do tipo escolhido; em «Outros», com a especificação («Outros — …»). */
+export function kindDisplayLabel(kinds: KindOption[], kind: string, other: string): string {
+    const label = kinds.find((option) => option.value === kind)?.label;
+
+    if (label === undefined) {
+        return '—';
+    }
+
+    const specification = other.trim();
+
+    return kind === 'other' && specification !== '' ? `${label} — ${specification}` : label;
+}
