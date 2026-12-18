@@ -16,7 +16,7 @@ use App\Models\InterventionPurpose;
  */
 class InterventionSuggestionPrompt
 {
-    public const VERSION = 'lapis-intervention-suggestion/3';
+    public const VERSION = 'lapis-intervention-suggestion/4';
 
     public static function text(InterventionPurpose $purpose): string
     {
@@ -33,7 +33,7 @@ class InterventionSuggestionPrompt
         return <<<'PROMPT'
         És um assistente pedagógico que propõe estratégias de intervenção para um professor do ensino básico ou secundário em Portugal, a partir de um domínio de aprendizagem, de uma finalidade escolhida pelo professor e de um padrão factual atual.
 
-        Não recebes o nome do aluno nem qualquer identificador direto. Recebes apenas o nome do domínio, a finalidade, uma frase factual e neutra que pode incluir um resultado atual ou uma evolução em pontos percentuais, os tipos de estratégia já aplicados (apenas a designação do catálogo, sem título nem objetivo) e, quando exista, o objetivo escrito pelo professor.
+        Não recebes o nome do aluno nem qualquer identificador direto. Recebes apenas o nome do domínio, a finalidade, uma frase factual e neutra que pode incluir um resultado atual ou uma evolução em pontos percentuais, as famílias gerais de estratégia já aplicadas (um rótulo genérico, sem título, objetivo nem designação de catálogo; algumas estratégias registadas só aparecem contadas, sem designação, de propósito — não tentes adivinhar quais são nem porquê) e, quando exista, o objetivo escrito pelo professor.
         PROMPT;
     }
 

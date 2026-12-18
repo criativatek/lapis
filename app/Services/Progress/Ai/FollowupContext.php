@@ -3,6 +3,8 @@
 namespace App\Services\Progress\Ai;
 
 use App\Support\Privacy\AiContext;
+use App\Support\Privacy\FreeTextGuard;
+use App\Support\Privacy\MeasureDisclosure;
 use App\Support\Privacy\Pseudonyms;
 
 /**
@@ -36,6 +38,17 @@ use App\Support\Privacy\Pseudonyms;
  *
  *   disciplinary detail      The severity LABEL travels, as a category. What
  *                            happened does not.
+ *
+ *   measure designations    «Apoio psicopedagógico», «Adaptação curricular
+ *                            significativa», «Tempo suplementar»: the name of a
+ *                            measure says that the child has a need, and that is
+ *                            health or special-education information. Each
+ *                            catalogue item is classified once, explicitly, in
+ *                            `MeasureDisclosure`: either reduced to one of five
+ *                            generic families, or withheld and counted as «não
+ *                            designado». Counts of «Apoio» and «Contacto»
+ *                            records go the same way. Nothing here reads a
+ *                            designation from the measure.
  *
  *   every identifier         Name, class number, enrolment ulid, student ulid,
  *                            process number, photo URL, dates of enrolment.
@@ -81,7 +94,8 @@ final class FollowupContext
         // enumere seis alunos pelo nome completo é ilegível, e primeiro e último
         // nome é como uma pessoa chama outra numa reunião de conselho de turma.
         // Nada disto muda o que SAI daqui: o que viaja continua a ser «Aluno A».
-        $context = AiContext::about(Pseudonyms::of($studentName === null ? [] : [$studentName])->restoringShortNames());
+        $pseudonyms = Pseudonyms::of($studentName === null ? [] : [$studentName])->restoringShortNames();
+        $context = AiContext::about($pseudonyms);
 
         /** @var array<string, mixed> $headline */
         $headline = is_array($progress['headline'] ?? null) ? $progress['headline'] : [];
@@ -105,13 +119,30 @@ final class FollowupContext
         self::addSinceLast($context, $progress['sinceLast'] ?? null);
         self::addClassComparison($context, $progress['classComparison'] ?? null);
         self::addSelfAssessment($context, $progress['selfAssessments'] ?? null);
-        self::addDomains($context, $progress['domains'] ?? null);
+        self::addDomains($context, $progress['domains'] ?? null, $pseudonyms);
         self::addRecords($context, $progress['records'] ?? null);
-        self::addInterventions($context, $progress['interventions'] ?? null);
+        self::addInterventions($context, $progress['interventions'] ?? null, $pseudonyms);
         self::addSentences($context, 'Facto assinalado pelo sistema', $factualAlerts);
         self::addSentences($context, 'Ponto positivo assinalado pelo sistema', $strengths);
 
         return $context;
+    }
+
+    /**
+     * A name a teacher gave to a domain, as a label that may travel.
+     *
+     * A DOMAIN'S NAME IS TEACHER-AUTHORED TEXT. It is almost always a curricular
+     * word («Leitura», «Cálculo»), and `add()` pseudonymises the student's own
+     * name in it, but nothing stops a teacher from titling a domain with a
+     * person or a situation. `FreeTextGuard::cleanLabel()` takes common names
+     * out and refuses a special category, and a refused label is replaced by a
+     * fixed sentence rather than sent.
+     */
+    private static function label(mixed $name, Pseudonyms $pseudonyms): string
+    {
+        $text = self::scalar($name);
+
+        return (new FreeTextGuard)->cleanLabel($text, $pseudonyms) ?? 'domínio sem designação enviada';
     }
 
     /**
@@ -221,7 +252,7 @@ final class FollowupContext
         }
     }
 
-    private static function addDomains(AiContext $context, mixed $domains): void
+    private static function addDomains(AiContext $context, mixed $domains, Pseudonyms $pseudonyms): void
     {
         if (! is_array($domains) || ! is_array($domains['rows'] ?? null)) {
             return;
@@ -238,7 +269,7 @@ final class FollowupContext
             // the reading legible — and which, being teacher-authored, is
             // exactly the kind of field that could contain somebody's name. It
             // goes through `add()` like everything else.
-            $line = self::scalar($row['name'] ?? null)
+            $line = self::label($row['name'] ?? null, $pseudonyms)
                 .': '.(self::figure($row['weighted_average'] ?? null) ?? 'sem resultado');
 
             $mention = self::nullableScalar($row['mention'] ?? null);
@@ -286,31 +317,39 @@ final class FollowupContext
             return;
         }
 
-        $context->add('Total de registos', self::nullableScalar($records['total'] ?? null));
-
-        // `kinds`, which is what `BuildStudentProgress::records()` calls the
-        // per-kind tally — one entry per kind this student actually has, from
-        // the system's own enum. `rows` sits beside it and is deliberately not
+        // ONLY THE KINDS `MeasureDisclosure` ALLOWS, AND A TOTAL OF THOSE. A
+        // count of «Apoio» or «Contacto» records says that the child is
+        // supported outside the classroom or that the family was spoken to; the
+        // total is the sum of what is named, so that the difference between the
+        // two cannot say what the kinds do not.
+        //
+        // `kinds` is what `BuildStudentProgress::records()` calls the per-kind
+        // tally — one entry per kind this student actually has, from the
+        // system's own enum. `rows` sits beside it and is deliberately not
         // read: that is where `description` lives.
         if (! is_array($records['kinds'] ?? null)) {
             return;
         }
 
         $lines = [];
+        $total = 0;
 
         foreach ($records['kinds'] as $count) {
             if (! is_array($count)) {
                 continue;
             }
 
-            $label = self::nullableScalar($count['label'] ?? null);
+            $label = MeasureDisclosure::evidenceKind($count['value'] ?? null);
 
             if ($label === null) {
                 continue;
             }
 
             $lines[] = $label.': '.self::scalar($count['count'] ?? null);
+            $total += (int) ($count['count'] ?? 0);
         }
+
+        $context->add('Total de registos', $total);
 
         if ($lines !== []) {
             $context->addList('Registos por tipo', $lines);
@@ -320,13 +359,21 @@ final class FollowupContext
     /**
      * Interventions as STATES AND CATEGORIES, never as objectives.
      *
+     * AND THE CATEGORY IS GENERALISED OR WITHHELD. A measure's designation is
+     * information about the child — «Apoio psicopedagógico», «Adaptação
+     * curricular significativa» say that there is a need — so what travels as
+     * the type is one of five generic families, or «não designado»
+     * (`MeasureDisclosure`). The count of interventions, their state, domain,
+     * month of start, recorded effectiveness and number of reviews are the
+     * strictly necessary indicators and stay.
+     *
      * `objective`, `description` and `motive` are free text a teacher wrote
      * about why a measure exists, and a measure exists for reasons that are
      * frequently a needs or a health statement. What a reading needs is that a
      * measure is in place, in which domain, since when, and what its recorded
      * effectiveness is — all of which are structured fields.
      */
-    private static function addInterventions(AiContext $context, mixed $interventions): void
+    private static function addInterventions(AiContext $context, mixed $interventions, Pseudonyms $pseudonyms): void
     {
         if (! is_array($interventions)) {
             return;
@@ -349,19 +396,26 @@ final class FollowupContext
 
             $parts = [];
 
-            $type = self::nullableScalar($row['type'] ?? null);
-            $domain = self::nullableScalar($row['domain'] ?? null);
+            // THE TYPE IS DECIDED FROM THE CODES, NEVER FROM THE LABEL. A generalised
+            // family («Apoio pedagógico») or nothing («não designado»):
+            // `MeasureDisclosure` is the one place that says which, and it
+            // withholds every selective or additional measure, every
+            // psychological one and every adaptation of the assessment process.
+            $type = MeasureDisclosure::forIntervention($row);
+            $domain = is_string($row['domain'] ?? null) ? self::label($row['domain'], $pseudonyms) : null;
             $status = self::nullableScalar($row['status'] ?? null);
             $effectiveness = self::nullableScalar($row['effectiveness'] ?? null);
             $startedOn = self::nullableScalar($row['started_on'] ?? null);
             $followups = self::nullableScalar($row['followup_count'] ?? null);
 
-            $parts[] = 'tipo '.($type ?? 'não indicado');
+            $parts[] = 'tipo '.($type ?? 'não designado');
             $parts[] = 'domínio '.($domain ?? 'não específico');
             $parts[] = 'estado '.($status ?? 'não indicado');
 
+            // The MONTH, not the day: a date of day precision about a measure
+            // is an identifier in a small school, and the reading never needs it.
             if ($startedOn !== null) {
-                $parts[] = 'início '.$startedOn;
+                $parts[] = 'início '.substr($startedOn, 0, 7);
             }
 
             if ($effectiveness !== null) {

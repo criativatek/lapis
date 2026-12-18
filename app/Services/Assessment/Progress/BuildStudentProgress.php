@@ -942,7 +942,7 @@ class BuildStudentProgress
             // Individual, grupo (só participantes) ou turma — ver
             // MeasuresReachingEnrollment. Nunca «enrollment_id nulo = turma».
             ->forEnrollment((int) $enrollment->getKey())
-            ->with(['domain', 'reviews'])
+            ->with(['domain', 'reviews', 'supportMeasures'])
             ->orderByDesc('started_on')
             ->orderByDesc('id')
             ->get();
@@ -959,6 +959,23 @@ class BuildStudentProgress
                 // column — and the designation as it read when this was
                 // recorded, not as it reads today.
                 'type' => $intervention->typeLabel(),
+                // THE CODES, for `MeasureDisclosure` and nothing else: what an AI
+                // context may say about this row is decided from the codes
+                // (and the legal level), never from the label above.
+                'type_code' => $intervention->intervention_type?->value,
+                'support_measure_code' => $intervention->support_measure_code?->value,
+                'support_measure_level' => $intervention->support_measure_level?->value,
+                'evaluation_adaptation_code' => $intervention->evaluation_adaptation_code?->value,
+                // Every legal measure it is framed under, not only the first the
+                // row stores, and whether it is framed at all or belongs to an
+                // accompaniment: any of them withholds it from an AI context.
+                'support_measures' => $intervention->supportMeasures
+                    ->map(fn ($measure): array => [
+                        'code' => $measure->support_measure_code->value,
+                        'level' => $measure->support_measure_level->value,
+                    ])->values()->all(),
+                'legal_framed' => $intervention->legal_mapping_source !== null,
+                'belongs_to_support_record' => $intervention->accompaniment_id !== null,
                 // The three questions the timeline can show without becoming a
                 // second detail screen: what motivated it, what it was for, and
                 // what the teacher has observed so far. All null-safe — an older

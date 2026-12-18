@@ -491,24 +491,31 @@ class HelpAssistantTest extends TestCase
      *
      * IT HAS NO ROSTER, deliberately — fetching one would mean this flow
      * touching student data in order to avoid sending student data. What it has
-     * instead is `FreeTextGuard`: a common Portuguese first name is replaced by
-     * «[nome removido]». A SURNAME ON ITS OWN is not on that list and still
-     * travels. That is the documented limit; if a future version closes it, this
-     * test fails and should be rewritten, not deleted quietly.
+     * instead is `FreeTextGuard`: a common Portuguese first name, a common
+     * surname and any capitalised word in the middle of the sentence that is not
+     * school or product vocabulary are replaced by «[nome removido]». A SURNAME
+     * ON ITS OWN used to be the documented limit and was closed in 0.293.0; what
+     * remains is a rare surname written in lower case. If a future version
+     * changes this, the test fails and should be rewritten, not deleted quietly.
      */
     #[Test]
-    public function a_common_first_name_is_removed_and_a_surname_alone_is_the_documented_limit(): void
+    public function a_first_name_and_a_surname_are_removed_even_without_a_roster(): void
     {
         $engine = $this->answering();
 
         $this->actingAs($this->teacher)
             ->from('/help')
-            ->post('/help/assistente', ['question' => 'Como crio uma turma para a Mariana Ferreira?']);
+            ->post('/help/assistente', ['question' => 'Como crio uma turma para a Mariana Ferreira e para o Quintanilha?']);
 
         $content = $engine->lastRequest()?->content ?? '';
 
         $this->assertStringNotContainsString('Mariana', $content);
-        $this->assertStringContainsString('[nome removido] Ferreira', $content);
+        // A common surname is on the list (`common-surnames-pt.php`) and goes too...
+        $this->assertStringNotContainsString('Ferreira', $content);
+        $this->assertStringContainsString('[nome removido] [nome removido]', $content);
+        // ...and so does any capitalised word in the middle of the sentence that is not
+        // school or product vocabulary, which is what catches a rare surname.
+        $this->assertStringNotContainsString('Quintanilha', $content);
     }
 
     #[Test]

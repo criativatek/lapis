@@ -50,6 +50,18 @@ use Illuminate\Support\Str;
  */
 final class FreeTextGuard
 {
+    /**
+     * Given names that are also everyday words. They are recognised only when
+     * written with their capital («Clara» as a name, never «clara» as a
+     * description of an explanation); every other name on the list is also
+     * recognised in lower case, because a teacher in a hurry writes «a ana».
+     */
+    private const LOWERCASE_HOMOGRAPHS = [
+        'Clara', 'Gil', 'Dora', 'Vera', 'Lara', 'Mara', 'Lina', 'Marco', 'Marcos', 'Salvador', 'Santiago', 'Íris',
+        'Glória', 'Aurora', 'Celeste', 'Piedade', 'Violeta', 'Vitória', 'Rosário', 'Conceição', 'Eva', 'Dulce',
+        'Noé', 'Ester', 'Tomé', 'Fausto', 'Lino', 'Bárbara', 'Cristiano', 'Sara', 'César', 'Armando', 'Jacinta', 'Jacinto',
+    ];
+
     /** What a name that is not coming back is replaced with. */
     public const REMOVED_NAME = '[nome removido]';
 
@@ -65,6 +77,21 @@ final class FreeTextGuard
     /** @var list<list<string>>|null folded words of each sensitive entry */
     private static ?array $sensitiveEntries = null;
 
+    /** @var array<string, true>|null folded given names that may also be recognised in lower case */
+    private static ?array $lowercaseNames = null;
+
+    /** @var array<string, true>|null folded given names, recognised with a capital */
+    private static ?array $capitalisedNames = null;
+
+    /** @var array<string, true>|null folded common surnames, recognised with a capital */
+    private static ?array $surnames = null;
+
+    /** @var array<string, true>|null folded school and product words that are capitalised without being a name */
+    private static ?array $ordinaryCapitalised = null;
+
+    /** @var array<string, true>|null the same words, lower case and with their accents */
+    private static ?array $ordinaryCapitalisedExact = null;
+
     /**
      * Steps 1 to 3 for a flow whose text never comes back: pseudonymise, take
      * out unknown names, refuse special categories.
@@ -79,10 +106,31 @@ final class FreeTextGuard
         $text = $pseudonyms->replaceParts($text, self::REMOVED_NAME);
 
         $text = $this->replaceGivenNames($text);
+        $text = $this->replaceUnknownCapitalised($text);
 
         $this->assertNothingSensitive($text);
 
         return $text;
+    }
+
+    /**
+     * A short label the teacher chose — the name of a domain, of a subject — for
+     * a context that is built from structured fields: the names of the roster
+     * and of common people come out, and a label that mentions a special
+     * category is not sent at all.
+     *
+     * NOT THE CAPITALISED-WORD STEP. A label such as «Comunicação Oral» is
+     * capitalised by design and is not a person.
+     *
+     * @return string|null the label, or null when it must not travel
+     */
+    public function cleanLabel(string $label, Pseudonyms $pseudonyms): ?string
+    {
+        $text = $pseudonyms->applyFullNames($label);
+        $text = $pseudonyms->replaceParts($text, self::REMOVED_NAME);
+        $text = $this->replaceGivenNames($text);
+
+        return $this->firstSensitiveTerm($text) === null ? $text : null;
     }
 
     /**
@@ -151,13 +199,60 @@ final class FreeTextGuard
     {
         $found = [];
 
-        foreach (self::givenNames() as $name) {
-            if (preg_match(self::wholeWord($name), $text) === 1) {
-                $found[] = $name;
+        foreach ($this->personalNamesIn($text) as $word) {
+            $found[$word] = true;
+        }
+
+        return array_map('strval', array_keys($found));
+    }
+
+    /**
+     * Every word of the text that is a given name or a common surname, AS
+     * WRITTEN — «Ana», «ana», «Silva» — and not an ordinary word that happens
+     * to look like one.
+     *
+     * @return list<string>
+     */
+    private function personalNamesIn(string $text): array
+    {
+        preg_match_all('/(?<![\p{L}\p{N}])\p{L}[\p{L}\p{N}]*/u', $text, $matches);
+
+        $found = [];
+
+        foreach ($matches[0] as $word) {
+            if ($this->isPersonalName($word)) {
+                $found[] = $word;
             }
         }
 
         return $found;
+    }
+
+    /**
+     * A name is a name when it is a listed given name (in lower case too, except
+     * for the ones that are also ordinary words) or a listed common surname
+     * written with a capital.
+     */
+    private function isPersonalName(string $word): bool
+    {
+        if (in_array($word, self::PSEUDONYM_WORDS, true)) {
+            return false;
+        }
+
+        $folded = self::fold($word);
+        $capitalised = preg_match('/^\p{Lu}/u', $word) === 1;
+
+        if ($capitalised) {
+            // «Março» is the month and «Marco» is a name: folding accents would
+            // make them one word, so the school vocabulary is compared exactly.
+            if (isset(self::ordinaryCapitalisedExact()[mb_strtolower($word)])) {
+                return false;
+            }
+
+            return isset(self::capitalisedNames()[$folded]) || isset(self::surnames()[$folded]);
+        }
+
+        return isset(self::lowercaseNames()[$folded]);
     }
 
     /**
@@ -212,11 +307,48 @@ final class FreeTextGuard
 
     private function replaceGivenNames(string $text): string
     {
-        foreach (self::givenNames() as $name) {
-            $text = (string) preg_replace(self::wholeWord($name), self::REMOVED_NAME, $text);
+        return (string) preg_replace_callback(
+            '/(?<![\p{L}\p{N}])\p{L}[\p{L}\p{N}]*/u',
+            fn (array $match): string => $this->isPersonalName($match[0]) ? self::REMOVED_NAME : $match[0],
+            $text,
+        );
+    }
+
+    /**
+     * A capitalised word in the middle of a sentence that is not school or
+     * product vocabulary, not an acronym and not a pseudonym: a probable name
+     * (a surname alone, a colleague, a street). Used where nothing comes back,
+     * so a wrong guess costs a word in a question, never a changed document.
+     */
+    private function replaceUnknownCapitalised(string $text): string
+    {
+        return (string) preg_replace_callback(
+            '/(?<![\p{L}\p{N}])\p{Lu}\p{Ll}+(?:[\'’-]\p{L}+)*/u',
+            function (array $match) use ($text): string {
+                [$word, $offset] = $match[0];
+
+                return $this->isOrdinaryCapitalised((string) $word) || $this->startsSentence($text, (int) $offset)
+                    ? (string) $word
+                    : self::REMOVED_NAME;
+            },
+            $text,
+            flags: PREG_OFFSET_CAPTURE,
+        );
+    }
+
+    private function isOrdinaryCapitalised(string $word): bool
+    {
+        if (in_array($word, self::PSEUDONYM_WORDS, true)) {
+            return true;
         }
 
-        return $text;
+        foreach (preg_split('/[\'’-]+/u', $word) ?: [] as $part) {
+            if (! isset(self::ordinaryCapitalised()[self::fold($part)])) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**
@@ -245,11 +377,6 @@ final class FreeTextGuard
         return count($entry);
     }
 
-    private static function wholeWord(string $name): string
-    {
-        return '/(?<![\p{L}\p{N}])'.preg_quote($name, '/').'(?![\p{L}\p{N}])/u';
-    }
-
     /** Lower case and without accents, so «Psicóloga» and «psicologa» are one word. */
     private static function fold(string $word): string
     {
@@ -275,6 +402,63 @@ final class FreeTextGuard
         return self::$givenNames;
     }
 
+    /** @return array<string, true> */
+    private static function capitalisedNames(): array
+    {
+        return self::$capitalisedNames ??= array_fill_keys(array_map(self::fold(...), self::givenNames()), true);
+    }
+
+    /** @return array<string, true> */
+    private static function lowercaseNames(): array
+    {
+        if (self::$lowercaseNames === null) {
+            $homographs = array_map(self::fold(...), self::LOWERCASE_HOMOGRAPHS);
+
+            self::$lowercaseNames = array_diff_key(self::capitalisedNames(), array_fill_keys($homographs, true));
+        }
+
+        return self::$lowercaseNames;
+    }
+
+    /** @return array<string, true> */
+    private static function surnames(): array
+    {
+        if (self::$surnames === null) {
+            /** @var list<string> $surnames */
+            $surnames = require dirname(__DIR__, 3).'/resources/privacy/common-surnames-pt.php';
+
+            self::$surnames = array_fill_keys(array_map(self::fold(...), $surnames), true);
+        }
+
+        return self::$surnames;
+    }
+
+    /** @return array<string, true> the vocabulary, lower case and with its accents */
+    private static function ordinaryCapitalisedExact(): array
+    {
+        if (self::$ordinaryCapitalisedExact === null) {
+            /** @var list<string> $words */
+            $words = require dirname(__DIR__, 3).'/resources/privacy/ordinary-capitalised-pt.php';
+
+            self::$ordinaryCapitalisedExact = array_fill_keys(array_map(mb_strtolower(...), $words), true);
+        }
+
+        return self::$ordinaryCapitalisedExact;
+    }
+
+    /** @return array<string, true> */
+    private static function ordinaryCapitalised(): array
+    {
+        if (self::$ordinaryCapitalised === null) {
+            /** @var list<string> $words */
+            $words = require dirname(__DIR__, 3).'/resources/privacy/ordinary-capitalised-pt.php';
+
+            self::$ordinaryCapitalised = array_fill_keys(array_map(self::fold(...), $words), true);
+        }
+
+        return self::$ordinaryCapitalised;
+    }
+
     /** @return list<list<string>> */
     private static function sensitiveEntries(): array
     {
@@ -282,9 +466,15 @@ final class FreeTextGuard
             /** @var list<string> $terms */
             $terms = require dirname(__DIR__, 3).'/resources/privacy/sensitive-terms-pt.php';
 
+            // The designation of every measure that `MeasureDisclosure`
+            // withholds is a term too: a text that names one says what the
+            // structured context is built not to say.
+            $terms = [...$terms, ...MeasureDisclosure::withheldDesignations()];
+
             self::$sensitiveEntries = array_map(
+                // Punctuation separates words («atenção/concentração», a dash in a designation).
                 fn (string $term): array => array_values(array_filter(
-                    explode(' ', self::fold($term)),
+                    preg_split('/[^a-z0-9*]+/', self::fold($term)) ?: [],
                     fn (string $word): bool => $word !== '',
                 )),
                 $terms,
