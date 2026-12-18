@@ -89,10 +89,14 @@ describe('the landing feature index', () => {
 });
 
 describe('the public landing account invitation', () => {
-    it('keeps the Base fact but removes the repeated plan invitation', () => {
+    it('has no plan invitation and no fact cards under the hero', () => {
         const wrapper = welcome();
 
-        expect(wrapper.text()).toContain('gratuito no ano letivo 2026/27');
+        // The four fact cards went in 0.302.0; what they said lives on
+        // /funcionalidades, /seguranca and /planos.
+        expect(wrapper.text()).not.toContain('gratuito no ano letivo 2026/27');
+        expect(wrapper.text()).not.toContain('3 regras');
+        expect(wrapper.text()).not.toContain('2 fatores');
         expect(wrapper.text()).not.toContain('Comparar planos');
         expect(wrapper.text()).not.toContain('sem cartão');
         expect(wrapper.text()).not.toContain('€');

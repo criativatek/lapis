@@ -14,7 +14,6 @@ import {
 import LandingAi from '@/components/landing/LandingAi.vue';
 import LandingFinalCta from '@/components/landing/LandingFinalCta.vue';
 import LandingHowItWorks from '@/components/landing/LandingHowItWorks.vue';
-import RevealOnScroll from '@/components/landing/RevealOnScroll.vue';
 import { CAPTURES } from '@/components/marketing/captures';
 import ColorBand from '@/components/marketing/ColorBand.vue';
 import MarketingShell from '@/components/marketing/MarketingShell.vue';
@@ -35,6 +34,13 @@ import { Button } from '@/components/ui/button';
  * says what the product is, shows it once, and points at the rest. That is
  * also why it no longer carries the plans: /planos does, with the same
  * component, and a visitor who wants prices is one click away.
+ *
+ * THE FIRST SCREEN IS A DOOR (0.302.0). One H1 in two sizes, no lead, the
+ * way in to the application first and the capture beside it. The four fact
+ * cards that sat under it went: what they said lives where it is explained
+ * (the calculation rules on /funcionalidades, pseudonyms and two-step sign-in
+ * on /seguranca, the free plan on /planos). The opening does not mention the
+ * AI; the section about it further down does.
  *
  * The SEO tags are NOT here: they live in resources/views/app.blade.php, which
  * is rendered even when the SSR process (resources/js/ssr.ts) is down. This
@@ -112,33 +118,6 @@ const areas = [
     },
 ] as const;
 
-const facts = [
-    {
-        icon: Scale,
-        value: '3 regras',
-        label: 'de cálculo que uma folha não trata: vazio, não aplicável, entrada tardia',
-        tone: 'bg-blue-100 text-blue-700',
-    },
-    {
-        icon: EyeOff,
-        value: 'Pseudónimos',
-        label: 'em vez dos nomes de alunos que a aplicação conhece, em cada pedido de IA; o nome fica cifrado e separado',
-        tone: 'bg-emerald-100 text-emerald-700',
-    },
-    {
-        icon: KeyRound,
-        value: '2 fatores',
-        label: 'e passkeys na conta de cada professor, com códigos de recuperação',
-        tone: 'bg-amber-100 text-amber-700',
-    },
-    {
-        icon: Database,
-        value: 'Plano Base',
-        label: 'gratuito no ano letivo 2026/27',
-        tone: 'bg-blue-100 text-blue-700',
-    },
-] as const;
-
 const measures = [
     {
         icon: EyeOff,
@@ -183,14 +162,14 @@ const guides = [
         title that already names the brand alone, so this one survives intact
         instead of coming out as «… - Lapispro».
     -->
-    <Head title="Lapispro — Plataforma de apoio ao trabalho dos professores" />
+    <Head title="Lapispro — Plataforma de apoio aos professores" />
 
     <MarketingShell v-slot="{ authenticated }" :contact-email="contactEmail">
         <PageHero
             eyebrow="Avaliar. Compreender. Agir."
-            title="Plataforma de apoio ao trabalho dos professores"
+            title="Plataforma de apoio aos professores"
+            title-secondary="na organização e gestão do trabalho letivo"
             title-highlight="professores"
-            lead="Avalie os alunos com os critérios da sua escola, organize turmas, aulas e sumários e acompanhe cada aluno, também na Educação Especial e Inclusão. A inteligência artificial ajuda a ler e a escrever; as decisões pedagógicas são sempre do professor."
             :image="CAPTURES.pauta"
             image-kind="screenshot"
             :authenticated="authenticated"
@@ -208,44 +187,6 @@ const guides = [
                 </Button>
             </template>
         </PageHero>
-
-        <!-- Facts, not figures. Plain paragraphs, not a <dl>: RevealOnScroll
-             wraps each pair in a div of its own, which a <dl> may not hold
-             (Lighthouse, 0.296.0). The reference mockup had «+120 escolas» and
-             «99,9% disponibilidade» here; the product has no such numbers and
-             the site invents none. These four are true and checkable. -->
-        <section class="-mt-6 px-4 pb-14 sm:-mt-8 sm:px-6 sm:pb-20">
-            <div
-                class="mx-auto grid w-full max-w-6xl gap-3 sm:grid-cols-2 lg:grid-cols-4"
-            >
-                <RevealOnScroll
-                    v-for="(fact, index) in facts"
-                    :key="fact.label"
-                    :delay="index * 70"
-                    class="flex items-start gap-4 rounded-2xl bg-white px-5 py-5 card-soft"
-                >
-                    <span
-                        aria-hidden="true"
-                        class="flex size-11 shrink-0 items-center justify-center rounded-xl clay-disc"
-                        :class="fact.tone"
-                    >
-                        <component :is="fact.icon" class="size-5" />
-                    </span>
-                    <div class="min-w-0">
-                        <p
-                            class="text-xl font-semibold tracking-tight tabular-nums"
-                        >
-                            {{ fact.value }}
-                        </p>
-                        <p
-                            class="text-[13px] leading-snug text-muted-foreground"
-                        >
-                            {{ fact.label }}
-                        </p>
-                    </div>
-                </RevealOnScroll>
-            </div>
-        </section>
 
         <ColorBand
             tone="blue"

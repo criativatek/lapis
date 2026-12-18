@@ -37,7 +37,7 @@ describe('PageHero actions', () => {
             'Entrar na aplicação',
         );
         expect(wrapper.get(`a[href="${register().url}"]`).text()).toBe(
-            'Criar conta gratuita',
+            'Criar conta',
         );
     });
 
@@ -65,5 +65,42 @@ describe('PageHero actions', () => {
             'Ir para o painel',
         );
         expect(wrapper.text()).not.toContain('Ainda não tem conta?');
+    });
+});
+
+describe('PageHero heading', () => {
+    const image = { src: '/x.png', alt: 'Captura', width: 10, height: 10 };
+
+    it('keeps both sizes of the title inside the one H1, as one sentence', () => {
+        const wrapper = mount(PageHero, {
+            props: {
+                title: 'Plataforma de apoio aos professores',
+                titleSecondary: 'na organização e gestão do trabalho letivo',
+                titleHighlight: 'professores',
+                image,
+                imageKind: 'screenshot',
+                authenticated: false,
+            },
+        });
+
+        expect(wrapper.findAll('h1')).toHaveLength(1);
+        expect(wrapper.get('h1').text().replace(/\s+/g, ' ')).toBe(
+            'Plataforma de apoio aos professores na organização e gestão do trabalho letivo',
+        );
+        expect(wrapper.get('h1 span.underline').text()).toBe('professores');
+    });
+
+    it('renders no lead paragraph when there is none', () => {
+        const wrapper = mount(PageHero, {
+            props: {
+                title: 'Um título',
+                image,
+                imageKind: 'screenshot',
+                authenticated: false,
+            },
+        });
+
+        expect(wrapper.text()).not.toContain('Uma introdução.');
+        expect(wrapper.findAll('p.max-w-xl')).toHaveLength(0);
     });
 });
