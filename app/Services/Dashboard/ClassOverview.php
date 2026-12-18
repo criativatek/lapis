@@ -6,10 +6,6 @@ use App\Models\Enrollment;
 use App\Models\EvidenceRecord;
 use App\Models\Instrument;
 use App\Models\InstrumentStatus;
-use App\Models\Intervention;
-use App\Models\InterventionStatus;
-use App\Models\Lesson;
-use App\Models\LessonAttendance;
 use App\Models\SchoolClass;
 use App\Models\SelfAssessment;
 use App\Models\SelfAssessmentStatus;
@@ -19,11 +15,12 @@ use Illuminate\Support\Collection;
 
 /**
  * «Como estão as minhas turmas»: por turma, factos sintéticos que a base de
- * dados já tem — alunos ativos, próxima aula desta semana, faltas marcadas
- * esta semana, medidas em curso, elementos do período corrigidos / em correção
- * / por aplicar, registos no período, autoavaliações respondidas e o último
- * registo. Nenhuma média, nenhuma nota: o acompanhamento vive em «Turma» e
- * «Aluno».
+ * dados já tem — alunos ativos, o papel do professor na turma, próxima aula
+ * desta semana, elementos do período corrigidos / em correção / por aplicar,
+ * registos no período, autoavaliações respondidas e o último registo.
+ * Nenhuma média, nenhuma nota: o acompanhamento vive em «Turma» e «Aluno».
+ * (Desde a 0.305.0 o cartão já não conta faltas nem medidas abertas: a
+ * assiduidade vive nas aulas e as pendências vêm de `PendingWork`.)
  *
  * Uma consulta agrupada por facto, para a lista inteira — nunca uma por turma.
  */
@@ -47,31 +44,6 @@ final class ClassOverview
             ->selectRaw('class_id, count(*) as total')
             ->groupBy('class_id')
             ->pluck('total', 'class_id');
-
-        $absences = $context->hasLessons
-            ? LessonAttendance::query()
-                ->join('lessons', 'lessons.id', '=', 'lesson_attendances.lesson_id')
-                ->whereIn('lessons.class_id', $classIds)
-                ->whereBetween('lessons.starts_at', [$context->weekStart(), $context->weekEnd()])
-                // A regra única de «assiduidade que conta» (Lesson): consolidada
-                // e numa aula cujo desfecho não dispensa presenças.
-                ->where(function ($query): void {
-                    Lesson::whereAttendanceCounts($query);
-                })
-                ->where('lesson_attendances.status', 'absent')
-                ->selectRaw('lessons.class_id, count(*) as total')
-                ->groupBy('lessons.class_id')
-                ->pluck('total', 'lessons.class_id')
-            : collect();
-
-        $openInterventions = $context->hasInterventions
-            ? Intervention::query()
-                ->whereIn('class_id', $classIds)
-                ->whereIn('status', [InterventionStatus::New->value, InterventionStatus::InProgress->value])
-                ->selectRaw('class_id, count(*) as total')
-                ->groupBy('class_id')
-                ->pluck('total', 'class_id')
-            : collect();
 
         $instruments = $context->hasAssessments && $period !== null
             ? Instrument::query()
@@ -124,25 +96,37 @@ final class ClassOverview
                 }
             }
 
+            $role = $context->roleIn($class);
+            $isSupport = (bool) $class->is_support_class;
+            $hasProfile = $class->assessment_profile_version_id !== null;
+
             $items[] = [
                 'class' => $context->classSummary($class),
                 'label' => $class->label,
                 'subject' => $class->subject?->name,
                 'students' => (int) ($students[$classId] ?? 0),
-                // Sem perfil de avaliação não há propostas: o cartão avisa, como o painel antigo avisava.
-                'has_profile' => $class->assessment_profile_version_id !== null,
+                // O papel do professor na turma e o tipo dela dão a etiqueta do cartão (Titular, Cotitular, Observador, Grupo de apoio).
+                'role' => $role,
+                'is_support_class' => $isSupport,
+                'has_profile' => $hasProfile,
+                // «Escolher perfil» só se oferece a quem o pode escolher: o titular, numa turma que não é grupo de apoio.
+                // Deriva-se do papel (a política `applyProfileVersion` é, para o titular, exatamente isto), sem consulta por turma.
+                'can_choose_profile' => $context->hasAssessments && ! $isSupport && ! $hasProfile && $role === 'owner',
                 'next_lesson' => $this->nextLesson($context, $class),
-                'absences_this_week' => $context->hasLessons ? (int) ($absences[$classId] ?? 0) : null,
-                'open_interventions' => $context->hasInterventions ? (int) ($openInterventions[$classId] ?? 0) : null,
-                'instruments' => $context->hasAssessments && $period !== null ? $this->instrumentCounts($periodInstruments, $period->label, $context->today()) : null,
+                // Um grupo de apoio não tem avaliação própria: sem progresso da correção.
+                'instruments' => $context->hasAssessments && ! $isSupport && $period !== null ? $this->instrumentCounts($periodInstruments, $period->label, $context->today()) : null,
                 'records_in_period' => $context->hasRecords && $period !== null ? (int) ($record->total ?? 0) : null,
                 'last_record_at' => $record?->latest === null ? null : CarbonImmutable::parse((string) $record->latest)->setTimezone(DashboardContext::TIMEZONE)->toIso8601String(),
                 'self_assessments' => $context->hasSelfAssessments && $totalSelf > 0 ? ['submitted' => $submitted, 'total' => $totalSelf] : null,
                 'hrefs' => [
                     'class' => route('classes.show', $class),
-                    'assessments' => $context->hasAssessments ? route('assessments.index') : null,
+                    // Os destinos que a fila «Por fazer» já usa, por turma: a lista de elementos filtrada pela turma (e, nas correções, pelo estado «Em correção»).
+                    'assessments' => $context->hasAssessments ? route('assessments.index', ['turma' => $class->ulid]) : null,
+                    'corrections' => $context->hasAssessments ? route('assessments.index', ['turma' => $class->ulid, 'status' => InstrumentStatus::InCorrection->value]) : null,
                     'classifications' => $context->hasAssessments ? route('classifications.show', $class) : null,
                     'records' => $context->hasRecords ? route('records.index', $context->academicYear === null ? [] : ['year' => $context->academicYear->ulid]) : null,
+                    'reviews' => $context->hasInterventions ? route('interventions.show', [$class, 'needs_review' => 1]) : null,
+                    'summaries' => $context->hasLessons ? route('lessons.index', ['view' => 'turma', 'class' => $class->ulid]) : null,
                 ],
             ];
         }

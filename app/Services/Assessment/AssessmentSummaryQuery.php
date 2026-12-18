@@ -45,12 +45,15 @@ class AssessmentSummaryQuery
      *
      * @return array<int, array<string, mixed>>
      */
-    public function listFor(User $teacher, ?string $status = null, ?string $purpose = null, ?int $academicPeriodId = null, ?int $academicYearId = null): array
+    public function listFor(User $teacher, ?string $status = null, ?string $purpose = null, ?int $academicPeriodId = null, ?int $academicYearId = null, ?string $classUlid = null): array
     {
         $instruments = Instrument::query()
             ->whereHas('schoolClass.teachers', fn ($query) => $query->whereKey($teacher->getKey()))
             // O ano letivo em vista (o do chip, ou nenhum com «todos os anos»): o ano é o da turma.
             ->when($academicYearId !== null, fn ($query) => $query->whereHas('schoolClass', fn ($class) => $class->where('academic_year_id', $academicYearId)))
+            // Uma só turma (só leitura): a lista continua a ser a das turmas do professor (acima), por isso
+            // o filtro nunca revela uma turma que ele não leciona.
+            ->when($classUlid !== null, fn ($query) => $query->whereHas('schoolClass', fn ($class) => $class->where('ulid', $classUlid)))
             ->when($status !== null, fn ($query) => $query->where('status', $status))
             ->when($purpose !== null, fn ($query) => $query->where('purpose', $purpose))
             ->when($academicPeriodId !== null, fn ($query) => $query->where('academic_period_id', $academicPeriodId))

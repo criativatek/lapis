@@ -179,6 +179,24 @@ final class DashboardContext
             ->all());
     }
 
+    /**
+     * O papel do professor na turma: `owner` (titular), `co_teacher` (cotitular) ou `observer`
+     * (observador). Vem da consulta das turmas (subconsulta), nunca de uma consulta por turma; sem
+     * ele (uma turma montada à mão), deduz-se do atributo `writable`.
+     *
+     * @return 'owner'|'co_teacher'|'observer'
+     */
+    public function roleIn(SchoolClass $class): string
+    {
+        $role = $class->getAttribute('teacher_role');
+
+        if ($role === 'owner' || $role === 'co_teacher' || $role === 'observer') {
+            return $role;
+        }
+
+        return (bool) ($class->getAttribute('writable') ?? true) ? 'owner' : 'observer';
+    }
+
     public function classById(int $id): ?SchoolClass
     {
         /** @var SchoolClass|null $class */

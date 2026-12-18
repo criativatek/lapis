@@ -26,6 +26,7 @@ final class DashboardComposer
         private readonly ClassOverview $classOverview,
         private readonly PeriodRuler $periodRuler,
         private readonly AccompanimentGlance $accompanimentGlance,
+        private readonly PedagogicalAttention $attention,
     ) {}
 
     /**
@@ -55,6 +56,8 @@ final class DashboardComposer
             // Só com o módulo do acompanhamento: sem ele a chave nem existe, e o
             // Painel das outras organizações fica byte a byte como era.
             ...($context->hasAccompaniment ? ['accompaniment' => $this->accompanimentGlance->for($context)] : []),
+            // «Atenção pedagógica» (E20): só com o acompanhamento ou a colaboração; sem eles a chave nem existe.
+            ...($context->hasAccompaniment || $context->hasCollaboration ? ['attention' => $this->attention->for($context, $pending)] : []),
         ];
     }
 

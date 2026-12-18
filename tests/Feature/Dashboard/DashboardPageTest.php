@@ -74,7 +74,6 @@ class DashboardPageTest extends TestCase
             ->where('dashboard.pending.summaries.available', false)
             ->where('dashboard.pending.counts.corrections', 1)
             ->where('dashboard.classes.0.next_lesson', null)
-            ->where('dashboard.classes.0.absences_this_week', null)
             ->where('dashboard.period.period.day', 42));
     }
 }

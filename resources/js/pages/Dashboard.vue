@@ -8,6 +8,7 @@ import DashboardHero from '@/components/dashboard/DashboardHero.vue';
 import DashboardLayoutEditor from '@/components/dashboard/DashboardLayoutEditor.vue';
 import DayRuler from '@/components/dashboard/DayRuler.vue';
 import DoneToday from '@/components/dashboard/DoneToday.vue';
+import PedagogicalAttention from '@/components/dashboard/PedagogicalAttention.vue';
 import PeriodRuler from '@/components/dashboard/PeriodRuler.vue';
 import type { ReadinessItem } from '@/components/dashboard/ReadinessChecklist.vue';
 import ReadinessChecklist from '@/components/dashboard/ReadinessChecklist.vue';
@@ -118,7 +119,7 @@ const periodSummary = computed<string | null>(() => {
  * sem turmas) não aparecem nem se ordenam. Ver `lib/dashboardLayout.ts`.
  */
 const availableBlocks = computed<BlockId[]>(() =>
-    DEFAULT_ORDER.filter((id) => (id === 'period' ? data.value.day.available && data.value.period !== null : id === 'classes' ? data.value.classes.length > 0 : true)),
+    DEFAULT_ORDER.filter((id) => (id === 'period' ? data.value.day.available && data.value.period !== null : id === 'classes' ? data.value.classes.length > 0 : id === 'attention' ? data.value.attention != null : true)),
 );
 // Um «Arrumado hoje» vazio é uma linha curta: ocupa a sua própria linha em vez de ficar ao lado de um bloco alto.
 const blockWidths = computed<Record<BlockId, BlockWidth>>(() => ({ ...BLOCK_WIDTH, done: data.value.done.length === 0 ? 'wide' : 'half' }));
@@ -263,7 +264,9 @@ function restoreReadiness(): void {
 
                         <PeriodRuler v-else-if="block.id === 'period' && data.period" :ruler="data.period" :today="today" :summary="periodSummary" :wide="block.span === 'wide'" />
 
-                        <ClassCards v-else-if="block.id === 'classes'" :classes="data.classes" :today="today" :has-lessons-module="hasLessons" />
+                        <PedagogicalAttention v-else-if="block.id === 'attention' && data.attention" :attention="data.attention" />
+
+                        <ClassCards v-else-if="block.id === 'classes'" :classes="data.classes" :today="today" :has-lessons-module="hasLessons" :modules="data.context.modules" />
                     </div>
                 </div>
             </div>

@@ -25,6 +25,36 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.305.0] — 2026-12-19
+
+> **E20 — Parte inferior do Painel do Professor.** «As minhas turmas» passa a dizer o que há por tratar em cada turma,
+> com a ação ao lado, e há uma secção nova, «Atenção pedagógica». A parte de cima do Painel (cabeçalho, Hoje, Esta
+> semana, Por fazer e Progresso do período) não muda. Nenhuma migração.
+
+### Alterado
+- Cartões das turmas: etiqueta do tipo (Titular, Cotitular, Grupo de apoio, Observador) e, em «Por tratar», cada pendência
+  com a contagem e uma ação — elementos por corrigir (também no Pro), medidas a rever, alertas de registos, sumários por
+  registar e classificações por confirmar; «por publicar» fica como informação. Sem pendências diz «Nada por tratar» e
+  só os assuntos verificados que se aplicam aos módulos da conta. O observador lê «Só consulta: as pendências desta
+  turma são de quem a leciona.»
+- O cartão deixa de ser uma só ligação: o título leva à turma e o rodapé tem «Grelhas», «Registos» e «Turma», com alvos
+  de toque de 44 px no telemóvel. Saem as três células (faltas, medidas, a corrigir) — a assiduidade deixa de estar no
+  Painel — e a legenda só aparece quando há barras de progresso.
+- «Sem perfil de avaliação» deixa de ser um aviso âmbar: o titular tem a ação «Escolher perfil» e os restantes uma linha
+  discreta; os grupos de apoio não a mostram, nem o progresso da correção.
+- Secção «Atenção pedagógica» (bloco ordenável, largo, antes de «As minhas turmas»), só em contas com o acompanhamento
+  ou a colaboração: pedidos de colaboração à espera de resposta, compromissos com prazo, pedidos enviados com o prazo
+  ultrapassado e medidas de alunos acompanhados a rever — estas sem repetir as que já estão em «Por fazer». Só
+  contagens e ligações, nunca o tipo do pedido nem alunos. Quem tem uma ordem do Painel guardada recebe o bloco no fim.
+- Grelhas de correção: a lista aceita `?turma=` (só leitura, só turmas que o professor leciona) e diz a turma que está
+  a mostrar, com a saída «Ver todas as turmas».
+
+### Técnico
+- `ClassOverview` deixa de contar faltas e medidas abertas (menos duas consultas) e passa a trazer o papel do professor,
+  lido na mesma consulta das turmas (subconsulta, sem consulta por turma). `PedagogicalAttention` acrescenta quatro
+  consultas por pedido (duas de pedidos à espera, duas de prazos) e mais quatro com a colaboração entre contas ligada.
+  Painel com 8 turmas: 59 consultas (64 com a colaboração entre contas).
+
 ## [0.303.0] — 2026-12-18
 
 > **Tipos de pedido de colaboração.** Seis categorias substituem as designações anteriores. Os pedidos já feitos
