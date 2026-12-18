@@ -27,6 +27,10 @@ import RevealOnScroll from './RevealOnScroll.vue';
  * model touching a classification, because nothing in the application lets one
  * — see `ReportWritingAssistant`'s guard, which refuses text that comes back
  * with a number changed.
+ *
+ * NO CALCULATION RULES HERE (since the integrated view of the home page). The
+ * three rules that sat under this band («vazio nunca é zero»…) are told once,
+ * precisely, on /funcionalidades/avaliacao; the home page only points there.
  */
 
 const uses = [
@@ -47,27 +51,6 @@ const uses = [
         body: 'Reescreve o que o Lapispro já compôs. Números e datas saem como marcadores e um guarda recusa o que voltar alterado.',
     },
 ] as const;
-
-/**
- * The three rules of the calculation, said next to the AI on purpose: they are
- * the same promise from two sides. The number is deterministic and the model
- * never touches it; the model reads, the teacher decides. Was its own section
- * («O cálculo») until 0.92.0.
- */
-const rules = [
-    {
-        claim: 'Vazio nunca é zero.',
-        body: 'Uma avaliação por preencher não conta como zero. O Lapispro distingue o que falta avaliar de uma classificação de zero.',
-    },
-    {
-        claim: '«Não aplicável» fica fora do cálculo.',
-        body: 'Se um critério, questão ou domínio não se aplica, sai do cálculo — o resultado usa só o que era avaliável.',
-    },
-    {
-        claim: 'Quem chega mais tarde não é penalizado.',
-        body: 'Um aluno que entra a meio do período é avaliado só com os elementos em que podia participar.',
-    },
-] as const;
 </script>
 
 <template>
@@ -75,7 +58,7 @@ const rules = [
         id="ia"
         eyebrow="Inteligência artificial"
         title="IA para professores. O professor mantém sempre a decisão final."
-        lead="A IA pedagógica do Lapispro não escreve a avaliação por si. Lê a informação que já registou, ajuda a compreender o que ela pode significar e propõe um caminho — que o professor confirma, corrige ou descarta."
+        lead="Um apoio transversal ao trabalho do professor, no acompanhamento dos alunos, nas estratégias e na redação de relatórios. A IA pedagógica do Lapispro não escreve a avaliação por si: lê a informação que já registou e propõe um caminho, que o professor confirma, corrige ou descarta."
     >
         <div
             class="grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16"
@@ -186,34 +169,6 @@ const rules = [
                             >plano Pro</Link
                         >
                         e do Institucional.
-                    </p>
-                </div>
-            </RevealOnScroll>
-        </div>
-
-        <RevealOnScroll>
-            <h3
-                class="mt-16 text-[11px] font-semibold tracking-[0.14em] text-blue-700 uppercase"
-            >
-                Três regras que uma folha de cálculo não trata sozinha
-            </h3>
-        </RevealOnScroll>
-        <div class="mt-5 grid gap-8 sm:grid-cols-3 sm:gap-6">
-            <RevealOnScroll
-                v-for="(rule, index) in rules"
-                :key="rule.claim"
-                :delay="index * 80"
-            >
-                <div class="border-t-2 border-blue-100 pt-5">
-                    <p
-                        class="text-lg font-semibold tracking-tight text-balance"
-                    >
-                        {{ rule.claim }}
-                    </p>
-                    <p
-                        class="mt-2 text-sm leading-relaxed text-muted-foreground"
-                    >
-                        {{ rule.body }}
                     </p>
                 </div>
             </RevealOnScroll>
