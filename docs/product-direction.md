@@ -1791,6 +1791,14 @@ no CHANGELOG, a partir da 0.280.0.
 - **A IA não entra no título nem no texto de abertura** (título da página, descrição
   para os motores de busca e partilha social incluídos). Continua nas secções que a
   explicam.
+- **Visão integrada (2026-12-18).** A seguir à zona de entrada, a página inicial
+  apresenta «Uma visão integrada do trabalho pedagógico» em quatro áreas
+  (planeamento e organização; avaliação das aprendizagens; acompanhamento e inclusão;
+  colaboração entre professores), cada uma com uma frase e ligações para as páginas de
+  funcionalidades. Sem cartões grandes, slogans nem repetições. As particularidades do
+  cálculo da avaliação (estados de cada resultado, o que sai do denominador, data de
+  entrada na turma, confirmação pelo professor) dizem-se uma só vez, com rigor, em
+  /funcionalidades/avaliacao. A IA aparece como apoio transversal ao professor.
 
 ---
 

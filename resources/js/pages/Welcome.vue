@@ -2,24 +2,20 @@
 import { Head, Link } from '@inertiajs/vue3';
 import {
     ArrowRight,
-    BarChart3,
     CalendarDays,
     Database,
     EyeOff,
-    FileText,
+    HeartHandshake,
     KeyRound,
     Scale,
-    Users,
+    UsersRound,
 } from '@lucide/vue';
 import LandingAi from '@/components/landing/LandingAi.vue';
 import LandingFinalCta from '@/components/landing/LandingFinalCta.vue';
-import LandingHowItWorks from '@/components/landing/LandingHowItWorks.vue';
 import { CAPTURES } from '@/components/marketing/captures';
 import ColorBand from '@/components/marketing/ColorBand.vue';
 import MarketingShell from '@/components/marketing/MarketingShell.vue';
 import PageHero from '@/components/marketing/PageHero.vue';
-import ScreenFrame from '@/components/marketing/ScreenFrame.vue';
-import TileArt from '@/components/marketing/TileArt.vue';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -53,68 +49,53 @@ defineProps<{
 
 const areas = [
     {
-        icon: Scale,
-        title: 'Avaliação de alunos',
-        body: 'Os seus critérios, pesos e escala. Média ponderada, proposta na escala, e o professor a decidir.',
-        href: '/funcionalidades/avaliacao',
-        tone: 'bg-blue-100 text-blue-700',
-        art: null,
-    },
-    {
-        icon: Users,
-        title: 'Turmas e alunos',
-        body: 'Importe a pauta da escola com nomes, números e fotografias. Um ano letivo de cada vez.',
-        href: '/funcionalidades/turmas',
-        tone: 'bg-amber-100 text-amber-700',
-        art: 'roster',
-    },
-    {
-        icon: BarChart3,
-        title: 'Acompanhamento pedagógico',
-        body: 'Quadro síntese, evolução por aluno, estratégias e registos — fora do cálculo.',
-        href: '/funcionalidades/acompanhamento',
-        tone: 'bg-emerald-100 text-emerald-700',
-        art: 'trend',
-    },
-    {
         icon: CalendarDays,
-        title: 'Aulas, sumários e horário',
-        body: 'Horário, aulas com sumário, sequências reutilizáveis e a agenda do ano letivo.',
-        href: '/funcionalidades/aulas-e-sumarios',
-        tone: 'bg-blue-100 text-blue-700',
-        art: 'timetable',
+        title: 'Planeamento e organização',
+        body: 'O ano letivo, as turmas, o horário e as aulas com sumário, preparados a partir dos documentos que a escola já emite.',
+        links: [
+            {
+                label: 'Aulas, sumários e horário',
+                href: '/funcionalidades/aulas-e-sumarios',
+            },
+            { label: 'Turmas e alunos', href: '/funcionalidades/turmas' },
+            {
+                label: 'Importar e exportar',
+                href: '/funcionalidades/importar-e-exportar',
+            },
+        ],
     },
     {
-        icon: FileText,
-        title: 'Relatórios e pautas',
-        body: 'Relatórios que partem do que já registou. Pautas e quadro síntese exportáveis.',
-        href: '/funcionalidades/relatorios',
-        tone: 'bg-amber-100 text-amber-700',
-        art: 'report',
+        icon: Scale,
+        title: 'Avaliação das aprendizagens',
+        body: 'Critérios, ponderações e escala definidos pela escola. O cálculo é transparente e a classificação é sempre decidida pelo professor.',
+        links: [
+            { label: 'Avaliação', href: '/funcionalidades/avaliacao' },
+            {
+                label: 'Relatórios e pautas',
+                href: '/funcionalidades/relatorios',
+            },
+        ],
     },
     {
-        icon: Users,
-        title: 'Educação Especial e Inclusão',
-        body: 'Acompanhamento com ou sem turma, medidas, objetivos, apoios e trabalho em equipa.',
-        href: '/funcionalidades/educacao-especial-e-inclusao',
-        tone: 'bg-emerald-100 text-emerald-700',
-        art: null,
+        icon: HeartHandshake,
+        title: 'Acompanhamento e inclusão',
+        body: 'A evolução de cada aluno, as estratégias e medidas adotadas e o acompanhamento em Educação Especial e Inclusão.',
+        links: [
+            {
+                label: 'Acompanhamento',
+                href: '/funcionalidades/acompanhamento',
+            },
+            {
+                label: 'Educação Especial e Inclusão',
+                href: '/funcionalidades/educacao-especial-e-inclusao',
+            },
+        ],
     },
     {
-        icon: Users,
-        title: 'Colaboração',
-        body: 'Pedidos entre colegas, partilha de configurações e continuidade nas substituições.',
-        href: '/funcionalidades/colaboracao',
-        tone: 'bg-blue-100 text-blue-700',
-        art: null,
-    },
-    {
-        icon: Database,
-        title: 'Importar e exportar',
-        body: 'Intuitivo, INOVAR, listas de turma e uma cópia completa dos seus dados.',
-        href: '/funcionalidades/importar-e-exportar',
-        tone: 'bg-amber-100 text-amber-700',
-        art: null,
+        icon: UsersRound,
+        title: 'Colaboração entre professores',
+        body: 'Pedidos entre colegas, partilha de configurações e continuidade do trabalho quando há substituição.',
+        links: [{ label: 'Colaboração', href: '/funcionalidades/colaboracao' }],
     },
 ] as const;
 
@@ -139,17 +120,14 @@ const measures = [
 const guides = [
     {
         title: 'Como calcular uma classificação com critérios e ponderações',
-        body: 'A classificação de um período parte de duas decisões da escola: que domínios se avaliam e quanto pesa cada um.',
         href: '/recursos/calcular-classificacao-com-ponderacoes',
     },
     {
         title: 'Avaliação em falta não é zero',
-        body: 'Uma célula vazia numa grelha pode querer dizer muitas coisas: o teste ainda não foi corrigido, o aluno faltou com justificação, entrou na turma depois, ou aquele critério não se lhe aplica.',
         href: '/recursos/avaliacao-em-falta-nao-e-zero',
     },
     {
         title: 'Grelha de avaliação por domínios: como montar',
-        body: 'Uma boa grelha poupa horas no fim do período e evita discussões difíceis com alunos e famílias.',
         href: '/recursos/grelha-de-avaliacao-por-dominios',
     },
 ] as const;
@@ -189,83 +167,62 @@ const guides = [
         </PageHero>
 
         <ColorBand
-            tone="blue"
-            eyebrow="O produto"
-            title="Uma grelha que sabe o que aconteceu — e nunca inventa um zero."
-            lead="Média ponderada por domínio, proposta na escala da escola e o nível que o professor atribui. Vazio não é zero, «não aplicável» sai do denominador, quem chega tarde não é penalizado."
+            id="visao-integrada"
+            eyebrow="O Lapispro"
+            title="Uma visão integrada do trabalho pedagógico"
+            lead="Do planeamento à avaliação, do acompanhamento dos alunos ao trabalho com os colegas: a informação é registada uma vez e serve todas as áreas."
         >
-            <ScreenFrame v-bind="CAPTURES.grelha" eager />
-        </ColorBand>
-
-        <ColorBand
-            id="funcionalidades"
-            eyebrow="Funcionalidades"
-            title="Um ano letivo de ponta a ponta."
-            lead="Avaliar, acompanhar, planear e documentar — pela ordem em que o trabalho do professor acontece. Cada área tem a sua página."
-        >
-            <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                <Link
-                    v-for="(area, index) in areas"
-                    :key="area.href"
-                    :href="area.href"
-                    class="group relative overflow-hidden rounded-3xl bg-white p-6 card-soft transition-[box-shadow,transform] duration-300 hover:card-soft-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-safe:hover:-translate-y-1 sm:p-7"
-                    :class="
-                        index === 0
-                            ? 'sm:col-span-2 lg:min-h-[19rem]'
-                            : undefined
-                    "
+            <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <div
+                    v-for="area in areas"
+                    :key="area.title"
+                    class="flex flex-col rounded-2xl border border-slate-200 bg-white p-5"
                 >
-                    <!-- The bento's big tile: the first area shows the product. -->
-                    <img
-                        v-if="index === 0"
-                        :src="CAPTURES.perfil.src"
-                        alt=""
-                        :width="CAPTURES.perfil.width"
-                        :height="CAPTURES.perfil.height"
-                        loading="lazy"
-                        decoding="async"
-                        class="pointer-events-none absolute top-8 -right-6 hidden h-[calc(100%-2rem)] w-[52%] rounded-tl-2xl object-cover object-left-top shadow-[0_20px_50px_-20px_rgba(15,23,42,0.4)] ring-1 ring-black/10 transition-transform duration-500 group-hover:-translate-y-1 lg:block"
-                    />
-                    <span
+                    <component
+                        :is="area.icon"
                         aria-hidden="true"
-                        class="flex size-12 items-center justify-center rounded-2xl clay-disc"
-                        :class="area.tone"
-                    >
-                        <component :is="area.icon" class="size-5" />
-                    </span>
-                    <h3
-                        class="mt-5 text-lg font-semibold tracking-tight"
-                        :class="index === 0 ? 'lg:text-2xl' : undefined"
-                    >
+                        class="size-5 text-blue-700"
+                    />
+                    <h3 class="mt-3 font-semibold tracking-tight">
                         {{ area.title }}
                     </h3>
                     <p
-                        class="mt-2 text-sm leading-relaxed text-muted-foreground"
-                        :class="
-                            index === 0
-                                ? 'lg:max-w-[42%] lg:text-base'
-                                : undefined
-                        "
+                        class="mt-1.5 flex-1 text-sm leading-relaxed text-muted-foreground"
                     >
                         {{ area.body }}
                     </p>
-                    <TileArt v-if="area.art" :kind="area.art" />
-                    <span
-                        class="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-blue-700"
-                    >
-                        Saber mais
-                        <ArrowRight
-                            aria-hidden="true"
-                            class="size-4 transition-transform duration-300 group-hover:translate-x-0.5"
-                        />
-                    </span>
-                </Link>
+                    <ul class="mt-4 space-y-1.5 border-t border-slate-100 pt-3">
+                        <li v-for="link in area.links" :key="link.href">
+                            <Link
+                                :href="link.href"
+                                class="group inline-flex items-center gap-1.5 text-sm font-medium text-blue-700 hover:text-blue-800 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            >
+                                {{ link.label }}
+                                <ArrowRight
+                                    aria-hidden="true"
+                                    class="size-3.5 transition-transform duration-300 group-hover:translate-x-0.5"
+                                />
+                            </Link>
+                        </li>
+                    </ul>
+                </div>
             </div>
+            <Link
+                href="/funcionalidades"
+                class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-blue-700 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            >
+                Ver todas as funcionalidades
+                <ArrowRight class="size-4" aria-hidden="true" />
+            </Link>
         </ColorBand>
 
-        <LandingHowItWorks />
-
         <LandingAi />
+
+        <ColorBand
+            eyebrow="Configuração"
+            title="Adapta-se à organização da sua escola"
+            lead="Escalas, menções, domínios e ponderações próprios, períodos ou semestres, o calendário e o horário da escola. Pensado a partir da escola portuguesa, com ligação ao Inovar e ao Intuitivo, e configurável para outras formas de organização."
+        />
 
         <ColorBand
             tone="emerald"
@@ -306,22 +263,8 @@ const guides = [
             </Link>
         </ColorBand>
 
-        <ColorBand
-            eyebrow="Adapta-se à sua escola"
-            title="Adapta-se à organização da sua escola"
-            lead="Escalas de 1 a 5, de 0 a 20 ou as que a escola definir, menções, domínios e ponderações próprios, períodos ou semestres e o calendário do ano. O Lapispro foi pensado a partir da escola portuguesa — com ligação ao Inovar e ao Intuitivo — e configura-se para outras formas de organizar a avaliação."
-        >
-            <Link
-                href="/funcionalidades"
-                class="inline-flex items-center gap-2 text-sm font-medium text-blue-700 underline underline-offset-4"
-            >
-                Ver todas as funcionalidades
-                <ArrowRight class="size-4" aria-hidden="true" />
-            </Link>
-        </ColorBand>
-
-        <section class="px-4 py-14 sm:px-6 sm:py-20">
-            <div class="mx-auto w-full max-w-6xl">
+        <section class="py-14 sm:py-20">
+            <div class="mx-auto w-full max-w-6xl px-6 sm:px-8">
                 <div class="max-w-3xl">
                     <p
                         class="text-xs font-semibold tracking-[0.14em] text-blue-700 uppercase"
@@ -334,23 +277,22 @@ const guides = [
                         Recursos para professores
                     </h2>
                 </div>
-                <div class="mt-8 grid gap-4 md:grid-cols-3">
-                    <Link
-                        v-for="guide in guides"
-                        :key="guide.href"
-                        :href="guide.href"
-                        class="group rounded-2xl border border-slate-200 bg-white p-6 card-soft transition-transform focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-safe:hover:-translate-y-1"
-                    >
-                        <h3 class="font-semibold tracking-tight">
-                            {{ guide.title }}
-                        </h3>
-                        <p
-                            class="mt-2 text-sm leading-relaxed text-muted-foreground"
+                <ul
+                    class="mt-6 divide-y divide-slate-200 border-y border-slate-200"
+                >
+                    <li v-for="guide in guides" :key="guide.href">
+                        <Link
+                            :href="guide.href"
+                            class="group flex items-center justify-between gap-4 py-3.5 text-[15px] font-medium text-slate-800 hover:text-blue-700 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         >
-                            {{ guide.body }}
-                        </p>
-                    </Link>
-                </div>
+                            {{ guide.title }}
+                            <ArrowRight
+                                aria-hidden="true"
+                                class="size-4 shrink-0 text-blue-700 transition-transform duration-300 group-hover:translate-x-0.5"
+                            />
+                        </Link>
+                    </li>
+                </ul>
                 <Link
                     href="/recursos"
                     class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-blue-700 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"

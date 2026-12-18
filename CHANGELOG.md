@@ -54,6 +54,24 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
   lido na mesma consulta das turmas (subconsulta, sem consulta por turma). `PedagogicalAttention` acrescenta quatro
   consultas por pedido (duas de pedidos à espera, duas de prazos) e mais quatro com a colaboração entre contas ligada.
   Painel com 8 turmas: 59 consultas (64 com a colaboração entre contas).
+## [0.304.0] — 2026-12-18
+
+> **E22 — Visão integrada na página inicial.** A secção a seguir à entrada passa a apresentar o Lapispro inteiro, e não só a grelha de avaliação.
+
+### Alterado
+- Página inicial: a secção «O produto» (grelha e regras de cálculo), o índice de oito áreas e «Como funciona» dão lugar a
+  «Uma visão integrada do trabalho pedagógico», com quatro áreas (Planeamento e organização, Avaliação das aprendizagens,
+  Acompanhamento e inclusão, Colaboração entre professores), cada uma com uma frase e ligações para as páginas de
+  funcionalidades.
+- Página inicial: a IA é apresentada como apoio transversal ao professor, sem as regras de cálculo que tinha por baixo. A
+  secção de configuração fica mais curta e os guias passam a uma lista compacta.
+- /funcionalidades/avaliacao: as regras do cálculo têm agora uma formulação objetiva. Indicam os oito estados de um
+  resultado, o que fica fora do denominador, que as faltas seguem a regra do perfil de avaliação e que um resultado em
+  revisão impede a publicação.
+- Mapa do sítio: data de atualização de `/` e de `/funcionalidades/avaliacao`.
+
+### Removido
+- Componente `LandingHowItWorks`, que deixou de ser usado.
 
 ## [0.303.0] — 2026-12-18
 
