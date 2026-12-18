@@ -15,10 +15,13 @@ use App\Models\User;
 use App\Services\Assessment\BuildResultsProgression;
 use App\Services\Assessment\ClassCohort;
 use App\Services\Assessment\ConfirmClassification;
+use App\Services\Assessment\CurrentPeriod;
 use App\Services\Assessment\DecisionScaleReader;
 use App\Services\Assessment\ExternalCommunicationNotice;
+use App\Services\Assessment\FormalProposalBasis;
 use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
 use App\Services\Assessment\OpenClassification;
+use App\Services\Assessment\ProposalFreshness;
 use App\Services\Assessment\ProposeClassifications;
 use App\Services\Assessment\PublishClassifications;
 use App\Services\Assessment\RectifyClassification;
@@ -52,6 +55,7 @@ class ClassificationController extends Controller
         protected OpenClassification $opener,
         protected DecisionScaleReader $decisionScales,
         protected ConsolidateAssessmentMoment $moments,
+        protected FormalProposalBasis $basis,
     ) {}
 
     public function show(Request $request, SchoolClass $class, ?string $period = null): Response
@@ -65,7 +69,7 @@ class ClassificationController extends Controller
 
         $selected = $period !== null
             ? $periods->firstWhere('ulid', $period)
-            : $periods->first();
+            : CurrentPeriod::among($periods);
 
         // ClassCohort::for() — o resolver único de «que alunos entram na
         // análise desta disciplina» (ver o seu docblock). AttendingOnly: a
@@ -110,6 +114,24 @@ class ClassificationController extends Controller
         // itself. Shared with Resultados, which offers the same decision (§3).
         $decision = DecisionScale::for($scale);
 
+        // A unidade que fecha o ano (e há mais do que uma): a proposta nasce da
+        // avaliação contínua do ano, e a página di-lo. Só no âmbito de período —
+        // o acumulado já é uma leitura do ano inteiro.
+        $isFinalUnit = $selected !== null
+            && $scope === ClassificationScope::Period
+            && $periods->count() > 1
+            && $this->basis->isFinalUnit($class, $selected);
+
+        // O QUE A PROPOSTA DE HOJE DARIA, para dizer se a guardada ainda
+        // corresponde — pela mesma fonte e a mesma regra da Pauta.
+        $currentProposals = [];
+
+        if ($selected !== null && $live->isNotEmpty()) {
+            foreach ($this->basis->forScope($class, $selected, $scope) as $row) {
+                $currentProposals[$row['enrollment']->getKey()] = $row['outcome']->proposedValue;
+            }
+        }
+
         // Rights for every row, worked out once (see RectificationPayload).
         $rectification = $selected === null ? [] : RectificationPayload::for($this->user(), $class, $selected, $scope, $live);
 
@@ -128,6 +150,7 @@ class ClassificationController extends Controller
                 'max_value' => $scale === null ? null : (string) $scale->max_value,
             ],
             'scope' => $scope->value,
+            'isFinalUnit' => $isFinalUnit,
             // O que publicar faz ao momento final desta unidade (calculado
             // aqui): `consolidated`, `automatic` ou `optional`.
             // Um observador publica (outra permissão), mas não consolida: para
@@ -141,7 +164,7 @@ class ClassificationController extends Controller
                 'label' => $academicPeriod->label,
                 'selected' => $selected !== null && $academicPeriod->id === $selected->id,
             ]),
-            'rows' => $enrollments->map(function ($enrollment) use ($live, $scale, $roundingMode, $roundingScale, $alongside, $scope, $rectification) {
+            'rows' => $enrollments->map(function ($enrollment) use ($live, $scale, $roundingMode, $roundingScale, $alongside, $scope, $rectification, $currentProposals) {
                 /** @var Classification|null $classification */
                 $classification = $live->get($enrollment->id);
                 $beside = $alongside[$enrollment->id] ?? null;
@@ -173,6 +196,10 @@ class ClassificationController extends Controller
                             $roundingScale,
                         )->toPayload(),
                         'proposed_scale_level_id' => $classification->proposed_scale_level_id,
+                        // A proposta guardada já não corresponde aos dados de hoje
+                        // (a mesma regra que recusa «Usar proposta»).
+                        'proposal_is_stale' => $classification->status === ClassificationStatus::Proposed
+                            && ProposalFreshness::isStale($classification->proposed_value, $currentProposals[$enrollment->id] ?? null),
                         // The decision, on the scale. Null while it is still only
                         // a proposal — and never filled in from one (§6).
                         'decision' => $this->decisionPayload($classification, $scale),

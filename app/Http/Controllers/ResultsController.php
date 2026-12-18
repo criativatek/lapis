@@ -7,6 +7,7 @@ use App\Domain\Assessment\ScaleProposal;
 use App\Models\AcademicPeriod;
 use App\Models\Classification;
 use App\Models\ClassificationScope;
+use App\Models\ClassificationStatus;
 use App\Models\Domain;
 use App\Models\RectificationReason;
 use App\Models\Scale;
@@ -20,7 +21,9 @@ use App\Services\Assessment\BuildClassSynopsis;
 use App\Services\Assessment\BuildResultsProgression;
 use App\Services\Assessment\ClassResultsCalculator;
 use App\Services\Assessment\CoverageExplanation;
+use App\Services\Assessment\CurrentPeriod;
 use App\Services\Assessment\FormalProposalBasis;
+use App\Services\Assessment\ProposalFreshness;
 use App\Services\Assessment\ScaleProposalResolver;
 use App\Services\Classes\ClassPickerList;
 use App\Services\Documents\DocumentIdentity;
@@ -257,7 +260,7 @@ class ResultsController extends Controller
 
         $selected = $period !== null
             ? $periods->firstWhere('ulid', $period)
-            : $periods->first();
+            : CurrentPeriod::among($periods);
 
         $results = $selected !== null
             ? $this->calculator->forPeriod($class, $selected)
@@ -309,9 +312,27 @@ class ResultsController extends Controller
         // «Acumulada» for convenience (§4).
         $isFirstPeriod = $selected !== null && $periods->first()?->id === $selected->id;
 
+        // A unidade que fecha o ano, e só quando há mais do que uma: com uma
+        // unidade única a proposta nasce dela própria e não há nada a distinguir.
+        $isFinalUnit = $selected !== null
+            && $periods->count() > 1
+            && $this->basis->isFinalUnit($class, $selected);
+
+        // A proposta GUARDADA de cada aluno, para saber se ainda corresponde aos
+        // dados de hoje — a mesma regra e a mesma fonte da Pauta
+        // (`ProposalFreshness`). Só uma linha ainda por decidir pode ser
+        // confirmada, por isso só nela o aviso faz sentido.
+        $storedProposals = $selected === null ? collect() : Classification::query()
+            ->where('academic_period_id', $selected->id)
+            ->where('scope', ClassificationScope::Period)
+            ->where('status', ClassificationStatus::Proposed)
+            ->whereIn('enrollment_id', collect($results)->map(fn (array $row) => $row['enrollment']->getKey())->all())
+            ->pluck('proposed_value', 'enrollment_id');
+
         return [
             'weightedAverageLabel' => 'Média Ponderada',
             'isFirstPeriod' => $isFirstPeriod,
+            'isFinalUnit' => $isFinalUnit,
             // The profile's own bands, for the canonical colour resolver. The
             // screen never decides what colour a level is (§7).
             'scaleBands' => $scale === null ? [] : $scale->levels
@@ -358,6 +379,12 @@ class ResultsController extends Controller
                     $scale,
                     $roundingMode,
                     $roundingScale,
+                ),
+                // A proposta guardada já não corresponde aos dados de hoje:
+                // «Usar proposta» seria recusada, e a grelha di-lo antes.
+                'proposal_is_stale' => ProposalFreshness::isStale(
+                    $storedProposals->get($row['enrollment']->getKey()),
+                    $basis[$row['enrollment']->getKey()]->proposedValue,
                 ),
                 'has_value' => $row['outcome']->hasValue(),
                 'coverage_warning' => $row['outcome']->coverageWarning,

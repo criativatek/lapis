@@ -82,12 +82,19 @@ final class SynopticReading
      * por domínio: vive em `classification`, com o seu estado, o seu rasto e a
      * sua publicação. A semântica canónica não muda aqui — apenas se lê (§17).
      *
+     * NA UNIDADE QUE FECHA O ANO (`$ownResultOnly`), a coluna do semestre mostra
+     * a apreciação DO SEMESTRE: a banda do resultado dele. A decisão e a proposta
+     * guardadas nessa unidade são a classificação FINAL do ano — nascem da
+     * avaliação contínua — e vivem na leitura anual do Quadro, onde vêm
+     * identificadas. Pô-las nas duas colunas fazia o mesmo juízo do ano passar
+     * por apreciação do semestre ao lado do resultado dele, e não o é.
+     *
      * @param  array<string, mixed>  $student
      * @return array<string, mixed>
      */
-    public static function overallAppreciation(array $student, ?Scale $scale): array
+    public static function overallAppreciation(array $student, ?Scale $scale, bool $ownResultOnly = false): array
     {
-        $classification = $student['classification'] ?? null;
+        $classification = $ownResultOnly ? null : ($student['classification'] ?? null);
 
         if (is_array($classification)
             && (($classification['final_scale_level_code'] ?? null) !== null

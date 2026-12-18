@@ -172,12 +172,12 @@ class ClassEvolutionComposer implements SectionComposer
         $regressed = (int) ($continuous['regressed'] ?? 0);
 
         // NO PARENTHETICAL DASHES (§1). The previous shape explained the method
-        // inside the sentence it was making — «Na leitura contínua — comparando
+        // inside the sentence it was making — «No desempenho acumulado — comparando
         // o resultado que respondia por cada aluno em cada momento — …» — which
         // is a footnote wearing a sentence's clothes. The reading is named once
         // and the sentence gets on with what it has to say.
         return Phrase::sentence(
-            'Na avaliação contínua, que considera o percurso acumulado de cada aluno até ao momento,',
+            'No desempenho acumulado, que considera os elementos de avaliação de cada aluno até ao momento,',
             Phrase::items([
                 Phrase::studentsDid($progressed, 'progrediu', 'progrediram'),
                 Phrase::studentsDid($stable, 'manteve-se', 'mantiveram-se'),

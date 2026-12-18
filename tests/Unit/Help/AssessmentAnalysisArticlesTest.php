@@ -156,7 +156,7 @@ class AssessmentAnalysisArticlesTest extends TestCase
         $this->assertStringContainsString('«Ao longo do ano»', $text);
         $this->assertStringContainsString('depois de «Em que domínios»', $text);
         $this->assertStringContainsString('resultado do próprio período', $text);
-        $this->assertStringContainsString('leitura contínua', $text);
+        $this->assertStringContainsString('Desempenho acumulado', $text);
         $this->assertStringContainsString('não se repete', $text);
     }
 

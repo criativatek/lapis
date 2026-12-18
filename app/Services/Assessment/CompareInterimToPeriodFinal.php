@@ -135,7 +135,7 @@ class CompareInterimToPeriodFinal
 
         return [
             'kind' => $kind,
-            'label' => $continuous ? 'Avaliação contínua' : 'Desempenho no período',
+            'label' => $continuous ? 'Desempenho acumulado' : 'Desempenho no período',
             'caption' => $continuous
                 ? 'Resultado acumulado num momento e no outro'
                 : 'Só os elementos realizados neste período',
