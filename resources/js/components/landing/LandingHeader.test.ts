@@ -135,6 +135,28 @@ describe('LandingHeader — guest', () => {
         expect(
             wrapper.find('[data-test="landing-header-dashboard"]').exists(),
         ).toBe(false);
+        expect(
+            wrapper.get('[data-test="landing-header-login"]').classes(),
+        ).toContain('bg-blue-600');
+        expect(wrapper.find(`a[href="${register().url}"]`).classes()).toContain(
+            'hidden',
+        );
+    });
+
+    it('puts the primary login before the outlined registration in the mobile menu', async () => {
+        const wrapper = mountHeader(false);
+
+        await openMenu(wrapper);
+
+        const entrar = inMenu('[data-test="landing-mobile-login"]')!;
+        const criar = inMenu('[data-test="landing-mobile-register"]')!;
+
+        expect(entrar.classList).not.toContain('border');
+        expect(criar.classList).toContain('border');
+        expect(
+            entrar.compareDocumentPosition(criar) &
+                Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
     });
 });
 

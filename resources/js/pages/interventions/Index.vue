@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { ChevronRight, HeartHandshake, Plus } from '@lucide/vue';
+import { BookOpenText, ChevronRight, HeartHandshake, Plus } from '@lucide/vue';
 import { computed } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
@@ -20,6 +20,19 @@ const canCreateClass = computed(() => usePage().props.modules.includes('classes'
 
     <div class="mx-auto w-full max-w-3xl space-y-6 p-4">
         <Heading title="Estratégias e Medidas" description="Estratégias, medidas de apoio e acompanhamento pedagógico, por turma." />
+
+        <!-- Acesso rápido à consulta do referencial (o mesmo de EE/Inclusão): está em todos os planos e não depende de nenhum aluno. -->
+        <Link
+            href="/medidas-e-adaptacoes"
+            class="flex min-h-11 items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3 hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            data-testid="interventions-measures-reference"
+        >
+            <BookOpenText class="size-5 shrink-0 text-primary" aria-hidden="true" />
+            <span class="min-w-0">
+                <span class="block text-sm font-semibold">Consultar medidas e adaptações</span>
+                <span class="block text-xs text-muted-foreground">Ler o que o referencial prevê, sem escolher aluno. Nada fica registado.</span>
+            </span>
+        </Link>
 
         <EmptyState v-if="classes.length === 0" title="Ainda não tem turmas." :icon="HeartHandshake">
             <template v-if="canCreateClass" #action>

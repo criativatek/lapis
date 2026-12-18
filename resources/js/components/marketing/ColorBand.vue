@@ -67,9 +67,16 @@ const LEAD: Record<Tone, string> = {
             >
                 <p
                     v-if="eyebrow"
-                    class="text-[12px] font-semibold tracking-[0.12em] uppercase"
-                    :class="EYEBROW[tone]"
+                    class="flex items-center gap-2.5 text-[12px] font-semibold tracking-[0.12em] uppercase"
+                    :class="[
+                        EYEBROW[tone],
+                        centered ? 'justify-center' : undefined,
+                    ]"
                 >
+                    <span
+                        aria-hidden="true"
+                        class="h-[3px] w-6 rounded-full bg-brand-yellow"
+                    />
                     {{ eyebrow }}
                 </p>
                 <h2

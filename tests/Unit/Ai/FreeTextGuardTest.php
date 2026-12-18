@@ -32,11 +32,49 @@ class FreeTextGuardTest extends TestCase
     }
 
     #[Test]
-    public function a_common_name_is_matched_whole_word_and_with_its_capital(): void
+    public function a_common_name_is_matched_whole_word_and_not_inside_another_word(): void
     {
-        $text = $this->guard()->forOneWayRequest('A rosa e a anabela; Anabelas; o saber.', Pseudonyms::none());
+        $text = $this->guard()->forOneWayRequest('A rosa e a explicação clara; Anabelas; o saber; tome nota.', Pseudonyms::none());
 
-        $this->assertSame('A rosa e a anabela; Anabelas; o saber.', $text);
+        // «rosa», «clara» and «tome» are ordinary words that look like names.
+        $this->assertSame('A rosa e a explicação clara; Anabelas; o saber; tome nota.', $text);
+    }
+
+    #[Test]
+    public function a_name_written_in_lower_case_is_still_a_name(): void
+    {
+        $text = $this->guard()->forOneWayRequest('Hoje a ana falou com o rui e a inês sobre a leitura.', Pseudonyms::none());
+
+        $this->assertSame('Hoje a [nome removido] falou com o [nome removido] e a [nome removido] sobre a leitura.', $text);
+    }
+
+    #[Test]
+    public function a_surname_alone_is_a_name(): void
+    {
+        $text = $this->guard()->forOneWayRequest('Falei com o Almeida e com a professora Teixeira sobre o Ferreira.', Pseudonyms::none());
+
+        $this->assertSame('Falei com o [nome removido] e com a professora [nome removido] sobre o [nome removido].', $text);
+        $this->assertContains('Almeida', $this->guard()->forRewrite('Falei com o Almeida.'));
+    }
+
+    #[Test]
+    public function an_unknown_capitalised_word_in_the_middle_of_a_sentence_is_taken_out_where_nothing_comes_back(): void
+    {
+        $text = $this->guard()->forOneWayRequest('Como exporto a Pauta de Matemática em Março? O Brandão pediu. PDF e Excel também.', Pseudonyms::none());
+
+        // School and product vocabulary, acronyms and sentence openers stay; a stranger goes.
+        $this->assertSame('Como exporto a Pauta de Matemática em Março? O [nome removido] pediu. PDF e Excel também.', $text);
+    }
+
+    #[Test]
+    public function a_label_is_cleaned_without_taking_out_its_capitals_and_is_dropped_when_it_names_a_special_category(): void
+    {
+        $guard = $this->guard();
+
+        $this->assertSame('Comunicação Oral', $guard->cleanLabel('Comunicação Oral', Pseudonyms::none()));
+        $this->assertSame('Leitura da [nome removido]', $guard->cleanLabel('Leitura da Carla', Pseudonyms::none()));
+        $this->assertNull($guard->cleanLabel('Dificuldades por dislexia', Pseudonyms::none()));
+        $this->assertNull($guard->cleanLabel('Apoio psicopedagógico', Pseudonyms::none()));
     }
 
     #[Test]
@@ -96,6 +134,17 @@ class FreeTextGuardTest extends TestCase
             'cancer stem' => ['Doença: cancros raros.'],
             'orphan' => ['É órfão de mãe.'],
             'orphan feminine' => ['Ficou órfã.'],
+            'withheld designation' => ['Apoio psicopedagógico e tutoria foram aplicados.'],
+            'withheld designation in lower case' => ['teve tempo suplementar na prova'],
+            'additional measure' => ['Está abrangido por medidas adicionais.'],
+            'curricular adaptation' => ['Tem adaptações curriculares significativas.'],
+            'described without a diagnosis word' => ['Sofre de problemas emocionais há anos.'],
+            'followed by someone' => ['A aluna está a ser seguida desde Janeiro.'],
+            'flagged' => ['O aluno foi sinalizado pela escola anterior.'],
+            'family situation' => ['O pai está preso e a mãe passa fome.'],
+            'living with a relative' => ['Vive com a avó desde setembro.'],
+            'hearing' => ['Usa aparelho auditivo na sala.'],
+            'wheelchair' => ['Desloca-se em cadeira de rodas.'],
         ];
     }
 
@@ -132,11 +181,42 @@ class FreeTextGuardTest extends TestCase
             'Houve uma agressão verbal e um caso de bullying no recreio.',
             'Utiliza um vocabulário pobre e o absoluto valor do resultado.',
             'O álcool etílico foi usado na aula de Química.',
-            'Apoio psicopedagógico e tutoria foram aplicados.',
+            'Apoio individualizado e tutoria foram aplicados; a cadeia alimentar foi revista.',
+            'O seguimento da aula foi bom e o abandono do tema foi decidido pelo grupo.',
             'Perturbou a aula e deu o seu juízo de valor.',
             'A tutelar de turma e o acolhedor espaço da sala.',
         ] as $sentence) {
             $this->assertNull($guard->firstSensitiveTerm($sentence), $sentence);
+        }
+    }
+
+    #[Test]
+    public function a_conceptual_reference_to_support_or_inclusive_education_is_not_refused(): void
+    {
+        $guard = $this->guard();
+
+        foreach ([
+            'Foram adotadas medidas de suporte à aprendizagem.',
+            'A escola promove a educação inclusiva e a diferenciação pedagógica.',
+            'Os apoios de suporte à aprendizagem e à inclusão estão previstos para toda a turma.',
+            'As medidas de suporte à aprendizagem são universais e dirigidas a todos os alunos.',
+        ] as $sentence) {
+            $this->assertNull($guard->firstSensitiveTerm($sentence), $sentence);
+        }
+    }
+
+    #[Test]
+    public function the_same_concept_tied_to_a_student_s_specific_measure_is_still_refused(): void
+    {
+        $guard = $this->guard();
+
+        foreach ([
+            'O aluno tem medidas seletivas e medidas adicionais de suporte à aprendizagem.',
+            'Beneficia de adaptação curricular significativa e de apoio psicopedagógico.',
+            'Tem programa educativo individual e relatório técnico-pedagógico.',
+            'Tem dislexia e usufrui de medidas de suporte à aprendizagem.',
+        ] as $sentence) {
+            $this->assertNotNull($guard->firstSensitiveTerm($sentence), $sentence);
         }
     }
 }

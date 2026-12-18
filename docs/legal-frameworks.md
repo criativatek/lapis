@@ -197,9 +197,10 @@ acaba subtilmente diferente em dois sítios.
 **Ambos os limites são inclusivos.**
 
 - `validFrom` — um diploma que entra em vigor numa data está em vigor **nessa**
-  data. O DL 54/2018 foi publicado a 6 de julho de 2018 e entrou em vigor no dia
-  seguinte: `validFrom` é 2018-07-07, e uma intervenção datada de 2018-07-07 é
-  coberta por ele.
+  data. O DL 54/2018 foi publicado a 6 de julho de 2018 e, sem data própria,
+  entrou em vigor no quinto dia seguinte (Lei n.º 74/98), como regista o Diário da
+  República: `validFrom` é 2018-07-11, e uma intervenção datada de 2018-07-11 é
+  coberta por ele. (Até à 0.299.0 dizia 2018-07-07.)
 - `validUntil` — nomeia o **último dia** de vigência, não o primeiro dia de
   não-vigência. Um limite exclusivo lê-se como uma data em que a lei ao mesmo
   tempo se aplica e não se aplica, consoante a quem se pergunte, e o erro de um
@@ -214,7 +215,7 @@ Um limite ausente é um limite ausente: `null` significa sem limite desse lado,
 nunca «ainda não em vigor». A comparação é por **dia de calendário**, nunca por
 instante.
 
-Consequência a conhecer: uma intervenção datada antes de 2018-07-07 resolve
+Consequência a conhecer: uma intervenção datada antes de 2018-07-11 resolve
 para **nenhum** framework. É a resposta honesta — o regime não existia — e o
 registo continua editável, porque a validação não rejeita uma medida que a lei
 aplicável não consegue posicionar (guarda apenas o nível submetido).
@@ -238,7 +239,7 @@ estado normal enquanto uma revisão se prepara. O filtro de estado corre antes.
 
 | Versão | `code()` | Vigência | Estado | Classe |
 |---|---|---|---|---|
-| Redação até 2026 (DL 54/2018, com a Lei n.º 116/2019 e o DL n.º 62/2023) | `pt-inclusive-education-2018` | 2018-07-07 a **2026-12-31** | `Active` até 2026-12-31, `Historical` depois (aplicável nos dois casos) | `PortugalInclusiveEducationFramework` |
+| Redação até 2026 (DL 54/2018, com a Lei n.º 116/2019 e o DL n.º 62/2023) | `pt-inclusive-education-2018` | 2018-07-11 a **2026-12-31** | `Active` até 2026-12-31, `Historical` depois (aplicável nos dois casos) | `PortugalInclusiveEducationFramework` |
 | Redação de 2027 (DL n.º 208/2026) | `pt-inclusive-education-2027` | **2027-01-01** em diante | `Active` | `PortugalInclusiveEducationFramework2027` |
 
 A de 2027 está `Active` e não `Future` de propósito: o diploma está publicado e em
@@ -471,6 +472,30 @@ O restauro copia códigos, níveis e estampas tal como estão; uma linha com um 
 medida ou código de adaptação que esta versão não conhece fica **inválida e reportada** («Medida
 de suporte ou adaptação com um código que esta versão do Lapispro não conhece»), nunca
 gravada em silêncio. Ver `docs/backup-schema.md`.
+
+## Segunda conferência e ligações oficiais (2026-12-17, 0.299.0)
+
+Para a consulta «Consultar medidas e adaptações» (`/medidas-e-adaptacoes`), o catálogo das duas redações voltou a
+ser conferido com o *Diário da República* (texto original, Lei n.º 116/2019 com a Declaração de Retificação
+n.º 47/2019, DL n.º 62/2023, DL n.º 208/2026 e o texto consolidado). Artigos, números, alíneas, designações e títulos
+dos grupos conferem; nada falta nem sobra. Correções:
+
+- **Entrada em vigor do DL 54/2018: 2018-07-11** (era 2018-07-07). O diploma não fixa data (o artigo 41.º só trata
+  da produção de efeitos, a partir do ano escolar 2018-2019); vale o quinto dia após a publicação (Lei n.º 74/98),
+  e é essa a data que o *Diário da República* regista.
+- Três descrições (paráfrases, não texto legal) aproximadas à lei: percursos curriculares diferenciados (art. 9.º,
+  n.º 2, a)), apoio psicopedagógico (art. 9.º, n.º 2, c)) e percursos curriculares diferenciados como medida
+  adicional (redação de 2027, art. 10.º, n.º 4, f), cf. n.º 5).
+
+Limite conhecido e aceite: o catálogo anterior a 2027 usa a numeração do artigo 28.º da Lei n.º 116/2019 e a redação
+do n.º 6, c) do DL 62/2023 para toda a vigência desde 2018; só um registo datado antes de 2019-09-14 (ou, no n.º 6,
+c), antes de 2023-07-26) leria uma numeração ou redação posterior à sua data.
+
+**Ligações oficiais** (`officialSources()`), abertas e conferidas a 2026-12-17:
+
+- DL 54/2018, texto consolidado: <https://diariodarepublica.pt/dr/legislacao-consolidada/decreto-lei/2018-115654476>
+  (o endereço citado com frequência, …/2018-115652962, dá uma página de erro);
+- DL 208/2026: <https://diariodarepublica.pt/dr/detalhe/decreto-lei/208-2026-1190370815>.
 
 ## Fronteiras
 

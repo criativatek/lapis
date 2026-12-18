@@ -61,13 +61,12 @@ const areas = [
 
     <MarketingShell v-slot="{ authenticated }" :contact-email="contactEmail">
         <PageHero
-            eyebrow="Funcionalidades"
+            eyebrow="Avaliar. Compreender. Agir."
             title="Tudo o que o Lapispro faz, pela ordem do ano letivo"
             lead="Do perfil de avaliação no início do ano ao relatório no fim do período, passando pelas aulas, pelo acompanhamento de cada aluno e pela colaboração com colegas. Cada área tem uma página com o que faz e para que serve."
             :image="CAPTURES.aulas"
             image-kind="screenshot"
             :authenticated="authenticated"
-            cta="Criar conta gratuita"
         />
 
         <ColorBand

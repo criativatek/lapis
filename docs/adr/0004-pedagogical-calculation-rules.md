@@ -77,3 +77,30 @@ product refuses loudly instead of computing quietly by another rule.
 ## Rationale
 
 Every calculation rule took the safe, transparent option: nothing is inferred that the teacher did not configure, absences never become silent zeros, and the accumulated result matches the plain meaning of the mockup's own words. The encryption choice keeps identity data separable and protected from day one (§4.4, privacy from the origin) without inventing cryptography.
+
+## Revision — 2026-12-17 (student-identity section: two statements are out of date)
+
+The decision above stands (identity in its own table, `display_name`/`school_number` encrypted, blind index for exact
+search). Two sentences written on 2026-07-18 no longer describe the product. The original text is left as written; this
+note is what is current.
+
+1. **«The pseudonym (`students.pseudonym_code`) is the only student token that ever crosses the AI boundary.»** It is not,
+   and the AI features as built never used it. `pseudonym_code` is a stable internal identifier and is **never
+   sent to an AI provider**. What crosses the boundary is, at most, a **positional, ephemeral letter per request**
+   («Aluno A», «Aluno B»), built by `App\Support\Privacy\Pseudonyms` from the roster of that one request, kept in memory
+   for the duration of the call and used to put names back in the answer. The mapping is not stored and the letter means
+   nothing in the next request. This is **pseudonymisation** (art. 4(5) GDPR), not anonymisation. See
+   [ai-core-contract.md](../ai-core-contract.md) and [ADR-0007](0007-ai-core-one-gateway-one-policy.md).
+2. **«No health, special-needs or special-category data (§11.3) — a future `student_support_measures` needs its own
+   specification.»** That specification was written and implemented afterwards: the module «Educação Especial e Inclusão»
+   (E13) holds support measures, individual goals, observations, the student notebook and accompaniments, which can
+   describe a student's functioning and needs and therefore **may reveal special categories** (art. 9 GDPR) even though
+   the product has no clinical field and tells users not to record diagnoses. Protection today: access by an in-force
+   accompaniment (no access by membership), field-level encryption of the texts listed in
+   [educacao-especial-arquitetura.md](../educacao-especial-arquitetura.md) §6, audit without content, and exclusion from
+   every AI context. **Not every free-text field of the measures is encrypted yet** (see that document, §6, «Estado da
+   cifra»); the work to extend the encryption is in progress and this note does not describe it as done. The impact
+   assessment for this processing is in [aipd-dados-alunos.md](../aipd-dados-alunos.md).
+
+The key-rotation and re-hash procedure listed under «Consequences / follow-ups» is still not a documented, rehearsed
+procedure; it remains open.

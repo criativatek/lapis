@@ -60,6 +60,19 @@ describe('instruments/Comments', () => {
         expect(wrapper.text()).toContain('Oralidade');
     });
 
+    it('põe «Guardar observações» imediatamente depois do campo a que diz respeito', () => {
+        const wrapper = mount(Comments, { props: baseProps() });
+        const textarea = wrapper.get('textarea[aria-label="Observações do professor"]').element;
+        const button = wrapper.findAll('button').find((candidate) => candidate.text() === 'Guardar observações')!.element;
+
+        expect(textarea.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+        // Entre o campo e o botão só pode haver o erro (vazio): nenhum texto de ajuda.
+        for (let node = button.previousElementSibling; node !== null && node !== textarea; node = node.previousElementSibling) {
+            expect(node.textContent?.trim()).toBe('');
+        }
+    });
+
     it('guarda a nota geral no endpoint dos Resultados, com a versão lida', async () => {
         const wrapper = mount(Comments, { props: baseProps() });
         const form = mocks.forms.find((candidate) => 'lock_version' in candidate)!;

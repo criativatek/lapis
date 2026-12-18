@@ -43,12 +43,12 @@ const points = trend
                 :key="student.number"
                 class="flex items-center gap-2 rounded-md bg-white px-2 py-1.5 text-[11px] text-slate-600"
             >
-                <span class="w-4 text-slate-400 tabular-nums">{{
+                <span class="w-4 text-slate-500 tabular-nums">{{
                     student.number
                 }}</span>
                 <span class="size-5 rounded-full bg-amber-100" />
                 <span class="h-2 flex-1 rounded bg-slate-200" />
-                <span class="font-mono text-[10px] text-slate-400">{{
+                <span class="font-mono text-[10px] text-slate-500">{{
                     student.pseudonym
                 }}</span>
             </li>
@@ -85,7 +85,7 @@ const points = trend
         <div v-else-if="kind === 'timetable'" class="grid grid-cols-5 gap-1.5">
             <div v-for="column in timetable" :key="column.day">
                 <p
-                    class="mb-1 text-center text-[9px] font-semibold text-slate-400 uppercase"
+                    class="mb-1 text-center text-[9px] font-semibold text-slate-500 uppercase"
                 >
                     {{ column.day }}
                 </p>
