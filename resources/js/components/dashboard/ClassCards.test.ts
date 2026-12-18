@@ -125,6 +125,16 @@ describe('ClassCards — por tratar', () => {
 
         const none = mountCards([card()], { modules: { ...modules, assessments: false, lessons: false, interventions: false, records: false } }).find('[data-testid="class-nothing"]').text();
         expect(none).toBe('Nada por tratar');
+
+        // O particípio concorda: só femininos → «verificadas».
+        const feminine = mountCards([card()], { modules: { ...modules, lessons: false, records: false } }).find('[data-testid="class-nothing"]').text();
+        expect(feminine).toBe('Nada por tratar: correções, medidas e classificações verificadas');
+    });
+
+    it('um grupo de apoio não fala de correções nem de classificações', () => {
+        const text = mountCards([card({ is_support_class: true })]).find('[data-testid="class-nothing"]').text();
+
+        expect(text).toBe('Nada por tratar: medidas, alertas de registos e sumários verificados');
     });
 
     it('«por publicar» sozinho não tira o «Nada por tratar»', () => {

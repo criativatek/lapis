@@ -74,17 +74,25 @@ function rows(card: ClassCard): Row[] {
     return result;
 }
 
-/** «Nada por tratar» só diz verificados os assuntos que se aplicam aos módulos da conta. */
-const checkedText = computed<string | null>(() => {
+/**
+ * «Nada por tratar» só diz verificados os assuntos que se aplicam aos módulos da conta e ao tipo de
+ * turma: um grupo de apoio não tem avaliação formal, por isso não fala de correções nem de
+ * classificações. Todos os assuntos são plurais; o particípio concorda com eles (só femininos →
+ * «verificadas»).
+ */
+const FEMININE = new Set(['correções', 'medidas', 'classificações']);
+
+function checkedText(card: ClassCard): string | null {
     const modules = props.modules;
 
     if (!modules) {
         return null;
     }
 
+    const formal = modules.assessments && !card.is_support_class;
     const items: string[] = [];
 
-    if (modules.assessments) {
+    if (formal) {
         items.push('correções');
     }
 
@@ -100,7 +108,7 @@ const checkedText = computed<string | null>(() => {
         items.push('sumários');
     }
 
-    if (modules.assessments) {
+    if (formal) {
         items.push('classificações');
     }
 
@@ -110,8 +118,8 @@ const checkedText = computed<string | null>(() => {
 
     const list = items.length === 1 ? items[0] : `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`;
 
-    return `${list} ${items.length === 1 ? 'verificado' : 'verificados'}`;
-});
+    return `${list} ${items.every((item) => FEMININE.has(item)) ? 'verificadas' : 'verificados'}`;
+}
 
 /** Só se tratam pendências de quem leciona: o observador consulta. */
 function isObserver(card: ClassCard): boolean {
@@ -221,7 +229,7 @@ function showsRecords(card: ClassCard): boolean {
                                 </li>
                             </ul>
                             <p v-if="!hasWork(card)" class="text-muted-foreground" data-testid="class-nothing">
-                                <span class="font-semibold text-foreground">Nada por tratar</span><template v-if="checkedText">: {{ checkedText }}</template>
+                                <span class="font-semibold text-foreground">Nada por tratar</span><template v-if="checkedText(card)">: {{ checkedText(card) }}</template>
                             </p>
                         </template>
 
