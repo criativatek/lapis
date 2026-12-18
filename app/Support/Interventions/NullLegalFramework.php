@@ -48,6 +48,11 @@ final class NullLegalFramework implements InterventionLegalFramework
         return '';
     }
 
+    public function officialSources(): array
+    {
+        return [];
+    }
+
     public function validFrom(): ?CarbonInterface
     {
         return null;

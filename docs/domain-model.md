@@ -168,7 +168,7 @@ responsável. O mesmo esquema serve os dois tipos.
   pessoal. As substituições temporárias são também o intervalo por omissão da vista
   derivada «Enquanto esteve ausente» (§12.6), que não guarda nada.
 - **`students`**: só um código pseudónimo. **`student_identities`** (uma por
-  aluno): nome e número cifrados, data de nascimento, fotografia. A separação é o
+  aluno): nome e número cifrados (a data de nascimento e o caminho da fotografia não), fotografia. A separação é o
   que permite esvaziar a identidade sem apagar a história (§11).
   **Um aluno tem uma identidade única na organização.** Antes de criar um aluno
   (inscrição manual, aluno novo em «EE/Inclusão», lista de turma) pergunta-se se
@@ -627,6 +627,10 @@ hoje são valores em memória.
   (incremento F, §10.14): a turma (`class_id`, como sempre) ou o aluno num
   acompanhamento (`student_id` + `accompaniment_id`, `class_id` nulo). Uma só
   tabela, um só formulário: não há «medidas de Educação Especial» à parte.
+- **Estado da cifra (2026-12-17).** Só as colunas indicadas como cifradas o estão. `title`, `description`,
+  `objective`, `motive_label`, `strategy_label`, `frequency` e `tracking_indicator` de `interventions`, e as `notes` de
+  `intervention_reviews`, estão **em claro** na base de dados; a extensão da cifra a estas colunas está em curso
+  (outra frente). Ver [educacao-especial-arquitetura.md](educacao-especial-arquitetura.md) §6.
 - **`intervention_enrollment`**: os alunos de uma medida de grupo.
 - **Conteúdo de uma adaptação curricular** (0.264.0, EE06): três colunas opcionais e cifradas em
   `interventions`, iguais para as duas âncoras; ver §10.14.
@@ -832,7 +836,7 @@ sempre, e uma medida sem âncora é uma medida completa.
 - **`evidence_records`**: registos qualitativos datados, por turma e, quase
   sempre, por inscrição. Tipos: TPC, ocorrência, comportamento positivo,
   participação, progresso, dificuldade, apoio, contacto, atividade, nota, atraso
-  e falta de material. Tem eliminação lógica e autor. **Nunca entram no
+  e falta de material. Tem eliminação lógica e autor. A `description` está, em 2026-12-17, **em claro** (extensão da cifra em curso). **Nunca entram no
   cálculo.**
 - **`record_followup_cases`**: o caso inscrição × turma × período × tipo (TPC
   não realizado, atraso, falta de material) e o alerta que teve, à terceira
@@ -1782,6 +1786,23 @@ da turma, o aviso das adaptações nos elementos (`AssessmentAdaptations`, fonte
 única) e a «consulta rápida» na «Evolução do aluno». **Uma medida, muitos
 leitores**: nunca se copia para a turma.
 
+
+**Consultar o referencial, sem aluno (0.299.0).** `/medidas-e-adaptacoes`
+(`MeasuresReferenceController`, `measures-reference.index`) é uma página de
+consulta das medidas universais, seletivas e adicionais e das adaptações ao
+processo de avaliação, com o artigo e a alínea e a descrição de cada uma, pela
+redação em vigor hoje para a jurisdição da organização (`LegalFrameworkResolver`;
+se já se conhece a seguinte, di-lo). Não tem catálogo próprio: serve
+`supportMeasureLevels()` e `evaluationAdaptations()` do referencial, as mesmas
+listas dos formulários de medidas. É só de leitura (só GET), não leva `{student}`
+nem `{class}`, não regista nada e não oferece ligações para criar medidas. Vive
+**fora** de `module:accompaniment` e atrás de `module:interventions`, que está em
+todos os planos: um professor do Plano Base lê-a sem o acesso ao acompanhamento.
+A «Visão geral» de EE/Inclusão e o topo das «Estratégias e Medidas» têm o acesso
+rápido; o segundo é o que vê quem não tem a área (o menu esconde-lhe EE/Inclusão).
+Cada referencial indica as suas páginas oficiais (`officialSources()`, Diário da
+República), que a consulta mostra como ligações. O catálogo das duas redações foi
+conferido com o texto oficial a 2026-12-17.
 **Fim do acompanhamento e continuidade (D8).** Terminado o acompanhamento, as suas
 medidas ficam como história, com a autoria. Quem acompanhar depois o mesmo aluno
 lê-as e pode, por um gesto expresso, «Continuar esta medida»: a **mesma** medida

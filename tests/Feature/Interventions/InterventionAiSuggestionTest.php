@@ -197,8 +197,8 @@ class InterventionAiSuggestionTest extends TestCase
         $this->assertSame('improvement', $event->properties['purpose']);
         $this->assertTrue($event->properties['teacher_objective_supplied']);
         $this->assertSame(1, $event->properties['existing_strategy_type_count']);
-        $this->assertSame(0, $event->properties['uncatalogued_strategy_count']);
-        $this->assertSame('lapis-intervention-suggestion/3', $event->properties['prompt_version']);
+        $this->assertSame(0, $event->properties['withheld_strategy_count']);
+        $this->assertSame('lapis-intervention-suggestion/4', $event->properties['prompt_version']);
 
         $encoded = (string) json_encode($event->properties, JSON_UNESCAPED_UNICODE);
         $this->assertStringNotContainsString('leitura orientada diária', $encoded);
@@ -213,10 +213,11 @@ class InterventionAiSuggestionTest extends TestCase
         $this->assertStringContainsString('Padrão factual atual: Resultado atual no domínio:', $request->content);
         $this->assertStringContainsString('<<<INÍCIO DO OBJETIVO DO PROFESSOR>>>', $request->content);
         $this->assertStringContainsString('Aprofundar a leitura expressiva.', $request->content);
-        // Only the catalogue DESIGNATION of the type of the strategy already
-        // applied travels. Its title and objective are text the teacher wrote
-        // and are never sent.
-        $this->assertStringContainsString('Estratégias já aplicadas neste domínio: Antecipação e reforço das aprendizagens', $request->content);
+        // Only the GENERIC FAMILY of the type of the strategy already applied
+        // travels, never the catalogue designation. Its title and objective are
+        // text the teacher wrote and are never sent.
+        $this->assertStringContainsString('Estratégias já aplicadas neste domínio: Apoio pedagógico', $request->content);
+        $this->assertStringNotContainsString('Antecipação e reforço das aprendizagens', $request->content);
         $this->assertStringNotContainsString('Leitura modelada', $request->content);
         $this->assertStringNotContainsString('Consolidar a fluência leitora', $request->content);
         $this->assertStringNotContainsString('Texto livre que nunca deve sair para o fornecedor.', $request->content);

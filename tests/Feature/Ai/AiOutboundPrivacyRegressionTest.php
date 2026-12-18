@@ -242,9 +242,12 @@ class AiOutboundPrivacyRegressionTest extends TestCase
             $this->assertStringNotContainsString($marker, $sent, "«{$marker}» is free text and reached the engine.");
         }
 
-        // And the catalogue designation DID arrive — structured context is not
-        // run through the special-category list.
-        $this->assertStringContainsString('Apoio psicopedagógico', $sent);
+        // THE DESIGNATION OF A MEASURE DID NOT ARRIVE: «Apoio psicopedagógico»
+        // says that the child has a need. The intervention travels as a state,
+        // with a type that is «não designado».
+        $this->assertStringNotContainsString('Apoio psicopedagógico', $sent);
+        $this->assertStringNotContainsString('psicopedag', mb_strtolower($sent));
+        $this->assertStringContainsString('tipo não designado', $sent);
     }
 
     // ------------------------------------------- 5. pedagogical_strategy_suggestion
@@ -276,9 +279,10 @@ class AiOutboundPrivacyRegressionTest extends TestCase
             $this->assertStringNotContainsString($marker, $sent, "«{$marker}» is free text and reached the engine.");
         }
 
-        // The designations of the catalogue travel; titles and objectives do not.
-        $this->assertStringContainsString('Apoio psicopedagógico', $sent);
-        $this->assertStringContainsString('1 estratégia registada sem tipo de catálogo', $sent);
+        // The designations of the catalogue do not travel, and neither do titles
+        // and objectives: a withheld type and an untyped strategy are only counted.
+        $this->assertStringNotContainsString('Apoio psicopedagógico', $sent);
+        $this->assertStringContainsString('2 estratégias registadas sem designação enviada', $sent);
         $this->assertStringContainsString('[nome removido]', $sent);
         $this->assertStringContainsString('Apoiar o [nome removido] e o [nome removido] na leitura', $sent);
         // A bare part is removed, never turned into a pseudonym that would come back as a full name.

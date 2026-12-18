@@ -48,7 +48,7 @@ const badges = computed<Record<string, number>>(() => ({
                         as-child
                     >
                         <Link :href="dashboard()">
-                            <AppLogo />
+                            <AppLogo variant="sidebar" />
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
