@@ -60,31 +60,53 @@ function welcome() {
                 HeroCard: true,
                 LandingAi: true,
                 LandingFinalCta: true,
-                LandingHowItWorks: true,
                 PageHero: true,
                 PhotoBand: true,
-                ScreenFrame: true,
-                TileArt: true,
             },
         },
         props: { contactEmail: null },
     });
 }
 
-describe('the landing feature index', () => {
-    it('shows all eight areas and removes the Pro highlights', () => {
+describe('the integrated view of the product', () => {
+    it('presents four areas, each linking to its feature pages', () => {
         const wrapper = welcome();
         const text = wrapper.text();
 
-        expect(text).toContain('Educação Especial e Inclusão');
-        expect(text).toContain('Colaboração');
-        expect(text).toContain('Importar e exportar');
-        expect(
-            wrapper
-                .findAll('a')
-                .filter((link) => link.text().includes('Saber mais')),
-        ).toHaveLength(8);
-        expect(text).not.toContain('No Pro, vê a turma ao longo do ano');
+
+        for (const area of [
+            'Planeamento e organização',
+            'Avaliação das aprendizagens',
+            'Acompanhamento e inclusão',
+            'Colaboração entre professores',
+        ]) {
+            expect(text).toContain(area);
+        }
+
+        const hrefs = wrapper
+            .findAll('a[href^="/funcionalidades/"]')
+            .map((link) => link.attributes('href'));
+        expect(new Set(hrefs)).toEqual(
+            new Set([
+                '/funcionalidades/aulas-e-sumarios',
+                '/funcionalidades/turmas',
+                '/funcionalidades/importar-e-exportar',
+                '/funcionalidades/avaliacao',
+                '/funcionalidades/relatorios',
+                '/funcionalidades/acompanhamento',
+                '/funcionalidades/educacao-especial-e-inclusao',
+                '/funcionalidades/colaboracao',
+            ]),
+        );
+        expect(hrefs).toHaveLength(8);
+    });
+
+    it('leaves the details of the calculation to the evaluation page', () => {
+        const text = welcome().text();
+
+        expect(text).not.toContain('nunca inventa um zero');
+        expect(text).not.toContain('denominador');
+        expect(text).not.toContain('Saber mais');
     });
 });
 
