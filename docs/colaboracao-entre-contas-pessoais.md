@@ -544,3 +544,27 @@ desliga a pesquisa sem apagar as preferências.
 (`findable_by_name`, `professional_info` e `search_name` nas preferências; `by_name` nos convites). Não escreve em
 dados existentes, é idempotente, e a reversão recusa-se com dados. O código anterior lê estes convites como convites
 por endereço.
+
+## Tipos de pedido (0.303.0)
+
+Os pedidos (internos e diretos) escolhem entre **seis categorias** (`CollaborationRequestKind::current()`), pela
+ordem de apresentação: **Observação e monitorização** (`observation_monitoring`), **Reflexão e aconselhamento**
+(`reflection_advice`), **Intervenção direta** (`direct_intervention`), **Adaptações à avaliação**
+(`assessment_adaptations`, o valor que já existia, com o mesmo significado), **Comunicação e documentação**
+(`communication_documentation`) e **Outros** (`other`). Cada uma tem uma nota explicativa (`note()`), mostrada no
+formulário por um ícone de informação e, em baixo, só a da categoria escolhida.
+
+**Tipos históricos, sem correspondência.** `observation`, `consultation`, `support`, `collaboration` e
+`needs_appraisal` ficam no enum com as designações que tinham. Nenhuma migração de dados os converte: os pedidos
+existentes continuam a mostrar-se, a filtrar-se, a exportar-se e a restaurar-se com o tipo original. Já não se
+oferecem nem se aceitam num pedido **novo** (`Rule::in(currentValues())`); o restauro de um backup aceita todos.
+
+**«Outros».** Exige a especificação do tipo (`kind_other`, texto cifrado, até 120 caracteres; «Especifique o tipo de
+pedido.»). Nos restantes tipos fica `null`. A designação apresentada (`kindLabel()` / `displayLabel()`) é «Outros —
+{especificação}» em todo o lado. A finalidade continua obrigatória e a especificação não a substitui.
+
+**Esquema.** Migração `2027_03_02_000100_add_kind_other_and_widen_kind_of_collaboration_requests`: acrescenta
+`kind_other` às duas tabelas e alarga as restrições `*_kind_check` aos onze valores (em MySQL; o SQLite dos testes
+não as aplica). A reversão repõe a lista antiga e falha se já existirem pedidos com um tipo novo. Backup **v54**:
+`kind_other` viaja em claro nas duas coleções; um ficheiro ≤53 não o traz (`null`). A coleção dos pedidos diretos
+continua a ser só de leitura.

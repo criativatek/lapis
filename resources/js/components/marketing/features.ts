@@ -429,7 +429,7 @@ export const FEATURES: readonly Feature[] = [
             {
                 icon: ClipboardCheck,
                 title: 'Pedidos com prazo e resposta',
-                body: 'Observação, consulta, apoio, colaboração, apreciação de necessidades ou adaptações à avaliação: cada pedido tem estado, prazo e notas de seguimento.',
+                body: 'Observação e monitorização, reflexão e aconselhamento, intervenção direta, adaptações à avaliação ou comunicação e documentação: cada pedido tem estado, prazo e notas de seguimento.',
             },
             {
                 icon: Users,

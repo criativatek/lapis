@@ -63,7 +63,7 @@ trait BuildsPersonalCollaborationFixtures
     {
         $this->asPersonal($requester)->post('/colaboracao/diretos', [
             'relationship' => $relationship->ulid,
-            'kind' => 'consultation',
+            'kind' => 'reflection_advice',
             'purpose' => 'FINALIDADE-DIRETA-FICTICIA',
             ...$overrides,
         ])->assertSessionHasNoErrors()->assertRedirect();

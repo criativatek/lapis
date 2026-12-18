@@ -78,8 +78,9 @@ function props(overrides: Partial<Props> = {}): Props {
         ],
         selected: 'rel-1',
         kinds: [
-            { value: 'observation', label: 'Observação' },
-            { value: 'consultation', label: 'Consultoria' },
+            { value: 'observation_monitoring', label: 'Observação e monitorização', note: 'Identificação de barreiras à aprendizagem, acompanhamento e avaliação da eficácia das medidas.' },
+            { value: 'reflection_advice', label: 'Reflexão e aconselhamento', note: 'Análise de situações, estratégias inclusivas, diferenciação pedagógica e adaptação de materiais e ambientes.' },
+            { value: 'other', label: 'Outros', note: 'Pedidos que não se enquadrem nas categorias anteriores. É necessário especificar.' },
         ],
         today: '2026-10-15',
         studentLabelMax: 60,
@@ -140,8 +141,8 @@ describe('collaboration/DirectRequestForm', () => {
         const wrapper = mount(DirectRequestForm, { props: props() });
 
         await wrapper
-            .get('[data-testid="direct-kind"]')
-            .setValue('consultation');
+            .get('input[type="radio"][value="reflection_advice"]')
+            .setValue(true);
         await wrapper
             .get('[data-testid="direct-purpose"]')
             .setValue('Ideias para a leitura.');
@@ -154,7 +155,8 @@ describe('collaboration/DirectRequestForm', () => {
         expect(form.transformed).toEqual(
             expect.objectContaining({
                 relationship: 'rel-1',
-                kind: 'consultation',
+                kind: 'reflection_advice',
+                kind_other: null,
                 student_label: null,
                 purpose: 'Ideias para a leitura.',
                 due_on: null,

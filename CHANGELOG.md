@@ -44,6 +44,33 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 ### Removido
 - Componente `LandingHowItWorks`, que deixou de ser usado.
 
+## [0.303.0] — 2026-12-18
+
+> **Tipos de pedido de colaboração.** Seis categorias substituem as designações anteriores. Os pedidos já feitos
+> mantêm o tipo e a designação com que foram criados: nenhum é convertido para uma categoria nova.
+
+### Alterado
+- Tipo de pedido, nos pedidos entre membros, externos e diretos entre contas pessoais: Observação e monitorização,
+  Reflexão e aconselhamento, Intervenção direta, Adaptações à avaliação, Comunicação e documentação e Outros.
+- O seletor mostra as designações a negrito, em duas colunas no computador e numa no telemóvel. Cada categoria tem um
+  ícone de informação com a nota explicativa, que abre com o rato, o teclado ou o toque; por baixo das opções aparece
+  só a nota da categoria escolhida.
+- «Outros» pede uma especificação curta e obrigatória (até 120 caracteres), distinta da finalidade. Aparece como
+  «Outros — especificação» só na página e na lista de pedidos de quem os pode ler, na exportação e no backup; o email
+  de aviso, os registos de auditoria e os eventos do pedido não a reproduzem.
+- A designação «Articulação para aplicação de adaptações à avaliação» passa a «Adaptações à avaliação», com o mesmo
+  significado. Continua pré-selecionada nos pedidos iniciados a partir de elementos de avaliação e de medidas com
+  adaptação; uma medida sem adaptação já não pré-seleciona nenhum tipo.
+- Os tipos anteriores (Observação, Consultoria, Apoio, Colaboração, Apreciação de necessidades pedagógicas) deixam de
+  ser propostos em pedidos novos e continuam válidos nos existentes, nos históricos e nos backups.
+- Backup v54: a especificação de «Outros» viaja nos pedidos internos e nos diretos. Os backups anteriores restauram-se
+  sem ela.
+- Site público: a descrição dos pedidos de colaboração passa a nomear as categorias novas.
+
+### Técnico
+- Migração aditiva `2027_03_02_000100`: coluna `kind_other` (cifrada) em `collaboration_requests` e
+  `direct_collaboration_requests`; a lista fechada do tipo passa a admitir os onze valores.
+
 ## [0.302.0] — 2026-12-18
 
 > **E22 — Simplificação da página de entrada.** O primeiro ecrã passa a ser uma porta de entrada sóbria: um só título,
