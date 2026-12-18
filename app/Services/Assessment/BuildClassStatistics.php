@@ -873,7 +873,7 @@ class BuildClassStatistics
             'label' => $continuous ? 'Média Ponderada Acumulada' : 'Média Ponderada',
             'short_label' => $continuous ? 'Média acumulada da turma' : 'Média da turma',
             'caption' => $continuous
-                ? 'Resultado acumulado · avaliação contínua'
+                ? 'Desempenho acumulado ao longo do ano'
                 : "Resultado do {$selected['label']}",
             'supplementary_label' => $continuous ? "Só no {$selected['label']}" : null,
             // Whether there is a second reading at all. At the first moment the

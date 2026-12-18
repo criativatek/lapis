@@ -949,7 +949,7 @@ class InterimComparisonTest extends TestCase
         $summary = $this->compare($interim)['summary'];
 
         $this->assertSame('accumulated', $summary['primary']['kind']);
-        $this->assertSame('Avaliação contínua', $summary['primary']['label']);
+        $this->assertSame('Desempenho acumulado', $summary['primary']['label']);
         $this->assertNotNull($summary['supplementary']);
         $this->assertSame('period', $summary['supplementary']['kind']);
     }

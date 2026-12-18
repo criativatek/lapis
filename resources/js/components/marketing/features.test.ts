@@ -1,4 +1,6 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { CAPTURES } from './captures';
 import { FEATURES, featureFor } from './features';
 
 describe('marketing features', () => {
@@ -14,5 +16,16 @@ describe('marketing features', () => {
         expect(() => featureFor('qualquer-coisa')).toThrow(
             'Funcionalidade desconhecida',
         );
+    });
+
+    it('shows a real capture on every page, and every file exists', () => {
+        for (const feature of FEATURES) {
+            expect(feature.screenshot, feature.slug).toBeDefined();
+        }
+
+        for (const { src, alt } of Object.values(CAPTURES)) {
+            expect(existsSync(`public${src}`), src).toBe(true);
+            expect(alt.length).toBeGreaterThan(20);
+        }
     });
 });

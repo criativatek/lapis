@@ -189,7 +189,7 @@ class StatisticsChartThemeTest extends TestCase
         // would be the bug this feature exists to avoid (§13, §15).
         $this->assertStringContainsString('continuous_evolution', $page);
         $this->assertStringContainsString('stats.value.evolution', $page);
-        $this->assertStringContainsString("'Evolução na avaliação contínua'", $page);
+        $this->assertStringContainsString("'Evolução do desempenho acumulado'", $page);
         $this->assertStringContainsString("'Evolução do desempenho'", $page);
     }
 

@@ -26,10 +26,14 @@ function submit(replace = false): void {
 
 /**
  * The QR and the personal link carry the code after the «#», which never reaches a server log.
- * It is read here, taken off the address bar, and sent like a typed one.
+ * The page's own head script (app.blade.php) has already taken it off the address bar and left
+ * it in `window.__selfAssessmentCode`; a second link pasted on a page already open only changes
+ * the hash, and is read and cleared here.
  */
 function useCodeFromAddress(): void {
-    const code = window.location.hash.slice(1);
+    const code = window.__selfAssessmentCode ?? window.location.hash.slice(1);
+
+    delete window.__selfAssessmentCode;
 
     if (code === '') {
         return;

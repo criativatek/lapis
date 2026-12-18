@@ -6,14 +6,15 @@ import { Button } from '@/components/ui/button';
 import { dashboard, register } from '@/routes';
 
 /**
- * The first screen of a public page: a big claim, a photograph, one action —
- * inside one rounded card, with the photograph bleeding to the card's edge.
+ * The first screen of a public page: a big claim, a picture, one action —
+ * inside one rounded card.
  *
- * THE PHOTOGRAPH IS THE POINT. The old landing had no image at all and read
- * as a document; a person's hands over a notebook says «this is for you»
- * before a single line is read. The photographs are generated, editorial,
- * and never show a recognisable face — the audience teaches minors, and a
- * stock face on a page about student data reads as exactly the wrong thing.
+ * THE PRODUCT IS THE PICTURE. Pages about what the application does show the
+ * application (`imageKind="screenshot"`: a real capture with fictional data,
+ * see captures.ts). The photographs that remain, on the institutional pages,
+ * are generated and never show a recognisable face — the audience teaches
+ * minors, and a stock face on a page about student data reads as exactly the
+ * wrong thing.
  *
  * `titleAccent` is the second sentence of the headline, set in blue: the
  * position («menos peso administrativo») in ink, the promise («mais espaço
@@ -40,9 +41,9 @@ withDefaults(
         imageKind: 'photo',
         cta: 'Criar conta gratuita',
         chips: () => [
-            'Sem cartão',
-            'RGPD desde a arquitetura',
-            'O professor decide',
+            'Plano Base gratuito',
+            'Privacidade desde a conceção',
+            'Autonomia pedagógica do professor',
         ],
     },
 );
@@ -113,7 +114,15 @@ withDefaults(
                 </ul>
             </div>
 
-            <div v-if="image" class="relative min-w-0 lg:min-h-0">
+            <div
+                v-if="image"
+                class="relative min-w-0 lg:min-h-0"
+                :class="
+                    imageKind === 'screenshot'
+                        ? 'flex items-center px-6 pb-10 sm:px-10 lg:py-10 lg:pr-10 lg:pl-0'
+                        : undefined
+                "
+            >
                 <img
                     :src="image.src"
                     :alt="image.alt"
@@ -124,7 +133,7 @@ withDefaults(
                     class="w-full"
                     :class="
                         imageKind === 'screenshot'
-                            ? 'm-auto rounded-xl object-contain shadow-2xl ring-1 ring-black/10 lg:max-h-[34rem] lg:w-[calc(100%-3rem)]'
+                            ? 'h-auto rounded-xl shadow-2xl ring-1 ring-black/10'
                             : 'h-64 object-cover sm:h-80 lg:absolute lg:inset-0 lg:h-full'
                     "
                 />

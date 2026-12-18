@@ -23,6 +23,7 @@ import SectionHeading from '@/components/infographic/SectionHeading.vue';
 import StudentSpectrum from '@/components/infographic/StudentSpectrum.vue';
 import type { SpectrumPoint } from '@/components/infographic/StudentSpectrum.vue';
 import ReportLetterhead from '@/components/reports/ReportLetterhead.vue';
+import ContinuityHelpLink from '@/components/results/ContinuityHelpLink.vue';
 import {
     areaGradient,
     categoryAxis,
@@ -566,7 +567,7 @@ const readingCaption = computed<string>(() => (
 
 const readingHelp = computed<string>(() => (
     usingAccumulated.value
-        ? 'Considera os períodos que contribuem para a avaliação contínua até este momento.'
+        ? 'Considera os elementos de avaliação de todos os períodos até este momento, tratados em conjunto.'
         : 'Mostra apenas os resultados dos elementos realizados neste período, sem o efeito dos períodos anteriores.'
 ));
 
@@ -626,7 +627,7 @@ const readingEvolution = computed(() => (
 ));
 
 const readingEvolutionLabel = computed<string>(() => (
-    usingAccumulated.value ? 'Evolução na avaliação contínua' : 'Evolução do desempenho'
+    usingAccumulated.value ? 'Evolução do desempenho acumulado' : 'Evolução do desempenho'
 ));
 
 const evolutionTrend = computed(() => {
@@ -1442,7 +1443,7 @@ const studentRows = computed(() => {
                 {{ printDocument.academic_year }}<template v-if="stats.selected_period"> · {{ stats.selected_period.label }}</template>
                 · {{ cutoff.is_open ? 'Dados até hoje' : `Dados até ${cutoff.label}` }}
                 · Universo: {{ stats.universe.label }}<template v-if="canSwitchReading">
-                    · Leitura: {{ continuousView ? 'Avaliação contínua' : `Só no ${stats.selected_period?.label}` }}</template>
+                    · Leitura: {{ continuousView ? 'Desempenho acumulado' : `Só no ${stats.selected_period?.label}` }}</template>
                 · {{ printDocument.issued_label }}
             </p>
         </header>
@@ -1784,7 +1785,7 @@ const studentRows = computed(() => {
                 <div class="inline-flex rounded-full border border-border bg-card p-0.5 shadow-sm">
                     <button
                         v-for="option in [
-                            { continuous: true, label: 'Avaliação contínua' },
+                            { continuous: true, label: 'Desempenho acumulado' },
                             { continuous: false, label: `Só no ${stats.selected_period?.label}` },
                         ]"
                         :key="option.label"
@@ -2114,11 +2115,13 @@ const studentRows = computed(() => {
 
                     <p class="max-w-sm text-xs leading-relaxed text-muted-foreground">
                         <template v-if="usingAccumulated">
-                            É este o resultado que traduz a avaliação contínua até ao momento, e é sobre ele
-                            que a classificação se decide.
+                            Este é o desempenho acumulado: os elementos de avaliação do ano tratados em conjunto,
+                            até ao momento. Não é a avaliação contínua do Quadro Síntese, que é a média dos
+                            resultados de cada semestre, por isso os dois números podem ser diferentes.
+                            <ContinuityHelpLink />
                         </template>
                         <template v-else>
-                            {{ readingCaption }} Leitura suplementar — a classificação acompanha o acumulado.
+                            {{ readingCaption }} Leitura complementar, só deste período.
                         </template>
                     </p>
 
@@ -2516,7 +2519,7 @@ const studentRows = computed(() => {
                             class="rounded-xl border border-violet-200/70 bg-violet-50/60 p-3 dark:border-violet-900/50 dark:bg-violet-950/25"
                         >
                             <p class="text-[11px] uppercase tracking-wider text-muted-foreground">
-                                {{ stats.primary.kind === 'accumulated' ? 'Avaliação contínua' : 'Resultado' }}
+                                {{ stats.primary.kind === 'accumulated' ? 'Desempenho acumulado' : 'Resultado' }}
                             </p>
                             <p class="mt-0.5 text-2xl font-semibold tabular-nums">{{ pct(selected.primary_average) }}</p>
                         </div>
