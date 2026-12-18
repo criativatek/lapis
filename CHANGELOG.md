@@ -25,6 +25,19 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.295.0] — 2026-12-17
+
+### Documentação
+
+- **AIPD de referência** dos dados dos alunos (`docs/aipd-dados-alunos.md`): descrição do tratamento, necessidade e
+  proporcionalidade, riscos com probabilidade e gravidade, medidas implementadas e propostas, riscos residuais e
+  responsabilidades por entidade (a validar).
+- **Orientação de armazenamento e proteção** (`docs/protecao-dados-estrategia.md`): decisões aprovadas e o que fica em estudo.
+- **ADR-0004 atualizada** por nota datada: o código pseudónimo nunca sai para a IA (saem letras efémeras por pedido) e o
+  módulo de Educação Especial já existe. Corrigido também o estado da cifra nos documentos de Educação Especial, ciclo
+  de vida e modelo de dados: o texto livre de medidas, revisões e registos pedagógicos ainda está em claro (extensão em curso).
+- Sem alterações ao código nem à base de dados.
+
 ## [0.293.0] — 2026-12-17
 
 > **Informação sensível e IA: a proteção passa a estar na arquitetura.** O que pode revelar uma necessidade de um aluno
