@@ -120,7 +120,7 @@ const current = computed(() => new URL(page.url, 'http://x').pathname);
                     {{ item.label }}
                     <span
                         aria-hidden="true"
-                        class="absolute inset-x-3 -bottom-0.5 h-px origin-left bg-blue-600 transition-transform duration-300 ease-out group-hover:scale-x-100"
+                        class="absolute inset-x-3 -bottom-0.5 h-px origin-left bg-brand-yellow transition-transform duration-300 ease-out group-hover:scale-x-100"
                         :class="
                             current === item.href ? 'scale-x-100' : 'scale-x-0'
                         "
@@ -141,10 +141,9 @@ const current = computed(() => new URL(page.url, 'http://x').pathname);
                 <template v-else>
                     <Button
                         as-child
-                        variant="ghost"
                         size="sm"
                         class="inline-flex"
-                        :class="[CHROME_LINK, CHROME_GHOST_HOVER]"
+                        :class="LANDING_PRIMARY"
                     >
                         <Link :href="login()" data-test="landing-header-login"
                             >Entrar</Link
@@ -152,9 +151,10 @@ const current = computed(() => new URL(page.url, 'http://x').pathname);
                     </Button>
                     <Button
                         as-child
+                        variant="ghost"
                         size="sm"
                         class="hidden sm:inline-flex"
-                        :class="LANDING_PRIMARY"
+                        :class="[CHROME_LINK, CHROME_GHOST_HOVER]"
                     >
                         <!-- At 375px the full label plus the logo and the menu
                              button ran 49px past the viewport; at 360px the short
@@ -204,11 +204,7 @@ const current = computed(() => new URL(page.url, 'http://x').pathname);
                                 >
                             </Button>
                             <template v-else>
-                                <Button
-                                    as-child
-                                    variant="outline"
-                                    class="h-11 w-full"
-                                >
+                                <Button as-child class="h-11 w-full">
                                     <Link
                                         :href="login()"
                                         data-test="landing-mobile-login"
@@ -216,7 +212,11 @@ const current = computed(() => new URL(page.url, 'http://x').pathname);
                                         >Entrar</Link
                                     >
                                 </Button>
-                                <Button as-child class="mt-3 h-11 w-full">
+                                <Button
+                                    as-child
+                                    variant="outline"
+                                    class="mt-3 h-11 w-full"
+                                >
                                     <Link
                                         :href="register()"
                                         data-test="landing-mobile-register"

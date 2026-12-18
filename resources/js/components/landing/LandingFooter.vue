@@ -34,7 +34,7 @@ const entity = computed(() => usePage().props.legalEntity);
 </script>
 
 <template>
-    <footer class="border-t" :class="[CHROME_SURFACE, CHROME_BORDER]">
+    <footer class="border-t-[3px] border-brand-yellow" :class="CHROME_SURFACE">
         <div
             class="mx-auto grid w-full max-w-6xl gap-10 px-6 py-14 sm:px-8 md:grid-cols-3 lg:grid-cols-[minmax(0,1.4fr)_repeat(5,minmax(0,1fr))]"
         >

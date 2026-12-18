@@ -61,6 +61,7 @@ const chips = computed(() =>
                 alt: 'Mesa vista de cima com um planificador semanal, caneta e café.',
             }"
             :authenticated="authenticated"
+            primary="register"
             cta="Começar gratuitamente"
             :chips="chips"
         />
