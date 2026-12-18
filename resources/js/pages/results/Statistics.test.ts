@@ -86,7 +86,7 @@ function statistics(withMovement: boolean) {
             threshold: { noun: 'nível', value: '3', label: 'Suficiente', at_or_above: 'nível igual ou superior a 3', below: 'nível inferior a 3' },
         },
         primary: {
-            kind: 'accumulated', label: 'Avaliação contínua', short_label: 'Contínua', caption: null,
+            kind: 'accumulated', label: 'Desempenho acumulado', short_label: 'Acumulado', caption: null,
             supplementary_label: 'Só no 2.º Semestre', has_supplementary: true, scopes: {},
         },
         summary: {
@@ -256,7 +256,7 @@ describe('Estatística: Imprimir / PDF', () => {
         let options = page.get('[data-test="print-header-options"]').text();
         expect(options).toContain('Dados até 15/12/2026');
         expect(options).toContain('Universo: Toda a turma');
-        expect(options).toContain('Leitura: Avaliação contínua');
+        expect(options).toContain('Leitura: Desempenho acumulado');
 
         const periodOnly = page.findAll('button').find((button) => button.text() === 'Só no 2.º Semestre');
         await periodOnly!.trigger('click');
@@ -370,7 +370,7 @@ describe('Estatística: Imprimir / PDF', () => {
 });
 
 describe('Estatística impressa: Base nunca imprime a leitura automática de movimento', () => {
-    const PRO_ONLY = ['Como evoluiu a turma', 'Progrediram', 'Regrediram', 'Mantiveram-se', 'Evolução na avaliação contínua'];
+    const PRO_ONLY = ['Como evoluiu a turma', 'Progrediram', 'Regrediram', 'Mantiveram-se', 'Evolução do desempenho acumulado'];
 
     it('prints the movement section on Pro', () => {
         const text = mountPage({}, true).text();

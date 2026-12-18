@@ -2,7 +2,6 @@
 
 namespace App\Services\Assessment;
 
-use App\Domain\Assessment\Bc;
 use App\Domain\Assessment\CalculationOutcome;
 use App\Models\AcademicPeriod;
 use App\Models\Classification;
@@ -431,9 +430,7 @@ class BuildEvaluationSheet
             'current_scale_level_label' => $currentLevel?->label,
             // Sem uma das duas metades não há desacordo a afirmar: uma linha
             // aberta sem proposta não está desatualizada, está por propor.
-            'proposal_is_stale' => $stored !== null
-                && $current !== null
-                && Bc::compare(Bc::of((string) $stored), Bc::of((string) $current)) !== 0,
+            'proposal_is_stale' => ProposalFreshness::isStale($stored, $current),
             'final_value' => $classification->final_value,
             'final_value_is_percentage' => $decidedOn['is_percentage'],
             // O nome da escala em que foi decidido; só quando difere da atual.

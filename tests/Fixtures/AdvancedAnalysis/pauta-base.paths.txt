@@ -8,6 +8,7 @@ decision.levels[].label
 decision.max_value
 decision.min_value
 formalMoments = []
+isFinalUnit
 moment
 periods[].kind_label
 periods[].label

@@ -469,6 +469,31 @@ As avaliações intercalares são fotografias e não entram na avaliação cont�
 Uma unidade sem resultado não é um zero e não entra no denominador. Os exemplos
 trabalhados estão no documento arquivado, §6.4 a §6.4.1.
 
+**Como cada uma se chama nos ecrãs (0.292.0).** Só linguagem e apresentação; nenhum
+valor muda.
+
+| Nome | O que é | Onde se vê |
+|---|---|---|
+| Resultado do período | Média ponderada dos elementos desse período | Resultados, coluna «Média Ponderada» |
+| Avaliação contínua | A leitura formal do ano (acima) | Quadro Síntese, «Leitura anual (avaliação contínua)» |
+| Desempenho acumulado | Os elementos do ano reprocessados pelo motor | Estatística, Evolução do aluno, relatórios de evolução |
+| Proposta calculada | A proposta do Lapispro **na unidade que fecha o ano**: nasce da avaliação contínua (`FormalProposalBasis`), e não só do resultado da unidade | Resultados, Classificações, Pauta |
+| Classificação final | A decisão do professor na unidade que fecha o ano | Resultados, Classificações, Pauta, Quadro Síntese |
+
+«Avaliação contínua» nunca nomeia o desempenho acumulado, e vice-versa. A unidade que
+fecha o ano só se distingue havendo mais do que uma; o servidor decide-o
+(`FormalProposalBasis::isFinalUnit`) e as páginas recebem `isFinalUnit`.
+
+**Período aberto por omissão.** Resultados, Classificações e Pauta (e a exportação CSV
+da Pauta), sem período no pedido, abrem o corrente (`CurrentPeriod::among`): o que
+contém hoje; senão o último já iniciado; senão o primeiro. Um período pedido
+explicitamente prevalece. Não se calcula nada: só se escolhe qual mostrar.
+
+**Proposta desatualizada.** A regra de comparação entre a proposta guardada e a que os
+dados de hoje produzem é única (`ProposalFreshness`) e é a mesma que
+`ConfirmClassification` aplica antes de deixar confirmar; a Pauta, a grelha de
+Resultados e as Classificações usam-na para avisar antes de «Usar proposta».
+
 ### 6.5 Momentos e fotografias
 
 Cada unidade temporal tem dois momentos (`SheetMomentKind`): intercalar e final.
@@ -490,6 +515,11 @@ não muda com nenhuma das duas.
 
 `BuildClassSynopsis` agrega a Pauta viva, as fotografias guardadas, os elementos
 e a avaliação contínua. Não tem tabela própria.
+
+Na unidade que fecha o ano (havendo outras antes, `closes_year` no momento), a coluna
+do semestre mostra a apreciação do **próprio resultado do semestre**; a proposta e a
+decisão guardadas nessa unidade são a classificação final do ano e vivem na «Leitura
+anual (avaliação contínua)», já identificadas. Os domínios não mudam.
 
 ### 6.8 O que é persistido e o que é calculado
 
@@ -860,13 +890,37 @@ cifrado para se poder reimprimir e em HMAC para se procurar, com `expires_at`
   Um `POST` para a ligação não grava nada.
 - **Quem entra.** Turma não arquivada, inscrição que aceita novas avaliações
   (E09) e módulo ativo. Uma recusa diz sempre o mesmo, seja qual for a razão.
-- **Adivinhação.** Só as falhas contam, com um teto por endereço e outro global
-  (`SelfAssessmentCodeAttempts`); uma sala inteira atrás do mesmo endereço não é
-  travada.
+- **Adivinhação.** Só as falhas contam, endereço a endereço (`SelfAssessmentCodeAttempts`):
+  200 códigos errados por endereço em 10 minutos (um IPv6 conta como o seu /64), e
+  depois esse endereço espera até ao fim da janela. O espaço é 31^8 ≈ 8,5 × 10^11
+  códigos (39,6 bits); 200 em 10 minutos são, no máximo, 28 800 tentativas por dia e
+  por endereço, ou seja, da ordem de uma em dez mil de acertar em *algum* cartão
+  (com alguns milhares em uso), e um código acertado abre um formulário, uma vez.
+  **Não há teto que pare toda a gente.** Passados 3000 erros de todo o lado numa
+  janela fica só um aviso no registo (um número, nunca códigos nem endereços) e o
+  limite baixa para 20 erros apenas nos endereços que já enviaram tantos; um
+  endereço com o registo limpo (uma turma que acabou de se sentar) nunca é
+  afetado. Uma sala, ou duas, atrás do mesmo endereço não é travada. Limite
+  conhecido: quem estiver dentro da mesma rede pode esgotar o limite desse
+  endereço e fazê-lo esperar até 10 minutos.
+- **Código no endereço.** O QR e a ligação pessoal levam o código no fragmento.
+  Um pequeno `script` no `<head>` da entrada tira-o da barra de endereços antes de o
+  *bundle* carregar (fica só em memória até ser enviado) e a entrada do histórico da
+  sessão fica sem ele. **Limite que não se resolve:** o histórico global do navegador
+  regista o endereço tal como foi aberto, fragmento incluído (verificado no Edge e
+  no Firefox). O que o limita: um cartão só serve até ser entregue, caduca aos
+  7 dias e o código é apagado um dia depois; num computador partilhado o código
+  escreve-se (não deixa endereço), e o QR é para o telemóvel do aluno.
+- **Códigos expirados.** `self-assessment-codes:prune` (diário, 03:20) apaga
+  `code_encrypted` e `code_hash` das linhas expiradas há mais de um dia
+  (`EXPIRED_CODE_RETENTION_DAYS`); a linha fica (é ela que mantém mortas as
+  ligações assinadas antigas e o estado entregue/reaberto). É idempotente, não toca
+  em cartões em uso e deixa um evento de auditoria só com a contagem.
 - **Permissões.** Gerar, ver o código, imprimir, anular e reabrir: `assess` (quem
   leciona, sem observadores, turma não arquivada).
 - **Retenção.** A linha sai com a inscrição, com o período e com a organização
-  (cascata). Não vai em exportações nem backups.
+  (cascata); o código sai um dia depois de expirar (acima). Não vai em exportações
+  nem backups.
 
 ### 10.4 Importações e exportações
 

@@ -10,7 +10,9 @@ use App\Models\SheetMomentKind;
 use App\Models\User;
 use App\Services\Assessment\BuildEvaluationSheet;
 use App\Services\Assessment\CaptureEvaluationSheet;
+use App\Services\Assessment\CurrentPeriod;
 use App\Services\Assessment\EvaluationSheetReadiness;
+use App\Services\Assessment\FormalProposalBasis;
 use App\Services\Assessment\Moments\ConsolidateAssessmentMoment;
 use App\Services\Assessment\Moments\SuggestFormalMoments;
 use App\Services\Classes\ClassPickerList;
@@ -69,7 +71,7 @@ class EvaluationSheetController extends Controller
 
         $selected = $period !== null
             ? $periods->firstWhere('ulid', $period)
-            : $periods->first();
+            : CurrentPeriod::among($periods);
 
         // QUAL DOS DOIS MOMENTOS ESTRUTURAIS. Uma unidade temporal tem um
         // momento intercalar e um momento final, e o topo da pauta oferece os
@@ -251,6 +253,12 @@ class EvaluationSheetController extends Controller
             // consultam, não consolidam. Decidido no servidor.
             'canConsolidate' => Gate::allows('manageAssessmentMoments', $class),
             'readiness' => $readiness,
+            // A unidade que fecha o ano (havendo outras antes): a proposta
+            // nasce da avaliação contínua do ano, e a pauta di-lo. Pelo mesmo
+            // serviço que escreve e valida a proposta.
+            'isFinalUnit' => $selected !== null
+                && $periods->count() > 1
+                && app(FormalProposalBasis::class)->isFinalUnit($class, $selected),
             // OS MOMENTOS FORMAIS por consolidar relativos à unidade aberta —
             // só os finais, que são os que «terminaram». Informação derivada
             // do calendário e dos momentos válidos: nada se guarda, nada se

@@ -281,6 +281,8 @@ export type SynopticMoment = {
     moment_label: string;
     kind_label: string;
     is_formal: boolean;
+    /** A unidade que fecha o ano: a classificação final vive na leitura anual, não nesta coluna. */
+    closes_year?: boolean;
     source: 'live' | 'snapshot' | 'none';
     snapshot: { ulid: string; moment_label: string; effective_at: string | null; kept_at: string } | null;
 };
