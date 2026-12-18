@@ -56,7 +56,7 @@ function build(overrides: Record<string, unknown> = {}, scores: ReturnType<typeo
                 { value: 'assessed', label: 'Classificado', carries_value: true, resolves: true },
             ],
             scaleBands: [],
-            official: { status: 'provisional', label: 'Classificação provisória', threshold: null, domains: [], students: {} },
+            official: { status: 'provisional', label: 'Desempenho por domínio', threshold: null, domains: [], students: {} },
             ...overrides,
         },
     });
@@ -217,7 +217,7 @@ describe('instruments/Grid — menções indicativas e cores', () => {
         const cell = (exact: string) => ({ value: Number(exact).toFixed(1), value_precise: null, exact, band: null, below_threshold: null, is_partial: false });
         const official = {
             status: 'official',
-            label: 'Classificação oficial',
+            label: 'Desempenho por domínio',
             threshold: null,
             domains: [{ key: 'd1', id: 1, name: 'Leitura' }],
             students: {

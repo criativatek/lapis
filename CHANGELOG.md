@@ -25,6 +25,53 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.300.0] — 2026-12-17
+
+> **E16 — Produtividade docente.** Hierarquia visual dos resultados na grelha de classificação. Só apresentação: o
+> motor de cálculo, as ponderações e os resultados não mudam.
+
+### Alterado
+
+- **«Desempenho por domínio» à frente, «Global ponderada» no fim.** Na grelha de classificação de um elemento de
+  avaliação, a coluna de resultados mostra primeiro cada domínio (pontos, percentagem e menção, com o nome completo) e, no
+  fim, a «Global ponderada» numa linha discreta, de letra mais pequena e sem menção qualitativa. A coluna «Pontuação
+  bruta» não muda.
+- **O cabeçalho deixa de alternar.** «Classificação provisória» e «Classificação oficial» dão lugar a «Desempenho por
+  domínio», concluída a correção ou não: o estado já está identificado ao nível do elemento. Mantém-se o aviso por baixo
+  da grelha («Valores provisórios…», porque a correção em curso ainda não tem resultados oficiais nos Resultados) e o
+  «guarde para recalcular». A folha Excel dos resultados mantém «Classificação oficial/provisória» no cabeçalho: um
+  ficheiro sai da aplicação e o estado tem de viajar com ele.
+- **Ícone informativo.** Junto à «Global ponderada», explica a finalidade do indicador (síntese deste elemento; não é a
+  classificação do período) e os pesos usados, lidos do perfil da turma para os domínios do elemento; quando não somam
+  100 % mostra também o peso efetivo.
+
+
+## [0.299.0] — 2026-12-18
+
+> **Consultar medidas e adaptações.** Uma página para ler o referencial das medidas e das adaptações ao processo de
+> avaliação, sem escolher aluno nem turma.
+
+### Adicionado
+
+- **«Consultar medidas e adaptações»** (`/medidas-e-adaptacoes`). Mostra as medidas universais, seletivas e adicionais
+  e as adaptações ao processo de avaliação, com o artigo e a alínea e a descrição de cada uma, e um campo de pesquisa
+  (por nome, descrição ou referência). Lê as mesmas listas e designações que os formulários de medidas e mostra a
+  redação em vigor hoje; quando já se conhece a seguinte (a de 1 de janeiro de 2027), a página di-lo.
+- É só de leitura: não depende de nenhum aluno, turma ou acompanhamento, não regista nada e não tem botões para aplicar
+  medidas. Está ao alcance de quem tem as Estratégias e Medidas, Plano Base incluído.
+- Acesso rápido na «Visão geral» de Educação Especial e Inclusão e no topo das «Estratégias e Medidas», onde o
+  encontra quem não tem a área de Educação Especial e Inclusão.
+- Ligações à legislação oficial no Diário da República: o texto consolidado do Decreto-Lei n.º 54/2018 e, para a
+  redação de 2027, o Decreto-Lei n.º 208/2026.
+
+### Corrigido
+
+- Conferência do catálogo com o texto oficial (as duas redações): artigos, números, alíneas e designações conferem.
+  A entrada em vigor do Decreto-Lei n.º 54/2018 passa a 11 de julho de 2018 (o diploma não fixa data; vale o quinto
+  dia após a publicação, como regista o Diário da República), em vez de 7 de julho.
+- Três descrições aproximadas à lei: «Percursos curriculares diferenciados» e «Apoio psicopedagógico» deixam de
+  acrescentar o que a lei não diz; a dos percursos curriculares diferenciados como medida adicional (redação de 2027)
+  passa a dizer que se orientam para o enriquecimento e o aprofundamento das aprendizagens.
 ## [0.298.0] — 2026-12-17
 
 > **E16 — Produtividade docente.** Duas melhorias à grelha de correção e à página de comentários do elemento de avaliação.

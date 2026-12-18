@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, usePage } from '@inertiajs/vue3';
-import { HandHeart, Plus } from '@lucide/vue';
+import { BookOpenText, HandHeart, Plus } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import SynthesisPrepareForm from '@/components/accompaniment/SynthesisPrepareForm.vue';
@@ -79,6 +79,8 @@ export type Props = {
     /** As etiquetas do diário de quem regista (decisão 4). */
     diaryTags?: DiaryTagLibrary | null;
     canCreate: boolean;
+    /** «Consultar medidas e adaptações»: a consulta do referencial, sem aluno nem registo. */
+    measuresReferenceHref?: string;
     area: { organization: boolean };
     /** «Preparar síntese» (E13, decisão 1): os alunos que acompanha hoje e os atalhos de intervalo. */
     synthesisStudents?: SynthesisStudentOption[];
@@ -278,6 +280,20 @@ const onlyManages = computed(() => !props.hasWork && props.management !== null);
         </PageHeader>
 
         <AccompanimentTabs current="overview" :area="area" />
+
+        <!-- Acesso rápido à consulta do referencial: não depende de nenhum aluno e nada fica registado. -->
+        <Link
+            v-if="measuresReferenceHref"
+            :href="measuresReferenceHref"
+            class="mb-4 flex min-h-11 items-center gap-3 rounded-xl border border-primary/30 bg-primary/5 p-3 hover:bg-primary/10 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+            data-testid="overview-measures-reference"
+        >
+            <BookOpenText class="size-5 shrink-0 text-primary" aria-hidden="true" />
+            <span class="min-w-0">
+                <span class="block text-sm font-semibold">Consultar medidas e adaptações</span>
+                <span class="block text-xs text-muted-foreground">Ler o que o referencial prevê, sem escolher aluno. Nada fica registado.</span>
+            </span>
+        </Link>
 
         <!-- Quem gere as atribuições vê só o que gere: números e a ligação, nunca o conteúdo. -->
         <section v-if="management" class="space-y-2 rounded-xl border border-border p-3" aria-labelledby="overview-management" data-testid="overview-management">

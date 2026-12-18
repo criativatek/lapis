@@ -16,10 +16,10 @@ use Carbon\CarbonInterface;
  * Decreto-Lei n.º 62/2023. One implementation of InterventionLegalFramework,
  * not the core of the module.
  *
- * It is bounded in time like any other version: in force from 2018-07-07 to
+ * It is bounded in time like any other version: in force from 2018-07-11 to
  * 2026-12-31, now HISTORICAL. It is not retired: it is what answers for every
  * measure whose `started_on` falls in that window, today and in ten years. A
- * record dated before 2018-07-07 resolves to NO framework rather than to this
+ * record dated before 2018-07-11 resolves to NO framework rather than to this
  * one — the regime did not exist, and saying it did would be the retroactive
  * reinterpretation the module is built to prevent.
  *
@@ -51,9 +51,21 @@ final class PortugalInclusiveEducationFramework extends PortugueseInclusiveEduca
         return __('Decreto-Lei n.º 54/2018, de 6 de julho, alterado pela Lei n.º 116/2019, de 13 de setembro, e pelo Decreto-Lei n.º 62/2023, de 25 de julho');
     }
 
+    /**
+     * The consolidated text in the Diário da República: it keeps every wording,
+     * this one included. (Checked on 2026-12-17; the address often quoted,
+     * …/2018-115652962, answers with an error page.)
+     */
+    public function officialSources(): array
+    {
+        return [
+            ['label' => (string) __('Decreto-Lei n.º 54/2018 (texto consolidado, Diário da República)'), 'url' => 'https://diariodarepublica.pt/dr/legislacao-consolidada/decreto-lei/2018-115654476'],
+        ];
+    }
+
     public function validFrom(): CarbonInterface
     {
-        return CarbonImmutable::parse('2018-07-07');
+        return CarbonImmutable::parse('2018-07-11');
     }
 
     /**

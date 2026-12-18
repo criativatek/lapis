@@ -329,7 +329,7 @@ class LegalFramework2027Test extends TestCase
         $versions = collect($props['legalFrameworkVersions']);
 
         $this->assertSame([self::V2018, self::V2027], $versions->pluck('code')->all());
-        $this->assertSame(['2018-07-07', '2027-01-01'], $versions->pluck('valid_from')->all());
+        $this->assertSame(['2018-07-11', '2027-01-01'], $versions->pluck('valid_from')->all());
         $this->assertSame(['2026-12-31', null], $versions->pluck('valid_until')->all());
 
         $codesOf = fn (array $version): array => collect($version['supportMeasureLevels'])->flatMap(fn (array $level) => array_column($level['measures'], 'value'))->all();
