@@ -25,6 +25,13 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.301.0] — 2026-12-18
+
+> **Textos legais: o código de acesso da autoavaliação.** O parágrafo do Acordo sobre o código de acesso do aluno passa
+> a dizer que o código (o valor cifrado e a respetiva impressão digital) é apagado um dia depois de expirar e que o
+> histórico global do navegador do aluno pode guardar o endereço da página de entrada. Correção no texto já em vigor
+> desde 2026-12-17, sem nova data de versão, sem faixa e sem nova aceitação; nenhum comportamento muda.
+
 ## [0.292.0] — 2026-12-17
 
 > **Transição entre semestres e classificação final: mais claras.** Só linguagem, apresentação, o período aberto por

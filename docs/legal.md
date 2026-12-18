@@ -765,7 +765,11 @@ assinada anterior. **Nenhuma base jurídica nova é afirmada.**
 | Respostas na sessão por instantes quando a validação falha | `old input` do Laravel no redirecionamento |
 | Tentativas falhadas, 10 minutos, chave derivada do IP | `SelfAssessmentCodeAttempts` |
 | Código cifrado, com validade de 7 dias | `self_assessment_accesses`, `SelfAssessmentAccesses::LIFETIME_DAYS` |
+| Código (valor cifrado e impressão digital) apagado um dia depois de expirar; a linha fica, sem código | `self-assessment-codes:prune` (diário, 03:20), `SelfAssessmentAccesses::EXPIRED_CODE_RETENTION_DAYS` |
+| O histórico global do navegador pode guardar o endereço da página de entrada, código incluído (QR e ligação pessoal) | `docs/domain-model.md`, «Código no endereço»; limite que não se resolve do lado do servidor |
 | Chaves de cifra do histórico no armazenamento de sessão | `Inertia::encryptHistory()` |
+
+**Correção no mesmo texto (0.301.0).** O parágrafo do Acordo sobre o código de acesso passou a dizer que o código é apagado um dia depois de expirar e que o histórico do navegador pode guardar o endereço de entrada. Corrige-se no próprio texto da versão de `2026-12-17`, sem nova data, sem nova faixa e sem nova aceitação: descreve melhor o que já acontecia e não acrescenta tratamento.
 
 As ligações assinadas geradas antes da 0.285.0 continuam a valer até expirarem (7 dias), mas passam a abrir a mesma autorização curta do código (45 minutos, nunca para além da validade da ligação), a que se aplica tudo o que está dito acima.
 
