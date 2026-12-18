@@ -1871,6 +1871,8 @@ implementam depois de o primeiro bloco estar publicado e de ser conferido o seu 
 **Aprovado a 2026-12-16.** Frente de evolução do módulo «Educação Especial e Inclusão», aplicável aos dois modelos.
 **Não implementada nem disponível.**
 
+Análise de armazenamento e proteção, e avaliação de impacto de referência: [protecao-dados-estrategia.md](protecao-dados-estrategia.md) e [aipd-dados-alunos.md](aipd-dados-alunos.md).
+
 ### 12.1 Orientação — Decidido
 
 Permitir aos professores, incluindo os que têm conta individual, o registo reservado de informação sensível relevante
