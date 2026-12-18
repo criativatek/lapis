@@ -180,7 +180,8 @@ describe('as duas leituras do ano', () => {
     it('chama a coluna formal pelo nome canónico, e nunca «Acumulado»', () => {
         const header = render().find('thead').text();
 
-        expect(header).toContain(CONTINUOUS);
+        expect(header).toContain('Leitura anual');
+        expect(header.toLowerCase()).toContain(CONTINUOUS.toLowerCase());
         // «Acumulado» sozinho deixou de bastar a partir do momento em que as
         // duas leituras aparecem no mesmo produto.
         expect(header).not.toContain('Acumulado');

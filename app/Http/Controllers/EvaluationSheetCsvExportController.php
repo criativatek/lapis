@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\AcademicPeriod;
 use App\Models\ClassificationScope;
 use App\Models\SchoolClass;
+use App\Services\Assessment\CurrentPeriod;
 use App\Services\Assessment\Export\EvaluationSheetCsvWriter;
 use App\Services\Assessment\Export\EvaluationSheetDocument;
 use App\Services\Assessment\Export\EvaluationSheetXlsxWriter;
@@ -87,7 +88,7 @@ class EvaluationSheetCsvExportController extends Controller
         // período errado com o nome do pedido.
         $selected = $period !== null
             ? $periods->firstWhere('ulid', $period)
-            : $periods->first();
+            : CurrentPeriod::among($periods);
 
         abort_if($selected === null, 404);
 

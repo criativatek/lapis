@@ -22,7 +22,7 @@ const StatChart = defineAsyncComponent(() => import('@/components/charts/StatCha
  * ano — sempre com a origem dos dados e o motivo de uma comparação não se fazer.
  *
  * LÊ-SE, NÃO SE CALCULA. Tudo chega decidido do servidor (o mesmo que compara a turma). A secção diz que
- * usa o resultado de cada período por si, e não a leitura contínua, para ninguém comparar 70,2 % com
+ * usa o resultado de cada período por si, e não o desempenho acumulado, para ninguém comparar 70,2 % com
  * 68,9 % sem saber porquê. Não procura persistência nem causas: uma descida são dois números.
  */
 
@@ -144,7 +144,7 @@ const chartRows = computed(() => chart.value.points.map((point, index) => [point
             Ao longo do ano
         </h2>
         <p class="mt-0.5 text-xs text-muted-foreground">
-            Compare {{ studentName }} em dois momentos à sua escolha, com o resultado do próprio período. A «leitura contínua» acima
+            Compare {{ studentName }} em dois momentos à sua escolha, com o resultado do próprio período. O «Desempenho acumulado» acima
             junta os períodos, por isso os números podem ser diferentes.
         </p>
 

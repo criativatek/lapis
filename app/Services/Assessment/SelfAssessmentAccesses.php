@@ -29,6 +29,12 @@ class SelfAssessmentAccesses
     /** How long a code stays valid from the moment it is issued. */
     public const LIFETIME_DAYS = 7;
 
+    /**
+     * How long after it expires a code is still kept (self-assessment-codes:prune erases it
+     * then). The row stays either way.
+     */
+    public const EXPIRED_CODE_RETENTION_DAYS = 1;
+
     public function find(Enrollment $enrollment, AcademicPeriod $period): ?SelfAssessmentAccess
     {
         return SelfAssessmentAccess::query()

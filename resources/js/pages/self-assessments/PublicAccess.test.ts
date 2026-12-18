@@ -20,6 +20,7 @@ describe('self-assessments/PublicAccess', () => {
     afterEach(() => {
         post.mockClear();
         window.location.hash = '';
+        delete window.__selfAssessmentCode;
     });
 
     it('waits for a code when the address carries none', () => {
@@ -37,6 +38,16 @@ describe('self-assessments/PublicAccess', () => {
         expect(window.location.hash).toBe('');
         // Replacing the history entry: «Atrás» must not find the address with the code.
         expect(post).toHaveBeenCalledWith('/auto', 'ABCD2345', { replace: true });
+        wrapper.unmount();
+    });
+
+    it('sends the code the head script already took off the address bar, and does not keep it', () => {
+        window.__selfAssessmentCode = 'WXYZ9876';
+
+        const wrapper = mount(PublicAccess);
+
+        expect(post).toHaveBeenCalledWith('/auto', 'WXYZ9876', { replace: true });
+        expect(window.__selfAssessmentCode).toBeUndefined();
         wrapper.unmount();
     });
 

@@ -33,6 +33,23 @@
             })();
         </script>
 
+        @if (($page['component'] ?? null) === 'self-assessments/PublicAccess')
+            {{-- A card's QR and personal link carry the code after the «#». It is taken off the
+                 address bar HERE, before the bundle loads, and kept only in memory for the page
+                 to send (PublicAccess.vue): the longer it sits in the address bar, the longer it
+                 can be read over a shoulder, copied by a reload or synced with the open tab. --}}
+            <script>
+                (function() {
+                    var code = window.location.hash.slice(1);
+
+                    if (code !== '') {
+                        window.__selfAssessmentCode = code;
+                        window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+                    }
+                })();
+            </script>
+        @endif
+
         {{-- Inline style to set the HTML background color based on our theme in app.css --}}
         <style>
             html {

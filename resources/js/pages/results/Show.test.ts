@@ -122,3 +122,86 @@ describe('results/Show — «Usar proposta» só a quem pode avaliar', () => {
         page.props = {};
     });
 });
+
+describe('results/Show — a última unidade do ano diz-se', () => {
+    function mountFinal(isFinalUnit: boolean, stale = false) {
+        return mount(Show, {
+            props: {
+                schoolClass: { ulid: 'cls-1', label: '7.º A', subject: 'Português', has_profile: true, scale_name: 'Escala 1 a 5' },
+                periods: [
+                    { ulid: 'per-1', label: '1.º Semestre', selected: false },
+                    { ulid: 'per-2', label: '2.º Semestre', selected: true },
+                ],
+                domains: [],
+                weightedAverageLabel: 'Média Ponderada',
+                isFirstPeriod: false,
+                isFinalUnit,
+                scaleBands: [{ label: 'Bom', sequence: 2, is_negative: false }],
+                decision: { label: 'Nível atribuído', classifies_by_level: true, levels: [], min_value: null, max_value: null },
+                ai: { available: false, reason: 'plan', has_enough_evidence: true, minimum_students: 3, action: '/x' },
+                aiAnalysis: null,
+                aiAnalysisError: null,
+                rows: [
+                    {
+                        enrollment_ulid: 'enr-1',
+                        name: 'Carolina Nunes',
+                        photo_url: null,
+                        class_number: 1,
+                        overall: '25.000000',
+                        proposal: { value: '3', state: 'resolved', is_percentage: false },
+                        proposal_is_stale: stale,
+                        has_value: true,
+                        coverage_warning: false,
+                        coverage: { absences: [], no_elements: false, excluded_domain_ids: [] },
+                        domains: [],
+                        evolution: null,
+                        accumulated: null,
+                        self_assessment: null,
+                        classification: { ulid: 'c1', status: 'proposed', can_confirm: true, can_change: true, is_published: false, proposed: null, final: null, differs_from_proposal: false },
+                    },
+                ],
+            },
+        });
+    }
+
+    it('na última unidade chama «Proposta calculada» e «Classificação final», e explica a origem da proposta', () => {
+        page.props = {};
+        const wrapper = mountFinal(true);
+        const headers = wrapper.findAll('th').map((th) => th.text());
+
+        expect(headers).toContain('Proposta calculada');
+        expect(headers).toContain('Classificação final');
+        expect(headers).not.toContain('Proposta');
+
+        const notice = wrapper.get('[data-test="final-unit-notice"]').text();
+
+        expect(notice).toContain('última unidade do ano');
+        expect(notice).toContain('avaliação contínua do ano');
+        expect(wrapper.get('[data-test="final-unit-help"]').attributes('href')).toContain('assessment.continuity');
+    });
+
+    it('a legenda da última unidade já não diz que a proposta é só o resultado do período', () => {
+        page.props = {};
+        const legend = mountFinal(true).text();
+
+        expect(legend).toContain('avaliação contínua do ano');
+        expect(legend).not.toContain('Proposta traduz esse resultado');
+    });
+
+    it('nas outras unidades nada muda: «Proposta», «Nível atribuído» e sem caixa', () => {
+        page.props = {};
+        const wrapper = mountFinal(false);
+        const headers = wrapper.findAll('th').map((th) => th.text());
+
+        expect(headers).toContain('Proposta');
+        expect(headers).toContain('Nível atribuído');
+        expect(wrapper.find('[data-test="final-unit-notice"]').exists()).toBe(false);
+    });
+
+    it('avisa que a proposta guardada está desatualizada, antes de «Usar proposta»', () => {
+        page.props = {};
+
+        expect(mountFinal(true, true).get('[data-test="stale-proposal"]').text()).toContain('Desatualizada');
+        expect(mountFinal(true, false).find('[data-test="stale-proposal"]').exists()).toBe(false);
+    });
+});
