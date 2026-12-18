@@ -55,6 +55,7 @@
     --color-border: var(--border);
     --color-input: var(--input);
     --color-ring: var(--ring);
+    --color-brand-yellow: var(--brand-yellow);
 
     --color-chart-1: var(--chart-1);
     --color-chart-2: var(--chart-2);
@@ -384,6 +385,10 @@
     --chart-5: hsl(27 87% 67%);
     --radius: 0.5rem;
     --brand-amber: hsl(38 88% 65%);
+    /* O amarelo exato do logótipo (AppLogoWordmark, favicon). Só para
+       elementos gráficos do site público: sobre branco não tem contraste
+       para texto (0.296.0). */
+    --brand-yellow: #f9b04e;
     --sidebar-background: hsl(219 41% 14%);
     --sidebar-foreground: hsl(214 32% 82%);
     --sidebar-primary: hsl(38 88% 65%);
@@ -417,6 +422,7 @@
  *     próprio HSL e parte o commit que o quebrar.
  */
 .dark {
+    --brand-yellow: #f9b04e;
     --background: hsl(222 20% 8%);
     --foreground: hsl(214 25% 94%);
     --card: hsl(222 18% 11%);

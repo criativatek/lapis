@@ -21,7 +21,7 @@ import MarketingShell from '@/components/marketing/MarketingShell.vue';
 import PageHero from '@/components/marketing/PageHero.vue';
 import ScreenFrame from '@/components/marketing/ScreenFrame.vue';
 import TileArt from '@/components/marketing/TileArt.vue';
-import { dashboard } from '@/routes';
+import { Button } from '@/components/ui/button';
 
 /**
  * The home page of the marketing site.
@@ -134,7 +134,7 @@ const facts = [
     {
         icon: Database,
         value: 'Plano Base',
-        label: 'gratuito no ano letivo 2026/27, sem cartão',
+        label: 'gratuito no ano letivo 2026/27',
         tone: 'bg-blue-100 text-blue-700',
     },
 ] as const;
@@ -183,37 +183,39 @@ const guides = [
         title that already names the brand alone, so this one survives intact
         instead of coming out as «… - Lapispro».
     -->
-    <Head title="Lapispro — Plataforma de apoio ao trabalho docente" />
+    <Head title="Lapispro — Plataforma de apoio ao trabalho dos professores" />
 
     <MarketingShell v-slot="{ authenticated }" :contact-email="contactEmail">
         <PageHero
             eyebrow="Avaliar. Compreender. Agir."
-            title="Plataforma de apoio ao trabalho docente"
-            lead="Avalie com os critérios da sua escola, organize turmas, aulas e sumários, acompanhe cada aluno — também na Educação Especial e Inclusão — e prepare relatórios e reuniões sem refazer contas. A IA ajuda a ler e a escrever; o professor decide sempre."
+            title="Plataforma de apoio ao trabalho dos professores"
+            title-highlight="professores"
+            lead="Avalie os alunos com os critérios da sua escola, organize turmas, aulas e sumários e acompanhe cada aluno, também na Educação Especial e Inclusão. A inteligência artificial ajuda a ler e a escrever; as decisões pedagógicas são sempre do professor."
             :image="CAPTURES.pauta"
             image-kind="screenshot"
             :authenticated="authenticated"
-            cta="Criar conta gratuita"
         >
             <template #secondary>
-                <Link
-                    :href="authenticated ? dashboard() : '/login'"
-                    class="inline-flex h-10 items-center px-2 text-sm font-medium text-blue-700 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                <Button
+                    as-child
+                    variant="outline"
+                    size="lg"
+                    class="w-full border-blue-200 text-blue-700 hover:bg-blue-50 hover:text-blue-800 sm:w-auto"
                 >
-                    {{
-                        authenticated
-                            ? 'Ir para o painel'
-                            : 'Já tem conta? Entrar'
-                    }}
-                </Link>
+                    <Link href="/funcionalidades"
+                        >Conhecer as funcionalidades</Link
+                    >
+                </Button>
             </template>
         </PageHero>
 
-        <!-- Facts, not figures. The reference mockup had «+120 escolas» and
+        <!-- Facts, not figures. Plain paragraphs, not a <dl>: RevealOnScroll
+             wraps each pair in a div of its own, which a <dl> may not hold
+             (Lighthouse, 0.296.0). The reference mockup had «+120 escolas» and
              «99,9% disponibilidade» here; the product has no such numbers and
              the site invents none. These four are true and checkable. -->
         <section class="-mt-6 px-4 pb-14 sm:-mt-8 sm:px-6 sm:pb-20">
-            <dl
+            <div
                 class="mx-auto grid w-full max-w-6xl gap-3 sm:grid-cols-2 lg:grid-cols-4"
             >
                 <RevealOnScroll
@@ -230,19 +232,19 @@ const guides = [
                         <component :is="fact.icon" class="size-5" />
                     </span>
                     <div class="min-w-0">
-                        <dt
+                        <p
                             class="text-xl font-semibold tracking-tight tabular-nums"
                         >
                             {{ fact.value }}
-                        </dt>
-                        <dd
+                        </p>
+                        <p
                             class="text-[13px] leading-snug text-muted-foreground"
                         >
                             {{ fact.label }}
-                        </dd>
+                        </p>
                     </div>
                 </RevealOnScroll>
-            </dl>
+            </div>
         </section>
 
         <ColorBand
@@ -415,21 +417,6 @@ const guides = [
                     Ver todos os guias
                     <ArrowRight class="size-4" aria-hidden="true" />
                 </Link>
-            </div>
-        </section>
-
-        <section class="px-4 py-10 sm:px-6">
-            <div
-                class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6"
-            >
-                <p class="font-medium">
-                    O plano Base é gratuito no ano letivo 2026/27, sem cartão.
-                </p>
-                <Link
-                    href="/planos"
-                    class="text-sm font-medium text-blue-700 underline underline-offset-4"
-                    >Comparar planos</Link
-                >
             </div>
         </section>
 

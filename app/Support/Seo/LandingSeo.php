@@ -30,7 +30,7 @@ namespace App\Support\Seo;
 class LandingSeo
 {
     /**
-     * 59 characters, which is inside what a result page renders before it
+     * 58 characters, which is inside what a result page renders before it
      * truncates — brand first (this is a branded product), then the phrase the
      * page is actually competing for, then what it does.
      *
@@ -42,20 +42,20 @@ class LandingSeo
      * Open Graph title, a section heading and the body copy do not already
      * carry with room to say it properly.
      */
-    public const TITLE = 'Lapispro — Plataforma de apoio ao trabalho docente';
+    public const TITLE = 'Lapispro — Plataforma de apoio ao trabalho dos professores';
 
     /**
-     * 157 characters. Says what the product IS in the first three words,
+     * 160 characters. Says what the product IS in the first words,
      * because a snippet that opens with a slogan wastes the only line most
      * people read, and closes on the position that separates this from a
      * content generator.
      */
-    public const DESCRIPTION = 'Plataforma de apoio ao trabalho docente: avaliação com critérios e ponderações, turmas, aulas e sumários, Educação Especial e Inclusão, colaboração e IA.';
+    public const DESCRIPTION = 'Software de apoio aos professores: avaliação dos alunos, organização das aulas, gestão pedagógica, Educação Especial e Inclusão e IA ao serviço do docente.';
 
     /** Shorter, because a social card truncates harder than a result page. */
-    public const SOCIAL_TITLE = 'Lapispro — Plataforma de apoio ao trabalho docente';
+    public const SOCIAL_TITLE = 'Lapispro — Plataforma de apoio ao trabalho dos professores';
 
-    public const SOCIAL_DESCRIPTION = 'Avaliação de alunos, gestão de turmas, acompanhamento pedagógico, aulas, sumários, relatórios e IA pedagógica numa única plataforma para professores.';
+    public const SOCIAL_DESCRIPTION = 'Avaliação dos alunos, organização das aulas, acompanhamento pedagógico, Educação Especial e Inclusão e IA de apoio, numa plataforma pensada para o trabalho docente.';
 
     /**
      * The one address this site declares as its own.
