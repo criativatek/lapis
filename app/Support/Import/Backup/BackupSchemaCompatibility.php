@@ -7,7 +7,13 @@ namespace App\Support\Import\Backup;
  * (§4 of the import brief). Never inferred silently — every backup is
  * classified into exactly one of these before anything else happens.
  *
- * CURRENT (53) is what GenerateDataExport writes today. Version 53 (0.287.0 — the reading anchor of a measure, E17;
+ * CURRENT (54) is what GenerateDataExport writes today. Version 54 (0.303.0 — the types of a collaboration request) adds
+ * `kind_other` to the `collaboration_requests` and `direct_collaboration_requests` collections: the author's
+ * specification of the type `other` (at most 120 characters, required for that type, null otherwise). The five older
+ * types stay valid as historical types. Absent in a backup ≤53 ⇒ null. Earlier code refuses a v54 backup (unsupported
+ * newer).
+ *
+ * Version 53 (0.287.0 — the reading anchor of a measure, E17;
  * docs/domain-model.md §10.1) adds the `intervention_reading_anchors` collection: for a measure that was born of a
  * reading of results, where it was read (`source_kind` `moment` with a `moment_ulid`, or `live`), the domain
  * (`domain_ulid`, null = overall result), the `criterion` the students were chosen by, the `read_on` date, a minimal
@@ -400,7 +406,7 @@ enum BackupSchemaCompatibility
     case UnsupportedNewer;
     case Invalid;
 
-    public const int CURRENT = 53;
+    public const int CURRENT = 54;
 
     public const int MINIMUM_SUPPORTED = 2;
 

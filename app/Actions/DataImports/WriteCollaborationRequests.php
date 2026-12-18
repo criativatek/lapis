@@ -67,6 +67,7 @@ class WriteCollaborationRequests
                 'context_class_id' => $classId,
                 'context_accompaniment_id' => $accompanimentId,
                 'kind' => $detail['kind'],
+                'kind_other' => $detail['kind_other'] ?? null,
                 'recipient_type' => CollaborationRecipientType::External,
                 'external_recipient' => $detail['external_recipient'],
                 'purpose' => $detail['purpose'],

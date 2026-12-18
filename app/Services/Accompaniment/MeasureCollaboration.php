@@ -70,7 +70,7 @@ final class MeasureCollaboration
             foreach ($internal->get($measure->getKey(), []) as $request) {
                 $requests[] = [
                     'href' => route('collaboration.requests.show', $request->ulid),
-                    'kind_label' => $request->kind->label(),
+                    'kind_label' => $request->kindLabel(),
                     'status_label' => $request->status->label(),
                     'phase' => $request->status->phase(),
                     'counterpart' => $this->reader->recipientLabel($request, $user),

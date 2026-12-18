@@ -59,6 +59,7 @@ final class ValidateCollaborationRequestRows
                 || $byAccompaniment === $byClass
                 || ! $this->isUlid($row['student_ulid'] ?? null)
                 || CollaborationRequestKind::tryFrom((string) ($row['kind'] ?? '')) === null
+                || ! $this->kindOther($row)
                 || ! in_array($row['status'] ?? null, self::EXTERNAL_STATUSES, true)
                 || ! $this->optionalText($row['external_recipient'] ?? null, 200)
                 || ! $this->optionalText($row['purpose'] ?? null, 2000)
@@ -112,6 +113,7 @@ final class ValidateCollaborationRequestRows
                 'class_ulid' => $byClass ? $row['class_ulid'] : null,
                 'student_ulid' => $row['student_ulid'],
                 'kind' => $row['kind'],
+                'kind_other' => $row['kind'] === CollaborationRequestKind::Other->value ? $this->clean($row['kind_other'] ?? null) : null,
                 'external_recipient' => $this->clean($row['external_recipient'] ?? null),
                 'purpose' => $this->clean($row['purpose'] ?? null),
                 'observations' => $this->clean($row['observations'] ?? null),
@@ -167,6 +169,24 @@ final class ValidateCollaborationRequestRows
     private function status(mixed $value): bool
     {
         return $value === null || (is_string($value) && CollaborationRequestStatus::tryFrom($value) !== null);
+    }
+
+    /**
+     * v54: a especificação de «Outros» (até 120 caracteres) é obrigatória nesse tipo. Num backup
+     * anterior à v54 não existe: um «Outros» é impossível aí (o tipo é novo), e qualquer outro
+     * tipo não a traz. Aceita-se sempre, em qualquer tipo, o que couber no limite (é ignorado).
+     *
+     * @param  array<string, mixed>  $row
+     */
+    private function kindOther(array $row): bool
+    {
+        $other = $row['kind_other'] ?? null;
+
+        if (! $this->optionalText($other, 120)) {
+            return false;
+        }
+
+        return $row['kind'] !== CollaborationRequestKind::Other->value || $this->clean($other) !== null;
     }
 
     private function optionalText(mixed $value, int $max): bool

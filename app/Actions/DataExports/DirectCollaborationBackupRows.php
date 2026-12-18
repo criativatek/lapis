@@ -47,6 +47,8 @@ class DirectCollaborationBackupRows
                 'role' => $isRequester ? 'requester' : 'recipient',
                 'counterpart_name' => $isRequester ? $request->recipient->name : $request->requester->name,
                 'kind' => $request->kind->value,
+                // v54 (0.303.0): a especificação de «Outros»; nula nos restantes tipos.
+                'kind_other' => $request->kind_other,
                 'student_label' => $request->student_label,
                 'purpose' => $request->purpose,
                 'observations' => $request->observations,

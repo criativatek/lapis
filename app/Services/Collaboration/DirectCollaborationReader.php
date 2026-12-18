@@ -78,7 +78,7 @@ class DirectCollaborationReader
             return [
                 'ulid' => $request->ulid,
                 'href' => route('personal-collaboration.requests.show', $request->ulid),
-                'kind_label' => $request->kind->label(),
+                'kind_label' => $request->kindFullLabel(),
                 'status' => $request->status->value,
                 'status_label' => $request->status->label(),
                 'phase' => $request->status->phase(),
@@ -122,7 +122,7 @@ class DirectCollaborationReader
         return [
             'ulid' => $request->ulid,
             'kind' => $request->kind->value,
-            'kind_label' => $request->kind->label(),
+            'kind_label' => $request->kindFullLabel(),
             'status' => $request->status->value,
             'status_label' => $request->status->label(),
             'phase' => $request->status->phase(),
