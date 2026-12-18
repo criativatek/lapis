@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { ArrowRight, Check } from '@lucide/vue';
+import { computed } from 'vue';
 import { LANDING_PRIMARY } from '@/components/landing/chrome';
 import { Button } from '@/components/ui/button';
-import { dashboard, register } from '@/routes';
+import { dashboard, login, register } from '@/routes';
 
 /**
  * The first screen of a public page: a big claim, a picture, one action —
@@ -21,7 +22,7 @@ import { dashboard, register } from '@/routes';
  * para ser professor») in the action colour.
  */
 
-withDefaults(
+const props = withDefaults(
     defineProps<{
         eyebrow?: string;
         title: string;
@@ -32,6 +33,9 @@ withDefaults(
         imageKind?: 'photo' | 'screenshot';
         authenticated: boolean;
         cta?: string;
+        /** One word of the title to underline in the logo's yellow. */
+        titleHighlight?: string;
+        primary?: 'login' | 'register';
         /** Short, true facts under the buttons. Three at most. */
         chips?: readonly string[];
     }>(),
@@ -40,6 +44,8 @@ withDefaults(
         titleAccent: undefined,
         imageKind: 'photo',
         cta: 'Criar conta gratuita',
+        titleHighlight: undefined,
+        primary: 'login',
         chips: () => [
             'Plano Base gratuito',
             'Privacidade desde a conceção',
@@ -47,47 +53,114 @@ withDefaults(
         ],
     },
 );
+
+const screenshot = computed(
+    () => props.image !== undefined && props.imageKind === 'screenshot',
+);
+
+const highlighted = computed(() => {
+    const word = props.titleHighlight;
+    const at = word ? props.title.lastIndexOf(word) : -1;
+
+    if (!word || at < 0) {
+        return null;
+    }
+
+    return {
+        before: props.title.slice(0, at),
+        word,
+        after: props.title.slice(at + word.length),
+    };
+});
 </script>
 
 <template>
-    <section class="px-4 pt-4 pb-12 sm:px-6 sm:pt-6 sm:pb-16">
+    <!--
+        Two arrangements, one DOM order (head, body, picture), so a phone reads
+        them top to bottom either way.
+        - screenshot: the head (eyebrow + H1) spans the whole card, so the
+          title fits two lines and the capture gets the wider column under it
+          (0.296.0: in a narrow column the H1 took three to seven lines and the
+          capture stayed small);
+        - photo: the classic split, the photo filling the right column.
+    -->
+    <section class="px-4 pt-3 pb-10 sm:px-6 sm:pt-4 sm:pb-12">
         <div
-            class="relative mx-auto grid w-full max-w-6xl overflow-hidden rounded-[2rem] bg-slate-50 card-soft sm:rounded-[2.5rem]"
+            class="relative mx-auto grid w-full max-w-6xl overflow-hidden rounded-2xl bg-slate-50 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_24px_-12px_rgba(15,23,42,0.12)] ring-1 ring-slate-200/80 sm:rounded-3xl"
             :class="
-                image ? 'lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]' : ''
+                image
+                    ? screenshot
+                        ? 'lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)] lg:items-start'
+                        : 'lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] lg:grid-rows-[auto_1fr]'
+                    : ''
             "
         >
-            <div class="min-w-0 px-6 py-12 sm:px-10 sm:py-16 lg:py-20">
+            <div
+                class="min-w-0 px-6 pt-8 sm:px-10 sm:pt-10"
+                :class="screenshot ? 'lg:col-span-2 lg:pt-10' : 'lg:pt-14'"
+            >
                 <p
                     v-if="eyebrow"
-                    class="inline-flex rounded-full bg-blue-100 px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.08em] text-blue-800 uppercase"
+                    class="inline-flex items-center gap-2.5 text-xs font-semibold tracking-[0.14em] text-slate-700 uppercase"
                 >
+                    <span
+                        aria-hidden="true"
+                        class="h-[3px] w-7 rounded-full bg-brand-yellow"
+                    />
                     {{ eyebrow }}
                 </p>
                 <h1
-                    class="mt-6 text-4xl font-semibold tracking-tight text-balance text-slate-900 sm:text-5xl lg:text-[3.4rem] lg:leading-[1.05]"
+                    class="mt-4 text-[2.1rem] font-semibold tracking-tight text-balance text-slate-900 sm:text-[2.6rem] lg:text-[2.9rem] lg:leading-[1.08]"
+                    :class="screenshot ? 'max-w-4xl' : undefined"
                 >
-                    {{ title }}
+                    <template v-if="highlighted">
+                        {{ highlighted.before
+                        }}<span
+                            class="underline decoration-brand-yellow decoration-[0.09em] underline-offset-[0.16em]"
+                            >{{ highlighted.word }}</span
+                        >{{ highlighted.after }}
+                    </template>
+                    <template v-else>{{ title }}</template>
                     <template v-if="titleAccent">
                         <span class="block text-blue-600">{{
                             titleAccent
                         }}</span>
                     </template>
                 </h1>
+            </div>
+
+            <div
+                class="min-w-0 px-6 pb-8 sm:px-10 sm:pb-10"
+                :class="screenshot ? 'pt-4 lg:pt-5 lg:pb-10' : 'pt-5 lg:pb-14'"
+            >
                 <p
-                    class="mt-6 max-w-xl text-lg leading-relaxed text-pretty text-slate-600"
+                    class="max-w-xl text-base leading-relaxed text-pretty text-slate-600 sm:text-[1.0625rem]"
                 >
                     {{ lead }}
                 </p>
-                <div class="mt-9 flex flex-wrap items-center gap-3">
+                <div class="mt-6 flex flex-wrap items-center gap-3">
                     <Button
                         as-child
                         size="lg"
-                        class="group/cta"
+                        class="group/cta w-full sm:w-auto"
                         :class="LANDING_PRIMARY"
                     >
-                        <Link :href="authenticated ? dashboard() : register()">
-                            {{ authenticated ? 'Ir para o painel' : cta }}
+                        <Link
+                            :href="
+                                authenticated
+                                    ? dashboard()
+                                    : primary === 'login'
+                                      ? login()
+                                      : register()
+                            "
+                        >
+                            {{
+                                authenticated
+                                    ? 'Ir para o painel'
+                                    : primary === 'login'
+                                      ? 'Entrar na aplicação'
+                                      : cta
+                            }}
                             <ArrowRight
                                 aria-hidden="true"
                                 class="transition-transform duration-300 group-hover/cta:translate-x-0.5"
@@ -96,9 +169,20 @@ withDefaults(
                     </Button>
                     <slot name="secondary" />
                 </div>
+                <p
+                    v-if="!authenticated && primary === 'login'"
+                    class="mt-3 text-sm text-slate-600"
+                >
+                    Ainda não tem conta?
+                    <Link
+                        :href="register()"
+                        class="font-medium text-blue-700 underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                        >Criar conta gratuita</Link
+                    >
+                </p>
                 <ul
                     v-if="chips.length"
-                    class="mt-7 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600"
+                    class="mt-4 flex flex-wrap gap-x-5 gap-y-1.5 text-sm text-slate-600"
                 >
                     <li
                         v-for="chip in chips"
@@ -107,7 +191,7 @@ withDefaults(
                     >
                         <Check
                             aria-hidden="true"
-                            class="size-4 text-emerald-600"
+                            class="size-4 text-brand-yellow"
                         />
                         {{ chip }}
                     </li>
@@ -118,9 +202,9 @@ withDefaults(
                 v-if="image"
                 class="relative min-w-0 lg:min-h-0"
                 :class="
-                    imageKind === 'screenshot'
-                        ? 'flex items-center px-6 pb-10 sm:px-10 lg:py-10 lg:pr-10 lg:pl-0'
-                        : undefined
+                    screenshot
+                        ? 'px-6 pb-8 sm:px-10 sm:pb-10 lg:py-8 lg:pr-0 lg:pl-0'
+                        : 'lg:col-start-2 lg:row-span-2 lg:row-start-1'
                 "
             >
                 <img
@@ -132,8 +216,8 @@ withDefaults(
                     decoding="async"
                     class="w-full"
                     :class="
-                        imageKind === 'screenshot'
-                            ? 'h-auto rounded-xl shadow-2xl ring-1 ring-black/10'
+                        screenshot
+                            ? 'h-auto rounded-lg shadow-xl ring-1 ring-black/10 lg:max-h-[24rem] lg:rounded-r-none lg:object-cover lg:object-left-top'
                             : 'h-64 object-cover sm:h-80 lg:absolute lg:inset-0 lg:h-full'
                     "
                 />

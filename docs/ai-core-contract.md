@@ -127,24 +127,38 @@ antes de chegar ao `AiContext`/`AiPayloadSanitizer`:
 
 1. **Nomes conhecidos** — os `Pseudonyms` da lista do fluxo (turma, relatório).
 2. **Nomes que a aplicação não conhece** — primeiros nomes de
-   `resources/privacy/common-given-names-pt.php` que não sejam de alunos da lista.
-   Onde nada volta (ajuda, estratégias) → `[nome removido]`. Onde o texto volta ao
-   professor (relatórios, ocorrências) → marcador `[[F…]]` reposto na sugestão, e
-   também qualquer palavra com maiúscula a meio de uma frase; o `RewriteGuard`
-   recusa a resposta se um marcador não voltar intacto.
+   `resources/privacy/common-given-names-pt.php` (também em minúsculas, exceto os
+   que são palavras vulgares: «Clara», «Sara», «César»…) e apelidos comuns de
+   `resources/privacy/common-surnames-pt.php` (só com maiúscula), que não sejam de
+   alunos da lista. Onde nada volta (ajuda, estratégias) → `[nome removido]`, e
+   também qualquer palavra com maiúscula a meio de uma frase que não esteja em
+   `resources/privacy/ordinary-capitalised-pt.php` (disciplinas, meses, ecrãs e
+   ferramentas do produto) nem seja sigla — um apelido isolado, um colega, uma
+   rua. Onde o texto volta ao professor (relatórios, ocorrências) → marcador
+   `[[F…]]` reposto na sugestão, e também qualquer palavra com maiúscula a meio de
+   uma frase; o `RewriteGuard` recusa a resposta se um marcador não voltar
+   intacto.
 3. **Categorias especiais — falha fechada.** Se o texto contiver um termo de
    `resources/privacy/sensitive-terms-pt.php` (saúde, diagnóstico, medicação,
    acompanhamento clínico, NEE, proteção social, contexto familiar, religião,
-   etnia, orientação sexual…) o pedido **não é enviado**: lança
+   etnia, orientação sexual…, e formulações de saúde e de família sem o termo
+   clínico: «sofre de», «aparelho auditivo», «passa fome», «a ser seguida»,
+   «sinalizado»…) **ou a designação de qualquer medida que o `MeasureDisclosure`
+   retira** («apoio psicopedagógico», «tempo suplementar», «adaptações curriculares
+   significativas», «medidas adicionais»…) o pedido **não é enviado**: lança
    `SensitiveFreeTextRefused`, que o controlador mostra no campo. Não passa pelo
    gateway, por isso não consome quota. O termo aparece só no ecrã do professor,
    nunca em logs, auditoria ou mensagem de exceção.
 
-A lista de categorias especiais aplica-se **só** a texto livre, nunca ao contexto
-estruturado: «Apoio psicopedagógico» é uma designação de catálogo e tem de passar.
+A lista de categorias especiais aplica-se **só** a texto livre. O contexto
+estruturado tem a sua regra, que é mais forte porque não depende de palavras: ver
+«Medidas e intervenções: generalizar ou excluir» abaixo. Um rótulo escrito pelo
+professor que entra num contexto estruturado (o nome de um domínio) passa por
+`FreeTextGuard::cleanLabel()`: nomes comuns saem e, se mencionar uma categoria
+especial, não é enviado e é substituído por «domínio sem designação enviada».
 Na sugestão de estratégias, o título e o objetivo das intervenções anteriores
-**não** são enviados — só as designações de catálogo dos tipos (deduplicadas) e a
-contagem das que não têm tipo de catálogo.
+**não** são enviados — só famílias genéricas dos tipos (deduplicadas) e a contagem
+das que não têm designação enviada.
 
 **Nomes curtos.** `Pseudonyms` mapeia toda a parte do nome com 2 ou mais letras
 que não seja uma partícula (`de, da, do, dos, das, e, d', del, van, von, di, du,
@@ -153,9 +167,68 @@ la, le`), com correspondência exata (maiúsculas, palavra inteira): «Ana» cas
 igual a um apelido curto e escrita com maiúscula («Luz») é substituída, e reposta
 no regresso.
 
-**O que continua a não ser visto:** um apelido isolado no assistente de ajuda
-(não tem lista de alunos), um nome fora da lista escrito em minúsculas ou como
-apelido, e uma situação sensível descrita sem nenhum dos termos da lista.
+**O que continua a não ser visto, e o que mudou na 0.293.0:** um apelido isolado
+deixou de passar nos fluxos em que nada volta (apelidos comuns e palavras com
+maiúscula desconhecidas saem); continua a passar um apelido raro escrito em
+minúsculas, um nome fora das listas escrito de forma incomum (alcunha, apelido
+que é também palavra comum, como «Costa» ou «Pinto», que ficam de fora das listas
+para não estragar a prosa), e uma situação sensível descrita sem nenhum dos
+termos da lista. O texto livre continua a ser a fronteira mais fraca: falha
+fechada onde há termo, nunca garantia onde não há.
+
+### Medidas e intervenções: generalizar ou excluir
+
+> Decisão do proprietário (2026-12-17): a proteção da informação sensível resulta
+> da arquitetura, não das decisões do professor em cada pedido.
+
+**A designação de uma medida é informação sobre o aluno.** «Apoio
+psicopedagógico», «Adaptação curricular significativa», «Tempo suplementar»,
+«Instrumentos de apoio à classificação — dislexia e perturbação da linguagem»:
+são textos da aplicação e não texto livre, mas dizem a quem os lê que a criança
+tem uma necessidade — e isso é dado de saúde ou de educação especial. Por isso
+nenhum contexto de IA lê o nome de uma medida da própria medida. Quem decide é
+`App\Support\Privacy\MeasureDisclosure`, com **duas saídas, escritas à mão para
+cada item de cada catálogo** (tipos de intervenção, medidas legais, adaptações da
+avaliação, tipos de registo):
+
+| Saída | Significa |
+|---|---|
+| um rótulo | **generalizar**: uma de cinco famílias — «Apoio pedagógico», «Apoio às competências de língua», «Apoio ao estudo e à organização», «Diferenciação pedagógica», «Promoção de competências sociais». Só onde preserva a utilidade («este tipo de apoio já foi tentado») e não permite inferir saúde, deficiência, proteção ou contexto social |
+| `null` | **excluir**: nada sai, nem uma palavra genérica; a medida só conta, numa frase igual para todas — «N estratégias registadas sem designação enviada» |
+
+Critério, linha a linha na classe: medidas **universais** (artigo 8.º) e
+estratégias de ensino correntes generalizam-se; medidas **seletivas e adicionais**
+(artigos 9.º e 10.º), as psicológicas e psicopedagógicas, **todas** as adaptações
+do processo de avaliação, a regulação da atenção e do comportamento, a
+integração na turma e «Outro» excluem-se. O mais restritivo de um conjunto vence:
+uma intervenção com um tipo corrente mas **enquadrada num nível seletivo ou
+adicional**, com qualquer medida legal que não seja universal, ligada a um
+acompanhamento, ou enquadrada legalmente sem se saber como, é excluída. Um código
+desconhecido é excluído (falha fechada). A contagem de registos «Apoio» e
+«Contacto» também sai, e o total de registos passa a ser o do que se nomeia.
+
+Os alunos com necessidades educativas **continuam nas análises pedagógicas**: os
+resultados, as menções, a evolução e a cobertura seguem como para qualquer
+aluno; sai o que revela a necessidade, não o aluno. Minimização adicional: a data
+de início de uma intervenção vai só com o mês.
+
+**Texto livre é a outra metade.** Uma designação escrita por um professor numa
+frase não se pode generalizar sem reescrever a frase, por isso a designação de
+cada item excluído é também termo do `FreeTextGuard` — o pedido é recusado.
+
+**Como se impõe, e o que falha:**
+
+- `MeasureDisclosureTest` — um item novo de qualquer catálogo sem classificação
+  **falha**; um rótulo fora do vocabulário fechado falha; percorre o catálogo
+  inteiro, e todas as combinações de códigos e níveis, pelos contextos da síntese
+  e das estratégias, e verifica que nenhuma designação sai;
+- `AiSensitiveInformationArchitectureTest` — falha se um contexto de IA
+  (`app/Services/**/Ai/**`, `Reporting/Writing`, qualquer ficheiro que construa um
+  `AiContext` ou um `AiAsk`) referenciar modelos, serviços ou colunas de Educação
+  Especial, acompanhamento, objetivos, colaboração, perfil pedagógico, caderno ou
+  medidas — incluindo os campos estruturados que as revelam (código da medida,
+  nível, adaptação, motivo, objetivo); e se uma secção de relatório que compõe
+  medidas, síntese de acompanhamento ou passagem de testemunho for reescrevível.
 
 ## 3. Response DTO — `AiAnswer`
 
@@ -373,6 +446,25 @@ capabilities que nunca controlou.
 
 Falta um caso de uso? Acrescentar uma `case` ao enum e mapeá-la. **Não** passar
 uma string.
+
+## 5a. O que cada capacidade envia
+
+A regra comum: **só chega ao motor o que um `AiContext` nomeou campo a campo**,
+com nomes de alunos substituídos por «Aluno A», e **nada que revele uma
+necessidade, uma condição de saúde ou um contexto familiar** — nem em texto livre
+(recusa), nem em campos estruturados (generalização ou exclusão, ver §2). Esta
+tabela é a referência do que cada uma envia **desde a 0.293.0**.
+
+| `AiUseCase` | O que sai | O que não sai |
+|---|---|---|
+| `HelpAnswer` | a pergunta (passou por `FreeTextGuard`: nomes, apelidos e palavras desconhecidas com maiúscula → `[nome removido]`; categoria especial → recusada) e até 3 artigos do Centro de Ajuda | nada sobre alunos, turmas ou medidas |
+| `PedagogicalAnalysis` | estatísticas agregadas da turma (distribuição, médias, até 30 linhas pseudonimizadas por resultado) | nomes, números de processo, qualquer indicação de medida, adaptação ou perfil |
+| `AssessmentAnalysis` | resultados do período, por domínio e instrumento, pseudonimizados | idem |
+| `FollowupSynthesis` | disciplina, ano, período, resultados e evolução, resultados por domínio (nome do domínio filtrado), autoavaliação (direção, nunca a diferença), contagem de registos **só dos tipos que se podem nomear** (sem «Apoio» nem «Contacto») e o seu total, e, por intervenção, a **família genérica** do tipo ou «não designado», domínio, estado, **mês** de início, eficácia registada e nº de revisões; as frases factuais do painel | descrição de registos, título, objetivo, motivo ou notas de uma intervenção, a designação de qualquer medida, o nível legal, as adaptações da avaliação, objetivos, acompanhamento, colaboração, perfil pedagógico, caderno |
+| `PedagogicalStrategySuggestion` | domínio (filtrado), finalidade, uma frase factual, as **famílias genéricas** das estratégias já aplicadas, uma frase fixa com quantas não têm designação enviada, e o objetivo do professor (texto livre protegido, ou recusado) | título e objetivo de estratégias anteriores, a designação do catálogo, o aluno |
+| `ReportSectionRewrite` | o texto de uma secção rescrevível, com valores e nomes em marcadores e passada a `FreeTextGuard` (a designação de uma medida retirada recusa o pedido) | as secções de medidas, de síntese de acompanhamento e de passagem de testemunho nunca são rescrevíveis |
+| `EvidenceDescriptionRewrite` | a descrição de uma ocorrência, com nomes em marcadores e passada a `FreeTextGuard` | o resto do registo |
+| `AdminConnectionTest`, `AdminCapabilityProbe` | texto fixo da aplicação e um registo sintético | dados reais |
 
 ## 5b. Quotas e plafond
 
@@ -611,7 +703,9 @@ Nenhuma deve ser tomada em código sem falar com o responsável do produto
    jurista, como todo o resto do texto legal.
 4. **Texto livre em contextos sensíveis.** A síntese de acompanhamento não
    envia a descrição de um registo nem o objetivo de uma intervenção, porque é
-   aí que vivem saúde, diagnóstico e contexto familiar. Isso limita a
+   aí que vivem saúde, diagnóstico e contexto familiar — e, desde a 0.293.0,
+   também não envia a designação de nenhuma medida (§2, «Medidas e intervenções:
+   generalizar ou excluir»). Isso limita a
    funcionalidade de forma real e conhecida — ver `FollowupContext`, que o
    documenta ao lado do código que o faz. Se alguma vez se quiser mudar, é uma
    decisão de produto e de proteção de dados, não uma otimização.

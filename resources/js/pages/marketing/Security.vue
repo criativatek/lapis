@@ -70,7 +70,6 @@ const measures = [
                 alt: 'Sala de aula vazia ao fim da tarde, com luz a entrar pela janela.',
             }"
             :authenticated="authenticated"
-            cta="Criar conta gratuita"
         />
 
         <ColorBand

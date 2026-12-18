@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { ArrowRight, Check } from '@lucide/vue';
+import { ArrowRight } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import { dashboard, login, register } from '@/routes';
 
@@ -25,8 +25,6 @@ withDefaults(
     }>(),
     { photo: null },
 );
-
-const chips = ['Sem compromisso', 'Sem cartão'] as const;
 </script>
 
 <template>
@@ -78,11 +76,11 @@ const chips = ['Sem compromisso', 'Sem cartão'] as const;
                         size="lg"
                         class="group/cta rounded-full bg-white px-6 text-[#183B8F] hover:bg-blue-50"
                     >
-                        <Link :href="authenticated ? dashboard() : register()">
+                        <Link :href="authenticated ? dashboard() : login()">
                             {{
                                 authenticated
                                     ? 'Ir para o painel'
-                                    : 'Criar conta gratuita'
+                                    : 'Entrar na aplicação'
                             }}
                             <ArrowRight
                                 aria-hidden="true"
@@ -90,32 +88,15 @@ const chips = ['Sem compromisso', 'Sem cartão'] as const;
                             />
                         </Link>
                     </Button>
-                    <Button
-                        v-if="!authenticated"
-                        as-child
-                        variant="outline"
-                        size="lg"
-                        class="rounded-full border-white/40 bg-transparent px-6 text-white transition-transform duration-300 hover:bg-white/10 hover:text-white motion-safe:hover:-translate-y-0.5"
-                    >
-                        <Link :href="login()">Entrar</Link>
-                    </Button>
+                    <p v-if="!authenticated" class="text-sm text-blue-100">
+                        Ainda não tem conta?
+                        <Link
+                            :href="register()"
+                            class="font-medium text-white underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-white focus-visible:outline-none"
+                            >Criar conta gratuita</Link
+                        >
+                    </p>
                 </div>
-                <ul
-                    class="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-sm text-blue-100"
-                    :class="photo ? undefined : 'justify-center'"
-                >
-                    <li
-                        v-for="chip in chips"
-                        :key="chip"
-                        class="inline-flex items-center gap-1.5"
-                    >
-                        <Check
-                            aria-hidden="true"
-                            class="size-4 text-emerald-300"
-                        />
-                        {{ chip }}
-                    </li>
-                </ul>
             </div>
         </div>
     </section>

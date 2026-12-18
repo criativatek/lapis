@@ -25,7 +25,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
-## [0.299.0] — 2026-12-17
+## [0.299.0] — 2026-12-18
 
 > **Consultar medidas e adaptações.** Uma página para ler o referencial das medidas e das adaptações ao processo de
 > avaliação, sem escolher aluno nem turma.
@@ -51,6 +51,101 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - Três descrições aproximadas à lei: «Percursos curriculares diferenciados» e «Apoio psicopedagógico» deixam de
   acrescentar o que a lei não diz; a dos percursos curriculares diferenciados como medida adicional (redação de 2027)
   passa a dizer que se orientam para o enriquecimento e o aprofundamento das aprendizagens.
+## [0.298.0] — 2026-12-17
+
+> **E16 — Produtividade docente.** Duas melhorias à grelha de correção e à página de comentários do elemento de avaliação.
+
+### Adicionado
+
+- **Anular e Refazer nas classificações da grelha.** Dois botões discretos («Anular» e «Refazer», desativados quando não há
+  nada a fazer) e os atalhos Ctrl+Z, Ctrl+Y e Ctrl+Shift+Z (Cmd+Z e Cmd+Shift+Z no macOS) recuperam uma nota apagada ou
+  substituída, uma alteração de cada vez e por várias vezes. Aplicar um estado a uma linha inteira é uma só entrada. O valor
+  anterior volta pelo mesmo caminho de qualquer edição (célula por guardar, gravação automática ou «Guardar»), por isso
+  funciona também depois de a grelha ter gravado sozinha, e o servidor volta a validar tudo (correção fechada, antigos
+  alunos, cotação); os totais e as menções recalculam-se dos valores, sem cálculo à parte. Se a classificação mudou entretanto
+  (outro separador, resposta do servidor), não se repõe e a grelha avisa. O histórico é só desta grelha e esquece-se ao sair.
+  Os atalhos nunca tiram o Ctrl+Z nativo a quem escreve texto: numa caixa com texto por confirmar, no campo de observações
+  ou num diálogo, o Ctrl+Z é do browser. Novo `useUndoHistory` (genérico e pequeno) e artigo de ajuda «Registar resultados».
+
+### Alterado
+
+- **«Guardar observações» passa para logo a seguir ao campo de observações** (Comentários do elemento de avaliação), antes
+  dos textos de ajuda, e não antes do campo. Os restantes botões «Guardar» do ecrã já seguiam o seu campo.
+
+## [0.296.0] — 2026-12-17
+
+> **Site público: porta de entrada para quem já usa o Lapispro (E22, ajustes finais).** «Entrar» passa a ser a ação
+> principal. O site ganha o amarelo do logótipo em pequenos destaques e fica mais próximo, sem perder a sobriedade.
+
+### Alterado
+
+- **Acesso.** No cabeçalho, «Entrar» é o botão principal e «Criar conta» fica secundário. Na apresentação de cada
+  página, o botão principal é «Entrar na aplicação». Na página inicial, o segundo botão é «Conhecer as
+  funcionalidades», e por baixo aparece, discreto, «Ainda não tem conta? Criar conta gratuita». A página de planos
+  mantém a criação de conta como ação principal.
+- **Página inicial.** Novo título, «Plataforma de apoio ao trabalho dos professores», e um texto de abertura mais
+  curto. A apresentação ocupa menos altura e a imagem da aplicação é maior, por isso a secção seguinte já se vê sem
+  deslizar a página. Saíram os apelos repetidos à criação de conta e a faixa de planos.
+- **Destaques junto às ações.** «Plano Base gratuito», «Privacidade desde a conceção» e «Autonomia pedagógica do
+  professor».
+- **Cor.** O amarelo do logótipo aparece nos títulos de secção, no sublinhado do título principal, nos ícones dos
+  destaques, na navegação e no rodapé. Os logótipos não mudaram.
+- **Assinaturas.** «Avaliar. Compreender. Agir.» passa a abrir também a página de funcionalidades. Na aplicação, a
+  assinatura «A tecnologia apoia. O professor transforma.» junto ao logótipo lê-se melhor na barra lateral.
+- **Título e descrição para os motores de pesquisa** da página inicial revistos em conformidade, e nova imagem de
+  partilha.
+
+### Corrigido
+
+- **Desempenho em telemóvel.** O site deixa de pré-carregar a fonte serifada em todas as páginas; só a usa o painel.
+- **Acessibilidade.** Estrutura da lista de factos da página inicial e contraste dos números nas ilustrações.
+
+## [0.295.0] — 2026-12-17
+
+### Documentação
+
+- **AIPD de referência** dos dados dos alunos (`docs/aipd-dados-alunos.md`): descrição do tratamento, necessidade e
+  proporcionalidade, riscos com probabilidade e gravidade, medidas implementadas e propostas, riscos residuais e
+  responsabilidades por entidade (a validar).
+- **Orientação de armazenamento e proteção** (`docs/protecao-dados-estrategia.md`): decisões aprovadas e o que fica em estudo.
+- **ADR-0004 atualizada** por nota datada: o código pseudónimo nunca sai para a IA (saem letras efémeras por pedido) e o
+  módulo de Educação Especial já existe. Corrigido também o estado da cifra nos documentos de Educação Especial, ciclo
+  de vida e modelo de dados: o texto livre de medidas, revisões e registos pedagógicos ainda está em claro (extensão em curso).
+- Sem alterações ao código nem à base de dados.
+
+## [0.293.0] — 2026-12-17
+
+> **Informação sensível e IA: a proteção passa a estar na arquitetura.** O que pode revelar uma necessidade de um aluno
+> deixa de sair para o motor de IA por decisão do código, e já não depende de o professor reparar, pedido a pedido.
+
+### Segurança
+
+- **Designações de medidas generalizadas ou retiradas.** A Evolução do Aluno (síntese) e as sugestões de estratégias
+  já não enviam o nome de uma medida do catálogo («Apoio psicopedagógico», adaptações curriculares, tempo suplementar,
+  etc.). Cada item dos catálogos de tipos, medidas legais e adaptações da avaliação foi classificado à mão: ou se
+  reduz a uma de cinco famílias genéricas («Apoio pedagógico», «Apoio às competências de língua», «Apoio ao estudo e à
+  organização», «Diferenciação pedagógica», «Promoção de competências sociais»), ou **não é enviado** e só conta numa
+  frase igual para todas («N estratégias registadas sem designação enviada»). As medidas seletivas e adicionais, as
+  psicológicas e todas as adaptações do processo de avaliação ficam de fora; uma medida enquadrada num nível seletivo
+  ou adicional, ou pertencente a um acompanhamento, fica de fora qualquer que seja o seu tipo.
+- **Menos indicadores indiretos.** Os registos de tipo «Apoio» e «Contacto» deixam de ser contados na síntese, e o total
+  envia só o que se nomeia; a data de início de uma intervenção passa a ser só o mês; o nome de um domínio que
+  mencione uma categoria especial não é enviado.
+- **Texto livre mais bem guardado.** Passam a ser reconhecidos o nome escrito em minúsculas, o apelido isolado e, onde
+  o texto não regressa ao professor (Centro de Ajuda, objetivo nas estratégias), qualquer palavra com maiúscula a meio
+  da frase que não seja vocabulário escolar. A lista de termos que recusam o pedido cresce com formulações de saúde,
+  família e medidas sem o termo clínico, e com a designação de cada medida retirada do contexto estruturado.
+- **Testes de arquitetura.** Falha a execução dos testes se algum contexto de IA passar a ler modelos, colunas ou
+  serviços de Educação Especial, acompanhamento, objetivos, colaboração, perfil pedagógico, caderno ou medidas; se um
+  item novo de um catálogo ficar sem classificação; ou se alguma designação retirada aparecer no que seria enviado.
+
+### Alterado
+
+- As instruções à IA da síntese e das estratégias mudam de versão (`lapis-followup-synthesis/2`,
+  `lapis-intervention-suggestion/4`): dizem que o tipo de uma medida pode vir genérico ou «não designado».
+- Reescrever uma secção de relatório que mencione a designação de uma medida retirada passa a ser recusado, como já
+  acontecia com a saúde.
+
 ## [0.292.0] — 2026-12-17
 
 > **Transição entre semestres e classificação final: mais claras.** Só linguagem, apresentação, o período aberto por

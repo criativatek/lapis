@@ -1,5 +1,9 @@
 <script setup lang="ts">
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
+
+withDefaults(defineProps<{ variant?: 'default' | 'sidebar' }>(), {
+    variant: 'default',
+});
 </script>
 
 <template>
@@ -19,7 +23,12 @@ import AppLogoIcon from '@/components/AppLogoIcon.vue';
              capped, so it always breaks between them, never mid-sentence, and
              never gets an ellipsis. -->
         <span
-            class="mt-0.5 max-w-44 text-[0.6875rem] leading-snug text-pretty text-muted-foreground"
+            class="mt-0.5 max-w-44 text-[0.6875rem] leading-snug text-pretty"
+            :class="
+                variant === 'sidebar'
+                    ? 'text-sidebar-foreground/90'
+                    : 'text-muted-foreground'
+            "
             data-testid="brand-slogan"
             ><span class="inline-block">A tecnologia apoia.</span>{{ ' '
             }}<span class="inline-block">O professor transforma.</span></span

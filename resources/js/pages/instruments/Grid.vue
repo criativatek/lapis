@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { CheckCircle2, ChevronDown, CircleAlert, Save, WifiOff } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { CheckCircle2, ChevronDown, CircleAlert, Redo2, Save, Undo2, WifiOff } from '@lucide/vue';
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -24,6 +24,8 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { computeStructuralFingerprint, useGridDraft } from '@/composables/useGridDraft';
+import { isTextEditingTarget, undoShortcutFor, useUndoHistory } from '@/composables/useUndoHistory';
+import type { UndoChange } from '@/composables/useUndoHistory';
 import { markersKey, readMarkersHidden, writeMarkersHidden } from '@/lib/assessmentAdaptations';
 import type { AssessmentAdaptations, MarkerAdaptation } from '@/lib/assessmentAdaptations';
 import { scaleBandFor } from '@/lib/instrumentQualitativeRating';
@@ -488,7 +490,11 @@ function cell(enrollmentId: number, itemId: number): Cell {
 }
 
 function markDirty(enrollmentId: number, itemId: number): void {
-    dirty.add(cellKey(enrollmentId, itemId));
+    markKeyDirty(cellKey(enrollmentId, itemId));
+}
+
+function markKeyDirty(key: string): void {
+    dirty.add(key);
     writeCurrentDraft();
     // Uma alteração nova é a deixa para a gravação automática — e levanta a
     // pausa de um erro anterior, porque a grelha já não é a mesma.
@@ -513,6 +519,7 @@ function onPointsInput(student: Student, item: Item, value: string): void {
     const current = cell(student.enrollment_id, item.id);
     const parsed = parseScore(value);
 
+    beginPendingEdit(key, student, item, current);
     // O que o professor escreveu fica tal e qual enquanto escreve; só depois de sair da célula
     // é que passa ao formato com vírgula.
     editing.value = { key, raw: value };
@@ -596,6 +603,7 @@ function restoreEditingOrigin(student: Student, item: Item): void {
     }
 
     editing.value = { key, raw: confirmedText(student, item) };
+    commitPendingEdit();
 }
 
 function onPointsBlur(student: Student, item: Item): void {
@@ -604,6 +612,8 @@ function onPointsBlur(student: Student, item: Item): void {
         // visível através de `invalidRaw`.
         editing.value = null;
     }
+
+    commitPendingEdit();
 
     // Ao sair da célula o texto está confirmado: é a altura de a automática o levar.
     if (dirty.has(cellKey(student.enrollment_id, item.id))) {
@@ -651,6 +661,10 @@ const hasOverMaxCell = computed(() =>
 function onStateChange(student: Student, item: Item, state: string): void {
     const current = cell(student.enrollment_id, item.id);
 
+    commitPendingEdit();
+
+    const before = snapshotOf(current);
+
     // «Avaliado» is a claim about a number, so it cannot be chosen where there
     // is no number: an empty cell marked ✓ used to travel as `assessed` with a
     // null value, which is the pair the model refuses. It stays «por avaliar»
@@ -659,6 +673,7 @@ function onStateChange(student: Student, item: Item, state: string): void {
         current.state = 'pending';
         current.points = null;
         markDirty(student.enrollment_id, item.id);
+        gridHistory.record(`estado de ${student.name}${cellSuffix(item)}`, [{ key: cellKey(student.enrollment_id, item.id), before, after: snapshotOf(current) }]);
 
         return;
     }
@@ -672,6 +687,7 @@ function onStateChange(student: Student, item: Item, state: string): void {
     }
 
     markDirty(student.enrollment_id, item.id);
+    gridHistory.record(`estado de ${student.name}${cellSuffix(item)}`, [{ key: cellKey(student.enrollment_id, item.id), before, after: snapshotOf(current) }]);
 }
 
 /**
@@ -752,6 +768,7 @@ function onKeydown(event: KeyboardEvent, rowIndex: number, columnIndex: number, 
         // Confirmar é sair do modo de escrita, haja ou não célula abaixo.
         event.preventDefault();
         editing.value = null;
+        commitPendingEdit();
     }
 
     if (next === null) {
@@ -1414,8 +1431,14 @@ function onRowStateChange(student: Student, state: string): void {
 }
 
 function applyRowState(student: Student, state: string): void {
+    commitPendingEdit();
+
+    // Uma só entrada de histórico para a linha toda: anula-se e refaz-se em conjunto.
+    const changes: UndoChange<CellValue>[] = [];
+
     for (const item of props.items) {
         const current = cell(student.enrollment_id, item.id);
+        const before = snapshotOf(current);
 
         // «Sem estado» clears what was never a classification and leaves alone
         // what was. A question the teacher marked 14 stays marked 14 — clearing
@@ -1435,7 +1458,12 @@ function applyRowState(student: Student, state: string): void {
         }
 
         markDirty(student.enrollment_id, item.id);
+        changes.push({ key: cellKey(student.enrollment_id, item.id), before, after: snapshotOf(current) });
     }
+
+    const stateLabel = props.states.find((option) => option.value === state)?.label ?? state;
+
+    gridHistory.record(`«${stateLabel}» em toda a linha de ${student.name}`, changes);
 }
 
 function confirmBulk(): void {
@@ -1471,6 +1499,159 @@ const openLockReasons = reactive<Record<number, boolean>>({});
 function isRowLocked(student: Student): boolean {
     return student.accepts_scores === false;
 }
+
+// ------------------------------------------------------- Anular / Refazer (E16)
+//
+// Histórico das classificações DESTA grelha (turma + elemento: é uma página só, e some com ela).
+// Cada entrada guarda, por célula, o valor antes e depois; uma ação em bloco (estado numa linha
+// inteira) é uma só entrada. Anular/refazer escrevem o valor pelo caminho normal — a célula fica
+// por guardar e a gravação automática/«Guardar» leva-a ao servidor com o seu lock_version, que
+// volta a validar tudo (correção fechada, antigo aluno, cotação). Nada se calcula aqui por fora:
+// subtotais, totais e menções recalculam-se dos valores das células, como em qualquer edição.
+//
+// Concorrência: antes de aplicar compara-se o valor atual da célula com o esperado; se divergiu
+// (outro separador, resposta do servidor), não se aplica e avisa-se.
+//
+// Atalhos (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z, Ctrl+Y): nunca roubam o Ctrl+Z nativo a quem escreve texto.
+// Só atuam sobre a grelha quando o foco NÃO está num campo de texto (botões, seletores, corpo da
+// página) ou quando está numa caixa de nota SEM edição por confirmar (acabou de entrar nela, ou de
+// confirmar com Enter). Com texto por confirmar na caixa, ou noutro campo (observações, conteúdo da
+// pergunta, diálogos), o Ctrl+Z é do browser.
+type CellValue = { state: string; points: number | null; reason: string | null };
+
+const snapshotOf = (current: Cell): CellValue => ({ state: current.state, points: current.points, reason: current.reason });
+
+function cellSuffix(item: Item): string {
+    return props.items.length > 1 ? ` em ${item.code}` : '';
+}
+
+const gridHistory = useUndoHistory<CellValue>({
+    read: (key) => snapshotOf(cells[key] ?? { state: 'pending', points: null, reason: null, lock_version: 0 }),
+    apply: (key, value) => {
+        const target = (cells[key] ??= { state: 'pending', points: null, reason: null, lock_version: 0 });
+
+        target.state = value.state;
+        target.points = value.points;
+        target.reason = value.reason;
+        delete invalidRaw[key];
+
+        if (editing.value?.key === key) {
+            editing.value = null;
+        }
+
+        markKeyDirty(key);
+    },
+    refuse: (changes) => {
+        if (isReadOnly.value) {
+            return 'A correção está em modo de consulta.';
+        }
+
+        const locked = changes.find((change) => {
+            const student = props.students.find((entry) => entry.enrollment_id === Number(change.key.split(':')[0]));
+
+            return student === undefined || isRowLocked(student);
+        });
+
+        return locked === undefined ? null : 'Esta linha não aceita classificações.';
+    },
+});
+
+/** O que o professor escreve numa caixa só entra no histórico ao confirmar (sair da caixa ou Enter). */
+let pendingEdit: { key: string; before: CellValue; label: string } | null = null;
+
+function beginPendingEdit(key: string, student: Student, item: Item, current: Cell): void {
+    if (pendingEdit?.key === key) {
+        return;
+    }
+
+    commitPendingEdit();
+    pendingEdit = { key, before: snapshotOf(current), label: `nota de ${student.name}${cellSuffix(item)}` };
+}
+
+function commitPendingEdit(): void {
+    if (pendingEdit === null) {
+        return;
+    }
+
+    const { key, before, label } = pendingEdit;
+
+    pendingEdit = null;
+
+    if (cells[key] !== undefined) {
+        gridHistory.record(label, [{ key, before, after: snapshotOf(cells[key]) }]);
+    }
+}
+
+const undoNotice = ref<string | null>(null);
+let undoNoticeTimer: ReturnType<typeof setTimeout> | null = null;
+
+function announceUndo(message: string): void {
+    undoNotice.value = message;
+
+    if (undoNoticeTimer !== null) {
+        clearTimeout(undoNoticeTimer);
+    }
+
+    undoNoticeTimer = setTimeout(() => {
+        undoNotice.value = null;
+        undoNoticeTimer = null;
+    }, 6000);
+}
+
+function stepHistory(direction: 'undo' | 'redo'): void {
+    if (isReadOnly.value) {
+        return;
+    }
+
+    commitPendingEdit();
+
+    const outcome = direction === 'undo' ? gridHistory.undo() : gridHistory.redo();
+
+    if (outcome.status === 'applied') {
+        announceUndo(`${direction === 'undo' ? 'Anulado' : 'Refeito'}: ${outcome.label}.`);
+    } else if (outcome.status === 'conflict') {
+        announceUndo(`Esta classificação mudou entretanto — não foi ${direction === 'undo' ? 'anulada' : 'refeita'} (${outcome.label}).`);
+    } else if (outcome.status === 'refused') {
+        announceUndo(outcome.reason);
+    }
+}
+
+function onUndoShortcut(event: KeyboardEvent): void {
+    const action = undoShortcutFor(event);
+
+    if (action === null || event.defaultPrevented || isReadOnly.value) {
+        return;
+    }
+
+    const target = event.target;
+
+    if (target instanceof HTMLElement && target.closest('[role="dialog"], [role="alertdialog"]') !== null) {
+        return;
+    }
+
+    const isGridCell = target instanceof HTMLInputElement && target.hasAttribute('data-cell');
+
+    if (isTextEditingTarget(target) && !(isGridCell && pendingEdit === null)) {
+        return;
+    }
+
+    event.preventDefault();
+    stepHistory(action);
+}
+
+onMounted(() => window.addEventListener('keydown', onUndoShortcut));
+
+onBeforeUnmount(() => {
+    window.removeEventListener('keydown', onUndoShortcut);
+    gridHistory.clear();
+
+    if (undoNoticeTimer !== null) {
+        clearTimeout(undoNoticeTimer);
+    }
+});
+
+// Outro elemento na mesma instância da página: o histórico do anterior não vale aqui.
+watch(() => props.instrument.ulid, () => gridHistory.clear());
 
 // ------------------------------------------------------- «Conteúdo» de cada pergunta
 //
@@ -1779,6 +1960,36 @@ function revertCancellation(): void {
                     </template>
 
                     <template v-else>
+                        <!-- Anular / Refazer (E16): discretos, ao lado do estado da gravação. -->
+                        <div class="flex items-center gap-0.5" role="group" aria-label="Anular e refazer classificações">
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                class="text-muted-foreground"
+                                :disabled="!gridHistory.canUndo.value"
+                                :title="gridHistory.undoLabel.value ? `Anular: ${gridHistory.undoLabel.value} (Ctrl+Z)` : 'Nada para anular (Ctrl+Z)'"
+                                aria-keyshortcuts="Control+Z Meta+Z"
+                                data-testid="grid-undo"
+                                @click="stepHistory('undo')"
+                            >
+                                <Undo2 class="size-4" aria-hidden="true" /> Anular
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                class="text-muted-foreground"
+                                :disabled="!gridHistory.canRedo.value"
+                                :title="gridHistory.redoLabel.value ? `Refazer: ${gridHistory.redoLabel.value} (Ctrl+Y)` : 'Nada para refazer (Ctrl+Y)'"
+                                aria-keyshortcuts="Control+Y Control+Shift+Z Meta+Shift+Z"
+                                data-testid="grid-redo"
+                                @click="stepHistory('redo')"
+                            >
+                                <Redo2 class="size-4" aria-hidden="true" /> Refazer
+                            </Button>
+                        </div>
+                        <span class="max-w-64 truncate text-xs text-muted-foreground" role="status" aria-live="polite" data-testid="undo-notice">{{ undoNotice }}</span>
                         <span v-if="dirtyCount" class="text-sm text-amber-700">
                             {{ dirtyCount }} alteraç{{ dirtyCount === 1 ? 'ão' : 'ões' }} por guardar
                         </span>
@@ -2357,7 +2568,8 @@ function revertCancellation(): void {
         </p>
 
         <p v-if="!isReadOnly" class="text-xs text-muted-foreground">
-            Setas: mover entre células (← → no início/fim do texto) · Enter: confirmar e descer · Esc: repor
+            Setas: mover entre células (← → no início/fim do texto) · Enter: confirmar e descer · Esc: repor ·
+            Ctrl+Z / Ctrl+Y: anular / refazer (fora de uma caixa em edição)
         </p>
 
         <p class="flex items-start gap-2 text-xs text-muted-foreground">

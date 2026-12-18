@@ -25,4 +25,15 @@ describe('AppLogo', () => {
             slogan.findAll('span.inline-block').map((s) => s.text()),
         ).toEqual(['A tecnologia apoia.', 'O professor transforma.']);
     });
+
+    it('usa maior contraste apenas na variante da barra lateral', () => {
+        const regular = mount(AppLogo).get('[data-testid="brand-slogan"]');
+        const sidebar = mount(AppLogo, { props: { variant: 'sidebar' } }).get(
+            '[data-testid="brand-slogan"]',
+        );
+
+        expect(regular.classes()).toContain('text-muted-foreground');
+        expect(sidebar.classes()).toContain('text-sidebar-foreground/90');
+        expect(sidebar.classes()).not.toContain('text-muted-foreground');
+    });
 });
