@@ -3,6 +3,7 @@
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -20,8 +21,8 @@ use Illuminate\Support\Facades\Schema;
  *     TEXT/LONGTEXT, mantendo a nulidade. Só em MySQL — o SQLite não impõe larguras.
  *  2. DADOS. Cada valor não nulo que ainda não esteja cifrado é cifrado, por blocos de 200
  *     linhas. Um valor «já cifrado» reconhece-se por abrir com a chave da instalação (um
- *     texto escrito por uma pessoa nunca é um envelope válido), pelo que correr a migração
- *     outra vez — ou a meio, depois de um erro — não volta a cifrar nada.
+ *     formato conhecido não basta: um envelope reconhecível que não abre é erro).
+ *     Correr a migração outra vez — ou a meio, depois de um erro — não volta a cifrar nada.
  *  3. PROVA. Antes de gravar, o valor cifrado é aberto e comparado com o original; uma
  *     linha cujo valor não volte igual não é tocada. A gravação só acontece se a linha
  *     ainda tiver o valor lido (`WHERE col = lido`), por isso nunca atropela uma edição.
@@ -31,8 +32,8 @@ use Illuminate\Support\Facades\Schema;
  * volta a correr-se com segurança (é idempotente). O texto em claro nunca vai para o log:
  * só a tabela e o id da linha.
  *
- * REVERSÃO. `down()` decifra o que esteja cifrado e devolve o texto em claro (o que não
- * abre fica como está, por já ser texto). As colunas ficam TEXT/LONGTEXT — encolhê-las
+ * REVERSÃO. `down()` decifra o que esteja cifrado, deixa o texto simples como está e
+ * falha se um envelope reconhecível estiver ilegível. As colunas ficam TEXT/LONGTEXT — encolhê-las
  * outra vez poderia truncar texto —, o que o código anterior lê sem diferença. ATENÇÃO:
  * fazer só rollback do CÓDIGO depois desta migração NÃO é seguro: o código antigo lê o
  * valor cifrado como texto (ilegível). Para voltar a uma versão anterior, corre-se
@@ -266,7 +267,11 @@ return new class extends Migration
     {
         try {
             return Crypt::decryptString($value);
-        } catch (DecryptException) {
+        } catch (DecryptException $exception) {
+            if (Encrypter::appearsEncrypted($value)) {
+                throw new RuntimeException('Envelope cifrado reconhecível mas ilegível; não o alterar.', previous: $exception);
+            }
+
             return null;
         }
     }

@@ -21,6 +21,7 @@ use App\Models\SubjectParticipation;
 use App\Models\User;
 use App\Services\Characterisation\RecordCharacterisation;
 use App\Support\Tenancy\CurrentOrganization;
+use Illuminate\Encryption\Encrypter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -339,6 +340,25 @@ class EncryptedStudentTextTest extends TestCase
         $this->assertNull($this->raw('interventions', $interventionId, 'description'));
         $this->assertNull($this->raw('interventions', $interventionId, 'objective'));
         $this->assertSame('Em claro', Crypt::decryptString((string) $this->raw('interventions', $interventionId, 'title')));
+    }
+
+    #[Test]
+    public function an_unreadable_envelope_blocks_conversion_reversal_and_verification(): void
+    {
+        $this->seedRows();
+        $id = (int) DB::table('interventions')->value('id');
+        $migration = $this->migration();
+        $unreadable = (new Encrypter(random_bytes(32), 'AES-256-CBC'))->encryptString('Texto de teste independente');
+        DB::table('interventions')->where('id', $id)->update(['title' => $unreadable]);
+
+        foreach (['up', 'down', 'unsealedCounts'] as $operation) {
+            try {
+                $migration->{$operation}();
+                $this->fail("An unreadable envelope must prevent {$operation} from reporting success.");
+            } catch (RuntimeException) {
+                $this->assertSame($unreadable, $this->raw('interventions', $id, 'title'));
+            }
+        }
     }
 
     #[Test]
