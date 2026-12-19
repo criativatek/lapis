@@ -80,20 +80,26 @@ export type PendingWork = {
 
 export type DoneItem = { at: string; time: string; kind: string; title: string; class: TurmaRef | null; href: string; count: number };
 
+export type ClassRole = 'owner' | 'co_teacher' | 'observer';
+
 export type ClassCard = {
     class: TurmaRef;
     label: string;
     subject: string | null;
     students: number;
+    /** O papel do professor na turma: titular, cotitular ou observador. */
+    role: ClassRole;
+    /** Um grupo de apoio não tem perfil, progresso da correção nem indicador. */
+    is_support_class: boolean;
     has_profile: boolean;
+    /** O titular pode escolher o perfil de avaliação (a página da turma). */
+    can_choose_profile: boolean;
     next_lesson: { starts_at: string; date: string; start_time: string; is_today: boolean } | null;
-    absences_this_week: number | null;
-    open_interventions: number | null;
     instruments: { period_label: string; total: number; corrected: number; in_correction: number; applied: number; to_apply: number; drafts: number } | null;
     records_in_period: number | null;
     last_record_at: string | null;
     self_assessments: { submitted: number; total: number } | null;
-    hrefs: { class: string; assessments: string | null; classifications: string | null; records: string | null };
+    hrefs: { class: string; assessments: string | null; corrections: string | null; classifications: string | null; records: string | null; reviews: string | null; summaries: string | null };
     pending: PendingWork['per_class'][string] | null;
 };
 
@@ -127,6 +133,10 @@ export type DashboardContext = {
  */
 export type AccompanimentGlance = { has_work: boolean; today: number; pending: number; href: string };
 
+/** As linhas de «Atenção pedagógica» (só as maiores que zero), sem tipos de pedido nem alunos. */
+export type AttentionItem = { key: 'requests_awaiting' | 'commitments' | 'overdue_sent' | 'measures_to_review'; count: number; href: string };
+export type AttentionData = { items: AttentionItem[] };
+
 export type DashboardData = {
     context: DashboardContext;
     day: DayAgenda;
@@ -138,6 +148,8 @@ export type DashboardData = {
     period: PeriodRuler;
     /** Só nas organizações com o módulo do acompanhamento. */
     accompaniment?: AccompanimentGlance | null;
+    /** «Atenção pedagógica»: só com o acompanhamento ou a colaboração. */
+    attention?: AttentionData | null;
 };
 
 /**

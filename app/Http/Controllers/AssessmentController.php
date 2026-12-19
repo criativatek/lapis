@@ -38,14 +38,24 @@ class AssessmentController extends Controller
         $yearId = $selectedYear !== null && $request->query('ano') !== 'todos' ? (int) $selectedYear->getKey() : null;
         $showAllYears = $yearId === null;
 
+        // Filtro de leitura por turma (`?turma=<ulid>`, o destino dos cartões do Painel): só vale para uma
+        // turma que o professor leciona; qualquer outro valor é ignorado, sem revelar nada.
+        $classFilter = null;
+        $requestedClass = $request->query('turma');
+
+        if (is_string($requestedClass) && preg_match('/^[0-9a-z]{26}$/i', $requestedClass) === 1) {
+            $label = SchoolClass::query()->taughtBy($this->user())->where('ulid', $requestedClass)->value('label');
+            $classFilter = $label === null ? null : ['ulid' => $requestedClass, 'label' => (string) $label];
+        }
+
         return Inertia::render('assessments/Index', [
-            'assessments' => $this->summary->listFor($this->user(), $status, $purpose, $academicPeriodId, $yearId),
+            'assessments' => $this->summary->listFor($this->user(), $status, $purpose, $academicPeriodId, $yearId, $classFilter['ulid'] ?? null),
             'yearFilter' => [
                 'label' => $selectedYear?->label,
                 'showingAll' => $showAllYears,
                 'otherYearsCount' => $yearId === null ? 0 : $this->summary->countOutsideYear($this->user(), $yearId),
             ],
-            'filters' => ['status' => $status, 'purpose' => $purpose, 'period' => $academicPeriodId],
+            'filters' => ['status' => $status, 'purpose' => $purpose, 'period' => $academicPeriodId, 'class' => $classFilter],
             'statusOptions' => array_map(
                 fn (InstrumentStatus $case) => ['value' => $case->value, 'label' => $case->label()],
                 InstrumentStatus::cases(),

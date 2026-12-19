@@ -153,7 +153,9 @@ class AccompanimentPanelTest extends TestCase
 
         $this->assertArrayNotHasKey('accompaniment', $props['dashboard']);
         $this->assertArrayNotHasKey('accompaniment', $props['dashboard']['context']['modules']);
-        $this->assertSame(['context', 'day', 'week', 'upcoming', 'pending', 'done', 'classes', 'period'], array_keys($props['dashboard']));
+        $this->assertSame(['context', 'day', 'week', 'upcoming', 'pending', 'done', 'classes', 'period', 'attention'], array_keys($props['dashboard']));
+        // A colaboração é transversal: o bloco «Atenção pedagógica» existe, mas nada do acompanhamento lá chega.
+        $this->assertNotContains('measures_to_review', array_column($props['dashboard']['attention']['items'], 'key'));
         $this->assertCount(1, $this->supportRows($props, 'Apoio das 14'));
         $this->assertSame(1, $this->weekMentions($props, 'Apoio das 14'));
     }
@@ -200,7 +202,9 @@ class AccompanimentPanelTest extends TestCase
 
         $props = $this->dashboard($teacher, $organization);
 
-        $this->assertSame(['context', 'day', 'week', 'upcoming', 'pending', 'done', 'classes', 'period'], array_keys($props['dashboard']));
+        $this->assertSame(['context', 'day', 'week', 'upcoming', 'pending', 'done', 'classes', 'period', 'attention'], array_keys($props['dashboard']));
+        // A colaboração é transversal: o bloco «Atenção pedagógica» existe, mas nada do acompanhamento lá chega.
+        $this->assertNotContains('measures_to_review', array_column($props['dashboard']['attention']['items'], 'key'));
         $this->assertSame(
             ['lessons', 'calendar', 'assessments', 'records', 'interventions', 'self_assessments'],
             array_keys($props['dashboard']['context']['modules']),

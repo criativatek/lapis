@@ -40,7 +40,7 @@ type ClassOption = { ulid: string; label: string };
 
 const props = defineProps<{
     assessments: Assessment[];
-    filters: { status: string | null; purpose: string | null; period: number | null };
+    filters: { status: string | null; purpose: string | null; period: number | null; class?: { ulid: string; label: string } | null };
     statusOptions: Option[];
     purposeOptions: Option[];
     periodOptions: PeriodOption[];
@@ -72,7 +72,7 @@ const canShowAllYears = computed(() => !!props.yearFilter && !props.yearFilter.s
 // server, so this is convenience rather than access control.
 const canImportGrids = computed(() => usePage().props.modules.includes('correction_grid_import'));
 
-const hasActiveFilters = () => props.filters.status !== null || props.filters.purpose !== null || props.filters.period !== null;
+const hasActiveFilters = () => props.filters.status !== null || props.filters.purpose !== null || props.filters.period !== null || (props.filters.class ?? null) !== null;
 
 function applyFilter(key: 'status' | 'purpose' | 'period', value: string): void {
     const query: Record<string, string> = {};
@@ -80,6 +80,10 @@ function applyFilter(key: 'status' | 'purpose' | 'period', value: string): void 
     // «Todos os anos» é uma escolha expressa e mantém-se ao filtrar.
     if (props.yearFilter?.showingAll && props.yearFilter.label) {
         query.ano = 'todos';
+    }
+
+    if (props.filters.class) {
+        query.turma = props.filters.class.ulid;
     }
 
     (['status', 'purpose', 'period'] as const).forEach((filterKey) => {
@@ -206,6 +210,12 @@ function hasNoApplicableStudents(assessment: Assessment): boolean {
                 <Link href="/assessments" data-test="show-selected-year">Só {{ yearFilter.label }}</Link>
             </Button>
         </div>
+
+        <!-- A turma de onde se veio (cartões do Painel): um filtro de leitura, com saída à vista. -->
+        <p v-if="filters.class" class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm" data-test="class-filter">
+            <span>Só a turma <strong>{{ filters.class.label }}</strong>.</span>
+            <Link href="/assessments" class="inline-flex min-h-11 items-center font-semibold text-primary hover:underline md:min-h-0">Ver todas as turmas</Link>
+        </p>
 
         <!-- Filtros com rótulo, na grelha da casa (Alunos usa a mesma): um
              select solto não diz o que filtra até se abrir. -->

@@ -13,18 +13,19 @@
  * metade dela vazia.
  */
 
-export type BlockId = 'week' | 'done' | 'period' | 'classes';
+export type BlockId = 'week' | 'done' | 'period' | 'attention' | 'classes';
 export type BlockWidth = 'wide' | 'half';
 
 /** A ordem de origem — e a lista branca: nenhum outro id é aceite. */
-export const DEFAULT_ORDER: readonly BlockId[] = ['week', 'done', 'period', 'classes'];
+export const DEFAULT_ORDER: readonly BlockId[] = ['week', 'done', 'period', 'attention', 'classes'];
 
-export const BLOCK_WIDTH: Readonly<Record<BlockId, BlockWidth>> = { week: 'wide', done: 'half', period: 'half', classes: 'wide' };
+export const BLOCK_WIDTH: Readonly<Record<BlockId, BlockWidth>> = { week: 'wide', done: 'half', period: 'half', attention: 'wide', classes: 'wide' };
 
 export const BLOCK_LABEL: Readonly<Record<BlockId, string>> = {
     week: 'Esta semana',
     done: 'Arrumado hoje',
     period: 'Progresso do período',
+    attention: 'Atenção pedagógica',
     classes: 'As minhas turmas',
 };
 
