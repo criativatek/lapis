@@ -1891,7 +1891,7 @@ sistema e da organização corrente — nunca de outra), filtradas por área (as
 estratégias respondem, ou as etiquetas de uma entrada de objetivo) e por texto (`GoalSuggestions`).
 Escolher **copia** o texto para a descrição; nunca há ligação.
 
-**Interface.** Separador «Objetivos» na área (lista dos objetivos ativos dos alunos que acompanho, com
+**Interface.** Separador «Objetivos e progresso» na área — «Objetivos» até à 0.307.0 — (lista dos objetivos ativos dos alunos que acompanho, com
 filtros por aluno e estado, sem contagens), secção «Objetivos» na ficha do aluno acompanhado (observação
 em **dois toques**: um nível e «Registar»; nota e outro dia em «Mais»), página do objetivo (observações
 ao longo do tempo, revisões, estado) e formulário **progressivo** (a descrição primeiro; «Mais
@@ -2285,7 +2285,7 @@ por rever. Mostra-se:
   medidas);
 - na ficha do aluno, na lista de objetivos de acompanhamentos terminados (que abre sozinha quando há algum por
   rever) e na página do objetivo;
-- na página «Objetivos» e na «Visão geral» do Acompanhamento, **por aluno, só com o número** e a ligação ao
+- na página «Objetivos e progresso» e na «Visão geral» do Acompanhamento, **por aluno, só com o número** e a ligação ao
   painel da ficha (`#seccao-continuidade`) — nunca o texto. É uma consulta agrupada por aluno, para os alunos
   que o profissional acompanha hoje.
 

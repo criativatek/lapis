@@ -13,7 +13,7 @@ import { shortDate } from '@/lib/studentGoals';
 import type { Option } from '@/lib/studentGoals';
 
 /**
- * «Acompanhamento → Objetivos» (E13, EE10): os objetivos em curso dos alunos que o
+ * «Acompanhamento → Objetivos e progresso» (E13, EE10; «Objetivos» até à 0.307.0): os objetivos em curso dos alunos que o
  * utilizador acompanha hoje — os seus e os de quem acompanha com ele (um só registo). Um
  * filtro por aluno e por estado. Sem pontuações, sem médias, sem ordenar por desempenho:
  * a ordem é «em curso primeiro, pelo prazo».
@@ -67,7 +67,7 @@ function apply(): void {
     <Head title="Educação Especial e Inclusão" />
 
     <div class="mx-auto w-full max-w-3xl space-y-2 p-4">
-        <PageHeader title="Objetivos" description="Os objetivos individuais dos alunos que acompanha." />
+        <PageHeader title="Objetivos e progresso" description="Os objetivos individuais dos alunos que acompanha e o progresso registado em cada um." />
 
         <AccompanimentTabs current="goals" :area="area" />
 

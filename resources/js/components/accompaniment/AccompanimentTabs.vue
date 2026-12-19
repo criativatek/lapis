@@ -5,7 +5,7 @@ import { computed } from 'vue';
 /**
  * A sub-navegação da área «Acompanhamento» (E13, D10). SÓ mostra os separadores
  * que existem: «Visão geral» (a porta da área), «Alunos acompanhados», «Horários
- * e apoios», «Diário», «Medidas e adaptações», «Objetivos» e «Biblioteca», e «Acompanhamentos da
+ * e apoios», «Diário», «Medidas e adaptações», «Objetivos e progresso» e «Biblioteca», e «Acompanhamentos da
  * organização» para quem gere as atribuições de uma instituição.
  *
  * NÃO HÁ UM SEPARADOR «AGENDA E PENDÊNCIAS»: a agenda do dia, o que está por
@@ -35,7 +35,7 @@ const tabs = computed(() => {
         { key: 'diary', label: 'Diário', href: '/acompanhamento/diario' },
         { key: 'measures', label: 'Medidas e adaptações', href: '/acompanhamento/medidas' },
         // Objetivos individuais (EE10): os dos alunos que acompanho hoje.
-        { key: 'goals', label: 'Objetivos', href: '/acompanhamento/objetivos' },
+        { key: 'goals', label: 'Objetivos e progresso', href: '/acompanhamento/objetivos' },
         // Pedidos de colaboração (E14): recebidos e enviados.
         { key: 'requests', label: 'Pedidos', href: '/colaboracao/pedidos' },
         // A biblioteca pessoal (EE17): recursos e estratégias, e as etiquetas do diário.

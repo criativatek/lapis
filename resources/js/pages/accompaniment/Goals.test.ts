@@ -58,7 +58,7 @@ describe('accompaniment/Goals', () => {
         const wrapper = mount(Goals, { props: props() });
 
         expect(wrapper.get('[data-head]').attributes('data-head')).toBe('Educação Especial e Inclusão');
-        expect(wrapper.get('[aria-current="page"]').text()).toBe('Objetivos');
+        expect(wrapper.get('[aria-current="page"]').text()).toBe('Objetivos e progresso');
     });
 
     it('lists each goal with its state and deadline and the last observation date, never a count', () => {
