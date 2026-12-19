@@ -51,6 +51,17 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - `docs/domain-model.md` §10.26: inventário completo — o que se cifra, o que não se cifra e porquê;
   `docs/backup-schema.md` e `docs/data-lifecycle.md`: efeito nas cópias de segurança e na `APP_KEY`.
 
+## [0.308.0] — 2026-12-19
+
+> **EE/Inclusão — «Objetivos e progresso».** O separador «Objetivos» da área Educação Especial e Inclusão passa a
+> chamar-se «Objetivos e progresso», o que descreve melhor o que lá se faz: definir os objetivos, registar a evolução
+> com observações datadas e revisões e marcar a sua concretização. Só código, sem migrações.
+
+### Alterado
+- **Educação Especial e Inclusão:** o separador e a página passam a «Objetivos e progresso». O endereço, os registos
+  e a secção «Objetivos» da ficha do aluno não mudam.
+- **Documentação:** o modelo de domínio e os contributos de docentes usam a nova designação.
+
 ## [0.307.0] — 2026-12-19
 
 > **EE/Inclusão — fluxo de trabalho (intervenção B).** O horário da área passa a ser o ponto de partida do registo:
