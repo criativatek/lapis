@@ -41,9 +41,9 @@ class PublicPages
      * never stamped by a deploy.
      */
     public const UPDATED = [
-        '/' => '2026-12-17',
+        '/' => '2026-12-18',
         '/funcionalidades' => '2026-12-17',
-        '/funcionalidades/avaliacao' => '2026-12-17',
+        '/funcionalidades/avaliacao' => '2026-12-18',
         '/funcionalidades/turmas' => '2026-12-17',
         '/funcionalidades/acompanhamento' => '2026-12-17',
         '/funcionalidades/aulas-e-sumarios' => '2026-12-17',

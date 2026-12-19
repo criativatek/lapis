@@ -39,6 +39,7 @@ use App\Services\Reporting\Narrative\Phrase;
 use App\Support\Accompaniment\CollaborationRequestAccess;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Interventions\CurricularAdaptationContent;
+use App\Support\Privacy\MeasureDisclosure;
 use App\Support\Privacy\Pseudonyms;
 use App\Support\Privacy\SensitiveFreeTextRefused;
 use Illuminate\Database\Eloquent\Builder;
@@ -777,25 +778,21 @@ class StudentProgressController extends Controller
                 : 'O apoio de IA não está configurado nesta instalação.');
         }
 
-        // WHAT THE PRIOR STRATEGIES CONTRIBUTE IS THEIR CATALOGUE TYPE. A
+        // WHAT THE PRIOR STRATEGIES CONTRIBUTE IS A GENERIC FAMILY, OR NOTHING. A
         // strategy's title and objective are text the teacher wrote, with no
         // roster to protect them against and no way to know what they hold, so
-        // they are never sent. `type` is the designation the application
-        // stamped from its own catalogue; a row without one is only counted.
+        // they are never sent; and the designation of its catalogue type is
+        // information about the child («Apoio psicopedagógico»), so it is
+        // generalised or withheld by `MeasureDisclosure` — which also decides
+        // from the codes, never the label. A withheld row is only counted.
         $domainRows = array_values(array_filter(
             (array) ($progress['interventions']['rows'] ?? []),
             fn (array $row): bool => ($row['domain'] ?? null) === $domain['name'],
         ));
 
-        $existingStrategyTypes = array_values(array_unique(array_filter(array_map(
-            fn (array $row): ?string => is_string($row['type'] ?? null) && trim($row['type']) !== '' ? trim($row['type']) : null,
-            $domainRows,
-        ))));
-
-        $uncataloguedCount = count(array_filter(
-            $domainRows,
-            fn (array $row): bool => ! is_string($row['type'] ?? null) || trim($row['type']) === '',
-        ));
+        $disclosure = MeasureDisclosure::summarise($domainRows);
+        $existingStrategyTypes = $disclosure['labels'];
+        $withheldCount = $disclosure['withheld'];
 
         try {
             $suggestions = $this->suggester->suggest(
@@ -803,7 +800,7 @@ class StudentProgressController extends Controller
                 purpose: $purpose,
                 factualPattern: $this->factualPattern($domain, $purpose),
                 existingStrategyTypes: $existingStrategyTypes,
-                uncataloguedCount: $uncataloguedCount,
+                withheldCount: $withheldCount,
                 teacherObjective: $teacherObjective,
                 classNames: $this->classNames($class),
                 author: $this->user(),

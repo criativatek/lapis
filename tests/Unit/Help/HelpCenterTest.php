@@ -185,6 +185,15 @@ class HelpCenterTest extends TestCase
     }
 
     #[Test]
+    public function search_finds_the_results_article_from_undo_and_redo_terms(): void
+    {
+        // E16: «Anular / Refazer» vive no artigo de registar resultados.
+        foreach (['anular', 'refazer', 'desfazer', 'Ctrl+Z'] as $query) {
+            $this->assertContains('results.record', $this->center()->search($query)->map(fn (HelpArticle $article): string => $article->id)->all(), $query);
+        }
+    }
+
+    #[Test]
     public function search_tolerates_punctuation_in_the_query(): void
     {
         $ids = fn (string $query): array => $this->center()->search($query)

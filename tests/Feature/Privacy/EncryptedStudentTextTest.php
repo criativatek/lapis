@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 use Tests\TestCase;
 
 /**
@@ -338,6 +339,61 @@ class EncryptedStudentTextTest extends TestCase
         $this->assertNull($this->raw('interventions', $interventionId, 'description'));
         $this->assertNull($this->raw('interventions', $interventionId, 'objective'));
         $this->assertSame('Em claro', Crypt::decryptString((string) $this->raw('interventions', $interventionId, 'title')));
+    }
+
+    #[Test]
+    public function an_unwritten_value_blocks_completion_of_conversion_in_either_direction(): void
+    {
+        if (DB::getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('SQLite trigger simulating a guarded update that affected zero rows.');
+        }
+
+        $rows = $this->seedRows();
+        [$recordTable, $recordId, $recordColumn, $recordPlain] = $rows['evidence_records.description'];
+        $id = (int) DB::table('interventions')->value('id');
+        $migration = $this->migration();
+
+        DB::unprepared('CREATE TEMP TRIGGER skip_intervention_update BEFORE UPDATE ON interventions BEGIN SELECT RAISE(IGNORE); END');
+
+        try {
+            $sealed = (string) $this->raw('interventions', $id, 'title');
+
+            try {
+                $migration->down();
+                $this->fail('A failed reversal must not be reported as completed.');
+            } catch (RuntimeException $exception) {
+                $this->assertStringContainsString('Reversão da cifra', $exception->getMessage());
+            }
+
+            $this->assertSame($sealed, $this->raw('interventions', $id, 'title'));
+            $this->assertSame($recordPlain, $this->raw($recordTable, $recordId, $recordColumn));
+        } finally {
+            DB::unprepared('DROP TRIGGER skip_intervention_update');
+        }
+
+        $plain = 'Texto fictício anterior à cifra';
+        DB::table('interventions')->where('id', $id)->update(['title' => $plain]);
+        DB::unprepared('CREATE TEMP TRIGGER skip_intervention_update BEFORE UPDATE ON interventions BEGIN SELECT RAISE(IGNORE); END');
+
+        try {
+            try {
+                $migration->up();
+                $this->fail('A failed conversion must not be reported as completed.');
+            } catch (RuntimeException $exception) {
+                $this->assertStringContainsString('Cifra de texto sobre alunos incompleta', $exception->getMessage());
+            }
+
+            $this->assertSame($plain, $this->raw('interventions', $id, 'title'));
+            $alreadySealed = (string) $this->raw($recordTable, $recordId, $recordColumn);
+            $this->assertSame($recordPlain, Crypt::decryptString($alreadySealed));
+        } finally {
+            DB::unprepared('DROP TRIGGER skip_intervention_update');
+        }
+
+        $migration->up();
+        $this->assertSame($plain, Crypt::decryptString((string) $this->raw('interventions', $id, 'title')));
+        $this->assertSame($alreadySealed, $this->raw($recordTable, $recordId, $recordColumn));
+        $this->assertSame(0, array_sum($migration->unsealedCounts()));
     }
 
     #[Test]

@@ -8,9 +8,11 @@ use App\Actions\Timetable\ReconcileActivitySessions;
 use App\Actions\Timetable\RemoveTimetableActivity;
 use App\Actions\Timetable\SyncActivityParticipants;
 use App\Models\Accompaniment;
+use App\Models\SessionNotHeldReason;
 use App\Models\SupportHandover;
 use App\Models\SupportModality;
 use App\Models\User;
+use App\Services\Accompaniment\DiaryTagLibrary;
 use App\Services\Accompaniment\OwnSupportSchedule;
 use App\Services\Timetable\DefaultValidity;
 use App\Services\Timetable\SupportScheduleOverlap;
@@ -71,11 +73,16 @@ class AccompanimentSupportController extends TimetableActivityController
         $weekStart = isset($validated['week']) ? CarbonImmutable::parse($validated['week'], $timezone)->startOfWeek() : $today->startOfWeek();
         $weekEnd = $weekStart->endOfWeek();
 
+        // A ocorrência da semana de cada bloco, numa só consulta e sem criar sessões: clicar num apoio
+        // ou numa atividade abre o registo dessa data (o mesmo do Horário do Professor).
+        $occurrences = $this->schedule->occurrences($user, $weekStart);
+        $hasSupportOccurrence = collect($occurrences)->contains(fn (array $item): bool => ($item['is_support'] ?? false) === true);
+
         return Inertia::render('accompaniment/Supports', [
-            'activities' => $this->schedule->supports($user, $weekStart),
+            'activities' => $this->schedule->supports($user, $weekStart, null, $occurrences),
             // O resto do horário do próprio (aulas e outras atividades), para a grelha mostrar o que
             // está mesmo livre e o diálogo avisar antes de guardar (0.267.0). Só se consulta aqui.
-            'commitments' => $this->schedule->commitments($user, $weekStart, $timezone),
+            'commitments' => $this->schedule->commitments($user, $weekStart, $timezone, $occurrences),
             'modalities' => SupportModality::options(),
             'classes' => $this->schedule->classes($user),
             'candidates' => $this->schedule->candidates($user),
@@ -90,6 +97,11 @@ class AccompanimentSupportController extends TimetableActivityController
             'today' => $today->toDateString(),
             'defaultValidity' => $this->defaultValidity->forRequest($request),
             'area' => ['organization' => Gate::forUser($user)->allows('viewOrganizationAssignments', [Accompaniment::class, $this->currentOrganization->get()])],
+            // Só quando a semana tem um apoio com participantes (como no Horário do Professor).
+            ...($hasSupportOccurrence ? [
+                'supportReasons' => SessionNotHeldReason::options(),
+                'supportDiaryTags' => app(DiaryTagLibrary::class)->forPicker($user),
+            ] : []),
         ]);
     }
 

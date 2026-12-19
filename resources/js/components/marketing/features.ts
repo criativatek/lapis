@@ -66,27 +66,27 @@ export const FEATURES: readonly Feature[] = [
         lead: 'Domínios com os nomes que a escola usa, ponderações por elemento, e uma escala de 1 a 5, de 0 a 20 ou a que a escola definiu. O Lapispro calcula a média ponderada e propõe a classificação — o professor confirma, corrige ou descarta.',
         figure: CAPTURES.perfil,
         screenshot: CAPTURES.grelha,
-        claim: 'Uma grelha que sabe o que aconteceu — e nunca inventa um zero.',
+        claim: 'A classificação calculada assenta apenas no que foi efetivamente avaliado.',
         benefits: [
             {
                 icon: Scale,
-                title: 'Vazio nunca é zero',
-                body: 'Uma avaliação por preencher não conta como zero. O Lapispro distingue o que falta avaliar de uma classificação de zero.',
+                title: 'Ausência de registo não é zero',
+                body: 'Cada resultado tem um estado: por avaliar, avaliado, ausente, ausência justificada, dispensado, não aplicável, anulado ou em revisão. Só um resultado avaliado tem valor; nenhum dos outros estados é convertido em zero.',
             },
             {
                 icon: ListChecks,
-                title: '«Não aplicável» fica fora do cálculo',
-                body: 'Se um critério, questão ou domínio não se aplica a um aluno, sai do denominador — o resultado usa só o que era avaliável.',
+                title: 'Só entra no cálculo o que era avaliável',
+                body: 'Elementos por avaliar, dispensados, não aplicáveis, anulados ou em revisão ficam fora do denominador, e a cobertura incompleta fica assinalada. O tratamento das faltas segue a regra definida no perfil de avaliação.',
             },
             {
                 icon: Users,
-                title: 'Quem chega tarde não é penalizado',
-                body: 'Um aluno que entra a meio do período é avaliado só com os elementos em que podia efetivamente participar.',
+                title: 'A data de entrada na turma é respeitada',
+                body: 'Um aluno que entra a meio do período é avaliado apenas com os elementos em que podia efetivamente participar.',
             },
             {
                 icon: Wand2,
-                title: 'O sistema propõe, o professor decide',
-                body: 'A proposta na escala nunca vira classificação sozinha. Confirmar é um gesto do professor, e o rasto do que entrou fica guardado.',
+                title: 'A proposta é confirmada pelo professor',
+                body: 'O Lapispro calcula a média ponderada e propõe um nível na escala; a classificação só fica atribuída quando o professor a confirma, e o que entrou no cálculo fica registado. Um resultado em revisão impede a publicação da pauta.',
             },
         ],
         steps: [
@@ -429,7 +429,7 @@ export const FEATURES: readonly Feature[] = [
             {
                 icon: ClipboardCheck,
                 title: 'Pedidos com prazo e resposta',
-                body: 'Observação, consulta, apoio, colaboração, apreciação de necessidades ou adaptações à avaliação: cada pedido tem estado, prazo e notas de seguimento.',
+                body: 'Observação e monitorização, reflexão e aconselhamento, intervenção direta, adaptações à avaliação ou comunicação e documentação: cada pedido tem estado, prazo e notas de seguimento.',
             },
             {
                 icon: Users,

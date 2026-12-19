@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 
 /**
- * Cifra em repouso o texto livre sobre um aluno que ainda estava em claro (0.294.0).
+ * Cifra em repouso o texto livre sobre um aluno que ainda estava em claro (0.309.0).
  *
  * Cada coluna da lista passa a ser lida e escrita pelo cast `encrypted` do seu modelo;
  * esta migração faz o que o cast não faz — converte as linhas que já existem.
@@ -94,10 +94,20 @@ return new class extends Migration
 
     public function down(): void
     {
+        $failed = 0;
+
         foreach (self::COLUMNS as $table => $columns) {
             if (Schema::hasTable($table)) {
-                $this->convert($table, $columns, false);
+                [, $bad] = $this->convert($table, $columns, false);
+                $failed += count($bad);
             }
+        }
+
+        if ($failed > 0) {
+            throw new RuntimeException(
+                "Reversão da cifra de texto sobre alunos incompleta: {$failed} linha(s) por converter. "
+                .'Não trocar o código; corrija a causa e volte a correr a reversão.',
+            );
         }
     }
 
@@ -189,10 +199,22 @@ return new class extends Migration
                     $query = DB::table($table)->where('id', $row->id);
 
                     foreach ($guards as $column => $was) {
-                        $query->where($column, $was);
+                        if (DB::getDriverName() === 'mysql') {
+                            // The default collation can equate different text bytes.
+                            $query->whereRaw($this->mysqlGuard($column), [$was]);
+                        } else {
+                            $query->where($column, $was);
+                        }
                     }
 
-                    $converted += $query->update($changes) === 1 ? count($changes) : 0;
+                    if ($query->update($changes) !== 1) {
+                        $failed[] = (int) $row->id;
+                        Log::warning('A linha mudou antes da conversão.', ['table' => $table, 'id' => $row->id]);
+
+                        continue;
+                    }
+
+                    $converted += count($changes);
                 } catch (Throwable $e) {
                     $failed[] = (int) $row->id;
                     Log::warning('Não foi possível converter uma linha.', ['table' => $table, 'id' => $row->id, 'error' => $e::class]);
@@ -201,6 +223,38 @@ return new class extends Migration
         });
 
         return [$converted, $failed];
+    }
+
+    /**
+     * Only the fixed migration columns can become SQL identifiers; the old
+     * value is always a binding. New columns must declare their guard here.
+     *
+     * @return literal-string
+     */
+    private function mysqlGuard(string $column): string
+    {
+        return match ($column) {
+            'title' => 'CAST(`title` AS BINARY) = ?',
+            'description' => 'CAST(`description` AS BINARY) = ?',
+            'objective' => 'CAST(`objective` AS BINARY) = ?',
+            'motive_label' => 'CAST(`motive_label` AS BINARY) = ?',
+            'strategy_label' => 'CAST(`strategy_label` AS BINARY) = ?',
+            'frequency' => 'CAST(`frequency` AS BINARY) = ?',
+            'tracking_indicator' => 'CAST(`tracking_indicator` AS BINARY) = ?',
+            'notes' => 'CAST(`notes` AS BINARY) = ?',
+            'body' => 'CAST(`body` AS BINARY) = ?',
+            'note' => 'CAST(`note` AS BINARY) = ?',
+            'reflection' => 'CAST(`reflection` AS BINARY) = ?',
+            'text_value' => 'CAST(`text_value` AS BINARY) = ?',
+            'summary' => 'CAST(`summary` AS BINARY) = ?',
+            'strengths' => 'CAST(`strengths` AS BINARY) = ?',
+            'interests' => 'CAST(`interests` AS BINARY) = ?',
+            'needs' => 'CAST(`needs` AS BINARY) = ?',
+            'barriers' => 'CAST(`barriers` AS BINARY) = ?',
+            'participation' => 'CAST(`participation` AS BINARY) = ?',
+            'previous_values' => 'CAST(`previous_values` AS BINARY) = ?',
+            default => throw new LogicException('Missing byte-exact guard for a migration column.'),
+        };
     }
 
     private function isSealed(string $value): bool

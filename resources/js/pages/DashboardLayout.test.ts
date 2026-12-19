@@ -66,7 +66,7 @@ function data(overrides: Partial<DashboardData> = {}): DashboardData {
         upcoming: [],
         pending: emptyPending,
         done: [],
-        classes: [{ class: turma, label: '7.º A', subject: 'Português', students: 26, has_profile: true, next_lesson: null, absences_this_week: 0, open_interventions: 0, instruments: null, records_in_period: 0, last_record_at: null, self_assessments: null, hrefs: { class: '/classes/c7a', assessments: null, classifications: null, records: null }, pending: null }],
+        classes: [{ class: turma, label: '7.º A', subject: 'Português', students: 26, role: 'owner', is_support_class: false, has_profile: true, can_choose_profile: false, next_lesson: null, instruments: null, records_in_period: 0, last_record_at: null, self_assessments: null, hrefs: { class: '/classes/c7a', assessments: null, corrections: null, classifications: null, records: null, reviews: null, summaries: null }, pending: null }],
         period: { period: { ulid: 'p', label: '1.º Período', starts_on: '2026-09-15', ends_on: '2026-12-17', day: 42, days: 94, progress: 0.44, days_left: 52 }, marks: [] },
         ...overrides,
     };
@@ -266,7 +266,7 @@ describe('Dashboard — Organizar painel (diálogo)', () => {
         await click('[data-testid="layout-save"]');
 
         expect(dialog()).toBeNull();
-        expect(JSON.parse(window.localStorage.getItem(key()) ?? 'null')).toEqual(['classes', 'week', 'done', 'period']);
+        expect(JSON.parse(window.localStorage.getItem(key()) ?? 'null')).toEqual(['classes', 'week', 'done', 'attention', 'period']);
         expect(order(wrapper)).toEqual(['classes', 'week', 'done', 'period']);
     });
 
@@ -327,7 +327,7 @@ describe('Dashboard — Organizar painel (diálogo)', () => {
         await click('[data-testid="layout-reset"]');
         await click('[data-testid="layout-save"]');
 
-        expect(JSON.parse(window.localStorage.getItem(key()) ?? 'null')).toEqual(['week', 'done', 'period', 'classes']);
+        expect(JSON.parse(window.localStorage.getItem(key()) ?? 'null')).toEqual(['week', 'done', 'period', 'classes', 'attention']);
     });
 
     it('a ordem guardada persiste ao voltar a abrir o painel (nova montagem)', () => {
@@ -378,7 +378,7 @@ describe('Dashboard — Organizar painel (diálogo)', () => {
         await click('[data-move="week:-1"]');
         await click('[data-testid="layout-save"]');
 
-        expect(JSON.parse(window.localStorage.getItem(key()) ?? 'null')).toEqual(['week', 'period', 'classes', 'done']);
+        expect(JSON.parse(window.localStorage.getItem(key()) ?? 'null')).toEqual(['week', 'period', 'classes', 'done', 'attention']);
 
         pageProps.modules = ['lessons', 'assessments', 'records'];
 
@@ -427,5 +427,44 @@ describe('Dashboard — Organizar painel (diálogo)', () => {
         await flushPromises();
 
         expect(dialog()?.contains(document.activeElement)).toBe(true);
+    });
+});
+
+describe('Dashboard — Atenção pedagógica', () => {
+    beforeEach(() => {
+        window.localStorage.clear();
+        pageProps.auth = { user: { id: 7 }, organization: { ulid: 'org-a' } };
+        document.body.innerHTML = '';
+    });
+
+    it('sem a chave no payload o painel fica como era: o bloco nem existe', () => {
+        const wrapper = mountDashboard({ done: doneItems(2) });
+
+        expect(order(wrapper)).toEqual(['week', 'done', 'period', 'classes']);
+        expect(wrapper.find('[data-testid="pedagogical-attention"]').exists()).toBe(false);
+    });
+
+    it('com a chave, aparece antes de As minhas turmas, largo, e diz quando não há nada', () => {
+        const wrapper = mountDashboard({ done: doneItems(2), attention: { items: [] } });
+
+        expect(order(wrapper)).toEqual(['week', 'done', 'period', 'attention', 'classes']);
+        expect(spans(wrapper)).toEqual(['wide', 'half', 'half', 'wide', 'wide']);
+        expect(wrapper.find('[data-testid="attention-empty"]').text()).toBe('Sem pedidos nem prazos por tratar.');
+    });
+
+    it('com uma ordem guardada de antes, recebe-o no fim, sem mexer no que o professor escolheu', () => {
+        window.localStorage.setItem(key(), JSON.stringify(['classes', 'week', 'done', 'period']));
+
+        const wrapper = mountDashboard({ done: doneItems(2), attention: { items: [{ key: 'requests_awaiting', count: 2, href: '/colaboracao/pedidos' }] } });
+
+        expect(order(wrapper)).toEqual(['classes', 'week', 'done', 'period', 'attention']);
+        expect(wrapper.find('[data-testid="attention-requests_awaiting"]').text()).toContain('2 pedidos de colaboração à espera da sua resposta');
+    });
+
+    it('aparece no diálogo «Organizar painel» com o seu rótulo', async () => {
+        const wrapper = mountDashboard({ done: doneItems(2), attention: { items: [] } });
+        await openOrganise(wrapper);
+
+        expect(Array.from(dialog()?.querySelectorAll('ol > li') ?? []).map((li) => li.textContent).join('|')).toContain('Atenção pedagógica');
     });
 });

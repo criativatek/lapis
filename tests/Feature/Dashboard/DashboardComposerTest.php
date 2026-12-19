@@ -28,11 +28,17 @@ class DashboardComposerTest extends TestCase
      * facto em cada bloco), com a projeção do horário lida de uma vez para
      * todas as turmas (ScheduleOccurrences::forClassesOfYear). Medido com esta
      * fixture — cada turma com tempo no horário, aluno, aula de grupo sumariada
-     * hoje e elemento em correção — com 8 turmas: 57 consultas, 58 com a
-     * colaboração entre contas ligada (antes da 0.263.0, 79 e 80). O teste
+     * hoje e elemento em correção — com 8 turmas: 59 consultas (0.305.0: o cartão
+     * deixou de contar faltas e medidas, menos 2; «Atenção pedagógica» acrescenta 4 — duas
+     * contagens de pedidos à espera e duas de prazos), 64 com a colaboração entre contas
+     * ligada (mais 5, 4 deles da atenção pedagógica: as contagens dos pedidos diretos e o estado da conta, que a navegação
+     * já faz noutro pedido). Antes da 0.305.0: 57 e 58. Com a
+     * 0.263.0 o painel fazia 79 e 80. O teste
      * imprime o número real; uma subida numa PR futura é uma regressão a explicar.
      */
     private const QUERY_BUDGET = 62;
+
+    private const QUERY_BUDGET_PERSONAL_COLLABORATION = 64;
 
     protected function setUp(): void
     {
@@ -48,7 +54,7 @@ class DashboardComposerTest extends TestCase
 
         $dashboard = $this->compose();
 
-        $this->assertSame(['context', 'day', 'week', 'upcoming', 'pending', 'done', 'classes', 'period'], array_keys($dashboard));
+        $this->assertSame(['context', 'day', 'week', 'upcoming', 'pending', 'done', 'classes', 'period', 'attention'], array_keys($dashboard));
         $this->assertSame('2026-10-26', $dashboard['context']['date']);
         $this->assertSame('segunda-feira', $dashboard['context']['weekday']);
         $this->assertSame('1.º Período', $dashboard['context']['period']['label']);
@@ -122,7 +128,7 @@ class DashboardComposerTest extends TestCase
     #[Test]
     public function the_dashboard_stays_inside_its_query_budget_with_eight_classes(): void
     {
-        $this->assertQueryBudget();
+        $this->assertQueryBudget(self::QUERY_BUDGET);
     }
 
     /** A colaboração entre contas ligada (como em produção) cabe no MESMO orçamento, com compromissos na semana. */
@@ -144,10 +150,10 @@ class DashboardComposerTest extends TestCase
         }
 
         $this->assertStringContainsString('/colaboracao/diretos/', (string) json_encode($this->compose(), JSON_UNESCAPED_SLASHES));
-        $this->assertQueryBudget();
+        $this->assertQueryBudget(self::QUERY_BUDGET_PERSONAL_COLLABORATION);
     }
 
-    private function assertQueryBudget(): void
+    private function assertQueryBudget(int $budget): void
     {
         $classes = [$this->schoolClass];
 
@@ -180,7 +186,6 @@ class DashboardComposerTest extends TestCase
 
         $this->compose();
 
-        $budget = self::QUERY_BUDGET;
         $this->assertLessThanOrEqual($budget, $queries, sprintf('o painel fez %d consultas para %d turmas (orçamento %d)', $queries, count($classes), $budget));
         fwrite(STDERR, sprintf("\n[dashboard] %d consultas para %d turmas (orçamento %d)\n", $queries, count($classes), $budget));
     }

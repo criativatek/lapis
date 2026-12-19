@@ -164,7 +164,7 @@ class CollaborationRequestLifecycleTest extends TestCase
     public function someone_who_accompanies_the_student_requests_with_the_accompaniment_as_context(): void
     {
         $request = $this->sendRequest($this->support, $this->school, $this->student, $this->requestPayload('accompaniment:'.$this->supporting->ulid, [
-            'recipient_id' => $this->specialist->id, 'kind' => 'consultation',
+            'recipient_id' => $this->specialist->id, 'kind' => 'reflection_advice',
         ]));
 
         $this->assertSame($this->supporting->id, $request->context_accompaniment_id);

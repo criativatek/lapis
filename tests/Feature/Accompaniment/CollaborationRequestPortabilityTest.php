@@ -79,7 +79,7 @@ class CollaborationRequestPortabilityTest extends TestCase
         $this->act($this->owner, $this->personal, $this->byClass, 'follow_up', ['note' => 'NOTA-SEGUIMENTO-FICTICIA'])->assertRedirect();
 
         $this->byAccompaniment = $this->sendRequest($this->owner, $this->personal, $this->accompaniedStudent, $this->requestPayload('accompaniment:'.$this->accompaniment->ulid, [
-            'recipient_type' => 'external', 'external_recipient' => 'OUTRA-PESSOA-FICTICIA', 'kind' => 'consultation',
+            'recipient_type' => 'external', 'external_recipient' => 'OUTRA-PESSOA-FICTICIA', 'kind' => 'other', 'kind_other' => 'Transição de ciclo',
         ]));
     }
 
@@ -165,7 +165,7 @@ class CollaborationRequestPortabilityTest extends TestCase
 
         $row = collect($backup['collaboration_requests'])->firstWhere('ulid', $this->byClass->ulid);
         $this->assertSame([
-            'ulid', 'author_email', 'accompaniment_ulid', 'class_ulid', 'student_ulid', 'kind', 'external_recipient', 'purpose',
+            'ulid', 'author_email', 'accompaniment_ulid', 'class_ulid', 'student_ulid', 'kind', 'kind_other', 'external_recipient', 'purpose',
             'observations', 'strategies_tried', 'due_on', 'moment_on', 'moment_starts_at', 'moment_ends_at', 'completed_on', 'status', 'status_changed_at', 'created_at', 'events',
         ], array_keys($row));
         $this->assertSame($this->class->ulid, $row['class_ulid']);
@@ -335,7 +335,7 @@ class CollaborationRequestPortabilityTest extends TestCase
         $upload = $this->backupUpload($this->owner, $this->personal);
         $backup = $this->backupJson($upload);
 
-        $this->assertSame(53, BackupSchemaCompatibility::CURRENT);
+        $this->assertSame(54, BackupSchemaCompatibility::CURRENT);
         $this->assertSame(BackupSchemaCompatibility::CURRENT, $backup['schema_version']);
 
         $row = collect($backup['collaboration_requests'])->firstWhere('ulid', $this->byClass->ulid);
@@ -358,6 +358,79 @@ class CollaborationRequestPortabilityTest extends TestCase
             $this->assertSame('2026-10-14', $restored->completed_on?->toDateString());
             $this->assertNull($restored->completed_session_id);
             $this->assertContains('moment_changed', $restored->events()->pluck('type')->map(fn ($type) => $type instanceof \BackedEnum ? $type->value : $type)->all());
+        });
+    }
+
+    #[Test]
+    public function the_specification_of_other_travels_in_the_backup_and_is_restored(): void
+    {
+        $backup = $this->backupJson($this->backupUpload($this->owner, $this->personal));
+
+        $rows = collect($backup['collaboration_requests']);
+        $other = $rows->firstWhere('ulid', $this->byAccompaniment->ulid);
+        $this->assertSame('other', $other['kind']);
+        $this->assertSame('Transição de ciclo', $other['kind_other']);
+        $this->assertNull($rows->firstWhere('ulid', $this->byClass->ulid)['kind_other']);
+
+        [$actor, $destination] = $this->freshPersonal();
+        $import = $this->upload($destination, $actor, $this->signedBy($this->backupUpload($this->owner, $this->personal), $actor));
+        $this->actAs($actor, $destination)->post("/data-imports/{$import->ulid}/confirm")->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->inTenant($destination, function (): void {
+            $restored = CollaborationRequest::query()->where('kind', 'other')->sole();
+
+            $this->assertSame('Transição de ciclo', $restored->kind_other);
+            $this->assertSame('Outros — Transição de ciclo', $restored->kindFullLabel());
+            $this->assertSame('Outros', $restored->kindLabel());
+        });
+    }
+
+    #[Test]
+    public function an_other_without_specification_in_a_file_makes_the_row_invalid(): void
+    {
+        [$actor, $destination] = $this->freshPersonal();
+        $file = $this->signedBy($this->backupUpload($this->owner, $this->personal), $actor, function (array $json): array {
+            foreach ($json['collaboration_requests'] as $index => $row) {
+                if ($row['kind'] === 'other') {
+                    $json['collaboration_requests'][$index]['kind_other'] = null;
+                }
+            }
+
+            return $json;
+        });
+
+        $plan = $this->planFor($this->upload($destination, $actor, $file), $actor, $destination);
+
+        $this->assertSame(1, $plan['counts']['collaboration_requests']['new']);
+    }
+
+    #[Test]
+    public function a_v53_file_without_the_field_restores_with_a_null_specification_and_historical_kinds(): void
+    {
+        [$actor, $destination] = $this->freshPersonal();
+        $previous = $this->signedBy($this->backupUpload($this->owner, $this->personal), $actor, function (array $json): array {
+            $json['schema_version'] = 53;
+
+            foreach ($json['collaboration_requests'] as $index => $row) {
+                unset($json['collaboration_requests'][$index]['kind_other']);
+
+                if ($row['kind'] === 'other') {
+                    $json['collaboration_requests'][$index]['kind'] = 'consultation';
+                }
+            }
+
+            return $json;
+        });
+
+        $import = $this->upload($destination, $actor, $previous);
+        $this->actAs($actor, $destination)->post("/data-imports/{$import->ulid}/confirm")->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->inTenant($destination, function (): void {
+            $this->assertSame(2, CollaborationRequest::query()->count());
+            $this->assertSame(0, CollaborationRequest::query()->whereNotNull('kind_other')->count());
+
+            $historical = CollaborationRequest::query()->where('kind', 'consultation')->sole();
+            $this->assertSame('Consultoria', $historical->kindFullLabel());
         });
     }
 
@@ -427,7 +500,7 @@ class CollaborationRequestPortabilityTest extends TestCase
         $requests = DB::table('collaboration_requests')->get();
         $this->assertCount(2, $requests);
         foreach ($requests as $row) {
-            foreach (['external_recipient', 'purpose', 'observations', 'strategies_tried'] as $column) {
+            foreach (['external_recipient', 'purpose', 'observations', 'strategies_tried', 'kind_other'] as $column) {
                 $this->assertNull($row->{$column}, $column);
             }
         }

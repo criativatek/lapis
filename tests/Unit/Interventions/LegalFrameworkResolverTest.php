@@ -179,11 +179,12 @@ class LegalFrameworkResolverTest extends TestCase
     {
         $registry = new LegalFrameworkRegistry;
 
-        // Decreto-Lei n.º 54/2018 entered into force on 2018-07-07. A record
+        // Decreto-Lei n.º 54/2018 entered into force on 2018-07-11 (no date of its
+        // own, so the fifth day after publication — Lei n.º 74/98). A record
         // dated before that has NO framework — the honest answer, and the one
         // that keeps the app from framing a 2017 record under a 2018 regime.
-        $this->assertNull($registry->find('PT', Carbon::parse('2018-07-06')));
-        $this->assertSame('pt-inclusive-education-2018', $registry->find('PT', Carbon::parse('2018-07-07'))?->code());
+        $this->assertNull($registry->find('PT', Carbon::parse('2018-07-10')));
+        $this->assertSame('pt-inclusive-education-2018', $registry->find('PT', Carbon::parse('2018-07-11'))?->code());
 
         // And the resolver turns that absence into NullLegalFramework rather
         // than into an error: recording an intervention dated before the
@@ -328,7 +329,7 @@ class LegalFrameworkResolverTest extends TestCase
         // Decreto-Lei n.º 208/2026 produces effects on 2027-01-01: every date
         // up to the day before is the 2018 wording, every date from it on is
         // the 2027 one, and nothing speculative sits beyond.
-        foreach (['2018-07-07', '2026-10-01', '2026-12-31'] as $date) {
+        foreach (['2018-07-11', '2026-10-01', '2026-12-31'] as $date) {
             $this->assertInstanceOf(
                 PortugalInclusiveEducationFramework::class,
                 $registry->find('PT', Carbon::parse($date)),

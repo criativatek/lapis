@@ -72,8 +72,6 @@ class ClassOverviewTest extends TestCase
         $this->assertSame('7.º A', $card['label']);
         $this->assertSame(2, $card['students']);
         $this->assertSame(['date' => '2026-10-28', 'start_time' => '14:00', 'is_today' => false], array_intersect_key($card['next_lesson'], array_flip(['date', 'start_time', 'is_today'])));
-        $this->assertSame(2, $card['absences_this_week']);
-        $this->assertSame(1, $card['open_interventions']);
         $this->assertSame(['period_label' => '1.º Período', 'total' => 4, 'corrected' => 1, 'in_correction' => 1, 'applied' => 1, 'to_apply' => 1, 'drafts' => 1], $card['instruments']);
         $this->assertSame(2, $card['records_in_period']);
         $this->assertSame('2026-10-09', substr((string) $card['last_record_at'], 0, 10));
@@ -92,7 +90,7 @@ class ClassOverviewTest extends TestCase
         $card = $this->within(fn () => app(ClassOverview::class)->for($this->context()))[0];
 
         $this->assertNull($card['next_lesson']);
-        $this->assertNull($card['absences_this_week']);
+        $this->assertArrayNotHasKey('absences_this_week', $card);
         $this->assertSame(1, $card['students']);
         $this->assertSame(1, $card['instruments']['in_correction']);
     }

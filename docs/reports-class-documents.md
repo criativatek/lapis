@@ -272,7 +272,7 @@ compostos no servidor. Peças, em `App\Services\Reporting\ClassDocuments`:
   de Resultados, formatadas como o ecrã as formata (uma casa decimal, ou as duas
   truncadas quando o arredondamento mudaria o nível). Nada se recalcula. O
   rótulo no papel é **«Resultado»**, com a nota «não é a classificação do
-  período» (a grelha de correção diz «Classificação oficial/provisória»;
+  período» (a grelha de correção diz «Desempenho por domínio»;
   proposta e classificação final não existem por instrumento e não se mostram).
 - **Quem aparece.** Os alunos a quem o instrumento se aplica; os que o motor dá
   como `out_of_scope` (entraram depois, saíram antes, não frequentavam a

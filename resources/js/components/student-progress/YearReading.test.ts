@@ -117,7 +117,7 @@ describe('YearReading', () => {
 
         expect(text).toContain('Ao longo do ano');
         expect(text).toContain('resultado do próprio período');
-        expect(text).toContain('leitura contínua');
+        expect(text).toContain('Desempenho acumulado');
     });
 
     it('shows the result, its movement in percentage points and the change of level, as sent', () => {

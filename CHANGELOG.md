@@ -25,7 +25,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
-## [0.294.0] — 2026-12-17
+## [0.309.0] — 2026-12-19
 
 > **Texto sobre alunos cifrado em repouso.** O texto livre que descreve um aluno e que ainda estava em claro na base
 > de dados passa a guardar-se cifrado, como a identidade do aluno e o acompanhamento. Os ecrãs, pesquisas, relatórios,
@@ -41,7 +41,7 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **Migração `2027_03_10_000100`.** Alarga as colunas e cifra as linhas existentes por blocos, sem apagar nada,
   de forma idempotente (uma segunda execução não recifra), com prova de ida-e-volta antes de gravar cada valor; a reversão
   decifra. Fazer só rollback do código depois dela não é seguro — ver `docs/domain-model.md` §10.26.
-- **Cópias de segurança.** Sem alteração de esquema (continua a v51): o ficheiro leva o texto em claro e o restauro volta
+- **Cópias de segurança.** Sem alteração de esquema (continua a v54): o ficheiro leva o texto em claro e o restauro volta
   a cifrá-lo; qualquer backup anterior restaura-se tal como antes.
 - **Diário de auditoria.** O resumo de uma ação sobre uma medida da turma deixou de incluir o título da medida.
 - **Anonimização de uma conta encerrada.** O título que fica nas medidas do acompanhamento passa a escrever-se já cifrado.
@@ -50,6 +50,334 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 
 - `docs/domain-model.md` §10.26: inventário completo — o que se cifra, o que não se cifra e porquê;
   `docs/backup-schema.md` e `docs/data-lifecycle.md`: efeito nas cópias de segurança e na `APP_KEY`.
+
+## [0.307.0] — 2026-12-19
+
+> **EE/Inclusão — fluxo de trabalho (intervenção B).** O horário da área passa a ser o ponto de partida do registo:
+> horário → sumário → diário, com os registos que já existem. Só código, sem migrações.
+
+### Alterado
+- **Horários e apoios:** tocar num apoio abre o registo da sessão desse dia (o mesmo do Diário: sumário, presenças,
+  observações), com o dia, a hora e os alunos já preenchidos; «Editar horário» continua a abrir o bloco. Tocar noutra
+  atividade, com ou sem turma, abre o sumário dessa sessão. Tocar numa aula oferece «Abrir a aula e o sumário», que
+  abre a semana dessa turma nas Aulas e Sumários, onde o sumário se escreve, consulta e edita como sempre. Abrir não
+  cria nenhum registo: a sessão só fica registada quando o professor guarda.
+- **Registo de um apoio:** ligação discreta «Ver no Diário», para a semana dessa sessão, no horário da área, no
+  horário do professor e nas Aulas e Sumários. É só navegação: não copia texto nem cria entradas.
+
+## [0.306.0] — 2026-12-19
+
+> **EE/Inclusão — consulta e navegação (intervenção A).** Melhorias pedidas a partir da utilização por uma professora de
+> Educação Especial: a consulta das medidas e adaptações fica mais fácil de percorrer, com ligação ao guia oficial, e o
+> horário passa a estar logo à entrada da área. Só código, sem migrações.
+
+### Alterado
+- **Consultar medidas e adaptações:** as medidas universais, seletivas e adicionais aparecem em três caixas lado a lado
+  no computador (empilhadas no telemóvel) e as adaptações ao processo de avaliação numa caixa própria logo abaixo, com
+  as listas do artigo 28.º. Cada medida mostra o nome e a referência legal; a descrição abre e fecha (há «Expandir
+  tudo»), e com pesquisa os itens encontrados aparecem abertos. A pesquisa, as descrições, as referências e a escolha
+  da redação em vigor pela data mantêm-se.
+- **Outras acomodações e estratégias pedagógicas:** não integram o catálogo legal, por isso saem da lista e da pesquisa
+  desta página, com uma nota a indicar que continuam disponíveis ao registar adaptações para um aluno. Os formulários
+  e os registos existentes não mudam.
+- **Educação Especial e Inclusão → Visão geral:** o acesso «O meu horário» aparece logo a seguir a «Consultar medidas e
+  adaptações», como ponto de partida do dia.
+- **Painel do Professor:** a ação «Registar» do cartão da turma abre a semana da aula mais antiga ainda sem sumário,
+  já filtrada pela turma e por «Sem sumário». Sem sumários em falta, mantém-se a vista por turma.
+
+### Acrescentado
+- **Guia de Apoio à Prática:** ligação discreta, na consulta das medidas, ao guia do EduQA, I. P. sobre a revisão do
+  regime jurídico da educação inclusiva e à página institucional onde os módulos são publicados e atualizados. O
+  Lapispro não guarda nenhuma cópia do guia.
+
+## [0.305.0] — 2026-12-19
+
+> **E20 — Parte inferior do Painel do Professor.** «As minhas turmas» passa a dizer o que há por tratar em cada turma,
+> com a ação ao lado, e há uma secção nova, «Atenção pedagógica». A parte de cima do Painel (cabeçalho, Hoje, Esta
+> semana, Por fazer e Progresso do período) não muda. Nenhuma migração.
+
+### Alterado
+- Cartões das turmas: etiqueta do tipo (Titular, Cotitular, Grupo de apoio, Observador) e, em «Por tratar», cada pendência
+  com a contagem e uma ação — elementos por corrigir (também no Pro), medidas a rever, alertas de registos, sumários por
+  registar e classificações por confirmar; «por publicar» fica como informação. Sem pendências diz «Nada por tratar» e
+  só os assuntos verificados que se aplicam aos módulos da conta. O observador lê «Só consulta: as pendências desta
+  turma são de quem a leciona.»
+- O cartão deixa de ser uma só ligação: o título leva à turma e o rodapé tem «Grelhas», «Registos» e «Turma», com alvos
+  de toque de 44 px no telemóvel. Saem as três células (faltas, medidas, a corrigir) — a assiduidade deixa de estar no
+  Painel — e a legenda só aparece quando há barras de progresso.
+- «Sem perfil de avaliação» deixa de ser um aviso âmbar: o titular tem a ação «Escolher perfil» e os restantes uma linha
+  discreta; os grupos de apoio não a mostram, nem o progresso da correção.
+- Secção «Atenção pedagógica» (bloco ordenável, largo, antes de «As minhas turmas»), só em contas com o acompanhamento
+  ou a colaboração: pedidos de colaboração à espera de resposta, compromissos com prazo, pedidos enviados com o prazo
+  ultrapassado e medidas de alunos acompanhados a rever — estas sem repetir as que já estão em «Por fazer». Só
+  contagens e ligações, nunca o tipo do pedido nem alunos. Quem tem uma ordem do Painel guardada recebe o bloco no fim.
+- Grelhas de correção: a lista aceita `?turma=` (só leitura, só turmas que o professor leciona) e diz a turma que está
+  a mostrar, com a saída «Ver todas as turmas».
+
+### Técnico
+- `ClassOverview` deixa de contar faltas e medidas abertas (menos duas consultas) e passa a trazer o papel do professor,
+  lido na mesma consulta das turmas (subconsulta, sem consulta por turma). `PedagogicalAttention` acrescenta quatro
+  consultas por pedido (duas de pedidos à espera, duas de prazos) e mais quatro com a colaboração entre contas ligada.
+  Painel com 8 turmas: 59 consultas (64 com a colaboração entre contas).
+## [0.304.0] — 2026-12-18
+
+> **E22 — Visão integrada na página inicial.** A secção a seguir à entrada passa a apresentar o Lapispro inteiro, e não só a grelha de avaliação.
+
+### Alterado
+- Página inicial: a secção «O produto» (grelha e regras de cálculo), o índice de oito áreas e «Como funciona» dão lugar a
+  «Uma visão integrada do trabalho pedagógico», com quatro áreas (Planeamento e organização, Avaliação das aprendizagens,
+  Acompanhamento e inclusão, Colaboração entre professores), cada uma com uma frase e ligações para as páginas de
+  funcionalidades.
+- Página inicial: a IA é apresentada como apoio transversal ao professor, sem as regras de cálculo que tinha por baixo. A
+  secção de configuração fica mais curta e os guias passam a uma lista compacta.
+- /funcionalidades/avaliacao: as regras do cálculo têm agora uma formulação objetiva. Indicam os oito estados de um
+  resultado, o que fica fora do denominador, que as faltas seguem a regra do perfil de avaliação e que um resultado em
+  revisão impede a publicação.
+- Mapa do sítio: data de atualização de `/` e de `/funcionalidades/avaliacao`.
+
+### Removido
+- Componente `LandingHowItWorks`, que deixou de ser usado.
+
+## [0.303.0] — 2026-12-18
+
+> **Tipos de pedido de colaboração.** Seis categorias substituem as designações anteriores. Os pedidos já feitos
+> mantêm o tipo e a designação com que foram criados: nenhum é convertido para uma categoria nova.
+
+### Alterado
+- Tipo de pedido, nos pedidos entre membros, externos e diretos entre contas pessoais: Observação e monitorização,
+  Reflexão e aconselhamento, Intervenção direta, Adaptações à avaliação, Comunicação e documentação e Outros.
+- O seletor mostra as designações a negrito, em duas colunas no computador e numa no telemóvel. Cada categoria tem um
+  ícone de informação com a nota explicativa, que abre com o rato, o teclado ou o toque; por baixo das opções aparece
+  só a nota da categoria escolhida.
+- «Outros» pede uma especificação curta e obrigatória (até 120 caracteres), distinta da finalidade. Aparece como
+  «Outros — especificação» só na página e na lista de pedidos de quem os pode ler, na exportação e no backup; o email
+  de aviso, os registos de auditoria e os eventos do pedido não a reproduzem.
+- A designação «Articulação para aplicação de adaptações à avaliação» passa a «Adaptações à avaliação», com o mesmo
+  significado. Continua pré-selecionada nos pedidos iniciados a partir de elementos de avaliação e de medidas com
+  adaptação; uma medida sem adaptação já não pré-seleciona nenhum tipo.
+- Os tipos anteriores (Observação, Consultoria, Apoio, Colaboração, Apreciação de necessidades pedagógicas) deixam de
+  ser propostos em pedidos novos e continuam válidos nos existentes, nos históricos e nos backups.
+- Backup v54: a especificação de «Outros» viaja nos pedidos internos e nos diretos. Os backups anteriores restauram-se
+  sem ela.
+- Site público: a descrição dos pedidos de colaboração passa a nomear as categorias novas.
+
+### Técnico
+- Migração aditiva `2027_03_02_000100`: coluna `kind_other` (cifrada) em `collaboration_requests` e
+  `direct_collaboration_requests`; a lista fechada do tipo passa a admitir os onze valores.
+
+## [0.302.0] — 2026-12-18
+
+> **E22 — Simplificação da página de entrada.** O primeiro ecrã passa a ser uma porta de entrada sóbria: um só título,
+> o acesso à aplicação em destaque e a captura ao lado. Só o site público; nenhum comportamento da aplicação muda.
+
+### Alterado
+- Página inicial: um único H1, «Plataforma de apoio aos professores na organização e gestão do trabalho letivo», em
+  dois tamanhos e sem parágrafo introdutório. «Professores» mantém o sublinhado amarelo e «Avaliar. Compreender.
+  Agir.» continua por cima. O botão «Entrar na aplicação» é maior e a captura fica à direita, centrada verticalmente,
+  com margens iguais.
+- Retirados os quatro cartões por baixo do primeiro ecrã. A informação continua em /funcionalidades (regras de
+  cálculo), /seguranca (pseudónimos, autenticação em dois passos) e /planos (Plano Base gratuito em 2026/27).
+- Os três destaques ficam mais discretos e a ligação do primeiro ecrã passa a «Criar conta», sem repetir «gratuita».
+- Título da página, descrição para os motores de busca e partilha social alinhados com o novo H1, sem referência à
+  IA. A imagem de partilha (og.jpg) foi refeita com o novo título.
+
+### Corrigido
+- Acessibilidade: as listas da secção de IA da página inicial deixam de usar `<dl>` com elementos que ela não pode
+  conter, e o texto do cartão de contacto em /sobre passa a ter contraste suficiente.
+
+## [0.301.0] — 2026-12-18
+
+> **Textos legais: o código de acesso da autoavaliação.** O parágrafo do Acordo sobre o código de acesso do aluno passa
+> a dizer que o código (o valor cifrado e a respetiva impressão digital) é apagado um dia depois de expirar e que o
+> histórico global do navegador do aluno pode guardar o endereço da página de entrada. Correção no texto já em vigor
+> desde 2026-12-17, sem nova data de versão, sem faixa e sem nova aceitação; nenhum comportamento muda.
+
+## [0.300.0] — 2026-12-17
+
+> **E16 — Produtividade docente.** Hierarquia visual dos resultados na grelha de classificação. Só apresentação: o
+> motor de cálculo, as ponderações e os resultados não mudam.
+
+### Alterado
+
+- **«Desempenho por domínio» à frente, «Global ponderada» no fim.** Na grelha de classificação de um elemento de
+  avaliação, a coluna de resultados mostra primeiro cada domínio (pontos, percentagem e menção, com o nome completo) e, no
+  fim, a «Global ponderada» numa linha discreta, de letra mais pequena e sem menção qualitativa. A coluna «Pontuação
+  bruta» não muda.
+- **O cabeçalho deixa de alternar.** «Classificação provisória» e «Classificação oficial» dão lugar a «Desempenho por
+  domínio», concluída a correção ou não: o estado já está identificado ao nível do elemento. Mantém-se o aviso por baixo
+  da grelha («Valores provisórios…», porque a correção em curso ainda não tem resultados oficiais nos Resultados) e o
+  «guarde para recalcular». A folha Excel dos resultados mantém «Classificação oficial/provisória» no cabeçalho: um
+  ficheiro sai da aplicação e o estado tem de viajar com ele.
+- **Ícone informativo.** Junto à «Global ponderada», explica a finalidade do indicador (síntese deste elemento; não é a
+  classificação do período) e os pesos usados, lidos do perfil da turma para os domínios do elemento; quando não somam
+  100 % mostra também o peso efetivo.
+
+
+## [0.299.0] — 2026-12-18
+
+> **Consultar medidas e adaptações.** Uma página para ler o referencial das medidas e das adaptações ao processo de
+> avaliação, sem escolher aluno nem turma.
+
+### Adicionado
+
+- **«Consultar medidas e adaptações»** (`/medidas-e-adaptacoes`). Mostra as medidas universais, seletivas e adicionais
+  e as adaptações ao processo de avaliação, com o artigo e a alínea e a descrição de cada uma, e um campo de pesquisa
+  (por nome, descrição ou referência). Lê as mesmas listas e designações que os formulários de medidas e mostra a
+  redação em vigor hoje; quando já se conhece a seguinte (a de 1 de janeiro de 2027), a página di-lo.
+- É só de leitura: não depende de nenhum aluno, turma ou acompanhamento, não regista nada e não tem botões para aplicar
+  medidas. Está ao alcance de quem tem as Estratégias e Medidas, Plano Base incluído.
+- Acesso rápido na «Visão geral» de Educação Especial e Inclusão e no topo das «Estratégias e Medidas», onde o
+  encontra quem não tem a área de Educação Especial e Inclusão.
+- Ligações à legislação oficial no Diário da República: o texto consolidado do Decreto-Lei n.º 54/2018 e, para a
+  redação de 2027, o Decreto-Lei n.º 208/2026.
+
+### Corrigido
+
+- Conferência do catálogo com o texto oficial (as duas redações): artigos, números, alíneas e designações conferem.
+  A entrada em vigor do Decreto-Lei n.º 54/2018 passa a 11 de julho de 2018 (o diploma não fixa data; vale o quinto
+  dia após a publicação, como regista o Diário da República), em vez de 7 de julho.
+- Três descrições aproximadas à lei: «Percursos curriculares diferenciados» e «Apoio psicopedagógico» deixam de
+  acrescentar o que a lei não diz; a dos percursos curriculares diferenciados como medida adicional (redação de 2027)
+  passa a dizer que se orientam para o enriquecimento e o aprofundamento das aprendizagens.
+## [0.298.0] — 2026-12-17
+
+> **E16 — Produtividade docente.** Duas melhorias à grelha de correção e à página de comentários do elemento de avaliação.
+
+### Adicionado
+
+- **Anular e Refazer nas classificações da grelha.** Dois botões discretos («Anular» e «Refazer», desativados quando não há
+  nada a fazer) e os atalhos Ctrl+Z, Ctrl+Y e Ctrl+Shift+Z (Cmd+Z e Cmd+Shift+Z no macOS) recuperam uma nota apagada ou
+  substituída, uma alteração de cada vez e por várias vezes. Aplicar um estado a uma linha inteira é uma só entrada. O valor
+  anterior volta pelo mesmo caminho de qualquer edição (célula por guardar, gravação automática ou «Guardar»), por isso
+  funciona também depois de a grelha ter gravado sozinha, e o servidor volta a validar tudo (correção fechada, antigos
+  alunos, cotação); os totais e as menções recalculam-se dos valores, sem cálculo à parte. Se a classificação mudou entretanto
+  (outro separador, resposta do servidor), não se repõe e a grelha avisa. O histórico é só desta grelha e esquece-se ao sair.
+  Os atalhos nunca tiram o Ctrl+Z nativo a quem escreve texto: numa caixa com texto por confirmar, no campo de observações
+  ou num diálogo, o Ctrl+Z é do browser. Novo `useUndoHistory` (genérico e pequeno) e artigo de ajuda «Registar resultados».
+
+### Alterado
+
+- **«Guardar observações» passa para logo a seguir ao campo de observações** (Comentários do elemento de avaliação), antes
+  dos textos de ajuda, e não antes do campo. Os restantes botões «Guardar» do ecrã já seguiam o seu campo.
+
+## [0.296.0] — 2026-12-17
+
+> **Site público: porta de entrada para quem já usa o Lapispro (E22, ajustes finais).** «Entrar» passa a ser a ação
+> principal. O site ganha o amarelo do logótipo em pequenos destaques e fica mais próximo, sem perder a sobriedade.
+
+### Alterado
+
+- **Acesso.** No cabeçalho, «Entrar» é o botão principal e «Criar conta» fica secundário. Na apresentação de cada
+  página, o botão principal é «Entrar na aplicação». Na página inicial, o segundo botão é «Conhecer as
+  funcionalidades», e por baixo aparece, discreto, «Ainda não tem conta? Criar conta gratuita». A página de planos
+  mantém a criação de conta como ação principal.
+- **Página inicial.** Novo título, «Plataforma de apoio ao trabalho dos professores», e um texto de abertura mais
+  curto. A apresentação ocupa menos altura e a imagem da aplicação é maior, por isso a secção seguinte já se vê sem
+  deslizar a página. Saíram os apelos repetidos à criação de conta e a faixa de planos.
+- **Destaques junto às ações.** «Plano Base gratuito», «Privacidade desde a conceção» e «Autonomia pedagógica do
+  professor».
+- **Cor.** O amarelo do logótipo aparece nos títulos de secção, no sublinhado do título principal, nos ícones dos
+  destaques, na navegação e no rodapé. Os logótipos não mudaram.
+- **Assinaturas.** «Avaliar. Compreender. Agir.» passa a abrir também a página de funcionalidades. Na aplicação, a
+  assinatura «A tecnologia apoia. O professor transforma.» junto ao logótipo lê-se melhor na barra lateral.
+- **Título e descrição para os motores de pesquisa** da página inicial revistos em conformidade, e nova imagem de
+  partilha.
+
+### Corrigido
+
+- **Desempenho em telemóvel.** O site deixa de pré-carregar a fonte serifada em todas as páginas; só a usa o painel.
+- **Acessibilidade.** Estrutura da lista de factos da página inicial e contraste dos números nas ilustrações.
+
+## [0.295.0] — 2026-12-17
+
+### Documentação
+
+- **AIPD de referência** dos dados dos alunos (`docs/aipd-dados-alunos.md`): descrição do tratamento, necessidade e
+  proporcionalidade, riscos com probabilidade e gravidade, medidas implementadas e propostas, riscos residuais e
+  responsabilidades por entidade (a validar).
+- **Orientação de armazenamento e proteção** (`docs/protecao-dados-estrategia.md`): decisões aprovadas e o que fica em estudo.
+- **ADR-0004 atualizada** por nota datada: o código pseudónimo nunca sai para a IA (saem letras efémeras por pedido) e o
+  módulo de Educação Especial já existe. Corrigido também o estado da cifra nos documentos de Educação Especial, ciclo
+  de vida e modelo de dados: o texto livre de medidas, revisões e registos pedagógicos ainda está em claro (extensão em curso).
+- Sem alterações ao código nem à base de dados.
+
+## [0.293.0] — 2026-12-17
+
+> **Informação sensível e IA: a proteção passa a estar na arquitetura.** O que pode revelar uma necessidade de um aluno
+> deixa de sair para o motor de IA por decisão do código, e já não depende de o professor reparar, pedido a pedido.
+
+### Segurança
+
+- **Designações de medidas generalizadas ou retiradas.** A Evolução do Aluno (síntese) e as sugestões de estratégias
+  já não enviam o nome de uma medida do catálogo («Apoio psicopedagógico», adaptações curriculares, tempo suplementar,
+  etc.). Cada item dos catálogos de tipos, medidas legais e adaptações da avaliação foi classificado à mão: ou se
+  reduz a uma de cinco famílias genéricas («Apoio pedagógico», «Apoio às competências de língua», «Apoio ao estudo e à
+  organização», «Diferenciação pedagógica», «Promoção de competências sociais»), ou **não é enviado** e só conta numa
+  frase igual para todas («N estratégias registadas sem designação enviada»). As medidas seletivas e adicionais, as
+  psicológicas e todas as adaptações do processo de avaliação ficam de fora; uma medida enquadrada num nível seletivo
+  ou adicional, ou pertencente a um acompanhamento, fica de fora qualquer que seja o seu tipo.
+- **Menos indicadores indiretos.** Os registos de tipo «Apoio» e «Contacto» deixam de ser contados na síntese, e o total
+  envia só o que se nomeia; a data de início de uma intervenção passa a ser só o mês; o nome de um domínio que
+  mencione uma categoria especial não é enviado.
+- **Texto livre mais bem guardado.** Passam a ser reconhecidos o nome escrito em minúsculas, o apelido isolado e, onde
+  o texto não regressa ao professor (Centro de Ajuda, objetivo nas estratégias), qualquer palavra com maiúscula a meio
+  da frase que não seja vocabulário escolar. A lista de termos que recusam o pedido cresce com formulações de saúde,
+  família e medidas sem o termo clínico, e com a designação de cada medida retirada do contexto estruturado.
+- **Testes de arquitetura.** Falha a execução dos testes se algum contexto de IA passar a ler modelos, colunas ou
+  serviços de Educação Especial, acompanhamento, objetivos, colaboração, perfil pedagógico, caderno ou medidas; se um
+  item novo de um catálogo ficar sem classificação; ou se alguma designação retirada aparecer no que seria enviado.
+
+### Alterado
+
+- As instruções à IA da síntese e das estratégias mudam de versão (`lapis-followup-synthesis/2`,
+  `lapis-intervention-suggestion/4`): dizem que o tipo de uma medida pode vir genérico ou «não designado».
+- Reescrever uma secção de relatório que mencione a designação de uma medida retirada passa a ser recusado, como já
+  acontecia com a saúde.
+
+## [0.292.0] — 2026-12-17
+
+> **Transição entre semestres e classificação final: mais claras.** Só linguagem, apresentação, o período aberto por
+> omissão, ajuda e avisos. O cálculo — valores, fórmulas, arredondamentos e a base da proposta — não muda.
+
+### Alterado
+
+- **«Desempenho acumulado» onde o número é o acumulado.** Na Estatística (interruptor, legenda, evolução e comparação
+  com a fotografia intercalar), na Evolução do aluno e nos relatórios que descrevem a evolução, o que se chamava
+  «Avaliação contínua» é o desempenho acumulado dos elementos do ano. A «Avaliação contínua» formal (a média dos
+  resultados de cada semestre) mantém o nome e vê-se no Quadro Síntese. O texto que dizia que a classificação se decide
+  sobre esse número foi corrigido.
+- **Última unidade do ano: «Proposta calculada» e «Classificação final».** Em Resultados, Classificações e Pauta, na
+  unidade que fecha o ano (havendo outras antes), a proposta chama-se «Proposta calculada», a decisão do professor
+  «Classificação final», e uma caixa curta explica que a proposta nasce da avaliação contínua do ano e não só do
+  resultado do período. As legendas deixam de dizer que a proposta é só o resultado do período.
+- **Quadro Síntese.** Na unidade que fecha o ano, a coluna do semestre mostra a apreciação do próprio semestre; a
+  proposta e a classificação final do ano ficam na «Leitura anual (avaliação contínua)», à direita, identificadas.
+- **Resultados, Classificações e Pauta abrem no período corrente** quando o pedido não traz período: o que contém hoje,
+  senão o último já começado, senão o primeiro. Uma escolha explícita prevalece sempre. A exportação CSV da Pauta segue
+  a mesma regra.
+
+### Adicionado
+
+- **Aviso de «proposta desatualizada»** na grelha de Resultados e nas Classificações, antes de «Usar proposta» ser
+  recusada. Reutiliza a regra da Pauta (`ProposalFreshness`), que passa a ser uma só.
+- **Artigo de ajuda «Continuidade da avaliação e classificação final»**, com o caminho ao longo dos semestres, a
+  diferença entre resultado do semestre, avaliação contínua, desempenho acumulado e classificação final, e onde clicar;
+  ligado a partir da caixa da última unidade, do Quadro Síntese e da Estatística.
+
+## [0.291.0] — 2026-12-17
+
+### Alterado
+
+- **Autoavaliação: menos código exposto e ninguém bloqueado por outros.**
+  - O código do QR sai da barra de endereços logo no início do `<head>`, antes de o *bundle* carregar, e a entrada
+    do histórico da sessão fica sem ele. O histórico global do navegador continua a registar o endereço aberto: é
+    um limite do navegador, descrito em `docs/domain-model.md` §10.3.
+  - O código de um cartão expirado há mais de um dia é apagado (`self-assessment-codes:prune`, diário). A linha
+    mantém-se: ligações assinadas antigas continuam sem abrir e o estado entregue/reaberto não muda.
+  - Deixou de haver um teto global que suspendia a entrada a todos. O limite por endereço passa de 100 para 200
+    códigos errados em 10 minutos e um IPv6 conta como o seu /64. Havendo suspeita de adivinhação (3000 erros de
+    todo o lado), fica um aviso no registo e o limite baixa só para os endereços que já enviaram 20 erros.
+- **Site público:** destaques institucionais no cabeçalho, #322.
 
 ## [0.290.0] — 2026-12-17
 

@@ -13,13 +13,13 @@ function permutations(items: BlockId[]): BlockId[][] {
 }
 
 describe('dashboardLayout — a ordem de origem', () => {
-    it('são só quatro blocos, e «Hoje» não está entre eles', () => {
-        expect([...DEFAULT_ORDER]).toEqual(['week', 'done', 'period', 'classes']);
+    it('são cinco blocos, e «Hoje» não está entre eles', () => {
+        expect([...DEFAULT_ORDER]).toEqual(['week', 'done', 'period', 'attention', 'classes']);
         expect(DEFAULT_ORDER as readonly string[]).not.toContain('today');
     });
 
-    it('Esta semana e As minhas turmas são largos; Arrumado hoje e Progresso do período, meios', () => {
-        expect(BLOCK_WIDTH).toEqual({ week: 'wide', done: 'half', period: 'half', classes: 'wide' });
+    it('Esta semana, Atenção pedagógica e As minhas turmas são largos; Arrumado hoje e Progresso do período, meios', () => {
+        expect(BLOCK_WIDTH).toEqual({ week: 'wide', done: 'half', period: 'half', attention: 'wide', classes: 'wide' });
     });
 });
 
@@ -70,11 +70,11 @@ describe('dashboardLayout — pares e meios sem par', () => {
 
 describe('dashboardLayout — saneamento da ordem guardada', () => {
     it('descarta ids desconhecidos (incluindo o antigo «today») e duplicados', () => {
-        expect(sanitizeOrder(['today', 'xpto', 'classes', 'classes', 'done', 7, null])).toEqual(['classes', 'done', 'week', 'period']);
+        expect(sanitizeOrder(['today', 'xpto', 'classes', 'classes', 'done', 7, null])).toEqual(['classes', 'done', 'week', 'period', 'attention']);
     });
 
     it('ids novos no futuro entram no fim, pela ordem de origem', () => {
-        expect(sanitizeOrder(['classes'])).toEqual(['classes', 'week', 'done', 'period']);
+        expect(sanitizeOrder(['classes'])).toEqual(['classes', 'week', 'done', 'period', 'attention']);
     });
 
     it('JSON inválido, vazio ou de outro tipo → ordem de origem', () => {
@@ -82,12 +82,12 @@ describe('dashboardLayout — saneamento da ordem guardada', () => {
         expect(parseStoredOrder('{corrompido')).toEqual([...DEFAULT_ORDER]);
         expect(parseStoredOrder('"week"')).toEqual([...DEFAULT_ORDER]);
         expect(parseStoredOrder('{"a":1}')).toEqual([...DEFAULT_ORDER]);
-        expect(parseStoredOrder('["classes","week","done","period"]')).toEqual(['classes', 'week', 'done', 'period']);
+        expect(parseStoredOrder('["classes","week","done","period"]')).toEqual(['classes', 'week', 'done', 'period', 'attention']);
     });
 });
 
 describe('dashboardLayout — blocos indisponíveis mantêm o lugar', () => {
-    const saved: BlockId[] = ['classes', 'period', 'week', 'done'];
+    const saved: BlockId[] = ['classes', 'period', 'week', 'done', 'attention'];
 
     it('o que não está disponível não se vê nem se ordena', () => {
         expect(visibleOrder(saved, ['week', 'done', 'classes'])).toEqual(['classes', 'week', 'done']);
@@ -95,13 +95,13 @@ describe('dashboardLayout — blocos indisponíveis mantêm o lugar', () => {
 
     it('ao guardar sem o bloco ausente, os visíveis ocupam os lugares que já tinham e o ausente fica onde estava', () => {
         // «period» (2.º) está ausente; o professor passa «week» para a frente
-        expect(mergeVisibleOrder(saved, ['week', 'classes', 'done'])).toEqual(['week', 'period', 'classes', 'done']);
+        expect(mergeVisibleOrder(saved, ['week', 'classes', 'done'])).toEqual(['week', 'period', 'classes', 'done', 'attention']);
     });
 
     it('quando o bloco volta, reaparece na posição guardada', () => {
         const after = mergeVisibleOrder(saved, ['week', 'classes', 'done']);
 
-        expect(visibleOrder(after, [...DEFAULT_ORDER])).toEqual(['week', 'period', 'classes', 'done']);
+        expect(visibleOrder(after, [...DEFAULT_ORDER])).toEqual(['week', 'period', 'classes', 'done', 'attention']);
     });
 });
 
@@ -125,7 +125,7 @@ describe('dashboardLayout — armazenamento', () => {
         window.localStorage.clear();
 
         expect(writeStoredLayout('k', ['classes', 'week', 'done', 'period'])).toBe(true);
-        expect(readStoredLayout('k')).toEqual(['classes', 'week', 'done', 'period']);
+        expect(readStoredLayout('k')).toEqual(['classes', 'week', 'done', 'period', 'attention']);
     });
 
     it('sem storage (bloqueado) não rebenta: lê a ordem de origem e a escrita devolve falso', () => {
@@ -141,5 +141,23 @@ describe('dashboardLayout — armazenamento', () => {
 
         getItem.mockRestore();
         setItem.mockRestore();
+    });
+});
+
+describe('dashboardLayout — Atenção pedagógica', () => {
+    it('está na ordem de origem antes de As minhas turmas, e é um bloco largo', () => {
+        expect(DEFAULT_ORDER.indexOf('attention')).toBe(DEFAULT_ORDER.indexOf('classes') - 1);
+        expect(spans(['week', 'done', 'period', 'attention', 'classes'])).toEqual(['week:wide', 'done:half', 'period:half', 'attention:wide', 'classes:wide']);
+    });
+
+    it('quem tem uma ordem guardada de antes recebe-o no fim, sem mexer no que escolheu', () => {
+        expect(sanitizeOrder(['classes', 'week', 'done', 'period'])).toEqual(['classes', 'week', 'done', 'period', 'attention']);
+        expect(parseStoredOrder('["done","week","classes","period"]')).toEqual(['done', 'week', 'classes', 'period', 'attention']);
+    });
+
+    it('sem a chave no payload não se vê nem se ordena, mas guarda o lugar', () => {
+        const saved: BlockId[] = ['attention', 'week', 'done', 'period', 'classes'];
+
+        expect(visibleOrder(saved, ['week', 'done', 'period', 'classes'])).toEqual(['week', 'done', 'period', 'classes']);
     });
 });

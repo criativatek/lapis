@@ -5,7 +5,7 @@ conservação de dados** do Lapispro: durante quanto tempo cada tipo de dado
 permanece identificável, recuperável, ou é alvo de limpeza técnica — e o que
 está efetivamente implementado versus apenas configurado/documentado.
 
-> **Atualização da 0.294.0 — texto sobre alunos cifrado em repouso.** O texto livre sobre um aluno que ainda
+> **Atualização da 0.309.0 — texto sobre alunos cifrado em repouso.** O texto livre sobre um aluno que ainda
 > estava em claro (registos, medidas, revisões, comentários da grelha, caracterização e as suas revisões, notas de
 > participação, autoavaliação) guarda-se cifrado; a migração converte o que existia. Uma cópia da base de dados
 > contém, a partir daí, esse texto cifrado: **sem a `APP_KEY` da instalação não se recupera** — como já acontecia
@@ -386,6 +386,11 @@ linhas e só para elas — uma sessão **sem** participantes continua a comporta
 
 `accompaniments` guarda a relação entre um profissional e um aluno, com a finalidade da
 intervenção e a informação partilhada — **texto cifrado em repouso** sobre uma criança.
+
+> **Nota de 2026-12-17.** A cifra descrita aqui é a do próprio acompanhamento. O texto das medidas e das suas
+> revisões, e a descrição dos registos pedagógicos, estão em campos que ainda **não** são cifrados (extensão em
+> curso; ver [educacao-especial-arquitetura.md](educacao-especial-arquitetura.md) §6, «Estado da cifra»). A
+> avaliação de impacto do conjunto está em [aipd-dados-alunos.md](aipd-dados-alunos.md).
 Nunca se apaga pela aplicação: terminar preenche `ended_at`/`ended_by` e fecha `ends_on`.
 Todas as chaves são `restrict`: nem um aluno nem uma conta desaparecem levando a história.
 

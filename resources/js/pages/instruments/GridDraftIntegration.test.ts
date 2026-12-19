@@ -134,7 +134,7 @@ function props(instrumentUlid = 'instrument-a') {
         ],
         official: {
             status: 'official' as 'official' | 'provisional',
-            label: 'Classificação oficial',
+            label: 'Desempenho por domínio',
             threshold: '49.5' as string | null,
             domains: [{ key: 'd4', id: 4, name: 'Conhecimento' }],
             students: {
@@ -297,7 +297,7 @@ describe('Grid local protection integration', () => {
 
         await editPoints(wrapper, '12');
         expect(wrapper.text()).toContain('1 alteração protegida neste dispositivo');
-        expect(wrapper.get('button[title]').attributes('disabled')).toBeUndefined();
+        expect(wrapper.get('button[title^="Guardar"]').attributes('disabled')).toBeUndefined();
 
         window.dispatchEvent(new Event('online'));
         await nextTick();

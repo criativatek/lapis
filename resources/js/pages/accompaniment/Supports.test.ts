@@ -314,4 +314,100 @@ describe('accompaniment/Supports', () => {
         expect((document.body.querySelector('#timetable-activity-ends-on') as HTMLInputElement).value).toBe('2027-06-30');
         wrapper.unmount();
     });
+
+    // ------------------------------------------------ registo da sessão a partir da grelha
+
+    const SUPPORT_OCCURRENCE = {
+        key: 'activity-act-1-2026-10-13',
+        session_ulid: null,
+        activity_ulid: 'act-1',
+        title: 'Apoio Tutorial',
+        kind: 'student_support',
+        kind_label: 'Apoio a alunos',
+        occurs_on: '2026-10-13',
+        starts_at: '2026-10-13T10:00:00+01:00',
+        ends_at: '2026-10-13T10:45:00+01:00',
+        start_time: '10:00',
+        end_time: '10:45',
+        school_class: null,
+        status: 'planned',
+        presentation: 'planned',
+        presentation_label: 'Por realizar',
+        summary: null,
+        has_summary: false,
+        session_number: null,
+        numbering_enabled: false,
+        registrable: true,
+        follows_schedule: true,
+        modality: 'group_support',
+        modality_label: 'Apoio em grupo',
+        location: 'Sala 12',
+        scheduled_minutes: 45,
+        duration_minutes: 45,
+        next_steps: null,
+        share_next_steps: false,
+        not_held_reason: null,
+        not_held_reason_label: null,
+        rescheduled_to: null,
+        rescheduled_from: null,
+        is_support: true,
+        participants: [{ student: 'stu-1', identification: 'Aluno Um', presence: null, presence_label: null, observation: null, share: false, recorded: false }],
+        measure_options: [],
+        measure_ulids: [],
+    };
+
+    it('a support with an occurrence opens the session registration, and «Editar horário» opens the block', async () => {
+        const base = props();
+        const wrapper = mount(Supports, {
+            props: props({
+                activities: [{ ...base.activities[0], occurrence: SUPPORT_OCCURRENCE as never }],
+                supportReasons: [{ value: 'students_absent', label: 'Aluno(s) ausente(s)' }],
+            }),
+            attachTo: document.body,
+        });
+
+        await wrapper.get('[data-testid="week-entry"][data-kind="support"]').trigger('click');
+        expect(document.body.querySelector('[data-testid="support-session-dialog"]')).not.toBeNull();
+        expect(document.body.querySelector('#timetable-activity-start')).toBeNull();
+        expect(document.body.querySelector('[data-testid="support-session-diary-link"]')?.getAttribute('href')).toBe('/acompanhamento/diario?week=2026-10-13');
+
+        (document.body.querySelector('[data-testid="support-session-edit-schedule"]') as HTMLElement).click();
+        await wrapper.vm.$nextTick();
+        await wrapper.vm.$nextTick();
+        expect((document.body.querySelector('#timetable-activity-start') as HTMLInputElement).value).toBe('10:00');
+        wrapper.unmount();
+    });
+
+    it('a support without an occurrence still opens the block', async () => {
+        const wrapper = mount(Supports, { props: props(), attachTo: document.body });
+
+        await wrapper.get('[data-testid="week-entry"][data-kind="support"]').trigger('click');
+        expect(document.body.querySelector('[data-testid="support-session-dialog"]')).toBeNull();
+        expect((document.body.querySelector('#timetable-activity-start') as HTMLInputElement).value).toBe('10:00');
+        wrapper.unmount();
+    });
+
+    it('another own activity with an occurrence opens the session registration, without editing the schedule from here', async () => {
+        const occurrence = { ...SUPPORT_OCCURRENCE, activity_ulid: 'dt', title: 'DT 6.º D', kind: 'class_direction', is_support: undefined, participants: undefined };
+        const commitments = COMMITMENTS.map((entry) => (entry.ulid === 'dt' ? { ...entry, occurrence: occurrence as never } : entry));
+        const wrapper = mount(Supports, { props: props({ commitments }), attachTo: document.body });
+
+        await wrapper.get('[data-testid="week-entry"][data-kind="activity"]').trigger('click');
+        expect(document.body.querySelector('[data-testid="activity-session-dialog"]')).not.toBeNull();
+        expect(document.body.querySelector('[data-testid="week-entry-dialog"]')).toBeNull();
+        expect(document.body.querySelector('[data-testid="session-edit-schedule"]')).toBeNull();
+        wrapper.unmount();
+    });
+
+    it('a lesson offers «Abrir a aula e o sumário» beside «Marcar apoio durante a aula»', async () => {
+        const href = '/lessons?view=semana&week=2026-10-12&classes=cls-1';
+        const commitments = COMMITMENTS.map((entry) => (entry.kind === 'lesson' ? { ...entry, class_ulid: 'cls-1', href } : entry));
+        const wrapper = mount(Supports, { props: props({ commitments }), attachTo: document.body });
+
+        await wrapper.get('[data-testid="week-entry"][data-kind="lesson"]').trigger('click');
+        expect(document.body.querySelector('[data-testid="support-during-lesson"]')).not.toBeNull();
+        expect(document.body.querySelector('[data-testid="open-lesson"]')?.getAttribute('href')).toBe(href);
+        expect(document.body.querySelector('[data-testid="open-lesson"]')?.textContent).toContain('Abrir a aula e o sumário');
+        wrapper.unmount();
+    });
 });

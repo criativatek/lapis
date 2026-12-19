@@ -168,7 +168,7 @@ responsável. O mesmo esquema serve os dois tipos.
   pessoal. As substituições temporárias são também o intervalo por omissão da vista
   derivada «Enquanto esteve ausente» (§12.6), que não guarda nada.
 - **`students`**: só um código pseudónimo. **`student_identities`** (uma por
-  aluno): nome e número cifrados, data de nascimento, fotografia. A separação é o
+  aluno): nome e número cifrados (a data de nascimento e o caminho da fotografia não), fotografia. A separação é o
   que permite esvaziar a identidade sem apagar a história (§11).
   **Um aluno tem uma identidade única na organização.** Antes de criar um aluno
   (inscrição manual, aluno novo em «EE/Inclusão», lista de turma) pergunta-se se
@@ -469,6 +469,31 @@ As avaliações intercalares são fotografias e não entram na avaliação cont�
 Uma unidade sem resultado não é um zero e não entra no denominador. Os exemplos
 trabalhados estão no documento arquivado, §6.4 a §6.4.1.
 
+**Como cada uma se chama nos ecrãs (0.292.0).** Só linguagem e apresentação; nenhum
+valor muda.
+
+| Nome | O que é | Onde se vê |
+|---|---|---|
+| Resultado do período | Média ponderada dos elementos desse período | Resultados, coluna «Média Ponderada» |
+| Avaliação contínua | A leitura formal do ano (acima) | Quadro Síntese, «Leitura anual (avaliação contínua)» |
+| Desempenho acumulado | Os elementos do ano reprocessados pelo motor | Estatística, Evolução do aluno, relatórios de evolução |
+| Proposta calculada | A proposta do Lapispro **na unidade que fecha o ano**: nasce da avaliação contínua (`FormalProposalBasis`), e não só do resultado da unidade | Resultados, Classificações, Pauta |
+| Classificação final | A decisão do professor na unidade que fecha o ano | Resultados, Classificações, Pauta, Quadro Síntese |
+
+«Avaliação contínua» nunca nomeia o desempenho acumulado, e vice-versa. A unidade que
+fecha o ano só se distingue havendo mais do que uma; o servidor decide-o
+(`FormalProposalBasis::isFinalUnit`) e as páginas recebem `isFinalUnit`.
+
+**Período aberto por omissão.** Resultados, Classificações e Pauta (e a exportação CSV
+da Pauta), sem período no pedido, abrem o corrente (`CurrentPeriod::among`): o que
+contém hoje; senão o último já iniciado; senão o primeiro. Um período pedido
+explicitamente prevalece. Não se calcula nada: só se escolhe qual mostrar.
+
+**Proposta desatualizada.** A regra de comparação entre a proposta guardada e a que os
+dados de hoje produzem é única (`ProposalFreshness`) e é a mesma que
+`ConfirmClassification` aplica antes de deixar confirmar; a Pauta, a grelha de
+Resultados e as Classificações usam-na para avisar antes de «Usar proposta».
+
 ### 6.5 Momentos e fotografias
 
 Cada unidade temporal tem dois momentos (`SheetMomentKind`): intercalar e final.
@@ -490,6 +515,11 @@ não muda com nenhuma das duas.
 
 `BuildClassSynopsis` agrega a Pauta viva, as fotografias guardadas, os elementos
 e a avaliação contínua. Não tem tabela própria.
+
+Na unidade que fecha o ano (havendo outras antes, `closes_year` no momento), a coluna
+do semestre mostra a apreciação do **próprio resultado do semestre**; a proposta e a
+decisão guardadas nessa unidade são a classificação final do ano e vivem na «Leitura
+anual (avaliação contínua)», já identificadas. Os domínios não mudam.
 
 ### 6.8 O que é persistido e o que é calculado
 
@@ -597,6 +627,10 @@ hoje são valores em memória.
   (incremento F, §10.14): a turma (`class_id`, como sempre) ou o aluno num
   acompanhamento (`student_id` + `accompaniment_id`, `class_id` nulo). Uma só
   tabela, um só formulário: não há «medidas de Educação Especial» à parte.
+- **Estado da cifra (2026-12-17).** Só as colunas indicadas como cifradas o estão. `title`, `description`,
+  `objective`, `motive_label`, `strategy_label`, `frequency` e `tracking_indicator` de `interventions`, e as `notes` de
+  `intervention_reviews`, estão **em claro** na base de dados; a extensão da cifra a estas colunas está em curso
+  (outra frente). Ver [educacao-especial-arquitetura.md](educacao-especial-arquitetura.md) §6.
 - **`intervention_enrollment`**: os alunos de uma medida de grupo.
 - **Conteúdo de uma adaptação curricular** (0.264.0, EE06): três colunas opcionais e cifradas em
   `interventions`, iguais para as duas âncoras; ver §10.14.
@@ -802,7 +836,7 @@ sempre, e uma medida sem âncora é uma medida completa.
 - **`evidence_records`**: registos qualitativos datados, por turma e, quase
   sempre, por inscrição. Tipos: TPC, ocorrência, comportamento positivo,
   participação, progresso, dificuldade, apoio, contacto, atividade, nota, atraso
-  e falta de material. Tem eliminação lógica e autor. **Nunca entram no
+  e falta de material. Tem eliminação lógica e autor. A `description` está, em 2026-12-17, **em claro** (extensão da cifra em curso). **Nunca entram no
   cálculo.**
 - **`record_followup_cases`**: o caso inscrição × turma × período × tipo (TPC
   não realizado, atraso, falta de material) e o alerta que teve, à terceira
@@ -856,13 +890,37 @@ cifrado para se poder reimprimir e em HMAC para se procurar, com `expires_at`
   Um `POST` para a ligação não grava nada.
 - **Quem entra.** Turma não arquivada, inscrição que aceita novas avaliações
   (E09) e módulo ativo. Uma recusa diz sempre o mesmo, seja qual for a razão.
-- **Adivinhação.** Só as falhas contam, com um teto por endereço e outro global
-  (`SelfAssessmentCodeAttempts`); uma sala inteira atrás do mesmo endereço não é
-  travada.
+- **Adivinhação.** Só as falhas contam, endereço a endereço (`SelfAssessmentCodeAttempts`):
+  200 códigos errados por endereço em 10 minutos (um IPv6 conta como o seu /64), e
+  depois esse endereço espera até ao fim da janela. O espaço é 31^8 ≈ 8,5 × 10^11
+  códigos (39,6 bits); 200 em 10 minutos são, no máximo, 28 800 tentativas por dia e
+  por endereço, ou seja, da ordem de uma em dez mil de acertar em *algum* cartão
+  (com alguns milhares em uso), e um código acertado abre um formulário, uma vez.
+  **Não há teto que pare toda a gente.** Passados 3000 erros de todo o lado numa
+  janela fica só um aviso no registo (um número, nunca códigos nem endereços) e o
+  limite baixa para 20 erros apenas nos endereços que já enviaram tantos; um
+  endereço com o registo limpo (uma turma que acabou de se sentar) nunca é
+  afetado. Uma sala, ou duas, atrás do mesmo endereço não é travada. Limite
+  conhecido: quem estiver dentro da mesma rede pode esgotar o limite desse
+  endereço e fazê-lo esperar até 10 minutos.
+- **Código no endereço.** O QR e a ligação pessoal levam o código no fragmento.
+  Um pequeno `script` no `<head>` da entrada tira-o da barra de endereços antes de o
+  *bundle* carregar (fica só em memória até ser enviado) e a entrada do histórico da
+  sessão fica sem ele. **Limite que não se resolve:** o histórico global do navegador
+  regista o endereço tal como foi aberto, fragmento incluído (verificado no Edge e
+  no Firefox). O que o limita: um cartão só serve até ser entregue, caduca aos
+  7 dias e o código é apagado um dia depois; num computador partilhado o código
+  escreve-se (não deixa endereço), e o QR é para o telemóvel do aluno.
+- **Códigos expirados.** `self-assessment-codes:prune` (diário, 03:20) apaga
+  `code_encrypted` e `code_hash` das linhas expiradas há mais de um dia
+  (`EXPIRED_CODE_RETENTION_DAYS`); a linha fica (é ela que mantém mortas as
+  ligações assinadas antigas e o estado entregue/reaberto). É idempotente, não toca
+  em cartões em uso e deixa um evento de auditoria só com a contagem.
 - **Permissões.** Gerar, ver o código, imprimir, anular e reabrir: `assess` (quem
   leciona, sem observadores, turma não arquivada).
 - **Retenção.** A linha sai com a inscrição, com o período e com a organização
-  (cascata). Não vai em exportações nem backups.
+  (cascata); o código sai um dia depois de expirar (acima). Não vai em exportações
+  nem backups.
 
 ### 10.4 Importações e exportações
 
@@ -1728,6 +1786,23 @@ da turma, o aviso das adaptações nos elementos (`AssessmentAdaptations`, fonte
 única) e a «consulta rápida» na «Evolução do aluno». **Uma medida, muitos
 leitores**: nunca se copia para a turma.
 
+
+**Consultar o referencial, sem aluno (0.299.0).** `/medidas-e-adaptacoes`
+(`MeasuresReferenceController`, `measures-reference.index`) é uma página de
+consulta das medidas universais, seletivas e adicionais e das adaptações ao
+processo de avaliação, com o artigo e a alínea e a descrição de cada uma, pela
+redação em vigor hoje para a jurisdição da organização (`LegalFrameworkResolver`;
+se já se conhece a seguinte, di-lo). Não tem catálogo próprio: serve
+`supportMeasureLevels()` e `evaluationAdaptations()` do referencial, as mesmas
+listas dos formulários de medidas. É só de leitura (só GET), não leva `{student}`
+nem `{class}`, não regista nada e não oferece ligações para criar medidas. Vive
+**fora** de `module:accompaniment` e atrás de `module:interventions`, que está em
+todos os planos: um professor do Plano Base lê-a sem o acesso ao acompanhamento.
+A «Visão geral» de EE/Inclusão e o topo das «Estratégias e Medidas» têm o acesso
+rápido; o segundo é o que vê quem não tem a área (o menu esconde-lhe EE/Inclusão).
+Cada referencial indica as suas páginas oficiais (`officialSources()`, Diário da
+República), que a consulta mostra como ligações. O catálogo das duas redações foi
+conferido com o texto oficial a 2026-12-17.
 **Fim do acompanhamento e continuidade (D8).** Terminado o acompanhamento, as suas
 medidas ficam como história, com a autoria. Quem acompanhar depois o mesmo aluno
 lê-as e pode, por um gesto expresso, «Continuar esta medida»: a **mesma** medida
@@ -2605,7 +2680,8 @@ aditiva):
 | `context_class_id` / `context_accompaniment_id` | O contexto: **exatamente um** (`CHECK` em MySQL). A turma que quem pede leciona **sem ser observador** (não arquivada, com o aluno inscrito e ativo), ou o seu acompanhamento **vigente** do aluno. |
 | `intervention_id` | Opcional: a medida de onde o pedido partiu (só a vê quem pede). |
 | `instrument_id` | Opcional (0.239.0): o **elemento de avaliação** de onde o pedido partiu. Só o vê quem pede — quem recebe lê apenas o que quem pede escreveu. Chave para `instruments` com `nullOnDelete`: eliminar um elemento nunca é bloqueado por um pedido (o pedido fica, sem a ligação; um elemento no lixo deixa simplesmente de aparecer no pedido). |
-| `kind` | `CollaborationRequestKind`: observação, consultoria, apoio, colaboração, apreciação de necessidades pedagógicas, articulação para aplicação de adaptações à avaliação. `CHECK`. |
+| `kind` | `CollaborationRequestKind`. Atuais (0.303.0, as que um pedido novo aceita): observação e monitorização, reflexão e aconselhamento, intervenção direta, adaptações à avaliação (`assessment_adaptations`), comunicação e documentação, outros. **Históricos** (pedidos anteriores, sem correspondência automática, lidos com a designação original): observação, consultoria, apoio, colaboração, apreciação de necessidades pedagógicas. `CHECK` aos onze valores. |
+| `kind_other` | A especificação de «Outros» (cifrada, até 120 caracteres, obrigatória nesse tipo; `NULL` nos restantes). Backup v54. |
 | `recipient_type` | `member` (um membro nomeado, `recipient_id`), `accompaniers` (a **responsabilidade competente**, `recipient_responsibility` ou qualquer uma) ou `external` (só numa conta pessoal, `external_recipient` cifrado). `CHECK` de coerência. |
 | `assignee_id` | Quem respondeu e assumiu o pedido. |
 | `purpose`, `observations`, `strategies_tried`, `external_recipient` | Texto livre **cifrado** (`encrypted`). A finalidade é obrigatória na aplicação; a coluna aceita `NULL` porque o encerramento de uma conta pessoal a elimina. |
@@ -3073,15 +3149,15 @@ confirma. A prevenção ao criar é de outro ramo; isto trata o que já existe.
 - **Por reverter**: não há reversão no ecrã; o manifesto e os valores descartados existem para o suporte.
 
 
-### 10.26 Texto sobre alunos cifrado em repouso (0.294.0)
+### 10.26 Texto sobre alunos cifrado em repouso (0.309.0)
 
 Um aluno é descrito, sobretudo, por **texto livre que um professor escreve** (um registo, uma
 medida, um comentário, uma caracterização). A regra do produto, desde a identidade do aluno, é que esse
-texto se guarda **cifrado em repouso** (cast `encrypted`, AES com a `APP_KEY`). A 0.294.0 estende-a a
+texto se guarda **cifrado em repouso** (cast `encrypted`, AES com a `APP_KEY`). A 0.309.0 estende-a a
 todos os campos de texto livre sobre um aluno que ainda estavam em claro. O inventário completo — cifrados e
 não cifrados, com a razão de cada um — é este.
 
-**Cifrados desde a 0.294.0** (a coluna passa a `TEXT`; a migração `2027_03_10_000100_encrypt_free_text_about_students`
+**Cifrados desde a 0.309.0** (a coluna passa a `TEXT`; a migração `2027_03_10_000100_encrypt_free_text_about_students`
 cifra as linhas existentes):
 
 | Tabela | Colunas |
@@ -3126,7 +3202,7 @@ colunas sem passar pelo modelo (uma junção que traz o `body` de um comentário
 
 **Cópia de segurança e importação: sem mudança de esquema.** O ficheiro continua a levar o texto **em claro**, como
 os outros textos cifrados (as exportações lêem pelo modelo), e o restauro volta a cifrar ao gravar. Por isso a versão
-do esquema (v51) não muda e um ficheiro de qualquer versão anterior restaura-se tal como antes.
+do esquema (v54) não muda e um ficheiro de qualquer versão anterior restaura-se tal como antes.
 Pesquisas, relatórios, o Excel e o PDF, e o pacote de reunião lêem sempre pelo modelo.
 
 **Migração, idempotência e reversão.** Cifra por blocos de 200 linhas; reconhece o que já está cifrado por abrir

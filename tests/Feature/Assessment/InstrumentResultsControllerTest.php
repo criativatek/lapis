@@ -292,7 +292,16 @@ class InstrumentResultsControllerTest extends TestCase
         $response->assertInertia(function ($page) use ($expected): void {
             $page->component('instruments/Grid')
                 ->where('official.status', 'provisional')
-                ->where('official.label', 'Classificação provisória');
+                ->where('official.label', 'Desempenho por domínio');
+
+            // Só apresentação (ícone da Global ponderada): os pesos do perfil lidos da versão ativa, nunca calculados.
+            $domains = $page->toArray()['props']['official']['domains'];
+            $this->assertNotEmpty($domains);
+            foreach ($domains as $domain) {
+                $this->assertArrayHasKey('weight_percent', $domain);
+                $this->assertNotNull($domain['weight_percent']);
+            }
+            $this->assertSame('must_total_100', $page->toArray()['props']['official']['domain_weight_mode']);
 
             $students = $page->toArray()['props']['official']['students'];
 
@@ -409,7 +418,7 @@ class InstrumentResultsControllerTest extends TestCase
 
         $gridStudents = null;
         $this->actingAs($this->teacher)->get("/instruments/{$ulid}")->assertInertia(function ($page) use (&$gridStudents): void {
-            $page->where('official.status', 'official')->where('official.label', 'Classificação oficial');
+            $page->where('official.status', 'official')->where('official.label', 'Desempenho por domínio');
             $gridStudents = $page->toArray()['props']['official']['students'];
         });
 

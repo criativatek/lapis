@@ -28,4 +28,28 @@ describe('marketing features', () => {
             expect(alt.length).toBeGreaterThan(20);
         }
     });
+
+    it('states the calculation rules of the evaluation page precisely', () => {
+        const text = featureFor('avaliacao')
+            .benefits.map((b) => `${b.title} ${b.body}`)
+            .join(' ');
+
+        // The eight states of a recorded result (App\Models\ResultState).
+        for (const state of [
+            'por avaliar',
+            'avaliado',
+            'ausente',
+            'ausência justificada',
+            'dispensado',
+            'não aplicável',
+            'anulado',
+            'em revisão',
+        ]) {
+            expect(text).toContain(state);
+        }
+
+        // Absences follow the profile's rule; they are not always excluded.
+        expect(text).toContain('regra definida no perfil de avaliação');
+        expect(text).toContain('denominador');
+    });
 });

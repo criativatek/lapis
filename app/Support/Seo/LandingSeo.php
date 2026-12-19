@@ -30,32 +30,28 @@ namespace App\Support\Seo;
 class LandingSeo
 {
     /**
-     * 59 characters, which is inside what a result page renders before it
-     * truncates — brand first (this is a branded product), then the phrase the
-     * page is actually competing for, then what it does.
-     *
-     * THE REBRAND COST THIS TITLE THREE CHARACTERS AND ONE WORD. «Lapispro» is
-     * three longer than «LÁPIS», which pushed the previous wording to 63 and
-     * over the limit, and something had to go. «IA» went rather than «Turmas»:
-     * «gestão de turmas» is a query a Portuguese teacher actually types, while
-     * two letters of «IA» in a title win nothing that the description, the
-     * Open Graph title, a section heading and the body copy do not already
-     * carry with room to say it properly.
+     * Brand first (this is a branded product), then the main line of the H1,
+     * well inside what a result page renders before it truncates. Since
+     * 0.302.0 the H1 is «Plataforma de apoio aos professores na organização e
+     * gestão do trabalho letivo»; the title keeps its first half and the
+     * description carries the second, so neither is cut mid-phrase.
      */
-    public const TITLE = 'Lapispro — Plataforma de apoio ao trabalho docente';
+    public const TITLE = 'Lapispro — Plataforma de apoio aos professores';
 
     /**
-     * 157 characters. Says what the product IS in the first three words,
-     * because a snippet that opens with a slogan wastes the only line most
-     * people read, and closes on the position that separates this from a
-     * content generator.
+     * Says what the product IS in the first words, because a snippet that
+     * opens with a slogan wastes the only line most people read. It repeats the
+     * H1 whole and then names the areas. No «IA» here since 0.302.0: the
+     * opening of the home page leaves it out by decision, and the sections
+     * that explain it (the home page's own IA section, /funcionalidades,
+     * /seguranca) still say it.
      */
-    public const DESCRIPTION = 'Plataforma de apoio ao trabalho docente: avaliação com critérios e ponderações, turmas, aulas e sumários, Educação Especial e Inclusão, colaboração e IA.';
+    public const DESCRIPTION = 'Plataforma de apoio aos professores na organização e gestão do trabalho letivo: avaliação dos alunos, aulas, acompanhamento e Educação Especial e Inclusão.';
 
     /** Shorter, because a social card truncates harder than a result page. */
-    public const SOCIAL_TITLE = 'Lapispro — Plataforma de apoio ao trabalho docente';
+    public const SOCIAL_TITLE = 'Lapispro — Plataforma de apoio aos professores';
 
-    public const SOCIAL_DESCRIPTION = 'Avaliação de alunos, gestão de turmas, acompanhamento pedagógico, aulas, sumários, relatórios e IA pedagógica numa única plataforma para professores.';
+    public const SOCIAL_DESCRIPTION = 'Organização e gestão do trabalho letivo: avaliação dos alunos, aulas e sumários, acompanhamento pedagógico, Educação Especial e Inclusão e colaboração entre colegas.';
 
     /**
      * The one address this site declares as its own.

@@ -324,3 +324,77 @@ describe('classifications/Show — ligações à pauta e à análise (E11)', () 
         expect(wrapper.find('[data-test="link-analysis"]').attributes('href')).toBe('/classes/cls-1/results/estatistica/per-1');
     });
 });
+
+describe('classifications/Show — a última unidade do ano diz-se', () => {
+    function mountFinal(isFinalUnit: boolean, stale = false) {
+        return mount(Show, {
+            props: {
+                schoolClass: {
+                    ulid: 'cls-1',
+                    label: '7.º A',
+                    subject: 'Português',
+                    has_profile: true,
+                    scale_name: 'Escala 1 a 5',
+                    decision_label: 'Nível atribuído',
+                    classifies_by_level: true,
+                    levels: [],
+                    min_value: null,
+                    max_value: null,
+                },
+                periods: [
+                    { ulid: 'per-1', label: '1.º Semestre', selected: false },
+                    { ulid: 'per-2', label: '2.º Semestre', selected: true },
+                ],
+                isFinalUnit,
+                rows: [
+                    {
+                        enrollment_ulid: 'enr-1',
+                        name: 'Carolina Nunes',
+                        photo_url: null,
+                        class_number: 1,
+                        weighted_average: '25.000000',
+                        self_assessment: null,
+                        classification: {
+                            ulid: 'cla-1',
+                            status: 'proposed',
+                            status_label: 'Proposta',
+                            proposal: { value: '3', state: 'resolved', is_percentage: false },
+                            proposed_scale_level_id: 3,
+                            proposal_is_stale: stale,
+                            decision: null,
+                            overridden: false,
+                            observation: null,
+                            can_confirm: true,
+                            can_change: true,
+                            is_published: false,
+                        },
+                    },
+                ],
+            },
+        });
+    }
+
+    it('na última unidade chama «Proposta calculada» e «Classificação final», e explica a origem', () => {
+        const wrapper = mountFinal(true);
+        const headers = wrapper.findAll('th').map((th) => th.text());
+
+        expect(headers).toContain('Proposta calculada');
+        expect(headers).toContain('Classificação final');
+        expect(wrapper.get('[data-test="final-unit-notice"]').text()).toContain('avaliação contínua do ano');
+        expect(wrapper.text()).not.toContain('é esse resultado lido na escala');
+    });
+
+    it('nas outras unidades nada muda', () => {
+        const wrapper = mountFinal(false);
+        const headers = wrapper.findAll('th').map((th) => th.text());
+
+        expect(headers).toContain('Proposta');
+        expect(headers).toContain('Nível atribuído');
+        expect(wrapper.find('[data-test="final-unit-notice"]').exists()).toBe(false);
+    });
+
+    it('avisa que a proposta guardada está desatualizada', () => {
+        expect(mountFinal(true, true).get('[data-test="stale-proposal"]').text()).toContain('Desatualizada');
+        expect(mountFinal(true, false).find('[data-test="stale-proposal"]').exists()).toBe(false);
+    });
+});

@@ -12,6 +12,7 @@ use App\Support\Entitlements\Entitlements;
 use App\Support\Retention\AcademicYearRetentionClassifier;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Resolve o DashboardContext de um professor: o ano letivo que o chamador
@@ -61,7 +62,14 @@ final class DashboardContextFactory
                 ->where('academic_year_id', $academicYear->getKey())
                 ->taughtBy($teacher)
                 ->notArchived()
-                // Na mesma consulta: as turmas onde escreve (as outras só se consultam).
+                // Na mesma consulta: o papel dele em cada turma (subconsulta de uma linha, sem consulta
+                // por turma) e as turmas onde escreve (as outras só se consultam).
+                ->select('classes.*')
+                ->addSelect(['teacher_role' => DB::table('class_teachers')
+                    ->select('class_teachers.role')
+                    ->whereColumn('class_teachers.class_id', 'classes.id')
+                    ->where('class_teachers.user_id', $teacher->getKey())
+                    ->limit(1)])
                 ->withExists(['teachers as writable' => fn ($teachers) => $teachers
                     ->whereKey($teacher->getKey())
                     ->where('class_teachers.role', '!=', 'observer')])

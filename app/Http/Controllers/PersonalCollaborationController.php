@@ -381,7 +381,8 @@ class PersonalCollaborationController extends Controller
         $relationship = $this->relationshipOf($user, (string) $request->input('relationship'), activeOnly: true);
 
         $validated = $request->validate([
-            'kind' => ['required', Rule::enum(CollaborationRequestKind::class)],
+            'kind' => ['required', 'string', Rule::in(CollaborationRequestKind::currentValues())],
+            'kind_other' => ['nullable', 'required_if:kind,'.CollaborationRequestKind::Other->value, 'string', 'max:120'],
             'student_label' => ['nullable', 'string', 'max:'.DirectCollaborationRequests::STUDENT_LABEL_MAX],
             'purpose' => ['required', 'string', 'max:2000'],
             'observations' => ['nullable', 'string', 'max:2000'],
@@ -389,6 +390,7 @@ class PersonalCollaborationController extends Controller
             'due_on' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:'.CarbonImmutable::now('Europe/Lisbon')->toDateString()],
             ...CollaborationMoment::rules(CarbonImmutable::now('Europe/Lisbon')->toDateString()),
         ], [
+            'kind_other.required_if' => __('Especifique o tipo de pedido.'),
             ...CollaborationMoment::messages(),
             'purpose.required' => __('Escreva a finalidade do pedido.'),
             'due_on.after_or_equal' => __('O prazo não pode ser anterior a hoje.'),
@@ -396,6 +398,7 @@ class PersonalCollaborationController extends Controller
 
         $created = $requests->create($user, $relationship, [
             'kind' => (string) $validated['kind'],
+            'kind_other' => CollaborationRequestKind::specification((string) $validated['kind'], $validated['kind_other'] ?? null),
             'student_label' => $validated['student_label'] ?? null,
             'purpose' => (string) $validated['purpose'],
             'observations' => $validated['observations'] ?? null,

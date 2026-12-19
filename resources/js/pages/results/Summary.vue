@@ -8,6 +8,7 @@ import Heading from '@/components/Heading.vue';
 import ReportLetterhead from '@/components/reports/ReportLetterhead.vue';
 import AccumulatedBreakdownPanel from '@/components/results/AccumulatedBreakdownPanel.vue';
 import ClassSynopsisTable from '@/components/results/ClassSynopsisTable.vue';
+import ContinuityHelpLink from '@/components/results/ContinuityHelpLink.vue';
 import FinalDomainDecisionDialog from '@/components/results/FinalDomainDecisionDialog.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import { illegibleScaleNotice, momentsColumnCount, printScale, recommendedPaper, usableWidthPx } from '@/lib/quadroPrint';
@@ -1455,6 +1456,14 @@ function proposalText(proposal: Proposal | undefined): string {
                     <strong>momentos intercalares</strong> são fotografias informativas: mostram o que era verdade no
                     dia em que a pauta foi guardada, servem para ler evolução, e <strong>não entram na média</strong>.
                     Um momento intercalar que ninguém guardou aparece vazio — não é recalculado com os números de hoje.
+                </span>
+            </p>
+            <p class="flex items-start gap-2" data-test="annual-reading-legend">
+                <CircleAlert class="mt-0.5 size-3.5 shrink-0" />
+                <span>
+                    Em cada semestre, a apreciação é a <strong>do próprio semestre</strong>. A <strong>leitura anual</strong>
+                    — a avaliação contínua, a proposta calculada a partir dela e a <strong>classificação final</strong>
+                    que o professor atribui no fim do ano — vê-se à direita, separada. <ContinuityHelpLink />
                 </span>
             </p>
             <p class="flex items-start gap-2">

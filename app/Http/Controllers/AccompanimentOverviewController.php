@@ -50,6 +50,9 @@ class AccompanimentOverviewController extends Controller
             // As etiquetas do diário (decisão 4): o mesmo formulário do Diário.
             'diaryTags' => app(DiaryTagLibrary::class)->forPicker($user),
             'canCreate' => Gate::forUser($user)->allows('createOwn', [Accompaniment::class, $organization]),
+            // «Consultar medidas e adaptações»: a consulta do referencial, que não depende de nenhum
+            // aluno e vive fora desta área (módulo das Estratégias e Medidas, em todos os planos).
+            'measuresReferenceHref' => route('measures-reference.index', absolute: false),
             // «Preparar síntese» (E13, decisão 1): os alunos que o próprio acompanha hoje e
             // os atalhos de intervalo. Gerar passa pela rota do aluno (404 a quem não o acompanha).
             'synthesisStudents' => app(AccompanimentSyntheses::class)->studentsFor($user),

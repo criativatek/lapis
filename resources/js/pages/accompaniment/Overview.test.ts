@@ -92,6 +92,31 @@ describe('accompaniment/Overview', () => {
         expect(wrapper.find('[data-head]').attributes('data-head')).toBe('Educação Especial e Inclusão');
     });
 
+    it('offers «Consultar medidas e adaptações» at the top, also without any accompanied student', () => {
+        const withWork = mount(Overview, { props: props({ measuresReferenceHref: '/medidas-e-adaptacoes' }) });
+        const empty = mount(Overview, { props: props({ hasWork: false, accompanied: [], measuresReferenceHref: '/medidas-e-adaptacoes' }) });
+
+        for (const wrapper of [withWork, empty]) {
+            const link = wrapper.find('[data-testid="overview-measures-reference"]');
+
+            expect(link.attributes('href')).toBe('/medidas-e-adaptacoes');
+            expect(link.text()).toContain('Consultar medidas e adaptações');
+        }
+
+        expect(mount(Overview, { props: props() }).find('[data-testid="overview-measures-reference"]').exists()).toBe(false);
+    });
+
+    it('offers the timetable right after «Consultar medidas e adaptações», also without any accompanied student', () => {
+        const withWork = mount(Overview, { props: props({ measuresReferenceHref: '/medidas-e-adaptacoes' }) });
+        const empty = mount(Overview, { props: props({ hasWork: false, accompanied: [] }) });
+
+        const links = withWork.find('[data-testid="overview-quick-access"]').findAll('a');
+        expect(links.map((link) => link.attributes('data-testid'))).toEqual(['overview-measures-reference', 'overview-schedule']);
+        expect(links[1].attributes('href')).toBe('/acompanhamento/horarios');
+        expect(links[1].text()).toContain('O meu horário');
+        expect(empty.find('[data-testid="overview-schedule"]').attributes('href')).toBe('/acompanhamento/horarios');
+    });
+
     it('is the first tab of the area and links each accompanied student to the individual page', () => {
         const wrapper = mount(Overview, { props: props() });
 

@@ -54,6 +54,14 @@ interface InterventionLegalFramework
      */
     public function wording(): string;
 
+    /**
+     * Where to read the law itself: official pages (Diário da República) a
+     * reader can open, in the order to read them. Empty when there are none.
+     *
+     * @return list<array{label: string, url: string}>
+     */
+    public function officialSources(): array;
+
     /** When this version entered into force; null when it predates what we know. */
     public function validFrom(): ?CarbonInterface;
 

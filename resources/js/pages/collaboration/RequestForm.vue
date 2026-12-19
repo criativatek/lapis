@@ -5,6 +5,7 @@ import { computed } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
 import CollaborationRequestNotice from '@/components/accompaniment/CollaborationRequestNotice.vue';
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
+import CollaborationKindPicker from '@/components/collaboration/CollaborationKindPicker.vue';
 import DirectRequestPreview from '@/components/collaboration/DirectRequestPreview.vue';
 import MomentFields from '@/components/collaboration/MomentFields.vue';
 import PersonalCollaborationDataNotice from '@/components/collaboration/PersonalCollaborationDataNotice.vue';
@@ -14,7 +15,8 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
-import { momentSentence, shortDate } from '@/lib/collaborationRequests';
+import type { KindOption } from '@/lib/collaborationRequests';
+import { kindDisplayLabel, momentSentence, shortDate } from '@/lib/collaborationRequests';
 
 /**
  * Pedir colaboração sobre um aluno (E14). Rápido no telemóvel: o tipo, a quem, a
@@ -64,7 +66,7 @@ export type Props = {
     };
     /** O elemento de avaliação de onde o pedido parte (só o título e a data). */
     instrument?: { title: string; applied_on: string } | null;
-    kinds: Option[];
+    kinds: KindOption[];
     responsibilities: Option[];
     holders: { name: string; responsibilities: string[]; responsibility_label: string }[];
     members: { id: number; name: string }[];
@@ -89,6 +91,7 @@ const props = defineProps<Props>();
 const form = useForm({
     context: props.defaults.context ?? '',
     kind: props.defaults.kind ?? '',
+    kind_other: '',
     recipient_type: props.personal ? (props.colleague && props.colleague.relationships.length > 0 ? 'colleague' : 'external') : props.holders.length > 0 ? 'accompaniers' : 'member',
     relationship: props.colleague?.relationships.length === 1 ? props.colleague.relationships[0].ulid : '',
     with_student: true,
@@ -117,7 +120,7 @@ const heldResponsibilities = computed(() => props.responsibilities.filter((optio
 
 const toColleague = computed(() => form.recipient_type === 'colleague');
 const chosenColleague = computed(() => props.colleague?.relationships.find((relationship) => relationship.ulid === form.relationship) ?? null);
-const kindLabel = computed(() => props.kinds.find((kind) => kind.value === form.kind)?.label ?? '—');
+const kindLabel = computed(() => kindDisplayLabel(props.kinds, form.kind, form.kind_other));
 /** «Enviar pedido» quando a aplicação o entrega (colega, membro, quem acompanha); «Preparar pedido» quando o envia por fora. */
 const submitLabel = computed(() => (form.recipient_type === 'external' ? 'Preparar pedido' : 'Enviar pedido'));
 
@@ -132,6 +135,7 @@ function institutional(ulid: string): void {
 function submit(): void {
     form.transform(({ with_student: withStudent, ...data }) => ({
         ...data,
+        kind_other: data.kind === 'other' && data.kind_other.trim() !== '' ? data.kind_other.trim() : null,
         relationship: data.recipient_type === 'colleague' ? data.relationship : null,
         student_label: data.recipient_type === 'colleague' && withStudent && data.student_label.trim() !== '' ? data.student_label.trim() : null,
         recipient_id: data.recipient_type === 'member' ? data.recipient_id : null,
@@ -178,16 +182,7 @@ useUnsavedForm(form, { label: 'Pedido de colaboração', submit });
             </div>
             <p v-else-if="contexts.length === 1" class="text-sm text-muted-foreground" data-testid="request-context-label">Contexto: {{ contexts[0].label }}</p>
 
-            <fieldset class="space-y-2">
-                <legend class="text-sm font-medium">Tipo de pedido</legend>
-                <div class="grid gap-2 sm:grid-cols-2">
-                    <label v-for="option in kinds" :key="option.value" class="flex min-h-11 items-center gap-3 rounded-md border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary/5">
-                        <input v-model="form.kind" type="radio" name="kind" :value="option.value" class="size-5" required />
-                        {{ option.label }}
-                    </label>
-                </div>
-                <InputError :message="form.errors.kind" />
-            </fieldset>
+            <CollaborationKindPicker v-model="form.kind" v-model:other="form.kind_other" id-prefix="request-kind" :kinds="kinds" :kind-error="form.errors.kind" :other-error="form.errors.kind_other" />
 
             <fieldset v-if="personal" class="space-y-3" data-testid="request-recipient">
                 <legend class="text-sm font-medium">Para quem</legend>

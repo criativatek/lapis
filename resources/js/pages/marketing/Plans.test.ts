@@ -45,6 +45,27 @@ function hero(open: boolean) {
     return `${pageHero.props('lead')} ${(pageHero.props('chips') as string[]).join(' ')}`;
 }
 
+function heroProps(open: boolean) {
+    const wrapper = mount(Plans, {
+        shallow: true,
+        global: {
+            stubs: {
+                MarketingShell: {
+                    template: '<div><slot :authenticated="false" /></div>',
+                },
+            },
+        },
+        props: {
+            plans,
+            founder: { open },
+            seoTitle: 'Planos e preços para professores | Lapispro',
+            contactEmail: null,
+        },
+    });
+
+    return wrapper.findComponent(PageHero).props();
+}
+
 /**
  * A ORDEM DA PÁGINA É PARTE DO ARGUMENTO: os cartões dizem o que cada plano é,
  * «Pro em destaque» diz o que o Pro faz com um ano letivo, e só depois vem a
@@ -89,6 +110,10 @@ describe('the /planos sections', () => {
 });
 
 describe('the /planos hero', () => {
+    it('keeps registration as the primary action on the plans page', () => {
+        expect(heroProps(true).primary).toBe('register');
+        expect(heroProps(true).cta).toBe('Começar gratuitamente');
+    });
     it('names the Membro Fundador condition while it is open', () => {
         expect(hero(true)).toContain('Membro Fundador');
     });

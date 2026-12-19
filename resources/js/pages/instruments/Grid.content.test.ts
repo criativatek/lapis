@@ -42,7 +42,7 @@ function build(instrument: Record<string, unknown> = {}, overrides: Record<strin
                 { value: 'assessed', label: 'Classificado', carries_value: true, resolves: true },
             ],
             scaleBands: [],
-            official: { status: 'provisional', label: 'Classificação provisória', threshold: null, domains: [], students: {} },
+            official: { status: 'provisional', label: 'Desempenho por domínio', threshold: null, domains: [], students: {} },
             ...overrides,
         },
     });

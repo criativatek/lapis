@@ -244,7 +244,8 @@ class CollaborationRequestController extends Controller
                 'kind' => match (true) {
                     $instrument !== null => CollaborationRequestKind::AssessmentAdaptations->value,
                     $measure === null => null,
-                    default => $measure->evaluation_adaptation_code !== null ? CollaborationRequestKind::AssessmentAdaptations->value : CollaborationRequestKind::Collaboration->value,
+                    // Sem correspondência inventada: só a adaptação à avaliação sugere um tipo.
+                    default => $measure->evaluation_adaptation_code !== null ? CollaborationRequestKind::AssessmentAdaptations->value : null,
                 },
                 'purpose' => match (true) {
                     $instrument !== null => $this->instrumentPurpose($instrument, $student),
@@ -307,7 +308,8 @@ class CollaborationRequestController extends Controller
 
         $validated = $request->validate([
             'context' => ['required', 'string', 'max:40'],
-            'kind' => ['required', Rule::enum(CollaborationRequestKind::class)],
+            'kind' => ['required', 'string', Rule::in(CollaborationRequestKind::currentValues())],
+            'kind_other' => ['nullable', 'required_if:kind,'.CollaborationRequestKind::Other->value, 'string', 'max:120'],
             'purpose' => ['required', 'string', 'max:2000'],
             'observations' => ['nullable', 'string', 'max:2000'],
             'strategies_tried' => ['nullable', 'string', 'max:2000'],
@@ -325,6 +327,7 @@ class CollaborationRequestController extends Controller
             'recipient_type.in' => $organization->isPersonal()
                 ? __('Numa conta pessoal o pedido prepara-se para alguém de fora: a aplicação não o envia.')
                 : __('Escolha um membro da organização ou quem acompanha o aluno.'),
+            'kind_other.required_if' => __('Especifique o tipo de pedido.'),
             'due_on.after_or_equal' => __('O prazo não pode ser anterior a hoje.'),
             ...CollaborationMoment::messages(),
         ]);
@@ -404,6 +407,7 @@ class CollaborationRequestController extends Controller
             // aluno, à medida e ao elemento fica na organização de quem pede.
             $direct = app(DirectCollaborationRequests::class)->create($user, $colleagueRelationship, [
                 'kind' => (string) $validated['kind'],
+                'kind_other' => CollaborationRequestKind::specification((string) $validated['kind'], $validated['kind_other'] ?? null),
                 'student_label' => $validated['student_label'] ?? null,
                 'purpose' => trim((string) $validated['purpose']),
                 'observations' => $this->text($validated['observations'] ?? null),
@@ -420,6 +424,7 @@ class CollaborationRequestController extends Controller
         /** @var CollaborationRecipientType $type */
         $created = $create->create($student, $context, $user, [
             'kind' => CollaborationRequestKind::from((string) $validated['kind']),
+            'kind_other' => CollaborationRequestKind::specification((string) $validated['kind'], $validated['kind_other'] ?? null),
             'purpose' => trim((string) $validated['purpose']),
             'observations' => $this->text($validated['observations'] ?? null),
             'strategies_tried' => $this->text($validated['strategies_tried'] ?? null),

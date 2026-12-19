@@ -4,6 +4,7 @@ import { ChevronDown } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import CollaborationRequestNotice from '@/components/accompaniment/CollaborationRequestNotice.vue';
 import SensitiveTextHint from '@/components/accompaniment/SensitiveTextHint.vue';
+import CollaborationKindPicker from '@/components/collaboration/CollaborationKindPicker.vue';
 import CollaborationSections from '@/components/collaboration/CollaborationSections.vue';
 import DirectRequestPreview from '@/components/collaboration/DirectRequestPreview.vue';
 import MomentFields from '@/components/collaboration/MomentFields.vue';
@@ -14,13 +15,14 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import NativeSelect from '@/components/ui/NativeSelect.vue';
 import { useUnsavedForm } from '@/composables/useUnsavedForms';
-import { momentSentence } from '@/lib/collaborationRequests';
+import type { KindOption } from '@/lib/collaborationRequests';
+import { kindDisplayLabel, momentSentence } from '@/lib/collaborationRequests';
 
 /**
  * Um PEDIDO DIRETO a um colega com quem tem uma relação de colaboração (conta pessoal; docs/
  * colaboracao-entre-contas-pessoais.md, secções 3 e 4).
  *
- * O ALUNO É OPCIONAL. Um pedido de consultoria ou sobre um material não leva identificação
+ * O ALUNO É OPCIONAL. Um pedido de reflexão e aconselhamento ou sobre um material não leva identificação
  * nenhuma. Quando é sobre um aluno, viaja só a IDENTIFICAÇÃO MÍNIMA que escrever aqui: a
  * aplicação propõe as iniciais e a turma de um aluno seu, e o texto é seu — reduza-o, troque-o
  * por uma referência combinada, ou retire-o. Nada mais do aluno: nem a ficha, nem a turma,
@@ -31,7 +33,6 @@ import { momentSentence } from '@/lib/collaborationRequests';
  * PREFERÊNCIA INSTITUCIONAL: se os dois são membros da mesma instituição, a página propõe o
  * pedido da instituição — sem o impor.
  */
-type Option = { value: string; label: string };
 type Relationship = {
     ulid: string;
     name: string;
@@ -43,7 +44,7 @@ type Relationship = {
 export type Props = {
     relationships: Relationship[];
     selected: string;
-    kinds: Option[];
+    kinds: KindOption[];
     today: string;
     studentLabelMax: number;
     studentProposals: { label: string; proposal: string }[];
@@ -63,6 +64,7 @@ const initial =
 const form = useForm({
     relationship: initial,
     kind: '',
+    kind_other: '',
     about_student: false,
     student_label: '',
     purpose: '',
@@ -82,8 +84,8 @@ const colleague = computed(
             (relationship) => relationship.ulid === form.relationship,
         ) ?? null,
 );
-const kindLabel = computed(
-    () => props.kinds.find((kind) => kind.value === form.kind)?.label ?? '—',
+const kindLabel = computed(() =>
+    kindDisplayLabel(props.kinds, form.kind, form.kind_other),
 );
 
 function propose(value: string): void {
@@ -98,6 +100,7 @@ function submit(): void {
     form.transform((data) => ({
         relationship: data.relationship,
         kind: data.kind,
+        kind_other: data.kind === 'other' && data.kind_other.trim() !== '' ? data.kind_other.trim() : null,
         student_label:
             data.about_student && data.student_label.trim() !== ''
                 ? data.student_label.trim()
@@ -233,27 +236,7 @@ useUnsavedForm(form, {
                 </p>
             </div>
 
-            <fieldset class="grid gap-2">
-                <legend class="text-sm font-medium">Tipo de pedido</legend>
-                <NativeSelect
-                    id="direct-kind"
-                    v-model="form.kind"
-                    class="h-11"
-                    required
-                    aria-label="Tipo de pedido"
-                    data-testid="direct-kind"
-                >
-                    <option value="" disabled>Escolha</option>
-                    <option
-                        v-for="kind in kinds"
-                        :key="kind.value"
-                        :value="kind.value"
-                    >
-                        {{ kind.label }}
-                    </option>
-                </NativeSelect>
-                <InputError :message="form.errors.kind" />
-            </fieldset>
+            <CollaborationKindPicker v-model="form.kind" v-model:other="form.kind_other" id-prefix="direct-kind" :kinds="kinds" :kind-error="form.errors.kind" :other-error="form.errors.kind_other" />
 
             <fieldset class="space-y-2" data-testid="direct-student">
                 <legend class="text-sm font-medium">Aluno</legend>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { CalendarClock } from '@lucide/vue';
+import { Link } from '@inertiajs/vue3';
+import { BookOpen, CalendarClock } from '@lucide/vue';
 import { computed } from 'vue';
 import ActivitySessionStatePill from '@/components/activity-sessions/ActivitySessionStatePill.vue';
 import SupportSessionForm from '@/components/activity-sessions/SupportSessionForm.vue';
@@ -30,6 +31,8 @@ const props = defineProps<{
     canEditSchedule?: boolean;
     /** As etiquetas do diário de quem regista (decisão 4). */
     library?: DiaryTagLibrary | null;
+    /** Uma ligação discreta ao Diário dessa semana (só navegação; nunca no próprio Diário). */
+    diaryLink?: boolean;
 }>();
 
 const emit = defineEmits<{ 'update:open': [value: boolean]; 'edit-schedule': [] }>();
@@ -82,6 +85,16 @@ const description = computed(() => {
                 :library="library ?? null"
                 @saved="emit('update:open', false)"
             />
+
+            <Link
+                v-if="session && diaryLink"
+                :href="`/acompanhamento/diario?week=${session.occurs_on}`"
+                class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline"
+                data-testid="support-session-diary-link"
+            >
+                <BookOpen class="size-4" aria-hidden="true" />
+                Ver no Diário
+            </Link>
 
             <button
                 v-if="session && canEditSchedule"

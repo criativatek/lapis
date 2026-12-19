@@ -15,6 +15,7 @@ use App\Models\TimetableActivitySession;
 use App\Models\User;
 use App\Services\Classes\ClassArchivalWindow;
 use App\Services\Timetable\ActivitySessionWeek;
+use App\Services\Timetable\SupportDiaryPresenter;
 use App\Support\Entitlements\Entitlements;
 use Carbon\CarbonImmutable;
 
@@ -32,16 +33,33 @@ final class OwnSupportSchedule
         private readonly ActivitySessionWeek $week,
         private readonly ClassArchivalWindow $archivalWindow,
         private readonly Entitlements $entitlements,
+        private readonly SupportDiaryPresenter $diary,
     ) {}
+
+    /**
+     * As ocorrências da semana de todos os blocos do utilizador, numa só consulta por intervalo e
+     * só de leitura (ver a semana nunca cria uma sessão). Os apoios com participantes saem como a
+     * linha do Diário (`is_support`), como no Horário do Professor — com o módulo do
+     * Acompanhamento, que é o que protege esta área.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function occurrences(User $user, CarbonImmutable $weekStart): array
+    {
+        $items = $this->week->between($user, $weekStart, $weekStart->endOfWeek(), false);
+
+        return $this->entitlements->allows('accompaniment') ? $this->diary->enrichSupports($user, $items) : $items;
+    }
 
     /**
      * Os apoios do utilizador em vigor na semana, com a sessão de cada data (sem ela quando se
      * pedem só os de um aluno).
      *
      * @param  Student|null  $student  só aqueles em que este aluno é, ou foi, participante
+     * @param  list<array<string, mixed>>|null  $occurrences  as de `occurrences()`, se quem chama já as tem
      * @return list<array<string, mixed>>
      */
-    public function supports(User $user, CarbonImmutable $weekStart, ?Student $student = null): array
+    public function supports(User $user, CarbonImmutable $weekStart, ?Student $student = null, ?array $occurrences = null): array
     {
         $supports = TimetableActivity::query()
             ->where('user_id', $user->getKey())
@@ -59,7 +77,7 @@ final class OwnSupportSchedule
 
         // No horário de um aluno só se edita o bloco: o estado das sessões é do Diário, e lê-lo custa
         // consultas por dia.
-        $items = $student !== null ? collect() : collect($this->week->between($user, $weekStart, $weekStart->endOfWeek(), false))
+        $items = $student !== null ? collect() : collect($occurrences ?? $this->occurrences($user, $weekStart))
             ->filter(fn (array $item): bool => $item['kind'] === TimetableActivityKind::StudentSupport->value)
             ->values();
 
@@ -116,9 +134,13 @@ final class OwnSupportSchedule
      * das turmas em que escreve (as mesmas de SupportScheduleOverlap: nunca as que só observa) e
      * as suas atividades. Com as aulas só quando o módulo se lê.
      *
-     * @return list<array{key: string, kind: string, ulid: string|null, day_of_week: int, starts_at: string, ends_at: string, label: string, detail: string}>
+     * As aulas levam a ligação para «Aulas e Sumários» dessa semana, filtrada pela turma; as outras
+     * atividades levam a ocorrência da semana (se `$occurrences` vier), para se registar o sumário.
+     *
+     * @param  list<array<string, mixed>>|null  $occurrences  as de `occurrences()`
+     * @return list<array<string, mixed>>
      */
-    public function commitments(User $user, CarbonImmutable $weekStart, string $timezone): array
+    public function commitments(User $user, CarbonImmutable $weekStart, string $timezone, ?array $occurrences = null): array
     {
         $onWeek = fn (int $day): string => $weekStart->addDays($day - 1)->toDateString();
 
@@ -138,6 +160,9 @@ final class OwnSupportSchedule
                 'ends_at' => substr($activity->ends_at, 0, 5),
                 'label' => $activity->title,
                 'detail' => $activity->kind->label(),
+                'occurrence' => $activity->kind === TimetableActivityKind::StudentSupport || $occurrences === null
+                    ? null
+                    : $this->occurrenceOf($occurrences, $activity->ulid, $onWeek($activity->day_of_week)),
             ]);
 
         $lessons = ! $this->entitlements->canRead('lessons') ? collect() : RecurringLessonSlot::query()
@@ -163,9 +188,26 @@ final class OwnSupportSchedule
                 'ends_at' => substr($slot->ends_at, 0, 5),
                 'label' => $slot->schoolClass->label,
                 'detail' => $slot->schoolClass->subject->name,
+                'class_ulid' => $slot->schoolClass->ulid,
+                'href' => route('lessons.index', ['view' => 'semana', 'week' => $weekStart->toDateString(), 'classes' => $slot->schoolClass->ulid], false),
             ]);
 
         return [...array_values($lessons->all()), ...array_values($activities->all())];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $occurrences
+     * @return array<string, mixed>|null
+     */
+    private function occurrenceOf(array $occurrences, string $activityUlid, string $date): ?array
+    {
+        foreach ($occurrences as $item) {
+            if (($item['activity_ulid'] ?? null) === $activityUlid && ($item['occurs_on'] ?? null) === $date) {
+                return $item;
+            }
+        }
+
+        return null;
     }
 
     /**

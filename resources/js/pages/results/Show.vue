@@ -9,10 +9,12 @@ import RectifyDialog from '@/components/classifications/RectifyDialog.vue';
 import CoverageWarning from '@/components/CoverageWarning.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import Heading from '@/components/Heading.vue';
+import FinalUnitNotice from '@/components/results/FinalUnitNotice.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
+import { decisionHeading, FINAL_CLASSIFICATION, proposalHeading } from '@/lib/finalClassification';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import type { RectificationReasonOption, RectificationState } from '@/lib/rectification';
 import { pct, TREND_SHAPE, trendArrow, trendClasses, trendTitle } from '@/lib/results';
@@ -68,6 +70,8 @@ type Row = {
     class_number: number | null;
     overall: string | null;
     proposal: Proposal;
+    /** A proposta guardada já não corresponde aos dados de hoje — «Usar proposta» seria recusada. */
+    proposal_is_stale?: boolean;
     has_value: boolean;
     coverage_warning: boolean;
     coverage: Coverage;
@@ -119,6 +123,8 @@ const props = defineProps<{
     /** «Média Ponderada» — this screen shows the period's own evidence (§4). */
     weightedAverageLabel: string;
     isFirstPeriod: boolean;
+    /** A unidade que fecha o ano: a proposta nasce da avaliação contínua do ano. */
+    isFinalUnit?: boolean;
     scaleBands: { label: string; sequence: number; is_negative: boolean }[];
     decision: DecisionScale;
     /**
@@ -433,6 +439,12 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
             {{ decisionError }}
         </p>
 
+        <FinalUnitNotice
+            v-if="isFinalUnit && schoolClass.has_profile && rows.length > 0"
+            :period-label="selectedPeriod?.label"
+            :average-label="weightedAverageLabel"
+        />
+
         <p v-if="!schoolClass.has_profile" class="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
             Esta turma não tem perfil de avaliação associado, por isso não há classificações a calcular.
         </p>
@@ -449,9 +461,11 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                              screen shows the period's own evidence, so it is the
                              weighted average of the period and says so (§4). -->
                         <th class="px-3 py-2 text-right font-medium">{{ weightedAverageLabel }}</th>
-                        <th class="px-3 py-2 text-right font-medium">Proposta</th>
+                        <th class="px-3 py-2 text-right font-medium">{{ proposalHeading(isFinalUnit === true) }}</th>
                         <th class="px-3 py-2 text-right font-medium">Autoavaliação</th>
-                        <th class="px-3 py-2 text-right font-medium">{{ decision.label }}</th>
+                        <th class="px-3 py-2 text-right font-medium" :title="isFinalUnit ? `${decision.label} no fim do ano letivo` : undefined">
+                            {{ decisionHeading(isFinalUnit === true, decision.label) }}
+                        </th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-border">
@@ -511,6 +525,17 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                                 title="Escala de classificação por configurar — o nível é atribuído pelo professor."
                             >—</span>
                             <span v-else class="text-muted-foreground">—</span>
+                            <!-- A guardada já não corresponde aos dados: «Usar
+                                 proposta» seria recusada pelo servidor, e di-lo
+                                 aqui antes de se clicar. A mesma regra da Pauta. -->
+                            <span
+                                v-if="row.proposal_is_stale && row.classification?.can_confirm"
+                                class="ml-1 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 text-[11px] text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                                title="Proposta desatualizada: as pontuações mudaram desde que foi gerada. Gere-a novamente em «Gerir classificações» antes de usar a proposta."
+                                data-test="stale-proposal"
+                            >
+                                <CircleAlert class="size-3" aria-hidden="true" /> Desatualizada
+                            </span>
                         </td>
 
                         <!--
@@ -660,7 +685,7 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                                     type="button"
                                     class="rounded border border-border px-1.5 py-0.5 text-[11px] hover:bg-muted/40 disabled:opacity-50"
                                     :disabled="savingUlid !== null"
-                                    title="Adotar a proposta do Lapispro"
+                                    :title="row.proposal_is_stale ? 'A proposta está desatualizada e será recusada: gere-a novamente em «Gerir classificações».' : 'Adotar a proposta do Lapispro'"
                                     @click="useProposal(row)"
                                 >
                                     Usar proposta
@@ -700,13 +725,26 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
             <span>
                 A <strong>Média Ponderada</strong> é o resultado deste período, em
                 percentagem, calculado apenas com as evidências dele. A
-                <strong>Proposta</strong> traduz esse resultado para a escala de classificação
+                <template v-if="isFinalUnit">
+                    <strong>{{ proposalHeading(true) }}</strong> traduz para a escala de classificação a
+                    <strong>avaliação contínua do ano</strong> — a média dos resultados de cada período, com os
+                    pesos do perfil — e não só o resultado deste período
+                </template>
+                <template v-else>
+                    <strong>Proposta</strong> traduz esse resultado para a escala de classificação
+                </template>
                 definida no perfil de avaliação<template v-if="schoolClass.scale_name">
                 ({{ schoolClass.scale_name }})</template>. Quando a escala ainda não tem bandas
                 definidas, a proposta fica por atribuir — o Lapispro não infere limiares.
-                O <strong>{{ decision.label }}</strong> é a decisão do professor e nunca é
+                <template v-if="isFinalUnit">
+                    A <strong>{{ FINAL_CLASSIFICATION }}</strong> ({{ decision.label.toLowerCase() }} no fim do ano)
+                </template>
+                <template v-else>
+                    O <strong>{{ decision.label }}</strong>
+                </template>
+                é a decisão do professor e nunca é
                 preenchido pela proposta: clique na célula para atribuir ou alterar, ou use
-                «Usar proposta» para adotar a do Lapispro. Depois de <strong>publicada</strong>,
+                «Usar proposta» para adotar a do Lapispro (se aparecer «Desatualizada», gere as propostas de novo em «Gerir classificações» primeiro). Depois de <strong>publicada</strong>,
                 só muda por retificação, com motivo e histórico — a publicação faz-se em «Gerir classificações».
                 A <strong>Autoavaliação</strong> é o valor que o próprio aluno propôs na
                 escala — a resposta à pergunta global, nunca a média do que disse sobre cada

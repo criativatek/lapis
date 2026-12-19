@@ -55,7 +55,7 @@ function build(students?: ReturnType<typeof student>[], extra: Record<string, un
                 { value: 'assessed', label: 'Classificado', carries_value: true, resolves: true },
             ],
             scaleBands: [],
-            official: { status: 'provisional', label: 'Classificação provisória', threshold: null, domains: [], students: {} },
+            official: { status: 'provisional', label: 'Desempenho por domínio', threshold: null, domains: [], students: {} },
         },
     });
 }
