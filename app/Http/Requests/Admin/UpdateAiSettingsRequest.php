@@ -32,12 +32,10 @@ use Illuminate\Validation\Validator;
  * whole flow without an account anywhere; on a live installation it would look
  * exactly like a feature that works, so it is not even a valid value there.
  *
- * THE MODEL NAME IS CHECKED AGAINST THE VENDOR'S OWN LIST, when there is one. A
- * name that does not exist fails every request with a 404, so it is refused here
- * with the likely intended id. No list (no credential, vendor unreachable, a
- * driver that has none) means the name is accepted: the check must never stand
- * between an operator and their configuration — least of all between them and
- * the off switch.
+ * A change to a listable provider's model (or enabling it) needs a current
+ * catalogue confirmation. During an outage, preserve the saved configuration
+ * and allow unrelated edits and switching off. Providers without a standard
+ * catalogue remain free-text. Automatic mode never persists a typed model.
  *
  * NULLABLE MEANS «FALL BACK TO THE ENVIRONMENT». A blank timeout is not zero: it
  * is the operator declining to decide here, and the stored null lets
@@ -118,41 +116,65 @@ class UpdateAiSettingsRequest extends FormRequest
                 return;
             }
 
-            $model = (string) $this->input('ai_model');
             $settings = PlatformSetting::query()->first();
-            $provider = $this->input('ai_provider')
-                // A blank provider means the environment's, which is only still
-                // readable from config when nothing stored has replaced it.
-                ?: ($settings?->ai_provider === null ? config('lapis.ai.driver') : null);
+            $storedProvider = $settings?->ai_provider;
+            $storedModel = $settings?->ai_model;
+            $providerInput = $this->input('ai_provider', $storedProvider);
+            $modelInput = $this->input('ai_model', $storedModel);
+            $provider = $providerInput ?? config('lapis.ai.environment_provider', config('lapis.ai.driver'));
+            $model = (string) ($modelInput ?? config('lapis.ai.environment_model', config('lapis.ai.model')));
+            $enabled = $this->boolean('ai_enabled');
 
-            if ($this->input('ai_model_mode', $settings?->ai_model_mode) === PlatformSetting::MODEL_AUTOMATIC) {
+            $previousMode = $settings->ai_model_mode ?? PlatformSetting::MODEL_MANUAL;
+            $mode = $this->input('ai_model_mode', $previousMode);
+
+            if ($mode === PlatformSetting::MODEL_AUTOMATIC) {
                 if ($provider !== 'anthropic') {
                     $validator->errors()->add('ai_model_mode', 'O modo automático só está disponível com a Anthropic (Claude).');
+                } elseif ($providerInput !== $storedProvider && filled($storedModel)
+                    && $storedProvider !== null && $storedProvider !== 'anthropic') {
+                    $validator->errors()->add('ai_model_mode', 'Valide primeiro um modelo Anthropic em modo manual antes de ligar o modo automático.');
+                } elseif ($enabled && $settings?->ai_enabled !== true) {
+                    $baseline = (string) ($storedModel ?? config('lapis.ai.environment_model', config('lapis.ai.model')));
+
+                    if (! $catalog->isAnthropicId($baseline) || ! $catalog->for('anthropic', refresh: true)->has($baseline)) {
+                        $validator->errors()->add('ai_model_mode', 'Confirme primeiro um modelo Anthropic no catálogo antes de ativar a IA em modo automático.');
+                    }
                 }
 
                 // The typed model is not saved in this mode.
                 return;
             }
 
-            if ($model === '' || ! is_string($provider)) {
+            $changingModel = $providerInput !== $storedProvider || $modelInput !== $storedModel;
+            $enabling = $enabled && $settings?->ai_enabled !== true;
+            $takingManualControl = $enabled && $previousMode === PlatformSetting::MODEL_AUTOMATIC;
+
+            if ((! $changingModel && ! $enabling && ! $takingManualControl)
+                || ! in_array($provider, AiModelCatalog::LISTABLE, strict: true)) {
                 return;
             }
 
-            $unchanged = $model === $settings?->ai_model && $this->input('ai_provider') === $settings->ai_provider;
+            if ($model === '') {
+                if ($enabled) {
+                    $validator->errors()->add('ai_model', 'Escolha um identificador confirmado pelo fornecedor antes de ativar a IA.');
+                }
 
-            // Switching off, or saving limits with the engine off.
-            if ($unchanged && ! $this->boolean('ai_enabled')) {
                 return;
             }
 
-            $list = $catalog->for($provider);
+            $list = $catalog->for($provider, refresh: true);
+            $wellFormed = $provider !== 'anthropic' || $catalog->isAnthropicId($model);
 
-            // A model released since the list was cached: ask again before refusing.
-            if ($list->cached && ! $list->has($model)) {
-                $list = $catalog->for($provider, refresh: true);
+            if (! $list->isAvailable()) {
+                $validator->errors()->add('ai_model', $wellFormed
+                    ? 'Não foi possível confirmar o modelo no catálogo. A configuração guardada não foi alterada. Tente novamente quando o catálogo estiver disponível.'
+                    : 'Indique o identificador do modelo (por exemplo, claude-sonnet-5-5), não o nome da família.');
+
+                return;
             }
 
-            if (! $list->isAvailable() || $list->has($model)) {
+            if ($wellFormed && $list->has($model)) {
                 return;
             }
 
