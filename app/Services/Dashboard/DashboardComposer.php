@@ -42,7 +42,22 @@ final class DashboardComposer
         foreach ($classes as $index => $item) {
             $classId = (int) ($context->classes->first(fn ($class): bool => $class->ulid === $item['class']['ulid'])?->getKey() ?? 0);
             $classes[$index]['pending'] = $pending['per_class'][$classId] ?? null;
+
+            // «Registar» abre logo as aulas sem sumário desta turma: a Semana, na semana da mais antiga em falta,
+            // com os filtros que a página das aulas já tem (turma e «Sem sumário»). Sem nada em falta, fica a vista por turma.
+            $oldestWeek = $pending['summaries_oldest_week'][$classId] ?? null;
+
+            if ($oldestWeek !== null && ($classes[$index]['hrefs']['summaries'] ?? null) !== null) {
+                $classes[$index]['hrefs']['summaries'] = route('lessons.index', [
+                    'view' => 'semana',
+                    'week' => $oldestWeek,
+                    'classes' => $item['class']['ulid'],
+                    'summary' => 'sem',
+                ]);
+            }
         }
+
+        unset($pending['summaries_oldest_week']);
 
         return [
             'context' => $this->describe($context),
