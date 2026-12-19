@@ -17,6 +17,7 @@ export type StudentCard = {
     pseudonym: string;
     name: string | null;
     classes: string[];
+    enrollment_state?: 'none' | 'active' | 'historical';
 };
 
 export type DuplicatePair = {
@@ -49,6 +50,54 @@ const LIKENESS: Record<DuplicatePair['likeness'], string> = {
 
 function label(card: StudentCard): string {
     return card.name ?? card.pseudonym;
+}
+
+// Keep independent suggestions explicit. A chain of similar names does not make
+// every member a match, and there is no keeper or action for the whole group.
+const groups = computed(() => {
+    type Group = { cards: Map<string, StudentCard>; pairs: DuplicatePair[] };
+    const result: Group[] = [];
+
+    for (const pair of props.duplicates?.pairs ?? []) {
+        const [left, right] = [pair.a, pair.b];
+        const from = result.find((group) => group.cards.has(left.ulid));
+        const to = result.find((group) => group.cards.has(right.ulid));
+        const group: Group = from ?? to ?? {
+            cards: new Map<string, StudentCard>(),
+            pairs: [],
+        };
+
+        if (from && to && from !== to) {
+            for (const [id, card] of to.cards) {
+                from.cards.set(id, card);
+            }
+
+            from.pairs.push(...to.pairs);
+            result.splice(result.indexOf(to), 1);
+        } else if (!from && !to) {
+            result.push(group);
+        }
+
+        group.cards.set(left.ulid, left);
+        group.cards.set(right.ulid, right);
+        group.pairs.push(pair);
+    }
+
+    return result;
+});
+
+function keeperOf(pair: DuplicatePair): StudentCard {
+    return pair.keep === pair.a.ulid ? pair.a : pair.b;
+}
+
+function enrollmentLabel(card: StudentCard): string {
+    if (card.enrollment_state === 'historical') {
+        return 'Sem inscrição ativa · histórico: ' + card.classes.join(' · ');
+    }
+
+    return card.classes.length > 0
+        ? card.classes.join(' · ')
+        : 'Sem turmas associadas';
 }
 
 function otherOf(pair: DuplicatePair): string {
@@ -109,7 +158,7 @@ function reviewChosen(): void {
     <div class="mx-auto w-full max-w-4xl space-y-6 p-4">
         <PageHeader
             title="Possíveis alunos duplicados"
-            description="Registos que podem ser o mesmo aluno. Nada se une sozinho: você revê e confirma."
+            description="Compare apenas os pares sugeridos; nomes parecidos não provam que seja a mesma pessoa. Estar sem turma também não é sinal de duplicação. Nada se une sem a sua confirmação."
         />
 
         <section class="space-y-3" aria-labelledby="duplicates-suggested">
@@ -134,52 +183,66 @@ function reviewChosen(): void {
             <template v-else>
                 <ul class="space-y-3" data-testid="duplicates-list">
                     <li
-                        v-for="pair in duplicates.pairs"
-                        :key="pair.a.ulid + pair.b.ulid"
+                        v-for="group in groups"
+                        :key="group.cards.values().next().value?.ulid"
                         class="space-y-3 rounded-xl border border-border p-4"
                         data-testid="duplicate-pair"
                     >
-                        <p class="text-xs text-muted-foreground">
-                            {{ LIKENESS[pair.likeness] }}
+                        <p class="text-sm font-medium">
+                            {{ group.cards.size }} registos a comparar
                         </p>
-                        <div class="grid gap-3 sm:grid-cols-2">
-                            <div
-                                v-for="card in [pair.a, pair.b]"
+                        <ul class="grid gap-3 sm:grid-cols-2">
+                            <li
+                                v-for="card in Array.from(group.cards.values())"
                                 :key="card.ulid"
                                 class="min-w-0 space-y-0.5 text-sm"
+                                data-testid="duplicate-card"
                             >
                                 <p class="font-medium">{{ label(card) }}</p>
                                 <p class="text-xs text-muted-foreground">
                                     Código {{ card.pseudonym }}
                                 </p>
                                 <p class="text-xs text-muted-foreground">
-                                    {{
-                                        card.classes.length > 0
-                                            ? card.classes.join(' · ')
-                                            : 'Sem turmas'
-                                    }}
+                                    {{ enrollmentLabel(card) }}
                                 </p>
-                            </div>
-                        </div>
-                        <div class="flex flex-wrap gap-2">
-                            <Button
-                                as-child
-                                class="min-h-11"
-                                data-testid="duplicate-review"
+                            </li>
+                        </ul>
+                        <ul class="space-y-3 border-t border-border pt-3">
+                            <li
+                                v-for="pair in group.pairs"
+                                :key="pair.a.ulid + pair.b.ulid"
+                                class="space-y-2"
+                                data-testid="duplicate-comparison"
                             >
-                                <Link
-                                    :href="reviewHref(pair.keep, otherOf(pair))"
-                                    >Rever e unir</Link
-                                >
-                            </Button>
-                            <Button
-                                variant="outline"
-                                class="min-h-11"
-                                data-testid="duplicate-distinct"
-                                @click="distinct(pair)"
-                                >São alunos diferentes</Button
-                            >
-                        </div>
+                                <p class="text-xs text-muted-foreground">
+                                    {{ pair.a.pseudonym }} / {{ pair.b.pseudonym }}:
+                                    {{ LIKENESS[pair.likeness] }}.
+                                </p>
+                                <p class="text-xs font-medium">
+                                    Sugestão para este par: manter {{ keeperOf(pair).pseudonym }}.
+                                    Pode trocar na revisão.
+                                </p>
+                                <div class="flex flex-wrap gap-2">
+                                    <Button
+                                        as-child
+                                        class="min-h-11"
+                                        data-testid="duplicate-review"
+                                    >
+                                        <Link :href="reviewHref(pair.keep, otherOf(pair))">
+                                            Rever estes dois registos
+                                        </Link>
+                                    </Button>
+                                    <Button
+                                        variant="outline"
+                                        class="min-h-11"
+                                        data-testid="duplicate-distinct"
+                                        @click="distinct(pair)"
+                                    >
+                                        São alunos diferentes
+                                    </Button>
+                                </div>
+                            </li>
+                        </ul>
                     </li>
                 </ul>
                 <p
@@ -187,7 +250,7 @@ function reviewChosen(): void {
                     class="text-xs text-muted-foreground"
                     data-testid="duplicates-truncated"
                 >
-                    A lista está incompleta: mostram-se os primeiros pares.
+                    A lista está incompleta: mostram-se apenas os primeiros pares encontrados.
                     Depois de tratar estes, volte a abrir a página.
                 </p>
             </template>
@@ -249,11 +312,7 @@ function reviewChosen(): void {
                             }}</span>
                             <span class="block text-xs text-muted-foreground">
                                 Código {{ card.pseudonym }} ·
-                                {{
-                                    card.classes.length > 0
-                                        ? card.classes.join(' · ')
-                                        : 'Sem turmas'
-                                }}
+                                {{ enrollmentLabel(card) }}
                             </span>
                         </span>
                     </label>

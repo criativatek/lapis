@@ -94,6 +94,30 @@ describe('students/Duplicates', () => {
         );
     });
 
+    it('groups connected suggestions without repeating records or inventing a comparison', () => {
+        const third: StudentCard = { ...card('c1', 'Outro nome fictício', ['7.º C (Concluído)']), enrollment_state: 'historical' };
+        const wrapper = mount(Duplicates, {
+            props: {
+                q: '',
+                results: [],
+                duplicates: {
+                    pairs: [pair, { a: pair.b, b: third, keep: 'b1', likeness: 'similar' }],
+                    truncated: false,
+                },
+            },
+        });
+
+        expect(wrapper.findAll('[data-testid="duplicate-pair"]')).toHaveLength(1);
+        expect(wrapper.findAll('[data-testid="duplicate-card"]')).toHaveLength(3);
+        expect(wrapper.findAll('[data-testid="duplicate-comparison"]')).toHaveLength(2);
+        expect(wrapper.findAll('[data-testid="duplicate-review"]').map((link) => link.attributes('href'))).toEqual([
+            '/alunos-duplicados/rever?keep=a1&absorb=b1',
+            '/alunos-duplicados/rever?keep=b1&absorb=c1',
+        ]);
+        expect(wrapper.text()).toContain('Sem inscrição ativa · histórico: 7.º C (Concluído)');
+        expect(mocks.post).not.toHaveBeenCalled();
+    });
+
     it('says when the list is incomplete', () => {
         const wrapper = mount(Duplicates, {
             props: {

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Enrollment;
+use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\User;
 use App\Services\Audit\AuditLog;
@@ -59,25 +60,32 @@ class EnrollmentController extends Controller
             'confirm_new' => ['nullable', 'boolean'],
         ]);
 
-        // O SERVIDOR TAMBÉM PROTEGE. Um aluno tem uma identidade única: havendo
-        // alunos parecidos ao alcance de quem inscreve, só se cria um novo depois
-        // de ele o confirmar. O erro não leva nomes (a sessão guardava-os): o
-        // ecrã pede os candidatos ao endpoint próprio.
-        if (! $request->boolean('confirm_new')) {
-            /** @var User $user */
-            $user = $request->user();
+        /** @var User $user */
+        $user = $request->user();
+        $confirmed = $request->boolean('confirm_new');
 
-            if ($possible->candidates($user, $data['name'], $data['school_number'] ?? null, null, $class) !== []) {
-                return back()->withErrors(['possible_duplicates' => 'Já existe um aluno parecido.']);
+        $enrollment = DB::transaction(function () use ($class, $user, $data, $confirmed, $possible): ?Enrollment {
+            // Use the same organization lock as enrollment creation, before reading
+            // the candidate pool. A second unconfirmed request can then see a
+            // newly committed student within its existing access scope.
+            Organization::query()->whereKey($class->organization_id)->lockForUpdate()->firstOrFail();
+
+            if (! $confirmed && $possible->candidates($user, $data['name'], $data['school_number'] ?? null, null, $class, refresh: true) !== []) {
+                return null;
             }
-        }
 
-        $enrollment = $this->service->enrollNew($class, [
-            'name' => $data['name'],
-            'class_number' => $data['class_number'] ?? null,
-            'enrolled_on' => $data['enrolled_on'] ?? null,
-            'school_number' => $data['school_number'] ?? null,
-        ]);
+            return $this->service->enrollNew($class, [
+                'name' => $data['name'],
+                'class_number' => $data['class_number'] ?? null,
+                'enrolled_on' => $data['enrolled_on'] ?? null,
+                'school_number' => $data['school_number'] ?? null,
+            ]);
+        });
+
+        if ($enrollment === null) {
+            // No names in session errors; the existing scoped endpoint shows the candidates.
+            return back()->withErrors(['possible_duplicates' => 'Já existe um aluno parecido.']);
+        }
 
         $this->audit->record(
             'enrollment.created',

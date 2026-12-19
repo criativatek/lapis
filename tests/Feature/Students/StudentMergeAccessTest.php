@@ -103,6 +103,24 @@ class StudentMergeAccessTest extends TestCase
     }
 
     #[Test]
+    public function comparison_cards_distinguish_active_historical_and_never_enrolled(): void
+    {
+        $active = $this->enrolled($this->personal, $this->class, 'Estudante Fictício');
+        $historical = $this->enrolled($this->personal, $this->class, 'Estudante Fictício', 'concluded');
+        $unassigned = $this->unenrolled($this->personal, 'Estudante Fictício');
+
+        $cards = collect($this->pairs($this->owner, $this->personal))
+            ->flatMap(fn (array $pair): array => [$pair['a'], $pair['b']])
+            ->keyBy('ulid');
+
+        $this->assertSame('active', $cards[$active->ulid]['enrollment_state']);
+        $this->assertSame('historical', $cards[$historical->ulid]['enrollment_state']);
+        $this->assertNotEmpty($cards[$historical->ulid]['classes']);
+        $this->assertSame('none', $cards[$unassigned->ulid]['enrollment_state']);
+        $this->assertSame([], $cards[$unassigned->ulid]['classes']);
+    }
+
+    #[Test]
     public function merging_is_refused_during_a_support_session(): void
     {
         $a = $this->unenrolled($this->personal, 'Maria Silva');
@@ -134,7 +152,7 @@ class StudentMergeAccessTest extends TestCase
 
         $this->assertCount(1, $pairs);
         $this->assertSame('same', $pairs[0]['likeness']);
-        $this->assertSame(['ulid', 'pseudonym', 'name', 'classes'], array_keys($pairs[0]['a']), 'Só identificação, pseudónimo e turmas.');
+        $this->assertSame(['ulid', 'pseudonym', 'name', 'enrollment_state', 'classes'], array_keys($pairs[0]['a']), 'Só identificação, pseudónimo, turmas e estado das inscrições.');
         $this->assertSame($before, Student::withoutGlobalScopes()->count(), 'Ver a lista não une nada.');
         $this->assertNotNull($same);
     }
@@ -193,7 +211,7 @@ class StudentMergeAccessTest extends TestCase
                 ->component('students/Duplicates')
                 ->where('q', 'rit')
                 ->has('results', 2)
-                ->where('results.0', fn ($card): bool => array_keys($card->toArray()) === ['ulid', 'pseudonym', 'name', 'classes']));
+                ->where('results.0', fn ($card): bool => array_keys($card->toArray()) === ['ulid', 'pseudonym', 'name', 'enrollment_state', 'classes']));
     }
 
     // ------------------------------------------------------------ revisão e união

@@ -243,6 +243,30 @@ class StudentIdentityUniquenessTest extends TestCase
     }
 
     #[Test]
+    public function manual_creation_rechecks_a_previously_loaded_candidate_pool_before_writing(): void
+    {
+        $possible = app(PossibleStudents::class);
+        $this->app->instance(PossibleStudents::class, $possible);
+        $name = 'Pessoa Fictícia Costa';
+
+        $this->assertSame([], $this->candidates($this->class, $name));
+        $before = $this->students();
+
+        $otherClass = $this->makeClass($this->personal, '8.º Fictício', [$this->teacher->id => 'owner']);
+        $this->enrolled($this->personal, $otherClass, $name);
+
+        $this->actAs($this->teacher, $this->personal)->post("/classes/{$this->class->ulid}/students", ['name' => $name])
+            ->assertSessionHasErrors('possible_duplicates');
+        $this->assertSame($before + 1, $this->students());
+
+        $this->actAs($this->teacher, $this->personal)->post("/classes/{$this->class->ulid}/students", [
+            'name' => $name,
+            'confirm_new' => true,
+        ])->assertSessionHasNoErrors();
+        $this->assertSame($before + 2, $this->students());
+    }
+
+    #[Test]
     public function homonyms_are_created_when_the_teacher_confirms_they_are_another_person(): void
     {
         $this->enrolled($this->personal, $this->class, 'João Silva');
