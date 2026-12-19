@@ -958,6 +958,7 @@ function badgeOf(ulid: string): string {
             :session="openedSession"
             :reasons="supportReasons"
             :library="supportDiaryTags"
+            diary-link
             :can-edit-schedule="openedSessionActivity !== null"
             @edit-schedule="editScheduleOfOpenedSession"
         />

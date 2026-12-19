@@ -2844,6 +2844,7 @@ function onViewKeydown(event: KeyboardEvent, index: number): void {
             :session="openedSession"
             :reasons="supportReasons"
             :library="supportDiaryTags"
+            diary-link
         />
 
         <ActivityPostponeDialog

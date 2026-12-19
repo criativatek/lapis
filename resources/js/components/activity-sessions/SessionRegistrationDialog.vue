@@ -27,8 +27,10 @@ const props = withDefaults(
         canEditSchedule?: boolean;
         /** As etiquetas do diário de quem regista — só vêm com um apoio na semana. */
         library?: DiaryTagLibrary | null;
+        /** Uma ligação discreta «Ver no Diário» no registo de apoio (só navegação). */
+        diaryLink?: boolean;
     }>(),
-    { reasons: () => [], canEditSchedule: false, library: null },
+    { reasons: () => [], canEditSchedule: false, library: null, diaryLink: false },
 );
 
 const emit = defineEmits<{
@@ -49,6 +51,7 @@ const support = computed<SupportSessionItem | null>(() =>
         :reasons="reasons"
         :library="library"
         :can-edit-schedule="canEditSchedule"
+        :diary-link="diaryLink"
         @update:open="(value) => emit('update:open', value)"
         @edit-schedule="emit('edit-schedule')"
     />
