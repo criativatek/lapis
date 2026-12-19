@@ -25,6 +25,31 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.306.0] — 2026-12-19
+
+> **EE/Inclusão — consulta e navegação (intervenção A).** Melhorias pedidas a partir da utilização por uma professora de
+> Educação Especial: a consulta das medidas e adaptações fica mais fácil de percorrer, com ligação ao guia oficial, e o
+> horário passa a estar logo à entrada da área. Só código, sem migrações.
+
+### Alterado
+- **Consultar medidas e adaptações:** as medidas universais, seletivas e adicionais aparecem em três caixas lado a lado
+  no computador (empilhadas no telemóvel) e as adaptações ao processo de avaliação numa caixa própria logo abaixo, com
+  as listas do artigo 28.º. Cada medida mostra o nome e a referência legal; a descrição abre e fecha (há «Expandir
+  tudo»), e com pesquisa os itens encontrados aparecem abertos. A pesquisa, as descrições, as referências e a escolha
+  da redação em vigor pela data mantêm-se.
+- **Outras acomodações e estratégias pedagógicas:** não integram o catálogo legal, por isso saem da lista e da pesquisa
+  desta página, com uma nota a indicar que continuam disponíveis ao registar adaptações para um aluno. Os formulários
+  e os registos existentes não mudam.
+- **Educação Especial e Inclusão → Visão geral:** o acesso «O meu horário» aparece logo a seguir a «Consultar medidas e
+  adaptações», como ponto de partida do dia.
+- **Painel do Professor:** a ação «Registar» do cartão da turma abre a semana da aula mais antiga ainda sem sumário,
+  já filtrada pela turma e por «Sem sumário». Sem sumários em falta, mantém-se a vista por turma.
+
+### Acrescentado
+- **Guia de Apoio à Prática:** ligação discreta, na consulta das medidas, ao guia do EduQA, I. P. sobre a revisão do
+  regime jurídico da educação inclusiva e à página institucional onde os módulos são publicados e atualizados. O
+  Lapispro não guarda nenhuma cópia do guia.
+
 ## [0.305.0] — 2026-12-19
 
 > **E20 — Parte inferior do Painel do Professor.** «As minhas turmas» passa a dizer o que há por tratar em cada turma,

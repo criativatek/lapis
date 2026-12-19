@@ -54,6 +54,29 @@ class PendingWorkTest extends TestCase
         $this->assertSame(3, $pending['counts']['summaries_missing']);
         $this->assertSame(3, $pending['per_class'][$this->schoolClass->id]['summaries_missing']);
         $this->assertArrayNotHasKey($archived->id, $pending['per_class'], 'a turma arquivada saiu do painel');
+        $this->assertSame([$this->schoolClass->id => '2026-10-05'], $pending['summaries_oldest_week'], 'a semana da aula mais antiga sem sumário, por turma');
+    }
+
+    #[Test]
+    public function the_register_action_opens_the_week_of_the_oldest_missing_summary_filtered_by_class(): void
+    {
+        $this->lessonFor($this->schoolClass, '2026-10-23 10:00:00'); // recente, sem sumário
+        $this->lessonFor($this->schoolClass, '2026-10-07 10:00:00'); // mais antiga, sem sumário
+        $other = $this->anotherClass('8.º E');
+        $this->lessonFor($other, '2026-10-22 09:00:00');             // só recente
+        $done = $this->anotherClass('8.º F');
+        $this->summarise($this->lessonFor($done, '2026-10-22 09:00:00')); // tudo com sumário
+
+        $dashboard = $this->compose();
+        $hrefs = collect($dashboard['classes'])->mapWithKeys(fn (array $card): array => [$card['label'] => $card['hrefs']['summaries']]);
+
+        foreach (['week=2026-10-05', 'view=semana', 'summary=sem', 'classes='.$this->schoolClass->ulid] as $part) {
+            $this->assertStringContainsString($part, (string) $hrefs[$this->schoolClass->label]);
+        }
+        $this->assertStringContainsString('week=2026-10-19', (string) $hrefs['8.º E']);
+        $this->assertStringContainsString('classes='.$other->ulid, (string) $hrefs['8.º E']);
+        $this->assertStringContainsString('view=turma', (string) $hrefs['8.º F'], 'sem nada em falta fica a vista por turma');
+        $this->assertArrayNotHasKey('summaries_oldest_week', $dashboard['pending'], 'o auxiliar não vai para a página');
     }
 
     #[Test]

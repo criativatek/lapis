@@ -312,3 +312,32 @@ Aprovado para a **0.267.0**:
 ### 5.3 Estado (2026-12-14)
 
 Aprovado, por implementar.
+
+---
+
+## Contributo 6 — utilização (recebido a 2026-12-19)
+
+Melhorias pedidas a partir da utilização por uma professora de Educação Especial, sobre a consulta das medidas, a
+organização da área e o fluxo do trabalho diário.
+
+### 6.1 Contributo
+
+1. Consulta das medidas e adaptações em caixas (universais, seletivas, adicionais; adaptações à avaliação abaixo),
+   recolhíveis e adaptadas ao telemóvel.
+2. Ligação discreta ao Guia de Apoio à Prática do EduQA, I. P. e à sua página institucional, sem cópia do documento.
+3. Rever o destaque das «outras acomodações e estratégias pedagógicas» na consulta, que não integram o catálogo legal.
+4. O horário logo à entrada da área, como ponto de partida do trabalho diário.
+5. Escrever, consultar e editar o sumário a partir de uma aula, apoio ou atividade do horário.
+6. Horário → sumário → diário de intervenção, sem registos automáticos nem duplicação.
+7. Analisar o separador «Objetivos» antes de decidir a sua designação.
+
+### 6.2 Decisões do responsável do produto (2026-12-19)
+
+Aprovado em duas intervenções: **A** (consulta e navegação: pontos 1 a 4) e **B** (fluxo de trabalho: pontos 5 a 7).
+Avançar diretamente com o que se faz com os mecanismos existentes; alterações estruturais, modelos de dados novos ou
+mudanças relevantes de regras são propostas antes.
+
+### 6.3 Implementação e estado
+
+Intervenção A na **0.306.0**. As outras acomodações e estratégias pedagógicas saem da consulta, que mostra o catálogo
+legal, e continuam disponíveis nos formulários de adaptações; nenhum registo muda. Intervenção B na 0.307.0.

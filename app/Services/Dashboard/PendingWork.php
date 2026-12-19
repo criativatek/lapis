@@ -58,7 +58,8 @@ final class PendingWork
             ];
         }
 
-        $summaries = $this->summaries($context, $perClass);
+        $oldestMissing = [];
+        $summaries = $this->summaries($context, $perClass, $oldestMissing);
         $classifications = $this->classifications($context, $perClass);
         $corrections = $this->corrections($context, $perClass);
         $alerts = $this->alerts($context, $perClass);
@@ -71,6 +72,12 @@ final class PendingWork
             'record_alerts' => $alerts,
             'reviews' => $reviews,
             'per_class' => $perClass,
+            // Por turma, a segunda-feira da semana com a aula mais antiga ainda sem sumário (só turmas com sumários em falta).
+            // Serve a ação «Registar» do cartão da turma; o Painel tira-a da resposta antes de a enviar.
+            'summaries_oldest_week' => array_map(
+                fn (CarbonImmutable $oldest): string => $oldest->startOfWeek(CarbonImmutable::MONDAY)->toDateString(),
+                $oldestMissing,
+            ),
             'counts' => [
                 'summaries_missing' => $summaries['recent_count'] + $summaries['older_count'],
                 'classifications_proposed' => array_sum(array_column($classifications, 'proposed')),
@@ -84,9 +91,10 @@ final class PendingWork
 
     /**
      * @param  array<int, array<string, int>>  $perClass
+     * @param  array<int, CarbonImmutable>  $oldestByClass  preenchido: a aula mais antiga sem sumário, por turma
      * @return array<string, mixed>
      */
-    private function summaries(DashboardContext $context, array &$perClass): array
+    private function summaries(DashboardContext $context, array &$perClass, array &$oldestByClass): array
     {
         $empty = ['available' => false, 'recent' => [], 'recent_count' => 0, 'older_count' => 0, 'older_href' => null];
 
@@ -131,6 +139,7 @@ final class PendingWork
             $perClass[(int) $row->class_id]['summaries_missing'] += (int) $row->total;
             $rowOldest = CarbonImmutable::parse((string) $row->oldest, DashboardContext::TIMEZONE);
             $oldest = $oldest === null ? $rowOldest : $oldest->min($rowOldest);
+            $oldestByClass[(int) $row->class_id] = $rowOldest;
         }
 
         $items = [];
@@ -142,6 +151,8 @@ final class PendingWork
             // sem isto seria uma consulta por aula para a reencontrar.
             $lesson->setRelation('schoolClass', $class);
             $startsAt = $lesson->starts_at->toImmutable()->setTimezone(DashboardContext::TIMEZONE);
+            // As antigas (fora da janela recente) são sempre anteriores a estas: só se a turma não tiver nenhuma.
+            $oldestByClass[(int) $lesson->class_id] ??= $startsAt;
 
             $items[] = [
                 'ulid' => $lesson->ulid,
