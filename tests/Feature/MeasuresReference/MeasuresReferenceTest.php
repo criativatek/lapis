@@ -141,6 +141,23 @@ class MeasuresReferenceTest extends TestCase
     }
 
     #[Test]
+    public function it_links_to_the_official_practice_guide_and_its_institutional_page_without_a_copy(): void
+    {
+        foreach (['2026-12-17', '2027-01-05'] as $today) {
+            $this->freezeToday($today);
+            $user = User::factory()->create();
+
+            $this->actAs($user, $user->personalOrganization())->get(self::URL)->assertOk()
+                ->assertInertia(fn (AssertableInertia $page) => $page
+                    ->where('practiceGuide.publisher', 'EduQA, I. P.')
+                    ->where('practiceGuide.document_url', 'https://eduqa.pt/wp-content/uploads/2026/12/Guia-de-Apoio-a-Pratica.pdf')
+                    ->where('practiceGuide.page_url', 'https://eduqa.pt/revisao-do-regime-juridico-da-educacao-inclusiva-guia-de-apoio-a-pratica/'));
+        }
+
+        $this->assertFileDoesNotExist(public_path('Guia-de-Apoio-a-Pratica.pdf'), 'só ligações: nenhuma cópia do guia no Lapispro');
+    }
+
+    #[Test]
     public function from_2027_it_shows_the_new_regime_and_announces_nothing(): void
     {
         $this->freezeToday('2027-01-05');

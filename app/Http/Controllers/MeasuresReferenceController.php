@@ -32,6 +32,22 @@ use Inertia\Response;
  */
 class MeasuresReferenceController extends Controller
 {
+    /**
+     * O guia de apoio à prática do regime da educação inclusiva, do organismo público que a lei
+     * encarrega de o elaborar e atualizar (art. 32.º do DL 54/2018, na redação do DL 208/2026).
+     * Só ligações, nunca uma cópia: o guia sai por módulos e é atualizado no mesmo local, por isso a
+     * página institucional vem sempre ao lado do documento.
+     */
+    private const PRACTICE_GUIDE = [
+        'title' => 'Guia de Apoio à Prática',
+        'publisher' => 'EduQA, I. P.',
+        'document_url' => 'https://eduqa.pt/wp-content/uploads/2026/12/Guia-de-Apoio-a-Pratica.pdf',
+        'page_url' => 'https://eduqa.pt/revisao-do-regime-juridico-da-educacao-inclusiva-guia-de-apoio-a-pratica/',
+    ];
+
+    /** Os referenciais portugueses da educação inclusiva: só a eles o guia diz respeito. */
+    private const PRACTICE_GUIDE_FRAMEWORKS = ['pt-inclusive-education-2018', 'pt-inclusive-education-2027'];
+
     public function __construct(
         protected CurrentOrganization $currentOrganization,
         protected LegalFrameworkResolver $frameworks,
@@ -49,6 +65,7 @@ class MeasuresReferenceController extends Controller
                 'upcomingFramework' => null,
                 'levels' => [],
                 'adaptations' => [],
+                'practiceGuide' => null,
             ]);
         }
 
@@ -76,6 +93,7 @@ class MeasuresReferenceController extends Controller
                 'valid_from' => $upcoming->validFrom()?->toDateString(),
                 'sources' => $upcoming->officialSources(),
             ],
+            'practiceGuide' => in_array($framework->code(), self::PRACTICE_GUIDE_FRAMEWORKS, true) ? self::PRACTICE_GUIDE : null,
             'levels' => $framework->supportMeasureLevels(),
             'adaptations' => array_map(
                 fn (array $adaptation): array => $adaptation + [

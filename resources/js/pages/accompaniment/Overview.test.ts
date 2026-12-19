@@ -106,6 +106,17 @@ describe('accompaniment/Overview', () => {
         expect(mount(Overview, { props: props() }).find('[data-testid="overview-measures-reference"]').exists()).toBe(false);
     });
 
+    it('offers the timetable right after «Consultar medidas e adaptações», also without any accompanied student', () => {
+        const withWork = mount(Overview, { props: props({ measuresReferenceHref: '/medidas-e-adaptacoes' }) });
+        const empty = mount(Overview, { props: props({ hasWork: false, accompanied: [] }) });
+
+        const links = withWork.find('[data-testid="overview-quick-access"]').findAll('a');
+        expect(links.map((link) => link.attributes('data-testid'))).toEqual(['overview-measures-reference', 'overview-schedule']);
+        expect(links[1].attributes('href')).toBe('/acompanhamento/horarios');
+        expect(links[1].text()).toContain('O meu horário');
+        expect(empty.find('[data-testid="overview-schedule"]').attributes('href')).toBe('/acompanhamento/horarios');
+    });
+
     it('is the first tab of the area and links each accompanied student to the individual page', () => {
         const wrapper = mount(Overview, { props: props() });
 
