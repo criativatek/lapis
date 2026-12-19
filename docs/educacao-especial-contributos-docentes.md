@@ -346,4 +346,9 @@ Intervenção B na **0.307.0**. Em «Horários e apoios», um apoio abre o regis
 (no Lapispro, o diário de intervenção é o registo das sessões de apoio, com o sumário e as observações por aluno);
 outra atividade abre o sumário da sua sessão; uma aula abre a sua semana nas Aulas e Sumários. O registo de um apoio
 tem uma ligação discreta ao Diário. Nada se cria ao abrir; sumário da aula e diário continuam registos distintos, e
-nenhum texto passa de um para o outro. O separador «Objetivos» foi analisado; a designação não muda sem decisão.
+nenhum texto passa de um para o outro.
+
+Na **0.308.0**, depois da análise do separador «Objetivos» (o que se define, como se acompanha com observações datadas e
+revisões, como se regista a concretização e a articulação com o Diário e as medidas), o responsável do produto aprovou a
+designação «Objetivos e progresso» (2026-12-19). Muda só o nome visível do separador e da página; o endereço e os
+registos não mudam.
