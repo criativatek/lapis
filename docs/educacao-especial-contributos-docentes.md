@@ -340,4 +340,10 @@ mudanças relevantes de regras são propostas antes.
 ### 6.3 Implementação e estado
 
 Intervenção A na **0.306.0**. As outras acomodações e estratégias pedagógicas saem da consulta, que mostra o catálogo
-legal, e continuam disponíveis nos formulários de adaptações; nenhum registo muda. Intervenção B na 0.307.0.
+legal, e continuam disponíveis nos formulários de adaptações; nenhum registo muda.
+
+Intervenção B na **0.307.0**. Em «Horários e apoios», um apoio abre o registo da sessão desse dia, o mesmo do Diário
+(no Lapispro, o diário de intervenção é o registo das sessões de apoio, com o sumário e as observações por aluno);
+outra atividade abre o sumário da sua sessão; uma aula abre a sua semana nas Aulas e Sumários. O registo de um apoio
+tem uma ligação discreta ao Diário. Nada se cria ao abrir; sumário da aula e diário continuam registos distintos, e
+nenhum texto passa de um para o outro. O separador «Objetivos» foi analisado; a designação não muda sem decisão.

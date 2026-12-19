@@ -56,6 +56,11 @@ export type Commitment = TimePrefill & {
     ulid: string | null;
     label: string;
     detail: string;
+    /** Uma aula: a turma e a ligação para «Aulas e Sumários» dessa semana, filtrada por ela. */
+    class_ulid?: string;
+    href?: string;
+    /** Uma outra atividade: a sessão dessa data, para registar o sumário. */
+    occurrence?: ActivitySessionItem | null;
 };
 
 export type TimetableActivity = {

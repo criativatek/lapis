@@ -25,6 +25,20 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.307.0] — 2026-12-19
+
+> **EE/Inclusão — fluxo de trabalho (intervenção B).** O horário da área passa a ser o ponto de partida do registo:
+> horário → sumário → diário, com os registos que já existem. Só código, sem migrações.
+
+### Alterado
+- **Horários e apoios:** tocar num apoio abre o registo da sessão desse dia (o mesmo do Diário: sumário, presenças,
+  observações), com o dia, a hora e os alunos já preenchidos; «Editar horário» continua a abrir o bloco. Tocar noutra
+  atividade, com ou sem turma, abre o sumário dessa sessão. Tocar numa aula oferece «Abrir a aula e o sumário», que
+  abre a semana dessa turma nas Aulas e Sumários, onde o sumário se escreve, consulta e edita como sempre. Abrir não
+  cria nenhum registo: a sessão só fica registada quando o professor guarda.
+- **Registo de um apoio:** ligação discreta «Ver no Diário», para a semana dessa sessão, no horário da área, no
+  horário do professor e nas Aulas e Sumários. É só navegação: não copia texto nem cria entradas.
+
 ## [0.306.0] — 2026-12-19
 
 > **EE/Inclusão — consulta e navegação (intervenção A).** Melhorias pedidas a partir da utilização por uma professora de

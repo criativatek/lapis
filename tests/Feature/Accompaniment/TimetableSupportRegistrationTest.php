@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\SessionNotHeldReason;
 use App\Models\TimetableActivity;
 use App\Models\TimetableActivityParticipant;
+use App\Models\TimetableActivitySession;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
@@ -85,6 +86,28 @@ class TimetableSupportRegistrationTest extends TestCase
         $this->assertArrayNotHasKey('participants', $meeting);
 
         $this->assertNotEmpty($props['supportReasons']);
+    }
+
+    #[Test]
+    public function the_supports_page_brings_the_week_occurrences_without_creating_sessions(): void
+    {
+        $before = TimetableActivitySession::query()->withoutGlobalScopes()->count();
+
+        $props = $this->actAs($this->teacher, $this->organization)->get('/acompanhamento/horarios?week=2026-10-12')->assertOk()->viewData('page')['props'];
+
+        $support = collect($props['activities'])->firstWhere('ulid', $this->support->ulid)['occurrence'];
+        $this->assertTrue($support['is_support']);
+        $this->assertSame('2026-10-13', $support['occurs_on']);
+        $this->assertSame(['Aluna Dois Horário', 'Aluno Um Horário'], array_column($support['participants'], 'identification'));
+        $this->assertNotEmpty($props['supportReasons']);
+        $this->assertArrayHasKey('supportDiaryTags', $props);
+
+        $meeting = collect($props['commitments'])->firstWhere('ulid', $this->meeting->ulid);
+        $this->assertSame('activity', $meeting['kind']);
+        $this->assertSame('2026-10-14', $meeting['occurrence']['occurs_on']);
+        $this->assertArrayNotHasKey('is_support', $meeting['occurrence']);
+
+        $this->assertSame($before, TimetableActivitySession::query()->withoutGlobalScopes()->count());
     }
 
     #[Test]

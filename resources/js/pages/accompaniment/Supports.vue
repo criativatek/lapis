@@ -3,6 +3,7 @@ import { Head, Link } from '@inertiajs/vue3';
 import { ChevronLeft, ChevronRight, HandHeart, Plus } from '@lucide/vue';
 import { computed, onMounted, ref } from 'vue';
 import AccompanimentTabs from '@/components/accompaniment/AccompanimentTabs.vue';
+import SessionRegistrationDialog from '@/components/activity-sessions/SessionRegistrationDialog.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import ActivityActions from '@/components/timetable/ActivityActions.vue';
@@ -26,6 +27,8 @@ import WeekEntryDialog from '@/components/timetable/WeekEntryDialog.vue';
 import WeekGrid from '@/components/timetable/WeekGrid.vue';
 import { Button } from '@/components/ui/button';
 import { useActivityPlacement } from '@/composables/useActivityPlacement';
+import type { ActivitySessionItem, SupportOption } from '@/lib/activitySessions';
+import type { DiaryTagLibrary } from '@/lib/diaryTags';
 import { capitalizeFirst } from '@/lib/text';
 import { dateInWeek, overlaps, usualDuration } from '@/lib/weekGrid';
 import type { FreeCell, GridDay } from '@/lib/weekGrid';
@@ -74,9 +77,12 @@ export type Props = {
     /** A vigência que um apoio NOVO propõe (0.276.0): o ano letivo do contexto. */
     defaultValidity?: DefaultValidity | null;
     area: { organization: boolean };
+    /** Só vêm quando a semana tem um apoio com participantes: alimentam o registo da sessão. */
+    supportReasons?: SupportOption[];
+    supportDiaryTags?: DiaryTagLibrary | null;
 };
 
-const props = defineProps<Props>();
+const props = withDefaults(defineProps<Props>(), { supportReasons: () => [], supportDiaryTags: null });
 
 const KINDS = [{ value: 'student_support', label: 'Apoio a alunos' }];
 
@@ -102,6 +108,50 @@ function add(cell?: FreeCell): void {
     prefill.value = null;
     time.value = cell ? { day_of_week: cell.weekday, starts_at: cell.startsAt, ends_at: cell.endsAt } : null;
     dialogOpen.value = true;
+}
+
+const sessionDialogOpen = ref(false);
+const openedSession = ref<ActivitySessionItem | null>(null);
+
+function openSession(session: ActivitySessionItem): void {
+    openedSession.value = session;
+    sessionDialogOpen.value = true;
+}
+
+/** O bloco da sessão aberta, se ainda estiver neste horário (só os apoios se editam daqui). */
+const openedSessionActivity = computed(() => props.activities.find((activity) => activity.ulid === openedSession.value?.activity_ulid) ?? null);
+
+function editScheduleOfOpenedSession(): void {
+    const activity = openedSessionActivity.value;
+
+    if (activity === null) {
+        return;
+    }
+
+    sessionDialogOpen.value = false;
+    edit(activity);
+}
+
+/** Clicar num apoio abre o registo da sessão dessa data; sem ocorrência (fora da vigência), o bloco. */
+function selectSupport(activity: TimetableActivity): void {
+    if (activity.occurrence) {
+        openSession(activity.occurrence);
+
+        return;
+    }
+
+    edit(activity);
+}
+
+/** Clicar numa atividade abre o registo da sessão dessa data; sem ocorrência, só se consulta. */
+function selectCommitment(entry: Commitment, day: GridDay<Entry>): void {
+    if (entry.kind === 'activity' && entry.occurrence) {
+        openSession(entry.occurrence);
+
+        return;
+    }
+
+    consulted.value = { entry, day };
 }
 
 function edit(activity: TimetableActivity): void {
@@ -358,7 +408,7 @@ function dateLabel(value: string): string {
                     :detail="supportDetail(item.activity)"
                     :conflict="overLesson(item) && item.activity.modality !== 'in_class_intervention'"
                     :expected="overLesson(item) && item.activity.modality === 'in_class_intervention'"
-                    @select="edit(item.activity)"
+                    @select="selectSupport(item.activity)"
                 />
                 <WeekEntry
                     v-else-if="item.commitment"
@@ -367,7 +417,7 @@ function dateLabel(value: string): string {
                     :ends-at="item.endsAt"
                     :title="item.commitment.label"
                     :detail="item.commitment.detail"
-                    @select="consulted = { entry: item.commitment, day }"
+                    @select="selectCommitment(item.commitment, day)"
                 />
                 <ActivityActions
                     v-if="item.activity"
@@ -403,8 +453,22 @@ function dateLabel(value: string): string {
                 <Button v-if="consulted?.entry.kind === 'lesson'" type="button" class="min-h-11" data-testid="support-during-lesson" @click="addDuringLesson">
                     Marcar apoio durante a aula
                 </Button>
+                <Button v-if="consulted?.entry.kind === 'lesson' && consulted.entry.href" as-child variant="outline" class="min-h-11">
+                    <Link :href="consulted.entry.href" data-testid="open-lesson">Abrir a aula e o sumário</Link>
+                </Button>
             </template>
         </WeekEntryDialog>
+
+        <!-- Um apoio com participantes abre o registo do Diário; as outras atividades, o de sempre. -->
+        <SessionRegistrationDialog
+            v-model:open="sessionDialogOpen"
+            :session="openedSession"
+            :reasons="supportReasons"
+            :library="supportDiaryTags"
+            :can-edit-schedule="openedSessionActivity !== null"
+            diary-link
+            @edit-schedule="editScheduleOfOpenedSession"
+        />
 
         <TimetableActivityDialog
             v-model:open="dialogOpen"

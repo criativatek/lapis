@@ -162,6 +162,22 @@ class WeekGridSchedulingTest extends TestCase
     }
 
     #[Test]
+    public function a_lesson_on_the_supports_page_links_to_its_week_filtered_by_the_class_and_only_with_the_lessons_module(): void
+    {
+        $this->slot($this->class, 1, '10:30', '11:20');
+        $expected = '/lessons?view=semana&week=2026-10-12&classes='.$this->class->ulid;
+
+        $this->actAs($this->special, $this->school)->get('/acompanhamento/horarios?week=2026-10-14')
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('commitments.0.kind', 'lesson')
+                ->where('commitments.0.class_ulid', $this->class->ulid)
+                ->where('commitments.0.href', $expected));
+
+        $this->overrideModule($this->school, 'lessons', false);
+        $this->actAs($this->special, $this->school)->get('/acompanhamento/horarios?week=2026-10-14')
+            ->assertInertia(fn (AssertableInertia $page) => $page->has('commitments', 0));
+    }
+
+    #[Test]
     public function the_teacher_timetable_says_which_classes_can_be_changed(): void
     {
         $observed = $this->makeClass($this->school, '8.º OBSERVADA', [$this->special->id => 'observer']);
