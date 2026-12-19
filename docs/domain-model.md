@@ -3120,6 +3120,13 @@ confirma. A prevenção ao criar é de outro ramo; isto trata o que já existe.
   «Unir os dois registos» é a única ação que une; diz que **não se desfaz no ecrã**. A lista é limitada (agrupa por
   primeira letra antes de comparar, teto de comparações) e a ligação discreta nos ecrãs «Alunos» e «Alunos
   acompanhados» carrega a contagem em prop diferida. Um par SIMILAR com os dois ativos na mesma turma não se sugere.
+- **Comparação de duplicados**: as fichas aparecem uma só vez por grupo de sugestões cruzadas, mas a revisão,
+  o registo sugerido para manter e a marcação «São alunos diferentes» continuam sempre restritos a um par real.
+  A ligação A/B e B/C não sugere por si A/C e nunca há ação «unir grupo». Os cartões distinguem inscrições
+  ativas, histórico sem inscrição ativa e ausência de turmas; estar sem turma não é evidência de duplicação.
+- **Prevenção ao criar**: a inscrição em turma e o acompanhamento mostram os alunos parecidos disponíveis no
+  contexto, dando a opção de reutilizar a ficha ou criar outra se for uma pessoa diferente. O aviso não bloqueia
+  a criação de um homónimo nem revela fichas de outra organização.
 - **«São alunos diferentes»**: `student_distinctions` (par ordenado, uma linha por par). O par deixa de ser sugerido. Ao
   unir, os pares do absorvido passam para o que fica e o par entre os dois sai.
 - **O que a união faz** (`App\Actions\Students\MergeStudents`, numa transação, com a organização e os dois alunos

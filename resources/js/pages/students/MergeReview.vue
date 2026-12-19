@@ -182,7 +182,7 @@ function submit(): void {
     <div class="mx-auto w-full max-w-4xl space-y-6 p-4">
         <PageHeader
             title="Rever a união de dois alunos"
-            description="Confirme que são o mesmo aluno e veja o que acontece antes de unir."
+            description="Confirme a identidade nos dois registos. Consulte o histórico a preservar e os impedimentos antes de decidir. Esta página não une nada sem confirmação."
         />
 
         <p

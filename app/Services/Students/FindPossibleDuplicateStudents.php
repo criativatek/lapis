@@ -197,6 +197,8 @@ class FindPossibleDuplicateStudents
         $classes = DB::table('enrollments')
             ->join('classes', 'classes.id', '=', 'enrollments.class_id')
             ->whereIn('enrollments.student_id', $ids)
+            ->where('enrollments.organization_id', $organizationId)
+            ->where('classes.organization_id', $organizationId)
             ->orderBy('classes.label')
             ->get(['enrollments.student_id', 'classes.label', 'enrollments.status'])
             ->groupBy('student_id');
@@ -204,11 +206,14 @@ class FindPossibleDuplicateStudents
         $cards = [];
 
         foreach ($students as $id => $student) {
+            $enrollments = $classes->get($id) ?? collect();
+
             $cards[(int) $id] = [
                 'ulid' => $student->ulid,
                 'pseudonym' => $student->pseudonym_code,
                 'name' => $student->identity?->display_name,
-                'classes' => ($classes->get($id) ?? collect())
+                'enrollment_state' => $enrollments->isEmpty() ? 'none' : ($enrollments->contains('status', EnrollmentStatus::Active->value) ? 'active' : 'historical'),
+                'classes' => $enrollments
                     ->map(fn (object $row): string => $row->label.($row->status === EnrollmentStatus::Active->value ? '' : ' ('.EnrollmentStatus::from($row->status)->label().')'))
                     ->unique()->values()->all(),
             ];
