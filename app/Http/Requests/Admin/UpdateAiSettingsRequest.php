@@ -159,9 +159,7 @@ class UpdateAiSettingsRequest extends FormRequest
             }
 
             if ($model === '') {
-                if ($enabled) {
-                    $validator->errors()->add('ai_model', 'Escolha um identificador confirmado pelo fornecedor antes de ativar a IA.');
-                }
+                $validator->errors()->add('ai_model', 'Escolha um identificador confirmado pelo fornecedor antes de ativar a IA.');
 
                 return;
             }
