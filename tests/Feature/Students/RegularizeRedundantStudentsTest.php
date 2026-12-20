@@ -59,6 +59,22 @@ class RegularizeRedundantStudentsTest extends TestCase
     }
 
     /** @return list<string> */
+    /** @return array<string, int> */
+    private function excluded(): array
+    {
+        $excluded = [];
+
+        $this->actAs($this->owner, $this->personal)->get('/alunos-duplicados')
+            ->assertOk()
+            ->assertInertia(function (Assert $page) use (&$excluded): void {
+                $page->loadDeferredProps(function (Assert $deferred) use (&$excluded): void {
+                    $excluded = $deferred->toArray()['props']['redundant']['excluded'];
+                });
+            });
+
+        return $excluded;
+    }
+
     private function absorbedUlids(): array
     {
         return array_map(fn (array $item): string => $item['absorbed']['ulid'], $this->redundant());
@@ -288,6 +304,66 @@ class RegularizeRedundantStudentsTest extends TestCase
         $this->assertTrue($this->studentExists($notEligible));
         $this->assertSame(1, StudentMerge::withoutGlobalScopes()->count());
         $this->assertSame(1, AuditEvent::withoutGlobalScopes()->where('event', 'student.merged')->count());
+    }
+
+    #[Test]
+    public function records_that_do_not_qualify_are_counted_by_reason_without_names(): void
+    {
+        // Duas gémeas com turma (a mesma pessoa numa turma disciplinar e na de Direção de Turma).
+        $this->enrolled($this->personal, $this->class, 'Maria Silva');
+        $this->enrolled($this->personal, $this->makeClass($this->personal, '7.º DT', [$this->owner->id => 'owner']), 'Maria Silva');
+        $this->unenrolled($this->personal, 'Maria Silva');
+        // Com fotografia, e com n.º de processo que a gémea não tem.
+        $this->enrolled($this->personal, $this->class, 'Rui Costa');
+        $this->unenrolled($this->personal, 'Rui Costa', ['photo_path' => 'students/foto.jpg']);
+        $this->enrolled($this->personal, $this->class, 'Ana Lopes');
+        $this->unenrolled($this->personal, 'Ana Lopes', ['school_number' => '77']);
+        // Marcada como diferente.
+        [$twin, $marked] = $this->pair('Pedro Dias');
+        $this->actAs($this->owner, $this->personal)->post('/alunos-duplicados/diferentes', ['keep' => $twin->ulid, 'absorb' => $marked->ulid]);
+        // Sem gémea com turma.
+        $this->unenrolled($this->personal, 'Sozinho Fictício');
+        // E uma que entra.
+        $this->pair('Rita Matos');
+        // Uma com dados não é «sem dados»: não conta em nenhum motivo.
+        [, $withData] = $this->pair('Hugo Neves');
+        $this->accompany($this->personal, $withData, $this->owner, $this->owner);
+
+        $this->assertSame(['waiting_pairs' => 1, 'own_attributes' => 2, 'marked' => 1, 'no_twin' => 1], $this->excluded());
+        $this->assertCount(1, $this->redundant());
+    }
+
+    #[Test]
+    public function a_second_twin_with_a_class_appearing_after_the_preview_makes_the_post_skip_the_record(): void
+    {
+        [, $empty] = $this->pair('Maria Silva');
+        $this->assertSame([$empty->ulid], $this->absorbedUlids());
+
+        // Depois da pré-visualização, a mesma pessoa aparece noutra turma (nova inscrição).
+        $this->enrolled($this->personal, $this->makeClass($this->personal, '7.º DT', [$this->owner->id => 'owner']), 'Maria Silva');
+
+        $this->regularize([$empty->ulid])->assertRedirect('/alunos-duplicados');
+
+        $this->assertTrue($this->studentExists($empty));
+        $this->assertSame(0, StudentMerge::withoutGlobalScopes()->count());
+        $summary = AuditEvent::withoutGlobalScopes()->where('event', 'student.merge_batch')->sole();
+        $this->assertSame(['requested' => 1, 'merged' => 0, 'skipped' => 1], $summary->properties);
+    }
+
+    #[Test]
+    public function the_batch_summary_event_has_no_subject_and_shows_in_the_activity_page(): void
+    {
+        [, $empty] = $this->pair('Maria Silva');
+        $this->regularize([$empty->ulid])->assertRedirect();
+
+        $event = AuditEvent::withoutGlobalScopes()->where('event', 'student.merge_batch')->sole();
+        $this->assertNull($event->subject_type);
+        $this->assertNull($event->subject_id);
+        $this->assertStringNotContainsString('Maria', json_encode($event->toArray(), JSON_UNESCAPED_UNICODE));
+
+        $this->actAs($this->owner, $this->personal)->get('/activity')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('events', fn ($events): bool => collect($events)->contains(fn ($row): bool => $row['event'] === 'student.merge_batch' && $row['subject_type'] === null)));
     }
 
     #[Test]

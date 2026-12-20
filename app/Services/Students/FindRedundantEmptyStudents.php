@@ -60,7 +60,13 @@ class FindRedundantEmptyStudents
     }
 
     /**
-     * @return array{items: list<array{absorbed: int, kept: int}>, truncated: bool} ids de alunos
+     * `excluded`: as fichas sem turma nem dados que NÃO entram, só contagens e por motivo —
+     * `waiting_pairs` (duas ou mais gémeas com turma: primeiro unem-se os registos da mesma
+     * pessoa que têm turma), `own_attributes` (fotografia, ou n.º de processo / data de
+     * nascimento que a gémea não tem: revisão um a um), `marked` («São alunos diferentes») e
+     * `no_twin` (nenhuma gémea com turma).
+     *
+     * @return array{items: list<array{absorbed: int, kept: int}>, truncated: bool, excluded: array{waiting_pairs: int, own_attributes: int, marked: int, no_twin: int}} ids de alunos
      */
     public function find(int $organizationId): array
     {
@@ -87,35 +93,48 @@ class FindRedundantEmptyStudents
             }
         }
 
-        $candidates = [];
+        $allEmpty = [];
+
+        foreach ($withoutEnrollment as $empties) {
+            foreach ($empties as $empty) {
+                $allEmpty[] = (int) $empty->student_id;
+            }
+        }
+
+        // (b): quem tem dados fica fora da conta toda — não é «sem dados».
+        $withData = $this->withData($allEmpty);
+        $marked = $this->marked($allEmpty);
+        $excluded = ['waiting_pairs' => 0, 'own_attributes' => 0, 'marked' => 0, 'no_twin' => 0];
+        $items = [];
 
         foreach ($withoutEnrollment as $key => $empties) {
             $twins = $withEnrollment[$key] ?? [];
 
-            if (count($twins) !== 1) {
-                continue;
-            }
-
             foreach ($empties as $empty) {
-                if ($this->identityAllows($empty, $twins[0])) {
-                    $candidates[$empty->student_id] = $twins[0]->student_id;
+                if (isset($withData[$empty->student_id])) {
+                    continue;
                 }
-            }
-        }
 
-        $blocked = $this->withData(array_keys($candidates)) + $this->marked(array_keys($candidates));
-        $items = [];
-
-        foreach ($candidates as $absorbed => $kept) {
-            if (! isset($blocked[$absorbed])) {
-                $items[] = ['absorbed' => (int) $absorbed, 'kept' => (int) $kept];
+                if (isset($marked[$empty->student_id])) {
+                    $excluded['marked']++;
+                } elseif ($empty->photo_path !== null && $empty->photo_path !== '') {
+                    $excluded['own_attributes']++;
+                } elseif (count($twins) === 0) {
+                    $excluded['no_twin']++;
+                } elseif (count($twins) > 1) {
+                    $excluded['waiting_pairs']++;
+                } elseif (! $this->identityAllows($empty, $twins[0])) {
+                    $excluded['own_attributes']++;
+                } else {
+                    $items[] = ['absorbed' => (int) $empty->student_id, 'kept' => (int) $twins[0]->student_id];
+                }
             }
         }
 
         usort($items, fn (array $x, array $y): int => $x['absorbed'] <=> $y['absorbed']);
         $truncated = count($items) > self::MAX_ITEMS;
 
-        return ['items' => array_slice($items, 0, self::MAX_ITEMS), 'truncated' => $truncated];
+        return ['items' => array_slice($items, 0, self::MAX_ITEMS), 'truncated' => $truncated, 'excluded' => $excluded];
     }
 
     /**

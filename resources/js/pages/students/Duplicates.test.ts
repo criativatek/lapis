@@ -316,4 +316,65 @@ describe('students/Duplicates — registos repetidos sem turma nem dados', () =>
                 .attributes('disabled'),
         ).toBeDefined();
     });
+    it('explains what does not enter, by reason, with the recommended sequence, even when none is eligible', () => {
+        const wrapper = mount(Duplicates, {
+            props: {
+                q: '',
+                results: [],
+                redundant: {
+                    items: [],
+                    truncated: false,
+                    limit: 200,
+                    excluded: {
+                        waiting_pairs: 4,
+                        own_attributes: 2,
+                        marked: 0,
+                        no_twin: 0,
+                    },
+                },
+            },
+        });
+        const text = wrapper.get('[data-testid="redundant-section"]').text();
+
+        expect(text).toContain('6 ficha(s) sem turma nem dados não entram');
+        expect(
+            wrapper.get('[data-testid="redundant-excluded-waiting"]').text(),
+        ).toContain('4 aguardam que una primeiro');
+        expect(
+            wrapper.get('[data-testid="redundant-excluded-own"]').text(),
+        ).toContain('2 têm fotografia');
+        expect(
+            wrapper.get('[data-testid="redundant-sequence"]').text(),
+        ).toContain('1) una os pares com turma');
+        expect(
+            wrapper
+                .get('[data-testid="redundant-sequence"] a')
+                .attributes('href'),
+        ).toBe('#duplicates-suggested');
+        expect(wrapper.find('[data-testid="redundant-none-eligible"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="redundant-merge"]').exists()).toBe(false);
+    });
+
+    it('shows the note above the eligible list when some do and some do not enter', () => {
+        const wrapper = mount(Duplicates, {
+            props: {
+                q: '',
+                results: [],
+                redundant: {
+                    items: [item(1)],
+                    truncated: false,
+                    limit: 200,
+                    excluded: {
+                        waiting_pairs: 1,
+                        own_attributes: 0,
+                        marked: 0,
+                        no_twin: 0,
+                    },
+                },
+            },
+        });
+
+        expect(wrapper.find('[data-testid="redundant-excluded"]').exists()).toBe(true);
+        expect(wrapper.find('[data-testid="redundant-merge"]').exists()).toBe(true);
+    });
 });

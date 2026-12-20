@@ -48,7 +48,9 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - **Registos repetidos sem turma nem dados:** na página dos possíveis duplicados, uma lista das fichas sem inscrição
   nem dados próprios que têm uma única ficha gémea, com o mesmo nome e com turma. Pré-visualização de cada união,
   seleção e uma confirmação explícita; o servidor volta a verificar cada ficha antes de unir e salta as que deixaram
-  de cumprir. Cada união e o lote ficam na auditoria.
+  de cumprir. Cada união e o lote ficam na auditoria. As fichas que ainda não podem unir-se de uma vez contam-se por
+  motivo (por exemplo, a mesma pessoa com duas fichas com turma, que se unem primeiro uma a uma), com a sequência
+  recomendada.
 
 ## [0.309.0] — 2026-12-19
 

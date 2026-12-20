@@ -46,7 +46,18 @@ export type Props = {
     q: string;
     results: StudentCard[];
     /** Diferida: fichas repetidas sem turma nem dados, que se regularizam de uma vez. */
-    redundant?: { items: RedundantItem[]; truncated: boolean; limit: number };
+    redundant?: {
+        items: RedundantItem[];
+        truncated: boolean;
+        limit: number;
+        /** Fichas sem turma nem dados que NÃO entram, por motivo (só contagens). */
+        excluded?: {
+            waiting_pairs: number;
+            own_attributes: number;
+            marked: number;
+            no_twin: number;
+        };
+    };
     /** Diferida: chega depois de a página abrir. */
     duplicates?: { pairs: DuplicatePair[]; truncated: boolean };
 };
@@ -111,6 +122,18 @@ const selected = computed(() =>
         .map((item) => item.absorbed.ulid)
         .filter((ulid) => !unchecked.value.has(ulid)),
 );
+// Quantas fichas sem turma nem dados ficam de fora, e porquê — para ninguém esperar que a lista
+// as inclua, e saber o que fazer primeiro.
+const excludedTotal = computed(() => {
+    const excluded = props.redundant?.excluded;
+
+    return excluded
+        ? excluded.waiting_pairs +
+              excluded.own_attributes +
+              excluded.marked +
+              excluded.no_twin
+        : 0;
+});
 const confirmingRegularize = ref(false);
 const regularizing = ref(false);
 
@@ -218,7 +241,7 @@ function reviewChosen(): void {
         />
 
         <section
-            v-if="redundantItems.length > 0"
+            v-if="redundantItems.length > 0 || excludedTotal > 0"
             class="space-y-3 rounded-xl border border-border p-4"
             aria-labelledby="duplicates-redundant"
             data-testid="redundant-section"
@@ -226,13 +249,69 @@ function reviewChosen(): void {
             <h3 id="duplicates-redundant" class="text-base font-medium">
                 Registos repetidos sem turma nem dados
             </h3>
-            <p class="text-sm text-muted-foreground">
+            <div
+                v-if="excludedTotal > 0"
+                class="space-y-1 rounded-lg border border-amber-500/50 bg-amber-500/5 p-3 text-sm"
+                data-testid="redundant-excluded"
+            >
+                <p class="font-medium">
+                    {{ excludedTotal }} ficha(s) sem turma nem dados não entram
+                    nesta lista:
+                </p>
+                <ul class="list-disc space-y-0.5 pl-5 text-xs">
+                    <li
+                        v-if="redundant?.excluded?.waiting_pairs"
+                        data-testid="redundant-excluded-waiting"
+                    >
+                        {{ redundant.excluded.waiting_pairs }} aguardam que una
+                        primeiro os registos da mesma pessoa que têm turma
+                        (duas ou mais fichas com turma).
+                    </li>
+                    <li
+                        v-if="redundant?.excluded?.own_attributes"
+                        data-testid="redundant-excluded-own"
+                    >
+                        {{ redundant.excluded.own_attributes }} têm fotografia,
+                        n.º de processo ou data de nascimento que a outra ficha
+                        não tem: têm de ser revistas uma a uma.
+                    </li>
+                    <li v-if="redundant?.excluded?.marked">
+                        {{ redundant.excluded.marked }} estão marcadas como
+                        «São alunos diferentes».
+                    </li>
+                    <li v-if="redundant?.excluded?.no_twin">
+                        {{ redundant.excluded.no_twin }} não têm nenhuma ficha
+                        com turma e o mesmo nome.
+                    </li>
+                </ul>
+                <p class="text-xs" data-testid="redundant-sequence">
+                    Sequência recomendada: 1) una os pares com turma da mesma
+                    pessoa (na
+                    <a href="#duplicates-suggested" class="underline"
+                        >lista de pares abaixo</a
+                    >, um a um); 2) volte aqui: as fichas sem dados passam a
+                    poder unir-se de uma vez.
+                </p>
+            </div>
+            <p
+                v-if="redundantItems.length === 0"
+                class="text-sm text-muted-foreground"
+                data-testid="redundant-none-eligible"
+            >
+                Nenhuma ficha cumpre já todas as condições para se unir de uma
+                vez.
+            </p>
+            <p v-if="redundantItems.length > 0" class="text-sm text-muted-foreground">
                 Fichas sem nenhuma inscrição e sem nenhum dado, com o mesmo
                 nome de uma única ficha que tem turma. Cada uma é unida nessa
                 ficha: não há nada a transferir, e a ficha com turma fica
                 exatamente como está. Desmarque as que não quer unir.
             </p>
-            <ul class="space-y-2" data-testid="redundant-list">
+            <ul
+                v-if="redundantItems.length > 0"
+                class="space-y-2"
+                data-testid="redundant-list"
+            >
                 <li
                     v-for="item in redundantItems"
                     :key="item.absorbed.ulid"
@@ -272,6 +351,7 @@ function reviewChosen(): void {
                 de unir estes, volte a abrir a página.
             </p>
             <Button
+                v-if="redundantItems.length > 0"
                 class="min-h-11"
                 :disabled="selected.length === 0 || regularizing"
                 data-testid="redundant-merge"

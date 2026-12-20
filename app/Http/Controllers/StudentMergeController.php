@@ -65,6 +65,7 @@ class StudentMergeController extends Controller
                     'items' => $this->redundant->present($organizationId, $found['items']),
                     'truncated' => $found['truncated'],
                     'limit' => FindRedundantEmptyStudents::MAX_ITEMS,
+                    'excluded' => $found['excluded'],
                 ];
             }),
             // Diferida: percorre os nomes da organização, e a página abre sem esperar por isso.
