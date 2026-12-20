@@ -1068,8 +1068,8 @@ turma para quem a observa (a política `SchoolClassPolicy` usa a mesma condiçã
 para ler e para alterar, pelo que um observador pode editar e arquivar a turma e
 gerir a lista de alunos). **Decidido a 2026-12-08 e aplicado na 0.225.0 (ver 9.1, 9.2 e 9.9). Regra então sugerida:** `update`, `archive`, `restore` e a
 gestão da lista (inscrever, importar, fotografias) só para o titular e os coprofessores;
-o observador fica apenas com a leitura. Falta decidir os elementos e as grelhas, hoje
-também abertos ao observador pela mesma condição.
+o observador fica apenas com a leitura. Os elementos e as grelhas seguem a mesma regra:
+a avaliação (`canAssess`) só se abre a quem não é observador, numa turma não arquivada.
 
 ### 6.5 Ligações ao que já existe
 
