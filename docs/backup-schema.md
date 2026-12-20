@@ -20,6 +20,13 @@ segundo sítio, e esse segundo sítio divergiria do primeiro mais cedo ou mais
 tarde. Isto não é uma limitação da Fatia 6.1 — é a razão de ser desta
 arquitetura.
 
+**O ficheiro leva texto em claro; a base de dados guarda-o cifrado.** Todo o texto livre sobre um aluno
+(registos, medidas e revisões, comentários, caracterização, notas de participação, autoavaliação…; inventário em
+[domain-model.md](domain-model.md) §10.26) é lido pelo modelo ao exportar — por isso viaja em claro, como o nome do
+aluno — e volta a ser cifrado ao restaurar. A cifra em repouso da 0.309.0 não alterou nenhum campo do ficheiro nem
+a versão do esquema: um backup de qualquer versão anterior restaura-se tal como antes, e exportar → importar
+devolve exatamente o mesmo texto.
+
 ## Versões de esquema
 
 Só a versão atual é `Supported`; todas as anteriores, até à 2, são

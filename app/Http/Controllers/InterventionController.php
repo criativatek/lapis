@@ -683,8 +683,9 @@ class InterventionController extends Controller
             $event,
             $intervention,
             $this->user(),
-            summary: __('Intervenção «:title» — :class', [
-                'title' => $intervention->displayTitle(),
+            // Sem o título: é texto livre do professor, cifrado na base de dados, e o diário de
+            // auditoria não pode ser o sítio onde ele continua em claro.
+            summary: __('Intervenção — :class', [
                 'class' => $intervention->schoolClass->label,
             ]),
             properties: [

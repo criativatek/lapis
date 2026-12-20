@@ -66,7 +66,8 @@ class CharacterisationRevision extends Model
     {
         return [
             'changed_sections' => 'array',
-            'previous_values' => 'array',
+            // O texto que lá estava — da caracterização de um aluno, por isso cifrado (0.294.0).
+            'previous_values' => 'encrypted:array',
             'source' => CharacterisationSource::class,
             'created_at' => 'datetime',
         ];

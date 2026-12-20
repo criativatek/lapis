@@ -19,6 +19,7 @@ use App\Support\Interventions\PortugalInclusiveEducationFramework2027;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -145,7 +146,7 @@ class LegalFrameworkSnapshotMigrationTest extends TestCase
         $this->assertSame(SupportMeasureLevel::Selective->value, $row->support_measure_level);
         $this->assertSame(SupportMeasureCode::TutorialSupport->value, $row->support_measure_code);
         $this->assertSame(LegalMappingSource::Manual->value, $row->legal_mapping_source);
-        $this->assertSame('Diferenciação pedagógica', $row->title);
+        $this->assertSame('Diferenciação pedagógica', Crypt::decryptString($row->title));
     }
 
     #[Test]

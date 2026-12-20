@@ -5,6 +5,12 @@ conservação de dados** do Lapispro: durante quanto tempo cada tipo de dado
 permanece identificável, recuperável, ou é alvo de limpeza técnica — e o que
 está efetivamente implementado versus apenas configurado/documentado.
 
+> **Atualização da 0.309.0 — texto sobre alunos cifrado em repouso.** O texto livre sobre um aluno que ainda
+> estava em claro (registos, medidas, revisões, comentários da grelha, caracterização e as suas revisões, notas de
+> participação, autoavaliação) guarda-se cifrado; a migração converte o que existia. Uma cópia da base de dados
+> contém, a partir daí, esse texto cifrado: **sem a `APP_KEY` da instalação não se recupera** — como já acontecia
+> para a identidade dos alunos. Inventário e regras em [domain-model.md](domain-model.md) §10.26.
+
 > **Atualização de 2026-12-02.** As secções escritas nas Fatias 4 e 5 afirmavam
 > que nada era apagado nem anonimizado automaticamente. Deixou de ser verdade:
 > a execução do encerramento de contas pessoais (`retention:execute`), a

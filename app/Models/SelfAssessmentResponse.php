@@ -25,7 +25,7 @@ class SelfAssessmentResponse extends Model
 {
     protected function casts(): array
     {
-        return ['boolean_value' => 'boolean', 'numeric_value' => 'decimal:3'];
+        return ['boolean_value' => 'boolean', 'numeric_value' => 'decimal:3', 'text_value' => 'encrypted'];
     }
 
     /**

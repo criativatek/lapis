@@ -52,6 +52,7 @@ class InterventionReview extends Model
     {
         return [
             'reviewed_on' => 'date',
+            'notes' => 'encrypted',
             'effectiveness' => InterventionEffectiveness::class,
             'implementation' => InterventionImplementation::class,
             'adequacy' => InterventionAdequacy::class,
