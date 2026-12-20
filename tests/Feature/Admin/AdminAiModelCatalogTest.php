@@ -398,6 +398,21 @@ class AdminAiModelCatalogTest extends TestCase
         $this->assertSame('Sonnet', PlatformSetting::current()->ai_model);
     }
 
+    #[Test]
+    public function switching_off_while_changing_the_model_is_allowed_during_an_outage_and_switching_on_confirms_it(): void
+    {
+        $this->storeCredential();
+        PlatformSetting::current()->update(['ai_enabled' => true, 'ai_provider' => 'anthropic', 'ai_model' => 'claude-sonnet-5-5']);
+        $this->anthropic->append(new Psr7Response(503, [], 'busy'), new Psr7Response(503, [], 'busy'));
+
+        $this->save(['ai_enabled' => false, 'ai_model' => 'claude-sonnet-6'])->assertSessionHasNoErrors();
+        $this->assertFalse((bool) PlatformSetting::current()->ai_enabled);
+
+        // Voltar a ligar com o catálogo em baixo exige a confirmação que falta.
+        $this->save(['ai_enabled' => true, 'ai_model' => 'claude-sonnet-6'])->assertSessionHasErrors('ai_model');
+        $this->assertFalse((bool) PlatformSetting::current()->ai_enabled);
+    }
+
     // ------------------------------------------------------------------ price
 
     #[Test]

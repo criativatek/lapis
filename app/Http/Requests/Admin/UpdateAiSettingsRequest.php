@@ -150,7 +150,10 @@ class UpdateAiSettingsRequest extends FormRequest
             $enabling = $enabled && $settings?->ai_enabled !== true;
             $takingManualControl = $enabled && $previousMode === PlatformSetting::MODEL_AUTOMATIC;
 
-            if ((! $changingModel && ! $enabling && ! $takingManualControl)
+            // Switching off is always allowed, also while changing the model in the same request:
+            // nothing is sent with the engine off, and switching it back on confirms the model again.
+            if (! $enabled
+                || (! $changingModel && ! $enabling && ! $takingManualControl)
                 || ! in_array($provider, AiModelCatalog::LISTABLE, strict: true)) {
                 return;
             }
