@@ -347,7 +347,7 @@ class RegularizeRedundantStudentsTest extends TestCase
         $this->assertTrue($this->studentExists($empty));
         $this->assertSame(0, StudentMerge::withoutGlobalScopes()->count());
         $summary = AuditEvent::withoutGlobalScopes()->where('event', 'student.merge_batch')->sole();
-        $this->assertSame(['requested' => 1, 'merged' => 0, 'skipped' => 1], $summary->properties);
+        $this->assertEquals(['requested' => 1, 'merged' => 0, 'skipped' => 1], $summary->properties); // MySQL reordena as chaves JSON
     }
 
     #[Test]
@@ -377,7 +377,7 @@ class RegularizeRedundantStudentsTest extends TestCase
 
         $this->assertSame(1, AuditEvent::withoutGlobalScopes()->where('event', 'student.merged')->count());
         $summary = AuditEvent::withoutGlobalScopes()->where('event', 'student.merge_batch')->sole();
-        $this->assertSame(['requested' => 2, 'merged' => 1, 'skipped' => 1], $summary->properties);
+        $this->assertEquals(['requested' => 2, 'merged' => 1, 'skipped' => 1], $summary->properties); // MySQL reordena as chaves JSON
         $this->assertStringNotContainsString('Maria', json_encode($summary->toArray(), JSON_UNESCAPED_UNICODE));
     }
 
