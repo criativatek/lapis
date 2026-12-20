@@ -267,3 +267,43 @@ describe('students/MergeReview', () => {
         ).toBe('/alunos-duplicados/rever?keep=gone1&absorb=keep1');
     });
 });
+
+describe('students/MergeReview — o que passa e que nada se perde', () => {
+    it('lists, by kind of data, what passes to the kept record', () => {
+        const wrapper = mount(MergeReview, {
+            props: {
+                plan: plan({
+                    moved: {
+                        enrollments: 1,
+                        accompaniments: 2,
+                        interventions: 3,
+                        reports: 0,
+                    },
+                }),
+            },
+        });
+        const text = wrapper.get('[data-testid="merge-moved"]').text();
+
+        expect(text).toContain('Inscrições em turmas');
+        expect(
+            wrapper.get('[data-testid="merge-moved-accompaniments"]').text(),
+        ).toBe('2');
+        expect(
+            wrapper.get('[data-testid="merge-moved-interventions"]').text(),
+        ).toBe('3');
+        expect(
+            wrapper.find('[data-testid="merge-moved-reports"]').exists(),
+        ).toBe(false);
+        expect(text).toContain('Nada se perde');
+    });
+
+    it('says there is nothing to transfer when the absorbed record is empty', () => {
+        const wrapper = mount(MergeReview, {
+            props: { plan: plan({ moved: {} }) },
+        });
+
+        expect(wrapper.get('[data-testid="merge-moved"]').text()).toContain(
+            'não há nada a transferir',
+        );
+    });
+});

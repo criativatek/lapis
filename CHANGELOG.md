@@ -25,6 +25,31 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.310.0] — 2026-12-20
+
+> **Alunos repetidos: prevenir e regularizar.** Importar a mesma lista de turma várias vezes podia deixar fichas de
+> alunos repetidas, sem turma. A importação passa a pedir uma escolha quando encontra várias fichas possíveis e deixa
+> de poder ficar a meio; as fichas repetidas sem dados regularizam-se de uma vez, com pré-visualização e confirmação.
+> Nada é unido nem apagado automaticamente.
+
+### Alterado
+- **Importação de lista de turma:** quando uma linha corresponde a duas ou mais fichas existentes, é preciso escolher
+  uma delas ou «É um aluno diferente (criar novo)»; com uma só ficha, a pré-seleção mantém-se. Homónimos genuínos
+  continuam possíveis. A confirmação só avança com todas as escolhas feitas.
+- **Importação atómica:** a confirmação grava todas as linhas ou nenhuma; uma falha a meio já não deixa a importação
+  incompleta.
+- **Possíveis duplicados:** as fichas aparecem agrupadas, cada uma uma só vez, e cada cartão distingue inscrição
+  ativa, histórico e ausência de turma; a revisão de um par mostra, por tipo de dado, o que passa para o registo que
+  se mantém.
+- **Inscrição manual:** os alunos parecidos voltam a ser verificados no momento de criar, para dois pedidos
+  simultâneos não criarem duas fichas.
+
+### Acrescentado
+- **Registos repetidos sem turma nem dados:** na página dos possíveis duplicados, uma lista das fichas sem inscrição
+  nem dados próprios que têm uma única ficha gémea, com o mesmo nome e com turma. Pré-visualização de cada união,
+  seleção e uma confirmação explícita; o servidor volta a verificar cada ficha antes de unir e salta as que deixaram
+  de cumprir. Cada união e o lote ficam na auditoria.
+
 ## [0.309.0] — 2026-12-19
 
 > **Texto sobre alunos cifrado em repouso.** O texto livre que descreve um aluno e que ainda estava em claro na base

@@ -507,4 +507,95 @@ class StudentIdentityUniquenessTest extends TestCase
 
         $this->assertSame(0, $this->inTenant($this->personal, fn () => Enrollment::query()->where('class_id', $this->class->id)->count()));
     }
+
+    // ---------------------------------------- várias correspondências: escolher é obrigatório
+
+    #[Test]
+    public function a_row_with_two_matching_students_creates_none_until_the_teacher_chooses(): void
+    {
+        $first = $this->unenrolled($this->personal, 'Rita Matos');
+        $this->unenrolled($this->personal, 'Rita Matos');
+        $before = $this->students();
+
+        $preview = $this->preview([['Rita Matos']]);
+        $row = $preview['rows'][0];
+        $this->assertCount(2, $row['possible_students']);
+        $this->assertNull($row['student_ulid']);
+        $this->assertFalse($row['new_student']);
+
+        $url = "/classes/{$this->class->ulid}/roster-imports/{$preview['token']}/confirm";
+        $response = $this->actAs($this->teacher, $this->personal)->from('/back')->post($url, ['rows' => $preview['rows']]);
+        $response->assertSessionHasErrors('rows.0.student_ulid');
+        $this->assertStringNotContainsString('Rita', json_encode(session('errors')->getBag('default')->toArray(), JSON_UNESCAPED_UNICODE));
+        $this->assertSame($before, $this->students());
+        $this->assertSame(0, $this->inTenant($this->personal, fn () => Enrollment::query()->where('class_id', $this->class->id)->count()));
+
+        // Escolher uma das fichas existentes: usa-a, não cria nenhuma.
+        $rows = $preview['rows'];
+        $rows[0]['student_ulid'] = $first->ulid;
+        $this->actAs($this->teacher, $this->personal)->post($url, ['rows' => $rows])->assertSessionHasNoErrors();
+        $this->assertSame($before, $this->students());
+        $this->assertSame(1, $this->inTenant($this->personal, fn () => Enrollment::query()->where('student_id', $first->id)->count()));
+    }
+
+    #[Test]
+    public function saying_it_is_a_different_student_creates_a_new_one_explicitly(): void
+    {
+        $this->unenrolled($this->personal, 'Rita Matos');
+        $this->unenrolled($this->personal, 'Rita Matos');
+        $before = $this->students();
+
+        $preview = $this->preview([['Rita Matos']]);
+        $preview['rows'][0]['new_student'] = true;
+        $this->actAs($this->teacher, $this->personal)
+            ->post("/classes/{$this->class->ulid}/roster-imports/{$preview['token']}/confirm", ['rows' => $preview['rows']])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($before + 1, $this->students());
+    }
+
+    #[Test]
+    public function an_excluded_row_with_two_matches_does_not_block_the_import(): void
+    {
+        $this->unenrolled($this->personal, 'Rita Matos');
+        $this->unenrolled($this->personal, 'Rita Matos');
+
+        $preview = $this->preview([['Rita Matos'], ['Hugo Totalmente Novo']]);
+        $preview['rows'][0]['include'] = false;
+        $this->actAs($this->teacher, $this->personal)
+            ->post("/classes/{$this->class->ulid}/roster-imports/{$preview['token']}/confirm", ['rows' => $preview['rows']])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(1, $this->inTenant($this->personal, fn () => Enrollment::query()->where('class_id', $this->class->id)->count()));
+    }
+
+    #[Test]
+    public function the_server_recounts_the_matches_so_a_forged_row_cannot_skip_the_choice(): void
+    {
+        $this->unenrolled($this->personal, 'Rita Matos');
+        $this->unenrolled($this->personal, 'Rita Matos');
+        $preview = $this->preview([['Rita Matos']]);
+
+        // Um cliente que diga «não há candidatos» não muda o que o servidor encontra.
+        $forged = $preview['rows'];
+        $forged[0]['possible_students'] = [];
+        $this->actAs($this->teacher, $this->personal)
+            ->post("/classes/{$this->class->ulid}/roster-imports/{$preview['token']}/confirm", ['rows' => $forged])
+            ->assertSessionHasErrors('rows.0.student_ulid');
+    }
+
+    #[Test]
+    public function one_matching_student_keeps_the_current_behaviour(): void
+    {
+        $this->unenrolled($this->personal, 'Rita Matos');
+        $before = $this->students();
+
+        $preview = $this->preview([['Rita Matos']]);
+        $this->assertNotNull($preview['rows'][0]['student_ulid']);
+        $this->actAs($this->teacher, $this->personal)
+            ->post("/classes/{$this->class->ulid}/roster-imports/{$preview['token']}/confirm", ['rows' => $preview['rows']])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($before, $this->students());
+    }
 }

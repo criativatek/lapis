@@ -3153,6 +3153,37 @@ confirma. A prevenção ao criar é de outro ramo; isto trata o que já existe.
   `BuildAccompanimentsPlan`, `BuildPedagogicalProfilesPlan`, `BuildStudentNotebookEntriesPlan`,
   `SupportStudentResolver`). **O formato da exportação não mudou** (versão 51): a cópia nova nunca leva o absorvido.
   Uma ligação antiga com o ulid absorvido responde 404.
+- **Importação da lista de turma com várias correspondências**: a linha que criaria um aluno novo e encontra 0 fichas
+  cria; com 1 candidato mantém-se a pré-seleção (alterável); com **2 ou mais** não se cria uma ficha por omissão. A
+  pré-visualização obriga a escolher, por linha, uma das fichas existentes ou «É um aluno diferente (criar novo)»
+  (`new_student`, uma resposta explícita: os homónimos continuam possíveis). O servidor recalcula os candidatos no
+  âmbito de quem importa (`PossibleStudents::candidates`) e recusa confirmar enquanto houver uma linha incluída com 2+
+  candidatos sem escolha (erro em `rows.N.student_ulid`, sem nomes). Uma linha excluída ou que atualiza uma inscrição
+  da turma não pergunta.
+- **Registos repetidos sem turma nem dados** (`FindRedundantEmptyStudents`, `MergeRedundantEmptyStudents`,
+  `POST /alunos-duplicados/regularizar`): uma secção própria, antes da lista de pares, para as fichas que cumprem
+  **todas** estas condições, verificadas no servidor: (a) nenhuma inscrição, de qualquer estado; (b) nenhum dado em
+  nenhuma tabela com chave para o aluno — as tabelas vêm do inventário `StudentReferences` (`MOVED` menos as
+  inscrições, mais o perfil pedagógico e `student_merges.kept_student_id`) e um teste falha se aparecer uma tabela
+  especial que o critério não trate; (c) nenhum atributo de identidade que a ficha gémea não tenha (n.º de processo e
+  data de nascimento só se forem iguais aos da gémea; fotografia nunca); (d) **exatamente uma** ficha gémea, com o mesmo
+  nome normalizado (`StudentLikeness::nameKey`), na mesma organização e com inscrição; (e) nenhuma marca «São alunos
+  diferentes». Quem não cumpre vai para a revisão por pares. A lista mostra, para cada ficha, a que se apaga por união
+  e a que fica (nome, turmas) com «nada a transferir»; vêm marcadas por omissão e «Unir os selecionados (N)» pede uma
+  confirmação num diálogo que diz que não se desfaz no ecrã. O servidor, com a organização e os dois registos
+  bloqueados, volta a verificar (a)–(e) para **cada** ficha, salta e conta a que deixou de cumprir, e usa a
+  `MergeStudents` uma a uma (um registo `student_merges` e uma auditoria `student.merged` por união), com a gémea a
+  ficar com tudo. Máximo de 200 por pedido; mesma política de união (404 a quem não pode, recusa durante suporte);
+  nunca automático nem entre organizações. Devolve quantas uniu e quantas saltou.
+- **Revisão de um par com dados nos dois**: mantém-se a revisão por pares; mostra, além das contagens de cada registo,
+  «O que passa para o registo que se mantém» por tipo de dado (`plan.moved`) e o que não passa porque ficaria repetido.
+- **Importação atómica**: a confirmação de uma importação de lista de turma corre numa só transação, com a
+  organização bloqueada: ou entram todas as linhas, ou nenhuma (nem alunos, nem inscrições, nem a auditoria
+  `roster_import.confirmed`, nem fotografias novas). Uma falha devolve uma mensagem sem nomes e mantém a pasta
+  temporária para se confirmar outra vez. Assim, uma importação nunca fica a meio — o que levava a reimportar a
+  mesma lista e a criar fichas repetidas.
+- **Auditoria da regularização em lote**: cada união deixa o seu `student.merged`; o lote deixa ainda um
+  `student.merge_batch` com as contagens pedidas, unidas e saltadas, sem nomes, na mesma transação.
 - **Por reverter**: não há reversão no ecrã; o manifesto e os valores descartados existem para o suporte.
 
 

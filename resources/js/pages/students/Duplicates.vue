@@ -5,6 +5,14 @@ import { computed, ref } from 'vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 
 /**
@@ -28,9 +36,17 @@ export type DuplicatePair = {
     keep: string;
 };
 
+/** Uma ficha sem turma nem dados e a gémea com turma onde se une (só identificação e turmas). */
+export type RedundantItem = {
+    absorbed: StudentCard;
+    kept: StudentCard;
+};
+
 export type Props = {
     q: string;
     results: StudentCard[];
+    /** Diferida: fichas repetidas sem turma nem dados, que se regularizam de uma vez. */
+    redundant?: { items: RedundantItem[]; truncated: boolean; limit: number };
     /** Diferida: chega depois de a página abrir. */
     duplicates?: { pairs: DuplicatePair[]; truncated: boolean };
 };
@@ -85,6 +101,46 @@ const groups = computed(() => {
 
     return result;
 });
+
+// Marcadas por omissão: o servidor volta a verificar cada uma ao unir. Só as que o professor
+// deixar marcadas seguem; a lista de ulids é a única coisa que viaja.
+const unchecked = ref<Set<string>>(new Set());
+const redundantItems = computed(() => props.redundant?.items ?? []);
+const selected = computed(() =>
+    redundantItems.value
+        .map((item) => item.absorbed.ulid)
+        .filter((ulid) => !unchecked.value.has(ulid)),
+);
+const confirmingRegularize = ref(false);
+const regularizing = ref(false);
+
+function toggleRedundant(ulid: string): void {
+    const next = new Set(unchecked.value);
+
+    if (next.has(ulid)) {
+        next.delete(ulid);
+    } else {
+        next.add(ulid);
+    }
+
+    unchecked.value = next;
+}
+
+function regularize(): void {
+    regularizing.value = true;
+
+    router.post(
+        '/alunos-duplicados/regularizar',
+        { students: selected.value, confirmed: true },
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                regularizing.value = false;
+                confirmingRegularize.value = false;
+            },
+        },
+    );
+}
 
 function keeperOf(pair: DuplicatePair): StudentCard {
     return pair.keep === pair.a.ulid ? pair.a : pair.b;
@@ -160,6 +216,103 @@ function reviewChosen(): void {
             title="Possíveis alunos duplicados"
             description="Compare apenas os pares sugeridos; nomes parecidos não provam que seja a mesma pessoa. Estar sem turma também não é sinal de duplicação. Nada se une sem a sua confirmação."
         />
+
+        <section
+            v-if="redundantItems.length > 0"
+            class="space-y-3 rounded-xl border border-border p-4"
+            aria-labelledby="duplicates-redundant"
+            data-testid="redundant-section"
+        >
+            <h3 id="duplicates-redundant" class="text-base font-medium">
+                Registos repetidos sem turma nem dados
+            </h3>
+            <p class="text-sm text-muted-foreground">
+                Fichas sem nenhuma inscrição e sem nenhum dado, com o mesmo
+                nome de uma única ficha que tem turma. Cada uma é unida nessa
+                ficha: não há nada a transferir, e a ficha com turma fica
+                exatamente como está. Desmarque as que não quer unir.
+            </p>
+            <ul class="space-y-2" data-testid="redundant-list">
+                <li
+                    v-for="item in redundantItems"
+                    :key="item.absorbed.ulid"
+                    data-testid="redundant-item"
+                >
+                    <label
+                        class="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border px-3 py-2 text-sm"
+                    >
+                        <input
+                            type="checkbox"
+                            class="mt-0.5 size-5 shrink-0"
+                            :checked="!unchecked.has(item.absorbed.ulid)"
+                            :data-testid="`redundant-check-${item.absorbed.ulid}`"
+                            @change="toggleRedundant(item.absorbed.ulid)"
+                        />
+                        <span class="min-w-0 space-y-0.5">
+                            <span class="block font-medium">{{
+                                label(item.kept)
+                            }}</span>
+                            <span class="block text-xs text-muted-foreground">
+                                Apaga-se por união o código
+                                {{ item.absorbed.pseudonym }}; fica o código
+                                {{ item.kept.pseudonym }}
+                                ({{ item.kept.classes.join(' · ') }}). Nada a
+                                transferir.
+                            </span>
+                        </span>
+                    </label>
+                </li>
+            </ul>
+            <p
+                v-if="redundant?.truncated"
+                class="text-xs text-muted-foreground"
+                data-testid="redundant-truncated"
+            >
+                A lista mostra no máximo {{ redundant.limit }} registos. Depois
+                de unir estes, volte a abrir a página.
+            </p>
+            <Button
+                class="min-h-11"
+                :disabled="selected.length === 0 || regularizing"
+                data-testid="redundant-merge"
+                @click="confirmingRegularize = true"
+                >Unir os selecionados ({{ selected.length }})</Button
+            >
+
+            <Dialog v-model:open="confirmingRegularize">
+                <DialogContent class="max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle>
+                            Unir {{ selected.length }} registos repetidos?
+                        </DialogTitle>
+                        <DialogDescription>
+                            Cada ficha selecionada é unida na ficha com turma
+                            que tem o mesmo nome, e o registo repetido deixa de
+                            existir. Não há dados a transferir. Se alguma deixar
+                            de cumprir as condições entretanto, é saltada. Isto
+                            não se desfaz neste ecrã: só o suporte o pode
+                            reverter.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <DialogFooter class="gap-2">
+                        <Button
+                            type="button"
+                            variant="secondary"
+                            data-testid="redundant-cancel"
+                            @click="confirmingRegularize = false"
+                            >Cancelar</Button
+                        >
+                        <Button
+                            type="button"
+                            data-testid="redundant-confirm"
+                            :disabled="regularizing"
+                            @click="regularize"
+                            >Unir os selecionados</Button
+                        >
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </section>
 
         <section class="space-y-3" aria-labelledby="duplicates-suggested">
             <h3 id="duplicates-suggested" class="text-base font-medium">

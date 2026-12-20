@@ -58,6 +58,8 @@ final readonly class StudentMergePlan
             'blockers' => $this->blockers,
             'attention' => $this->attention,
             'notes' => $this->notes,
+            // O que passa do registo absorvido para o que fica, por tipo de dado (só contagens).
+            'moved' => $this->moved,
             'suggestedName' => $this->suggestedName,
             'signature' => $this->signature,
         ];
