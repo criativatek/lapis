@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Students\MergeRedundantEmptyStudents;
 use App\Actions\Students\MergeStudents;
 use App\Http\Controllers\Concerns\RefusesDuringImpersonation;
 use App\Models\Student;
 use App\Models\StudentDistinction;
 use App\Services\Students\FindPossibleDuplicateStudents;
+use App\Services\Students\FindRedundantEmptyStudents;
 use App\Services\Students\PlanStudentMerge;
 use App\Services\Students\StudentMergeRefused;
 use App\Support\Tenancy\CurrentOrganization;
@@ -40,6 +42,8 @@ class StudentMergeController extends Controller
         protected FindPossibleDuplicateStudents $finder,
         protected PlanStudentMerge $planner,
         protected MergeStudents $merger,
+        protected FindRedundantEmptyStudents $redundant,
+        protected MergeRedundantEmptyStudents $mergeRedundant,
     ) {}
 
     public function index(Request $request): Response
@@ -52,6 +56,18 @@ class StudentMergeController extends Controller
         return Inertia::render('students/Duplicates', [
             'q' => $term,
             'results' => $term === '' ? [] : $this->finder->search($organizationId, $term),
+            // Fichas sem turma nem dados, repetidas de uma com turma: regularizam-se de uma vez,
+            // com confirmação. Diferida, como a lista de pares.
+            'redundant' => Inertia::defer(function () use ($organizationId): array {
+                $found = $this->redundant->find($organizationId);
+
+                return [
+                    'items' => $this->redundant->present($organizationId, $found['items']),
+                    'truncated' => $found['truncated'],
+                    'limit' => FindRedundantEmptyStudents::MAX_ITEMS,
+                    'excluded' => $found['excluded'],
+                ];
+            }),
             // Diferida: percorre os nomes da organização, e a página abre sem esperar por isso.
             'duplicates' => Inertia::defer(function () use ($organizationId): array {
                 $found = $this->finder->find($organizationId);
@@ -107,6 +123,36 @@ class StudentMergeController extends Controller
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Os dois registos foram unidos num só aluno.']);
+
+        return redirect()->route('students.duplicates.index');
+    }
+
+    /**
+     * «Registos repetidos sem turma nem dados»: une cada ficha selecionada na sua gémea com turma.
+     * O servidor volta a verificar tudo, ficha a ficha, e diz quantas uniu e quantas saltou.
+     */
+    public function regularize(Request $request): RedirectResponse
+    {
+        $this->refuseDuringImpersonation($request);
+        Gate::authorize('merge', Student::class);
+
+        $validated = $request->validate([
+            'students' => ['required', 'array', 'min:1', 'max:'.FindRedundantEmptyStudents::MAX_ITEMS],
+            'students.*' => ['required', 'string', 'size:26'],
+            'confirmed' => ['accepted'],
+        ]);
+
+        $result = $this->mergeRedundant->execute($request->user(), (int) $this->currentOrganization->id(), $validated['students']);
+
+        $message = $result['merged'] === 1 ? 'Foi unido 1 registo repetido.' : "Foram unidos {$result['merged']} registos repetidos.";
+
+        if ($result['skipped'] > 0) {
+            $message .= $result['skipped'] === 1
+                ? ' 1 foi saltado porque já não cumpria as condições; reveja-o na lista.'
+                : " {$result['skipped']} foram saltados porque já não cumpriam as condições; reveja-os na lista.";
+        }
+
+        Inertia::flash('toast', ['type' => $result['merged'] > 0 ? 'success' : 'warning', 'message' => $message]);
 
         return redirect()->route('students.duplicates.index');
     }

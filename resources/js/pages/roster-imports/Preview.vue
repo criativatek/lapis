@@ -56,6 +56,8 @@ type PreviewRow = {
     possible_students: PossibleStudent[];
     /** O aluno que já existe e esta linha usa (ULID), ou null para criar um novo. */
     student_ulid: string | null;
+    /** «É um aluno diferente (criar novo)», dito pelo professor — obrigatório com 2+ candidatos. */
+    new_student?: boolean;
     /** The name on record today, so a correction can be shown as a change. */
     current_name: string | null;
     name_changes: boolean;
@@ -244,6 +246,8 @@ function assignPhoto(rowIndex: number, photo: PhotoOption | null): void {
 function resolveAmbiguity(rowIndex: number, choice: string): void {
     const row = form.rows[rowIndex];
     row.ambiguous_choice = choice;
+    // «É um aluno novo» é uma resposta explícita: o servidor não a trata como uma omissão.
+    row.new_student = choice === 'new';
 
     if (choice === '') {
         row.enrollment_id = null;
@@ -272,16 +276,52 @@ function hasNameChange(row: FormRow): boolean {
 }
 
 function isNewStudent(row: FormRow): boolean {
-    return row.enrollment_id === null && !row.ambiguous && !row.student_ulid;
+    return (
+        row.enrollment_id === null &&
+        !row.ambiguous &&
+        !row.student_ulid &&
+        !isUnresolved(row)
+    );
 }
 
 /**
  * Usar o aluno que já existe (ou «criar novo», com ''). Só o professor decide: o servidor só
  * deixa escolhido o que é o mesmo nome completo ou n.º de processo e é o único candidato.
  */
-function chooseExisting(rowIndex: number, ulid: string): void {
-    form.rows[rowIndex].student_ulid = ulid === '' ? null : ulid;
+const NEW_STUDENT = 'new';
+
+function chooseExisting(rowIndex: number, value: string): void {
+    const row = form.rows[rowIndex];
+
+    row.new_student = value === NEW_STUDENT;
+    row.student_ulid = value === '' || value === NEW_STUDENT ? null : value;
 }
+
+/** Duas ou mais fichas parecidas: não se cria uma nova por omissão, escolhe-se. */
+function needsChoice(row: FormRow): boolean {
+    return (
+        row.enrollment_id === null &&
+        !row.ambiguous &&
+        row.possible_students.length >= 2
+    );
+}
+
+function isUnresolved(row: FormRow): boolean {
+    return (
+        row.include &&
+        needsChoice(row) &&
+        !row.student_ulid &&
+        !row.new_student
+    );
+}
+
+function selectValue(row: FormRow): string {
+    return row.student_ulid ?? (row.new_student ? NEW_STUDENT : '');
+}
+
+const unresolvedCount = computed(
+    () => form.rows.filter(isUnresolved).length,
+);
 
 function existingStudentLabel(student: PossibleStudent): string {
     const where = describeOrigins(student);
@@ -313,9 +353,10 @@ const summary = computed(() => {
         photosReplaced: included.filter(
             (row) => row.photo_index !== null && row.has_photo_today,
         ).length,
-        ambiguous: form.rows.filter(
-            (row) => row.ambiguous && row.ambiguous_choice === '',
-        ).length,
+        ambiguous:
+            form.rows.filter(
+                (row) => row.ambiguous && row.ambiguous_choice === '',
+            ).length + unresolvedCount.value,
         duplicates: form.rows.filter(
             (row) => row.duplicate_in_file || row.duplicate_target,
         ).length,
@@ -655,7 +696,7 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                     >
                                     <select
                                         class="min-h-11 w-full rounded-md border border-border bg-background px-2 text-xs"
-                                        :value="row.student_ulid ?? ''"
+                                        :value="selectValue(row)"
                                         aria-label="Usar um aluno que já existe ou criar um novo"
                                         @change="
                                             chooseExisting(
@@ -665,8 +706,12 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                             )
                                         "
                                     >
-                                        <option value="">
+                                        <option v-if="!needsChoice(row)" value="">
                                             É outro aluno: criar novo
+                                        </option>
+                                        <option v-else value="" disabled>
+                                            Escolhe uma ficha existente ou
+                                            «aluno diferente»…
                                         </option>
                                         <option
                                             v-for="candidate in row.possible_students"
@@ -680,9 +725,21 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
                                                     : ''
                                             }}
                                         </option>
+                                        <option v-if="needsChoice(row)" value="new">
+                                            É um aluno diferente (criar novo)
+                                        </option>
                                     </select>
                                     <p
-                                        v-if="!row.student_ulid"
+                                        v-if="isUnresolved(row)"
+                                        class="text-xs text-amber-800 dark:text-amber-300"
+                                        data-test="choice-required"
+                                    >
+                                        Há mais do que uma ficha parecida.
+                                        Escolhe uma das existentes ou indica que
+                                        é um aluno diferente.
+                                    </p>
+                                    <p
+                                        v-else-if="!row.student_ulid"
                                         class="text-xs text-amber-800 dark:text-amber-300"
                                     >
                                         Vai criar um aluno novo. Confirme que é
@@ -828,10 +885,18 @@ const limitError = computed(() => (form.errors as Record<string, string>).limit)
             </p>
 
             <div class="space-y-2">
+                <p
+                    v-if="unresolvedCount > 0"
+                    class="text-sm text-amber-800 dark:text-amber-300"
+                    data-test="unresolved-choices"
+                >
+                    Há {{ unresolvedCount }} linha(s) com mais do que uma ficha
+                    parecida por decidir.
+                </p>
                 <div class="flex flex-wrap items-center gap-3">
                     <Button
                         type="button"
-                        :disabled="form.processing || !!photosFile"
+                        :disabled="form.processing || !!photosFile || unresolvedCount > 0"
                         @click="submit"
                         >{{
                             isPhotoCorrection

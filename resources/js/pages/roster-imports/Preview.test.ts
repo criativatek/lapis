@@ -261,3 +261,111 @@ describe('roster-imports/Preview — aluno parecido que já existe', () => {
         expect(wrapper.find('[data-test="possible-students"]').exists()).toBe(false);
     });
 });
+
+/**
+ * DUAS OU MAIS FICHAS PARECIDAS: não se cria uma nova por omissão. Escolhe-se uma das existentes
+ * ou diz-se, explicitamente, que é um aluno diferente; sem isso, não se confirma.
+ */
+describe('roster-imports/Preview — várias fichas parecidas', () => {
+    const base = {
+        pseudonym: 'ALU-AB12',
+        process_number: null,
+        origins: [],
+        accompanied: false,
+        already_in_class: false,
+        likeness: 'same' as const,
+    };
+    const first = { ...base, ulid: '01ARZ3NDEKTSV4RRFFQ69G5FA1', name: 'Rita Matos' };
+    const second = { ...base, ulid: '01ARZ3NDEKTSV4RRFFQ69G5FA2', name: 'Rita Matos', pseudonym: 'ALU-CD34' };
+
+    function row(overrides: Record<string, unknown> = {}) {
+        return {
+            name: 'Rita Matos',
+            class_number: 1,
+            birth_date: null,
+            situation_code: 'M',
+            situation_recognized: true,
+            situation_label: 'Matriculado',
+            current_state: null,
+            state_changes: false,
+            process_number: null,
+            note: null,
+            photo_index: null,
+            photo_extension: null,
+            duplicate_in_file: false,
+            duplicate_target: false,
+            already_enrolled: false,
+            enrollment_id: null,
+            matched_by: null,
+            ambiguous: false,
+            candidates: [],
+            possible_students: [first, second],
+            student_ulid: null,
+            new_student: false,
+            current_name: null,
+            name_changes: false,
+            has_photo_today: false,
+            action: 'enrol',
+            include: true,
+            ...overrides,
+        };
+    }
+
+    function mountRows(rows: unknown[]) {
+        const wrapper = mount(Preview, {
+            props: { schoolClassUlid: 'class-1', token: 'token-1', rows: rows as never, photos: [] },
+        });
+        wrappers.push(wrapper);
+
+        return wrapper;
+    }
+
+    function confirmButton(wrapper: VueWrapper) {
+        return wrapper.findAll('button').find((button) => button.text().includes('Confirmar importação'))!;
+    }
+
+    it('offers no «criar novo» by default, asks for a choice and blocks the confirmation', () => {
+        const wrapper = mountRows([row()]);
+
+        expect(wrapper.find('[data-test="choice-required"]').exists()).toBe(true);
+        expect(wrapper.text()).toContain('Escolhe uma ficha existente');
+        expect(wrapper.text()).toContain('É um aluno diferente (criar novo)');
+        expect(wrapper.text()).not.toContain('Vai criar um aluno novo');
+        expect((wrapper.find('select').element as HTMLSelectElement).value).toBe('');
+        expect(confirmButton(wrapper).attributes('disabled')).toBeDefined();
+        expect(wrapper.find('[data-test="unresolved-choices"]').exists()).toBe(true);
+    });
+
+    it('lets the teacher choose an existing record, which unblocks the confirmation', async () => {
+        const wrapper = mountRows([row()]);
+
+        await wrapper.find('select').setValue(second.ulid);
+
+        const rows = confirmForm().rows as { student_ulid: string | null; new_student: boolean }[];
+        expect(rows[0].student_ulid).toBe(second.ulid);
+        expect(rows[0].new_student).toBe(false);
+        expect(wrapper.find('[data-test="choice-required"]').exists()).toBe(false);
+        expect(confirmButton(wrapper).attributes('disabled')).toBeUndefined();
+    });
+
+    it('treats «É um aluno diferente» as an explicit answer that goes to the server', async () => {
+        const wrapper = mountRows([row()]);
+
+        await wrapper.find('select').setValue('new');
+
+        const rows = confirmForm().rows as { student_ulid: string | null; new_student: boolean }[];
+        expect(rows[0].student_ulid).toBeNull();
+        expect(rows[0].new_student).toBe(true);
+        expect(confirmButton(wrapper).attributes('disabled')).toBeUndefined();
+    });
+
+    it('does not block on an excluded row, nor on a single candidate', () => {
+        const excluded = mountRows([row({ include: false })]);
+        expect(confirmButton(excluded).attributes('disabled')).toBeUndefined();
+
+        const single = mountRows([row({ possible_students: [first] })]);
+        expect(single.find('[data-test="choice-required"]').exists()).toBe(false);
+        expect(confirmButton(single).attributes('disabled')).toBeUndefined();
+        expect(single.text()).toContain('É outro aluno: criar novo');
+    });
+});

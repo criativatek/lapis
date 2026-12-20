@@ -158,6 +158,10 @@ class RosterImportPreviewBuilder
                 'possible_students' => $possibleStudents,
                 // O aluno existente que esta linha usa (o ULID), ou null para criar um novo.
                 'student_ulid' => $preselected,
+                // «É um aluno diferente (criar novo)»: só o professor o diz. Com duas ou mais
+                // fichas candidatas é obrigatório escolher uma ou dizê-lo — o servidor recusa
+                // confirmar sem isso (RosterImportController::assertManyMatchesResolved).
+                'new_student' => false,
                 // «Nome atual → Nome novo» (§5): a corrected spelling updates
                 // the student it already belongs to; it never adds a second one.
                 'current_name' => $match->currentName,

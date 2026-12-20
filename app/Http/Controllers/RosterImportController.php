@@ -9,6 +9,7 @@ use App\Domain\Import\PhotoMatch;
 use App\Domain\Import\RosterRow;
 use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
+use App\Models\Organization;
 use App\Models\SchoolClass;
 use App\Models\Student;
 use App\Models\StudentIdentity;
@@ -34,6 +35,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -123,6 +125,9 @@ class RosterImportController extends Controller
             // O aluno que já existe e esta linha usa em vez de criar um novo. Revalidado no
             // servidor (PossibleStudents::find) — o ULID que o ecrã devolve não autoriza nada.
             'rows.*.student_ulid' => ['nullable', 'string', 'size:26'],
+            // «É um aluno diferente (criar novo)», dito pelo professor. Só conta quando a linha
+            // tem duas ou mais fichas candidatas: aí criar um aluno novo exige este «sim» explícito.
+            'rows.*.new_student' => ['nullable', 'boolean'],
         ];
     }
 
@@ -367,6 +372,7 @@ class RosterImportController extends Controller
         // escrever fosse o que fosse, para um pedido recusado deixar a pasta temporária (e as
         // fotografias) como estava.
         $chosen = $this->chosenStudents($this->user($request), $class, $data['rows']);
+        $this->assertManyMatchesResolved($this->user($request), $class, $data['rows']);
 
         // The temp token folder is ALWAYS cleaned up on the way out of this
         // block — whether a row throws partway through the loop, or it
@@ -376,223 +382,257 @@ class RosterImportController extends Controller
         // inscritos, M ignorados" partial-completion design elsewhere in this
         // flow. Only the temp-folder cleanup is unconditional; the exception
         // itself still propagates so the teacher sees the failure.
+        $created = 0;
+        $updated = 0;
+        $reused = 0;
+        $photosWritten = 0;
+        // Para a métrica de utilização: linhas existentes em que algo mudou
+        // de facto, e linhas que vieram iguais (docs/usage-insights.md).
+        $rowsChanged = 0;
+        $rowsUnchanged = 0;
+        // Os ficheiros não entram na transação: os novos apagam-se se ela reverter, e os que
+        // ficam sem dono (uma fotografia substituída) só se apagam depois de ela confirmar.
+        $writtenPhotos = [];
+        $obsoletePhotos = [];
+        $succeeded = false;
+
         try {
-            $created = 0;
-            $updated = 0;
-            $reused = 0;
-            $photosWritten = 0;
-            // Para a métrica de utilização: linhas existentes em que algo mudou
-            // de facto, e linhas que vieram iguais (docs/usage-insights.md).
-            $rowsChanged = 0;
-            $rowsUnchanged = 0;
+            try {
+                DB::transaction(function () use ($request, $class, $token, $usage, $data, $chosen, &$created, &$updated, &$reused, &$photosWritten, &$rowsChanged, &$rowsUnchanged, &$writtenPhotos, &$obsoletePhotos): void {
+                    // A organização bloqueada à cabeça serializa importações simultâneas e é o mesmo
+                    // bloqueio que a criação de inscrições usa para o limite de alunos ativos.
+                    Organization::query()->whereKey($this->currentOrganization->id())->lockForUpdate()->firstOrFail();
 
-            // CADA INSCRIÇÃO É ESCRITA UMA VEZ SÓ POR PEDIDO.
-            //
-            // A pré-visualização já marca duas linhas com o mesmo destino como
-            // duplicadas e deixa-as de fora, mas isso é apresentação: as
-            // linhas chegam do cliente, e nada impede que duas tragam o mesmo
-            // `enrollment_id` — um separador antigo, uma ambiguidade resolvida
-            // duas vezes para o mesmo aluno, um pedido feito à mão. Sem esta
-            // guarda a segunda linha escreveria por cima da primeira em
-            // silêncio: um nome perdido e uma foto no aluno errado, com um
-            // «2 aluno(s) atualizado(s)» a dizer que correu bem. Quem recusa é
-            // o servidor, como em todo o resto desta aplicação.
-            $alreadyWritten = [];
-
-            foreach ($data['rows'] as $rowIndex => $row) {
-                if (! $row['include']) {
-                    continue;
-                }
-
-                $name = trim((string) ($row['name'] ?? ''));
-
-                // An enrolment id from the client is re-resolved THROUGH this
-                // class, never trusted: a forged id belonging to another class
-                // finds nothing and the row is enrolled as new instead.
-                $existing = isset($row['enrollment_id'])
-                    ? $class->enrollments()->whereKey((int) $row['enrollment_id'])->first()
-                    : null;
-
-                if ($existing !== null) {
-                    if (isset($alreadyWritten[$existing->getKey()])) {
-                        continue;
-                    }
-
-                    $alreadyWritten[$existing->getKey()] = true;
-                }
-
-                // Nobody on the roll and nothing to call them. This is the
-                // photo-correction flow's row for a student who never got an
-                // identity, ticked without a name being typed in — there is
-                // no student here to create, and inventing a placeholder name
-                // to satisfy the loop would put it in somebody's record.
-                if ($existing === null && $name === '') {
-                    continue;
-                }
-
-                // READ, not yet written. The bytes go to permanent storage by
-                // two different routes depending on the branch below, and the
-                // old code's shortcut — write first, delete again if the row
-                // turned out to be an update — is exactly how a re-import
-                // ended up unable to correct a photo at all.
-                $photoBytes = null;
-                $photoExtension = null;
-                $photoIndex = $row['photo_index'] ?? null;
-                $requestedExtension = $row['photo_extension'] ?? null;
-
-                if ($photoIndex !== null && $requestedExtension !== null) {
-                    // A permissão sobre a turma não chega para LER a pasta do
-                    // token: ele nomeia um sítio no disco, não diz de quem é.
-                    // Sem esta ligação, um token de outro professor trazia as
-                    // fotografias dos alunos dele para esta turma. A guarda
-                    // vive aqui, e não no topo do método, porque confirmar SEM
-                    // fotografias nunca toca na pasta — e nesse caso o token
-                    // não é mais do que um número por usar.
-                    abort_unless($this->tempStorage->belongsToClass($token, $class->id), 404);
-
-                    $photoBytes = $this->tempStorage->readPhoto(
-                        $this->tempStorage->path($token)."/{$photoIndex}.{$requestedExtension}"
-                    );
-                    $photoExtension = $requestedExtension;
-                }
-
-                if ($existing !== null) {
-                    // ALREADY ON THE ROLL. Nothing is created and nothing is
-                    // erased: fillFromRoster() fills in what the file knows and
-                    // the record does not, and the Student row — with it the
-                    // pseudonym_code every result, record, intervention and
-                    // piece of evidence hangs off — is never touched (§7).
+                    // CADA INSCRIÇÃO É ESCRITA UMA VEZ SÓ POR PEDIDO.
                     //
-                    // THE ROLL IS A SNAPSHOT OF THE CLASS AS IT STANDS, so
-                    // a re-import is where «X → MT» actually gets recorded:
-                    // filling in a name and skipping the state would leave
-                    // a student on a roll the school says they left.
-                    $stateBefore = $this->rosterRowSnapshot($usage, $existing);
+                    // A pré-visualização já marca duas linhas com o mesmo destino como
+                    // duplicadas e deixa-as de fora, mas isso é apresentação: as
+                    // linhas chegam do cliente, e nada impede que duas tragam o mesmo
+                    // `enrollment_id` — um separador antigo, uma ambiguidade resolvida
+                    // duas vezes para o mesmo aluno, um pedido feito à mão. Sem esta
+                    // guarda a segunda linha escreveria por cima da primeira em
+                    // silêncio: um nome perdido e uma foto no aluno errado, com um
+                    // «2 aluno(s) atualizado(s)» a dizer que correu bem. Quem recusa é
+                    // o servidor, como em todo o resto desta aplicação.
+                    $alreadyWritten = [];
 
-                    $this->enrollmentService->fillFromRoster($existing, array_filter([
-                        'name' => $name,
-                        'class_number' => $row['class_number'] ?? null,
-                        'birth_date' => $row['birth_date'] ?? null,
-                        'import_note' => $row['note'] ?? null,
-                        'school_number' => $row['process_number'] ?? null,
-                        'situation' => $this->situationFor($row['situation_code'] ?? null),
-                    ], fn ($value): bool => $value !== null && $value !== ''));
+                    foreach ($data['rows'] as $rowIndex => $row) {
+                        if (! $row['include']) {
+                            continue;
+                        }
 
-                    // THE PHOTO IS WRITTEN HERE, and this is the fix.
-                    //
-                    // This branch used to move the staged photo into permanent
-                    // storage and then delete it again, saying in as many words
-                    // that an update "is simply not what this path writes". The
-                    // consequence was a dead end with no way out: once a class
-                    // existed, no re-import could ever correct its photos, and
-                    // the only remaining move was to delete the students —
-                    // their results with them — and start the year again.
-                    //
-                    // storeBytes() is the same single writer the manual,
-                    // one-student path uses: it points the identity at the new
-                    // file and only then removes the one it pointed at before,
-                    // so replacing a wrong photo leaves nothing orphaned. The
-                    // enrolment, the results and the history are not its
-                    // business and it does not touch them (§4, §7).
-                    if ($photoBytes !== null && $photoExtension !== null) {
-                        $identity = $existing->student?->identity;
+                        $name = trim((string) ($row['name'] ?? ''));
 
-                        if ($identity !== null) {
-                            $this->photoService->storeBytes($identity, $photoBytes, $photoExtension);
+                        // An enrolment id from the client is re-resolved THROUGH this
+                        // class, never trusted: a forged id belonging to another class
+                        // finds nothing and the row is enrolled as new instead.
+                        $existing = isset($row['enrollment_id'])
+                            ? $class->enrollments()->whereKey((int) $row['enrollment_id'])->first()
+                            : null;
+
+                        if ($existing !== null) {
+                            if (isset($alreadyWritten[$existing->getKey()])) {
+                                continue;
+                            }
+
+                            $alreadyWritten[$existing->getKey()] = true;
+                        }
+
+                        // Nobody on the roll and nothing to call them. This is the
+                        // photo-correction flow's row for a student who never got an
+                        // identity, ticked without a name being typed in — there is
+                        // no student here to create, and inventing a placeholder name
+                        // to satisfy the loop would put it in somebody's record.
+                        if ($existing === null && $name === '') {
+                            continue;
+                        }
+
+                        // READ, not yet written. The bytes go to permanent storage by
+                        // two different routes depending on the branch below, and the
+                        // old code's shortcut — write first, delete again if the row
+                        // turned out to be an update — is exactly how a re-import
+                        // ended up unable to correct a photo at all.
+                        $photoBytes = null;
+                        $photoExtension = null;
+                        $photoIndex = $row['photo_index'] ?? null;
+                        $requestedExtension = $row['photo_extension'] ?? null;
+
+                        if ($photoIndex !== null && $requestedExtension !== null) {
+                            // A permissão sobre a turma não chega para LER a pasta do
+                            // token: ele nomeia um sítio no disco, não diz de quem é.
+                            // Sem esta ligação, um token de outro professor trazia as
+                            // fotografias dos alunos dele para esta turma. A guarda
+                            // vive aqui, e não no topo do método, porque confirmar SEM
+                            // fotografias nunca toca na pasta — e nesse caso o token
+                            // não é mais do que um número por usar.
+                            abort_unless($this->tempStorage->belongsToClass($token, $class->id), 404);
+
+                            $photoBytes = $this->tempStorage->readPhoto(
+                                $this->tempStorage->path($token)."/{$photoIndex}.{$requestedExtension}"
+                            );
+                            $photoExtension = $requestedExtension;
+                        }
+
+                        if ($existing !== null) {
+                            // ALREADY ON THE ROLL. Nothing is created and nothing is
+                            // erased: fillFromRoster() fills in what the file knows and
+                            // the record does not, and the Student row — with it the
+                            // pseudonym_code every result, record, intervention and
+                            // piece of evidence hangs off — is never touched (§7).
+                            //
+                            // THE ROLL IS A SNAPSHOT OF THE CLASS AS IT STANDS, so
+                            // a re-import is where «X → MT» actually gets recorded:
+                            // filling in a name and skipping the state would leave
+                            // a student on a roll the school says they left.
+                            $stateBefore = $this->rosterRowSnapshot($usage, $existing);
+
+                            $this->enrollmentService->fillFromRoster($existing, array_filter([
+                                'name' => $name,
+                                'class_number' => $row['class_number'] ?? null,
+                                'birth_date' => $row['birth_date'] ?? null,
+                                'import_note' => $row['note'] ?? null,
+                                'school_number' => $row['process_number'] ?? null,
+                                'situation' => $this->situationFor($row['situation_code'] ?? null),
+                            ], fn ($value): bool => $value !== null && $value !== ''));
+
+                            // THE PHOTO IS WRITTEN HERE, and this is the fix.
+                            //
+                            // This branch used to move the staged photo into permanent
+                            // storage and then delete it again, saying in as many words
+                            // that an update "is simply not what this path writes". The
+                            // consequence was a dead end with no way out: once a class
+                            // existed, no re-import could ever correct its photos, and
+                            // the only remaining move was to delete the students —
+                            // their results with them — and start the year again.
+                            //
+                            // storeBytes() is the same single writer the manual,
+                            // one-student path uses: it points the identity at the new
+                            // file and only then removes the one it pointed at before,
+                            // so replacing a wrong photo leaves nothing orphaned. The
+                            // enrolment, the results and the history are not its
+                            // business and it does not touch them (§4, §7).
+                            if ($photoBytes !== null && $photoExtension !== null) {
+                                $identity = $existing->student?->identity;
+
+                                if ($identity !== null) {
+                                    $this->replacePhoto($identity, $photoBytes, $photoExtension, $writtenPhotos, $obsoletePhotos);
+                                    $photosWritten++;
+                                }
+                            }
+
+                            // Depois da foto, porque a fotografia faz parte do estado
+                            // comparado (o caminho do ficheiro, nunca o seu conteúdo).
+                            $stateAfter = $this->rosterRowSnapshot($usage, $existing);
+
+                            if ($usage->changed($stateBefore, $stateAfter)) {
+                                $rowsChanged++;
+                            } elseif ($stateBefore !== UsageRecorder::UNAVAILABLE && $stateAfter !== UsageRecorder::UNAVAILABLE) {
+                                $rowsUnchanged++;
+                            }
+
+                            $updated++;
+
+                            continue;
+                        }
+
+                        // UM ALUNO QUE JÁ EXISTE, escolhido pelo professor: inscreve-se, não se cria
+                        // outro. A identidade e o pseudónimo ficam como estavam; a lista só completa.
+                        if (isset($chosen[$rowIndex])) {
+                            $enrollment = $this->enrolChosenStudent($class, $chosen[$rowIndex], $row, $name);
+
+                            if ($photoBytes !== null && $photoExtension !== null) {
+                                $identity = $enrollment->student?->identity;
+
+                                if ($identity !== null) {
+                                    $this->replacePhoto($identity, $photoBytes, $photoExtension, $writtenPhotos, $obsoletePhotos);
+                                    $photosWritten++;
+                                }
+                            }
+
+                            $rowsChanged++;
+                            $reused++;
+
+                            continue;
+                        }
+
+                        $photoPath = $photoBytes !== null && $photoExtension !== null
+                            ? $this->photoService->putBytes($photoBytes, $photoExtension)
+                            : null;
+
+                        if ($photoPath !== null) {
+                            $writtenPhotos[] = $photoPath;
+                        }
+
+                        try {
+                            // An unrecognised «SIT.» enrols the student plainly rather
+                            // than guessing at a state — the preview already told the
+                            // teacher the code was not understood (§10, §11).
+                            $situation = $this->situationFor($row['situation_code'] ?? null);
+
+                            $this->enrollmentService->enrollNew($class, [
+                                'name' => $name,
+                                'class_number' => $row['class_number'] ?? null,
+                                'birth_date' => $row['birth_date'] ?? null,
+                                'import_note' => $row['note'] ?? null,
+                                'school_number' => $row['process_number'] ?? null,
+                                'photo_path' => $photoPath,
+                                'status' => $situation['status'] ?? EnrollmentStatus::Active->value,
+                                'status_reason' => $situation['status_reason'] ?? null,
+                            ]);
+                        } catch (Throwable $exception) {
+                            // enrollNew() rolls its own transaction back, so nothing in
+                            // the database points at the photo we just wrote for this
+                            // row. Compensate for it here — the temp folder cleanup
+                            // below only covers the staging area, not permanent storage.
+                            if ($photoPath !== null) {
+                                Storage::disk(StudentPhotoService::DISK)->delete($photoPath);
+                            }
+
+                            throw $exception;
+                        }
+
+                        if ($photoPath !== null) {
                             $photosWritten++;
                         }
+
+                        $created++;
                     }
 
-                    // Depois da foto, porque a fotografia faz parte do estado
-                    // comparado (o caminho do ficheiro, nunca o seu conteúdo).
-                    $stateAfter = $this->rosterRowSnapshot($usage, $existing);
-
-                    if ($usage->changed($stateBefore, $stateAfter)) {
-                        $rowsChanged++;
-                    } elseif ($stateBefore !== UsageRecorder::UNAVAILABLE && $stateAfter !== UsageRecorder::UNAVAILABLE) {
-                        $rowsUnchanged++;
+                    if ($created > 0 || $updated > 0 || $reused > 0 || $photosWritten > 0) {
+                        $this->audit->record(
+                            'roster_import.confirmed',
+                            $class,
+                            $request->user(),
+                            "Lista de turma importada — {$class->label}.",
+                            [
+                                'class_id' => $class->id,
+                                'created' => $created,
+                                'updated' => $updated,
+                                'photos_written' => $photosWritten,
+                                // Alunos que já existiam e foram inscritos sem criar outro: só a contagem.
+                                ...($reused > 0 ? ['reused' => $reused] : []),
+                            ],
+                        );
                     }
 
-                    $updated++;
+                });
+                $succeeded = true;
+            } catch (ValidationException $refusal) {
+                $this->discardPhotos($writtenPhotos);
 
-                    continue;
-                }
+                throw $refusal;
+            } catch (Throwable $failure) {
+                // TUDO OU NADA: a transação já reverteu as inscrições, os alunos, as alterações e a
+                // auditoria; aqui só se apagam os ficheiros novos. O registo técnico leva a classe do
+                // erro e nunca a mensagem (pode citar valores), e o professor lê uma frase clara.
+                $this->discardPhotos($writtenPhotos);
+                Log::error('Importação da lista de turma revertida.', ['class_id' => $class->id, 'exception' => $failure::class]);
 
-                // UM ALUNO QUE JÁ EXISTE, escolhido pelo professor: inscreve-se, não se cria
-                // outro. A identidade e o pseudónimo ficam como estavam; a lista só completa.
-                if (isset($chosen[$rowIndex])) {
-                    $enrollment = $this->enrolChosenStudent($class, $chosen[$rowIndex], $row, $name);
-
-                    if ($photoBytes !== null && $photoExtension !== null) {
-                        $identity = $enrollment->student?->identity;
-
-                        if ($identity !== null) {
-                            $this->photoService->storeBytes($identity, $photoBytes, $photoExtension);
-                            $photosWritten++;
-                        }
-                    }
-
-                    $rowsChanged++;
-                    $reused++;
-
-                    continue;
-                }
-
-                $photoPath = $photoBytes !== null && $photoExtension !== null
-                    ? $this->photoService->putBytes($photoBytes, $photoExtension)
-                    : null;
-
-                try {
-                    // An unrecognised «SIT.» enrols the student plainly rather
-                    // than guessing at a state — the preview already told the
-                    // teacher the code was not understood (§10, §11).
-                    $situation = $this->situationFor($row['situation_code'] ?? null);
-
-                    $this->enrollmentService->enrollNew($class, [
-                        'name' => $name,
-                        'class_number' => $row['class_number'] ?? null,
-                        'birth_date' => $row['birth_date'] ?? null,
-                        'import_note' => $row['note'] ?? null,
-                        'school_number' => $row['process_number'] ?? null,
-                        'photo_path' => $photoPath,
-                        'status' => $situation['status'] ?? EnrollmentStatus::Active->value,
-                        'status_reason' => $situation['status_reason'] ?? null,
-                    ]);
-                } catch (Throwable $exception) {
-                    // enrollNew() rolls its own transaction back, so nothing in
-                    // the database points at the photo we just wrote for this
-                    // row. Compensate for it here — the temp folder cleanup
-                    // below only covers the staging area, not permanent storage.
-                    if ($photoPath !== null) {
-                        Storage::disk(StudentPhotoService::DISK)->delete($photoPath);
-                    }
-
-                    throw $exception;
-                }
-
-                if ($photoPath !== null) {
-                    $photosWritten++;
-                }
-
-                $created++;
+                throw ValidationException::withMessages(['rows' => 'A importação não foi concluída e nada foi gravado: nenhum aluno foi criado nem alterado. Tente de novo; se voltar a falhar, contacte o suporte.']);
             }
 
-            if ($created > 0 || $updated > 0 || $reused > 0 || $photosWritten > 0) {
-                $this->audit->record(
-                    'roster_import.confirmed',
-                    $class,
-                    $request->user(),
-                    "Lista de turma importada — {$class->label}.",
-                    [
-                        'class_id' => $class->id,
-                        'created' => $created,
-                        'updated' => $updated,
-                        'photos_written' => $photosWritten,
-                        // Alunos que já existiam e foram inscritos sem criar outro: só a contagem.
-                        ...($reused > 0 ? ['reused' => $reused] : []),
-                    ],
-                );
-            }
+            // Só depois de a transação confirmar: o que a importação deixou sem dono.
+            $this->discardPhotos($obsoletePhotos);
 
             // Uma ação com N elementos, nunca N ações: alunos criados, linhas
             // existentes em que algo mudou de facto e linhas que vieram
@@ -612,7 +652,43 @@ class RosterImportController extends Controller
 
             return to_route('classes.show', $class->ulid);
         } finally {
-            $this->tempStorage->delete($token);
+            // Depois de uma reversão a pasta fica, como numa recusa de validação: o professor
+            // pode confirmar outra vez sem voltar a carregar o ficheiro nem as fotografias.
+            if ($succeeded) {
+                $this->tempStorage->delete($token);
+            }
+        }
+    }
+
+    /**
+     * Troca a fotografia de uma identidade SEM apagar a anterior: o ficheiro novo escreve-se já
+     * (e apaga-se se a importação reverter) e o antigo só se apaga depois de a transação confirmar.
+     *
+     * @param  list<string>  $written
+     * @param  list<string>  $obsolete
+     */
+    protected function replacePhoto(StudentIdentity $identity, string $bytes, string $extension, array &$written, array &$obsolete): void
+    {
+        $path = $this->photoService->putBytes($bytes, $extension);
+        $written[] = $path;
+        $previous = $identity->photo_path;
+
+        $identity->update(['photo_path' => $path]);
+
+        if ($previous !== null && $previous !== $path) {
+            $obsolete[] = $previous;
+        }
+    }
+
+    /**
+     * @param  list<string>  $paths
+     */
+    protected function discardPhotos(array $paths): void
+    {
+        foreach ($paths as $path) {
+            if (! Storage::disk(StudentPhotoService::DISK)->delete($path)) {
+                Log::warning('Student photo file could not be deleted.', ['path' => $path]);
+            }
         }
     }
 
@@ -659,6 +735,42 @@ class RosterImportController extends Controller
         }
 
         return $chosen;
+    }
+
+    /**
+     * VÁRIAS CORRESPONDÊNCIAS EXIGEM UMA ESCOLHA. Uma linha que criaria um aluno novo e encontra
+     * duas ou mais fichas candidatas (mesmo âmbito da pré-visualização) não cria uma por omissão:
+     * ou usa uma das existentes (`student_ulid`) ou o professor diz que é um aluno diferente
+     * (`new_student`). Os candidatos voltam a calcular-se aqui, a partir do nome que vem agora, e
+     * não do que a pré-visualização mostrou: é o servidor que recusa, e a mensagem não leva nomes.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    protected function assertManyMatchesResolved(User $user, SchoolClass $class, array $rows): void
+    {
+        $errors = [];
+
+        foreach ($rows as $index => $row) {
+            $name = trim((string) ($row['name'] ?? ''));
+
+            if (! $row['include'] || $name === '' || isset($row['enrollment_id'])) {
+                continue;
+            }
+
+            if (trim((string) ($row['student_ulid'] ?? '')) !== '' || ! empty($row['new_student'])) {
+                continue;
+            }
+
+            $candidates = $this->possibleStudents->candidates($user, $name, $row['process_number'] ?? null, $row['birth_date'] ?? null, $class);
+
+            if (count($candidates) >= 2) {
+                $errors["rows.{$index}.student_ulid"] = 'Há mais do que uma ficha parecida: escolhe uma das existentes ou indica que é um aluno diferente.';
+            }
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
     }
 
     /**

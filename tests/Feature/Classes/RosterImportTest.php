@@ -3,6 +3,7 @@
 namespace Tests\Feature\Classes;
 
 use App\Models\AcademicYear;
+use App\Models\AuditEvent;
 use App\Models\Enrollment;
 use App\Models\EnrollmentStatus;
 use App\Models\SchoolClass;
@@ -687,28 +688,22 @@ class RosterImportTest extends TestCase
     }
 
     #[Test]
-    public function the_temp_folder_is_deleted_even_when_a_row_throws_partway_through_the_loop(): void
+    public function a_row_that_throws_partway_rolls_the_whole_import_back_and_says_so_clearly(): void
     {
         $class = $this->createClass();
         $storage = app(RosterImportTempStorage::class);
         $token = $storage->newToken($class->id);
+        $storage->storePhoto($token, 0, 'fake-photo-bytes', 'jpg');
 
-        // No real-world input can currently make enrollNew() throw here: every
-        // field the loop passes it is already constrained by confirm()'s own
-        // validation rules, and the enrollments/students unique constraints
-        // are re-checked (fresh student per row) or MySQL/MariaDB-only CHECK
-        // constraints the SQLite test database never enforces (see addCheck()
-        // in create_classes_and_students_tables). So this binds a fake service
-        // that behaves exactly like the real one except it deliberately throws
-        // for one row, to exercise the try/finally cleanup guarantee under a
-        // genuine thrown exception rather than merely reading the code.
+        // O serviço verdadeiro, mas que falha de propósito na linha «Explode»: nenhuma entrada
+        // real consegue fazer enrollNew() falhar aqui (as regras de validação já as barram).
         $this->app->bind(StudentEnrollmentService::class, function ($app) {
             return new class($app->make(CurrentOrganization::class), $app->make(Limits::class)) extends StudentEnrollmentService
             {
                 public function enrollNew(SchoolClass $class, array $data): Enrollment
                 {
                     if ($data['name'] === 'Explode') {
-                        throw new RuntimeException('Synthetic failure for the temp-folder-cleanup test.');
+                        throw new RuntimeException('Falha sintética com Maria Teste no texto.');
                     }
 
                     return parent::enrollNew($class, $data);
@@ -716,39 +711,52 @@ class RosterImportTest extends TestCase
             };
         });
 
-        $response = $this->actingAs($this->user)->post("/classes/{$class->ulid}/roster-imports/{$token}/confirm", [
-            'rows' => [
-                [
-                    'name' => 'Maria Teste',
-                    'class_number' => 1,
-                    'birth_date' => null,
-                    'situation_code' => 'X',
-                    'note' => null,
-                    'photo_index' => null,
-                    'photo_extension' => null,
-                    'include' => true,
-                ],
-                [
-                    'name' => 'Explode',
-                    'class_number' => 2,
-                    'birth_date' => null,
-                    'situation_code' => 'X',
-                    'note' => null,
-                    'photo_index' => null,
-                    'photo_extension' => null,
-                    'include' => true,
-                ],
-            ],
+        $row = fn (string $name, int $number, bool $photo = false): array => [
+            'name' => $name,
+            'class_number' => $number,
+            'birth_date' => null,
+            'situation_code' => 'X',
+            'note' => null,
+            'photo_index' => $photo ? 0 : null,
+            'photo_extension' => $photo ? 'jpg' : null,
+            'include' => true,
+        ];
+
+        $response = $this->actingAs($this->user)->from("/classes/{$class->ulid}")->post("/classes/{$class->ulid}/roster-imports/{$token}/confirm", [
+            'rows' => [$row('Maria Teste', 1, true), $row('Rui Costa', 2), $row('Explode', 3)],
         ]);
 
-        // The request itself fails (the exception propagates, it is not swallowed)...
-        $response->assertServerError();
+        // Uma mensagem clara, sem nomes e sem a mensagem técnica do erro.
+        $response->assertSessionHasErrors('rows');
+        $message = session('errors')->getBag('default')->first('rows');
+        $this->assertStringContainsString('nada foi gravado', $message);
+        $this->assertStringNotContainsString('Maria', json_encode(session('errors')->getBag('default')->toArray(), JSON_UNESCAPED_UNICODE));
 
-        // ...but the row processed before the throw stays enrolled: partial
-        // success is the accepted, deliberate behavior here, not a bug.
-        $this->assertSame(1, $class->enrollments()->count());
+        // TUDO OU NADA: nenhum aluno, inscrição, identidade, evento de auditoria nem ficheiro novo.
+        $this->assertSame(0, Enrollment::withoutGlobalScopes()->count());
+        $this->assertSame(0, Student::withoutGlobalScopes()->count());
+        $this->assertSame(0, StudentIdentity::withoutGlobalScopes()->count());
+        $this->assertSame(0, AuditEvent::withoutGlobalScopes()->where('event', 'roster_import.confirmed')->count());
+        $this->assertSame([], Storage::disk('local')->files('student-photos'));
 
-        // The whole point of this test: cleanup happened anyway.
-        Storage::disk('local')->assertDirectoryEmpty("roster-imports/{$token}");
+        // A pasta temporária fica, como numa recusa de validação: dá para confirmar outra vez.
+        $this->assertNotSame([], Storage::disk('local')->files("roster-imports/{$token}"));
+    }
+
+    #[Test]
+    public function a_valid_import_enters_every_row_and_records_its_audit_event(): void
+    {
+        $class = $this->createClass();
+        $row = fn (string $name, int $number): array => [
+            'name' => $name, 'class_number' => $number, 'birth_date' => null, 'situation_code' => 'X', 'note' => null,
+            'photo_index' => null, 'photo_extension' => null, 'include' => true,
+        ];
+
+        $this->actingAs($this->user)->post("/classes/{$class->ulid}/roster-imports/".Str::uuid().'/confirm', [
+            'rows' => [$row('Maria Teste', 1), $row('Rui Costa', 2), $row('Ana Lopes', 3)],
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame(3, $class->enrollments()->count());
+        $this->assertSame(1, AuditEvent::withoutGlobalScopes()->where('event', 'roster_import.confirmed')->count());
     }
 }

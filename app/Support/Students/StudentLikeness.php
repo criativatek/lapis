@@ -90,6 +90,15 @@ final class StudentLikeness
     }
 
     /**
+     * O nome normalizado pela regra de comparação (sem acentos, maiúsculas, pontuação nem
+     * partículas), ou '' se não tem nenhum. Dois nomes com a mesma chave são «o mesmo nome».
+     */
+    public static function nameKey(string $name): string
+    {
+        return implode(' ', self::words($name));
+    }
+
+    /**
      * As palavras do nome: sem acentos, minúsculas, sem pontuação nem partículas.
      *
      * @return list<string>

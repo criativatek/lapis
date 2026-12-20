@@ -33,6 +33,8 @@ export type MergePlan = {
     blockers: string[];
     attention: string[];
     notes: string[];
+    /** O que passa do registo absorvido para o que fica, por tabela (só contagens). */
+    moved?: Record<string, number>;
     suggestedName: 'kept' | 'absorbed';
     signature: string;
 };
@@ -57,6 +59,30 @@ const COUNTS: [string, string][] = [
     ['collaborations', 'Colaborações'],
     ['handovers', 'Passagens de testemunho'],
 ];
+
+const MOVED: [string, string][] = [
+    ['enrollments', 'Inscrições em turmas'],
+    ['accompaniments', 'Acompanhamentos'],
+    ['interventions', 'Estratégias e medidas'],
+    ['student_goals', 'Objetivos'],
+    ['timetable_activity_participants', 'Apoios no horário'],
+    ['timetable_activity_session_participants', 'Sessões de apoio'],
+    ['student_notebook_entries', 'Caderno do aluno'],
+    ['reports', 'Relatórios'],
+    ['lesson_attendances', 'Assiduidade'],
+    ['collaboration_requests', 'Pedidos de colaboração'],
+    ['direct_collaboration_request_links', 'Ligações de colaboração'],
+    ['support_handovers', 'Passagens de testemunho'],
+];
+
+// O que passa, por tipo de dado, só quando há alguma coisa a passar.
+const movedRows = computed(() =>
+    MOVED.map(([key, text]) => ({
+        key,
+        text,
+        total: props.plan.moved?.[key] ?? 0,
+    })).filter((row) => row.total > 0),
+);
 
 const form = useForm({
     keep: props.plan.kept.ulid,
@@ -182,7 +208,7 @@ function submit(): void {
     <div class="mx-auto w-full max-w-4xl space-y-6 p-4">
         <PageHeader
             title="Rever a união de dois alunos"
-            description="Confirme que são o mesmo aluno e veja o que acontece antes de unir."
+            description="Confirme a identidade nos dois registos. Consulte o histórico a preservar e os impedimentos antes de decidir. Esta página não une nada sem confirmação."
         />
 
         <p
@@ -386,6 +412,42 @@ function submit(): void {
                 união.
             </p>
             <p v-for="line in identityLines" :key="line">{{ line }}</p>
+        </section>
+
+        <section
+            class="space-y-2 rounded-xl border border-border p-4 text-sm"
+            data-testid="merge-moved"
+        >
+            <h3 class="text-base font-medium">
+                O que passa para o registo que se mantém
+            </h3>
+            <ul
+                v-if="movedRows.length > 0"
+                class="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-xs"
+            >
+                <template v-for="row in movedRows" :key="row.key">
+                    <li class="contents">
+                        <span class="text-muted-foreground">{{
+                            row.text
+                        }}</span>
+                        <span
+                            class="text-right tabular-nums"
+                            :data-testid="`merge-moved-${row.key}`"
+                            >{{ row.total }}</span
+                        >
+                    </li>
+                </template>
+            </ul>
+            <p v-else class="text-xs text-muted-foreground">
+                O registo que se absorve não tem dados associados: não há nada a
+                transferir.
+            </p>
+            <p class="text-xs text-muted-foreground">
+                Nada se perde: cada linha mantém o seu código, as suas datas e a
+                sua autoria. As únicas linhas que deixam de existir são as que
+                ficariam repetidas (por exemplo, uma inscrição vazia na mesma
+                turma), e vêm indicadas abaixo.
+            </p>
         </section>
 
         <section
