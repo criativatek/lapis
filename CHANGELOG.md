@@ -25,6 +25,22 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.311.0] — 2026-12-20
+
+> **Escolha do modelo de IA mais segura.** O backoffice só aceita mudar ou ativar um modelo que conste do catálogo
+> atual da conta do fornecedor, e a atualização automática procura o Sonnet estável mais recente que respeite os
+> preços e as capacidades conhecidas. Uma falha do catálogo nunca troca a configuração guardada.
+
+### Alterado
+- **Guardar a configuração da IA:** mudar ou ativar um modelo Anthropic/Gemini exige confirmação no catálogo atual;
+  um nome de família (por exemplo «Sonnet») não é um identificador e é recusado com uma sugestão. Com o catálogo
+  indisponível, a configuração anterior mantém-se; desligar a IA continua sempre possível, mesmo a mudar o modelo.
+- **Atualização automática do modelo:** escolhe o mais recente dos candidatos estáveis que respeitem as duas tarifas
+  e que a aplicação conheça; se nenhum puder ser adotado automaticamente, fica a aguardar decisão explícita com a
+  razão. Antes de gravar, o identificador exato tem de responder ao teste de capacidades, e só se grava se a
+  configuração e a credencial não tiverem mudado entretanto.
+- **Valores do ambiente:** limpar uma configuração guardada volta ao fornecedor e ao modelo do ambiente.
+
 ## [0.310.0] — 2026-12-20
 
 > **Alunos repetidos: prevenir e regularizar.** Importar a mesma lista de turma várias vezes podia deixar fichas de
