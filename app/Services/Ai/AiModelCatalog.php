@@ -68,7 +68,7 @@ class AiModelCatalog
         $key = $this->credential();
 
         if ($key === null) {
-            return new AiModelList($provider, AiModelList::NO_CREDENTIAL, message: __('Guarde uma credencial para carregar a lista de modelos. Entretanto, pode escrever o nome à mão.'));
+            return new AiModelList($provider, AiModelList::NO_CREDENTIAL, message: __('Guarde uma credencial para poder confirmar o identificador no catálogo.'));
         }
 
         $cacheKey = 'ai-models:'.$provider.':'.hash_hmac('sha256', $key.'|'.config('lapis.ai.gemini.base_url'), (string) config('app.key'));
@@ -112,6 +112,17 @@ class AiModelCatalog
         return $this->describe($model)[0];
     }
 
+    public function versionOf(string $model): string
+    {
+        return $this->describe($model)[1];
+    }
+
+    /** Syntax only: the account catalogue still has to confirm that the id exists. */
+    public function isAnthropicId(string $model): bool
+    {
+        return preg_match('/\Aclaude-(?=[a-z0-9-]*[0-9])[a-z0-9]+(?:-[a-z0-9]+)*\z/', $model) === 1;
+    }
+
     /** Whether the application already knows how to ask this Claude model for an answer. */
     public function knowsHowToRequest(string $model): bool
     {
@@ -141,7 +152,7 @@ class AiModelCatalog
             default => __('O fornecedor não devolveu uma lista de modelos utilizável.'),
         };
 
-        return new AiModelList($provider, AiModelList::FAILED, message: $cause.' '.__('Pode escrever o nome do modelo à mão.'));
+        return new AiModelList($provider, AiModelList::FAILED, message: $cause.' '.__('O modelo guardado não será substituído sem confirmação.'));
     }
 
     /**

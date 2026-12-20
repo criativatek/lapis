@@ -259,7 +259,7 @@ class AdminAiModelCatalogTest extends TestCase
             ->assertOk()
             ->assertJsonPath('status', 'failed');
 
-        $this->assertStringContainsString('à mão', (string) $response->json('message'));
+        $this->assertStringContainsString('não será substituído sem confirmação', (string) $response->json('message'));
     }
 
     #[Test]
@@ -314,7 +314,7 @@ class AdminAiModelCatalogTest extends TestCase
     public function a_listed_id_and_the_alias_of_a_dated_one_are_saved(): void
     {
         $this->storeCredential();
-        $this->anthropic->append($this->claudeCatalogue());
+        $this->anthropic->append($this->claudeCatalogue(), $this->claudeCatalogue());
 
         foreach (['claude-opus-5-5', 'claude-haiku-4-5'] as $model) {
             $this->save(['ai_model' => $model])->assertSessionHasNoErrors();
@@ -336,23 +336,54 @@ class AdminAiModelCatalogTest extends TestCase
     }
 
     #[Test]
-    public function without_a_list_the_name_is_accepted(): void
+    public function an_outage_preserves_the_saved_model_and_allows_only_unrelated_edits(): void
     {
         $this->storeCredential();
-        $this->anthropic->append(new Psr7Response(500, [], 'boom'));
+        PlatformSetting::current()->update(['ai_enabled' => true, 'ai_provider' => 'anthropic', 'ai_model' => 'claude-sonnet-5-5']);
+        $this->anthropic->append(new Psr7Response(500, [], 'boom'), new Psr7Response(500, [], 'boom'));
 
-        $this->save(['ai_model' => 'whatever-i-typed'])->assertSessionHasNoErrors();
+        $this->save(['ai_model' => 'Sonnet'])->assertSessionHasErrors('ai_model');
+        $this->save(['ai_model' => 'claude-sonnet-6'])->assertSessionHasErrors('ai_model');
+        $this->save(['ai_model' => 'claude-sonnet-5-5', 'ai_timeout_seconds' => 42])->assertSessionHasNoErrors();
 
-        $this->assertSame('whatever-i-typed', PlatformSetting::current()->ai_model);
+        $settings = PlatformSetting::current();
+        $this->assertSame('claude-sonnet-5-5', $settings->ai_model);
+        $this->assertSame(42, $settings->ai_timeout_seconds);
     }
 
     #[Test]
-    public function a_key_of_another_vendor_does_not_break_the_save(): void
+    public function a_legacy_label_cannot_be_activated_during_a_catalogue_outage(): void
+    {
+        $this->storeCredential();
+        PlatformSetting::current()->update(['ai_enabled' => false, 'ai_provider' => 'anthropic', 'ai_model' => 'Sonnet']);
+        $this->anthropic->append(new Psr7Response(503, [], 'busy'));
+
+        $this->save(['ai_enabled' => true, 'ai_model' => 'Sonnet'])->assertSessionHasErrors('ai_model');
+
+        $this->assertFalse(PlatformSetting::current()->ai_enabled);
+        $this->assertSame('Sonnet', PlatformSetting::current()->ai_model);
+    }
+
+    #[Test]
+    public function a_well_formed_but_unlisted_identifier_is_refused(): void
+    {
+        $this->storeCredential();
+        $this->anthropic->append($this->claudeCatalogue());
+
+        $this->save(['ai_model' => 'claude-sonnet-88'])->assertSessionHasErrors('ai_model');
+
+        $this->assertNull(PlatformSetting::current()->ai_model);
+    }
+
+    #[Test]
+    public function a_key_of_another_vendor_does_not_confirm_a_new_model(): void
     {
         $this->storeCredential();
         $this->anthropic->append(new Psr7Response(401, ['content-type' => 'application/json'], '{}'));
 
-        $this->save(['ai_model' => 'claude-sonnet-5-5'])->assertRedirect()->assertSessionHasNoErrors();
+        $this->save(['ai_model' => 'claude-sonnet-5-5'])->assertSessionHasErrors('ai_model');
+
+        $this->assertNull(PlatformSetting::current()->ai_model);
     }
 
     #[Test]
@@ -365,6 +396,21 @@ class AdminAiModelCatalogTest extends TestCase
 
         $this->assertFalse((bool) PlatformSetting::current()->ai_enabled);
         $this->assertSame('Sonnet', PlatformSetting::current()->ai_model);
+    }
+
+    #[Test]
+    public function switching_off_while_changing_the_model_is_allowed_during_an_outage_and_switching_on_confirms_it(): void
+    {
+        $this->storeCredential();
+        PlatformSetting::current()->update(['ai_enabled' => true, 'ai_provider' => 'anthropic', 'ai_model' => 'claude-sonnet-5-5']);
+        $this->anthropic->append(new Psr7Response(503, [], 'busy'), new Psr7Response(503, [], 'busy'));
+
+        $this->save(['ai_enabled' => false, 'ai_model' => 'claude-sonnet-6'])->assertSessionHasNoErrors();
+        $this->assertFalse((bool) PlatformSetting::current()->ai_enabled);
+
+        // Voltar a ligar com o catálogo em baixo exige a confirmação que falta.
+        $this->save(['ai_enabled' => true, 'ai_model' => 'claude-sonnet-6'])->assertSessionHasErrors('ai_model');
+        $this->assertFalse((bool) PlatformSetting::current()->ai_enabled);
     }
 
     // ------------------------------------------------------------------ price

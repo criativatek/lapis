@@ -286,10 +286,13 @@ e não passa pelo gateway, porque não envia conteúdo nem gasta tokens.
   `exp`, `latest`, os descontinuados e os Gemini que não são de texto aparecem na
   lista mas nunca como «mais recente». Recomendado: o mais recente de `sonnet`
   (Anthropic) ou de `flash` (Gemini).
-- **Ao guardar**, um nome que não consta da lista é recusado com o nome provável.
-  Aceita-se o alias sem data de um id datado. Se a lista não estiver disponível
-  (sem credencial, chave rejeitada, fornecedor em baixo), aceita-se o nome. Com a
-  IA desmarcada e fornecedor e modelo por alterar, não se verifica nada.
+- **Ao guardar**, mudar ou ativar um modelo Anthropic/Gemini exige confirmação
+  num catálogo atual da conta. Um identificador desconhecido é recusado com uma
+  sugestão quando possível. Aceita-se o alias sem data de um id datado listado.
+  Se a lista estiver indisponível, a última configuração mantém-se: continua
+  possível desligar a IA ou editar outros limites sem alterar o par
+  fornecedor/modelo. «Sonnet» só é o nome da família, não um identificador.
+  Fornecedores sem uma lista padrão continuam a aceitar um nome manual.
 - Um modelo sem entrada em `lapis.ai.prices` funciona na mesma; o custo fica
   desconhecido, nunca zero.
 
@@ -305,22 +308,23 @@ Nunca corre num pedido de IA. Não faz nada em modo manual, com a IA desativada,
 com outro fornecedor ou sem credencial.
 
 1. Pede a lista ao fornecedor, sem cache.
-2. O candidato é o modelo estável mais recente da **mesma família** do atual
-   (`sonnet` quando não há modelo ou o nome não é um id `claude-…`). Nunca um
-   `preview`/experimental, um id datado ou um descontinuado, nem uma versão
-   anterior à atual enquanto esta for servida.
-3. Só muda sozinho se os dois modelos estiverem em `lapis.ai.prices`, o novo não
-   for mais caro à entrada nem à saída, e constar de
-   `AnthropicProvider::ADAPTIVE_THINKING_MODELS`. Caso contrário fica **a
-   aguardar validação**, e o administrador aceita-o com um clique
-   (`POST /admin/ai/model/accept`).
-4. Antes de mudar (sozinho ou aceite), o candidato responde ao teste de
+2. A política procura primeiro o Sonnet estável mais recente adequado, mantendo
+   uma família diferente quando há configuração Claude reconhecida e deliberada.
+   Exclui previews, versões datadas, descontinuadas e descidas de versão.
+3. Escolhe o mais recente dos candidatos que respeitem **as duas tarifas**
+   em `lapis.ai.prices` e que a aplicação conheça
+   (`AnthropicProvider::ADAPTIVE_THINKING_MODELS`). Se nenhum puder ser adotado
+   automaticamente, deixa o mais recente a aguardar decisão explícita com a
+   razão, sem trocar o modelo. A aceitação consulta novamente o catálogo.
+4. Antes de mudar (sozinho ou aceite), o identificador exato responde ao teste de
    capacidade (`AiCapabilityProbe`: registo fictício, instrução e parser reais),
-   pelo `AiGateway`, sem organização nem utilizador — não conta para a quota de
-   ninguém.
-5. Qualquer falha mantém o modelo atual e fica registada no ecrã (data e causa).
-   Cada mudança automática ou aceite fica na auditoria (`ai.model_updated`: de,
-   para, origem).
+   pelo `AiGateway`, sem organização nem utilizador; um fallback não conta como
+   aprovação. O pedido corre fora da transação. Após o teste, só se grava se a
+   configuração, a credencial e a escolha pendente continuarem as mesmas.
+5. Qualquer falha mantém o modelo anterior e mostra a causa. Cada mudança fica
+   na auditoria (`ai.model_updated`: de, para, origem). Antes de publicar
+   alterações da IA, testar com uma credencial de conta não produtiva
+   especificamente autorizada, sem alunos reais e sem mudar a produção.
 
 Ao acrescentar um modelo novo a `lapis.ai.prices`, acrescentá-lo também à lista
 do `AnthropicProvider`, ou a mudança automática continua a pedir validação.

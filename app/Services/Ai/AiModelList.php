@@ -6,9 +6,8 @@ namespace App\Services\Ai;
  * What a vendor answered when asked which models it offers — or why there is no
  * such answer.
  *
- * ONLY `ok` CAN REFUSE A MODEL NAME. Every other status means «we do not know»,
- * and not knowing never blocks an operator: a list that could not be fetched
- * must not stop anybody from saving a configuration.
+ * ONLY `ok` CAN CONFIRM A MODEL NAME. When the list is unavailable, the
+ * caller must preserve the last valid configuration rather than guess.
  *
  * @phpstan-type ListedModel array{
  *     id: string,

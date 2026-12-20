@@ -7,6 +7,8 @@ use App\Models\AuditEvent;
 use App\Models\PlatformSetting;
 use App\Models\User;
 use App\Providers\AppServiceProvider;
+use App\Services\Ai\AiModelCatalog;
+use App\Services\Ai\AiModelList;
 use App\Services\Ai\AiRequestFailed;
 use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Ai\Providers\FakeAiTextProvider;
@@ -156,11 +158,32 @@ class AdminAiSettingsTest extends TestCase
         );
     }
 
+    private function confirmCatalogueModel(string $provider, string $model): void
+    {
+        $catalogue = \Mockery::mock(AiModelCatalog::class)->makePartial();
+        $catalogue->shouldReceive('for')->once()->with($provider, true)->andReturn(new AiModelList(
+            $provider,
+            AiModelList::OK,
+            [[
+                'id' => $model,
+                'name' => $model,
+                'family' => 'text',
+                'version' => '1',
+                'created_at' => null,
+                'eligible' => true,
+                'latest' => true,
+                'recommended' => true,
+            ]],
+        ));
+        $this->app->instance(AiModelCatalog::class, $catalogue);
+    }
+
     // ---------------------------------------------------------------- configuration
 
     #[Test]
     public function the_operator_configures_the_engine(): void
     {
+        $this->confirmCatalogueModel('gemini', 'gemini-2.5-flash');
         $this->actingAs($this->admin())->put('/admin/ai', [
             'ai_enabled' => true,
             'ai_provider' => 'gemini',
@@ -183,6 +206,7 @@ class AdminAiSettingsTest extends TestCase
     #[Test]
     public function the_claude_engine_is_listed_and_can_be_chosen(): void
     {
+        $this->confirmCatalogueModel('anthropic', 'claude-sonnet-5-5');
         $admin = $this->admin();
 
         $this->actingAs($admin)->get('/admin/ai')->assertInertia(fn ($page) => $page->where(
@@ -502,6 +526,7 @@ class AdminAiSettingsTest extends TestCase
     #[Test]
     public function configuring_the_engine_is_audited_with_the_fields_that_changed(): void
     {
+        $this->confirmCatalogueModel('gemini', 'gemini-2.5-flash');
         $this->actingAs($this->admin())->put('/admin/ai', [
             'ai_enabled' => true,
             'ai_provider' => 'gemini',

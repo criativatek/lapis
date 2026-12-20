@@ -119,9 +119,9 @@ class AdminAiModelSelectionTest extends TestCase
         ])));
     }
 
-    private function answers(string $model, string $text = self::USABLE): void
+    private function answers(string $model, string $text = self::USABLE, ?Closure $beforeReply = null): void
     {
-        $this->messages->append(new Psr7Response(200, ['content-type' => 'application/json'], (string) json_encode([
+        $response = new Psr7Response(200, ['content-type' => 'application/json'], (string) json_encode([
             'id' => 'msg_ficticio',
             'type' => 'message',
             'role' => 'assistant',
@@ -130,7 +130,13 @@ class AdminAiModelSelectionTest extends TestCase
             'stop_reason' => 'end_turn',
             'stop_sequence' => null,
             'usage' => ['input_tokens' => 31, 'output_tokens' => 120],
-        ])));
+        ]));
+
+        $this->messages->append($beforeReply === null ? $response : function () use ($beforeReply, $response): Psr7Response {
+            $beforeReply();
+
+            return $response;
+        });
     }
 
     private function assertNothingAsked(): void
@@ -242,7 +248,8 @@ class AdminAiModelSelectionTest extends TestCase
 
         return [
             'no price' => [['claude-sonnet-5' => $old], 'claude-sonnet-5', 'claude-sonnet-6', 'price_unknown'],
-            'dearer' => [['claude-sonnet-5' => $old, 'claude-sonnet-6' => ['input' => 2.0, 'output' => 12.0]], 'claude-sonnet-5', 'claude-sonnet-6', 'more_expensive'],
+            'dearer output' => [['claude-sonnet-5' => $old, 'claude-sonnet-6' => ['input' => 2.0, 'output' => 12.0]], 'claude-sonnet-5', 'claude-sonnet-6', 'more_expensive'],
+            'dearer input' => [['claude-sonnet-5' => $old, 'claude-sonnet-6' => ['input' => 2.5, 'output' => 8.0]], 'claude-sonnet-5', 'claude-sonnet-6', 'more_expensive'],
             'current has no price' => [['claude-sonnet-6' => $old], 'Sonnet', 'claude-sonnet-6', 'current_price_unknown'],
             'unknown to the application' => [['claude-sonnet-5' => $old, 'claude-sonnet-6' => $old], 'claude-sonnet-5', 'claude-sonnet-6', 'unknown_to_application'],
         ];
@@ -275,6 +282,7 @@ class AdminAiModelSelectionTest extends TestCase
     public function the_pending_model_is_accepted_in_one_click_after_the_test(): void
     {
         $this->configure(['ai_model_pending' => 'claude-sonnet-6']);
+        $this->lists(['claude-sonnet-6' => '2026-12-01', 'claude-sonnet-5' => '2026-05-01']);
         $this->answers('claude-sonnet-6');
 
         $this->actingAs($this->admin())->post('/admin/ai/model/accept', ['model' => 'claude-sonnet-6'])->assertRedirect();
@@ -333,15 +341,89 @@ class AdminAiModelSelectionTest extends TestCase
     }
 
     #[Test]
-    public function an_unavailable_list_keeps_the_model(): void
+    public function the_newest_stable_sonnet_within_both_rates_is_preferred_over_an_ineligible_release(): void
     {
         $this->configure();
+        $this->lists([
+            'claude-sonnet-9-preview' => '2026-12-04',
+            'claude-sonnet-6' => '2026-12-03',
+            'claude-sonnet-5-5' => '2026-09-01',
+            'claude-sonnet-5' => '2026-05-01',
+        ]);
+        $this->answers('claude-sonnet-5-5');
+
+        $this->artisan('ai:update-model')->assertSuccessful();
+
+        $this->assertSame('claude-sonnet-5-5', $this->settings()->ai_model);
+    }
+
+    #[Test]
+    public function a_valid_answer_from_a_prefix_match_is_not_accepted(): void
+    {
+        $this->configure(['ai_model' => 'claude-sonnet-4-5', 'ai_model_pending' => 'claude-sonnet-5']);
+        $this->lists(['claude-sonnet-5' => '2026-05-01', 'claude-sonnet-4-5' => '2025-11-01']);
+        $this->answers('claude-sonnet-5-5');
+
+        $this->actingAs($this->admin())->post('/admin/ai/model/accept', ['model' => 'claude-sonnet-5'])->assertRedirect();
+
+        $this->assertSame('claude-sonnet-4-5', $this->settings()->ai_model);
+        $this->assertSame('unusable_answer', $this->settings()->ai_model_failure);
+        $this->assertSame(0, $this->updates());
+    }
+
+    #[Test]
+    public function a_stale_pending_approval_cannot_override_a_new_choice(): void
+    {
+        $this->configure(['ai_model_pending' => 'claude-sonnet-6']);
+        $this->lists(['claude-sonnet-6' => '2026-12-01', 'claude-sonnet-5' => '2026-05-01']);
+        $this->answers('claude-sonnet-6', beforeReply: function (): void {
+            $this->settings()->forceFill(['ai_model_pending' => 'claude-sonnet-7'])->save();
+        });
+
+        $this->actingAs($this->admin())->post('/admin/ai/model/accept', ['model' => 'claude-sonnet-6'])->assertRedirect();
+
+        $this->assertSame('claude-sonnet-5', $this->settings()->ai_model);
+        $this->assertSame('claude-sonnet-7', $this->settings()->ai_model_pending);
+        $this->assertSame(0, $this->updates());
+    }
+
+    #[Test]
+    public function a_known_model_missing_from_the_catalogue_is_not_downgraded(): void
+    {
+        $this->configure(['ai_model' => 'claude-sonnet-5-5']);
+        $this->lists(['claude-sonnet-5' => '2026-05-01']);
+
+        $this->artisan('ai:update-model')->assertSuccessful();
+
+        $this->assertSame('claude-sonnet-5-5', $this->settings()->ai_model);
+        $this->assertNull($this->messages->getLastRequest());
+    }
+
+    #[Test]
+    public function an_outage_cannot_adopt_an_accepted_pending_model(): void
+    {
+        $this->configure(['ai_model_pending' => 'claude-sonnet-6']);
+        $this->listing->append(new Psr7Response(500, [], 'boom'));
+
+        $this->actingAs($this->admin())->post('/admin/ai/model/accept', ['model' => 'claude-sonnet-6'])->assertRedirect();
+
+        $this->assertSame('claude-sonnet-5', $this->settings()->ai_model);
+        $this->assertSame('claude-sonnet-6', $this->settings()->ai_model_pending);
+        $this->assertNull($this->messages->getLastRequest());
+        $this->assertSame(0, $this->updates());
+    }
+
+    #[Test]
+    public function an_unavailable_list_keeps_the_model(): void
+    {
+        $this->configure(['ai_model_pending' => 'claude-sonnet-6']);
         $this->listing->append(new Psr7Response(500, [], 'boom'));
 
         $this->artisan('ai:update-model')->assertFailed();
 
         $this->assertSame('claude-sonnet-5', $this->settings()->ai_model);
         $this->assertSame('list_unavailable', $this->settings()->ai_model_failure);
+        $this->assertSame('claude-sonnet-6', $this->settings()->ai_model_pending);
     }
 
     #[Test]

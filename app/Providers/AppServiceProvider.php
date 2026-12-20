@@ -264,6 +264,12 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function applyPlatformAiSettings(): void
     {
+        // Keep the environment fallback available when an operator clears an override.
+        config([
+            'lapis.ai.environment_provider' => config('lapis.ai.driver'),
+            'lapis.ai.environment_model' => config('lapis.ai.model'),
+        ]);
+
         try {
             $settings = PlatformSetting::query()->first();
         } catch (\Throwable) {

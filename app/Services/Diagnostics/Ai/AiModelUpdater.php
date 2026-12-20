@@ -13,6 +13,8 @@ use App\Services\Ai\Gateway\AiPriceTable;
 use App\Services\Ai\Gateway\AiUseCase;
 use App\Services\Audit\AuditLog;
 use App\Support\Privacy\AiPayloadSanitizer;
+use Closure;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The automatic model selection: the newest stable model of the family in use
@@ -29,7 +31,8 @@ use App\Support\Privacy\AiPayloadSanitizer;
  * WITHOUT A PERSON, ONLY WHEN IT CANNOT COST MORE. The vendor's list carries no
  * prices, so both models must be in `lapis.ai.prices`, the new one no dearer on
  * input or output, and the application must already know how to request it.
- * Otherwise it is set aside as «awaiting validation», for one click to accept.
+ * If no newer eligible model fits, the newest remains pending for explicit
+ * approval. An outage never changes the configured model or the pending choice.
  */
 class AiModelUpdater
 {
@@ -68,28 +71,33 @@ class AiModelUpdater
         }
 
         $current = $this->currentModel($settings);
-        $candidate = $this->candidate($list, $current);
+        $candidates = $this->stableFamily($list, $current);
 
-        if ($candidate === null) {
+        if ($candidates === []) {
             return $this->failed($settings, 'no_candidate');
         }
 
-        $listed = $list->find($current);
+        $currentVersion = $this->currentVersion($list, $current);
+        $newer = array_values(array_filter($candidates, fn (array $candidate): bool => $this->isNewer(
+            $candidate['id'],
+            $candidate['version'],
+            $current,
+            $currentVersion,
+        )));
 
-        // The same model, or one older than a current model that is still served.
-        if ($listed !== null && ($listed['id'] === $candidate['id'] || version_compare($candidate['version'], $listed['version'], '<'))) {
-            $this->checked($settings, pending: null);
-
-            return self::CURRENT;
+        foreach ($newer as $candidate) {
+            if ($this->reasonToAsk($current, $candidate['id']) === null) {
+                return $this->adopt($settings, $candidate['id'], 'automatic');
+            }
         }
 
-        if ($this->reasonToAsk($current, $candidate['id']) !== null) {
-            $this->checked($settings, pending: $candidate['id']);
+        $pending = $newer[0]['id'] ?? null;
 
-            return self::PENDING;
-        }
+        return $this->withCurrent($settings, function (PlatformSetting $current) use ($pending): string {
+            $this->checked($current, pending: $pending);
 
-        return $this->adopt($settings, $candidate['id'], 'automatic');
+            return $pending === null ? self::CURRENT : self::PENDING;
+        });
     }
 
     /** An administrator accepts the model that was set aside. It is still tested. */
@@ -101,7 +109,24 @@ class AiModelUpdater
             return self::SKIPPED;
         }
 
-        return $this->adopt($settings, $model, 'accepted');
+        // A pending item is approval to try that model, not to ignore catalog
+        // changes since it was offered or to fall through to a different one.
+        $list = $this->catalog->for('anthropic', refresh: true);
+
+        if (! $list->isAvailable()) {
+            return $this->failed($settings, 'list_unavailable');
+        }
+
+        $current = $this->currentModel($settings);
+        $currentVersion = $this->currentVersion($list, $current);
+
+        foreach ($this->stableFamily($list, $current) as $candidate) {
+            if ($candidate['id'] === $model && $this->isNewer($model, $candidate['version'], $current, $currentVersion)) {
+                return $this->adopt($settings, $model, 'accepted');
+            }
+        }
+
+        return $this->failed($settings, 'no_candidate');
     }
 
     /** Why this change needs a person, or null when it does not. */
@@ -124,13 +149,15 @@ class AiModelUpdater
     {
         $settings = PlatformSetting::query()->first();
 
-        $active = $settings !== null
-            && $settings->ai_model_mode === PlatformSetting::MODEL_AUTOMATIC
+        return $settings !== null && $this->isActive($settings) ? $settings : null;
+    }
+
+    protected function isActive(PlatformSetting $settings): bool
+    {
+        return $settings->ai_model_mode === PlatformSetting::MODEL_AUTOMATIC
             && $settings->ai_enabled
             && ($settings->ai_provider ?? config('lapis.ai.driver')) === 'anthropic'
             && filled($settings->aiCredential() ?? config('lapis.ai.key'));
-
-        return $active ? $settings : null;
     }
 
     protected function currentModel(PlatformSetting $settings): string
@@ -139,22 +166,73 @@ class AiModelUpdater
     }
 
     /**
-     * The newest stable model of the family in use. A name that is not a Claude
-     * id at all (nothing, or «Sonnet») stands for the default family.
+     * Sonnet is the default when there is no verified Claude family in use.
+     * An explicitly configured recognised family remains intentional.
      *
-     * @return array{id: string, version: string}|null
+     * @return list<array{id: string, version: string}>
      */
-    protected function candidate(AiModelList $list, string $current): ?array
+    protected function stableFamily(AiModelList $list, string $current): array
     {
-        $family = str_starts_with($current, 'claude-') ? $this->catalog->familyOf($current) : self::DEFAULT_FAMILY;
+        $family = $this->catalog->isAnthropicId($current)
+            && ($list->has($current) || $this->catalog->knowsHowToRequest($current))
+            ? $this->catalog->familyOf($current)
+            : self::DEFAULT_FAMILY;
+        $matches = [];
 
         foreach ($list->models as $model) {
-            if ($model['latest'] && $model['family'] === $family) {
-                return ['id' => $model['id'], 'version' => $model['version']];
+            if ($model['eligible'] && $model['family'] === $family) {
+                $matches[] = ['id' => $model['id'], 'version' => $model['version']];
             }
         }
 
-        return null;
+        return $matches;
+    }
+
+    protected function currentVersion(AiModelList $list, string $current): ?string
+    {
+        // A known model may have just disappeared from the account catalogue.
+        // Do not turn that into approval to automatically downgrade.
+        $listed = $list->find($current);
+
+        return $listed['version'] ?? ($this->catalog->knowsHowToRequest($current) ? $this->catalog->versionOf($current) : null);
+    }
+
+    protected function isNewer(string $id, string $version, string $current, ?string $currentVersion): bool
+    {
+        if ($id === $current) {
+            return false;
+        }
+
+        return $currentVersion === null || version_compare($version, $currentVersion, '>');
+    }
+
+    /**
+     * Lock only the short local commit, never a request to Anthropic. Compare
+     * the persisted revision fields, including the encrypted credential by
+     * equality only; neither its value nor a fingerprint leaves this method.
+     *
+     * @param  Closure(PlatformSetting): string  $operation
+     */
+    protected function withCurrent(PlatformSetting $snapshot, Closure $operation): string
+    {
+        return DB::transaction(function () use ($snapshot, $operation): string {
+            $live = PlatformSetting::query()->lockForUpdate()->find($snapshot->id);
+
+            if ($live === null || ! $this->isActive($live)) {
+                return self::SKIPPED;
+            }
+
+            foreach ([
+                'ai_enabled', 'ai_provider', 'ai_model', 'ai_model_mode', 'ai_model_pending',
+                'ai_api_key', 'ai_timeout_seconds', 'ai_max_output_tokens',
+            ] as $field) {
+                if ($snapshot->getRawOriginal($field) !== $live->getRawOriginal($field)) {
+                    return self::SKIPPED;
+                }
+            }
+
+            return $operation($live);
+        });
     }
 
     protected function adopt(PlatformSetting $settings, string $model, string $trigger): string
@@ -162,31 +240,30 @@ class AiModelUpdater
         $from = $this->currentModel($settings);
         $failure = $this->trial($settings, $model);
 
-        // Somebody may have saved the screen while the test was running.
-        $settings = $this->active();
-
-        if ($settings === null || $this->currentModel($settings) !== $from) {
-            return self::SKIPPED;
-        }
-
         if ($failure !== null) {
             return $this->failed($settings, $failure);
         }
 
-        $settings->forceFill(['ai_model' => $model, 'ai_model_changed_at' => now()]);
-        $this->checked($settings, pending: null);
+        $outcome = $this->withCurrent($settings, function (PlatformSetting $live) use ($from, $model, $trigger): string {
+            $live->forceFill(['ai_model' => $model, 'ai_model_changed_at' => now()]);
+            $this->checked($live, pending: null);
 
-        config(['lapis.ai.model' => $model]);
+            $this->audit->recordPlatform(
+                'ai.model_updated',
+                summary: $trigger === 'accepted'
+                    ? 'Modelo de IA aceite e atualizado.'
+                    : 'Modelo de IA atualizado automaticamente.',
+                properties: ['from' => $from, 'to' => $model, 'trigger' => $trigger],
+            );
 
-        $this->audit->recordPlatform(
-            'ai.model_updated',
-            summary: $trigger === 'accepted'
-                ? 'Modelo de IA aceite e atualizado.'
-                : 'Modelo de IA atualizado automaticamente.',
-            properties: ['from' => $from, 'to' => $model, 'trigger' => $trigger],
-        );
+            return self::UPDATED;
+        });
 
-        return self::UPDATED;
+        if ($outcome === self::UPDATED) {
+            config(['lapis.ai.model' => $model]);
+        }
+
+        return $outcome;
     }
 
     /** Null when the model did the work; otherwise the failure category. */
@@ -214,7 +291,7 @@ class AiModelUpdater
         }
 
         // Another model may have answered in its place (refusal fallback).
-        if (! str_starts_with($answer->model, $model)) {
+        if ($answer->model !== $model) {
             return 'unusable_answer';
         }
 
@@ -234,12 +311,14 @@ class AiModelUpdater
     /** The model, and anything awaiting validation, stay as they were. */
     protected function failed(PlatformSetting $settings, string $category): string
     {
-        $settings->forceFill([
-            'ai_model_checked_at' => now(),
-            'ai_model_failure' => $category,
-            'ai_model_failed_at' => now(),
-        ])->save();
+        return $this->withCurrent($settings, function (PlatformSetting $live) use ($category): string {
+            $live->forceFill([
+                'ai_model_checked_at' => now(),
+                'ai_model_failure' => $category,
+                'ai_model_failed_at' => now(),
+            ])->save();
 
-        return self::FAILED;
+            return self::FAILED;
+        });
     }
 }
