@@ -60,6 +60,8 @@ class EvidenceRecord extends Model
     {
         return [
             'occurred_at' => 'datetime',
+            // Texto livre sobre um aluno, cifrado em repouso (0.294.0).
+            'description' => 'encrypted',
             'kind' => EvidenceKind::class,
             'disciplinary_severity' => DisciplinarySeverity::class,
             'homework_status' => HomeworkStatus::class,

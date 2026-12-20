@@ -231,6 +231,12 @@ class InterventionLabelHistoryTest extends TestCase
             'title' => 'Legado sem dominio',
         ]);
 
+        // Esta migração é anterior à cifra do título (0.294.0) e compara-o em SQL: corre sobre o
+        // título em claro, como estava quando foi escrita.
+        foreach ([[$recoverable, self::SUPERSEDED], [$free, 'Combinado com a DT'], [$placeholder, 'Legado sem dominio']] as [$row, $plain]) {
+            DB::table('interventions')->where('id', $row->id)->update(['title' => $plain]);
+        }
+
         $migration->up();
 
         $this->assertSame(self::SUPERSEDED, DB::table('interventions')->where('id', $recoverable->id)->value('intervention_type_label'));

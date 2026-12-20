@@ -90,8 +90,7 @@ class ChangeInterventionStatus
             // título (que pode ser escrito pelo profissional) nem a identificação.
             summary: $intervention->isStudentAnchored()
                 ? __('Medida do acompanhamento — estado alterado.')
-                : __('Intervenção «:title» — :class', [
-                    'title' => $intervention->displayTitle(),
+                : __('Intervenção — :class', [
                     'class' => $intervention->schoolClass?->label,
                 ]),
             properties: [

@@ -6,6 +6,7 @@ use App\Domain\Assessment\Bc;
 use App\Models\AcademicPeriod;
 use App\Models\Enrollment;
 use App\Models\Instrument;
+use App\Models\InstrumentStudentComment;
 use App\Models\Intervention;
 use App\Models\InterventionPurpose;
 use App\Models\SchoolClass;
@@ -600,7 +601,8 @@ class StudentProgressController extends Controller
             ->map(fn (Instrument $instrument) => [
                 'instrument_title' => $instrument->title,
                 'applied_on' => $instrument->applied_on->toDateString(),
-                'body' => (string) $instrument->getAttribute('body'),
+                // A coluna é cifrada e a junção entrega-a em bruto: abre-se aqui, como o cast do modelo.
+                'body' => InstrumentStudentComment::openBody((string) $instrument->getAttribute('body')),
                 'url' => route('instruments.comments', $instrument->ulid),
             ])
             ->all());
