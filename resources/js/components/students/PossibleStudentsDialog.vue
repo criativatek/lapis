@@ -41,7 +41,7 @@ const emit = defineEmits<{
             <DialogHeader>
                 <DialogTitle>Já existe um aluno parecido</DialogTitle>
                 <DialogDescription>
-                    Se é a mesma pessoa, use o aluno que já existe: fica com o mesmo
+                    Compare o código, o processo e as turmas que aparecem. Um nome parecido não basta para concluir que é a mesma pessoa. Se for, use o aluno que já existe: fica com o mesmo
                     nome, código e história. Se é outro aluno, crie um novo.
                 </DialogDescription>
             </DialogHeader>

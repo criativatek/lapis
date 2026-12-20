@@ -59,7 +59,7 @@ class PossibleStudents
      *
      * @return list<array<string, mixed>>
      */
-    public function candidates(User $user, ?string $name, ?string $processNumber = null, ?string $birthDate = null, ?SchoolClass $class = null): array
+    public function candidates(User $user, ?string $name, ?string $processNumber = null, ?string $birthDate = null, ?SchoolClass $class = null, bool $refresh = false): array
     {
         $name = trim((string) $name);
 
@@ -69,8 +69,9 @@ class PossibleStudents
 
         $inClass = $this->activeIn($class);
         $rows = [];
+        $pool = $refresh ? $this->loadPool($user) : $this->pool($user);
 
-        foreach ($this->pool($user) as $row) {
+        foreach ($pool as $row) {
             if ($row['_name'] === '') {
                 continue;
             }
