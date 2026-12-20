@@ -59,6 +59,13 @@ class EnrollmentCharacterisation extends Model
     {
         return [
             'last_updated_at' => 'datetime',
+            // A caracterização de um aluno é texto sobre uma criança: cifrada em repouso (0.294.0).
+            'summary' => 'encrypted',
+            'strengths' => 'encrypted',
+            'interests' => 'encrypted',
+            'needs' => 'encrypted',
+            'barriers' => 'encrypted',
+            'participation' => 'encrypted',
         ];
     }
 

@@ -105,7 +105,8 @@ class InstrumentStudentCommentController extends Controller
                 ->whereKey($comment->getKey())
                 ->where('lock_version', $data['lock_version'])
                 ->update([
-                    'body' => $body,
+                    // Uma gravação condicional por SQL não passa pelo cast: cifra-se à mão.
+                    'body' => InstrumentStudentComment::sealBody($body),
                     'lock_version' => $data['lock_version'] + 1,
                     'updated_by' => $user->id,
                     'updated_at' => now(),

@@ -19,6 +19,7 @@ use App\Services\Assessment\InstrumentBuilder;
 use App\Services\EnrollmentHistory;
 use App\Support\Tenancy\CurrentOrganization;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -114,6 +115,8 @@ class InstrumentStudentCommentsTest extends TestCase
             $this->saveComment($instrument, $one, 'Não teve tempo para a Q6', 1)->assertRedirect();
             $comment->refresh();
             $this->assertSame('Não teve tempo para a Q6', $comment->body);
+            // A atualização é uma gravação condicional por SQL: o texto também fica cifrado.
+            $this->assertStringNotContainsString('Q6', (string) DB::table('instrument_student_comments')->where('id', $comment->id)->value('body'));
             $this->assertSame(2, $comment->lock_version);
             $this->assertSame(1, InstrumentStudentComment::count());
 
