@@ -25,6 +25,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.317.0] — 2026-12-21
+
+> **Intercalares guardadas com a exportação para o Inovar no Quadro Síntese e na linha temporal.**
+
+### Alterado
+- Uma avaliação intercalar guardada através da exportação para o Inovar passa a aparecer no Quadro Síntese e na linha
+  temporal, identificada como tal e lida só do que ficou guardado. É uma fotografia informativa e nunca é fonte de
+  uma exportação. Um mesmo momento aparece uma só vez. Nada é recalculado.
+
 ## [0.312.0] — 2026-12-21
 
 > **Exportação para o Inovar: o aviso de quem falta na grelha só conta os alunos inscritos.**
