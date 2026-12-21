@@ -450,6 +450,13 @@ arredondamento (§9). Grelha, Resultados, Pauta, Quadro Síntese, documentos e
 exportações leem as mesmas células calculadas; nenhum ecrã calcula por conta
 própria ([ADR-0004](adr/0004-pedagogical-calculation-rules.md)).
 
+**Percentagens mostradas: truncadas, nunca arredondadas.** A menção é atribuída
+ao valor normalizado sem arredondar; por isso toda a percentagem normalizada
+que se mostra ao lado de uma menção (ecrã, CSV, Excel, papel) é cortada à casa
+mostrada (`PercentageDisplay` em PHP, `truncatePercent` em TypeScript). Assim
+49,46 lê-se 49,4 e nunca 49,5, o limiar de «Suficiente». É só apresentação: o
+valor guardado, as bandas e o arredondamento da proposta não mudam.
+
 ### 6.3 Período e acumulado
 
 O âmbito (`ClassificationScope`) é `period` ou `accumulated`. O acumulado não é
@@ -522,6 +529,11 @@ Cada unidade temporal tem dois momentos (`SheetMomentKind`): intercalar e final.
 - O momento intercalar lê-se **só** da fotografia guardada. Sem fotografia,
   aparece vazio.
 - Uma fotografia nunca é recalculada.
+- Também conta como fotografia do momento a pauta guardada **com a exportação
+  para o Inovar** (`adapter = 'inovar'`, âmbito do período): lê-se só do
+  payload congelado e a interface diz «guardada com a exportação para o
+  Inovar». Por momento aparece uma só entrada, a mais recente em vigor
+  (versões substituídas ou anuladas ficam de fora, como em todo o lado).
 
 ### 6.6 Apreciação por domínio
 
@@ -541,8 +553,10 @@ decisão guardadas nessa unidade são a classificação final do ano e vivem na 
 anual (avaliação contínua)», já identificadas. Os domínios não mudam.
 
 As fotografias que o Quadro Síntese mostra (avaliações intercalares e pautas
-guardadas) são informativas. Nenhuma é fonte de uma exportação para o Inovar
-(§6.4, decisão de 2026-12-21).
+guardadas, incluindo as guardadas pela exportação para o Inovar) são
+informativas. Nenhuma é fonte de uma exportação para o Inovar (§6.4, decisão de
+2026-12-21): o Quadro Síntese e a linha temporal leem-nas, as fontes da
+exportação não.
 
 ### 6.8 O que é persistido e o que é calculado
 

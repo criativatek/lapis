@@ -353,3 +353,29 @@ describe('ClassSynopsisTable — domínio retirado da versão atual (9.6)', () =
         expect(wrapper.get('[data-testid="removed-domain-reading"]').text()).not.toContain('%');
     });
 });
+
+describe('a intercalar guardada com a exportação para o Inovar', () => {
+    function withInovarInterim(origin: 'snapshot' | 'inovar_export'): Synopsis {
+        const data = synopsis();
+        data.moments[0] = {
+            ...data.moments[0],
+            source: 'snapshot',
+            snapshot: { ulid: 's1', moment_label: 'Momento intercalar', effective_at: '2026-11-20', kept_at: '2026-11-21', origin },
+        };
+
+        return data;
+    }
+
+    it('diz de onde veio, sem deixar de ser uma fotografia informativa', () => {
+        const wrapper = render(true, withInovarInterim('inovar_export'));
+
+        expect(wrapper.get('[data-testid="moment-origin"]').text()).toBe('guardada com a exportação para o Inovar');
+        expect(wrapper.get('button[aria-label*="Não entra na avaliação contínua"]').attributes('title')).toContain('guardada com a exportação para o Inovar');
+    });
+
+    it('a fotografia do próprio produto não leva a etiqueta', () => {
+        const wrapper = render(true, withInovarInterim('snapshot'));
+
+        expect(wrapper.find('[data-testid="moment-origin"]').exists()).toBe(false);
+    });
+});

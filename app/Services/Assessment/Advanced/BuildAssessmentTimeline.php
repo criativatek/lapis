@@ -330,10 +330,27 @@ class BuildAssessmentTimeline
             // tempo: não é um ponto da linha dos momentos da unidade.
             ->withoutCustomInterval()
             ->where('class_id', $class->getKey())
-            ->where('adapter', 'snapshot')
+            // A guardada com a exportação para o Inovar também é um momento
+            // consolidado, lido SÓ do payload congelado e apenas para informar
+            // (product-direction §3.10): nenhuma fonte da exportação a lê.
+            ->whereIn('adapter', ['snapshot', 'inovar'])
             ->whereIn('academic_period_id', array_keys($periods))
             ->orderBy('exported_at')
             ->get();
+
+        // UM MOMENTO, UMA ENTRADA: a pauta do Inovar que repete uma fotografia
+        // própria em vigor do mesmo período, tipo e data de referência é o mesmo
+        // momento visto pelo outro caminho — fica a fotografia do produto.
+        $ownKeys = [];
+        foreach ($exports as $export) {
+            // Só a leitura do período: a companheira acumulada de um momento do Inovar
+            // é também `snapshot` e não é «a fotografia própria» de ninguém.
+            if ($export->adapter === 'snapshot' && $export->scope === ClassificationScope::Period) {
+                $ownKeys[$this->momentIdentity($export)] = true;
+            }
+        }
+        $exports = $exports->reject(fn (EvaluationSheetExport $export): bool => $export->adapter === 'inovar'
+            && isset($ownKeys[$this->momentIdentity($export)]))->values();
 
         if ($exports->isEmpty()) {
             return [[], []];
@@ -435,7 +452,9 @@ class BuildAssessmentTimeline
                     'closes_the_year' => false,
                     'basis' => [
                         'kind' => 'frozen',
-                        'label' => __('Guardado a :date', ['date' => $exportedAt->format('d/m/Y')]),
+                        'label' => $export->adapter === 'inovar'
+                            ? __('Guardado a :date, com a exportação para o Inovar', ['date' => $exportedAt->format('d/m/Y')])
+                            : __('Guardado a :date', ['date' => $exportedAt->format('d/m/Y')]),
                         'as_of' => $export->effective_at?->toDateString(),
                     ],
                     'level_signature' => $levelSignature,
@@ -447,6 +466,12 @@ class BuildAssessmentTimeline
         }
 
         return [$moments, $notices];
+    }
+
+    /** Período, tipo de momento e data de referência: o que faz duas pautas serem o mesmo momento. */
+    protected function momentIdentity(EvaluationSheetExport $export): string
+    {
+        return $export->academic_period_id.'|'.($export->payload['moment']['kind'] ?? '').'|'.($export->effective_at?->toDateString() ?? '');
     }
 
     /**

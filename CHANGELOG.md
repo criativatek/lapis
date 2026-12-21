@@ -25,6 +25,101 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.319.0] — 2026-12-21
+
+> **O Inovar recebe a avaliação contínua.**
+
+### Alterado
+- As colunas de domínio da grelha do Inovar passam a levar a apreciação da avaliação contínua por domínio até à
+  unidade exportada, com as decisões do professor. Deixam de levar o desempenho acumulado, que é uma leitura
+  analítica. Na primeira unidade do ano, o resultado é o mesmo de antes.
+- Na avaliação intercalar, a exportação usa a avaliação contínua com os resultados disponíveis da unidade em curso.
+  A fotografia intercalar continua visível, mas só como informação.
+- Cada exportação nova regista a leitura usada. As exportações anteriores não são recalculadas.
+
+## [0.318.0] — 2026-12-21
+
+> **A proposta de cada período nasce da avaliação contínua até esse período.**
+
+### Alterado
+- Nas unidades formais intermédias (por exemplo, o 2.º período num ano de três), a proposta da Pauta, dos Resultados
+  e das Classificações passa a resultar da avaliação contínua até essa unidade, como já acontecia na unidade que
+  fecha o ano. A primeira unidade e a unidade final não mudam.
+- A média incide sobre o resultado próprio de cada unidade, com os pesos do perfil, e nunca sobre médias já
+  acumuladas. Uma unidade sem resultados não conta como zero.
+- Uma proposta pendente que deixe de coincidir aparece como desatualizada, com a razão indicada ao professor. As
+  classificações já confirmadas e as pautas guardadas não mudam.
+
+## [0.317.0] — 2026-12-21
+
+> **Intercalares guardadas com a exportação para o Inovar no Quadro Síntese e na linha temporal.**
+
+### Alterado
+- Uma avaliação intercalar guardada através da exportação para o Inovar passa a aparecer no Quadro Síntese e na linha
+  temporal, identificada como tal e lida só do que ficou guardado. É uma fotografia informativa e nunca é fonte de
+  uma exportação. Um mesmo momento aparece uma só vez. Nada é recalculado.
+
+## [0.316.0] — 2026-12-21
+
+> **Exportação para o Inovar: colunas reconhecidas com rigor e associação manual.**
+
+### Alterado
+- Os cabeçalhos «Nível» e «Classificação» da grelha da escola são reconhecidos como coluna do nível e deixam de
+  bloquear a exportação. Essa coluna só é preenchida depois de o professor a confirmar.
+- A correspondência entre colunas e domínios ignora acentos, maiúsculas, espaços e pontuação. Continua a exigir
+  igualdade, sem aproximações.
+- Uma coluna sem correspondência inequívoca pode ser associada pelo professor a um domínio do perfil, ou marcada
+  «Não preencher esta coluna». A escolha é validada no servidor.
+
+## [0.315.0] — 2026-12-21
+
+> **As percentagens mostradas nunca contradizem a menção.**
+
+### Corrigido
+- As percentagens ao lado de uma menção (ecrã, CSV, Excel e grelha para impressão) passam a ser mostradas truncadas
+  a uma casa decimal, em vez de arredondadas. Um 49,46 % aparece como 49,4 % ao lado de «Insuficiente», e não como
+  49,5 %. O cálculo, as bandas da escala e os valores guardados não mudam.
+
+## [0.314.0] — 2026-12-21
+
+> **O CSV da Pauta abre bem no Excel em português.**
+
+### Alterado
+- O CSV da Pauta de Avaliação, da pauta atual e das pautas guardadas, passa a usar o ponto e vírgula como separador
+  e a vírgula decimal, para abrir com duplo clique no Excel em português. Os valores não mudam.
+- O formato convencional, com vírgula como separador e ponto decimal, continua disponível como alternativa
+  («CSV convencional (separador vírgula)»).
+
+## [0.313.0] — 2026-12-21
+
+> **Alunos repetidos: a página dos possíveis duplicados por ordem de resolução.** Sem migrações; as regras de união,
+> as confirmações e a auditoria não mudam.
+
+### Corrigido
+- **Possíveis alunos duplicados:** o aviso das fichas com fotografia, n.º de processo ou data de nascimento próprios
+  passa a indicar onde se revêem — na lista de pares ou, quando o par não é sugerido (por exemplo, com n.º de
+  processo diferente), em «Escolher dois registos». Antes dizia só «uma a uma», sem dizer onde.
+
+### Alterado
+- **Possíveis alunos duplicados, por ordem de resolução:** «1. Rever um a um» mostra, por aluno, as fichas uma só vez e
+  apenas os pares em que nenhuma ficha é uma vazia que o lote resolve; os restantes pares ficam recolhidos («Mostrar todos
+  os pares (N)»). Segue-se «2. Regularizar em conjunto» (o lote, inalterado) e, no fim, «Outros pares sugeridos» com os
+  alunos que só têm pares do lote. Nada deixa de estar acessível, e enquanto o lote não chega não se esconde nada. O
+  servidor passa a indicar, só leitura, as fichas vazias que esperam pelas fichas com turma (`redundant.waiting`).
+- **Mais pares sugeridos, e os que se revêem primeiro:** o teto passa de 100 para 300 pares, para uma turma importada
+  várias vezes caber inteira, e antes do teto vêm os pares em que as duas fichas têm inscrição, depois os que têm uma.
+  Antes, numa conta com muitas fichas repetidas, os pares a rever podiam ficar fora da lista.
+
+## [0.312.0] — 2026-12-21
+
+> **Exportação para o Inovar: o aviso de quem falta na grelha só conta os alunos inscritos.**
+
+### Corrigido
+- Na preparação da exportação para o Inovar, o aviso «não tem linha nesta grelha e por isso não leva nenhuma menção»
+  incluía também os alunos que já tinham saído da turma, sido transferidos ou concluído. Passa a referir apenas os
+  alunos inscritos na turma, que são os que o professor precisa de conferir. Um aluno que saiu continua a ser
+  reconhecido se a grelha da escola o trouxer. O cálculo e os valores exportados não mudam.
+
 ## [0.311.0] — 2026-12-20
 
 > **Escolha do modelo de IA mais segura.** O backoffice só aceita mudar ou ativar um modelo que conste do catálogo

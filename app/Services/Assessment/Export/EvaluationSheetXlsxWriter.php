@@ -3,6 +3,7 @@
 namespace App\Services\Assessment\Export;
 
 use App\Services\Assessment\SelfAssessmentReading;
+use App\Support\Assessment\PercentageDisplay;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -417,7 +418,7 @@ class EvaluationSheetXlsxWriter
             return;
         }
 
-        $sheet->setCellValue([$column, $row], round((float) $value, 1));
+        $sheet->setCellValue([$column, $row], PercentageDisplay::number($value));
         $sheet->getStyle([$column, $row])->getNumberFormat()->setFormatCode('0.0');
         $sheet->getStyle([$column, $row])->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
     }

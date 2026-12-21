@@ -710,7 +710,17 @@ function submitSave(): void {
                 :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/csv/${selectedPeriod.ulid}`"
                 class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
             >
-                <Download class="size-4" /> Exportar CSV
+                <Download class="size-4" /> Exportar CSV (Excel em português)
+            </a>
+            <!-- A ALTERNATIVA: o CSV convencional (vírgula e ponto decimal), para
+                 ferramentas que não são o Excel em português. Só a formatação
+                 muda; os valores são os mesmos. -->
+            <a
+                v-if="sheet && selectedPeriod"
+                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/csv/${selectedPeriod.ulid}?formato=convencional`"
+                class="inline-flex items-center gap-1 px-1 py-1.5 text-xs text-muted-foreground underline-offset-2 hover:underline"
+            >
+                CSV convencional (separador vírgula)
             </a>
             <!-- O MESMO ESTADO, EM EXCEL. Ficheiro do Lapispro — com título,
                  contexto e as cores dos domínios — e não a grelha do Inovar.
