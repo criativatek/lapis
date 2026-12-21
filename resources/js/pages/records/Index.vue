@@ -8,6 +8,7 @@ import PageHeader from '@/components/PageHeader.vue';
 import AbsenceCaseDialog from '@/components/records/AbsenceCaseDialog.vue';
 import ClassPanoramaTab from '@/components/records/ClassPanoramaTab.vue';
 import FollowupCaseDialog from '@/components/records/FollowupCaseDialog.vue';
+import IncidentCaseDialog from '@/components/records/IncidentCaseDialog.vue';
 import RecordSearchTab from '@/components/records/RecordSearchTab.vue';
 import RegisterHomeworkTab from '@/components/records/RegisterHomeworkTab.vue';
 import { Button } from '@/components/ui/button';
@@ -19,8 +20,10 @@ import type {
     ConsultationFilters,
     FollowupRow,
     FollowupView,
+    IncidentDetail,
     Paginated,
     Panorama,
+    PanoramaView,
     RecordsTab,
     RegisterContext,
     ResultRow,
@@ -31,7 +34,7 @@ import { CASE_KEYS, tabQuery, withQuery } from '@/lib/recordFollowup';
 /**
  * «Registos» (0.165.0) — para REGISTAR e para CONSULTAR, em três separadores:
  * «Registar TPC» (a grelha da turma, logo à vista), «Panorama da turma» (os
- * quatro indicadores de todos os alunos) e «Pesquisar registos» (a consulta da
+ * cinco indicadores de todos os alunos) e «Pesquisar registos» (a consulta da
  * 0.164.0). Os restantes tipos de registo criam-se em «Novo registo».
  *
  * Só o separador ativo calcula os seus dados no servidor; os diálogos de
@@ -72,7 +75,7 @@ const props = defineProps<{
     alerts: AlertRow[];
     results: Paginated<ResultRow> | null;
     followup: { category: FollowupView; label: string; unit: 'occurrence' | 'absence'; rows: Paginated<FollowupRow> } | null;
-    openCase?: CaseDetail | AbsenceDetail | null;
+    openCase?: CaseDetail | AbsenceDetail | IncidentDetail | null;
     can: { confirm: boolean };
 }>();
 
@@ -107,9 +110,10 @@ function onTabKeydown(event: KeyboardEvent, index: number): void {
 }
 
 const absenceCase = computed<AbsenceDetail | null>(() => (props.openCase && 'kind' in props.openCase && props.openCase.kind === 'absences' ? props.openCase : null));
+const incidentCase = computed<IncidentDetail | null>(() => (props.openCase && 'kind' in props.openCase && props.openCase.kind === 'incidents' ? props.openCase : null));
 const recordCase = computed<CaseDetail | null>(() => (props.openCase && !('kind' in props.openCase) ? props.openCase : null));
 
-function openCaseFor(classUlid: string, studentUlid: string, category: FollowupView): void {
+function openCaseFor(classUlid: string, studentUlid: string, category: PanoramaView): void {
     router.get(
         withQuery(page.url, { case_class: classUlid, case_student: studentUlid, case_category: category }),
         {},
@@ -239,5 +243,6 @@ const selectedClass = computed(() => registerClasses.value.find((option) => opti
 
         <FollowupCaseDialog v-if="recordCase" :detail="recordCase" :current-url="page.url" @close="closeCase" />
         <AbsenceCaseDialog v-else-if="absenceCase" :detail="absenceCase" :current-url="page.url" @close="closeCase" />
+        <IncidentCaseDialog v-else-if="incidentCase" :detail="incidentCase" :current-url="page.url" @close="closeCase" />
     </div>
 </template>

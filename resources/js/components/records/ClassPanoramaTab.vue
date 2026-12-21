@@ -1,24 +1,24 @@
 <script setup lang="ts">
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import { ArrowDown, ArrowUp, ArrowUpDown, Search } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import ClassPicker from '@/components/records/ClassPicker.vue';
-import type { CaseStatus, ConsultationFilters, FollowupView, Panorama, PanoramaColumn, PanoramaRow } from '@/lib/recordFollowup';
-import { daysLabel, formatDay, PANORAMA_COLUMNS, studentLabel, tabQuery } from '@/lib/recordFollowup';
+import type { CaseStatus, ConsultationFilters, Panorama, PanoramaColumn, PanoramaRow, PanoramaView } from '@/lib/recordFollowup';
+import { daysLabel, formatDay, indicatorFigures, indicatorHasRecords, indicatorRecordsHref, PANORAMA_COLUMNS, studentLabel, tabQuery } from '@/lib/recordFollowup';
 
 /**
- * «Panorama da turma» — every student of the class, the four indicators side
+ * «Panorama da turma» — every student of the class, the five indicators side
  * by side, as soon as the class is known (no «Pesquisar»). One table, never
- * four lists. Sorting, «Só alunos com ocorrências» and the quick search work on
- * the rows already loaded: the server sends one class's aggregated table,
- * never the history.
+ * five lists. The indicator strip, «Só alunos com ocorrências» and the quick
+ * search work on the rows already loaded: the server sends one class's
+ * aggregated table, never the history.
  *
- * Sorting is for reading only — there is no score, no ranking, no total per
- * student.
+ * The order is the class's (n.º / nome) and nothing else: no sorting by count,
+ * no ranking, no score, no total per student. An indicator only FILTERS.
  */
 type ClassOption = { ulid: string; label: string; subject: string; subject_ulid: string; archived: boolean };
 type PeriodOption = { ulid: string; label: string; starts_on: string; ends_on: string; is_current: boolean };
-type SortKey = 'number' | 'name' | PanoramaColumn;
+type SortKey = 'number' | 'name';
 
 const props = defineProps<{
     panorama: Panorama | null;
@@ -36,7 +36,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
-    'open-case': [classUlid: string, studentUlid: string, category: FollowupView];
+    'open-case': [classUlid: string, studentUlid: string, category: PanoramaView];
 }>();
 
 // --- O âmbito (ano, turma, período ou datas) ------------------------------------
@@ -85,6 +85,21 @@ function onPeriodChange(): void {
     }
 }
 
+function chooseMode(mode: 'period' | 'year' | 'range'): void {
+    when.mode = mode;
+
+    // The whole year needs nothing else: it applies at once.
+    if (mode === 'year') {
+        applyWindow();
+    }
+}
+
+const MODES: { mode: 'period' | 'year' | 'range'; label: string }[] = [
+    { mode: 'period', label: 'Período' },
+    { mode: 'year', label: 'Ano letivo' },
+    { mode: 'range', label: 'Intervalo' },
+];
+
 const currentClass = computed(() => props.options.classes.find((option) => option.ulid === props.filters.class) ?? null);
 
 const periodDates = (period: PeriodOption): string => `${formatDay(period.starts_on)} a ${formatDay(period.ends_on)}`;
@@ -107,9 +122,30 @@ function setSort(key: SortKey): void {
     }
 
     sort.key = key;
-    // An indicator is read from the most to the fewest; a name or number in order.
-    sort.direction = key === 'number' || key === 'name' ? 'asc' : 'desc';
+    sort.direction = 'asc';
 }
+
+// --- Os indicadores filtram, nunca ordenam ----------------------------------
+
+const activeIndicator = ref<PanoramaColumn | null>(null);
+
+function toggleIndicator(key: PanoramaColumn): void {
+    activeIndicator.value = activeIndicator.value === key ? null : key;
+}
+
+function indicatorClickable(key: PanoramaColumn): boolean {
+    const indicator = props.panorama?.indicators[key];
+
+    return indicator !== undefined && indicator.state === 'ok' && indicator.occurrences > 0;
+}
+
+// Another class or window brings other numbers: the filter starts clean.
+watch(
+    () => [props.filters.class, props.filters.mode, props.filters.period, props.filters.from, props.filters.to, props.filters.year],
+    () => {
+        activeIndicator.value = null;
+    },
+);
 
 function compareBase(left: PanoramaRow, right: PanoramaRow): number {
     return (left.number ?? Number.MAX_SAFE_INTEGER) - (right.number ?? Number.MAX_SAFE_INTEGER) || left.name.localeCompare(right.name, 'pt') || left.ulid.localeCompare(right.ulid);
@@ -118,35 +154,29 @@ function compareBase(left: PanoramaRow, right: PanoramaRow): number {
 const visibleRows = computed<PanoramaRow[]>(() => {
     const rows = props.panorama?.rows ?? [];
     const needle = normalise(query.value);
+    const indicator = activeIndicator.value;
     const filtered = rows.filter(
-        (row) => (!onlyWithOccurrences.value || row.has_occurrences) && (needle === '' || normalise(row.name).includes(needle) || String(row.number ?? '') === needle),
+        (row) =>
+            (!onlyWithOccurrences.value || row.has_occurrences) &&
+            (indicator === null || (row.counts[indicator] ?? 0) > 0) &&
+            (needle === '' || normalise(row.name).includes(needle) || String(row.number ?? '') === needle),
     );
     const direction = sort.direction === 'asc' ? 1 : -1;
 
     return [...filtered].sort((left, right) => {
-        if (sort.key === 'number') {
-            return direction * compareBase(left, right);
-        }
-
         if (sort.key === 'name') {
             return direction * (left.name.localeCompare(right.name, 'pt') || compareBase(left, right));
         }
 
-        const a = left.counts[sort.key];
-        const b = right.counts[sort.key];
-
-        // «—» and «n.a.» never compete with numbers: always at the end.
-        if (a === null || b === null) {
-            return a === b ? compareBase(left, right) : a === null ? 1 : -1;
-        }
-
-        return direction * (a - b) || compareBase(left, right);
+        return direction * compareBase(left, right);
     });
 });
 
 function ariaSort(key: SortKey): 'ascending' | 'descending' | 'none' {
     return sort.key === key ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none';
 }
+
+const indicatorLabels = Object.fromEntries(PANORAMA_COLUMNS.map((column) => [column.key, column.label])) as Record<PanoramaColumn, string>;
 
 function cellText(row: PanoramaRow, column: PanoramaColumn): string {
     const value = row.counts[column];
@@ -166,6 +196,10 @@ function cellTitle(row: PanoramaRow, column: PanoramaColumn): string {
             return 'Não aplicável: a assiduidade das aulas não está disponível nesta conta.';
         }
 
+        if (row.missing[column] === 'outside') {
+            return 'Sem informação: o aluno não estava na turma neste período.';
+        }
+
         return column === 'homework_not_done' ? 'Sem verificações de TPC neste período.' : 'Sem assiduidade lançada para este aluno neste período.';
     }
 
@@ -181,7 +215,7 @@ function cellTitle(row: PanoramaRow, column: PanoramaColumn): string {
 }
 
 function statusOf(row: PanoramaRow, column: PanoramaColumn): CaseStatus | null {
-    return column === 'absences' ? null : (row.statuses[column] ?? null);
+    return column === 'absences' || column === 'incidents' ? null : (row.statuses[column] ?? null);
 }
 
 function enrolmentNote(row: PanoramaRow): string | null {
@@ -206,6 +240,7 @@ function open(row: PanoramaRow, column: PanoramaColumn): void {
 
 const totals = computed(() => props.panorama?.totals ?? null);
 const meta = computed(() => props.panorama?.meta ?? null);
+const indicators = computed(() => (props.panorama ? PANORAMA_COLUMNS.map((column) => ({ column, indicator: props.panorama!.indicators[column.key] })) : []));
 const withOccurrences = computed(() => (props.panorama?.rows ?? []).filter((row) => row.has_occurrences).length);
 </script>
 
@@ -231,30 +266,21 @@ const withOccurrences = computed(() => (props.panorama?.rows ?? []).filter((row)
                 <!-- min-w-0: a fieldset never shrinks below its content by default,
                 and a long period label would widen the whole grid on a phone. -->
                 <fieldset class="min-w-0 text-sm sm:col-span-2" :disabled="filters.class === null">
-                    <legend class="mb-1 block text-xs font-medium text-muted-foreground">Período</legend>
+                    <legend class="mb-1 block text-xs font-medium text-muted-foreground">Quando</legend>
                     <div class="flex flex-wrap items-center gap-2">
-                        <div class="inline-flex rounded-lg border border-border p-0.5" role="radiogroup" aria-label="Período ou intervalo de datas">
+                        <div class="inline-flex rounded-lg border border-border p-0.5" role="radiogroup" aria-label="Período, ano letivo ou intervalo de datas">
                             <button
+                                v-for="option in MODES"
+                                :key="option.mode"
                                 type="button"
                                 role="radio"
-                                :aria-checked="when.mode === 'period'"
+                                :aria-checked="when.mode === option.mode"
                                 class="min-h-11 rounded-md px-3 text-sm"
-                                :class="when.mode === 'period' ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-muted/40'"
-                                data-test="panorama-mode-period"
-                                @click="when.mode = 'period'"
+                                :class="when.mode === option.mode ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-muted/40'"
+                                :data-test="`panorama-mode-${option.mode}`"
+                                @click="chooseMode(option.mode)"
                             >
-                                Período
-                            </button>
-                            <button
-                                type="button"
-                                role="radio"
-                                :aria-checked="when.mode === 'range'"
-                                class="min-h-11 rounded-md px-3 text-sm"
-                                :class="when.mode === 'range' ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-muted/40'"
-                                data-test="panorama-mode-range"
-                                @click="when.mode = 'range'"
-                            >
-                                Datas
+                                {{ option.label }}
                             </button>
                         </div>
                         <select
@@ -271,7 +297,7 @@ const withOccurrences = computed(() => (props.panorama?.rows ?? []).filter((row)
                                 {{ period.label }} ({{ periodDates(period) }}){{ period.is_current ? ' — em curso' : '' }}
                             </option>
                         </select>
-                        <template v-else>
+                        <template v-else-if="when.mode === 'range'">
                             <input v-model="when.from" type="date" aria-label="De" class="min-h-11 rounded-md border border-input bg-background px-3 text-sm" data-test="panorama-from" />
                             <input v-model="when.to" type="date" aria-label="Até" class="min-h-11 rounded-md border border-input bg-background px-3 text-sm" data-test="panorama-to" />
                             <button type="button" class="min-h-11 rounded-md bg-primary px-3 text-sm font-medium text-primary-foreground" data-test="panorama-apply" @click="applyWindow">Aplicar</button>
@@ -296,11 +322,47 @@ const withOccurrences = computed(() => (props.panorama?.rows ?? []).filter((row)
                 </p>
                 <p v-if="context.window_problem" class="text-sm text-destructive" role="alert">{{ context.window_problem }}</p>
                 <p v-else-if="context.needs_window" class="rounded-lg border border-dashed border-border px-3 py-2 text-sm" data-test="panorama-needs-window">
-                    Hoje não cai em nenhum período de avaliação configurado. Escolha um período, ou um intervalo de datas e «Aplicar». O ano inteiro nunca é assumido como período.
+                    <strong class="font-semibold">Escolha um período</strong>
+                    <span class="block text-muted-foreground">
+                        Hoje não cai em nenhum período de avaliação configurado. Escolha um período, o ano letivo ou um intervalo de datas e «Aplicar». Nada é assumido por si.
+                    </span>
                 </p>
             </div>
 
             <template v-if="panorama">
+                <!-- Os indicadores: factos, não classificações. Cada um só filtra a tabela. -->
+                <section aria-labelledby="panorama-indicators-heading" class="space-y-2" data-test="panorama-indicators">
+                    <h2 id="panorama-indicators-heading" class="sr-only">Indicadores da turma neste período</h2>
+                    <ul class="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                        <li v-for="item in indicators" :key="item.column.key" class="flex flex-col gap-1">
+                            <button
+                                type="button"
+                                class="min-h-11 w-full rounded-xl border px-3 py-2 text-left text-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-default"
+                                :class="activeIndicator === item.column.key ? 'border-primary bg-primary/5' : 'border-border bg-card enabled:hover:bg-muted/30'"
+                                :aria-pressed="activeIndicator === item.column.key"
+                                :disabled="!indicatorClickable(item.column.key)"
+                                :data-test="`indicator-${item.column.key}`"
+                                @click="toggleIndicator(item.column.key)"
+                            >
+                                <span class="block font-medium">{{ item.column.label }}</span>
+                                <span class="block text-xs tabular-nums text-muted-foreground" :data-test="`indicator-figures-${item.column.key}`">{{ indicatorFigures(item.column.key, item.indicator) }}</span>
+                            </button>
+                            <Link
+                                v-if="indicatorHasRecords(item.column.key) && item.indicator.state === 'ok' && indicatorRecordsHref(filters, item.column.key)"
+                                :href="indicatorRecordsHref(filters, item.column.key) ?? ''"
+                                class="inline-flex min-h-11 items-center px-1 text-xs font-medium text-primary hover:underline"
+                                :aria-label="`Ver registos de ${item.column.label.toLowerCase()}`"
+                                :data-test="`indicator-records-${item.column.key}`"
+                            >
+                                Ver registos
+                            </Link>
+                        </li>
+                    </ul>
+                    <p v-if="activeIndicator" class="text-xs text-muted-foreground" role="status" data-test="panorama-indicator-filter">
+                        A mostrar só os alunos com {{ indicatorLabels[activeIndicator].toLowerCase() }}. Toque outra vez no indicador para ver todos.
+                    </p>
+                </section>
+
                 <div class="flex flex-wrap items-center gap-3">
                     <label class="relative w-full min-w-0 sm:w-auto sm:max-w-xs sm:flex-1">
                         <span class="sr-only">Procurar aluno no panorama</span>
@@ -320,11 +382,11 @@ const withOccurrences = computed(() => (props.panorama?.rows ?? []).filter((row)
                     <span v-if="loading" class="text-xs text-muted-foreground" aria-live="polite">A atualizar…</span>
                 </div>
 
-                <p class="text-xs text-muted-foreground md:hidden" data-test="panorama-scroll-hint">Deslize a tabela para o lado para ver os quatro indicadores →</p>
+                <p class="text-xs text-muted-foreground md:hidden" data-test="panorama-scroll-hint">Deslize a tabela para o lado para ver os cinco indicadores →</p>
 
                 <div class="relative overflow-x-auto rounded-xl border border-border bg-card" data-test="panorama-table-wrapper">
-                    <table class="w-full min-w-[34rem] border-collapse text-sm" data-test="panorama-table">
-                        <caption class="sr-only">Panorama da turma: TPC não realizados, faltas de material, atrasos e faltas de presença por aluno</caption>
+                    <table class="w-full min-w-[40rem] border-collapse text-sm" data-test="panorama-table">
+                        <caption class="sr-only">Panorama da turma: TPC não realizados, faltas de material, atrasos, ocorrências disciplinares e faltas de presença por aluno</caption>
                         <thead class="bg-muted text-xs text-muted-foreground">
                             <tr>
                                 <th scope="col" class="w-12 px-2 py-2 text-left font-medium" :aria-sort="ariaSort('number')">
@@ -337,17 +399,14 @@ const withOccurrences = computed(() => (props.panorama?.rows ?? []).filter((row)
                                         Nome <component :is="sort.key === 'name' ? (sort.direction === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown" class="size-3" aria-hidden="true" />
                                     </button>
                                 </th>
-                                <th v-for="column in PANORAMA_COLUMNS" :key="column.key" scope="col" class="px-2 py-2 text-right font-medium" :aria-sort="ariaSort(column.key)">
-                                    <button type="button" class="ml-auto inline-flex min-h-11 items-center gap-1 text-right" :data-test="`sort-${column.key}`" @click="setSort(column.key)">
-                                        {{ column.label }}
-                                        <component :is="sort.key === column.key ? (sort.direction === 'asc' ? ArrowUp : ArrowDown) : ArrowUpDown" class="size-3 shrink-0" aria-hidden="true" />
-                                    </button>
+                                <th v-for="column in PANORAMA_COLUMNS" :key="column.key" scope="col" class="px-2 py-2 text-right font-medium">
+                                    <span class="inline-flex min-h-11 items-center">{{ column.label }}</span>
                                 </th>
                             </tr>
                         </thead>
                         <tbody>
                             <tr v-if="visibleRows.length === 0">
-                                <td colspan="6" class="px-3 py-6 text-center text-sm text-muted-foreground" data-test="panorama-empty">
+                                <td colspan="7" class="px-3 py-6 text-center text-sm text-muted-foreground" data-test="panorama-empty">
                                     {{ panorama.rows.length === 0 ? 'Nenhum aluno integrou esta turma neste período.' : 'Nenhum aluno corresponde a esta pesquisa.' }}
                                 </td>
                             </tr>
@@ -397,7 +456,7 @@ const withOccurrences = computed(() => (props.panorama?.rows ?? []).filter((row)
                 <div class="space-y-1 text-xs text-muted-foreground" data-test="panorama-notes">
                     <p>
                         <strong class="font-medium text-foreground">0</strong> = nenhuma ocorrência registada (não prova cumprimento) ·
-                        <strong class="font-medium text-foreground">—</strong> = sem dados lançados ·
+                        <strong class="font-medium text-foreground">—</strong> = sem informação (nada lançado, ou o aluno não estava na turma) ·
                         <strong class="font-medium text-foreground">n.a.</strong> = não aplicável ·
                         <span class="inline-block size-2 rounded-full bg-amber-500 align-middle" aria-hidden="true"></span> alerta por tratar ·
                         <span class="text-emerald-700 dark:text-emerald-300" aria-hidden="true">✓</span> registado no Inovar. Toque num número para ver as datas.

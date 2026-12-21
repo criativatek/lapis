@@ -145,7 +145,7 @@ function onClassChange(): void {
     reloadOptions();
 }
 
-function setMode(mode: 'period' | 'range'): void {
+function setMode(mode: 'period' | 'range' | 'year'): void {
     form.mode = mode;
 }
 
@@ -285,7 +285,7 @@ const periodDates = (period: PeriodOption): string => `${formatDay(period.starts
 
                 <fieldset class="space-y-2">
                     <legend class="text-xs font-medium text-muted-foreground">Quando</legend>
-                    <div class="inline-flex rounded-lg border border-border p-0.5" role="radiogroup" aria-label="Período ou intervalo de datas">
+                    <div class="inline-flex rounded-lg border border-border p-0.5" role="radiogroup" aria-label="Período, ano letivo ou intervalo de datas">
                         <button
                             type="button"
                             role="radio"
@@ -295,7 +295,18 @@ const periodDates = (period: PeriodOption): string => `${formatDay(period.starts
                             data-test="mode-period"
                             @click="setMode('period')"
                         >
-                            Período de avaliação
+                            Período
+                        </button>
+                        <button
+                            type="button"
+                            role="radio"
+                            :aria-checked="form.mode === 'year'"
+                            class="min-h-11 rounded-md px-3 text-sm"
+                            :class="form.mode === 'year' ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-muted/40'"
+                            data-test="mode-year"
+                            @click="setMode('year')"
+                        >
+                            Ano letivo
                         </button>
                         <button
                             type="button"
@@ -306,7 +317,7 @@ const periodDates = (period: PeriodOption): string => `${formatDay(period.starts
                             data-test="mode-range"
                             @click="setMode('range')"
                         >
-                            Intervalo de datas
+                            Intervalo
                         </button>
                     </div>
 
@@ -326,6 +337,8 @@ const periodDates = (period: PeriodOption): string => `${formatDay(period.starts
                             </select>
                         </label>
                     </div>
+
+                    <p v-else-if="form.mode === 'year'" class="text-sm text-muted-foreground" data-test="year-window">Do primeiro ao último dia do ano letivo escolhido.</p>
 
                     <div v-else class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         <label class="text-sm">
@@ -367,7 +380,7 @@ const periodDates = (period: PeriodOption): string => `${formatDay(period.starts
                 </p>
                 <p v-if="context.window_problem" class="text-sm text-destructive" role="alert">{{ context.window_problem }}</p>
                 <p v-else-if="context.needs_window" class="rounded-lg border border-dashed border-border px-3 py-2 text-sm" data-test="needs-window">
-                    Hoje não cai em nenhum período de avaliação configurado. Escolha um período ou um intervalo de datas e carregue em «Pesquisar».
+                    Hoje não cai em nenhum período de avaliação configurado. Escolha um período, o ano letivo ou um intervalo de datas e carregue em «Pesquisar».
                 </p>
             </div>
 

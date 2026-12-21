@@ -32,6 +32,8 @@ final class RecordConsultationScope
 
     public const string MODE_RANGE = 'range';
 
+    public const string MODE_YEAR = 'year';
+
     /**
      * @param  Collection<int, AcademicYear>  $years
      * @param  Collection<int, SchoolClass>  $yearClasses  every class of the year the person teaches
@@ -68,7 +70,7 @@ final class RecordConsultationScope
             ->orderByDesc('starts_on')
             ->get();
 
-        $year = self::pickYear($request, $years);
+        $year = self::pickYear($request, $years, $teacher);
 
         $yearClasses = $year === null
             ? collect()
@@ -117,44 +119,11 @@ final class RecordConsultationScope
 
         $kind = EvidenceKind::tryFrom((string) self::text($request, 'kind'));
 
-        $mode = self::text($request, 'mode') === self::MODE_RANGE ? self::MODE_RANGE : self::MODE_PERIOD;
-        $timeline = $year === null ? AssessmentPeriodTimeline::fromPeriods(collect()) : AssessmentPeriodTimeline::forYear($year->id);
-
-        $invalid = [];
-        $period = null;
-        $periodIsCurrent = false;
-        $from = null;
-        $to = null;
-        $window = null;
-
-        if ($mode === self::MODE_PERIOD) {
-            $periodUlid = self::text($request, 'period');
-
-            if ($periodUlid !== null) {
-                $period = $timeline->findByUlid($periodUlid);
-                abort_if($period === null, 404);
-            } else {
-                $period = $timeline->periodOn(CarbonImmutable::today());
-                $periodIsCurrent = $period !== null;
-            }
-
-            $window = $period === null ? null : FollowupWindow::forPeriod($period, $timeline);
-        } else {
-            $from = self::date($request, 'from');
-            $to = self::date($request, 'to');
-
-            if ($from === null || $to === null) {
-                $invalid['range'] = __('Indique a data inicial e a data final.');
-            } elseif ($from->gt($to)) {
-                $invalid['range'] = __('A data inicial não pode ser posterior à data final.');
-            } else {
-                $window = FollowupWindow::forRange($from, $to);
-            }
-        }
+        $resolved = FollowupWindowResolver::resolve($request, $year);
 
         return new self(
             $years, $year, $yearClasses, $classes, $subject, $class, $roster, $student, $kind,
-            $mode, $timeline, $period, $periodIsCurrent, $from, $to, $window, $invalid,
+            $resolved->mode, $resolved->timeline, $resolved->period, $resolved->periodIsCurrent, $resolved->from, $resolved->to, $resolved->window, $resolved->invalid,
         );
     }
 
@@ -184,9 +153,22 @@ final class RecordConsultationScope
     /**
      * @param  Collection<int, AcademicYear>  $years
      */
-    private static function pickYear(Request $request, Collection $years): ?AcademicYear
+    private static function pickYear(Request $request, Collection $years, User $teacher): ?AcademicYear
     {
         $yearUlid = self::text($request, 'year');
+
+        // A link that names a class (and no year) lands in that class's year —
+        // only among the classes this person teaches.
+        $classUlid = self::text($request, 'class');
+
+        if ($yearUlid === null && $classUlid !== null) {
+            $classYearId = SchoolClass::query()->taughtBy($teacher)->where('ulid', $classUlid)->value('academic_year_id');
+            $fromClass = $classYearId === null ? null : $years->first(fn (AcademicYear $candidate): bool => $candidate->id === (int) $classYearId);
+
+            if ($fromClass !== null) {
+                return $fromClass;
+            }
+        }
 
         if ($yearUlid !== null) {
             $year = $years->first(fn (AcademicYear $candidate): bool => $candidate->ulid === $yearUlid);
@@ -210,22 +192,5 @@ final class RecordConsultationScope
         $value = $request->query($key);
 
         return is_string($value) && trim($value) !== '' ? trim($value) : null;
-    }
-
-    private static function date(Request $request, string $key): ?CarbonImmutable
-    {
-        $value = self::text($request, $key);
-
-        if ($value === null || preg_match('/^\d{4}-\d{2}-\d{2}$/', $value) !== 1) {
-            return null;
-        }
-
-        try {
-            $date = CarbonImmutable::createFromFormat('!Y-m-d', $value);
-        } catch (\Throwable) {
-            return null;
-        }
-
-        return $date instanceof CarbonImmutable && $date->format('Y-m-d') === $value ? $date : null;
     }
 }

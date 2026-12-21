@@ -33,6 +33,7 @@ import LinkedDirectRequests from '@/components/collaboration/LinkedDirectRequest
 import Heading from '@/components/Heading.vue';
 import CurricularAdaptationBlock from '@/components/interventions/CurricularAdaptationBlock.vue';
 import MeasureGoals from '@/components/interventions/MeasureGoals.vue';
+import StudentRecordIndicatorsCard from '@/components/records/StudentRecordIndicatorsCard.vue';
 import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import YearReadingSection from '@/components/student-progress/YearReading.vue';
 import { Button } from '@/components/ui/button';
@@ -50,6 +51,7 @@ import type { LinkedDirectRequest } from '@/lib/collaborationRequests';
 import type { CurricularAdaptation, MeasureGoal } from '@/lib/curricularAdaptation';
 import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
 import { formatLessonNumber } from '@/lib/lessons';
+import type { StudentRecordIndicators } from '@/lib/recordFollowup';
 import { isOtherCriteria } from '@/lib/selfAssessmentReading';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
 import type { NotebookSummary } from '@/lib/studentNotebook';
@@ -364,6 +366,13 @@ const props = defineProps<{
     // módulo `lessons` — a assiduidade vive aí, e a página não recebe a chave
     // quando o plano não a inclui (§8.2 de CLAUDE.md).
     attendance?: AttendanceCard;
+    /**
+     * «Registos neste período» (0.322.0): só quando a organização lê o módulo `records`.
+     * A prop diferida chega depois da página (`undefined` enquanto carrega), por isso a
+     * presença do cartão vem de `recordIndicatorsAvailable`.
+     */
+    recordIndicatorsAvailable?: boolean;
+    recordIndicators?: StudentRecordIndicators | null;
     // Comentários privados do professor sobre este aluno nos elementos de avaliação.
     // Ausente quando não há nenhum: a secção não aparece.
     // E13, D7: ausente quando a organização não tem a área ou ninguém acompanha o aluno hoje.
@@ -441,6 +450,7 @@ const props = defineProps<{
 }>();
 
 const CARD = `${card('plain')} p-5`;
+const page = usePage();
 
 // ----------------------------------------------------------- assiduidade
 const ATTENDANCE_VISIBLE_CAP = 50;
@@ -1724,6 +1734,8 @@ const PURPOSE_LABEL: Record<string, string> = {
             </section>
 
             <!-- ---------------------------------- 6. o que aconteceu ao longo do tempo -->
+            <StudentRecordIndicatorsCard v-if="recordIndicatorsAvailable" :data="recordIndicators" :current-url="page.url" />
+
             <section :class="CARD" aria-labelledby="registos">
                 <div class="flex flex-wrap items-start justify-between gap-3">
                     <div>
