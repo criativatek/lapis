@@ -252,6 +252,8 @@ class EvaluationSheetController extends Controller
             // Guardar a pauta consolida um momento: os observadores da turma
             // consultam, não consolidam. Decidido no servidor.
             'canConsolidate' => Gate::allows('manageAssessmentMoments', $class),
+            // Quando a razão de não consolidar é o arquivo da turma, o ecrã di-lo.
+            'classArchived' => $class->isArchived(),
             'readiness' => $readiness,
             // A unidade que fecha o ano (havendo outras antes): a proposta
             // nasce da avaliação contínua do ano, e a pauta di-lo. Pelo mesmo

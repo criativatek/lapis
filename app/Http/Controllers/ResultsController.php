@@ -493,6 +493,11 @@ class ResultsController extends Controller
             // Presentation only: the route is gated by the same capability, and
             // hiding a link is never what keeps anybody out (§8.2).
             'canExportToInovar' => app(Entitlements::class)->allows('inovar_export'),
+            // A exportação para o Inovar vive na Pauta (fluxo novo): a ligação do
+            // Quadro leva ao período em curso, e não ao último do ano.
+            'inovarPeriodUlid' => CurrentPeriod::among(
+                AcademicPeriod::where('academic_year_id', $class->academic_year_id)->orderBy('sequence')->get(),
+            )?->ulid,
             // O Quadro liga ao Relatório do aluno em vez de repetir a análise
             // individual (§14) — e só oferece a porta a quem ela abre. É
             // apresentação: a rota continua atrás do seu próprio módulo.

@@ -11,6 +11,7 @@ use App\Models\SheetMomentKind;
 use App\Models\User;
 use App\Services\Assessment\CaptureEvaluationSheet;
 use App\Services\Assessment\ContinuousAssessment;
+use App\Services\Assessment\Export\ClassSynopsisXlsxWriter;
 use App\Support\Assessment\ReadingVocabulary;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
@@ -514,6 +515,73 @@ class ClassSynopsisExportTest extends TestCase
         $this->assertContains('Cotação', $headers);
         $this->assertContains('Unidade temporal', $headers);
         $this->assertContains('Domínios', $headers);
+    }
+
+    #[Test]
+    public function an_element_with_nothing_counted_leaves_points_and_percentage_empty(): void
+    {
+        $writer = new class extends ClassSynopsisXlsxWriter
+        {
+            public function elements(Worksheet $sheet, array $synopsis): void
+            {
+                $this->writeElementsSheet($sheet, $synopsis);
+            }
+
+            public function accumulated(Worksheet $sheet, array $synopsis, array $context, array $accumulated): void
+            {
+                $this->writeAccumulatedSheet($sheet, $synopsis, $context, $accumulated);
+            }
+        };
+
+        $student = ['enrollment_id' => 1, 'class_number' => 1, 'name' => 'Aluno Teste'];
+        $element = static fn (int $id): array => [
+            'instrument_id' => $id, 'academic_period_id' => 1, 'applied_on' => '2026-10-10', 'title' => "Elemento {$id}",
+            'type' => 'Teste', 'purpose_label' => 'Sumativa', 'domains' => [['name' => 'Leitura']], 'weight' => null,
+            'counts_toward_classification' => true,
+        ];
+
+        $synopsis = [
+            'periods' => [['id' => 1, 'label' => '1.º Semestre']],
+            'domains' => [['domain_id' => 1, 'name' => 'Leitura']],
+            'elements' => [$element(1), $element(2)],
+            'students' => [$student + ['elements' => [
+                // Faltou: nada contabilizado.
+                ['instrument_id' => 1, 'points_earned' => '0.0000', 'points_possible' => '0.0000', 'normalized_value' => null, 'state_label' => 'Faltou'],
+                ['instrument_id' => 2, 'points_earned' => '8.0000', 'points_possible' => '10.0000', 'normalized_value' => '80.000000', 'state_label' => 'Avaliado'],
+            ]]],
+        ];
+
+        $spreadsheet = new Spreadsheet;
+        $writer->elements($spreadsheet->getActiveSheet(), $synopsis);
+        $sheet = $spreadsheet->getActiveSheet();
+
+        foreach (['K2', 'L2', 'M2'] as $cell) {
+            $this->assertNull($sheet->getCell($cell)->getValue(), "{$cell} devia estar vazia");
+        }
+
+        // O elemento contabilizado não muda.
+        $this->assertEquals(8.0, $sheet->getCell('K3')->getValue());
+        $this->assertEquals(10.0, $sheet->getCell('L3')->getValue());
+        $this->assertNotNull($sheet->getCell('M3')->getValue());
+
+        // Desempenho acumulado: uma unidade sem elementos não escreve 0.0.
+        $accumulated = [1 => [1 => [
+            'units' => [
+                ['label' => '1.º Semestre', 'points_earned' => '8.0000', 'points_possible' => '10.0000', 'normalized_value' => '80.000000', 'effective_weight_percent' => '100.000000'],
+                ['label' => '2.º Semestre', 'points_earned' => '0.0000', 'points_possible' => '0.0000', 'normalized_value' => null, 'effective_weight_percent' => '0.000000'],
+            ],
+            'points_earned' => '8.0000', 'points_possible' => '10.0000', 'normalized_value' => '80.000000',
+        ]]];
+
+        $second = new Spreadsheet;
+        $writer->accumulated($second->getActiveSheet(), $synopsis, [], $accumulated);
+        $accumulatedSheet = $second->getActiveSheet();
+
+        foreach (['E3', 'F3', 'G3', 'H3'] as $cell) {
+            $this->assertNull($accumulatedSheet->getCell($cell)->getValue(), "{$cell} devia estar vazia");
+        }
+
+        $this->assertEquals(10.0, $accumulatedSheet->getCell('F2')->getValue());
     }
 
     // ------------------------------------------------------------ utilitários

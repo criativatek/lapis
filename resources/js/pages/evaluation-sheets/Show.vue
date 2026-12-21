@@ -80,6 +80,8 @@ const props = withDefaults(defineProps<{
     canExportToInovar?: boolean;
     /** Quem consolida momentos; vem do servidor. Os observadores consultam a pauta, mas não a guardam. */
     canConsolidate?: boolean;
+    /** A turma está arquivada: é a razão de não se poder consolidar, e não o papel do professor. */
+    classArchived?: boolean;
     /** «Preparar fecho» — a leitura de preparação sobre esta mesma pauta. Null sem pauta ou sem alunos. */
     readiness?: EvaluationSheetReadiness | null;
     /** Os momentos finais por consolidar relativos à unidade aberta; derivado, nunca guardado. */
@@ -656,7 +658,13 @@ function submitSave(): void {
                 Guardar esta pauta
             </button>
             <p v-else-if="observerOnly" class="text-sm text-muted-foreground" data-testid="observer-cannot-consolidate">
-                Como observador desta turma pode consultar, mas não consolidar momentos de avaliação.
+                <template v-if="classArchived === true">
+                    Esta turma está arquivada: pode consultar e exportar, mas não guardar nem consolidar. Para isso,
+                    reative a turma.
+                </template>
+                <template v-else>
+                    Como observador desta turma pode consultar, mas não consolidar momentos de avaliação.
+                </template>
             </p>
             <p v-else-if="canSave" class="text-sm text-muted-foreground" data-testid="unit-not-started">
                 Esta unidade ainda não começou; não há nada para guardar.

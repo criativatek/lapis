@@ -820,6 +820,8 @@ class EvaluationSheetInovarExportController extends Controller
             // Só quem pode consolidar vê o passo de confirmar (os observadores
             // revêem a grelha, mas não consolidam).
             'canConsolidate' => Gate::allows('manageAssessmentMoments', $class),
+            // Quando a razão de não confirmar é o arquivo da turma, o ecrã di-lo.
+            'classArchived' => $class->isArchived(),
             'schoolClass' => [
                 'ulid' => $class->ulid,
                 'label' => $class->label,
