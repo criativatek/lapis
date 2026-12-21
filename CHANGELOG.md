@@ -25,6 +25,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.315.0] — 2026-12-21
+
+> **As percentagens mostradas nunca contradizem a menção.**
+
+### Corrigido
+- As percentagens ao lado de uma menção (ecrã, CSV, Excel e grelha para impressão) passam a ser mostradas truncadas
+  a uma casa decimal, em vez de arredondadas. Um 49,46 % aparece como 49,4 % ao lado de «Insuficiente», e não como
+  49,5 %. O cálculo, as bandas da escala e os valores guardados não mudam.
+
 ## [0.312.0] — 2026-12-21
 
 > **Exportação para o Inovar: o aviso de quem falta na grelha só conta os alunos inscritos.**
