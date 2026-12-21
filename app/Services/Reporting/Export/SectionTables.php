@@ -63,6 +63,31 @@ class SectionTables
     }
 
     /**
+     * As colunas que se alinham à direita no PDF: as que só têm números,
+     * percentagens, frações ou «—». A primeira coluna identifica a linha e as
+     * tabelas de duas colunas ficam à esquerda, como sempre ficaram.
+     *
+     * @param  array{headers: list<string>, rows: list<list<string>>}  $table
+     * @return list<int>
+     */
+    public static function numericColumns(array $table): array
+    {
+        $numeric = [];
+
+        for ($index = 1; count($table['headers']) > 2 && $index < count($table['headers']); $index++) {
+            $cells = array_column($table['rows'], $index);
+            $digits = preg_grep('/^\d+(?:[.,]\d+)?(?:\s*%|\s*[\/–]\s*\d+)?$/u', $cells) ?: [];
+            $dashes = array_keys($cells, '—', true);
+
+            if ($digits !== [] && count($digits) + count($dashes) === count($cells)) {
+                $numeric[] = $index;
+            }
+        }
+
+        return $numeric;
+    }
+
+    /**
      * Tabelas já compostas pelo composer (`data.tables`), só validadas na forma.
      *
      * @param  array<string, mixed>  $data

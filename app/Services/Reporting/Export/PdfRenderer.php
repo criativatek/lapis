@@ -26,9 +26,12 @@ class PdfRenderer
      */
     public function render(array $document): string
     {
-        return $this->printer->print(
-            View::make('reports.document', ['document' => $document])->render(),
-        );
+        $html = View::make('reports.document', ['document' => $document])->render();
+
+        // Numa secção que já vem da página anterior, o dompdf aceitava partir no
+        // espaço em branco antes de `</section>` e mandava a assinatura sozinha
+        // para uma folha nova. Sem ele, o corte recua até às linhas da tabela.
+        return $this->printer->print((string) preg_replace('~\s+</section>~', '</section>', $html));
     }
 
     /**
