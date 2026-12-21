@@ -4,6 +4,7 @@ import { CircleAlert, CircleCheck, CircleHelp, CircleX, Upload } from '@lucide/v
 import { computed, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
+import { formatDate } from '@/lib/usageFormat';
 import type {
     InovarColumnRow,
     InovarExportPreparation,
@@ -49,6 +50,8 @@ const props = withDefaults(defineProps<{
     preparation: InovarExportPreparation | null;
     /** Quem consolida momentos; vem do servidor. Os observadores revêem a grelha mas não confirmam. */
     canConsolidate?: boolean;
+    /** A turma está arquivada: é a razão de não se poder confirmar, e não o papel do professor. */
+    classArchived?: boolean;
 }>(), { canConsolidate: true });
 
 const page = usePage();
@@ -87,7 +90,7 @@ function submitTemplate(): void {
         return;
     }
 
-    upload.post(base(), { forceFormData: true, preserveScroll: true });
+    upload.post(`${base()}${momentQuery()}`, { forceFormData: true, preserveScroll: true });
 }
 
 // ------------------------------------------------------------------- nível
@@ -563,7 +566,7 @@ function sampleLine(samples: string[]): string {
                             <span class="block text-xs text-muted-foreground">
                                 Vem ligado quando este é o momento que fecha o
                                 {{ period.kind_label.toLowerCase() }} e ele já chegou ao fim
-                                ({{ period.ends_on }}); desligado num momento intercalar. Pode inverter sempre.
+                                ({{ formatDate(period.ends_on) }}); desligado num momento intercalar. Pode inverter sempre.
                             </span>
                         </span>
                     </label>
@@ -618,8 +621,14 @@ function sampleLine(samples: string[]): string {
                     class="text-sm text-muted-foreground"
                     data-testid="observer-cannot-confirm"
                 >
-                    Como observador desta turma pode rever a grelha, mas não confirmar a exportação: confirmar guarda a
-                    pauta e consolida o momento.
+                    <template v-if="classArchived === true">
+                        Esta turma está arquivada: pode consultar e exportar, mas não guardar nem consolidar. Para isso,
+                        reative a turma.
+                    </template>
+                    <template v-else>
+                        Como observador desta turma pode rever a grelha, mas não confirmar a exportação: confirmar
+                        guarda a pauta e consolida o momento.
+                    </template>
                 </p>
 
                 <div v-if="canConsolidate !== false" class="space-y-1">

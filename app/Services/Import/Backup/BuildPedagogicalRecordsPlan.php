@@ -46,6 +46,7 @@ class BuildPedagogicalRecordsPlan
      * @param  list<string>  $recoverEvidence  ulids of the deleted logbook records the teacher chose to recover
      * @param  list<string>  $recoverInterventions  the same for strategies
      * @param  list<string>  $momentUlidsInFile  the consolidation moments the same file carries (M5)
+     * @param  array<string, string>  $momentClassUlidsInFile  the class ulid of each of those moments, by moment ulid
      * @return array{rows: array<string, array<int, array<string, mixed>>>}
      */
     public function build(
@@ -64,6 +65,7 @@ class BuildPedagogicalRecordsPlan
         array $recoverEvidence = [],
         array $recoverInterventions = [],
         array $momentUlidsInFile = [],
+        array $momentClassUlidsInFile = [],
     ): array {
         $interimRows = $this->classifyInterimAssessments($interimIn, $destination, $classesByUlid, $periodsByUlid, $actor);
         $interimByUlid = collect($interimRows)->keyBy('ulid');
@@ -75,7 +77,7 @@ class BuildPedagogicalRecordsPlan
 
         $interventionReviewRows = $this->classifyInterventionReviews($interventionReviewsIn, $destination, $interventionsByUlid, $actor);
 
-        $reportRows = $this->classifyReports($reportsIn, $destination, $classesByUlid, $enrollmentsByUlid, $academicYearsByLabel, $periodsByUlid, $interimByUlid, $actor, $momentUlidsInFile);
+        $reportRows = $this->classifyReports($reportsIn, $destination, $classesByUlid, $enrollmentsByUlid, $academicYearsByLabel, $periodsByUlid, $interimByUlid, $actor, $momentUlidsInFile, $momentClassUlidsInFile);
 
         return [
             'rows' => [
@@ -416,21 +418,25 @@ class BuildPedagogicalRecordsPlan
      * @param  Collection<string, array<string, mixed>>  $periodsByUlid
      * @param  Collection<string, array<string, mixed>>  $interimAssessmentsByUlid
      * @param  list<string>  $momentUlidsInFile
+     * @param  array<string, string>  $momentClassUlidsInFile
      * @return array<int, array<string, mixed>>
      */
-    private function classifyReports(array $reportsIn, Organization $destination, Collection $classesByUlid, Collection $enrollmentsByUlid, Collection $academicYearsByLabel, Collection $periodsByUlid, Collection $interimAssessmentsByUlid, User $actor, array $momentUlidsInFile = []): array
+    private function classifyReports(array $reportsIn, Organization $destination, Collection $classesByUlid, Collection $enrollmentsByUlid, Collection $academicYearsByLabel, Collection $periodsByUlid, Collection $interimAssessmentsByUlid, User $actor, array $momentUlidsInFile = [], array $momentClassUlidsInFile = []): array
     {
         $ulids = collect($reportsIn)->pluck('ulid');
         // M5: os momentos de que um relatório histórico depende — os que vêm no ficheiro e os que a conta já tem.
         $momentUlidsWanted = collect($reportsIn)->pluck('assessment_moment_ulid')->filter()->unique()->values();
         $momentUlidsKnown = $momentUlidsWanted->isEmpty() ? collect() : AssessmentMoment::query()
             ->where('organization_id', $destination->getKey())->whereIn('ulid', $momentUlidsWanted)->pluck('ulid');
+        // A turma (id) dos momentos que a conta já tem, para saber se um relatório se pode ligar a eles.
+        $momentClassIdsKnown = $momentUlidsWanted->isEmpty() ? collect() : AssessmentMoment::query()
+            ->where('organization_id', $destination->getKey())->whereIn('ulid', $momentUlidsWanted)->pluck('class_id', 'ulid');
         $lookups = $this->ulidLookups(Report::class, $ulids, $destination);
         $byUlidForSelfRef = collect($reportsIn)->keyBy('ulid');
         $byBusinessKey = Report::query()->where('organization_id', $destination->getKey())->whereIn('document_hash', collect($reportsIn)->pluck('document_hash'))->get()
             ->keyBy(fn (Report $report): string => ($report->class_id ?? 'null').":{$report->document_hash}");
 
-        return collect($reportsIn)->map(function (array $row) use ($classesByUlid, $enrollmentsByUlid, $academicYearsByLabel, $periodsByUlid, $interimAssessmentsByUlid, $actor, $lookups, $byUlidForSelfRef, $byBusinessKey, $momentUlidsInFile, $momentUlidsKnown): array {
+        return collect($reportsIn)->map(function (array $row) use ($classesByUlid, $enrollmentsByUlid, $academicYearsByLabel, $periodsByUlid, $interimAssessmentsByUlid, $actor, $lookups, $byUlidForSelfRef, $byBusinessKey, $momentUlidsInFile, $momentUlidsKnown, $momentClassUlidsInFile, $momentClassIdsKnown): array {
             $existing = $lookups['existing']->get($row['ulid']);
 
             if ($existing !== null) {
@@ -466,6 +472,15 @@ class BuildPedagogicalRecordsPlan
             $momentUlid = $row['assessment_moment_ulid'] ?? null;
             $momentMissing = $momentUlid !== null && ! in_array($momentUlid, $momentUlidsInFile, true) && ! $momentUlidsKnown->contains($momentUlid);
 
+            // O momento existe, mas é de outra turma: o restauro nunca liga por cima de turmas (M5).
+            $momentOtherClass = false;
+
+            if ($momentUlid !== null && ! $momentMissing) {
+                $momentOtherClass = in_array($momentUlid, $momentUlidsInFile, true)
+                    ? ($momentClassUlidsInFile[$momentUlid] ?? null) !== $row['class_ulid']
+                    : (int) $momentClassIdsKnown->get($momentUlid) !== (int) ($class['existing_id'] ?? 0);
+            }
+
             $basedOnUlid = $row['based_on_report_ulid'];
             $basedOn = $basedOnUlid !== null ? $byUlidForSelfRef->get($basedOnUlid) : null;
 
@@ -477,7 +492,8 @@ class BuildPedagogicalRecordsPlan
                 'academic_year_id' => $academicYear['existing_id'] ?? null,
                 'academic_period_ulid' => $row['academic_period_ulid'], 'interim_assessment_ulid' => $row['interim_assessment_ulid'],
                 'assessment_moment_ulid' => $momentUlid,
-                'warning' => $momentMissing ? $this->t('O momento consolidado em que este relatório se apoiava não vem no ficheiro nem existe nesta conta: o relatório fica sem base. O documento finalizado não é afetado.') : null,
+                'warning' => $momentMissing ? $this->t('O momento consolidado em que este relatório se apoiava não vem no ficheiro nem existe nesta conta: o relatório fica sem base. O documento finalizado não é afetado.')
+                    : ($momentOtherClass ? $this->t('O momento consolidado em que este relatório se apoiava é de outra turma: o relatório fica sem base. O documento finalizado não é afetado.') : null),
                 'document' => $row['document'], 'document_version' => $row['document_version'], 'document_hash' => $row['document_hash'],
                 'finalized_at' => $row['finalized_at'], 'finalized_by' => $this->resolveAuthor($row['finalized_by_email'], $actor),
                 'created_by' => $authorId, 'based_on_report_ulid' => $basedOn !== null ? $basedOnUlid : null,

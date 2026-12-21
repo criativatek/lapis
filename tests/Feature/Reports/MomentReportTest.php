@@ -458,6 +458,25 @@ class MomentReportTest extends TestCase
     }
 
     #[Test]
+    public function a_draft_on_a_rectified_version_still_finalizes_and_stays_on_that_version(): void
+    {
+        // Fixa o comportamento atual, decidido: o rascunho sobre a versão substituída finaliza,
+        // com o aviso, e não muda sozinho de momento.
+        $first = $this->saveSheet();
+        $report = $this->reportOn($first);
+        $this->rectify($first);
+
+        $this->assertSame('superseded', $this->showProps($report)['momentState']['kind']);
+
+        $this->as($this->teacher)->post("/reports/{$report->ulid}/finalizar")->assertSessionHasNoErrors()->assertRedirect();
+
+        $finalized = $this->latestReport();
+        $this->assertSame(ReportStatus::Finalized, $finalized->status);
+        $this->assertSame($first->id, $finalized->assessment_moment_id);
+        $this->assertNotNull($finalized->document_hash);
+    }
+
+    #[Test]
     public function a_draft_on_an_annulled_moment_warns_and_does_not_finalize(): void
     {
         $moment = $this->saveSheet();

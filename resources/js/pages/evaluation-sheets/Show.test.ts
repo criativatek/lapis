@@ -1931,6 +1931,14 @@ describe('guardar a pauta — final já consolidado, unidade por terminar e unid
         );
     });
 
+    it('numa turma arquivada a nota diz que a turma está arquivada, e não «observador»', () => {
+        const wrapper = mount(Show, { props: { ...propsWith({}), canConsolidate: false, classArchived: true } });
+
+        expect(wrapper.get('[data-testid="observer-cannot-consolidate"]').text()).toBe(
+            'Esta turma está arquivada: pode consultar e exportar, mas não guardar nem consolidar. Para isso, reative a turma.',
+        );
+    });
+
     it('um observador não vê a ação «Consolidar» dos avisos de momentos formais', () => {
         const formal = {
             key: 'period_final:p1',

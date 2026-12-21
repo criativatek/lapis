@@ -498,6 +498,21 @@ class ClassSynopsisTest extends TestCase
         $this->assertCount(4, $synopsis['moments']);
     }
 
+    #[Test]
+    public function the_inovar_link_points_at_the_period_in_progress_and_not_the_last_one(): void
+    {
+        $class = $this->asTenant(fn (): SchoolClass => SchoolClass::where('label', '7.º A')->firstOrFail());
+        $periods = $this->asTenant(fn () => $class->academicYear->periods()->orderBy('sequence')->get());
+
+        $this->assertGreaterThan(1, $periods->count());
+
+        // 15/12/2026: dentro do 1.º período, que não é o último do ano.
+        $this->actingAs($this->teacher)
+            ->get('/classes/'.$class->ulid.'/results/quadro-sintese')
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->where('inovarPeriodUlid', $periods->first()->ulid));
+    }
+
     // ------------------------------------------- avaliação contínua no quadro
 
     #[Test]
