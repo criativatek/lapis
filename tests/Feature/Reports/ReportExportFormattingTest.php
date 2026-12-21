@@ -46,6 +46,8 @@ class ReportExportFormattingTest extends TestCase
         $this->assertStringContainsString('#footer { padding-right: 24mm; }', $html);
         $this->assertStringContainsString('<th class="">Disciplina e aula</th>', $html);
         $this->assertStringContainsString('<th class="n">Faltas</th>', $html);
+        // Folga entre um número à direita e o texto da coluna seguinte.
+        $this->assertStringContainsString('padding-right: 6mm;', $html);
     }
 
     #[Test]

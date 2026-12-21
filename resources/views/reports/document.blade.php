@@ -154,6 +154,11 @@
             text-align: right;
         }
 
+        /* Um número encostado à direita colava-se ao texto da coluna seguinte. */
+        table.data th.n, table.data td.n {
+            padding-right: 6mm;
+        }
+
         table.data th.n:last-child, table.data td.n:last-child {
             padding-right: 0;
         }
