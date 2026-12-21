@@ -245,6 +245,7 @@ class EvaluationSheetInovarExportController extends Controller
             $template,
             resolutions: $this->resolutions($data['resolutions'] ?? null),
             columnMappings: InovarColumnMapping::sanitize($data['column_mappings'] ?? null),
+            manualMapping: true,
         );
 
         if ($preview['summary']['blocking_errors'] !== []) {
@@ -469,6 +470,7 @@ class EvaluationSheetInovarExportController extends Controller
             $template,
             resolutions: $resolutions,
             columnMappings: $columnMappings,
+            manualMapping: true,
         );
         $decided = $this->decidedLevels($period, $preview['students']);
 

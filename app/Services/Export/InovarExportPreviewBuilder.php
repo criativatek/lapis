@@ -47,6 +47,7 @@ class InovarExportPreviewBuilder
     /**
      * @param  array<int, int>  $resolutions  linha da grelha → matrícula que o professor escolheu
      * @param  array<string, int|string>  $columnMappings  coluna da grelha → domínio que o professor escolheu, ou `InovarColumnMapping::IGNORE`
+     * @param  bool  $manualMapping  se o ecrã que chama deixa associar colunas à mão; só muda o que a mensagem de bloqueio manda fazer
      * @return array<string, mixed>
      */
     public function build(
@@ -56,6 +57,7 @@ class InovarExportPreviewBuilder
         ?InovarExportSource $source = null,
         array $resolutions = [],
         array $columnMappings = [],
+        bool $manualMapping = false,
     ): array {
         // The period as it stands, unless a kept moment was handed over. The
         // grid, the matching, the filling and the fidelity checks are identical
@@ -66,7 +68,7 @@ class InovarExportPreviewBuilder
 
         $enrollments = $this->enrollments($class);
 
-        [$domains, $profileDomains] = $this->domainRows($class, $template, $columnMappings);
+        [$domains, $profileDomains] = $this->domainRows($class, $template, $columnMappings, $manualMapping);
         // QUEM É CADA LINHA é decidido por um serviço próprio, por confiança e
         // não por uma única chave — ver InovarStudentMatcher. O construtor
         // deixa de saber como se reconhece uma pessoa; sabe apenas o que fazer
@@ -146,9 +148,10 @@ class InovarExportPreviewBuilder
      * is dropped and the column stays open, with the reason.
      *
      * @param  array<string, int|string>  $mappings
+     * @param  bool  $manualMapping  se o ecrã oferece a associação manual
      * @return array{0: list<array<string, mixed>>, 1: list<array{id: int, name: string}>}
      */
-    protected function domainRows(SchoolClass $class, InovarTemplate $template, array $mappings): array
+    protected function domainRows(SchoolClass $class, InovarTemplate $template, array $mappings, bool $manualMapping = false): array
     {
         $version = $class->profileVersion;
         $domainIds = $version === null ? collect() : $version->domains()->pluck('domain_id');
@@ -253,7 +256,9 @@ class InovarExportPreviewBuilder
                 'needs_mapping' => $needsMapping,
                 'mapped_by_teacher' => $domain !== null && ! isset($named[$column]),
                 'issues' => $needsMapping
-                    ? [$open[$column].' Associe-a a um domínio ou escolha «Não preencher esta coluna» antes de exportar.']
+                    ? [$open[$column].($manualMapping
+                        ? ' Associe-a a um domínio ou escolha «Não preencher esta coluna» antes de exportar.'
+                        : ' Para a associar manualmente, prepare a exportação a partir da Pauta de Avaliação.')]
                     : [],
             ];
         }
