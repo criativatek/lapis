@@ -19,15 +19,33 @@ export type Evolution = {
 } | null;
 
 /**
- * Trims the engine's six-decimal value to something a teacher reads. «—» for a
- * null, never 0, because a missing value is not a zero.
+ * A normalized percentage cut (never rounded) to `decimals` places, with a
+ * dot: «49.46» → «49.4». The band is assigned from the unrounded value, so a
+ * displayed figure must never look like it reached a threshold the real value
+ * did not (49.46 rounded reads 49.5, the threshold of «Suficiente», next to
+ * «Insuficiente»). Values are ≥ 0, so cutting is also «toward zero». Display
+ * only: decisions always use the exact value. The PHP twin is
+ * App\Support\Assessment\PercentageDisplay.
+ */
+export function truncatePercent(value: string | number, decimals = 1): string {
+    // The engine holds six decimals; toFixed(6) only absorbs binary noise (69.5 → 69.499999…).
+    const [integer, fraction = ''] = Number(value).toFixed(6).split('.');
+    const text = decimals > 0 ? `${integer}.${fraction.slice(0, decimals)}` : integer;
+
+    return text.replace(/^-(0(\.0*)?)$/, '$1');
+}
+
+/**
+ * Trims the engine's six-decimal value to something a teacher reads, TRUNCATED
+ * (see `truncatePercent`). «—» for a null, never 0, because a missing value is
+ * not a zero.
  */
 export function pct(value: string | null): string {
     if (value === null) {
         return '—';
     }
 
-    return `${Number(value).toFixed(1).replace('.', ',')}%`;
+    return `${truncatePercent(value).replace('.', ',')}%`;
 }
 
 /**

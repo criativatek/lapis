@@ -17,6 +17,7 @@ use App\Services\Assessment\Export\EvaluationSheetDocument;
 use App\Services\Assessment\ProposeClassifications;
 use App\Services\Reporting\ClassDocuments\EvaluationSheetGrid;
 use App\Services\Reporting\ClassDocuments\EvaluationSheetGridOptions;
+use App\Support\Assessment\PercentageDisplay;
 use App\Support\Tenancy\CurrentOrganization;
 use Database\Seeders\DemoDataSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -183,7 +184,7 @@ class EvaluationSheetGridSourceTest extends TestCase
 
     private function percent(?string $value): string
     {
-        return $value === null ? '—' : number_format((float) $value, 1, ',', '').'%';
+        return $value === null ? '—' : str_replace('.', ',', (string) PercentageDisplay::truncate($value)).'%';
     }
 
     // ------------------------------------------------------------ parity with the Pauta
