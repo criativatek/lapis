@@ -47,19 +47,25 @@ final class ClassRecordPanorama
 
     public const string NOT_APPLICABLE = 'not_applicable';
 
+    /** The student was not in the class at any moment of the window. */
+    public const string OUTSIDE = 'outside';
+
+    /** An indicator that carries a number the teacher may read. */
+    public const string STATE_OK = 'ok';
+
     public function __construct(
         private readonly RecordFollowupCounter $counter,
         private readonly ConsolidatedAbsences $absences,
     ) {}
 
     /**
-     * @return array{rows: list<array<string, mixed>>, totals: array<string, int>, meta: array<string, mixed>}
+     * @return array{rows: list<array<string, mixed>>, totals: array<string, int>, indicators: array<string, array{occurrences: int, students: int, state: string}>, meta: array<string, mixed>}
      */
     public function for(SchoolClass $class, FollowupWindow $window, bool $attendanceApplicable): array
     {
         $classIds = [$class->id];
 
-        $recordCounts = $this->recordCounts($classIds, $window);
+        $recordCounts = $this->counter->indicatorCounts($classIds, $window);
         $homework = $this->homeworkBreakdown($class, $window);
         $absences = $attendanceApplicable
             ? $this->absences->perStudent($classIds, $window)->keyBy('enrollment_id')
@@ -77,7 +83,10 @@ final class ClassRecordPanorama
         $enrollments = $this->roster($class, $window, $countedIds);
 
         $rows = [];
-        $totals = ['homework_not_done' => 0, 'missing_material' => 0, 'lateness' => 0, self::ABSENCES => 0];
+        $totals = ['homework_not_done' => 0, 'missing_material' => 0, 'lateness' => 0, RecordFollowupCounter::INCIDENTS => 0, self::ABSENCES => 0];
+        $studentsWith = $totals;
+        $from = $window->from()->toDateString();
+        $to = $window->to()->toDateString();
 
         foreach ($enrollments as $enrollment) {
             $counts = $recordCounts[$enrollment->id] ?? [];
@@ -88,6 +97,7 @@ final class ClassRecordPanorama
             $notDone = $counts[RecordFollowupCategory::HomeworkNotDone->value] ?? 0;
             $material = $counts[RecordFollowupCategory::MissingMaterial->value] ?? 0;
             $lateness = $counts[RecordFollowupCategory::Lateness->value] ?? 0;
+            $incidents = $counts[RecordFollowupCounter::INCIDENTS] ?? 0;
             $absenceCount = (int) ($absence['occurrences'] ?? 0);
 
             $missing = [];
@@ -102,6 +112,27 @@ final class ClassRecordPanorama
                 $missing[self::ABSENCES] = self::NO_DATA;
             }
 
+            // A student out of the class for the whole window: where nothing is
+            // counted, «sem informação» — never a «0» that reads as «behaved».
+            $enrolledOn = $enrollment->enrolled_on->format('Y-m-d');
+            $leftOn = $enrollment->left_on?->format('Y-m-d');
+            $outside = $enrolledOn > $to || ($leftOn !== null && $leftOn < $from);
+            $values = [
+                'homework_not_done' => $notDone,
+                'missing_material' => $material,
+                'lateness' => $lateness,
+                RecordFollowupCounter::INCIDENTS => $incidents,
+                self::ABSENCES => $absenceCount,
+            ];
+
+            if ($outside) {
+                foreach ($values as $key => $value) {
+                    if ($value === 0 && ! isset($missing[$key])) {
+                        $missing[$key] = self::OUTSIDE;
+                    }
+                }
+            }
+
             $statuses = [];
 
             foreach ([RecordFollowupCategory::HomeworkNotDone, RecordFollowupCategory::MissingMaterial, RecordFollowupCategory::Lateness] as $category) {
@@ -113,10 +144,14 @@ final class ClassRecordPanorama
             $totals['homework_not_done'] += $notDone;
             $totals['missing_material'] += $material;
             $totals['lateness'] += $lateness;
+            $totals[RecordFollowupCounter::INCIDENTS] += $incidents;
             $totals[self::ABSENCES] += $absenceCount;
 
-            $enrolledOn = $enrollment->enrolled_on->format('Y-m-d');
-            $leftOn = $enrollment->left_on?->format('Y-m-d');
+            foreach ($values as $key => $value) {
+                if ($value > 0) {
+                    $studentsWith[$key]++;
+                }
+            }
 
             $rows[] = [
                 'ulid' => $enrollment->ulid,
@@ -126,11 +161,12 @@ final class ClassRecordPanorama
                 'left_on' => $leftOn,
                 // Entered or left during the window: the counts only cover the
                 // part of it the student was in the class.
-                'partial' => $enrolledOn > $window->from()->toDateString() || ($leftOn !== null && $leftOn < $window->to()->toDateString()),
+                'partial' => $enrolledOn > $window->presenceFrom()->toDateString() || ($leftOn !== null && $leftOn < $window->presenceTo()->toDateString()),
                 'counts' => [
                     'homework_not_done' => isset($missing['homework_not_done']) ? null : $notDone,
-                    'missing_material' => $material,
-                    'lateness' => $lateness,
+                    'missing_material' => isset($missing['missing_material']) ? null : $material,
+                    'lateness' => isset($missing['lateness']) ? null : $lateness,
+                    RecordFollowupCounter::INCIDENTS => isset($missing[RecordFollowupCounter::INCIDENTS]) ? null : $incidents,
                     self::ABSENCES => isset($missing[self::ABSENCES]) ? null : $absenceCount,
                 ],
                 'missing' => $missing,
@@ -138,9 +174,11 @@ final class ClassRecordPanorama
                 'absence_days' => (int) ($absence['days'] ?? 0),
                 'attendance_recorded' => $recordedLessons,
                 'statuses' => $statuses,
-                'has_occurrences' => $notDone + $material + $lateness + $absenceCount > 0,
+                'has_occurrences' => $notDone + $material + $lateness + $incidents + $absenceCount > 0,
             ];
         }
+
+        $homeworkDays = $this->homeworkDays($class, $window);
 
         usort($rows, fn (array $left, array $right): int => [$left['number'] ?? PHP_INT_MAX, $left['name'], $left['ulid']]
             <=> [$right['number'] ?? PHP_INT_MAX, $right['name'], $right['ulid']]);
@@ -148,10 +186,11 @@ final class ClassRecordPanorama
         return [
             'rows' => $rows,
             'totals' => $totals,
+            'indicators' => $this->indicators($totals, $studentsWith, $homeworkDays, $attendanceApplicable, $recorded->isNotEmpty()),
             'meta' => [
                 'is_period' => $window->isPeriod(),
                 'attendance_applicable' => $attendanceApplicable,
-                'homework_days' => $this->homeworkDays($class, $window),
+                'homework_days' => $homeworkDays,
                 'lessons_counted' => $attendanceApplicable ? $this->countedLessons($class, $window) : 0,
                 'lessons_not_recorded' => $attendanceApplicable ? $this->lessonsWithoutAttendance($class, $window) : 0,
             ],
@@ -159,30 +198,39 @@ final class ClassRecordPanorama
     }
 
     /**
-     * Occurrences per student and category, in ONE grouped query over the
-     * counter's own occurrence set.
+     * One line per indicator for the strip above the table: occurrences,
+     * DISTINCT students with at least one (computed from the rows already
+     * built — no query) and whether the number means anything.
      *
-     * @param  list<int>  $classIds
-     * @return array<int, array<string, int>>
+     * `state`: `ok`; `no_data` when the class has nothing to read it from (no
+     * homework marked, no attendance recorded in the window — a «0» would read
+     * as «nobody failed»); `not_applicable` without the lessons module.
+     * Material, lateness and incidents are written when they happen, so their
+     * zero is «nenhuma registada».
+     *
+     * @param  array<string, int>  $totals
+     * @param  array<string, int>  $studentsWith
+     * @return array<string, array{occurrences: int, students: int, state: string}>
      */
-    private function recordCounts(array $classIds, FollowupWindow $window): array
+    private function indicators(array $totals, array $studentsWith, int $homeworkDays, bool $attendanceApplicable, bool $anyAttendance): array
     {
-        $counts = [];
+        $states = [
+            'homework_not_done' => $homeworkDays === 0 && $totals['homework_not_done'] === 0 ? self::NO_DATA : self::STATE_OK,
+            'missing_material' => self::STATE_OK,
+            'lateness' => self::STATE_OK,
+            RecordFollowupCounter::INCIDENTS => self::STATE_OK,
+            self::ABSENCES => ! $attendanceApplicable
+                ? self::NOT_APPLICABLE
+                : (! $anyAttendance && $totals[self::ABSENCES] === 0 ? self::NO_DATA : self::STATE_OK),
+        ];
 
-        $rows = $this->counter->occurrences($classIds, $window)
-            ->toBase()
-            ->select('evidence_records.enrollment_id')
-            ->selectRaw(RecordFollowupCategory::SQL_EXPRESSION.' as category')
-            ->selectRaw('count(*) as occurrences')
-            ->groupBy('evidence_records.enrollment_id')
-            ->groupByRaw(RecordFollowupCategory::SQL_EXPRESSION)
-            ->get();
+        $indicators = [];
 
-        foreach ($rows as $row) {
-            $counts[(int) $row->enrollment_id][(string) $row->category] = (int) $row->occurrences;
+        foreach ($states as $key => $state) {
+            $indicators[$key] = ['occurrences' => $totals[$key], 'students' => $studentsWith[$key], 'state' => $state];
         }
 
-        return $counts;
+        return $indicators;
     }
 
     /**

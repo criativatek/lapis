@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ConsultationFilters } from './recordFollowup';
-import { casesLabel, copyText, filtersToQuery, formatDay, occurrencesLabel, statusLabel, studentLabel, studentsLabel, tileFigures, weekday, withQuery } from './recordFollowup';
+import { casesLabel, copyText, filtersToQuery, formatDay, indicatorFigures, indicatorRecordsHref, occurrencesLabel, statusLabel, studentLabel, studentsLabel, tileFigures, weekday, withQuery } from './recordFollowup';
 
 function filters(overrides: Partial<ConsultationFilters> = {}): ConsultationFilters {
     return {
@@ -75,5 +75,28 @@ describe('recordFollowup helpers', () => {
         expect(casesLabel(1)).toBe('1 caso');
         expect(tileFigures({ students: 6, cases: 6, occurrences: 14 })).toBe('6 alunos · 14 ocorrências');
         expect(tileFigures({ students: 1, cases: 2, occurrences: 5 })).toBe('1 aluno · 2 casos · 5 ocorrências');
+    });
+});
+
+describe('panorama indicators', () => {
+    it('says a factual line, in the right singular and plural', () => {
+        expect(indicatorFigures('lateness', { occurrences: 1, students: 1, state: 'ok' })).toBe('1 ocorrência · 1 aluno');
+        expect(indicatorFigures('incidents', { occurrences: 7, students: 3, state: 'ok' })).toBe('7 ocorrências · 3 alunos');
+        expect(indicatorFigures('absences', { occurrences: 1, students: 1, state: 'ok' })).toBe('1 falta · 1 aluno');
+        expect(indicatorFigures('lateness', { occurrences: 0, students: 0, state: 'ok' })).toBe('0 ocorrências · 0 alunos');
+    });
+
+    it('never turns a missing source into zero', () => {
+        expect(indicatorFigures('homework_not_done', { occurrences: 0, students: 0, state: 'no_data' })).toBe('sem informação');
+        expect(indicatorFigures('absences', { occurrences: 0, students: 0, state: 'not_applicable' })).toBe('não aplicável');
+    });
+
+    it('builds the search of one indicator in the same window, and none for absences', () => {
+        const year = filters({ class: 'C1', mode: 'year', period: null, student: 'E1', subject: 'S1' });
+
+        expect(indicatorRecordsHref(year, 'incidents')).toBe('/records?year=Y1&class=C1&kind=incident&mode=year&tab=search&searched=1');
+        expect(indicatorRecordsHref(filters({ class: 'C1' }), 'homework_not_done')).toBe('/records?year=Y1&class=C1&kind=homework&period=P1&tab=search&searched=1');
+        expect(indicatorRecordsHref(year, 'absences')).toBeNull();
+        expect(filtersToQuery(year).mode).toBe('year');
     });
 });

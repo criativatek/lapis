@@ -24,7 +24,7 @@ export type ConsultationFilters = {
     class: string | null;
     student: string | null;
     kind: string | null;
-    mode: 'period' | 'range';
+    mode: 'period' | 'range' | 'year';
     period: string | null;
     from: string | null;
     to: string | null;
@@ -41,12 +41,21 @@ export type RegisterContext = {
     can_write: boolean;
 };
 
-export type PanoramaColumn = 'homework_not_done' | 'missing_material' | 'lateness' | 'absences';
+/**
+ * The panorama's indicators: the three follow-up categories, the disciplinary
+ * incidents (a count to read — never a category, an alert or an Inovar case) and
+ * the absences.
+ */
+export type PanoramaColumn = 'homework_not_done' | 'missing_material' | 'lateness' | 'incidents' | 'absences';
+
+/** What a panorama cell can open: a follow-up view, or the incidents' list. */
+export type PanoramaView = FollowupView | 'incidents';
 
 export const PANORAMA_COLUMNS: { key: PanoramaColumn; label: string; short: string }[] = [
     { key: 'homework_not_done', label: 'TPC não realizados', short: 'TPC' },
     { key: 'missing_material', label: 'Faltas de material', short: 'Material' },
     { key: 'lateness', label: 'Atrasos', short: 'Atrasos' },
+    { key: 'incidents', label: 'Ocorrências disciplinares', short: 'Disciplina' },
     { key: 'absences', label: 'Faltas de presença', short: 'Faltas' },
 ];
 
@@ -60,7 +69,7 @@ export type PanoramaRow = {
     partial: boolean;
     /** null = nothing to count (see `missing`). */
     counts: Record<PanoramaColumn, number | null>;
-    missing: Partial<Record<PanoramaColumn, 'no_data' | 'not_applicable'>>;
+    missing: Partial<Record<PanoramaColumn, 'no_data' | 'not_applicable' | 'outside'>>;
     homework: { done: number; partially_done: number; not_done: number; verified: number };
     absence_days: number;
     attendance_recorded: number;
@@ -68,9 +77,18 @@ export type PanoramaRow = {
     has_occurrences: boolean;
 };
 
+export type PanoramaIndicator = {
+    occurrences: number;
+    /** DISTINCT students with at least one — computed from the table's own rows. */
+    students: number;
+    /** `no_data`: nothing was recorded to read it from — never shown as «0». */
+    state: 'ok' | 'no_data' | 'not_applicable';
+};
+
 export type Panorama = {
     rows: PanoramaRow[];
     totals: Record<PanoramaColumn, number>;
+    indicators: Record<PanoramaColumn, PanoramaIndicator>;
     meta: {
         is_period: boolean;
         attendance_applicable: boolean;
@@ -79,6 +97,53 @@ export type Panorama = {
         lessons_not_recorded: number;
     };
 };
+
+/**
+ * «Registos neste período» na Evolução do aluno: os MESMOS cinco indicadores
+ * do Panorama, para um aluno — contados pelo mesmo contador no servidor.
+ */
+export type StudentIndicatorState = 'ok' | 'no_data' | 'not_applicable' | 'outside';
+
+export type StudentRecordIndicators = {
+    window: {
+        mode: 'period' | 'range' | 'year';
+        period: string | null;
+        from: string | null;
+        to: string | null;
+        label: string | null;
+        /** O período escolhido é só o que está em curso hoje (não foi escolhido). */
+        is_current: boolean;
+        needs_window: boolean;
+        problem: string | null;
+        periods: { ulid: string; label: string; starts_on: string; ends_on: string }[];
+    };
+    /** null enquanto não há janela («Escolha um período»). */
+    indicators: Record<PanoramaColumn, { state: StudentIndicatorState; count: number | null; href: string | null }> | null;
+    /** Entrou ou saiu durante a janela: só conta a parte em que esteve na turma. */
+    partial: boolean;
+    absence_days: number;
+    links: { panorama: string };
+};
+
+/**
+ * What one indicator says for one student: the number («0» is «nenhuma ocorrência
+ * registada»), or why there is none — never a «0» where nothing was read.
+ */
+export function studentIndicatorText(key: PanoramaColumn, indicator: { state: StudentIndicatorState; count: number | null }, absenceDays = 0): string {
+    if (indicator.state === 'not_applicable') {
+        return 'não aplicável';
+    }
+
+    if (indicator.state !== 'ok' || indicator.count === null) {
+        return 'sem informação';
+    }
+
+    if (indicator.count === 0) {
+        return key === 'absences' ? 'nenhuma falta registada' : 'nenhuma ocorrência registada';
+    }
+
+    return key === 'absences' ? `${absencesLabel(indicator.count)} · ${daysLabel(absenceDays)}` : occurrencesLabel(indicator.count);
+}
 
 export type Paginated<T> = {
     data: T[];
@@ -220,6 +285,16 @@ export type AbsenceDetail = {
     not_recorded: number;
 };
 
+export type IncidentDetail = {
+    kind: 'incidents';
+    class: { ulid: string; label: string; subject: string };
+    student: { ulid: string; number: number | null; name: string };
+    category_label: string;
+    window: { is_period: boolean; label: string; period_ulid: string | null };
+    incidents: { ulid: string; date: string; description: string }[];
+    count: number;
+};
+
 /** The query keys that open a case — removed again when it closes. */
 export const CASE_KEYS = ['case_class', 'case_student', 'case_category'] as const;
 
@@ -293,6 +368,53 @@ export function tileFigures(tile: Pick<Tile, 'students' | 'cases' | 'occurrences
     parts.push(tile.unit === 'absence' ? absencesLabel(tile.occurrences) : occurrencesLabel(tile.occurrences));
 
     return parts.join(' · ');
+}
+
+/**
+ * The strip's factual line for one indicator: «3 ocorrências · 2 alunos»,
+ * «1 falta · 1 aluno» — or «sem informação» / «não aplicável» where there is
+ * nothing to read it from. Never a ranking, never a verdict.
+ */
+export function indicatorFigures(key: PanoramaColumn, indicator: PanoramaIndicator): string {
+    if (indicator.state === 'no_data') {
+        return 'sem informação';
+    }
+
+    if (indicator.state === 'not_applicable') {
+        return 'não aplicável';
+    }
+
+    const count = key === 'absences' ? absencesLabel(indicator.occurrences) : occurrencesLabel(indicator.occurrences);
+
+    return `${count} · ${studentsLabel(indicator.students)}`;
+}
+
+/** The logbook kind each of the four record indicators is made of (absences have none). */
+const INDICATOR_KINDS: Partial<Record<PanoramaColumn, string>> = {
+    homework_not_done: 'homework',
+    missing_material: 'missing_material',
+    lateness: 'lateness',
+    incidents: 'incident',
+};
+
+export function indicatorHasRecords(key: PanoramaColumn): boolean {
+    return INDICATOR_KINDS[key] !== undefined;
+}
+
+/**
+ * «Ver registos»: the search tab already filtered — the class, the kind of
+ * the indicator and the same window — and already searched.
+ */
+export function indicatorRecordsHref(filters: ConsultationFilters, key: PanoramaColumn): string | null {
+    const kind = INDICATOR_KINDS[key];
+
+    if (kind === undefined) {
+        return null;
+    }
+
+    const query = { ...filtersToQuery({ ...filters, subject: null, student: null, kind }), tab: 'search', searched: '1' };
+
+    return `/records?${new URLSearchParams(query).toString()}`;
 }
 
 export function statusLabel(status: CaseStatus | null): string | null {
@@ -375,7 +497,9 @@ export function filtersToQuery(filters: ConsultationFilters): Record<string, str
         }
     }
 
-    if (filters.mode === 'range') {
+    if (filters.mode === 'year') {
+        query.mode = 'year';
+    } else if (filters.mode === 'range') {
         query.mode = 'range';
 
         if (filters.from) {

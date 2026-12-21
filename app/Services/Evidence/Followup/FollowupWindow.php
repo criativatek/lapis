@@ -3,6 +3,7 @@
 namespace App\Services\Evidence\Followup;
 
 use App\Models\AcademicPeriod;
+use App\Models\AcademicYear;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -10,7 +11,8 @@ use Illuminate\Database\Eloquent\Builder;
 /**
  * WHEN the follow-up looks: one assessment period (the only window that has
  * alerts, statuses and «Registado no Inovar»), or a custom date range (a
- * plain consultation — counts and dates, nothing to confirm).
+ * plain consultation — counts and dates, nothing to confirm), or a whole
+ * academic year (the same plain consultation).
  *
  * Both are whole days on the pedagogical date (`occurred_at`), never on when
  * the row was typed in.
@@ -25,6 +27,9 @@ final class FollowupWindow
         private readonly array $intervals,
         private readonly CarbonImmutable $from,
         private readonly CarbonImmutable $to,
+        private readonly ?string $name = null,
+        private readonly ?CarbonImmutable $presenceFrom = null,
+        private readonly ?CarbonImmutable $presenceTo = null,
     ) {}
 
     public static function forPeriod(AcademicPeriod $period, AssessmentPeriodTimeline $timeline): self
@@ -43,6 +48,46 @@ final class FollowupWindow
         $to = CarbonImmutable::parse($to->format('Y-m-d'));
 
         return new self(null, [[$from, $to]], $from, $to);
+    }
+
+    /**
+     * The whole academic year, from its first to its last day — a plain
+     * consultation like a date range (no alerts, no statuses, nothing to
+     * confirm), only named after the year.
+     */
+    public static function forYear(AcademicYear $year, ?AssessmentPeriodTimeline $timeline = null): self
+    {
+        $from = CarbonImmutable::parse($year->starts_on->format('Y-m-d'));
+        $to = CarbonImmutable::parse($year->ends_on->format('Y-m-d'));
+
+        // Quem entra na turma no primeiro dia de aulas não «entrou a meio»: a presença esperada
+        // vai do início do primeiro período ao fim do último (quando há períodos), dentro do ano.
+        // Só serve para dizer se a contagem cobre parte da janela; o que se conta não muda.
+        $periods = $timeline?->periods() ?? collect();
+        $presenceFrom = $periods->isEmpty() ? null : CarbonImmutable::parse($periods->min(fn (AcademicPeriod $p): string => $p->starts_on->format('Y-m-d')));
+        $presenceTo = $periods->isEmpty() ? null : CarbonImmutable::parse($periods->max(fn (AcademicPeriod $p): string => $p->ends_on->format('Y-m-d')));
+
+        return new self(
+            null,
+            [[$from, $to]],
+            $from,
+            $to,
+            (string) __('Ano letivo :year', ['year' => $year->label]),
+            $presenceFrom === null ? null : $presenceFrom->max($from),
+            $presenceTo === null ? null : $presenceTo->min($to),
+        );
+    }
+
+    /** O primeiro dia em que se espera o aluno na turma (no ano letivo, o início do 1.º período). */
+    public function presenceFrom(): CarbonImmutable
+    {
+        return $this->presenceFrom ?? $this->from;
+    }
+
+    /** O último dia em que se espera o aluno na turma (no ano letivo, o fim do último período). */
+    public function presenceTo(): CarbonImmutable
+    {
+        return $this->presenceTo ?? $this->to;
     }
 
     public function period(): ?AcademicPeriod
@@ -121,7 +166,11 @@ final class FollowupWindow
     {
         $dates = __(':from a :to', ['from' => $this->from->format('d/m/Y'), 'to' => $this->to->format('d/m/Y')]);
 
-        return $this->period === null ? $dates : "{$this->period->label} ({$dates})";
+        if ($this->period !== null) {
+            return "{$this->period->label} ({$dates})";
+        }
+
+        return $this->name === null ? $dates : "{$this->name} ({$dates})";
     }
 
     /**

@@ -587,3 +587,19 @@ describe('student-progress/Show — comentários nos elementos de avaliação', 
         expect(items[1].get('a').attributes('href')).toBe('/instruments/a/comentarios');
     });
 });
+
+describe('student-progress/Show — cartão «Registos neste período»', () => {
+    it('não mostra o cartão sem acesso ao módulo Registos', () => {
+        const wrapper = mount(Show, { props: baseProps() as never });
+
+        expect(wrapper.find('[data-test="record-indicators"]').exists()).toBe(false);
+    });
+
+    it('mostra o cartão (a carregar) quando o módulo existe, e a secção «Registos» continua', () => {
+        const wrapper = mount(Show, { props: { ...baseProps(), recordIndicatorsAvailable: true } as never });
+
+        expect(wrapper.find('[data-test="record-indicators"]').exists()).toBe(true);
+        expect(wrapper.find('[data-test="record-indicators-loading"]').exists()).toBe(true);
+        expect(wrapper.find('#registos').exists()).toBe(true);
+    });
+});
