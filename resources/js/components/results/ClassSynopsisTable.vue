@@ -190,13 +190,37 @@ function removedReading(removed: NonNullable<SynopticElementResult['removed_doma
     return quantitative && removed.normalized_value !== null ? `${points} · ${percent(removed.normalized_value)}` : points;
 }
 
+/** «2027-01-27» → «27/01/2027». */
+function shortDate(value: string): string {
+    const [year, month, day] = value.slice(0, 10).split('-');
+
+    return `${day}/${month}/${year}`;
+}
+
+/**
+ * O RÓTULO DE UM MOMENTO FORMAL EXPORTADO PARA O INOVAR. A coluna formal lê-se
+ * sempre VIVA: depois de uma retificação mostra o valor novo, e um rótulo a dizer
+ * «guardada» seria falso. Diz-se o que é verdade — os valores são os atuais — e
+ * quando houve exportação.
+ */
+function formalExportLabel(moment: SynopticMoment): string | null {
+    if (!moment.is_formal || !moment.inovar_export) {
+        return null;
+    }
+
+    return `valores atuais · exportada a ${shortDate(moment.inovar_export.exported_at)}`;
+}
+
 function momentTitle(moment: SynopticMoment): string {
     if (moment.is_formal) {
+        const exported = moment.inovar_export
+            ? ` Exportada para o Inovar a ${shortDate(moment.inovar_export.exported_at)}; os valores mostrados são os atuais e podem ter mudado depois (retificação).`
+            : '';
         const closing = moment.closes_year === true
             ? ' A apreciação é a do próprio resultado desta unidade; a classificação final do ano está na leitura anual, à direita.'
             : '';
 
-        return `${moment.moment_label} — resultado formal da unidade. Entra na avaliação contínua.${closing}`;
+        return `${moment.moment_label} — resultado formal da unidade. Entra na avaliação contínua.${closing}${exported}`;
     }
 
     if (moment.snapshot === null) {
@@ -281,8 +305,13 @@ const continuousUnitsSentence = computed(() => {
                             </button>
                             <!-- Uma intercalar guardada só pela exportação para
                                  o Inovar lê-se do mesmo modo, mas diz de onde veio. -->
-                            <span v-if="moment.snapshot?.origin === 'inovar_export'" class="block text-[10px] font-normal text-muted-foreground" data-testid="moment-origin">
+                            <span v-if="!moment.is_formal && moment.snapshot?.origin === 'inovar_export'" class="block text-[10px] font-normal text-muted-foreground" data-testid="moment-origin">
                                 guardada com a exportação para o Inovar
+                            </span>
+                            <!-- Num momento formal os valores são VIVOS: o rótulo
+                                 diz isso e a data da exportação, nunca «guardada». -->
+                            <span v-if="formalExportLabel(moment)" class="block text-[10px] font-normal text-muted-foreground" data-testid="moment-export">
+                                {{ formalExportLabel(moment) }}
                             </span>
                         </th>
 

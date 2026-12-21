@@ -97,8 +97,9 @@ class BuildClassSynopsis
             $live[(int) $period->getKey()] = $this->sheets->for($class, $period, ClassificationScope::Period, withProposalBasis: false);
         }
 
-        $snapshots = $this->structuralSnapshots($class, $periods);
-        $moments = $this->moments($periods, $snapshots);
+        $structuralExports = $this->structuralExports($class, $periods);
+        $snapshots = $structuralExports['latest'];
+        $moments = $this->moments($periods, $snapshots, $structuralExports['inovar']);
         $domains = $this->domains($live, $periods);
         $elements = $this->elements->for($class, $periods);
 
@@ -169,9 +170,10 @@ class BuildClassSynopsis
      *
      * @param  Collection<int, AcademicPeriod>  $periods
      * @param  array<string, EvaluationSheetExport>  $snapshots
+     * @param  array<string, EvaluationSheetExport>  $inovarExports  a última exportação para o Inovar de cada momento
      * @return list<array<string, mixed>>
      */
-    protected function moments(Collection $periods, array $snapshots): array
+    protected function moments(Collection $periods, array $snapshots, array $inovarExports = []): array
     {
         $moments = [];
 
@@ -179,6 +181,7 @@ class BuildClassSynopsis
             foreach (SheetMomentKind::inOrder() as $kind) {
                 $key = self::momentKey((int) $period->getKey(), $kind);
                 $snapshot = $snapshots[$key] ?? null;
+                $inovarExport = $inovarExports[$key] ?? null;
                 $isFormal = $kind === SheetMomentKind::Final;
 
                 $moments[] = [
@@ -207,6 +210,18 @@ class BuildClassSynopsis
                         'kept_at' => $snapshot->exported_at->toDateString(),
                         // De onde veio a fotografia: dito em dados, para o ecrã o escrever.
                         'origin' => $snapshot->adapter === 'inovar' ? 'inovar_export' : 'snapshot',
+                    ],
+                    // A ÚLTIMA EXPORTAÇÃO PARA O INOVAR deste momento, à parte da
+                    // fotografia: num momento formal a coluna lê-se VIVA, e o que
+                    // se pode dizer com verdade é QUANDO foi exportada, nunca que
+                    // os valores que se veem são os que seguiram. O que foi
+                    // escrito no ficheiro não está no payload (se a coluna do
+                    // nível entrou só consta da auditoria), por isso não se
+                    // compara aluno a aluno.
+                    'inovar_export' => $inovarExport === null ? null : [
+                        'ulid' => (string) $inovarExport->ulid,
+                        'exported_at' => $inovarExport->exported_at->toDateString(),
+                        'effective_at' => $inovarExport->effective_at?->toDateString(),
                     ],
                 ];
             }
@@ -242,6 +257,20 @@ class BuildClassSynopsis
      */
     protected function structuralSnapshots(SchoolClass $class, Collection $periods): array
     {
+        return $this->structuralExports($class, $periods)['latest'];
+    }
+
+    /**
+     * A MESMA LEITURA, NUMA SÓ CONSULTA, com as duas respostas que o Quadro
+     * precisa: a fotografia mais recente de cada momento (de qualquer origem) e a
+     * última exportação para o Inovar de cada momento — que pode ser mais antiga
+     * do que uma fotografia guardada depois.
+     *
+     * @param  Collection<int, AcademicPeriod>  $periods
+     * @return array{latest: array<string, EvaluationSheetExport>, inovar: array<string, EvaluationSheetExport>}
+     */
+    protected function structuralExports(SchoolClass $class, Collection $periods): array
+    {
         $exports = EvaluationSheetExport::query()
             // Nunca uma pauta de uma versão substituída por retificação (E08).
             ->inForce()
@@ -257,6 +286,7 @@ class BuildClassSynopsis
             ->get();
 
         $byKey = [];
+        $inovarByKey = [];
 
         foreach ($exports as $export) {
             // FAIL CLOSED, como no Histórico: uma fotografia que já não bate
@@ -279,10 +309,15 @@ class BuildClassSynopsis
                 continue;
             }
 
-            $byKey[self::momentKey((int) $export->academic_period_id, $moment)] = $export;
+            $key = self::momentKey((int) $export->academic_period_id, $moment);
+            $byKey[$key] = $export;
+
+            if ($export->adapter === 'inovar') {
+                $inovarByKey[$key] = $export;
+            }
         }
 
-        return $byKey;
+        return ['latest' => $byKey, 'inovar' => $inovarByKey];
     }
 
     /**
