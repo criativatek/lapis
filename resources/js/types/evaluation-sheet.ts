@@ -492,23 +492,39 @@ export type InovarExportRow = {
     level: string | null;
 };
 
+/**
+ * Uma coluna da grelha com nome, e o que o Lapispro fez dela: associou-a a um
+ * domínio (sozinho ou por escolha do professor), foi mandada deixar, ou espera.
+ */
+export type InovarColumnRow = {
+    inovar_column: string;
+    inovar_header: string;
+    lapis_domain: string | null;
+    lapis_domain_id?: number | null;
+    mapped: boolean;
+    /** O professor mandou não preencher esta coluna. */
+    ignored?: boolean;
+    /** Por associar ou ignorar — bloqueia a exportação. */
+    needs_mapping?: boolean;
+    mapped_by_teacher?: boolean;
+    issues: string[];
+};
+
 /** Everything the preparation screen shows, straight from the file on disk. */
 export type InovarExportPreparation = {
     students: InovarExportRow[];
-    domains: {
-        inovar_column: string;
-        inovar_header: string;
-        lapis_domain: string | null;
-        mapped: boolean;
-        issues: string[];
-    }[];
+    domains: InovarColumnRow[];
+    /** Os domínios do perfil da turma, para associar uma coluna por reconhecer. */
+    profile_domains: { id: number; name: string }[];
     summary: {
         matched_students: number;
         unmatched_students: number;
         /** Quantas linhas ainda esperam por uma resposta do professor. */
         students_needing_teacher: number;
         mapped_domains: number;
+        /** Colunas à espera de o professor as associar ou mandar deixar. */
         unmapped_domains: number;
+        ignored_domains?: number;
         ready_cells: number;
         warnings: string[];
         blocking_errors: string[];

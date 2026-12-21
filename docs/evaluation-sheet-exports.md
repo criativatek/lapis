@@ -187,8 +187,29 @@ contra os candidatos que aquela linha admite; uma escolha fora dessa lista é
 descartada e a linha volta a pedir resposta. O ficheiro é sempre relido do
 disco.
 
-**O que bloqueia** são três coisas, e nenhuma delas é «falta informação»: uma
-coluna que não corresponde a domínio nenhum, uma escala sem correspondência
+**As colunas da grelha reconhecem-se pelo cabeçalho, sem aproximações.** A
+comparação com os domínios do perfil ignora acentos, maiúsculas, espaços
+repetidos e pontuação («Compreensão Oral», «COMPREENSAO ORAL» e
+«Compreensão-oral» são o mesmo nome) e **mais nada**: nada de prefixos nem de
+distância de edição
+([`InovarHeaderName`](../app/Support/Export/InovarHeaderName.php)). Uma coluna
+só se associa sozinha quando **exatamente um** domínio tem aquele nome e
+nenhuma outra coluna o reclama. Os cabeçalhos «Nível» e «Classificação» (por
+exemplo «NIVEL», «Classificação final») não são domínios: são candidatos à
+**coluna do nível**, sugerida no ecrã mas só preenchida depois de o professor a
+escolher e de incluir o nível — sem confirmação expressa nada lhes é escrito.
+
+**Uma coluna sem correspondência única pergunta-se.** Sem nenhum domínio, com
+vários, ou duas colunas com o mesmo nome: o professor associa-a a um domínio do
+perfil da turma ou escolhe «Não preencher esta coluna», que a deixa exatamente
+como está no ficheiro. A escolha viaja da revisão para a confirmação como as das
+linhas (`column_mappings`) e **o servidor revalida-a sempre**: só vale um
+domínio do perfil desta turma, cada domínio só pode ter uma coluna (também não
+vale um que outra coluna já reconheceu pelo nome), e uma coluna já reconhecida
+não é reatribuída. O que falhar é descartado e a coluna continua por responder.
+
+**O que bloqueia** são três coisas: uma coluna que ainda não foi associada nem
+mandada deixar (a mensagem diz o que fazer), uma escala sem correspondência
 INOVAR, e um N.º de processo repetido dentro do próprio ficheiro. Uma linha por
 identificar não é um erro — é uma pergunta —, mas nenhuma grelha sai enquanto
 ela estiver em aberto.

@@ -11,8 +11,9 @@ use App\Services\Assessment\BuildResultsProgression;
 use App\Services\Assessment\ClassResultsCalculator;
 use App\Services\Assessment\CoverageExplanation;
 use App\Services\Assessment\DomainAppreciationDecisions;
+use App\Support\Export\InovarColumnMapping;
+use App\Support\Export\InovarHeaderName;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 
 /**
  * What would be written, and everything standing in the way of writing it.
@@ -45,6 +46,7 @@ class InovarExportPreviewBuilder
 
     /**
      * @param  array<int, int>  $resolutions  linha da grelha → matrícula que o professor escolheu
+     * @param  array<string, int|string>  $columnMappings  coluna da grelha → domínio que o professor escolheu, ou `InovarColumnMapping::IGNORE`
      * @return array<string, mixed>
      */
     public function build(
@@ -53,6 +55,7 @@ class InovarExportPreviewBuilder
         InovarTemplate $template,
         ?InovarExportSource $source = null,
         array $resolutions = [],
+        array $columnMappings = [],
     ): array {
         // The period as it stands, unless a kept moment was handed over. The
         // grid, the matching, the filling and the fidelity checks are identical
@@ -63,7 +66,7 @@ class InovarExportPreviewBuilder
 
         $enrollments = $this->enrollments($class);
 
-        $domains = $this->domainRows($class, $template);
+        [$domains, $profileDomains] = $this->domainRows($class, $template, $columnMappings);
         // QUEM É CADA LINHA é decidido por um serviço próprio, por confiança e
         // não por uma única chave — ver InovarStudentMatcher. O construtor
         // deixa de saber como se reconhece uma pessoa; sabe apenas o que fazer
@@ -77,6 +80,9 @@ class InovarExportPreviewBuilder
         return [
             'students' => $students,
             'domains' => $domains,
+            // Os domínios do perfil, para o professor associar uma coluna que
+            // o Lapispro não soube reconhecer sozinho.
+            'profile_domains' => $profileDomains,
             'values' => $values,
             // Os candidatos que o professor pode escolher, para as linhas que
             // lhe são devolvidas por decidir. Uma lista só, para a página
@@ -91,7 +97,10 @@ class InovarExportPreviewBuilder
                 'unmatched_students' => count(array_filter($students, fn (array $row): bool => ! $row['matched'])),
                 'students_needing_teacher' => count(array_filter($students, fn (array $row): bool => $row['needs_teacher'])),
                 'mapped_domains' => count(array_filter($domains, fn (array $row): bool => $row['mapped'])),
-                'unmapped_domains' => count(array_filter($domains, fn (array $row): bool => ! $row['mapped'])),
+                // Por associar: colunas à espera do professor. As que ele
+                // mandou não preencher não estão por associar — estão decididas.
+                'unmapped_domains' => count(array_filter($domains, fn (array $row): bool => $row['needs_mapping'])),
+                'ignored_domains' => count(array_filter($domains, fn (array $row): bool => $row['ignored'])),
                 'ready_cells' => count(array_filter($values, fn (array $row): bool => $row['writable'])),
                 'partial_coverage' => $this->partialCoverage($values),
                 'warnings' => $warnings,
@@ -123,28 +132,116 @@ class InovarExportPreviewBuilder
     /**
      * The grid's columns matched to the profile's domains, by their names.
      *
-     * EXACT, after squishing and lowercasing — never fuzzy. Both sides are
-     * written by the same school about the same subject, and a column filled
-     * with another domain's marks is the failure this whole flow exists to
-     * avoid.
+     * EXACT, after `InovarHeaderName::normalize` (accents, case, spaces and
+     * punctuation) — never fuzzy. A column is matched on its own only when
+     * EXACTLY ONE domain of the profile has that name, and no other column
+     * claims the same domain. Anything else — none, several, or a rival column —
+     * is a question for the teacher, who maps it to a domain or tells the
+     * Lapispro to leave it alone. Until every such column is answered the
+     * export is blocked.
      *
-     * @return list<array<string, mixed>>
+     * THE ANSWER IS NOT TRUSTED. A mapping only counts if it points at a domain
+     * OF THIS CLASS'S PROFILE, a domain is taken by at most one column, and the
+     * column is one that really was left open by the file. Whatever fails that
+     * is dropped and the column stays open, with the reason.
+     *
+     * @param  array<string, int|string>  $mappings
+     * @return array{0: list<array<string, mixed>>, 1: list<array{id: int, name: string}>}
      */
-    protected function domainRows(SchoolClass $class, InovarTemplate $template): array
+    protected function domainRows(SchoolClass $class, InovarTemplate $template, array $mappings): array
     {
         $version = $class->profileVersion;
         $domainIds = $version === null ? collect() : $version->domains()->pluck('domain_id');
 
+        /** @var array<int, Domain> $profile */
+        $profile = [];
+        /** @var array<string, list<Domain>> $byName */
         $byName = [];
 
         foreach (Domain::whereIn('id', $domainIds)->orderBy('name')->get() as $domain) {
-            $byName[$this->normalize($domain->name)] = $domain;
+            $profile[(int) $domain->id] = $domain;
+            $key = InovarHeaderName::normalize($domain->name);
+
+            if ($key !== null) {
+                $byName[$key][] = $domain;
+            }
+        }
+
+        // PASS 1 — what the names alone say.
+        /** @var array<string, Domain> $named */
+        $named = [];
+        /** @var array<string, string> $open the columns the names leave open → why */
+        $open = [];
+        /** @var array<int, list<string>> $claims */
+        $claims = [];
+
+        foreach ($template->domainColumns as $column => $header) {
+            $key = InovarHeaderName::normalize($header);
+            $found = $key === null ? [] : ($byName[$key] ?? []);
+
+            if (count($found) === 1) {
+                $named[$column] = $found[0];
+                $claims[(int) $found[0]->id][] = $column;
+            } elseif ($found === []) {
+                $open[$column] = "A coluna «{$header}» ({$column}) não corresponde a nenhum domínio do perfil desta turma.";
+            } else {
+                $open[$column] = "A coluna «{$header}» ({$column}) corresponde a mais do que um domínio do perfil desta turma.";
+            }
+        }
+
+        // Two columns with the same name would both fill the same domain: neither
+        // is taken on trust.
+        foreach ($claims as $domainId => $columns) {
+            if (count($columns) < 2) {
+                continue;
+            }
+
+            foreach ($columns as $column) {
+                unset($named[$column]);
+                $open[$column] = "A coluna «{$template->domainColumns[$column]}» ({$column}) tem o mesmo nome que outra coluna da grelha, e as duas corresponderiam ao domínio «{$profile[$domainId]->name}».";
+            }
+        }
+
+        // PASS 2 — what the teacher said, checked against all of the above.
+        $takenByName = [];
+
+        foreach ($named as $domain) {
+            $takenByName[(int) $domain->id] = true;
+        }
+
+        $chosen = [];
+        $wanted = [];
+
+        foreach ($open as $column => $reason) {
+            $choice = $mappings[$column] ?? null;
+
+            if (is_int($choice)) {
+                $wanted[$choice][] = $column;
+            }
+        }
+
+        foreach ($open as $column => $reason) {
+            $choice = $mappings[$column] ?? null;
+
+            if ($choice === InovarColumnMapping::IGNORE) {
+                $chosen[$column] = InovarColumnMapping::IGNORE;
+            } elseif (is_int($choice)) {
+                if (! isset($profile[$choice])) {
+                    $open[$column] = $reason.' A associação escolhida não é um domínio do perfil desta turma.';
+                } elseif (isset($takenByName[$choice]) || count($wanted[$choice]) > 1) {
+                    $open[$column] = $reason.' O domínio escolhido já está associado a outra coluna: cada domínio só pode ter uma.';
+                } else {
+                    $chosen[$column] = $choice;
+                }
+            }
         }
 
         $rows = [];
 
         foreach ($template->domainColumns as $column => $header) {
-            $domain = $byName[$this->normalize($header)] ?? null;
+            $domain = $named[$column] ?? (isset($chosen[$column]) && is_int($chosen[$column]) ? $profile[$chosen[$column]] : null);
+            $ignored = ($chosen[$column] ?? null) === InovarColumnMapping::IGNORE;
+            $needsMapping = $domain === null && ! $ignored;
 
             $rows[] = [
                 'inovar_column' => $column,
@@ -152,13 +249,22 @@ class InovarExportPreviewBuilder
                 'lapis_domain' => $domain?->name,
                 'lapis_domain_id' => $domain?->id,
                 'mapped' => $domain !== null,
-                'issues' => $domain === null
-                    ? ["A coluna «{$header}» não corresponde a nenhum domínio do perfil desta turma."]
+                'ignored' => $ignored,
+                'needs_mapping' => $needsMapping,
+                'mapped_by_teacher' => $domain !== null && ! isset($named[$column]),
+                'issues' => $needsMapping
+                    ? [$open[$column].' Associe-a a um domínio ou escolha «Não preencher esta coluna» antes de exportar.']
                     : [],
             ];
         }
 
-        return $rows;
+        return [
+            $rows,
+            array_values(array_map(
+                fn (Domain $domain): array => ['id' => (int) $domain->id, 'name' => (string) $domain->name],
+                $profile,
+            )),
+        ];
     }
 
     // Quem é cada linha da grelha mudou de casa: vive em InovarStudentMatcher,
@@ -233,9 +339,11 @@ class InovarExportPreviewBuilder
      * O QUE IMPEDE A EXPORTAÇÃO DE AVANÇAR — e apenas isso.
      *
      * TRÊS COISAS, e nenhuma delas é «falta informação». Uma coluna que não
-     * corresponde a domínio nenhum, uma escala sem correspondência INOVAR, e um
-     * ficheiro com o mesmo N.º de processo repetido: erros que nenhuma decisão
-     * do professor resolve, e que fariam escrever no sítio errado.
+     * corresponde, sem ambiguidade, a um só domínio — e que o professor ainda
+     * não associou nem mandou deixar —, uma escala sem correspondência INOVAR, e
+     * um ficheiro com o mesmo N.º de processo repetido: escrever neles seria
+     * escrever no sítio errado. A coluna resolve-se com a escolha do professor
+     * (associar ou «não preencher»); os outros dois, com nenhuma.
      *
      * UMA LINHA POR IDENTIFICAR NÃO ESTÁ AQUI, e é uma mudança deliberada. Uma
      * correspondência provável ou ambígua é uma PERGUNTA ao professor, e a
@@ -386,10 +494,5 @@ class InovarExportPreviewBuilder
             ->with('student.identity')
             ->inClassOrder()
             ->get();
-    }
-
-    protected function normalize(string $value): string
-    {
-        return Str::of($value)->squish()->lower()->value();
     }
 }
