@@ -533,14 +533,6 @@ Fontes oficiais lidas a 2026-12-12 e relidas a 2026-12-16.
 A lista não afirma retenção zero, residência de dados na União Europeia, decisões de adequação nem
 certificações.
 
-**Confirmação do responsável (2026-12-20).** O responsável pelo produto confirmou que a conta Anthropic usada pelo
-Lapispro está em nome da Horizonlevel e abrangida pelos termos comerciais normais da API, incluindo o acordo de
-tratamento de dados, sem acordos especiais e sem autorização para usar os dados em treino de modelos. É uma
-confirmação do responsável sobre a conta, não uma coisa verificável a partir do repositório. Consequência para a
-lista acima: aplicam-se as condições-padrão, pelo que **a retenção é a normal (eliminação em 30 dias, com
-exceções) e não há retenção zero**. A data do segundo prestador mantém-se, condicionada ao aviso prévio
-descrito acima.
-
 ## Registos de utilização da IA (0.250.0)
 
 **Mecanismo.** `lapis.legal.ai_usage_records_effective_from` (`LAPIS_LEGAL_AI_USAGE_RECORDS_DATE`),
