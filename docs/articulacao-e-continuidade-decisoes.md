@@ -84,10 +84,10 @@ Decisões do responsável do produto sobre os pontos que a 0.243.0 e a 0.244.0 d
 | Alterações e cancelamentos | Feito (0.239.0) | Retirar o pedido, alterar o prazo (quem pede); cancelar o compromisso (quem assumiu) |
 | Avisos e pendências contextualizadas | Parcial | Contagem na navegação; prazos como etiqueta e como pendência na Visão geral (0.239.0); sem lembretes |
 | Histórico da colaboração | Feito | Eventos imutáveis, com autor e data |
-| Registo da concretização | Parcial | «Concluído», com nota e referência opcional a um acompanhamento; sem ligação a uma sessão ou a uma aula |
+| Registo da concretização | Feito (0.253.0) | «Concluído», com nota, referência opcional a um acompanhamento e a data em que a intervenção ocorreu |
 | Modelo pessoal: preparar comunicações externas e registar o seguimento | Feito | Pedido externo com texto preparado para copiar ou imprimir e seguimento marcado à mão |
-| Articulação com o horário dos profissionais | Por fazer | — |
-| Articulação com o calendário | Por fazer | — |
+| Articulação com o horário dos profissionais | Feito (0.253.0) | Momento do pedido: quem recebe vê, só para si, se tem aula ou apoio nesse momento — um aviso, nunca uma recusa |
+| Articulação com o calendário | Feito (0.253.0) | Os pedidos com momento ou prazo aparecem no calendário como informação derivada; nenhum acontecimento é criado |
 | Mecanismo transversal, não exclusivo da Educação Especial e Inclusão | Feito (0.242.0) | Entrada «Colaboração» própria, atrás de uma capacidade dos planos; a área «Educação Especial e Inclusão» só é precisa para o que nasce de um acompanhamento |
 | Indisponibilidade num pedido a uma responsabilidade | Feito (0.241.0) | Deixa o pedido aberto aos restantes detentores; fecha quando todos a indicaram (E14-2) |
 | Quem assumiu e deixou de acompanhar o aluno | Feito (0.241.0) | Pode ainda cancelar o compromisso, e só isso (E14-7) |
@@ -106,18 +106,18 @@ Hoje o primeiro a responder assume o pedido, e a sua indisponibilidade (ou o can
 compromisso) fecha-o para os outros. *Proposta:* a indisponibilidade de um deixa o pedido aberto aos
 restantes detentores da responsabilidade; só fecha quando todos a indicarem ou quem pede o retirar.
 
-**E14-3. Horário dos profissionais.** — *Aprovada.*
+**E14-3. Horário dos profissionais.** — *Aprovada. Implementada na 0.253.0.*
 *Proposta mínima, sem leitura nova:* quando o pedido tem dia e horas (o tempo do elemento de avaliação
 ou um intervalo indicado por quem pede), quem recebe vê, só para si, se tem aula ou apoio nesse
 intervalo — um aviso, nunca uma recusa. Ver o horário de um colega antes de pedir é uma leitura nova
 entre profissionais e fica para decisão própria.
 
-**E14-4. Calendário.** — *Aprovada com ajustamento (informação derivada, sem acontecimentos duplicados).*
+**E14-4. Calendário.** — *Aprovada com ajustamento (informação derivada, sem acontecimentos duplicados). Implementada na 0.253.0.*
 *Proposta:* ao aceitar um pedido com data, quem assume pode criar um acontecimento pessoal no seu
 calendário («Colaboração — {turma}»), por ato expresso; o cancelamento do compromisso ou a alteração do
 prazo avisam que o acontecimento existe, sem o alterar sozinhos.
 
-**E14-5. Concretização ligada ao que foi feito.** — *Aprovada.*
+**E14-5. Concretização ligada ao que foi feito.** — *Aprovada. Implementada na 0.253.0.*
 *Proposta:* «Concluir» pode referir uma sessão de apoio do próprio ou a data em que a intervenção
 ocorreu; continua a não criar nada.
 
@@ -144,20 +144,20 @@ pedido é sempre sobre um aluno.
 |---|---|---|
 | A unidade é a turma; os dados da turma são da organização | Feito | [membership-lifecycle.md](membership-lifecycle.md), §12 do modelo de domínio |
 | Autoria preservada; nada privado se transfere | Feito | Lembretes, caderno, sequências e atividades são do autor; a autoria nunca muda |
-| Substituição definitiva | Parcial | Só para turmas que ficaram sem professor («Turmas a Reatribuir») |
+| Substituição definitiva | Feito (0.243.0) | Passagem de titularidade numa turma que tem professor, pelo responsável da organização; «Turmas a Reatribuir» para as que ficaram sem professor |
 | Histórico dos profissionais envolvidos | Feito (0.240.0) | Histórico da responsabilidade pela turma: quem, com que papel, de quando a quando e porquê; não é regra de acesso |
-| Início e fim da responsabilidade | Parcial | Registados quando acontecem; não há fim previsto |
-| Substituição temporária | Por fazer | Os papéis coprofessor e observador existem nas regras, mas nenhum percurso os atribui |
-| Substituição iniciada sem o professor ausente | Por fazer | — |
-| Regresso do titular | Por fazer | — |
-| Síntese de passagem de testemunho | Parcial | Documentos da turma e «Preparar reunião» servem de consulta; não há síntese própria |
+| Início e fim da responsabilidade | Feito (0.243.0) | Registados quando acontecem; nas substituições, o fim previsto é uma pendência e o fim efetivo é o último dia de acesso |
+| Substituição temporária | Feito (0.243.0) | Página «Substituições» do responsável da organização; o substituto identifica-se como «Substituto(a)» e o titular mantém o acesso. Fica por fazer o início numa data futura |
+| Substituição iniciada sem o professor ausente | Feito (0.243.0) | Iniciada pelo responsável da organização, sem nenhum gesto do professor ausente |
+| Regresso do titular | Feito (0.252.0) | Vista «Enquanto esteve ausente», derivada, durante a substituição e até 90 dias depois |
+| Síntese de passagem de testemunho | Feito (0.244.0) | Relatório «Passagem de testemunho», sem IA, a partir do que está registado |
 | Quatro categorias de informação | Parcial | Decididas por tipo de dado no acompanhamento (tabela de leitura); por atribuir aos dados da turma |
 | Transmissão segura no modelo pessoal | Por fazer | A exportação é por professor e não por turma; o restauro noutra conta existe, sem autoria, mas não é uma transmissão por turma |
 | Continuidade no acompanhamento individual | Feito (E13) | Painel «Continuidade», reatribuição com apoios «por agendar» (§10.19) |
 
 ### 2.2 Propostas e estado
 
-**E15-1. Substituição temporária numa instituição — o modelo.** — *Aprovada com ajustamento.*
+**E15-1. Substituição temporária numa instituição — o modelo.** — *Aprovada com ajustamento. Implementada na 0.243.0.*
 *Proposta:* o responsável da organização atribui um substituto a uma turma, com data de início e fim
 previsto opcional. O substituto entra como **coprofessor** (lê e escreve o que é da turma); o titular
 **mantém** o seu papel e o seu acesso — a ausência não lhe retira nada, e o regresso não precisa de
@@ -166,7 +166,7 @@ só gera uma pendência («substituição a terminar»), nunca remove o acesso s
 histórico da responsabilidade, com a razão «substituição». É o desenho mais pequeno coerente com as
 regras de hoje: não cria papéis, e a política da turma não muda.
 
-**E15-2. Substituição definitiva de uma turma que tem professor.** — *Aprovada com ajustamento.*
+**E15-2. Substituição definitiva de uma turma que tem professor.** — *Aprovada com ajustamento. Implementada na 0.243.0.*
 *Proposta:* o mesmo percurso, com «passar a titular»: o novo professor fica titular e o anterior
 deixa a turma (ou fica observador durante um período de passagem, à escolha do responsável). Hoje só
 é possível depois de o professor sair da organização.
@@ -191,7 +191,7 @@ do acompanhamento, e não as da turma.
 elementos e classificações, registos e medidas criados ou alterados na turma entre duas datas, com a
 autoria. O substituto perde o acesso quando a substituição termina; a sua autoria fica.
 
-**E15-6. Síntese de passagem de testemunho.** — *Aprovada.*
+**E15-6. Síntese de passagem de testemunho.** — *Aprovada. Implementada na 0.244.0.*
 *Proposta:* um documento da turma, no motor de relatórios existente, composto sem IA a partir do que
 está registado — situação da turma, matéria lecionada, avaliação feita e por fazer, medidas em curso,
 alunos a acompanhar, pendências — com um campo livre de quem passa a turma. Gerável por quem leciona
