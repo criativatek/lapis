@@ -106,12 +106,6 @@ const classAttendanceRows = computed<Row[]>(() =>
     props.sectionKey === 'class_attendance' && Array.isArray(props.data?.rows) ? (props.data.rows as Row[]) : [],
 );
 
-// Do mais recente para o mais antigo — a mesma ordem do cartão de Evolução do
-// Aluno e do PHP twin em SectionTables::studentAttendance().
-const studentAttendanceRows = computed<Row[]>(() =>
-    props.sectionKey === 'student_attendance' && Array.isArray(props.data?.rows) ? [...(props.data.rows as Row[])].reverse() : [],
-);
-
 // «Aulas previstas e lecionadas» (0.146.0) — o twin de SectionTables::classLessons().
 const classLessonTotals = computed<Row | null>(() =>
     props.sectionKey === 'class_lessons' && props.data?.totals && typeof props.data.totals === 'object'
@@ -157,17 +151,14 @@ function lessonOutcomeLabel(outcome: unknown): string {
               : 'Por registar';
 }
 
-function attendanceStatusLabel(status: unknown): string {
-    return status === 'present' ? 'Presente' : status === 'absent' ? 'Falta' : 'Assiduidade não registada';
-}
-
 type ComposedTable = { caption: string | null; headers: string[]; rows: string[][] };
 
-// A passagem de testemunho (E15-6) traz as tabelas JÁ COMPOSTAS pelo servidor
+// A passagem de testemunho (E15-6) e a assiduidade individual (só as faltas, por
+// data) trazem as tabelas JÁ COMPOSTAS pelo servidor
 // (`data.tables`, o formato neutro de SectionTables::composed): o ecrã, o PDF e o
 // Word desenham as mesmas linhas, e aqui nada se calcula nem se reordena.
 const composedTables = computed<ComposedTable[]>(() => {
-    if (!props.sectionKey.startsWith('handover_') || !Array.isArray(props.data?.tables)) {
+    if (!(props.sectionKey.startsWith('handover_') || props.sectionKey === 'student_attendance') || !Array.isArray(props.data?.tables)) {
         return [];
     }
 
@@ -355,29 +346,6 @@ const composedTables = computed<ComposedTable[]>(() => {
                     <td class="py-1.5 pr-3 text-right tabular-nums">{{ row.present }}</td>
                     <td class="py-1.5 pr-3 text-right tabular-nums">{{ row.absent }}</td>
                     <td class="py-1.5 text-right tabular-nums text-muted-foreground">{{ row.not_recorded }}</td>
-                </tr>
-            </tbody>
-        </table>
-    </div>
-
-    <div v-if="studentAttendanceRows.length > 0" class="mt-3 overflow-x-auto">
-        <table class="w-full min-w-[30rem] text-sm">
-            <thead>
-                <tr class="border-b border-border text-left text-xs text-muted-foreground">
-                    <th class="py-1.5 pr-3 font-medium">Data</th>
-                    <th class="py-1.5 pr-3 font-medium">Disciplina</th>
-                    <th class="py-1.5 pr-3 font-medium">Turma/contexto</th>
-                    <th class="py-1.5 pr-3 text-right font-medium">Aula n.º</th>
-                    <th class="py-1.5 font-medium">Estado</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="(row, index) in studentAttendanceRows" :key="index" class="border-b border-border/50 last:border-0">
-                    <td class="py-1.5 pr-3 whitespace-nowrap tabular-nums">{{ row.date }}</td>
-                    <td class="py-1.5 pr-3">{{ row.subject }}</td>
-                    <td class="py-1.5 pr-3">{{ row.context_label }}</td>
-                    <td class="py-1.5 pr-3 text-right tabular-nums text-muted-foreground">{{ rowLessonNumber(row) }}</td>
-                    <td class="py-1.5">{{ attendanceStatusLabel(row.status) }}</td>
                 </tr>
             </tbody>
         </table>

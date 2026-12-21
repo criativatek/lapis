@@ -47,18 +47,23 @@ class StudentAttendanceComposer implements SectionComposer
 
         $rows = is_array($attendance['rows'] ?? null) ? array_values($attendance['rows']) : [];
 
+        // SEM AULAS CONSOLIDADAS ≠ SEM FALTAS: «Sem registos de assiduidade.» diz que
+        // ninguém registou (há aulas lecionadas, nenhuma com assiduidade), «Sem faltas
+        // registadas.» diz que se registou e ninguém faltou. Nunca a mesma frase.
         $mainSentence = $recorded === 0
-            ? Phrase::sentence('Não existe assiduidade consolidada', $context->whenClause())
+            ? 'Sem registos de assiduidade.'
             : Phrase::sentence(
                 'Registaram-se',
-                Phrase::count($present, 'presença', 'presenças'),
+                Phrase::count($present, 'presença', 'presenças', 'nenhuma', true),
                 'e',
-                Phrase::count($absent, 'falta', 'faltas'),
+                Phrase::count($absent, 'falta', 'faltas', 'nenhuma', true),
                 'em',
                 (string) $recorded,
                 $recorded === 1 ? 'aula com assiduidade consolidada' : 'aulas com assiduidade consolidada',
                 $context->whenClause(),
             );
+
+        $noAbsencesSentence = $recorded > 0 && $absent === 0 ? 'Sem faltas registadas.' : null;
 
         $pendingSentence = $notRecorded === 0
             ? null
@@ -68,10 +73,20 @@ class StudentAttendanceComposer implements SectionComposer
                 'assiduidade registada.',
             );
 
+        $data = ['rows' => $rows, 'totals' => $totals];
+        $absenceTable = StudentAttendanceAbsences::table($rows);
+
+        if ($absenceTable !== null) {
+            // O formato neutro de SectionTables::composed(): o ecrã, o PDF e o Word
+            // desenham as MESMAS linhas, e só as faltas — as presenças e as aulas sem
+            // registo entram apenas nas contagens da síntese.
+            $data['tables'] = [$absenceTable];
+        }
+
         return ComposedSection::of(
-            Phrase::paragraph([$mainSentence, $pendingSentence]),
+            Phrase::paragraph([$mainSentence, $noAbsencesSentence, $pendingSentence]),
             [ContentSource::Attendance],
-            ['rows' => $rows, 'totals' => $totals],
+            $data,
         );
     }
 }
