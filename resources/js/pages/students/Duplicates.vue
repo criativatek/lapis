@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { Head, Link, router } from '@inertiajs/vue3';
+import { Head, router } from '@inertiajs/vue3';
 import { Search } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import DuplicateGroups from '@/components/DuplicateGroups.vue';
+import type { DuplicateGroup } from '@/components/DuplicateGroups.vue';
 import EmptyState from '@/components/EmptyState.vue';
 import PageHeader from '@/components/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -50,6 +52,8 @@ export type Props = {
         items: RedundantItem[];
         truncated: boolean;
         limit: number;
+        /** Ulids das fichas vazias que esperam que se unam primeiro as fichas com turma. */
+        waiting?: string[];
         /** Fichas sem turma nem dados que NÃO entram, por motivo (só contagens). */
         excluded?: {
             waiting_pairs: number;
@@ -69,11 +73,6 @@ const term = ref(props.q);
 // pesquisa encontra ao mesmo tempo (um nome e um código, por exemplo).
 const chosenCards = ref<StudentCard[]>([]);
 const chosen = computed(() => chosenCards.value.map((card) => card.ulid));
-
-const LIKENESS: Record<DuplicatePair['likeness'], string> = {
-    same: 'Mesmo nome ou mesmo n.º de processo',
-    similar: 'Nome parecido (abreviado, iniciais ou uma gralha)',
-};
 
 function label(card: StudentCard): string {
     return card.name ?? card.pseudonym;
@@ -112,6 +111,57 @@ const groups = computed(() => {
 
     return result;
 });
+
+// Fichas vazias que o lote resolve (as do lote e as que esperam por ele). Enquanto `redundant`
+// não chegou não se sabe quais são: nada se esconde.
+const knownEmpty = computed<Set<string> | null>(() => {
+    if (props.redundant === undefined) {
+        return null;
+    }
+
+    return new Set([
+        ...props.redundant.items.map((item) => item.absorbed.ulid),
+        ...(props.redundant.waiting ?? []),
+    ]);
+});
+
+const groupViews = computed<DuplicateGroup[]>(() => {
+    const empty = knownEmpty.value;
+
+    return groups.value.map((group) => {
+        const cards = Array.from(group.cards.values());
+
+        return {
+            key: cards[0]?.ulid ?? '',
+            cards,
+            pairs: group.pairs,
+            review:
+                empty === null
+                    ? group.pairs
+                    : group.pairs.filter(
+                          (pair) => !empty.has(pair.a.ulid) && !empty.has(pair.b.ulid),
+                      ),
+            emptyCount:
+                empty === null
+                    ? 0
+                    : cards.filter((card) => empty.has(card.ulid)).length,
+        };
+    });
+});
+const reviewGroups = computed(() =>
+    groupViews.value.filter((group) => group.review.length > 0),
+);
+// Só pares com fichas vazias que o lote resolve: ficam acessíveis, mas fora do caminho.
+const otherGroups = computed(() =>
+    groupViews.value.filter((group) => group.review.length === 0),
+);
+const otherPairsTotal = computed(() =>
+    otherGroups.value.reduce((total, group) => total + group.pairs.length, 0),
+);
+const showOthers = ref(false);
+const batchVisible = computed(
+    () => redundantItems.value.length > 0 || excludedTotal.value > 0,
+);
 
 // Marcadas por omissão: o servidor volta a verificar cada uma ao unir. Só as que o professor
 // deixar marcadas seguem; a lista de ulids é a única coisa que viaja.
@@ -165,10 +215,6 @@ function regularize(): void {
     );
 }
 
-function keeperOf(pair: DuplicatePair): StudentCard {
-    return pair.keep === pair.a.ulid ? pair.a : pair.b;
-}
-
 function enrollmentLabel(card: StudentCard): string {
     if (card.enrollment_state === 'historical') {
         return 'Sem inscrição ativa · histórico: ' + card.classes.join(' · ');
@@ -177,22 +223,6 @@ function enrollmentLabel(card: StudentCard): string {
     return card.classes.length > 0
         ? card.classes.join(' · ')
         : 'Sem turmas associadas';
-}
-
-function otherOf(pair: DuplicatePair): string {
-    return pair.keep === pair.a.ulid ? pair.b.ulid : pair.a.ulid;
-}
-
-function reviewHref(keep: string, absorb: string): string {
-    return `/alunos-duplicados/rever?keep=${keep}&absorb=${absorb}`;
-}
-
-function distinct(pair: DuplicatePair): void {
-    router.post(
-        '/alunos-duplicados/diferentes',
-        { keep: pair.a.ulid, absorb: pair.b.ulid },
-        { preserveScroll: true },
-    );
 }
 
 function search(): void {
@@ -240,14 +270,62 @@ function reviewChosen(): void {
             description="Compare apenas os pares sugeridos; nomes parecidos não provam que seja a mesma pessoa. Estar sem turma também não é sinal de duplicação. Nada se une sem a sua confirmação."
         />
 
+        <section class="space-y-3" aria-labelledby="duplicates-suggested">
+            <h3 id="duplicates-suggested" class="text-base font-medium">
+                {{ batchVisible ? '1. Rever um a um' : 'Sugestões' }}
+            </h3>
+
+            <p
+                v-if="duplicates === undefined"
+                class="text-sm text-muted-foreground"
+                data-testid="duplicates-loading"
+            >
+                A procurar…
+            </p>
+
+            <EmptyState
+                v-else-if="duplicates.pairs.length === 0"
+                title="Não há pares sugeridos."
+                description="Se souber de dois registos do mesmo aluno, escolha-os abaixo."
+            />
+
+            <template v-else>
+                <p
+                    v-if="batchVisible && reviewGroups.length > 0"
+                    class="text-xs text-muted-foreground"
+                    data-testid="review-intro"
+                >
+                    Alunos com mais do que uma ficha com turma ou dados: reveja
+                    cada par. As fichas sem turma nem dados resolvem-se depois,
+                    em conjunto.
+                </p>
+                <p
+                    v-if="reviewGroups.length === 0"
+                    class="text-sm text-muted-foreground"
+                    data-testid="review-none"
+                >
+                    Nenhum par para rever um a um.
+                </p>
+                <DuplicateGroups :groups="reviewGroups" />
+                <p
+                    v-if="duplicates.truncated"
+                    class="text-xs text-muted-foreground"
+                    data-testid="duplicates-truncated"
+                >
+                    A lista está incompleta: mostram-se apenas os primeiros pares encontrados.
+                    Depois de tratar estes, volte a abrir a página.
+                </p>
+            </template>
+        </section>
+
         <section
-            v-if="redundantItems.length > 0 || excludedTotal > 0"
+            v-if="batchVisible"
             class="space-y-3 rounded-xl border border-border p-4"
             aria-labelledby="duplicates-redundant"
             data-testid="redundant-section"
         >
             <h3 id="duplicates-redundant" class="text-base font-medium">
-                Registos repetidos sem turma nem dados
+                2. Regularizar em conjunto: registos repetidos sem turma nem dados
             </h3>
             <div
                 v-if="excludedTotal > 0"
@@ -273,7 +351,18 @@ function reviewChosen(): void {
                     >
                         {{ redundant.excluded.own_attributes }} têm fotografia,
                         n.º de processo ou data de nascimento que a outra ficha
-                        não tem: têm de ser revistas uma a uma.
+                        não tem: têm de ser revistas uma a uma, na
+                        <a href="#duplicates-suggested" class="underline"
+                            >secção 1</a
+                        >
+                        ou, se o par não aparecer (por exemplo, com n.º de
+                        processo diferente), em
+                        <a
+                            href="#duplicates-manual"
+                            class="underline"
+                            data-testid="redundant-excluded-own-manual"
+                            >«Escolher dois registos»</a
+                        >.
                     </li>
                     <li v-if="redundant?.excluded?.marked">
                         {{ redundant.excluded.marked }} estão marcadas como
@@ -285,12 +374,11 @@ function reviewChosen(): void {
                     </li>
                 </ul>
                 <p class="text-xs" data-testid="redundant-sequence">
-                    Sequência recomendada: 1) una os pares com turma da mesma
-                    pessoa (na
+                    Sequência recomendada: 1) una primeiro os pares da
                     <a href="#duplicates-suggested" class="underline"
-                        >lista de pares abaixo</a
-                    >, um a um); 2) volte aqui: as fichas sem dados passam a
-                    poder unir-se de uma vez.
+                        >secção 1, acima</a
+                    >, um a um; 2) depois volte aqui: as fichas sem dados
+                    passam a poder unir-se de uma vez.
                 </p>
             </div>
             <p
@@ -394,99 +482,35 @@ function reviewChosen(): void {
             </Dialog>
         </section>
 
-        <section class="space-y-3" aria-labelledby="duplicates-suggested">
-            <h3 id="duplicates-suggested" class="text-base font-medium">
-                Sugestões
+        <section
+            v-if="otherGroups.length > 0"
+            class="space-y-3"
+            aria-labelledby="duplicates-others"
+            data-testid="duplicates-others"
+        >
+            <h3 id="duplicates-others" class="text-base font-medium">
+                Outros pares sugeridos ({{ otherPairsTotal }})
             </h3>
-
-            <p
-                v-if="duplicates === undefined"
-                class="text-sm text-muted-foreground"
-                data-testid="duplicates-loading"
-            >
-                A procurar…
+            <p class="text-xs text-muted-foreground">
+                Pares com uma ficha sem turma nem dados que se resolve no lote
+                acima. Continuam disponíveis para revisão um a um.
             </p>
-
-            <EmptyState
-                v-else-if="duplicates.pairs.length === 0"
-                title="Não há pares sugeridos."
-                description="Se souber de dois registos do mesmo aluno, escolha-os abaixo."
+            <Button
+                type="button"
+                variant="outline"
+                class="min-h-11"
+                :aria-expanded="showOthers"
+                data-testid="duplicates-others-toggle"
+                @click="showOthers = !showOthers"
+            >
+                {{ showOthers ? 'Esconder' : 'Mostrar' }} os outros pares
+            </Button>
+            <DuplicateGroups
+                v-if="showOthers"
+                :groups="otherGroups"
+                show-all
+                data-testid="duplicates-others-list"
             />
-
-            <template v-else>
-                <ul class="space-y-3" data-testid="duplicates-list">
-                    <li
-                        v-for="group in groups"
-                        :key="group.cards.values().next().value?.ulid"
-                        class="space-y-3 rounded-xl border border-border p-4"
-                        data-testid="duplicate-pair"
-                    >
-                        <p class="text-sm font-medium">
-                            {{ group.cards.size }} registos a comparar
-                        </p>
-                        <ul class="grid gap-3 sm:grid-cols-2">
-                            <li
-                                v-for="card in Array.from(group.cards.values())"
-                                :key="card.ulid"
-                                class="min-w-0 space-y-0.5 text-sm"
-                                data-testid="duplicate-card"
-                            >
-                                <p class="font-medium">{{ label(card) }}</p>
-                                <p class="text-xs text-muted-foreground">
-                                    Código {{ card.pseudonym }}
-                                </p>
-                                <p class="text-xs text-muted-foreground">
-                                    {{ enrollmentLabel(card) }}
-                                </p>
-                            </li>
-                        </ul>
-                        <ul class="space-y-3 border-t border-border pt-3">
-                            <li
-                                v-for="pair in group.pairs"
-                                :key="pair.a.ulid + pair.b.ulid"
-                                class="space-y-2"
-                                data-testid="duplicate-comparison"
-                            >
-                                <p class="text-xs text-muted-foreground">
-                                    {{ pair.a.pseudonym }} / {{ pair.b.pseudonym }}:
-                                    {{ LIKENESS[pair.likeness] }}.
-                                </p>
-                                <p class="text-xs font-medium">
-                                    Sugestão para este par: manter {{ keeperOf(pair).pseudonym }}.
-                                    Pode trocar na revisão.
-                                </p>
-                                <div class="flex flex-wrap gap-2">
-                                    <Button
-                                        as-child
-                                        class="min-h-11"
-                                        data-testid="duplicate-review"
-                                    >
-                                        <Link :href="reviewHref(pair.keep, otherOf(pair))">
-                                            Rever estes dois registos
-                                        </Link>
-                                    </Button>
-                                    <Button
-                                        variant="outline"
-                                        class="min-h-11"
-                                        data-testid="duplicate-distinct"
-                                        @click="distinct(pair)"
-                                    >
-                                        São alunos diferentes
-                                    </Button>
-                                </div>
-                            </li>
-                        </ul>
-                    </li>
-                </ul>
-                <p
-                    v-if="duplicates.truncated"
-                    class="text-xs text-muted-foreground"
-                    data-testid="duplicates-truncated"
-                >
-                    A lista está incompleta: mostram-se apenas os primeiros pares encontrados.
-                    Depois de tratar estes, volte a abrir a página.
-                </p>
-            </template>
         </section>
 
         <section class="space-y-3" aria-labelledby="duplicates-manual">

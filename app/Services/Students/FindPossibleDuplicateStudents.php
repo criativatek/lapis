@@ -23,14 +23,19 @@ use Illuminate\Support\Str;
  *  - Um par SIMILAR (nome abreviado, iniciais, gralha) em que os dois estão ativos na mesma turma
  *    não é sugerido: dois colegas de turma com nomes parecidos são duas pessoas.
  *    Um par SAME continua a sugerir-se: é o caso típico de quem criou o aluno duas vezes.
+ *  - Antes do teto, os pares em que os dois têm inscrição vêm primeiro (são os que se revêem um a
+ *    um), depois os que têm uma, e por fim os de duas fichas sem inscrição (o lote resolve-os).
  */
 class FindPossibleDuplicateStudents
 {
     /** O máximo de comparações por pedido. */
     public const MAX_COMPARISONS = 200_000;
 
-    /** O máximo de pares devolvidos. */
-    public const MAX_PAIRS = 100;
+    /**
+     * O máximo de pares devolvidos. Uma lista de turma importada quatro vezes dá seis pares por
+     * aluno: o teto tem de deixar ver uma turma inteira nessa situação.
+     */
+    public const MAX_PAIRS = 300;
 
     /**
      * @return array{pairs: list<array{a: int, b: int, likeness: string}>, truncated: bool}
@@ -112,8 +117,16 @@ class FindPossibleDuplicateStudents
             }
         }
 
+        $enrolled = array_flip(DB::table('enrollments')
+            ->where('organization_id', $organizationId)
+            ->distinct()
+            ->pluck('student_id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all());
+        $without = fn (array $pair): int => (isset($enrolled[$pair['a']]) ? 0 : 1) + (isset($enrolled[$pair['b']]) ? 0 : 1);
+
         $pairs = array_values($found);
-        usort($pairs, fn (array $x, array $y): int => [$x['likeness'] === StudentLikeness::SAME ? 0 : 1, $x['a'], $x['b']] <=> [$y['likeness'] === StudentLikeness::SAME ? 0 : 1, $y['a'], $y['b']]);
+        usort($pairs, fn (array $x, array $y): int => [$without($x), $x['likeness'] === StudentLikeness::SAME ? 0 : 1, $x['a'], $x['b']] <=> [$without($y), $y['likeness'] === StudentLikeness::SAME ? 0 : 1, $y['a'], $y['b']]);
 
         if (count($pairs) > self::MAX_PAIRS) {
             $truncated = true;

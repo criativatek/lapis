@@ -245,10 +245,11 @@ class DomainDecisionSnapshotTest extends TestCase
         $csv->assertOk();
 
         $lines = array_values(array_filter(explode("\n", (string) $csv->getContent())));
+        // O CSV por omissão é o do Excel em português: separador «;».
         $header = str_getcsv(ltrim($lines[array_search(true, array_map(
             fn (string $line): bool => str_starts_with($line, '"Nº"') || str_starts_with($line, 'Nº'),
             $lines,
-        ), true)], "\u{FEFF}"));
+        ), true)], "\u{FEFF}"), ';', '"', '');
 
         $appreciation = array_search('Escrita — Apreciação', $header, true);
         $proposal = array_search('Escrita — Proposta do Lapispro', $header, true);
@@ -260,7 +261,7 @@ class DomainDecisionSnapshotTest extends TestCase
 
         $row = null;
         foreach ($lines as $line) {
-            $cells = str_getcsv($line);
+            $cells = str_getcsv($line, ';', '"', '');
 
             if (($cells[1] ?? null) === 'Eva Salgado') {
                 $row = $cells;

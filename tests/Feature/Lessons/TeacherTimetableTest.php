@@ -143,6 +143,10 @@ class TeacherTimetableTest extends TestCase
     #[Test]
     public function the_optional_validity_window_travels_with_the_slot(): void
     {
+        // Dentro da vigência: o horário mostra os tempos em vigor hoje, e a data real da suite não
+        // pode decidir o resultado (bomba de relógio a 2026-12-19).
+        $this->travelTo('2026-10-15 10:00:00');
+
         $schoolClass = $this->schoolClassFor($this->teacher, '7.º C');
         $this->slot($schoolClass, 4, '14:00', '14:50', [
             'starts_on' => '2026-09-14',

@@ -3,6 +3,7 @@ import { CircleAlert, Loader2, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { prefersReducedMotion } from '@/lib/chartTheme';
 import { ACCUMULATED, ACCUMULATED_LONG } from '@/lib/readings';
+import { truncatePercent } from '@/lib/results';
 
 /**
  * DE ONDE VEM AQUELE NÚMERO.
@@ -165,6 +166,15 @@ function percent(value: string | null | undefined, decimals = 1): string {
     return `${Number(value).toFixed(decimals).replace('.', ',')} %`;
 }
 
+/** O resultado do motor (normalizado), TRUNCADO: ao lado do nível, 49,46 nunca se lê 49,5. */
+function normalizedPercent(value: string | null | undefined): string {
+    if (value === null || value === undefined) {
+        return '—';
+    }
+
+    return `${truncatePercent(value).replace('.', ',')} %`;
+}
+
 /** O valor sem arredondamento nenhum, tal como o motor o produziu. */
 function exact(value: string | null | undefined): string {
     return value === null || value === undefined ? '—' : `${String(value).replace('.', ',')} %`;
@@ -257,7 +267,7 @@ const contrastSentence = computed(() =>
                              desfaz a confusão que ele provoca (§7). -->
                         <div class="rounded-lg border border-border bg-muted/20 px-4 py-3">
                             <p class="text-3xl font-semibold tabular-nums">
-                                {{ percent(breakdown.total.normalized_value) }}
+                                {{ normalizedPercent(breakdown.total.normalized_value) }}
                                 <span
                                     v-if="breakdown.total.level"
                                     class="ml-2 align-middle text-sm font-normal text-muted-foreground"
@@ -298,7 +308,7 @@ const contrastSentence = computed(() =>
                                         <td class="py-1.5 pr-3 text-right tabular-nums">
                                             {{ points(unit.points_earned) }} / {{ points(unit.points_possible) }}
                                         </td>
-                                        <td class="py-1.5 pr-3 text-right tabular-nums">{{ percent(unit.normalized_value) }}</td>
+                                        <td class="py-1.5 pr-3 text-right tabular-nums">{{ normalizedPercent(unit.normalized_value) }}</td>
                                         <td class="py-1.5 text-right tabular-nums">{{ percent(unit.effective_weight_percent) }}</td>
                                     </tr>
                                 </tbody>
@@ -308,7 +318,7 @@ const contrastSentence = computed(() =>
                                         <td class="py-1.5 pr-3 text-right tabular-nums">
                                             {{ points(breakdown.total.points_earned) }} / {{ points(breakdown.total.points_possible) }}
                                         </td>
-                                        <td class="py-1.5 pr-3 text-right tabular-nums">{{ percent(breakdown.total.normalized_value) }}</td>
+                                        <td class="py-1.5 pr-3 text-right tabular-nums">{{ normalizedPercent(breakdown.total.normalized_value) }}</td>
                                         <td class="py-1.5 text-right tabular-nums">100,0 %</td>
                                     </tr>
                                 </tfoot>
@@ -342,7 +352,7 @@ const contrastSentence = computed(() =>
                                             <span v-if="share.dropped" class="ml-1 text-xs text-muted-foreground">(fora da conta)</span>
                                         </td>
                                         <td class="py-1.5 pr-3 text-right tabular-nums">{{ percent(share.weight_percent) }}</td>
-                                        <td class="py-1.5 pr-3 text-right tabular-nums">{{ percent(share.normalized_value) }}</td>
+                                        <td class="py-1.5 pr-3 text-right tabular-nums">{{ normalizedPercent(share.normalized_value) }}</td>
                                         <td class="py-1.5 text-right tabular-nums">{{ percent(share.contribution) }}</td>
                                     </tr>
                                 </tbody>
@@ -351,7 +361,7 @@ const contrastSentence = computed(() =>
                                         <td class="py-1.5 pr-3">Total</td>
                                         <td class="py-1.5 pr-3 text-right tabular-nums">{{ percent(breakdown.weight_total_applied) }}</td>
                                         <td class="py-1.5 pr-3"></td>
-                                        <td class="py-1.5 text-right tabular-nums">{{ percent(breakdown.total.normalized_value) }}</td>
+                                        <td class="py-1.5 text-right tabular-nums">{{ normalizedPercent(breakdown.total.normalized_value) }}</td>
                                     </tr>
                                 </tfoot>
                             </table>
