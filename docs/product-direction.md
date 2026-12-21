@@ -771,6 +771,56 @@ implementadas (quarta a oitava etapas). O que fica: a **integração em relatór
 histórico consolidado); e as **permissões de consulta e de retificação para além
 de quem leciona a turma**, que dependem da E09 (3.8).
 
+### 3.10 A avaliação contínua como referência do que se exporta — Decidido
+
+**Decisão pedagógica permanente, aprovada a 2026-12-21.** Aplica-se a todos os
+perfis de avaliação e a todas as formas de organização do ano letivo.
+
+1. **A avaliação é sempre contínua.** Em qualquer momento (avaliação
+   intercalar, fim de período, de trimestre ou de semestre, fim do ano letivo),
+   o que se exporta para o Inovar tem como referência a **avaliação contínua
+   formal** até esse momento ([domain-model.md §6.4](domain-model.md)). Respeita
+   o perfil de avaliação e as decisões do professor.
+2. **A fotografia da prestação do aluno num intervalo temporal é só
+   informativa.** Seja uma avaliação intercalar, seja a leitura circunscrita a um
+   período (3.3), serve para acompanhar a consistência das aprendizagens, a
+   evolução ou a regressão, e a necessidade de estratégias ou medidas. **Nunca é
+   fonte dos resultados exportados para o Inovar.**
+3. **O desempenho acumulado é uma leitura analítica** e também não é fonte da
+   exportação. A avaliação contínua e o desempenho acumulado não se confundem
+   nem se substituem.
+4. **Os campos preenchidos adaptam-se ao ficheiro do Inovar de cada escola:**
+   classificação final, apreciação por domínio, ou ambas. Essa diversidade é
+   respeitada sem comprometer a avaliação contínua.
+5. **O motor de cálculo não muda.** A decisão determina qual das leituras já
+   calculadas alimenta a exportação; não cria uma conta nova.
+6. **O que já foi exportado ou guardado não se recalcula.** As exportações
+   anteriores, os ficheiros e as fotografias guardadas continuam exatamente como
+   foram registados (3.4).
+
+**Regras de aplicação, aprovadas a 2026-12-21:**
+
+- **A proposta segue a mesma leitura.** Nas unidades formais intermédias (por
+  exemplo, o 2.º período num ano de três), a proposta da Pauta também resulta da
+  avaliação contínua até essa unidade, como já acontecia na unidade que fecha o
+  ano. Assim, a Pauta e o que se exporta dizem o mesmo.
+- **Na avaliação intercalar**, os resultados disponíveis da unidade em curso
+  integram a avaliação contínua com a ponderação do perfil.
+- **Uma unidade ou um domínio sem resultados nunca conta como zero** e não entra
+  no denominador.
+- **Sem dupla contagem.** A ponderação incide sobre o resultado de cada unidade,
+  segundo as regras do perfil. Nunca se faz a média de médias já acumuladas, que
+  contaria duas vezes os resultados anteriores.
+- **A cobertura reflete a informação efetivamente disponível** na data de
+  referência.
+- **As propostas pendentes podem ser atualizadas**, com indicação clara ao
+  professor. As classificações e as decisões já confirmadas ficam intactas.
+- **Nada do que é histórico é recalculado**, nem nenhuma exportação anterior.
+
+**Estado da implementação.** O alinhamento das exportações para o Inovar com
+esta decisão foi aprovado e está a ser implementado. Os pormenores estão em
+[evaluation-sheet-exports.md](evaluation-sheet-exports.md#a-avaliação-contínua-é-a-referência-do-que-se-exporta).
+
 ---
 
 ## 4. Organização, autoria, titularidade e partilha da informação pedagógica

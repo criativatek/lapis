@@ -421,10 +421,18 @@ class InovarExportPreviewBuilder
         // erro — a grelha da escola pode ser de outra disciplina ou estar
         // incompleta —, mas é a informação que um professor quer ver antes de
         // exportar, porque significa que esse aluno não leva nota nenhuma.
+        // SÓ QUEM AINDA ESTÁ NA TURMA: um aluno que saiu, foi transferido ou
+        // concluiu não costuma constar da grelha da escola, e avisar que «não
+        // leva menção» seria ruído no momento em que o professor confere quem
+        // falta. Continua a poder ser reconhecido, se a grelha o trouxer.
         $claimed = array_filter(array_column($students, 'enrollment_id'), fn (?int $id): bool => $id !== null);
         $missing = [];
 
         foreach ($enrollments as $enrollment) {
+            if (! $enrollment->status->isCurrent()) {
+                continue;
+            }
+
             if (! in_array((int) $enrollment->getKey(), $claimed, true)) {
                 $missing[] = optional($enrollment->student->identity)->display_name ?? '(sem identidade)';
             }
