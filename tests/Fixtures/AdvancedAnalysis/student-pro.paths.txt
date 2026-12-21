@@ -216,6 +216,7 @@ recentInstruments[].status
 recentInstruments[].title
 recentInstruments[].type
 recentInstruments[].ulid
+recordIndicatorsAvailable
 records.kinds = []
 records.rows = []
 records.total

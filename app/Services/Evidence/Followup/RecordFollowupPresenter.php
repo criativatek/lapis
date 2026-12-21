@@ -339,6 +339,38 @@ final class RecordFollowupPresenter
     }
 
     /**
+     * One student's disciplinary incidents in one class — each with its date
+     * and description, as the search shows them. Consultation only: no alert,
+     * no case, no Inovar message, no status and no severity told apart — an
+     * incident is not a follow-up category.
+     *
+     * @return array<string, mixed>
+     */
+    public function incidentDetail(SchoolClass $class, Enrollment $enrollment, FollowupWindow $window): array
+    {
+        $incidents = $this->counter->incidentOccurrences($class->id, $enrollment->id, $window);
+        $enrollment->loadMissing('student.identity');
+
+        return [
+            'kind' => RecordFollowupCounter::INCIDENTS,
+            'class' => ['ulid' => $class->ulid, 'label' => $class->label, 'subject' => $class->subject->name],
+            'student' => [
+                'ulid' => $enrollment->ulid,
+                'number' => $enrollment->class_number,
+                'name' => $enrollment->student->identity->display_name ?? __('(sem identidade)'),
+            ],
+            'category_label' => EvidenceKind::Incident->label(),
+            'window' => ['is_period' => $window->isPeriod(), 'label' => $window->label(), 'period_ulid' => $window->period()?->ulid],
+            'incidents' => $incidents->map(fn (EvidenceRecord $record): array => [
+                'ulid' => $record->ulid,
+                'date' => $record->occurred_at->format('Y-m-d'),
+                'description' => $record->description,
+            ])->values()->all(),
+            'count' => $incidents->count(),
+        ];
+    }
+
+    /**
      * One student's absences in one class — the lessons, each with its date,
      * time and number, and a way to open the lesson where the attendance was
      * registered. Also how many taught lessons of the class are still without

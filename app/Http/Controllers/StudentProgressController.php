@@ -30,6 +30,7 @@ use App\Services\Assessment\Progress\BuildStudentStrengths;
 use App\Services\Assessment\Progress\StudentProgressNarrative;
 use App\Services\Classes\ClassPickerList;
 use App\Services\Collaboration\DirectCollaborationOrigins;
+use App\Services\Evidence\Followup\StudentRecordIndicators;
 use App\Services\Interventions\Ai\InterventionStrategySuggester;
 use App\Services\Interventions\AnchoredMeasuresForClass;
 use App\Services\Interventions\AssessmentAdaptations;
@@ -123,6 +124,7 @@ class StudentProgressController extends Controller
         protected BuildStudentYear $studentYear,
         protected AccompanimentNotice $accompanimentNotice,
         protected SupportStudentSlice $supportSlice,
+        protected StudentRecordIndicators $recordIndicators,
     ) {}
 
     /**
@@ -391,6 +393,20 @@ class StudentProgressController extends Controller
             ...$this->collaborationProps($request, $enrollment),
             ...($this->entitlements->allows('lessons') ? [
                 'attendance' => $this->attendanceCard($enrollment),
+            ] : []),
+            // 0.322.0 — «Registos neste período»: os MESMOS cinco indicadores do Panorama da
+            // turma, para ESTE aluno, contados pelo mesmo contador, numa janela escolhida
+            // (parâmetros `reg_*`, que não tocam no `period` da avaliação). DIFERIDA, e
+            // FORA de `$progress` de propósito: nunca entra no contexto da IA nem na
+            // impressão. AUSENTE sem acesso ao módulo `records` (a ligação não funcionaria).
+            ...($this->entitlements->canRead('records') ? [
+                'recordIndicatorsAvailable' => true,
+                'recordIndicators' => Inertia::defer(fn (): array => $this->recordIndicators->for(
+                    $request,
+                    $class,
+                    $enrollment,
+                    $this->entitlements->canRead('lessons'),
+                )),
             ] : []),
             // GATED ON THE SERVER. A Base organization's props simply do not
             // contain this key — never computed and hidden with v-if, because

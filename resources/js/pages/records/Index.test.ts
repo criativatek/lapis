@@ -138,6 +138,16 @@ describe('records Index — a consulta', () => {
         expect(routerGet).toHaveBeenCalledWith('/records', { year: 'Y1', mode: 'range', from: '2026-10-01', to: '2026-10-31', tab: 'search', searched: '1' }, { preserveScroll: true });
     });
 
+    it('searches the whole academic year when asked, with no dates and no period', async () => {
+        const wrapper = mountPage();
+
+        await wrapper.find('[data-test="mode-year"]').trigger('click');
+        expect(wrapper.find('[data-test="year-window"]').exists()).toBe(true);
+        await wrapper.find('form').trigger('submit');
+
+        expect(routerGet).toHaveBeenCalledWith('/records', { year: 'Y1', mode: 'year', tab: 'search', searched: '1' }, { preserveScroll: true });
+    });
+
     it('clears every filter back to the defaults', async () => {
         await mountPage().find('[data-test="clear"]').trigger('click');
 

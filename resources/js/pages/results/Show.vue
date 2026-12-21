@@ -402,6 +402,14 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                     >
                         Pauta →
                     </Link>
+                    <!-- The logbook of the class read side by side: the panorama of the records. -->
+                    <Link
+                        :href="`/records?tab=panorama&class=${schoolClass.ulid}`"
+                        class="text-primary hover:underline inline-flex min-h-11 items-center md:min-h-0"
+                        data-test="link-records"
+                    >
+                        Registos da turma →
+                    </Link>
                 </div>
             </div>
             <div v-if="periods.length" class="flex gap-1">

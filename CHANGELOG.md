@@ -42,6 +42,56 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - O relatório de turma não muda. Os relatórios individuais já gravados mantêm a síntese, mas só mostram a tabela de faltas
   depois de a secção ser recomposta.
 
+## [0.322.0] — 2026-12-21
+
+> **Registos do aluno na Evolução.** A página «Acompanhamento → Aluno» ganha o cartão «Registos neste período», com
+> os mesmos cinco indicadores do Panorama da turma, contados pelo mesmo contador e numa janela à escolha. Sem
+> migrações.
+
+### Adicionado
+- **Cartão «Registos neste período»:** TPC não realizados, faltas de material, atrasos, ocorrências disciplinares e
+  faltas de presença do aluno, na mesma ordem do Panorama (nunca por contagem, sem cores de «pior» nem
+  classificação). «0» diz «nenhuma ocorrência registada»; «sem informação» é nada lançado ou aluno fora da turma;
+  sem o módulo Aulas, as faltas são «não aplicáveis». As faltas mostram também os dias.
+- **Janela:** «Período» (por omissão o período em curso; sem nenhum, o cartão pede «Escolha um período» sem assumir),
+  «Ano letivo» ou «Intervalo». Usa parâmetros próprios (`reg_*`), que não tocam no período da avaliação.
+- **Datas:** cada número acima de zero abre as datas e os detalhes em Registos, com os diálogos e as permissões já
+  existentes; «Ver no Panorama da turma» abre a turma com a mesma janela.
+
+### Alterado
+- **Uma só regra de janela:** a resolução de «período / ano letivo / intervalo» passou para uma classe partilhada
+  (`FollowupWindowResolver`), usada por Registos e pela Evolução.
+- O cartão só existe com acesso ao módulo Registos, é carregado depois da página e nunca entra no contexto da IA nem
+  na impressão. A secção «Registos» (todos os registos da inscrição, sem janela) mantém-se como estava.
+
+### Corrigido
+- **«Ano letivo» sem falsos «entrou a meio»:** no Panorama e no cartão, quem entrou na turma no início do 1.º período
+  deixa de aparecer como tendo entrado durante a janela. O ano começa antes das aulas; a presença esperada vai do
+  início do primeiro período ao fim do último. O que se conta não muda.
+
+## [0.321.0] — 2026-12-21
+
+> **Panorama da turma com indicadores e ocorrências disciplinares.** O Panorama passa a mostrar, acima da tabela, uma
+> linha factual por indicador («3 ocorrências · 2 alunos»), a coluna «Ocorrências disciplinares» e o modo «Ano letivo».
+> Os indicadores filtram a tabela e nunca a ordenam. Sem migrações.
+
+### Adicionado
+- **Ocorrências disciplinares no Panorama:** contadas pelo mesmo contador dos restantes indicadores (só o total, sem
+  gravidade). Não geram alerta, caso, mensagem para o Inovar nem estado «registado»; o detalhe por aluno lista as
+  datas e as descrições, com as mesmas permissões da pesquisa.
+- **Linha de indicadores:** TPC não realizados, faltas de material, atrasos, ocorrências disciplinares e faltas de
+  presença (quando aplicável), cada um com as ocorrências e os alunos distintos com pelo menos uma. Tocar num
+  indicador mostra só esses alunos; tocar de novo limpa. «Ver registos» abre a pesquisa já filtrada pela turma, pelo
+  tipo e pela mesma janela.
+- **Ano letivo:** o Panorama e a pesquisa oferecem «Período», «Ano letivo» e «Intervalo». O período por omissão
+  mantém a regra atual; sem período em curso, o ecrã pede «Escolha um período».
+- **Acompanhamento da turma:** na grelha de resultados, a ligação «Registos da turma» abre o Panorama dessa turma.
+
+### Alterado
+- **Sem informação, não zero:** a assiduidade nunca lançada na janela e o aluno fora da turma durante toda a janela
+  mostram «—» com explicação, em vez de «0».
+- **Ordem:** a tabela mantém a ordem da turma (n.º ou nome); deixou de haver ordenação por número de ocorrências.
+
 ## [0.320.0] — 2026-12-21
 
 > **No fim do ano, a decisão final do professor por domínio segue para o Inovar.**
