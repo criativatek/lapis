@@ -54,7 +54,7 @@ return new class extends Migration
             $table->decimal('portfolio_points', 5, 2)->nullable();
             $table->foreignId('recorded_by')->nullable()->constrained('users')->nullOnDelete();
             $table->timestamps();
-            $table->unique(['component_id', 'enrollment_id']);
+            $table->unique(['component_id', 'enrollment_id'], 'he_component_scores_component_enrollment_unique');
         });
         Schema::create('higher_education_improvements', function (Blueprint $table): void {
             $table->id();
