@@ -1018,6 +1018,45 @@ class AssessmentMomentsPortabilityTest extends TestCase
     }
 
     #[Test]
+    public function a_report_whose_moment_belongs_to_another_class_is_restored_without_a_base_and_the_preview_says_so(): void
+    {
+        $this->sourceWorld();
+        $this->historicalReport();
+        // Uma segunda turma do mesmo professor, para o ficheiro trazer duas.
+        $this->inTenant($this->org($this->teacher), function (): void {
+            $source = $this->sourceClass();
+            $second = SchoolClass::factory()->recycle($this->org($this->teacher))->create([
+                'academic_year_id' => $source->academic_year_id, 'subject_id' => $source->subject_id, 'label' => '7.º B',
+            ]);
+            $second->teachers()->attach($this->teacher, ['role' => 'owner']);
+        });
+        $json = $this->sourceJson();
+
+        // O relatório passa a ser de outra turma do ficheiro; o momento continua a ser da 7.º A.
+        $momentClassUlid = collect($json['assessment_moments'])->firstWhere('status', 'valid')['class_ulid'];
+        $otherClass = collect($json['classes'])->first(fn (array $row): bool => $row['ulid'] !== $momentClassUlid);
+        $this->assertNotNull($otherClass);
+        $json['reports'][0]['class_ulid'] = $otherClass['ulid'];
+        $json['reports'][0]['enrollment_ulid'] = null;
+
+        $import = $this->uploadInto($this->fileOf($json), $this->other, $this->org($this->other));
+        $plan = $this->inTenant($this->org($this->other), fn (): array => app(BuildImportPlan::class)
+            ->build($import->canonical_snapshot ?? [], $this->org($this->other), $this->other, []));
+
+        $warning = (string) collect($plan['rows']['reports'])->first()['warning'];
+        $this->assertStringContainsString('é de outra turma: o relatório fica sem base', $warning);
+        $this->assertStringNotContainsString('não vem no ficheiro', $warning);
+
+        $this->confirmImport($import, $this->other, $this->org($this->other));
+
+        $this->inTenant($this->org($this->other), function (): void {
+            $report = Report::query()->firstOrFail();
+            $this->assertNull($report->assessment_moment_id);
+            $this->assertTrue($report->isIntact());
+        });
+    }
+
+    #[Test]
     public function the_author_migration_goes_down_and_up_again_when_no_row_is_without_an_author(): void
     {
         $migration = require base_path('database/migrations/2026_12_04_000100_let_a_restored_sheet_or_moment_keep_an_unresolved_author.php');

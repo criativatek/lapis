@@ -115,7 +115,9 @@ class DocxRenderer
         // timbrado, como no PDF e na pré-visualização (SUP-DTQLDG).
         $rule = ['borderBottomSize' => 4, 'borderBottomColor' => 'CCCCCC'];
 
-        $table = $header->addTable(['borderSize' => 0, 'cellMargin' => 0, 'width' => 100 * 50, 'unit' => 'pct']);
+        // Sem `borderSize`: mesmo a zero, o Word desenha um filete preto à volta
+        // de cada célula. A única régua do timbre é a das células, por baixo.
+        $table = $header->addTable(['cellMargin' => 0, 'width' => 100 * 50, 'unit' => 'pct']);
         $table->addRow();
 
         if ($logoPath !== null) {
@@ -148,8 +150,10 @@ class DocxRenderer
 
         // Real tabs, so a double-quoted string: in single quotes «\t» is a
         // backslash and a t, and the footer would print it.
+        // Um só tab para a única paragem: com dois, o segundo saltava para lá da
+        // margem e levava a numeração consigo.
         $footer->addPreserveText(
-            $note."\t\tPágina {PAGE} / {NUMPAGES}",
+            $note."\tPágina {PAGE} / {NUMPAGES}",
             ['size' => 8, 'color' => '666666'],
             // The right edge of the measure: 21 cm of paper less two 2.5 cm
             // margins, in twips. A stop past it pushes the page number off the
@@ -193,12 +197,21 @@ class DocxRenderer
             );
         }
 
-        foreach ($document['sections'] as $reportSection) {
+        $lastSection = array_key_last($document['sections']);
+
+        foreach ($document['sections'] as $sectionIndex => $reportSection) {
             $section->addTitle($reportSection['heading'], 2);
 
-            foreach ($reportSection['blocks'] as $block) {
+            // O fim do documento acompanha o fecho: sem isto a assinatura podia
+            // ir sozinha para uma folha nova.
+            $isLast = $sectionIndex === $lastSection;
+            $lastBlock = $isLast && $reportSection['tables'] === [] ? array_key_last($reportSection['blocks']) : null;
+
+            foreach ($reportSection['blocks'] as $blockIndex => $block) {
+                $closes = $blockIndex === $lastBlock;
+
                 if (($block['kind'] ?? 'paragraph') === 'list') {
-                    $this->list($section, $block);
+                    $this->list($section, $block, $closes);
 
                     continue;
                 }
@@ -218,13 +231,15 @@ class DocxRenderer
                         // writes the tag to turn it OFF, so it is not asked for
                         // here — what this line changes is the air after each
                         // paragraph, which the file did not have.
-                        ['alignment' => Jc::BOTH, 'spaceAfter' => 140],
+                        ['alignment' => Jc::BOTH, 'spaceAfter' => 140, 'keepNext' => $closes],
                     );
                 }
             }
 
-            foreach ($reportSection['tables'] as $table) {
-                $this->table($section, $table);
+            $lastTable = $isLast ? array_key_last($reportSection['tables']) : null;
+
+            foreach ($reportSection['tables'] as $tableIndex => $table) {
+                $this->table($section, $table, $tableIndex === $lastTable);
             }
         }
 
@@ -234,7 +249,7 @@ class DocxRenderer
     /**
      * @param  array{caption: string|null, headers: list<string>, rows: list<list<string>>}  $table
      */
-    protected function table(Section $section, array $table): void
+    protected function table(Section $section, array $table, bool $closesDocument = false): void
     {
         if ($table['caption'] !== null) {
             // Bound to the table it names: a caption at the foot of one page
@@ -262,23 +277,29 @@ class DocxRenderer
 
         foreach ($table['headers'] as $header) {
             $element->addCell(null, ['bgColor' => 'F3F4F6'])
-                ->addText(htmlspecialchars($header, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), ['bold' => true, 'size' => 9]);
+                // `keepNext`: o cabeçalho nunca fica no fundo de uma página sem
+                // a primeira linha.
+                ->addText(htmlspecialchars($header, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), ['bold' => true, 'size' => 9], ['keepNext' => true]);
         }
 
-        foreach ($table['rows'] as $row) {
+        // As duas últimas linhas da última tabela seguem com a assinatura.
+        $firstClosingRow = $closesDocument ? count($table['rows']) - 2 : count($table['rows']);
+
+        foreach ($table['rows'] as $rowIndex => $row) {
             $element->addRow(null, ['cantSplit' => true]);
 
             foreach ($row as $cell) {
                 $element->addCell()->addText(
                     htmlspecialchars($cell, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
                     ['size' => 9],
+                    ['keepNext' => $rowIndex >= $firstClosingRow],
                 );
             }
         }
 
         // Air between a table and whatever follows it, which Word does not add
         // on its own.
-        $section->addText('', [], ['spaceAfter' => 160]);
+        $section->addText('', [], ['spaceAfter' => 160, 'keepNext' => $closesDocument]);
     }
 
     /**
@@ -294,7 +315,7 @@ class DocxRenderer
      *
      * @param  array<string, mixed>  $block
      */
-    protected function list(Section $section, array $block): void
+    protected function list(Section $section, array $block, bool $closesDocument = false): void
     {
         $lead = $block['lead'] ?? null;
 
@@ -306,19 +327,21 @@ class DocxRenderer
             );
         }
 
-        foreach ((array) ($block['items'] ?? []) as $item) {
+        $items = array_values((array) ($block['items'] ?? []));
+
+        foreach ($items as $index => $item) {
             $section->addListItem(
                 htmlspecialchars((string) $item, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'),
                 0,
                 [],
                 ['listType' => ListItem::TYPE_BULLET_FILLED],
-                ['spaceAfter' => 60],
+                ['spaceAfter' => 60, 'keepNext' => $closesDocument && $index === count($items) - 1],
             );
         }
 
         // The air a paragraph would have left after it, which the items do not
         // carry individually.
-        $section->addText('', [], ['spaceAfter' => 100]);
+        $section->addText('', [], ['spaceAfter' => 100, 'keepNext' => $closesDocument]);
     }
 
     /**

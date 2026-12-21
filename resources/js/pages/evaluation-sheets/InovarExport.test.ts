@@ -6,6 +6,7 @@ import InovarExport from './InovarExport.vue';
 
 const routerPost = vi.hoisted(() => vi.fn());
 const formTransform = vi.hoisted(() => vi.fn());
+const formPost = vi.hoisted(() => vi.fn());
 
 vi.mock('@inertiajs/vue3', () => ({
     Head: defineComponent({ setup: (_, { slots }) => () => h('div', slots.default?.()) }),
@@ -16,7 +17,7 @@ vi.mock('@inertiajs/vue3', () => ({
             ...fields,
             errors: {},
             processing: false,
-            post: vi.fn(),
+            post: formPost,
             transform: (callback: (data: Record<string, unknown>) => unknown) => {
                 formTransform(callback({ ...fields, ...form }));
 
@@ -80,13 +81,14 @@ function preparation(overrides: Partial<InovarExportPreparation> = {}): InovarEx
     };
 }
 
-function mountPage(prep: InovarExportPreparation) {
+function mountPage(prep: InovarExportPreparation | null, extra: Record<string, unknown> = {}, period: Record<string, unknown> = {}) {
     return mount(InovarExport, {
         props: {
             schoolClass: { ulid: 'c1', label: '7.º A', subject: 'Português' },
-            period: { ulid: 'p1', label: '1.º Semestre', kind_label: 'Semestre', ends_on: '2027-01-29' },
+            period: { ulid: 'p1', label: '1.º Semestre', kind_label: 'Semestre', ends_on: '2027-01-29', ...period },
             token: 'tok',
             preparation: prep,
+            ...extra,
         },
     });
 }
@@ -163,5 +165,60 @@ describe('InovarExport — coluna do nível sugerida', () => {
         const radio = wrapper.get('input[type="radio"]');
         expect((radio.element as HTMLInputElement).checked).toBe(false);
         expect(wrapper.text()).toContain('Escolha uma coluna para poder incluir o nível.');
+    });
+});
+
+describe('InovarExport — momento, arquivo e datas', () => {
+    beforeEach(() => {
+        formPost.mockClear();
+    });
+
+    async function submitUpload(wrapper: ReturnType<typeof mountPage>) {
+        const input = wrapper.get('input[type="file"]');
+        const file = new File(['x'], 'grelha.xls');
+
+        Object.defineProperty(input.element, 'files', { value: [file], configurable: true });
+        await input.trigger('change');
+        const read = wrapper.findAll('button').find((candidate) => candidate.text().includes('Ler a grelha'));
+        await read?.trigger('click');
+    }
+
+    it('o carregamento da grelha leva o momento intercalar no URL', async () => {
+        const wrapper = mountPage(null, { token: null }, { moment: 'interim' });
+
+        await submitUpload(wrapper);
+
+        expect(formPost).toHaveBeenCalledTimes(1);
+        expect(formPost.mock.calls[0][0]).toBe('/classes/c1/pauta-avaliacao/inovar/p1?momento=interim');
+    });
+
+    it('o carregamento sem momento intercalar continua sem parâmetro', async () => {
+        const wrapper = mountPage(null, { token: null }, { moment: 'final' });
+
+        await submitUpload(wrapper);
+
+        expect(formPost.mock.calls[0][0]).toBe('/classes/c1/pauta-avaliacao/inovar/p1');
+    });
+
+    it('numa turma arquivada diz que está arquivada e não «observador»', () => {
+        const wrapper = mountPage(preparation(), { canConsolidate: false, classArchived: true });
+        const notice = wrapper.get('[data-testid="observer-cannot-confirm"]').text();
+
+        expect(notice).toContain('Esta turma está arquivada');
+        expect(notice).toContain('reative a turma');
+        expect(notice).not.toContain('observador');
+    });
+
+    it('um observador continua a ler a mensagem de observador', () => {
+        const wrapper = mountPage(preparation(), { canConsolidate: false, classArchived: false });
+
+        expect(wrapper.get('[data-testid="observer-cannot-confirm"]').text()).toContain('Como observador');
+    });
+
+    it('mostra a data de fim do período em dd/mm/aaaa', () => {
+        const wrapper = mountPage(preparation());
+
+        expect(wrapper.text()).toContain('(29/01/2027)');
+        expect(wrapper.text()).not.toContain('2027-01-29');
     });
 });

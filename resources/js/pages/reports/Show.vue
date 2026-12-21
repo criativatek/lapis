@@ -1417,30 +1417,37 @@ function print(): void {
                             </template>
                             <ReportSectionData :section-key="section.key" :data="section.data" />
                         </section>
-                    </div>
 
-                    <p v-if="printable.length === 0" class="mt-8 text-sm text-muted-foreground">
-                        Nenhuma secção com conteúdo. Preencha a caracterização ou verifique se existem dados no
-                        período escolhido.
-                    </p>
+                        <p v-if="printable.length === 0" class="mt-8 text-sm text-muted-foreground">
+                            Nenhuma secção com conteúdo. Preencha a caracterização ou verifique se existem dados no
+                            período escolhido.
+                        </p>
 
-                    <!-- §37: the same closing the exported files carry, so the
-                         preview is not a shorter document than the file. -->
-                    <div v-if="printable.length > 0" class="mt-12 space-y-10 text-sm">
-                        <p v-if="!isDraft" class="text-muted-foreground">{{ closing }}</p>
-                        <p v-else-if="report.author" class="text-muted-foreground">{{ report.author }}</p>
+                        <!-- O fecho e a nota de rodapé são um só bloco no papel:
+                             nem a assinatura nem a nota vão sozinhas para outra
+                             folha. DENTRO do contentor das secções: fora dele o
+                             Chromium ignorava o `break-before: avoid`. -->
+                        <div class="report-closing">
+                            <!-- §37: the same closing the exported files carry, so
+                                 the preview is not a shorter document than the
+                                 file. -->
+                            <div v-if="printable.length > 0" class="mt-12 space-y-10 text-sm">
+                                <p v-if="!isDraft" class="text-muted-foreground">{{ closing }}</p>
+                                <p v-else-if="report.author" class="text-muted-foreground">{{ report.author }}</p>
 
-                        <div class="w-56 border-t border-foreground/40 pt-1.5 text-xs text-muted-foreground">
-                            {{ signatureCaption }}
+                                <div class="w-56 border-t border-foreground/40 pt-1.5 text-xs text-muted-foreground">
+                                    {{ signatureCaption }}
+                                </div>
+                            </div>
+
+                            <p
+                                v-if="identity.footer_note"
+                                class="mt-10 border-t border-border pt-4 text-xs text-muted-foreground"
+                            >
+                                {{ identity.footer_note }}
+                            </p>
                         </div>
                     </div>
-
-                    <p
-                        v-if="identity.footer_note"
-                        class="mt-10 border-t border-border pt-4 text-xs text-muted-foreground"
-                    >
-                        {{ identity.footer_note }}
-                    </p>
                 </div>
             </PrintableDocument>
         </template>
@@ -1461,6 +1468,18 @@ function print(): void {
        (regra do componente). */
     .report-print section {
         break-inside: auto;
+    }
+
+    /* A dica para configurar a identidade é da aplicação, não do documento. */
+    .report-print .identity-hint {
+        display: none !important;
+    }
+
+    /* O fecho puxa consigo o fim do conteúdo em vez de abrir uma folha só
+       para si. */
+    .report-print .report-closing {
+        break-before: avoid;
+        break-inside: avoid;
     }
 }
 </style>

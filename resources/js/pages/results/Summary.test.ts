@@ -275,6 +275,24 @@ async function threePeriodsView(): Promise<VueWrapper> {
     return wrapper;
 }
 
+describe('Quadro Síntese · ligação ao INOVAR', () => {
+    it('aponta para a Pauta no período em curso, e não para o fluxo antigo', () => {
+        const wrapper = mount(Summary, {
+            props: { ...props(), canExportToInovar: true, inovarPeriodUlid: 'p-atual' },
+            global: { stubs },
+        });
+        const link = wrapper.get('[data-testid="inovar-export-link"]');
+
+        expect(link.attributes('href')).toBe('/classes/class-1/pauta-avaliacao/p-atual');
+    });
+
+    it('sem a capacidade, a ligação não existe', () => {
+        const wrapper = mount(Summary, { props: { ...props(), canExportToInovar: false, inovarPeriodUlid: 'p-atual' }, global: { stubs } });
+
+        expect(wrapper.find('[data-testid="inovar-export-link"]').exists()).toBe(false);
+    });
+});
+
 describe('Quadro Síntese · por domínio — os quatro blocos', () => {
     it('lê-se por blocos: os domínios, cada síntese, e a avaliação contínua final', async () => {
         const headings = (await domainsView()).findAll('thead tr:first-child th').map((cell) => cell.text().trim());
