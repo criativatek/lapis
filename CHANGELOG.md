@@ -42,6 +42,80 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - O relatório de turma não muda. Os relatórios individuais já gravados mantêm a síntese, mas só mostram a tabela de faltas
   depois de a secção ser recomposta.
 
+## [0.320.0] — 2026-12-21
+
+> **No fim do ano, a decisão final do professor por domínio segue para o Inovar.**
+
+### Alterado
+- Na unidade que fecha o ano, a decisão final por domínio tomada no Quadro Síntese prevalece na grelha do Inovar
+  sobre a apreciação calculada e sobre a decisão do período. Aplica-se também quando o domínio não tem resultados.
+- O aviso de cobertura deixa de assinalar as unidades em que o aluno ainda não estava inscrito na turma.
+
+## [0.319.0] — 2026-12-21
+
+> **O Inovar recebe a avaliação contínua.**
+
+### Alterado
+- As colunas de domínio da grelha do Inovar passam a levar a apreciação da avaliação contínua por domínio até à
+  unidade exportada, com as decisões do professor. Deixam de levar o desempenho acumulado, que é uma leitura
+  analítica. Na primeira unidade do ano, o resultado é o mesmo de antes.
+- Na avaliação intercalar, a exportação usa a avaliação contínua com os resultados disponíveis da unidade em curso.
+  A fotografia intercalar continua visível, mas só como informação.
+- Cada exportação nova regista a leitura usada. As exportações anteriores não são recalculadas.
+
+## [0.318.0] — 2026-12-21
+
+> **A proposta de cada período nasce da avaliação contínua até esse período.**
+
+### Alterado
+- Nas unidades formais intermédias (por exemplo, o 2.º período num ano de três), a proposta da Pauta, dos Resultados
+  e das Classificações passa a resultar da avaliação contínua até essa unidade, como já acontecia na unidade que
+  fecha o ano. A primeira unidade e a unidade final não mudam.
+- A média incide sobre o resultado próprio de cada unidade, com os pesos do perfil, e nunca sobre médias já
+  acumuladas. Uma unidade sem resultados não conta como zero.
+- Uma proposta pendente que deixe de coincidir aparece como desatualizada, com a razão indicada ao professor. As
+  classificações já confirmadas e as pautas guardadas não mudam.
+
+## [0.317.0] — 2026-12-21
+
+> **Intercalares guardadas com a exportação para o Inovar no Quadro Síntese e na linha temporal.**
+
+### Alterado
+- Uma avaliação intercalar guardada através da exportação para o Inovar passa a aparecer no Quadro Síntese e na linha
+  temporal, identificada como tal e lida só do que ficou guardado. É uma fotografia informativa e nunca é fonte de
+  uma exportação. Um mesmo momento aparece uma só vez. Nada é recalculado.
+
+## [0.316.0] — 2026-12-21
+
+> **Exportação para o Inovar: colunas reconhecidas com rigor e associação manual.**
+
+### Alterado
+- Os cabeçalhos «Nível» e «Classificação» da grelha da escola são reconhecidos como coluna do nível e deixam de
+  bloquear a exportação. Essa coluna só é preenchida depois de o professor a confirmar.
+- A correspondência entre colunas e domínios ignora acentos, maiúsculas, espaços e pontuação. Continua a exigir
+  igualdade, sem aproximações.
+- Uma coluna sem correspondência inequívoca pode ser associada pelo professor a um domínio do perfil, ou marcada
+  «Não preencher esta coluna». A escolha é validada no servidor.
+
+## [0.315.0] — 2026-12-21
+
+> **As percentagens mostradas nunca contradizem a menção.**
+
+### Corrigido
+- As percentagens ao lado de uma menção (ecrã, CSV, Excel e grelha para impressão) passam a ser mostradas truncadas
+  a uma casa decimal, em vez de arredondadas. Um 49,46 % aparece como 49,4 % ao lado de «Insuficiente», e não como
+  49,5 %. O cálculo, as bandas da escala e os valores guardados não mudam.
+
+## [0.314.0] — 2026-12-21
+
+> **O CSV da Pauta abre bem no Excel em português.**
+
+### Alterado
+- O CSV da Pauta de Avaliação, da pauta atual e das pautas guardadas, passa a usar o ponto e vírgula como separador
+  e a vírgula decimal, para abrir com duplo clique no Excel em português. Os valores não mudam.
+- O formato convencional, com vírgula como separador e ponto decimal, continua disponível como alternativa
+  («CSV convencional (separador vírgula)»).
+
 ## [0.313.0] — 2026-12-21
 
 > **Alunos repetidos: a página dos possíveis duplicados por ordem de resolução.** Sem migrações; as regras de união,

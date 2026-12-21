@@ -42,6 +42,16 @@ Isto é fácil de partir por distração: bastaria o exportador chamar
 - `EvaluationSheetSnapshotExportTest` exercita a regra **e** verifica-a nas
   assinaturas dos ficheiros.
 
+## A percentagem no ficheiro é truncada, não arredondada
+
+A menção sai do valor normalizado SEM arredondar (limiares 19,5 / 49,5 / 69,5 /
+89,5). Se a percentagem se escrevesse arredondada, 49,46 leria-se «49,5» ao lado
+de «Insuficiente», e o ficheiro pareceria contradizer-se. Por isso o CSV, o
+texto da pauta em papel e as células numéricas do Excel (pauta e Quadro Síntese)
+mostram a percentagem normalizada **cortada** a uma casa (`PercentageDisplay`):
+49,46 sai 49,4. O valor guardado e a proposta não mudam; pesos e outras
+percentagens que não são resultados mantêm o seu formato.
+
 ## Uma forma, duas origens
 
 `EvaluationSheetDocument` é a forma partilhada. As colunas do ficheiro da pauta
@@ -49,6 +59,16 @@ atual e as do momento guardado são **as mesmas de propósito**: um professor qu
 junte os dois num mesmo livro está a comparar dois momentos, e colunas
 desalinhadas tornariam isso adivinhação. O que nunca se cruza são as origens —
 `fromLiveSheet()` e `fromSnapshot()`.
+
+**Dois formatos de CSV.** O CSV abre-se por duplo clique no Excel em português, por
+isso o formato de omissão usa `;` como separador de campos e `,` como separador
+decimal (`CsvDialect::Portuguese`). O CSV convencional — `,` entre campos e `.`
+nas casas decimais — continua disponível com `?formato=convencional`
+(`CsvDialect::Conventional`), em ambas as rotas (`evaluation-sheets.csv` e
+`evaluation-sheets.snapshot.csv`); qualquer outro valor cai no formato de
+omissão. **Só muda a formatação, nunca os valores** (percentagens e valor na
+escala têm os mesmos dígitos); o BOM e o nome do ficheiro são os mesmos. A
+auditoria regista o dialeto em `csv_dialect`. O motor de cálculo não é tocado.
 
 No ficheiro, a **proposta** e a **decisão** têm colunas separadas. Num CSV não há
 negrito nem itálico, e a distinção que o ecrã faz pela tipografia só a estrutura
@@ -93,6 +113,13 @@ resultados. Se a companheira falhar, falha tudo e nada fica a meio.
   inovar_export`): a pauta com ficheiro é a do período, a companheira é a
   acumulada. A ordem ficheiro/base de dados não mudou — o ficheiro é escrito
   primeiro e removido se o registo, a companheira ou o cabeçalho falharem.
+- **Um momento guardado pelo Inovar vê-se no Quadro Síntese e na linha
+  temporal.** A intercalar consolidada pela exportação aparece como as outras
+  fotografias, lida só do payload congelado e identificada («guardada com a
+  exportação para o Inovar»). É apenas informativa: nunca é fonte do que se
+  exporta ([product-direction §3.10](product-direction.md)). Se o mesmo momento
+  tem uma pauta própria e uma do Inovar, aparece uma só entrada (a versão em
+  vigor mais recente).
 - **A companheira nunca aparece solta.** O histórico lista momentos; cada um
   mostra as duas leituras, com as mesmas saídas (CSV, Excel, grelha para
   imprimir, e o ficheiro do Inovar na leitura que o tem).
@@ -187,8 +214,29 @@ contra os candidatos que aquela linha admite; uma escolha fora dessa lista é
 descartada e a linha volta a pedir resposta. O ficheiro é sempre relido do
 disco.
 
-**O que bloqueia** são três coisas, e nenhuma delas é «falta informação»: uma
-coluna que não corresponde a domínio nenhum, uma escala sem correspondência
+**As colunas da grelha reconhecem-se pelo cabeçalho, sem aproximações.** A
+comparação com os domínios do perfil ignora acentos, maiúsculas, espaços
+repetidos e pontuação («Compreensão Oral», «COMPREENSAO ORAL» e
+«Compreensão-oral» são o mesmo nome) e **mais nada**: nada de prefixos nem de
+distância de edição
+([`InovarHeaderName`](../app/Support/Export/InovarHeaderName.php)). Uma coluna
+só se associa sozinha quando **exatamente um** domínio tem aquele nome e
+nenhuma outra coluna o reclama. Os cabeçalhos «Nível» e «Classificação» (por
+exemplo «NIVEL», «Classificação final») não são domínios: são candidatos à
+**coluna do nível**, sugerida no ecrã mas só preenchida depois de o professor a
+escolher e de incluir o nível — sem confirmação expressa nada lhes é escrito.
+
+**Uma coluna sem correspondência única pergunta-se.** Sem nenhum domínio, com
+vários, ou duas colunas com o mesmo nome: o professor associa-a a um domínio do
+perfil da turma ou escolhe «Não preencher esta coluna», que a deixa exatamente
+como está no ficheiro. A escolha viaja da revisão para a confirmação como as das
+linhas (`column_mappings`) e **o servidor revalida-a sempre**: só vale um
+domínio do perfil desta turma, cada domínio só pode ter uma coluna (também não
+vale um que outra coluna já reconheceu pelo nome), e uma coluna já reconhecida
+não é reatribuída. O que falhar é descartado e a coluna continua por responder.
+
+**O que bloqueia** são três coisas: uma coluna que ainda não foi associada nem
+mandada deixar (a mensagem diz o que fazer), uma escala sem correspondência
 INOVAR, e um N.º de processo repetido dentro do próprio ficheiro. Uma linha por
 identificar não é um erro — é uma pergunta —, mas nenhuma grelha sai enquanto
 ela estiver em aberto.
@@ -228,14 +276,40 @@ avaliação e as decisões do professor.
 - **O histórico não se recalcula:** os ficheiros, as companheiras e as
   fotografias já guardados continuam a dizer o que diziam.
 
-**Estado.** Hoje, as colunas de domínio da grelha escrevem a menção do
-desempenho acumulado, e, onde o professor decidiu sobre o período, a decisão
-desse período. Coincide com a avaliação contínua na primeira unidade do ano,
-mas não nas seguintes. O alinhamento com esta decisão foi aprovado a
-2026-12-21 e está a ser implementado; até estar publicado, mantém-se o
-comportamento descrito nas secções anteriores. As regras de aplicação (proposta
-na mesma leitura, intercalares, ausência de dupla contagem, cobertura, propostas
-pendentes) estão em [product-direction.md §3.10](product-direction.md).
+**Estado.** Implementado. As colunas de domínio da grelha escrevem a banda da
+**avaliação contínua por domínio** até à unidade exportada
+([`ContinuousResultsSource`](../app/Services/Export/ContinuousResultsSource.php)):
+o resultado próprio de cada domínio em cada unidade formal, do início do ano até
+àquela (inclusive), ponderado pelo perfil através de
+`ContinuousAssessment::forDomains`. Nunca uma média de médias acumuladas, nunca
+uma unidade posterior, e uma unidade ou um domínio sem resultados nunca conta
+como zero. Na primeira unidade a banda é a da própria unidade, por isso a
+exportação do 1.º período ou semestre é a que sempre foi. O aviso de cobertura
+sai da mesma leitura: avisa quando alguma unidade que entrou tem cobertura
+parcial nesse domínio ou não tem resultado para ele; uma unidade em que o aluno
+ainda não estava matriculado (entrada tardia, pelas datas de matrícula) não
+avisa e nunca conta como zero. Onde o professor decidiu sobre o domínio no
+período exportado, vai a decisão dele (âmbito período). **Na unidade que fecha
+o ano**, a decisão final por domínio (âmbito acumulado nessa última unidade,
+tomada na leitura anual do Quadro Síntese) substitui a banda contínua e tem
+precedência sobre uma decisão de período dessa unidade; nas restantes unidades
+uma decisão acumulada não conta. A decisão vem da mesma leitura que a banda
+(`ContinuousAssessment::forDomains`), nunca de uma segunda. Numa
+exportação **intercalar** a fonte é a mesma leitura à data de hoje, com os
+resultados já disponíveis da unidade em curso; a fotografia da avaliação
+intercalar guardada deixou de ser fonte e continua consultável como informação
+(o ecrã antigo, aberto a partir dela, di-lo). O ecrã de preparação afirma «As
+menções vêm da avaliação contínua até ao \<unidade\>» (na unidade final, «…, com
+as decisões finais por domínio do professor»).
+
+**O que fica registado.** Ao guardar a pauta da exportação, o payload congelado
+leva `reading = continuous_assessment` e `reading_detail`: a unidade até onde a
+leitura vai, as unidades formais que entraram e, por matrícula e domínio, a
+banda e o código escritos, as unidades cujo resultado a compôs e se foi uma
+decisão do professor (`decided_by_teacher`) e de que tipo (`decision_kind`:
+`final_year` ou `period`). Sem migração; as exportações anteriores não têm a chave e
+leem-se como sempre se leram.
+
 A coluna do nível já leva a classificação atribuída pelo professor, que na
 unidade que fecha o ano nasce da avaliação contínua.
 

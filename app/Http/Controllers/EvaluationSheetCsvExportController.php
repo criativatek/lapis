@@ -6,11 +6,13 @@ use App\Models\AcademicPeriod;
 use App\Models\ClassificationScope;
 use App\Models\SchoolClass;
 use App\Services\Assessment\CurrentPeriod;
+use App\Services\Assessment\Export\CsvDialect;
 use App\Services\Assessment\Export\EvaluationSheetCsvWriter;
 use App\Services\Assessment\Export\EvaluationSheetDocument;
 use App\Services\Assessment\Export\EvaluationSheetXlsxWriter;
 use App\Services\Assessment\Export\LiveEvaluationSheet;
 use App\Services\Audit\AuditLog;
+use Illuminate\Http\Request;
 use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Gate;
 
@@ -54,11 +56,12 @@ class EvaluationSheetCsvExportController extends Controller
         protected AuditLog $audit,
     ) {}
 
-    public function csv(SchoolClass $class, ?string $period = null): HttpResponse
+    public function csv(Request $request, SchoolClass $class, ?string $period = null): HttpResponse
     {
-        $document = $this->documentFor($class, $period, 'csv');
+        $dialect = CsvDialect::fromQuery($request->query('formato') === null ? null : (string) $request->query('formato'));
+        $document = $this->documentFor($class, $period, 'csv', $dialect);
 
-        return response($this->csv->write($document), 200, [
+        return response($this->csv->write($document, $dialect), 200, [
             'Content-Type' => 'text/csv; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="'.$this->legacyName($document).'.csv"',
         ]);
@@ -74,7 +77,7 @@ class EvaluationSheetCsvExportController extends Controller
         ]);
     }
 
-    protected function documentFor(SchoolClass $class, ?string $period, string $format): EvaluationSheetDocument
+    protected function documentFor(SchoolClass $class, ?string $period, string $format, ?CsvDialect $dialect = null): EvaluationSheetDocument
     {
         Gate::authorize('view', $class);
 
@@ -105,6 +108,7 @@ class EvaluationSheetCsvExportController extends Controller
             summary: "Pauta de Avaliação de {$class->label} exportada em ".strtoupper($format).'.',
             properties: [
                 'format' => $format,
+                ...($dialect !== null ? ['csv_dialect' => $dialect->value] : []),
                 'source' => 'evaluation_sheet',
                 'academic_period_ulid' => $selected->ulid,
                 'scope' => ClassificationScope::Period->value,

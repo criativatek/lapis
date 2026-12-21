@@ -14,7 +14,7 @@ import SelfAssessmentValue from '@/components/SelfAssessmentValue.vue';
 import StudentAvatar from '@/components/StudentAvatar.vue';
 import { useClassAccess } from '@/composables/useClassAccess';
 import { decidedScaleNote, decidedValueText } from '@/lib/decidedValue';
-import { decisionHeading, FINAL_CLASSIFICATION, proposalHeading } from '@/lib/finalClassification';
+import { decisionHeading, FINAL_CLASSIFICATION, proposalHeading, staleProposalReason } from '@/lib/finalClassification';
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
 import type { RectificationReasonOption, RectificationState } from '@/lib/rectification';
 import { pct, TREND_SHAPE, trendArrow, trendClasses, trendTitle } from '@/lib/results';
@@ -125,6 +125,8 @@ const props = defineProps<{
     isFirstPeriod: boolean;
     /** A unidade que fecha o ano: a proposta nasce da avaliação contínua do ano. */
     isFinalUnit?: boolean;
+    /** A proposta nasce da avaliação contínua até esta unidade (qualquer unidade com pelo menos uma anterior). */
+    proposalFromContinuous?: boolean;
     scaleBands: { label: string; sequence: number; is_negative: boolean }[];
     decision: DecisionScale;
     /**
@@ -440,8 +442,9 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
         </p>
 
         <FinalUnitNotice
-            v-if="isFinalUnit && schoolClass.has_profile && rows.length > 0"
+            v-if="(proposalFromContinuous || isFinalUnit) && schoolClass.has_profile && rows.length > 0"
             :period-label="selectedPeriod?.label"
+            :closes-the-year="isFinalUnit === true"
             :average-label="weightedAverageLabel"
         />
 
@@ -461,7 +464,7 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                              screen shows the period's own evidence, so it is the
                              weighted average of the period and says so (§4). -->
                         <th class="px-3 py-2 text-right font-medium">{{ weightedAverageLabel }}</th>
-                        <th class="px-3 py-2 text-right font-medium">{{ proposalHeading(isFinalUnit === true) }}</th>
+                        <th class="px-3 py-2 text-right font-medium">{{ proposalHeading(proposalFromContinuous === true || isFinalUnit === true) }}</th>
                         <th class="px-3 py-2 text-right font-medium">Autoavaliação</th>
                         <th class="px-3 py-2 text-right font-medium" :title="isFinalUnit ? `${decision.label} no fim do ano letivo` : undefined">
                             {{ decisionHeading(isFinalUnit === true, decision.label) }}
@@ -531,7 +534,7 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                             <span
                                 v-if="row.proposal_is_stale && row.classification?.can_confirm"
                                 class="ml-1 inline-flex items-center gap-0.5 rounded border border-amber-300 bg-amber-50 px-1 text-[11px] text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
-                                title="Proposta desatualizada: as pontuações mudaram desde que foi gerada. Gere-a novamente em «Gerir classificações» antes de usar a proposta."
+                                :title="`Proposta desatualizada: ${staleProposalReason(isFinalUnit === true, proposalFromContinuous === true)} Gere-a novamente em «Gerir classificações» antes de usar a proposta.`"
                                 data-test="stale-proposal"
                             >
                                 <CircleAlert class="size-3" aria-hidden="true" /> Desatualizada
@@ -729,6 +732,11 @@ function post(row: Row, data: { final_scale_level_id: number | null; final_value
                     <strong>{{ proposalHeading(true) }}</strong> traduz para a escala de classificação a
                     <strong>avaliação contínua do ano</strong> — a média dos resultados de cada período, com os
                     pesos do perfil — e não só o resultado deste período
+                </template>
+                <template v-else-if="proposalFromContinuous">
+                    <strong>{{ proposalHeading(true) }}</strong> traduz para a escala de classificação a
+                    <strong>avaliação contínua até este período</strong> — a média dos resultados desta unidade e das
+                    anteriores, com os pesos do perfil — e não só o resultado deste período
                 </template>
                 <template v-else>
                     <strong>Proposta</strong> traduz esse resultado para a escala de classificação

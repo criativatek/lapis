@@ -236,6 +236,12 @@ class InovarExportPreviewTest extends TestCase
             implode(' ', $preview['summary']['blocking_errors']),
         );
         $this->assertSame(1, $preview['summary']['unmapped_domains']);
+
+        // O ecrã antigo não associa colunas: manda para a Pauta, e não promete
+        // uma escolha que não oferece.
+        $errors = implode(' ', $preview['summary']['blocking_errors']);
+        $this->assertStringContainsString('prepare a exportação a partir da Pauta de Avaliação', $errors);
+        $this->assertStringNotContainsString('Não preencher esta coluna', $errors);
     }
 
     #[Test]
@@ -389,7 +395,7 @@ class InovarExportPreviewTest extends TestCase
     {
         $source = (string) file_get_contents(app_path('Services/Export/InovarExportPreviewBuilder.php'));
 
-        $this->assertStringContainsString('BuildResultsProgression', $source);
+        $this->assertStringContainsString('ContinuousResultsSource', $source);
         // No arithmetic, no band matching, no engine.
         $this->assertStringNotContainsString('band_min_normalized', $source);
         $this->assertStringNotContainsString('CalculationEngine', $source);

@@ -7,6 +7,7 @@
  */
 
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
+import { truncatePercent } from '@/lib/results';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
 
 /**
@@ -141,7 +142,7 @@ export function percent(value: string | null | undefined): string {
         return '—';
     }
 
-    return `${Number(value).toFixed(1).replace('.', ',')} %`;
+    return `${truncatePercent(value).replace('.', ',')} %`;
 }
 
 /**
@@ -284,7 +285,7 @@ export type SynopticMoment = {
     /** A unidade que fecha o ano: a classificação final vive na leitura anual, não nesta coluna. */
     closes_year?: boolean;
     source: 'live' | 'snapshot' | 'none';
-    snapshot: { ulid: string; moment_label: string; effective_at: string | null; kept_at: string } | null;
+    snapshot: { ulid: string; moment_label: string; effective_at: string | null; kept_at: string; origin?: 'snapshot' | 'inovar_export' } | null;
 };
 
 export type SynopticElement = {

@@ -178,6 +178,17 @@ describe('History — momentos', () => {
         expect(wrapper.find('a[href="/classes/c1/pauta-avaliacao/historico/old-1"]').exists()).toBe(true);
     });
 
+    it('oferece o CSV para Excel em português e, à parte, o CSV convencional', () => {
+        const wrapper = mountHistory({ entries: [entry('old-1', 'period')] });
+
+        const hrefs = wrapper.findAll('a').map((link) => link.attributes('href'));
+
+        expect(hrefs).toContain('/classes/c1/pauta-avaliacao/historico/old-1/csv');
+        expect(hrefs).toContain('/classes/c1/pauta-avaliacao/historico/old-1/csv?formato=convencional');
+        expect(wrapper.text()).toContain('CSV (Excel em português)');
+        expect(wrapper.text()).toContain('CSV convencional (separador vírgula)');
+    });
+
     it('sem momentos nem pautas mostra o estado vazio', () => {
         const wrapper = mountHistory();
 

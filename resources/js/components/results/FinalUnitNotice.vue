@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
 import { CircleHelp, Info } from '@lucide/vue';
-import { CALCULATED_PROPOSAL, CONTINUITY_HELP_ARTICLE, FINAL_CLASSIFICATION } from '@/lib/finalClassification';
+import { CALCULATED_PROPOSAL, CONTINUITY_HELP_ARTICLE, continuousUpTo, FINAL_CLASSIFICATION } from '@/lib/finalClassification';
 import { show } from '@/routes/help';
 
 /**
@@ -12,14 +12,18 @@ import { show } from '@/routes/help';
  * da avaliação contínua do ano. Sem esta frase, a coluna «Média Ponderada» e a
  * proposta ao lado dela parecem discordar. NÃO ALTERA NENHUM VALOR — só explica.
  *
- * Só se desenha quando o servidor diz que esta é a última unidade (`isFinalUnit`).
+ * Desenha-se quando o servidor diz que a proposta nasce da avaliação contínua
+ * (`proposalFromContinuous`): na última unidade com a frase do fecho do ano, e
+ * nas intermédias (com pelo menos uma unidade anterior) com a frase «até ao …».
  */
-defineProps<{
+withDefaults(defineProps<{
     /** O nome do período em vista — «2.º Semestre», «3.º Período». */
     periodLabel?: string | null;
     /** A coluna da média do período, para a frase a nomear como o ecrã a nomeia. */
     averageLabel?: string;
-}>();
+    /** Esta é a unidade que fecha o ano? Falso numa unidade intermédia. */
+    closesTheYear?: boolean;
+}>(), { closesTheYear: true });
 </script>
 
 <template>
@@ -29,8 +33,18 @@ defineProps<{
     >
         <Info class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <div class="space-y-1">
-            <p class="font-medium">Esta é a última unidade do ano<template v-if="periodLabel"> ({{ periodLabel }})</template>.</p>
-            <p class="text-xs leading-relaxed">
+            <p v-if="!closesTheYear" class="font-medium">
+                Proposta calculada a partir da avaliação contínua {{ continuousUpTo(periodLabel) }}.
+            </p>
+            <p v-if="!closesTheYear" class="text-xs leading-relaxed">
+                A <strong>{{ CALCULATED_PROPOSAL.toLowerCase() }}</strong> nasce da avaliação contínua — a média dos
+                resultados desta unidade e das anteriores, com os pesos do perfil — e não só do resultado
+                <template v-if="periodLabel">do {{ periodLabel }}</template><template v-else>deste período</template>.
+                A coluna «{{ averageLabel ?? 'Média Ponderada' }}» continua a mostrar apenas este período, por isso os dois
+                números podem não coincidir. Uma unidade sem resultados não conta como zero.
+            </p>
+            <p v-if="closesTheYear" class="font-medium">Esta é a última unidade do ano<template v-if="periodLabel"> ({{ periodLabel }})</template>.</p>
+            <p v-if="closesTheYear" class="text-xs leading-relaxed">
                 A <strong>{{ CALCULATED_PROPOSAL.toLowerCase() }}</strong> nasce da avaliação contínua do ano — a média dos
                 resultados de cada período, com os pesos do perfil — e não só do resultado
                 <template v-if="periodLabel">do {{ periodLabel }}</template><template v-else>deste período</template>.

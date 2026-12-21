@@ -326,7 +326,7 @@ describe('classifications/Show — ligações à pauta e à análise (E11)', () 
 });
 
 describe('classifications/Show — a última unidade do ano diz-se', () => {
-    function mountFinal(isFinalUnit: boolean, stale = false) {
+    function mountFinal(isFinalUnit: boolean, stale = false, proposalFromContinuous = false) {
         return mount(Show, {
             props: {
                 schoolClass: {
@@ -346,6 +346,7 @@ describe('classifications/Show — a última unidade do ano diz-se', () => {
                     { ulid: 'per-2', label: '2.º Semestre', selected: true },
                 ],
                 isFinalUnit,
+                proposalFromContinuous,
                 rows: [
                     {
                         enrollment_ulid: 'enr-1',
@@ -391,6 +392,21 @@ describe('classifications/Show — a última unidade do ano diz-se', () => {
         expect(headers).toContain('Proposta');
         expect(headers).toContain('Nível atribuído');
         expect(wrapper.find('[data-test="final-unit-notice"]').exists()).toBe(false);
+    });
+
+    it('numa unidade intermédia com unidade anterior a proposta vem da avaliação contínua até ela', () => {
+        const wrapper = mountFinal(false, false, true);
+        const headers = wrapper.findAll('th').map((th) => th.text());
+
+        expect(headers).toContain('Proposta calculada');
+        expect(headers).toContain('Nível atribuído');
+        expect(wrapper.get('[data-test="final-unit-notice"]').text()).toContain('avaliação contínua até ao 2.º Semestre');
+    });
+
+    it('numa unidade intermédia a proposta desatualizada diz porquê', () => {
+        const title = mountFinal(false, true, true).get('[data-test="stale-proposal"]').attributes('title');
+
+        expect(title).toContain('A proposta passou a resultar da avaliação contínua até este período');
     });
 
     it('avisa que a proposta guardada está desatualizada', () => {

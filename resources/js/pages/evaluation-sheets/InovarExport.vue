@@ -5,6 +5,7 @@ import { computed, ref, watch } from 'vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
 import type {
+    InovarColumnRow,
     InovarExportPreparation,
     InovarExportRow,
     InovarMatchCandidate,
@@ -116,7 +117,9 @@ watch(
         }
 
         confirmation.include_level = preparation.level.default_include && preparation.level.candidates.length > 0;
-        confirmation.level_column = preparation.level.suggested_column ?? '';
+        // A coluna sugerida NÃO vem escolhida: sugerir é dizer o que o ficheiro
+        // diz, escolher é do professor, e nada se escreve no nível sem isso.
+        confirmation.level_column = '';
         confirmation.moment_label = preparation.moment_label;
         confirmation.moment = preparation.moment ?? props.period.moment ?? 'final';
     },
@@ -150,6 +153,64 @@ function choose(student: InovarExportRow, enrollmentId: number | null): void {
     }
 }
 
+// ------------------------------------------------------------ colunas
+//
+// UMA COLUNA QUE O NOME NÃO RESOLVE (nenhum domínio, vários, ou duas colunas
+// com o mesmo nome) NUNCA É ADIVINHADA: o professor associa-a a um domínio do
+// perfil ou manda deixá-la como está. Até responder a todas, a exportação fica
+// bloqueada. A resposta volta ao servidor, que a revalida contra o perfil.
+
+const IGNORE = 'ignore';
+
+const columnChoices = ref<Record<string, string>>({});
+
+/** As colunas que pedem uma resposta ou já têm uma do professor. */
+const columnsToAnswer = computed<InovarColumnRow[]>(() =>
+    (props.preparation?.domains ?? []).filter(
+        (column) => column.needs_mapping === true || column.ignored === true || column.mapped_by_teacher === true,
+    ),
+);
+
+const columnsNeedingTeacher = computed(() => columnsToAnswer.value.filter((column) => column.needs_mapping === true));
+
+/** O que o professor escolheu para esta coluna, ou o que já ficou decidido. */
+function columnChoiceFor(column: InovarColumnRow): string {
+    const chosen = columnChoices.value[column.inovar_column];
+
+    if (chosen !== undefined) {
+        return chosen;
+    }
+
+    if (column.ignored === true) {
+        return IGNORE;
+    }
+
+    return column.mapped_by_teacher === true && column.lapis_domain_id != null ? String(column.lapis_domain_id) : '';
+}
+
+function chooseColumn(column: InovarColumnRow, value: string): void {
+    if (value === '') {
+        delete columnChoices.value[column.inovar_column];
+    } else {
+        columnChoices.value[column.inovar_column] = value;
+    }
+}
+
+/** Só o que o professor decidiu viaja; o resto o servidor volta a ler do ficheiro. */
+function columnMappingsPayload(): Record<string, string> {
+    const payload: Record<string, string> = {};
+
+    for (const column of columnsToAnswer.value) {
+        const choice = columnChoiceFor(column);
+
+        if (choice !== '') {
+            payload[column.inovar_column] = choice;
+        }
+    }
+
+    return payload;
+}
+
 const resolving = ref(false);
 
 function submitResolutions(): void {
@@ -159,7 +220,7 @@ function submitResolutions(): void {
 
     router.post(
         `${base()}/${props.token}/correspondencias${momentQuery()}`,
-        { resolutions: resolutions.value },
+        { resolutions: resolutions.value, column_mappings: columnMappingsPayload() },
         {
             preserveScroll: true,
             onStart: () => (resolving.value = true),
@@ -207,7 +268,7 @@ function submitConfirmation(): void {
     // ficheiro é sempre relido, e uma escolha fora dos candidatos daquela linha
     // é descartada em vez de obedecida.
     confirmation
-        .transform((data) => ({ ...data, resolutions: resolutions.value }))
+        .transform((data) => ({ ...data, resolutions: resolutions.value, column_mappings: columnMappingsPayload() }))
         .post(`${base()}/${props.token}`);
 }
 
@@ -283,6 +344,12 @@ function sampleLine(samples: string[]): string {
             <!-- 2 · o que vai ser escrito -->
             <section class="space-y-4 rounded-lg border border-border p-4">
                 <h2 class="text-sm font-semibold">2 · Rever o que vai para o ficheiro</h2>
+
+                <!-- QUE LEITURA se escreve: a avaliação contínua até à unidade,
+                     e não a fotografia de um intervalo nem o acumulado. -->
+                <p v-if="preparation.source.reading" class="text-sm text-muted-foreground" data-testid="inovar-reading">
+                    {{ preparation.source.reading.statement }}
+                </p>
 
                 <ul class="space-y-1 text-sm">
                     <li class="flex items-center gap-2">
@@ -398,6 +465,55 @@ function sampleLine(samples: string[]): string {
                     </table>
                 </div>
 
+                <!-- COLUNAS POR RECONHECER: o Lapispro só associa sozinho quando o
+                     nome coincide, sem contar acentos, maiúsculas nem pontuação,
+                     com UM domínio. O resto pergunta-se. -->
+                <div
+                    v-if="columnsToAnswer.length"
+                    class="space-y-2 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm dark:border-amber-900 dark:bg-amber-950/30"
+                    data-testid="column-mapping"
+                >
+                    <h3 class="font-medium text-amber-900 dark:text-amber-200">Colunas da grelha por associar</h3>
+                    <p class="text-xs text-amber-900 dark:text-amber-200">
+                        O Lapispro não escreve numa coluna que não reconhece com certeza. Associe cada uma a um domínio
+                        desta turma ou escolha «Não preencher esta coluna» — fica exatamente como está no ficheiro.
+                    </p>
+                    <ul class="space-y-2">
+                        <li v-for="column in columnsToAnswer" :key="column.inovar_column">
+                            <label class="block text-xs">
+                                <span class="block font-medium">
+                                    Coluna {{ column.inovar_column }} — «{{ column.inovar_header }}»
+                                </span>
+                                <span class="block text-muted-foreground">Domínio do Lapispro para a coluna {{ column.inovar_column }}</span>
+                                <select
+                                    class="mt-0.5 w-full max-w-md rounded-md border border-border bg-background px-2 py-1 text-sm"
+                                    :data-testid="`column-choice-${column.inovar_column}`"
+                                    :value="columnChoiceFor(column)"
+                                    @change="chooseColumn(column, ($event.target as HTMLSelectElement).value)"
+                                >
+                                    <option value="">— escolher —</option>
+                                    <option v-for="domain in preparation.profile_domains" :key="domain.id" :value="String(domain.id)">
+                                        {{ domain.name }}
+                                    </option>
+                                    <option :value="IGNORE">Não preencher esta coluna</option>
+                                </select>
+                            </label>
+                            <p v-if="column.needs_mapping && column.issues.length" class="mt-0.5 text-xs text-red-700 dark:text-red-400">
+                                {{ column.issues.join(' ') }}
+                            </p>
+                        </li>
+                    </ul>
+                    <button
+                        type="button"
+                        :disabled="resolving"
+                        class="rounded-md border border-primary bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-60"
+                        data-testid="apply-column-mappings"
+                        @click="submitResolutions"
+                    >
+                        {{ resolving ? 'A rever…' : 'Aplicar e rever' }}
+                    </button>
+                </div>
+
                 <!-- A RESPOSTA VOLTA AO SERVIDOR antes de se exportar, para o
                      professor VER o que passa a ser escrito naquela linha. Um
                      «confirmado» que não mostrasse as menções seria uma
@@ -455,8 +571,9 @@ function sampleLine(samples: string[]): string {
                     <fieldset v-if="confirmation.include_level" class="space-y-2">
                         <legend class="text-sm font-medium">Coluna do template onde o nível deve ser escrito</legend>
                         <p class="text-xs text-muted-foreground">
-                            O template não dá nome a esta coluna, por isso o Lapispro não a adivinha. Escolha-a pelos
-                            valores que já tem.
+                            Nada é escrito no nível sem a sua escolha. Se o template dá nome a uma coluna («Nível»,
+                            «Classificação»), o Lapispro apenas a sugere; caso contrário não a adivinha — escolha-a
+                            pelos valores que já tem.
                         </p>
                         <label
                             v-for="candidate in levelCandidates"
@@ -467,6 +584,11 @@ function sampleLine(samples: string[]): string {
                             <span>
                                 <strong>Coluna {{ candidate.column }}</strong>
                                 <template v-if="candidate.header"> — «{{ candidate.header }}»</template>
+                                <span
+                                    v-if="candidate.column === preparation.level.suggested_column"
+                                    class="ml-1 text-xs font-normal text-emerald-700 dark:text-emerald-400"
+                                    data-testid="suggested-level-column"
+                                >(sugerida pelo cabeçalho — confirme)</span>
                                 <span class="block text-xs text-muted-foreground">
                                     Primeiros valores: {{ sampleLine(candidate.samples) }}
                                 </span>
@@ -528,7 +650,7 @@ function sampleLine(samples: string[]): string {
                         v-if="canConsolidate !== false"
                         type="button"
                         class="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:opacity-90 disabled:opacity-50"
-                        :disabled="blocked || needsColumn || linesNeedingTeacher.length > 0 || confirmation.processing"
+                        :disabled="blocked || needsColumn || linesNeedingTeacher.length > 0 || columnsNeedingTeacher.length > 0 || confirmation.processing"
                         @click="submitConfirmation"
                     >
                         {{ confirmation.processing ? 'A gerar…' : 'Exportar na mesma' }}

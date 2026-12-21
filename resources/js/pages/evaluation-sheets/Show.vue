@@ -86,7 +86,9 @@ const props = withDefaults(defineProps<{
     formalMoments?: FormalMoment[];
     /** A unidade que fecha o ano (havendo outras): a proposta nasce da avaliação contínua do ano. */
     isFinalUnit?: boolean;
-}>(), { canConsolidate: true, isFinalUnit: false });
+    /** A proposta nasce da avaliação contínua até esta unidade (qualquer unidade com pelo menos uma anterior). */
+    proposalFromContinuous?: boolean;
+}>(), { canConsolidate: true, isFinalUnit: false, proposalFromContinuous: false });
 
 const page = usePage();
 
@@ -708,7 +710,17 @@ function submitSave(): void {
                 :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/csv/${selectedPeriod.ulid}`"
                 class="inline-flex items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted/40"
             >
-                <Download class="size-4" /> Exportar CSV
+                <Download class="size-4" /> Exportar CSV (Excel em português)
+            </a>
+            <!-- A ALTERNATIVA: o CSV convencional (vírgula e ponto decimal), para
+                 ferramentas que não são o Excel em português. Só a formatação
+                 muda; os valores são os mesmos. -->
+            <a
+                v-if="sheet && selectedPeriod"
+                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/csv/${selectedPeriod.ulid}?formato=convencional`"
+                class="inline-flex items-center gap-1 px-1 py-1.5 text-xs text-muted-foreground underline-offset-2 hover:underline"
+            >
+                CSV convencional (separador vírgula)
             </a>
             <!-- O MESMO ESTADO, EM EXCEL. Ficheiro do Lapispro — com título,
                  contexto e as cores dos domínios — e não a grelha do Inovar.
@@ -1010,9 +1022,10 @@ function submitSave(): void {
             </div>
 
             <FinalUnitNotice
-                v-if="isFinalUnit && selectedMoment === 'final' && sheet !== null && sheet.students.length > 0"
+                v-if="(proposalFromContinuous || isFinalUnit) && selectedMoment === 'final' && sheet !== null && sheet.students.length > 0"
                 class="print:hidden"
                 :period-label="selectedPeriod?.label"
+                :closes-the-year="isFinalUnit"
             />
 
             <p v-if="!schoolClass.has_profile" class="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -1097,6 +1110,7 @@ function submitSave(): void {
             :saving="saving"
             :error="decisionError"
             :is-final-unit="isFinalUnit"
+            :proposal-from-continuous="proposalFromContinuous"
             @close="closeDecision"
             @save="postDecision"
             @use-proposal="postDecision({ final_scale_level_id: null, final_value: null })"

@@ -338,8 +338,9 @@ class BuildResultsProgression
                 'weighted_average' => $ownDomain?->normalizedValue,
                 'accumulated_average' => $accumulated,
                 // Where the year-to-date figure of THIS domain falls on the
-                // profile's scale. Read through the resolver that owns that
-                // translation, so a later export maps from the same band.
+                // profile's scale. An ANALYTICAL reading: it is not what the
+                // Inovar export writes — that is the continuous assessment up
+                // to the unit (ContinuousResultsSource, product-direction §3.10).
                 'mention' => $this->mentionFor($scale, $accumulated),
                 'coverage_warning' => $ownDomain->coverageWarning ?? false,
                 'evolution' => $this->evolution($previousDomain?->normalizedValue, $ownDomain?->normalizedValue),
@@ -357,7 +358,7 @@ class BuildResultsProgression
      * itself and never by anything written here.
      *
      * Carries the band's own IDENTITY, not only its words: the id, the code and
-     * the rank. A later export to another system maps from those, never from the
+     * the rank. A reader that has to name a band elsewhere maps from those, never from the
      * label, which is authored text somebody will one day translate or rewrite.
      *
      * A scale with no bands configured has no mention to give, and null is the

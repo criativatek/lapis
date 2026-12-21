@@ -5,6 +5,7 @@ namespace App\Services\Export;
 use App\Domain\Export\InovarTemplate;
 use App\Domain\Export\InovarTemplateColumn;
 use App\Domain\Export\InovarTemplateStudent;
+use App\Support\Export\InovarHeaderName;
 use App\Support\Export\InovarTemplateException;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -101,7 +102,9 @@ class InovarTemplateReader
                 break;
             }
 
-            $named = $this->domainColumns($sheet, $row);
+            // A «Nível» header is a name too: it is what tells this row from
+            // the banner, even though it is not a domain.
+            $named = $this->namedColumns($sheet, $row);
 
             // The banner row has exactly one filled cell across the whole span;
             // the header row names every domain it covers.
@@ -116,16 +119,12 @@ class InovarTemplateReader
     }
 
     /**
-     * The domain columns of a row, by letter — every non-empty cell from the
-     * first domain column to the last one the sheet uses.
-     *
-     * A column inside the banner's span but with no name is NOT a domain: the
-     * real grid has one, and what it means was never confirmed, so it is left
-     * exactly as it is.
+     * Every non-empty header cell of a row, from the first domain column to the
+     * last one the sheet uses, by letter.
      *
      * @return array<string, string>
      */
-    protected function domainColumns(Worksheet $sheet, int $row): array
+    protected function namedColumns(Worksheet $sheet, int $row): array
     {
         $first = Coordinate::columnIndexFromString(self::FIRST_DOMAIN_COLUMN);
         $last = Coordinate::columnIndexFromString($sheet->getHighestDataColumn());
@@ -145,6 +144,29 @@ class InovarTemplateReader
     }
 
     /**
+     * The domain columns of a row, by letter — every named column except the
+     * ones that name a LEVEL.
+     *
+     * «Nível» and «Classificação» (accents and case aside) are the place the
+     * level could go, not a domain: they are reported with the other candidate
+     * columns, where the teacher confirms or leaves them, and are never an
+     * «unknown domain» that blocks the export.
+     *
+     * A column inside the banner's span but with no name is NOT a domain: the
+     * real grid has one, and what it means was never confirmed, so it is left
+     * exactly as it is.
+     *
+     * @return array<string, string>
+     */
+    protected function domainColumns(Worksheet $sheet, int $row): array
+    {
+        return array_filter(
+            $this->namedColumns($sheet, $row),
+            fn (string $header): bool => ! InovarHeaderName::namesALevel($header),
+        );
+    }
+
+    /**
      * The columns that are NOT domains — the only places a level could be
      * written, reported so a person can choose one.
      *
@@ -161,10 +183,10 @@ class InovarTemplateReader
      * end of the grid, which a stray style can extend by several columns, and
      * offering that would be the same guess wearing a different hat.
      *
-     * `header` is normally null, because a column with a header is a domain
-     * column by the rule above. It is read and carried anyway: the day INOVAR
-     * does name that column, it is a name and not a guess, and the preparation
-     * screen can pre-select it.
+     * `header` is normally null. It is carried for the day INOVAR names that
+     * column — «Nível», «Classificação final» — when it is a name and not a
+     * guess: the preparation screen then SUGGESTS it, and still writes nothing
+     * until the teacher confirms.
      *
      * @param  array<string, string>  $domainColumns
      * @param  list<InovarTemplateStudent>  $students

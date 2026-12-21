@@ -117,7 +117,11 @@ function noteDownloadStarted(): void {
                 class="mt-2 rounded-lg border border-primary/30 bg-primary/5 px-3 py-2 text-sm"
             >
                 <strong>{{ interim.name }}</strong> · fotografia de {{ interim.reference_date_label }}.
-                As menções são as que estavam guardadas nessa data — alterações posteriores não entram.
+                A fotografia serve para acompanhar e continua guardada, mas não é o que se exporta: as menções
+                vêm da avaliação contínua até ao {{ period.label }}, com os resultados que já existem hoje.
+            </p>
+            <p v-else class="mt-2 text-sm text-muted-foreground">
+                As menções vêm da avaliação contínua até ao {{ period.label }}.
             </p>
             <Link :href="`/classes/${schoolClass.ulid}/results/quadro-sintese`" class="text-sm text-muted-foreground hover:underline">
                 ← Voltar ao Quadro Síntese

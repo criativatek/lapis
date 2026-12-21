@@ -193,7 +193,7 @@ class FatiaDValidationTest extends TestCase
     {
         $timeline = $this->timeline();
         $periodKey = 'period:'.$this->periodUlids()[1];
-        $csv = $this->actingAs($this->teacher)->get("/classes/{$this->classUlid()}/pauta-avaliacao/csv/{$this->periodUlids()[1]}")->assertOk()->getContent();
+        $csv = $this->actingAs($this->teacher)->get("/classes/{$this->classUlid()}/pauta-avaliacao/csv/{$this->periodUlids()[1]}?formato=convencional")->assertOk()->getContent();
         $document = $this->asTenant(fn (): array => app(BuildAnalysisDocument::class)->build($this->class(), $timeline, null, null, null, new AnalysisDocumentOptions(students: true)));
         $documentText = (string) json_encode($document['sections'], JSON_UNESCAPED_UNICODE);
 
@@ -221,7 +221,7 @@ class FatiaDValidationTest extends TestCase
     public function a_kept_moment_says_in_the_analysis_what_its_own_csv_says(): void
     {
         $exportUlid = $this->keep('Fotografia');
-        $csv = $this->actingAs($this->teacher)->get("/classes/{$this->classUlid()}/pauta-avaliacao/historico/{$exportUlid}/csv")->assertOk()->getContent();
+        $csv = $this->actingAs($this->teacher)->get("/classes/{$this->classUlid()}/pauta-avaliacao/historico/{$exportUlid}/csv?formato=convencional")->assertOk()->getContent();
         $timeline = $this->timeline();
 
         $checked = 0;
