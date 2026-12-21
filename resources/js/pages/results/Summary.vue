@@ -1237,15 +1237,6 @@ function proposalText(proposal: Proposal | undefined): string {
                                         class="ml-0.5 inline size-3 text-amber-500"
                                         title="Cobertura parcial — o resultado assenta apenas em parte dos elementos aplicáveis."
                                     />
-                                    <!-- What the student said about this domain,
-                                         beside what the evidence says (§7).
-                                         «A3» OBRIGAVA A DECIFRAR: o «A» podia
-                                         ser um nível, uma alínea ou um aviso, e
-                                         uma legenda no fundo da página não
-                                         acompanha quem está a ler a célula.
-                                         «Auto 3» diz-se sozinho, e continua a
-                                         ser informação de apoio que não entra
-                                         em cálculo nenhum (§15, §61). -->
                                     <!-- A DECISÃO DO PROFESSOR para este domínio nesta
                                          unidade, só quando existe. «Prof. 3» diz-se
                                          sozinho (não depende da cor), a moldura
@@ -1259,6 +1250,15 @@ function proposalText(proposal: Proposal | undefined): string {
                                         :aria-label="`${domain.name} — ${periodDomainDecision(student, period, domain.id)!.title}`"
                                         data-testid="period-domain-decision"
                                     >Prof. {{ periodDomainDecision(student, period, domain.id)!.text }}</span>
+                                    <!-- What the student said about this domain,
+                                         beside what the evidence says (§7).
+                                         «A3» OBRIGAVA A DECIFRAR: o «A» podia
+                                         ser um nível, uma alínea ou um aviso, e
+                                         uma legenda no fundo da página não
+                                         acompanha quem está a ler a célula.
+                                         «Auto 3» diz-se sozinho, e continua a
+                                         ser informação de apoio que não entra
+                                         em cálculo nenhum (§15, §61). -->
                                     <SelfAssessmentValue
                                         v-if="domainCell(period, domain.id)?.self_assessment"
                                         :reading="domainCell(period, domain.id)?.self_assessment ?? null"
@@ -1611,7 +1611,7 @@ function proposalText(proposal: Proposal | undefined): string {
                     <strong>clique no valor</strong> para ver a conta que o produziu.
                     <template v-if="hasPeriodDomainDecision">
                         <strong>Prof. 3</strong> (com moldura) é a <strong>decisão do professor</strong> nesse domínio
-                        e unidade; o título traz também a proposta.
+                        e unidade; passe o cursor por cima para ver também a proposta.
                     </template>
                 </dd>
             </div>
