@@ -343,6 +343,12 @@ describe('students/Duplicates — registos repetidos sem turma nem dados', () =>
         expect(
             wrapper.get('[data-testid="redundant-excluded-own"]').text(),
         ).toContain('2 têm fotografia');
+        // O par com n.º de processo diferente não é sugerido: o aviso leva à escolha manual.
+        expect(
+            wrapper
+                .get('[data-testid="redundant-excluded-own-manual"]')
+                .attributes('href'),
+        ).toBe('#duplicates-manual');
         expect(
             wrapper.get('[data-testid="redundant-sequence"]').text(),
         ).toContain('1) una os pares com turma');

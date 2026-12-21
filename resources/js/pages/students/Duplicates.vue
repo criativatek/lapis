@@ -273,7 +273,18 @@ function reviewChosen(): void {
                     >
                         {{ redundant.excluded.own_attributes }} têm fotografia,
                         n.º de processo ou data de nascimento que a outra ficha
-                        não tem: têm de ser revistas uma a uma.
+                        não tem: têm de ser revistas uma a uma, na
+                        <a href="#duplicates-suggested" class="underline"
+                            >lista de pares</a
+                        >
+                        ou, se o par não aparecer (por exemplo, com n.º de
+                        processo diferente), em
+                        <a
+                            href="#duplicates-manual"
+                            class="underline"
+                            data-testid="redundant-excluded-own-manual"
+                            >«Escolher dois registos»</a
+                        >.
                     </li>
                     <li v-if="redundant?.excluded?.marked">
                         {{ redundant.excluded.marked }} estão marcadas como

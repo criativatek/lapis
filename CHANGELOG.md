@@ -25,6 +25,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.313.0] — 2026-12-21
+
+> **Alunos repetidos: aviso das fichas a rever uma a uma.** Sem migrações.
+
+### Corrigido
+- **Possíveis alunos duplicados:** o aviso das fichas com fotografia, n.º de processo ou data de nascimento próprios
+  passa a indicar onde se revêem — na lista de pares ou, quando o par não é sugerido (por exemplo, com n.º de
+  processo diferente), em «Escolher dois registos». Antes dizia só «uma a uma», sem dizer onde.
+
 ## [0.311.0] — 2026-12-20
 
 > **Escolha do modelo de IA mais segura.** O backoffice só aceita mudar ou ativar um modelo que conste do catálogo
