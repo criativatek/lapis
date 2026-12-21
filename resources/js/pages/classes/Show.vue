@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, useForm, usePage } from '@inertiajs/vue3';
-import { Archive, ArchiveRestore, ClipboardList, FileUp, Footprints, Pencil, Trash2, UserPlus } from '@lucide/vue';
-import { computed, onMounted, ref } from 'vue';
+import { Archive, ArchiveRestore, ClipboardList, Ellipsis, FileUp, Footprints, Pencil, Trash2, UserPlus } from '@lucide/vue';
+import { computed, nextTick, onMounted, ref } from 'vue';
 import ClassGroupsSection from '@/components/classes/ClassGroupsSection.vue';
 import type { ClassGroup } from '@/components/classes/ClassGroupsSection.vue';
 import ExistingStudentPicker from '@/components/classes/ExistingStudentPicker.vue';
@@ -9,6 +9,7 @@ import FormerStudentsPanel from '@/components/classes/FormerStudentsPanel.vue';
 import type { ExceptionHistoryEntry } from '@/components/classes/FormerStudentsPanel.vue';
 import PreviousClassStudentsPicker from '@/components/classes/PreviousClassStudentsPicker.vue';
 import ContextualHelp from '@/components/ContextualHelp.vue';
+import EmptyState from '@/components/EmptyState.vue';
 import FileInput from '@/components/FileInput.vue';
 import Heading from '@/components/Heading.vue';
 import InputError from '@/components/InputError.vue';
@@ -29,6 +30,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useClassAccess } from '@/composables/useClassAccess';
@@ -211,6 +213,8 @@ const props = defineProps<{
      */
     canManageSubjectParticipation: boolean;
     previousClasses: { ulid: string; label: string; academic_year: string; students_count: number }[];
+    /** O professor já tem alunos a que possa recorrer (as suas turmas, os que acompanha): só então a pesquisa «Adicionar aluno existente» se oferece. */
+    canReuseStudents?: boolean;
     /**
      * E09: se quem olha pode dar as duas autorizações excecionais sobre um
      * aluno que já não frequenta a turma. Apresentação apenas — o servidor
@@ -450,6 +454,18 @@ async function showPossibleStudents(): Promise<boolean> {
     possibleDialogOpen.value = true;
 
     return true;
+}
+
+// Turma ainda sem alunos: a secção abre com duas portas («Importar lista» e
+// «Adicionar um a um»); o formulário só se desdobra quando se escolhe a segunda.
+const manualEntryOpen = ref(false);
+const rosterIsEmpty = computed(() => props.students.length === 0 && !props.schoolClass.is_support_class);
+const showManualEntry = computed(() => !rosterIsEmpty.value || manualEntryOpen.value);
+
+async function openManualEntry(): Promise<void> {
+    manualEntryOpen.value = true;
+    await nextTick();
+    document.getElementById('name')?.focus();
 }
 
 async function enroll(): Promise<void> {
@@ -883,6 +899,7 @@ function deleteResult(student: Student): void {
                         <Button
                             v-if="canUpdate && schoolClass.status === 'preparation'"
                             type="button"
+                            variant="outline"
                             size="sm"
                             class="min-h-11 sm:min-h-9"
                             @click="activateClass"
@@ -909,15 +926,20 @@ function deleteResult(student: Student): void {
                         >
                             <Archive class="size-4" /> Arquivar turma
                         </Button>
-                        <Button
-                            v-if="schoolClass.can_delete_in_preparation"
-                            type="button"
-                            variant="destructive"
-                            size="sm"
-                            @click="deleteClassDialogOpen = true"
-                        >
-                            <Trash2 class="size-4" /> Eliminar definitivamente
-                        </Button>
+                        <!-- «Eliminar definitivamente» não é uma ação à vista numa turma
+                             nova: vive no menu ⋯, a um gesto de distância. -->
+                        <DropdownMenu v-if="schoolClass.can_delete_in_preparation">
+                            <DropdownMenuTrigger as-child>
+                                <Button type="button" variant="outline" size="sm" class="min-h-11 sm:min-h-9" aria-label="Mais ações da turma" data-test="class-more-actions">
+                                    <Ellipsis class="size-4" aria-hidden="true" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem class="min-h-11 cursor-pointer text-destructive focus:text-destructive" data-test="delete-class-item" @select="deleteClassDialogOpen = true">
+                                    <Trash2 class="size-4" /> Eliminar definitivamente
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
                     </template>
                     <template v-else>
                         <Button v-if="canRestore" type="button" variant="outline" size="sm" class="min-h-11 sm:min-h-9" @click="restoreClass">
@@ -1193,6 +1215,10 @@ function deleteResult(student: Student): void {
             />
         </div>
 
+        <!-- Horário, grupos e alunos num só bloco: enquanto a turma não tem alunos, a
+             inscrição sobe à frente (order-first) — o horário e os grupos esperam por
+             eles, e não o contrário. Com alunos, a ordem é a de sempre. -->
+        <div class="flex flex-col gap-6" data-test="class-setup-blocks">
         <div v-if="recurringLessonSlots != null && !schoolClass.archived && canUpdate" id="horario">
             <LessonScheduleEditor
                 :class-id="schoolClass.id"
@@ -1239,12 +1265,13 @@ function deleteResult(student: Student): void {
             :default-date="classGroupsDefaultDate ?? ''"
         />
 
+
         <!-- Uma turma arquivada não recebe alunos pela interface: tem de ser
              restaurada primeiro. (O servidor, hoje, não o recusa — ver nota
              do E12; isto é apresentação.) -->
-        <section v-if="!schoolClass.archived && canManageRoster" class="space-y-3" data-test="add-students-section">
+        <section v-if="!schoolClass.archived && canManageRoster" class="space-y-3" :class="rosterIsEmpty ? 'order-first' : ''" data-test="add-students-section">
             <div class="flex flex-wrap items-center justify-between gap-2">
-                <h2 class="text-sm font-semibold">Adicionar aluno</h2>
+                <h2 class="text-sm font-semibold">{{ rosterIsEmpty ? 'Alunos' : 'Adicionar aluno' }}</h2>
                 <div class="flex flex-wrap items-center gap-2">
                     <Button
                         v-if="students.length"
@@ -1256,6 +1283,7 @@ function deleteResult(student: Student): void {
                         <FileUp class="size-4" /> Adicionar ou corrigir fotos
                     </Button>
                     <Button
+                        v-if="!rosterIsEmpty"
                         type="button"
                         variant="outline"
                         size="sm"
@@ -1269,7 +1297,7 @@ function deleteResult(student: Student): void {
                          nesta página, sem um sinal explícito de «terminei».
                          Este botão é esse sinal — um gesto de saída, não uma
                          mutação de dados. -->
-                    <Button as-child size="sm" class="min-h-11 sm:min-h-9">
+                    <Button v-if="students.length" as-child size="sm" class="min-h-11 sm:min-h-9">
                         <Link href="/classes">
                             Concluir
                         </Link>
@@ -1283,25 +1311,43 @@ function deleteResult(student: Student): void {
                 :class-ulid="schoolClass.ulid"
                 :classes="previousClasses"
             />
-            <!-- Qualquer turma: primeiro o aluno que já existe; o formulário
-                 manual e a importação continuam logo abaixo para quem ainda
-                 não está no Lapispro. -->
+            <!-- Turma sem alunos: duas portas, sem mais nada à frente. -->
+            <EmptyState
+                v-if="rosterIsEmpty && !manualEntryOpen"
+                title="Esta turma ainda não tem alunos."
+                description="Importe a lista da turma (Excel do Inovar) ou adicione os alunos um a um."
+                data-test="roster-empty"
+            >
+                <template #action>
+                    <div class="flex flex-wrap justify-center gap-2">
+                        <Button type="button" class="min-h-11" data-test="roster-import" @click="openImportDialog">
+                            <FileUp class="size-4" /> Importar lista
+                        </Button>
+                        <Button type="button" variant="outline" class="min-h-11" data-test="roster-add-one" @click="openManualEntry">
+                            <UserPlus class="size-4" /> Adicionar um a um
+                        </Button>
+                    </div>
+                </template>
+            </EmptyState>
+            <!-- A pesquisa de alunos existentes só serve a quem já os tem (as suas
+                 turmas, os que acompanha); uma turma de apoio vive dela. -->
             <ExistingStudentPicker
-                v-if="!schoolClass.archived"
+                v-if="!schoolClass.archived && showManualEntry && (canReuseStudents || schoolClass.is_support_class)"
                 :class-ulid="schoolClass.ulid"
             />
             <p
-                v-if="!schoolClass.archived"
+                v-if="!schoolClass.archived && showManualEntry && (canReuseStudents || schoolClass.is_support_class)"
                 class="text-xs font-medium text-muted-foreground"
             >
                 Aluno ainda não existe no Lapispro? Adicione-o como novo:
             </p>
-            <p class="text-xs text-muted-foreground">
+            <p v-if="showManualEntry" class="text-xs text-muted-foreground">
                 Ficheiros exportados do Inovar (ou compatível): modelo
                 <strong>EB058e</strong> para a lista de alunos (Excel) e modelo
                 <strong>EB019</strong> para as fotos (Word).
             </p>
             <form
+                v-if="showManualEntry"
                 class="grid items-end gap-3 rounded-lg border border-border p-4 sm:grid-cols-[1fr_6rem_auto_auto]"
                 @submit.prevent="enroll"
             >
@@ -1336,7 +1382,7 @@ function deleteResult(student: Student): void {
                 >
                 <InputError :message="enrollmentLimitError" class="sm:col-span-4" />
             </form>
-            <p class="text-xs text-muted-foreground">
+            <p v-if="showManualEntry" class="text-xs text-muted-foreground">
                 O nome fica guardado de forma cifrada e separada. Só o código
                 pseudónimo é usado no processamento por IA.
             </p>
@@ -1349,6 +1395,7 @@ function deleteResult(student: Student): void {
                 @create-new="createNewStudent(true)"
             />
         </section>
+        </div>
 
         <!--
           Dados administrativos: the school's own identifiers, kept out of the

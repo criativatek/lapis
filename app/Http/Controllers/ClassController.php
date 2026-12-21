@@ -33,6 +33,7 @@ use App\Services\Classes\SchoolClassHistory;
 use App\Services\ClassService;
 use App\Services\EnrollmentHistory;
 use App\Services\Enrollments\FormerStudentsPayload;
+use App\Services\Students\PossibleStudents;
 use App\Services\Timetable\DefaultValidity;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Help\HelpArticle;
@@ -557,6 +558,10 @@ class ClassController extends Controller
             'canManageSubjectParticipation' => $canManageParticipation,
             // «Trazer alunos de uma turma anterior»: vazio fora de uma turma normal sem alunos.
             'previousClasses' => $previousClasses,
+            // «Adicionar aluno existente» só se oferece a quem já tem alunos a que recorrer
+            // (as suas turmas, os que acompanha): para quem acabou de chegar, é uma
+            // pesquisa vazia. O âmbito é o mesmo que a própria pesquisa usa.
+            'canReuseStudents' => app(PossibleStudents::class)->scope($this->user())->exists(),
             // O cartão «Caderno da turma»: só o NÚMERO dos registos de quem
             // olha — o caderno é privado do autor, nunca se conta o de outros.
             'notebook' => [
