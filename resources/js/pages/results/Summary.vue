@@ -31,7 +31,7 @@ import { pct, TREND_SHAPE, trendArrow, trendClasses, trendPoints, trendTitle } f
 import type { Evolution } from '@/lib/results';
 import { anyOtherCriteria, EARLIER_LEGEND_MEANING, EARLIER_MARK } from '@/lib/selfAssessmentReading';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
-import type { Synopsis } from '@/lib/synopsis';
+import type { Synopsis, SynopticReadingRow } from '@/lib/synopsis';
 
 /** A band of the profile's own scale. `code` is the value; `label` the mention. */
 type Level = { code: string; label: string; sequence: number; is_negative: boolean } | null;
@@ -643,6 +643,83 @@ function domainCell(period: PeriodCell, domainId: number): DomainCell | undefine
     return period.domains.find((domain) => domain.domain_id === domainId);
 }
 
+type PeriodDomainDecision = {
+    text: string;
+    classes: string;
+    title: string;
+};
+
+/**
+ * A DECISÃO DO PROFESSOR NUM DOMÍNIO DE UMA UNIDADE, lida do momento FORMAL
+ * dessa unidade (o mesmo que a Pauta mostra e que vai para o Inovar). Os dados
+ * já viajam em `synopsis`; nada se calcula aqui. Sem decisão, `null`: a célula
+ * fica como estava.
+ */
+const formalReadings = computed(() => {
+    const map = new Map<number, Map<number, SynopticReadingRow>>();
+    const formalKeyByPeriod = new Map<number, string>();
+
+    props.synopsis.moments.forEach((moment) => {
+        if (moment.is_formal) {
+            formalKeyByPeriod.set(moment.period_id, moment.key);
+        }
+    });
+
+    props.synopsis.students.forEach((student) => {
+        const byPeriod = new Map<number, SynopticReadingRow>();
+
+        formalKeyByPeriod.forEach((key, periodId) => {
+            const reading = student.moments.find((candidate) => candidate.moment_key === key);
+
+            if (reading !== undefined) {
+                byPeriod.set(periodId, reading);
+            }
+        });
+
+        map.set(student.enrollment_id, byPeriod);
+    });
+
+    return map;
+});
+
+function levelSentence(level: { code: string | null; label: string | null } | null | undefined): string | null {
+    if (!level || (level.code === null && level.label === null)) {
+        return null;
+    }
+
+    return level.code !== null && level.label !== null ? `${level.code} — ${level.label}` : (level.code ?? level.label);
+}
+
+function periodDomainDecision(student: Student, period: PeriodCell, domainId: number): PeriodDomainDecision | null {
+    const cell = formalReadings.value
+        .get(student.enrollment_id)
+        ?.get(period.period_id)
+        ?.domains.find((candidate) => candidate.domain_id === domainId);
+    const decided = levelSentence(cell?.decided);
+
+    if (!cell || !cell.decided || decided === null) {
+        return null;
+    }
+
+    const proposed = levelSentence(cell.proposed);
+    const text = cell.decided.code ?? cell.decided.label ?? '';
+    const band = props.scaleBands.find((candidate) => candidate.code === cell.decided?.code) ?? null;
+    const comparison = proposed === null ? 'Sem proposta.' : proposed === decided ? 'Igual à proposta.' : `Proposta: ${proposed}.`;
+
+    return {
+        text,
+        classes: levelClasses(band),
+        title: `Decisão do professor: ${decided}. ${comparison}`,
+    };
+}
+
+/** Há alguma decisão de período por domínio a mostrar — só então a legenda a explica. */
+const hasPeriodDomainDecision = computed(() =>
+    students.value.some((student) =>
+        student.periods.some((period) => domains.value.some((domain) => periodDomainDecision(student, period, domain.id) !== null)),
+    ),
+);
+
 /**
  * O QUE O CABEÇALHO DE CADA COLUNA DO BLOCO FINAL DIZ DE SI PRÓPRIO.
  *
@@ -1169,6 +1246,19 @@ function proposalText(proposal: Proposal | undefined): string {
                                          «Auto 3» diz-se sozinho, e continua a
                                          ser informação de apoio que não entra
                                          em cálculo nenhum (§15, §61). -->
+                                    <!-- A DECISÃO DO PROFESSOR para este domínio nesta
+                                         unidade, só quando existe. «Prof. 3» diz-se
+                                         sozinho (não depende da cor), a moldura
+                                         distingue-o da percentagem e do «Auto»,
+                                         e o título traz também a proposta. -->
+                                    <span
+                                        v-if="periodDomainDecision(student, period, domain.id)"
+                                        class="ml-1 inline-block rounded px-1 text-[10px] leading-4 font-semibold whitespace-nowrap ring-1 ring-current/50 ring-inset"
+                                        :class="periodDomainDecision(student, period, domain.id)!.classes"
+                                        :title="periodDomainDecision(student, period, domain.id)!.title"
+                                        :aria-label="`${domain.name} — ${periodDomainDecision(student, period, domain.id)!.title}`"
+                                        data-testid="period-domain-decision"
+                                    >Prof. {{ periodDomainDecision(student, period, domain.id)!.text }}</span>
                                     <SelfAssessmentValue
                                         v-if="domainCell(period, domain.id)?.self_assessment"
                                         :reading="domainCell(period, domain.id)?.self_assessment ?? null"
@@ -1519,6 +1609,10 @@ function proposalText(proposal: Proposal | undefined): string {
                     sempre valores da própria unidade. <strong>{{ ACCUMULATED_SHORT }}</strong> é o
                     {{ ACCUMULATED_LONG.toLowerCase() }} e a <strong>Menção</strong> é a banda em que ele cai;
                     <strong>clique no valor</strong> para ver a conta que o produziu.
+                    <template v-if="hasPeriodDomainDecision">
+                        <strong>Prof. 3</strong> (com moldura) é a <strong>decisão do professor</strong> nesse domínio
+                        e unidade; o título traz também a proposta.
+                    </template>
                 </dd>
             </div>
             <div>

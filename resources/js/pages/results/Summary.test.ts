@@ -854,3 +854,130 @@ describe('Quadro Síntese · imprimir / PDF', () => {
         vi.unstubAllGlobals();
     });
 });
+
+describe('Quadro Síntese · por domínio — a decisão do professor por unidade', () => {
+    type Level = { code: string | null; label: string | null } | null;
+
+    /**
+     * O MOMENTO FORMAL DE CADA UNIDADE, com a leitura do aluno por domínio tal
+     * como o servidor a envia: `proposed` e `decided` à parte. O intercalar do
+     * 1.º semestre traz uma decisão que NÃO deve aparecer — só o formal conta.
+     */
+    function withDecisions(
+        decisions: Record<string, { proposed: Level; decided: Level }>,
+        options: { interimDecision?: boolean } = {},
+    ) {
+        const base = props();
+        const reading = (momentKey: string, periodId: number) => ({
+            moment_key: momentKey,
+            available: true,
+            overall: null,
+            domains: DOMAINS.map((domain) => {
+                const entry = decisions[`${periodId}:${domain.id}`];
+                const interim = momentKey.endsWith('interim');
+
+                return {
+                    domain_id: domain.id,
+                    available: true,
+                    normalized_value: '70.000000',
+                    proposed: entry?.proposed ?? { code: '3', label: 'Suficiente' },
+                    decided: interim ? (options.interimDecision ? { code: '5', label: 'Muito Bom' } : null) : (entry?.decided ?? null),
+                    current: null,
+                    trend: null,
+                    has_coverage_warning: false,
+                    self_assessment: null,
+                };
+            }),
+            self_assessment: null,
+            trend: null,
+        });
+        const moment = (periodId: number, kind: 'interim' | 'final') => ({
+            key: `${periodId}-${kind}`,
+            period_id: periodId,
+            period_ulid: `per-${periodId}`,
+            period_label: periodId === 1 ? '1.º Semestre' : '2.º Semestre',
+            kind,
+            label: kind,
+            moment_label: kind,
+            kind_label: 'Semestre',
+            is_formal: kind === 'final',
+            source: kind === 'final' ? 'live' : 'none',
+            snapshot: null,
+        });
+        const data = base.synopsis as unknown as Record<string, unknown> & { students: Record<string, unknown>[] };
+
+        data.moments = [moment(1, 'interim'), moment(1, 'final'), moment(2, 'interim'), moment(2, 'final')];
+        data.students[0].moments = [reading('1-interim', 1), reading('1-final', 1), reading('2-interim', 2), reading('2-final', 2)];
+
+        return { ...base, synopsis: data as unknown as Synopsis };
+    }
+
+    async function view(properties: ReturnType<typeof props>): Promise<VueWrapper> {
+        const wrapper = mount(Summary, { props: properties, global: { stubs } });
+
+        await wrapper.findAll('button[role="tab"]')[1].trigger('click');
+
+        return wrapper;
+    }
+
+    const marks = (wrapper: VueWrapper) => wrapper.findAll('[data-testid="period-domain-decision"]');
+
+    it('sem decisão, a célula fica como estava e a legenda não fala nelas', async () => {
+        const wrapper = await view(withDecisions({}));
+
+        expect(marks(wrapper)).toHaveLength(0);
+        expect(wrapper.text()).not.toContain('(com moldura)');
+        expect(wrapper.text()).not.toContain('Prof. 3');
+    });
+
+    it('com decisão diferente da proposta, mostra o código e diz as duas coisas no título', async () => {
+        const wrapper = await view(
+            withDecisions({ '1:1': { proposed: { code: '2', label: 'Insuficiente' }, decided: { code: '3', label: 'Suficiente' } } }),
+        );
+
+        expect(marks(wrapper)).toHaveLength(1);
+        expect(marks(wrapper)[0].text()).toBe('Prof. 3');
+        expect(marks(wrapper)[0].attributes('title')).toBe('Decisão do professor: 3 — Suficiente. Proposta: 2 — Insuficiente.');
+        expect(marks(wrapper)[0].attributes('aria-label')).toBe(
+            'Oralidade — Decisão do professor: 3 — Suficiente. Proposta: 2 — Insuficiente.',
+        );
+        // A percentagem calculada continua lá, ao lado.
+        expect(wrapper.findAll('tbody td')[0].text()).toContain('77,3');
+        expect(wrapper.text()).toContain('(com moldura)');
+    });
+
+    it('com decisão igual à proposta, mostra-a na mesma e diz que coincide', async () => {
+        const wrapper = await view(
+            withDecisions({ '2:2': { proposed: { code: '3', label: 'Suficiente' }, decided: { code: '3', label: 'Suficiente' } } }),
+        );
+
+        expect(marks(wrapper)).toHaveLength(1);
+        expect(marks(wrapper)[0].attributes('title')).toBe('Decisão do professor: 3 — Suficiente. Igual à proposta.');
+    });
+
+    it('só o momento formal conta: uma decisão num intercalar não aparece', async () => {
+        const wrapper = await view(withDecisions({}, { interimDecision: true }));
+
+        expect(marks(wrapper)).toHaveLength(0);
+    });
+
+    it('a decisão do período na unidade que fecha o ano fica visível na célula desse período', async () => {
+        const wrapper = await view(
+            withDecisions({ '2:1': { proposed: { code: '2', label: 'Insuficiente' }, decided: { code: '4', label: 'Bom' } } }),
+        );
+
+        expect(marks(wrapper)).toHaveLength(1);
+        expect(marks(wrapper)[0].text()).toBe('Prof. 4');
+        // O bloco final continua a ler a decisão do ANO (aqui, nenhuma): proposta.
+        expect(wrapper.findAll('tbody td').some((cell) => cell.text().includes('prof.'))).toBe(false);
+    });
+
+    it('a marca distingue-se da autoavaliação pelo texto, não só pela cor', async () => {
+        const wrapper = await view(
+            withDecisions({ '1:1': { proposed: { code: '2', label: 'Insuficiente' }, decided: { code: '3', label: 'Suficiente' } } }),
+        );
+
+        expect(marks(wrapper)[0].text()).toMatch(/^Prof\. /);
+        expect(marks(wrapper)[0].classes()).toContain('ring-1');
+    });
+});
