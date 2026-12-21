@@ -206,11 +206,6 @@ class AcademicYearController extends Controller
     }
 
     /**
-     * Contagens e datas de calendário; nunca texto livre.
-     *
-     * @return array<string, mixed>
-     */
-    /**
      * Valores INICIAIS do formulário de um ano novo — nunca uma obrigação, o
      * professor muda-os à vontade (o mesmo princípio de classes/Create.vue).
      * O ano escolar corre de 1 de setembro a 31 de agosto: de julho a dezembro é
@@ -239,6 +234,11 @@ class AcademicYearController extends Controller
         ];
     }
 
+    /**
+     * Contagens e datas de calendário; nunca texto livre.
+     *
+     * @return array<string, mixed>
+     */
     protected function yearProperties(AcademicYear $year, int $periodsCount): array
     {
         return [
