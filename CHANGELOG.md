@@ -25,6 +25,15 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.320.0] — 2026-12-21
+
+> **No fim do ano, a decisão final do professor por domínio segue para o Inovar.**
+
+### Alterado
+- Na unidade que fecha o ano, a decisão final por domínio tomada no Quadro Síntese prevalece na grelha do Inovar
+  sobre a apreciação calculada e sobre a decisão do período. Aplica-se também quando o domínio não tem resultados.
+- O aviso de cobertura deixa de assinalar as unidades em que o aluno ainda não estava inscrito na turma.
+
 ## [0.319.0] — 2026-12-21
 
 > **O Inovar recebe a avaliação contínua.**
