@@ -3,6 +3,7 @@
 namespace App\Services\Assessment\Export;
 
 use App\Services\Assessment\DecisionScaleReader;
+use App\Support\Assessment\PercentageDisplay;
 
 /**
  * O TEXTO DE CADA CÉLULA DA PAUTA, escrito uma só vez.
@@ -22,7 +23,8 @@ use App\Services\Assessment\DecisionScaleReader;
 final class EvaluationSheetCellText
 {
     /**
-     * A percentagem do motor com uma casa decimal, VAZIA quando não há valor.
+     * A percentagem do motor com uma casa decimal TRUNCADA (49,46 nunca se lê 49,5 ao lado
+     * de uma menção cujo limiar é 49,5), VAZIA quando não há valor.
      *
      * Nunca «0»: sem elementos não é zero (§13.3), e uma célula vazia é a única
      * escrita que não convida uma folha de cálculo a somar a ausência. O
@@ -30,11 +32,9 @@ final class EvaluationSheetCellText
      */
     public static function percentage(mixed $value, string $decimalSeparator = '.'): string
     {
-        if ($value === null || ! is_numeric($value)) {
-            return '';
-        }
+        $text = PercentageDisplay::truncate($value);
 
-        return number_format((float) $value, 1, $decimalSeparator, '');
+        return $text === null ? '' : str_replace('.', $decimalSeparator, $text);
     }
 
     /**

@@ -3,6 +3,7 @@
 namespace App\Services\Assessment\Export;
 
 use App\Services\Assessment\DecisionScaleReader;
+use App\Support\Assessment\PercentageDisplay;
 use App\Support\Assessment\ReadingVocabulary;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -549,7 +550,7 @@ class ClassSynopsisXlsxWriter
         }
 
         $this->percentage($sheet, 7, $row, $normalized);
-        $this->percentage($sheet, 8, $row, $effectiveWeight);
+        $this->percentage($sheet, 8, $row, $effectiveWeight, false);
     }
 
     // ----------------------------------------------------- folha 5: elementos
@@ -989,13 +990,14 @@ class ClassSynopsisXlsxWriter
         $sheet->getStyle([$column, $row])->getAlignment()->setWrapText(true);
     }
 
-    protected function percentage(Worksheet $sheet, int $column, int $row, mixed $value): void
+    protected function percentage(Worksheet $sheet, int $column, int $row, mixed $value, bool $normalized = true): void
     {
         if ($value === null || ! is_numeric($value)) {
             return;
         }
 
-        $sheet->setCellValue([$column, $row], round((float) $value, 1));
+        // A normalized result is CUT, so it never reaches a band it did not; a weight is not a result.
+        $sheet->setCellValue([$column, $row], $normalized ? PercentageDisplay::number($value) : round((float) $value, 1));
         $sheet->getStyle([$column, $row])->getNumberFormat()->setFormatCode('0.0');
         $sheet->getStyle([$column, $row])->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
     }

@@ -7,6 +7,7 @@
  */
 
 import { qualitativeToneClasses, qualitativeToneFor } from '@/lib/qualitativeTone';
+import { truncatePercent } from '@/lib/results';
 import type { SelfAssessmentReading } from '@/lib/selfAssessmentReading';
 
 /**
@@ -141,7 +142,7 @@ export function percent(value: string | null | undefined): string {
         return '—';
     }
 
-    return `${Number(value).toFixed(1).replace('.', ',')} %`;
+    return `${truncatePercent(value).replace('.', ',')} %`;
 }
 
 /**
