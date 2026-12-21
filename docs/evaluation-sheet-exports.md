@@ -211,6 +211,31 @@ A **coluna do nível** é outra coisa e continua a seguir a sua regra: leva o
 `code` da escala («3», «4», «5»), que é o vocabulário dessa coluna, e só quando
 o professor escolhe a coluna — nunca «a coluna a seguir aos domínios».
 
+## A avaliação contínua é a referência do que se exporta
+
+**Decisão pedagógica permanente de 2026-12-21**
+([product-direction.md §3.10](product-direction.md)). Em qualquer momento
+(intercalar, fim de período, trimestre ou semestre, fim de ano), o que se
+escreve na grelha do Inovar tem como referência a **avaliação contínua formal**
+até esse momento ([domain-model.md §6.4](domain-model.md)), com o perfil de
+avaliação e as decisões do professor.
+
+- **Não são fonte da exportação:** a fotografia de um intervalo (a avaliação
+  intercalar ou a leitura circunscrita a um período), que é informativa, e o
+  desempenho acumulado, que é analítico.
+- **Os campos seguem o ficheiro da escola:** só a coluna do nível, só as
+  apreciações por domínio, ou ambas.
+- **O histórico não se recalcula:** os ficheiros, as companheiras e as
+  fotografias já guardados continuam a dizer o que diziam.
+
+**Estado.** Hoje, as colunas de domínio da grelha escrevem a menção do
+desempenho acumulado, e, onde o professor decidiu sobre o período, a decisão
+desse período. Coincide com a avaliação contínua na primeira unidade do ano,
+mas não nas seguintes. O alinhamento com esta decisão foi analisado e aguarda
+aprovação; até lá, o comportamento descrito nas secções anteriores mantém-se.
+A coluna do nível já leva a classificação atribuída pelo professor, que na
+unidade que fecha o ano nasce da avaliação contínua.
+
 ## Depois de um restauro, a folha do Inovar não volta
 
 O ficheiro Excel de uma exportação para o Inovar **não viaja no backup**
