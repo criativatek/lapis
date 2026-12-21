@@ -161,7 +161,7 @@ final class ClassRecordPanorama
                 'left_on' => $leftOn,
                 // Entered or left during the window: the counts only cover the
                 // part of it the student was in the class.
-                'partial' => $enrolledOn > $from || ($leftOn !== null && $leftOn < $to),
+                'partial' => $enrolledOn > $window->presenceFrom()->toDateString() || ($leftOn !== null && $leftOn < $window->presenceTo()->toDateString()),
                 'counts' => [
                     'homework_not_done' => isset($missing['homework_not_done']) ? null : $notDone,
                     'missing_material' => isset($missing['missing_material']) ? null : $material,

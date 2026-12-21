@@ -47,6 +47,11 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 - O cartão só existe com acesso ao módulo Registos, é carregado depois da página e nunca entra no contexto da IA nem
   na impressão. A secção «Registos» (todos os registos da inscrição, sem janela) mantém-se como estava.
 
+### Corrigido
+- **«Ano letivo» sem falsos «entrou a meio»:** no Panorama e no cartão, quem entrou na turma no início do 1.º período
+  deixa de aparecer como tendo entrado durante a janela. O ano começa antes das aulas; a presença esperada vai do
+  início do primeiro período ao fim do último. O que se conta não muda.
+
 ## [0.321.0] — 2026-12-21
 
 > **Panorama da turma com indicadores e ocorrências disciplinares.** O Panorama passa a mostrar, acima da tabela, uma

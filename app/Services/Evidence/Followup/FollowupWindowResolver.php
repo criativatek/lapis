@@ -53,7 +53,7 @@ final class FollowupWindowResolver
             $window = $period === null ? null : FollowupWindow::forPeriod($period, $timeline);
         } elseif ($mode === RecordConsultationScope::MODE_YEAR) {
             // The whole academic year selected — asked for, never assumed.
-            $window = $year === null ? null : FollowupWindow::forYear($year);
+            $window = $year === null ? null : FollowupWindow::forYear($year, $timeline);
         } else {
             $from = self::date($request, $keys['from']);
             $to = self::date($request, $keys['to']);

@@ -221,6 +221,20 @@ class ClassPanoramaIndicatorsTest extends TestCase
     }
 
     #[Test]
+    public function in_the_whole_year_a_student_enrolled_on_the_first_day_of_the_first_period_is_not_partial(): void
+    {
+        // O ano começa a 01/09 e o 1.º período a 14/09: quem entra a 14/09 está lá desde o início.
+        $this->enroll('Ana Costa', ['class_number' => 1, 'enrolled_on' => '2026-09-14']);
+        $this->enroll('Bruno Dias', ['class_number' => 2, 'enrolled_on' => '2026-10-05']);
+
+        $rows = collect($this->records(['tab' => 'panorama', 'class' => $this->schoolClass->ulid, 'mode' => 'year'])
+            ->assertOk()->inertiaProps('panorama.rows'))->keyBy('name');
+
+        $this->assertFalse($rows['Ana Costa']['partial']);
+        $this->assertTrue($rows['Bruno Dias']['partial']);
+    }
+
+    #[Test]
     public function without_a_current_period_the_panorama_waits_for_a_choice_and_the_year_is_still_offered(): void
     {
         $this->enroll('Ana Costa', ['class_number' => 1]);
