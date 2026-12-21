@@ -286,24 +286,29 @@ uma unidade posterior, e uma unidade ou um domínio sem resultados nunca conta
 como zero. Na primeira unidade a banda é a da própria unidade, por isso a
 exportação do 1.º período ou semestre é a que sempre foi. O aviso de cobertura
 sai da mesma leitura: avisa quando alguma unidade que entrou tem cobertura
-parcial nesse domínio ou não tem resultado para ele. Onde o professor decidiu
-sobre o domínio no período exportado, vai a decisão dele (âmbito período). Numa
+parcial nesse domínio ou não tem resultado para ele; uma unidade em que o aluno
+ainda não estava matriculado (entrada tardia, pelas datas de matrícula) não
+avisa e nunca conta como zero. Onde o professor decidiu sobre o domínio no
+período exportado, vai a decisão dele (âmbito período). **Na unidade que fecha
+o ano**, a decisão final por domínio (âmbito acumulado nessa última unidade,
+tomada na leitura anual do Quadro Síntese) substitui a banda contínua e tem
+precedência sobre uma decisão de período dessa unidade; nas restantes unidades
+uma decisão acumulada não conta. A decisão vem da mesma leitura que a banda
+(`ContinuousAssessment::forDomains`), nunca de uma segunda. Numa
 exportação **intercalar** a fonte é a mesma leitura à data de hoje, com os
 resultados já disponíveis da unidade em curso; a fotografia da avaliação
 intercalar guardada deixou de ser fonte e continua consultável como informação
 (o ecrã antigo, aberto a partir dela, di-lo). O ecrã de preparação afirma «As
-menções vêm da avaliação contínua até ao \<unidade\>».
+menções vêm da avaliação contínua até ao \<unidade\>» (na unidade final, «…, com
+as decisões finais por domínio do professor»).
 
 **O que fica registado.** Ao guardar a pauta da exportação, o payload congelado
 leva `reading = continuous_assessment` e `reading_detail`: a unidade até onde a
 leitura vai, as unidades formais que entraram e, por matrícula e domínio, a
 banda e o código escritos, as unidades cujo resultado a compôs e se foi uma
-decisão do professor. Sem migração; as exportações anteriores não têm a chave e
+decisão do professor (`decided_by_teacher`) e de que tipo (`decision_kind`:
+`final_year` ou `period`). Sem migração; as exportações anteriores não têm a chave e
 leem-se como sempre se leram.
-
-**Por fazer (passo seguinte).** A decisão final do ano por domínio (âmbito
-acumulado na última unidade) ainda não é lida pela exportação; o seu lugar está
-marcado em `ContinuousResultsSource::accumulatedDecision()`.
 
 A coluna do nível já leva a classificação atribuída pelo professor, que na
 unidade que fecha o ano nasce da avaliação contínua.

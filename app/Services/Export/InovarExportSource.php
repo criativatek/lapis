@@ -48,6 +48,7 @@ interface InovarExportSource
      *     coverage_warning: bool,
      *     coverage_elements: list<array<string, mixed>>,
      *     decided_by_teacher?: bool,
+     *     decision_kind?: string|null,
      *     units?: list<int>,
      * }>>
      */

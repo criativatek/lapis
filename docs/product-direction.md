@@ -821,8 +821,10 @@ perfis de avaliação e a todas as formas de organização do ano letivo.
 resulta da avaliação contínua até essa unidade (`FormalProposalBasis`); as
 propostas pendentes aparecem como desatualizadas, com a razão dita, e não são
 reescritas sozinhas. As colunas de domínio das exportações para o Inovar
-escrevem agora a avaliação contínua por domínio até à unidade exportada (a
-decisão final do ano por domínio vem a seguir). Os pormenores estão em
+escrevem a avaliação contínua por domínio até à unidade exportada, com a
+decisão final do ano por domínio (âmbito acumulado, tomada na leitura anual) a
+prevalecer na unidade que fecha o ano; uma entrada tardia não gera aviso nas
+unidades anteriores à matrícula. Está tudo implementado. Os pormenores estão em
 [evaluation-sheet-exports.md](evaluation-sheet-exports.md#a-avaliação-contínua-é-a-referência-do-que-se-exporta).
 
 ---

@@ -8,6 +8,7 @@ use App\Models\AcademicPeriod;
 use App\Models\AcademicPeriodKind;
 use App\Models\AssessmentProfileVersion;
 use App\Models\ClassificationScope;
+use App\Models\DomainAppreciationDecision;
 use App\Models\Enrollment;
 use App\Models\ProfileVersionPeriod;
 use App\Models\SchoolClass;
@@ -199,7 +200,147 @@ class InovarContinuousSourceTest extends TestCase
         });
     }
 
+    // ------------------------------------------- decisão final do ano por domínio
+
+    #[Test]
+    public function the_final_year_decision_overrides_the_continuous_band_in_the_final_unit(): void
+    {
+        $this->asTenant(function (): void {
+            [$class, $periods] = $this->threePeriods();
+            $fake = $this->fake($periods, [1 => ['a' => '90'], 2 => ['a' => '90'], 3 => ['a' => '90']]);
+            $this->decide($periods[2], ClassificationScope::Accumulated, 'S');
+
+            $cell = $this->cell($this->fakeSource($class, $periods[2], $fake), 'a');
+
+            // Contínua = 90 (MB); a decisão final do ano manda: S.
+            $this->assertSame('S', $cell['inovar_code']);
+            $this->assertTrue($cell['decided_by_teacher']);
+            $this->assertSame('final_year', $cell['decision_kind']);
+        });
+    }
+
+    #[Test]
+    public function the_final_year_decision_wins_over_a_period_decision_of_the_same_unit(): void
+    {
+        $this->asTenant(function (): void {
+            [$class, $periods] = $this->threePeriods();
+            $fake = $this->fake($periods, [1 => ['a' => '90'], 2 => ['a' => '90'], 3 => ['a' => '90']]);
+            $this->decide($periods[2], ClassificationScope::Period, 'B');
+            $this->decide($periods[2], ClassificationScope::Accumulated, 'S');
+
+            $cell = $this->cell($this->fakeSource($class, $periods[2], $fake), 'a');
+
+            $this->assertSame('S', $cell['inovar_code']);
+            $this->assertSame('final_year', $cell['decision_kind']);
+        });
+    }
+
+    #[Test]
+    public function without_decisions_the_final_unit_keeps_the_continuous_band_and_a_period_decision_still_counts(): void
+    {
+        $this->asTenant(function (): void {
+            [$class, $periods] = $this->threePeriods();
+            $fake = $this->fake($periods, [1 => ['a' => '90'], 2 => ['a' => '90'], 3 => ['a' => '90']]);
+
+            $cell = $this->cell($this->fakeSource($class, $periods[2], $fake), 'a');
+            $this->assertSame('MB', $cell['inovar_code']);
+            $this->assertFalse($cell['decided_by_teacher']);
+
+            $this->decide($periods[2], ClassificationScope::Period, 'S');
+            $cell = $this->cell($this->fakeSource($class, $periods[2], $fake), 'a');
+            $this->assertSame('S', $cell['inovar_code']);
+            $this->assertSame('period', $cell['decision_kind']);
+        });
+    }
+
+    #[Test]
+    public function a_final_year_decision_is_applied_even_without_any_formal_result(): void
+    {
+        $this->asTenant(function (): void {
+            [$class, $periods] = $this->threePeriods();
+            // Domínio «b» com resultados; «a» sem nenhum, mas com decisão final.
+            $fake = $this->fake($periods, [1 => ['b' => '80'], 2 => ['b' => '80'], 3 => ['b' => '80']]);
+            $this->decide($periods[2], ClassificationScope::Accumulated, 'S');
+
+            $cell = $this->cell($this->fakeSource($class, $periods[2], $fake), 'a');
+
+            $this->assertSame('S', $cell['inovar_code']);
+            $this->assertTrue($cell['decided_by_teacher']);
+            $this->assertSame('final_year', $cell['decision_kind']);
+        });
+    }
+
+    #[Test]
+    public function an_accumulated_decision_does_not_touch_a_non_final_unit(): void
+    {
+        $this->asTenant(function (): void {
+            [$class, $periods] = $this->threePeriods();
+            $fake = $this->fake($periods, [1 => ['a' => '90'], 2 => ['a' => '90'], 3 => ['a' => '90']]);
+            $this->decide($periods[2], ClassificationScope::Accumulated, 'S');
+
+            $cell = $this->cell($this->fakeSource($class, $periods[1], $fake), 'a');
+
+            $this->assertSame('MB', $cell['inovar_code']);
+            $this->assertFalse($cell['decided_by_teacher']);
+        });
+    }
+
+    #[Test]
+    public function the_statement_mentions_the_final_decisions_only_in_the_final_unit(): void
+    {
+        $this->asTenant(function (): void {
+            [$class, $periods] = $this->threePeriods();
+            $fake = $this->fake($periods, []);
+
+            $this->assertSame(
+                'As menções vêm da avaliação contínua até ao 3.º Período, com as decisões finais por domínio do professor.',
+                $this->fakeSource($class, $periods[2], $fake)->reading()['statement'],
+            );
+        });
+    }
+
+    // ------------------------------------------------------- entrada tardia
+
+    #[Test]
+    public function a_unit_before_the_student_was_enrolled_does_not_warn_but_partial_coverage_in_an_enrolled_unit_does(): void
+    {
+        $this->asTenant(function (): void {
+            [$class, $periods] = $this->threePeriods();
+            $enrollment = Enrollment::query()->orderBy('id')->firstOrFail();
+            $enrollment->forceFill(['enrolled_on' => $periods[1]->starts_on->toDateString()])->save();
+
+            // Sem resultado no 1.º período (onde ainda não estava) e 80 no 2.º.
+            $late = $this->fake($periods, [1 => ['a' => null], 2 => ['a' => '80']]);
+            $cell = $this->cell($this->fakeSource($class, $periods[1], $late), 'a');
+            $this->assertSame('B', $cell['inovar_code']);
+            $this->assertFalse($cell['coverage_warning']);
+
+            // Cobertura parcial na unidade em que estava: avisa.
+            $partial = $this->fake($periods, [1 => ['a' => null], 2 => ['a' => '80']], warn: [2 => ['a']]);
+            $this->assertTrue($this->cell($this->fakeSource($class, $periods[1], $partial), 'a')['coverage_warning']);
+
+            // E quem estava desde o início continua a avisar pela unidade em falta.
+            $enrollment->forceFill(['enrolled_on' => '2026-09-14'])->save();
+            $this->assertTrue($this->cell($this->fakeSource($class, $periods[1], $late), 'a')['coverage_warning']);
+        });
+    }
+
     // ------------------------------------------------------------------- helpers
+
+    private function decide(AcademicPeriod $period, ClassificationScope $scope, string $inovarCode): void
+    {
+        $class = $this->schoolClass();
+        $level = $class->profileVersion->scale->levels()->where('inovar_code', $inovarCode)->firstOrFail();
+
+        DomainAppreciationDecision::create([
+            'enrollment_id' => Enrollment::query()->orderBy('id')->value('id'),
+            'academic_period_id' => $period->getKey(),
+            'scope' => $scope,
+            'domain_id' => $this->domainIds()['a'],
+            'scale_level_id' => $level->getKey(),
+            'decided_by' => $this->teacher->getKey(),
+        ]);
+    }
 
     private function realSource(SchoolClass $class, AcademicPeriod $period): ContinuousResultsSource
     {

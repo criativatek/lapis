@@ -50,9 +50,17 @@ use Illuminate\Support\Collection;
  *
  * ONDE O PROFESSOR DECIDIU, É A DECISÃO DELE QUE VAI PARA A ESCOLA. Uma decisão
  * de âmbito PERÍODO sobre o domínio, na unidade exportada, substitui a banda — e
- * só ela; a leitura do sistema fica onde estava (§3.3). A decisão final do ano
- * por domínio (âmbito acumulado, na última unidade) é um passo à parte e tem o
- * seu lugar em `accumulatedDecision()`.
+ * só ela; a leitura do sistema fica onde estava (§3.3). Na unidade que FECHA O
+ * ANO, a decisão final por domínio (âmbito acumulado, nessa última unidade,
+ * tomada na leitura anual do Quadro Síntese) é a que conclui a avaliação
+ * contínua e tem precedência sobre a de período. Nas outras unidades uma
+ * decisão acumulada não conta: é uma conclusão do ano, não do momento.
+ *
+ * NUNCA SE MISTURA. A banda e a decisão que a substitui vêm da mesma leitura
+ * (`ContinuousAssessment::forDomains`), que é quem lê as decisões acumuladas.
+ *
+ * UMA UNIDADE EM QUE O ALUNO AINDA NÃO ESTAVA MATRICULADO (entrada tardia) não
+ * é uma lacuna: não avisa, e nunca conta como zero.
  *
  * O CÓDIGO ESCRITO É O `inovar_code` DA BANDA, decidida ou calculada. Nunca o
  * `code` da escala nem o rótulo — ver InovarCodeResolver.
@@ -61,8 +69,21 @@ class ContinuousResultsSource implements InovarExportSource
 {
     public const READING = 'continuous_assessment';
 
+    public const DECISION_FINAL_YEAR = 'final_year';
+
+    public const DECISION_PERIOD = 'period';
+
     /** @var list<array{period_id: int, sequence: int, label: string}>|null */
     protected ?array $unitsCache = null;
+
+    /**
+     * A decisão final do ano por domínio, tal como a leitura contínua a trouxe:
+     * matrícula => domínio => id do nível. Só se preenche na unidade que fecha o
+     * ano.
+     *
+     * @var array<int, array<int, int>>
+     */
+    protected array $finalDecisions = [];
 
     public function __construct(
         protected SchoolClass $class,
@@ -87,10 +108,16 @@ class ContinuousResultsSource implements InovarExportSource
 
     public function reading(): array
     {
+        $statement = "As menções vêm da avaliação contínua até ao {$this->period->label}";
+        $final = $this->formalUnits()->last();
+        $statement .= $final !== null && (int) $final->getKey() === (int) $this->period->getKey()
+            ? ', com as decisões finais por domínio do professor.'
+            : '.';
+
         return [
             'kind' => self::READING,
             'through_label' => (string) $this->period->label,
-            'statement' => "As menções vêm da avaliação contínua até ao {$this->period->label}.",
+            'statement' => $statement,
             'units' => $this->units(),
         ];
     }
@@ -135,9 +162,46 @@ class ContinuousResultsSource implements InovarExportSource
         // e, por isso, não pesam nem entram no denominador.
         $continuous = $this->continuous->forDomains($this->class, $all, $formalByPeriodByDomain);
 
+        // A decisão final do ano só vale na unidade que fecha o ano — a última
+        // do ano, a mesma que `FormalProposalBasis::isFinalUnit` reconhece. A
+        // leitura é a de `forDomains`: o que a proposta e a decisão dizem nunca
+        // vem de duas consultas diferentes.
+        $this->finalDecisions = [];
+
+        if ($all->isNotEmpty() && (int) $all->last()->getKey() === (int) $this->period->getKey()) {
+            foreach ($continuous['students'] as $enrollmentId => $byDomain) {
+                foreach ($byDomain as $domainId => $reading) {
+                    $finalId = $reading['decision']['final']['scale_level_id'] ?? null;
+
+                    if ($finalId !== null) {
+                        $this->finalDecisions[(int) $enrollmentId][(int) $domainId] = (int) $finalId;
+                    }
+                }
+            }
+        }
+
+        $enrollments = Enrollment::query()->where('class_id', $this->class->getKey())->get(['id', 'enrolled_on', 'left_on'])->keyBy('id');
+
+        // UMA decisão final sobre um aluno/domínio SEM nenhum resultado formal
+        // não aparece na leitura contínua, mas é do professor e não se perde:
+        // uma consulta para a turma, só na unidade que fecha o ano.
+        if ($all->isNotEmpty() && (int) $all->last()->getKey() === (int) $this->period->getKey()) {
+            $final = ($this->decisions ?? new DomainAppreciationDecisions)->for(
+                array_values($enrollments->keys()->map(fn ($id): int => (int) $id)->all()),
+                (int) $this->period->getKey(),
+                ClassificationScope::Accumulated,
+            );
+
+            foreach ($final as $enrollmentId => $byDomain) {
+                foreach ($byDomain as $domainId => $decision) {
+                    $this->finalDecisions[(int) $enrollmentId][(int) $domainId] ??= (int) $decision->scale_level_id;
+                }
+            }
+        }
+
         // UMA consulta para a turma inteira, e nunca uma por célula (§44).
         $decided = ($this->decisions ?? new DomainAppreciationDecisions)->for(
-            array_values(Enrollment::query()->where('class_id', $this->class->getKey())->pluck('id')->map(fn ($id): int => (int) $id)->all()),
+            array_values($enrollments->keys()->map(fn ($id): int => (int) $id)->all()),
             (int) $this->period->getKey(),
             ClassificationScope::Period,
         );
@@ -155,6 +219,13 @@ class ContinuousResultsSource implements InovarExportSource
 
                 foreach ($included as $unit) {
                     $unitId = (int) $unit->getKey();
+
+                    // Ainda não estava na turma nesta unidade (ou já saíra):
+                    // não há lacuna a avisar — e também não há zero.
+                    if (! $this->wasEnrolledIn($enrollments->get($enrollmentId), $unit)) {
+                        continue;
+                    }
+
                     $counted = $this->hasResult($formalByPeriodByDomain, $unitId, (int) $domainId, (int) $enrollmentId);
 
                     if ($counted) {
@@ -184,6 +255,7 @@ class ContinuousResultsSource implements InovarExportSource
                     'coverage_warning' => $warning,
                     'coverage_elements' => $elements,
                     'decided_by_teacher' => false,
+                    'decision_kind' => null,
                     'units' => $units,
                 ];
             }
@@ -205,17 +277,36 @@ class ContinuousResultsSource implements InovarExportSource
     /**
      * A decisão do professor sobre o domínio, na unidade exportada, por cima da
      * banda calculada. A percentagem, a cobertura e a explicação continuam a ser
-     * as da leitura.
+     * as da leitura. A decisão final do ano, quando existe, vence a de período.
      *
-     * @param  array<int, array<int, array{band_label: string|null, inovar_code: string|null, coverage_warning: bool, coverage_elements: list<array<string, mixed>>, decided_by_teacher?: bool, units?: list<int>}>>  $cells
+     * @param  array<int, array<int, array{band_label: string|null, inovar_code: string|null, coverage_warning: bool, coverage_elements: list<array<string, mixed>>, decided_by_teacher?: bool, decision_kind?: string|null, units?: list<int>}>>  $cells
      * @param  array<int, array<int, DomainAppreciationDecision>>  $decided
-     * @return array<int, array<int, array{band_label: string|null, inovar_code: string|null, coverage_warning: bool, coverage_elements: list<array<string, mixed>>, decided_by_teacher?: bool, units?: list<int>}>>
+     * @return array<int, array<int, array{band_label: string|null, inovar_code: string|null, coverage_warning: bool, coverage_elements: list<array<string, mixed>>, decided_by_teacher?: bool, decision_kind?: string|null, units?: list<int>}>>
      */
     protected function withDecisions(array $cells, array $decided): array
     {
+        $keys = [];
+
         foreach ($decided as $enrollmentId => $byDomain) {
-            foreach ($byDomain as $domainId => $decision) {
-                $level = $this->accumulatedDecision((int) $enrollmentId, (int) $domainId) ?? $decision->scaleLevel;
+            foreach (array_keys($byDomain) as $domainId) {
+                $keys[(int) $enrollmentId][(int) $domainId] = true;
+            }
+        }
+
+        foreach ($this->finalDecisions as $enrollmentId => $byDomain) {
+            foreach (array_keys($byDomain) as $domainId) {
+                $keys[(int) $enrollmentId][(int) $domainId] = true;
+            }
+        }
+
+        foreach ($keys as $enrollmentId => $byDomain) {
+            foreach (array_keys($byDomain) as $domainId) {
+                $final = $this->accumulatedDecision((int) $enrollmentId, (int) $domainId);
+                $level = $final ?? ($decided[$enrollmentId][$domainId] ?? null)?->scaleLevel;
+
+                if ($level === null) {
+                    continue;
+                }
 
                 $cells[$enrollmentId][$domainId] = [
                     'band_label' => (string) $level->label,
@@ -223,6 +314,7 @@ class ContinuousResultsSource implements InovarExportSource
                     'coverage_warning' => (bool) ($cells[$enrollmentId][$domainId]['coverage_warning'] ?? false),
                     'coverage_elements' => $cells[$enrollmentId][$domainId]['coverage_elements'] ?? [],
                     'decided_by_teacher' => true,
+                    'decision_kind' => $final !== null ? self::DECISION_FINAL_YEAR : self::DECISION_PERIOD,
                     'units' => $cells[$enrollmentId][$domainId]['units'] ?? [],
                 ];
             }
@@ -232,17 +324,38 @@ class ContinuousResultsSource implements InovarExportSource
     }
 
     /**
-     * O LUGAR DA DECISÃO FINAL DO ANO POR DOMÍNIO, que ainda não é lida aqui.
-     *
-     * Na unidade que fecha o ano, a decisão de âmbito ACUMULADO sobre o domínio
-     * (`DomainAppreciationDecision`, última unidade) passará a ser a que vai
-     * para a escola. É o passo seguinte desta decisão e não faz parte desta
-     * leitura: devolve sempre null, e o resto do método não muda quando passar a
-     * devolver um nível.
+     * A decisão final do ano sobre o domínio — só na unidade que fecha o ano,
+     * lida de `ContinuousAssessment` (âmbito acumulado nessa última unidade).
      */
     protected function accumulatedDecision(int $enrollmentId, int $domainId): ?ScaleLevel
     {
-        return null;
+        $levelId = $this->finalDecisions[$enrollmentId][$domainId] ?? null;
+
+        if ($levelId === null) {
+            return null;
+        }
+
+        $scale = $this->class->profileVersion?->scale()->with('levels')->first();
+
+        return $scale?->levels->firstWhere('id', $levelId);
+    }
+
+    /**
+     * O aluno estava matriculado nesta unidade? Entrou até ao fim dela e não
+     * saíra antes de ela começar. Sem matrícula conhecida, assume-se que sim.
+     */
+    protected function wasEnrolledIn(?Enrollment $enrollment, AcademicPeriod $unit): bool
+    {
+        if ($enrollment === null) {
+            return true;
+        }
+
+        if ($enrollment->enrolled_on->toDateString() > $unit->ends_on->toDateString()) {
+            return false;
+        }
+
+        return ! ($enrollment->left_on !== null
+            && $enrollment->left_on->toDateString() < $unit->starts_on->toDateString());
     }
 
     /**

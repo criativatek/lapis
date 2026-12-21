@@ -597,6 +597,7 @@ class EvaluationSheetInovarExportController extends Controller
                 'inovar_code' => $value['inovar_code'],
                 'units' => array_map('intval', $value['units']),
                 'decided_by_teacher' => (bool) $value['decided_by_teacher'],
+                'decision_kind' => $value['decision_kind'] ?? null,
             ];
         }
 
