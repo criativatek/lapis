@@ -460,6 +460,9 @@ async function showPossibleStudents(): Promise<boolean> {
 // «Adicionar um a um»); o formulário só se desdobra quando se escolhe a segunda.
 const manualEntryOpen = ref(false);
 const rosterIsEmpty = computed(() => props.students.length === 0 && !props.schoolClass.is_support_class);
+// A ordem decide-se ao abrir a página: inscrever o primeiro aluno não faz o
+// formulário saltar para baixo do horário a meio do trabalho.
+const setupBlocks: ('schedule' | 'students')[] = rosterIsEmpty.value ? ['students', 'schedule'] : ['schedule', 'students'];
 const showManualEntry = computed(() => !rosterIsEmpty.value || manualEntryOpen.value);
 
 async function openManualEntry(): Promise<void> {
@@ -1216,9 +1219,12 @@ function deleteResult(student: Student): void {
         </div>
 
         <!-- Horário, grupos e alunos num só bloco: enquanto a turma não tem alunos, a
-             inscrição sobe à frente (order-first) — o horário e os grupos esperam por
-             eles, e não o contrário. Com alunos, a ordem é a de sempre. -->
+             inscrição vem primeiro (na própria estrutura, para o teclado e o leitor de
+             ecrã seguirem a mesma ordem) — o horário e os grupos esperam por eles.
+             Com alunos, a ordem é a de sempre. -->
         <div class="flex flex-col gap-6" data-test="class-setup-blocks">
+        <template v-for="block in setupBlocks" :key="block">
+        <template v-if="block === 'schedule'">
         <div v-if="recurringLessonSlots != null && !schoolClass.archived && canUpdate" id="horario">
             <LessonScheduleEditor
                 :class-id="schoolClass.id"
@@ -1264,12 +1270,12 @@ function deleteResult(student: Student): void {
             :students="students"
             :default-date="classGroupsDefaultDate ?? ''"
         />
-
+        </template>
 
         <!-- Uma turma arquivada não recebe alunos pela interface: tem de ser
              restaurada primeiro. (O servidor, hoje, não o recusa — ver nota
              do E12; isto é apresentação.) -->
-        <section v-if="!schoolClass.archived && canManageRoster" class="space-y-3" :class="rosterIsEmpty ? 'order-first' : ''" data-test="add-students-section">
+        <section v-else-if="!schoolClass.archived && canManageRoster" class="space-y-3" data-test="add-students-section">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-sm font-semibold">{{ rosterIsEmpty ? 'Alunos' : 'Adicionar aluno' }}</h2>
                 <div class="flex flex-wrap items-center gap-2">
@@ -1395,6 +1401,7 @@ function deleteResult(student: Student): void {
                 @create-new="createNewStudent(true)"
             />
         </section>
+        </template>
         </div>
 
         <!--

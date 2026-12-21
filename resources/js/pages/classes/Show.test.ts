@@ -1139,11 +1139,25 @@ describe('classes/Show — turma ainda sem alunos', () => {
         const slots = [{ ulid: 's1', day_of_week: 1, starts_at: '08:30', ends_at: '10:00', class_group_label: null }];
         const extra = { recurringLessonSlots: slots, classGroups: [] };
 
-        const empty = mountPage({}, extra);
-        expect(empty.get('[data-test="add-students-section"]').classes()).toContain('order-first');
+        // A ordem é a da própria estrutura, não só a do olho: é a que o teclado e o leitor de ecrã seguem.
+        const studentsFirst = (wrapper: ReturnType<typeof mountPage>): boolean => {
+            const html = wrapper.get('[data-test="class-setup-blocks"]').html();
 
-        const withStudents = mountPage({}, { ...extra, students: [student()] });
-        expect(withStudents.get('[data-test="add-students-section"]').classes()).not.toContain('order-first');
+            return html.indexOf('add-students-section') < html.indexOf('id="horario"');
+        };
+
+        expect(studentsFirst(mountPage({}, extra))).toBe(true);
+        expect(studentsFirst(mountPage({}, { ...extra, students: [student()] }))).toBe(false);
+    });
+
+    it('keeps the enrolment where it is after the first student, until the page is opened again', async () => {
+        const slots = [{ ulid: 's1', day_of_week: 1, starts_at: '08:30', ends_at: '10:00', class_group_label: null }];
+        const wrapper = mountPage({}, { recurringLessonSlots: slots, classGroups: [] });
+
+        await wrapper.setProps({ students: [student()] } as never);
+
+        const html = wrapper.get('[data-test="class-setup-blocks"]').html();
+        expect(html.indexOf('add-students-section')).toBeLessThan(html.indexOf('id="horario"'));
     });
 
     it('«Ativar turma» is no longer the highlighted action', () => {

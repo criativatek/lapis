@@ -120,8 +120,7 @@ const announcement = computed(() => `${props.queue.length} ${props.queue.length 
             <p v-if="!data.context.has_classes && !data.accompaniment?.has_work" class="text-sm text-muted-foreground" data-testid="no-classes">
                 Ainda sem turmas neste ano letivo.
                 <template v-if="nextStep">
-                    Próximo passo: <Link :href="nextStep.href" class="font-medium text-primary hover:underline" data-testid="hero-next-step">{{ nextStep.label }}</Link><template v-if="newAccompaniment">
-                        , ou <Link :href="newAccompaniment.href" class="font-medium text-primary hover:underline" data-testid="hero-new-accompaniment">{{ newAccompaniment.label }}</Link></template>.
+                    Próximo passo: <Link :href="nextStep.href" class="font-medium text-primary hover:underline" data-testid="hero-next-step">{{ nextStep.label }}</Link><template v-if="newAccompaniment">, ou <Link :href="newAccompaniment.href" class="font-medium text-primary hover:underline" data-testid="hero-new-accompaniment">{{ newAccompaniment.label }}</Link></template>.
                 </template>
                 <template v-else>
                     <template v-if="waitingFor">{{ waitingFor }}</template>
