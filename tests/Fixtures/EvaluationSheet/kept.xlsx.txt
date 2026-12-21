@@ -70,13 +70,13 @@ N13|s|"Origem do nível"|General|bold|none|FFFFFF
 O13|null|null|General|bold|none|FFFFFF
 A14|n|1|General|plain|none|FFFFFF
 B14|s|"Aluno Um"|General|plain|none|FFFFFF
-C14|n|81.3|0.0|plain|solid|9DB9F6
+C14|n|81.2|0.0|plain|solid|9DB9F6
 D14|s|"MB"|General|plain|solid|9DB9F6
 E14|s|"B"|General|plain|solid|9DB9F6
 F14|n|70|0.0|plain|solid|FAFAFB
 G14|s|"S"|General|plain|solid|FAFAFB
 H14|s|"S"|General|plain|solid|FAFAFB
-I14|n|78.5|0.0|plain|none|FFFFFF
+I14|n|78.4|0.0|plain|none|FFFFFF
 J14|s|"4"|General|plain|none|FFFFFF
 K14|s|"B"|General|plain|none|FFFFFF
 L14|s|"B"|General|plain|none|FFFFFF

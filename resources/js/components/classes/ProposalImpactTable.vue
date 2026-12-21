@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { TriangleAlert } from '@lucide/vue';
+import { pct } from '@/lib/results';
 
 /**
  * A tabela do impacto nas propostas abertas, por aluno e por período (antes e
@@ -32,7 +33,7 @@ withDefaults(
 // What the engine holds underneath, as a percentage of the maximum. "—" for a
 // null (no computable result), never 0.
 function normalized(cell: string | null): string {
-    return cell === null ? '—' : `${Number(cell).toFixed(1).replace('.', ',')}%`;
+    return pct(cell);
 }
 </script>
 

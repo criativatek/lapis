@@ -223,7 +223,14 @@ function statusClasses(entry: EvaluationSheetHistoryEntry): string {
                                 :aria-label="`Exportar ${entry.moment_label} em CSV`"
                             >
                                 <Download class="size-3.5" />
-                                CSV
+                                CSV (Excel em português)
+                            </a>
+                            <a
+                                :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/${entry.ulid}/csv?formato=convencional`"
+                                class="text-[11px] text-muted-foreground underline-offset-2 hover:underline"
+                                :aria-label="`Exportar ${entry.moment_label} em CSV convencional`"
+                            >
+                                CSV convencional (separador vírgula)
                             </a>
                             <a
                                 :href="`/classes/${schoolClass.ulid}/pauta-avaliacao/historico/${entry.ulid}/xlsx`"
