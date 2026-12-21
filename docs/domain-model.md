@@ -488,9 +488,12 @@ fecha o ano só se distingue havendo mais do que uma; o servidor decide-o
 exportação é sempre a **avaliação contínua formal** até ao momento em causa, com
 as decisões do professor. Nunca é o desempenho acumulado, que é analítico, nem
 uma fotografia de um intervalo (avaliação intercalar ou leitura circunscrita a um
-período), que é só informativa. Ver
+período), que é só informativa. Nas unidades intermédias, a proposta também
+resulta da avaliação contínua até essa unidade; uma unidade sem resultados não
+conta como zero, e a média incide sobre os resultados de cada unidade, nunca
+sobre médias já acumuladas. Ver
 [product-direction.md §3.10](product-direction.md). O alinhamento da
-implementação aguarda aprovação
+implementação foi aprovado e está em curso
 ([evaluation-sheet-exports.md](evaluation-sheet-exports.md#a-avaliação-contínua-é-a-referência-do-que-se-exporta)).
 
 **Período aberto por omissão.** Resultados, Classificações e Pauta (e a exportação CSV

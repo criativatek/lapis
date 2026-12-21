@@ -231,8 +231,11 @@ avaliação e as decisões do professor.
 **Estado.** Hoje, as colunas de domínio da grelha escrevem a menção do
 desempenho acumulado, e, onde o professor decidiu sobre o período, a decisão
 desse período. Coincide com a avaliação contínua na primeira unidade do ano,
-mas não nas seguintes. O alinhamento com esta decisão foi analisado e aguarda
-aprovação; até lá, o comportamento descrito nas secções anteriores mantém-se.
+mas não nas seguintes. O alinhamento com esta decisão foi aprovado a
+2026-12-21 e está a ser implementado; até estar publicado, mantém-se o
+comportamento descrito nas secções anteriores. As regras de aplicação (proposta
+na mesma leitura, intercalares, ausência de dupla contagem, cobertura, propostas
+pendentes) estão em [product-direction.md §3.10](product-direction.md).
 A coluna do nível já leva a classificação atribuída pelo professor, que na
 unidade que fecha o ano nasce da avaliação contínua.
 

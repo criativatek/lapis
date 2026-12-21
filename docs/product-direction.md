@@ -798,8 +798,27 @@ perfis de avaliação e a todas as formas de organização do ano letivo.
    anteriores, os ficheiros e as fotografias guardadas continuam exatamente como
    foram registados (3.4).
 
+**Regras de aplicação, aprovadas a 2026-12-21:**
+
+- **A proposta segue a mesma leitura.** Nas unidades formais intermédias (por
+  exemplo, o 2.º período num ano de três), a proposta da Pauta também resulta da
+  avaliação contínua até essa unidade, como já acontecia na unidade que fecha o
+  ano. Assim, a Pauta e o que se exporta dizem o mesmo.
+- **Na avaliação intercalar**, os resultados disponíveis da unidade em curso
+  integram a avaliação contínua com a ponderação do perfil.
+- **Uma unidade ou um domínio sem resultados nunca conta como zero** e não entra
+  no denominador.
+- **Sem dupla contagem.** A ponderação incide sobre o resultado de cada unidade,
+  segundo as regras do perfil. Nunca se faz a média de médias já acumuladas, que
+  contaria duas vezes os resultados anteriores.
+- **A cobertura reflete a informação efetivamente disponível** na data de
+  referência.
+- **As propostas pendentes podem ser atualizadas**, com indicação clara ao
+  professor. As classificações e as decisões já confirmadas ficam intactas.
+- **Nada do que é histórico é recalculado**, nem nenhuma exportação anterior.
+
 **Estado da implementação.** O alinhamento das exportações para o Inovar com
-esta decisão foi analisado e aguarda aprovação. Os pormenores estão em
+esta decisão foi aprovado e está a ser implementado. Os pormenores estão em
 [evaluation-sheet-exports.md](evaluation-sheet-exports.md#a-avaliação-contínua-é-a-referência-do-que-se-exporta).
 
 ---
