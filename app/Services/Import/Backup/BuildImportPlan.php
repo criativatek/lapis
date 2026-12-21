@@ -255,6 +255,7 @@ class BuildImportPlan
             $recover['evidence_records'] ?? [],
             $recover['interventions'] ?? [],
             array_values(array_filter(array_column($canonical['assessment_moments'] ?? [], 'ulid'), 'is_string')),
+            $this->momentClassUlids($canonical['assessment_moments'] ?? []),
         );
 
         // Schema v25 (E08) — the saved Pautas and the consolidation moments: after the interim
@@ -1172,5 +1173,24 @@ class BuildImportPlan
                 'class_number' => $row['class_number'],
             ];
         })->values()->all();
+    }
+
+    /**
+     * The class of each consolidation moment the file carries, by moment ulid (M5):
+     * a report restored onto a moment of another class is left without a base.
+     *
+     * @return array<string, string>
+     */
+    private function momentClassUlids(mixed $momentRows): array
+    {
+        $classUlids = [];
+
+        foreach (is_array($momentRows) ? $momentRows : [] as $row) {
+            if (is_array($row) && is_string($row['ulid'] ?? null) && is_string($row['class_ulid'] ?? null)) {
+                $classUlids[$row['ulid']] = $row['class_ulid'];
+            }
+        }
+
+        return $classUlids;
     }
 }
