@@ -43,6 +43,7 @@ use App\Services\Reporting\ReportLibraryProvider;
 use App\Services\Reporting\ReportListing;
 use App\Services\Reporting\ReportNotices;
 use App\Services\Reporting\Sections\Handover\HandoverNoteComposer;
+use App\Services\Reporting\Sections\StudentAttendanceAbsences;
 use App\Services\Reporting\Templates\TemplateResolver;
 use App\Services\Reporting\UpdateReportMoment;
 use App\Services\Reporting\Writing\ReportWritingAssistant;
@@ -717,7 +718,8 @@ class ReportController extends Controller
                 'can_restore' => false,
                 'has_content' => true,
                 'sources' => $section['sources'] ?? [],
-                'data' => $section['data'] ?? null,
+                // Relatórios gravados antes de `data.tables`: a mesma tabela, derivada das rows.
+                'data' => StudentAttendanceAbsences::withTables((string) ($section['key'] ?? ''), $section['data'] ?? null),
             ], (array) data_get($report->document, 'sections', [])));
         }
 
@@ -735,7 +737,7 @@ class ReportController extends Controller
             'can_restore' => $section->canRestore(),
             'has_content' => $section->hasContent(),
             'sources' => $section->sources ?? [],
-            'data' => $section->data,
+            'data' => StudentAttendanceAbsences::withTables($section->key, $section->data),
             // Per section, because the answer differs per section: an
             // identification block, a scope statement and a chronological
             // listing are not prose to be reworded, and one with no text yet has
