@@ -393,6 +393,10 @@ class FormalProposalBasisIntermediateUnitsTest extends TestCase
             'status' => $status,
             'proposed_normalized_value' => $proposed,
             'proposed_value' => $proposed,
+            // Uma confirmada tem sempre autor (CHECK em MySQL; o SQLite não o vê).
+            ...($status === ClassificationStatus::Confirmed
+                ? ['confirmed_by' => $this->teacher->id, 'confirmed_at' => now(), 'final_value' => $proposed]
+                : []),
         ]);
     }
 
