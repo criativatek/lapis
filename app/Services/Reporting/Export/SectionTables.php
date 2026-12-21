@@ -43,12 +43,13 @@ class SectionTables
             SectionKey::RecordsTimeline => self::timeline($data),
             SectionKey::ClassAttendance => self::classAttendance($data),
             SectionKey::ClassLessons => self::classLessons($data),
-            SectionKey::StudentAttendance => self::studentAttendance($data),
             // A síntese de avaliação (E13) compõe as suas tabelas no formato neutro: o
             // ecrã, o PDF e o Word leem as mesmas linhas.
             SectionKey::SynthesisScope, SectionKey::SynthesisInterventions, SectionKey::SynthesisActivities,
             SectionKey::SynthesisGoals, SectionKey::SynthesisMeasures, SectionKey::SynthesisObservations,
             SectionKey::SynthesisNextSteps => self::composed($data),
+            // A assiduidade individual (só as faltas, por data) também vem composta.
+            SectionKey::StudentAttendance => self::composed($data),
             // A passagem de testemunho (E15-6) usa o mesmo formato neutro.
             SectionKey::HandoverScope, SectionKey::HandoverClass, SectionKey::HandoverWork,
             SectionKey::HandoverAssessment, SectionKey::HandoverMeasures, SectionKey::HandoverStudents,
@@ -198,40 +199,6 @@ class SectionTables
             'not_held' => 'Aula não realizada',
             default => 'Por registar',
         };
-    }
-
-    /**
-     * @param  array<string, mixed>  $data
-     * @return list<array{caption: string|null, headers: list<string>, rows: list<list<string>>}>
-     */
-    protected static function studentAttendance(array $data): array
-    {
-        $rows = [];
-
-        // Do mais recente para o mais antigo — a mesma ordem do cartão de
-        // Evolução do Aluno, para que a mesma informação nunca se leia de
-        // formas diferentes consoante o ecrã.
-        foreach (array_reverse(self::listOf($data, 'rows')) as $row) {
-            $status = (string) ($row['status'] ?? '');
-
-            $rows[] = [
-                self::readableDate((string) ($row['date'] ?? '')),
-                (string) ($row['subject'] ?? '—'),
-                (string) ($row['context_label'] ?? '—'),
-                self::lessonNumberCell($row),
-                match ($status) {
-                    'present' => 'Presente',
-                    'absent' => 'Falta',
-                    default => 'Assiduidade não registada',
-                },
-            ];
-        }
-
-        return $rows === [] ? [] : [[
-            'caption' => 'Assiduidade por aula',
-            'headers' => ['Data', 'Disciplina', 'Turma/contexto', 'Aula n.º', 'Estado'],
-            'rows' => $rows,
-        ]];
     }
 
     /**

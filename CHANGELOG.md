@@ -25,6 +25,23 @@ Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). Versão se
 > máquina, foram renumeradas para **0.91.1 a 0.91.4** — um número de versão é
 > único por definição, e `ReleaseVersionTest` afirma-o.
 
+## [0.323.0] — 2026-12-21
+
+> **Assiduidade do relatório individual, mais simples.** A secção deixa de listar todas as aulas (presenças incluídas)
+> e passa a dar uma síntese e só as faltas, por data. Os totais por aula, os dados de origem, as permissões e as regras
+> de contagem não mudam: várias faltas no mesmo dia continuam a contar uma a uma.
+
+### Alterado
+- **Síntese:** «Registaram-se X presenças e Y faltas em N aulas com assiduidade consolidada», mais as aulas lecionadas
+  sem assiduidade registada (que nunca contam como presença nem como falta). Com zero faltas já não se lê «nenhum falta».
+- **Faltas por data:** só as ausências, agrupadas por data (a mais recente primeiro) com o número de faltas desse dia e
+  a disciplina, o contexto e o número da aula; o ecrã, o PDF e o Word mostram a mesma tabela.
+- **Dois casos vazios, distintos:** «Sem faltas registadas.» (há assiduidade consolidada e nenhuma falta) e «Sem registos
+  de assiduidade.» (há aulas lecionadas, mas nenhuma com assiduidade consolidada). Sem aulas, mantém-se «Não existem aulas
+  lecionadas no período analisado.»
+- O relatório de turma não muda. Os relatórios individuais já gravados mantêm a síntese, mas só mostram a tabela de faltas
+  depois de a secção ser recomposta.
+
 ## [0.311.0] — 2026-12-20
 
 > **Escolha do modelo de IA mais segura.** O backoffice só aceita mudar ou ativar um modelo que conste do catálogo

@@ -22,6 +22,7 @@ use App\Models\StudentIdentity;
 use App\Models\SubscriptionStatus;
 use App\Models\User;
 use App\Services\Reporting\CreateReport;
+use App\Services\Reporting\Export\SectionTables;
 use App\Services\Reporting\ReportCapabilities;
 use App\Support\Entitlements\Entitlements;
 use App\Support\Tenancy\CurrentOrganization;
@@ -317,6 +318,142 @@ class ReportAttendanceTest extends TestCase
 
         $this->assertNotNull($section->body);
         $this->assertStringContainsString('Não existem aulas lecionadas', $section->body);
+    }
+
+    // ------------------------------------- assiduidade individual: só as faltas
+
+    /**
+     * Uma aula consolidada no dia dado, com o estado dado para a inscrição.
+     */
+    private function consolidatedLesson(Enrollment $enrollment, int $dayOffset, int $hour, int $number, AttendanceStatus $status): void
+    {
+        $this->asTenant(function () use ($enrollment, $dayOffset, $hour, $number, $status): void {
+            $start = $this->period(1)->starts_on->copy()->addDays($dayOffset)->setTime($hour, 0);
+
+            $lesson = Lesson::create([
+                'class_id' => $this->schoolClass()->id,
+                'starts_at' => $start,
+                'ends_at' => $start->copy()->addMinutes(50),
+                'lesson_number' => $number,
+                'status' => LessonStatus::Taught,
+                'attendance_recorded_at' => now(),
+                'attendance_recorded_by' => $this->teacher->id,
+                'created_by' => $this->teacher->id,
+            ]);
+
+            LessonAttendance::create([
+                'lesson_id' => $lesson->id,
+                'enrollment_id' => $enrollment->id,
+                'student_id' => $enrollment->student_id,
+                'status' => $status,
+                'updated_by' => $this->teacher->id,
+            ]);
+        });
+    }
+
+    private function studentAttendanceSection(Enrollment $enrollment): object
+    {
+        $report = $this->asTenant(fn (): Report => app(CreateReport::class)->forStudent(
+            enrollment: $enrollment,
+            author: $this->teacher,
+            period: $this->period(1),
+            sectionKeys: [SectionKey::StudentIdentification->value, SectionKey::StudentAttendance->value],
+        ));
+
+        return $this->sectionOf($report, SectionKey::StudentAttendance);
+    }
+
+    #[Test]
+    public function several_absences_on_the_same_day_count_individually_and_group_under_one_date(): void
+    {
+        $enrollment = $this->enrollment(3);
+
+        // Três faltas no mesmo dia, uma noutro, duas presenças e uma aula sem registo.
+        $this->consolidatedLesson($enrollment, 3, 9, 14, AttendanceStatus::Absent);
+        $this->consolidatedLesson($enrollment, 3, 10, 15, AttendanceStatus::Absent);
+        $this->consolidatedLesson($enrollment, 3, 11, 16, AttendanceStatus::Absent);
+        $this->consolidatedLesson($enrollment, 7, 9, 17, AttendanceStatus::Absent);
+        $this->consolidatedLesson($enrollment, 8, 9, 18, AttendanceStatus::Present);
+        $this->consolidatedLesson($enrollment, 9, 9, 19, AttendanceStatus::Present);
+        $this->asTenant(fn () => Lesson::create([
+            'class_id' => $this->schoolClass()->id,
+            'starts_at' => $this->period(1)->starts_on->copy()->addDays(12)->setTime(9, 0),
+            'ends_at' => $this->period(1)->starts_on->copy()->addDays(12)->setTime(9, 50),
+            'lesson_number' => 20,
+            'status' => LessonStatus::Taught,
+            'attendance_recorded_at' => null,
+            'created_by' => $this->teacher->id,
+        ]));
+
+        $section = $this->studentAttendanceSection($enrollment);
+
+        // Cada falta conta uma vez; a aula sem registo não é presença nem falta.
+        $this->assertSame(
+            ['recorded' => 6, 'present' => 2, 'absent' => 4, 'not_recorded' => 1],
+            $section->data['totals'],
+        );
+        $this->assertStringContainsString(
+            'Registaram-se duas presenças e quatro faltas em 6 aulas com assiduidade consolidada',
+            $section->body,
+        );
+        $this->assertStringContainsString('1 aula lecionada não tem assiduidade registada.', $section->body);
+        $this->assertStringNotContainsString('Sem faltas registadas', $section->body);
+        $this->assertStringNotContainsString('Sem registos de assiduidade', $section->body);
+
+        $tables = SectionTables::for(SectionKey::StudentAttendance->value, $section->data);
+
+        $this->assertCount(1, $tables);
+        $this->assertSame(['Data', 'Faltas', 'Disciplina e aula'], $tables[0]['headers']);
+        // Duas datas com falta (a mais recente primeiro): presenças e «sem registo» ficam de fora.
+        $this->assertCount(2, $tables[0]['rows']);
+        $this->assertSame('1', $tables[0]['rows'][0][1]);
+        $this->assertSame('3', $tables[0]['rows'][1][1]);
+        $this->assertStringContainsString('aulas 14, 15 e 16', $tables[0]['rows'][1][2]);
+        $this->assertStringContainsString('aula 17', $tables[0]['rows'][0][2]);
+        $this->assertStringNotContainsString('18', implode(' ', array_merge(...$tables[0]['rows'])));
+        $this->assertStringNotContainsString('20', $tables[0]['rows'][0][2].$tables[0]['rows'][1][2]);
+    }
+
+    #[Test]
+    public function recorded_attendance_without_absences_says_no_absences_were_recorded(): void
+    {
+        $enrollment = $this->enrollment(4);
+        $this->consolidatedLesson($enrollment, 3, 9, 14, AttendanceStatus::Present);
+        $this->consolidatedLesson($enrollment, 4, 9, 15, AttendanceStatus::Present);
+
+        $section = $this->studentAttendanceSection($enrollment);
+
+        $this->assertStringContainsString('Registaram-se duas presenças e nenhuma falta em 2 aulas', $section->body);
+        $this->assertStringContainsString('Sem faltas registadas.', $section->body);
+        $this->assertStringNotContainsString('Sem registos de assiduidade', $section->body);
+        $this->assertSame([], SectionTables::for(SectionKey::StudentAttendance->value, $section->data));
+    }
+
+    #[Test]
+    public function lessons_taught_without_consolidated_attendance_say_there_are_no_attendance_records(): void
+    {
+        $enrollment = $this->enrollment(5);
+        $this->asTenant(fn () => Lesson::create([
+            'class_id' => $this->schoolClass()->id,
+            'starts_at' => $this->period(1)->starts_on->copy()->addDays(3)->setTime(9, 0),
+            'ends_at' => $this->period(1)->starts_on->copy()->addDays(3)->setTime(9, 50),
+            'lesson_number' => 1,
+            'status' => LessonStatus::Taught,
+            'attendance_recorded_at' => null,
+            'created_by' => $this->teacher->id,
+        ]));
+
+        $section = $this->studentAttendanceSection($enrollment);
+
+        $this->assertSame(
+            ['recorded' => 0, 'present' => 0, 'absent' => 0, 'not_recorded' => 1],
+            $section->data['totals'],
+        );
+        $this->assertStringContainsString('Sem registos de assiduidade.', $section->body);
+        $this->assertStringContainsString('1 aula lecionada não tem assiduidade registada.', $section->body);
+        // Nunca fundida com «sem faltas»: não há faltas porque não há registo, não porque ninguém faltou.
+        $this->assertStringNotContainsString('Sem faltas registadas', $section->body);
+        $this->assertSame([], SectionTables::for(SectionKey::StudentAttendance->value, $section->data));
     }
 
     // --------------------------------------------------- isolamento entre organizações
